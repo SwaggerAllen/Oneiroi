@@ -83,7 +83,10 @@ and reports a name here that is declared again.
 
 ```oneiroi:retired-settings
 EUNOMIA_AUDIT_CONCLUSIONS eunomia#32
+KUMBUKUMBU_EDGE_ALPHA_PERMILLE kumbukumbu#160
+KUMBUKUMBU_EDGE_BETA_PERMILLE kumbukumbu#160
 KUMBUKUMBU_EDGE_HALF_LIFE_DAYS kumbukumbu#53
+KUMBUKUMBU_EDGE_HALF_LIFE_OPPORTUNITIES kumbukumbu#160
 KUMBUKUMBU_INDEX_EXPLORE_PERCENT kumbukumbu#54
 PROTEUS_CLIENT proteus#20
 PROTEUS_CONTEXT_TOKENS proteus#20
@@ -109,7 +112,6 @@ the build that declares the setting takes it off.
 ```oneiroi:proposed-settings
 KUMBUKUMBU_EDGE_TURN_PERMILLE kumbukumbu#160
 KUMBUKUMBU_EDGE_PAID_PERMILLE kumbukumbu#160
-KUMBUKUMBU_EDGE_COUSE_PERMILLE kumbukumbu#160
 KUMBUKUMBU_EDGE_CHARGED_PERMILLE kumbukumbu#160
 KUMBUKUMBU_EDGE_TICK_PERMILLE kumbukumbu#160
 ```

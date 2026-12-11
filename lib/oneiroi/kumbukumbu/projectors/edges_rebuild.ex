@@ -2,7 +2,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgesRebuild do
   @moduledoc """
   The edges folded again from the log's first event (kumbukumbu#129):
   the deliberate rebuild that clears the edges the bookmark bleed wrote
-  before kumbukumbu#126 fixed the fold. The same fold as
+  before kumbukumbu#126 fixed the fold. Since kumbukumbu#160 it folds
+  the citations alone, as the live projection does. The same fold as
   `kumbukumbu_edges_2` (`Oneiroi.Kumbukumbu.Projectors.EdgeFold`), into
   generation 3's tables, which nothing reads until the operator sets
   `KUMBUKUMBU_EDGES_REBUILD=swapped`.
@@ -29,15 +30,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgesRebuild do
 
   alias Ecto.Multi
   alias Oneiroi.Kumbukumbu.EdgeTables
-  alias Oneiroi.Kumbukumbu.Events
   alias Oneiroi.Kumbukumbu.Events.Memory, as: MemoryEvents
   alias Oneiroi.Kumbukumbu.Projectors.EdgeFold
-
-  fold(%Events.RetrievalRecorded{} = e, _metadata, fn multi ->
-    Multi.run(multi, :edges, fn repo, _changes ->
-      {:ok, EdgeFold.retrieval(repo, e, EdgeTables.of(3))}
-    end)
-  end)
 
   fold(%MemoryEvents.CitationsRecorded{} = e, _metadata, fn multi ->
     Multi.run(multi, :citations, fn repo, _changes ->

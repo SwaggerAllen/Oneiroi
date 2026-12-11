@@ -3,10 +3,10 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
   Ranked memory (kumbukumbu#45, #47; design/memory-weighting.md): the
   pins in the stable prefix, the index ranked against the turn's words
   with the learned edges out of its seed and a fifth drawn at random,
-  and the edges learned from what was returned and what helped, with
-  the resident's amendments (Position #45): no rule from the ranker's
-  own cut, co-return written from the seed alone, a correction never
-  taking a negative.
+  and the learned edges read as stored (kumbukumbu#160): nothing learned
+  into the readers' tables from being returned together, and nothing
+  decayed on read. What use teaches is the refold's
+  (`Oneiroi.Kumbukumbu.LearningFromUseTest`).
   """
   use Oneiroi.DataCase, async: true
 
@@ -23,12 +23,8 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
   alias Oneiroi.SimaQian.Export
 
   describe "the arithmetic" do
-    # kumbukumbu#53: decay counts the source's seedings, never days.
-    test "a weight decays to half in K seedings of its source, freezes without them, and is softly bounded either way" do
-      assert_in_delta Edges.decayed(0.8, 10, 40, 30), 0.4, 1.0e-9
-      assert Edges.decayed(0.8, 10, 10, 30) == 0.8
-      assert Edges.decayed(0.8, 10, 5, 30) == 0.8
-
+    # kumbukumbu#160: the stored weight is the weight; no decay on read.
+    test "a weight is softly bounded either way" do
       up = Enum.reduce(1..200, 0.0, fn _, w -> Edges.bump(w, 0.15) end)
       down = Enum.reduce(1..200, 0.0, fn _, w -> Edges.bump(w, -0.05) end)
       assert up < 1.0 and up > 0.99
@@ -47,17 +43,11 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
       assert_in_delta Edges.combined(0.3, 0.1), 0.4, 1.0e-12
     end
 
-    test "co-return runs from the seed alone, and never to itself" do
-      assert Edges.co_returned([1, 2], [1, 3], 0.05) == [{1, 3, 0.05}, {2, 1, 0.05}, {2, 3, 0.05}]
-    end
-
-    test "use: the used toward each other, toward the ignored a step down, never against a correction" do
-      changes = Edges.used([1, 2], [1, 2, 3, 4], MapSet.new([4]), 0.05, 0.15)
-
-      assert {1, 2, 0.15} in changes and {2, 1, 0.15} in changes
-      assert {1, 3, -0.05} in changes and {2, 3, -0.05} in changes
-      refute Enum.any?(changes, fn {_from, to, delta} -> to == 4 and delta < 0 end)
-      refute Enum.any?(changes, fn {from, to, _delta} -> from == to end)
+    test "co-use pairs every two records used, each way, never one with itself" do
+      assert Edges.co_used([1, 2, 1]) == [{1, 2}, {2, 1}]
+      assert Edges.co_used([7]) == []
+      assert Edges.below_floor?(0.009, 0.01) and Edges.below_floor?(-0.009, 0.01)
+      refute Edges.below_floor?(0.01, 0.01)
     end
   end
 
@@ -78,7 +68,6 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
         Keyword.merge(
           [
             lambda: 0.3,
-            half_life: 30,
             # Ranked lines, and the draws apart (brain#68).
             lines: 2,
             explore: 1,
@@ -103,21 +92,16 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
       assert plain.seeds == [1]
       assert Enum.map(plain.ranked, & &1.bookmark.number) == [1, 2]
 
-      edge = %{from_number: 1, to_number: 3, w: 0.5, touched_count: 4, seeded: 4}
+      edge = %{from_number: 1, to_number: 3, w: 0.5}
       lifted = rank(candidates, [edge], [])
       assert Enum.map(lifted.ranked, & &1.bookmark.number) == [1, 3]
       assert [%{bookmark: %{number: 2}, why: "past the index's ranked lines"}] = lifted.rejected
+      assert [%{edge: 0.5}] = Enum.filter(lifted.ranked, &(&1.bookmark.number == 3))
 
-      # The same edge after many seedings with no touch has faded; a
-      # citation's part does not fade, and lifts it alone.
-      faded = %{edge | seeded: 4 + 300}
-      assert Enum.map(rank(candidates, [faded], []).ranked, & &1.bookmark.number) == [1, 2]
+      # A citation's part lifts it alone.
       cited = [%{from_number: 1, to_number: 3, w: 0.5}]
 
-      assert Enum.map(
-               rank(candidates, [faded], [], citations: cited).ranked,
-               & &1.bookmark.number
-             ) ==
+      assert Enum.map(rank(candidates, [], [], citations: cited).ranked, & &1.bookmark.number) ==
                [1, 3]
     end
 
@@ -227,13 +211,16 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
       refute index.content =~ "the day she was named"
     end
 
-    test "a reply with its feedback ends the turn in one call, and teaches the edges once", ctx do
+    test "a reply with its feedback ends the turn in one call, and teaches the readers' tables nothing",
+         ctx do
       test = self()
 
       Fake.script(
         fn _request ->
           send(test, :asked)
-          {:calls, [%{name: "memory_feedback", arguments: %{used: [1, 2]}}], "The heron, yes."}
+
+          {:calls, [%{name: "memory_feedback", arguments: %{used: ["1", "2"]}}],
+           "The heron, yes."}
         end,
         for: ctx.id
       )
@@ -245,50 +232,34 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
       refute_received :asked
       assert [:user, :tool, :assistant] = Enum.map(messages, & &1.role)
       assert List.last(messages).content == "The heron, yes."
+      assert messages |> Enum.at(1) |> Map.get(:content) =~ "Noted: #1, #2 used."
 
-      by_pair = Map.new(edges(ctx.id), &{{&1.from_number, &1.to_number}, &1.w})
-
-      # Used together: each toward the other.
-      assert by_pair[{1, 2}] > 0 and by_pair[{2, 1}] > 0
-      # Returned and not used, while 1 and 2 were: the step down, but
-      # never against the correction (#3).
-      # Every one of the four was a seed, so 1 → 4 gained the co-return
-      # and lost the ignored step: no longer positive (and, near neutral,
-      # under the floor and gone), while 1 → 2 holds both gains.
-      refute Map.get(by_pair, {1, 4}, 0.0) > 0
-      refute Map.get(by_pair, {2, 4}, 0.0) > 0
-      assert by_pair[{1, 2}] > 0.15
-      refute Enum.any?(by_pair, fn {{from, to}, w} -> from in [1, 2] and to == 3 and w < 0 end)
-      # The pin is never ranked, so never an edge's end.
-      refute Enum.any?(by_pair, fn {{from, to}, _w} -> 5 in [from, to] end)
+      # Learning from use folds into the refold's generation alone
+      # (kumbukumbu#162); the stored weights the ranking reads stand.
+      assert edges(ctx.id) == []
     end
 
-    test "a turn with no feedback learns no negative: a forgotten call demotes nothing", ctx do
+    test "nothing is learned from being returned together, and days decay nothing", ctx do
       Fake.reply("Yes.", for: ctx.id)
       {:ok, _} = Oneiroi.Brain.turn(ctx.id, ctx.key, "the heron at the weir", ctx.actor)
-      ws = Enum.map(edges(ctx.id), & &1.w)
-      assert ws != []
-      assert Enum.all?(ws, &(&1 > 0))
-    end
+      assert edges(ctx.id) == []
 
-    test "a turn counts each seed once, an edge decays only by its source's seedings, and stores its count",
-         ctx do
-      Fake.reply("Yes.", for: ctx.id)
-      {:ok, _} = Oneiroi.Brain.turn(ctx.id, ctx.key, "the heron at the weir", ctx.actor)
+      Scope.platform(fn ->
+        Oneiroi.Repo.insert_all(Store.Edge, [
+          %{
+            resident_id: ctx.id,
+            from_number: 1,
+            to_number: 2,
+            w: 0.4,
+            touched_at: Clock.now(),
+            touched_count: 0
+          }
+        ])
+      end)
 
-      seeded =
-        Scope.resident(ctx.id, fn ->
-          Oneiroi.Repo.all(Store.EdgeSource) |> Map.new(&{&1.number, &1.seeded})
-        end)
-
-      assert seeded != %{} and Enum.all?(seeded, fn {_n, c} -> c == 1 end)
-      # The edges written this turn were touched at their source's count now.
-      assert Enum.all?(edges(ctx.id), &(&1.touched_count == &1.seeded))
-
-      # Days pass with no turn: nothing decays.
-      before = Map.new(edges(ctx.id), &{{&1.from_number, &1.to_number}, &1.w})
       Clock.Fake.advance(90 * 86_400)
-      assert Map.new(edges(ctx.id), &{{&1.from_number, &1.to_number}, &1.w}) == before
+      {:ok, _} = Oneiroi.Brain.turn(ctx.id, ctx.key, "the heron at the weir", ctx.actor)
+      assert [%{from_number: 1, to_number: 2, w: 0.4}] = edges(ctx.id)
     end
 
     test "a document's citations make co-citation edges, and removing a citation removes exactly its part",
@@ -375,7 +346,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
         Enum.filter(lines, fn l -> Enum.any?(l["data"]["uses"], &(&1["stage"] == "seed")) end)
 
       assert ranked != []
-      assert Enum.all?(ranked, &(&1["version"] == 2 and &1["data"]["embedding_model"] == model))
+      assert Enum.all?(ranked, &(&1["version"] == 3 and &1["data"]["embedding_model"] == model))
     end
   end
 end

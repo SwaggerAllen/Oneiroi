@@ -41,6 +41,8 @@ defmodule OneiroiWeb.Routes.Kumbukumbu do
       {:witness, :get, "/residents/:id/density", :MemoryController, :density},
       {:witness, :get, "/residents/:id/index", :MemoryController, :index_now},
       {:witness, :get, "/residents/:id/retrieval", :MemoryController, :retrieval},
+      {:witness, :get, "/residents/:id/retrieval/turns/:turn", :MemoryController, :learning},
+      {:witness, :get, "/residents/:id/retrieval/cutover", :MemoryController, :cutover},
       {:witness, :get, "/residents/:id/letters", :MemoryController, :letters},
       {:witness, :post, "/residents/:id/letters", :MemoryController, :send_letter},
       {:witness, :get, "/residents/:id/letters/addresses", :MemoryController, :letter_addresses},

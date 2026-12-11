@@ -5,8 +5,8 @@ defmodule Oneiroi.Kumbukumbu.Ranking do
   learned edges out of the seed, and the exploration's draw, which are
   returned (R) and which rejected, with every score.
 
-  A candidate scores `similarity + λ · Σ w(seed → candidate)`, the
-  weights decayed to now; the seed is the top of C by similarity alone,
+  A candidate scores `similarity + λ · Σ w(seed → candidate)`, each
+  learned weight read as stored (kumbukumbu#160: no decay on read); the seed is the top of C by similarity alone,
   what the turn is about. R is the ranked candidates above the line,
   up to the ranked share of the lines and the token budget, then the
   explored ones drawn from outside the ranked set (the 20%). With every
@@ -19,19 +19,16 @@ defmodule Oneiroi.Kumbukumbu.Ranking do
   @type candidate :: %{bookmark: map(), distance: float()}
 
   @doc """
-  The ranking. `edges` are the learned edges out of the seeds, each with
-  its source's seed count (`seeded`) and its own at the last touch;
-  `opts`: `:lines` (ranked), `:explore` (lines drawn, apart, brain#68)
-  and `:explore_budget` (their tokens, apart from `:budget`), `:seeds`,
-  `:lambda`, `:min_score`, `:half_life` (seedings, kumbukumbu#53),
-  `:citations` (the citations' summed contributions out of the seeds,
+  The ranking. `edges` are the learned edges out of the seeds, as
+  stored; `opts`: `:lines` (ranked), `:explore` (lines drawn, apart,
+  brain#68) and `:explore_budget` (their tokens, apart from `:budget`),
+  `:seeds`, `:lambda`, `:min_score`, `:citations` (the citations' summed contributions out of the seeds,
   never decayed), `:budget` (tokens), and `:draw`, the bookmarks the
   exploration may return, already shuffled at the command edge.
   """
   @spec rank([candidate()], [map()], keyword()) :: map()
   def rank(candidates, edges, opts) do
     lambda = Keyword.fetch!(opts, :lambda)
-    half_life = Keyword.fetch!(opts, :half_life)
     cited = Keyword.get(opts, :citations, [])
     lines = Keyword.fetch!(opts, :lines)
     explore = Keyword.fetch!(opts, :explore)
@@ -43,9 +40,9 @@ defmodule Oneiroi.Kumbukumbu.Ranking do
 
     seed_set = MapSet.new(seeds)
 
-    # Each seed's edge to a candidate, the learned weight decayed plus the
-    # citations', bounded; summed over the seeds.
-    learned = Map.new(edges, &{{&1.from_number, &1.to_number}, w(&1, half_life)})
+    # Each seed's edge to a candidate, the learned weight as stored plus
+    # the citations', bounded; summed over the seeds.
+    learned = Map.new(edges, &{{&1.from_number, &1.to_number}, &1.w})
     citations = Map.new(cited, &{{&1.from_number, &1.to_number}, &1.w})
 
     pull =
@@ -88,15 +85,6 @@ defmodule Oneiroi.Kumbukumbu.Ranking do
 
     %{seeds: seeds, ranked: ranked, explored: explored, rejected: rejected}
   end
-
-  defp w(edge, half_life),
-    do:
-      Edges.decayed(
-        edge.w,
-        Map.get(edge, :touched_count, 0),
-        Map.get(edge, :seeded, 0),
-        half_life
-      )
 
   # In order until the count or the budget is spent; what did not fit
   # is returned as `over`.

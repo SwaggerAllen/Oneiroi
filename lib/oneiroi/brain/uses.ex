@@ -142,6 +142,11 @@ defmodule Oneiroi.Brain.Uses do
   def from_call("document_write", args, _output, slug),
     do: cited(to_string(args["content"] || ""), slug, "document_write")
 
+  # What a letter she sends cites is used by sending it: one of the
+  # turn's own outputs (kumbukumbu#156), as her reply and her documents.
+  def from_call("letter_send", args, _output, slug),
+    do: cited(to_string(args["text"] || ""), slug, "letter_send")
+
   # The platform's own files and her repository's, read whole: used, as
   # library_read's are (kumbukumbu#52). Neither is a ranked node; this is
   # measurement, so a design doc read through source_read is seen read.

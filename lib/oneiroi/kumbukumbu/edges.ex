@@ -1,42 +1,33 @@
 defmodule Oneiroi.Kumbukumbu.Edges do
   @moduledoc """
-  Learned retrieval edges (kumbukumbu#46, design/memory-weighting.md),
-  the arithmetic alone, pure: what a turn's considered, returned and used
-  memories teach, and how a weight decays toward neutral.
+  Learned retrieval edges (kumbukumbu#46, #160), the arithmetic alone,
+  pure: what a turn's use teaches, and how citations add.
 
   An edge `from → to` reads "when `from` is in play, `to` is worth
-  bringing". Its weight is a deviation from neutral (0), soft-bounded in
-  [-1, 1] so no clique or hub runs away, and decayed lazily by tests,
-  not days (kumbukumbu#53, Lily's position #65): an edge stores its
-  weight and its source's seed count when last touched, and its weight
-  now is `w · 2^(-(seeded - touched_count) / K)`. It ages only on turns
-  where its source was the seed, where it could have fired; an edge
-  whose source is never seeded freezes. Nothing sweeps every edge.
+  bringing". Its weight is a deviation from neutral (0), softly bounded
+  in [-1, 1] so no clique or hub runs away. The stored weight is the
+  weight (kumbukumbu#160): nothing decays on read, because days passed
+  or because its source was a seed.
+
+  Learning is from use alone (kumbukumbu#160): co-use (D) raises the
+  learned connection of each ordered pair of records used in one turn,
+  walked or not, creating it if none exists. Nothing is learned from
+  being returned together, and no correction is exempt from anything.
+  The steps that need the path each return came along (the tick, the
+  bonus and the charge) wait on the retrieval record carrying per-hop
+  paths (kumbukumbu#159), and the turn connections on turns being
+  citable (kumbukumbu#158).
 
   Citations add apart from all this (kumbukumbu#53, position #64): a
   bookmark citing another gives `B` both ways; a document citing `N`
   bookmarks gives `B/(N-1)` to each ordered pair, so a survey is not N
-  strong statements. A citation's contribution never decays and is
-  removed exactly when the citation goes; the edge read at ranking is
-  the learned weight, decayed, plus the citations', bounded in [-1, 1].
-
-  The rules, from the resident's review (Position #45) as amended:
-
-  1. a seed and a memory both returned: `seed → returned`, `+α`;
-  3. two memories both used: each to the other, `+β`;
-  4. a memory returned and not used, while another was: `used → it`,
-     `-α`, never against a correction (its value is an error that did
-     not happen, which leaves no trace).
-
-  No rule learns from the ranker's own cut: a negative is written only
-  from what the resident did.
+  strong statements. A citation's contribution never changes with
+  learning and is removed exactly when the citation goes; the edge read
+  at ranking is the learned weight plus the citations', bounded in
+  [-1, 1].
   """
 
   @type change :: {pos_integer(), pos_integer(), float()}
-
-  @doc "The weight `w` last touched at seed count `touched`, decayed to seed count `now` with half-life `k` seedings."
-  @spec decayed(float(), non_neg_integer(), non_neg_integer(), number()) :: float()
-  def decayed(w, touched, now, k), do: w * :math.pow(2, -max(now - touched, 0) / k)
 
   @doc "The learned weight and the citations' together, bounded in [-1, 1]."
   @spec combined(float(), float()) :: float()
@@ -59,33 +50,19 @@ defmodule Oneiroi.Kumbukumbu.Edges do
     do:
       for(c <- Enum.uniq(cited), c != number, edge <- [{number, c, b}, {c, number, b}], do: edge)
 
-  @doc "`w` moved by `delta`, softly bounded in [-1, 1]: diminishing returns at either end."
+  @doc "`w` moved by `delta`, softly bounded in [-1, 1]: up `w + Δ(1−w)`, down `w − Δ(1+w)`."
   @spec bump(float(), float()) :: float()
   def bump(w, delta) when delta >= 0, do: w + delta * (1 - w)
   def bump(w, delta), do: w + delta * (1 + w)
 
-  @doc "Rule 1: every seed toward every other memory returned with it."
-  @spec co_returned([pos_integer()], [pos_integer()], float()) :: [change()]
-  def co_returned(seeds, returned, alpha),
-    do: for(s <- Enum.uniq(seeds), r <- Enum.uniq(returned), s != r, do: {s, r, alpha})
-
-  @doc """
-  Rules 3 and 4, once a turn's use is known: the used memories toward
-  each other, `+β`; each used memory toward each returned and unused
-  one, `-α`, but never toward one in `exempt` (the corrections).
-  """
-  @spec used([pos_integer()], [pos_integer()], MapSet.t(), float(), float()) :: [change()]
-  def used(used, returned, exempt, alpha, beta) do
+  @doc "Co-use (kumbukumbu#160): each ordered pair of distinct records used in one turn."
+  @spec co_used([pos_integer()]) :: [{pos_integer(), pos_integer()}]
+  def co_used(used) do
     used = Enum.uniq(used)
-    together = for u <- used, v <- used, u != v, do: {u, v, beta}
-
-    ignored =
-      for u <- used,
-          a <- Enum.uniq(returned),
-          a not in used,
-          not MapSet.member?(exempt, a),
-          do: {u, a, -alpha}
-
-    together ++ ignored
+    for u <- used, v <- used, u != v, do: {u, v}
   end
+
+  @doc "Whether a weight is nearer neutral than the floor ε, and so deleted (kumbukumbu#160)."
+  @spec below_floor?(float(), float()) :: boolean()
+  def below_floor?(w, floor), do: abs(w) < floor
 end

@@ -146,3 +146,51 @@ defmodule Oneiroi.Kumbukumbu.Store.Passage do
 
   @type t :: %__MODULE__{}
 end
+
+defmodule Oneiroi.Kumbukumbu.Store.LearnedEdge do
+  @moduledoc "A learned connection of the cutover refold's generation (kumbukumbu#160, #162): its weight as stored, which is its weight, last written at `touched_at`."
+  use Ecto.Schema
+
+  @primary_key false
+  schema "kumbukumbu_edge_4" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:from_number, :integer, primary_key: true)
+    field(:to_number, :integer, primary_key: true)
+    field(:w, :float)
+    field(:touched_at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.TurnLearning do
+  @moduledoc """
+  One turn's learning (kumbukumbu#156, #160, #161): what it returned and
+  by what origin, its feedback's reading and provenance, what it used by
+  the list and by its outputs' text, the names refused, every connection
+  it changed by step with its weight before and after, the missing
+  instrumentation it met, and the duplicate feedback it skipped.
+  """
+  use Ecto.Schema
+
+  @primary_key false
+  schema "kumbukumbu_edge_turn_4" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:turn_ref, :string, primary_key: true)
+    field(:session_key, :string)
+    field(:returned, :map, default: %{})
+    field(:indexed, :boolean, default: false)
+    field(:reading, :string)
+    field(:provenance, :string)
+    field(:list_used, {:array, :string}, default: [])
+    field(:text_used, {:array, :string}, default: [])
+    field(:applied, {:array, :string}, default: [])
+    field(:refused, {:array, :map}, default: [])
+    field(:changes, {:array, :map}, default: [])
+    field(:missing, {:array, :map}, default: [])
+    field(:duplicates, :integer, default: 0)
+    field(:at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
