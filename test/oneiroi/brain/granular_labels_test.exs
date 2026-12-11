@@ -134,7 +134,8 @@ defmodule Oneiroi.Brain.GranularLabelsTest do
     assert citing.labels == [%{"person" => ctx.his, "domain" => "recovery"}]
   end
 
-  test "feedback names only what the turn was shown, and labels what the turn wrote", ctx do
+  test "feedback refuses only a name that is no record of hers, and labels what the turn wrote",
+       ctx do
     say(ctx, "t-1", "The meeting at noon.", "recovery")
     say(ctx, "t-2", "The garden.", nil)
 
@@ -157,8 +158,10 @@ defmodule Oneiroi.Brain.GranularLabelsTest do
     run(ctx, "journal_add", %{day: ctx.day, kind: "note", text: "A quiet evening."}, "t-3")
     assert [%{labels: [%{"kind" => "common_room"}]}] = rows(ctx)
 
-    assert run(ctx, "memory_feedback", %{used: [n + 40]}, "t-3") =~ "not in front of you"
-    assert run(ctx, "memory_feedback", %{used: [n]}, "t-3") =~ "helped"
+    # A name that is no record of hers is refused alone (kumbukumbu#156);
+    # with nothing else named, nothing is recorded.
+    assert run(ctx, "memory_feedback", %{used: [n + 40]}, "t-3") =~ "no name resolved"
+    assert run(ctx, "memory_feedback", %{used: [n]}, "t-3") =~ "##{n} used"
 
     # The row its turn wrote now carries what that turn used.
     assert [%{labels: [%{"person" => p, "domain" => "recovery"}]}] = rows(ctx)

@@ -265,6 +265,33 @@ defmodule OneiroiWeb.MemoryController do
     )
   end
 
+  operation(:learning,
+    summary:
+      "What one turn learned (kumbukumbu#161): its feedback's reading (list, flag or none) and provenance, what it used with each source (list, text or both), the names refused with their reasons, every learned connection it changed with the step and its weight before and after, and the missing instrumentation it met. The same record the resident reads with memory_use; a turn of a private session she has not shared is refused, as its transcript is",
+    parameters: [id: [in: :path, type: :string], turn: [in: :path, type: :string]],
+    responses: [
+      ok: {"the turn's learning record", "application/json", %Schema{type: :object}},
+      not_found:
+        {"no record, or a turn not his to read", "application/json", %Schema{type: :object}}
+    ]
+  )
+
+  def learning(%{assigns: %{principal: p}} = conn, %{"id" => id, "turn" => turn}) do
+    case Kumbukumbu.turn_learning({:account, p.account_id}, id, turn) do
+      {:ok, record} -> json(conn, record)
+      {:error, %Kumbukumbu.Error{} = e} -> error(conn, 404, e)
+    end
+  end
+
+  operation(:cutover,
+    summary:
+      "The cutover refold's record for the resident (kumbukumbu#162): turns replayed (live, from before feedback every turn, or by their outputs alone), turns with no feedback counted as not given, duplicate feedback skipped, turns waiting on a citable turn, returns with their path missing, and the named loss: each learned weight of the generation set aside that the refold did not reconstruct, with its old weight. Empty until the refold runs",
+    parameters: [id: [in: :path, type: :string]],
+    responses: [ok: {"the cutover record", "application/json", %Schema{type: :object}}]
+  )
+
+  def cutover(conn, %{"id" => id}), do: json(conn, Kumbukumbu.cutover_record(id))
+
   operation(:bookmark,
     summary:
       "One bookmark with the transcript of its span; one made in a private session she has not shared is `private: true`, its words null and its span `[]` (kumbukumbu#62)",

@@ -143,10 +143,30 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # ranking is deterministic given its embeddings" holds across an
     # export and a move. Nil on every other recording, and on a version 1
     # event, which predates the ranking.
+    #
+    # Version 3 adds two fields learning from use reads (kumbukumbu#156,
+    # #160, #162). `outputs`: the targets the turn's own outputs cite on
+    # this recording (its reply, a letter, a document it writes), always a
+    # list on a version 3 event, so a recording from before it (nil) is
+    # never read for citations. `feedback`: on the feedback tool's
+    # recording alone, `%{reading, used, refused}`: the reading `list` or
+    # `flag`, the targets the list named, and each name refused with its
+    # reason; nil elsewhere, and on an older event, whose feedback uses
+    # replay as a list from before feedback every turn.
     use Oneiroi.Event,
-      version: 2,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :ref, :uses, :embedding_model],
-      added: [:embedding_model]
+      version: 3,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :turn_ref,
+        :ref,
+        :uses,
+        :embedding_model,
+        :outputs,
+        :feedback
+      ],
+      added: [:embedding_model, :outputs, :feedback]
   end
 
   defmodule Compacted do

@@ -70,3 +70,9 @@ sima_qian_workspace_readers  # #169; caught up in production after the 2026-12-0
 # subscription exists before then. Listed here, with the date and the
 # GET /v1/ops/subscriptions read that showed lag 0, in the clean-up change
 # that retires kumbukumbu_edges_2.
+# kumbukumbu_edges_4, kumbukumbu#162, the cutover refold of the learned
+# connections from the recorded feedback. Eventual and from the origin,
+# as kumbukumbu_edges_3: it holds no dispatch while it replays. Off until
+# KUMBUKUMBU_EDGES_REFOLD is set on, so no subscription exists before
+# then. Listed here, with the date and the GET /v1/ops/subscriptions read
+# that showed lag 0, once it has caught up and been swapped in.

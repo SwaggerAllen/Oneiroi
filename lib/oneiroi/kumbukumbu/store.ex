@@ -29,7 +29,6 @@ defmodule Oneiroi.Kumbukumbu.Store do
     ContextInjection,
     DerivedLabel,
     Edge,
-    EdgeSource,
     HouseLetter,
     Message,
     Passage,
@@ -1059,8 +1058,8 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
   # ---- memory ----
 
-  @doc "The learned edges out of `froms`, as stored (undecayed), from the generation the readers read (kumbukumbu#129)."
-  @spec edges_from([pos_integer()]) :: [Edge.t()]
+  @doc "The learned edges out of `froms`, as stored, which is their weight (kumbukumbu#160: no decay on read), from the table the readers read (kumbukumbu#129, #162)."
+  @spec edges_from([pos_integer()]) :: [map()]
   def edges_from([]), do: []
 
   def edges_from(froms) do
@@ -1068,16 +1067,43 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     Repo.all(
       from(e in {tables.edge, Edge},
-        left_join: s in ^{tables.source, EdgeSource},
-        on: s.resident_id == e.resident_id and s.number == e.from_number,
         where: e.from_number in ^froms,
-        select: %{
-          from_number: e.from_number,
-          to_number: e.to_number,
-          w: e.w,
-          touched_count: e.touched_count,
-          seeded: coalesce(s.seeded, 0)
-        }
+        select: %{from_number: e.from_number, to_number: e.to_number, w: e.w}
+      )
+    )
+  end
+
+  @doc "One turn's learning record, from the refold's generation (kumbukumbu#161, #162), or nil."
+  @spec turn_learning(String.t()) :: Oneiroi.Kumbukumbu.Store.TurnLearning.t() | nil
+  def turn_learning(turn_ref) do
+    tables = EdgeTables.of(4)
+
+    Repo.one(
+      from(t in {tables.turn, Oneiroi.Kumbukumbu.Store.TurnLearning},
+        where: t.turn_ref == ^turn_ref
+      )
+    )
+  end
+
+  @doc "Every turn's learning record of the refold's generation (kumbukumbu#162), oldest first."
+  def turn_learnings do
+    tables = EdgeTables.of(4)
+
+    Repo.all(
+      from(t in {tables.turn, Oneiroi.Kumbukumbu.Store.TurnLearning},
+        order_by: [t.at, t.turn_ref]
+      )
+    )
+  end
+
+  @doc "Every learned edge of a generation's table, as stored: `{from, to, w}`."
+  def learned_edges(generation) do
+    tables = EdgeTables.of(generation)
+
+    Repo.all(
+      from(e in {tables.edge, Edge},
+        order_by: [e.from_number, e.to_number],
+        select: {e.from_number, e.to_number, e.w}
       )
     )
   end

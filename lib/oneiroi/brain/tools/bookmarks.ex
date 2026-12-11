@@ -63,8 +63,9 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
       ),
       spec(
         "memory_use",
-        "How your retrieval has been used, target by target: how often each bookmark, document, transcript, habit or commitment was considered (ranked by the memory agent), returned (put in front of you, or handed back by a search or list) and used (opened, read or cited by you, or read whole with source_read or repo_read), and when last returned and used; a section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind narrows to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted.",
+        "How your retrieval has been used, target by target: how often each bookmark, document, transcript, habit or commitment was considered (ranked by the memory agent), returned (put in front of you, or handed back by a search or list) and used (opened, read or cited by you, or read whole with source_read or repo_read), and when last returned and used; a section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind narrows to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted. turn (a turn's ref) reads instead what that turn learned: what it used and from where (your list, your text, or both), the names refused, each connection it changed with its weight before and after, and what was missing.",
         %{
+          turn: %{type: "string"},
           kind: %{type: "string"},
           target: %{type: "string"},
           order: %{type: "string", enum: ["used", "returned", "unused"]},
@@ -139,9 +140,12 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
       ),
       spec(
         "memory_feedback",
-        "Say which of the bookmarks in front of you this turn helped, by number, with your reply (it ends the turn, no further round): the ranked index learns from it which memories are worth bringing alongside which. Name what you drew on, opened or not; an empty list says none did. Pins are decisions and need no feedback.",
-        %{used: %{type: "array", items: %{type: "integer"}}},
-        [:used],
+        "Say what this turn used, with your reply (it ends the turn, no further round; once a turn): used lists what influenced the turn, a bookmark by its number (42) or any record of yours by its citation (<your slug>:writing/the-bake-off), and leaves out anything that did not. Drawing on a memory to correct it is using it, and a correction that kept you from an error was used. An empty list is an ordinary answer: nothing in front of you was used. Or give no_memory: true, alone, when the turn did not call for memory at all. What your reply, letters and documents cite counts as used without naming it here. A name that is no record of yours is refused alone, and the rest are kept. Memory learns from it which records are worth bringing alongside which.",
+        %{
+          used: %{type: "array", items: %{type: "string"}},
+          no_memory: %{type: "boolean"}
+        },
+        [],
         kind: :write,
         switch: "memory_learning"
       )
@@ -219,6 +223,20 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
   # The counts the retrieval ledger holds (kumbukumbu#43), for the
   # resident to read before anything is tuned from them.
+  # What one turn learned (kumbukumbu#161), hers to read for any turn.
+  def call("memory_use", %{"turn" => ref}, turn) when is_binary(ref) and ref != "" do
+    case Kumbukumbu.turn_learning({:resident, turn.resident_id}, turn.resident_id, ref) do
+      {:ok, record} ->
+        learning_text(record)
+
+      {:error, %{kind: :kumbukumbu_no_learning}} ->
+        not_done() <> "no learning is recorded for turn #{ref}."
+
+      other ->
+        other
+    end
+  end
+
   def call("memory_use", args, turn) do
     opts = [kind: blank(args["kind"]), target: blank(args["target"])]
     rows = Kumbukumbu.retrieval({:resident, turn.resident_id}, opts)
@@ -354,19 +372,18 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     end
   end
 
-  # The use the ranked index learns from (kumbukumbu#46): recorded as
-  # `used` through `feedback`, which is what teaches the use rules.
+  # What the turn used (kumbukumbu#156, brain#179): a list, empty or not,
+  # or the flag that it called for no memory, once a turn. A name that is
+  # no record of hers is refused alone and the rest kept; the flag with a
+  # list, a second call, and a malformed argument are refused whole, each
+  # naming its check. Recorded as `used` through `feedback` for the
+  # counts, with the reading, the list and the refusals for the learner.
   def call("memory_feedback", args, turn) do
-    numbers = args["used"] |> List.wrap() |> Enum.flat_map(&feedback_number/1) |> Enum.uniq()
-
-    # Only what this turn was shown (kumbukumbu#112): feedback labels what
-    # the turn wrote, so a number it never saw is refused, by name.
-    case unseen(turn, numbers) do
-      [] ->
-        feedback(numbers, turn)
-
-      missing ->
-        "#{not_done()}#{Enum.map_join(missing, ", ", &"##{&1}")} #{if length(missing) == 1, do: "was", else: "were"} not in front of you this turn (not in your pins, index, timeline or madeleine, and not opened). Give only the bookmarks this turn showed you; an empty list says none helped."
+    with {:ok, names, flag} <- feedback_args(args),
+         :ok <- feedback_once(turn) do
+      given(turn, flag, names)
+    else
+      {:refused, text} -> not_done() <> text
     end
   end
 
@@ -390,6 +407,57 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         do: {key, args[key]}
   end
 
+  defp learning_text(r) do
+    lines =
+      [
+        "Turn #{r.turn_ref}: #{reading(r.reading, r.provenance)}.",
+        "Used: #{used_text(r.used)}.",
+        "Learned: #{changes_text(r.changes)}."
+      ] ++
+        refused_lines(r.refused) ++
+        Enum.map(r.missing, &missing_line/1) ++
+        if(r.duplicates > 0, do: ["#{r.duplicates} later feedback skipped."], else: [])
+
+    Enum.join(lines, "\n")
+  end
+
+  defp reading("flag", _provenance), do: "the flag: the turn called for no memory"
+  defp reading("list", "historical"), do: "a list from before feedback every turn"
+  defp reading("list", _provenance), do: "a list"
+  defp reading(_none, _provenance), do: "no feedback call"
+
+  defp used_text([]), do: "nothing"
+  defp used_text(used), do: Enum.map_join(used, ", ", &"#{&1.target} (#{&1.source})")
+
+  defp changes_text([]), do: "no connection changed"
+
+  defp changes_text(changes),
+    do:
+      Enum.map_join(changes, "; ", fn c ->
+        "##{c["from"]} → ##{c["to"]} #{c["step"]} #{weight(c["before"])} → #{weight(c["after"])}"
+      end)
+
+  defp refused_lines([]), do: []
+
+  defp refused_lines(refused),
+    do: ["Refused: " <> Enum.map_join(refused, "; ", &"#{&1["name"]} (#{&1["reason"]})") <> "."]
+
+  defp weight(nil), do: "none"
+  defp weight(w), do: :erlang.float_to_binary(w * 1.0, decimals: 3)
+
+  defp missing_line(%{"kind" => "path_missing", "target" => t}),
+    do:
+      "Missing: #{t} was reached with no recorded path, so nothing ticked, paid or was charged for it."
+
+  defp missing_line(%{"kind" => "retrieval_record_missing"}),
+    do: "Missing: the turn's retrieval record, so only what needs no path was applied."
+
+  defp missing_line(%{"kind" => "turn_identity_unresolved"}),
+    do:
+      "Waiting on turn identity: no use-citation or turn connection is written until a turn can be cited."
+
+  defp missing_line(other), do: "Missing: #{inspect(other)}."
+
   defp use_line(r) do
     carried = Map.get(r, :carried, 0)
 
@@ -407,39 +475,149 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
       )
   end
 
-  defp unseen(turn, numbers) do
-    case Kumbukumbu.shown_bookmarks(turn.resident_id, Map.get(turn, :turn_ref)) do
-      nil -> []
-      shown -> Enum.reject(numbers, &MapSet.member?(shown, &1))
+  defp given(turn, true, []), do: feedback(turn, "flag", [], [])
+
+  defp given(_turn, true, _names),
+    do:
+      not_done() <>
+        "no_memory: true says this turn called for no memory, and used names what it used: give one or the other. Nothing was recorded."
+
+  defp given(turn, false, names) do
+    case resolve_names(names, turn) do
+      {[], [_ | _] = refused} ->
+        not_done() <> "no name resolved, so nothing was recorded: #{refusals(refused)}."
+
+      {used, refused} ->
+        feedback(turn, "list", used, refused)
     end
   end
 
-  defp feedback(numbers, turn) do
-    uses = Enum.map(numbers, &%{target: "bookmark/#{&1}", stage: "used", via: "feedback"})
-    # An empty list still says the feedback came: a turn where nothing helped.
+  defp feedback_args(args) do
+    used = Map.get(args, "used")
+    flag = Map.get(args, "no_memory")
+
+    cond do
+      not is_nil(flag) and not is_boolean(flag) ->
+        {:refused, "no_memory is #{inspect(flag)}: it is true or false."}
+
+      not is_nil(used) and not is_list(used) ->
+        {:refused, "used is #{inspect(used)}: it is a list of names, empty if nothing was used."}
+
+      is_nil(used) and flag != true ->
+        {:refused,
+         "give used, a list of what the turn used (empty if nothing was), or no_memory: true."}
+
+      true ->
+        {:ok, Enum.uniq(used || []), flag == true}
+    end
+  end
+
+  defp feedback_once(turn) do
+    if Kumbukumbu.feedback_given?(turn.resident_id, turn.turn_ref),
+      do: {:refused, "this turn's feedback was given already; it is once a turn."},
+      else: :ok
+  end
+
+  # Each name to a target of hers (`bookmark/42`, `writing/x`), or its
+  # refusal with the reason: only a name that is no record she could open.
+  defp resolve_names(names, turn) do
+    mine = own_slug(turn)
+
+    names
+    |> Enum.map(&resolve_name(&1, mine, turn.resident_id))
+    |> Enum.reduce({[], []}, fn
+      {:ok, target}, {used, refused} -> {used ++ [target], refused}
+      {:refused, name, why}, {used, refused} -> {used, refused ++ [%{name: name, reason: why}]}
+    end)
+    |> then(fn {used, refused} -> {Enum.uniq(used), refused} end)
+  end
+
+  defp resolve_name(n, _mine, resident_id) when is_integer(n),
+    do: exists(to_string(n), "bookmark", to_string(n), resident_id)
+
+  defp resolve_name(name, mine, resident_id) when is_binary(name) do
+    trimmed = String.trim(name)
+
+    with :error <- number_name(trimmed),
+         :error <- target_name(trimmed, mine) do
+      {:refused, name,
+       "not a bookmark's number or a citation of one of your records (<your slug>:<kind>/<id>)"}
+    else
+      {:ok, kind, ref} -> exists(name, kind, ref, resident_id)
+      {:refused, why} -> {:refused, name, why}
+    end
+  end
+
+  defp resolve_name(name, _mine, _resident_id),
+    do: {:refused, inspect(name), "not a bookmark's number or a citation"}
+
+  defp number_name(name) do
+    case Integer.parse(String.trim_leading(name, "#")) do
+      {n, ""} when n > 0 -> {:ok, "bookmark", to_string(n)}
+      _other -> :error
+    end
+  end
+
+  defp target_name(name, mine) do
+    case Ref.split(name) do
+      {:ok, ^mine, rest} -> parsed(rest)
+      {:ok, other, _rest} -> {:refused, "cites #{other}, not you: name your own records"}
+      _no_slug -> parsed(name)
+    end
+  end
+
+  defp parsed(rest) do
+    case Ref.parse_target(rest) do
+      {:ok, kind, ref} -> {:ok, kind, ref}
+      _other -> :error
+    end
+  end
+
+  defp exists(name, kind, ref, resident_id) do
+    case Oneiroi.Seshat.exists(resident_id, kind, ref) do
+      :ok -> {:ok, Ref.target(kind, ref)}
+      :absent -> {:refused, to_string(name), "no #{kind} #{ref} of yours to open"}
+    end
+  end
+
+  defp refusals(refused), do: Enum.map_join(refused, "; ", &"#{&1.name} (#{&1.reason})")
+
+  defp feedback(turn, reading, used, refused) do
+    uses = Enum.map(used, &%{target: &1, stage: "used", via: "feedback"})
+    # A list with nothing in it, and the flag, still say the feedback came.
     uses =
       if uses == [],
         do: [%{target: "turn/#{turn.turn_ref}", stage: "used", via: "feedback"}],
         else: uses
+
+    given = %{reading: reading, used: used, refused: refused}
 
     case Kumbukumbu.record_retrieval(
            turn.resident_id,
            turn.session_key,
            turn.turn_ref,
            uses,
-           turn.resident
+           turn.resident,
+           feedback: given
          ) do
-      :ok when numbers == [] ->
-        "Noted: none of them helped this turn."
-
       :ok ->
-        relabel(turn)
-        "Noted: #{Enum.map_join(numbers, ", ", &"##{&1}")} helped."
+        if used != [], do: relabel(turn)
+        noted(reading, used) <> refused_note(refused)
 
       other ->
         other
     end
   end
+
+  defp noted("flag", _used), do: "Noted: this turn called for no memory."
+  defp noted("list", []), do: "Noted: nothing in front of you was used this turn."
+  defp noted("list", used), do: "Noted: #{Enum.map_join(used, ", ", &named/1)} used."
+
+  defp named("bookmark/" <> n), do: "##{n}"
+  defp named(target), do: target
+
+  defp refused_note([]), do: ""
+  defp refused_note(refused), do: " Refused, alone: #{refusals(refused)}."
 
   # What the turn wrote takes what it used (kumbukumbu#112); a trial
   # wrote nothing.
@@ -450,17 +628,6 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     {:ok, _} = LabelPropagation.run_turn(turn.resident_id, day, turn.turn_ref)
     :ok
   end
-
-  defp feedback_number(n) when is_integer(n) and n > 0, do: [n]
-
-  defp feedback_number(n) when is_binary(n) do
-    case Integer.parse(String.trim_leading(n, "#")) do
-      {n, ""} when n > 0 -> [n]
-      _ -> []
-    end
-  end
-
-  defp feedback_number(_n), do: []
 
   defp taggable(kind) when is_binary(kind) do
     if kind in Kinds.taggable(),

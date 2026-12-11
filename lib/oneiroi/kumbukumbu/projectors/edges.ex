@@ -1,10 +1,12 @@
 defmodule Oneiroi.Kumbukumbu.Projectors.Edges do
   @moduledoc """
-  Folds what retrieval did, and what bookmarks and documents cite, into
-  the learned and cited edges (kumbukumbu#46, #53) of generation 2, the
-  tables the readers read until the rebuild is swapped in
-  (kumbukumbu#129). The fold itself is
-  `Oneiroi.Kumbukumbu.Projectors.EdgeFold`, shared with the rebuild.
+  Folds what bookmarks and documents cite into the cited edges
+  (kumbukumbu#53) of generation 2, the tables the readers read until the
+  rebuild is swapped in (kumbukumbu#129). It learns nothing from a turn
+  any more (kumbukumbu#160): its learned weights stand as last written
+  until the cutover refold is swapped in (kumbukumbu#162). The fold
+  itself is `Oneiroi.Kumbukumbu.Projectors.EdgeFold`, shared with the
+  rebuild.
   """
   # Renamed with kumbukumbu#53, so the edges are folded again from the
   # first event under decay by tests and the citations; the migration
@@ -14,15 +16,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Edges do
 
   alias Ecto.Multi
   alias Oneiroi.Kumbukumbu.EdgeTables
-  alias Oneiroi.Kumbukumbu.Events
   alias Oneiroi.Kumbukumbu.Events.Memory, as: MemoryEvents
   alias Oneiroi.Kumbukumbu.Projectors.EdgeFold
-
-  fold(%Events.RetrievalRecorded{} = e, _metadata, fn multi ->
-    Multi.run(multi, :edges, fn repo, _changes ->
-      {:ok, EdgeFold.retrieval(repo, e, EdgeTables.of(2))}
-    end)
-  end)
 
   fold(%MemoryEvents.CitationsRecorded{} = e, _metadata, fn multi ->
     Multi.run(multi, :citations, fn repo, _changes ->

@@ -377,9 +377,12 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   @doc """
   Records what retrieval did in a turn: each use `%{target, stage, via}`
   (`Events.RetrievalRecorded`). Nothing is recorded for a turn that
-  retrieved nothing.
+  retrieved nothing. The recording names what the turn's own outputs
+  cite in it (kumbukumbu#156), and `feedback:` carries the feedback
+  tool's reading, list and refusals on its own recording.
   """
-  def record_retrieval(resident_id, key, turn_ref, uses, %Actor{} = actor) when is_list(uses) do
+  def record_retrieval(resident_id, key, turn_ref, uses, %Actor{} = actor, opts \\ [])
+      when is_list(uses) do
     command = %Commands.RecordRetrieval{
       actor: actor,
       at: Clock.now(),
@@ -389,10 +392,24 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       turn_ref: turn_ref,
       ref: 12 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false),
       uses: Enum.map(uses, &Map.take(&1, [:target, :stage, :via])),
-      embedding_model: ranked_with(uses)
+      embedding_model: ranked_with(uses),
+      outputs: outputs(uses),
+      feedback: Keyword.get(opts, :feedback)
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+  end
+
+  # The vias through which a turn's own outputs cite (kumbukumbu#156):
+  # its reply, a document it writes and a letter it sends. What they
+  # cite is used, whatever retrieval returned.
+  @output_vias ["reply", "document_write", "letter_send"]
+
+  defp outputs(uses) do
+    for %{stage: "used", via: via, target: target} <- uses,
+        via in @output_vias,
+        uniq: true,
+        do: target
   end
 
   # A recording whose index was ranked carries its seed; it is stamped

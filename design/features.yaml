@@ -46,8 +46,12 @@ features:
     system: "brain"
   - id: F11
     feature: "Retrieval weighting: considered, returned and used recorded; learned directed edges decaying by their source's turns as seed, not by days; citations as undecayed edges; exploration drawn fresh each turn, its own slot and budget"
-    today: "built (kumbukumbu#46, #52, #53, #54; brain#68); a bookmark's citation counts under her own slug alone (kumbukumbu#126); the edges' rebuild from the first event, swapped in by the operator, built and off until started (kumbukumbu#129)"
+    today: "built (kumbukumbu#46, #52, #53, #54; brain#68); a bookmark's citation counts under her own slug alone (kumbukumbu#126); the edges' rebuild from the first event, swapped in by the operator, built and off until started (kumbukumbu#129); built (kumbukumbu#160, #162): learned connections learn from use alone, never by seed count or decay on read; nothing learned from being returned together and no correction exemption; every stored learned weight folded again from the recorded feedback by the cutover refold, built and off until the operator starts it; proposed, not built (kumbukumbu#160): aging by one tick on a turn where a connection lay on a recorded return path, waiting on the per-hop path record"
     system: "memory"
+  - id: F11b
+    feature: "Learning from use: what a turn used is cited on it for good, a turn is a place memory walks through, and a connection ages only when it brought something back"
+    today: "built in part: used is one fact, the feedback list joined with the citations in the turn's outputs, never compared with what retrieval returned, with no helped mark, and no call, a list and the flag three different readings (kumbukumbu#156); co-use D, created if none exists, and the floor at ε, at the lean values pending the witness's numbers (kumbukumbu#160); the learning record read back by whoever can read the turn (kumbukumbu#161); the cutover refold, off until the operator starts it (kumbukumbu#162); her feedback tool (brain#179). Proposed, not built: the use-citations (kumbukumbu#157) and turn connections (kumbukumbu#158), waiting on citable turns; every returned item's origin and a reached one's per-hop path recorded (kumbukumbu#159); the tick, the bonus B and the charge E on walked paths (kumbukumbu#160), waiting on that path record"
+    system: "memory, brain"
   - id: F12
     feature: "Memory agent: silent, holds nothing, records every injection with a reason"
     today: "built (brain#3)"

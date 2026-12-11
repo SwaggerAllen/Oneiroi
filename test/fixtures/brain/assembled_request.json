@@ -31,7 +31,7 @@
       "tool_calls": []
     },
     {
-      "content": "#1 <day> the garden\n\n0 more not shown; bookmark_open(number) reads any, bookmark_list pages back through the rest, and transcript_search reaches past the index. When you reply, memory_feedback(used: [numbers]) says which of these helped.",
+      "content": "#1 <day> the garden\n\n0 more not shown; bookmark_open(number) reads any, bookmark_list pages back through the rest, and transcript_search reaches past the index. When you reply, memory_feedback(used: [numbers]) says which of these the turn used, or no_memory: true that it called for none.",
       "role": "system",
       "tool_calls": []
     },

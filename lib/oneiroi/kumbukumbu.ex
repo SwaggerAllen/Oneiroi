@@ -153,29 +153,22 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "the reject line, as a percent of cosine similarity plus edges; 0 until the first week's scores are read (each rejected one's score is recorded with its reason), then set from them"},
-      {:edge_alpha_permille, "KUMBUKUMBU_EDGE_ALPHA_PERMILLE",
-       cast: :integer,
-       default: "50",
-       tag: :bound,
-       usage:
-         "α in thousandths: the step of a seed's co-return and of an ignored return (kumbukumbu#46); a guess"},
-      {:edge_beta_permille, "KUMBUKUMBU_EDGE_BETA_PERMILLE",
-       cast: :integer,
-       default: "150",
-       tag: :bound,
-       usage: "β in thousandths: the step between two memories both used; a guess, larger than α"},
       {:edge_lambda_percent, "KUMBUKUMBU_EDGE_LAMBDA_PERCENT",
        cast: :integer,
        default: "30",
        tag: :bound,
        usage:
          "λ in hundredths: how far the learned edges from the seed move a candidate's score beside its similarity; a guess"},
-      {:edge_half_life_opportunities, "KUMBUKUMBU_EDGE_HALF_LIFE_OPPORTUNITIES",
+      # The number co-use reads (kumbukumbu#160), in thousandths: its value
+      # is the witness's to set; the default is the lean the acceptance
+      # examples are written in. A, B, E and r are declared with the steps
+      # that read them (systems/README.md's proposed settings).
+      {:edge_couse_permille, "KUMBUKUMBU_EDGE_COUSE_PERMILLE",
        cast: :integer,
-       default: "30",
+       default: "100",
        tag: :bound,
        usage:
-         "K: how many turns with an edge's source as the seed halve a learned edge toward neutral (kumbukumbu#53, Lily's position #65: decay counts tests, not days); a guess until the measurement week sets it"},
+         "D in thousandths: the step up on the learned connection of each ordered pair of records used in one turn, created if none exists (kumbukumbu#160); the lean pending the witness's numbers"},
       {:edge_citation_permille, "KUMBUKUMBU_EDGE_CITATION_PERMILLE",
        cast: :integer,
        default: "100",
@@ -187,7 +180,7 @@ defmodule Oneiroi.Kumbukumbu do
        default: "10",
        tag: :bound,
        usage:
-         "ε in thousandths: an edge whose decayed weight is nearer neutral than this is removed when next touched; a guess"},
+         "ε in thousandths: a learned connection nearer neutral than this after a turn's learning is deleted, its citations untouched (kumbukumbu#160); a guess"},
       # The edges' deliberate rebuild (kumbukumbu#129): off until the
       # operator starts it, on an evening the witness chooses.
       {:edges_rebuild, "KUMBUKUMBU_EDGES_REBUILD",
@@ -201,6 +194,13 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "how long the edges' rebuild pauses after each event it folds, in milliseconds (kumbukumbu#129), so its replay from the origin does not take the database from the live platform; 0 for none once it has caught up; a guess"},
+      # The cutover refold (kumbukumbu#162): off until the operator starts
+      # it, as the rebuild above.
+      {:edges_refold, "KUMBUKUMBU_EDGES_REFOLD",
+       cast: &__MODULE__.cast_edges_rebuild/1,
+       default: "off",
+       usage:
+         "the cutover refold of the learned connections from the recorded feedback (kumbukumbu#162): off starts no subscription (the default, so a deploy does nothing); on runs kumbukumbu_edges_4 from the log's first event into its own tables while the ranking keeps reading the stored weights it read before; swapped keeps it running and moves the ranking's learned weights to its table, set once GET /v1/ops/subscriptions shows it caught up, and set back to on to undo"},
       {:page_bookmarks, "KUMBUKUMBU_PAGE_BOOKMARKS",
        cast: :integer,
        default: "20",
@@ -361,7 +361,7 @@ defmodule Oneiroi.Kumbukumbu do
         Oneiroi.Kumbukumbu.Projectors.Memory,
         Oneiroi.Kumbukumbu.Projectors.Edges,
         Oneiroi.Kumbukumbu.Projectors.Reacts
-      ] ++ rebuild()
+      ] ++ rebuild() ++ refold()
 
   # The edges' rebuild (kumbukumbu#129) subscribes only when the operator
   # has started it: off, no process and no subscription row exist.
@@ -369,6 +369,15 @@ defmodule Oneiroi.Kumbukumbu do
     do:
       if(EdgeTables.rebuilding?(),
         do: [Oneiroi.Kumbukumbu.Projectors.EdgesRebuild],
+        else: []
+      )
+
+  # The cutover refold (kumbukumbu#162), likewise: off, no process and no
+  # subscription row exist.
+  defp refold,
+    do:
+      if(EdgeTables.refolding?(),
+        do: [Oneiroi.Kumbukumbu.Projectors.EdgesRefold],
         else: []
       )
 
@@ -434,26 +443,21 @@ defmodule Oneiroi.Kumbukumbu do
       )
   )
 
-  @doc """
-  The bookmarks a turn was shown (kumbukumbu#112): every bookmark piece
-  its sections held and every bookmark it opened, by number; nil when the
-  turn kept no reads at all (a restart's turn, or a script), so a caller
-  cannot tell.
-  """
-  @spec shown_bookmarks(String.t(), String.t() | nil) :: MapSet.t() | nil
-  defexport(shown_bookmarks(resident_id, turn_ref),
-    do:
-      case TurnReads.of(resident_id, turn_ref) do
-        [] ->
-          nil
+  @doc "One turn's learning record (kumbukumbu#161), read under the reader's rights to the turn: `{:ok, record}` or a refusal."
+  @spec turn_learning(Oneiroi.Scope.t(), String.t(), String.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(turn_learning(scope, resident_id, turn_ref),
+    do: Memories.turn_learning(scope, resident_id, turn_ref)
+  )
 
-        reads ->
-          for i <- reads,
-              "bookmark/" <> n <- [Map.get(i, :ref) || ""],
-              {number, ""} <- [Integer.parse(n)],
-              into: MapSet.new(),
-              do: number
-      end
+  @doc "The cutover record of the refold (kumbukumbu#162) for one resident: what it replayed, what it counted as not given, and the weights it could not reconstruct."
+  @spec cutover_record(String.t()) :: map()
+  defexport(cutover_record(resident_id), do: Memories.cutover_record(resident_id))
+
+  @doc "Whether a turn has given its feedback already (kumbukumbu#156): a second call is refused."
+  @spec feedback_given?(String.t(), String.t()) :: boolean()
+  defexport(feedback_given?(resident_id, turn_ref),
+    do: Memories.feedback_given?(resident_id, turn_ref)
   )
 
   @doc "The bookmarks a turn's feedback said it used (kumbukumbu#112), by number."
@@ -617,11 +621,18 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.claim_turn(resident_id, key, turn_ref, stale_before, actor)
   )
 
-  @doc "Records what retrieval did in a turn: each use `%{target, stage, via}`, stage considered, returned or used."
-  @spec record_retrieval(String.t(), String.t(), String.t(), [map()], Oneiroi.Actor.t()) ::
+  @doc "Records what retrieval did in a turn: each use `%{target, stage, via}`, stage considered, returned or used; `feedback:` the feedback tool's reading, list and refusals (kumbukumbu#156)."
+  @spec record_retrieval(
+          String.t(),
+          String.t(),
+          String.t(),
+          [map()],
+          Oneiroi.Actor.t(),
+          keyword()
+        ) ::
           :ok | {:error, term()}
-  defexport(record_retrieval(resident_id, key, turn_ref, uses, actor),
-    do: Conversations.record_retrieval(resident_id, key, turn_ref, uses, actor)
+  defexport(record_retrieval(resident_id, key, turn_ref, uses, actor, opts \\ []),
+    do: Conversations.record_retrieval(resident_id, key, turn_ref, uses, actor, opts)
   )
 
   @doc "Each target retrieval touched, with how often it was considered, returned and used, and when last returned and used; `kind:` or `target:` narrows it."

@@ -266,7 +266,9 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       turn_ref: c.turn_ref,
       ref: c.ref,
       uses: c.uses,
-      embedding_model: c.embedding_model
+      embedding_model: c.embedding_model,
+      outputs: c.outputs || [],
+      feedback: c.feedback
     }
   end
 

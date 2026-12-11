@@ -3,7 +3,8 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
   The edges' deliberate rebuild (kumbukumbu#129): off by default, so
   nothing subscribes; run, it writes into its own tables what the fixed
   projector writes into its, a housemate's citation included; swapped,
-  the readers read its tables. Synthetic residents only.
+  the readers read its tables. Neither learns from a turn any more
+  (kumbukumbu#160). Synthetic residents only.
   """
   # Sets settings in the shared store and reads the event store's head.
   use Oneiroi.DataCase, async: false
@@ -41,11 +42,11 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
     test "on, or swapped, it is a child; the readers move only when swapped" do
       configure(%{{:kumbukumbu, :edges_rebuild} => :on})
       assert EdgesRebuild in Kumbukumbu.children()
-      assert EdgeTables.read() == EdgeTables.of(2)
+      assert EdgeTables.read() == Map.take(EdgeTables.of(2), [:edge, :citation])
 
       configure(%{{:kumbukumbu, :edges_rebuild} => :swapped})
       assert EdgesRebuild in Kumbukumbu.children()
-      assert EdgeTables.read() == EdgeTables.of(3)
+      assert EdgeTables.read() == Map.take(EdgeTables.of(3), [:edge, :citation])
     end
 
     test "the setting takes off, on and swapped, and refuses anything else" do
@@ -184,7 +185,8 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
           s.brain
         )
 
-      # A turn whose feedback teaches the learned edges.
+      # A turn with feedback: neither generation learns from it any more
+      # (kumbukumbu#160); the refold's generation does.
       Fake.script(
         fn _request ->
           {:calls, [%{name: "memory_feedback", arguments: %{used: [1, 2]}}], "The heron, yes."}
@@ -195,7 +197,7 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
       {:ok, _} = Oneiroi.Brain.turn(s.id, s.key, "the heron at the weir", s.actor)
 
       live = rows(2, s.id)
-      assert live.edge != [] and live.source != [] and live.turn != []
+      assert live.edge == [] and live.source == [] and live.turn == []
       assert {"bookmark/5", 5, 3, 0.1} in live.citation
       refute Enum.any?(live.citation, &match?({"bookmark/5", _, 2, _}, &1))
 

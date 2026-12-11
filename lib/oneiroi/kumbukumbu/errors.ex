@@ -54,6 +54,10 @@ defmodule Oneiroi.Kumbukumbu.Errors do
       {:kumbukumbu_line_invalid, "a bookmark's line is at most 120 characters and not blank",
        remedy: "say it in a line; the summary holds the rest"},
       {:kumbukumbu_no_such_bookmark, "no bookmark has that number", remedy: "read the index"},
+      {:kumbukumbu_no_learning,
+       "no learning is recorded for that turn: it gave no feedback and its outputs cited nothing, or the refold that records it has not been started (kumbukumbu#161, #162)",
+       remedy:
+         "read the turn ref off the transcript; once the refold runs, every turn since the first event is recorded"},
       {:kumbukumbu_weight_invalid,
        "a bookmark's importance is 0 to 3 and its status one line of at most 160 characters",
        remedy: "give 0 (none), 1, 2 or 3 (a milestone), and a short line of where it stands"},

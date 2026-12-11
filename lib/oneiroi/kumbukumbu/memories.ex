@@ -24,6 +24,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains
+  alias Oneiroi.Kumbukumbu.EdgeTables
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
   alias Oneiroi.Kumbukumbu.Index
@@ -589,7 +590,6 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       Ranking.rank(candidates, edges,
         citations: citations,
         lambda: Config.fetch!(:kumbukumbu, :edge_lambda_percent) / 100,
-        half_life: Config.fetch!(:kumbukumbu, :edge_half_life_opportunities),
         lines: lines,
         explore: explore,
         seeds: Config.fetch!(:kumbukumbu, :index_seeds),
@@ -622,7 +622,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
     footer =
       "#{max(in_room - shown, 0)} more not shown; bookmark_open(number) reads any, bookmark_list pages back through the rest, and transcript_search reaches past the index. " <>
-        "When you reply, memory_feedback(used: [numbers]) says which of these helped."
+        "When you reply, memory_feedback(used: [numbers]) says which of these the turn used, or no_memory: true that it called for none."
 
     text = Enum.join(ranked_lines ++ ["", footer], "\n")
 
@@ -1715,6 +1715,108 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   end
 
   defp blank_note(_none), do: nil
+
+  @doc """
+  One turn's learning record (kumbukumbu#161): its feedback's reading and
+  provenance, what it used with each source, the names refused, every
+  connection it changed by step, and the missing instrumentation it met.
+  Read under the reader's own rights to the turn: the resident reads
+  every turn of hers, the witness none of a private session she has not
+  shared.
+  """
+  def turn_learning(scope, resident_id, turn_ref) do
+    case Scope.resident(resident_id, fn -> Store.turn_learning(turn_ref) end) do
+      nil ->
+        {:error, Error.new(:kumbukumbu_no_learning, :kumbukumbu_learning_absent, turn: turn_ref)}
+
+      row ->
+        with :ok <- turn_visible(scope, row.session_key), do: {:ok, learning(row)}
+    end
+  end
+
+  defp turn_visible({:account, _} = scope, key) when is_binary(key) do
+    with {:ok, _session} <- Conversations.visible_session(scope, key), do: :ok
+  end
+
+  defp turn_visible(_scope, _key), do: :ok
+
+  defp learning(row) do
+    list = MapSet.new(row.list_used)
+    text = MapSet.new(row.text_used)
+
+    used =
+      for target <- Enum.uniq(row.list_used ++ row.text_used) do
+        source =
+          case {MapSet.member?(list, target), MapSet.member?(text, target)} do
+            {true, true} -> "both"
+            {true, false} -> "list"
+            {false, true} -> "text"
+          end
+
+        %{target: target, source: source}
+      end
+
+    %{
+      turn_ref: row.turn_ref,
+      session_key: row.session_key,
+      reading: row.reading || "none",
+      provenance: row.provenance,
+      used: used,
+      returned: row.returned,
+      refused: row.refused,
+      changes: row.changes,
+      missing: row.missing,
+      duplicates: row.duplicates,
+      at: row.at
+    }
+  end
+
+  @doc """
+  The cutover record (kumbukumbu#162), read off the refold's tables for
+  one resident: the turns it replayed by provenance, the turns with no
+  feedback counted as not given, the duplicate feedback skipped, the
+  turns whose used records wait on a citable turn, the returns with
+  their path missing, and the named loss: every learned weight of the
+  generation set aside that the refold did not reconstruct, with its
+  old weight.
+  """
+  def cutover_record(resident_id) do
+    Scope.resident(resident_id, fn ->
+      rows = Store.turn_learnings()
+      old = Store.learned_edges(EdgeTables.read_generation())
+      new = MapSet.new(Store.learned_edges(4), fn {from, to, _w} -> {from, to} end)
+      given = Enum.filter(rows, &(&1.reading != nil or &1.text_used != []))
+
+      %{
+        turns: length(rows),
+        replayed: length(given),
+        live: Enum.count(given, &(&1.provenance == "live")),
+        historical: Enum.count(given, &(&1.provenance == "historical")),
+        outputs_only: Enum.count(given, &is_nil(&1.reading)),
+        not_given: length(rows) - length(given),
+        duplicates_skipped: rows |> Enum.map(& &1.duplicates) |> Enum.sum(),
+        unresolved_identity:
+          Enum.count(rows, fn r ->
+            Enum.any?(r.missing, &(&1["kind"] == "turn_identity_unresolved"))
+          end),
+        path_missing:
+          rows
+          |> Enum.flat_map(& &1.missing)
+          |> Enum.count(&(&1["kind"] == "path_missing")),
+        set_aside: length(old),
+        not_reconstructed:
+          for(
+            {from, to, w} <- old,
+            not MapSet.member?(new, {from, to}),
+            do: %{from: from, to: to, w: w}
+          )
+      }
+    end)
+  end
+
+  @doc "Whether a turn has given its feedback already (kumbukumbu#156)."
+  def feedback_given?(resident_id, turn_ref),
+    do: Scope.resident(resident_id, fn -> Store.feedback_targets(turn_ref) end) != []
 
   @doc "The bookmarks a turn's feedback said it used (kumbukumbu#112), by number."
   def feedback_used(resident_id, turn_ref) do
