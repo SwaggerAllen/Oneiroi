@@ -222,6 +222,22 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
         )
       end)
 
+  # The seed counts (kumbukumbu#53's opportunity counter) of generations
+  # 2 and 3, as live dispatch and the replay leave them.
+  defp seed_counts(ctx),
+    do:
+      Scope.platform(fn ->
+        for g <- [2, 3],
+            row <-
+              Repo.all(
+                from(s in {EdgeTables.of(g).source, Store.EdgeSource},
+                  where: s.resident_id == ^ctx.id,
+                  select: {s.number, s.seeded}
+                )
+              ),
+            do: {g, row}
+      end)
+
   defp citations_untouched(ctx),
     do: assert(citations(ctx) == [{"writing/x", @u, @r, 0.05}])
 
@@ -259,15 +275,36 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
       citations_untouched(ctx)
     end
 
-    # Example 4, its record part: no call and nothing cited is no
-    # learning at all.
-    test "example 4: no call teaches nothing and changes no connection", ctx do
+    # Example 4, as reworded at 69.8/q2: a turn with no feedback call
+    # (and nothing cited) gets a bookkeeping row and nothing else.
+    test "example 4: no learning record: no weight, charge or opportunity change; a bookkeeping row reading 'none' (not given) may be written",
+         ctx do
       put(ctx, @s, @x, 0.50)
-      returned(ctx, "t", seed(@s) ++ reached(@x))
+      put(ctx, @s, @y, -0.40)
+      put(ctx, @x, @y, 0.30)
+      before = edges(ctx)
+
+      for turn <- ~w(t t-2 t-3),
+          do: returned(ctx, turn, seed(@s) ++ reached(@x) ++ reached(@y) ++ random(@r))
+
       replay(ctx)
 
+      # No weight changes, and no connection is created or deleted.
+      assert edges(ctx) == before
       assert_w(ctx, @s, @x, 0.50)
-      assert %{reading: "none", used: [], changes: []} = record(ctx, "t")
+
+      for turn <- ~w(t t-2 t-3) do
+        r = record(ctx, turn)
+        # The bookkeeping row: not given, nothing used, no step of any kind,
+        # so no E charged.
+        assert %{reading: "none", used: [], refused: [], changes: []} = r
+        refute Enum.any?(r.changes, &(&1["step"] in ["charged", "tick", "co-use", "floor"]))
+      end
+
+      # No opportunity counter ticks: the refold keeps none, and the seed
+      # count the generations before it kept is not written either.
+      assert seed_counts(ctx) == []
+      assert %{not_given: 3, replayed: 0} = Kumbukumbu.cutover_record(ctx.id)
       citations_untouched(ctx)
     end
   end
