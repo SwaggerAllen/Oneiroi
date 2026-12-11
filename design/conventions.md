@@ -585,6 +585,11 @@ and nothing of it is compiled into any other build:
   An event whose test has ended is passed over, never folded into the
   next test's sandbox, and so is a fold whose test ends while it runs,
   however the owner's exit reaches it (raised, an exit, a returned error).
+  Nothing in a fold retries past that exit: in shared mode a checkout
+  reads no `$callers`, so a retry takes whichever sync test's connection
+  is shared next. Oban's own transaction retry is off under the suite
+  (`Oneiroi.Apsu.Jobs`); it wrote an ended test's question wake into
+  the next test's queue (2026-12-11).
 - **An async test's dispatch folds what it would wait for**: every
   strong subscription, and the eventual handlers an `awaiting:` command
   names, in the dispatching process before it returns; their own

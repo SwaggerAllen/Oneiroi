@@ -50,4 +50,23 @@ defmodule Oneiroi.SandboxCallersTest do
              {:error, :rollback}
            end) == :ok
   end
+
+  test "the connection's error raised once the test has ended mid-fold is passed over (Oban's insert, 2026-12-11)" do
+    pid = test_process()
+
+    assert SandboxCallers.run(metadata(pid), fn ->
+             stop(pid)
+             raise DBConnection.ConnectionError, "owner exited"
+           end) == :ok
+  end
+
+  test "while the test lives, the connection's error is the fold's" do
+    pid = test_process()
+
+    assert_raise DBConnection.ConnectionError, fn ->
+      SandboxCallers.run(metadata(pid), fn -> raise DBConnection.ConnectionError, "lost" end)
+    end
+
+    stop(pid)
+  end
 end
