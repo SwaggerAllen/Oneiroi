@@ -520,7 +520,7 @@
     },
     {
       "function": {
-        "description": "How your retrieval has been used, target by target: how often each bookmark, document, transcript, habit or commitment was considered (ranked by the memory agent), returned (put in front of you, or handed back by a search or list) and used (opened, read or cited by you, or read whole with source_read or repo_read), and when last returned and used; a section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind narrows to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted.",
+        "description": "How your retrieval has been used, target by target: how often each bookmark, document, transcript, habit or commitment was considered (ranked by the memory agent), returned (put in front of you, or handed back by a search or list) and used (opened, read or cited by you, or read whole with source_read or repo_read), and when last returned and used; a section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind narrows to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted. turn (a turn's ref) reads instead what that turn learned: what it used and from where (your list, your text, or both), the names refused, each connection it changed with its weight before and after, and what was missing.",
         "name": "memory_use",
         "parameters": {
           "properties": {
@@ -544,6 +544,9 @@
               "type": "string"
             },
             "target": {
+              "type": "string"
+            },
+            "turn": {
               "type": "string"
             }
           },
@@ -2347,20 +2350,21 @@
     },
     {
       "function": {
-        "description": "Say which of the bookmarks in front of you this turn helped, by number, with your reply (it ends the turn, no further round): the ranked index learns from it which memories are worth bringing alongside which. Name what you drew on, opened or not; an empty list says none did. Pins are decisions and need no feedback.",
+        "description": "Say what this turn used, with your reply (it ends the turn, no further round; once a turn): used lists what influenced the turn, a bookmark by its number (42) or any record of yours by its citation (<your slug>:writing/the-bake-off), and leaves out anything that did not. Drawing on a memory to correct it is using it, and a correction that kept you from an error was used. An empty list is an ordinary answer: nothing in front of you was used. Or give no_memory: true, alone, when the turn did not call for memory at all. What your reply, letters and documents cite counts as used without naming it here. A name that is no record of yours is refused alone, and the rest are kept. Memory learns from it which records are worth bringing alongside which.",
         "name": "memory_feedback",
         "parameters": {
           "properties": {
+            "no_memory": {
+              "type": "boolean"
+            },
             "used": {
               "items": {
-                "type": "integer"
+                "type": "string"
               },
               "type": "array"
             }
           },
-          "required": [
-            "used"
-          ],
+          "required": [],
           "type": "object"
         }
       },
