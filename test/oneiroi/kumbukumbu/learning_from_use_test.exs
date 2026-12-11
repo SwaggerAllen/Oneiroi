@@ -277,7 +277,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
 
     # Example 4, as reworded at 69.8/q2: a turn with no feedback call
     # (and nothing cited) gets a bookkeeping row and nothing else.
-    test "example 4: no learning record: no weight, charge or opportunity change; a bookkeeping row reading 'none' (not given) may be written",
+    test "example 4: no learning record: no weight, charge or opportunity change, except co-use D from citations in her own outputs (#156); a bookkeeping row reading 'none' (not given) may be written",
          ctx do
       put(ctx, @s, @x, 0.50)
       put(ctx, @s, @y, -0.40)
@@ -536,6 +536,59 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
       replay(ctx)
       assert %{reading: "none", used: [%{source: "text"}]} = record(ctx, "t-2")
       assert_w(ctx, @s, @x, 0.50)
+      citations_untouched(ctx)
+    end
+
+    # Example 25's no-call variant, as 69.8/q6 rules: citations in her
+    # own outputs are evidence given through the text, so co-use D
+    # applies; E and the tick do not, and nothing else moves.
+    test "example 25, no call: two bookmarks her outputs cite get D, and nothing else changes",
+         ctx do
+      put(ctx, @s, @x, 0.50)
+      put(ctx, @s, @y, -0.40)
+      put(ctx, @x, @y, 0.30)
+      put(ctx, @u, @cited, 0.20)
+
+      # Her reply cites two; a letter she sends in another turn cites two.
+      returned(ctx, "t", seed(@s) ++ reached(@x) ++ reached(@y))
+      replied(ctx, "t", [@u, @cited])
+
+      returned(ctx, "t-2", seed(@s) ++ reached(@x) ++ random(@r))
+
+      :ok =
+        Kumbukumbu.record_retrieval(
+          ctx.id,
+          ctx.key,
+          "t-2",
+          [use(b(@v), "used", "letter_send"), use(b(@m), "used", "letter_send")],
+          ctx.brain
+        )
+
+      replay(ctx)
+
+      # D on each cited pair: an existing one raised, a new one created.
+      assert_w(ctx, @u, @cited, 0.28)
+      assert_w(ctx, @cited, @u, 0.10)
+      assert_w(ctx, @v, @m, 0.10)
+      assert_w(ctx, @m, @v, 0.10)
+
+      # No other edge changes: the returned and unused are not charged,
+      # and no walked or unwalked connection ticks.
+      assert_w(ctx, @s, @x, 0.50)
+      assert_w(ctx, @s, @y, -0.40)
+      assert_w(ctx, @x, @y, 0.30)
+      assert map_size(edges(ctx)) == 7
+
+      for turn <- ~w(t t-2) do
+        r = record(ctx, turn)
+        assert r.reading == "none"
+        assert Enum.all?(r.used, &(&1.source == "text"))
+        assert Enum.all?(r.changes, &(&1["step"] == "co-use"))
+      end
+
+      # No opportunity counter ticks.
+      assert seed_counts(ctx) == []
+      assert %{outputs_only: 2, not_given: 0} = Kumbukumbu.cutover_record(ctx.id)
       citations_untouched(ctx)
     end
 
