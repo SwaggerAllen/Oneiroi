@@ -1189,3 +1189,6 @@ The pass's safety rests on GitHub refusing a merge at a head other than the one 
 
 ## #176
 Something she notices about herself mid-turn had nowhere to go until the night, and by then it was the pass's retelling, not her noticing; a wish to change something that exists had no record at all. Planting where she notices keeps her words and the moment. The tool's weight in every turn's list, #91's reason, is the price of that. The passes keep the authority they had, since they are her own turns; what changes is what they see, so a seed the day planted is cited at night rather than planted twice. A position target is checked by the brain because the brain reads both judgement and the character layer, and the character layer cannot read judgement (ethos#4).
+
+## #179
+The list is her account of what influenced the turn, so the tool says plainly what counts and that an empty answer is normal; a feedback that reads as a test invites a rubber stamp. The flag gives a turn that needed no memory its own answer, so its returns are not charged as though they failed. What her outputs cite is use she has already stated, so the brain passes it on rather than asking her to repeat it.

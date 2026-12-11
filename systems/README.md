@@ -107,4 +107,9 @@ that begins with no system's spine. The transfer adds each entry, and
 the build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
+KUMBUKUMBU_EDGE_TURN_PERMILLE kumbukumbu#160
+KUMBUKUMBU_EDGE_PAID_PERMILLE kumbukumbu#160
+KUMBUKUMBU_EDGE_COUSE_PERMILLE kumbukumbu#160
+KUMBUKUMBU_EDGE_CHARGED_PERMILLE kumbukumbu#160
+KUMBUKUMBU_EDGE_TICK_PERMILLE kumbukumbu#160
 ```

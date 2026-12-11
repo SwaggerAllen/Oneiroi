@@ -46,8 +46,12 @@ features:
     system: "brain"
   - id: F11
     feature: "Retrieval weighting: considered, returned and used recorded; learned directed edges decaying by their source's turns as seed, not by days; citations as undecayed edges; exploration drawn fresh each turn, its own slot and budget"
-    today: "built (kumbukumbu#46, #52, #53, #54; brain#68); a bookmark's citation counts under her own slug alone (kumbukumbu#126); the edges' rebuild from the first event, swapped in by the operator, built and off until started (kumbukumbu#129)"
+    today: "built (kumbukumbu#46, #52, #53, #54; brain#68); a bookmark's citation counts under her own slug alone (kumbukumbu#126); the edges' rebuild from the first event, swapped in by the operator, built and off until started (kumbukumbu#129); proposed, not built (kumbukumbu#160, #162): learned connections learn from use alone and age by one tick on a turn where they lay on a recorded return path, never by seed count or on read; nothing learned from being returned together and no correction exemption; every stored learned weight folded again from the recorded feedback at the cutover"
     system: "memory"
+  - id: F11b
+    feature: "Learning from use: what a turn used is cited on it for good, a turn is a place memory walks through, and a connection ages only when it brought something back"
+    today: "planned (proposed, kumbukumbu#156 to #162, brain#179, not built): used is one fact, the feedback list joined with the citations in the turn's outputs, never compared with what retrieval returned, with no helped mark, and no call, a list and the flag three different readings (kumbukumbu#156); a use-citation from the turn to each used record, never changed, written only once citation identity covers turns (kumbukumbu#157); two learned turn connections for each used record, created at A, and two rows in the traversal language's connection table, also only once turns are citable (kumbukumbu#158); every returned item's origin and a reached one's per-hop path recorded, a missing path never read as empty (kumbukumbu#159); one turn's feedback in order: cite, tick by r on the walked paths, pay B, co-use D, turn connections A, charge E unless flagged, floor at ε, with the numbers' values still the witness's (kumbukumbu#160); the learning record read back by whoever can read the turn (kumbukumbu#161); the cutover refold (kumbukumbu#162); her feedback tool (brain#179)"
+    system: "memory, brain"
   - id: F12
     feature: "Memory agent: silent, holds nothing, records every injection with a reason"
     today: "built (brain#3)"

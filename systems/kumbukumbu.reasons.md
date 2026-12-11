@@ -1030,3 +1030,24 @@ The redirect's one destination is the conversation that is sending, and a letter
 
 ## #146
 A reply that showed unread both in the house and in her chat was read twice. The thread is where the conversation is, so it holds the unread; the chat keeps the reply as a line so that her turn still reads whole.
+
+## #156
+A memory that helped was used, and one that did not help was not: a second mark would ask her to keep two accounts of one turn, and the learner could not tell them apart in what it should do. Drawing on a memory to correct it is use, because the next time that memory comes up the correction should come with it; a correction that kept her from an error influenced the turn, and her list is where she says so. A citation in what the turn wrote is the plainest statement of use there is, so it counts without her repeating it. Comparing names with what retrieval returned would bear little fruit once feedback is given every turn, and would refuse real use of what she reached by other means; refusing a name that resolves to nothing, and only that name, keeps a slip from costing the rest of the answer. No call, an empty list and the flag are three different statements, and merging any two would teach from a silence.
+
+## #157
+Weights move and can be deleted, so a weight cannot be the record of what was used. A citation that nothing learned can change keeps the history whatever the ranking does with it. Writing one only for a turn that can be cited keeps it from naming something no one can open.
+
+## #158
+A link from a turn to what was used in it makes walking through the turn mean co-use, which is what a resident means by "these went together". Two connections, one each way, are what walking through a turn in either direction needs, and each is learned and judged like any other so that a pairing that stops serving can fade without the history going with it.
+
+## #159
+The learner can only judge a connection by what it brought, so it needs the path each return came along; it must never run the search again to guess one. A missing path is not an empty one: treating it as empty would read missing instrumentation as a route that brought nothing, and charge for it. Only what lay on a recorded path was tested in the turn, so only that is walked.
+
+## #160
+Being returned together says what the ranker thought, not what she used, so learning from it trains the graph on its own guesses. A connection should age only when it had a chance to bring something and the outcome of that chance is known, which is a turn where it lay on a recorded path; days with no such turn say nothing, and a source that was a seed but brought nothing through this connection says nothing about this connection. Ticking before the outcome makes the order observable and keeps a long-lived weight from hardening. Judging a connection by everything reached through it puts the bonus on every hop that led to what was used and the charge on the hop that brought in what was not, so walking through a turn is not always penalized. Co-use is evidence from use, not from the walk, so it applies to a pair whether or not either was walked, and a random draw that proves useful can join another record as an association without any route being invented for it. With no list the unused returns are unknown, so nothing is charged. The correction exemption guarded a correction whose value left no trace; once her list is where that trace goes, an unused correction is unused like anything else.
+
+## #161
+Feedback she cannot see the effect of is feedback she cannot check. One record of what each turn changed, by step, lets her and the witness see that learning did what it claims and nothing more.
+
+## #162
+The stored weights were learned partly from rules this change removes, so keeping them would carry those rules forward invisibly. Folding again from the feedback that was actually given keeps everything authored and nothing the old rules inferred. Old lists meant used and helped together, which is now the one meaning. Missing instrumentation in the old records is named and never read as evidence, so the refold can only lose learning, never invent blame, and it says where it lost.
