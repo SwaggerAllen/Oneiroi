@@ -47,6 +47,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Ethos
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
@@ -119,6 +120,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
          {:ok, old, new} <- words(attrs),
          {:ok, s} <- MemorySubjects.resolve(resident_id, attrs["subject"], old),
          :ok <- whose(s, actor),
+         :ok <- portrait_earned(resident_id, s),
          :ok <- facts_only(old, new),
          {:ok, s} <- base(resident_id, s, attrs["version"], old, new, actor),
          :ok <- located(s, old),
@@ -312,6 +314,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
     witness = proposer_actor(p)
 
     with {:ok, s} <- MemorySubjects.resolve(resident_id, p.subject, p.old),
+         :ok <- portrait_earned(resident_id, s),
          {:ok, s} <- base(resident_id, s, p.base, p.old, p.new, witness),
          :ok <- located(s, p.old),
          reason = %{reason: p.reason, other: p.other},
@@ -581,6 +584,22 @@ defmodule Oneiroi.Seshat.MemoryReports do
 
   defp whose(_s, _actor),
     do: {:error, Error.new(:seshat_memory_not_yours, :seshat_memory_reports_party)}
+
+  # The library's own write (seshat#136, #12) holds a portrait to the
+  # rule every write of one does (brain#91): written only once a seed
+  # has graduated toward it, its census excepted.
+  defp portrait_earned(resident_id, %{how: "in_place", path: "portraits/" <> _ = path})
+       when path != "portraits/INDEX.md" do
+    if Ethos.portrait_earned?(resident_id, path),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:seshat_memory_portrait_unearned, :seshat_memory_reports_portrait,
+           named: "#{path} is not earned yet"
+         )}
+  end
+
+  defp portrait_earned(_resident_id, _s), do: :ok
 
   defp facts_only(old, new) do
     if Regex.match?(@door_keys, old) or Regex.match?(@door_keys, new),
@@ -900,6 +919,45 @@ defmodule Oneiroi.Seshat.MemoryReports do
     text = Gaia.memory_report_text(report)
     code = :crypto.hash(:sha256, text) |> Base.encode16(case: :lower) |> binary_part(0, 10)
     %{report: report, text: text, confirm: code}
+  end
+
+  @doc """
+  Sends every filing's platform report that is not yet sent (seshat#134):
+  a filing whose landing outran its report, the platform stopping
+  between the two or the report's dispatch failing. Read across every
+  resident under the platform scope, filings older than `grace_seconds`
+  alone (a filing under way sends its own); each is sent with its
+  reporter, keyed by the filing, so a report already sent, by a retry
+  or a sweep beside this one, is never sent twice. Returns the keys sent.
+  """
+  @spec recover(non_neg_integer()) :: [String.t()]
+  def recover(grace_seconds \\ 60) do
+    before = DateTime.add(Clock.now(), -grace_seconds, :second)
+
+    filings =
+      Scope.platform(fn ->
+        Repo.all(from(f in MemoryFiling, where: f.filed_at <= ^before))
+      end)
+
+    sent = Gaia.memory_report_keys(Enum.map(filings, &report_key(&1.resident_id, &1)))
+
+    for f <- filings, key = report_key(f.resident_id, f), not MapSet.member?(sent, key) do
+      :ok = send_report(f.resident_id, f, reporter(f))
+      key
+    end
+  end
+
+  # Who a recovered report is sent by: as the filing sent it, the
+  # witness for one he filed or proposed (gaia#67), else her.
+  defp reporter(%MemoryFiling{filed_by: "witness"} = f), do: witness_of(f.resident_id)
+  defp reporter(%MemoryFiling{proposal: n} = f) when is_integer(n), do: witness_of(f.resident_id)
+  defp reporter(%MemoryFiling{} = f), do: Actor.new(:resident, f.resident_id)
+
+  defp witness_of(resident_id) do
+    case AgathosDaimon.fetch(resident_id) do
+      {:ok, %{account_id: id}} when is_binary(id) -> Actor.new(:witness, id)
+      _gone -> Actor.platform()
+    end
   end
 
   defp send_report(_resident_id, nil, _actor), do: :ok

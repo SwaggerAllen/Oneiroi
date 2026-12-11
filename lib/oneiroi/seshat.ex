@@ -228,6 +228,9 @@ defmodule Oneiroi.Seshat do
       # The household beats' minute and the turns it fires (seshat#70).
       {:seshat_household_beats, cron: [{"* * * * *", Oneiroi.Seshat.HouseholdBeatWorker}]},
       {:seshat_household_turns, []},
+      # The memory door's recovery: a filing's report the platform did
+      # not send before it stopped (seshat#134).
+      {:seshat_memory_reports, cron: [{"*/5 * * * *", Oneiroi.Seshat.MemoryReportSweepWorker}]},
       # A book's history file and the index run it starts, after the
       # reading's reply (seshat#142).
       {:seshat_books, []}

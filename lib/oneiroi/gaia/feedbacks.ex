@@ -116,6 +116,24 @@ defmodule Oneiroi.Gaia.Feedbacks do
 
   def memory_report(_key), do: nil
 
+  @doc "Which of `keys` a memory report has been filed under (gaia#67): the set of those already sent."
+  @spec memory_report_keys([String.t()]) :: MapSet.t(String.t())
+  def memory_report_keys([]), do: MapSet.new()
+
+  def memory_report_keys(keys) when is_list(keys) do
+    stream = stream()
+
+    Scope.platform(fn ->
+      Repo.all(
+        from(f in Store.Feedback,
+          where: f.stream_key == ^stream and f.memory_key in ^keys,
+          select: f.memory_key
+        )
+      )
+    end)
+    |> MapSet.new()
+  end
+
   @doc """
   A memory report as the platform reads it (gaia#67, #68), one text from
   its description: what the filer is shown before it goes, what the

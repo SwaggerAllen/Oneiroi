@@ -5,6 +5,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
   test, and the privacy rules on their own.
   """
   use Oneiroi.DataCase, async: true
+  use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
@@ -16,6 +17,8 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.MemoryReportCheck
+  alias Oneiroi.Seshat.MemoryReports
+  alias Oneiroi.Seshat.MemoryReportSweepWorker
 
   setup do
     witness = Fixtures.account!()
@@ -491,7 +494,10 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     assert given.body == "I could not find a day until later."
   end
 
-  test "case 12: a retried correction is one event, one filing, one report and one notice, unread after a listing and after she opens her own, read to both once he opens it",
+  # The report the platform stopped before sending is sent once on
+  # recovery; her retries record nothing new; the notice is unread after
+  # a listing and after she opens her own filing, read once he opens it.
+  test "case 12: a stop before the report, recovery and retries: one event, filing, report and notice",
        ctx do
     path = "design/launch.md"
     {:ok, _} = Seshat.write(ctx.id, path, "The launch is on 2026-12-01.\n", ctx.lily)
@@ -512,10 +518,26 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     {:ok, %{preview: p}} = Seshat.memory_report(ctx.id, attrs, ctx.lily, turn)
     confirmed = Map.put(attrs, "confirm", p.confirm)
 
+    # The platform stops between the filing and its report: the filing
+    # and the correction land, and the report never reaches the
+    # platform's stream (sent here to one nobody reads, as if lost).
+    Process.put(Gaia.Feedbacks, "feedback-lost-#{System.unique_integer([:positive])}")
+
     assert {:ok, %{filed: true, filing: %{number: 1}}} =
              Seshat.memory_report(ctx.id, confirmed, ctx.lily, turn)
 
-    # The retry after a restart: the same filing, nothing new.
+    Process.delete(Gaia.Feedbacks)
+    assert [_] = Seshat.memory_filings(ctx.id)
+    assert reports(ctx) == []
+
+    # Recovery, after the restart: the report is sent, once, unasked.
+    assert [key] = MemoryReports.recover(0)
+    assert key == ctx.id <> ":1"
+    assert [r] = reports(ctx)
+    assert r.memory_key == key
+    assert MemoryReports.recover(0) == []
+
+    # Her retries: the same filing, nothing new.
     for _retry <- 1..2 do
       assert {:ok, %{filed: true, filing: %{number: 1}}} =
                Seshat.memory_report(ctx.id, confirmed, ctx.lily, turn)
@@ -538,6 +560,59 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
 
     assert run(ctx, "memory_report_list", %{number: 1}, "t12c") =~ "read."
     assert bell(ctx) == []
+  end
+
+  test "an in-place correction of a portrait goes through the portrait check: one no seed has earned is refused, nothing recorded",
+       ctx do
+    path = "portraits/marta.md"
+
+    assert run(ctx, "kind_define", %{kind: "portraits", note: "the people in my life"}, "tk") =~
+             "portraits"
+
+    {:ok, _} = Seshat.write(ctx.id, path, "# Marta\n\nMet her in 2019.\n", ctx.lily)
+    run(ctx, "library_read", %{path: path}, "tp")
+
+    answer =
+      run(
+        ctx,
+        "memory_report",
+        %{
+          kind: "correction",
+          subject: path,
+          old: "2019",
+          new: "2018",
+          reason: "date",
+          account: "A year was off."
+        },
+        "tp"
+      )
+
+    assert answer =~ "Not done"
+    assert answer =~ "not earned yet"
+    nothing_landed(ctx)
+    assert read_file(ctx, path) =~ "Met her in 2019."
+  end
+
+  test "the sweep worker sends a report the platform did not, and nothing twice", ctx do
+    Process.put(Gaia.Feedbacks, "feedback-lost-#{System.unique_integer([:positive])}")
+
+    file(
+      ctx,
+      %{
+        kind: "not_found",
+        what: "the cafe",
+        looked_named: ["searched for cafe"],
+        reason: "never_found",
+        account: "I could not find a place."
+      },
+      "ts"
+    )
+
+    Process.delete(Gaia.Feedbacks)
+    assert reports(ctx) == []
+    assert :ok = perform_job(MemoryReportSweepWorker, %{"grace_seconds" => 0})
+    assert :ok = perform_job(MemoryReportSweepWorker, %{"grace_seconds" => 0})
+    assert [%{author_kind: "resident"}] = reports(ctx)
   end
 
   describe "the privacy rules" do

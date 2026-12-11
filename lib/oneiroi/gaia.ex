@@ -897,6 +897,10 @@ defmodule Oneiroi.Gaia do
   @spec memory_report(String.t()) :: map() | nil
   defexport(memory_report(key), do: Feedbacks.memory_report(key))
 
+  @doc "Which of the keys a memory report has been filed under (gaia#67), for the door's recovery (seshat#134)."
+  @spec memory_report_keys([String.t()]) :: MapSet.t(String.t())
+  defexport(memory_report_keys(keys), do: Feedbacks.memory_report_keys(keys))
+
   @doc "Moves a platform report's status, with a note; the operator's or the triage resident's."
   @spec move_feedback(pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
