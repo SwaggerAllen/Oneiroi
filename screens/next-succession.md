@@ -88,6 +88,12 @@ The witness's rulings the screens hold to:
   Step elsewhere open the room's Thread tab (`deliberation/thread`, also
   the walk's way in) and Overview the Overview alone. With no
   succession at all there is no bar. Her workspace keeps its own three.
+  Each of these bars keeps its tabs by the shell's one rule for every
+  bottom bar (the witness, 2026-12-11; screen:next-shell): a tab tapped
+  opens where it was left (a step's bar its own, step by step: a
+  model's runs under Results' Step, a document open in the workspace's
+  Records, a task in its Work, the query's filters with it), and the
+  tab you are on, tapped again, its root.
 - A step's page (client#20): its title, **About this step** in plain
   words (what the old pages said in walls and scattered notes now said
   there once), then what you can do there in the witness-bordered card,

@@ -127,6 +127,71 @@ describe("Work's four tabs (client#33)", () => {
   });
 });
 
+describe("Work's tabs keep their places, as every bottom bar's do (the witness, 2026-12-11)", () => {
+  it("keeps a task's page and an activity's under Backlog across tab switches, Backlog lit on them", async () => {
+    mount('#/work');
+    fireEvent.click((await screen.findAllByRole('link', { name: 'On rivers' }))[0]);
+    expect(await screen.findByRole('heading', { name: 'On rivers' })).toBeTruthy();
+    expect(tab('Backlog').getAttribute('aria-current')).toBe('page');
+    fireEvent.click(tab('Questions'));
+    await waitFor(() => expect(here()).toEqual({ at: 'work', path: 'questions' }));
+    fireEvent.click(tab('Chat'));
+    await waitFor(() => expect(here()).toEqual({ at: 'work', path: 'chat' }));
+    fireEvent.click(tab('Backlog'));
+    await waitFor(() => expect(here()).toEqual({ at: 'work', path: 'task/1' }));
+    expect(await screen.findByRole('heading', { name: 'On rivers' })).toBeTruthy();
+    expect(tab('Backlog').getAttribute('aria-current')).toBe('page');
+    // Backlog, the tab you are on, tapped again: its root.
+    fireEvent.click(tab('Backlog'));
+    await waitFor(() => expect(here()).toEqual({ at: 'work', path: '' }));
+  });
+
+  it("returns Backlog to an activity's page, and each other tab to its filters", async () => {
+    mount('#/work/task/1/act/1.2');
+    expect(await screen.findByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(tab('Backlog').getAttribute('aria-current')).toBe('page');
+    fireEvent.click(tab('Questions'));
+    await screen.findByRole('list', { name: 'Questions' });
+    fireEvent.click(screen.getByRole('button', { name: 'Answered' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/work/questions?state=answered'));
+    fireEvent.click(tab('Backlog'));
+    await waitFor(() => expect(here()).toEqual({ at: 'work', path: 'task/1/act/1.2' }));
+    fireEvent.click(tab('Questions'));
+    await waitFor(() => expect(window.location.hash).toBe('#/work/questions?state=answered'));
+    expect(screen.getByRole('button', { name: 'Answered' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it("keeps Backlog's own filters, in the query, across a tab switch", async () => {
+    mount('#/work');
+    await screen.findAllByRole('link', { name: 'On rivers' });
+    fireEvent.click(within(screen.getByRole('group', { name: 'Whose work' })).getByRole('button', { name: 'Mine' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/work?who=witness%3Aa1'));
+    fireEvent.click(tab('Records'));
+    await waitFor(() => expect(here()).toEqual({ at: 'work', path: 'records' }));
+    fireEvent.click(tab('Backlog'));
+    await waitFor(() => expect(window.location.hash).toBe('#/work?who=witness%3Aa1'));
+    expect(within(await screen.findByRole('group', { name: 'Whose work' })).getByRole('button', { name: 'Mine' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it("puts a task's page back where it was scrolled when Backlog returns to it, and opens it at its top otherwise", async () => {
+    mount('#/work/task/1');
+    await screen.findByRole('heading', { name: 'On rivers' });
+    const page = () => screen.getByRole('region', { name: 'Work' });
+    page().scrollTop = 240;
+    fireEvent.scroll(page());
+    fireEvent.click(tab('Records'));
+    await waitFor(() => expect(here()).toEqual({ at: 'work', path: 'records' }));
+    fireEvent.click(tab('Backlog'));
+    await screen.findByRole('heading', { name: 'On rivers' });
+    expect(page().scrollTop).toBe(240);
+    // The list, then the task by its link: a fresh arrival, at the top.
+    fireEvent.click(tab('Backlog'));
+    fireEvent.click((await screen.findAllByRole('link', { name: 'On rivers' }))[0]);
+    await screen.findByRole('heading', { name: 'On rivers' });
+    expect(page().scrollTop).toBe(0);
+  });
+});
+
 describe("the task's page (client#36)", () => {
   it('has three links, each opening its tab filtered to the task, and no Documents card or moves', async () => {
     mount('#/work/task/1');

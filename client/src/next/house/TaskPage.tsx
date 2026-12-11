@@ -188,7 +188,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
           ))}
       </details>
       <Resets resets={page.data.resets ?? []} names={names} />
-      {mayReset && <ResetTask task={task.number} />}
+      {mayReset && <ResetTask task={task.number} own={task.template} templates={overview.templates} />}
       {mayArchive && (
         <div className={css.row}>
           <Field label={mayEdit ? 'Why it is dropped or archived' : 'Why it is archived'} value={note} onChange={(e) => setNote(e.target.value)} />
