@@ -5,7 +5,8 @@ defmodule Oneiroi.Seshat.Books do
   requirements). One import is one folder, `books/<slug>/`: the
   manifest (the book's facts and its chapters), each chapter a document,
   and `history.md`, what she read and peeked at, rendered from its rows
-  after every reading.
+  after every reading by a job (`BookHistoryWorker`, seshat#142), never
+  on the reading's reply.
 
   **Three states, from the history, never from her place.** A chapter is
   unread (no row), exposed (a peek: `library_read` by its path) or read
@@ -25,8 +26,9 @@ defmodule Oneiroi.Seshat.Books do
   index embeds it nowhere (`Store.dark_chapters/0`), so no search, recall
   or citation hands it to her. Reading it by its path always works and is
   recorded as exposure, which leaves it dark. `book_read` lights it: the
-  read row, then the index again; marking it unread darkens it the same
-  way. The repository carries every chapter
+  read row, then the index again, run by the history's job after the
+  reply; marking it unread darkens it at once, its chunks dropped before
+  the reply. The repository carries every chapter
   whatever its state, so the export does too.
 
   **Hers.** Nothing under `books/` is published or copied to the house
@@ -39,6 +41,7 @@ defmodule Oneiroi.Seshat.Books do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Config
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
@@ -52,6 +55,12 @@ defmodule Oneiroi.Seshat.Books do
   require Logger
 
   @rights ~w(public-domain house-shareable purchased-drm-free)
+
+  # The history's job (seshat#142), named as an atom: it calls back into
+  # this module to write the file, and a module reference both ways would
+  # be a cycle. A moment out, so a burst of readings is one write.
+  @history_worker :"Elixir.Oneiroi.Seshat.BookHistoryWorker"
+  @history_delay 2
 
   @doc "The rights notes a book is imported under: public-domain, house-shareable, purchased-drm-free."
   def rights, do: @rights
@@ -356,7 +365,7 @@ defmodule Oneiroi.Seshat.Books do
              via: "book_unread"
            }),
          _ = darken(resident_id, book, unit),
-         :ok <- history(resident_id, slug, actor) do
+         :ok <- history_soon(resident_id, slug, actor) do
       contents(resident_id, slug)
     end
   end
@@ -379,14 +388,18 @@ defmodule Oneiroi.Seshat.Books do
          )}
   end
 
-  # Unread again, the chapter goes back under the floor: its index row
-  # cleared, so the next run (the history's write) finds it dark and
-  # keeps no chunk of it.
-  defp darken(resident_id, book, unit),
-    do:
-      Scope.resident(resident_id, fn ->
-        Store.update_document(chapter_path(book.slug, unit), indexed_at: nil)
-      end)
+  # Unread again, the chapter goes back under the floor before the reply
+  # (seshat#142): its chunks dropped, so no search finds it from now, and
+  # its index row cleared, so the next run (the history's job) finds it
+  # dark and keeps none.
+  defp darken(resident_id, book, unit) do
+    path = chapter_path(book.slug, unit)
+
+    Scope.resident(resident_id, fn ->
+      :ok = Store.replace_chunks(path, [])
+      Store.update_document(path, indexed_at: nil)
+    end)
+  end
 
   @doc """
   A peek (seshat#98): her `library_read` of a chapter she has not read is
@@ -409,7 +422,7 @@ defmodule Oneiroi.Seshat.Books do
 
   # The row first; a first read lights the chapter for the index (its
   # embedding cleared, so the next run embeds it); then the history file,
-  # whose write runs the index.
+  # whose write runs the index, queued for after the reply (seshat#142).
   defp record(resident_id, book, unit, mode, advance, via, before, actor) do
     with {:ok, _events} <-
            Router.dispatch_sited(%Commands.ReadBookUnit{
@@ -423,14 +436,40 @@ defmodule Oneiroi.Seshat.Books do
              via: via
            }) do
       _ = light(resident_id, book, unit, mode, before)
-      history(resident_id, book.slug, actor)
+      history_soon(resident_id, book.slug, actor)
     end
   end
 
-  # The history file follows the rows (seshat#127): once the reading is
-  # recorded, a write of the file that fails is logged and caught up by
-  # the next reading's render, never answered in the reading's place.
-  defp history(resident_id, slug, actor) do
+  # The history file follows the rows (seshat#127, seshat#142): the
+  # reading answers once its row is recorded, and the file's render, its
+  # write and the index run that write starts go to a job, one waiting a
+  # resident and book. A job that cannot be queued is logged and caught
+  # up by the next reading's, never answered in the reading's place.
+  defp history_soon(resident_id, slug, actor) do
+    args = %{"resident_id" => resident_id, "slug" => slug, "actor" => Map.from_struct(actor)}
+
+    case Jobs.enqueue(@history_worker, args, schedule_in: @history_delay) do
+      {:ok, _job} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning(
+          "seshat: books/#{slug}/history.md was not queued after a reading",
+          [component: "seshat"] ++ Oneiroi.Error.metadata(reason)
+        )
+
+        :ok
+    end
+  end
+
+  @doc """
+  Writes a book's history file from its rows, and with it runs the index
+  (seshat#142, `BookHistoryWorker`'s run). A write that fails is logged
+  and caught up by the next reading's (seshat#127): answers `:ok` either
+  way.
+  """
+  @spec write_history(String.t(), String.t(), Actor.t()) :: :ok
+  def write_history(resident_id, slug, %Actor{} = actor) do
     case render_history(resident_id, slug, actor) do
       {:error, reason} ->
         Logger.warning(
