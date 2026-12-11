@@ -1,9 +1,13 @@
 defmodule OneiroiWeb.Plugs.Origin do
   @moduledoc """
   Every mutation checks `Origin` (spec §6.1): a request that changes
-  state and arrived without a bearer token must carry an `Origin` equal
-  to the endpoint's own, or it is refused with 403 before any controller
-  runs. A bearer token is a script's proof and a script has no origin;
+  state and arrived without a bearer token must carry an `Origin` that
+  is exactly one of the endpoint's accepted origins (apsu#60: its
+  primary and the named few beside it, `Oneiroi.Apsu.accepted_origins/0`),
+  or it is refused with 403 before any controller runs; a foreign
+  `Origin` and none at all are refused alike. With no origin setting
+  but `RENDER_EXTERNAL_URL` the accepted set is the endpoint's own URL
+  alone. A bearer token is a script's proof and a script has no origin;
   the session cookie is a browser's, and the browser is where a forged
   cross-site request comes from. Login itself is a mutation and is
   checked, because a forged login is a real attack.
@@ -27,27 +31,33 @@ defmodule OneiroiWeb.Plugs.Origin do
     end
   end
 
-  # The endpoint is read off the conn, where Phoenix put it, rather than
-  # named: the endpoint plugs the router, the router plugs this, and a
-  # literal `OneiroiWeb.Endpoint` here closed a dependency cycle the
-  # cycles gate refuses.
   defp check(conn) do
-    expected = conn.private.phoenix_endpoint.url()
+    if accepted(conn), do: conn, else: refuse(conn)
+  end
 
+  @doc """
+  The request's `Origin` when it is exactly one of the endpoint's
+  accepted origins (apsu#60), as the set holds it; nil when it carries
+  none, several, or a foreign one. Nothing but membership decides it, so
+  what a caller builds from it is never a value the request named.
+  """
+  @spec accepted(Plug.Conn.t()) :: String.t() | nil
+  def accepted(conn) do
     case get_req_header(conn, "origin") do
-      [^expected] ->
-        conn
-
-      _other ->
-        conn
-        |> put_status(403)
-        |> Phoenix.Controller.json(%{
-          error: %{
-            kind: "origin_refused",
-            meaning: "a mutation from a browser must carry the endpoint's own Origin"
-          }
-        })
-        |> halt()
+      [origin] -> Enum.find(Oneiroi.Apsu.accepted_origins(), &(&1 == origin))
+      _none_or_many -> nil
     end
+  end
+
+  defp refuse(conn) do
+    conn
+    |> put_status(403)
+    |> Phoenix.Controller.json(%{
+      error: %{
+        kind: "origin_refused",
+        meaning: "a mutation from a browser must carry one of the endpoint's accepted origins"
+      }
+    })
+    |> halt()
   end
 end

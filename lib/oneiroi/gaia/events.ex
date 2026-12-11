@@ -78,8 +78,11 @@ defmodule Oneiroi.Gaia.Events do
 
   defmodule PushSubscribed do
     # A device that will be told, content-free, when the resident writes
-    # unprompted (gaia#15): its push service's endpoint, nothing else.
-    use Oneiroi.Event, version: 1, fields: [:id, :endpoint]
+    # unprompted (gaia#15): its push service's endpoint. Version 2 adds
+    # `origin` (gaia#68): the accepted origin (apsu#60) the subscribing
+    # request carried; nil on version 1, read as not recorded, and on a
+    # request that carried none.
+    use Oneiroi.Event, version: 2, fields: [:id, :endpoint, :origin], added: [:origin]
   end
 
   defmodule PushUnsubscribed do

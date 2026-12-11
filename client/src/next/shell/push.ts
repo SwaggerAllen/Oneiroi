@@ -34,6 +34,15 @@ async function subscription(): Promise<PushSubscription | null> {
   return reg ? reg.pushManager.getSubscription() : null;
 }
 
+// This browser's own subscription's endpoint, as its service worker holds
+// it, or null when it holds none (gaia#68): what "this device" is in the
+// account's list, by exact equality. Read here alone and never sent back.
+export async function currentEndpoint(): Promise<string | null> {
+  if (!supported()) return null;
+  const sub = await subscription().catch(() => null);
+  return sub ? sub.endpoint : null;
+}
+
 export async function pushState(): Promise<PushState> {
   if (appleWithoutHomeScreen()) return 'install';
   if (!supported()) return 'unsupported';

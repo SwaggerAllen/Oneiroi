@@ -67,13 +67,23 @@ defmodule Oneiroi.Gaia.Push.WebPush do
       encode(%{
         aud: audience,
         exp: System.os_time(:second) + @jwt_seconds,
-        sub: Config.fetch!(:gaia, :vapid_subject)
+        sub: subject()
       })
 
     input = header <> "." <> claims
     der = :crypto.sign(:ecdsa, :sha256, input, [private, :prime256v1])
     {:"ECDSA-Sig-Value", r, s} = :public_key.der_decode(:"ECDSA-Sig-Value", der)
     input <> "." <> Base.url_encode64(pad32(r) <> pad32(s), padding: false)
+  end
+
+  @doc false
+  # The contact the token carries (gaia#67): the operator's setting, or
+  # the primary origin's URL while it is unset, so it follows the primary.
+  def subject do
+    case Config.fetch!(:gaia, :vapid_subject) do
+      subject when is_binary(subject) and subject != "" -> subject
+      _unset -> Oneiroi.Apsu.primary_origin()
+    end
   end
 
   defp encode(map), do: map |> Jason.encode!() |> Base.url_encode64(padding: false)

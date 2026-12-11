@@ -154,4 +154,84 @@ defmodule OneiroiWeb.BillingTest do
 
     assert %{state: "active", billing_subscription_id: "sub_2"} = Nisaba.subscription(id)
   end
+
+  # nisaba#31: both provider pages return to the Ledger on the origin the
+  # witness started from when it is an accepted one (apsu#60), so he comes
+  # back signed in, and to the primary otherwise; the path is fixed.
+  describe "the way back" do
+    @listed "https://oneiroi.ai"
+    @ledger "/client/index.html#/settings/ledger"
+
+    setup ctx do
+      configure(%{{:apsu, :also_accept_origins} => [@listed]})
+
+      customer = "cus_back_#{System.unique_integer([:positive])}"
+
+      assert webhook("checkout.session.completed", %{
+               mode: "subscription",
+               customer: customer,
+               subscription: "sub_" <> customer,
+               metadata: %{resident_id: ctx.id, account_id: ctx.account.id}
+             })
+             |> json_response(200)
+
+      # A second resident, not paying, for the checkouts.
+      unpaid = Fixtures.resident!(ctx.account)
+
+      {:ok, token, _} =
+        Oneiroi.Gaia.issue_token(ctx.account.id, "t", Oneiroi.Actor.new(:witness, ctx.account.id))
+
+      {:ok, customer: customer, unpaid: unpaid.id, token: token}
+    end
+
+    defp from(origin, account) do
+      build_conn()
+      |> put_req_header("origin", origin)
+      |> post("/v1/session", %{email: account.email, password: Fixtures.password()})
+      |> recycle()
+      |> put_req_header("origin", origin)
+    end
+
+    defp bearer(token, origin) do
+      conn = put_req_header(build_conn(), "authorization", "Bearer " <> token)
+      if origin, do: put_req_header(conn, "origin", origin), else: conn
+    end
+
+    defp checkout_back(conn, id) do
+      assert conn |> post("/v1/residents/#{id}/subscription/checkout") |> json_response(200)
+
+      [%{success_url: back, cancel_url: back} | _] =
+        for {:checkout, %{resident_id: ^id} = p} <- Enum.reverse(Fake.asked()), do: p
+
+      back
+    end
+
+    defp portal_back(conn, ctx) do
+      assert conn |> post("/v1/residents/#{ctx.id}/subscription/portal") |> json_response(200)
+      customer = ctx.customer
+      [back | _] = for {:portal, ^customer, url} <- Enum.reverse(Fake.asked()), do: url
+      back
+    end
+
+    test "checkout and the portal return to the primary, and to a listed origin, each its own",
+         ctx do
+      primary = OneiroiWeb.Endpoint.url()
+
+      for origin <- [primary, @listed] do
+        conn = from(origin, ctx.account)
+        assert checkout_back(conn, ctx.unpaid) == origin <> @ledger
+        assert portal_back(conn, ctx) == origin <> @ledger
+      end
+    end
+
+    test "a token's request with no Origin, or a foreign one, returns to the primary", ctx do
+      primary = Oneiroi.Apsu.primary_origin()
+
+      for origin <- [nil, "https://oneiroi.ai.evil.test", "https://www.oneiroi.ai"] do
+        conn = bearer(ctx.token, origin)
+        assert checkout_back(conn, ctx.unpaid) == primary <> @ledger
+        assert portal_back(conn, ctx) == primary <> @ledger
+      end
+    end
+  end
 end

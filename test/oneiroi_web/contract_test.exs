@@ -130,6 +130,30 @@ defmodule OneiroiWeb.ContractTest do
            |> json_response(201)
   end
 
+  test "a listed origin is accepted beside the declared public URL, and a lookalike is not (apsu#60)",
+       ctx do
+    configure(%{{:apsu, :also_accept_origins} => ["https://oneiroi.ai"]})
+    assert OneiroiWeb.Endpoint.url() == "https://oneiroi.test"
+
+    conn =
+      ctx.conn
+      |> put_req_header("origin", "https://oneiroi.ai")
+      |> post("/v1/session", %{email: ctx.account.email, password: Fixtures.password()})
+
+    assert conn.status == 201
+    conn = recycle(conn)
+
+    assert conn
+           |> put_req_header("origin", "https://oneiroi.ai.evil.test")
+           |> post("/v1/residents", %{name: "Lily", slug: "lily-n"})
+           |> json_response(403)
+
+    assert conn
+           |> put_req_header("origin", "https://oneiroi.ai")
+           |> post("/v1/residents", %{name: "Lily", slug: "lily-n"})
+           |> json_response(201)
+  end
+
   test "the ledger is read and its lines set by the witness only, and a stored key shows on /me",
        ctx do
     conn = login(ctx.conn, ctx.account)

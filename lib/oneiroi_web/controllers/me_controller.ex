@@ -2,6 +2,7 @@ defmodule OneiroiWeb.MeController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.Config.Secret
+  alias OneiroiWeb.Plugs.Origin
   alias OpenApiSpex.Schema
 
   tags(["identity"])
@@ -181,19 +182,21 @@ defmodule OneiroiWeb.MeController do
 
   operation(:push,
     summary:
-      "Whether pushes are set up, the VAPID key a device subscribes with, how many of this account's devices are subscribed, and the account's answer to the notifications question (gaia#25): `answered` is `subscribed`, `declined` or null, with `answered_at`",
+      "Whether pushes are set up, the VAPID key a device subscribes with, how many of this account's devices are subscribed and each subscription (gaia#68: its `endpoint`, for the client's own \"this device\" comparison, the `origin` it was made from, null when not recorded, and `subscribed_at`), and the account's answer to the notifications question (gaia#25): `answered` is `subscribed`, `declined` or null, with `answered_at`",
     responses: [ok: {"push", "application/json", %Schema{type: :object}}]
   )
 
   def push(%{assigns: %{principal: p}} = conn, _params) do
     config = Oneiroi.Gaia.push_config()
+    subscriptions = Oneiroi.Gaia.push_devices(p.account_id)
 
     json(
       conn,
       %{
         enabled: config.enabled,
         public_key: config.public_key,
-        devices: length(Oneiroi.Gaia.push_subscriptions(p.account_id))
+        devices: length(subscriptions),
+        subscriptions: subscriptions
       }
       |> Map.merge(answered(p.account_id))
     )
@@ -226,8 +229,12 @@ defmodule OneiroiWeb.MeController do
     responses: [no_content: "subscribed"]
   )
 
+  # The origin recorded is the request's own only when it is exactly an
+  # accepted one (gaia#68, apsu#60); a token's request with none records none.
   def subscribe_push(%{assigns: %{principal: p}} = conn, %{"endpoint" => endpoint}) do
-    case Oneiroi.Gaia.subscribe_push(p.account_id, endpoint, actor(conn)) do
+    origin = Origin.accepted(conn)
+
+    case Oneiroi.Gaia.subscribe_push(p.account_id, endpoint, origin, actor(conn)) do
       :ok -> send_resp(conn, 204, "")
       {:error, e} -> error(conn, 422, e)
     end
@@ -268,7 +275,8 @@ defmodule OneiroiWeb.MeController do
     do: problem(conn, 422, :code_required, :web_me_invite_code_required, "code is required")
 
   operation(:unsubscribe_push,
-    summary: "Unsubscribe a device",
+    summary:
+      "Unsubscribe a device by its endpoint (gaia#68): any of this account's, from any accepted origin; that subscription alone",
     request_body: @endpoint_body,
     responses: [no_content: "unsubscribed"]
   )
@@ -283,14 +291,22 @@ defmodule OneiroiWeb.MeController do
   def unsubscribe_push(conn, params), do: subscribe_push(conn, params)
 
   operation(:test_push,
-    summary: "Push to every device of this account's now, and say how each went",
+    summary:
+      "Push to every device of this account's now, and say how each went: each one's push service host, its `endpoint` and the `origin` it was made from (null when not recorded), under which the list labels it (gaia#68)",
     responses: [ok: {"how each went", "application/json", %Schema{type: :object}}]
   )
 
   def test_push(%{assigns: %{principal: p}} = conn, _params) do
+    origins = Map.new(Oneiroi.Gaia.push_devices(p.account_id), &{&1.endpoint, &1.origin})
+
     results =
       for {endpoint, result} <- Oneiroi.Gaia.push_now(p.account_id) do
-        %{device: URI.parse(endpoint).host, result: push_result(result)}
+        %{
+          device: URI.parse(endpoint).host,
+          endpoint: endpoint,
+          origin: Map.get(origins, endpoint),
+          result: push_result(result)
+        }
       end
 
     json(conn, %{sent: results})
