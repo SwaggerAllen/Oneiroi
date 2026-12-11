@@ -401,7 +401,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
 
       assert Enum.map(decision.withheld, & &1.id) == [b(2)]
 
-      v = Traversal.project(rec, decision, 10)
+      v = Traversal.Readback.project(rec, decision, 10)
       assert Enum.map(v.hops, &cits(&1.items)) == [[], []]
       assert v.notices == ["withheld_by_policy (decision #{decision.id})"]
       refute inspect(v) =~ "bookmark/2"

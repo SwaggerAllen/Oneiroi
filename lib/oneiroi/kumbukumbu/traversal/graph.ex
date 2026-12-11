@@ -30,8 +30,8 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.EdgeTables
   alias Oneiroi.Kumbukumbu.Edges
+  alias Oneiroi.Kumbukumbu.EdgeTables
   alias Oneiroi.Kumbukumbu.Store.{Bookmark, CitationEdge, Edge, EdgeSource, Message}
   alias Oneiroi.Kumbukumbu.Traversal.Expression
   alias Oneiroi.Repo
@@ -338,31 +338,8 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   defp resolve(resident_id, slug, els, limit) do
     candidates =
       Scope.resident(resident_id, fn ->
-        bookmarks =
-          if kind_possible?(els, "bookmark"),
-            do:
-              Repo.all(
-                from(b in Bookmark,
-                  order_by: [b.created_at, b.number],
-                  select: {b.number, b.created_at}
-                )
-              )
-              |> Enum.map(fn {n, at} -> {[micros(at), n], bookmark(slug, n)} end),
-            else: []
-
-        turns =
-          if kind_possible?(els, "transcript"),
-            do:
-              from(m in Message,
-                where: not is_nil(m.turn_ref),
-                group_by: [m.session_key, m.turn_ref],
-                select: {m.session_key, m.turn_ref, min(m.sent_at), min(m.sequence)}
-              )
-              |> Repo.all()
-              |> Enum.map(fn {k, r, at, seq} -> {[micros(at), seq || 0], turn(slug, k, r)} end),
-            else: []
-
-        bookmarks ++ turns
+        if(kind_possible?(els, "bookmark"), do: all_bookmarks(slug), else: []) ++
+          if kind_possible?(els, "transcript"), do: all_turns(slug), else: []
       end)
 
     candidates
@@ -370,6 +347,22 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
     |> Enum.sort()
     |> Enum.map(&elem(&1, 1))
     |> then(&if(limit, do: Enum.take(&1, limit), else: &1))
+  end
+
+  defp all_bookmarks(slug) do
+    from(b in Bookmark, order_by: [b.created_at, b.number], select: {b.number, b.created_at})
+    |> Repo.all()
+    |> Enum.map(fn {n, at} -> {[micros(at), n], bookmark(slug, n)} end)
+  end
+
+  defp all_turns(slug) do
+    from(m in Message,
+      where: not is_nil(m.turn_ref),
+      group_by: [m.session_key, m.turn_ref],
+      select: {m.session_key, m.turn_ref, min(m.sent_at), min(m.sequence)}
+    )
+    |> Repo.all()
+    |> Enum.map(fn {k, r, at, seq} -> {[micros(at), seq || 0], turn(slug, k, r)} end)
   end
 
   defp kind_possible?([_owner, kind | _], wanted) when kind not in ["*", "**"], do: kind == wanted

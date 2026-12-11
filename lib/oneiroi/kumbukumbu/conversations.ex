@@ -20,8 +20,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Reacts
   alias Oneiroi.Kumbukumbu.Router
-  alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Scope
 
   @doc "Opens a session of `kind` for the resident with the accounts party to it (`private: true` under a contract that keeps solo sessions private; `work:` a work run's `%{task, act, space, space_name}`, kumbukumbu#136); returns its key. A `domain:` is refused: domains are per message (P23-R1, kumbukumbu#72)."

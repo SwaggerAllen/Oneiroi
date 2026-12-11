@@ -19,6 +19,7 @@ defmodule Oneiroi.Brain.Tools.Traversal do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Traversal
+  alias Oneiroi.Kumbukumbu.Traversal.Readback
 
   @tool "memory_traverse"
 
@@ -65,16 +66,9 @@ defmodule Oneiroi.Brain.Tools.Traversal do
 
     case given do
       ["expression"] ->
-        with :ok <- no_from(args, "expression") do
-          case args["expression"] do
-            t when is_binary(t) and t != "" ->
-              {:ok, :expression, t}
-
-            _other ->
-              {:refused,
-               "expression is the traversal as text, e.g. lily:bookmark/42 | lily:bookmark/*"}
-          end
-        end
+        with :ok <- no_from(args, "expression"),
+             {:ok, t} <- text(args["expression"]),
+             do: {:ok, :expression, t}
 
       ["continue"] ->
         with :ok <- no_from(args, "continue"),
@@ -86,14 +80,23 @@ defmodule Oneiroi.Brain.Tools.Traversal do
              {:ok, from} <- offset(args["from"]),
              do: {:ok, :run, n, from}
 
-      [] ->
-        {:refused,
-         "give expression (a new traversal), continue (a run's number, to continue its cut) or run (a run's number, with from, to read its answer on)"}
-
-      many ->
-        {:refused, "give one of expression, continue and run, not #{Enum.join(many, " and ")}"}
+      given ->
+        neither_or_both(given)
     end
   end
+
+  defp neither_or_both([]),
+    do:
+      {:refused,
+       "give expression (a new traversal), continue (a run's number, to continue its cut) or run (a run's number, with from, to read its answer on)"}
+
+  defp neither_or_both(many),
+    do: {:refused, "give one of expression, continue and run, not #{Enum.join(many, " and ")}"}
+
+  defp text(t) when is_binary(t) and t != "", do: {:ok, t}
+
+  defp text(_other),
+    do: {:refused, "expression is the traversal as text, e.g. lily:bookmark/42 | lily:bookmark/*"}
 
   defp no_from(%{"from" => from}, what) when not is_nil(from),
     do: {:refused, "from reads a run's answer on, with run; a call with #{what} starts from 0"}
@@ -155,11 +158,11 @@ defmodule Oneiroi.Brain.Tools.Traversal do
 
     inputs =
       turn.resident_id
-      |> Traversal.inputs(slug, cits)
+      |> Readback.inputs(slug, cits)
       |> Enum.map(fn i ->
         text =
           if MapSet.member?(docs, i.id),
-            do: Traversal.document(turn.resident_id, slug, i.id),
+            do: Readback.document(turn.resident_id, slug, i.id),
             else: i.id
 
         Map.put(i, :text, text || i.id)
@@ -189,41 +192,9 @@ defmodule Oneiroi.Brain.Tools.Traversal do
     head =
       "[#{@tool}#{run} · hops: #{length(view.hops)} · returned: #{total} records]\nExpression: #{view.expression}"
 
-    start =
-      case view.start do
-        [] ->
-          ["Start: nothing you can open."]
-
-        items ->
-          ["Start:" | Enum.with_index(items, 1) |> Enum.map(fn {i, k} -> item_line(i, k) end)]
-      end
-
-    hops =
-      Enum.flat_map(view.hops, fn h ->
-        lines =
-          case h.items do
-            [] ->
-              ["  (nothing)"]
-
-            items ->
-              items
-              |> Enum.with_index(1)
-              |> Enum.flat_map(fn {i, k} -> [item_line(i, k) | other_routes(i)] end)
-          end
-
-        ["", "Hop #{h.hop} · #{h.term}:" | lines]
-      end)
-
-    cuts =
-      case view.cuts do
-        [] ->
-          []
-
-        cuts ->
-          [""] ++
-            Enum.map(cuts, &cut_line/1) ++
-            if(n, do: ["Continue: #{@tool} with continue: #{n}."], else: [])
-      end
+    start = start_lines(view.start)
+    hops = Enum.flat_map(view.hops, &["", "Hop #{&1.hop} · #{&1.term}:" | hop_lines(&1.items)])
+    cuts = cut_lines(view.cuts, n)
 
     tallies = [
       "",
@@ -234,11 +205,32 @@ defmodule Oneiroi.Brain.Tools.Traversal do
 
     documents =
       Enum.flat_map(view.documents, fn c ->
-        ["", "=== #{c} ===", Traversal.document(turn.resident_id, slug, c) || "(no longer opens)"]
+        ["", "=== #{c} ===", Readback.document(turn.resident_id, slug, c) || "(no longer opens)"]
       end)
 
     Enum.join([head | start] ++ hops ++ cuts ++ tallies ++ notices ++ documents, "\n")
   end
+
+  defp start_lines([]), do: ["Start: nothing you can open."]
+
+  defp start_lines(items),
+    do: ["Start:" | Enum.with_index(items, 1) |> Enum.map(fn {i, k} -> item_line(i, k) end)]
+
+  defp hop_lines([]), do: ["  (nothing)"]
+
+  defp hop_lines(items),
+    do:
+      items
+      |> Enum.with_index(1)
+      |> Enum.flat_map(fn {i, k} -> [item_line(i, k) | other_routes(i)] end)
+
+  defp cut_lines([], _n), do: []
+
+  defp cut_lines(cuts, n),
+    do:
+      [""] ++
+        Enum.map(cuts, &cut_line/1) ++
+        if(n, do: ["Continue: #{@tool} with continue: #{n}."], else: [])
 
   defp item_line(i, k) do
     rating = if i.rating, do: " · rating #{fmt(i.rating)}", else: ""

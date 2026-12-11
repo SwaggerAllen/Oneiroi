@@ -323,31 +323,33 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Expression do
   defp atoms(%{kind: :atom} = a), do: [a]
   defp atoms(%{kind: :array, members: ms}), do: Enum.flat_map(ms, &atoms(&1.term))
 
-  defp kind_refusal(%{elements: [_owner, kind | segs], text: t, literal: literal}) do
-    cond do
-      kind in ["*", "**"] ->
-        nil
+  defp kind_refusal(%{elements: [_owner, kind | _segs]}) when kind in ["*", "**"], do: nil
 
-      kind not in @reached ->
-        {:refused,
-         "a selector naming a kind a traversal does not reach yet: #{t} names #{kind}, and only bookmarks and turns are reached until citation identity covers the rest"}
+  defp kind_refusal(%{elements: [_owner, kind | _segs], text: t}) when kind not in @reached,
+    do:
+      {:refused,
+       "a selector naming a kind a traversal does not reach yet: #{t} names #{kind}, and only bookmarks and turns are reached until citation identity covers the rest"}
 
-      literal and kind == "transcript" and length(segs) != 2 ->
-        {:refused,
-         "a turn is cited as <slug>:transcript/<conversation>/<turn>: #{t} names no single turn"}
-
-      literal and kind == "bookmark" and not number?(segs) ->
-        {:refused, "a bookmark is cited as <slug>:bookmark/<number>: #{t} names no bookmark"}
-
-      true ->
-        nil
-    end
-  end
+  defp kind_refusal(%{elements: [_owner, kind | segs], text: t, literal: true}),
+    do: literal_refusal(kind, segs, t)
 
   defp kind_refusal(%{elements: [_one], text: t, literal: true}),
     do: {:refused, "a citation is <slug>:<kind>/<ref>: #{t} names no record"}
 
   defp kind_refusal(_selector), do: nil
+
+  defp literal_refusal("transcript", segs, t) when length(segs) != 2,
+    do:
+      {:refused,
+       "a turn is cited as <slug>:transcript/<conversation>/<turn>: #{t} names no single turn"}
+
+  defp literal_refusal("bookmark", segs, t) do
+    if number?(segs),
+      do: nil,
+      else: {:refused, "a bookmark is cited as <slug>:bookmark/<number>: #{t} names no bookmark"}
+  end
+
+  defp literal_refusal(_kind, _segs, _t), do: nil
 
   defp number?([n]), do: match?({_, ""}, Integer.parse(n))
   defp number?(_segs), do: false

@@ -64,6 +64,7 @@ defmodule Oneiroi.Kumbukumbu do
       ReactsRouter,
       TraversalRouter,
       Traversal,
+      Traversal.Readback,
       Index,
       MemoryCommands.AddBookmark,
       MemoryCommands.ExtendBookmark,

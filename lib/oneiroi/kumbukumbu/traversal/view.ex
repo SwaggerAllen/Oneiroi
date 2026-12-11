@@ -132,10 +132,10 @@ defmodule Oneiroi.Kumbukumbu.Traversal.View do
           [{s, %{start: s.citation, steps: []}}]
 
         {:ok, routes} ->
-          case Enum.filter(routes, &Enum.all?(route_nodes(&1), vis)) do
-            [] -> []
-            [first | _] -> [{s, first}]
-          end
+          routes
+          |> Enum.filter(&Enum.all?(route_nodes(&1), vis))
+          |> Enum.take(1)
+          |> Enum.map(&{s, &1})
       end
     end)
     |> then(fn pairs ->

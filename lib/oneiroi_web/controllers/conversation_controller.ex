@@ -4,7 +4,9 @@ defmodule OneiroiWeb.ConversationController do
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
-  alias OneiroiWeb.{ConversationJSON, Params}
+  alias Oneiroi.Kumbukumbu.Traversal
+  alias Oneiroi.Kumbukumbu.Traversal.Readback
+  alias OneiroiWeb.{ConversationJSON, Params, TraversalJSON}
   alias OpenApiSpex.{Reference, Schema}
 
   tags(["memory"])
@@ -618,10 +620,10 @@ defmodule OneiroiWeb.ConversationController do
   def traversals(conn, %{"id" => id, "turn_ref" => turn_ref}) do
     views =
       id
-      |> Oneiroi.Kumbukumbu.Traversal.on_turn(turn_ref)
-      |> Enum.map(&Oneiroi.Kumbukumbu.Traversal.witness_view(id, &1))
+      |> Traversal.on_turn(turn_ref)
+      |> Enum.map(&Readback.witness_view(id, &1))
 
-    json(conn, OneiroiWeb.TraversalJSON.runs(views))
+    json(conn, TraversalJSON.runs(views))
   end
 
   operation(:preview,

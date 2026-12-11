@@ -281,7 +281,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     assert length(hd(hers.hops).items) == 4
     assert hers.reached == 4
 
-    his = Traversal.witness_view(ctx.id, row)
+    his = Traversal.Readback.witness_view(ctx.id, row)
     items = hd(his.hops).items
     assert Enum.map(items, & &1.citation) == [t(ctx, "t1"), t(ctx, "t2")]
     assert his.reached == 2
