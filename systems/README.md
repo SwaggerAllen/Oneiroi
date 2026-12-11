@@ -107,7 +107,4 @@ that begins with no system's spine. The transfer adds each entry, and
 the build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
-KUMBUKUMBU_TRAVERSAL_FANOUT kumbukumbu#150
-KUMBUKUMBU_TRAVERSAL_TOTAL kumbukumbu#150
-KUMBUKUMBU_TRAVERSAL_ROUTES kumbukumbu#151
 ```
