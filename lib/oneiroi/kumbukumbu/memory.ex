@@ -435,12 +435,9 @@ defmodule Oneiroi.Kumbukumbu.Memory do
            id: c.target_id
          )}
 
-      c.kind == "stance" and c.actor.kind == :witness ->
-        revision_event(Events.RevisionProposed, c, m.revision_count + 1)
-
       # A fact the witness revises on her bookmark is proposed too, and
       # lands on her acceptance (kumbukumbu#147, seshat#137).
-      c.target_kind == "bookmark" and c.actor.kind == :witness ->
+      proposed?(c) ->
         revision_event(Events.RevisionProposed, c, m.revision_count + 1)
 
       true ->
@@ -932,6 +929,11 @@ defmodule Oneiroi.Kumbukumbu.Memory do
 
   # A bookmark target arrives as the number or its string: the wire
   # carries strings and the aggregate keys on integers.
+  # His stance, and his fact on her bookmark, wait on her (kumbukumbu#147).
+  defp proposed?(%{actor: %{kind: :witness}, kind: "stance"}), do: true
+  defp proposed?(%{actor: %{kind: :witness}, target_kind: "bookmark"}), do: true
+  defp proposed?(_revision), do: false
+
   defp revision_event(module, c, number) do
     struct!(module, %{
       actor: c.actor,

@@ -260,12 +260,14 @@ defmodule Oneiroi.Gaia.Feedback do
   # stream keeps: a key, one of the two kinds, a reason, a day, an account
   # within #20's bound or none, and the filer's account.
   defp memory_valid?(c) do
-    is_binary(c.key) and c.key != "" and c.memory_kind in @memory_kinds and
-      is_binary(c.reason) and c.reason != "" and is_binary(c.record_kind) and
-      is_binary(c.day) and is_binary(c.account_id) and
-      (is_nil(c.body) or (is_binary(c.body) and String.length(c.body) <= @body)) and
-      (is_nil(c.other) or (is_binary(c.other) and String.length(c.other) <= @body))
+    Enum.all?([c.key, c.reason, c.record_kind, c.day, c.account_id], &present?/1) and
+      c.memory_kind in @memory_kinds and bounded?(c.body) and bounded?(c.other)
   end
+
+  defp present?(text), do: is_binary(text) and text != ""
+
+  defp bounded?(nil), do: true
+  defp bounded?(text), do: is_binary(text) and String.length(text) <= @body
 
   defp blank(nil), do: nil
   defp blank(text), do: if(String.trim(text) == "", do: nil, else: String.trim(text))

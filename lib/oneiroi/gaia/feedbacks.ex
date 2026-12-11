@@ -125,22 +125,35 @@ defmodule Oneiroi.Gaia.Feedbacks do
   """
   @spec memory_text(map()) :: String.t()
   def memory_text(r) do
-    kind = field(r, :memory_kind)
-    reason = field(r, :reason) || field(r, :memory_reason)
-    other = field(r, :other) || field(r, :memory_other)
-    record = field(r, :record_kind) || field(r, :memory_record_kind)
-    day = field(r, :day) || field(r, :memory_day)
-    restricted = (field(r, :restricted) || field(r, :memory_restricted)) == true
+    other = either(r, :other)
+    reason = String.replace(to_string(either(r, :reason)), "_", " ")
+    reason = if is_binary(other), do: "#{reason} (#{other})", else: reason
     body = field(r, :body)
 
-    what = if kind == "not_found", do: "a not-found", else: "a correction"
-    reason = String.replace(to_string(reason), "_", " ")
-    reason = if is_binary(other), do: "#{reason} (#{other})", else: reason
-    record = if restricted, do: "a restricted record", else: record_words(record)
-
-    "Memory report: #{what}, reason #{reason}, about #{record}, filed #{day}." <>
+    "Memory report: #{memory_what(field(r, :memory_kind))}, reason #{reason}, about #{memory_record(r)}, filed #{either(r, :day)}." <>
       if(is_binary(body), do: " Account: #{body}", else: "")
   end
+
+  @row_names %{
+    reason: :memory_reason,
+    other: :memory_other,
+    record_kind: :memory_record_kind,
+    day: :memory_day,
+    restricted: :memory_restricted
+  }
+
+  defp memory_what("not_found"), do: "a not-found"
+  defp memory_what(_correction), do: "a correction"
+
+  defp memory_record(r),
+    do:
+      if(either(r, :restricted) == true,
+        do: "a restricted record",
+        else: record_words(either(r, :record_kind))
+      )
+
+  # A field by its command name, else its row's `memory_` name.
+  defp either(r, key), do: field(r, key) || field(r, Map.fetch!(@row_names, key))
 
   defp record_words(kind) when kind in ~w(journal_row scene bookmark transcript letter document),
     do:

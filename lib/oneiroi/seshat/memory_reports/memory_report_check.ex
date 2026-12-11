@@ -29,18 +29,18 @@ defmodule Oneiroi.Seshat.MemoryReportCheck do
   @type part :: {String.t(), String.t() | nil}
 
   @doc """
-  `:ok`, or `{:error, boundary}` naming the first boundary the text
+  `:ok`, or `{:boundary, boundary}` naming the first boundary the text
   crosses: `"a traversal"`, `"a citation"`, `"a path"`, or the private
   part's label it holds.
   """
-  @spec check(String.t() | nil, [part()]) :: :ok | {:error, String.t()}
+  @spec check(String.t() | nil, [part()]) :: :ok | {:boundary, String.t()}
   def check(text, _parts) when text in [nil, ""], do: :ok
 
   def check(text, parts) when is_binary(text) do
     cond do
-      Regex.match?(@traversal, text) -> {:error, "a traversal"}
-      Regex.match?(@citation, text) -> {:error, "a citation"}
-      Regex.match?(@path, text) -> {:error, "a path"}
+      Regex.match?(@traversal, text) -> {:boundary, "a traversal"}
+      Regex.match?(@citation, text) -> {:boundary, "a citation"}
+      Regex.match?(@path, text) -> {:boundary, "a path"}
       true -> words(text, parts)
     end
   end
@@ -51,7 +51,7 @@ defmodule Oneiroi.Seshat.MemoryReportCheck do
 
     case Enum.find(parts, fn {_label, words} -> holds?(norm, tokens, words) end) do
       nil -> :ok
-      {label, _words} -> {:error, label}
+      {label, _words} -> {:boundary, label}
     end
   end
 

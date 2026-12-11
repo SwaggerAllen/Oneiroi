@@ -43,10 +43,6 @@ defmodule Oneiroi.Seshat.MemoryAnnotations do
       )
     end)
     |> Enum.group_by(& &1.subject)
-  rescue
-    # Read before the door's tables exist (a migration not yet run): no
-    # annotations, never a failed render.
-    _missing -> %{}
   end
 
   @doc "A line for each correction of `subject`."

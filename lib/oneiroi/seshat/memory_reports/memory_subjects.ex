@@ -33,6 +33,7 @@ defmodule Oneiroi.Seshat.MemorySubjects do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Journals
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Provenance
   alias Oneiroi.Seshat.Scenes
 
   @in_place ~w(writing design wiki research scratch goals)
@@ -277,55 +278,60 @@ defmodule Oneiroi.Seshat.MemorySubjects do
   defp document(resident_id, name) do
     path = name |> String.split("#") |> hd()
 
-    cond do
-      path in @identity ->
-        {:error,
-         Error.new(:seshat_memory_other_door, :seshat_memory_subjects_identity,
-           named:
-             "#{path} is an identity file: it keeps its own flow, the soul guard and soul-edit proposals (agathos-daimon#44, #61)"
-         )}
-
-      true ->
-        with {:ok, normal} <- normalized(resident_id, path),
-             {:ok, %{document: row, content: content}} <- fetched(resident_id, normal) do
-          kind = Kinds.kind_of(resident_id, normal)
-          classify(resident_id, normal, row, kind, content)
-        end
+    if path in @identity do
+      {:error,
+       Error.new(:seshat_memory_other_door, :seshat_memory_subjects_identity,
+         named:
+           "#{path} is an identity file: it keeps its own flow, the soul guard and soul-edit proposals (agathos-daimon#44, #61)"
+       )}
+    else
+      with {:ok, normal} <- normalized(resident_id, path),
+           {:ok, %{document: row, content: content}} <- fetched(resident_id, normal) do
+        kind = Kinds.kind_of(resident_id, normal)
+        classify(resident_id, normal, row, kind, content)
+      end
     end
   end
 
   defp classify(resident_id, path, row, kind, content) do
     kind_name = (kind && kind.kind) || row.kind
 
-    cond do
-      row.kind == "keepsake" ->
-        never("#{path} is a keepsake")
+    case door(row.kind, kind_name, path) do
+      {:ok, how, owner} ->
+        {:ok, doc_subject(resident_id, path, content, kind_name, how, owner, row)}
 
-      kind_name in @others_words ->
-        never("#{path} is #{kind_name}: other people's words")
-
-      kind_name == "human" ->
-        {:ok, doc_subject(resident_id, path, content, kind_name, "in_place", :witness, row)}
-
-      kind_name in @in_place or String.starts_with?(path, "portraits/") ->
-        {:ok, doc_subject(resident_id, path, content, kind_name, "in_place", :resident, row)}
-
-      kind_name == "memory" ->
-        {:ok, doc_subject(resident_id, path, content, kind_name, "annotation", :resident, row)}
-
-      kind_name == "journal" ->
-        args("#{path} is a journal day's file: name the row, journal/<day>#<n>")
-
-      kind_name == "scenes" ->
-        args("#{path} is a day's scenes: name the scene, scenes/<day>#<n>")
-
-      true ->
-        {:error,
-         Error.new(:seshat_memory_not_correctable, :seshat_memory_subjects_kind,
-           named: "#{path} is a #{kind_name} document, which the door does not correct"
-         )}
+      refused ->
+        refused
     end
   end
+
+  # How a document of this kind is corrected, and whose it is, or the
+  # refusal naming why it is not.
+  defp door("keepsake", _kind_name, path), do: never("#{path} is a keepsake")
+
+  defp door(_row_kind, kind_name, path) when kind_name in @others_words,
+    do: never("#{path} is #{kind_name}: other people's words")
+
+  defp door(_row_kind, "human", _path), do: {:ok, "in_place", :witness}
+
+  defp door(_row_kind, kind_name, _path) when kind_name in @in_place,
+    do: {:ok, "in_place", :resident}
+
+  defp door(_row_kind, _kind_name, "portraits/" <> _), do: {:ok, "in_place", :resident}
+  defp door(_row_kind, "memory", _path), do: {:ok, "annotation", :resident}
+
+  defp door(_row_kind, "journal", path),
+    do: args("#{path} is a journal day's file: name the row, journal/<day>#<n>")
+
+  defp door(_row_kind, "scenes", path),
+    do: args("#{path} is a day's scenes: name the scene, scenes/<day>#<n>")
+
+  defp door(_row_kind, kind_name, path),
+    do:
+      {:error,
+       Error.new(:seshat_memory_not_correctable, :seshat_memory_subjects_kind,
+         named: "#{path} is a #{kind_name} document, which the door does not correct"
+       )}
 
   defp doc_subject(resident_id, path, content, kind, how, owner, row) do
     labels =
@@ -344,10 +350,7 @@ defmodule Oneiroi.Seshat.MemorySubjects do
   end
 
   defp file_labels(resident_id, path, content),
-    do:
-      List.wrap(
-        Kumbukumbu.ledger_labels(Oneiroi.Seshat.Provenance.ledger_of(resident_id, path, content))
-      )
+    do: List.wrap(Kumbukumbu.ledger_labels(Provenance.ledger_of(resident_id, path, content)))
 
   defp subject(name, record_kind, how, owner, text, opts) do
     %{

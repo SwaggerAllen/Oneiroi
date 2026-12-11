@@ -110,9 +110,9 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Journals
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Leases
+  alias Oneiroi.Seshat.Lineage
   alias Oneiroi.Seshat.MemoryAnnotations
   alias Oneiroi.Seshat.MemoryReports
-  alias Oneiroi.Seshat.Lineage
   alias Oneiroi.Seshat.Oracles
   alias Oneiroi.Seshat.Pastes
   alias Oneiroi.Seshat.PieceReviews

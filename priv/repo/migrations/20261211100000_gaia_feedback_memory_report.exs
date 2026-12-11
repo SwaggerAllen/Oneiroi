@@ -11,10 +11,10 @@ defmodule Oneiroi.Repo.Migrations.GaiaFeedbackMemoryReport do
       modify(:body, :text, null: true, from: {:text, null: false})
       add(:memory_key, :string)
       add(:memory_kind, :string)
-      add(:memory_reason, :string)
+      add(:memory_reason, :text)
       add(:memory_other, :text)
       add(:memory_record_kind, :string)
-      add(:memory_day, :string)
+      add(:memory_day, :text)
       add(:memory_restricted, :boolean)
     end
 

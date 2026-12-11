@@ -96,7 +96,7 @@ defmodule Oneiroi.Seshat.MemoryReportLedger do
   end
 
   def execute(%__MODULE__{} = s, %C.AcceptMemoryProposal{} = c) do
-    with :ok <- hers(c.actor, :seshat_memory_ledger_accept_hers),
+    with :ok <- hers_to_accept(c.actor),
          {:ok, p} <- open_proposal(s, c.number) do
       if Map.has_key?(s.keys, c.key),
         do: [],
@@ -129,7 +129,7 @@ defmodule Oneiroi.Seshat.MemoryReportLedger do
   end
 
   def execute(%__MODULE__{} = s, %C.DeclineMemoryProposal{} = c) do
-    with :ok <- hers(c.actor, :seshat_memory_ledger_decline_hers),
+    with :ok <- hers_to_decline(c.actor),
          {:ok, _p} <- open_proposal(s, c.number) do
       %Events.MemoryProposalDeclined{
         actor: c.actor,
@@ -255,12 +255,21 @@ defmodule Oneiroi.Seshat.MemoryReportLedger do
   def apply(%__MODULE__{} = s, %Events.ReportConsentSet{} = e),
     do: %{s | consents: Map.put(s.consents, {e.person, e.domain}, e.given)}
 
-  defp hers(%{kind: :resident}, _site), do: :ok
+  defp hers_to_accept(%{kind: :resident}), do: :ok
 
-  defp hers(_actor, site),
+  defp hers_to_accept(_actor),
     do:
       {:error,
-       Error.new(:seshat_memory_not_yours, site,
+       Error.new(:seshat_memory_not_yours, :seshat_memory_ledger_accept_hers,
+         named: "a correction proposed to her is hers alone to answer"
+       )}
+
+  defp hers_to_decline(%{kind: :resident}), do: :ok
+
+  defp hers_to_decline(_actor),
+    do:
+      {:error,
+       Error.new(:seshat_memory_not_yours, :seshat_memory_ledger_decline_hers,
          named: "a correction proposed to her is hers alone to answer"
        )}
 

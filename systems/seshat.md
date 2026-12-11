@@ -10,6 +10,8 @@ paths:
   - lib/oneiroi_web/controllers/kind_json.ex
   - lib/oneiroi_web/controllers/scene_controller.ex
   - lib/oneiroi_web/controllers/theme_controller.ex
+  - lib/oneiroi_web/controllers/memory_report_controller.ex
+  - lib/oneiroi_web/controllers/memory_report_json.ex
   - lib/oneiroi_web/controllers/household_controller.ex
   - lib/oneiroi_web/controllers/succession_workspace_controller.ex
   - test/oneiroi_web/succession_workspace_routes_test.exs
@@ -37,6 +39,7 @@ paths:
   - test/oneiroi_web/paste_correspondence_test.exs
   - test/oneiroi_web/pieces_routes_test.exs
   - test/oneiroi_web/theme_routes_test.exs
+  - test/oneiroi_web/memory_reports_routes_test.exs
 ---
 
 # seshat
@@ -131,7 +134,7 @@ the post quota at every household write, `BEATS.md`, and
 `/v1/household/beats`, `/v1/household/beats/profile`,
 `/v1/household/posts` and `/v1/household/replies`, #67 to #72. House
 check-ins (`Oneiroi.Seshat.HouseCheckins`, run by the same minute's
-worker) and `/v1/household/checkins` and `/v1/household/clock`, #75. The files themselves live in the
+worker) and `/v1/household/checkins` and `/v1/household/clock`, #75. The memory door (`Oneiroi.Seshat.MemoryReports`, `MemorySubjects`, `MemoryReportCheck`, `MemoryAnnotations`, `MemoryNotices`) on `memory-reports-<resident_id>` (`MemoryReportLedger`, `MemoryReportsRouter`), its `seshat_memory_filing`, `seshat_memory_proposal`, `seshat_memory_notice` and `seshat_memory_consent` projections folded by `Projectors.MemoryReports`, and the `/v1/residents/:id/memory-reports` routes (`MemoryReportController`), #134 to #141. The files themselves live in the
 resident's repository on disk, which is records' (sima-qian#14): this
 system writes there and the backup commits by class.
 

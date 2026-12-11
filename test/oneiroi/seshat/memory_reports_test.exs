@@ -544,14 +544,16 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     test "the boundary check finds a traversal, a citation, a path and the private words" do
       private = [{"the old words", "Lunch with Marta at noon"}, {"a number", "4417"}]
 
-      assert {:error, "a traversal" <> _} = MemoryReportCheck.check("notes -> letters", private)
-      assert {:error, b} = MemoryReportCheck.check("see bookmark/12", private)
+      assert {:boundary, "a traversal" <> _} =
+               MemoryReportCheck.check("notes -> letters", private)
+
+      assert {:boundary, b} = MemoryReportCheck.check("see bookmark/12", private)
       assert b =~ "citation"
-      assert {:error, b} = MemoryReportCheck.check("in design/plan.md", private)
+      assert {:boundary, b} = MemoryReportCheck.check("in design/plan.md", private)
       assert b =~ "path"
-      assert {:error, b} = MemoryReportCheck.check("it said with Marta at", private)
+      assert {:boundary, b} = MemoryReportCheck.check("it said with Marta at", private)
       assert b =~ "the old words"
-      assert {:error, b} = MemoryReportCheck.check("the code was 4417", private)
+      assert {:boundary, b} = MemoryReportCheck.check("the code was 4417", private)
       assert b =~ "a number"
       assert :ok = MemoryReportCheck.check("A name was wrong in a note.", private)
     end

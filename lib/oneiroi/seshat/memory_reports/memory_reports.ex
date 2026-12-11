@@ -60,8 +60,10 @@ defmodule Oneiroi.Seshat.MemoryReports do
   alias Oneiroi.Seshat.MemoryReportCommands, as: C
   alias Oneiroi.Seshat.MemoryReportsRouter
   alias Oneiroi.Seshat.MemorySubjects
+  alias Oneiroi.Seshat.Provenance
   alias Oneiroi.Seshat.Scenes
   alias Oneiroi.Seshat.Store.{MemoryConsent, MemoryFiling, MemoryNotice, MemoryProposal}
+  alias Oneiroi.Seshat.Versions
 
   @correction_reasons ~w(date name number citation attribution quotation other)
   @not_found_reasons ~w(found_later never_found other)
@@ -235,40 +237,56 @@ defmodule Oneiroi.Seshat.MemoryReports do
            ) do
       preview = preview(report)
 
-      if attrs["confirm"] != preview.confirm do
-        {:ok, %{filed: false, preview: preview, how: nil}}
-      else
-        looked = Enum.map(cited, &%{"cited" => &1}) ++ Enum.map(named, &%{"named" => &1})
+      if attrs["confirm"] != preview.confirm,
+        do: {:ok, %{filed: false, preview: preview, how: nil}},
+        else:
+          file_not_found(resident_id, actor, %{
+            what: what,
+            looked: Enum.map(cited, &%{"cited" => &1}) ++ Enum.map(named, &%{"named" => &1}),
+            found: found,
+            record_kind: record_kind,
+            reason: reason,
+            account: account,
+            report: report
+          })
+    end
+  end
 
-        key =
-          key(resident_id, ["not_found", what, inspect(looked), found, reason.reason, account])
+  defp file_not_found(resident_id, actor, nf) do
+    key =
+      key(resident_id, [
+        "not_found",
+        nf.what,
+        inspect(nf.looked),
+        nf.found,
+        nf.reason.reason,
+        nf.account
+      ])
 
-        case filing_by_key(resident_id, key) do
-          %MemoryFiling{} = filed ->
-            send_report(resident_id, filed, actor)
-            {:ok, %{filed: true, filing: filed}}
+    case filing_by_key(resident_id, key) do
+      %MemoryFiling{} = filed ->
+        send_report(resident_id, filed, actor)
+        {:ok, %{filed: true, filing: filed}}
 
-          nil ->
-            command = %C.FileMemory{
-              actor: actor,
-              at: Clock.now(),
-              id: resident_id,
-              key: key,
-              kind: "not_found",
-              subject: found,
-              record_kind: record_kind,
-              reason: reason.reason,
-              other: reason.other,
-              account: account,
-              what: what,
-              looked: looked,
-              found: found,
-              report: report
-            }
+      nil ->
+        command = %C.FileMemory{
+          actor: actor,
+          at: Clock.now(),
+          id: resident_id,
+          key: key,
+          kind: "not_found",
+          subject: nf.found,
+          record_kind: nf.record_kind,
+          reason: nf.reason.reason,
+          other: nf.reason.other,
+          account: nf.account,
+          what: nf.what,
+          looked: nf.looked,
+          found: nf.found,
+          report: nf.report
+        }
 
-            filed(resident_id, command, nil, actor)
-        end
-      end
+        filed(resident_id, command, nil, actor)
     end
   end
 
@@ -609,7 +627,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
   # the file now is the base with the span replaced and a Corrections
   # line more, so filing again finishes the same correction.
   defp resumed?(resident_id, s, base, old, new) do
-    case Oneiroi.Seshat.Versions.content(resident_id, s.path, base) do
+    case Versions.content(resident_id, s.path, base) do
       {:ok, words} ->
         count(words, old) == 1 and
           without_line(String.replace(words, old, new, global: false)) == without_line(s.text) and
@@ -672,22 +690,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
     if s.path == path do
       # Her library document: the span's place, covered by the pages read
       # of this version.
-      at = :binary.match(s.text, old)
-
-      case at do
-        {byte, len} ->
-          start = String.length(binary_part(s.text, 0, byte))
-          stop = start + String.length(binary_part(s.text, byte, len))
-
-          covered?(
-            for({h, t, f} <- pages, h == s.version, do: {f, f + String.length(t)}),
-            start,
-            stop
-          )
-
-        :nomatch ->
-          false
-      end
+      span_read?(s, old, for({h, t, f} <- pages, h == s.version, do: {f, f + String.length(t)}))
     else
       # A record rendered into a file (a journal day, the scenes): the
       # words, whole on one page read.
@@ -697,6 +700,17 @@ defmodule Oneiroi.Seshat.MemoryReports do
 
   defp whole?(ref, _s, shown, old),
     do: Enum.any?(shown, fn {r, text, _f} -> r == ref and String.contains?(text, old) end)
+
+  defp span_read?(s, old, ranges) do
+    case :binary.match(s.text, old) do
+      {byte, len} ->
+        start = String.length(binary_part(s.text, 0, byte))
+        covered?(ranges, start, start + String.length(binary_part(s.text, byte, len)))
+
+      :nomatch ->
+        false
+    end
+  end
 
   defp covered?(ranges, start, stop) do
     ranges
@@ -835,7 +849,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
       :ok ->
         :ok
 
-      {:error, boundary} ->
+      {:boundary, boundary} ->
         {:error,
          Error.new(:seshat_memory_private_words, :seshat_memory_reports_private_words,
            named:
@@ -915,7 +929,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
 
   defp apply_correction(resident_id, %{how: "in_place"} = s, old, new, reason, actor) do
     content = corrected(s.text, old, new, reason)
-    ledger = Oneiroi.Seshat.Provenance.ledger_of(resident_id, s.path, s.text)
+    ledger = Provenance.ledger_of(resident_id, s.path, s.text)
 
     opts = [
       note: "A correction through the memory door (#{reason.reason})",
