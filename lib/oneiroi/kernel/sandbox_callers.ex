@@ -177,6 +177,11 @@ defmodule Oneiroi.SandboxCallers do
   defp ownership_error?(error),
     do: error.__struct__ == Module.concat([DBConnection, OwnershipError])
 
+  defp connection_error?(error),
+    do: error.__struct__ == Module.concat([DBConnection, ConnectionError])
+
+  defp ended?(pids), do: not Enum.any?(pids, &Process.alive?/1)
+
   @doc """
   Makes this long-lived process work for the test whose pids these are,
   until it adopts another's (a notice's receiver, `Oneiroi.Apsu.PubSub`):
@@ -208,9 +213,14 @@ defmodule Oneiroi.SandboxCallers do
       # The test ended (its owner stopped) between the check and the
       # fold, or the dispatcher was a process the test never allowed:
       # either way not this subscription's to crash on, and a crash loop
-      # here takes the Commanded app down.
+      # here takes the Commanded app down. So too the owner's exit
+      # raised mid-fold as the connection's error (Oban's insert, its
+      # retry off under the suite, `Oneiroi.Apsu.Jobs`), once every pid
+      # of the test has exited; while the test lives it is the fold's.
       error ->
-        if ownership_error?(error), do: :ok, else: reraise(error, __STACKTRACE__)
+        if ownership_error?(error) or (connection_error?(error) and ended?(pids)),
+          do: :ok,
+          else: reraise(error, __STACKTRACE__)
     catch
       # The same, as an exit: a query in flight when the test's owner
       # stopped exits with the connection's error rather than raising it
