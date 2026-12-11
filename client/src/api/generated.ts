@@ -1175,7 +1175,10 @@ export interface QueueReset {
   record: ({ act_id: string; answer: string | null; artifact: string | null; assignee: string | null; decision: 'approved' | 'waived' | '' | null; name: string | null; pin: string | null; slot: string | null; status: string; type: string; })[];
   removed: string[];
   slots: Record<string, string>;
+  /** The template the reset left the task on. */
   template: string | null;
+  /** The task's template before the reset: another when the witness named a template in place of its own (sunna#205), null for a task opened from no template. */
+  template_before: string | null;
   version_after: number | null;
   version_before: number | null;
 }

@@ -974,4 +974,58 @@ defmodule OneiroiWeb.QueueRoutesTest do
     assert %{"counts" => %{"open_questions" => 0}} =
              get_json.("/v1/household/queue/tasks/#{n}", %{})
   end
+
+  test "the template reset's route takes the template to reset onto (sunna#205): a task with none put on one, a malformed name and an unknown one refused by name",
+       ctx do
+    conn = ctx.conn
+    post(conn, "/v1/household/queue/templates", legacy())
+    post(conn, "/v1/household/queue/projects", %{slug: "r", name: "R"})
+
+    %{"number" => n} =
+      conn
+      |> post("/v1/household/queue/tasks", %{
+        project: "r",
+        slug: "bare",
+        title: "Bare",
+        outcome: "built",
+        owner: "resident:#{ctx.lily.id}",
+        layers: [[%{name: "Draft", type: "draft", assignee: "resident:#{ctx.lily.id}"}]]
+      })
+      |> json_response(200)
+
+    reset = fn body ->
+      post(conn, "/v1/household/queue/tasks/#{n}/reset/template", body)
+    end
+
+    assert %{"error" => %{"kind" => "sunna_queue_reset_no_template"}} =
+             reset.(%{}) |> json_response(422)
+
+    for bad <- ["", 7, %{"name" => "doc-to-pr"}] do
+      assert %{
+               "error" => %{
+                 "kind" => "sunna_queue_invalid",
+                 "site" => "sunna_queue_reset_template_name",
+                 "meaning" => "template must be a template's name" <> _
+               }
+             } = reset.(%{template: bad}) |> json_response(422)
+    end
+
+    assert %{
+             "error" => %{
+               "kind" => "sunna_queue_no_such_template",
+               "site" => "sunna_queue_reset_template_absent",
+               "meaning" => "the house has no template named nowhere" <> _
+             }
+           } = reset.(%{template: "nowhere"}) |> json_response(422)
+
+    assert %{"ok" => true} =
+             reset.(%{template: "doc-to-pr", reason: "into the flow"}) |> json_response(200)
+
+    page = conn |> get("/v1/household/queue/tasks/#{n}") |> json_response(200)
+    assert_schema(page, "QueueTaskPage", OneiroiWeb.ApiSpec.spec())
+    assert %{"template" => "doc-to-pr", "template_version" => 1} = page["task"]
+
+    assert [%{"template" => "doc-to-pr", "template_before" => nil, "reason" => "into the flow"}] =
+             page["resets"]
+  end
 end

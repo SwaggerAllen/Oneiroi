@@ -1,8 +1,11 @@
 import { ChatIcon, RecordsIcon, TimeIcon } from '../shell/icons';
 import { BottomTabs } from '../shell/TabBar';
 import { DeliberationTabs } from './Deliberation';
-import { useGo, useNeeds, useSuccession, useThread, workspaceTab } from './hooks';
-import { barActive, barStep, hasNoThread, isStep, locked, NO_THREAD, nowStep, tabPath, threadOf, type StepTab } from './logic';
+import { useLocation } from 'react-router';
+import { useBarTabs } from '../state/nav';
+import { useSubject } from '../state/resident';
+import { successionBar, useGo, useNeeds, useSuccession, useThread, workspaceTab, type WorkspaceTab } from './hooks';
+import { barActive, barStep, hasNoThread, isStep, locked, NO_THREAD, nowStep, tabOf, tabPath, threadOf, type StepTab } from './logic';
 
 // The succession's own tab bars, in the shell's place at the bottom (the
 // witness, 2026-11-28: every page with two or more tabs; Andrew,
@@ -37,6 +40,15 @@ function StepBar({ path }: { path: string }) {
   const thread = step ? threadOf(step) : null;
   const silent = !!thread && NO_THREAD.includes(thread);
   const none = useThread(thread ?? 'judging', silent);
+  const { slug } = useSubject();
+  // A step's own page is remembered under its tab; About, the Overview alone and the rest are under none.
+  const select = useBarTabs<StepTab>({
+    scope: successionBar(slug, `step/${step ?? ''}`),
+    at: isStep(path) ? tabOf(path) : null,
+    path,
+    root: (t) => (step ? tabPath(step, t) : 'overview'),
+    open: go,
+  });
   if (!s) return null;
   const shut = locked(s) ? 'Opens once the fork is made' : 'No step is open';
   const why = hasNoThread(none.data) ? none.data.why : 'This step has no thread.';
@@ -44,7 +56,7 @@ function StepBar({ path }: { path: string }) {
     <BottomTabs<StepTab>
       label={isStep(path) ? 'This step' : 'The step now'}
       active={barActive(path)}
-      onSelect={(t) => go(step ? tabPath(step, t) : 'overview')}
+      onSelect={select}
       items={[
         { key: 'chat', label: 'Chat', icon: <ChatIcon />, off: !step ? shut : silent ? why : undefined },
         { key: 'overview', label: 'Overview', icon: <OverviewIcon /> },
@@ -69,11 +81,15 @@ const OverviewIcon = () => (
 /** Her workspace's tabs (janus#102, sunna#135): its posts, its records and its own queue's work. */
 function WorkspaceBar({ path }: { path: string }) {
   const go = useGo();
+  const { slug } = useSubject();
+  const { search } = useLocation();
+  const at = workspaceTab(path);
+  const select = useBarTabs<WorkspaceTab>({ scope: successionBar(slug, 'workspace'), at, path: `${path}${search}`, root: (t) => (t === 'posts' ? 'workspace' : `workspace/${t}`), open: go });
   return (
     <BottomTabs
       label="Her succession's workspace"
-      active={workspaceTab(path)}
-      onSelect={(t) => go(t === 'posts' ? 'workspace' : `workspace/${t}`)}
+      active={at}
+      onSelect={select}
       items={[
         { key: 'posts', label: 'Posts', icon: <ChatIcon /> },
         { key: 'records', label: 'Records', icon: <RecordsIcon /> },

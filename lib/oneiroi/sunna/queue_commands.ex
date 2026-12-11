@@ -239,10 +239,12 @@ defmodule Oneiroi.Sunna.QueueCommands do
   # `kind` template or documents; `layers` the template's current
   # layers resolved for the task (a template reset), `version` its
   # current version; `documents` the task's attached documents as the
-  # caller read them, `%{citation, role}`; `reason` optional.
+  # caller read them, `%{citation, role}`; `reason` optional;
+  # `template` the template a template reset is onto when the witness
+  # named one, nil for the task's own (sunna#205).
   defmodule ResetTask do
     use Oneiroi.Command,
-      fields: [:id, :task, :kind, :layers, :version, :documents, :reason, :builders]
+      fields: [:id, :task, :kind, :template, :layers, :version, :documents, :reason, :builders]
   end
 
   defmodule FailActivity do

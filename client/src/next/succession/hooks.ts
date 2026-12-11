@@ -6,9 +6,9 @@ import { CONTRACT } from '../house/keys';
 import { useNavigate } from 'react-router';
 import { useSubject } from '../state/resident';
 import { switchSubject } from '../state/subject';
-import { useNav } from '../state/nav';
+import { barKey, useNav } from '../state/nav';
 import { placePath, tabPath } from '../state/routes';
-import { isSuccessionNeed, needPage, partyName, placeOf, stepOf, type StepKind } from './logic';
+import { isStep, isSuccessionNeed, needPage, partyName, placeOf, stepOf, type StepKind } from './logic';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { meKey, residentKey } from '../state/keys';
 
@@ -50,7 +50,28 @@ export function useGo() {
   const { slug } = useSubject();
   const navigate = useNavigate();
   // Stable, so an effect that leaves a shut page runs once (2026-11-26).
-  return useCallback((path: string, opts?: { replace?: boolean }) => void navigate(placePath({ at: 'succession', slug, path }), opts), [navigate, slug]);
+  // A path may carry a query (a filter its workspace's Work keeps there): the segments encoded, the query as it is.
+  return useCallback(
+    (path: string, opts?: { replace?: boolean }) => {
+      const at = path.indexOf('?');
+      const [page, query] = at < 0 ? [path, ''] : [path.slice(0, at), path.slice(at)];
+      void navigate(`${placePath({ at: 'succession', slug, path: page })}${query}`, opts);
+    },
+    [navigate, slug],
+  );
+}
+
+/**
+ * A bottom bar of her succession, as the tabs' memory scopes it
+ * (`state/nav.ts`): deliberation's four, her workspace's three, or a
+ * step's Chat, Overview and Step (`step/<step>`), each step's its own.
+ */
+export const successionBar = (slug: string, bar: 'deliberation' | 'workspace' | `step/${string}`): string => `${placePath({ at: 'succession', slug, path: '' })}/${bar}`;
+
+/** A succession page's place under its bar, for its scroll kept (`useKeptScroll`): a step's or deliberation's page; none elsewhere. */
+export function successionKeep(slug: string, path: string): string | null {
+  if (path.split('/')[0] === 'deliberation') return barKey(successionBar(slug, 'deliberation'), path);
+  return isStep(path) ? barKey(successionBar(slug, `step/${stepOf(path)}`), path) : null;
 }
 
 export const STEP_CHIP: Record<StepKind, 'ok' | 'now' | 'muted'> = { done: 'ok', now: 'now', waits: 'muted', stopped: 'muted' };

@@ -442,13 +442,22 @@ defmodule Oneiroi.Sunna.Events.Queue do
   # `cancelled` and `closed` what it detached, cancelled and withdrew
   # (each open question, by the platform: sunna#197); `reason` the witness's typed reason, or nil.
   defmodule TaskReset do
+    # `template` the template the task is on after the reset. Version 2
+    # adds `retemplated` and `template_before` (sunna#205): whether a
+    # template reset put the task on a template the witness named in
+    # place of its own, and its template before, nil for a task opened
+    # from no template. An older event reads both as nil: no reset could
+    # change a task's template then.
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
+      added: [:retemplated, :template_before],
       fields: [
         :id,
         :task,
         :kind,
         :template,
+        :retemplated,
+        :template_before,
         :record,
         :slots,
         :version_before,

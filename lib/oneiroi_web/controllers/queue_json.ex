@@ -1078,14 +1078,24 @@ defmodule OneiroiWeb.QueueJSON do
       type: :object,
       additionalProperties: false,
       required:
-        ~w(kind at actor_kind actor_id reason template version_before version_after record slots detached cancelled closed removed)a,
+        ~w(kind at actor_kind actor_id reason template template_before version_before version_after record slots detached cancelled closed removed)a,
       properties: %{
         kind: %Schema{type: :string, enum: ["template", "documents"]},
         at: %Schema{type: :string, format: :"date-time"},
         actor_kind: %Schema{type: :string, nullable: true},
         actor_id: %Schema{type: :string, nullable: true},
         reason: %Schema{type: :string, nullable: true},
-        template: %Schema{type: :string, nullable: true},
+        template: %Schema{
+          type: :string,
+          nullable: true,
+          description: "The template the reset left the task on."
+        },
+        template_before: %Schema{
+          type: :string,
+          nullable: true,
+          description:
+            "The task's template before the reset: another when the witness named a template in place of its own (sunna#205), null for a task opened from no template."
+        },
         version_before: %Schema{type: :integer, nullable: true},
         version_after: %Schema{type: :integer, nullable: true},
         record: %Schema{type: :array, items: record},

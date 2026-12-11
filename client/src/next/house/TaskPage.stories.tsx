@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { QueueResetSeen } from '../../api/types';
 import { LONG } from '../../stories/data';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
@@ -38,3 +39,16 @@ export const RangeDiffReview: Story = { parameters: on({ ...queueApi, queueTask:
 export const AfterDocumentReset: Story = { parameters: on({ ...queueApi, queueTask: resetTaskPage }) };
 export const CancelledStep: Story = { parameters: on({ ...queueApi, queueTask: resetTaskPage }), render: (a) => <ActivityPage {...a} actId="1.2" /> };
 export const ResetRefused: Story = { parameters: on({ ...queueApi, queueTask: resolveTaskPage, queueResetTemplate: fail(422, '1.1 done: the task has started, so it is not reset onto the current template.') }) };
+
+// Reset onto another template (sunna#205, amended; the witness, 2026-12-11): the list of the house's templates beside the button.
+const moreTemplates = { ...overview, templates: [...overview.templates, { name: 'doc-to-pr', title: 'A document to a pull request', defined_at: '2026-12-01T10:00:00Z', layers: [] }, { name: 'spec', title: 'A spec', defined_at: '2026-12-02T10:00:00Z', layers: [] }] };
+const noTemplate = { ...resolveTaskPage, task: { ...resolveTaskPage.task, template: null, template_version: null } };
+export const ResetTemplateChoices: Story = { args: { overview: moreTemplates }, parameters: on({ ...queueApi, queue: moreTemplates, queueTask: resolveTaskPage }) };
+export const ResetFromNoTemplate: Story = { args: { overview: moreTemplates }, parameters: on({ ...queueApi, queue: moreTemplates, queueTask: noTemplate }) };
+export const ResetOntoRefused: Story = {
+  args: { overview: moreTemplates },
+  parameters: on({ ...queueApi, queue: moreTemplates, queueTask: noTemplate, queueResetTemplate: fail(422, 'the house has no template named spec: it was removed after this page was read.') }),
+};
+// The server's `template_before` (sunna#205, amended) names the template the task had before.
+const ontoEssay: QueueResetSeen = { ...resetTaskPage.resets[0], kind: 'template', template: 'essay', template_before: 'doc-to-pr', version_before: 3, version_after: 1, reason: 'opened by hand; onto the essay flow' };
+export const AfterResetOntoAnotherTemplate: Story = { parameters: on({ ...queueApi, queueTask: { ...resetTaskPage, resets: [...resetTaskPage.resets, ontoEssay] } }) };

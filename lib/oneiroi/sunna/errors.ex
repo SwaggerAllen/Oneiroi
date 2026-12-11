@@ -141,7 +141,7 @@ defmodule Oneiroi.Sunna.Errors do
          "reset its documents first, which rebuilds it as not started, or leave it on its version"},
       {:sunna_queue_reset_no_template,
        "the template reset rebuilds a task from its template's current version, and this task was opened from no template (sunna#205)",
-       remedy: "edit its layers instead"},
+       remedy: "name a template of the house's to reset it onto, or edit its layers instead"},
       {:sunna_queue_merge_pass_refused,
        "a merge-pass move is the platform's alone, on a task on doc-to-pr's resolve-conflicts version whose merge's review has not settled (sunna#199, #202)",
        remedy: "nothing to do: the merge pass makes these moves itself"},

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, RequestFailed } from '../../api/client';
 import type { QueueOverview } from '../../api/types';
-import { factHeading, factLines, historyLine, holderChoices, removedBy, showsRangeDiff, TYPES } from './queueText';
+import { factHeading, factLines, historyLine, holderChoices, removedBy, resetLine, showsRangeDiff, TYPES } from './queueText';
 import { DocumentScreen } from './DocumentScreen';
 import { conflictFact, documentReset, escalatedTaskPage, overview, prReviewDocContext, rangeDiffTaskPage, rerunFact, resetTaskPage, resolveTaskPage } from './storyData';
 import { ActivityPage, TaskPage } from './TaskPage';
@@ -65,10 +65,10 @@ describe('the reset buttons (sunna#205, #206)', () => {
     const button = screen.getByRole('button', { name: 'Update to current template' });
     fireEvent.click(button);
     expect(reset).not.toHaveBeenCalled();
-    expect(button.textContent).toBe("Rebuild it on its template's current version? Refused if anything has started.");
+    expect(button.textContent).toBe('Rebuild it on its own template, doc-to-pr, at its current version? Refused if anything has started.');
     fireEvent.click(button);
-    await waitFor(() => expect(reset).toHaveBeenCalledWith(1, 'onto current flow'));
-    expect(await screen.findByText("Task #1 is rebuilt on its template's current version.")).toBeTruthy();
+    await waitFor(() => expect(reset).toHaveBeenCalledWith(1, 'onto current flow', null));
+    expect(await screen.findByText("Task #1 is rebuilt on doc-to-pr's current version.")).toBeTruthy();
     expect(browser).not.toHaveBeenCalled();
   });
 
@@ -98,6 +98,72 @@ describe('the reset buttons (sunna#205, #206)', () => {
     await screen.findByRole('button', { name: 'Update to current template' });
     confirm('Update to current template');
     expect(await screen.findByText('1.1 done: a template reset is refused once the task has started.')).toBeTruthy();
+  });
+
+  it("lists the house's templates beside it, the task's own first and chosen", async () => {
+    vi.spyOn(api, 'queueTask').mockResolvedValue(resolveTaskPage);
+    withQueries(<TaskPage number={1} names={names} overview={overview} />);
+    const list = (await screen.findByLabelText('Reset onto')) as HTMLSelectElement;
+    expect(Array.from(list.options).map((o) => o.textContent)).toEqual(['doc-to-pr (its own template)', 'An essay (essay)']);
+    expect(list.value).toBe('');
+    expect(screen.getByRole('button', { name: 'Update to current template' })).toBeTruthy();
+  });
+
+  it('resets onto another template chosen, its confirm naming it, the name sent', async () => {
+    vi.spyOn(api, 'queueTask').mockResolvedValue(resolveTaskPage);
+    const reset = vi.spyOn(api, 'queueResetTemplate').mockResolvedValue({ ok: true });
+    withQueries(<TaskPage number={1} names={names} overview={overview} />);
+    fireEvent.change(await screen.findByLabelText('Reset onto'), { target: { value: 'essay' } });
+    const button = screen.getByRole('button', { name: 'Reset onto essay' });
+    fireEvent.click(button);
+    expect(button.textContent).toBe('Rebuild it on essay at its current version, in place of doc-to-pr? Refused if anything has started.');
+    expect(reset).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    await waitFor(() => expect(reset).toHaveBeenCalledWith(1, '', 'essay'));
+    expect(await screen.findByText("Task #1 is rebuilt on essay's current version.")).toBeTruthy();
+  });
+
+  it('holds the reset of a task opened from no template until one is chosen', async () => {
+    vi.spyOn(api, 'queueTask').mockResolvedValue({ ...resolveTaskPage, task: { ...resolveTaskPage.task, template: null, template_version: null } });
+    const reset = vi.spyOn(api, 'queueResetTemplate').mockResolvedValue({ ok: true });
+    withQueries(<TaskPage number={1} names={names} overview={overview} />);
+    const list = (await screen.findByLabelText('Reset onto')) as HTMLSelectElement;
+    expect(Array.from(list.options).map((o) => o.textContent)).toEqual(['Choose a template: it was opened from none', 'An essay (essay)']);
+    const held = screen.getByRole('button', { name: 'Update to current template' }) as HTMLButtonElement;
+    expect(held.disabled).toBe(true);
+    expect(screen.getByText('Opened from no template: choose one to reset it onto.')).toBeTruthy();
+    fireEvent.change(list, { target: { value: 'essay' } });
+    const button = screen.getByRole('button', { name: 'Reset onto essay' });
+    fireEvent.click(button);
+    expect(button.textContent).toBe('Rebuild it on essay at its current version, in place of no template? Refused if anything has started.');
+    fireEvent.click(button);
+    await waitFor(() => expect(reset).toHaveBeenCalledWith(1, '', 'essay'));
+  });
+
+  it("sends the template's name only when one is chosen, never an empty one", async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve(new Response('{"ok":true}', { status: 200 })));
+    await api.queueResetTemplate(56, ' onto essay ', 'essay');
+    await api.queueResetTemplate(56, '', null);
+    await api.queueResetTemplate(56, '', '');
+    expect(fetch.mock.calls[0][1]?.body).toBe('{"reason":"onto essay","template":"essay"}');
+    expect(fetch.mock.calls[1][1]?.body).toBe('{}');
+    expect(fetch.mock.calls[2][1]?.body).toBe('{}');
+  });
+
+  it("shows a refusal of the template chosen in the server's words", async () => {
+    vi.spyOn(api, 'queueTask').mockResolvedValue(resolveTaskPage);
+    vi.spyOn(api, 'queueResetTemplate').mockRejectedValue(refusal('sunna_queue_no_such_template', 'the house has no template named essay: it may have been removed.'));
+    withQueries(<TaskPage number={1} names={names} overview={overview} />);
+    fireEvent.change(await screen.findByLabelText('Reset onto'), { target: { value: 'essay' } });
+    confirm('Reset onto essay');
+    expect(await screen.findByText('the house has no template named essay: it may have been removed.')).toBeTruthy();
+  });
+
+  it('names the template before and after a reset onto another', () => {
+    const base = { ...resetTaskPage.resets[0], kind: 'template' as const, reason: null, version_before: 3, version_after: 2 };
+    expect(resetLine({ ...base, template: 'essay', template_before: 'doc-to-pr' }, names)).toBe('Template reset by Andrew, 2026-12-10 · doc-to-pr version 3 → essay version 2');
+    expect(resetLine({ ...base, template: 'essay', template_before: null, version_before: null }, names)).toBe('Template reset by Andrew, 2026-12-10 · no template → essay version 2');
+    expect(resetLine({ ...base, template: 'doc-to-pr', template_before: 'doc-to-pr', version_after: 4 }, names)).toBe('Template reset by Andrew, 2026-12-10 · doc-to-pr version 3 → 4');
   });
 
   it('lists each reset in the history and in its inventory', async () => {

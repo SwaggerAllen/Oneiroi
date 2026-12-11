@@ -655,7 +655,7 @@ export interface ReplyAnswer {
 // ---- end of task #50's hand-written shapes
 
 /** A reset's body (sunna#205, #206): the reason when one is typed, else nothing. */
-const resetBody = (reason: string): QueueResetBody => (reason.trim() ? { reason: reason.trim() } : {});
+const resetBody = (reason: string, template?: string | null): QueueResetBody => ({ ...(reason.trim() ? { reason: reason.trim() } : {}), ...(template ? { template } : {}) });
 
 /**
  * The house queue's routes under a base (sunna#135): the house's own,
@@ -745,8 +745,14 @@ export function queueRoutes(base: string) {
     queueTaskWait: (task: number, on: number, reason: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/wait`, { on, reason }),
     /** The task's wait on another task removed (sunna#144), with a note. */
     queueTaskUnwait: (task: number, on: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/unwait`, { on, note }),
-    /** A witness's template reset of one task (sunna#205): rebuilt on its template's current version, refused once anything has started. The house's queue alone (no workspace route). */
-    queueResetTemplate: (task: number, reason: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/reset/template`, resetBody(reason)),
+    /**
+     * A witness's template reset of one task (sunna#205): rebuilt on a
+     * template's current version, refused once anything has started. With
+     * no `template`, its own; with one, that house template's (amended
+     * 2026-12-11), which a task opened from no template needs. The house's
+     * queue alone (no workspace route).
+     */
+    queueResetTemplate: (task: number, reason: string, template?: string | null) => call<{ ok: true }>('POST', `${base}/tasks/${task}/reset/template`, resetBody(reason, template)),
     /** A witness's document reset of one task (sunna#206): its generated documents detached and it rebuilt as not started. The house's queue alone. */
     queueResetDocuments: (task: number, reason: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/reset/documents`, resetBody(reason)),
     queuePause: (note: string) => call<{ ok: true }>('POST', `${base}/pause`, { note }),
