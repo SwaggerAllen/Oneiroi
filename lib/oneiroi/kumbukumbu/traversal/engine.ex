@@ -35,6 +35,11 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Engine do
 
   `caps` is `%{fanout: f, total: t}`; `nil` for either is uncapped
   (default context's run, #154).
+
+  A hop out of a turn by what the turn cites (a turn among its sources,
+  followed `out` or `both` with citations not `off`) is refused by name,
+  hop and turn named, and the run with it (#148, #149): a turn's own
+  citations wait on citation identity, never answered empty.
   """
 
   alias Oneiroi.Kumbukumbu.Traversal.Expression
@@ -50,9 +55,11 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Engine do
   Runs `ast` over `graph`. Answers the run's record (see the moduledoc)
   and, for default context's arithmetic, `gathered`: every connection
   the first hop's members read out of the start, before anything was
-  filtered (never kept on the record).
+  filtered (never kept on the record); or `{:refused, reason}` for a hop
+  out of a turn by what it cites.
   """
-  @spec run(Expression.t(), graph(), map()) :: %{record: map(), gathered: [map()]}
+  @spec run(Expression.t(), graph(), map()) ::
+          %{record: map(), gathered: [map()]} | {:refused, String.t()}
   def run(ast, graph, caps) do
     start_cits = ast.start |> starts(graph, caps[:total]) |> Enum.uniq()
     nodes = graph.nodes.(start_cits)
@@ -66,29 +73,31 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Engine do
     {start, held_start} = cap_start(start, caps[:total])
     routes = Map.new(start, &{&1.citation, %{start: &1.citation, steps: []}})
 
-    %{record: record, gathered: gathered} =
-      from(start, routes, Enum.with_index(ast.hops, 1), ast.defaults, graph, caps)
+    case from(start, routes, Enum.with_index(ast.hops, 1), ast.defaults, graph, caps) do
+      {:refused, reason} ->
+        {:refused, reason}
 
-    record =
-      Map.merge(record, %{
-        expression: ast.text,
-        start_docs: ast.start.docs,
-        held_start: Enum.map(held_start, & &1.citation)
-      })
+      %{record: record, gathered: gathered} ->
+        record =
+          Map.merge(record, %{
+            expression: ast.text,
+            start_docs: ast.start.docs,
+            held_start: Enum.map(held_start, & &1.citation)
+          })
 
-    %{record: record, gathered: gathered}
+        %{record: record, gathered: gathered}
+    end
   end
 
   @doc """
   Runs `hops` (each with its number) from `start`, whose first routes are
   `routes`: the rest of a run, or of a continuation that picks up a cut
   at an intermediate hop (kumbukumbu#151). The record it answers holds
-  no expression and no start cut; the caller adds them.
+  no expression and no start cut; the caller adds them. A hop out of a
+  turn by what it cites refuses the whole: `{:refused, reason}`.
   """
-  @spec from([map()], map(), [{map(), pos_integer()}], map(), graph(), map()) :: %{
-          record: map(),
-          gathered: [map()]
-        }
+  @spec from([map()], map(), [{map(), pos_integer()}], map(), graph(), map()) ::
+          %{record: map(), gathered: [map()]} | {:refused, String.t()}
   def from(start, routes, hops, defaults, graph, caps) do
     state = %{
       prev: start,
@@ -102,9 +111,21 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Engine do
       gathered: nil
     }
 
-    state =
-      Enum.reduce(hops, state, fn {hop, n}, st -> hop(st, n, hop, defaults, graph, caps) end)
+    hops
+    |> Enum.reduce_while(state, fn {hop, n}, st ->
+      block = Expression.in_force(defaults, hop.block)
 
+      case turn_out(st.prev, members(hop.term, block), n) do
+        nil -> {:cont, hop(st, n, hop, defaults, graph, caps)}
+        reason -> {:halt, {:refused, reason}}
+      end
+    end)
+    |> finish(start)
+  end
+
+  defp finish({:refused, reason}, _start), do: {:refused, reason}
+
+  defp finish(state, start) do
     record = %{
       start: start,
       start_docs: false,
@@ -136,7 +157,6 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Engine do
     members = members(hop.term, block)
     sources = Enum.map(st.prev, & &1.citation)
     order = sources |> Enum.with_index() |> Map.new()
-    source_kinds = Map.new(st.prev, &{&1.citation, &1.kind})
 
     by_dir =
       members
@@ -146,8 +166,6 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Engine do
 
     targets = by_dir |> Map.values() |> List.flatten() |> Enum.map(& &1.to) |> Enum.uniq()
     nodes = if targets == [], do: %{}, else: graph.nodes.(targets)
-
-    st = turn_notice(st, members, source_kinds)
 
     {results, st} =
       members
@@ -205,19 +223,19 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Engine do
   defp members(term, block), do: [{block, term}]
 
   # A turn's own citations are not in the table until citation identity
-  # covers them (kumbukumbu#148, #149): said once, never answered empty.
-  defp turn_notice(st, members, source_kinds) do
-    turns? = Enum.any?(source_kinds, fn {_c, k} -> k == "turn" end)
-
+  # covers them (kumbukumbu#148, #149): a hop that would follow them is
+  # refused by name, never answered empty.
+  defp turn_out(sources, members, n) do
     out? =
       Enum.any?(members, fn {b, _t} -> b.dir in [:out, :both] and b.citation != :off end)
 
-    note =
-      "A turn's own citations are not followed yet: they wait on citation identity, so a hop out of a turn reaches only what its connections in the table reach."
+    case Enum.find(sources, &(&1.kind == "turn")) do
+      %{citation: turn} when out? ->
+        "hop #{n} follows what a turn cites, out of #{turn}: a turn's own citations wait on citation identity, so no hop follows them yet; follow a turn {dir=in} for the bookmarks that span it"
 
-    if turns? and out? and note not in st.notices,
-      do: %{st | notices: [note | st.notices]},
-      else: st
+      _ ->
+        nil
+    end
   end
 
   defp member(st, m, conns, nodes) do

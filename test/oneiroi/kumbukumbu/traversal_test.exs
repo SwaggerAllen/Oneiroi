@@ -90,7 +90,11 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
   defp run(expression, rows, opts \\ []) do
     {:ok, ast} = Expression.parse(expression)
     caps = Keyword.get(opts, :caps, %{fanout: nil, total: nil})
-    Engine.run(ast, graph(rows, opts), caps).record
+
+    case Engine.run(ast, graph(rows, opts), caps) do
+      {:refused, reason} -> {:refused, reason}
+      %{record: record} -> record
+    end
   end
 
   defp view(rec, withheld \\ []), do: View.view(rec, MapSet.new(withheld), 10)
@@ -211,7 +215,10 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
       assert_in_delta hd(last(view(rec))).rating, 1.6, 1.0e-12
     end
 
-    test "example 7: a reverse lookup, and span stored one way" do
+    # Example 7 amended by Lily, 1.47/q1: the hop out of a turn by what it
+    # cites is refused by name (kumbukumbu#148, #149), not answered with a
+    # notice.
+    test "example 7 (amended by Lily, 1.47/q1): a reverse lookup, span stored one way, a turn's citations refused by name" do
       rows = span(b(1), t("S", 1)) ++ span(b(2), t("S", 1)) ++ span(b(2), t("S", 2))
 
       assert cits(last(view(run("lily:transcript/S/1 | {dir=in} lily:bookmark/*", rows)))) == [
@@ -219,10 +226,21 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
                b(2)
              ]
 
-      out = view(run("lily:transcript/S/1 | lily:bookmark/*", rows))
-      assert last(out) == []
-      assert [notice] = out.notices
-      assert notice =~ "A turn's own citations are not followed yet"
+      assert {:refused, reason} = run("lily:transcript/S/1 | lily:bookmark/*", rows)
+      assert reason =~ "hop 1"
+      assert reason =~ "lily:transcript/S/1"
+      assert reason =~ "a turn's own citations wait on citation identity"
+
+      # Both ways reads what it cites too, so it is refused the same; with
+      # citations off, what is left of the hop runs.
+      assert {:refused, _} = run("lily:transcript/S/1 | {dir=both} lily:bookmark/*", rows)
+      assert last(view(run("lily:transcript/S/1 | {citation=off} lily:bookmark/*", rows))) == []
+
+      # A turn reached mid-expression refuses the hop out of it, by number.
+      assert {:refused, mid} =
+               run("lily:bookmark/1 | lily:transcript/** | lily:bookmark/*", rows)
+
+      assert mid =~ "hop 2"
     end
 
     test "example 8: a fork with per-member blocks and results=, one record once, then a merge" do

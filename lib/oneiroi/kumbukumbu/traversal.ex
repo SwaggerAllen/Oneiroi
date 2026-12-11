@@ -5,7 +5,8 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   every run keeps, and each reader's view of it.
 
   A run she writes is parsed (`Traversal.Expression`), refused before it
-  runs when it does not parse, with a diagnostic and nothing else; else
+  runs when it does not parse, and refused when a hop would follow what
+  a turn cites (#148, #149), each with a diagnostic and nothing else; else
   run over her graph (`Traversal.Graph`) under the caps
   `KUMBUKUMBU_TRAVERSAL_FANOUT` and `KUMBUKUMBU_TRAVERSAL_TOTAL`, and
   recorded on `traversal-<resident_id>`, on her turn when one is open
@@ -78,19 +79,19 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   """
   @spec run(String.t(), String.t(), ctx()) :: {:ok, map()} | {:refused, String.t()}
   def run(resident_id, expression, ctx) do
-    case Expression.parse(expression) do
+    with {:ok, ast} <- Expression.parse(expression),
+         %{record: rec} <-
+           Engine.run(ast, Graph.for_resident(resident_id, slug(resident_id)), caps()),
+         {:ok, number} <-
+           record(resident_id, ctx, %{origin: "tool", expression: ast.text, record: rec}) do
+      {:ok, %{number: number, view: View.view(rec, MapSet.new(), shown())}}
+    else
       {:refused, reason} ->
         _ = record(resident_id, ctx, %{origin: "tool", expression: expression, refused: reason})
         {:refused, reason}
 
-      {:ok, ast} ->
-        slug = slug(resident_id)
-        %{record: rec} = Engine.run(ast, Graph.for_resident(resident_id, slug), caps())
-
-        with {:ok, number} <-
-               record(resident_id, ctx, %{origin: "tool", expression: ast.text, record: rec}) do
-          {:ok, %{number: number, view: View.view(rec, MapSet.new(), shown())}}
-        end
+      other ->
+        other
     end
   end
 
@@ -107,11 +108,9 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   def continue(resident_id, number, ctx) do
     with {:ok, row} <- fetch(resident_id, number),
          {:ok, ast} <- Expression.parse(row.expression),
-         {:ok, pending} <- pending(row) do
-      slug = slug(resident_id)
-      graph = Graph.for_resident(resident_id, slug)
-      rec = continued(ast, load(row.record), pending, graph, row.number)
-
+         {:ok, pending} <- pending(row),
+         graph = Graph.for_resident(resident_id, slug(resident_id)),
+         {:ok, rec} <- continued(ast, load(row.record), pending, graph, row.number) do
       with {:ok, n} <-
              record(resident_id, ctx, %{
                origin: "tool",
@@ -171,15 +170,16 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
 
     routes = Map.new(start, &{&1.citation, %{start: &1.citation, steps: []}})
 
-    %{record: rec} =
-      Engine.from(start, routes, Enum.with_index(ast.hops, 1), ast.defaults, graph, caps())
-
-    Map.merge(rec, %{
-      expression: ast.text,
-      start_docs: ast.start.docs,
-      held_start: rest,
-      notices: gone(batch, nodes, n) ++ rec.notices
-    })
+    with %{record: rec} <-
+           Engine.from(start, routes, Enum.with_index(ast.hops, 1), ast.defaults, graph, caps()) do
+      {:ok,
+       Map.merge(rec, %{
+         expression: ast.text,
+         start_docs: ast.start.docs,
+         held_start: rest,
+         notices: gone(batch, nodes, n) ++ rec.notices
+       })}
+    end
   end
 
   defp continued(ast, rec, {:hop, hop}, graph, n),
@@ -258,31 +258,32 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
     routes = Map.new(start, &{&1.citation, hd(base[&1.citation])})
     rest_hops = ast.hops |> Enum.with_index(1) |> Enum.drop(h)
 
-    %{record: tail} =
-      Engine.from(
-        Enum.map(start, &Map.delete(&1, :conns)),
-        routes,
-        rest_hops,
-        ast.defaults,
-        graph,
-        caps()
-      )
-
-    Map.merge(tail, %{
-      expression: ast.text,
-      start_docs: hop_ast.term.docs,
-      base: base,
-      continued_hop: h,
-      carry: %{
-        hop: h,
-        held: rest,
-        returned: carry.returned ++ Enum.map(start, & &1.citation),
-        origin: origin,
-        sources: source_routes,
-        then: then
-      },
-      notices: notices ++ gone(Enum.map(items, &elem(&1, 0)), nodes, origin) ++ tail.notices
-    })
+    with %{record: tail} <-
+           Engine.from(
+             Enum.map(start, &Map.delete(&1, :conns)),
+             routes,
+             rest_hops,
+             ast.defaults,
+             graph,
+             caps()
+           ) do
+      {:ok,
+       Map.merge(tail, %{
+         expression: ast.text,
+         start_docs: hop_ast.term.docs,
+         base: base,
+         continued_hop: h,
+         carry: %{
+           hop: h,
+           held: rest,
+           returned: carry.returned ++ Enum.map(start, & &1.citation),
+           origin: origin,
+           sources: source_routes,
+           then: then
+         },
+         notices: notices ++ gone(Enum.map(items, &elem(&1, 0)), nodes, origin) ++ tail.notices
+       })}
+    end
   end
 
   # The next page of the cut: per source for a fan-out, per member for
