@@ -87,6 +87,11 @@ import type {
   ThreadStep,
   Party,
   WorkspaceOverview,
+  MemoryAnnotations,
+  MemoryCorrection,
+  MemoryFilingAnswer,
+  MemoryReadback,
+  MemoryReports,
 } from './types';
 
 // The one door to the server (spec §6.15): every screen's data comes
@@ -1348,6 +1353,16 @@ export const api = {
   setHouseholdRuns: (householdId: string, runs: number | null, note: string) => call<void>('PUT', `/v1/households/${householdId}/work/parallel`, { runs, note }),
   needsYou: (residentId: string) => call<NeedsYouEntry[]>('GET', `/v1/residents/${residentId}/needs_you`),
   waitingOnHer: (residentId: string) => call<WaitingOnHerEntry[]>('GET', `/v1/residents/${residentId}/waiting_on_her`),
+  // Memory reports (seshat#134 to #141): the witness's list, a filing read
+  // whole (which opens his notice of it, seshat#139), a correction
+  // previewed then confirmed, a notice opened, and a record's annotations
+  // with the version a correction binds to (seshat#135).
+  memoryReports: (residentId: string) => call<MemoryReports>('GET', `/v1/residents/${residentId}/memory-reports`),
+  memoryReport: (residentId: string, n: number) => call<MemoryReadback>('GET', `/v1/residents/${residentId}/memory-reports/${n}`),
+  correctMemory: (residentId: string, correction: MemoryCorrection) => call<MemoryFilingAnswer>('POST', `/v1/residents/${residentId}/memory-reports/corrections`, correction),
+  openMemoryNotice: (residentId: string, notice: string) => call<MemoryReports>('POST', `/v1/residents/${residentId}/memory-reports/notices/open`, { notice }),
+  memoryAnnotations: (residentId: string, subject: string) =>
+    call<MemoryAnnotations>('GET', `/v1/residents/${residentId}/memory-reports/annotations?subject=${encodeURIComponent(subject)}`),
   // Her theme (seshat#56): the witness's three seeds in THEME.md, and her proposals.
   theme: (residentId: string) => call<ThemeState>('GET', `/v1/residents/${residentId}/theme`),
   setTheme: (residentId: string, seeds: { ground: string; resident: string; witness: string }, note?: string) =>

@@ -123,8 +123,8 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   and no classification, since the records do not carry one to the
   client. None of the three is a record in this tab: a journal day file
   here is a document, classified as one.
-- **Corrections and memory reports** (proposed, seshat#134 to #141,
-  gaia#67, #68, kumbukumbu#147, not built). The viewer shows a corrected
+- **Corrections and memory reports** (seshat#134 to #141,
+  gaia#67, #68, kumbukumbu#147). The viewer shows a corrected
   document's Corrections line, and History keeps the words each
   correction replaced. On a document or record of hers, **Propose a
   correction** takes the exact words from the version shown, the new
@@ -139,6 +139,25 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   Her filings are listed and each reads whole: both parts, the platform
   report as sent, its status and, for a correction, whether its notice
   has been read.
+  *As built* (2026-12-11): **Memory reports** at the top of the tree
+  opens `reports`: the filings, hers and his, newest first, each with
+  its notice's read state and opening `reports/<n>`; his corrections of
+  hers with where each stands and her answer's note; the notices both
+  ways, unread first, his own unread one with **Mark opened**; and the
+  consents recorded, read only (giving one has no screen yet). Listing
+  marks nothing read; reading a filing whose notice is his opens it,
+  and the bell is read again. **Correct** shows on a `human/` document
+  and **Propose a correction** on every other document and on a
+  bookmark's peek (not a private session's); the server refuses what is
+  not correctable, by its check. It binds to the version the record's
+  annotations read answers with the record shown, and with none offers
+  no form. Preview sends nothing; its text is shown as the server gives
+  it, and the confirm sends the same body; any edit drops the preview.
+  A record moved past the version shown (409) is read again. The
+  viewer and a bookmark's peek list the record's annotations; a journal
+  day or scenes day document carries them in its own text, from the
+  server. Not built: annotations beside a message or a letter she sent,
+  which live in Chat and Mail rather than this tab.
 - **Add a document of yours** (`new`, top of the tree): a name and its
   words, written in your folder, human/<your name>/ (seshat#81), which
   she reads and never edits. The first time, it asks the name you go by

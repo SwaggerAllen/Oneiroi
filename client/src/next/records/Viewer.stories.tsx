@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { LONG } from '../../stories/data';
 import { env } from '../../stories/env';
 import { fail, PENDING, type ApiMocks } from '../../stories/mockApi';
-import { docContext, lease, read } from './storyData';
+import { annotations, docContext, filing, lease, read } from './storyData';
 import { Viewer } from './Viewer';
 
 const meta = {
@@ -21,6 +21,7 @@ const around: ApiMocks = {
     { emoji: '📌', meaning: 'keep this' },
   ],
   documentContext: docContext,
+  memoryAnnotations: annotations(),
 };
 
 export const Typical: Story = { parameters: env({ api: { ...around, documentRead: read() } }) };
@@ -36,4 +37,9 @@ export const Failed: Story = { parameters: env({ api: { ...around, documentRead:
 
 export const LongTextNarrow: Story = {
   parameters: env({ width: 'narrow', api: { ...around, documentRead: read(`# ${LONG}\n\n${LONG}\n\n\`\`\`\n${LONG}\n\`\`\``, { title: LONG }) } }),
+};
+
+/** A record with an annotation beside its words (seshat#135). */
+export const Annotated: Story = {
+  parameters: env({ api: { ...around, documentRead: read(), memoryAnnotations: annotations('notes/the-lake.md', [filing({ number: 5, how: 'annotation' })]) } }),
 };

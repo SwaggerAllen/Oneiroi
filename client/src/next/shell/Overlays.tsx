@@ -24,6 +24,7 @@ import { SuccessionRow } from '../succession/Subjects';
 import { meKey, residentKey, residentsKey, unreadKey } from '../state/keys';
 import { useAction } from '../state/useAction';
 import { workHref, workPath } from '../house/workRoutes';
+import { filingOf } from '../records/memory';
 
 /** The bell, its notifications explainer, Settings and Feedback: sheets over the shell. */
 export function Overlays() {
@@ -92,6 +93,8 @@ const WORDS: Record<NeedsYouEntry['kind'], string> = {
   succession_goodbye: 'Succession · your goodbye',
   succession_screening_failed: 'Succession · screening answers failed',
   runner: 'Her runner',
+  // A correction she made, or a proposal of his she accepted (seshat#139): unread until he opens it.
+  memory_notice: 'A correction she made',
 };
 
 const HERS: Record<string, string> = {
@@ -102,6 +105,9 @@ const HERS: Record<string, string> = {
   plugin_proposal: 'Your plugin proposal',
   letter: 'Your letter, unread',
   lease_wait: 'Waiting on your editor',
+  // His correction of hers, and the notices of his corrections and writes (seshat#136, #139).
+  memory_proposal: 'Your correction',
+  memory_notice: 'Your notice, unread',
 };
 
 // Where an entry is decided, in the new client: nothing opens the old one.
@@ -117,6 +123,7 @@ const HREF: Record<string, string> = {
   kinds: '#/settings/kinds',
   schedule: '#/time',
   settings: '#/settings/notifications',
+  records: '#/records/reports',
 };
 /** An entry's link in her workspace (client#30): the table's old-shape addresses, resolved as their redirects would. */
 const inHers = (hash: string, slug: string) => {
@@ -125,6 +132,11 @@ const inHers = (hash: string, slug: string) => {
 };
 /** A task notice opens Work's Chat on its thread, filtered to the task (client#34). */
 const taskPostHref = (e: NeedsYouEntry) => workHref(workPath.chat(typeof e.about.thread === 'string' ? e.about.thread : null, { task: Number(e.about.task) }));
+/** A correction's notice opens the correction read whole, which opens the notice (seshat#139). */
+const noticeHref = (e: NeedsYouEntry, slug: string) => {
+  const n = typeof e.about.filing === 'number' ? e.about.filing : filingOf(e.ref);
+  return inHers(n === null ? HREF.records : `#/records/reports/${n}`, slug);
+};
 const hrefFor = (screen: string, slug: string, kind?: string) => inHers(kind === 'plugin_proposal' ? '#/soul/plugins' : (HREF[screen] ?? '#/chat'), slug);
 
 /** What waits on you and on her: exported for its test, which renders it without the modal. */
@@ -202,12 +214,12 @@ export function Bell() {
             <Answer entry={e} onAnswered={keep(e)} />
           </details>
         ) : (
-          <a key={`${e.kind}-${e.ref}`} className={css.item} href={e.kind === 'task_post' ? taskPostHref(e) : hrefFor(e.screen, slug, e.kind)} onClick={() => setOverlay(null)}>
+          <a key={`${e.kind}-${e.ref}`} className={css.item} href={e.kind === 'task_post' ? taskPostHref(e) : e.kind === 'memory_notice' ? noticeHref(e, slug) : hrefFor(e.screen, slug, e.kind)} onClick={() => setOverlay(null)}>
             <span className={css.itemKind}>
               {WORDS[e.kind] ?? e.kind}
               {e.long ? ' · A WHILE' : ''}
             </span>
-            <span>{e.kind === 'task_post' ? taskPostWords(e) : (e.about.title ?? e.about.subject ?? e.about.ask ?? e.about.what ?? e.about.change ?? String(e.ref))}</span>
+            <span>{e.kind === 'task_post' ? taskPostWords(e) : e.kind === 'memory_notice' ? noticeWords(e) : (e.about.title ?? e.about.subject ?? e.about.ask ?? e.about.what ?? e.about.change ?? String(e.ref))}</span>
             {/* Why a merge's review into staging is not merged yet (sunna#182). */}
             {e.about.merge_gate && <span className={css.since}>{e.about.merge_gate}</span>}
             <span className={css.since}>since {new Date(e.since).toLocaleString()}</span>
@@ -250,6 +262,10 @@ export function Bell() {
 }
 
 const keyOf = (e: NeedsYouEntry) => `${e.kind}-${e.ref}`;
+
+/** A correction's notice in words: which correction, of what, and why (seshat#139). */
+const noticeWords = (e: NeedsYouEntry) =>
+  [`Correction${e.about.filing === undefined ? '' : ` ${e.about.filing}`}`, e.about.subject ?? e.about.record_kind, e.about.reason?.replace(/_/g, ' ')].filter(Boolean).join(' · ');
 
 /** A task notice's words: the platform line, or a post in its chat. */
 const taskPostWords = (e: NeedsYouEntry) => `#${String(e.about.task)} · ${e.about.line ?? 'a new post in its chat'}`;
