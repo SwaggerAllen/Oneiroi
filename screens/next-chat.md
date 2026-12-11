@@ -177,11 +177,16 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   next named one, to a declared domain picked from a dropdown or the
   common room (`POST .../turns/:turn_ref/domain`); the same picker sits on
   a bookmark's peek and under search's transcript hits (kumbukumbu#99).
-  Proposed, not built (kumbukumbu#155, brain#178): the index part
-  carries its traversal run, why each line came, and each traversal she
-  ran in the turn reads back there under the witness's read rights
-  (kumbukumbu#152), a record he could not open by hand absent with every
-  route through it.
+  Built in PR #245 (client; kumbukumbu#155, brain#178): opening it also
+  reads the turn's traversal runs (`GET .../turns/:turn_ref/traversals`,
+  once, never polled); the index part carries its run under "Why each
+  line came" (each line's rating, first route, route count and the other
+  routes shown, a private bookmark marked without its words), and each
+  traversal she ran in the turn reads back below it with its hops, cuts,
+  documents, tallies, notices or refusal, rendered as the server sends
+  it and never filtered or recounted. Proposed, not built (server;
+  kumbukumbu#152): the runs reach him under his read rights, a record he
+  could not open by hand absent with every route through it.
 - **Mail**, the third view beside Conversation and Sessions: letters,
   outside mail and blocks (`screens/next-mail.md`).
 

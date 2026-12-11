@@ -197,3 +197,88 @@ export interface PausedWorkRun {
   act: string;
   title: string;
 }
+
+// ---- traversal runs read back on a turn (kumbukumbu#155, brain#178) ----
+// Written by hand from task #1's client contract until `mix
+// oneiroi.client_types` emits the server's TraversalRuns schemas into
+// ./generated.ts; then these go and the generated ones stand. Every run
+// arrives already projected for the witness (kumbukumbu#152): the client
+// renders it as given and never filters or recounts.
+
+/** One connection crossed on a route (kumbukumbu#149's table). */
+export interface TraversalStep {
+  from: string;
+  to: string;
+  type: 'citation' | 'memory';
+  label: 'cites' | 'cited by' | 'co-cited by' | 'spans' | 'learned' | 'learned (in)';
+  /** The citing document, for co-cited by. */
+  via: string | null;
+  score: number;
+}
+
+/** Why a record came: its start and every connection crossed; a start item has no steps. */
+export interface TraversalRoute {
+  start: string;
+  steps: TraversalStep[];
+}
+
+/** One record a hop returned. */
+export interface TraversalItem {
+  citation: string;
+  kind: 'bookmark' | 'turn';
+  /** The hop's unclamped sum (kumbukumbu#150). */
+  rating: number;
+  route: TraversalRoute;
+  /** Every route to it, the first included. */
+  route_count: number;
+  /** The other routes shown, at most KUMBUKUMBU_TRAVERSAL_ROUTES. */
+  routes: TraversalRoute[];
+  /** A bookmark's index line as the witness reads it; null for a turn, or for a private bookmark. */
+  line: string | null;
+  /** A bookmark made in a private session she has not shared (kumbukumbu#62): marked, without its words. */
+  private: boolean;
+}
+
+/** One hop's working set, in written order. */
+export interface TraversalHop {
+  hop: number;
+  term: string;
+  items: TraversalItem[];
+}
+
+/** A bound that bit, and how many it held back. */
+export interface TraversalCut {
+  kind: 'fanout' | 'results' | 'total';
+  hop: number;
+  held_back: number;
+  /** The source a fan-out cut held back from. */
+  source: string | null;
+}
+
+/** One run's record on a turn, projected for the witness. */
+export interface TraversalRun {
+  id: string;
+  origin: 'default_context' | 'tool';
+  /** Exactly as written (default context's: the index's hop, citations spelled out). */
+  expression: string;
+  at: string;
+  turn_ref: string;
+  /** The reason, for a refused expression; then hops and cuts are empty and counts 0. */
+  refused: string | null;
+  /** The run id this one continues. */
+  continues: string | null;
+  hops: TraversalHop[];
+  /** Citations of the documents its `( )` terms delivered, once each. */
+  documents: string[];
+  cuts: TraversalCut[];
+  revisits: number;
+  reached: number;
+  filtered: number;
+  /** Plain sentences the run said beyond its items. */
+  notices: string[];
+}
+
+/** `GET /v1/residents/:id/turns/:turn_ref/traversals`: every run on the turn, oldest first. */
+export interface TraversalRuns {
+  runs: TraversalRun[];
+}
