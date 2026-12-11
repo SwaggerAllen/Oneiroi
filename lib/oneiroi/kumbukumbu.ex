@@ -62,6 +62,8 @@ defmodule Oneiroi.Kumbukumbu do
       DisclosureJudge,
       MemoryRouter,
       ReactsRouter,
+      TraversalRouter,
+      Traversal,
       Index,
       MemoryCommands.AddBookmark,
       MemoryCommands.ExtendBookmark,
@@ -190,6 +192,28 @@ defmodule Oneiroi.Kumbukumbu do
          "ε in thousandths: an edge whose decayed weight is nearer neutral than this is removed when next touched; a guess"},
       # The edges' deliberate rebuild (kumbukumbu#129): off until the
       # operator starts it, on an evening the witness chooses.
+      # One traversal language (kumbukumbu#148 to #155): the caps a run
+      # she writes keeps, each cut named and continued; default context's
+      # run is uncapped (#154). The five-hop limit is a decision, not one
+      # of these.
+      {:traversal_fanout, "KUMBUKUMBU_TRAVERSAL_FANOUT",
+       cast: :integer,
+       default: "10",
+       tag: :bound,
+       usage:
+         "F: how many matched records one source keeps a hop in a traversal she writes, by its own pair score; the rest held back, named and continued (kumbukumbu#150); a guess"},
+      {:traversal_total, "KUMBUKUMBU_TRAVERSAL_TOTAL",
+       cast: :integer,
+       default: "100",
+       tag: :bound,
+       usage:
+         "T: how many records one traversal run keeps across its start and every hop; the rest held back, named and continued (kumbukumbu#150); a guess"},
+      {:traversal_routes, "KUMBUKUMBU_TRAVERSAL_ROUTES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "P: how many of a returned record's other routes a traversal's answer shows beside its first, the rest counted (kumbukumbu#151); a guess"},
       {:edges_rebuild, "KUMBUKUMBU_EDGES_REBUILD",
        cast: &__MODULE__.cast_edges_rebuild/1,
        default: "off",
@@ -360,7 +384,8 @@ defmodule Oneiroi.Kumbukumbu do
         Oneiroi.Kumbukumbu.Projectors.Conversations,
         Oneiroi.Kumbukumbu.Projectors.Memory,
         Oneiroi.Kumbukumbu.Projectors.Edges,
-        Oneiroi.Kumbukumbu.Projectors.Reacts
+        Oneiroi.Kumbukumbu.Projectors.Reacts,
+        Oneiroi.Kumbukumbu.Projectors.Traversal
       ] ++ rebuild()
 
   # The edges' rebuild (kumbukumbu#129) subscribes only when the operator

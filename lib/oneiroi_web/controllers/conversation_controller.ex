@@ -605,6 +605,25 @@ defmodule OneiroiWeb.ConversationController do
     )
   end
 
+  operation(:traversals,
+    summary:
+      "A turn's traversal runs read back (kumbukumbu#155, brain#178): default context's for its index and each one she wrote, projected under your read rights (kumbukumbu#152)",
+    parameters: [id: [in: :path, type: :string], turn_ref: [in: :path, type: :string]],
+    responses: [
+      ok:
+        {"the runs", "application/json", %Reference{"$ref": "#/components/schemas/TraversalRuns"}}
+    ]
+  )
+
+  def traversals(conn, %{"id" => id, "turn_ref" => turn_ref}) do
+    views =
+      id
+      |> Oneiroi.Kumbukumbu.Traversal.on_turn(turn_ref)
+      |> Enum.map(&Oneiroi.Kumbukumbu.Traversal.witness_view(id, &1))
+
+    json(conn, OneiroiWeb.TraversalJSON.runs(views))
+  end
+
   operation(:preview,
     summary:
       "What the resident will see next in this session (brain#41): the next turn's assembly as a dry run, every section in order with its tokens and reason, its words only where you read them elsewhere; nothing recorded",
