@@ -35,5 +35,6 @@ export function placeName(path: string): string {
   const last = rest.filter(Boolean).pop() ?? kind;
   const name = last.replace(/\.md$/, '').replace(/[-_]+/g, ' ');
   if (kind === 'history') return `History of ${name}`;
+  if (kind === 'reports') return rest.length ? `Report ${name}` : 'Memory reports';
   return name;
 }

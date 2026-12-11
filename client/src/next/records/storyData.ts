@@ -1,5 +1,5 @@
 import type { api, Book, DocumentVersion } from '../../api/client';
-import type { KindEntry, LibraryDocument, LibraryIndex, RoutesData } from '../../api/types';
+import type { KindEntry, LibraryDocument, LibraryIndex, MemoryAnnotations, MemoryFiling, MemoryReadback, MemoryReports, RoutesData } from '../../api/types';
 import { LONG } from '../../stories/data';
 
 // The Records stories' mock data (.storybook/README.md).
@@ -158,3 +158,78 @@ export const books: Answer<'books'> = {
 };
 
 export const docContext: Answer<'documentContext'> = { citation: 'lily:notes/the-lake.md', revision: null, resident_id: 'r1', mine: null, house: null, tasks: [], threads: [], review: null, merge: null };
+
+// ---- Memory reports (seshat#134 to #141): shapes from the task's contract ----
+
+const HASH = 'a3f1c2d4e5b6978877665544332211009988aabbccddeeff0011223344556677';
+
+export const filing = (f: Partial<MemoryFiling> & { number: number }): MemoryFiling => ({
+  kind: 'correction',
+  subject: 'notes/the-lake.md',
+  record_kind: 'notes',
+  how: 'revision',
+  base: HASH,
+  version: HASH,
+  old: 'a Monday',
+  new: 'a Tuesday',
+  reason: 'date',
+  other: null,
+  account: 'The ice went out the day after the storm, a Tuesday.',
+  what: null,
+  looked: [],
+  found: null,
+  report: { memory_kind: 'correction', reason: 'date', other: null, record_kind: 'notes', day: '2026-12-11', body: 'The ice went out the day after the storm, a Tuesday.', restricted: false },
+  notice_to: 'witness',
+  proposal: null,
+  filed_by: 'resident',
+  filed_at: '2026-12-11T10:00:00Z',
+  ...f,
+});
+
+export const memoryReports: MemoryReports = {
+  filings: [
+    filing({ number: 4, subject: 'human/andrew/trip.md', record_kind: 'human', how: 'in_place', old: '2019', new: '2018', reason: 'number', filed_by: 'witness', notice_to: null, filed_at: '2026-12-11T12:00:00Z' }),
+    filing({ number: 3 }),
+    filing({
+      number: 2,
+      kind: 'not_found',
+      subject: null,
+      record_kind: null,
+      how: null,
+      base: null,
+      version: null,
+      old: null,
+      new: null,
+      reason: 'never_found',
+      account: 'She remembered a letter about the lake, and no letter says so.',
+      what: 'a letter about the lake in March',
+      looked: [{ cited: 'transcript/s-12', named: null }, { cited: null, named: 'searched for "lake" in her letters' }],
+      notice_to: null,
+      report: { memory_kind: 'not_found', reason: 'never_found', other: null, record_kind: 'a restricted record', day: '2026-12-10', body: null, restricted: true },
+      filed_at: '2026-12-10T09:00:00Z',
+    }),
+  ],
+  proposals: [
+    { number: 7, subject: 'bookmark/12', record_kind: 'bookmark', how: 'annotation', base: HASH, old: 'in June', new: 'in July', reason: 'date', other: null, account: 'We went in July.', proposed_by: 'witness', proposed_at: '2026-12-11T11:00:00Z', state: 'open', filing: null, answer_note: null, answered_at: null },
+    { number: 6, subject: 'notes/the-lake.md', record_kind: 'notes', how: 'revision', base: HASH, old: 'grey-blue', new: 'grey-green', reason: 'other', other: 'a colour', account: 'It was green.', proposed_by: 'witness', proposed_at: '2026-12-09T11:00:00Z', state: 'declined', filing: null, answer_note: 'I saw it blue.', answered_at: '2026-12-09T12:00:00Z' },
+  ],
+  notices: [
+    { id: 'filing:3', kind: 'correction', to: 'witness', filing: 3, subject: 'notes/the-lake.md', record_kind: 'notes', reason: 'date', path: null, hash: null, at: '2026-12-11T10:00:00Z', read_at: null },
+    { id: 'write:2', kind: 'write', to: 'resident', filing: null, subject: null, record_kind: null, reason: null, path: 'essays/on-attention.md', hash: HASH, at: '2026-12-10T08:00:00Z', read_at: '2026-12-10T09:30:00Z' },
+  ],
+  consents: [{ person: 'resident:r1', domain: 'recovery', given: true, at: '2026-12-01T09:00:00Z' }],
+  reasons: { correction: ['date', 'name', 'number', 'citation', 'attribution', 'quotation', 'other'], not_found: ['found_later', 'never_found', 'other'] },
+};
+
+export const noMemoryReports: MemoryReports = { ...memoryReports, filings: [], proposals: [], notices: [], consents: [] };
+
+export const readback = (f: MemoryFiling = memoryReports.filings[1]): MemoryReadback => ({
+  filing: f,
+  report_text: `Memory report: a ${f.kind === 'correction' ? 'correction' : 'not-found'}, reason ${f.reason}, about ${f.report.record_kind}, filed ${f.report.day}.${f.report.body ? ` Account: ${f.report.body}` : ''}`,
+  report_number: 41,
+  report_status: 'new',
+  report_note: null,
+  notice: f.notice_to ? { id: `filing:${f.number}`, kind: 'correction', to: f.notice_to, filing: f.number, subject: f.subject, record_kind: f.record_kind, reason: f.reason, path: null, hash: null, at: f.filed_at, read_at: '2026-12-11T13:00:00Z' } : null,
+});
+
+export const annotations = (subject = 'notes/the-lake.md', a: MemoryFiling[] = []): MemoryAnnotations => ({ subject, version: HASH, annotations: a });
