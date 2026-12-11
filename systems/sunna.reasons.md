@@ -1019,3 +1019,6 @@ A release is composed from what staging holds. A task that waits on another unti
 
 ## #209
 A pin on a step says which revision the step works on, and a promote reads it as the revision approved. A pin that came from filling a slot was neither: it was the revision that happened to exist when the slot was filled. After a redraft it named words the draft had replaced, and the promote copied them faithfully, so the house held revision 4 while the queue said revision 5 was shared (task #2, 2026-12-10, reported by the witness and blocked by Scarlett's review). The draft finishing is the moment a new revision exists for the steps after it, so that is where the pin moves; moving it there keeps the promote's own rule (promote at the pin) intact rather than teaching the promote to second-guess pins.
+
+## #212
+`github:pr/<n>` names no repository, so it means something only while there is one platform repository and everyone knows which it is. The full form names its own repository, and storing it means a queue record stays readable after it leaves the house.

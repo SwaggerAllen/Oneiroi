@@ -65,6 +65,14 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   - any other kind names the document `<kind>/<ref>` (`.md` added when
     there is no extension; keepsakes, root files and goals at the root).
 
+  (Proposed, apsu#63, apsu#65, seshat#146, seshat#152 and client#38,
+  not built: the server's whole grammar, held to the shared table, so
+  house, succession, housemate, server-qualified and code citations
+  are chips too; a kind the grammar doesn't know, and anything in code,
+  is plain text; following shows the server's notices (changed since
+  the pin, followed from, archived or removed, anchor not found), and
+  an unresolved citation shows its reason in the server's words.)
+
   The same rule drives Chat's chips and peek. A record kind opens as a
   peek over the tree (`cite/<kind>/<ref>`). A bookmark's peek
   (kumbukumbu#99) reads "Read it in the conversation ›" (the chat at its

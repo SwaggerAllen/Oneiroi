@@ -134,6 +134,10 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     keeps talking (decided 2026-11-10).
   - Documents and bookmarks render in the peek; other kinds offer
     "Open in Records".
+  - (Proposed, seshat#146, seshat#148 and client#38, not built: a
+    pinned citation opens the current version, saying when it changed
+    since the pin, with the cited version a tap away; a citation in a
+    turn that doesn't resolve shows as unresolved, with its reason.)
 - **Sessions:**
   - Running now: the main thread while she works, and any other
     session active in the last ten minutes. Free time is marked "words

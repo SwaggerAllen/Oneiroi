@@ -76,3 +76,6 @@ The task's page already holds the work's structure and moves; copying the tabs o
 
 ## #37
 A document has more than one version, Work's and each workspace's, so something has to say which one a link opens. The address already says where a person is (#30); letting it name the version means a link from outside the app opens exactly what it names, and a link made inside the app carries the frame of the screen it was on. Deciding by the showing screen rather than by the content's origin keeps a person in the place they are reading, and tasks and activities, which exist only in Work, always link there.
+
+## #38
+The client parses citations in four places, and only Chat's is held to a fixture. Today it links kind words the server doesn't know and reads past code spans differently. One table for every parser makes a chip mean what the server means. The parsers stay in the client because a chip is drawn without a round trip.

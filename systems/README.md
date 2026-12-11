@@ -107,4 +107,5 @@ that begins with no system's spine. The transfer adds each entry, and
 the build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
+APSU_SERVER_NAME apsu#64
 ```

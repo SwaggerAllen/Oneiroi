@@ -988,3 +988,33 @@ Rounds are for conversation a person chose to start. A work session's post is wo
 
 ## #133
 In a task's thread the way to need someone's decision is a queue question, which is counted, answered and recorded on the step. A mention there would be a second, unrecorded way to wake the witness; making it plain text and saying why keeps the one way.
+
+## #143
+Today each citation is kept once per citing document under its spelling as written. So two pins of one document, or one document under two spellings, can't both be kept faithfully, and cited-by finds only half of the citers. Separating the thing from the occurrence keeps every pin, anchor and spelling and still answers "who cites this" whole. A count serves every reader we know of, where a row per appearance would cost rows and serve none. Keeping the as-written string beside the identity means nothing the writer wrote is lost. Memory work (traversal, use as citation) needs a stable identity for a target.
+
+## #144
+A path is not an identity. Keying moves by path lets a reused path retarget old citations silently, and a reverse move loses one. A lineage that never changes, with an append-only record of which lineage held which path when, makes moves, reuse, removal and archive into plain history with nothing to overwrite. The tombstone stays out of identity because a citation of the old path means the document that stood there, and a placeholder file is no document. A copy is followed only by choice, because a copy in another scope has its own readers.
+
+## #145
+Time is the only thing that says which of several documents at one path a writer meant. Binding to the current holder, or guessing, would let a later document capture an earlier citation. An ambiguous answer that lists the candidates is honest where history can't decide. Once a write can no longer create a dangling citation, the unbound case is confined to old records.
+
+## #146
+Embeddings and retrieval hold the current version. A follow that brought old bytes into context would put two revisions of one document in front of the reader by accident, so a mismatch should only ever be deliberate. The pin still records which version was cited, and the notice says when it differs. Code is the exception because a line number is only meaningful at its commit, and code is not in the embedded library that the default rests on.
+
+## #147
+A citation is a pointer, and it must not become a way around the scope rules: if resolving one told a reader more than reading the target would, every rule would leak through citations. Making "you may not" and "there is none" read the same is what keeps existence itself from leaking. The housemate rule replaces a blanket "not resolvable yet" with the rule the household read already keeps.
+
+## #148
+Resolving at the door closes a whole class of faults at once: mistyped refs, citations of what doesn't exist yet, pins at commits that held nothing, and later documents capturing earlier strings. Storing the canonical form changes only a spelling, and visibly, so new readers meet one form. Spoken words can't be unsaid, so conversation records rather than refuses.
+
+## #149
+Without a fixed order, an old short citation written while one document held a path could be canonicalized at the migration, or at a later edit, and bound to whatever holds the path now. Reconstructing each occurrence's own moment, carrying it through every mapped rewrite, and leaving carried occurrences alone on an edit is what keeps the migration and every later edit from changing what anything names. The map, rather than a pin written into the string, carries the moment, because a pin is the writer's statement of which version she meant, and the migration must not put words in her mouth.
+
+## #150
+One full migration means new readers only ever meet one form. A spelling isn't a word, and the map keeps every original, but a change to a resident's files is still a change to her files, so she is asked first. Transcripts are the record of what was said, and a delivered letter's other copy is the recipient's, so rewriting either would make the record disagree with itself. The reader has to stay anyway, for old exports.
+
+## #151
+A refetch silently changes what an unpinned citation reads, and nothing records which copy an older citation saw. Binding a pin to the copy that stood at that commit gives outside sources the same pin rule as everything else, and saying "refetched since" tells a reader the words may not be the ones the writer read.
+
+## #152
+A closed list of words keeps every surface saying the same thing for the same outcome. Folding hidden and absent into one reason wherever a scope hides existence is the only way the words themselves can't be read as an answer to "does it exist".

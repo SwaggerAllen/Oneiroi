@@ -1030,3 +1030,6 @@ The redirect's one destination is the conversation that is sending, and a letter
 
 ## #146
 A reply that showed unread both in the house and in her chat was read twice. The thread is where the conversation is, so it holds the unread; the chat keeps the reply as a line so that her turn still reads whole.
+
+## #163
+Sessions run to thousands of messages, so a session is too wide a target for what scenes, bookmarks and memory feedback cite. A turn is its own target, and a session cited whole stays a different one. Reading all three spellings as one turn honours the records that already hold each of them, and keeping the turn out of the session's key fixes the form every `AGENTS.md` teaches.

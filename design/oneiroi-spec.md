@@ -339,6 +339,20 @@ version so nothing is copied to keep a citation honest. A citation into
 a house the reader has left resolves against her full-history clone of it
 at leaving (designed, not yet built).
 
+(Proposed, F26a: apsu#63 to #65, seshat#143 to #152, kumbukumbu#163,
+sima-qian#88, sunna#212, not built.) One shape for every citation,
+`<scope>[@<server>]:<kind>/<ref>[@<pin>][#<anchor>]`, stored fully
+qualified with its server (`lily@<server>:design/x.md`), with code and
+pull requests in a scope of their own (`github/<owner>/<repo>:pr/<n>`,
+`:file/<path>@<commit>#L<a>-L<b>`). Transcript turns are cited as
+`transcript/<session>/<turn>`. The forms above stay readable forever.
+A string is a citation by its characters alone. A document is named by
+its lineage, never its path, and a citation binds to the lineage that
+held its path when it was written or at its pin. Following opens the
+current version and says when the pinned one differs. A citation tells
+its reader nothing that reading the target would not, and it must
+resolve for its writer when it is written.
+
 ---
 
 ## 4. Feature inventory
