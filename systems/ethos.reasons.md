@@ -217,4 +217,6 @@ audits' to flag and wilting is hers (#6).
 Planting in the moment makes near-copies likely, and only she can tell
 whether two lines mean the same becoming. Showing the nearest few lets
 her cite instead; blocking would make the tool judge sameness, and a
-cap of three keeps the answer short.
+cap of three keeps the answer short. Nearness is the lane's own bound, as built: the
+character section already trusts it, so one guess governs both, and a
+setting of its own would be a second number never measured either.

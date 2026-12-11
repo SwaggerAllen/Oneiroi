@@ -18,7 +18,8 @@ defmodule Oneiroi.SimaQian.FixtureTest do
   replay goes through their upcasters: a `SceneWritten` of version 1,
   from before a scene named its people (seshat#57), and a portrait's
   `SeedGraduated` of version 1, from before a portrait named its door
-  (ethos#24), after the `SeedPlanted` it closes. Each re-exports at
+  (ethos#24), after the `SeedPlanted` it closes, itself of version 1,
+  from before a seed kept its origin turn (ethos#25). Each re-exports at
   today's version with the upcaster's value, which `@upcast` states;
   every other line re-exports byte for byte.
 
@@ -46,7 +47,8 @@ defmodule Oneiroi.SimaQian.FixtureTest do
   # version and data fields the replay re-exports it with.
   @upcast %{
     {"Oneiroi.Seshat.Events.SceneWritten", 1} => {2, %{"people" => []}},
-    {"Oneiroi.Ethos.Events.SeedGraduated", 1} => {2, %{"door" => "days"}}
+    {"Oneiroi.Ethos.Events.SeedGraduated", 1} => {2, %{"door" => "days"}},
+    {"Oneiroi.Ethos.Events.SeedPlanted", 1} => {2, %{"origin" => nil}}
   }
 
   defp declared do

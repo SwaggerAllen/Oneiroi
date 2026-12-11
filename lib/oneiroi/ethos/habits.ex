@@ -27,6 +27,7 @@ defmodule Oneiroi.Ethos.Habits do
   alias Oneiroi.Ethos.Commands
   alias Oneiroi.Ethos.Edge
   alias Oneiroi.Ethos.Error
+  alias Oneiroi.Ethos.Intentions
   alias Oneiroi.Ethos.Lane
   alias Oneiroi.Ethos.Seeds
   alias Oneiroi.Ethos.Store
@@ -188,10 +189,11 @@ defmodule Oneiroi.Ethos.Habits do
     matches = matched ++ Enum.filter(all, &(&1.number in near))
     limit = Config.fetch!(:ethos, :exemplars)
 
-    {sections, open} =
+    {sections, open, intentions} =
       Scope.resident(resident_id, fn ->
         affirmations = Enum.group_by(Store.affirmations(), & &1.number)
         citations = Enum.group_by(Store.citations("habit"), & &1.number)
+        intentions = Store.intentions()
 
         {Enum.map(
            matches,
@@ -199,9 +201,10 @@ defmodule Oneiroi.Ethos.Habits do
              &1,
              Map.get(affirmations, &1.number, []),
              Map.get(citations, &1.number, []),
-             limit
+             limit,
+             Intentions.open_on(intentions, "habit", &1.number)
            )
-         ), Enum.count(Store.seeds(), &(&1.state == "open"))}
+         ), Enum.count(Store.seeds(), &(&1.state == "open")), intentions}
       end)
 
     room = room_keys(resident_id, situation)
@@ -217,7 +220,7 @@ defmodule Oneiroi.Ethos.Habits do
             [
               "# How I act\n\nWhat this situation has drawn out of me before. Whether to act on it is mine to decide."
               | sections
-            ] ++ seeds_line(open, lane.seeds),
+            ] ++ seeds_line(open, lane.seeds, intentions),
             "\n\n"
           )
       end
@@ -308,7 +311,7 @@ defmodule Oneiroi.Ethos.Habits do
   # The header with the counts as figures (the author's call: without
   # them every habit weighs the same), and the cited turns to read in
   # the next step, outside the scope's transaction.
-  defp section(h, affirmations, citations, limit) do
+  defp section(h, affirmations, citations, limit, intended) do
     affirmed =
       case affirmations do
         [] ->
@@ -320,7 +323,8 @@ defmodule Oneiroi.Ethos.Habits do
 
     header =
       "## ##{h.number} #{h.name} (#{h.stance})\n" <>
-        "Trigger: #{trigger_words(h.trigger)}. Habit #{h.habit}, connection #{h.connection}, cited #{h.citations}x over #{h.days} #{plural(h.days, "day")}; #{affirmed}."
+        "Trigger: #{trigger_words(h.trigger)}. Habit #{h.habit}, connection #{h.connection}, cited #{h.citations}x over #{h.days} #{plural(h.days, "day")}; #{affirmed}." <>
+        intended_lines(intended)
 
     turns = citations |> Enum.filter(&(&1.target_kind == "turn")) |> Enum.take(limit)
     {header, turns}
@@ -387,9 +391,21 @@ defmodule Oneiroi.Ethos.Habits do
     if parts == [], do: "", else: "\n  Moved: " <> Enum.join(parts, ". ") <> "."
   end
 
-  defp seeds_line(0, _near), do: []
+  # An open change intention aimed at a habit or a seed the section
+  # already names rides beside it (ethos#26, #9), never on its own.
+  defp intended_lines([]), do: ""
 
-  defp seeds_line(open, near) do
+  defp intended_lines(intended),
+    do:
+      Enum.map_join(
+        intended,
+        "",
+        &"\nI mean to change this: intention ##{&1.number}, \"#{&1.text}\""
+      )
+
+  defp seeds_line(0, _near, _intentions), do: []
+
+  defp seeds_line(open, near, intentions) do
     count =
       "#{open} open #{plural(open, "seed")} of who I might be becoming; seed_list reads them."
 
@@ -400,10 +416,20 @@ defmodule Oneiroi.Ethos.Habits do
       near ->
         [
           count <>
-            " Near this: " <> Enum.map_join(near, "; ", fn {n, text} -> "##{n} #{text}" end)
+            " Near this: " <>
+            Enum.map_join(near, "; ", fn {n, text} ->
+              "##{n} #{text}" <> seed_intended(Intentions.open_on(intentions, "seed", n))
+            end)
         ]
     end
   end
+
+  defp seed_intended([]), do: ""
+
+  defp seed_intended(intended),
+    do:
+      " (I mean to change it: " <>
+        Enum.map_join(intended, "; ", &"intention ##{&1.number}, \"#{&1.text}\"") <> ")"
 
   defp trigger_words(trigger) do
     trigger

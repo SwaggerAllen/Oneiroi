@@ -61,8 +61,9 @@ defmodule Oneiroi.Brain.Turn do
   # The turn as it runs (brain#140): one struct where it was a map of
   # optional keys, and one `mode` where five flags said what kind of
   # turn it was. `:chat` is a conversation's turn; `:housekeeping` a
-  # night pass's (brain#91), with its own tools; `:trial` a regression
-  # trial's (eunomia#10), its writes answered and never run; `:oracle`
+  # night pass's (brain#91), offered the tools every turn is (brain#176);
+  # `:trial` a regression trial's (eunomia#10), its writes answered and
+  # never run; `:oracle`
   # the oracle's (brain#49), reading and never writing; `:preview` the
   # witness's dry run (brain#41), assembled and never sent. `guarded?`
   # is apart from the mode: a resident not yet agreed (agathos-daimon#46)
@@ -396,7 +397,7 @@ defmodule Oneiroi.Brain.Turn do
       # resident's own records carries (`Oneiroi.Brain.Uses`).
       uses: [],
       slug: row.slug,
-      # A night pass's turn (brain#91): its own tools, seed_plant among them.
+      # A night pass's turn (brain#91); its tools are every turn's (brain#176).
       mode:
         if(Kumbukumbu.session_kind(resident_id, session_key) == "housekeeping",
           do: :housekeeping,

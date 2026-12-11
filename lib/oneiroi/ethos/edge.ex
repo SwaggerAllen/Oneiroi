@@ -84,6 +84,23 @@ defmodule Oneiroi.Ethos.Edge do
     end
   end
 
+  @doc """
+  A record's origin turn (ethos#25, #26), string-keyed as the log holds
+  it: `%{"session" => key, "turn" => ref}` from the turn in flight given
+  with atom or string keys; nil when no turn ref is given.
+  """
+  @spec origin(term()) :: %{String.t() => String.t() | nil} | nil
+  def origin(%{} = given) do
+    turn = Map.get(given, :turn) || Map.get(given, "turn")
+    session = Map.get(given, :session) || Map.get(given, "session")
+
+    if is_binary(turn) and turn != "",
+      do: %{"session" => if(is_binary(session), do: session), "turn" => turn},
+      else: nil
+  end
+
+  def origin(_none), do: nil
+
   @movement_fields ~w(stance intention resume)
   # A phrase, not a paragraph: the movement rides an exemplar line in
   # the brain's prefix, and the bound is a guess at what one line holds.
