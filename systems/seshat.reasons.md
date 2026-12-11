@@ -1008,7 +1008,7 @@ A closed list makes the reports countable; other keeps a case the list did not f
 A correction that only one party can see would be a silent rewrite for the other. A notice that a delivery, a digest or a retry marked read would say someone had seen what they had not, so only the recipient's own opening reads it.
 
 ## #140
-A miss is invisible unless the places she looked are kept beside where the thing was; the witness is not told because nothing of his changed, and he can still read it. Her searches have no citation of their own until traversal citations exist, and memory feedback's per-turn record may not name what she was working from, so a place named by hand keeps the miss recordable now rather than refused; it is private words, so it stays out of the platform report as the corrected words do.
+A miss is invisible unless the places she looked are kept beside where the thing was; the witness is not told because nothing of his changed, and he can still read it. A search she ran has no citation of its own, though a traversal she ran is written in citations of hers and resolves as one, and memory feedback's per-turn record may not name what she was working from, so a place named by hand keeps the miss recordable rather than refused; it is private words, so it stays out of the platform report as the corrected words do.
 
 ## #141
 Readback lets her check what the platform was sent, which is the part she cannot otherwise see. Retrieval is kept off the door for the first version so that the reports measure what happens without the door changing it.

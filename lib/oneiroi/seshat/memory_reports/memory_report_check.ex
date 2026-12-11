@@ -1,8 +1,9 @@
 defmodule Oneiroi.Seshat.MemoryReportCheck do
   @moduledoc """
   What a memory report's account (and an other's text) may not hold
-  (gaia#67): a traversal, a citation, a path, or any of the private
-  part's words: a correction's old or new words, a not-found's places,
+  (gaia#67): a traversal (as the language writes one, kumbukumbu#148,
+  or a walk described with arrows), a citation, a path, or any of the
+  private part's words: a correction's old or new words, a not-found's places,
   cited or named by hand, and where it turned up. Pure, so its nearness
   is held by its tests.
 
@@ -14,10 +15,14 @@ defmodule Oneiroi.Seshat.MemoryReportCheck do
   name with digits read alone says what was corrected.
   """
 
-  # A chain of places (`a -> b`, `a → b`): the traversal a citation of
-  # one will name once traversal citations exist, and a description of
-  # the walk until then.
-  @traversal ~r/(->|→|⇒|=>|>>|⟶|⟹|➔|➜)/u
+  # A traversal, in the shapes the language writes one (kumbukumbu#148):
+  # a hop's `|` between two terms, a filter block (`{memory=0.2}`,
+  # `{dir=in, results=3}`, a key anywhere in the block), a selector's `*`
+  # or `**` standing as a citation's element (`lily:bookmark/*`,
+  # `*:transcript/**`); and a chain of places described as a walk
+  # (`a -> b`, `a → b`). A `( )` or `[ ]` term holds a citation, refused
+  # as one when it holds no traversal shape besides.
+  @traversal ~r/(->|→|⇒|=>|>>|⟶|⟹|➔|➜|\S\s*\|\s*\S|\{[^{}]*\b(?:citation|memory|dir|results)\s*=|[:\/]\*{1,2}(?=$|[\s\/\]),|}])|(?:^|[\s\[(,|])\*{1,2}[:\/])/u
   # A citation of the resident's own (`<slug>:<kind>/<ref>`), a house's
   # or a succession's, a record's target (`bookmark/12`), and a decision
   # or pull request's (`seshat#134`, `#12` stays prose).

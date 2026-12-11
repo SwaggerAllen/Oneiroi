@@ -15,6 +15,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.MemoryReportCheck
   alias Oneiroi.Seshat.MemoryReports
@@ -457,6 +458,63 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     nothing_landed(ctx)
   end
 
+  # gaia#67, beside case 10: an account holding each shape a traversal is
+  # written in (kumbukumbu#148), for both kinds, refused naming its
+  # boundary with nothing filed. A turn's citation in the language's form
+  # is refused as a citation.
+  @traversal_shapes [
+    {"a hop between citations", "I went lily:bookmark/4 | lily:bookmark/5 first.", "a traversal"},
+    {"a hop between plain words", "I went from notes | letters and back.", "a traversal"},
+    {"a filter block", "I used {memory=0.2, dir=in} first.", "a traversal"},
+    {"a results block", "I kept {results=3} of them.", "a traversal"},
+    {"a selector's *", "I tried lily:bookmark/* there.", "a traversal"},
+    {"a selector's **", "I tried *:transcript/** there.", "a traversal"},
+    {"an array", "I forked [lily:bookmark/1, lily:bookmark/2] | lily:bookmark/* there.",
+     "a traversal"},
+    {"a documents term", "I opened (lily:bookmark/*) and saw nothing.", "a traversal"},
+    {"a turn's citation", "It was at lily:transcript/abc/t1 all along.", "a citation"},
+    {"a walk with arrows", "I went from my notes -> the old letters.", "a traversal"}
+  ]
+
+  for {shape, account, boundary} <- @traversal_shapes, kind <- ["correction", "not_found"] do
+    @shape shape
+    @account account
+    @boundary boundary
+    @kind kind
+
+    test "case 10, gaia#67: a #{kind}'s account holding #{shape} is refused naming #{boundary}, nothing filed",
+         ctx do
+      args =
+        case @kind do
+          "correction" ->
+            path = "design/launch.md"
+            {:ok, _} = Seshat.write(ctx.id, path, "The launch is on 2026-12-01.\n", ctx.lily)
+            run(ctx, "library_read", %{path: path}, "t10s")
+
+            %{
+              kind: "correction",
+              subject: path,
+              old: "2026-12-01",
+              new: "2026-12-08",
+              reason: "date"
+            }
+
+          "not_found" ->
+            %{
+              kind: "not_found",
+              what: "the tea",
+              looked_named: ["searched for tea"],
+              reason: "never_found"
+            }
+        end
+
+      answer = run(ctx, "memory_report", Map.put(args, :account, @account), "t10s")
+      assert answer =~ "Not done", answer
+      assert answer =~ "The account holds #{@boundary},", answer
+      nothing_landed(ctx)
+    end
+  end
+
   test "case 11: a not-found about a record in a restricted domain of his sends the bare entry, and with his recorded consent her account too",
        ctx do
     {:ok, _} =
@@ -615,6 +673,154 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     assert [%{author_kind: "resident"}] = reports(ctx)
   end
 
+  describe "a traversal as where she looked (seshat#140, kumbukumbu#148, #152)" do
+    setup ctx do
+      slug = Traversal.slug(ctx.id)
+
+      {:ok, n} =
+        Kumbukumbu.add_bookmark(
+          ctx.id,
+          %{
+            session_key: ctx.key,
+            anchor_ref: "t0",
+            line: "the tea was Assam",
+            summary: "we talked tea",
+            turns_back: 1,
+            anchor_at: Clock.now()
+          },
+          ctx.lily
+        )
+
+      {:ok, slug: slug, n: n}
+    end
+
+    defp looked(ctx, cited, ref),
+      do:
+        run(
+          ctx,
+          "memory_report",
+          %{
+            kind: "not_found",
+            what: "which tea we talked about",
+            looked_cited: [cited],
+            looked_named: ["scanned last week of my journal"],
+            reason: "never_found",
+            account: "A memory was not in front of me."
+          },
+          ref
+        )
+
+    test "a not-found citing a real traversal of hers is filed beside a search named by hand, the report carrying neither and, read most restrictively, the bare entry",
+         ctx do
+      traversal = "#{ctx.slug}:bookmark/#{ctx.n} | {memory=all, dir=both} #{ctx.slug}:bookmark/*"
+
+      assert file(
+               ctx,
+               %{
+                 kind: "not_found",
+                 what: "which tea we talked about",
+                 looked_cited: [traversal],
+                 looked_named: ["scanned last week of my journal"],
+                 reason: "never_found",
+                 account: "A memory was not in front of me."
+               },
+               "tt1"
+             ) =~ "Filed as memory report 1"
+
+      assert [f] = Seshat.memory_filings(ctx.id)
+
+      assert f.looked == [
+               %{"cited" => traversal},
+               %{"named" => "scanned last week of my journal"}
+             ]
+
+      assert [r] = reports(ctx)
+      text = Gaia.memory_report_text(r)
+      refute text =~ "bookmark"
+      refute text =~ "|"
+      refute text =~ "journal"
+
+      # A hop or a selector reaches past the records it names, so it is
+      # read as reaching every domain of hers (gaia#68): the declared,
+      # restricted one caps the report to the bare entry.
+      assert r.memory_restricted == true
+      assert r.body == nil
+    end
+
+    test "a traversal that does not run, one naming another resident and one naming a record she cannot open are each refused by name, nothing filed",
+         ctx do
+      bad =
+        looked(ctx, "#{ctx.slug}:bookmark/#{ctx.n} | {colour=red} #{ctx.slug}:bookmark/*", "tt2")
+
+      assert bad =~ "Not done"
+      assert bad =~ "does not run"
+      assert bad =~ "colour"
+
+      foreign = looked(ctx, "marta:bookmark/1 | #{ctx.slug}:bookmark/*", "tt2")
+      assert foreign =~ "Not done"
+      assert foreign =~ "names marta:bookmark/1, which is not a citation of hers"
+
+      missing = looked(ctx, "#{ctx.slug}:bookmark/9999 | #{ctx.slug}:bookmark/*", "tt2")
+      assert missing =~ "Not done"
+      assert missing =~ "names #{ctx.slug}:bookmark/9999, which does not resolve"
+
+      nothing_landed(ctx)
+    end
+
+    test "the witness reads a cited traversal naming a private turn withheld whole; she reads it whole, and his other places as filed",
+         ctx do
+      {:ok, pkey} =
+        Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.account], ctx.lily,
+          private: true
+        )
+
+      at = Clock.now()
+
+      :ok =
+        Kumbukumbu.capture(
+          ctx.id,
+          pkey,
+          "p1",
+          at,
+          [%{role: :assistant, content: "private words", sent_at: at, actor: ctx.lily}],
+          ctx.lily,
+          []
+        )
+
+      private = "#{ctx.slug}:transcript/#{pkey}/p1 | {dir=in} #{ctx.slug}:bookmark/*"
+      shared = "#{ctx.slug}:bookmark/#{ctx.n} | #{ctx.slug}:bookmark/*"
+
+      assert file(
+               ctx,
+               %{
+                 kind: "not_found",
+                 what: "which tea we talked about",
+                 looked_cited: [private, shared],
+                 looked_named: ["scanned last week of my journal"],
+                 reason: "never_found",
+                 account: "A memory was not in front of me."
+               },
+               "tt3"
+             ) =~ "Filed"
+
+      assert [hers] = Seshat.memory_filings(ctx.id, ctx.lily)
+      assert Enum.map(hers.looked, & &1["cited"]) == [private, shared, nil]
+
+      withheld = [
+        %{"cited" => "expression withheld"},
+        %{"cited" => shared},
+        %{"named" => "scanned last week of my journal"}
+      ]
+
+      assert [his] = Seshat.memory_filings(ctx.id, ctx.witness)
+      assert his.looked == withheld
+      assert {:ok, %{filing: one}} = Seshat.memory_filing(ctx.id, 1, ctx.witness)
+      assert one.looked == withheld
+      assert {:ok, %{filing: mine}} = Seshat.memory_filing(ctx.id, 1, ctx.lily)
+      assert hd(mine.looked) == %{"cited" => private}
+    end
+  end
+
   describe "the privacy rules" do
     test "the boundary check finds a traversal, a citation, a path and the private words" do
       private = [{"the old words", "Lunch with Marta at noon"}, {"a number", "4417"}]
@@ -631,6 +837,31 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       assert {:boundary, b} = MemoryReportCheck.check("the code was 4417", private)
       assert b =~ "a number"
       assert :ok = MemoryReportCheck.check("A name was wrong in a note.", private)
+    end
+
+    test "the boundary check finds a traversal in every shape the language writes one (kumbukumbu#148)" do
+      for text <- [
+            "lily:bookmark/42 | lily:bookmark/*",
+            "notes | letters",
+            "lily:transcript/abc/t1|lily:bookmark/*",
+            "{memory=0.2} lily:bookmark/42",
+            "{dir=in, results=3}",
+            "{ results = 3, citation=off }",
+            "lily:bookmark/*",
+            "*:transcript/**",
+            "[lily:bookmark/1, lily:bookmark/2] | (lily:bookmark/*)",
+            "(lily:bookmark/42) | {citation=all} [lily:bookmark/*, lily:transcript/k/*]"
+          ] do
+        assert {:boundary, "a traversal"} == MemoryReportCheck.check(text, []), text
+      end
+
+      for prose <- [
+            "I looked twice (with care) and found nothing.",
+            "It was a 5 * 3 kind of day, in a list [the second one].",
+            "A **bold** guess, {a brace}."
+          ] do
+        assert :ok == MemoryReportCheck.check(prose, []), prose
+      end
     end
 
     test "a refused attempt emits nothing, and his correction of hers is only a proposal", ctx do

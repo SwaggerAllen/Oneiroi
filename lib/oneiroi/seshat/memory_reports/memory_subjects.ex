@@ -28,6 +28,7 @@ defmodule Oneiroi.Seshat.MemorySubjects do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Ref
   alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
@@ -95,6 +96,89 @@ defmodule Oneiroi.Seshat.MemorySubjects do
   end
 
   def place(_resident_id, _name), do: args("a place is a citation the library resolves")
+
+  @doc """
+  Whether a place a not-found cites is written as a traversal
+  (kumbukumbu#148) rather than one record's citation: it holds a hop's
+  `|`, a block's `{ }`, an array's `[ ]`, a documents term's `( )` or a
+  selector's `*`. A citation of one record holds none of them.
+  """
+  @spec traversal?(String.t()) :: boolean()
+  def traversal?(name) when is_binary(name), do: String.match?(name, ~r/[|{}\[\]()*]/)
+  def traversal?(_name), do: false
+
+  @doc """
+  A traversal she cites as where she looked (seshat#140), resolved under
+  her own read rights as her run of it would be (kumbukumbu#152): `{:ok,
+  expression, labels}`, the expression as the language writes it back,
+  or a refusal naming it. Refused when it does not parse (kumbukumbu#151's
+  reason), when a term names another resident, and when a record it
+  names by literal citation is not one she can open (her direct read
+  opens every bookmark and turn of hers, so one she cannot is not hers or
+  does not exist). Its labels are those of the records it names, for the
+  report's audience (gaia#68), and, when a hop or a selector reaches
+  past them, every domain of hers (the most restrictive reading).
+  """
+  @spec traversal_place(String.t(), String.t()) ::
+          {:ok, String.t(), [map()]} | {:error, Error.t()}
+  def traversal_place(resident_id, name) do
+    case Traversal.cited(resident_id, name) do
+      {:ok, %{expression: text, records: records, beyond: beyond}} ->
+        {:ok, text, traversal_labels(resident_id, records) ++ reach_labels(resident_id, beyond)}
+
+      {:refused, reason} ->
+        {:error,
+         Error.new(:seshat_memory_unresolved, :seshat_memory_subjects_traversal_refused,
+           named: "the traversal #{String.trim(name)} does not run: #{reason}"
+         )}
+
+      {:not_hers, text, term} ->
+        {:error,
+         Error.new(:seshat_memory_not_yours, :seshat_memory_subjects_traversal_other,
+           named:
+             "the traversal #{text} names #{term}, which is not a citation of hers: no one files about another resident's memory"
+         )}
+
+      {:unresolved, text, citation} ->
+        {:error,
+         Error.new(:seshat_memory_unresolved, :seshat_memory_subjects_traversal_unresolved,
+           named: "the traversal #{text} names #{citation}, which does not resolve"
+         )}
+    end
+  end
+
+  # What a hop or a selector reaches is not known without running it,
+  # and a run's reach moves as her memory does; read at its most
+  # restrictive, it reaches every domain of hers: each her messages are
+  # in, and each her contract declares (gaia#68). A restricted one then
+  # caps the report to the bare entry unless its owner consented.
+  defp reach_labels(_resident_id, false), do: []
+
+  defp reach_labels(resident_id, true) do
+    held =
+      for p <- Kumbukumbu.domain_pairs(resident_id),
+          do: %{"person" => p.person, "domain" => p.domain}
+
+    declared =
+      for %{domain: %{person: person, domain: domain}} <-
+            AgathosDaimon.domain_policies(resident_id).policies,
+          person != "*" and domain != "*",
+          do: %{"person" => person, "domain" => domain}
+
+    Enum.uniq(held ++ declared)
+  end
+
+  defp traversal_labels(resident_id, records) do
+    numbers = for {:bookmark, n} <- records, do: n
+
+    bookmarks =
+      if numbers == [],
+        do: [],
+        else: resident_id |> Kumbukumbu.bookmark_labels(numbers) |> Map.values() |> Enum.concat()
+
+    turns = for {:turn, _key, ref} <- records, do: Kumbukumbu.turn_label_set(resident_id, ref)
+    Enum.uniq(bookmarks ++ Enum.concat(turns))
+  end
 
   # ---- naming ----
 

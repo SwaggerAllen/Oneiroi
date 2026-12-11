@@ -22,6 +22,8 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
+  @withheld_expression "expression withheld"
+
   @doc """
   The runs on a turn as the witness reads them (kumbukumbu#152, #155):
   none when the turn itself is one he cannot open, a turn of a private
@@ -64,6 +66,23 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
   end
 
   @doc """
+  Whether an expression names a record withheld from the witness
+  (kumbukumbu#152): a turn of a private session she has not shared, or a
+  sealed turn. Such an expression reads to him as `expression withheld`,
+  whole, wherever he reads it: a run's record, or a not-found that cites
+  it as where she looked (seshat#140).
+  """
+  @spec witness_withheld?(String.t(), String.t() | nil) :: boolean()
+  def witness_withheld?(resident_id, expression) do
+    named = Traversal.expression_citations(Traversal.slug(resident_id), expression)
+    named != [] and MapSet.size(witness_withheld(resident_id, named)) > 0
+  end
+
+  @doc "What an expression withheld from a reader reads as, whole (kumbukumbu#152)."
+  @spec withheld_expression() :: String.t()
+  def withheld_expression, do: @withheld_expression
+
+  @doc """
   A run's record delivered past the dyad (kumbukumbu#152): every record
   in it, and every one its expression names, a labelled input to the
   audience decision in the hard mode, the withheld ones projected out,
@@ -95,8 +114,6 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
     |> project(decision, Traversal.shown())
     |> expression(Enum.any?(named, &MapSet.member?(withheld, &1)))
   end
-
-  @withheld_expression "expression withheld"
 
   # The expression, and the hop terms that are its parts, withheld whole.
   defp expression(view, false), do: view

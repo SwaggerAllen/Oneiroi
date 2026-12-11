@@ -766,6 +766,10 @@ defmodule Oneiroi.Seshat do
   @spec memory_filings(String.t()) :: [map()]
   defexport(memory_filings(resident_id), do: MemoryReports.list(resident_id))
 
+  @doc "Her filings, newest first, as a reader reads them: whole to her, a cited traversal under his rights to the witness (seshat#141, kumbukumbu#152)."
+  @spec memory_filings(String.t(), Oneiroi.Actor.t()) :: [map()]
+  defexport(memory_filings(resident_id, reader), do: MemoryReports.list(resident_id, reader))
+
   @doc "His correction proposals, newest first (seshat#137)."
   @spec memory_proposals(String.t()) :: [map()]
   defexport(memory_proposals(resident_id), do: MemoryReports.proposals(resident_id))
