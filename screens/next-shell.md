@@ -79,6 +79,20 @@ The rebuilt client's shell (`design/ui-build.md`, phase P0), served at
     (Chat's `sessions` and `mail`, Time's `rhythm`, Records' and Soul's
     pages), so its root is the conversation, the month, the tree, Soul's
     list. Switching tabs keeps each where it was, scroll included.
+  - **Every bottom bar keeps its tabs by that one rule** (the witness,
+    2026-12-11: "any place we use the bottom nav gets that treatment").
+    The four tabs here, Work's (Backlog, Chat, Questions, Records;
+    screen:next-house) and her succession's (a step's Chat, Overview
+    and Step, deliberation's four, her workspace's three;
+    screen:next-succession) all remember in the same memory
+    (`state/nav.ts`: `barTarget`, and `useBarTabs` for the bars that
+    are not these four): each tab's last place under its bar, the
+    query's filters with it. A tab tapped opens where it was left (its
+    root if never visited), and the tab you are on, tapped again, its
+    root. A bar whose pages are not kept mounted (Work's, her
+    succession's step pages and deliberation) gives a page it returns
+    to its scroll back (`ScrollArea`'s `keep`); any other arrival opens
+    at the top.
   - Nothing typed is lost to a move (client#31): what is written and not
     yet sent or saved is a draft in `state/drafts.ts`, kept by its
     subject, surface and conversation or record, in this tab's session

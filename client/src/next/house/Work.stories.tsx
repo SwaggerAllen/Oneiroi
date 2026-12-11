@@ -45,6 +45,8 @@ export const Paused: Story = { parameters: at('', { ...queueApi, queue: { ...ove
 export const Loading: Story = { parameters: at('', { queue: PENDING }) };
 export const Unreadable: Story = { parameters: at('', { queue: fail(500, 'The house queue could not be read.') }) };
 export const TaskListNarrow: Story = { parameters: at('', queueApi, 'narrow') };
+// Backlog's filters in the query (the witness, 2026-12-11), so Backlog left and come back to keeps them.
+export const TaskListMineFiltered: Story = { parameters: at('?who=witness%3Aa1&project=oneiroi') };
 // Her line holding two runs (sunna#169): the task page names the run that holds its step by its title.
 export const ATaskTwoRunsLive: Story = { parameters: at('task/1', { ...queueApi, queueTask: taskPageRunning, work: twoRuns }) };
 export const ATaskItsRunPausedStale: Story = { parameters: at('task/1', { ...queueApi, queueTask: taskPageRunning, work: pausedHere }) };

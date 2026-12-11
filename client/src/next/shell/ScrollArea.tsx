@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useKeptScroll } from '../state/nav';
 import * as css from './scroll.css';
 
 export interface Edges {
@@ -11,24 +12,29 @@ export interface Edges {
  * while there is more past it. The fade is a mask, not an overlay, so
  * taps reach what is under it, and it is gone exactly at each end. A
  * screen that drives its own scrolling (Chat) passes `scrollRef` and
- * hears the edges through `onEdges`.
+ * hears the edges through `onEdges`. A page under a bottom bar passes
+ * `keep`, its place's key under the bar (`state/nav.ts`), so a tap
+ * returning to it finds it scrolled where it was left.
  */
 export function ScrollArea({
   children,
   label,
   scrollRef,
   onEdges,
+  keep,
 }: {
   children: ReactNode;
   label?: string;
   scrollRef?: RefObject<HTMLDivElement | null>;
   onEdges?: (edges: Edges) => void;
+  keep?: string | null;
 }) {
   const own = useRef<HTMLDivElement>(null);
   const root = scrollRef ?? own;
   const top = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState<Edges>({ top: false, bottom: false });
+  useKeptScroll(root, keep ?? null);
   const report = useRef(onEdges);
   useEffect(() => {
     report.current = onEdges;
