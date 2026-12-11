@@ -303,10 +303,15 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   end)
 
   # A promotion's later activities on the same document now work on the
-  # house copy (sunna#133).
+  # house copy (sunna#133); a redraft's, on the revision it finished at
+  # (sunna#209).
   fold(%E.ArtifactRepointed{} = e, _metadata, fn multi ->
     acts = List.wrap(e.acts)
-    note = "#{e.act} promoted #{e.from} to the house as #{e.to}"
+
+    note =
+      if e.why == "redraft",
+        do: "#{e.act} finished a new revision of #{e.from}, so this now names #{e.to}",
+        else: "#{e.act} promoted #{e.from} to the house as #{e.to}"
 
     multi
     |> Multi.update_all(

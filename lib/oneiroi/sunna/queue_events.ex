@@ -330,8 +330,11 @@ defmodule Oneiroi.Sunna.Events.Queue do
   defmodule ArtifactRepointed do
     # A promotion finished (sunna#133): the later activities that worked on
     # the document it shared (`from`, the promote's artifact) now work on
-    # the house copy (`to`, its house citation); `act` the promote.
-    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :from, :to, :acts]
+    # the house copy (`to`, its house citation); `act` the promote. Or a
+    # draft finished (sunna#209, `why` "redraft"; nil is a promotion): the
+    # later activities pinned to an earlier revision of its document now
+    # name the revision it finished at, or the document unpinned.
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :from, :to, :acts, :why]
   end
 
   defmodule WitnessNoticed do

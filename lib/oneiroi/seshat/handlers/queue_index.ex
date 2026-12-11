@@ -112,6 +112,9 @@ defmodule Oneiroi.Seshat.Handlers.QueueIndex do
   end
 
   # The platform's line for a task's pin change or merge (seshat#131).
+  defp line(%Oneiroi.Sunna.Events.Queue.ArtifactRepointed{why: "redraft"} = e),
+    do: "Pin changed: #{e.act}'s new draft moved #{acts(e.acts)} from #{e.from} to #{e.to}."
+
   defp line(%Oneiroi.Sunna.Events.Queue.ArtifactRepointed{} = e),
     do: "Pin changed: #{e.act}'s promotion moved #{acts(e.acts)} from #{e.from} to #{e.to}."
 

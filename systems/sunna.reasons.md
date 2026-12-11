@@ -1016,3 +1016,6 @@ Two flows running side by side over the same pull requests would leave some task
 
 ## #208
 A release is composed from what staging holds. A task that waits on another until it completes cannot finish before that task is released, so two dependent tasks could never ship in the same release. Once the task waited on reaches its release its work is merged into staging, which is what the dependent builds on, so the wait has done its job there; the witness asked for it (2026-12-09).
+
+## #209
+A pin on a step says which revision the step works on, and a promote reads it as the revision approved. A pin that came from filling a slot was neither: it was the revision that happened to exist when the slot was filled. After a redraft it named words the draft had replaced, and the promote copied them faithfully, so the house held revision 4 while the queue said revision 5 was shared (task #2, 2026-12-10, reported by the witness and blocked by Scarlett's review). The draft finishing is the moment a new revision exists for the steps after it, so that is where the pin moves; moving it there keeps the promote's own rule (promote at the pin) intact rather than teaching the promote to second-guess pins.
