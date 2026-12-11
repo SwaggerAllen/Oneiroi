@@ -86,6 +86,9 @@ turn.
     she reads (`POST /habits/:n/affirm`).
   - Seeds (`seeds`): open and closed, citations, what one graduated
     to. Read only, by spec.
+    Proposed, not built (ethos#25, #26): each seed's origin as a turn
+    reference, opening the turn only where he could already read it, and
+    her change intentions with their targets and states, read only.
   - Commitments (`commitments`): open ones with **Release her** and a
     note (`POST /commitments/:n/release`); closed ones with who closed
     them and the note. The row counts the open.

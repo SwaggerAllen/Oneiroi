@@ -177,3 +177,44 @@ event version, which the upcaster pays. The journal carries names the
 scene rows do not, so the night's pass needs to cite where it found
 them; the form check is all this system can do without reading the
 library, the same trust a turn ref already has.
+
+## #25
+
+A seed held only its line, so whatever she noticed in a turn reached
+the record as the night's retelling of it, not as hers, and with no way
+back to the moment. The origin keeps the moment. It is not a citation
+because the evidence door counts deliberate acts: a seed whose own
+planting counted as a day would be half-confirmed by being written down,
+and the ladder would trust its first impression twice. A deliberate cite
+of the same turn stays allowed because that is what citing has always
+been, and excluding it would be a change to the evidence door rather
+than to planting. A reference, never the words, because a seed is read
+more widely than some of the turns it comes from.
+
+## #26
+
+A wish to change something that already exists had no record at all,
+and written as a seed it would gather citations and days as if it were
+a becoming. As its own record it can be aimed at the thing it is about,
+checked to exist so it never points at nothing, and closed by her once
+the change is made where that thing's own consent and history already
+live. It never edits its target so that no record here becomes a second
+door to a soul line, a habit or a position. It is kept out of the lane
+because its target already brings it into view, and a lane entry of its
+own would make the character section grow with every intention.
+
+## #27
+
+The lane already returns an open seed by nearness, whatever its
+citations; what was missing was a deliberate reach: opening one she
+remembers by number, and finding one by its words before anything has
+cited it. Text search needs no model call, so a seed is findable the
+moment its row exists. Nothing ages a seed out because staleness is the
+audits' to flag and wilting is hers (#6).
+
+## #28
+
+Planting in the moment makes near-copies likely, and only she can tell
+whether two lines mean the same becoming. Showing the nearest few lets
+her cite instead; blocking would make the tool judge sameness, and a
+cap of three keeps the answer short.
