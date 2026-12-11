@@ -46,7 +46,7 @@ features:
     system: "brain"
   - id: F11
     feature: "Retrieval weighting: considered, returned and used recorded; learned directed edges decaying by their source's turns as seed, not by days; citations as undecayed edges; exploration drawn fresh each turn, its own slot and budget"
-    today: "built (kumbukumbu#46, #52, #53, #54; brain#68); a bookmark's citation counts under her own slug alone (kumbukumbu#126); the edges' rebuild from the first event, swapped in by the operator, built and off until started (kumbukumbu#129); proposed, not built (kumbukumbu#153): a traversal's returns are counted as returned and never learned from"
+    today: "built (kumbukumbu#46, #52, #53, #54; brain#68); a bookmark's citation counts under her own slug alone (kumbukumbu#126); the edges' rebuild from the first event, swapped in by the operator, built and off until started (kumbukumbu#129); proposed, not built (kumbukumbu#153, #154): a written traversal's returns are counted as returned and never learned from, and default context's index rows teach as today"
     system: "memory"
   - id: F11a
     feature: "One traversal language for memory: from these records, along these connections, to records like these, filtered and ranked, in one expression every connection-following tool speaks"
