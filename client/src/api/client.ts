@@ -869,6 +869,8 @@ export const api = {
   affirmHabit: (residentId: string, number: number, note: string) =>
     call<void>('POST', `/v1/residents/${residentId}/habits/${number}/affirm`, { note }),
   seeds: (residentId: string) => call<Seed[]>('GET', `/v1/residents/${residentId}/seeds`),
+  /** Her change intentions (ethos#26), open and closed, by number: read only. */
+  intentions: (residentId: string) => call<ChangeIntention[]>('GET', `/v1/residents/${residentId}/intentions`),
   commitments: (residentId: string) => call<Commitment[]>('GET', `/v1/residents/${residentId}/commitments`),
   releaseCommitment: (residentId: string, number: number, note: string) =>
     call<void>('POST', `/v1/residents/${residentId}/commitments/${number}/release`, { note }),
@@ -1797,6 +1799,45 @@ export interface Seed {
   graduation_note: string | null;
   citations: number;
   days: number;
+  /** The turn it was planted in (ethos#25); null for a seed planted with no turn in flight (an import) or before this build. Never a citation. */
+  origin: TurnOrigin | null;
+}
+
+/** A turn a record was made in (ethos#25): a reference, never the turn's words. */
+export interface TurnOrigin {
+  /** The session the turn was in. */
+  session_key: string;
+  /** The turn's ref. */
+  turn_ref: string;
+  /**
+   * Whether this witness may open the turn: memory's own read said yes.
+   * False for her private, unshared session (kumbukumbu#28) or a session
+   * that no longer reads: then the reference is shown with no link.
+   */
+  readable: boolean;
+}
+
+/** What a change intention is aimed at, or the change that carried it out: a seed, habit, soul line or position number as text. */
+export interface IntentionRef {
+  kind: 'seed' | 'habit' | 'soul' | 'position';
+  id: string;
+}
+
+/** Her change intention (ethos#26): a record of its own, read only for the witness. */
+export interface ChangeIntention {
+  number: number;
+  /** Her words, as written. */
+  text: string;
+  state: 'open' | 'acted' | 'dropped';
+  target: IntentionRef;
+  /** The turn it was recorded in, as on a seed. */
+  origin: TurnOrigin | null;
+  /** For `acted`: the change that carried it out, of the target's kind. Null unless acted. */
+  acted_with: IntentionRef | null;
+  /** Her note: required when dropped; optional when acted; null while open. */
+  note: string | null;
+  recorded_at: string;
+  closed_at: string | null;
 }
 
 export interface Commitment {

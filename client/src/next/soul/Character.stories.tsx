@@ -5,7 +5,7 @@ import { LONG } from '../../stories/data';
 import { env } from '../../stories/env';
 import { fail, PENDING, type ApiMocks } from '../../stories/mockApi';
 import { Commitments, Habits, Letters, Positions, Predictions, Seeds, SoulLines } from './Character';
-import { commitments, habits, predictions, seeds, selfLetters, soulLines } from './storyData';
+import { commitments, habits, intentions, predictions, seeds, selfLetters, soulLines } from './storyData';
 
 // Character's pages (spec §6.17): one story per page, and each page's
 // empty, loading and failed states through the `page` arg.
@@ -25,12 +25,14 @@ const positions: Position[] = [
   { number: 1, statement: 'Reading fast is fine.', session_key: 's-2', turn_ref: 't-1', replaces: null, replaced_by: 2, taken_at: '2026-10-10T09:00:00Z', replaced_at: '2026-11-20T09:00:00Z' },
 ];
 
-const typical: ApiMocks = { habits, seeds, commitments, positions, predictions, selfLetters, soulLines };
-const empty: ApiMocks = { habits: [], seeds: [], commitments: [], positions: [], predictions: { open: [], resolved: [], tally: {} }, selfLetters: { letters: [], receipts: [] }, soulLines: [] };
+const typical: ApiMocks = { habits, seeds, intentions, commitments, positions, predictions, selfLetters, soulLines };
+const empty: ApiMocks = { habits: [], seeds: [], intentions: [], commitments: [], positions: [], predictions: { open: [], resolved: [], tally: {} }, selfLetters: { letters: [], receipts: [] }, soulLines: [] };
 const failing: ApiMocks = Object.fromEntries(Object.keys(typical).map((k) => [k, fail(500)]));
 
 export const HabitsPage: Story = { args: { page: 'Habits' }, parameters: env({ api: typical }) };
 export const SeedsPage: Story = { args: { page: 'Seeds' }, parameters: env({ api: typical }) };
+/** Seeds whose intentions could not be read: the seeds still stand, the intentions say why they are missing. */
+export const SeedsIntentionsFailed: Story = { args: { page: 'Seeds' }, parameters: env({ api: { seeds, intentions: fail(500) } }) };
 export const CommitmentsPage: Story = { args: { page: 'Commitments' }, parameters: env({ api: typical }) };
 export const PositionsPage: Story = { args: { page: 'Positions' }, parameters: env({ api: typical }) };
 export const PredictionsPage: Story = { args: { page: 'Predictions' }, parameters: env({ api: typical }) };
