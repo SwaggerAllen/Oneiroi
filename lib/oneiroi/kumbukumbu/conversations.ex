@@ -21,6 +21,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Kumbukumbu.Reacts
   alias Oneiroi.Kumbukumbu.Router
   alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Scope
 
   @doc "Opens a session of `kind` for the resident with the accounts party to it (`private: true` under a contract that keeps solo sessions private; `work:` a work run's `%{task, act, space, space_name}`, kumbukumbu#136); returns its key. A `domain:` is refused: domains are per message (P23-R1, kumbukumbu#72)."
@@ -352,7 +353,18 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         )
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command),
+         do: record_default_run(resident_id, key, turn_ref, injections, actor)
+  end
+
+  # Default context's run, recorded on the turn beside the index's
+  # injection (kumbukumbu#154, #155; brain#178): the index's text, reason
+  # and uses are as before, and the run is its own record.
+  defp record_default_run(resident_id, key, turn_ref, injections, actor) do
+    case Enum.find(injections, &(Map.get(&1, :label) == "index" and Map.get(&1, :traversal))) do
+      nil -> :ok
+      %{traversal: run} -> Traversal.record_default(resident_id, key, turn_ref, run, actor)
+    end
   end
 
   @doc "Records the disclosure judge's verdict on a held-back delivery (kumbukumbu#82): a decision on the turn's stream, never the restricted words."
@@ -920,9 +932,18 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   def fingerprints(scope, turn_ref), do: Scope.run(scope, fn -> Store.fingerprints(turn_ref) end)
 
   defp censored?(_scope, [], _turn_ref), do: false
+  defp censored?(scope, [row | _], turn_ref), do: turn_withheld?(scope, row.session_key, turn_ref)
 
-  defp censored?(scope, [row | _], turn_ref) do
-    not match?({:ok, _, _}, visible(scope, row.session_key)) or
+  @doc """
+  Whether a turn is closed to a scope's read rights (kumbukumbu#95): a
+  turn of a session it cannot open (another's, or a private one not
+  shared) or a sealed turn. A turn with no session named is closed.
+  """
+  @spec turn_withheld?(Scope.t(), String.t() | nil, String.t()) :: boolean()
+  def turn_withheld?(_scope, nil, _turn_ref), do: true
+
+  def turn_withheld?(scope, key, turn_ref) do
+    not match?({:ok, _, _}, visible(scope, key)) or
       Scope.run(scope, fn -> Store.turn_sealed?(turn_ref) end)
   end
 
