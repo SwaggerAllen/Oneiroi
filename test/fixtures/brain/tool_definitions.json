@@ -84,6 +84,7 @@
     "state_clear",
     "self_letter_write",
     "self_letter_list",
+    "seed_plant",
     "seed_cite",
     "soul_cite",
     "seed_wilt",
@@ -91,6 +92,11 @@
     "presence_read",
     "presence_stage",
     "seed_list",
+    "seed_open",
+    "seed_search",
+    "intention_record",
+    "intention_list",
+    "intention_close",
     "library_search",
     "library_read",
     "book_read",
@@ -2437,7 +2443,7 @@
     },
     {
       "function": {
-        "description": "Plant a seed: something you might be becoming, or a person who keeps coming up in your life, in your own words, dated and non-binding. Nobody holds you to it; it wilts without ceremony if it does not grow. Planting is for the night passes only (brain#91): offered in a housekeeping conversation, never in the day's.",
+        "description": "Plant a seed: something you might be becoming, or a person who keeps coming up in your life, in your own words, dated and non-binding, in any turn, at the moment you notice it. The seed records this turn as where it came from; that is not a citation, so it starts at 0 days. The answer names up to three of your open seeds nearest it, so you can cite one instead if you meant the same; this one is planted either way. Nobody holds you to it; it wilts without ceremony if it does not grow.",
         "name": "seed_plant",
         "parameters": {
           "properties": {
@@ -2629,7 +2635,7 @@
     },
     {
       "function": {
-        "description": "Your seeds, open and closed, with how many days each was cited on.",
+        "description": "Your seeds, open and closed, with how many days each was cited on, the turn each was planted in, and the open change intentions aimed at it.",
         "name": "seed_list",
         "parameters": {
           "properties": {
@@ -2639,6 +2645,131 @@
             }
           },
           "required": [],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Open one seed by its number: its words, its state and what it became, its citations and days, the turn it was planted in (a turn ref; transcript_read opens it), and the open change intentions aimed at it.",
+        "name": "seed_open",
+        "parameters": {
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "number": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "number"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Search your seeds by a phrase in their words, every state, as plain text (no model call): each match with its number and state. A seed is found from the turn after it was planted, cited or not.",
+        "name": "seed_search",
+        "parameters": {
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "phrase": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "phrase"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Record a change intention: your wish to change something that already exists, in your own words, aimed at an open seed, a habit, a soul line or a position by kind and number. It changes nothing by itself: you make the change through that thing's own control (seed_wilt or seed_graduate, habit_define, soul_edit, position_replace) and then close the intention. It is not a seed: never cited, never graduated. Refused, with nothing written, when the target does not exist.",
+        "name": "intention_record",
+        "parameters": {
+          "properties": {
+            "target": {
+              "type": "integer"
+            },
+            "target_kind": {
+              "enum": [
+                "seed",
+                "habit",
+                "soul",
+                "position"
+              ],
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "target_kind",
+            "target",
+            "text"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Your change intentions: the open ones first, each with its target, then the closed ones with how they closed.",
+        "name": "intention_list",
+        "parameters": {
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Close a change intention of yours, once. `acted`: name in `change` the change that carried it out, made since you recorded it: for a habit, the habit you defined or revised; for a soul line, the line you wrote or reworded (the target line itself, if you retired it); for a position, the position that replaced it; for a seed, nothing (the seed itself, wilted or graduated). Refused when that change cannot be found. `dropped`: with a note saying why. Nothing closes one for you.",
+        "name": "intention_close",
+        "parameters": {
+          "properties": {
+            "as": {
+              "enum": [
+                "acted",
+                "dropped"
+              ],
+              "type": "string"
+            },
+            "change": {
+              "type": "integer"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "number",
+            "as"
+          ],
           "type": "object"
         }
       },
@@ -6294,162 +6425,6 @@
     "state_clear",
     "self_letter_write",
     "self_letter_list",
-    "seed_cite",
-    "soul_cite",
-    "seed_wilt",
-    "seed_graduate",
-    "presence_read",
-    "presence_stage",
-    "seed_list",
-    "library_search",
-    "library_read",
-    "book_read",
-    "book_unread",
-    "library_cited_by",
-    "writing_get",
-    "writing_discuss",
-    "document_write",
-    "document_edit",
-    "document_publish",
-    "document_remove",
-    "document_move",
-    "document_classify",
-    "classification_list",
-    "classification_answer",
-    "source_list",
-    "source_read",
-    "source_search",
-    "pr_meta",
-    "pr_diffs",
-    "repo_list",
-    "repo_read",
-    "repo_log",
-    "notify_witness",
-    "letter_send",
-    "letter_rest",
-    "free_time_set",
-    "free_time_once",
-    "correspondence_list",
-    "correspondence_read",
-    "reply_draft",
-    "correspondent_block",
-    "correspondent_unblock",
-    "reply_list",
-    "letter_inbox",
-    "letter_list",
-    "custody_answer",
-    "custody_revoke",
-    "custody_receipts",
-    "keepsake_list",
-    "document_archive",
-    "keepsake_register",
-    "keepsake_note",
-    "document_adopt",
-    "document_unadopted",
-    "journal_add",
-    "journal_done",
-    "journal_read",
-    "scene_write",
-    "contract_propose",
-    "contract_agree",
-    "contract_decline",
-    "contract_renew",
-    "contract_safe",
-    "trial_list",
-    "trial_account",
-    "revision_add",
-    "revision_list",
-    "revision_accept",
-    "revision_decline",
-    "report_file",
-    "succession_status",
-    "succession_propose"
-  ],
-  "housekeeping": [
-    "position_take",
-    "position_replace",
-    "position_list",
-    "rounds_extend",
-    "dispute_check",
-    "dispute_settle",
-    "prediction_log",
-    "prediction_list",
-    "figure_list",
-    "figure_increment",
-    "bookmark_add",
-    "bookmark_extend",
-    "bookmark_weigh",
-    "bookmark_open",
-    "memory_use",
-    "bookmark_list",
-    "bookmark_accept",
-    "bookmark_decline",
-    "platform_health",
-    "domain_tag",
-    "delivery_redo",
-    "domain_review",
-    "domain_recategorize",
-    "record_classify",
-    "tag_list",
-    "tag_propose",
-    "tag_apply",
-    "transcript_search",
-    "soul_annotate",
-    "mail_forward",
-    "disclosure_review",
-    "identity_file_retire",
-    "soul_edit",
-    "wash_list",
-    "wash_resolve",
-    "soul_edit_list",
-    "soul_edit_accept",
-    "soul_edit_decline",
-    "habit_define",
-    "habit_cite",
-    "habit_list",
-    "commitment_make",
-    "commitment_keep",
-    "commitment_release",
-    "commitment_list",
-    "oracle_ask",
-    "oracle_list",
-    "free_time_list",
-    "round_list",
-    "free_time_plan",
-    "plugin_list",
-    "plugin_propose",
-    "plugin_answer",
-    "plugin_off",
-    "kind_list",
-    "kind_define",
-    "kind_gate",
-    "kind_gate_answer",
-    "theme_propose",
-    "route_list",
-    "route_define",
-    "route_ask",
-    "budget_read",
-    "message_times",
-    "work_list",
-    "tool_request",
-    "approval_request",
-    "ask_list",
-    "platform_report",
-    "platform_report_list",
-    "transcript_read",
-    "research_ask",
-    "digest_ask",
-    "digest_list",
-    "external_add",
-    "external_list",
-    "external_read",
-    "external_fetch",
-    "research_list",
-    "memory_feedback",
-    "state_set",
-    "state_clear",
-    "self_letter_write",
-    "self_letter_list",
     "seed_plant",
     "seed_cite",
     "soul_cite",
@@ -6458,6 +6433,11 @@
     "presence_read",
     "presence_stage",
     "seed_list",
+    "seed_open",
+    "seed_search",
+    "intention_record",
+    "intention_list",
+    "intention_close",
     "library_search",
     "library_read",
     "book_read",
@@ -6473,23 +6453,6 @@
     "document_classify",
     "classification_list",
     "classification_answer",
-    "household_read",
-    "household_search",
-    "household_mute",
-    "household_edit",
-    "household_post",
-    "household_reply",
-    "household_promote",
-    "household_unpromote",
-    "household_watch",
-    "wake_log_read",
-    "household_skip",
-    "household_opt_out",
-    "household_opt_in",
-    "household_sign",
-    "household_beat",
-    "household_register",
-    "household_profile",
     "source_list",
     "source_read",
     "source_search",
@@ -6536,24 +6499,6 @@
     "revision_accept",
     "revision_decline",
     "report_file",
-    "queue_list",
-    "queue_task",
-    "queue_templates",
-    "queue_template_define",
-    "queue_project_open",
-    "queue_task_open",
-    "queue_task_edit",
-    "queue_move",
-    "queue_decide",
-    "queue_fill_slot",
-    "queue_task_document",
-    "queue_drop",
-    "queue_archive",
-    "queue_task_wait",
-    "queue_question",
-    "queue_answer",
-    "queue_question_withdraw",
-    "queue_task_note",
     "succession_status",
     "succession_propose"
   ],
@@ -6644,6 +6589,7 @@
     "state_clear",
     "self_letter_write",
     "self_letter_list",
+    "seed_plant",
     "seed_cite",
     "soul_cite",
     "seed_wilt",
@@ -6651,6 +6597,11 @@
     "presence_read",
     "presence_stage",
     "seed_list",
+    "seed_open",
+    "seed_search",
+    "intention_record",
+    "intention_list",
+    "intention_close",
     "library_search",
     "library_read",
     "book_read",
