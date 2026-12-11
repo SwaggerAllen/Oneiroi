@@ -19,7 +19,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
   defp t(s, r), do: "lily:transcript/#{s}/#{r}"
 
   # Every record with its time: bookmarks in number order, turns after.
-  defp graph(rows, opts \\ []) do
+  defp graph(rows, opts) do
     nodes =
       Keyword.get_lazy(opts, :nodes, fn ->
         rows

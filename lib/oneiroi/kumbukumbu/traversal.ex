@@ -198,21 +198,30 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
 
   defp continued(ast, rec, {:carry, carry}, graph, n), do: pick_up(ast, rec, carry, graph, n)
 
+  # A cut picked up: every held-back item read again against the memory
+  # as the original run saw it (its sources' routes and what passed out
+  # of them are carried from continuation to continuation), the ones no
+  # longer valid named and dropped, and the next page taken from what is
+  # still valid, in the order held.
   defp pick_up(ast, rec, carry, graph, n) do
     h = carry.hop
     hop_ast = Enum.at(ast.hops, h - 1)
     block = Expression.in_force(ast.defaults, hop_ast.block)
-    {batch, rest} = batch(carry.held, hop_ast, block)
-    batch = Enum.reject(batch, &(&1.target in carry.returned))
+    origin = Map.get(carry, :origin) || n
+    pending = Enum.reject(carry.held, &(&1.target in carry.returned))
 
-    # The routes the batch was held back on, from the run as she read it.
-    before = View.view(rec, MapSet.new(), 1_000_000)
-    source_routes = source_routes(before, h)
+    # The routes the held items were held back on, from the run as she read it.
+    source_routes =
+      Map.get(carry, :sources) || source_routes(View.view(rec, MapSet.new(), 1_000_000), h)
 
-    {valid, notices} = revalidate(batch, hop_ast, block, graph, n, rec, h)
+    then =
+      Map.get(carry, :then) || targets_then(Enum.find(rec.hops, &(&1.hop == h)), pending, hop_ast)
+
+    {valid, notices} = revalidate(pending, hop_ast, block, graph, origin, rec, then)
+    {batch, rest} = batch(valid, hop_ast, block)
 
     items =
-      valid
+      batch
       |> Enum.group_by(& &1.target)
       |> Enum.map(fn {t, hs} -> {t, Enum.flat_map(hs, & &1.conns)} end)
 
@@ -220,7 +229,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
 
     start =
       for {t, conns} <-
-            Enum.sort_by(items, fn {t, _} -> Enum.find_index(valid, &(&1.target == t)) end),
+            Enum.sort_by(items, fn {t, _} -> Enum.find_index(batch, &(&1.target == t)) end),
           Map.has_key?(nodes, t) do
         %{
           citation: t,
@@ -268,8 +277,15 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
       start_docs: hop_ast.term.docs,
       base: base,
       continued_hop: h,
-      carry: %{hop: h, held: rest, returned: carry.returned ++ Enum.map(start, & &1.citation)},
-      notices: notices ++ gone(Enum.map(items, &elem(&1, 0)), nodes, n) ++ tail.notices
+      carry: %{
+        hop: h,
+        held: rest,
+        returned: carry.returned ++ Enum.map(start, & &1.citation),
+        origin: origin,
+        sources: source_routes,
+        then: then
+      },
+      notices: notices ++ gone(Enum.map(items, &elem(&1, 0)), nodes, origin) ++ tail.notices
     })
   end
 
@@ -310,10 +326,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   # The memory read again: each held-back connection must still pass its
   # threshold, and each pending source's passing connections must be the
   # ones the run saw; a change is said, never silently re-ranked.
-  defp revalidate(batch, hop_ast, block, graph, n, rec, h) do
-    sources = batch |> Enum.flat_map(fn hb -> Enum.map(hb.conns, & &1.from) end) |> Enum.uniq()
-    hop_rec = Enum.find(rec.hops, &(&1.hop == h))
-
+  defp revalidate(batch, hop_ast, block, graph, n, rec, then) do
     {valid, notes} =
       Enum.reduce(batch, {[], []}, fn hb, {valid, notes} ->
         mblock = member_block(hop_ast, block, hb.member)
@@ -339,10 +352,9 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
       end)
 
     changed =
-      for s <- sources,
-          mi <- hop_members(hop_ast),
+      for %{source: s, member: mi, targets: then_targets} <- then,
           mblock = member_block(hop_ast, block, mi),
-          then_set = targets_then(hop_rec, s, mi),
+          then_set = MapSet.new(then_targets),
           now_set = passing(graph, [s], mblock, member_term(hop_ast, mi)).targets,
           then_set != now_set,
           uniq: true do
@@ -375,12 +387,21 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
 
   defp member_term(%{term: term}, _mi), do: term
 
-  defp targets_then(nil, _s, _mi), do: MapSet.new()
+  # What passed out of each pending source, per member, when the run
+  # read the memory: the measure a continuation's changes are said against.
+  defp targets_then(nil, _pending, _hop_ast), do: []
 
-  defp targets_then(hop, s, mi) do
-    kept = for i <- hop.items, c <- i.conns, c.from == s, Map.get(c, :member, 0) == mi, do: c.to
-    held = for hb <- hop.held, c <- hb.conns, c.from == s, Map.get(c, :member, 0) == mi, do: c.to
-    MapSet.new(kept ++ held)
+  defp targets_then(hop, pending, hop_ast) do
+    sources = pending |> Enum.flat_map(fn hb -> Enum.map(hb.conns, & &1.from) end) |> Enum.uniq()
+
+    for s <- sources, mi <- hop_members(hop_ast) do
+      kept = for i <- hop.items, c <- i.conns, c.from == s, Map.get(c, :member, 0) == mi, do: c.to
+
+      held =
+        for hb <- hop.held, c <- hb.conns, c.from == s, Map.get(c, :member, 0) == mi, do: c.to
+
+      %{source: s, member: mi, targets: Enum.uniq(kept ++ held)}
+    end
   end
 
   defp passing(graph, sources, block, term) do
@@ -711,7 +732,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
 
   # ---- a record read back from its row ----
 
-  @keys ~w(expression start start_docs held_start hops revisits reached filtered notices citation kind time term docs items held conns from to type label via score dir member hop source target base continued_hop carry returned rating steps)
+  @keys ~w(expression start start_docs held_start hops revisits reached filtered notices citation kind time term docs items held conns from to type label via score dir member hop source target base continued_hop carry returned rating steps origin then targets)
 
   @doc "A record as stored (string keys) read back with the engine's keys."
   @spec load(map() | nil) :: map() | nil
@@ -722,6 +743,9 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
     Map.new(m, fn
       {"base", v} ->
         {:base, Map.new(v || %{}, fn {c, routes} -> {c, atomize(routes)} end)}
+
+      {"sources", v} ->
+        {:sources, Map.new(v || %{}, fn {c, route} -> {c, atomize(route)} end)}
 
       {k, v} when is_binary(k) ->
         {if(k in @keys, do: String.to_existing_atom(k), else: k), atomize(v)}
