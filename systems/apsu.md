@@ -234,7 +234,7 @@ Its tables besides those: `apsu_span` and `apsu_span_policy` (#26), `apsu_health
     - It starts at the start of the text, or after a character that is none of a letter, a digit, `/`, `.`, `:`, `@`, `-` or `_`.
     - Its scope is a scope form: a slug (a lowercase letter, then lowercase letters, digits and `-`), `house/<name>`, `succession/<name>` or `github/<owner>/<repo>`. Any other prefix (`foo/bar`) makes it plain text.
     - Its server, when present, is `@` and then a domain-name shape (#64), between the scope and the `:`. An `@` before the `:` qualifies the scope, and an `@` after the ref is a pin. The extractor never checks that the server is real.
-    - Its kind is one the grammar knows for its scope's form. Any other word in the kind's place (`note:see/this`, `lily:recipes/soup`) makes it plain text, never an unresolved citation, so a mistyped kind stays prose.
+    - Its kind is one the grammar knows for its scope's form. Any other word in the kind's place (`see`, `recipes`) makes it plain text, never an unresolved citation, so a mistyped kind stays prose.
     - It is outside inline code spans, fenced blocks and addresses (a run from `<scheme>://` or `mailto:` up to whitespace). The one exception is the code host's whole pull-request and blob addresses, which are read as their targets.
     - A `.`, `,` or `)` that closes the sentence or the parenthesis is never part of it.
   - *The kinds table.* The table is versioned with the code. A resident's own kinds (seshat#51) join it as the versioned data her kind definitions are, and a kind added later makes matching strings in older text extract at the next rebuild, by the grammar's version and never by a row.
