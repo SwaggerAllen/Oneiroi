@@ -504,7 +504,20 @@ it, straight to the list, unless the step back is already the list.
   witness has **Update to current template** and **Reset documents** on
   the task, each with an optional typed reason and no preview: the first
   refused in the server's words naming the first fact that failed
-  (`T.3 approved`) once the task has started (sunna#205); the second
+  (`T.3 approved`) once the task has started (sunna#205). Beside it a
+  **Reset onto** list (the witness, 2026-12-11: "a drop down that lets
+  us reset to an existing template instead of the original one",
+  for tasks that did not come from a template) holds the house's
+  templates (the overview's, not the starters), the task's own first
+  and chosen; chosen, it resets onto its own as before, and any other
+  makes the button **Reset onto <name>**, its confirm naming both the
+  template chosen and the one it replaces, and rebuilds the task on
+  that template's current version (the name sent only when it is not
+  the task's own). A task opened from no template has none chosen and
+  its reset stays greyed until one is. A refusal (no such template, the
+  task started) is the server's words. The resets' list names the
+  template before and after a reset onto another
+  (`doc-to-pr version 3 → essay version 1`, `no template → …`). The second
   detaching the generated documents and rebuilding the task as not
   started, cancelling a taken step and withdrawing an open question as
   the platform (sunna#206, sunna#197's withdrawn). Each reset shows in the history as one event
