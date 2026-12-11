@@ -579,6 +579,28 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
     |> Enum.uniq()
   end
 
+  @doc """
+  The records an expression names by citation, read off its words, so a
+  refused one too: each bookmark and each turn of hers it cites, and a
+  selector naming one session's turns as that session's. A selector
+  naming no session (`transcript/*/*`) names no record.
+  """
+  @spec expression_citations(String.t(), String.t() | nil) :: [String.t()]
+  def expression_citations(_slug, nil), do: []
+
+  def expression_citations(slug, text) do
+    text
+    |> String.split(~r/[\s\[\](){}|,]+/, trim: true)
+    |> Enum.filter(fn token ->
+      case Graph.parse(slug, token) do
+        {:bookmark, _n} -> true
+        {:turn, key, _ref} -> not String.contains?(key, "*")
+        :none -> false
+      end
+    end)
+    |> Enum.uniq()
+  end
+
   # ---- a record read back from its row ----
 
   @keys ~w(expression start start_docs held_start hops revisits reached filtered notices citation kind time term docs items held conns from to type label via score dir member hop source target base continued_hop carry returned rating steps origin then targets run connection block added removed records)

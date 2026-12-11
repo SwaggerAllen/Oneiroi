@@ -330,6 +330,64 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     his = Traversal.Readback.witness_view(ctx.id, row)
     assert his.notices == []
     refute inspect(Map.take(his, [:notices, :start, :hops, :cuts])) =~ pkey
+
+    # Its expression names the private turn: withheld whole from him, hers whole.
+    assert hers.expression =~ pkey
+    assert his.expression == "expression withheld"
+    assert Enum.all?(his.hops, &(&1.term == "term withheld"))
+    [json] = OneiroiWeb.TraversalJSON.runs([his]).runs
+    assert json.expression == "expression withheld"
+    refute inspect(json) =~ pkey
+  end
+
+  test "past the dyad an expression naming a withheld record is withheld whole; one naming none stands",
+       ctx do
+    Fixtures.declare_domains!(ctx.id, ctx.account, ~w(duet))
+    {:ok, dkey} = Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.account], ctx.actor)
+    :ok = Kumbukumbu.tag_domain(ctx.id, dkey, "d1", nil, "duet", ctx.actor)
+    capture(ctx.id, dkey, "d1", "duet words", ctx.brain)
+    a = bookmark(ctx, ctx.key, "t1", "common")
+    d = bookmark(ctx, dkey, "d1", "in duet")
+    audience = Audience.audience("household", "h1", participants: ["x"])
+
+    _ =
+      call(
+        ctx,
+        %{"expression" => "[#{b(ctx, a)}, #{b(ctx, d)}] | #{ctx.slug}:bookmark/*"},
+        turn(ctx)
+      )
+
+    _ = call(ctx, %{"expression" => "#{b(ctx, a)} | #{ctx.slug}:bookmark/*"}, turn(ctx))
+    [named, plain] = runs(ctx)
+
+    v = Traversal.Readback.audience_view(ctx.id, Traversal.load(named.record), audience)
+    assert v.expression == "expression withheld"
+    assert Enum.all?(v.hops, &(&1.term == "term withheld"))
+    refute inspect(v) =~ "bookmark/#{d}"
+
+    v = Traversal.Readback.audience_view(ctx.id, Traversal.load(plain.record), audience)
+    assert v.expression == "#{b(ctx, a)} | #{ctx.slug}:bookmark/*"
+  end
+
+  test "past the dyad a record that no longer opens is withheld as unclassified", ctx do
+    a = bookmark(ctx, ctx.key, "t1", "common")
+    c = bookmark(ctx, ctx.key, "t2", "cites #{b(ctx, a)}")
+    _ = call(ctx, %{"expression" => "#{b(ctx, c)} | #{ctx.slug}:bookmark/*"}, turn(ctx))
+    [row] = runs(ctx)
+    record = Traversal.load(row.record)
+    audience = Audience.audience("household", "h1", participants: ["x"])
+
+    v = Traversal.Readback.audience_view(ctx.id, record, audience)
+    assert Enum.map(hd(v.hops).items, & &1.citation) == [b(ctx, a)]
+
+    Scope.resident(ctx.id, fn ->
+      Repo.delete_all(from(x in Store.Bookmark, where: x.number == ^a))
+    end)
+
+    v = Traversal.Readback.audience_view(ctx.id, record, audience)
+    assert Enum.map(hd(v.hops).items, & &1.citation) == []
+    assert [told] = v.notices
+    assert told =~ "withheld_by_policy (decision "
   end
 
   test "a continuation's notices are projected past the dyad: a withheld record's notice absent, a change recounted without it",

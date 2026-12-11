@@ -48,38 +48,67 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
   rights, a turn of a private session she has not shared and a sealed
   turn withheld, and everything recomputed without them, its notices
   among it. A bookmark made in such a session stays, marked, its words
-  withheld (#62).
+  withheld (#62). An expression naming a record withheld from him is
+  withheld whole, its hops' terms with it, never redacted in part.
   """
   @spec witness_view(String.t(), TraversalRun.t()) :: map()
   def witness_view(resident_id, row) do
-    withheld = witness_withheld(resident_id, Traversal.citations(Traversal.load(row.record)))
+    named = Traversal.expression_citations(Traversal.slug(resident_id), row.expression)
+    cits = Traversal.citations(Traversal.load(row.record))
+    withheld = witness_withheld(resident_id, cits ++ named)
 
     row
     |> Traversal.row_view(withheld, :other)
     |> Map.put(:lines, witness_lines(resident_id, row))
+    |> expression(Enum.any?(named, &MapSet.member?(withheld, &1)))
   end
 
   @doc """
   A run's record delivered past the dyad (kumbukumbu#152): every record
-  in it a labelled input to the audience decision in the hard mode, the
-  withheld ones projected out, and the generic notice once. A record a
-  notice names that no longer opens, and so carries no label, is an
-  unclassified input, withheld past the dyad.
+  in it, and every one its expression names, a labelled input to the
+  audience decision in the hard mode, the withheld ones projected out,
+  and the generic notice once. A record that no longer opens carries no
+  label and is an unclassified input, withheld past the dyad. An
+  expression naming a withheld record is withheld whole, its hops' terms
+  with it.
   """
   @spec audience_view(String.t(), map(), map()) :: map()
   def audience_view(resident_id, record, audience) do
     slug = Traversal.slug(resident_id)
-    cits = Traversal.citations(record)
-    inputs = inputs(resident_id, slug, cits)
-    labelled = MapSet.new(inputs, & &1.id)
+    named = Traversal.expression_citations(slug, record.expression)
+    cits = Enum.uniq(Traversal.citations(record) ++ named)
+    opens = Graph.for_resident(resident_id, slug).nodes.(cits)
 
-    unlabelled =
-      for c <- Enum.flat_map(record.notices, &View.notice_citations/1) |> Enum.uniq(),
-          not MapSet.member?(labelled, c),
-          do: %{id: c, ref: c, labels: :unclassified}
+    inputs =
+      resident_id
+      |> inputs(slug, Enum.filter(cits, &Map.has_key?(opens, &1)))
+      |> Enum.concat(
+        for c <- cits,
+            not Map.has_key?(opens, c),
+            do: %{id: c, ref: c, labels: :unclassified}
+      )
 
-    decision = Audience.decide_for(resident_id, inputs ++ unlabelled, audience, :hard)
-    project(record, decision, Traversal.shown())
+    decision = Audience.decide_for(resident_id, inputs, audience, :hard)
+    withheld = MapSet.new(decision.withheld, & &1.id)
+
+    record
+    |> project(decision, Traversal.shown())
+    |> expression(Enum.any?(named, &MapSet.member?(withheld, &1)))
+  end
+
+  @withheld_expression "expression withheld"
+
+  # The expression, and the hop terms that are its parts, withheld whole.
+  defp expression(view, false), do: view
+
+  defp expression(view, true) do
+    view
+    |> Map.put(:expression, @withheld_expression)
+    |> Map.update(:hops, [], fn hops -> Enum.map(hops, &%{&1 | term: "term withheld"}) end)
+    |> then(fn
+      %{row: %{} = row} = v -> %{v | row: %{row | expression: @withheld_expression}}
+      v -> v
+    end)
   end
 
   @doc """
