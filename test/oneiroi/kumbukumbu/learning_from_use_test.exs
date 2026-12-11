@@ -97,7 +97,15 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
       ])
     end)
 
-    ctx = %{id: resident.id, key: key, brain: brain, head: head, slug: resident.slug}
+    ctx = %{
+      id: resident.id,
+      key: key,
+      brain: brain,
+      head: head,
+      slug: resident.slug,
+      witness: witness.id
+    }
+
     {:ok, ctx}
   end
 
@@ -682,6 +690,10 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
       assert text =~ "bookmark/#{@u} (list)"
       assert text =~ "##{@u} → ##{@r} co-use none → 0.100"
       assert text =~ "Waiting on turn identity"
+
+      # The witness reads the same record, as he reads the turn.
+      assert {:ok, %{reading: "list"}} =
+               Kumbukumbu.turn_learning({:account, ctx.witness}, ctx.id, "t")
 
       assert {:error, %{kind: :kumbukumbu_no_learning}} =
                Kumbukumbu.turn_learning({:resident, ctx.id}, ctx.id, "nope")
