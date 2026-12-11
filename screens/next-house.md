@@ -504,7 +504,20 @@ it, straight to the list, unless the step back is already the list.
   witness has **Update to current template** and **Reset documents** on
   the task, each with an optional typed reason and no preview: the first
   refused in the server's words naming the first fact that failed
-  (`T.3 approved`) once the task has started (sunna#205); the second
+  (`T.3 approved`) once the task has started (sunna#205). Beside it a
+  **Reset onto** list (the witness, 2026-12-11: "a drop down that lets
+  us reset to an existing template instead of the original one",
+  for tasks that did not come from a template) holds the house's
+  templates (the overview's, not the starters), the task's own first
+  and chosen; chosen, it resets onto its own as before, and any other
+  makes the button **Reset onto <name>**, its confirm naming both the
+  template chosen and the one it replaces, and rebuilds the task on
+  that template's current version (the name sent only when it is not
+  the task's own). A task opened from no template has none chosen and
+  its reset stays greyed until one is (sunna#205's onto another template). A refusal (no such template, the
+  task started) is the server's words. The resets' list names the
+  template before and after a reset onto another
+  (`doc-to-pr version 3 → essay version 1`, `no template → …`). The second
   detaching the generated documents and rebuilding the task as not
   started, cancelling a taken step and withdrawing an open question as
   the platform (sunna#206, sunna#197's withdrawn). Each reset shows in the history as one event
@@ -521,7 +534,7 @@ it, straight to the list, unless the step back is already the list.
   bar's reach, below.
   - **Four tabs** (client#33; built): Work gets a bottom tab bar, **Backlog**
     (the task list above, unchanged), **Chat**, **Questions** and
-    **Records**. The bar is on every Work page (the witness at 50.4,
+    **Records**, each keeping where it was left (Navigation, below). The bar is on every Work page (the witness at 50.4,
     2026-12-08 23:29Z: "the four tab bottom bar should be present for all
     work pages, including tasks, activities and documents that are reached
     from a work page"). Work's header and bar are the skeleton of its
@@ -718,7 +731,8 @@ detaching a slot's document; the deeper "…" back navigation.
 - **Mechanical steps** (sunna#104, #105): a resident's promote-to-house step is never a run; it finishes on its own once it is ready (once its review approves, when its template puts one in front of it; a promotion needs none), the card going from ready to done, and only a promotion the library refuses shows as hers and active, for her next run.
 - **Backlog** (sunna#103; the queue mocks' Backlog board). The house's open work in priority order: each entry a numbered batch (its tasks ranked 1.1, 1.2, …) or a task in no batch, with an Open/Closed pill, the top reading "Open · top" and locked. Each row shows its current step, whose it is and where it stands. A witness drags a row by its handle (pointer events, so touch drags too; dropping on a task in a batch joins that batch before it, on a task in no batch stands before it), or uses its ⋯ menu (Top, Up, Down, Bottom; Batch 1…n or No batch); a batch moves with its own Top, Up, Down and Bottom; New batch takes an optional name, its tasks, at the top or the bottom, and whether it opens now. Every change sends the whole arrangement. A resident sees the list without handles, menus or pills to press. Finished lists below, newest first: tasks done or dropped (and their batch) and whole batches.
 - **A subject opens at its root.** Choosing a subject, the one shown included, opens its root (`#/r/<slug>/chat`, `#/house/chat`, `#/work`; client#30), so it never opens the old one's record.
-- **Tapping the tab you are on** takes it back to its root and starts it over (on a record, Records is the file view again; in sessions, Chat is the chat; client#30).
+- **Tapping the tab you are on** takes it back to its root and starts it over (on a record, Records is the file view again; in sessions, Chat is the chat; client#30). Work's four tabs do the same (on a task's page, Backlog is the list again).
+- **Work's tabs keep their places** (the witness, 2026-12-11: "on all of the workspaces, navigating between tabs retains your state on the previous tabs, but in work we appear to lose state"), by the shell's one rule for every bottom bar (screen:next-shell): a tab tapped opens where it was left, its filters (in the query) and scroll with it. A task's page and an activity's page (and a new activity, a new task, a template) sit under **Backlog**: Backlog stays lit on them, and leaving for Chat, Questions or Records and tapping Backlog returns to the task or activity you were on. Backlog's own filters, whose work and the project, are in the query (`?who=`, `?project=`) as the other tabs' are, so they come back too. A document sits under no tab. This replaces each tab opening its root.
 - **The queue's one switch** (sunna#94): Work says whether the queue is running or paused (and since when); a witness pauses or resumes it for every resident, with an optional note. There is no per-resident arming on the house queue; a resident's old work page says her line runs with it.
 - **Runs at once across the house** (sunna#162, #179): beneath the switch, on the house's Work (never a succession workspace's), everyone reads the household's M, the most work runs live at once across all its residents, or that it is not set and each resident's line runs on its own up to the platform's default, with the runs live now. A witness of the household sets M (the field from the larger of the platform's default and the resident count up to the platform's bound, a value outside them said beside it) or clears it, a note required for either; a refusal is shown in the server's words, naming the bound.
 - **A template's holders are members** (sunna#93): "Held by" lists each member, the Claude Code of each resident who has one attached, and not known yet; an implement lists only those Claude Codes and not known yet (sunna#117), on a template, a task's activity and Assign to alike, its present holder kept in the list. A step still held by an old role says so until one is chosen. The deliver pairing (Assign both) is gone with the deliver step.

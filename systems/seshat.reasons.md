@@ -1012,3 +1012,6 @@ A miss is invisible unless the places she looked are kept beside where the thing
 
 ## #141
 Readback lets her check what the platform was sent, which is the part she cannot otherwise see. Retrieval is kept off the door for the first version so that the reports measure what happens without the door changing it.
+
+## #142
+The history file's write runs the index, and on a large repository with a cold blob cache that run read every file and took minutes, while the caller of a reading gives up after a minute. The reading's row had long landed, so the chapter was marked read and her place moved while its words never reached her, which is the failure seshat#127 was built to prevent, moved past the call's end. Nothing in the answer needs the file: her place and each chapter's state come from the rows. So the answer waits on the row alone and the file follows, as seshat#127 already had it follow; one job a book keeps a run of readings to one write and one index run. The unread's darkening is not left to the job, because the floor is the one promise that must hold the moment she is told it does.

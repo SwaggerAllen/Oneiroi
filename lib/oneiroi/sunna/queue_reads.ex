@@ -487,6 +487,7 @@ defmodule Oneiroi.Sunna.QueueReads do
         actor_id: f.actor_id,
         reason: d["reason"],
         template: d["template"],
+        template_before: Map.get(d, "template_before", d["template"]),
         version_before: d["version_before"],
         version_after: d["version_after"],
         record: d["record"] || [],

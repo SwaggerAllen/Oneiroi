@@ -12,7 +12,8 @@ import { Counts } from './Judging';
 import { TagNames } from './Tags';
 import { answersOf, isHers, isMine, panelRows, pool, quiet, quietWords, when } from './logic';
 import * as css from './succession.css';
-import { deliberationTab, successionKey, useGo, useJudging, usePartyName, useRoom } from './hooks';
+import { useBarTabs } from '../state/nav';
+import { deliberationTab, successionBar, successionKey, useGo, useJudging, usePartyName, useRoom, type DeliberationTab } from './hooks';
 
 const WITHHELD = '“withheld because explaining it would disclose the original’s own scores.”';
 
@@ -23,11 +24,15 @@ const WITHHELD = '“withheld because explaining it would disclose the original�
  */
 export function DeliberationTabs({ path }: { path: string }) {
   const go = useGo();
+  const { slug } = useSubject();
+  const at = deliberationTab(path);
+  // Its tabs kept as every bottom bar's are (`useBarTabs`).
+  const select = useBarTabs<DeliberationTab>({ scope: successionBar(slug, 'deliberation'), at, path, root: (t) => `deliberation/${t}`, open: go });
   return (
     <BottomTabs
       label="Deliberation"
-      active={deliberationTab(path)}
-      onSelect={(t) => go(`deliberation/${t}`)}
+      active={at}
+      onSelect={select}
       items={[
         { key: 'thread', label: 'Thread', icon: <ChatIcon /> },
         { key: 'recommendation', label: 'Recommendation', icon: <StarIcon /> },
