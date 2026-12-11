@@ -93,7 +93,8 @@ defmodule Oneiroi.Brain.Tools do
     platform_report_list triage_list triage_move triage_convert transcript_read research_ask digest_ask
     digest_list external_add external_list external_read external_fetch research_list
     memory_feedback state_set state_clear self_letter_write self_letter_list seed_plant seed_cite
-    soul_cite seed_wilt seed_graduate presence_read presence_stage seed_list library_search
+    soul_cite seed_wilt seed_graduate presence_read presence_stage seed_list seed_open seed_search
+    intention_record intention_list intention_close library_search
     library_read book_read book_unread library_cited_by writing_get writing_discuss document_write
     document_edit document_publish document_remove document_move document_classify
     classification_list classification_answer household_read household_search household_mute household_edit
@@ -147,22 +148,20 @@ defmodule Oneiroi.Brain.Tools do
   @doc """
   The tool definitions a resident's request carries: every tool, less
   those whose contract switch is off for the resident (agathos-daimon#34),
-  and the night passes' own (`seed_plant`, brain#91) outside a
-  housekeeping turn (`housekeeping: true`), and the succession tools no
-  succession of hers, or on her panel, has use for (brain#125).
+  and the succession tools no succession of hers, or on her panel, has
+  use for (brain#125). The same in every kind of turn: `seed_plant` is
+  offered in all of them (brain#176).
   """
-  @spec definitions_for(String.t(), keyword()) :: [map()]
-  def definitions_for(resident_id, opts \\ []) do
+  @spec definitions_for(String.t()) :: [map()]
+  def definitions_for(resident_id) do
     off = off_switches(resident_id)
     triage? = Oneiroi.Gaia.triage?(resident_id)
-    night? = Keyword.get(opts, :housekeeping, false)
     held = held_tools(resident_id) ++ SuccessionTools.out_of_reach(resident_id)
 
     for spec <- specs(),
         spec.switch not in off,
         not (spec.triage == :only and not triage?),
         not (spec.triage == :never and triage?),
-        not (spec.night and not night?),
         spec.name not in held,
         do: Spec.definition(spec)
   end

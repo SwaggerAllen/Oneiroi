@@ -26,12 +26,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   # the model's last words stand as the reply.
   def converse(turn, messages, round) do
     request =
-      Request.new(turn.model, messages,
-        tools:
-          Tools.definitions_for(turn.resident_id,
-            housekeeping: Map.get(turn, :mode) == :housekeeping
-          )
-      )
+      Request.new(turn.model, messages, tools: Tools.definitions_for(turn.resident_id))
 
     rounds = rounds(turn)
 
@@ -115,10 +110,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
 
     request =
       Request.new(turn.model, messages ++ [nudge],
-        tools:
-          Tools.definitions_for(turn.resident_id,
-            housekeeping: Map.get(turn, :mode) == :housekeeping
-          ),
+        tools: Tools.definitions_for(turn.resident_id),
         tool_choice: "none"
       )
 

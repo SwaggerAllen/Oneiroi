@@ -11,8 +11,6 @@ defmodule Oneiroi.Brain.Tools.Spec do
   - `holds`: `:house`, out of reach while no agreement is in force
     (agathos-daimon#51); `:letters`, out of reach until she is admitted
     (agathos-daimon#46). `nil` is never held.
-  - `night`: the night passes' own (brain#91), offered only in a
-    housekeeping turn.
   - `triage`: `:only`, the triage resident's alone (gaia#20); `:never`,
     everyone's but hers (brain#70).
   - `reach`: `:succession`, in reach only while a succession needs it
@@ -34,7 +32,6 @@ defmodule Oneiroi.Brain.Tools.Spec do
     :required,
     :kind,
     holds: nil,
-    night: false,
     triage: nil,
     reach: nil,
     audience: nil,
@@ -49,7 +46,6 @@ defmodule Oneiroi.Brain.Tools.Spec do
           required: [atom()],
           kind: :read | :write,
           holds: nil | :house | :letters,
-          night: boolean(),
           triage: nil | :only | :never,
           reach: nil | :succession,
           audience: nil | :house | :letter | :correspondent | :publication | :researcher,

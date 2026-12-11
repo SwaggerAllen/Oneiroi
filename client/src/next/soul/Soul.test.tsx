@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import { SubjectContext } from '../state/resident';
-import { Letters } from './Character';
+import { Letters, Seeds } from './Character';
+import { intentions, seeds } from './storyData';
 import { FileEdit } from './FileEdit';
 import { NoteAction } from './NoteAction';
 
@@ -46,6 +47,41 @@ describe('Soul pages', () => {
     fireEvent.click(screen.getByRole('button', { name: /Read them/ }));
     expect(await screen.findByText('Dear next me')).toBeTruthy();
     expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a seed’s origin as a turn reference, linked only where he can open it', async () => {
+    vi.spyOn(api, 'seeds').mockResolvedValue(seeds);
+    vi.spyOn(api, 'intentions').mockResolvedValue([]);
+    render(wrap(<Seeds onBack={() => undefined} />));
+    const open = await screen.findByRole('link', { name: /turn t-7/ });
+    expect(open.getAttribute('href')).toBe('#/r/mira/chat/turn/s-12/t-7');
+    expect(screen.getByText(/Planted in turn t-2, in a session you can't open/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /turn t-2/ })).toBeNull();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByText('No change intentions yet.')).toBeTruthy();
+  });
+
+  it('shows her change intentions read only: beside the seed they aim at, the rest listed', async () => {
+    vi.spyOn(api, 'seeds').mockResolvedValue(seeds);
+    vi.spyOn(api, 'intentions').mockResolvedValue(intentions);
+    render(wrap(<Seeds onBack={() => undefined} />));
+    const beside = await screen.findByText('Let this one go; it was never mine.');
+    expect(beside.parentElement?.textContent).toContain('To read slower.');
+    expect(screen.getByText(/CHANGE INTENTIONS AIMED ELSEWHERE · 3/)).toBeTruthy();
+    expect(screen.getByText(/INTENTION 2 · ACTED · AT HABIT 1/)).toBeTruthy();
+    expect(screen.getByText('Acted with habit 3')).toBeTruthy();
+    expect(screen.getByText(/INTENTION 3 · DROPPED · AT SOUL LINE 2/)).toBeTruthy();
+    expect(screen.getByText('“I still mean it as it stands.”')).toBeTruthy();
+    expect(screen.getByText(/INTENTION 4 · OPEN · AT POSITION 2/)).toBeTruthy();
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['‹ Soul']);
+  });
+
+  it('keeps the seeds when her intentions cannot be read', async () => {
+    vi.spyOn(api, 'seeds').mockResolvedValue(seeds);
+    vi.spyOn(api, 'intentions').mockRejectedValue(new Error('no'));
+    render(wrap(<Seeds onBack={() => undefined} />));
+    expect(await screen.findByText(/Her change intentions couldn't be read: no/)).toBeTruthy();
+    expect(screen.getByText('To read slower.')).toBeTruthy();
   });
 
   it('proposes an identity-file edit with a note, and says it waits on her', async () => {

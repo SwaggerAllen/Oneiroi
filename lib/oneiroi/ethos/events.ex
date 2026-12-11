@@ -10,7 +10,11 @@ defmodule Oneiroi.Ethos.Events do
     # A seed is a dated, first-person, non-binding becoming ("I might be
     # becoming this"), the resident's alone to write (P37). `number` is
     # the resident's own sequence, so `<slug>:seed/<n>` survives a rebuild.
-    use Oneiroi.Event, version: 1, fields: [:id, :number, :text]
+    # Version 2 adds `origin` (ethos#25): the turn it was planted in, as
+    # `%{"session" => key, "turn" => ref}`, set once and never a citation;
+    # nil on version 1 and for a seed planted with no turn in flight (an
+    # import), which reads as having none.
+    use Oneiroi.Event, version: 2, fields: [:id, :number, :text, :origin], added: [:origin]
   end
 
   defmodule SeedWilted do
@@ -128,6 +132,29 @@ defmodule Oneiroi.Ethos.Events do
   defmodule CommitmentReleased do
     # Released, by the resident or by the witness as the person it was
     # made to, with a note; the row stays as released.
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :number]
+  end
+
+  defmodule IntentionRecorded do
+    # A change intention (ethos#26): her wish to change something that
+    # already exists, in her words, aimed at a target that resolved when
+    # it was recorded (`target_kind` seed, habit, soul or position, and
+    # `target_id`), with its origin turn as a seed's (ethos#25). Its own
+    # record, never a seed: no citation, no day, no graduation, no lane.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :number, :text, :target_kind, :target_id, :origin]
+  end
+
+  defmodule IntentionActed do
+    # Closed as acted, by her (ethos#26): `acted_kind` and `acted_id` name
+    # the change that carried it out, made through the target's own
+    # control and found at the edge; `note` is hers, and may be nil.
+    use Oneiroi.Event, version: 1, fields: [:id, :number, :acted_kind, :acted_id, :note]
+  end
+
+  defmodule IntentionDropped do
+    # Closed as dropped, by her, with a note (ethos#26).
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :number]
   end
 

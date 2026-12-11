@@ -5,8 +5,10 @@ defmodule Oneiroi.Brain.NightPasses do
   people pass and the behaviour pass, each a housekeeping conversation of
   its own, chained after the scenes and before free time. Both read the
   day's scene rows, which she wrote at bedtime, rather than the day again;
-  both act as her (they plant and cite, never propose); seed_plant is
-  theirs alone.
+  both act as her (they plant and cite, never propose). Planting is any
+  turn's (brain#176), so each note names the seeds the day already
+  planted, with their origin turns, and the pass cites one rather than
+  planting a copy.
 
   The people pass also reads the day's journal rows whole (ethos#24,
   portraits v2): they carry no people column, so it finds the names in
@@ -18,7 +20,9 @@ defmodule Oneiroi.Brain.NightPasses do
   """
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Config
+  alias Oneiroi.Ethos
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Seshat
   alias Oneiroi.Xenia
@@ -41,6 +45,7 @@ defmodule Oneiroi.Brain.NightPasses do
            day: day,
            people: people_lines(names, rows),
            journal: journal_lines(entries, day),
+           seeds: planted_lines(resident_id, day),
            days: Config.fetch!(:ethos, :portrait_days),
            turns: Config.fetch!(:sunna, :people_turns)
          })}
@@ -57,6 +62,7 @@ defmodule Oneiroi.Brain.NightPasses do
          Prompt.render!("behaviour_pass", %{
            day: day,
            scenes: Enum.map_join(rows, "\n", &scene_line/1),
+           seeds: planted_lines(resident_id, day),
            turns: Config.fetch!(:sunna, :behaviour_turns)
          })}
     end
@@ -116,6 +122,45 @@ defmodule Oneiroi.Brain.NightPasses do
       %{entries: entries} -> Enum.sort_by(entries, & &1.number)
       nil -> []
     end
+  end
+
+  @doc """
+  The seeds planted on `day` in her zone (brain#176), as the people and
+  behaviour passes read them: each with its number, state, words and
+  origin turn, a reference and never the turn's words.
+  """
+  @spec planted_lines(String.t(), String.t()) :: String.t()
+  def planted_lines(resident_id, day) do
+    {from, to} = bounds(resident_id, day)
+
+    case Ethos.seeds_planted(resident_id, from, to) do
+      [] -> "(no seed planted that day)"
+      seeds -> Enum.map_join(seeds, "\n", &planted_line/1)
+    end
+  end
+
+  defp planted_line(s) do
+    origin = if s.origin_turn, do: "planted in turn #{s.origin_turn}", else: "no origin turn"
+    "- seed ##{s.number} (#{s.state}), #{origin}: #{s.text}"
+  end
+
+  @doc "A day's bounds in her zone, as UTC instants: `{from, to}`."
+  @spec bounds(String.t(), String.t()) :: {DateTime.t(), DateTime.t()}
+  def bounds(resident_id, day) do
+    zone = Local.zone(resident_id)
+    date = Date.from_iso8601!(day)
+    {start(date, zone), start(Date.add(date, 1), zone)}
+  end
+
+  defp start(date, zone) do
+    local =
+      case DateTime.new(date, ~T[00:00:00], zone) do
+        {:ok, at} -> at
+        {:ambiguous, first, _second} -> first
+        {:gap, _before, after_gap} -> after_gap
+      end
+
+    DateTime.shift_zone!(local, "Etc/UTC")
   end
 
   @doc "Journal rows as the people passes read them, each with its `<day>/<n>` ref."
