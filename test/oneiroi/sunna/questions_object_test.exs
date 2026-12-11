@@ -161,7 +161,7 @@ defmodule Oneiroi.Sunna.QuestionsObjectTest do
 
     # On the witness's bell, counted once, and its one push is the bell's.
     assert [%{ref: ^q1}] = Enum.filter(bell(ctx), &(&1.ref == q1))
-    assert [_job] = jobs("asked", q1)
+    assert [_job] = eventually(fn -> jobs("asked", q1) end)
 
     # The step stays taken, never blocked.
     assert %{status: "active"} = act(ctx, n, i)
@@ -211,7 +211,7 @@ defmodule Oneiroi.Sunna.QuestionsObjectTest do
 
     # The Claude Code's conversation gets the letter.
     back = %{"direction" => "answered", "household_id" => ctx.h, "task" => n, "act" => q1}
-    assert [_one] = jobs("answered", q1)
+    assert [_one] = eventually(fn -> jobs("answered", q1) end)
     assert :ok = perform_job(QuestionWorker, back)
 
     assert [letter] =
@@ -435,7 +435,7 @@ defmodule Oneiroi.Sunna.QuestionsObjectTest do
 
     # Answered after the send-back: once, to whoever holds the step now.
     :ok = Queues.answer_question(ctx.h, n, yq, "(b); changes no documents.", ctx.andrew)
-    assert [_once] = jobs("answered", yq)
+    assert [_once] = eventually(fn -> jobs("answered", yq) end)
     :ok = decide(ctx, n, y, "approved", ctx.scarlett)
     assert page(ctx, n).task.status == "complete"
   end
