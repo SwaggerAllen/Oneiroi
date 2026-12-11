@@ -60,12 +60,12 @@ describe('the bell', () => {
       screen: 'records',
       long: false,
       counted: true,
-      about: { filing: 3, subject: 'notes/the-lake.md', record_kind: 'notes', reason: 'date' },
+      about: { subject: 'notes/the-lake.md', reason: 'date' },
     };
     vi.spyOn(api, 'needsYou').mockResolvedValue([notice]);
     vi.spyOn(api, 'waitingOnHer').mockResolvedValue([
-      { kind: 'memory_proposal', ref: 7, since: '2026-12-11T11:00:00Z', screen: 'records', long: false, title: 'A correction to bookmark/12', about: { subject: 'bookmark/12', record_kind: 'bookmark', reason: 'date' } },
-      { kind: 'memory_notice', ref: 'write:2', since: '2026-12-10T08:00:00Z', screen: 'records', long: false, title: 'Your witness wrote to essays/on-attention.md', about: { kind: 'write', path: 'essays/on-attention.md' } },
+      { kind: 'memory_proposal', ref: 7, since: '2026-12-11T11:00:00Z', screen: 'records', long: false, title: 'A correction to bookmark/12', about: {} },
+      { kind: 'memory_notice', ref: 'write:2', since: '2026-12-10T08:00:00Z', screen: 'records', long: false, title: 'Your witness wrote to essays/on-attention.md', about: { path: 'essays/on-attention.md' } },
     ]);
     vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
     useShell.setState({ overlay: 'bell' });

@@ -132,9 +132,9 @@ const inHers = (hash: string, slug: string) => {
 };
 /** A task notice opens Work's Chat on its thread, filtered to the task (client#34). */
 const taskPostHref = (e: NeedsYouEntry) => workHref(workPath.chat(typeof e.about.thread === 'string' ? e.about.thread : null, { task: Number(e.about.task) }));
-/** A correction's notice opens the correction read whole, which opens the notice (seshat#139). */
+/** A correction's notice opens the correction read whole, which opens the notice (seshat#139); its ref names it, `filing:<n>`. */
 const noticeHref = (e: NeedsYouEntry, slug: string) => {
-  const n = typeof e.about.filing === 'number' ? e.about.filing : filingOf(e.ref);
+  const n = filingOf(e.ref);
   return inHers(n === null ? HREF.records : `#/records/reports/${n}`, slug);
 };
 const hrefFor = (screen: string, slug: string, kind?: string) => inHers(kind === 'plugin_proposal' ? '#/soul/plugins' : (HREF[screen] ?? '#/chat'), slug);
@@ -264,8 +264,10 @@ export function Bell() {
 const keyOf = (e: NeedsYouEntry) => `${e.kind}-${e.ref}`;
 
 /** A correction's notice in words: which correction, of what, and why (seshat#139). */
-const noticeWords = (e: NeedsYouEntry) =>
-  [`Correction${e.about.filing === undefined ? '' : ` ${e.about.filing}`}`, e.about.subject ?? e.about.record_kind, e.about.reason?.replace(/_/g, ' ')].filter(Boolean).join(' · ');
+const noticeWords = (e: NeedsYouEntry) => {
+  const n = filingOf(e.ref);
+  return [n === null ? 'A correction' : `Correction ${n}`, e.about.subject, e.about.reason?.replace(/_/g, ' ')].filter(Boolean).join(' · ');
+};
 
 /** A task notice's words: the platform line, or a post in its chat. */
 const taskPostWords = (e: NeedsYouEntry) => `#${String(e.about.task)} · ${e.about.line ?? 'a new post in its chat'}`;

@@ -34,8 +34,8 @@ export function filingOf(ref: string | number | null | undefined): number | null
   return m ? Number(m[1]) : null;
 }
 
-/** Whose a filing or notice is, to him: "you" or her name. */
-export const whose = (party: 'witness' | 'resident', name: string) => (party === 'witness' ? 'you' : name);
+/** Whose a filing or notice is, to him: "you" or her name (the server names the party `witness` or `resident`). */
+export const whose = (party: string, name: string) => (party === 'witness' ? 'you' : name);
 
 /** A notice in a line (seshat#139): what it names, to whom, and its read state, which its two parties alone see. */
 export function noticeLine(n: MemoryNotice, name: string): string {
