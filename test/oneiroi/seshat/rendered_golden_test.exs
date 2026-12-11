@@ -117,6 +117,8 @@ defmodule Oneiroi.Seshat.RenderedGoldenTest do
 
     turn = %{resident_id: id, session_key: "s", turn_ref: "t", resident: ctx.her}
     _ = Tools.run("book_read", Jason.encode!(%{slug: book.slug}), turn)
+    # The history file is written by its job, after the reading (seshat#142).
+    drain(:seshat_books, with_scheduled: true)
 
     files =
       [

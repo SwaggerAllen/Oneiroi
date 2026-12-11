@@ -224,7 +224,10 @@ defmodule Oneiroi.Seshat do
       {:seshat_household, []},
       # The household beats' minute and the turns it fires (seshat#70).
       {:seshat_household_beats, cron: [{"* * * * *", Oneiroi.Seshat.HouseholdBeatWorker}]},
-      {:seshat_household_turns, []}
+      {:seshat_household_turns, []},
+      # A book's history file and the index run it starts, after the
+      # reading's reply (seshat#142).
+      {:seshat_books, []}
     ]
   end
 
