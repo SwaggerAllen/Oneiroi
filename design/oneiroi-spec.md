@@ -364,7 +364,8 @@ there, and the audit fails while the two differ.
 | F10 | Recall skill: reach past the index | built as tools, not a skill file: `bookmark_list` past the index (kumbukumbu#39), `bookmark_open`, `transcript_search` | brain |
 | F11 | Retrieval weighting: considered, returned and used recorded; learned directed edges decaying by their source's turns as seed, not by days; citations as undecayed edges; exploration drawn fresh each turn, its own slot and budget | built (kumbukumbu#46, #52, #53, #54; brain#68); a bookmark's citation counts under her own slug alone (kumbukumbu#126); the edges' rebuild from the first event, swapped in by the operator, built and off until started (kumbukumbu#129) | memory |
 | F12 | Memory agent: silent, holds nothing, records every injection with a reason | built (brain#3) | brain, memory |
-| F13 | Memory revision: facts correctable, stances consensual, every edit logged for both | built (kumbukumbu#30, brain#25) | memory, governance |
+| F13 | Memory revision: facts correctable, stances consensual, every edit logged for both | built (kumbukumbu#30, brain#25); proposed, not built (kumbukumbu#147, seshat#137): a fact the witness revises on her bookmark is proposed and lands on her acceptance | memory, governance |
+| F13a | Memory reports: one door for what went wrong with her memory, a correction or a not-found, each a private part for the dyad and a platform report that describes it without the words | planned (proposed, seshat#134 to #141, gaia#67, #68, kumbukumbu#147, brain#176, not built): one tool of hers, no audience choice, filings inert data with no automatic reaction and no bulk case (seshat#134); a correction never erases, binds to the exact version and words, and is refused on a span her turn did not read whole (seshat#135); facts only, in place for her library documents with a Corrections line, annotated beside a record of a moment, each surface keeping its owner (seshat#136, kumbukumbu#147); the witness's corrections to what is hers are proposals, and his other writes to her documents tell her (seshat#137); closed reasons with other (seshat#138); one durable notice per correction to the other party, unread until its recipient opens it, its read state the two parties' alone (seshat#139); a not-found keeping where she looked and where it turned up, with no notice (seshat#140); readback of both parts and the report as sent, and retrieval reading nothing from the door (seshat#141); a memory report as a third kind on the platform report stream, previewed before it goes and never carrying the words, a path or a citation (gaia#67), capped to a bare entry for a restricted subject unless the domain's owner consents (gaia#68); never the witness rail (glitnir#9) | memory, library, identity, brain |
 | F14 | Honcho: self and other modelling, deriver, dreams, peer cards from git, card sync and weekly card audit | retired (proteus#20, 2026-11-18, the witness's word): built (proteus#5, #11 to #15), then cut whole; nothing is synced to or read from Honcho, its events kept as the record | honcho |
 | F15 | Weekly memory audit by the judge; flags approved or deleted | retired with Honcho (eunomia#32); built (eunomia#22) | judgement |
 | F16 | Positions with replace chains; live dispute check; nightly pass; concession ratio by week | built (eunomia#15 to #18) | judgement |
@@ -677,6 +678,10 @@ Owns `lib/oneiroi/gaia/**`, `lib/oneiroi_web/auth/**`.
   triage list, which joins a trace id to the failure ring, and the
   triage resident, who gets each as a letter and may move its status
   with a note the reporter reads. Never the witness rail (F45).
+  (Proposed, gaia#67 and gaia#68, not built: a third kind, the memory
+  report, filed only by the memory door (F13a), describing what
+  happened without the words, a bare entry for a restricted subject,
+  and not lettered to the triage resident.)
 - **Sign-up** (gaia#19) is behind the front door: closed refuses, invite
   takes a code (checked before the email, redeemed onto the new
   household), open takes anyone. It logs the new account in. Email
@@ -935,6 +940,17 @@ Owns `lib/oneiroi/kumbukumbu/**`.
   visible to both parties; a stance is revised only with the resident's
   agreement; a fact is corrected by either. The witness never rewrites the
   resident's words in a bookmark; revision adds, it does not overwrite.
+  (Proposed amendment by kumbukumbu#147, not built: the witness's
+  correction of a fact on her bookmark is a proposal she accepts.)
+- **Memory reports** (F13a; proposed, seshat#134 to #141, gaia#67,
+  #68, kumbukumbu#147, brain#176, not built): one door for her to say
+  that something she keeps is wrong (a correction) or that she looked
+  and could not find it (a not-found). Every filing is a private part
+  for the dyad and a platform report that describes what happened and
+  never carries the words. A correction never erases, binds to the
+  exact version and words it read, fixes facts only and keeps each
+  surface's owner; it tells the other party once, durably. Retrieval
+  reads nothing from the door.
 - **Behaviours** (F55): how the resident tends to act, kept as rows so
   that character survives a change of model. In v0.2 behaviours became
   habits in the character layer, their own system beside memory (§6.17,

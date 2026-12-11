@@ -123,6 +123,22 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   and no classification, since the records do not carry one to the
   client. None of the three is a record in this tab: a journal day file
   here is a document, classified as one.
+- **Corrections and memory reports** (proposed, seshat#134 to #141,
+  gaia#67, #68, kumbukumbu#147, not built). The viewer shows a corrected
+  document's Corrections line, and History keeps the words each
+  correction replaced. On a document or record of hers, **Propose a
+  correction** takes the exact words from the version shown, the new
+  words, a reason from the closed list (seshat#138) and his account, and
+  shows the platform report exactly as it will be sent before it goes; it
+  waits on her answer, and a refusal (the record moved, not a fact, not
+  hers to correct) is the server's line by its check. On his own
+  `human/` document, **Correct** lands in place the same way, with no
+  proposal. A record of a moment (a journal row, a scene, a bookmark, a
+  message, a letter she sent) shows its annotations beside its words. A
+  save from the editor to a document of hers tells her (seshat#137).
+  Her filings are listed and each reads whole: both parts, the platform
+  report as sent, its status and, for a correction, whether its notice
+  has been read.
 - **Add a document of yours** (`new`, top of the tree): a name and its
   words, written in your folder, human/<your name>/ (seshat#81), which
   she reads and never edits. The first time, it asks the name you go by

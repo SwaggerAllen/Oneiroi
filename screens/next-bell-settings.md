@@ -127,6 +127,13 @@ header's bell and gear. Built 2026-11-10.
   THEME.md with an optional note, or kept on this device only (a local
   override, never sent). Saving is refused while any check fails.
   Her proposals show in the bell with "Try it on".
+- **A correction's notice** (proposed, seshat#139, not built): an
+  entry on the bell for each correction she makes and each proposal of
+  his she accepts, pushed once as any new entry is; it stays unread until he opens it or
+  the correction it names, never by being listed, counted or pushed.
+  What waits on her lists his correction proposals and the notices of
+  his own corrections and writes to her documents. Each notice shows
+  its read state to its two parties alone.
 - **Feedback:** "Something's off" or "An idea", Lily's placeholder
   (C9), filed to the platform's triage list (gaia#20) with the tab it
   came from as its surface.

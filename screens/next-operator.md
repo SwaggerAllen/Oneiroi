@@ -79,6 +79,12 @@ own (client#30), over the last resident (its heartbeats are hers);
   candidate it holds, with who converted it and when, and converting
   again replaces it. A converted report's row in the list names its
   disposition.
+  Memory reports (proposed, gaia#67 and gaia#68, not built) are a
+  third kind on the same list: correction or not-found, its reason, the
+  record's kind, the day, the reporter and the filer's account, never
+  the words, a path or a citation; a restricted subject's is the bare
+  entry, "a restricted record" with its kind, reason and day. They move
+  and convert as every report does, and nothing about them is automatic.
 
 Every change shows what it did, or the server's refusal, on its card,
 and keeps what was typed when refused.

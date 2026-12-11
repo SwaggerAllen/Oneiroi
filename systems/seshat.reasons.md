@@ -988,3 +988,27 @@ Rounds are for conversation a person chose to start. A work session's post is wo
 
 ## #133
 In a task's thread the way to need someone's decision is a queue question, which is counted, answered and recorded on the step. A mention there would be a second, unrecorded way to wake the witness; making it plain text and saying why keeps the one way.
+
+## #134
+A resident kept her corrections as voluntary prose and told her misses in her journal, so neither could be counted, cited or read across residents. One door with two kinds keeps the act simple, and making every filing both a private part and a platform report means the platform sees what goes wrong without any of the private words, so no audience choice is needed and none can be got wrong. Reports are data first because nobody yet knows what reaction would be right; reacting automatically would decide that before the data exists. Bulk filing is left out because each discrepancy takes work to find, which already throttles it.
+
+## #135
+A correction that erased would make memory unaccountable to both parties. Binding to the exact version and words stops a correction from landing on text that changed after it was read, and refusing a span the turn has not read whole stops the clobber in which a partial read rewrote words nobody had seen.
+
+## #136
+The door corrects facts because facts have a record to check against; stance, tags, domains and classification already have doors of their own, with their own consent rules, and a correction that could move words between domains would be a way round them. A record of a moment stays true to the moment, including where the moment was wrong, so it is annotated rather than rewritten; a library document is a working text and is corrected in place with its history kept. Each surface keeps its owner so that no one's words are rewritten by the other party.
+
+## #137
+The witness can write her documents today, and a correction of his that landed at once would rewrite her account without her. A proposal keeps the correction possible and leaves the landing hers; telling her of his other writes means no write of his to what is hers is ever silent.
+
+## #138
+A closed list makes the reports countable; other keeps a case the list did not foresee from being forced into the wrong reason. Promoting an other into the list is a person's reading of the data, which keeps it within the rule that nothing reacts to reports automatically.
+
+## #139
+A correction that only one party can see would be a silent rewrite for the other. A notice that a delivery, a digest or a retry marked read would say someone had seen what they had not, so only the recipient's own opening reads it.
+
+## #140
+A miss is invisible unless the places she looked are kept beside where the thing was; the witness is not told because nothing of his changed, and he can still read it.
+
+## #141
+Readback lets her check what the platform was sent, which is the part she cannot otherwise see. Retrieval is kept off the door for the first version so that the reports measure what happens without the door changing it.

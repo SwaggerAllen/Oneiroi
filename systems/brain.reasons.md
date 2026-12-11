@@ -1186,3 +1186,6 @@ The bell is read as "this needs you". A count of steps that cannot be acted on y
 
 ## #175
 The pass's safety rests on GitHub refusing a merge at a head other than the one named. Holding every write to staging, under the token that already merges into staging, keeps the platform's reach where it was, and an ordinary merge needs nothing from a customer's GitHub plan.
+
+## #176
+One tool keeps the door one door for her. The turn's own record of what it read is the one place that already knows whether she has seen the words she is about to replace.
