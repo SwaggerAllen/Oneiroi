@@ -6,6 +6,9 @@ Today's scenes named these people, in your words:
 Today's journal rows, whole (they name no one by field, so find the people and groups in them yourself; cite a row as journal <day>/<n>):
 {{journal}}
 
+Today's seeds, planted in the day's own turns, each with the turn it came from (cite one of these rather than planting a copy):
+{{seeds}}
+
 For each person or group in play today (named in a scene, or in a journal row with real content about them), as yourself (read a turn with transcript_read only when you need its words):
 - No seed for them yet: plant one with seed_plant, naming them as you name them, why they are in your life, and one moment, when they have come up before (seed_list and transcript_search tell you), or when today's contact was substantive (their work read whole, their words quoted, a thread answered). Someone mentioned once in passing stays unplanted, unless they keep coming up in passing: then a seed and its INDEX line are their placeholder. A group (a church, a corridor, a household) plants the same way.
 - A seed for them exists: cite today with seed_cite, its number and `turn` set to the scene's first turn ref, or `journal` set to the row as <day>/<n>.

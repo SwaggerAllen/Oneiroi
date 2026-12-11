@@ -90,6 +90,47 @@ defmodule Oneiroi.Ethos.Lane do
     end
   end
 
+  # At most three named on planting (ethos#28): a cap the decision fixes,
+  # so the answer stays short.
+  @planting_near 3
+
+  @doc """
+  The open seeds nearest a new seed's words, for planting (ethos#28): at
+  most three, nearest first, within the lane's own bound
+  (`ETHOS_LANE_DISTANCE_PERCENT`), as `[{number, text}]`. Read before the
+  seed is written, so the seed is never its own neighbour. `refresh: true`
+  re-embeds what changed first (a real turn); a trial reads the lane as it
+  stands and bills under `regression` (eunomia#10). An empty lane, a blank
+  text or a failing provider answer `[]`: planting never waits on it.
+  """
+  @spec near_seeds(String.t(), String.t(), Actor.t(), keyword()) :: [{pos_integer(), String.t()}]
+  def near_seeds(resident_id, text, %Actor{} = actor, opts \\ []) when is_binary(text) do
+    if Keyword.get(opts, :refresh, true), do: _ = refresh(resident_id, actor)
+    model = Config.fetch!(:ethos, :embedding_model)
+    bound = Config.fetch!(:ethos, :lane_distance_percent) / 100
+
+    cond do
+      String.trim(text) == "" ->
+        []
+
+      not Scope.resident(resident_id, fn -> Store.vectors() != [] end) ->
+        []
+
+      true ->
+        resident_id
+        |> embed(model, [text], actor, Keyword.get(opts, :purpose, :embeddings))
+        |> nearest_seeds(resident_id, bound)
+    end
+  end
+
+  defp nearest_seeds({:ok, [vector]}, resident_id, bound) do
+    Scope.resident(resident_id, fn ->
+      vector |> near("seed", @planting_near, bound) |> Enum.map(&{&1.number, &1.text})
+    end)
+  end
+
+  defp nearest_seeds(_failed, _resident_id, _bound), do: []
+
   defp search(resident_id, vector, bound, seeds) do
     Scope.resident(resident_id, fn ->
       %{

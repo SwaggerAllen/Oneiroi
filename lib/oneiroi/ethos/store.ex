@@ -19,6 +19,9 @@ defmodule Oneiroi.Ethos.Store do
       field(:graduated_to_kind, :string)
       field(:graduated_to_id, :string)
       field(:graduation_note, :string)
+      # The turn it was planted in (ethos#25): a reference, never a citation.
+      field(:origin_session, :string)
+      field(:origin_turn, :string)
       field(:citations, :integer, virtual: true, default: 0)
       field(:days, :integer, virtual: true, default: 0)
     end
@@ -90,6 +93,51 @@ defmodule Oneiroi.Ethos.Store do
   @doc "Every seed, by number."
   @spec seeds() :: [Seed.t()]
   def seeds, do: Repo.all(from(s in Seed, order_by: s.number))
+
+  @doc "The seeds whose words hold the phrase, as text and case aside (ethos#27), by number."
+  @spec search_seeds(String.t()) :: [Seed.t()]
+  def search_seeds(phrase) do
+    pattern = "%" <> String.replace(phrase, ~r/[%_\\]/, &("\\" <> &1)) <> "%"
+    Repo.all(from(s in Seed, where: ilike(s.text, ^pattern), order_by: s.number))
+  end
+
+  @doc "The seeds planted in `[from, to)`, by number."
+  @spec seeds_planted(DateTime.t(), DateTime.t()) :: [Seed.t()]
+  def seeds_planted(from, to),
+    do:
+      Repo.all(
+        from(s in Seed,
+          where: s.planted_at >= ^from and s.planted_at < ^to,
+          order_by: s.number
+        )
+      )
+
+  defmodule Intention do
+    @moduledoc "A change intention (ethos#26): her words, aimed at a seed, a habit, a soul line or a position, with its origin turn and its close."
+    use Ecto.Schema
+    @primary_key false
+    schema "ethos_intention" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:number, :integer, primary_key: true)
+      field(:text, :string)
+      field(:target_kind, :string)
+      field(:target_id, :string)
+      field(:origin_session, :string)
+      field(:origin_turn, :string)
+      field(:state, :string, default: "open")
+      field(:recorded_at, :utc_datetime_usec)
+      field(:closed_at, :utc_datetime_usec)
+      field(:acted_kind, :string)
+      field(:acted_id, :string)
+      field(:note, :string)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  @doc "Every change intention, by number."
+  @spec intentions() :: [Intention.t()]
+  def intentions, do: Repo.all(from(i in Intention, order_by: i.number))
 
   @doc "Every habit, by number."
   @spec habits() :: [Habit.t()]

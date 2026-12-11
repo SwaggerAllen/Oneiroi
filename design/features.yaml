@@ -224,6 +224,10 @@ features:
     feature: "Behaviours: how the resident tends to act, as rows that survive a change of model (became habits in the character layer, §6.17)"
     today: "built as habits (ethos#3 to #11, brain#29)"
     system: "character"
+  - id: F55a
+    feature: "Seeds in any turn and change intentions: a seed planted at the moment she notices, keeping its origin turn; one seed opened and seeds searched by phrase; a wish to change something that exists recorded as its own record"
+    today: "built (ethos#25 to #28, brain#176, PR #242): `seed_plant` offered and run in every turn, the night passes still planting, citing and graduating as her and their notes naming the day's planted seeds with their origins (brain#176, amending brain#91 and #100); a seed's origin turn, never a citation or a day, a deliberate cite of it allowed, shown as a reference that widens no audience, nothing pushed to the witness (ethos#25); a change intention aimed at an open seed, a habit, a soul line or a position that must resolve or nothing is written, open until she closes it acted (naming the change) or dropped (with a note), never cited, graduated, in the lane or editing its target, shown beside its seed or habit where that already appears, read by the witness (ethos#26); a seed opened by number and a phrase search over her seeds, an open seed never aging out (ethos#27); at most three nearest open seeds named on planting, within the lane's own distance bound, never blocking (ethos#28); the witness reads her intentions at `GET /intentions` and a seed's origin on `GET /seeds`, opening it only where memory already lets him"
+    system: "character, brain"
   - id: F56
     feature: "Dates: important dates as rows with an owner, an instant and a kind, citeable and taggable; a countdown counted on the read, never written"
     today: "built (sunna#8)"
@@ -330,7 +334,7 @@ features:
     system: "none yet"
   - id: F82
     feature: "Portraits: people-memory as a person-seed planted and cited by the night's people pass, graduated on two cited days (or by a recorded door) into a portrait file opened thin, claims cited and without interiority"
-    today: "built (design/portraits.md, revision 2 in Lily's design/portraits-v2.md; ethos#21, #24, brain#91, #100, sunna#57): the people and behaviour passes chained after the scene pass, seed_plant theirs alone, citations naming their turn or journal row, the people pass reading the day's journal rows whole, `portrait` a graduation target refused under `ETHOS_PORTRAIT_DAYS` (2) cited days unless opened by a door checked against its turn (`conversation_for`, `witness`), the door on the event, a `portraits/` file written only once earned; the citation tools' use counted (kumbukumbu#71); the thread entity revision 2 names is its own item"
+    today: "built (design/portraits.md, revision 2 in Lily's design/portraits-v2.md; ethos#21, #24, brain#91, #100, sunna#57): the people and behaviour passes chained after the scene pass, seed_plant any turn's since brain#176 (F55a), citations naming their turn or journal row, the people pass reading the day's journal rows whole, `portrait` a graduation target refused under `ETHOS_PORTRAIT_DAYS` (2) cited days unless opened by a door checked against its turn (`conversation_for`, `witness`), the door on the event, a `portraits/` file written only once earned; the citation tools' use counted (kumbukumbu#71); the thread entity revision 2 names is its own item"
     system: "memory, schedule, character"
   - id: F83
     feature: "Domains per message: a part of someone's life, named by people on a turn and carried forward; another domain's memory a door, never shown (walls retired, agathos-daimon#58)"

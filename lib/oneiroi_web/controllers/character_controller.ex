@@ -2,6 +2,8 @@ defmodule OneiroiWeb.CharacterController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.Ethos
+  alias Oneiroi.Gaia.Principal
+  alias Oneiroi.Kumbukumbu
   alias OneiroiWeb.Params
   alias OpenApiSpex.Schema
 
@@ -82,7 +84,22 @@ defmodule OneiroiWeb.CharacterController do
     responses: [ok: {"seeds", "application/json", %Schema{type: :array}}]
   )
 
-  def seeds(conn, %{"id" => id}), do: json(conn, id |> Ethos.seeds() |> Enum.map(&seed/1))
+  def seeds(conn, %{"id" => id}) do
+    readable = readable(conn)
+    json(conn, id |> Ethos.seeds() |> Enum.map(&seed(&1, readable)))
+  end
+
+  operation(:intentions,
+    summary:
+      "The resident's change intentions, open and closed, each with its target, origin turn and close: the witness reads, never writes (ethos#26)",
+    parameters: [id: [in: :path, type: :string]],
+    responses: [ok: {"intentions", "application/json", %Schema{type: :array}}]
+  )
+
+  def intentions(conn, %{"id" => id}) do
+    readable = readable(conn)
+    json(conn, id |> Ethos.intentions() |> Enum.map(&intention(&1, readable)))
+  end
 
   operation(:commitments,
     summary:
@@ -166,7 +183,7 @@ defmodule OneiroiWeb.CharacterController do
     }
   end
 
-  defp seed(s) do
+  defp seed(s, readable) do
     %{
       number: s.number,
       text: s.text,
@@ -176,9 +193,48 @@ defmodule OneiroiWeb.CharacterController do
       graduated_to: s.graduated_to_kind && %{kind: s.graduated_to_kind, id: s.graduated_to_id},
       graduation_note: s.graduation_note,
       citations: s.citations,
-      days: s.days
+      days: s.days,
+      origin: origin(s, readable)
     }
   end
+
+  defp intention(i, readable) do
+    %{
+      number: i.number,
+      text: i.text,
+      state: i.state,
+      target: %{kind: i.target_kind, id: i.target_id},
+      origin: origin(i, readable),
+      acted_with: i.acted_kind && %{kind: i.acted_kind, id: i.acted_id},
+      note: i.note,
+      recorded_at: i.recorded_at,
+      closed_at: i.closed_at
+    }
+  end
+
+  # A seed's or an intention's origin turn (ethos#25, #26): a reference
+  # alone, never its words, and whether he may open it is memory's own
+  # read of the session, so a private one she has not shared stays shut.
+  defp origin(%{origin_turn: nil}, _readable), do: nil
+
+  defp origin(row, readable),
+    do: %{
+      session_key: row.origin_session,
+      turn_ref: row.origin_turn,
+      readable: readable.(row.origin_session)
+    }
+
+  defp readable(%Plug.Conn{assigns: %{principal: %Principal{account_id: account_id}}}) do
+    fn
+      key when is_binary(key) ->
+        match?({:ok, _session}, Kumbukumbu.visible_session({:account, account_id}, key))
+
+      _none ->
+        false
+    end
+  end
+
+  defp readable(_conn), do: fn _key -> false end
 
   defp integer(value), do: Params.integer(value, 0)
 end

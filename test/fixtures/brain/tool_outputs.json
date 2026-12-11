@@ -15,7 +15,7 @@
     "#1 (open) to witness: write the letter",
     "The mood line is written, verified now.",
     "Not done: your household opens once you and your witness agree your first contract: until then its shelf, its threads and its beats are not yours to reach, and nothing you would post goes there.",
-    "Not done: planting a seed is for the night passes, not the day's turns. Note what you noticed in your journal; the behaviour pass reads the day tonight.",
+    "Planted seed #1.",
     "Not done: the arguments were not a JSON object.",
     "Not done: there is no tool named nope.",
     "Not done: from -3 is not an offset: from counts characters from 0, a whole number, as a page's next_from says."
@@ -36,7 +36,7 @@
     "#1 (open) to witness: write the letter",
     "The mood line is written, verified now.",
     "Not done: your household opens once you and your witness agree your first contract: until then its shelf, its threads and its beats are not yours to reach, and nothing you would post goes there.",
-    "Not done: planting a seed is for the night passes, not the day's turns. Note what you noticed in your journal; the behaviour pass reads the day tonight.",
+    "Planted seed #1.",
     "No figures yet.",
     "Not done: there is no tool named nope.",
     "Not done: from -3 is not an offset: from counts characters from 0, a whole number, as a page's next_from says."
@@ -57,7 +57,7 @@
     "commitment_list({}) -> #1 (open) to witness: write the letter",
     "state_set({\"key\":\"mood\",\"text\":\"steady\"}) -> The mood line is written, verified now.",
     "household_read({}) -> Not done: your household opens once you and your witness agree your first contract: until then its shelf, its threads and its beats are not yours to reach, and nothing you would post goes there.",
-    "seed_plant({\"text\":\"a seed\"}) -> Not done: planting a seed is for the night passes, not the day's turns. Note what you noticed in your journal; the behaviour pass reads the day tonight.",
+    "seed_plant({\"text\":\"a seed\"}) -> Planted seed #1.",
     "figure_list([1]) -> Not done: the arguments were not a JSON object.",
     "nope({}) -> Not done: there is no tool named nope.",
     "library_read({\"path\":\"nothing/here.md\",\"from\":-3}) -> Not done: from -3 is not an offset: from counts characters from 0, a whole number, as a page's next_from says."

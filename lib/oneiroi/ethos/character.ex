@@ -18,6 +18,7 @@ defmodule Oneiroi.Ethos.Character do
     habits: %{},
     citations: MapSet.new(),
     commitments: %{},
+    intentions: %{},
     baseline_at: nil
   ]
 
@@ -39,6 +40,9 @@ defmodule Oneiroi.Ethos.Character do
   # evaluative kinds, which need none; a portrait (ethos#21), a person
   # who has kept coming up, which needs citations on distinct days.
   @graduations ~w(habit position soul portrait)
+  # What a change intention may be aimed at (ethos#26): something that
+  # already exists, changed only through its own control.
+  @intention_targets ~w(seed habit soul position)
   @name_limit 120
   # A seed is one short becoming, not an essay: the bound is a guess.
   @seed_limit 2_000
@@ -50,6 +54,10 @@ defmodule Oneiroi.Ethos.Character do
   @doc "The times of day a trigger may name."
   @spec times() :: [String.t()]
   def times, do: @times
+
+  @doc "The kinds a change intention may be aimed at (ethos#26)."
+  @spec intention_targets() :: [String.t()]
+  def intention_targets, do: @intention_targets
 
   @doc "The kinds a seed may graduate toward."
   @spec graduations() :: [String.t()]
@@ -80,7 +88,14 @@ defmodule Oneiroi.Ethos.Character do
         {:error, Error.new(:ethos_seed_text_invalid, :ethos_plant_seed_text_invalid)}
 
       true ->
-        %Events.SeedPlanted{actor: c.actor, at: c.at, id: c.id, number: c.number, text: c.text}
+        %Events.SeedPlanted{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          number: c.number,
+          text: c.text,
+          origin: c.origin
+        }
     end
   end
 
@@ -297,6 +312,71 @@ defmodule Oneiroi.Ethos.Character do
          }
   end
 
+  # ---- change intentions (ethos#26) ----
+
+  # Once per number; her words present; a target of the four kinds, which
+  # the edge resolved before the number was minted (a seed must be open,
+  # which this aggregate checks again since it holds the seeds).
+  def execute(%__MODULE__{} = s, %Commands.RecordIntention{} = c) do
+    cond do
+      Map.has_key?(s.intentions, c.number) ->
+        []
+
+      not text_ok?(c.text, @seed_limit) ->
+        {:error, Error.new(:ethos_intention_invalid, :ethos_record_intention_text_invalid)}
+
+      c.target_kind not in @intention_targets ->
+        {:error,
+         Error.new(:ethos_intention_target_absent, :ethos_record_intention_kind_invalid,
+           kind: c.target_kind,
+           id: c.target_id
+         )}
+
+      c.target_kind == "seed" and not open_seed?(s.seeds, c.target_id) ->
+        {:error,
+         Error.new(:ethos_intention_target_absent, :ethos_record_intention_seed_not_open,
+           kind: "seed",
+           id: c.target_id
+         )}
+
+      true ->
+        %Events.IntentionRecorded{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          number: c.number,
+          text: c.text,
+          target_kind: c.target_kind,
+          target_id: to_string(c.target_id),
+          origin: c.origin
+        }
+    end
+  end
+
+  def execute(%__MODULE__{intentions: intentions}, %Commands.ActIntention{} = c) do
+    with :ok <- open_intention(intentions, c.number),
+         do: %Events.IntentionActed{
+           actor: c.actor,
+           at: c.at,
+           id: c.id,
+           number: c.number,
+           acted_kind: c.acted_kind,
+           acted_id: to_string(c.acted_id),
+           note: c.note
+         }
+  end
+
+  def execute(%__MODULE__{intentions: intentions}, %Commands.DropIntention{} = c) do
+    with :ok <- open_intention(intentions, c.number),
+         do: %Events.IntentionDropped{
+           actor: c.actor,
+           at: c.at,
+           note: c.note,
+           id: c.id,
+           number: c.number
+         }
+  end
+
   # A baseline is taken once per interval: the second within it is
   # refused, so the nightly pass asking every day lands one a week.
   def execute(%__MODULE__{baseline_at: last}, %Commands.TakeBaseline{} = c) do
@@ -356,6 +436,15 @@ defmodule Oneiroi.Ethos.Character do
   def apply(%__MODULE__{} = s, %Events.CommitmentReleased{} = e),
     do: %{s | commitments: Map.put(s.commitments, e.number, :released)}
 
+  def apply(%__MODULE__{} = s, %Events.IntentionRecorded{} = e),
+    do: %{s | id: e.id, intentions: Map.put(s.intentions, e.number, :open)}
+
+  def apply(%__MODULE__{} = s, %Events.IntentionActed{} = e),
+    do: %{s | intentions: Map.put(s.intentions, e.number, :acted)}
+
+  def apply(%__MODULE__{} = s, %Events.IntentionDropped{} = e),
+    do: %{s | intentions: Map.put(s.intentions, e.number, :dropped)}
+
   def apply(%__MODULE__{} = s, %Events.BaselineTaken{} = e), do: %{s | baseline_at: e.at}
 
   # ---- helpers ----
@@ -365,6 +454,27 @@ defmodule Oneiroi.Ethos.Character do
       nil -> {:error, Error.new(:ethos_no_such_seed, :ethos_open_seed_absent, number: number)}
       %{state: :open} = seed -> {:ok, seed}
       _closed -> {:error, Error.new(:ethos_seed_closed, :ethos_open_seed_closed, number: number)}
+    end
+  end
+
+  defp open_seed?(seeds, id) do
+    case Integer.parse(to_string(id)) do
+      {n, ""} -> match?(%{state: :open}, Map.get(seeds, n))
+      _other -> false
+    end
+  end
+
+  defp open_intention(intentions, number) do
+    case Map.get(intentions, number) do
+      nil ->
+        {:error,
+         Error.new(:ethos_no_such_intention, :ethos_open_intention_absent, number: number)}
+
+      :open ->
+        :ok
+
+      _closed ->
+        {:error, Error.new(:ethos_intention_closed, :ethos_open_intention_closed, number: number)}
     end
   end
 
