@@ -15,6 +15,7 @@
     "bookmark_weigh",
     "bookmark_open",
     "memory_use",
+    "memory_traverse",
     "bookmark_list",
     "bookmark_accept",
     "bookmark_decline",
@@ -549,6 +550,34 @@
             },
             "target": {
               "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Follow connections in your memory in one call: from these records, along these connections, to records like these, filtered and ranked. A search finds starting points; this follows connections from them. expression: a start (a citation such as lily:bookmark/42, or a selector: * one element, ** zero or more, as lily:bookmark/*), then up to 5 hops, each | and a term; [a, b] is an array (a fork after |, a merge before it); ( ) around a term also returns its records' documents; a {key=value, ...} block before a term filters that hop: citation and memory (a minimum score, inclusive, or positive, all, off), dir (out, in, both), results (keep the top N). A block before the start sets the defaults for every hop; with none, {citation=all, memory=positive, dir=out}. Bookmarks and turns (lily:transcript/<conversation>/<turn>) are reached for now. The answer lists every hop's citations, each with the route it came by, and names each cut with the call that continues it: continue with the run's number. run and from read a long answer on. Give expression, continue or run.",
+        "name": "memory_traverse",
+        "parameters": {
+          "properties": {
+            "continue": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "expression": {
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "run": {
+              "minimum": 1,
+              "type": "integer"
             }
           },
           "required": [],
@@ -6496,6 +6525,7 @@
     "bookmark_weigh",
     "bookmark_open",
     "memory_use",
+    "memory_traverse",
     "bookmark_list",
     "bookmark_accept",
     "bookmark_decline",
@@ -6662,6 +6692,7 @@
     "bookmark_weigh",
     "bookmark_open",
     "memory_use",
+    "memory_traverse",
     "bookmark_list",
     "bookmark_accept",
     "bookmark_decline",

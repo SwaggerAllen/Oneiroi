@@ -1033,3 +1033,27 @@ A reply that showed unread both in the house and in her chat was read twice. The
 
 ## #147
 A bookmark already corrects by revision beside its words, which is the annotation a record of a moment needs, so the door uses it rather than a second mechanism. A fact the witness revised at once on her bookmark would be his correction landing on her record without her, which seshat#137 rules out for every record of hers.
+
+## #148
+Following a connection took a hand-run chain of reads, and each tool that followed one kept its own logic, so default context, a resident's reach and any later tool could each mean something different by the same connection. One language gives one meaning and one place to change it. One hop to each `|` and no closure keep the route as the meaning and put the cost in the writing, where it can be seen. A search finds where to start and stays a search, so the language begins where search ends. Kinds the citation format does not yet name are refused by name rather than answered empty, because an empty answer would read as nothing being there.
+
+## #149
+A connection's direction and score have to be stated once, or `out` and `in` drift by kind. A citation stored both ways is one fact about a pair, so counting it twice under `dir=both` would double a deliberate link; a learned edge each way is two things her feedback taught, which can disagree, so each is kept and read by its own score. One scale lets one threshold rule read both types.
+
+## #150
+A cut that depended on the order sources arrived in, or on written order in an array, would answer the same question differently twice. Fixing every step's order and ending every tie in the citation string makes a run reproducible. Thresholds decide what is followed and ratings only order what was followed, so a filter never moves a score and a score never opens a filter. Learned edges at or below 0 are left out unless asked for because the negative ones are what her feedback said not to bring. The unclamped sum lets two strong routes outrank one. The start is on every route so a cycle ends, while a one-hop route still lets one seed reach another. Five hops is a decision rather than a setting: past it an expression is a crawl, not a question.
+
+## #151
+Every hop's citations are returned because the earlier lists are the provenance of the last, and they are usually small beside it. A cut that is named and continued in the original order loses nothing; a continuation that re-ranked silently would make two pages of one answer disagree, so it says what changed and offers a fresh run. A refusal before anything runs leaves a diagnostic so a malformed expression can be audited, and nothing that could be read as a result.
+
+## #152
+Domain policies already decide who may hear what, and the audience decision enforces them input by input; a traversal-specific exclusion would be a second rule on the same question, and would cut her off from her own memory when she reaches for it. The dyad is always permitted, so a domain decision cannot shape what the witness reads back; his row rights can, and they already say what he could open by hand. A per-record projection costs the viewer only what was withheld, where refusing the whole return would cost everything for one record. A route shown cut short, or a record that stays only through a hidden waypoint, would tell the viewer that something was there; rebuilding the return over the visible connections says nothing. The disclosure review judges words and can only refuse, so it cannot be the redactor of structure.
+
+## #153
+The only counts that matter are what was returned and what explicit feedback related. A filter or a cut is a choice about this question, not evidence about the memory, so learning from it would teach the edges her query rather than her use. Reading is not using: a traversal that wrote used rows or bumped seed counts would change the memory it reports on. Default context is left out of this rule because its move is checked as parity: its index has always written its considered and returned rows and learned from them, and a run that stopped doing so, or added returns of its own, would change the index it is meant to reproduce.
+
+## #154
+Moving default context onto the language without changing what it contains lets the move be checked as parity: the same index from the same turn, memory and draw. Changing the arithmetic in the same step would make any difference unexplainable. The clamp per seed then the sum is today's rule, and the rating's unclamped sum stays the traversal's own.
+
+## #155
+A traversal run on her behalf is part of what her turn was given, so she can read it as she reads the rest. The witness reads it under the same projection as any other viewer past her, so readback never shows him what he could not open by hand. The projection reaches the record as well as the answer because a route, a revisit or a count can say that a withheld record was there as plainly as listing it would. A run with no open turn has no turn to keep its record on and none to count its returns against, so it keeps its record alone and counts nothing, as any call outside a turn does.

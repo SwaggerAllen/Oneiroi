@@ -2264,6 +2264,72 @@ export interface Transcript {
   session: Session;
 }
 
+/** A cut that bit (kumbukumbu#150, #151): its kind, its hop (0 for the start), how many it held back, and the source for a fan-out. */
+export interface TraversalCut {
+  held_back: number;
+  hop: number;
+  kind: 'fanout' | 'results' | 'total';
+  source: string | null;
+}
+
+/** One hop's working set, in its total order; the last hop's is the result. */
+export interface TraversalHop {
+  hop: number;
+  items: TraversalItem[];
+  term: string;
+}
+
+/** A record a hop kept: its rating (the unclamped sum, kumbukumbu#150), its first route, how many routes reach it (the first included) and up to KUMBUKUMBU_TRAVERSAL_ROUTES others; a bookmark's line as the witness reads it, null and private for one made in a private session (kumbukumbu#62). */
+export interface TraversalItem {
+  citation: string;
+  kind: 'bookmark' | 'turn';
+  line: string | null;
+  private: boolean;
+  rating: number | null;
+  route: TraversalRoute;
+  route_count: number;
+  routes: TraversalRoute[];
+}
+
+/** A route: its start and every connection crossed. */
+export interface TraversalRoute {
+  start: string;
+  steps: TraversalStep[];
+}
+
+/** One run as the witness reads it: every hop's working set, the documents its ( ) terms delivered, the cuts that bit, and the tallies, each recomputed over what he can open. */
+export interface TraversalRun {
+  at: string;
+  continues: string | null;
+  cuts: TraversalCut[];
+  documents: string[];
+  expression: string;
+  filtered: number;
+  hops: TraversalHop[];
+  id: string;
+  notices: string[];
+  origin: 'default_context' | 'tool';
+  reached: number;
+  refused: string | null;
+  revisits: number;
+  turn_ref: string | null;
+}
+
+/** Every traversal run recorded on a turn, oldest first (kumbukumbu#155): default context's for the index and each one she wrote, refusals included; projected for the witness under his read rights (kumbukumbu#152). */
+export interface TraversalRuns {
+  runs: TraversalRun[];
+}
+
+/** One connection crossed (kumbukumbu#149): its type, its label, the citing document for a co-citation, and its score. */
+export interface TraversalStep {
+  from: string;
+  label: 'cites' | 'cited by' | 'co-cited by' | 'spans' | 'learned' | 'learned (in)';
+  score: number;
+  to: string;
+  type: 'citation' | 'memory';
+  via: string | null;
+}
+
 /** A report converted into a triage candidate (gaia#66): its source is the report's own number; one disposition, with the one thing it names; a note; who converted it and when. It carries none of the report's words, opens no task and moves no status. */
 export interface TriageCandidate {
   at: string;

@@ -58,6 +58,7 @@ import type {
   Message,
   LibraryIndex,
   Injection,
+  TraversalRuns,
   Ledger,
   ReaderSites,
   RegressionRun,
@@ -1110,6 +1111,12 @@ export const api = {
   retryCredits: (residentId: string) => call<{ started: string[] }>('POST', `/v1/residents/${residentId}/capture-failures/retry-credits`),
   injections: (residentId: string, turnRef: string) =>
     call<Injection[]>('GET', `/v1/residents/${residentId}/turns/${turnRef}/context`),
+  // Every traversal run recorded on the turn, oldest first: default
+  // context's for the index and each she wrote (kumbukumbu#155, brain#178),
+  // projected for the witness (kumbukumbu#152). Read when "What she was
+  // given" opens, beside the context; no notice refreshes it.
+  traversals: (residentId: string, turnRef: string) =>
+    call<TraversalRuns>('GET', `/v1/residents/${residentId}/turns/${turnRef}/traversals`),
 
   // A POST that writes nothing: the draft rides the body, never the URL.
   preview: (residentId: string, key: string, text: string) =>
