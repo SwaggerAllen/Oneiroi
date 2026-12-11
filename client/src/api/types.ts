@@ -21,6 +21,7 @@ import type {
   WorkQueue,
   WorkRun,
   QueueQuestion,
+  QueueReset,
 } from './generated';
 
 // A regression test's three texts, the body that writes or changes one.
@@ -112,10 +113,19 @@ export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_l
 // The task, its page, its merge pass and its resets are generated
 // (OneiroiWeb.QueueJSON); what is defined here is what a reset sends.
 
-/** A reset's body (sunna#205, #206): an optional reason, blank or absent for none, at most 4,000 characters. */
+/**
+ * A reset's body (sunna#205, #206): an optional reason, blank or absent
+ * for none, at most 4,000 characters. A template reset may name the
+ * house template to reset onto (sunna#205, amended 2026-12-11), sent only
+ * when it is not the task's own; never `""`.
+ */
 export interface QueueResetBody {
   reason?: string;
+  template?: string;
 }
+
+/** A reset as the page lists it: `template_before` (sunna#205, amended) is the server's from this change, the template the task had before (null for none); absent from a server before it. */
+export type QueueResetSeen = QueueReset & { template_before?: string | null };
 
 // ---- Succession (janus#3 to #5, screen:next-succession) ----
 // The succession's answers are generated (apsu#49, OneiroiWeb.SuccessionJSON);

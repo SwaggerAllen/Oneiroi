@@ -1,6 +1,7 @@
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { api } from '../../api/client';
 import type { QueueOverview, WorkLine } from '../../api/types';
 import { Card, Field, Said, Select, TextArea } from '../settings/common';
@@ -103,8 +104,18 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
   const { key: QUEUE, api: qa, space } = useQueueSpace();
   const nav = useWorkNav();
   const cards = useQuery({ queryKey: [...QUEUE, 'activities', 'anyone'], queryFn: () => qa.queueActivities({ who: 'anyone' }) });
-  const [whose, setWhose] = useState<string>('all');
-  const [project, setProject] = useState('');
+  // Its filters are the query's, as Work's other tabs' are (client#33), so Backlog left and come back to keeps them (the witness, 2026-12-11).
+  const [params, setParams] = useSearchParams();
+  const whose = params.get('who') || 'all';
+  const project = params.get('project') || '';
+  const set = (k: string, v: string | null) => {
+    const next = new URLSearchParams(params);
+    if (v) next.set(k, v);
+    else next.delete(k);
+    setParams(next, { replace: true });
+  };
+  const setWhose = (who: string) => set('who', who === 'all' ? null : who);
+  const setProject = (slug: string) => set('project', slug || null);
   const members = q.members.filter((m) => m.assignee !== q.me);
   return (
     <>

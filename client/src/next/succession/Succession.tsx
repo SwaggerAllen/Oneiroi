@@ -12,7 +12,8 @@ import { isStep, locked, NOW, overviewPath, stepName, stepOf, tabOf } from './lo
 import { C0, Judges, Pool, Questions } from './Preparation';
 import { Overview } from './Steps';
 import { StepChat } from './Thread';
-import { useGo, useSuccession } from './hooks';
+import { successionKeep, useGo, useSuccession } from './hooks';
+import { useSubject } from '../state/resident';
 import { WorkspacePage } from './Workspace';
 import * as css from './succession.css';
 
@@ -33,6 +34,7 @@ const BEFORE_THE_FORK = ['', 'config', 'overview', 'log', 'hers'];
  */
 export function SuccessionPage() {
   const path = usePagePath();
+  const { slug } = useSubject();
   const go = useGo();
   const q = useSuccession();
   const s = q.data?.succession ?? null;
@@ -68,7 +70,7 @@ export function SuccessionPage() {
   return (
     <div className={css.frame}>
       <PageNav s={s} />
-      <ScrollArea key={path} label="Succession">
+      <ScrollArea key={path} label="Succession" keep={successionKeep(slug, path)}>
         <div className={css.page}>{shut ? <About s={s} p={p} /> : <Content path={path} s={s} p={p} />}</div>
       </ScrollArea>
     </div>

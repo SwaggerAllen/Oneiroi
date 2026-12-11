@@ -678,22 +678,40 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:reset_template,
     summary:
-      "Resets a task that has not started onto its template's current version (sunna#205), a witness's: refused naming the first fact that shows it started; an optional reason; no dry run",
+      "Resets a task that has not started onto its template's current version (sunna#205), a witness's: `template` names a template of the house's to reset it onto in place of its own, which becomes its template (a task opened from no template needs one), left out for its own; refused naming the first fact that shows it started; an optional reason; no dry run",
     parameters: [number: [in: :path, type: :integer]],
-    request_body: {"the reason", "application/json", %Schema{type: :object}},
+    request_body:
+      {"the reason, and the template to reset onto", "application/json",
+       %Schema{
+         type: :object,
+         properties: %{
+           reason: %Schema{type: :string, nullable: true},
+           template: %Schema{
+             type: :string,
+             nullable: true,
+             description:
+               "A template of the house's, by name, to reset the task onto in place of its own; left out or null for its own (sunna#205)."
+           }
+         }
+       }},
     responses: [ok: {"done", "application/json", %Schema{type: :object}}]
   )
 
   def reset_template(conn, %{"number" => number} = p) do
-    case reason(p) do
-      {:ok, reason} ->
-        done(
-          conn,
-          Sunna.queue_reset_template(conn.assigns.household_id, int(number), reason, actor(conn))
+    with {:ok, reason} <- reason(p),
+         {:ok, template} <- reset_onto(p) do
+      done(
+        conn,
+        Sunna.queue_reset_template(
+          conn.assigns.household_id,
+          int(number),
+          reason,
+          template,
+          actor(conn)
         )
-
-      {:error, _} = refused ->
-        done(conn, refused)
+      )
+    else
+      {:error, _} = refused -> done(conn, refused)
     end
   end
 
@@ -717,6 +735,21 @@ defmodule OneiroiWeb.QueueController do
         done(conn, refused)
     end
   end
+
+  # The template a template reset is onto (sunna#205): absent or null for
+  # the task's own, or a name; anything else refused by name, never
+  # coerced.
+  defp reset_onto(%{"template" => t}) when is_binary(t) and t != "", do: {:ok, t}
+  defp reset_onto(%{"template" => nil}), do: {:ok, nil}
+
+  defp reset_onto(%{"template" => _other}),
+    do:
+      {:error,
+       SunnaError.new(:sunna_queue_invalid, :sunna_queue_reset_template_name,
+         named: "template must be a template's name, or left out for the task's own"
+       )}
+
+  defp reset_onto(_none), do: {:ok, nil}
 
   # A reset's reason: absent, or text (sunna#206); anything else refused
   # by name, never coerced.
