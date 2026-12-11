@@ -18,6 +18,13 @@ defmodule Oneiroi.Brain.Errors do
        "the turn did not complete: the witness's words were kept and no reply was captured (brain#45)",
        remedy:
          "the provider failure is recorded as a capture failure on the session; send the message again"},
+      {:brain_intention_position_absent,
+       "a change intention aimed at a position names one of hers that exists, by number (brain#176); that one does not, and nothing was written",
+       remedy: "position_list names her positions and their numbers"},
+      {:brain_intention_position_change_absent,
+       "an intention on a position closes as acted by naming the position that replaced it since the intention was recorded (brain#176); none such is found",
+       remedy:
+         "replace the position with position_replace first and name the new one, or close the intention as dropped with a note"},
       {:brain_no_such_plugin, "no plugin in the catalog has that key",
        remedy: "plugin_list names every plugin and its key"},
       {:brain_no_such_failure, "no unsettled failed turn has that ref (brain#89)",

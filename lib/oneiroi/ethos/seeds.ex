@@ -20,9 +20,15 @@ defmodule Oneiroi.Ethos.Seeds do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
 
-  @doc "Plants a seed in the resident's words; returns its number."
-  @spec plant(String.t(), String.t(), Actor.t()) :: {:ok, pos_integer()} | {:error, term()}
-  def plant(resident_id, text, %Actor{} = actor) do
+  @doc """
+  Plants a seed in the resident's words, in any turn of hers (ethos#25,
+  brain#176); returns its number. `origin` is the turn in flight,
+  `%{session: key, turn: ref}`, recorded once as the seed's origin and
+  never as a citation; nil when no turn is in flight.
+  """
+  @spec plant(String.t(), String.t(), Actor.t(), map() | nil) ::
+          {:ok, pos_integer()} | {:error, term()}
+  def plant(resident_id, text, %Actor{} = actor, origin \\ nil) do
     # The blank is refused before a number is minted, so a slip does not
     # burn a citeable number; the aggregate refuses it again regardless.
     with :ok <- resident_only(actor),
@@ -33,7 +39,8 @@ defmodule Oneiroi.Ethos.Seeds do
         at: Clock.now(),
         id: resident_id,
         number: number,
-        text: text
+        text: text,
+        origin: Edge.origin(origin)
       }
 
       with {:ok, _} <- Edge.dispatch(command), do: {:ok, number}
@@ -131,6 +138,52 @@ defmodule Oneiroi.Ethos.Seeds do
     |> Enum.filter(&(&1.number == number))
     |> Enum.map(&%{kind: &1.target_kind, id: &1.target_id})
   end
+
+  @doc "One seed by its number, with its citations and days (ethos#27); refused by name when she has none by it."
+  @spec seed(String.t(), integer()) :: {:ok, Store.Seed.t()} | {:error, term()}
+  def seed(resident_id, number) do
+    case Enum.find(seeds(resident_id), &(&1.number == number)) do
+      nil ->
+        {:error,
+         Error.new(:ethos_no_such_seed, :ethos_seeds_open_absent,
+           number: number,
+           named: "you have no seed ##{number}"
+         )}
+
+      seed ->
+        {:ok, seed}
+    end
+  end
+
+  @doc """
+  Her seeds whose words hold the phrase, as text with no model call
+  (ethos#27), every state, by number, with their citations and days. A
+  blank phrase is refused by name.
+  """
+  @spec search(String.t(), term()) :: {:ok, [Store.Seed.t()]} | {:error, term()}
+  def search(resident_id, phrase) when is_binary(phrase) do
+    case String.trim(phrase) do
+      "" ->
+        {:error, Error.new(:ethos_search_blank, :ethos_seeds_search_blank)}
+
+      trimmed ->
+        found =
+          MapSet.new(
+            Scope.resident(resident_id, fn -> Store.search_seeds(trimmed) end),
+            & &1.number
+          )
+
+        {:ok, Enum.filter(seeds(resident_id), &MapSet.member?(found, &1.number))}
+    end
+  end
+
+  def search(_resident_id, _phrase),
+    do: {:error, Error.new(:ethos_search_blank, :ethos_seeds_search_not_text)}
+
+  @doc "The seeds planted in `[from, to)`, by number: the night passes' notes name them with their origins (brain#176)."
+  @spec planted_between(String.t(), DateTime.t(), DateTime.t()) :: [Store.Seed.t()]
+  def planted_between(resident_id, from, to),
+    do: Scope.resident(resident_id, fn -> Store.seeds_planted(from, to) end)
 
   @doc "Every seed with its citation count and the distinct days it was cited, by number."
   @spec seeds(String.t()) :: [Store.Seed.t()]

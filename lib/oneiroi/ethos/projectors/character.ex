@@ -6,13 +6,21 @@ defmodule Oneiroi.Ethos.Projectors.Character do
 
   alias Ecto.Multi
   alias Oneiroi.Ethos.Events
-  alias Oneiroi.Ethos.Store.{Affirmation, Baseline, Citation, Commitment, Habit, Seed}
+  alias Oneiroi.Ethos.Store.{Affirmation, Baseline, Citation, Commitment, Habit, Intention, Seed}
 
   fold(%Events.SeedPlanted{} = e, _metadata, fn multi ->
     Multi.insert(
       multi,
       :seed,
-      %Seed{resident_id: e.id, number: e.number, text: e.text, state: "open", planted_at: e.at},
+      %Seed{
+        resident_id: e.id,
+        number: e.number,
+        text: e.text,
+        state: "open",
+        planted_at: e.at,
+        origin_session: origin(e, "session"),
+        origin_turn: origin(e, "turn")
+      },
       on_conflict: :nothing,
       conflict_target: [:resident_id, :number]
     )
@@ -127,6 +135,59 @@ defmodule Oneiroi.Ethos.Projectors.Character do
 
   fold(%Events.CommitmentKept{} = e, _metadata, fn multi -> close(multi, e, "kept") end)
   fold(%Events.CommitmentReleased{} = e, _metadata, fn multi -> close(multi, e, "released") end)
+
+  fold(%Events.IntentionRecorded{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :intention,
+      %Intention{
+        resident_id: e.id,
+        number: e.number,
+        text: e.text,
+        target_kind: e.target_kind,
+        target_id: to_string(e.target_id),
+        origin_session: origin(e, "session"),
+        origin_turn: origin(e, "turn"),
+        state: "open",
+        recorded_at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :number]
+    )
+  end)
+
+  fold(%Events.IntentionActed{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      {:intention, e.number},
+      from(i in Intention, where: i.resident_id == ^e.id and i.number == ^e.number),
+      set: [
+        state: "acted",
+        closed_at: e.at,
+        acted_kind: e.acted_kind,
+        acted_id: to_string(e.acted_id),
+        note: e.note
+      ]
+    )
+  end)
+
+  fold(%Events.IntentionDropped{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      {:intention, e.number},
+      from(i in Intention, where: i.resident_id == ^e.id and i.number == ^e.number),
+      set: [state: "dropped", closed_at: e.at, note: e.note]
+    )
+  end)
+
+  # The origin turn (ethos#25): string-keyed as the edge builds it, and
+  # atom-keyed as the log decodes it; nil when there is none.
+  defp origin(e, key) do
+    case Map.get(e, :origin) do
+      %{} = o -> Map.get(o, key) || Map.get(o, String.to_existing_atom(key))
+      _none -> nil
+    end
+  end
 
   defp close(multi, e, state) do
     Multi.update_all(

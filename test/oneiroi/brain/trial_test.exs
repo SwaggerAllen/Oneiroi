@@ -276,6 +276,10 @@ defmodule Oneiroi.Brain.TrialTest do
     {"prediction_log", %{statement: "The heron will nest.", due: "2026-12-01T00:00:00Z"}},
     {"bookmark_add", %{line: "a second heron", summary: "Two herons now."}},
     {"habit_define", %{name: "counts herons", words: ["herons"], note: "a habit"}},
+    # Planting is any turn's (brain#176): answered, and run, as any write.
+    {"seed_plant", %{text: "Herons might be patient."}},
+    # A change intention (ethos#26) aimed at the habit just defined.
+    {"intention_record", %{target_kind: "habit", target: 1, text: "Count fewer herons."}},
     {"commitment_make", %{to: "witness", text: "I will count the herons."}},
     {"self_letter_write", %{text: "Look for the heron."}},
     {"revision_add",
@@ -409,6 +413,7 @@ defmodule Oneiroi.Brain.TrialTest do
     {"seed_cite", %{number: 1}},
     {"soul_cite", %{number: 1}},
     {"seed_wilt", %{number: 1}},
+    {"intention_close", %{number: 1, as: "dropped", note: "enough herons"}},
     {"seed_graduate", %{number: 1, to_kind: "position", to_id: "1", note: "grew"}},
     {"writing_discuss", %{slug: "weir"}},
     {"keepsake_register", %{name: "pocket-andrew.md"}},
@@ -448,8 +453,6 @@ defmodule Oneiroi.Brain.TrialTest do
   ]
 
   @other [
-    # Planting is the night passes' (brain#91): a day turn, trial or real, is refused.
-    {"seed_plant", %{text: "Herons might be patient."}},
     {"dispute_check", %{claim: "Herons are rare here.", stance: "They are not."}},
     {"bookmark_accept", %{ref: "nope", line: "x", summary: "y"}},
     {"document_adopt", %{path: "writing/stray.md"}},
@@ -523,8 +526,7 @@ defmodule Oneiroi.Brain.TrialTest do
 
     assert {"journal_add", "Added note 1 to #{day}."} == List.keyfind(answered, "journal_add", 0)
 
-    assert {_, "Not done: planting a seed is for the night passes" <> _} =
-             List.keyfind(answered, "seed_plant", 0)
+    assert {"seed_plant", "Planted seed #1."} == List.keyfind(answered, "seed_plant", 0)
 
     assert {"scene_write",
             "Wrote scene 1 of 2026-10-26 into scenes/2026-10-26.md. The day reads as not finished until a call carries final: true."} ==

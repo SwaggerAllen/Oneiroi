@@ -241,7 +241,12 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
         base: if(act.type == "resolve-conflicts", do: c.base)
       }
 
-      completing(s, [done | repointed(s, task, act, c)], c, &apply/2)
+      completing(
+        s,
+        [done | repointed(s, task, act, c) ++ redrafted(s, task, act, c)],
+        c,
+        &apply/2
+      )
     end
   end
 
@@ -280,6 +285,56 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
   end
 
   defp repointed(_s, _task, _act, _c), do: []
+
+  # A draft finished frees the later activities on its document from an
+  # earlier revision's pin (sunna#209): a slot filled with a pinned
+  # citation held every activity on it to that revision, so a redraft's
+  # promote copied the old words again. They now name the revision the
+  # draft finished at, or the document unpinned when it named none.
+  defp redrafted(s, task, %{type: "draft", artifact: artifact} = act, c)
+       when is_binary(artifact) do
+    shared = same_document(act.artifact)
+
+    to =
+      if(is_binary(c.pin) and c.pin != "",
+        do: "#{doc(act.artifact)}@#{c.pin}",
+        else: doc(act.artifact)
+      )
+
+    i = G.layer_of(task, act.id)
+
+    acts =
+      for later <- Enum.drop(task.layers, i + 1),
+          id <- later,
+          a = s.acts[id],
+          a.status not in ~w(done skipped),
+          is_binary(a.artifact),
+          String.contains?(a.artifact, "@"),
+          a.artifact != to,
+          same_document(a.artifact) == shared,
+          do: id
+
+    if acts == [] or is_nil(shared),
+      do: [],
+      else: [
+        %E.ArtifactRepointed{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          act: act.id,
+          from: act.artifact,
+          to: to,
+          acts: acts,
+          why: "redraft"
+        }
+      ]
+  end
+
+  defp redrafted(_s, _task, _act, _c), do: []
+
+  # A citation without its pin, as written (never the `.md` key).
+  defp doc(artifact), do: artifact |> String.split("@", parts: 2) |> hd() |> String.trim()
 
   # The document an artifact names, its pin aside: a citation or a word
   # alike (`design` and `design.md` are one, as citations resolve).

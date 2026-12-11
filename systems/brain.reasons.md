@@ -1187,5 +1187,8 @@ The bell is read as "this needs you". A count of steps that cannot be acted on y
 ## #175
 The pass's safety rests on GitHub refusing a merge at a head other than the one named. Holding every write to staging, under the token that already merges into staging, keeps the platform's reach where it was, and an ordinary merge needs nothing from a customer's GitHub plan.
 
+## #176
+Something she notices about herself mid-turn had nowhere to go until the night, and by then it was the pass's retelling, not her noticing; a wish to change something that exists had no record at all. Planting where she notices keeps her words and the moment. The tool's weight in every turn's list, #91's reason, is the price of that. The passes keep the authority they had, since they are her own turns; what changes is what they see, so a seed the day planted is cited at night rather than planted twice. A position target is checked by the brain because the brain reads both judgement and the character layer, and the character layer cannot read judgement (ethos#4).
+
 ## #177
 One tool keeps the door one door for her. The turn's own record of what it read is the one place that already knows whether she has seen the words she is about to replace.

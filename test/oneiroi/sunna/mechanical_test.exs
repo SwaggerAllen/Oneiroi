@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.HouseQueue
+  alias Oneiroi.Brain.Introspection
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
@@ -420,6 +421,65 @@ defmodule Oneiroi.Sunna.MechanicalTest do
     # The draft keeps what it worked on.
     assert %{artifact: "design"} = act(ctx, n, "#{n}.1")
     assert {:ok, %{path: _}} = Seshat.house_citation(copy)
+  end
+
+  # Task #2 (the witness, 2026-12-10): the design slot was filled with a
+  # pinned citation, so a redraft's promote copied the earlier revision
+  # again. The draft's finish moves the pin (sunna#209).
+  test "a redraft's promote shares the new revision, not the pin the slot was filled at", ctx do
+    {:ok, _} =
+      Seshat.write(
+        ctx.id,
+        "design/redo.md",
+        "---\ntitle: Redo\n---\n\nRevision four.\n",
+        ctx.wren
+      )
+
+    {:ok, [%{sha: four} | _]} = Introspection.log(ctx.id, "design/redo.md", 1)
+    pinned = "#{ctx.slug}:design/redo.md@#{four}"
+    her = "resident:#{ctx.id}"
+    his = "witness:#{ctx.andrew.id}"
+
+    {:ok, n} =
+      Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: "r#{System.unique_integer([:positive])}",
+          title: "The redraft",
+          outcome: "the new revision in the house",
+          layers: [
+            [%{name: "Draft", type: "draft", assignee: her, artifact: pinned}],
+            [%{name: "Promote", type: "promote-to-house", assignee: her, artifact: pinned}],
+            [%{name: "Review", type: "review", assignee: his, artifact: pinned}]
+          ]
+        },
+        ctx.wren
+      )
+
+    {:ok, _} =
+      Seshat.write(
+        ctx.id,
+        "design/redo.md",
+        "---\ntitle: Redo\n---\n\nRevision five.\n",
+        ctx.wren
+      )
+
+    :ok = Sunna.queue_finish(ctx.h, n, "#{n}.1", %{note: "revision five"}, ctx.wren)
+
+    bare = "#{ctx.slug}:design/redo.md"
+    assert %{artifact: ^bare} = act(ctx, n, "#{n}.2")
+    # The draft keeps what it worked on.
+    assert %{artifact: ^pinned} = act(ctx, n, "#{n}.1")
+
+    _ = WorkLoop.check(ctx.id)
+    assert %{status: "done"} = act(ctx, n, "#{n}.2")
+
+    {:ok, %{content: copy}} =
+      Seshat.household_read(ctx.andrew, "shared/#{ctx.slug}/design/redo.md")
+
+    assert copy =~ "Revision five."
+    refute copy =~ "Revision four."
   end
 
   defp act(ctx, n, id),
