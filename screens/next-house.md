@@ -504,7 +504,13 @@ it, straight to the list, unless the step back is already the list.
   witness has **Update to current template** and **Reset documents** on
   the task, each with an optional typed reason and no preview: the first
   refused in the server's words naming the first fact that failed
-  (`T.3 approved`) once the task has started (sunna#205); the second
+  (`T.3 approved`) once the task has started (sunna#205). Beside it a
+  dropdown picks the template to reset onto: the task's own (the
+  default, when it has one) or any other of the house's templates, from
+  the queue overview's list; the task then runs on the one picked, its
+  template and version on the page changing with it. A task opened from
+  no template has no own template to default to, so a template must be
+  picked before the button resets it (sunna#205's onto another template); the second
   detaching the generated documents and rebuilding the task as not
   started, cancelling a taken step and withdrawing an open question as
   the platform (sunna#206, sunna#197's withdrawn). Each reset shows in the history as one event
