@@ -8,6 +8,7 @@ defmodule Oneiroi.Brain.PullsTest do
   """
   use Oneiroi.DataCase, async: true
 
+  alias Oneiroi.Brain.Pulls.Diff
   alias Oneiroi.Brain.Pulls.Fake
   alias Oneiroi.Brain.Tools
 
@@ -326,6 +327,179 @@ defmodule Oneiroi.Brain.PullsTest do
 
       # A write is offered no from it does not take.
       refute Map.has_key?(by_name["letter_send"].properties, :from)
+    end
+  end
+
+  # brain#181: GitHub's file list leaves `patch` out of a file whose diff
+  # is too large to show (PR #254's systems/seshat.md: 111 changed lines,
+  # single very long ones, and no patch), so pr_diffs builds it from the
+  # file's words at the merge base and the head, and says it did.
+  describe "a diff GitHub sends none of is built from the file's words (brain#181)" do
+    @old "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n"
+    @new "a\nb\nc\nd\nE\nf\ng\nh\ni\nj\n"
+
+    setup do
+      Fake.put(
+        80,
+        %{
+          "title" => "Docs",
+          "head" => %{"ref" => "claude/docs", "sha" => "head80aaaa"},
+          "base" => %{"ref" => "staging", "sha" => "base80aaaa"}
+        },
+        [
+          %{
+            "filename" => "systems/seshat.md",
+            "status" => "modified",
+            "additions" => 1,
+            "deletions" => 1,
+            "changes" => 2
+          },
+          %{
+            "filename" => "systems/new.md",
+            "status" => "added",
+            "additions" => 2,
+            "deletions" => 0,
+            "changes" => 2,
+            "patch" => ""
+          },
+          %{
+            "filename" => "systems/gone.md",
+            "status" => "removed",
+            "additions" => 0,
+            "deletions" => 2,
+            "changes" => 2
+          },
+          %{
+            "filename" => "systems/moved.md",
+            "previous_filename" => "systems/before.md",
+            "status" => "renamed",
+            "additions" => 1,
+            "deletions" => 1,
+            "changes" => 2
+          }
+        ]
+      )
+
+      # The base branch moved on since the head parted from it: the list
+      # GitHub gives is the head against the merge base, and so is this.
+      Fake.tip("base80aaaa", "merge80aaa")
+      Fake.content("merge80aaa", "systems/seshat.md", @old)
+      Fake.content("head80aaaa", "systems/seshat.md", @new)
+      :ok
+    end
+
+    test "a file with no patch gets a diff built here, marked as built" do
+      out = run("pr_diffs", %{number: 80, files: ["systems/seshat.md"]})
+
+      assert out =~ "## systems/seshat.md (modified, +1 −1)"
+
+      assert out =~
+               "(Built here: GitHub sent no diff for this file, as it does when one is too large to show, so this one was built from the file's words at the merge base merge80 and the head head80a.)"
+
+      assert out =~ "```diff\n@@ -2,7 +2,7 @@\n b\n c\n d\n-e\n+E\n f\n g\n h\n```"
+      refute out =~ "GitHub gives no diff"
+      refute out =~ "GitHub counts"
+
+      assert Fake.content_reads() == [
+               {"systems/seshat.md", "merge80aaa"},
+               {"systems/seshat.md", "head80aaaa"}
+             ]
+    end
+
+    test "a built diff pages by from as GitHub's does, saying it was built on every page" do
+      configure(%{{:brain, :pulls_diff_chars} => 10})
+      whole = "@@ -2,7 +2,7 @@\n b\n c\n d\n-e\n+E\n f\n g\n h"
+      total = String.length(whole)
+
+      first = run("pr_diffs", %{number: 80, files: ["systems/seshat.md"]})
+      assert first =~ "Built here: GitHub sent no diff for this file"
+
+      assert first =~
+               "[pr_diffs · path: systems/seshat.md · from: 0 · next_from: 10 · total: #{total} characters]"
+
+      assert first =~ "```diff\n#{String.slice(whole, 0, 10)}\n```"
+
+      assert first =~
+               ~s|The next page: pr_diffs with number: 80, files: ["systems/seshat.md"], from: 10.)|
+
+      second = run("pr_diffs", %{number: 80, files: ["systems/seshat.md"], from: 10})
+      assert second =~ "Built here: GitHub sent no diff for this file"
+      assert second =~ "```diff\n#{String.slice(whole, 10, 10)}\n```"
+
+      assert run("pr_diffs", %{number: 80, files: ["systems/seshat.md"], from: total}) =~
+               "Not done: from #{total} is past the end of systems/seshat.md's diff: it has #{total} characters"
+    end
+
+    test "an added file has no base, a removed one no head, a renamed one its old name at the base" do
+      Fake.content("head80aaaa", "systems/new.md", "one\ntwo\n")
+      Fake.content("merge80aaa", "systems/gone.md", "one\ntwo")
+      Fake.content("merge80aaa", "systems/before.md", "same\nold\n")
+      Fake.content("head80aaaa", "systems/moved.md", "same\nnew\n")
+
+      out =
+        run("pr_diffs", %{
+          number: 80,
+          files: ["systems/new.md", "systems/gone.md", "systems/moved.md"]
+        })
+
+      assert out =~ "## systems/new.md (added, +2 −0)\n(Built here:"
+      assert out =~ "```diff\n@@ -0,0 +1,2 @@\n+one\n+two\n```"
+      assert out =~ "## systems/gone.md (removed, +0 −2)\n(Built here:"
+      assert out =~ "```diff\n@@ -1,2 +0,0 @@\n-one\n-two\n\\ No newline at end of file\n```"
+      assert out =~ "## systems/moved.md (renamed, +1 −1)\n(Built here:"
+      assert out =~ "```diff\n@@ -1,2 +1,2 @@\n same\n-old\n+new\n```"
+
+      # The pull request and its merge base read once for the call; no
+      # read of a side a file does not have.
+      assert Fake.content_reads() == [
+               {"systems/new.md", "head80aaaa"},
+               {"systems/gone.md", "merge80aaa"},
+               {"systems/before.md", "merge80aaa"},
+               {"systems/moved.md", "head80aaaa"}
+             ]
+    end
+
+    test "a failed read is named with its side and why, and nothing is guessed" do
+      Fake.content("head80aaaa", "systems/seshat.md", %{status: 502, headers: %{}, body: ""})
+
+      {out, log} =
+        ExUnit.CaptureLog.with_log([level: :warning], fn ->
+          run("pr_diffs", %{number: 80, files: ["systems/seshat.md", "systems/moved.md"]})
+        end)
+
+      assert out =~
+               "## systems/seshat.md (modified, +1 −1)\n\nNot built: GitHub sent no diff for this file, as it does when one is too large to show, and none could be built here from its words: reading systems/seshat.md at the head (head80a) failed: GitHub answered status 502."
+
+      assert log =~ "brain_pulls_status" and log =~ "status 502"
+      refute out =~ "```diff"
+
+      # Not at the commit the file list puts it at: said, never read
+      # elsewhere.
+      assert out =~
+               "reading systems/before.md at the merge base (merge80) failed: GitHub has no systems/before.md at merge80 (status 404). The file is not at the commit the pull request's file list puts it at"
+
+      # No answer at all.
+      Fake.content("head80aaaa", "systems/seshat.md", :timeout)
+
+      assert run("pr_diffs", %{number: 80, files: ["systems/seshat.md"]}) =~
+               "at the head (head80a) failed: GitHub did not answer the pull request read: the connection failed or timed out"
+    end
+
+    test "a file that is not text, or past the bound, is refused by name, never a crash" do
+      Fake.content("head80aaaa", "systems/seshat.md", "a\n" <> <<0, 1, 2>>)
+
+      assert run("pr_diffs", %{number: 80, files: ["systems/seshat.md"]}) =~
+               "none could be built here from its words: The file is not text at the merge base or the head, so no diff of it is built (brain#181)."
+
+      Fake.content("head80aaaa", "systems/seshat.md", String.duplicate("x", 1_000_001))
+
+      assert run("pr_diffs", %{number: 80, files: ["systems/seshat.md"]}) =~
+               "none could be built here from its words: A side of it is past 1000000 bytes. The file is past what pr_diffs builds a diff of"
+
+      # The comparison's cost is bounded by GitHub's own count of changes.
+      a = Enum.map_join(1..3_000, "", &"a#{&1}\n")
+      b = Enum.map_join(1..3_000, "", &"b#{&1}\n")
+      assert :too_large = Diff.unified(a, b, 6_000)
     end
   end
 
