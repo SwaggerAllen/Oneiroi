@@ -1186,3 +1186,6 @@ The bell is read as "this needs you". A count of steps that cannot be acted on y
 
 ## #175
 The pass's safety rests on GitHub refusing a merge at a head other than the one named. Holding every write to staging, under the token that already merges into staging, keeps the platform's reach where it was, and an ordinary merge needs nothing from a customer's GitHub plan.
+
+## #178
+One tool keeps the language one call, so she writes a traversal where she used to chain reads by hand. Keeping the read contract means a cut traversal reads on as every paged tool does, by the exact next call. Recording default context's run beside its injection gives the index its provenance without changing what the index says.

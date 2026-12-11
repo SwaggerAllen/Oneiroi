@@ -30,7 +30,7 @@ features:
     system: "memory"
   - id: F7
     feature: "Bookmark index injected every turn under a token budget, ranked against the turn's words"
-    today: "built (kumbukumbu#46; 1,500 tokens, a guess)"
+    today: "built (kumbukumbu#46; 1,500 tokens, a guess); proposed, not built (kumbukumbu#154, brain#178): the edge pull out of the seeds run and recorded as a traversal, the index unchanged"
     system: "brain, memory"
   - id: F8
     feature: "Closed tag set, resident proposes, witness decides; tags apply across every record kind, and a project tag gathers conversations, documents, journal days and reviews"
@@ -42,12 +42,16 @@ features:
     system: "memory, client"
   - id: F10
     feature: "Recall skill: reach past the index"
-    today: "built as tools, not a skill file: `bookmark_list` past the index (kumbukumbu#39), `bookmark_open`, `transcript_search`"
+    today: "built as tools, not a skill file: `bookmark_list` past the index (kumbukumbu#39), `bookmark_open`, `transcript_search`; proposed, not built (brain#178, F11a): one traversal tool following connections from what a search found"
     system: "brain"
   - id: F11
     feature: "Retrieval weighting: considered, returned and used recorded; learned directed edges decaying by their source's turns as seed, not by days; citations as undecayed edges; exploration drawn fresh each turn, its own slot and budget"
-    today: "built (kumbukumbu#46, #52, #53, #54; brain#68); a bookmark's citation counts under her own slug alone (kumbukumbu#126); the edges' rebuild from the first event, swapped in by the operator, built and off until started (kumbukumbu#129)"
+    today: "built (kumbukumbu#46, #52, #53, #54; brain#68); a bookmark's citation counts under her own slug alone (kumbukumbu#126); the edges' rebuild from the first event, swapped in by the operator, built and off until started (kumbukumbu#129); proposed, not built (kumbukumbu#153): a traversal's returns are counted as returned and never learned from"
     system: "memory"
+  - id: F11a
+    feature: "One traversal language for memory: from these records, along these connections, to records like these, filtered and ranked, in one expression every connection-following tool speaks"
+    today: "planned (proposed, kumbukumbu#148 to #155, brain#178, not built): citation literals and selectors (`*` one element, `**` zero or more), arrays, one hop per `|` and no closure, `( )` for documents, `{ }` blocks with `citation`, `memory`, `dir` and `results`, defaults `{citation=all, memory=positive, dir=out}` set for the whole expression by a leading block, kinds past bookmarks and turns refused by name until citation identity covers them (kumbukumbu#148); a fixed table of connections, their stored directions and one scale of scores, both-ways citations counted once and learned edges each way as two (kumbukumbu#149); a hop's steps in one order, inclusive thresholds, an unclamped rating for ordering and `results=` alone, fan-out and total caps, one total order by rating then time then citation (kumbukumbu#150); every hop's citations returned with routes, documents once a run, every cut named and continued in order, a malformed or 6-hop expression refused with a diagnostic and nothing else (kumbukumbu#151); no domain rule of its own, the caller's read rights, the witness's readback by his, delivery past the dyad record by record through the audience decision's hard mode, one projection dropping routes through withheld waypoints (kumbukumbu#152); reads only, counting what it returned and teaching nothing (kumbukumbu#153); default context's edge pull moved onto it with the index unchanged (kumbukumbu#154); every run recorded and read back (kumbukumbu#155); her tool (brain#178)"
+    system: "memory, brain"
   - id: F12
     feature: "Memory agent: silent, holds nothing, records every injection with a reason"
     today: "built (brain#3)"
