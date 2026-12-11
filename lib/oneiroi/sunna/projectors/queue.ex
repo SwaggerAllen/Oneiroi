@@ -1186,6 +1186,9 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         }
       end
 
+    # A template named in place of the task's own becomes its template
+    # (sunna#205); an older reset never changed it, so its `template` is
+    # the task's.
     task_set =
       [
         template_version: e.version_after,
@@ -1193,7 +1196,9 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         bounces: 0,
         escalated: false,
         escalation_act: nil
-      ] ++ if(e.kind == "template", do: [forked: false], else: [])
+      ] ++
+        if(e.kind == "template", do: [forked: false], else: []) ++
+        if(e.retemplated == true, do: [template: e.template], else: [])
 
     multi
     |> Multi.delete_all(
@@ -1220,6 +1225,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     |> fact(e, "reset", e.kind, nil, %{
       kind: e.kind,
       template: e.template,
+      template_before: if(e.retemplated == true, do: e.template_before, else: e.template),
       reason: e.reason,
       version_before: e.version_before,
       version_after: e.version_after,
@@ -1242,7 +1248,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
 
     parts =
       [
-        "#{who} by #{who(e.actor)}: #{e.template || "no template"} version #{e.version_before || "unknown"} → #{e.version_after || "unknown"}.",
+        "#{who} by #{who(e.actor)}: #{versions_words(e)}.",
         list_words("Detached", List.wrap(e.detached), & &1),
         list_words(
           "Cancelled",
@@ -1259,6 +1265,16 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
 
     parts |> Enum.reject(&is_nil/1) |> Enum.join(" ")
   end
+
+  # Before and after; a template named in place of the task's own is
+  # said on both sides (sunna#205).
+  defp versions_words(%E.TaskReset{retemplated: true} = e),
+    do:
+      "#{e.template_before || "no template"} version #{e.version_before || "unknown"} → #{e.template} version #{e.version_after || "unknown"}"
+
+  defp versions_words(e),
+    do:
+      "#{e.template || "no template"} version #{e.version_before || "unknown"} → #{e.version_after || "unknown"}"
 
   defp list_words(_label, [], _one), do: nil
   defp list_words(label, items, one), do: "#{label}: #{Enum.map_join(items, ", ", one)}."

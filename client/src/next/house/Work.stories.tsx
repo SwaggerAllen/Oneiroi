@@ -45,6 +45,8 @@ export const Paused: Story = { parameters: at('', { ...queueApi, queue: { ...ove
 export const Loading: Story = { parameters: at('', { queue: PENDING }) };
 export const Unreadable: Story = { parameters: at('', { queue: fail(500, 'The house queue could not be read.') }) };
 export const TaskListNarrow: Story = { parameters: at('', queueApi, 'narrow') };
+// Backlog's filters in the query (the witness, 2026-12-11), so Backlog left and come back to keeps them.
+export const TaskListMineFiltered: Story = { parameters: at('?who=witness%3Aa1&project=oneiroi') };
 // Her line holding two runs (sunna#169): the task page names the run that holds its step by its title.
 export const ATaskTwoRunsLive: Story = { parameters: at('task/1', { ...queueApi, queueTask: taskPageRunning, work: twoRuns }) };
 export const ATaskItsRunPausedStale: Story = { parameters: at('task/1', { ...queueApi, queueTask: taskPageRunning, work: pausedHere }) };
@@ -62,6 +64,8 @@ export const AQuestionTheResetWithdrew: Story = { parameters: at('task/1/act/1.2
 export const ThePrReviewOnTheDocumentScreen: Story = { parameters: at('doc/github:pr/236', t56(rangeDiffTaskPage, { documentContext: prReviewDocContext })) };
 export const ACancelledStep: Story = { parameters: at('task/1/act/1.2', t56(resetTaskPage)) };
 export const ATaskResetRefused: Story = { parameters: at('task/1', t56(resolveTaskPage, { queueResetTemplate: fail(422, '1.1 done: the task has started, so it is not reset onto the current template.') })) };
+// A task opened from no template (the witness, 2026-12-11): its template reset waits until a house template is chosen.
+export const ATaskResetFromNoTemplate: Story = { parameters: at('task/1', t56({ ...resolveTaskPage, task: { ...resolveTaskPage.task, template: null, template_version: null } })) };
 export const ATaskResetAsAResident: Story = { parameters: at('task/1', t56(resolveTaskPage, { queue: { ...overview, me: 'resident:r1' } })) };
 
 // Work's tabs (client#33 to #35): each a page under Work with its filters in the query.

@@ -374,6 +374,19 @@ description (#158), and a stale file of another session's with the same
 name once replaced one (#206). A commit hash written there is copied
 from git's own output, never recalled.
 
+**A dependency bump with no other change goes straight to `staging`.**
+Andrew, 2026-12-11: a commit that only moves dependencies (`mix.lock`,
+`client/package-lock.json`, and the version constraint in `mix.exs` or
+`package.json` when one must move) is pushed to `staging` directly,
+with no pull request, so its CI runs at once and clears the PRs it was
+failing. A new advisory failing `deps.audit` on every open PR at once
+(decimal and hpax, #248) was the occasion. The gates still run first:
+at least `deps.audit` and both `compile --warnings-as-errors`, plus the
+client's gates for an npm bump. The commit is cut from `origin/staging`
+and pushed as a fast-forward, never forced. A bump that needs any code,
+config or doc change to go with it is not this case, and goes through a
+pull request like anything else.
+
 ## Where things actually run
 
 - **Agent runs have no BEAM**; the gates run in `ci.yml` on the PR.

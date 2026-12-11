@@ -989,6 +989,9 @@ Rounds are for conversation a person chose to start. A work session's post is wo
 ## #133
 In a task's thread the way to need someone's decision is a queue question, which is counted, answered and recorded on the step. A mention there would be a second, unrecorded way to wake the witness; making it plain text and saying why keeps the one way.
 
+## #142
+The history file's write runs the index, and on a large repository with a cold blob cache that run read every file and took minutes, while the caller of a reading gives up after a minute. The reading's row had long landed, so the chapter was marked read and her place moved while its words never reached her, which is the failure seshat#127 was built to prevent, moved past the call's end. Nothing in the answer needs the file: her place and each chapter's state come from the rows. So the answer waits on the row alone and the file follows, as seshat#127 already had it follow; one job a book keeps a run of readings to one write and one index run. The unread's darkening is not left to the job, because the floor is the one promise that must hold the moment she is told it does.
+
 ## #143
 Today each citation is kept once per citing document under its spelling as written. So two pins of one document, or one document under two spellings, can't both be kept faithfully, and cited-by finds only half of the citers. Separating the thing from the occurrence keeps every pin, anchor and spelling and still answers "who cites this" whole. A count serves every reader we know of, where a row per appearance would cost rows and serve none. Keeping the as-written string beside the identity means nothing the writer wrote is lost. Memory work (traversal, use as citation) needs a stable identity for a target.
 

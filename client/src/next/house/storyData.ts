@@ -692,6 +692,7 @@ export const documentReset: QueueReset = {
   actor_id: 'a1',
   reason: 'onto current flow',
   template: 'doc-to-pr',
+  template_before: 'doc-to-pr',
   version_before: 3,
   version_after: 3,
   record: [

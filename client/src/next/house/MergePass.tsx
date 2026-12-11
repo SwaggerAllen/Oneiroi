@@ -1,7 +1,8 @@
-import type { QueueActivity, QueueMerge, QueueMergeFact, QueueQuestion, QueueRangeDiff, QueueReset, QueueTaskPage } from '../../api/types';
+import { useState } from 'react';
+import type { QueueActivity, QueueMerge, QueueMergeFact, QueueOverview, QueueQuestion, QueueRangeDiff, QueueReset, QueueResetSeen, QueueTaskPage } from '../../api/types';
 import { draftKey, useDraft } from '../state/drafts';
 import type { Said as SaidValue } from '../state/useAction';
-import { Confirm, Said, TextArea } from '../settings/common';
+import { Confirm, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { actName, factHeading, factLines, glyph, historyLine, nameOf, removedBy, resetLine, type Names } from './queueText';
@@ -96,33 +97,73 @@ export function RangeDiff({ diff }: { diff: QueueRangeDiff }) {
   );
 }
 
+/** The template reset's choice in words: its confirm, and what the page says once it is done. */
+function resetOnto(own: string | null, chosen: string | null): { label: string; confirm: string; done: (task: number) => string } | null {
+  const onto = chosen ?? own;
+  if (!onto) return null;
+  if (onto === own)
+    return {
+      label: 'Update to current template',
+      confirm: `Rebuild it on its own template, ${own}, at its current version? Refused if anything has started.`,
+      done: (task) => `Task #${task} is rebuilt on ${own}'s current version.`,
+    };
+  return {
+    label: `Reset onto ${onto}`,
+    confirm: `Rebuild it on ${onto} at its current version, in place of ${own ?? 'no template'}? Refused if anything has started.`,
+    done: (task) => `Task #${task} is rebuilt on ${onto}'s current version.`,
+  };
+}
+
 /**
  * The witness's two reset buttons on one task (sunna#205, #206): each
  * with an optional typed reason, acting on its confirm with no dry run
  * and no preview; a refusal is the server's words. The house's queue
- * alone, and only a witness sees them.
+ * alone, and only a witness sees them. The template reset's list (the
+ * witness, 2026-12-11: "a drop down that lets us reset to an existing
+ * template instead of the original one") holds the house's templates,
+ * its own first and chosen; a task opened from no template has none
+ * chosen, and its reset waits until one is. Its own is sent as no
+ * template, as the server reads it (sunna#205, amended).
  */
-export function ResetTask({ task }: { task: number }) {
+export function ResetTask({ task, own, templates }: { task: number; own: string | null; templates: QueueOverview['templates'] }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const template = useAct();
   const documents = useAct();
   const [why, setWhy] = useDraft(draftKey('work', 'task', task, 'reset-template'));
   const [whyDocs, setWhyDocs] = useDraft(draftKey('work', 'task', task, 'reset-documents'));
+  // '' is the task's own template (or, with none, nothing chosen yet).
+  const [chosen, setChosen] = useState('');
+  const onto = resetOnto(own, chosen || null);
+  const others = templates.filter((t) => t.name !== own);
   const busy = template.busy || documents.busy;
   return (
     <section className={css.card} aria-label="Reset the task">
       <h2 className={css.heading}>Reset</h2>
       <p className={css.note}>Yours as a witness, on this task alone. Neither shows a preview: each acts on its confirm and is written in the history.</p>
       <div className={css.column}>
+        <Select label="Reset onto" value={chosen} onChange={setChosen}>
+          {own ? <option value="">{own} (its own template)</option> : <option value="">Choose a template: it was opened from none</option>}
+          {others.map((t) => (
+            <option key={t.name} value={t.name}>
+              {t.title ? `${t.title} (${t.name})` : t.name}
+            </option>
+          ))}
+        </Select>
         <TextArea label="Why, for Update to current template (optional)" value={why} maxLength={4000} onChange={(e) => setWhy(e.target.value)} />
         <div className={css.row}>
           <Confirm
-            label="Update to current template"
-            confirm="Rebuild it on its template's current version? Refused if anything has started."
-            disabled={busy}
-            onConfirm={() => void template.run(() => qa.queueResetTemplate(task, why).then(() => (setWhy(''), `Task #${task} is rebuilt on its template's current version.`)), QUEUE)}
+            // A new choice asks afresh: its confirm names the template it chose.
+            key={chosen}
+            label={onto?.label ?? 'Update to current template'}
+            confirm={onto?.confirm ?? ''}
+            disabled={busy || !onto}
+            onConfirm={() => {
+              if (!onto) return;
+              void template.run(() => qa.queueResetTemplate(task, why, chosen || null).then(() => (setWhy(''), setChosen(''), onto.done(task))), QUEUE);
+            }}
           />
         </div>
+        {!own && !chosen && <p className={css.note}>Opened from no template: choose one to reset it onto.</p>}
         <Said said={template.said} />
       </div>
       <div className={css.column}>
@@ -142,7 +183,7 @@ export function ResetTask({ task }: { task: number }) {
 }
 
 /** One reset's inventory (sunna#206): what it detached, cancelled and closed, each slot at the click, the ids it replaced, and the live record it read. */
-function ResetEntry({ r, names }: { r: QueueReset; names: Names }) {
+function ResetEntry({ r, names }: { r: QueueResetSeen; names: Names }) {
   const slots = Object.entries(r.slots);
   return (
     <li className={css.item}>

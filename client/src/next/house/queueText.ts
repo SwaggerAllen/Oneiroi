@@ -1,5 +1,5 @@
 import type { WorkThreads } from '../../api/client';
-import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueTask, RunProgress, WorkLine } from '../../api/types';
+import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueResetSeen, QueueTask, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
 export type Names = Record<string, string>;
@@ -965,9 +965,15 @@ export function removedBy(resets: QueueReset[], actId: string): { reset: QueueRe
 }
 
 /** A reset in a line: which, when, by whom, the template version before and after, and its reason (sunna#205, #206). */
-export function resetLine(r: QueueReset, names: Names): string {
+export function resetLine(r: QueueResetSeen, names: Names): string {
   const which = r.kind === 'template' ? 'Template reset' : 'Document reset';
   const who = r.actor_id ? nameOf(names, `${r.actor_kind}:${r.actor_id}`) : (r.actor_kind ?? 'the platform');
-  const version = r.template ? ` · ${r.template} version ${r.version_before ?? '?'} → ${r.version_after ?? '?'}` : '';
+  // A reset onto another template (sunna#205, amended) names both: the one before (or none) and the one after.
+  const moved = r.template_before !== undefined && r.template_before !== r.template;
+  const version = moved
+    ? ` · ${r.template_before ? `${r.template_before} version ${r.version_before ?? '?'}` : 'no template'} → ${r.template ?? 'no template'} version ${r.version_after ?? '?'}`
+    : r.template
+      ? ` · ${r.template} version ${r.version_before ?? '?'} → ${r.version_after ?? '?'}`
+      : '';
   return `${which} by ${who}, ${r.at.slice(0, 10)}${version}${r.reason ? ` · reason: ${r.reason}` : ''}`;
 }

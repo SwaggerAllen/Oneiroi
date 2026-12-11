@@ -805,11 +805,21 @@ defmodule Oneiroi.Sunna do
     do: Queues.lapse_approvals(household_id, task, act, head, actor)
   )
 
-  @doc "Resets a task onto its template's current version (sunna#205), a witness's."
-  @spec queue_reset_template(String.t(), pos_integer(), String.t() | nil, Oneiroi.Actor.t()) ::
+  @doc """
+  Resets a task onto its template's current version (sunna#205), a
+  witness's; `template` a template of the house's to reset it onto in
+  place of its own, or nil for its own.
+  """
+  @spec queue_reset_template(
+          String.t(),
+          pos_integer(),
+          String.t() | nil,
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) ::
           :ok | {:error, term()}
-  defexport(queue_reset_template(household_id, task, reason, actor),
-    do: Queues.reset_template(household_id, task, reason, actor)
+  defexport(queue_reset_template(household_id, task, reason, template, actor),
+    do: Queues.reset_template(household_id, task, reason, template, actor)
   )
 
   @doc "Resets a task's documents and rebuilds it as not started (sunna#206), a witness's."

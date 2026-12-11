@@ -7,8 +7,9 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
   its history.
 
   - The template reset (sunna#205) rebuilds the task's layers from its
-    template's current version, resolved for the task by the caller, and
-    is refused naming the first fact that shows the task has started: an
+    template's current version, or from the current version of a
+    template the witness names in its place (the task's template from
+    then on), resolved for the task by the caller, and is refused naming the first fact that shows the task has started: an
     approval, an answer, a filled slot, a finished activity, a taken step
     or an open question, in that order (a question an object since
     sunna#197).
@@ -88,35 +89,48 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
 
   # ---- the template reset (sunna#205) ----
 
+  # Onto the template the witness named, or the task's own (sunna#205).
   defp template_reset(task, acts, questions, reason, c) do
-    with :ok <- has_template(task),
-         :ok <- template_read(task, c.layers),
+    onto = c.template || Map.get(task, :template)
+
+    with :ok <- has_template(task, onto),
+         :ok <- template_read(onto, c.layers),
          :ok <- not_started(acts, questions),
          {:ok, layers} <- numbered(task, c.layers),
          :ok <- R.task_shape_ok(layers, 0),
-         :ok <- R.task_builders(List.flatten(layers), c.builders, get(task, :template)) do
-      [reset(task, acts, "template", layers, c.version, %{}, reason, c)]
+         :ok <- R.task_builders(List.flatten(layers), c.builders, onto) do
+      [
+        reset(
+          task,
+          acts,
+          "template",
+          layers,
+          c.version,
+          %{},
+          reason,
+          c
+        )
+      ]
     end
   end
 
-  defp has_template(task) do
-    if is_binary(Map.get(task, :template)),
-      do: :ok,
-      else:
-        {:error,
-         Error.new(:sunna_queue_reset_no_template, :sunna_queue_reset_no_template,
-           named:
-             "task ##{task.number} was opened from no template, so it has no current version to be reset onto"
-         )}
-  end
+  defp has_template(_task, onto) when is_binary(onto), do: :ok
 
-  defp template_read(_task, layers) when is_list(layers) and layers != [], do: :ok
+  defp has_template(task, _none),
+    do:
+      {:error,
+       Error.new(:sunna_queue_reset_no_template, :sunna_queue_reset_no_template,
+         named:
+           "task ##{task.number} was opened from no template, so name a template to reset it onto"
+       )}
 
-  defp template_read(task, _none),
+  defp template_read(_onto, layers) when is_list(layers) and layers != [], do: :ok
+
+  defp template_read(onto, _none),
     do:
       {:error,
        Error.new(:sunna_queue_no_such_template, :sunna_queue_reset_template_absent,
-         named: "the house has no template named #{task.template}"
+         named: "the house has no template named #{onto}"
        )}
 
   # The first fact that shows the task has started, in the order the
@@ -312,14 +326,21 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
   # ---- the event ----
 
   # `touched`: what a document reset detached, cancelled and withdrew.
+  # The template after is the one the witness named, else the task's
+  # own (sunna#205); a document reset names none.
   defp reset(task, acts, kind, layers, version, touched, reason, c) do
+    before = Map.get(task, :template)
+    template = c.template || before
+
     %E.TaskReset{
       actor: c.actor,
       at: c.at,
       id: c.id,
       task: c.task,
       kind: kind,
-      template: Map.get(task, :template),
+      template: template,
+      retemplated: template != before,
+      template_before: before,
       record: Enum.map(acts, &record/1),
       slots: for(a <- acts, filled?(a), into: %{}, do: {a.slot, a.artifact}),
       version_before: Map.get(task, :template_version),
@@ -385,8 +406,9 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
       |> Map.merge(%{
         layers: layers,
         next_k: max(Map.get(task, :next_k) || 1, next_k(layers)),
+        template: template_after(task, e),
         template_version: e.version_after,
-        resolve_conflicts: resolves_conflicts?(Map.get(task, :template), e.layers),
+        resolve_conflicts: resolves_conflicts?(template_after(task, e), e.layers),
         bounces: 0,
         escalation: nil,
         reruns: [],
@@ -417,6 +439,11 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
       {id, words}
     end
   end
+
+  # The template a reset leaves the task on: the one named in place of
+  # its own (sunna#205), else its own, as every older reset left it.
+  defp template_after(_task, %E.TaskReset{retemplated: true, template: template}), do: template
+  defp template_after(task, _e), do: Map.get(task, :template)
 
   defp next_k(layers) do
     layers
