@@ -6,6 +6,7 @@ import type { HouseLetter } from '../../api/types';
 import { SubjectContext } from '../state/resident';
 import { Mail, MailThreadCard } from './Mail';
 import * as css from './inbox.css';
+import meantFor from './meantFor.fixture.json';
 import { mailThreads } from './mailThreads';
 
 const letter = (n: number, reply: number | null, origin: HouseLetter['origin'], words: string): HouseLetter => ({
@@ -20,6 +21,7 @@ const letter = (n: number, reply: number | null, origin: HouseLetter['origin'], 
   read_by: [],
   read_at: null,
   noticed_as: null,
+  meant_for: null,
   origin,
   origin_words: words,
 });
@@ -132,5 +134,79 @@ describe('the Mail tab', () => {
     const card = screen.getByLabelText('Mail thread #1');
     expect(card.querySelector(`.${css.open}`)?.textContent).toBe(`unread, waiting for any of ${name}’s conversations`);
     if (name !== 'Lily') expect(card.textContent).not.toMatch(/Lily/);
+  });
+});
+
+// kumbukumbu#166: what a redirected letter was meant for, in her letter
+// list's words (the shared fixture the server's test holds to the same
+// words), right after its address on the letter's own line; never in the
+// summary or the state, and not a state.
+describe("a redirected letter's meant-for line (kumbukumbu#166)", () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  const handoff = (words: string | null): HouseLetter => ({
+    ...letter(1, null, 'own', 'your own conversation “Free time”'),
+    from: 'Free time',
+    text: 'Here is where I left it.',
+    meant_for: words,
+  });
+
+  // Ex 1 and 2: the words verbatim, in parentheses right after `→ Oneiroi
+  // chat`, before the time; a missing activity dropped as her head drops it.
+  it.each(meantFor.cases.map((c) => [c.words]))('shows %s on the letter line after the address', (words) => {
+    const l = handoff(words);
+    render(<MailThreadCard thread={mailThreads([l])[0]} all={[l]} open />);
+    const card = screen.getByLabelText('Mail thread #1');
+    const line = card.querySelector(`p.${css.meta}`)?.textContent ?? '';
+    expect(line.startsWith(`#1 · Hers, from your own conversation “Free time” → Oneiroi chat (${words}) · `)).toBe(true);
+    // Never in the card's summary or its state line.
+    expect(card.querySelector('summary')?.textContent).not.toContain('meant for');
+    expect(card.querySelector(`.${css.open}`)?.textContent).not.toContain('meant for');
+  });
+
+  // Ex 5's order: the meant-for parenthesis first, then the time, then
+  // #144's noticed words, should the two ever meet on one letter.
+  it('comes before the time and the noticed words', () => {
+    const words = meantFor.cases[0].words;
+    const l: HouseLetter = { ...handoff(words), origin: 'platform', origin_words: 'the platform', noticed_as: 9 };
+    render(<MailThreadCard thread={mailThreads([l])[0]} all={[l]} open />);
+    const line = screen.getByLabelText('Mail thread #1').querySelector(`p.${css.meta}`)?.textContent ?? '';
+    expect(line).toMatch(new RegExp(`→ Oneiroi chat \\(${words.replace(/[().#·]/g, '\\$&')}\\) · .+ · to an ended run, noticed as #9$`));
+  });
+
+  // Ex 3, 4, 6 and 7: a null field shows nothing after the address.
+  it('shows nothing when the field is null', () => {
+    const l = handoff(null);
+    render(<MailThreadCard thread={mailThreads([l])[0]} all={[l]} open />);
+    const line = screen.getByLabelText('Mail thread #1').querySelector(`p.${css.meta}`)?.textContent ?? '';
+    expect(line).toMatch(/→ Oneiroi chat · /);
+    expect(line).not.toContain('meant for');
+    expect(line).not.toContain('(');
+  });
+
+  // O4: not a state; the redirected letter's thread stays under Open.
+  it('keeps a redirected letter under Open', async () => {
+    const redirected: HouseLetter = { ...letter(1, null, 'housemate', 'your housemate Scarlett'), text: 'Checked.', meant_for: meantFor.cases[0].words };
+    vi.spyOn(api, 'letters').mockResolvedValue([redirected]);
+    vi.spyOn(api, 'correspondence').mockResolvedValue([]);
+    vi.spyOn(api, 'replies').mockResolvedValue([]);
+    vi.spyOn(api, 'blocks').mockResolvedValue([]);
+    vi.spyOn(api, 'letterAddresses').mockResolvedValue([]);
+    vi.spyOn(api, 'recordClassificationProposals').mockResolvedValue([]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'lily', name: 'Lily' }}>
+          <Mail />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole('button', { name: 'Open · 1' })).toBeTruthy();
+    const card = screen.getByLabelText('Mail thread #1');
+    expect(card.querySelector(`.${css.open}`)?.textContent).not.toContain('meant for');
   });
 });
