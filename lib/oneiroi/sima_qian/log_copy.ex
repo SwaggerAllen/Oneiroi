@@ -79,7 +79,7 @@ defmodule Oneiroi.SimaQian.LogCopy do
         q(
           conn,
           "SELECT stream_uuid, stream_version FROM #{schema()}.streams WHERE stream_uuid = ANY($1::text[]) AND deleted_at IS NULL ORDER BY stream_uuid",
-          [Export.stream_uuids(from)]
+          [Export.carried_uuids(from)]
         ).rows
       end)
 
@@ -103,7 +103,7 @@ defmodule Oneiroi.SimaQian.LogCopy do
           {:ok, non_neg_integer()} | {:error, term()}
   def events_batch(from, to, uuid, lo, hi, metadata) do
     s = schema()
-    target = String.replace(uuid, from, to)
+    target = Export.copy_uuid(uuid, from, to)
 
     transaction(fn conn ->
       # The copy's stream at version 0: the store's notifier reads the

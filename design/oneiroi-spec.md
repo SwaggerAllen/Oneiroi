@@ -1494,13 +1494,13 @@ Owns `lib/oneiroi/sima_qian/**`.
   - `rounds`: the household's round-robin turns (gaia#53), every
     member's and no one resident's; the threads they gate are on the
     household's shelf.
-  - `sheet`: the household's sign-up sheet (gaia#70), every member's
-    and no one resident's; the house's repository carries it as
-    `SHEET.md` (seshat#159).
   - `coverage`: what a house's resident has been shown of the house and
     the change sets her indexes named (seshat#154, #155): the house's
     record of its own delivery to her, kept with the house, whose shelf
-    the items are; a fork or a cutover carries no house stream.
+    the items are; a fork or a cutover carries none of it. The house's
+    sign-up sheet is not on this list: her export and her fork carry it
+    as `sheet-house`, other members' kept words redacted (gaia#75,
+    seshat#158).
   - `workspace`: a succession's workspace and its roster (gaia#61),
     sealed with the succession: every member's and never the resident's;
     what of it travels is in its own repository.

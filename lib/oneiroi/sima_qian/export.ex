@@ -41,6 +41,7 @@ defmodule Oneiroi.SimaQian.Export do
   alias Commanded.Event.Upcaster
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Gaia
   alias Oneiroi.Nisaba.Purpose
   alias Oneiroi.SimaQian.Readable
 
@@ -50,12 +51,14 @@ defmodule Oneiroi.SimaQian.Export do
   # captured turn is 2.5 MB), so a chunk is small enough that a run holds
   # a few of them, never a stream (sima-qian#54).
   @chunk 100
+  # Her house's sign-up sheet, as the export names it (gaia#75).
+  @house_sheet "sheet-house"
   @page 200
 
   # The resident's streams, by prefix (sima-qian#20). Every router's
   # prefix is here or in `@not_exported`, which the export test asserts
   # against the routers themselves.
-  @streams ~w(resident ethos judgement audits conversation memory ledger library schedule journal scenes governance subscription xenia asks pieces work plugins kinds routes reacts traversal theme presence)
+  @streams ~w(resident ethos judgement audits conversation memory ledger library schedule journal scenes governance subscription xenia asks pieces work plugins kinds routes reacts traversal theme presence sheet)
 
   # Everything of the resident's that the repository does not carry,
   # each with the reason (sima-qian#43). The author's law (spec §6.10):
@@ -89,9 +92,6 @@ defmodule Oneiroi.SimaQian.Export do
     "rounds" =>
       {:stream,
        "the household's round-robin turns, every member's and no one resident's (gaia#53); the threads they gate are on the household's shelf"},
-    "sheet" =>
-      {:stream,
-       "the household's sign-up sheet, every member's and no one resident's (gaia#70); the house's repository carries it as SHEET.md (seshat#159)"},
     "coverage" =>
       {:stream,
        "what a house's resident has been shown of the house and the change sets her indexes named (seshat#154, #155): the house's record of its own delivery to her, kept with the house, whose shelf the items are"},
@@ -313,7 +313,7 @@ defmodule Oneiroi.SimaQian.Export do
   # the history is never in memory at once (sima-qian#54).
   defp index(resident_id, cutoff) do
     resident_id
-    |> streams_of()
+    |> carried_uuids()
     |> Enum.flat_map(fn uuid ->
       uuid |> stream() |> Enum.map(&entry(&1, resident_id))
     end)
@@ -504,7 +504,7 @@ defmodule Oneiroi.SimaQian.Export do
     # "We should include everything in the export"; kumbukumbu#93, #95):
     # the seal governs access on the platform; encryption (F80) is what
     # will protect it at rest.
-    redact = module.__redact__()
+    redact = module.__redact__() ++ others_kept(event, resident_id)
 
     data =
       event
@@ -531,6 +531,14 @@ defmodule Oneiroi.SimaQian.Export do
     |> Jason.encode!()
   end
 
+  # Another member's kept words on the house's sheet are hers alone
+  # (seshat#158): her export carries that something was kept, never what.
+  defp others_kept(%Oneiroi.Gaia.Events.SheetWriteKept{resident_id: rid}, resident_id)
+       when rid != resident_id,
+       do: [:title, :content]
+
+  defp others_kept(_event, _resident_id), do: []
+
   @doc "The wire name of an event module: its name without the `Elixir.` prefix."
   @spec type(module()) :: String.t()
   def type(module), do: module |> Atom.to_string() |> String.replace_prefix("Elixir.", "")
@@ -545,6 +553,43 @@ defmodule Oneiroi.SimaQian.Export do
     case String.split(stream_uuid, "-" <> resident_id, parts: 2) do
       [prefix, ""] -> prefix
       [prefix, "-" <> rest] -> prefix <> "-" <> rest
+      ["sheet-" <> _household] -> @house_sheet
+    end
+  end
+
+  @doc """
+  The streams the export and a fork carry (sima-qian#20, gaia#75,
+  seshat#158): hers, and her house's sign-up sheet, named `sheet-house`,
+  in place of any sheet record of her own a rebuild or a fork left her.
+  Never her coverage, which is the house's (seshat#155). `stream_uuids/1`
+  stays hers alone: what a cutover replaces never reaches the house.
+  """
+  @spec carried_uuids(String.t()) :: [String.t()]
+  def carried_uuids(resident_id) do
+    own = streams_of(resident_id)
+
+    case house_sheet(resident_id) do
+      nil -> own
+      uuid -> Enum.sort([uuid | Enum.reject(own, &(name(&1, resident_id) == @house_sheet))])
+    end
+  end
+
+  @doc "A carried stream's id under a fork's copy `to`: hers re-keyed, her house's sheet as the copy's own record of it."
+  @spec copy_uuid(String.t(), String.t(), String.t()) :: String.t()
+  def copy_uuid(uuid, from, to) do
+    if String.contains?(uuid, from),
+      do: String.replace(uuid, from, to),
+      else: "sheet-" <> to <> "-house"
+  end
+
+  # Her house's sheet stream, once it holds anything.
+  defp house_sheet(resident_id) do
+    with %{id: household_id} <- Gaia.resident_household(resident_id),
+         uuid = "sheet-" <> household_id,
+         {:ok, [_ | _]} <- Oneiroi.EventStore.read_stream_forward(uuid, 0, 1) do
+      uuid
+    else
+      _none -> nil
     end
   end
 
@@ -556,7 +601,7 @@ defmodule Oneiroi.SimaQian.Export do
   @spec events(String.t()) :: [EventStore.RecordedEvent.t()]
   def events(resident_id) do
     resident_id
-    |> streams_of()
+    |> carried_uuids()
     |> Enum.flat_map(&(&1 |> stream() |> Enum.to_list()))
     |> Enum.sort_by(&order(&1, resident_id))
   end

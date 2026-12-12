@@ -23,7 +23,9 @@ defmodule Oneiroi.HouseholdSheetTest do
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.HouseholdTurnWorker
+  alias Oneiroi.Seshat.TaskThreadWorker
   alias Oneiroi.SimaQian
+  alias Oneiroi.Sunna.Queues
 
   @zone "Etc/UTC"
 
@@ -162,8 +164,63 @@ defmodule Oneiroi.HouseholdSheetTest do
     assert Map.fetch!(sheet(ctx.household).turns, closed.turn_id).kept == %{}
   end
 
-  test "11: a turn writes nothing in a task thread, nor does it need one there", ctx do
+  test "11: task and work-document threads keep their own rules, outside the sheet's turn limits",
+       ctx do
+    plan = "human/andrew/plan.md"
+    :ok = Gaia.name_witness(ctx.witness.id, "Andrew", ctx.andrew)
+    {:ok, _} = Seshat.household_name(ctx.andrew, "nest#{System.unique_integer([:positive])}")
+
+    {:ok, _} =
+      Seshat.household_post(ctx.andrew, %{
+        "kind" => "human",
+        "path" => plan,
+        "title" => "The plan",
+        "content" => "Draft one."
+      })
+
+    :ok = Queues.open_project(ctx.household, %{slug: "p", name: "P"}, ctx.andrew)
+
+    {:ok, n} =
+      Queues.open_task(
+        ctx.household,
+        %{
+          project: "p",
+          slug: "ask",
+          title: "Task ask",
+          outcome: "read",
+          layers: [[%{name: "Read it", type: "review", assignee: "witness:#{ctx.andrew.id}"}]]
+        },
+        ctx.andrew
+      )
+
+    assert :ok =
+             perform_job(TaskThreadWorker, %{
+               "op" => "open",
+               "household_id" => ctx.household,
+               "task" => n
+             })
+
+    task_thread = Seshat.task_thread_path(n)
+
+    # No turn: a resident still writes in the task's thread, twice, at once.
+    assert live(ctx.household) == nil
+    assert {:ok, _} = reply(ctx.mira.actor, task_thread, "A blocking question.")
+    assert {:ok, _} = reply(ctx.mira.actor, task_thread, "And a second.")
+
+    # A work document thread on the plan, opened by her for the task.
+    assert {:ok, %{path: doc_thread, thread_kind: "work_doc"}} =
+             Seshat.household_post(ctx.mira.actor, %{
+               "doc" => plan,
+               "task" => n,
+               "content" => "Is the plan's window right?"
+             })
+
+    assert {:ok, _} = reply(ctx.mira.actor, doc_thread, "Following up.")
+
+    # None of it touches the sheet; in her turn it spends none of its writes.
+    assert sheet(ctx.household).turns == %{}
     {:ok, _} = register(ctx.mira)
+    assert {:ok, _} = reply(ctx.mira.actor, task_thread, "In my turn, the task's.")
     assert live(ctx.household).writes == []
   end
 
