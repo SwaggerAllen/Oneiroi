@@ -311,6 +311,14 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :run_id, :turn]
   end
 
+  defmodule ActivityRunTurnEnded do
+    # A turn of a live run ended, and why (sunna#210): `rounds_spent`,
+    # `outlasted` (the wake gave up waiting while the turn ran on) or
+    # `other`, the turn's own result whatever step comes next. Never for a
+    # stopped run's turn; it names no person.
+    use Oneiroi.Event, version: 1, fields: [:id, :run_id, :turn, :cause]
+  end
+
   defmodule ActivityRunPaused do
     # A live run paused by a stop on another of her runs (sunna#165): its
     # claim, conversation and place kept, its next turn not queued.
