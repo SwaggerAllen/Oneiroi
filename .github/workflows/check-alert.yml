@@ -1,0 +1,155 @@
+# A red `ci` run on an open PR into `staging` otherwise sits unnoticed
+# until the merge pass reaches it (sunna#201 re-runs failed checks once,
+# sunna#202 returns the PR to resolve-conflicts). This is the early
+# warning before that, beside conflict-alert and shaped like it: the PR
+# gets the `checks-failing` label and one comment, and a Claude Code
+# session subscribed to the PR's activity wakes on the comment and fixes
+# it. The standing rule, which the comment states: fix or re-run on the
+# PR's own branch, never on staging; a test failing for reasons
+# unrelated to the PR's change is re-run once, then filed. The queue is
+# never touched and never reads the label (sunna#204).
+#
+# One comment per failure episode: a PR already labelled gets nothing
+# more, and the label comes off (silently) once a `ci` run on the PR's
+# current head succeeds, so the next failure comments afresh. A run for
+# a head the PR has moved past says nothing either way. Cancelled and
+# skipped runs change nothing. No @-mention anywhere: a bare one could
+# summon an app.
+#
+# Where it departs from conflict-alert, and why:
+# - It runs on `workflow_run` of `ci`, the only event that sees another
+#   workflow's verdict. GitHub runs a `workflow_run` workflow from the
+#   default branch's copy of this file, so it fires only once the file
+#   reaches that branch.
+# - The concurrency group is per head branch, not one for the whole
+#   repo: a group keeps one run pending and cancels the older pending
+#   one, and conflict-alert's runs each sweep every PR while these each
+#   carry one PR's verdict, so a repo-wide group could drop an alert.
+#   Runs for the same branch (the same PR) still queue, never parallel.
+# - No mergeability polling: the run's conclusion is final when the
+#   event fires, so there is nothing lazy to wait for.
+# - Labels go on and off by REST, and fork PRs are included: the run
+#   names its PR for a same-repo head only, so the PR is looked up by
+#   head sha when the run carries none.
+#
+# A manual dispatch takes a `ci` run id (and optionally an attempt) and
+# does exactly what the event would have done for it; it shares no
+# group with the event's runs, so dispatch only for a run whose event
+# was missed.
+name: check-alert
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The `ci` run to act on
+        required: true
+      attempt:
+        description: Its attempt (default the latest)
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  actions: read
+
+# Queued, never parallel, per head branch: two runs reading the same
+# unlabelled PR would both comment.
+concurrency:
+  group: check-alert-${{ github.event.workflow_run.head_repository.full_name || 'dispatch' }}-${{ github.event.workflow_run.head_branch || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt || inputs.attempt }}
+      LABEL: checks-failing
+    steps:
+      - name: Label and comment on a failing PR, clear the label on green
+        run: |
+          set -euo pipefail
+
+          if [ -z "$ATTEMPT" ]; then
+            ATTEMPT=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_attempt)
+          fi
+          run=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT")
+          event=$(jq -r .event <<<"$run")
+          conclusion=$(jq -r '.conclusion // "none"' <<<"$run")
+          sha=$(jq -r .head_sha <<<"$run")
+          url=$(jq -r .html_url <<<"$run")
+
+          if [ "$event" != pull_request ]; then
+            echo "run $RUN_ID: event $event, not a pull request, nothing to do"; exit 0
+          fi
+          case "$conclusion" in
+            failure|timed_out) verdict=red ;;
+            success) verdict=green ;;
+            *) echo "run $RUN_ID: $conclusion, no change"; exit 0 ;;
+          esac
+
+          # The run names its PR for a same-repo head; a fork's run names
+          # none, so fall back to open PRs into staging whose head is sha.
+          prs=$(jq -r '.pull_requests[] | select(.base.ref == "staging") | .number' <<<"$run")
+          if [ -z "$prs" ]; then
+            prs=$(gh pr list --base staging --state open --limit 200 \
+              --json number,headRefOid --jq ".[] | select(.headRefOid == \"$sha\") | .number")
+          fi
+          if [ -z "$prs" ]; then
+            echo "run $RUN_ID: no open PR into staging at $sha, nothing to do"; exit 0
+          fi
+
+          # On red, the comment: the gate jobs that failed, each linked;
+          # the `ci` aggregate only repeats them, so it is named alone.
+          # Built before the loop, as it names the run, not the PR.
+          if [ "$verdict" = red ]; then
+            jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+              --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out")]
+                    | (map(select(.name != "ci")) | if length > 0 then . else empty end) // .
+                    | .[] | "- [\(.name)](\(.html_url)): \(.conclusion)"')
+            [ -n "$jobs" ] || jobs="- (no failing job listed; see the run)"
+
+            body="**CI failed on this pull request** (\`ci\` [run $RUN_ID, attempt $ATTEMPT]($url), $conclusion, at \`$sha\`).
+
+          Failing jobs:
+          $jobs
+
+          Fix it, or re-run it, on this pull request's own branch; never on \`staging\`. A test that fails for reasons unrelated to this pull request's change is re-run once, then filed.
+
+          The \`$LABEL\` label comes off by itself once \`ci\` succeeds on this pull request's head."
+          fi
+
+          for n in $prs; do
+            # Read the PR now: it may have closed, retargeted or moved on.
+            read -r state base head labelled < <(gh pr view "$n" --json state,baseRefName,headRefOid,labels \
+              --jq "\"\(.state) \(.baseRefName) \(.headRefOid) \(any(.labels[]; .name == \"$LABEL\"))\"")
+            if [ "$state" != OPEN ] || [ "$base" != staging ]; then
+              echo "#$n: $state into $base, nothing to do"; continue
+            fi
+            if [ "$head" != "$sha" ]; then
+              echo "#$n: run is for $sha, PR head is now $head, stale, nothing to do"; continue
+            fi
+
+            case "$verdict:$labelled" in
+              red:false)
+                gh label create "$LABEL" --force --color D93F0B \
+                  --description "CI failing on this PR's head; fix on this branch, never on staging"
+                gh api -X POST "repos/$GH_REPO/issues/$n/labels" -f "labels[]=$LABEL" --silent
+                gh pr comment "$n" --body "$body"
+                echo "#$n: ci $conclusion at $sha, labelled and commented" ;;
+              green:true)
+                gh api -X DELETE "repos/$GH_REPO/issues/$n/labels/$LABEL" --silent \
+                  || echo "#$n: label already gone"
+                echo "#$n: ci green at $sha, label removed" ;;
+              *)
+                echo "#$n: ci $conclusion (labelled: $labelled), nothing to do" ;;
+            esac
+          done
