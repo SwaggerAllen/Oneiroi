@@ -24,6 +24,7 @@ export function Tree({
   onAdd,
   onPaste,
   onBook,
+  onReports,
   source,
 }: {
   residentId: string;
@@ -33,6 +34,8 @@ export function Tree({
   onAdd?: () => void;
   onPaste?: () => void;
   onBook?: () => void;
+  /** Memory reports (seshat#134): the filings, his corrections of hers, the notices. */
+  onReports?: () => void;
   source?: { key: readonly unknown[]; load: () => Promise<LibraryIndex> };
 }) {
   const library = useQuery({ queryKey: source?.key ?? recordsKey(residentId, 'library'), queryFn: source?.load ?? (() => api.library(residentId)) });
@@ -95,6 +98,11 @@ export function Tree({
         {onBook && (
           <button type="button" className={css.folder} onClick={onBook}>
             <span className={css.folderName}>+ Import a book</span>
+          </button>
+        )}
+        {onReports && (
+          <button type="button" className={css.folder} onClick={onReports}>
+            <span className={css.folderName}>Memory reports</span>
           </button>
         )}
         {library.isPending && <p className={css.note}>Reading the shelves…</p>}

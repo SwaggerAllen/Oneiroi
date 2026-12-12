@@ -345,6 +345,35 @@ defmodule Oneiroi.Gaia.Events do
       ]
   end
 
+  # A memory report (gaia#67), on the same stream and numbered with the
+  # rest: filed only by the memory door (seshat#134), keyed by its filing
+  # so one filing is one report. It describes what happened and never
+  # carries the words: correction or not-found, its reason (with an
+  # other's text), the kind of record its subject is, the day it was
+  # filed, and the filer's account as `body`, screened before it goes
+  # and capped by no domain (gaia#68). The reporter is
+  # recorded as on every report. Not a `FeedbackFiled`, so no letter goes
+  # to the triage resident.
+  defmodule MemoryReportFiled do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :number,
+        :key,
+        :memory_kind,
+        :reason,
+        :other,
+        :record_kind,
+        :day,
+        :body,
+        :author_kind,
+        :author_id,
+        :account_id,
+        :resident_id
+      ]
+  end
+
   defmodule FeedbackMoved do
     use Oneiroi.Event, version: 1, fields: [:id, :number, :status], decision: true
   end

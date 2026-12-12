@@ -227,6 +227,24 @@ defmodule Oneiroi.Gaia.Commands do
     use Oneiroi.Command, fields: [:id, :number, :status, :note]
   end
 
+  # A memory report (gaia#67): filed only by the memory door
+  # (seshat#134), once per filing, keyed by the filing.
+  defmodule FileMemoryReport do
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :key,
+        :memory_kind,
+        :reason,
+        :other,
+        :record_kind,
+        :day,
+        :body,
+        :account_id,
+        :resident_id
+      ]
+  end
+
   # A report into a triage candidate (gaia#66).
   defmodule ConvertFeedback do
     use Oneiroi.Command,

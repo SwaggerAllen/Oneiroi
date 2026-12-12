@@ -62,6 +62,7 @@ export const report: TriagedReport = {
   moved_at: null,
   moved_by: null,
   candidate: null,
+  memory: null,
 };
 
 export const reports: TriagedReport[] = [
