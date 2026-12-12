@@ -124,6 +124,20 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task, :account, :ref, :kind, :about]
   end
 
+  # Her own active step set listening for named arrivals (sunna#216):
+  # `events` checked by the caller, `listen` a fresh id, `deadline_at`
+  # within an hour to a week of `at`.
+  defmodule ListenActivity do
+    use Oneiroi.Command, fields: [:id, :task, :act, :listen, :events, :deadline_at]
+  end
+
+  # A listen's end by the platform (sunna#216): `cause` arrival (with
+  # `letter`) or deadline (with the block's `reason`). Nothing when the
+  # listen has already ended.
+  defmodule EndListen do
+    use Oneiroi.Command, fields: [:id, :task, :act, :listen, :cause, :letter, :reason]
+  end
+
   defmodule TakeActivity do
     use Oneiroi.Command, fields: [:id, :task, :act, :head]
   end

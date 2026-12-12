@@ -16,6 +16,7 @@ defmodule Oneiroi.Sunna.TickWorker do
   alias Oneiroi.Sunna.Firings
   alias Oneiroi.Sunna.FreeTimes
   alias Oneiroi.Sunna.FreeTimeWorker
+  alias Oneiroi.Sunna.Listens
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.Ticks
@@ -39,7 +40,8 @@ defmodule Oneiroi.Sunna.TickWorker do
 
     for resident_id <- Enum.uniq(active ++ scheduled), do: tick(resident_id)
 
-    :ok
+    # Each tick, every open listen past its deadline decided (sunna#216).
+    Listens.sweep()
   end
 
   @doc "One resident's tick; public so a test can drive one minute by hand."

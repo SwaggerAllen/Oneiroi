@@ -17,6 +17,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueGraph
+  alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.QueueStore, as: S
 
   fold(%E.ProjectOpened{} = e, _metadata, fn multi ->
@@ -218,6 +219,54 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       multi
       |> act(e, status: "blocked", waits_on: e.waits_on, reason: e.reason)
       |> history(e, e.act, "blocked", nil, nil, e.reason)
+      |> refresh(e.id, e.task, e.at)
+    end)
+  end)
+
+  # Her step set listening (sunna#216): its status, one row for the
+  # listen, and a line in its history naming what it waits for and until
+  # when.
+  fold(%E.ActivityListening{} = e, _metadata, fn multi ->
+    events = Enum.map(List.wrap(e.events), &stringify_spec/1)
+
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e, status: "listening")
+      |> Multi.insert(
+        :listen,
+        %S.Listen{
+          household_id: e.id,
+          listen_id: e.listen,
+          task: e.task,
+          act_id: e.act,
+          resident_id: e.resident,
+          events: events,
+          started_at: e.at,
+          deadline_at: e.deadline_at
+        },
+        on_conflict: :nothing,
+        conflict_target: [:household_id, :listen_id]
+      )
+      |> history(e, e.act, "listening", nil, nil, listening_note(events, e.deadline_at))
+      |> refresh(e.id, e.task, e.at)
+    end)
+  end)
+
+  # A listen's one end (sunna#216): the step active again, the row
+  # closed with its cause. A deadline's block is its own event after it.
+  fold(%E.ListenEnded{} = e, _metadata, fn multi ->
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e, status: "active")
+      |> Multi.update_all(
+        :listen_ended,
+        # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+        from(l in S.Listen,
+          where: l.household_id == ^e.id and l.listen_id == ^e.listen and is_nil(l.ended_at)
+        ),
+        set: [ended_at: e.at, cause: e.cause, letter: e.letter]
+      )
+      |> history(e, e.act, "listen ended", e.cause, nil, ended_note(e))
       |> refresh(e.id, e.task, e.at)
     end)
   end)
@@ -1384,6 +1433,14 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       conflict_target: [:household_id, :act_id]
     )
   end
+
+  defp listening_note(events, deadline_at),
+    do:
+      "listening for #{QueueRules.listen_words(events)} until " <>
+        Calendar.strftime(deadline_at, "%Y-%m-%d %H:%M UTC")
+
+  defp ended_note(%{cause: "arrival", letter: n}) when is_integer(n), do: "letter ##{n} arrived"
+  defp ended_note(%{cause: cause}), do: "ended by #{cause}"
 
   defp act(multi, e, set),
     do:

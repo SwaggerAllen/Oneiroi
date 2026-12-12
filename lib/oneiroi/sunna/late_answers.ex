@@ -35,6 +35,7 @@ defmodule Oneiroi.Sunna.LateAnswers do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Store
@@ -82,6 +83,87 @@ defmodule Oneiroi.Sunna.LateAnswers do
     end
 
     :ok
+  end
+
+  @doc """
+  An answer no listen names, landing at her house task's open work session
+  with no live run and no actionable step of hers there (sunna#216): its
+  one notice to her chat as it lands, naming the task, where her steps on
+  it stand, the letter and its path. Keyed by the answer
+  (kumbukumbu#141), so the session's release writes no second.
+  """
+  def landing(resident_id, letter, key) when is_binary(key) do
+    with %{space: h, task: task, act: act} <- session(resident_id, key),
+         {:ok, row} <- WakeCall.resident(resident_id),
+         {:ok, chat} <- Kumbukumbu.main_session(resident_id, row.account_id, Actor.platform()),
+         {:ok, _} <-
+           Kumbukumbu.letter_to_session(
+             resident_id,
+             chat,
+             landing_text(resident_id, letter, %{key: key, household: h, task: task, act: act}),
+             Actor.platform(),
+             %{notice_of: letter.number}
+           ) do
+      :ok
+    else
+      other ->
+        Logger.warning("answer ##{letter.number} not noticed as it landed: #{inspect(other)}")
+        :ok
+    end
+  end
+
+  @doc """
+  The landing notice's words (sunna#216, kumbukumbu#141): which answer,
+  its task's open session with no run live, where her steps on the task
+  stand now, and how to read it; never the answer's words.
+  """
+  def landing_text(resident_id, letter, session) do
+    zone = Local.zone(resident_id)
+    %{"kind" => kind, "number" => n} = letter.answer
+    title = Kumbukumbu.conversation_name(resident_id, session.key) || "Work · ##{session.task}"
+
+    "An answer nobody was listening for: #{kind_name(kind)} ##{n} (letter ##{letter.number}) " <>
+      "came to “#{title}” (task ##{session.task}, its work session, open with no run live); " <>
+      "it landed #{Local.stamp(zone, letter.sent_at)}. " <>
+      steps_now(resident_id, session) <> " Nothing of it is copied here: " <> read_words(letter)
+  end
+
+  # Her steps on the task as the notice is written, each with its status.
+  defp steps_now(resident_id, %{household: h, task: task}) do
+    mine = [
+      Assignee.print(Assignee.resident(resident_id)),
+      Assignee.print(Assignee.claude_code(resident_id))
+    ]
+
+    case QueueReads.task(h, task) do
+      %{layers: layers} ->
+        layers
+        |> List.flatten()
+        |> Enum.filter(&(&1.assignee in mine))
+        |> Enum.map(&"#{&1.act_id} is #{step_words(&1)}")
+        |> steps_words(task)
+
+      nil ->
+        ""
+    end
+  end
+
+  defp steps_words([], task), do: "You hold no step on task ##{task} now."
+  defp steps_words(steps, _task), do: "Your steps there now: #{Enum.join(steps, ", ")}."
+
+  defp step_words(%{assignee: "claude-code:" <> _, handed_off: true} = a),
+    do: "#{a.view}, handed to your Claude Code"
+
+  defp step_words(a), do: a.view
+
+  defp read_words(letter) do
+    case letter.answer["path"] do
+      path when is_binary(path) and path != "" ->
+        "letter_list with number #{letter.number} reads it; it is kept at #{path}."
+
+      _none ->
+        "letter_list with number #{letter.number} reads it."
+    end
   end
 
   defp session(resident_id, key),
