@@ -7,13 +7,13 @@ paths: []
 > **Retired 2026-11-18** (client#14): this screen was the first client's, removed with it. The current client's screens are `screens/next-*.md`; this page stays as the record, and because decisions cite it.
 
 
-Library (spec §10), partly built 2026-11-02: `client/src/screens/library/`
+Library (spec §10) (Superseded: the current account of the library is `screens/next-records.md`, the Records tab; this paragraph is the first client's, kept as the record.), partly built 2026-11-02: `client/src/screens/library/`
 (`Library.tsx`, `paths.ts`, stories and tests), under More, loaded by
 `LibraryContainer` in `client/src/app/App.tsx` from
 `GET /v1/residents/:id/library` and `.../library/documents/*path`. The
 state list lives in the stories (DESIGN §4).
 
-Every list and every document is its own address (the witness,
+Every list and every document is its own address (Superseded: the current account of addresses is `screens/next-shell.md`, its Shell section, and of a document's page `screens/next-records.md`, its The viewer, History and Download, move, remove sections, with a piece's review in `screens/next-mail.md`, its The bell answers in place section; this paragraph is the first client's, kept as the record.) (the witness,
 2026-11-08, through Lily's letter #338; `route.ts`): `#library` is
 every document, `#library/<kind>` one kind's list, and `#doc/<path>` a
 document alone on its own page (`DocumentPage.tsx`, loaded by
@@ -27,13 +27,13 @@ was last written and by whom, its versions and status, "Download the file" (the 
 review (Approve, Decline, each with a required note) when it waits on
 you, and its words whole, or that the library holds nothing there.
 
-Every list sorts (the same letter): by updated (last written), created
+Every list sorts (Superseded: the current account is `screens/next-records.md`, its The tree section, Sort; this paragraph is the first client's, kept as the record.) (the same letter): by updated (last written), created
 (first registered, `created_at` from the row's `registered_at`,
 seshat#48), or title, each either way round; updated, newest first, is
 the default, the working library's front page being what was touched
 lately. A document with no time sorts after every one with one.
 
-Built: a tab per kind across the top, All first and each with its
+Built: (Superseded: the current account is `screens/next-records.md`, its The tree, The viewer, Download, move, remove and Add a document of yours sections, with searching the words in `screens/next-shell.md`, its Search section; this paragraph is the first client's, kept as the record.) a tab per kind across the top, All first and each with its
 count, in the server's shelf order and under its names (seshat#35).
 The client knows no kind: a kind with documents has a tab, so one the
 server adds, such as the oracle's answers under `oracle/`, appears
@@ -63,13 +63,19 @@ adopting a file made outside the flow.
 
 ## #1 Shows
 
+(Superseded: the current account of references resolved, design and other kinds and files made outside the flow is `screens/next-records.md`, its The tree and The viewer sections, of research questions `screens/next-settings.md`, its Profiles, keys and connections section, and of the journal `screens/next-time.md`, its A day section; for writing by status with the review copy, copy for publishing, a research task's release state, digests, plan versus actuals and feeds with errors no current account was found, feeds being planned (`design/features.yaml`, F21); this section is the first client's, kept as the record.)
+
 Writing by status with the review copy, references resolved, conversations, copy for publishing; research tasks with their sources and release state; digests; the journal with plan versus actuals; feeds with errors; design and other kinds; files made outside the flow.
 
 ## #2 Does
 
+(Superseded: of these, the current account holds approving or declining a piece, `screens/next-mail.md`, its The bell answers in place section; for copy, publish, releasing or withholding a source, a task's sources or a pass, adding or removing a feed or answering its proposal, and adopting a file no current account was found, feeds being planned (`design/features.yaml`, F21); this section is the first client's, kept as the record.)
+
 Copy; publish; release or withhold a source, a task's sources or a pass; add or remove a feed, approve or decline a proposal; adopt a file.
 
 ## #3 Rules from the design system
+
+(Superseded: no `screens/next-*.md` section holds these rules; the current statement of them is `design/oneiroi-spec.md` §10, its "Rules the screens obey" paragraph and, for the client's words, its opening paragraph; this section is the first client's copy, kept as the record.)
 
 Approve-and-wake exists only where a wake makes sense; every other
 approval is reject or approve. A destructive action confirms once in

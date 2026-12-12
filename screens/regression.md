@@ -7,7 +7,7 @@ paths: []
 > **Retired 2026-11-18** (client#14): this screen was the first client's, removed with it. The current client's screens are `screens/next-*.md`; this page stays as the record, and because decisions cite it.
 
 
-Regression (spec §10). Built as `Regression` with `RegressionContainer`
+Regression (spec §10) (Superseded: the current account of regression is `screens/next-settings.md`, its Regression section; this paragraph is the first client's, kept as the record.). Built as `Regression` with `RegressionContainer`
 in the shell, under More, from `.../regression/tests` and
 `.../regression/runs`: the tests, written and edited as three texts side by side;
 starting a run on models named by their OpenRouter slugs, over every
@@ -28,13 +28,19 @@ stories alone (DESIGN §4); nothing here names a state.
 
 ## #1 Shows
 
+(Superseded: the current account is `screens/next-settings.md`, its Regression section, where one model's answers open alone from its results; for the swipe and the by-test matrix no current account was found; this section is the first client's, kept as the record.)
+
 Tests (prompt, passes if, fails if); the blind swipe grader over models x tests with progress; results by pass rate with favourites; by test; by model.
 
 ## #2 Does
 
+(Superseded: the current account is `screens/next-settings.md`, its Regression section (drafting a test is "Suggest some", pinning is "Pin for chat"); this section is the first client's, kept as the record.)
+
 Write or draft a test; run; grade; favourite; pin the favourite as the chat model.
 
 ## #3 Rules from the design system
+
+(Superseded: no `screens/next-*.md` section holds these rules; the current statement of them is `design/oneiroi-spec.md` §10, its "Rules the screens obey" paragraph and, for the client's words, its opening paragraph; this section is the first client's copy, kept as the record.)
 
 Approve-and-wake exists only where a wake makes sense; every other
 approval is reject or approve. A destructive action confirms once in
