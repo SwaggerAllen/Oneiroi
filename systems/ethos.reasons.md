@@ -220,3 +220,7 @@ her cite instead; blocking would make the tool judge sameness, and a
 cap of three keeps the answer short. Nearness is the lane's own bound, as built: the
 character section already trusts it, so one guess governs both, and a
 setting of its own would be a second number never measured either.
+
+## #29
+
+She could close a change intention on a habit as acted only by a revision, and had no way to make one; the export a direct caller had made her restate the whole habit, and an omitted stance quietly became `keep`, which a test hid. Filling omitted fields in the aggregate fixes every caller at once from the state that is the authority, with no read-then-write gap at the edge. Comparison is canonical and by set because the match ignores order and repetition: a reorder changes nothing about how the habit fires, and calling it a revision would let a cosmetic edit act an intention, while a habit stored with one trigger key and the same habit with three must not differ. One field-wise comparison defines a difference so that the no-op decision and the fields reported changed cannot disagree; the events alone decide the outcome, so a stale read can make the answer's old side stale but never the outcome wrong. A second export carries what the first discarded, since changing `change_habit/4`'s return would break every caller matching `:ok` for no gain. A note on a revision would be a new event version with an upcaster, its own task.
