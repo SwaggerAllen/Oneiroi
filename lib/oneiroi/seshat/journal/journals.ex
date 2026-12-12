@@ -19,6 +19,7 @@ defmodule Oneiroi.Seshat.Journals do
   alias Oneiroi.Seshat.Journal
   alias Oneiroi.Seshat.JournalCommands, as: Commands
   alias Oneiroi.Seshat.JournalRouter, as: Router
+  alias Oneiroi.Seshat.MemoryAnnotations
   alias Oneiroi.Seshat.RowsFiles
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Sunna
@@ -422,10 +423,17 @@ defmodule Oneiroi.Seshat.Journals do
 
   defp line(%{kind: "todo"} = e) do
     box = if e.done_at, do: "[x]", else: "[ ]"
-    "- #{box} (#{e.number}) #{indented(e.text)}"
+    "- #{box} (#{e.number}) #{indented(e.text)}" <> annotated(e)
   end
 
-  defp line(e), do: "- (#{e.number}) #{indented(e.text)}"
+  defp line(e), do: "- (#{e.number}) #{indented(e.text)}" <> annotated(e)
+
+  # A row corrected through the memory door (seshat#22, #136): the row's
+  # words unchanged, each correction annotated beneath it.
+  defp annotated(%{annotations: [_ | _] = notes}),
+    do: Enum.map_join(notes, "", &"\n  - _Annotated: #{MemoryAnnotations.line(&1)}_")
+
+  defp annotated(_e), do: ""
 
   # An entry of several lines stays one item of the list: an imported
   # note is often paragraphs (seshat#26), and an unindented second
@@ -440,8 +448,28 @@ defmodule Oneiroi.Seshat.Journals do
   # indexed like any document.
   defp render_day(resident_id, day, actor) do
     entries = Scope.resident(resident_id, fn -> Store.journal_entries(day) end)
-    RowsFiles.write(__MODULE__, resident_id, day, entries, actor)
+    RowsFiles.write(__MODULE__, resident_id, day, annotate(resident_id, day, entries), actor)
   end
+
+  @doc "A day's narrative as its file reads, each corrected row with its annotations beneath it (seshat#22, #136)."
+  @spec render_annotated(String.t(), String.t(), [map()]) :: String.t()
+  def render_annotated(resident_id, day, entries),
+    do: render(day, annotate(resident_id, day, entries))
+
+  defp annotate(resident_id, day, entries) do
+    notes = MemoryAnnotations.under(resident_id, "journal/#{day}#")
+
+    Enum.map(entries, fn e ->
+      case Map.get(notes, "journal/#{day}##{e.number}") do
+        nil -> e
+        rows -> e |> Map.delete(:__struct__) |> Map.put(:annotations, rows)
+      end
+    end)
+  end
+
+  @doc "Renders a day's file again from its rows and their annotations (seshat#22, #136)."
+  @spec rerender(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
+  def rerender(resident_id, day, %Actor{} = actor), do: render_day(resident_id, day, actor)
 
   # A day is one file while it fits the library's bound. One that does
   # not is split into parts, `journal/<day>.md` then `<day>-2.md` and

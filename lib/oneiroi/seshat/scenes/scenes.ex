@@ -21,6 +21,7 @@ defmodule Oneiroi.Seshat.Scenes do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.MemoryAnnotations
   alias Oneiroi.Seshat.RowsFiles
   alias Oneiroi.Seshat.Scene
   alias Oneiroi.Seshat.SceneCommands, as: Commands
@@ -317,7 +318,8 @@ defmodule Oneiroi.Seshat.Scenes do
       Enum.map_join(scenes, "", fn s ->
         "\n" <>
           scene_text(s, zone) <>
-          Enum.map_join(Map.get(corrections, s.number, []), "", &correction_text/1)
+          Enum.map_join(Map.get(corrections, s.number, []), "", &correction_text/1) <>
+          annotated(s)
       end)
 
     head <> body
@@ -358,6 +360,13 @@ defmodule Oneiroi.Seshat.Scenes do
     "mood: #{s.mood} (a correction, #{Calendar.strftime(s.mood_corrected_at, "%Y-%m-%d")}#{first})"
   end
 
+  # A scene corrected through the memory door (seshat#52, #136): its
+  # words unchanged, each correction annotated after it.
+  defp annotated(%{annotations: [_ | _] = notes}),
+    do: "\n" <> Enum.map_join(notes, "", &"_Annotated: #{MemoryAnnotations.line(&1)}_\n")
+
+  defp annotated(_s), do: ""
+
   defp correction_text(c),
     do:
       "\n### Correction to scene #{c.corrects} (row #{c.number}, turns `#{c.from_turn}` to `#{c.to_turn}`)\n\n#{c.summary}\n"
@@ -377,6 +386,16 @@ defmodule Oneiroi.Seshat.Scenes do
         {Store.scenes(day), match?(%{complete: true}, Store.scene_day(day))}
       end)
 
+    notes = MemoryAnnotations.under(resident_id, "scenes/#{day}#")
+
+    rows =
+      Enum.map(rows, fn r ->
+        case Map.get(notes, "scenes/#{day}##{r.number}") do
+          nil -> r
+          found -> r |> Map.delete(:__struct__) |> Map.put(:annotations, found)
+        end
+      end)
+
     if rows == [] and not complete do
       :ok
     else
@@ -389,6 +408,10 @@ defmodule Oneiroi.Seshat.Scenes do
       )
     end
   end
+
+  @doc "Renders a day's scenes again from its rows and their annotations (seshat#52, #136)."
+  @spec rerender(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
+  def rerender(resident_id, day, %Actor{} = actor), do: render_day(resident_id, day, actor)
 
   @doc "Where a day's scenes are read: `scenes/<day>.md`."
   @spec path(String.t()) :: String.t()

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import type { TriageCandidate } from '../../api/types';
-import { DISPOSITIONS, NAMES, REPORT_STATUSES, candidateLine, candidateRequest, dispositionWord, statusWord } from './logic';
+import { DISPOSITIONS, NAMES, REPORT_STATUSES, candidateLine, candidateRequest, dispositionWord, memoryLine, reportKindWord, reportWords, statusWord } from './logic';
 import { Card, Field, SaidLine } from './parts';
 import { useOp } from './useOp';
 import * as css from './operator.css';
@@ -105,12 +105,12 @@ function Reports() {
       {shown.map((r) => (
         <div key={r.number} className={css.failure}>
           <button type="button" className={css.link} aria-expanded={open === r.number} onClick={() => setOpen(open === r.number ? null : r.number)}>
-            #{r.number} {r.kind === 'bug' ? 'problem' : 'feature'}
+            #{r.number} {reportKindWord(r.kind)}
             {r.surface ? ` · ${r.surface}` : ''} · {r.author_kind} · {statusWord(r.status)}
             {r.candidate ? ` · ${dispositionWord(r.candidate.disposition)}` : ''}
           </button>
           <span className={css.mono}>{new Date(r.filed_at).toLocaleString()}</span>
-          {open === r.number ? <Report n={r.number} /> : <span className={css.clip}>{r.body}</span>}
+          {open === r.number ? <Report n={r.number} /> : <span className={css.clip}>{reportWords(r)}</span>}
         </div>
       ))}
     </Card>
@@ -130,7 +130,13 @@ function Report({ n }: { n: number }) {
   if (!d) return <p className={css.note}>…</p>;
   return (
     <div className={css.detail} aria-label={`Report ${n}`}>
-      <p className={css.reportBody}>{d.body}</p>
+      {/* A memory report (gaia#67, #68): its entry and the account as the platform got it, never the private words. */}
+      {d.memory && (
+        <p className={css.note} aria-label="Memory report">
+          Memory report: {memoryLine(d.memory)}
+        </p>
+      )}
+      {d.memory ? <p className={css.reportBody}>{d.memory.text}</p> : <p className={css.reportBody}>{d.body}</p>}
       <p className={css.note}>
         {statusWord(d.status)}
         {d.note ? `: ${d.note}` : ''}

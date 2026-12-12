@@ -884,6 +884,23 @@ defmodule Oneiroi.Gaia do
   @spec file_feedback(map(), Oneiroi.Actor.t()) :: {:ok, pos_integer()} | {:error, term()}
   defexport(file_feedback(attrs, actor), do: Feedbacks.file(attrs, actor))
 
+  @doc "Files a memory report (gaia#67, #68), the memory door's alone (seshat#134): keyed by its filing, so one filing is one report."
+  @spec file_memory_report(map(), Oneiroi.Actor.t()) ::
+          {:ok, pos_integer() | nil} | {:error, term()}
+  defexport(file_memory_report(attrs, actor), do: Feedbacks.file_memory_report(attrs, actor))
+
+  @doc "A memory report as the platform reads it (gaia#67, #68): the one text the preview, the readback and the triage list show."
+  @spec memory_report_text(map()) :: String.t()
+  defexport(memory_report_text(report), do: Feedbacks.memory_text(report))
+
+  @doc "The memory report a filing was sent as (gaia#67), or nil."
+  @spec memory_report(String.t()) :: map() | nil
+  defexport(memory_report(key), do: Feedbacks.memory_report(key))
+
+  @doc "Which of the keys a memory report has been filed under (gaia#67), for the door's recovery (seshat#134)."
+  @spec memory_report_keys([String.t()]) :: MapSet.t(String.t())
+  defexport(memory_report_keys(keys), do: Feedbacks.memory_report_keys(keys))
+
   @doc "Moves a platform report's status, with a note; the operator's or the triage resident's."
   @spec move_feedback(pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
