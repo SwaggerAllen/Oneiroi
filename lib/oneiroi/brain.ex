@@ -51,6 +51,7 @@ defmodule Oneiroi.Brain do
   alias Oneiroi.Brain.Drafting
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.FreeTime
+  alias Oneiroi.Brain.HouseCopy
   alias Oneiroi.Brain.HouseQueue
   alias Oneiroi.Brain.LabelPropagation
   alias Oneiroi.Brain.NeedsYou
@@ -616,6 +617,18 @@ defmodule Oneiroi.Brain do
   @doc "A promote-to-house activity done by the platform, no turn (sunna#104): her document at its approved revision."
   defexport(promote_activity(resident_id, household_id, task, act),
     do: HouseQueue.promote_activity(resident_id, household_id, task, act)
+  )
+
+  @impl Oneiroi.Sunna.Wake
+  @doc "The one decision on a promote-to-house step on a house copy (sunna#214): skip, refresh or block, as its holder."
+  defexport(promote_decision(resident_id, household_id, task, act),
+    do: HouseCopy.decide(resident_id, household_id, task, act)
+  )
+
+  @impl Oneiroi.Sunna.Wake
+  @doc "The refresh sunna#214 decided: her file promoted at the draft head, done only when the copy then holds it."
+  defexport(promote_refresh(resident_id, household_id, task, act, refresh),
+    do: HouseQueue.refresh_copy(resident_id, household_id, task, act, refresh)
   )
 
   @impl Oneiroi.Sunna.Wake

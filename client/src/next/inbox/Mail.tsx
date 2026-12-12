@@ -99,7 +99,8 @@ export function MailThreadCard({ thread, all, open: startOpen = false, classify 
           {thread.letters.map((l) => (
             <div key={l.number} className={l.origin === 'own' ? css.hers : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <p className={css.meta}>
-                #{l.number} · {l.origin === 'own' ? 'Hers, ' : ''}from {fromLine(l)} → {l.to} · {when(l.sent_at)}
+                #{l.number} · {l.origin === 'own' ? 'Hers, ' : ''}from {fromLine(l)} → {l.to}
+                {l.meant_for !== null ? ` (${l.meant_for})` : ''} · {when(l.sent_at)}
                 {l.noticed_as !== null ? ` · ${noticedLine(l.noticed_as)}` : ''}
               </p>
               {l.text === null ? <p className={css.note}>Sealed between them: you see that it was sent, never its words.</p> : <p className={css.text}>{l.text}</p>}

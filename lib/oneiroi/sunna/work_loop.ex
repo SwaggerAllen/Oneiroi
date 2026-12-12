@@ -61,6 +61,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Sunna.WaitingAnswers
   alias Oneiroi.Sunna.Wakes
   alias Oneiroi.Sunna.WorkDecision
+  alias Oneiroi.Sunna.WorkGap
   alias Oneiroi.Sunna.WorkRest
   alias Oneiroi.Sunna.WorkRouter
   alias Oneiroi.Sunna.WorkTitle
@@ -835,19 +836,17 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  defp mechanically(resident_id, %{artifact: "house/" <> _} = card) do
-    her = Actor.new(:resident, resident_id)
-
-    Queues.skip(
-      card.household,
-      card.task,
-      card.act,
-      "the document is already in the house; nothing to share",
-      her
-    )
+  # One on a workspace's citation is the one decision's (sunna#214): a
+  # house document passes itself (sunna#95), a house copy is skipped,
+  # refreshed or blocked; one on her own document is promoted as before.
+  defp mechanically(resident_id, card) do
+    case decided(resident_id, card) do
+      :own -> promote_own(resident_id, card)
+      done -> done
+    end
   end
 
-  defp mechanically(resident_id, card) do
+  defp promote_own(resident_id, card) do
     port = Config.fetch!(:sunna, :wake)
 
     result =
@@ -894,21 +893,89 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp named(%{details: details}) when is_list(details), do: Keyword.get(details, :named)
   defp named(_e), do: nil
 
-  defp start_or_pass(resident_id, %{type: "promote-to-house", artifact: "house/" <> _} = card) do
-    her = Actor.new(:resident, resident_id)
-    note = "the document is already in the house; nothing to share"
-
-    case Queues.skip(card.household, card.task, card.act, note, her) do
+  # Her line's door makes the same decision as the platform's (sunna#214):
+  # what it skips, refreshes or blocks is passed, and the line looks
+  # again; one not hers to move, or on her own document, is started as
+  # before.
+  defp start_or_pass(resident_id, %{type: "promote-to-house"} = card) do
+    case decided(resident_id, card) do
       :ok ->
         worker().enqueue_check(resident_id)
         {:passed, card.act}
 
-      _not_hers_to_pass ->
+      _own_or_not_hers ->
         start_activity(resident_id, card)
     end
   end
 
   defp start_or_pass(resident_id, card), do: start_activity(resident_id, card)
+
+  # sunna#214's one decision, asked through the wake port as the holder,
+  # and done: `:own` for her own document (each door's own path), `:ok`
+  # once the step is skipped, refreshed or blocked, `:not_hers` when the
+  # queue refused the move.
+  defp decided(resident_id, %{artifact: artifact} = card) when is_binary(artifact) do
+    if workspace_citation?(artifact),
+      do: act_on(resident_id, card, decision(resident_id, card)),
+      else: :own
+  end
+
+  defp decided(_resident_id, _card), do: :own
+
+  defp workspace_citation?(artifact),
+    do: String.starts_with?(artifact, "house/") or String.starts_with?(artifact, "succession/")
+
+  defp decision(resident_id, card) do
+    port = Config.fetch!(:sunna, :wake)
+
+    cond do
+      function_exported?(port, :promote_decision, 4) ->
+        port.promote_decision(resident_id, card.household, card.task, card.act)
+
+      # With no port, a house document still passes itself (sunna#95);
+      # a copy, which only the decision can prove, waits blocked.
+      not String.contains?(card.artifact, ":doc/shared/") ->
+        {:house_document, "the document is already in the house; nothing to share"}
+
+      true ->
+        {:block, refused_words(:no_port)}
+    end
+  end
+
+  defp act_on(_resident_id, _card, :own), do: :own
+
+  defp act_on(resident_id, card, {skip, note}) when skip in [:skip, :house_document],
+    do: moved(Queues.skip(card.household, card.task, card.act, note, her_actor(resident_id)))
+
+  defp act_on(resident_id, card, {:block, note}), do: block(resident_id, card, note)
+
+  defp act_on(resident_id, card, {:refresh, refresh}) do
+    port = Config.fetch!(:sunna, :wake)
+
+    case port.promote_refresh(resident_id, card.household, card.task, card.act, refresh) do
+      :ok ->
+        :ok
+
+      {:block, note} ->
+        block(resident_id, card, note)
+
+      refused ->
+        block(
+          resident_id,
+          card,
+          "the platform could not promote it: #{refused_words(refused)}; fix it and reopen it"
+        )
+    end
+  end
+
+  defp block(resident_id, card, note),
+    do:
+      moved(Queues.block(card.household, card.task, card.act, note, nil, her_actor(resident_id)))
+
+  defp moved(:ok), do: :ok
+  defp moved(_refused), do: :not_hers
+
+  defp her_actor(resident_id), do: Actor.new(:resident, resident_id)
 
   # Past its retries (sunna#172): how many times the platform failed it,
   # and the last failure's words; nil while it has retries left.
@@ -1241,7 +1308,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
          _ <- turned(resident_id, run_id, n),
          _ <- Wakes.run(resident_id, "work", [%{kind: "activity", act: act, task: task, turn: n}]),
          {:ok, result} <-
-           wake(resident_id, key, activity_note(resident_id, key, {h, task, act}, n, left), :work) do
+           wake(
+             resident_id,
+             key,
+             activity_note(resident_id, {run_id, key}, {h, task, act}, n, left),
+             :work
+           ) do
       activity_carry_on(resident_id, run_id, {h, task, act}, n, result)
     else
       wait when is_integer(wait) ->
@@ -1253,8 +1325,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
       :moved ->
         activity_close(resident_id, run_id, act, {:ok, :recorded})
 
+      # Outlasted (brain#97): its own result (sunna#210), carried on as
+      # spent rounds are.
       {:error, %{kind: :brain_wake_outlasted}} ->
-        activity_carry_on(resident_id, run_id, {h, task, act}, n, %{rounds_spent: true})
+        activity_carry_on(resident_id, run_id, {h, task, act}, n, :outlasted)
 
       {:error, _} = failed ->
         activity_close(resident_id, run_id, act, failed)
@@ -1273,6 +1347,24 @@ defmodule Oneiroi.Sunna.WorkLoop do
         id: resident_id,
         run_id: key,
         turn: turn
+      })
+
+  # Why a turn ended (sunna#210): its own result, whatever comes next.
+  defp turn_cause(:outlasted), do: "outlasted"
+  defp turn_cause(%{rounds_spent: true}), do: "rounds_spent"
+  defp turn_cause(_other), do: "other"
+
+  # A run's turn ended, and why (sunna#210), before its next step is
+  # chosen: the continuing note's cause anchor.
+  defp turn_ended(resident_id, key, turn, cause),
+    do:
+      WorkRouter.dispatch_sited(%Commands.EndActivityRunTurn{
+        actor: @actor,
+        at: Clock.now(),
+        id: resident_id,
+        run_id: key,
+        turn: turn,
+        cause: cause
       })
 
   # The turn a paused run waits to take (sunna#165): queued at the resume.
@@ -1314,8 +1406,11 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   defp activity_carry_on(resident_id, key, {h, task, act}, n, result) do
+    cause = turn_cause(result)
+    _ = turn_ended(resident_id, key, n, cause)
+
     next =
-      if match?(%{rounds_spent: true}, result) and n < Config.fetch!(:sunna, :work_turns),
+      if cause in ["rounds_spent", "outlasted"] and n < Config.fetch!(:sunna, :work_turns),
         do: n + 1,
         else: "wrap"
 
@@ -1402,6 +1497,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
                  Prompt.render!("queue_work_wrap", %{
                    act: act,
                    task: task,
+                   gap: WorkGap.gap_words(WorkGap.wrap(resident_id, run_id, act).gaps),
                    asking: QueueGuidance.asking(task, act),
                    waiting: WaitingAnswers.paragraph(resident_id, key)
                  }),
@@ -1490,7 +1586,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # Every turn's note and the wrap's carry the answers waiting at the
   # run's key (sunna#187), read as the note is rendered: after the hold
   # has let the step go, so a held step names what landed while it waited.
-  defp activity_note(resident_id, key, {h, task, act}, 1, left) do
+  defp activity_note(resident_id, {_run_id, key}, {h, task, act}, 1, left) do
     page = QueueReads.task(h, task)
     a = Enum.find(List.flatten(page.layers), &(&1.act_id == act))
 
@@ -1518,16 +1614,22 @@ defmodule Oneiroi.Sunna.WorkLoop do
     })
   end
 
-  defp activity_note(resident_id, key, {_h, task, act}, n, left),
-    do:
-      Prompt.render!("queue_work_continue", %{
-        act: act,
-        task: task,
-        turn: n,
-        turns: Config.fetch!(:sunna, :work_turns),
-        left: left,
-        waiting: WaitingAnswers.paragraph(resident_id, key)
-      })
+  # A later turn's note says why it runs and the time it waited (sunna#210),
+  # folded from the run's events after the hold has let the step go.
+  defp activity_note(resident_id, {run_id, key}, {_h, task, act}, n, left) do
+    facts = WorkGap.continuing(resident_id, run_id, act, n)
+
+    Prompt.render!("queue_work_continue", %{
+      act: act,
+      task: task,
+      turn: n,
+      turns: Config.fetch!(:sunna, :work_turns),
+      left: left,
+      cause: WorkGap.cause_words(facts.cause),
+      gap: WorkGap.gap_words(facts.gaps),
+      waiting: WaitingAnswers.paragraph(resident_id, key)
+    })
+  end
 
   defp cut(%{cut_act: act, cut_key: key} = state) when is_binary(act),
     do: %{act: act, key: key, since: state.cut_since, at: state.cut_at}

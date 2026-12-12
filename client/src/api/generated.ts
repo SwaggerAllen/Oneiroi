@@ -301,11 +301,13 @@ export interface HerConsent {
   yes: boolean;
 }
 
-/** A house letter (kumbukumbu#44): the work log between the resident's conversations, addressed by name; `read_by` names the conversations that read it; `noticed_as` is the number of the notice that reported it as a late answer to an ended run (kumbukumbu#144). */
+/** A house letter (kumbukumbu#44): the work log between the resident's conversations, addressed by name; `read_by` names the conversations that read it; `noticed_as` is the number of the notice that reported it as a late answer to an ended run (kumbukumbu#144); `meant_for` is what a letter the redirect delivered to her chat was meant for, in her letter list's words (kumbukumbu#166). */
 export interface HouseLetter {
   from: string;
   in_reply_to: number | null;
   keepsake: string | null;
+  /** What a letter delivered to her Oneiroi chat because the work run it was addressed to had ended was meant for, rendered by the server in her letter list's words: `meant for “<title>” (task #<task>, activity <act>), which had ended`. Derived on each read from what the redirect recorded at send; never the run's session key; null for every letter the redirect did not touch, for one written before it recorded this, and on a sealed letter's envelope (kumbukumbu#166). */
+  meant_for: string | null;
   /** The number of the notice that reported this late answer to an ended run, derived on each read from the notices; null before the notice, for every other letter and on a sealed letter's envelope (kumbukumbu#144). */
   noticed_as: number | null;
   number: number;

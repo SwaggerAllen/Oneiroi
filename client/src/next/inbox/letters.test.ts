@@ -6,7 +6,7 @@ import { isOpen, letterState, stateLine } from './letters';
 const letter = (n: number, extra: Partial<HouseLetter> = {}): HouseLetter => ({
   sealed: false,
   number: n,
-  from: 'Oracle',
+  from: 'the oracle',
   to: '#37 a task · 37.8',
   in_reply_to: null,
   text: `letter ${n}`,
@@ -15,8 +15,9 @@ const letter = (n: number, extra: Partial<HouseLetter> = {}): HouseLetter => ({
   read_by: [],
   read_at: null,
   noticed_as: null,
+  meant_for: null,
   origin: 'platform',
-  origin_words: 'the platform',
+  origin_words: 'the platform (the oracle)',
   ...extra,
 });
 

@@ -18,12 +18,14 @@ defmodule Oneiroi.Brain.HouseQueue do
   alias Oneiroi.Actor
 
   alias Oneiroi.Brain.AutoMergeWorker
+  alias Oneiroi.Brain.HouseCopy
   alias Oneiroi.Brain.MergePassWorker
   alias Oneiroi.Brain.MergeWatchWorker
   alias Oneiroi.Brain.Pulls
   alias Oneiroi.Brain.QueueHeads
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
+  alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
 
   @doc "Takes an activity, its artifact's head read now."
@@ -517,6 +519,138 @@ defmodule Oneiroi.Brain.HouseQueue do
       {:error, _} = refused -> refused
     end
   end
+
+  @doc """
+  The refresh sunna#214 decided (`HouseCopy.decide/5`): her file
+  promoted at the draft head, the commit named, through the platform's
+  promotion and its checks, as hers; done only when the copy's claimed
+  source, read again afterwards, matches that head, the finish pinned at
+  it and the later activities repointed onto the copy (sunna#133). A
+  promotion that lands on another revision blocks, naming both; one the
+  library refuses is `{:error, refused}`, for the caller to block with
+  sunna#107's reason. In a succession workspace's queue the copy takes no
+  commit (seshat#117): it is done too when the commit its source names
+  holds her file exactly as the draft head does.
+  """
+  @spec refresh_copy(String.t(), String.t(), pos_integer(), String.t(), map()) ::
+          :ok | {:block, String.t()} | {:error, term()}
+  def refresh_copy(resident_id, household_id, task, act, %{} = r) do
+    her = Actor.new(:resident, resident_id)
+    space = space(household_id)
+    before = copy_commit(household_id, r.copy)
+    published? = space == :house and published_head?(resident_id, r.path, r.head)
+
+    attrs = %{
+      "commit" => r.head,
+      "note" => "Refreshed by the house queue: #{act}, at her draft head.",
+      "task" => task
+    }
+
+    with {:ok, _p} <- promote_into(space, her, r.path, attrs) do
+      claimed = claimed_after(her, household_id, r.copy)
+      fresh? = copy_commit(household_id, r.copy) != before
+
+      cond do
+        HouseCopy.matches?(claimed, r.head) ->
+          finish_refreshed(
+            household_id,
+            task,
+            act,
+            claimed,
+            r,
+            refreshed_note(fresh?, published?),
+            her
+          )
+
+        space != :house and same_file?(resident_id, r.path, claimed, r.head) ->
+          finish_refreshed(
+            household_id,
+            task,
+            act,
+            claimed,
+            r,
+            "refreshed: the copy's source names her repository's head #{claimed}, where her file is exactly her file at the draft head #{short(r.head)}",
+            her
+          )
+
+        true ->
+          {:block,
+           "the copy was refreshed but does not hold her draft head: its source now names #{claimed || "no commit"}, and the draft head is #{short(r.head)}; fix it and reopen it"}
+      end
+    end
+  end
+
+  defp refreshed_note(true, false),
+    do: "refreshed: the copy now holds her draft head"
+
+  defp refreshed_note(true, true),
+    do:
+      "refreshed: her draft head was already published, so the promotion took it as published; the copy now holds it"
+
+  defp refreshed_note(false, _published?),
+    do: "refreshed: the copy already held that commit; there is no new house commit"
+
+  defp finish_refreshed(household_id, task, act, claimed, r, note, her) do
+    finish = fn ->
+      Sunna.queue_finish(
+        household_id,
+        task,
+        act,
+        %{
+          pin: claimed,
+          head: head(household_id, task, act),
+          promoted: r.copy,
+          cited: house_cited(household_id, r.copy),
+          note: "#{note} (#{short(r.head)})."
+        },
+        her
+      )
+    end
+
+    unblocked(household_id, task, act, her, finish)
+  end
+
+  # The house's last commit to the copy, to tell a refresh that wrote
+  # nothing new (sunna#214 (ii)).
+  defp copy_commit(household_id, copy) do
+    log =
+      case space(household_id) do
+        :house -> SimaQian.household_log(household_id, copy, 1)
+        {:succession, id} -> SimaQian.workspace_log(id, copy, 1)
+      end
+
+    case log do
+      {:ok, [%{sha: sha} | _]} -> sha
+      _none -> nil
+    end
+  end
+
+  defp published_head?(resident_id, path, head) do
+    case Seshat.published_latest(resident_id, path) do
+      sha when is_binary(sha) -> HouseCopy.matches?(sha, head)
+      _none -> false
+    end
+  end
+
+  # The copy's claimed sha, read again after the promotion.
+  defp claimed_after(her, household_id, copy) do
+    with {:ok, %{content: text}} <- Seshat.household_read(her, copy, space_opts(household_id)),
+         source when is_binary(source) <- HouseCopy.front(text)["source"],
+         [_cited, sha] <- String.split(source, "@", parts: 2) do
+      HouseCopy.normalized(sha)
+    else
+      _none -> nil
+    end
+  end
+
+  defp same_file?(_resident_id, _path, nil, _head), do: false
+
+  defp same_file?(resident_id, path, claimed, head) do
+    at_claim = SimaQian.repository_text_at(resident_id, path, claimed)
+    is_binary(at_claim) and at_claim == SimaQian.repository_text_at(resident_id, path, head)
+  end
+
+  defp short(sha), do: String.slice(to_string(sha), 0, 12)
 
   # Every refusal names what failed (sunna#130): the task, the activity,
   # the word and the documents, never the queue's whole rulebook.

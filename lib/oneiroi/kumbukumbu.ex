@@ -1377,7 +1377,7 @@ defmodule Oneiroi.Kumbukumbu do
   @spec threads_sender() :: String.t()
   defexport(threads_sender(), do: Memories.threads_sender())
 
-  @doc "A house letter from the oracle to the conversation `session_key` (brain#49), sent by the platform."
+  @doc "A house letter from the platform to the conversation `session_key`, recording no answer, so from `the platform` (kumbukumbu#165)."
   @spec letter_to_session(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, term()} | {:error, term()}
   defexport(letter_to_session(resident_id, session_key, text, actor),

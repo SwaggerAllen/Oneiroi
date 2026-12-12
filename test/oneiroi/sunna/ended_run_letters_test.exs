@@ -145,6 +145,48 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
   defp returned(ctx),
     do: Enum.filter(letters(ctx), &(&1.text =~ "could not be sent as its reply"))
 
+  # A returned letter's head: what comes before her words, or before the
+  # line saying where they are kept.
+  defp head(text), do: text |> String.split(" What you said", parts: 2) |> hd()
+
+  # The ended-run kind's remedy, from its one registry entry (sunna#185).
+  defp remedy do
+    {_kind, _meaning, opts} = List.keyfind(Kumbukumbu.errors(), :kumbukumbu_letter_run_ended, 0)
+    opts[:remedy]
+  end
+
+  # That remedy as the returned head gives it: a sentence of its own.
+  defp remedy_sentence do
+    {first, rest} = String.split_at(remedy(), 1)
+    String.upcase(first) <> rest <> "."
+  end
+
+  # The run ends while her wake's turn runs, after the evaluation named
+  # its letter as the reply target; her turn answers `answer`.
+  defp race!(ctx, answer) do
+    a = run!(ctx, 27, "27.1")
+    n = work_letter(ctx, a, "a question from #27")
+
+    Fake.script(
+      fn _request ->
+        # Once: a second call finds it ended already.
+        _ =
+          WorkRouter.dispatch(%Commands.EndActivityRun{
+            actor: Actor.platform(),
+            at: Clock.now(),
+            id: ctx.id,
+            run_id: a
+          })
+
+        {:ok, answer}
+      end,
+      for: ctx.id
+    )
+
+    tick_at(ctx, 60)
+    n
+  end
+
   defp parallel!(ctx, runs) do
     {:ok, [_]} =
       WorkRouter.dispatch(%Commands.SetWorkParallel{
@@ -363,27 +405,8 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
 
   test "example 6: a run that ends while her wake runs refuses the reply, and her words come back quiet",
        ctx do
-    a = run!(ctx, 27, "27.1")
-    n = work_letter(ctx, a, "a question from #27")
-
     # The run is live at the evaluation and ends while her turn runs.
-    Fake.script(
-      fn _request ->
-        # Once: a second call finds it ended already.
-        _ =
-          WorkRouter.dispatch(%Commands.EndActivityRun{
-            actor: Actor.platform(),
-            at: Clock.now(),
-            id: ctx.id,
-            run_id: a
-          })
-
-        {:ok, @answer}
-      end,
-      for: ctx.id
-    )
-
-    tick_at(ctx, 60)
+    n = race!(ctx, @answer)
     assert [note] = chat_wakes(ctx)
     assert note.content =~ "Your answer here is your reply to letter ##{n}"
     assert Sunna.work_runs(ctx.id) == []
@@ -394,11 +417,15 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
     assert back.quiet == true
     assert back.to_session == ctx.chat
 
-    # reply_refused's words, unchanged: the head, the reason, her words.
+    # The head names the refusal, then gives the kind's remedy in place of
+    # advice to make the send just refused (sunna#185); her words follow.
     assert back.text =~
              "Your answer to letter ##{n} could not be sent as its reply: the work run it is addressed to has ended"
 
-    assert back.text =~ "letter_send with in_reply_to: #{n} sends it yourself."
+    assert head(back.text) =~ "no letter was sent (kumbukumbu#145). " <> remedy_sentence()
+    assert head(back.text) =~ "queue_task_note" and head(back.text) =~ "queue_question"
+    assert head(back.text) =~ "once a run of the task is live"
+    refute head(back.text) =~ "in_reply_to"
     assert back.text =~ "What you said, kept here so it is not lost:\n\n" <> @answer
 
     # No wake follows it, and her chat's inbox returns it.
@@ -406,6 +433,48 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
     tick_at(ctx, 60)
     assert [_] = chat_wakes(ctx)
     assert back.number in numbers(Kumbukumbu.inbox(ctx.id, ctx.chat))
+  end
+
+  test "example 6, too long: the run ends mid-wake and her words are too long to copy; the same reworded head, quiet",
+       ctx do
+    # The ended-run check runs before the letter's length is checked, so
+    # the reply is refused as ended; her words then sink the copy too.
+    n = race!(ctx, String.duplicate("a", 20_001))
+    assert [_note] = chat_wakes(ctx)
+    refute Enum.any?(letters(ctx), &(&1.in_reply_to == n))
+
+    assert [back] = returned(ctx)
+    assert back.quiet == true
+    assert back.to_session == ctx.chat
+    assert back.text =~ "it is your last message in this chat"
+    assert head(back.text) =~ "the work run it is addressed to has ended"
+    assert head(back.text) =~ remedy_sentence()
+    refute back.text =~ "in_reply_to"
+
+    tick_at(ctx, 60)
+    assert [_] = chat_wakes(ctx)
+    assert back.number in numbers(Kumbukumbu.inbox(ctx.id, ctx.chat))
+  end
+
+  test "the refusal at send and the returned letter give the same advice, from the one registry entry",
+       ctx do
+    n = race!(ctx, @answer)
+    assert [back] = returned(ctx)
+    assert back.text =~ "letter ##{n}"
+
+    # Her chat's own letter to the run, now ended, is refused at send.
+    said = letter_send(ctx, ctx.chat, %{to: "Work · #27", text: "one more thing"})
+    assert said =~ "Not done"
+
+    # Both carry the registered remedy, and so name the same tools.
+    {_first, rest} = String.split_at(remedy(), 1)
+    assert said =~ rest
+    assert head(back.text) =~ rest
+
+    for tool <- ["queue_task_note", "queue_question"] do
+      assert remedy() =~ tool
+      assert said =~ tool and head(back.text) =~ tool
+    end
   end
 
   # Scarlett's bound: only the ended-run refusal comes back quiet.
@@ -424,6 +493,10 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
     assert [back] = returned(ctx)
     assert back.quiet == false
     assert back.text =~ "it is your last message in this chat"
+
+    # Its head is the one every other kind keeps, word for word (sunna#185).
+    assert head(back.text) =~ "letter_send with in_reply_to: #{n} sends it yourself."
+    refute back.text =~ "queue_task_note"
 
     # It wakes her chat, as a refused reply always has.
     Fake.clear(for: ctx.id)
