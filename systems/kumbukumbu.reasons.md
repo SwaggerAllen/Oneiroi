@@ -1057,3 +1057,6 @@ Moving default context onto the language without changing what it contains lets 
 
 ## #155
 A traversal run on her behalf is part of what her turn was given, so she can read it as she reads the rest. The witness reads it under the same projection as any other viewer past her, so readback never shows him what he could not open by hand. The projection reaches the record as well as the answer because a route, a revisit or a count can say that a withheld record was there as plainly as listing it would. A run with no open turn has no turn to keep its record on and none to count its returns against, so it keeps its record alone and counts nothing, as any call outside a turn does.
+
+## #163
+Sessions run to thousands of messages, so a session is too wide a target for what scenes, bookmarks and memory feedback cite. A turn is its own target, and a session cited whole stays a different one. Reading all three spellings as one turn honours the records that already hold each of them, and keeping the turn out of the session's key fixes the form every `AGENTS.md` teaches.

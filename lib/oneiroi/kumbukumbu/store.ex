@@ -151,6 +151,19 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
+  @doc "The turn ref of the message at a ledger's sequence in a session (kumbukumbu#163), or nil."
+  @spec turn_of_sequence(String.t(), integer()) :: String.t() | nil
+  def turn_of_sequence(key, sequence),
+    do:
+      Repo.one(
+        from(m in Message,
+          where: m.session_key == ^key and m.sequence == ^sequence and not is_nil(m.turn_ref),
+          order_by: [asc: m.position],
+          limit: 1,
+          select: m.turn_ref
+        )
+      )
+
   @doc "The 0-based place of a turn's first message in its conversation, and how many it has; nil when absent."
   @spec turn_place(String.t(), String.t()) :: {non_neg_integer(), pos_integer()} | nil
   def turn_place(key, turn_ref) do

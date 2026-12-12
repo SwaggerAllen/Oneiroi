@@ -17,7 +17,8 @@ defmodule Oneiroi.Brain.QueueHeads do
     (`https://github.com/<owner>/<repo>/pull/<n>`): its head commit,
     read through the pull requests port (sunna#113), so a merge is
     checked against the revision its review approved;
-  - `github:pr/<n>` (sunna#139): the same, for the platform's own
+  - `github:pr/<n>` (sunna#139) and `github/<owner>/<repo>:pr/<n>`
+    (sunna#212), read through the grammar: the same, for the platform's own
     repository by number;
   - anything else (another repository's PR, an external page): nil, no
     head the platform can read, so the pin named at approval stands
@@ -31,9 +32,6 @@ defmodule Oneiroi.Brain.QueueHeads do
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
-
-  @pull ~r{\Ahttps://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)/?\z}
-  @own_pull ~r{\Agithub:pr/(\d+)\z}
 
   @doc "The head commit of what `citation` names in this household, or nil."
   @spec head(String.t(), String.t() | nil) :: String.t() | nil
@@ -154,9 +152,9 @@ defmodule Oneiroi.Brain.QueueHeads do
   # A pull request a citation names, as `[citation, repo, number]`: by its
   # address, or by number in the platform's own repository (sunna#139).
   defp pull_of(citation) do
-    case Regex.run(@own_pull, citation) do
-      [all, number] -> [all, Pulls.own_repo(), number]
-      nil -> Regex.run(@pull, citation)
+    case Pulls.pull_request(citation) do
+      {:ok, %{repo: repo, number: number}} -> [citation, repo, Integer.to_string(number)]
+      :error -> nil
     end
   end
 

@@ -97,6 +97,7 @@ defmodule OneiroiWeb.Controllers.Helpers do
     kumbukumbu_no_such_proposal: 404,
     kumbukumbu_no_such_tag: 404,
     nisaba_no_subscription: 404,
+    seshat_document_archived: 404,
     seshat_document_missing: 404,
     seshat_lease_taken: 409,
     seshat_no_such_document: 404,

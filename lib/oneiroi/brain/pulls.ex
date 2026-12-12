@@ -688,6 +688,36 @@ defmodule Oneiroi.Brain.Pulls do
   @spec own_repo() :: String.t()
   def own_repo, do: repo()
 
+  @doc """
+  A pull request's citation in any spelling, through the grammar
+  (sunna#212, apsu#63): `{:ok, %{repo, number, full}}`, the legacy
+  `github:pr/<n>` naming `BRAIN_PULLS_REPO`'s repository; `:error` for
+  anything else.
+  """
+  @spec pull_request(term()) ::
+          {:ok, %{repo: String.t(), number: pos_integer(), full: String.t()}} | :error
+  def pull_request(citation), do: Oneiroi.Ref.pull_request(citation, repo())
+
+  @doc "A pull request's citation in the form it is stored in, `github/<owner>/<repo>:pr/<n>` (sunna#212); anything else as it is."
+  @spec stored(term()) :: term()
+  def stored(citation) do
+    case pull_request(citation) do
+      {:ok, %{full: full}} -> full
+      :error -> citation
+    end
+  end
+
+  @doc "A pull request's number when it is one of the platform's own repository's, else `:other_repo`."
+  @spec own_number(term()) :: {:ok, pos_integer()} | :other_repo
+  def own_number(citation) do
+    with {:ok, %{repo: r, number: n}} <- pull_request(citation),
+         true <- String.downcase(r) == String.downcase(repo()) do
+      {:ok, n}
+    else
+      _other -> :other_repo
+    end
+  end
+
   defp repo, do: Config.fetch!(:brain, :pulls_repo)
 
   # Whose token a read carries: the witness's first (gaia#24), the

@@ -43,8 +43,6 @@ defmodule Oneiroi.Brain.MergePass do
 
   @actor Actor.new(:job, "brain_merge_pass")
   @green ~w(success neutral skipped)
-  @own_pull ~r{\Agithub:pr/(\d+)\z}
-  @pull ~r{\Ahttps://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)/?\z}
 
   @doc "The actor the pass's moves are made as."
   @spec actor() :: Actor.t()
@@ -435,22 +433,7 @@ defmodule Oneiroi.Brain.MergePass do
 
   # ---- small reads ----
 
-  defp own_number(citation) do
-    own = Pulls.own_repo()
-
-    case {Regex.run(@own_pull, citation), Regex.run(@pull, citation)} do
-      {[_, n], _} ->
-        {:ok, String.to_integer(n)}
-
-      {nil, [_, repo, n]} ->
-        if String.downcase(repo) == String.downcase(own),
-          do: {:ok, String.to_integer(n)},
-          else: :other_repo
-
-      _none ->
-        :other_repo
-    end
-  end
+  defp own_number(citation), do: Pulls.own_number(citation)
 
   defp token(c) do
     case AutoMerge.witness_token(c.household) do

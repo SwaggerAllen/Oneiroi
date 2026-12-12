@@ -104,6 +104,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.HouseholdBeats
+  alias Oneiroi.Seshat.IdentityRebuild
   alias Oneiroi.Seshat.Index
   alias Oneiroi.Seshat.IndexWorker
   alias Oneiroi.Seshat.Journals
@@ -116,8 +117,10 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.PluginFiles
   alias Oneiroi.Seshat.Provenance
   alias Oneiroi.Seshat.Published
+  alias Oneiroi.Seshat.RebuildMark
   alias Oneiroi.Seshat.RecordTargets
   alias Oneiroi.Seshat.Researches
+  alias Oneiroi.Seshat.RewriteMaps
   alias Oneiroi.Seshat.Scenes
   alias Oneiroi.Seshat.Search
   alias Oneiroi.Seshat.Store.Book
@@ -1197,6 +1200,31 @@ defmodule Oneiroi.Seshat do
   @doc "The latest index runs."
   @spec index_runs(String.t(), pos_integer()) :: [Oneiroi.Seshat.Store.IndexRun.t()]
   defexport(index_runs(resident_id, limit), do: Index.runs(resident_id, limit))
+
+  # ---- the identity rebuild (seshat#149) ----
+
+  @doc "The identity rebuild, every scope, then the platform's mark (seshat#149): an operator's, once, before the migration; `rebind: true` binds every occurrence again from its history."
+  @spec identity_rebuild(keyword()) :: {:ok, map()} | {:error, map()}
+  defexport(identity_rebuild(opts), do: IdentityRebuild.run_all(opts))
+
+  @doc "Whether the identity rebuild has bound a scope (`{:resident, id}`, `{:household, id}` or a succession workspace's repository), or with `:platform` every scope: what the migration and the refusal at write check first (seshat#149)."
+  @spec identity_rebuilt?(tuple() | :platform) :: boolean()
+  defexport(identity_rebuilt?(scope), do: RebuildMark.done?(scope))
+
+  @doc "The occurrences the identity rebuild could not bind in a scope, for its owner (seshat#149): unbound, ambiguous, or a pin that binds nothing."
+  @spec identity_report(tuple()) :: [map()]
+  defexport(identity_report(scope), do: IdentityRebuild.report(scope))
+
+  @doc "Records a rewrite's map in a scope's repository (seshat#149): each `%{old, new, file, line}` at the rewrite's commit, its act (`migration`, `import`, `rename`) and by whom."
+  @spec record_rewrite_map(tuple(), String.t(), [map()], String.t(), String.t()) ::
+          non_neg_integer()
+  defexport(record_rewrite_map(scope, commit, entries, act, by),
+    do: RewriteMaps.record(scope, commit, entries, act, by)
+  )
+
+  @doc "A scope's rewrite maps, every line oldest first (seshat#149): what a resident reads of her own and an export carries."
+  @spec rewrite_map(tuple()) :: [map()]
+  defexport(rewrite_map(scope), do: RewriteMaps.all(scope))
 
   @doc "Searches the index: the nearest chunks to the query, with their documents; an empty library calls no model."
   @spec search(String.t(), String.t(), Oneiroi.Actor.t()) :: {:ok, [map()]} | {:error, term()}

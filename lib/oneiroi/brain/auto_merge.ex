@@ -26,8 +26,6 @@ defmodule Oneiroi.Brain.AutoMerge do
 
   @actor Actor.new(:job, "brain_auto_merge")
   @green ~w(success neutral skipped)
-  @own_pull ~r{\Agithub:pr/(\d+)\z}
-  @pull ~r{\Ahttps://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)/?\z}
 
   @release_title "Release: staging into main"
   @release_body """
@@ -113,22 +111,7 @@ defmodule Oneiroi.Brain.AutoMerge do
 
   # ---- the gate's GitHub parts ----
 
-  defp own_number(citation) do
-    own = Pulls.own_repo()
-
-    case {Regex.run(@own_pull, citation), Regex.run(@pull, citation)} do
-      {[_, n], _} ->
-        {:ok, String.to_integer(n)}
-
-      {nil, [_, repo, n]} ->
-        if String.downcase(repo) == String.downcase(own),
-          do: {:ok, String.to_integer(n)},
-          else: :other_repo
-
-      _none ->
-        :other_repo
-    end
-  end
+  defp own_number(citation), do: Pulls.own_number(citation)
 
   # The household's witness's stored token (gaia#24), never the
   # platform's read token nor an anonymous call (brain#169).

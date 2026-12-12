@@ -210,6 +210,19 @@ describe("a task's documents (sunna#91)", () => {
     expect(withMd('design/x')).toBe('design/x.md');
     expect(withMd('design/x.md')).toBe('design/x.md');
   });
+
+  it('reads a citation through the grammar (client#38): servers, anchors, malformed pins, root kinds, no document', () => {
+    expect(placeOf('house/strut@home.example:doc/plans/a.md@abcdef1#Goals')).toEqual({ house: true, slug: 'strut', path: 'plans/a.md', server: 'home.example' });
+    expect(pinOf('house/strut@home.example:doc/plans/a.md@abcdef1#Goals')).toBe('abcdef1');
+    expect(unpinned('house/strut@home.example:doc/plans/a.md@abcdef1#Goals')).toBe('house/strut@home.example:doc/plans/a.md#Goals');
+    expect(placeOf('lily:keepsake/pocket-andrew')).toEqual({ house: false, slug: 'lily', path: 'pocket-andrew' });
+    expect(pinOf('lily:design/x@xyz')).toBeNull();
+    expect(unpinned('lily:design/x@xyz')).toBe('lily:design/x@xyz');
+    expect(placeOf('lily:bookmark/3')).toBeNull();
+    expect(placeOf('github:pr/179')).toBeNull();
+    expect(placeOf('succession/lily-1:doc/a.md')).toBeNull();
+    expect(placeOf('`lily:design/x.md`')).toBeNull();
+  });
 });
 
 describe('forking a template (sunna#90)', () => {
@@ -261,7 +274,7 @@ describe("a task's document changed for another (2026-11-23)", () => {
   it('moves every pending activity on it, and leaves started work as it was', () => {
     const layers = [
       [{ act_id: '12.1', artifact: 'lily:design/x.md', status: 'done' }],
-      [{ act_id: '12.2', artifact: 'lily:design/x.md@abc', status: 'pending' }],
+      [{ act_id: '12.2', artifact: 'lily:design/x.md@abc1234', status: 'pending' }],
       [{ act_id: '12.3', artifact: 'slot:pr', status: 'pending' }],
     ];
     const { arrangement, changed } = replacedDocument(layers, 'lily:design/x.md', 'house/strut:doc/design/x.md');

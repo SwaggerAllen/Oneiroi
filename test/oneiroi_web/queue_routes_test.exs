@@ -793,7 +793,19 @@ defmodule OneiroiWeb.QueueRoutesTest do
              move.(review, "attach_pr", %{artifact: "lily:design/other.md"})
 
     assert {200, _} = move.(review, "attach_pr", %{artifact: "github:pr/77"})
-    assert %{artifact: "github:pr/77"} = named.("PR review")
+    # The legacy spelling is stored in its full form (sunna#212).
+    assert %{artifact: "github/SwaggerAllen/Oneiroi:pr/77"} = named.("PR review")
+
+    # The same pull request in its other spellings is one target: nothing new.
+    before = Oneiroi.Sunna.queue_task(h, n)
+
+    for again <- [
+          "github/SwaggerAllen/Oneiroi:pr/77",
+          "https://github.com/SwaggerAllen/Oneiroi/pull/77"
+        ],
+        do: assert({200, _} = move.(review, "attach_pr", %{artifact: again}))
+
+    assert Oneiroi.Sunna.queue_task(h, n) == before
 
     assert {200, _} =
              move.(review, "decide", %{outcome: "approved", note: "ship", pin: "aaaa1111bbbb"})
@@ -804,7 +816,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     # The right PR, merged already, attached to the waiting review: done.
     assert {200, _} = move.(review, "attach_pr", %{artifact: "github:pr/78"})
 
-    assert %{status: "done", awaiting_merge: false, artifact: "github:pr/78"} =
+    assert %{status: "done", awaiting_merge: false, artifact: "github/SwaggerAllen/Oneiroi:pr/78"} =
              named.("PR review")
 
     assert %{task: %{status: "complete"}} = Oneiroi.Sunna.queue_task(h, n)
@@ -815,9 +827,10 @@ defmodule OneiroiWeb.QueueRoutesTest do
   test "an implement finished with its pull request fills the merge review's slot", ctx do
     {n, move, named} = to_the_build(ctx, "carry")
     pr = "https://github.com/SwaggerAllen/Oneiroi/pull/90"
+    stored = "github/SwaggerAllen/Oneiroi:pr/90"
     assert {200, _} = move.(named.("Build it").act_id, "finish", %{result: pr})
-    assert %{artifact: ^pr, view: "ready"} = named.("PR review")
-    assert %{status: "done", result: ^pr} = named.("Build it")
+    assert %{artifact: ^stored, view: "ready"} = named.("PR review")
+    assert %{status: "done", result: ^stored} = named.("Build it")
     _ = n
 
     {_n, move, named} = to_the_build(ctx, "nocarry")

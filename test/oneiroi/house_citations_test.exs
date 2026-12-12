@@ -140,7 +140,7 @@ defmodule Oneiroi.HouseCitationsTest do
     assert {:unresolved, "no house is named nowhere-at-all"} =
              Citations.resolve(resident, unknown)
 
-    never = Enum.find(cites, &String.ends_with?(&1.ref, "@deadbeefdead"))
+    never = Enum.find(cites, &(&1.pin == "deadbeefdead"))
 
     assert Citations.resolve(resident, never) ==
              {:unresolved, "house #{ctx.house} never had that commit"}

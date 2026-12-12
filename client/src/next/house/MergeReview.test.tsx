@@ -6,7 +6,7 @@ import { api } from '../../api/client';
 import type { DocumentContext, QueueActivity, QueueCard, QueueOverview, QueueQuestion, QueueTask, QueueTaskPage } from '../../api/types';
 import { Backlog } from './Backlog';
 import { DocumentScreen } from './DocumentScreen';
-import { isPrCitation, mergeWait, prReviewsAfter, returnTargets, wantsPr } from './queueText';
+import { isPrCitation, mergeWait, prReviewsAfter, prStored, returnTargets, wantsPr } from './queueText';
 import { question } from './storyData';
 import { ActivityPage, TaskPage } from './TaskPage';
 
@@ -94,6 +94,16 @@ describe("a merge's review and its pull request", () => {
     expect(isPrCitation('https://github.com/SwaggerAllen/Oneiroi/pull/179')).toBe(true);
     expect(isPrCitation(DOC)).toBe(false);
     expect(isPrCitation('slot:pr')).toBe(false);
+    // All three spellings (sunna#212), read through the grammar (apsu#63).
+    expect(isPrCitation('github/SwaggerAllen/Oneiroi:pr/179')).toBe(true);
+    expect(isPrCitation('github/SwaggerAllen/Oneiroi:pr/x')).toBe(false);
+    expect(isPrCitation('github/SwaggerAllen/Oneiroi:file/lib/a.ex@abcdef0')).toBe(false);
+    expect(isPrCitation('github:pr/179@abcdef0')).toBe(false);
+    expect(isPrCitation('https://github.com/SwaggerAllen/Oneiroi/pull/179/files')).toBe(false);
+    expect(prStored('https://github.com/SwaggerAllen/Oneiroi/pull/179')).toBe('github/SwaggerAllen/Oneiroi:pr/179');
+    expect(prStored('github/SwaggerAllen/Oneiroi:pr/179')).toBe('github/SwaggerAllen/Oneiroi:pr/179');
+    expect(prStored('github:pr/179')).toBeNull();
+    expect(prStored(DOC)).toBeNull();
     expect(wantsPr(prReview())).toBe(true);
     expect(wantsPr(prReview({ artifact: 'github:pr/179' }))).toBe(false);
     expect(mergeWait(stuck)).toBe("Approved, but waiting on a merge it can't see: attach the PR");
@@ -108,12 +118,28 @@ describe("a merge's review and its pull request", () => {
     expect(await screen.findByText(/It names no pull request, so it cannot be approved yet/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'More moves' }));
     const attach = screen.getByRole('button', { name: 'Attach the PR' }) as HTMLButtonElement;
-    fireEvent.change(screen.getByLabelText('The pull request (github:pr/<n> or its address)'), { target: { value: 'design/x.md' } });
+    fireEvent.change(screen.getByLabelText('The pull request (github/<owner>/<repo>:pr/<n>, its address, or github:pr/<n>)'), { target: { value: 'design/x.md' } });
     expect(attach.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('The pull request (github:pr/<n> or its address)'), { target: { value: 'github:pr/179' } });
+    fireEvent.change(screen.getByLabelText('The pull request (github/<owner>/<repo>:pr/<n>, its address, or github:pr/<n>)'), { target: { value: 'github:pr/179' } });
     expect(attach.disabled).toBe(false);
     fireEvent.click(attach);
     await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'attach_pr', { artifact: 'github:pr/179' }));
+  });
+
+  it('takes the full form and the address, showing the full form it is stored as (sunna#212)', async () => {
+    const move = taskPage([[build()], [prReview({ status: 'pending', view: 'ready' })]]);
+    withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'More moves' }));
+    const field = screen.getByLabelText('The pull request (github/<owner>/<repo>:pr/<n>, its address, or github:pr/<n>)');
+    fireEvent.change(field, { target: { value: 'github:pr/179' } });
+    expect(screen.getByText("Stored in its full form, github/<owner>/<repo>:pr/<n>, with the platform's repository.")).toBeTruthy();
+    fireEvent.change(field, { target: { value: 'https://github.com/SwaggerAllen/Oneiroi/pull/179' } });
+    expect(screen.getByText('Stored as github/SwaggerAllen/Oneiroi:pr/179.')).toBeTruthy();
+    fireEvent.change(field, { target: { value: 'github/SwaggerAllen/Oneiroi:pr/179' } });
+    const attach = screen.getByRole('button', { name: 'Attach the PR' }) as HTMLButtonElement;
+    expect(attach.disabled).toBe(false);
+    fireEvent.click(attach);
+    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'attach_pr', { artifact: 'github/SwaggerAllen/Oneiroi:pr/179' }));
   });
 
   it('shows the stuck review waiting on a merge it cannot see, with the attach right there, on the task page', async () => {
@@ -142,7 +168,7 @@ describe("a merge's review and its pull request", () => {
     const move = taskPage([[build({ status: 'active', view: 'active' })], [prReview({ artifact: 'slot:pr', status: 'pending', view: 'waiting' })]]);
     withQueries(<ActivityPage number={12} actId="12.6" names={names} overview={overview} />);
     fireEvent.click(await screen.findByRole('button', { name: 'More moves' }));
-    fireEvent.change(screen.getByLabelText('Its pull request, for 12.7 (github:pr/<n> or its address)'), { target: { value: 'github:pr/179' } });
+    fireEvent.change(screen.getByLabelText('Its pull request, for 12.7 (github/<owner>/<repo>:pr/<n>, its address, or github:pr/<n>)'), { target: { value: 'github:pr/179' } });
     expect(screen.getByText('Finishing attaches github:pr/179 to 12.7.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.6', 'finish', { note: undefined, result: 'github:pr/179' }));

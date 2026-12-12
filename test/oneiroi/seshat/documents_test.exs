@@ -263,7 +263,8 @@ defmodule Oneiroi.Seshat.DocumentsTest do
 
     assert %{resolved: false, reason: "no bookmark 99"} = by_target["#{slug}:bookmark/99"]
 
-    assert %{resolved: false, reason: "no document writing/gone.md"} =
+    # A path that never held anything (seshat#145, #152's words).
+    assert %{resolved: false, reason: "no such document"} =
              by_target["#{slug}:writing/gone"]
 
     assert %{resolved: false, reason: "no position 9"} = by_target["#{slug}:position/9"]
@@ -665,7 +666,7 @@ defmodule Oneiroi.Seshat.DocumentsTest do
              Seshat.write(id, "pocket-andrew.md", "# Edited\n", ctx.brain)
   end
 
-  test "an archived document keeps its words under archive/, leaves a tombstone its citations resolve to, and leaves search (seshat#45)",
+  test "an archived document keeps its words under archive/, leaves a tombstone file that is no document, its citations follow it, and it leaves search (seshat#45, #144)",
        ctx do
     id = ctx.id
     words = "# The ledger of the sixth\n\nHerons, counted.\n"
@@ -693,23 +694,53 @@ defmodule Oneiroi.Seshat.DocumentsTest do
     tombstone = File.read!(Path.join(ctx.dir, "lily-goals-2026-11-06.md"))
     assert tombstone =~ "its words, whole, are at archive/lily-goals-2026-11-06.md"
 
-    # The old citation still resolves, to the tombstone saying where.
-    assert {:ok, %{content: ^tombstone}} =
+    # The tombstone file is no document (seshat#144): the read of the old
+    # citation says where the words went, and a citation of it resolves
+    # to the archived document, said archived.
+    assert {:error, %{kind: :seshat_document_archived, details: details}} =
              Seshat.read(id, "#{ctx.slug}:keepsake/lily-goals-2026-11-06")
 
-    # Both read at their paths; neither is searched.
+    assert details[:to] == "archive/lily-goals-2026-11-06.md"
+
+    {:ok, resident} = Oneiroi.AgathosDaimon.fetch(id)
+
+    assert {:ok, label} =
+             Seshat.Citations.resolve(resident, %{
+               slug: ctx.slug,
+               kind: "keepsake",
+               ref: "lily-goals-2026-11-06"
+             })
+
+    assert label =~ "archived to archive/lily-goals-2026-11-06.md" and
+             label =~ "superseded by LILY-GOALS.md"
+
+    # The archive reads at its path; it is not searched, and the
+    # tombstone is no row, never offered for adoption and never adopted.
     assert {:ok, %{content: ^archived}} = Seshat.read(id, "archive/lily-goals-2026-11-06.md")
     docs = Seshat.documents(id)
 
-    assert %{kind: "archive", chunks: 0} =
+    assert %{kind: "archive", chunks: 0, lineage: lineage} =
              Enum.find(docs, &(&1.path == "archive/lily-goals-2026-11-06.md"))
 
-    assert %{kind: "tombstone", chunks: 0} =
-             Enum.find(docs, &(&1.path == "lily-goals-2026-11-06.md"))
+    refute Enum.find(docs, &(&1.path == "lily-goals-2026-11-06.md"))
+    refute "lily-goals-2026-11-06.md" in Seshat.unadopted(id)
 
-    # Nothing is written over a tombstone, and nothing is archived twice.
-    assert {:error, _} = Seshat.write(id, "lily-goals-2026-11-06.md", "# New\n", ctx.brain)
+    assert {:error, %{kind: :seshat_not_adopted}} =
+             Seshat.adopt(id, "lily-goals-2026-11-06.md", ctx.brain)
+
+    # Nothing is archived twice; a write at the old path replaces the
+    # tombstone file and starts a new lineage.
     assert {:error, _} = Seshat.archive(id, "lily-goals-2026-11-06.md", "again", ctx.brain)
+
+    assert {:ok, %{changed: true}} =
+             Seshat.write(id, "lily-goals-2026-11-06.md", "# New\n", ctx.brain)
+
+    assert File.read!(Path.join(ctx.dir, "lily-goals-2026-11-06.md")) == "# New\n"
+
+    assert %{lineage: new} =
+             Enum.find(Seshat.documents(id), &(&1.path == "lily-goals-2026-11-06.md"))
+
+    assert is_binary(new) and is_binary(lineage) and new != lineage
   end
 
   test "a root file is free until registered; a keepsake is registered, written once, offered rather than swept in, and cited by its name",
@@ -831,5 +862,94 @@ defmodule Oneiroi.Seshat.DocumentsTest do
 
     assert {:error, %Seshat.Error{kind: :seshat_keepsake_note_invalid}} =
              Seshat.note_keepsake(id, "pocket-andrew.md", String.duplicate("w", 1_001), ctx.brain)
+  end
+
+  # apsu#63, #64, kumbukumbu#163: a citation's server, its pin, code, and a
+  # transcript's turn, read through the one grammar when a review
+  # resolves its references.
+  test "a citation names its server, keeps its pin, and a transcript turn is its own target",
+       ctx do
+    %{id: id, slug: slug, key: key} = ctx
+    configure(%{{:apsu, :server_name} => "home.example"})
+    at = Clock.now()
+
+    :ok =
+      Kumbukumbu.capture(
+        id,
+        key,
+        "t-1",
+        at,
+        [
+          %{role: :user, content: "the loaf", sent_at: at, actor: ctx.actor},
+          %{
+            role: :assistant,
+            content: "about the loaf",
+            sent_at: DateTime.add(at, 1),
+            actor: ctx.brain
+          }
+        ],
+        ctx.brain
+      )
+
+    {:ok, _session, [first | _]} = Kumbukumbu.transcript({:resident, id}, key)
+    assert {:ok, _} = Seshat.write(id, "design/oven.md", "# Oven\n", ctx.brain)
+
+    piece = """
+    # Turns
+
+    The turn #{slug}:transcript/#{key}/t-1, again as #{slug}:transcript/#{key}#t-1 and by the
+    ledger as #{slug}:transcript/#{key}/#{first.sequence}; a turn that never was,
+    #{slug}:transcript/#{key}/t-9; the whole #{slug}:transcript/#{key}. Here
+    #{slug}@home.example:design/oven.md and elsewhere #{slug}@other.example:design/oven.md.
+    Pinned wrongly #{slug}:bookmark/1@abcdef0 and #{slug}:design/oven@xyz. Code
+    github/owner/repo:file/lib/a.ex@abcdef0#L3. Shown as `#{slug}:bookmark/1`, never read.
+    """
+
+    assert {:ok, _} = Seshat.write(id, "writing/turns.md", piece, ctx.brain)
+    assert {:ok, review} = Seshat.review(id, "writing/turns.md")
+    by_target = Map.new(review.references, &{&1.target, &1})
+
+    label = "session main #{key}, turn t-1"
+    assert %{resolved: true, label: ^label} = by_target["#{slug}:transcript/#{key}/t-1"]
+
+    assert %{resolved: true, label: ^label} = by_target["#{slug}:transcript/#{key}#t-1"]
+
+    assert %{resolved: true, label: ^label} =
+             by_target["#{slug}:transcript/#{key}/#{first.sequence}"]
+
+    assert %{resolved: true, label: "session main " <> gone} =
+             by_target["#{slug}:transcript/#{key}/t-9"]
+
+    assert gone == "#{key} (turn not found)"
+
+    assert %{resolved: true, label: "session main " <> ^key} =
+             by_target["#{slug}:transcript/#{key}"]
+
+    assert %{resolved: true, label: "Oven"} = by_target["#{slug}@home.example:design/oven.md"]
+
+    assert %{resolved: false, reason: "unreachable server"} =
+             by_target["#{slug}@other.example:design/oven.md"]
+
+    assert %{resolved: false, reason: "malformed pin"} = by_target["#{slug}:bookmark/1@abcdef0"]
+    assert %{resolved: false, reason: "malformed pin"} = by_target["#{slug}:design/oven@xyz"]
+
+    assert %{resolved: false, reason: "unreachable repository"} =
+             by_target["github/owner/repo:file/lib/a.ex@abcdef0#L3"]
+
+    refute Map.has_key?(by_target, "#{slug}:bookmark/1")
+  end
+
+  test "with no server name, a citation naming any server is never followed (apsu#64)", ctx do
+    %{id: id, slug: slug} = ctx
+    assert {:ok, _} = Seshat.write(id, "design/oven.md", "# Oven\n", ctx.brain)
+    piece = "# Here\n\n#{slug}@home.example:design/oven.md and #{slug}:design/oven.\n"
+    assert {:ok, _} = Seshat.write(id, "writing/here.md", piece, ctx.brain)
+    assert {:ok, review} = Seshat.review(id, "writing/here.md")
+    by_target = Map.new(review.references, &{&1.target, &1})
+
+    assert %{resolved: false, reason: "unreachable server"} =
+             by_target["#{slug}@home.example:design/oven.md"]
+
+    assert %{resolved: true, label: "Oven"} = by_target["#{slug}:design/oven"]
   end
 end

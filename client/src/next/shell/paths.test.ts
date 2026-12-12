@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { citationHref, hrefOf, pieces } from './paths';
+import { citationHref, citationLink, hrefOf, pieces } from './paths';
 
 describe('paths in an ask (brain#90)', () => {
   it('finds files and folders and leaves the rest as text', () => {
@@ -49,5 +49,28 @@ describe('citationHref', () => {
 
   it('names nothing for a citation that is no document', () => {
     expect(citationHref({ kind: 'work' }, { doc: 'slot:design' })).toBeNull();
+    expect(citationHref({ kind: 'resident', slug: 'lily' }, { doc: 'lily:bookmark/3' })).toBeNull();
+    expect(citationHref({ kind: 'resident', slug: 'lily' }, { doc: '`lily:design/x.md`' })).toBeNull();
+  });
+
+  // client#38: read through the grammar, never across servers (apsu#64).
+  it("follows a server-qualified citation only when the server is this one's", () => {
+    const there = { doc: 'lily@home.example:design/rivers.md' };
+    expect(citationHref({ kind: 'resident', slug: 'lily' }, there)).toBeNull();
+    expect(citationHref({ kind: 'resident', slug: 'lily' }, there, 'home.example')).toBe('#/r/lily/records/doc/design/rivers.md');
+    expect(citationHref({ kind: 'work' }, there)).toBe('#/work/doc/lily%40home.example%3Adesign/rivers.md');
+  });
+});
+
+describe('citationLink (client#38)', () => {
+  const lily = { kind: 'resident', slug: 'lily' } as const;
+  it("links code to its host's address, and the rest through citationHref", () => {
+    expect(citationLink(lily, 'github/o/r:pr/12')).toEqual({ href: 'https://github.com/o/r/pull/12', external: true });
+    expect(citationLink(lily, 'https://github.com/o/r/blob/abcdef0/lib/a.ex#L3')).toEqual({ href: 'https://github.com/o/r/blob/abcdef0/lib/a.ex#L3', external: true });
+    expect(citationLink(lily, 'github:pr/12')).toBeNull();
+    expect(citationLink(lily, 'house/rookery:thread/t-9')).toEqual({ href: '#/house/records/doc/threads/t-9', external: false });
+    expect(citationLink(lily, 'scarlett:writing/b')).toEqual({ href: '#/r/scarlett/records/doc/writing/b.md', external: false });
+    expect(citationLink(lily, 'succession/lily-1:thread/t-9')).toBeNull();
+    expect(citationLink({ kind: 'work' }, 'github/o/r:pr/12')).toEqual({ href: '#/work/doc/github/o/r%3Apr/12', external: false });
   });
 });

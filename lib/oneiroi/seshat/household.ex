@@ -101,6 +101,15 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate member_household(actor), to: Core
 
   @doc """
+  The citing scopes a member reads besides her own (seshat#143): her
+  house and each succession workspace whose roster she is on and that
+  was not removed, each `{name, repository}`, the name as a citation of
+  it starts (`house/<slug>`, `succession/<her slug>-<episode>`; `house`
+  while the house has no name).
+  """
+  defdelegate citing_scopes(actor), to: Core
+
+  @doc """
   Whose succession a member means (seshat#114): `{:ok, {:succession, id}}`
   for the newest workspace on the member's own roster rows whose
   succession is the named resident's (her id, slug or name), her own for

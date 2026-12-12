@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.Household.Files do
   alias Oneiroi.Apsu.Notices
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.HouseIdentity
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
@@ -438,9 +439,12 @@ defmodule Oneiroi.Seshat.Household.Files do
   # One commit under the writer's name (sima-qian#52), every file created
   # where it was absent (seshat#59: written once, so two writers never
   # land on one file) or put where it was as read (sima-qian#57).
+  # What it changed of identity (seshat#143, #144) is recorded once it
+  # has landed: lineages, the path history, copies and occurrences.
   def commit(view, changes, message, by) do
     with :ok <- unsealed(view.repo, changes),
-         {:ok, _} = written <- Repos.write(view.repo, changes, message, by) do
+         {:ok, sha} = written <- Repos.write(view.repo, changes, message, by) do
+      if is_binary(sha), do: HouseIdentity.record(view.repo, view.files, changes, sha, by)
       announce(view.repo, changes)
       written
     end

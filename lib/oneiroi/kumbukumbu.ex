@@ -780,6 +780,11 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.turn_place(scope, key, turn_ref)
   )
 
+  @doc "The turn that holds a ledger's sequence in a session (kumbukumbu#163): its ref, or nil."
+  defexport(turn_of_sequence(scope, key, sequence),
+    do: Conversations.turn_of_sequence(scope, key, sequence)
+  )
+
   @doc "A page of a session's transcript: the last `limit` messages before a `{sequence, position}` cursor (nil for the newest), and whether earlier ones remain."
   @spec transcript_page(
           Oneiroi.Scope.t(),

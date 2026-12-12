@@ -34,6 +34,8 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   alias Oneiroi.Sunna.Queues
 
   @pr "https://github.com/SwaggerAllen/Oneiroi/pull/501"
+  # Every spelling of a pull request is stored in its full form (sunna#212).
+  @stored "github/SwaggerAllen/Oneiroi:pr/501"
   @apple "https://web.push.apple.com/QGuQyavXutnMjhCkC"
 
   setup do
@@ -270,7 +272,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
           "PR review",
           "Release"
         ],
-        do: assert(named(ctx, n, name).artifact == @pr, name)
+        do: assert(named(ctx, n, name).artifact == @stored, name)
 
     page = QueueReads.task(ctx.h, n)
 
@@ -283,12 +285,12 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert page.successors == %{
              act: transfer,
              note: "Successors: systems/sunna.md, systems/brain.md",
-             pr: @pr
+             pr: @stored
            }
 
     text = QueueIndex.text(page, %{})
     assert text =~ "Frozen proposal: lily:design/proposal.md at bbb2222"
-    assert text =~ "Successor documents (#{transfer}, #{@pr}): Successors: systems/sunna.md"
+    assert text =~ "Successor documents (#{transfer}, #{@stored}): Successors: systems/sunna.md"
 
     # Each transfer review settles on its approval and waits on no merge.
     :ok = decide(ctx, n, "Resident transfer review", ctx.scarlett, "approved")
@@ -386,7 +388,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     pr_into("staging")
     assert :ok = Brain.queue_attach_pr(ctx.h, n, review, @pr, ctx.andrew)
     # The release moves to the pull request with its review (sunna#139, #161).
-    assert named(ctx, n, "Release").artifact == @pr
+    assert named(ctx, n, "Release").artifact == @stored
   end
 
   # ---- sunna#157, as sunna#197 replaces it: the question ----

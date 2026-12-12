@@ -369,8 +369,11 @@ it, straight to the list, unless the step back is already the list.
   A merge's review that names no pull request yet says it cannot be
   approved until one is attached. Under **More moves** a merge's review,
   until it is done or skipped, has **Attach the PR** (sunna#139): a
-  field taking `github:pr/<n>` or the pull request's address (the button
-  stays off for anything else, saying so), **Replace the PR** when it
+  field taking `github/<owner>/<repo>:pr/<n>`, the pull request's
+  address or `github:pr/<n>` (the button stays off for anything else,
+  saying so; sunna#212: the full form is shown as what is stored when
+  the client can compute it, and the stored artifact after the attach
+  otherwise), **Replace the PR** when it
   names one; attached to a waiting review, a PR that has merged settles
   it at once. An implement followed by a merge's review that names no
   PR asks, above **Finish**, for "Its pull request, for <the review>",
