@@ -265,6 +265,18 @@ defmodule Oneiroi.Sunna.Queues do
       })
 
   @doc """
+  Sets her own active step listening for named arrivals (sunna#216):
+  `attrs` the events, each with the request's state as the caller read
+  it, and the hours to its deadline (nil for the setting). Her run ends
+  with the move, as at a block. `{:ok, listen}` with its id and deadline.
+  """
+  def listen(household_id, task, act, attrs, %Actor{} = actor),
+    do:
+      listens().listen(household_id, task, act, attrs, actor, fn command ->
+        on_task(household_id, actor, command)
+      end)
+
+  @doc """
   Sets a task waiting on another task's completion (sunna#144), its
   owner's or a witness's, with a reason. The house's waits are read and
   the wait written as one step, one household's at a time across the
@@ -1092,4 +1104,8 @@ defmodule Oneiroi.Sunna.Queues do
   # Named at the call, as the loop names it: the worker runs the loop,
   # which reads this module, so an alias would be a cycle.
   defp work_worker, do: Module.concat([Oneiroi, Sunna, WorkWorker])
+
+  # Named at the call too: a listen's arrival wakes her line by the one
+  # destination, which reads this module.
+  defp listens, do: Module.concat([Oneiroi, Sunna, Listens])
 end

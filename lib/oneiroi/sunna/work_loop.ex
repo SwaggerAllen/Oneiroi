@@ -1437,11 +1437,13 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   # Whether the run's activity has left her hands (sunna#101): finished,
   # decided, blocked, failed, skipped or reassigned. Read off the run
-  # itself, which names its task and queue.
+  # itself, which names its task and queue. A step of hers that listens
+  # (sunna#216) has not left her hands: its run ends, and its count
+  # stands, counted again only by the run its arrival starts.
   defp moved?(resident_id, key) do
     case live_run(resident_id, key) do
       %{household: h, task: task, act: act} when is_binary(h) and is_integer(task) ->
-        not still_hers?(resident_id, h, task, act)
+        not still_hers?(resident_id, h, task, act) and not listening?(resident_id, h, task, act)
 
       _unknown ->
         false
@@ -1455,6 +1457,16 @@ defmodule Oneiroi.Sunna.WorkLoop do
          %{} = a <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do
       (a.assignee == her(resident_id) and a.view in ["ready", "active"] and not settling?(a)) or
         handoff?(resident_id, a)
+    else
+      _gone -> false
+    end
+  end
+
+  # Her own step, listening for its arrivals (sunna#216).
+  defp listening?(resident_id, h, task, act) do
+    with %{layers: layers} <- QueueReads.task(h, task),
+         %{} = a <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do
+      a.assignee == her(resident_id) and a.view == "listening"
     else
       _gone -> false
     end

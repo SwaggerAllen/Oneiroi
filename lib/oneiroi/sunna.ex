@@ -224,6 +224,12 @@ defmodule Oneiroi.Sunna do
        tag: :bound,
        usage:
          "how many times the line tries an activity again after the platform failed its run before the run reached her (sunna#172; the witness, 2026-12-06: \"up to three retries before blocking\"): one failure more blocks the activity, the last failure named, for a person to reopen once it is fixed"},
+      {:listen_hours, "SUNNA_LISTEN_HOURS",
+       cast: &__MODULE__.cast_listen_hours/1,
+       default: "24",
+       tag: :bound,
+       usage:
+         "how long a listen waits when it names no deadline (sunna#216): a step of hers listening for named arrivals blocks at its deadline, saying what never came. A day by default; a listen may name an hour to a week, and this setting is held to the same bounds"},
       {:work_retry_seconds, "SUNNA_WORK_RETRY_SECONDS",
        cast: :integer,
        default: "900",
@@ -302,6 +308,15 @@ defmodule Oneiroi.Sunna do
   end
 
   @doc false
+  def cast_listen_hours(value) when is_binary(value) do
+    case Integer.parse(String.trim(value)) do
+      {n, ""} when n >= 1 and n <= 168 -> {:ok, n}
+      # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
+      _other -> {:error, "is #{inspect(value)}, expected whole hours from 1 to 168"}
+    end
+  end
+
+  @doc false
   def cast_on_off("on"), do: {:ok, true}
   def cast_on_off("off"), do: {:ok, false}
   # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
@@ -331,7 +346,8 @@ defmodule Oneiroi.Sunna do
     [
       {:sunna_tick, cron: [{"* * * * *", Oneiroi.Sunna.TickWorker}]},
       {:sunna_free_time, []},
-      {:sunna_work, []},
+      # At boot, every open listen past its deadline decided (sunna#216).
+      {:sunna_work, cron: [{"@reboot", Oneiroi.Sunna.ListenWorker}]},
       # The memory backfill, one pass of one day a job (sunna#59).
       {:sunna_backfill, []}
     ]
@@ -350,7 +366,8 @@ defmodule Oneiroi.Sunna do
       Oneiroi.Sunna.QueueRelease,
       Oneiroi.Sunna.QuestionWakes,
       Oneiroi.Sunna.LateAnswerWakes,
-      Oneiroi.Sunna.TaskSessions
+      Oneiroi.Sunna.TaskSessions,
+      Oneiroi.Sunna.ListenWakes
     ]
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
@@ -672,6 +689,22 @@ defmodule Oneiroi.Sunna do
   defexport(queue_block(household_id, task, act, reason, waits_on, actor),
     do: Queues.block(household_id, task, act, reason, waits_on, actor)
   )
+
+  @doc """
+  Sets her own active step listening for named arrivals (sunna#216): she
+  herself, never her Claude Code, in her household's queue. `attrs`:
+  `events`, each `%{kind, number, request}` (`request` the question's or
+  source's row as read, nil when none), and `hours` (nil: the setting).
+  """
+  @spec queue_listen(String.t(), pos_integer(), String.t(), map(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(queue_listen(household_id, task, act, attrs, actor),
+    do: Queues.listen(household_id, task, act, attrs, actor)
+  )
+
+  @doc "What a listen waits for, in words (sunna#216): `research #12 or a reply to letter #40`."
+  @spec queue_listen_words([map()]) :: String.t()
+  defexport(queue_listen_words(events), do: QueueRules.listen_words(events))
 
   @doc "Sets a task waiting on another task's completion (sunna#144), with a reason: its owner's or a witness's."
   @spec queue_task_wait(String.t(), pos_integer(), term(), String.t(), Oneiroi.Actor.t()) ::

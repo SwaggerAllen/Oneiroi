@@ -20,6 +20,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueGraph
+  alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.QueueSpace
   alias Oneiroi.Sunna.QueueState
   alias Oneiroi.Sunna.QueueStore, as: S
@@ -847,12 +848,14 @@ defmodule Oneiroi.Sunna.QueueReads do
       waits = if tasks == [], do: %{}, else: task_waits(household_id, tasks)
       taken = taken_at(household_id, tasks)
       answered = answered_at(household_id, rows)
+      listens = open_listens(household_id, rows)
 
       rows
       |> Enum.map(fn {a, t} ->
         a
         |> card(t, Map.get(waits, a.task, []), taken[a.act_id])
         |> Map.put(:answered_at, answered[a.act_id])
+        |> Map.put(:listen, listens[a.act_id])
         |> Map.put(:line, line_of(a, lines))
         |> placed(places)
       end)
@@ -883,6 +886,79 @@ defmodule Oneiroi.Sunna.QueueReads do
       |> Map.new()
     end
   end
+
+  # Each listening step's open listen (sunna#216): what it waits for, when
+  # it began and its deadline. Nil for every other card.
+  defp open_listens(household_id, rows) do
+    listening = for {%{status: "listening"} = a, _t} <- rows, do: a.act_id
+
+    if listening == [] do
+      %{}
+    else
+      Repo.all(
+        from(l in S.Listen,
+          where: l.household_id == ^household_id and l.act_id in ^listening and is_nil(l.ended_at)
+        )
+      )
+      |> Map.new(&{&1.act_id, listen_view(&1)})
+    end
+  end
+
+  @doc "A listen as a card carries it (sunna#216): its id, events, start and deadline."
+  def listen_view(%S.Listen{} = l),
+    do: %{
+      id: l.listen_id,
+      events: l.events,
+      started_at: l.started_at,
+      deadline_at: l.deadline_at
+    }
+
+  @doc """
+  The open listens (sunna#216): a resident's (`resident:`), or those past
+  their deadline at `due:` an instant, oldest first; under the platform
+  scope, as the queue's rows are.
+  """
+  def listens(opts) do
+    Scope.platform(fn ->
+      query = from(l in S.Listen, where: is_nil(l.ended_at), order_by: [l.started_at])
+
+      query =
+        case Keyword.get(opts, :resident) do
+          nil -> query
+          id -> from(l in query, where: l.resident_id == ^id)
+        end
+
+      query =
+        case Keyword.get(opts, :due) do
+          nil -> query
+          %DateTime{} = at -> from(l in query, where: l.deadline_at <= ^at)
+        end
+
+      Repo.all(query)
+    end)
+  end
+
+  @doc "Whether letter `number` of hers ended a listen as its arrival (sunna#216)."
+  def arrived?(resident_id, number),
+    do:
+      Scope.platform(fn ->
+        Repo.exists?(
+          from(l in S.Listen,
+            where: l.resident_id == ^resident_id and l.cause == "arrival" and l.letter == ^number
+          )
+        )
+      end)
+
+  @doc "One listen by its household and id, open or ended; nil when none."
+  def listen(household_id, listen_id),
+    do:
+      Scope.platform(fn ->
+        Repo.one(
+          from(l in S.Listen,
+            where: l.household_id == ^household_id and l.listen_id == ^listen_id
+          )
+        )
+      end)
 
   defp by_who(query, nil), do: query
   defp by_who(query, "anyone"), do: query
@@ -1066,7 +1142,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   """
   def waiting_later(household_id, who) do
     for c <- activities(household_id, %{who: holders(who)}),
-        c.view in ["ready", "active", "waiting", "blocked", "failed"],
+        c.view in ["ready", "active", "waiting", "blocked", "failed", "listening"],
         not now?(c),
         do: Map.put(c, :until, until(c))
   end
@@ -1084,6 +1160,13 @@ defmodule Oneiroi.Sunna.QueueReads do
   defp until(%{awaiting_merge: true}), do: "its pull request merges"
   defp until(%{awaiting_release: true}), do: "its release reaches main"
   defp until(%{view: "blocked", reason: r}), do: "it is unblocked: #{r || "blocked"}"
+
+  # What it listens for and its deadline (sunna#191, #216).
+  defp until(%{view: "listening", listen: %{events: events, deadline_at: at}}),
+    do:
+      "#{QueueRules.listen_words(events)} arrives, or its deadline passes at " <>
+        Calendar.strftime(at, "%Y-%m-%d %H:%M UTC")
+
   defp until(%{view: "failed", reason: r}), do: "it is reopened after failing: #{r || "failed"}"
   defp until(%{view: view}), do: view
 
@@ -1111,7 +1194,7 @@ defmodule Oneiroi.Sunna.QueueReads do
         from(a in S.Activity,
           where:
             a.household_id == ^household_id and a.task == ^t.number and
-              a.view in ["ready", "active", "blocked", "failed"],
+              a.view in ["ready", "active", "blocked", "failed", "listening"],
           order_by: [a.layer, a.position],
           limit: 1
         )

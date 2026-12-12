@@ -525,12 +525,20 @@ export function replacedDocument(layers: { act_id: string; artifact: string | nu
   return { arrangement, changed };
 }
 
+const LISTEN_KINDS: Record<string, string> = { research: 'research', oracle: 'oracle question', external: 'external source', reply: 'a reply to letter' };
+
+/** What a listening step waits for and until when (sunna#216), in the server's words: `research #12 or a reply to letter #40 until 2026-10-27 12:00 UTC`. */
+export function listenWords(l: NonNullable<QueueCard['listen']>): string {
+  const what = l.events.map((e) => `${LISTEN_KINDS[e.kind] ?? e.kind} #${e.number}`).join(' or ');
+  return `${what} until ${l.deadline_at.slice(0, 10)} ${l.deadline_at.slice(11, 16)} UTC`;
+}
+
 /**
  * Where a card's step stands (the witness, 2026-11-23: "task cards should
  * show the current status of the current activity"): its view in words,
  * since when, and for a resident's step what her line is doing about it.
  */
-export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | 'updated_at' | 'line' | 'type'> & Partial<Pick<QueueCard, 'awaiting_merge' | 'awaiting_release' | 'handed_off' | 'assignee' | 'task_waits' | 'taken_at'>>, now = Date.now()): string {
+export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | 'updated_at' | 'line' | 'type'> & Partial<Pick<QueueCard, 'awaiting_merge' | 'awaiting_release' | 'handed_off' | 'assignee' | 'task_waits' | 'taken_at' | 'listen'>>, now = Date.now()): string {
   const ago = (iso: string | null | undefined) => (iso ? ` ${since(iso, now)} ago` : '');
   // An approved PR review waits on its merge (sunna#118, #148).
   if (c.awaiting_merge) return `awaiting merge${ago(c.updated_at)}`;
@@ -547,6 +555,9 @@ export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | '
       return `failed${c.reason ? `: ${c.reason}` : ''}`;
     case 'waiting':
       return 'waiting on an earlier layer';
+    // Her own step, waiting for named arrivals (sunna#216): no run, no place.
+    case 'listening':
+      return c.listen ? `listening for ${listenWords(c.listen)}` : 'listening';
     case 'active': {
       // Tenure from its latest take, liveness from the line alone (sunna#148).
       if (c.line?.state === 'running') return `running since${ago(c.line.since)}`;

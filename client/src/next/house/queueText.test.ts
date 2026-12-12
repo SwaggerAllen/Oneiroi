@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { QueueActivity, QueueCard, QueueDocument } from '../../api/types';
-import { actName, blockedLine, blockerLine, holderChoices, holdersOf, holderWords, lineNow, liveRuns, outOfRuns, pausedRuns, runLine, runNowLine, runsHolding, replacedDocument, stepStatus, documentRows, drawLayers, forkNote, fromLine, nameOf, placeOf, pinOf, postKind, rearranged, roleChoices, sentence, since, slugify, backlogFor, standingOf, templateProblems, unpinned, withMd } from './queueText';
+import { actName, blockedLine, listenWords, blockerLine, holderChoices, holdersOf, holderWords, lineNow, liveRuns, outOfRuns, pausedRuns, runLine, runNowLine, runsHolding, replacedDocument, stepStatus, documentRows, drawLayers, forkNote, fromLine, nameOf, placeOf, pinOf, postKind, rearranged, roleChoices, sentence, since, slugify, backlogFor, standingOf, templateProblems, unpinned, withMd } from './queueText';
 
 const names = { 'resident:l': 'Lily', 'witness:a': 'Andrew' };
 
 const card = (over: Partial<QueueCard> = {}): QueueCard => ({
   answered_at: null,
+  listen: null,
   act: '3.2',
   task: 3,
   layer: 1,
@@ -284,6 +285,12 @@ describe("a card's step, where it stands (2026-11-23)", () => {
     expect(stepStatus({ ...base, view: 'active', line: { state: 'running', since: '2026-11-23T17:48:00Z' } }, now)).toBe('running since 12m ago');
     expect(stepStatus({ ...base, view: 'blocked', reason: 'waits on #12' }, now)).toBe('blocked: waits on #12');
     expect(stepStatus({ ...base, view: 'failed', reason: 'the build broke' }, now)).toBe('failed: the build broke');
+  });
+
+  it('says what a listening step listens for and its deadline (sunna#216)', () => {
+    const listen = { id: 'l1', started_at: '2026-10-26T12:00:00Z', deadline_at: '2026-10-27T12:00:00Z', events: [{ kind: 'research' as const, number: 12 }, { kind: 'reply' as const, number: 40 }] };
+    expect(listenWords(listen)).toBe('research #12 or a reply to letter #40 until 2026-10-27 12:00 UTC');
+    expect(stepStatus({ ...base, view: 'listening', listen }, now)).toBe('listening for research #12 or a reply to letter #40 until 2026-10-27 12:00 UTC');
   });
 });
 
