@@ -500,6 +500,18 @@ defmodule Oneiroi.SimaQian do
   @spec repository_blob(String.t(), String.t()) :: {:ok, binary()} | {:error, term()}
   defexport(repository_blob(resident_id, blob), do: Repos.blob({:resident, resident_id}, blob))
 
+  @doc "The one commit of the resident's repository a short sha names (sima-qian#89): `{:ok, full_sha}`, or refused as absent or as ambiguous."
+  @spec repository_resolve(String.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
+  defexport(repository_resolve(resident_id, sha),
+    do: Repos.resolve({:resident, resident_id}, sha)
+  )
+
+  @doc "A file of the resident's repository as it stood at a commit, full or short (sima-qian#61): its bytes, or nil."
+  @spec repository_text_at(String.t(), String.t(), String.t()) :: binary() | nil
+  defexport(repository_text_at(resident_id, path, commit),
+    do: Repos.text_at({:resident, resident_id}, commit, path)
+  )
+
   @doc """
   A push Gitea reports (sima-qian#59), its signature checked over the
   bytes as they arrived: `{:ok, {:resident, id}}` when it came from

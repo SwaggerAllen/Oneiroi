@@ -1,4 +1,4 @@
-# The reacts ledger's rows (kumbukumbu#56).
+# The reacts ledger's rows (kumbukumbu#56), and the traversal runs (kumbukumbu#155).
 
 defmodule Oneiroi.Kumbukumbu.Store.React do
   @moduledoc "The witness's react on a message or letter of hers (kumbukumbu#56), and when it was told."
@@ -20,6 +20,27 @@ defmodule Oneiroi.Kumbukumbu.Store.React do
     field(:reacted_at, :utc_datetime_usec)
     field(:told_at, :utc_datetime_usec)
     field(:told_in, :string)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.TraversalRun do
+  @moduledoc "A traversal's run (kumbukumbu#151, #155): its turn (nil without one), its expression, a refusal's reason, and its record."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_traversal_run" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:number, :integer, primary_key: true)
+    field(:session_key, :string)
+    field(:turn_ref, :string)
+    field(:origin, :string)
+    field(:expression, :string)
+    field(:refused, :string)
+    field(:continues, :integer)
+    field(:record, :map)
+    field(:by, :string)
+    field(:at, :utc_datetime_usec)
   end
 
   @type t :: %__MODULE__{}

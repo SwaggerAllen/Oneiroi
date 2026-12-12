@@ -30,7 +30,10 @@ defmodule Oneiroi.Brain.Plugins.Index do
         text: index.text,
         # The ranked alone: the exploration's draws are its own slot.
         refs: index.included -- index.explored,
-        seeds: index.seeds
+        seeds: index.seeds,
+        # Default context's run (kumbukumbu#154, brain#178): recorded on
+        # the turn beside this injection, never on its row.
+        traversal: index[:traversal]
       }
     )
     # Each line its own piece, by its bookmark's domain (kumbukumbu#111).

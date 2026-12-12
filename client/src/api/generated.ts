@@ -225,14 +225,16 @@ export interface EvidenceCitation {
   snippet: string;
 }
 
-/** A platform report (gaia#20): a bug or a feature request, who filed it, and where the operator has moved it. */
+/** A platform report (gaia#20): a bug, a feature request or a memory report (gaia#67), who filed it, and where the operator has moved it. */
 export interface FeedbackReport {
   account_id: string;
   author_id: string | null;
   author_kind: string;
+  /** the reporter's words; a memory report's account */
   body: string;
   filed_at: string;
-  kind: 'bug' | 'feature_request';
+  kind: 'bug' | 'feature_request' | 'memory_report';
+  memory: MemoryReportDescription | null;
   moved_at: string | null;
   moved_by: string | null;
   /** the operator's note on its last move, which the reporter reads */
@@ -282,11 +284,13 @@ export interface HerConsent {
   yes: boolean;
 }
 
-/** A house letter (kumbukumbu#44): the work log between Lily's conversations, addressed by name; `read_by` names the conversations that read it; `noticed_as` is the number of the notice that reported it as a late answer to an ended run (kumbukumbu#144). */
+/** A house letter (kumbukumbu#44): the work log between the resident's conversations, addressed by name; `read_by` names the conversations that read it; `noticed_as` is the number of the notice that reported it as a late answer to an ended run (kumbukumbu#144); `meant_for` is what a letter the redirect delivered to her chat was meant for, in her letter list's words (kumbukumbu#166). */
 export interface HouseLetter {
   from: string;
   in_reply_to: number | null;
   keepsake: string | null;
+  /** What a letter delivered to her Oneiroi chat because the work run it was addressed to had ended was meant for, rendered by the server in her letter list's words: `meant for “<title>” (task #<task>, activity <act>), which had ended`. Derived on each read from what the redirect recorded at send; never the run's session key; null for every letter the redirect did not touch, for one written before it recorded this, and on a sealed letter's envelope (kumbukumbu#166). */
+  meant_for: string | null;
   /** The number of the notice that reported this late answer to an ended run, derived on each read from the notices; null before the notice, for every other letter and on a sealed letter's envelope (kumbukumbu#144). */
   noticed_as: number | null;
   number: number;
@@ -588,6 +592,157 @@ export interface LibraryIndex {
   workspace_id?: string;
 }
 
+/** The corrections beside one record (seshat#136, #141), oldest first: each shown beside the record's own words, which stay as they are; and the version a correction of it binds to now. */
+export interface MemoryAnnotations {
+  annotations: MemoryFiling[];
+  subject: string;
+  /** the version a correction of it binds to now (seshat#135), sent back as version; null when it is not correctable */
+  version: string | null;
+}
+
+/** His correction (seshat#135, #137): the subject, the version he was shown (`MemoryAnnotations.version`), the exact old words and the new, a closed reason with other's text, his account for the platform report, and the preview's confirm code to file it. */
+export interface MemoryCorrection {
+  /** his account for the platform report */
+  account: string;
+  /** the preview's code */
+  confirm?: string;
+  new: string;
+  /** the exact words, as shown */
+  old: string;
+  other?: string;
+  reason: string;
+  /** a library path, or a record: bookmark/<n>, letter/<n>, transcript/<key>#<turn>, journal/<day>#<n>, scenes/<day>#<n> */
+  subject: string;
+  /** the version he was shown */
+  version: string;
+}
+
+/** One filing (seshat#134): its private part (a correction's subject, old and new words; a not-found's what, where she looked and where it turned up) and the platform report as it was sent. */
+export interface MemoryFiling {
+  account: string;
+  /** the version it corrected */
+  base: string | null;
+  filed_at: string;
+  /** resident or witness */
+  filed_by: string;
+  found: string | null;
+  /** a correction's: in place, beside the record, or a bookmark's fact revision */
+  how: 'in_place' | 'annotation' | 'revision' | '' | null;
+  kind: 'correction' | 'not_found';
+  looked: MemoryLooked[];
+  new: string | null;
+  notice_to: 'witness' | 'resident' | '' | null;
+  number: number;
+  old: string | null;
+  other: string | null;
+  /** the proposal it landed from */
+  proposal: number | null;
+  reason: string;
+  record_kind: string | null;
+  report: MemoryReportSent;
+  /** the record corrected (a library path or a record's form: bookmark/12, letter/4, transcript/<key>#<turn>, journal/<day>#<n>, scenes/<day>#<n>); a not-found's, where it turned up */
+  subject: string | null;
+  /** the version it made */
+  version: string | null;
+  what: string | null;
+}
+
+/** A correction's answer (gaia#67, seshat#137): state preview (nothing filed; send confirm back to file it exactly as shown), filed (it landed: the readback), or proposed (his correction of hers, waiting on her answer). */
+export interface MemoryFilingAnswer {
+  filing: MemoryReadback | null;
+  how: 'in_place' | 'annotation' | 'revision' | 'proposal' | '' | null;
+  preview: { confirm: string; report: MemoryReportSent; text: string; } | null;
+  proposal: number | null;
+  state: 'preview' | 'filed' | 'proposed';
+}
+
+/** One place a not-found looked (seshat#140): a citation, or a search named by hand; the private part's alone. */
+export interface MemoryLooked {
+  /** a citation */
+  cited: string | null;
+  /** a search named by hand */
+  named: string | null;
+}
+
+/** A durable notice (seshat#139): `filing:<n>` for a correction, to the other party; `write:<n>` for a write of his to a document of hers (seshat#137), to her. Unread (read_at null) until its recipient opens it or the filing it names. */
+export interface MemoryNotice {
+  at: string;
+  filing: number | null;
+  hash: string | null;
+  id: string;
+  kind: 'correction' | 'write';
+  path: string | null;
+  read_at: string | null;
+  reason: string | null;
+  record_kind: string | null;
+  subject: string | null;
+  to: 'witness' | 'resident';
+}
+
+/** His correction of what is hers (seshat#137): open until she accepts (it lands, filing names it) or declines with her note. */
+export interface MemoryProposal {
+  account: string;
+  answer_note: string | null;
+  answered_at: string | null;
+  base: string;
+  filing: number | null;
+  how: string;
+  new: string;
+  number: number;
+  old: string;
+  other: string | null;
+  proposed_at: string;
+  proposed_by: string;
+  reason: string;
+  record_kind: string;
+  state: 'open' | 'accepted' | 'declined';
+  subject: string;
+}
+
+/** One filing whole (seshat#141): both parts, the report exactly as sent, its number and status as the platform moved it, and its notice with its read state. */
+export interface MemoryReadback {
+  filing: MemoryFiling;
+  notice: MemoryNotice | null;
+  report_note: string | null;
+  report_number: number | null;
+  /** new, in_work, resolved, closed, or "not sent yet" */
+  report_status: string;
+  /** the report as the platform reads it */
+  report_text: string;
+}
+
+/** A memory report's description (gaia#67): correction or not-found, its reason and an other's text, the kind of record, the day it was filed, and the whole report as the platform reads it. Never the private part's words, a path, a citation or a traversal. */
+export interface MemoryReportDescription {
+  /** YYYY-MM-DD */
+  day: string;
+  kind: 'correction' | 'not_found';
+  other: string | null;
+  reason: string;
+  record_kind: string;
+  /** the report exactly as the platform reads it */
+  text: string;
+}
+
+/** The platform report a filing sends (gaia#67, #68): her account always, screened before it goes, and never the private part's words, a path, a citation or a traversal; no domain caps it. */
+export interface MemoryReportSent {
+  /** the filer's account */
+  body: string;
+  /** YYYY-MM-DD */
+  day: string;
+  memory_kind: 'correction' | 'not_found';
+  other: string | null;
+  reason: string;
+  record_kind: string;
+}
+
+/** The memory door for the dyad (seshat#141): the filings newest first, his proposals, the notices (both directions, unread first) and the closed reasons (seshat#138). */
+export interface MemoryReports {
+  filings: MemoryFiling[];
+  notices: MemoryNotice[];
+  proposals: MemoryProposal[];
+  reasons: { correction: string[]; not_found: string[]; };
+}
+
 /** One message of a session's record, as a transcript or a bookmark's span reads it. */
 export interface Message {
   actor: Actor;
@@ -624,10 +779,10 @@ export interface NeedsYouEntry {
   about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; line?: string; merge_gate?: string | null; note?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; reply?: number; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
   /** Whether it counts toward the bell's badge (brain#174): false for a post's or platform line's notice on a task (sunna#189, #190), which is pushed and listed but never counted. */
   counted: boolean;
-  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post';
+  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice';
   long: boolean;
   ref: number | string;
-  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work';
+  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work' | 'records';
   /** The house queue's backlog section (brain#161), in the queue's own order after the time-sorted entries; null for those. */
   section?: 'backlog' | null;
   since: string;
@@ -2099,6 +2254,72 @@ export interface Transcript {
   session: Session;
 }
 
+/** A cut that bit (kumbukumbu#150, #151): its kind, its hop (0 for the start), how many it held back, and the source for a fan-out. */
+export interface TraversalCut {
+  held_back: number;
+  hop: number;
+  kind: 'fanout' | 'results' | 'total';
+  source: string | null;
+}
+
+/** One hop's working set, in its total order; the last hop's is the result. */
+export interface TraversalHop {
+  hop: number;
+  items: TraversalItem[];
+  term: string;
+}
+
+/** A record a hop kept: its rating (the unclamped sum, kumbukumbu#150), its first route, how many routes reach it (the first included) and up to KUMBUKUMBU_TRAVERSAL_ROUTES others; a bookmark's line as the witness reads it, null and private for one made in a private session (kumbukumbu#62). */
+export interface TraversalItem {
+  citation: string;
+  kind: 'bookmark' | 'turn';
+  line: string | null;
+  private: boolean;
+  rating: number | null;
+  route: TraversalRoute;
+  route_count: number;
+  routes: TraversalRoute[];
+}
+
+/** A route: its start and every connection crossed. */
+export interface TraversalRoute {
+  start: string;
+  steps: TraversalStep[];
+}
+
+/** One run as the witness reads it: every hop's working set, the documents its ( ) terms delivered, the cuts that bit, and the tallies, each recomputed over what he can open. */
+export interface TraversalRun {
+  at: string;
+  continues: string | null;
+  cuts: TraversalCut[];
+  documents: string[];
+  expression: string;
+  filtered: number;
+  hops: TraversalHop[];
+  id: string;
+  notices: string[];
+  origin: 'default_context' | 'tool';
+  reached: number;
+  refused: string | null;
+  revisits: number;
+  turn_ref: string | null;
+}
+
+/** Every traversal run recorded on a turn, oldest first (kumbukumbu#155): default context's for the index and each one she wrote, refusals included; projected for the witness under his read rights (kumbukumbu#152). */
+export interface TraversalRuns {
+  runs: TraversalRun[];
+}
+
+/** One connection crossed (kumbukumbu#149): its type, its label, the citing document for a co-citation, and its score. */
+export interface TraversalStep {
+  from: string;
+  label: 'cites' | 'cited by' | 'co-cited by' | 'spans' | 'learned' | 'learned (in)';
+  score: number;
+  to: string;
+  type: 'citation' | 'memory';
+  via: string | null;
+}
+
 /** A report converted into a triage candidate (gaia#66): its source is the report's own number; one disposition, with the one thing it names; a note; who converted it and when. It carries none of the report's words, opens no task and moves no status. */
 export interface TriageCandidate {
   at: string;
@@ -2121,10 +2342,12 @@ export interface TriagedReport {
   account_id: string;
   author_id: string | null;
   author_kind: string;
+  /** the reporter's words; a memory report's account */
   body: string;
   candidate: TriageCandidate | null;
   filed_at: string;
-  kind: 'bug' | 'feature_request';
+  kind: 'bug' | 'feature_request' | 'memory_report';
+  memory: MemoryReportDescription | null;
   moved_at: string | null;
   moved_by: string | null;
   /** the operator's note on its last move, which the reporter reads */
@@ -2153,10 +2376,10 @@ export type Uncertainty = 'low' | 'medium' | 'high';
 export interface WaitingOnHerEntry {
   /** What its kind says of it; each key on some kinds alone. */
   about: { anchor_ref?: string; change?: string; domain?: string | null; file?: string; key?: string; note?: string | null; path?: string; person?: string | null; revision?: string; session_key?: string; takeable?: boolean; takeable_at?: string; target_id?: string; target_kind?: string; to?: string; };
-  kind: 'contract_proposal' | 'soul_edit' | 'bookmark_proposal' | 'revision' | 'plugin_proposal' | 'classification_proposal' | 'letter' | 'lease_wait';
+  kind: 'contract_proposal' | 'soul_edit' | 'bookmark_proposal' | 'revision' | 'plugin_proposal' | 'classification_proposal' | 'letter' | 'lease_wait' | 'memory_proposal' | 'memory_notice';
   long: boolean;
   ref: number | string;
-  screen: 'agreement' | 'soul' | 'memory' | 'chat' | 'library';
+  screen: 'agreement' | 'soul' | 'memory' | 'chat' | 'library' | 'records';
   since: string;
   title: string;
 }

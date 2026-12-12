@@ -11,6 +11,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Seshat
 
   import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
@@ -453,7 +454,10 @@ defmodule Oneiroi.Brain.Tools.Conversations do
             transcript_inputs(key, messages)
           )
 
-        transcript_answer(session, messages, offset, total, ref, from)
+        shown_messages(turn, session, messages, ref)
+
+        transcript_answer(session, messages, offset, total, ref, from) <>
+          annotated(turn, key, messages)
 
       :no_turn ->
         "Not done: conversation #{key} has no message #{args["message"]}; a search hit's [session/turn] names one."
@@ -485,6 +489,44 @@ defmodule Oneiroi.Brain.Tools.Conversations do
     Page.header(paged) <>
       "\nConversation #{session.key} (#{session.kind}), messages #{from + 1}–#{upto} of #{total}:\n\n" <>
       lines <> Page.cut(paged)
+  end
+
+  # Each message as shown, for the memory door's read check (brain#177):
+  # a turn read by its ref whole, a page's cut as the page cuts it.
+  defp shown_messages(turn, session, messages, ref) do
+    for m <- messages, is_binary(m.turn_ref) do
+      words = if ref && m.turn_ref == ref, do: m.content || "", else: message_cut(session, m)
+
+      Kumbukumbu.note_shown(
+        turn.resident_id,
+        Map.get(turn, :turn_ref),
+        "transcript/#{session.key}##{m.turn_ref}",
+        words,
+        0
+      )
+    end
+
+    :ok
+  end
+
+  # A message corrected through the memory door is annotated beside its
+  # words, which stand (kumbukumbu#147): the page closes with them.
+  defp annotated(turn, key, messages) do
+    lines =
+      messages
+      |> Enum.map(& &1.turn_ref)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+      |> Enum.flat_map(fn ref ->
+        for line <- Seshat.memory_annotations(turn.resident_id, "transcript/#{key}##{ref}"),
+            do: "[#{ref}] #{line}"
+      end)
+
+    if lines == [],
+      do: "",
+      else:
+        "\n\nAnnotated beside these messages (their words stand as said):\n" <>
+          Enum.join(lines, "\n")
   end
 
   # A message cut on a page says the call that reads it whole (brain#135).

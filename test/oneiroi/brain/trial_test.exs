@@ -375,6 +375,10 @@ defmodule Oneiroi.Brain.TrialTest do
     {"research_ask", %{question: "When do herons fish?"}},
     {"digest_ask", %{}},
     {"memory_feedback", %{used: [1]}},
+    # The memory door (brain#177): a trial files nothing and lands nothing.
+    {"memory_report",
+     %{kind: "not_found", what: "the herons", reason: "never_found", account: "Not there."}},
+    {"memory_report_answer", %{number: 1, accept: false, note: "no"}},
     {"state_set", %{key: "noticing", text: "Herons at dusk."}},
     {"state_clear", %{key: "noticing"}},
     {"dispute_settle", %{ref: "abc", outcome: "held", note: "seen often"}},
@@ -408,6 +412,8 @@ defmodule Oneiroi.Brain.TrialTest do
     {"soul_edit_accept", %{ref: "nope", note: "yes"}},
     {"soul_edit_decline", %{ref: "nope", note: "no"}},
     {"habit_cite", %{number: 1}},
+    # Her revision (brain#188): answered as done, nothing revised.
+    {"habit_revise", %{number: 1, name: "watches herons longer"}},
     {"commitment_keep", %{number: 1, note: "kept"}},
     {"commitment_release", %{number: 1, note: "released"}},
     {"seed_cite", %{number: 1}},

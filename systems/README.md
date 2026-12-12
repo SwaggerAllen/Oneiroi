@@ -103,8 +103,11 @@ listed here in a well-formed entry as no drift in any doc the settings
 rule reads, and reports, at the entry's line, an entry that is not one
 name and one citation, a name some `config/0` declares, a name also
 listed retired, a name no doc names outside these two lists, and a name
-that begins with no system's spine. The transfer adds each entry, and
-the build that declares the setting takes it off.
+that begins with no system's spine. A name that two or more
+well-formed entries list is reported at each repeat's own line, naming
+the first entry's line, and only the first entry draws the reports
+above (apsu#66). The transfer adds each entry, and the
+build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
 ```

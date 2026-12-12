@@ -3,7 +3,7 @@ import { me } from '../../stories/data';
 import { env } from '../../stories/env';
 import type { ApiMocks } from '../../stories/mockApi';
 import { RecordsTab } from './RecordsTab';
-import { books, diff, docContext, kinds, lease, library, read, routes, versions } from './storyData';
+import { annotations, books, diff, docContext, kinds, lease, library, memoryReports, read, readback, routes, versions } from './storyData';
 
 // The whole tab, one story per page its stack's top can name.
 const meta = { title: 'Records/RecordsTab', component: RecordsTab, args: { residentId: 'r1', path: '' } } satisfies Meta<typeof RecordsTab>;
@@ -24,6 +24,9 @@ const all: ApiMocks = {
   documentReacts: [],
   reactVocabulary: [],
   documentContext: docContext,
+  memoryAnnotations: annotations(),
+  memoryReports,
+  memoryReport: readback(),
 };
 const at = (path: string): Story => ({ args: { path }, parameters: env({ api: all, hash: `#/r/lily/records/${path}` }) });
 
@@ -35,3 +38,5 @@ export const FolderSettings = at('folder/notes');
 export const NewRecord = at('new');
 export const Paste = at('paste');
 export const Book = at('book');
+export const MemoryReports = at('reports');
+export const AMemoryReport = at('reports/3');

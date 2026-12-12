@@ -4,7 +4,8 @@ defmodule OneiroiWeb.ConversationController do
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
-  alias OneiroiWeb.{ConversationJSON, Params}
+  alias Oneiroi.Kumbukumbu.Traversal.Readback
+  alias OneiroiWeb.{ConversationJSON, Params, TraversalJSON}
   alias OpenApiSpex.{Reference, Schema}
 
   tags(["memory"])
@@ -603,6 +604,22 @@ defmodule OneiroiWeb.ConversationController do
         }
       )
     )
+  end
+
+  operation(:traversals,
+    summary:
+      "A turn's traversal runs read back (kumbukumbu#155, brain#178): default context's for its index and each one she wrote, projected under your read rights (kumbukumbu#152)",
+    parameters: [id: [in: :path, type: :string], turn_ref: [in: :path, type: :string]],
+    responses: [
+      ok:
+        {"the runs", "application/json", %Reference{"$ref": "#/components/schemas/TraversalRuns"}}
+    ]
+  )
+
+  # A turn he cannot open (a private session's not shared, or a sealed
+  # one) answers no runs, as a turn with none does (kumbukumbu#28, #95).
+  def traversals(%{assigns: %{principal: p}} = conn, %{"id" => id, "turn_ref" => turn_ref}) do
+    json(conn, TraversalJSON.runs(Readback.witness_runs(p.account_id, id, turn_ref)))
   end
 
   operation(:preview,

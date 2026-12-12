@@ -86,7 +86,9 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeFold do
   defp learn(repo, e, tables) do
     uses = Enum.map(e.uses, &normal/1)
     seeds = numbers(uses, &(&1.stage == "seed"))
-    returned = numbers(uses, &(&1.stage == "returned"))
+    # A traversal she writes is never learned from (kumbukumbu#153): its
+    # returns are neither rule 1's nor rule 4's returned-and-unused.
+    returned = numbers(uses, &(&1.stage == "returned" and &1.via != "memory_traverse"))
     # Rule 1 reads the ranked returns alone: an explored one was drawn at
     # random, so its co-return with the seed says nothing about it. It
     # learns from use, as everything returned does.

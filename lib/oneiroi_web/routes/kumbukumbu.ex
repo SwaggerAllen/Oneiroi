@@ -33,6 +33,8 @@ defmodule OneiroiWeb.Routes.Kumbukumbu do
        :resolve},
       {:witness, :get, "/residents/:id/turns/:turn_ref/context", :ConversationController,
        :injections},
+      {:witness, :get, "/residents/:id/turns/:turn_ref/traversals", :ConversationController,
+       :traversals},
       {:witness, :post, "/residents/:id/turns", :ConversationController, :capture},
       {:witness, :post, "/residents/:id/turn-start", :ConversationController, :turn_start},
       {:witness, :get, "/residents/:id/context", :ConversationController, :context},

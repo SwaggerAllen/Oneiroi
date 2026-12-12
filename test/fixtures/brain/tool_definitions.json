@@ -15,6 +15,7 @@
     "bookmark_weigh",
     "bookmark_open",
     "memory_use",
+    "memory_traverse",
     "bookmark_list",
     "bookmark_accept",
     "bookmark_decline",
@@ -40,6 +41,7 @@
     "soul_edit_decline",
     "habit_define",
     "habit_cite",
+    "habit_revise",
     "habit_list",
     "commitment_make",
     "commitment_keep",
@@ -80,6 +82,9 @@
     "external_fetch",
     "research_list",
     "memory_feedback",
+    "memory_report",
+    "memory_report_list",
+    "memory_report_answer",
     "state_set",
     "state_clear",
     "self_letter_write",
@@ -545,6 +550,34 @@
             },
             "target": {
               "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Follow connections in your memory in one call: from these records, along these connections, to records like these, filtered and ranked. A search finds starting points; this follows connections from them. expression: a start (a citation such as lily:bookmark/42, or a selector: * one element, ** zero or more, as lily:bookmark/*), then up to 5 hops, each | and a term; [a, b] is an array (a fork after |, a merge before it); ( ) around a term also returns its records' documents; a {key=value, ...} block before a term filters that hop: citation and memory (a minimum score, inclusive, or positive, all, off), dir (out, in, both), results (keep the top N). A block before the start sets the defaults for every hop; with none, {citation=all, memory=positive, dir=out}. Bookmarks and turns (lily:transcript/<conversation>/<turn>) are reached for now. The answer lists every hop's citations, each with the route it came by, and names each cut with the call that continues it: continue with the run's number. run and from read a long answer on. Give expression, continue or run.",
+        "name": "memory_traverse",
+        "parameters": {
+          "properties": {
+            "continue": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "expression": {
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "run": {
+              "minimum": 1,
+              "type": "integer"
             }
           },
           "required": [],
@@ -1327,7 +1360,59 @@
     },
     {
       "function": {
-        "description": "Your habits with their habit and connection scores and how many days they were cited on.",
+        "description": "Revise one of your habits, by its number: give only what changes, its name, its words, tags or times (each list replaces that one, [] clears it), or its stance; whatever you leave out stays as it is. A revision is the same disposition said again: reworded, retargeted, or with its stance turned. A different disposition is a new habit_define.",
+        "name": "habit_revise",
+        "parameters": {
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "stance": {
+              "enum": [
+                "keep",
+                "change"
+              ],
+              "type": "string"
+            },
+            "tags": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "times": {
+              "items": {
+                "enum": [
+                  "morning",
+                  "afternoon",
+                  "evening",
+                  "night"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "words": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "number"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Your habits with their habit and connection scores, how many days they were cited on, the trigger each answers, and how often each was revised.",
         "name": "habit_list",
         "parameters": {
           "properties": {
@@ -2063,7 +2148,7 @@
     },
     {
       "function": {
-        "description": "The triage station's list (gaia#20): every platform report, newest first, from people and residents alike, narrowed by status (new, in_work, resolved, closed) if given. Shown only to the triage resident, who reads reports and moves them but files none (brain#70): a platform problem you find goes to the house as a work order, a letter to the Claude Code conversation naming the fix, or a work item on your queue.",
+        "description": "The triage station's list (gaia#20): every platform report, newest first, from people and residents alike, narrowed by status (new, in_work, resolved, closed) if given. A memory report (gaia#67) reads as its description, a correction or a not-found with its reason, the record's kind and the day, and its filer's account, whatever the record's domain (gaia#68). It never carries the record's words, and nothing about it is automatic. Shown only to the triage resident, who reads reports and moves them but files none (brain#70): a platform problem you find goes to the house as a work order, a letter to the Claude Code conversation naming the fix, or a work item on your queue.",
         "name": "triage_list",
         "parameters": {
           "properties": {
@@ -2360,6 +2445,120 @@
           },
           "required": [
             "used"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "The memory door (seshat#134): one door for what went wrong with your memory. kind correction fixes a fact in a record (a date, a name, a number, a citation, an attribution, a quotation) that you read whole this turn: subject is the record (a library path, or your own record as bookmark/12, letter/4, transcript/<key>#<turn>, journal/<day>#<n>, scenes/<day>#<n>), old is the exact words as you read them, new what they should read. kind not_found says you looked for something and could not find it: what you looked for, where you looked (looked_cited, citations, or a memory_traverse expression you ran, as you wrote it; looked_named, each search as you would describe it), and with found_later where it turned up (found). reason is one of date, name, number, citation, attribution, quotation, other for a correction, found_later, never_found, other for a not-found; other is your words when the reason is other. account is your short account for the platform, which reads it without your record's words: never quote them, a path, a citation or a chain of moves in it. The first call files nothing: it answers the report exactly as the platform will read it and a confirm code; call again with confirm to file. Corrections never erase: the old words stay in the record's history beside the correction. Not this door: report_file (your witness, a protected rail), platform_report (the machinery), memory_feedback (retrieval's ranking); a stance, a tag, a domain or a classification each has its own tool, and the door names it.",
+        "name": "memory_report",
+        "parameters": {
+          "properties": {
+            "account": {
+              "type": "string"
+            },
+            "confirm": {
+              "type": "string"
+            },
+            "found": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "correction",
+                "not_found"
+              ],
+              "type": "string"
+            },
+            "looked_cited": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "looked_named": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "new": {
+              "type": "string"
+            },
+            "old": {
+              "type": "string"
+            },
+            "other": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "subject": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "what": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason",
+            "account"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Your memory door (seshat#141): your filings, newest first, your witness's correction proposals waiting on your answer, and the notices to you (a correction he made, a write of his to a document of yours), unread first. With number, one filing whole: both its parts, the report as the platform was sent it and its status, and its notice; reading a filing whose notice is yours opens it. With notice (filing:<n> or write:<n>), opens that notice. Nothing in retrieval, ranking or triage reads any of this.",
+        "name": "memory_report_list",
+        "parameters": {
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "notice": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Answer your witness's correction of a record of yours (seshat#137), by its proposal number: accept lands it as yours with him its proposer, once its base is checked again; decline, with your note, changes nothing.",
+        "name": "memory_report_answer",
+        "parameters": {
+          "properties": {
+            "accept": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "number",
+            "accept"
           ],
           "type": "object"
         }
@@ -6356,6 +6555,7 @@
     "bookmark_weigh",
     "bookmark_open",
     "memory_use",
+    "memory_traverse",
     "bookmark_list",
     "bookmark_accept",
     "bookmark_decline",
@@ -6381,6 +6581,7 @@
     "soul_edit_decline",
     "habit_define",
     "habit_cite",
+    "habit_revise",
     "habit_list",
     "commitment_make",
     "commitment_keep",
@@ -6421,6 +6622,9 @@
     "external_fetch",
     "research_list",
     "memory_feedback",
+    "memory_report",
+    "memory_report_list",
+    "memory_report_answer",
     "state_set",
     "state_clear",
     "self_letter_write",
@@ -6518,6 +6722,7 @@
     "bookmark_weigh",
     "bookmark_open",
     "memory_use",
+    "memory_traverse",
     "bookmark_list",
     "bookmark_accept",
     "bookmark_decline",
@@ -6543,6 +6748,7 @@
     "soul_edit_decline",
     "habit_define",
     "habit_cite",
+    "habit_revise",
     "habit_list",
     "commitment_make",
     "commitment_keep",
@@ -6585,6 +6791,9 @@
     "external_fetch",
     "research_list",
     "memory_feedback",
+    "memory_report",
+    "memory_report_list",
+    "memory_report_answer",
     "state_set",
     "state_clear",
     "self_letter_write",

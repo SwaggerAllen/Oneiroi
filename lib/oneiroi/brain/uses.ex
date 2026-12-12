@@ -138,6 +138,19 @@ defmodule Oneiroi.Brain.Uses do
     |> Enum.flat_map(&both(&1, "transcript_search"))
   end
 
+  # A traversal's answer (kumbukumbu#153, brain#178): every record it
+  # listed (`[k] <citation>`) and every document it delivered (`===
+  # <citation> ===`) is returned through it, once; never considered, and
+  # never used. Under her own slug alone.
+  def from_call("memory_traverse", _args, output, slug) when is_binary(slug) do
+    ~r/^(?:\[\d+\] |=== )([^\s:]+):((?:bookmark|transcript)\/\S+?)(?: ===)?(?: |$)/m
+    |> Regex.scan(output, capture: :all_but_first)
+    |> Enum.filter(fn [owner, _target] -> owner == slug end)
+    |> Enum.map(fn [_owner, target] -> target end)
+    |> Enum.uniq()
+    |> Enum.map(&use(&1, "returned", "memory_traverse"))
+  end
+
   # What a document written through the flow cites is used by writing it.
   def from_call("document_write", args, _output, slug),
     do: cited(to_string(args["content"] || ""), slug, "document_write")

@@ -62,6 +62,9 @@ defmodule Oneiroi.Kumbukumbu do
       DisclosureJudge,
       MemoryRouter,
       ReactsRouter,
+      TraversalRouter,
+      Traversal,
+      Traversal.Readback,
       Index,
       MemoryCommands.AddBookmark,
       MemoryCommands.ExtendBookmark,
@@ -190,6 +193,28 @@ defmodule Oneiroi.Kumbukumbu do
          "ε in thousandths: an edge whose decayed weight is nearer neutral than this is removed when next touched; a guess"},
       # The edges' deliberate rebuild (kumbukumbu#129): off until the
       # operator starts it, on an evening the witness chooses.
+      # One traversal language (kumbukumbu#148 to #155): the caps a run
+      # she writes keeps, each cut named and continued; default context's
+      # run is uncapped (#154). The five-hop limit is a decision, not one
+      # of these.
+      {:traversal_fanout, "KUMBUKUMBU_TRAVERSAL_FANOUT",
+       cast: :integer,
+       default: "10",
+       tag: :bound,
+       usage:
+         "F: how many matched records one source keeps a hop in a traversal she writes, by its own pair score; the rest held back, named and continued (kumbukumbu#150); a guess"},
+      {:traversal_total, "KUMBUKUMBU_TRAVERSAL_TOTAL",
+       cast: :integer,
+       default: "100",
+       tag: :bound,
+       usage:
+         "T: how many records one traversal run keeps across its start and every hop; the rest held back, named and continued (kumbukumbu#150); a guess"},
+      {:traversal_routes, "KUMBUKUMBU_TRAVERSAL_ROUTES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "P: how many of a returned record's other routes a traversal's answer shows beside its first, the rest counted (kumbukumbu#151); a guess"},
       {:edges_rebuild, "KUMBUKUMBU_EDGES_REBUILD",
        cast: &__MODULE__.cast_edges_rebuild/1,
        default: "off",
@@ -360,7 +385,8 @@ defmodule Oneiroi.Kumbukumbu do
         Oneiroi.Kumbukumbu.Projectors.Conversations,
         Oneiroi.Kumbukumbu.Projectors.Memory,
         Oneiroi.Kumbukumbu.Projectors.Edges,
-        Oneiroi.Kumbukumbu.Projectors.Reacts
+        Oneiroi.Kumbukumbu.Projectors.Reacts,
+        Oneiroi.Kumbukumbu.Projectors.Traversal
       ] ++ rebuild()
 
   # The edges' rebuild (kumbukumbu#129) subscribes only when the operator
@@ -417,6 +443,17 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(assemble_for(resident_id, session_key, turn_ref, audience, names, rows),
     do: Ledger.assemble(resident_id, session_key, turn_ref, audience, names, rows)
   )
+
+  @doc "A page of a record a turn was shown (brain#177): its ref and version, the exact words and where they start; what the memory door's read check reads."
+  @spec note_shown(String.t(), String.t() | nil, String.t(), String.t(), non_neg_integer()) ::
+          :ok
+  defexport(note_shown(resident_id, turn_ref, ref, text, from),
+    do: TurnReads.shown(resident_id, turn_ref, ref, text, from)
+  )
+
+  @doc "What a turn was shown (brain#177): `[{ref, text, from}]`."
+  @spec turn_shown(String.t(), String.t() | nil) :: [{String.t(), String.t(), non_neg_integer()}]
+  defexport(turn_shown(resident_id, turn_ref), do: TurnReads.shown_of(resident_id, turn_ref))
 
   @doc "A turn read these inputs deliberately (kumbukumbu#80): its ledger counts them."
   @spec note_read(String.t(), String.t() | nil, [map()]) :: :ok
@@ -1346,7 +1383,7 @@ defmodule Oneiroi.Kumbukumbu do
   @spec threads_sender() :: String.t()
   defexport(threads_sender(), do: Memories.threads_sender())
 
-  @doc "A house letter from the oracle to the conversation `session_key` (brain#49), sent by the platform."
+  @doc "A house letter from the platform to the conversation `session_key`, recording no answer, so from `the platform` (kumbukumbu#165)."
   @spec letter_to_session(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, term()} | {:error, term()}
   defexport(letter_to_session(resident_id, session_key, text, actor),
@@ -1412,6 +1449,10 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "What a letter delivered to her chat was meant for, said plainly (kumbukumbu#138): the ended work run's title, task and activity; nil for any other letter."
   @spec letter_meant_for(map()) :: String.t() | nil
   defexport(letter_meant_for(letter), do: Memories.meant_for(letter))
+
+  @doc "The run a redirected letter was meant for, worded as kumbukumbu#145's refusal and its `meant for` line word it (kumbukumbu#164): `“<title>” (task #<t>, activity <a>)`, what the record lacks left out."
+  @spec letter_run_named(map()) :: String.t()
+  defexport(letter_run_named(meant_for), do: Memories.run_named(meant_for))
 
   @doc "Every house letter, oldest first, with the conversations that read each."
   @spec letters(String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
@@ -1600,7 +1641,7 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.name_of(resident_id, session_key)
   )
 
-  @doc "Revises a memory: attrs target_kind, target_id, kind (fact or stance), text, note; a fact by either party or a stance by the resident applies, a stance by the witness is proposed."
+  @doc "Revises a memory: attrs target_kind, target_id, kind (fact or stance), text, note; a fact by either party or a stance by the resident applies; a stance by the witness, or his fact on her bookmark (kumbukumbu#147), is proposed."
   @spec revise(String.t(), map(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(revise(resident_id, attrs, actor), do: Memories.revise(resident_id, attrs, actor))
 

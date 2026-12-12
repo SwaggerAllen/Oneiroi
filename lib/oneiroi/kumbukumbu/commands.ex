@@ -108,4 +108,20 @@ defmodule Oneiroi.Kumbukumbu.Commands do
   defmodule TellReacts do
     use Oneiroi.Command, fields: [:id, :through, :session_key]
   end
+
+  # A traversal's run (kumbukumbu#151, #155), on `traversal-<resident_id>`;
+  # `id` is the resident.
+  defmodule RecordTraversal do
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :session_key,
+        :turn_ref,
+        :origin,
+        :expression,
+        :refused,
+        :continues,
+        :record
+      ]
+  end
 end

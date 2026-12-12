@@ -19,20 +19,68 @@ defmodule Oneiroi.Kumbukumbu.Ranking do
   @type candidate :: %{bookmark: map(), distance: float()}
 
   @doc """
-  The ranking. `edges` are the learned edges out of the seeds, each with
-  its source's seed count (`seeded`) and its own at the last touch;
-  `opts`: `:lines` (ranked), `:explore` (lines drawn, apart, brain#68)
-  and `:explore_budget` (their tokens, apart from `:budget`), `:seeds`,
-  `:lambda`, `:min_score`, `:half_life` (seedings, kumbukumbu#53),
-  `:citations` (the citations' summed contributions out of the seeds,
-  never decayed), `:budget` (tokens), and `:draw`, the bookmarks the
-  exploration may return, already shuffled at the command edge.
+  Each candidate's edge from the seeds, by today's arithmetic and only so
+  (kumbukumbu#46, #53, #154): per seed and target, the learned weight
+  (decayed to now) plus the citations' contributions, bounded in
+  [-1, 1], summed over the seeds. Read off what default context's hop
+  gathered out of the seeds (`Oneiroi.Kumbukumbu.Traversal.default_context/3`),
+  its learned and citation connections between bookmarks; the
+  traversal's own rating, the unclamped sum, plays no part.
   """
-  @spec rank([candidate()], [map()], keyword()) :: map()
-  def rank(candidates, edges, opts) do
+  @spec pull([map()], [pos_integer()], String.t()) :: %{pos_integer() => float()}
+  def pull(gathered, seeds, slug) do
+    seed_set = MapSet.new(seeds)
+    number = &bookmark_number(slug, &1)
+
+    pairs =
+      for %{label: label} = c <- gathered,
+          label != "spans",
+          from = number.(c.from),
+          to = number.(c.to),
+          from != nil and to != nil,
+          do: {c.type, {from, to}, c.score}
+
+    learned = Map.new(for {"memory", key, w} <- pairs, do: {key, w})
+
+    citations =
+      Enum.reduce(for({"citation", key, w} <- pairs, do: {key, w}), %{}, fn {key, w}, acc ->
+        Map.update(acc, key, w, &(&1 + w))
+      end)
+
+    (Map.keys(learned) ++ Map.keys(citations))
+    |> Enum.uniq()
+    |> Enum.filter(fn {from, to} -> MapSet.member?(seed_set, from) and from != to end)
+    |> Enum.reduce(%{}, fn {_from, to} = key, acc ->
+      w = Edges.combined(Map.get(learned, key, 0.0), Map.get(citations, key, 0.0))
+      Map.update(acc, to, w, &(&1 + w))
+    end)
+  end
+
+  defp bookmark_number(slug, citation) do
+    case String.split(citation, ":bookmark/", parts: 2) do
+      [^slug, n] ->
+        case Integer.parse(n) do
+          {number, ""} -> number
+          _other -> nil
+        end
+
+      _other ->
+        nil
+    end
+  end
+
+  @doc """
+  The ranking. `pull` is each candidate's edge from the seeds, by
+  number (`pull/3`, read off default context's traversal, kumbukumbu
+  #154); `opts`: `:lines` (ranked), `:explore` (lines drawn, apart,
+  brain#68) and `:explore_budget` (their tokens, apart from `:budget`),
+  `:seeds`, `:lambda`, `:min_score`, `:budget` (tokens), and `:draw`,
+  the bookmarks the exploration may return, already shuffled at the
+  command edge.
+  """
+  @spec rank([candidate()], %{pos_integer() => float()}, keyword()) :: map()
+  def rank(candidates, pull, opts) do
     lambda = Keyword.fetch!(opts, :lambda)
-    half_life = Keyword.fetch!(opts, :half_life)
-    cited = Keyword.get(opts, :citations, [])
     lines = Keyword.fetch!(opts, :lines)
     explore = Keyword.fetch!(opts, :explore)
     budget = Keyword.fetch!(opts, :budget)
@@ -40,22 +88,6 @@ defmodule Oneiroi.Kumbukumbu.Ranking do
 
     seeds =
       candidates |> Enum.take(Keyword.fetch!(opts, :seeds)) |> Enum.map(& &1.bookmark.number)
-
-    seed_set = MapSet.new(seeds)
-
-    # Each seed's edge to a candidate, the learned weight decayed plus the
-    # citations', bounded; summed over the seeds.
-    learned = Map.new(edges, &{{&1.from_number, &1.to_number}, w(&1, half_life)})
-    citations = Map.new(cited, &{{&1.from_number, &1.to_number}, &1.w})
-
-    pull =
-      (Map.keys(learned) ++ Map.keys(citations))
-      |> Enum.uniq()
-      |> Enum.filter(fn {from, to} -> MapSet.member?(seed_set, from) and from != to end)
-      |> Enum.reduce(%{}, fn {_from, to} = key, acc ->
-        w = Edges.combined(Map.get(learned, key, 0.0), Map.get(citations, key, 0.0))
-        Map.update(acc, to, w, &(&1 + w))
-      end)
 
     scored =
       candidates
@@ -88,15 +120,6 @@ defmodule Oneiroi.Kumbukumbu.Ranking do
 
     %{seeds: seeds, ranked: ranked, explored: explored, rejected: rejected}
   end
-
-  defp w(edge, half_life),
-    do:
-      Edges.decayed(
-        edge.w,
-        Map.get(edge, :touched_count, 0),
-        Map.get(edge, :seeded, 0),
-        half_life
-      )
 
   # In order until the count or the budget is spent; what did not fit
   # is returned as `over`.

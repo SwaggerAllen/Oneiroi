@@ -51,6 +51,42 @@ describe('the bell', () => {
     await waitFor(() => expect(answer).toHaveBeenCalledWith('r1', 1, true, 'Agreed, cut it.'));
   });
 
+  // seshat#139: a correction's notice opens the correction read whole; what waits on her lists his proposals and notices.
+  it("links a correction's notice to the correction, and lists his correction and notice waiting on her", async () => {
+    const notice: NeedsYouEntry = {
+      kind: 'memory_notice',
+      ref: 'filing:3',
+      since: '2026-12-11T10:00:00Z',
+      screen: 'records',
+      long: false,
+      counted: true,
+      about: { subject: 'notes/the-lake.md', reason: 'date' },
+    };
+    vi.spyOn(api, 'needsYou').mockResolvedValue([notice]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([
+      { kind: 'memory_proposal', ref: 7, since: '2026-12-11T11:00:00Z', screen: 'records', long: false, title: 'A correction to bookmark/12', about: {} },
+      { kind: 'memory_notice', ref: 'write:2', since: '2026-12-10T08:00:00Z', screen: 'records', long: false, title: 'Your witness wrote to essays/on-attention.md', about: { path: 'essays/on-attention.md' } },
+    ]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    useShell.setState({ overlay: 'bell' });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    const item = (await screen.findByText('Correction 3 · notes/the-lake.md · date')).closest('a') as HTMLAnchorElement;
+    expect(item.getAttribute('href')).toBe('#/r/mira/records/reports/3');
+    expect(item.textContent).toContain('A correction she made');
+    expect(screen.getByText('WAITING ON YOU · 1')).toBeTruthy();
+    const proposal = screen.getByText('A correction to bookmark/12').closest('a') as HTMLAnchorElement;
+    expect(proposal.textContent).toContain('Your correction');
+    expect(proposal.getAttribute('href')).toBe('#/r/mira/records/reports');
+    expect(screen.getByText('Your witness wrote to essays/on-attention.md')).toBeTruthy();
+  });
+
   // sunna#109 (the witness, 2026-11-26: a stopped line stalled with nothing to say so).
   it('says her line rests after a stop, links the failed task, and resumes it', async () => {
     const stopped: NeedsYouEntry = {

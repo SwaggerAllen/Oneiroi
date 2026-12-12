@@ -22,6 +22,30 @@ defmodule Oneiroi.Brain.Pulls.GitHub do
   def files(repo, number, token),
     do: pages("/repos/#{repo}/pulls/#{number}/files", 1, [], token)
 
+  # A file's words at a commit (brain#181), GitHub's contents API in its
+  # raw media type: the bytes as they are, undecoded.
+  @impl true
+  def contents(repo, path, ref, token) do
+    segments =
+      path |> String.split("/") |> Enum.map(fn s -> URI.encode(s, &URI.char_unreserved?/1) end)
+
+    raw = [
+      {"accept", "application/vnd.github.raw+json"} | List.keydelete(headers(token), "accept", 0)
+    ]
+
+    case Req.get(@api <> "/repos/#{repo}/contents/" <> Enum.join(segments, "/"),
+           params: [ref: ref],
+           headers: raw,
+           decode_body: false,
+           retry: false,
+           receive_timeout: 30_000
+         ) do
+      {:ok, %{status: 200, body: body}} when is_binary(body) -> {:ok, body}
+      {:ok, response} -> {:error, refusal(response, token)}
+      {:error, exception} -> {:error, unanswered(exception)}
+    end
+  end
+
   @impl true
   def checks(repo, sha, token) do
     with {:ok, %{"check_runs" => runs}} <-

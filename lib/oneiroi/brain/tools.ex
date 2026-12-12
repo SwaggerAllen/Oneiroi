@@ -56,6 +56,7 @@ defmodule Oneiroi.Brain.Tools do
     :"Elixir.Oneiroi.Brain.Tools.Conversations",
     :"Elixir.Oneiroi.Brain.Tools.Practice",
     :"Elixir.Oneiroi.Brain.Tools.Bookmarks",
+    :"Elixir.Oneiroi.Brain.Tools.Traversal",
     :"Elixir.Oneiroi.Brain.Tools.Domains",
     :"Elixir.Oneiroi.Brain.Tools.Soul",
     :"Elixir.Oneiroi.Brain.Tools.Seeds",
@@ -64,6 +65,7 @@ defmodule Oneiroi.Brain.Tools do
     :"Elixir.Oneiroi.Brain.Tools.Plugins",
     :"Elixir.Oneiroi.Brain.Tools.Contract",
     :"Elixir.Oneiroi.Brain.Tools.Platform",
+    :"Elixir.Oneiroi.Brain.Tools.MemoryReports",
     :"Elixir.Oneiroi.Brain.Tools.Reader",
     :"Elixir.Oneiroi.Brain.Tools.Letters",
     :"Elixir.Oneiroi.Brain.Tools.Correspondence",
@@ -81,18 +83,19 @@ defmodule Oneiroi.Brain.Tools do
   @shown ~w(
     position_take position_replace position_list rounds_extend dispute_check dispute_settle
     prediction_log prediction_list figure_list figure_increment bookmark_add bookmark_extend
-    bookmark_weigh bookmark_open memory_use bookmark_list bookmark_accept bookmark_decline
+    bookmark_weigh bookmark_open memory_use memory_traverse bookmark_list bookmark_accept bookmark_decline
     platform_health domain_tag delivery_redo domain_review domain_recategorize record_classify
     tag_list tag_propose tag_apply transcript_search soul_annotate mail_forward disclosure_review
     identity_file_retire soul_edit wash_list wash_resolve soul_edit_list soul_edit_accept
-    soul_edit_decline habit_define habit_cite habit_list commitment_make commitment_keep
+    soul_edit_decline habit_define habit_cite habit_revise habit_list commitment_make commitment_keep
     commitment_release commitment_list oracle_ask oracle_list free_time_list round_list
     free_time_plan plugin_list plugin_propose plugin_answer plugin_off kind_list kind_define
     kind_gate kind_gate_answer theme_propose route_list route_define route_ask budget_read
     message_times work_list tool_request approval_request ask_list platform_report
     platform_report_list triage_list triage_move triage_convert transcript_read research_ask digest_ask
     digest_list external_add external_list external_read external_fetch research_list
-    memory_feedback state_set state_clear self_letter_write self_letter_list seed_plant seed_cite
+    memory_feedback memory_report memory_report_list memory_report_answer
+    state_set state_clear self_letter_write self_letter_list seed_plant seed_cite
     soul_cite seed_wilt seed_graduate presence_read presence_stage seed_list seed_open seed_search
     intention_record intention_list intention_close library_search
     library_read book_read book_unread library_cited_by writing_get writing_discuss document_write

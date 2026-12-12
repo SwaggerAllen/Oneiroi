@@ -111,6 +111,40 @@ defmodule Oneiroi.Sunna.Wake do
             ) :: :ok | {:error, term()}
 
   @doc """
+  The one decision on her promote-to-house step whose document is a
+  workspace's citation (sunna#214), as its holder: `:own` for her own
+  document (promoted by `promote_activity/4`), `{:house_document, note}`
+  for one that starts in the house (sunna#95), else `{:skip, note}`,
+  `{:refresh, refresh}` or `{:block, note}`. Both of the line's doors ask
+  it and do what it answers.
+  """
+  @callback promote_decision(
+              resident_id :: String.t(),
+              household_id :: String.t(),
+              task :: pos_integer(),
+              act :: String.t()
+            ) ::
+              :own
+              | {:house_document, String.t()}
+              | {:skip, String.t()}
+              | {:refresh, map()}
+              | {:block, String.t()}
+
+  @doc """
+  The refresh `promote_decision/4` answered (sunna#214): `:ok` when the
+  copy holds the draft head and the step is finished; `{:block, note}`
+  when the promotion landed elsewhere; `{:error, reason}` when the
+  library refused it.
+  """
+  @callback promote_refresh(
+              resident_id :: String.t(),
+              household_id :: String.t(),
+              task :: pos_integer(),
+              act :: String.t(),
+              refresh :: map()
+            ) :: :ok | {:block, String.t()} | {:error, term()}
+
+  @doc """
   The labels a letter her woken turn wrote carries (kumbukumbu#112,
   #134): the turn's domain, what the words cite and what its feedback
   used. A letter wake's automatic reply is written with them.
@@ -133,6 +167,8 @@ defmodule Oneiroi.Sunna.Wake do
                       session_working?: 2,
                       written_labels: 4,
                       promote_activity: 4,
+                      promote_decision: 4,
+                      promote_refresh: 5,
                       backfill_left: 2,
                       backfill_labels: 3,
                       checkin_part: 2,

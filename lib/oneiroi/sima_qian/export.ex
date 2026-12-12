@@ -55,7 +55,10 @@ defmodule Oneiroi.SimaQian.Export do
   # The resident's streams, by prefix (sima-qian#20). Every router's
   # prefix is here or in `@not_exported`, which the export test asserts
   # against the routers themselves.
-  @streams ~w(resident ethos judgement audits conversation memory ledger library schedule journal scenes governance subscription xenia asks pieces work plugins kinds routes reacts theme presence)
+  # `memory-reports` (the memory door's filings, seshat#134) is read
+  # under `memory`, the part of a stream's name before its first dash,
+  # and named here for the export test's check against the routers.
+  @streams ~w(resident ethos judgement audits conversation memory memory-reports ledger library schedule journal scenes governance subscription xenia asks pieces work plugins kinds routes reacts traversal theme presence)
 
   # Everything of the resident's that the repository does not carry,
   # each with the reason (sima-qian#43). The author's law (spec §6.10):

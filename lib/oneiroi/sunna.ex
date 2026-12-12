@@ -1036,6 +1036,10 @@ defmodule Oneiroi.Sunna do
     do: Queues.fill_slot(household_id, task, slot, artifact, actor, opts)
   )
 
+  @doc "A document's key on the queue (sunna#108): its citation without the pin, `.md` where it names no extension."
+  @spec queue_doc_key(String.t()) :: String.t()
+  defexport(queue_doc_key(citation), do: Oneiroi.Sunna.Queue.doc_key(citation))
+
   @doc "Whether a citation names a pull request in a form the merge watch reads (sunna#139)."
   @spec queue_pr_citation?(term()) :: boolean()
   defexport(queue_pr_citation?(citation), do: QueueRules.pr_citation?(citation))

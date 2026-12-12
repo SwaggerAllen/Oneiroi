@@ -423,13 +423,17 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   end
 
   defp reply_refused(resident_id, key, %{letter: l}, %{text: text} = words, error) do
-    # The kind's meaning says what a letter must be; its remedy is about
-    # addressing, which is not what a reply's refusal is ever about.
+    # The kind's meaning says what a letter must be. A remedy is about
+    # addressing, which a reply's refusal is not, except a reply refused
+    # because its run ended (kumbukumbu#145): that refusal is about where
+    # the letter is addressed, so its head gives the kind's remedy, read
+    # from the error as the meaning is, in place of advice to make the
+    # send just refused (sunna#185).
     why = Map.get(error, :meaning) || Map.get(error, :remedy) || "it was refused"
 
     head =
       "Your answer to letter ##{l.number} could not be sent as its reply: #{String.trim_trailing(why, ".")}. " <>
-        "letter_send with in_reply_to: #{l.number} sends it yourself."
+        advice(error, l.number)
 
     # Her words ride along, with their labels (kumbukumbu#134); words too
     # long for a letter (the likeliest refusal) would sink it too, so then
@@ -458,6 +462,18 @@ defmodule Oneiroi.Sunna.WakeRoutes do
              Actor.platform(),
              provenance
            )
+  end
+
+  defp advice(%{kind: :kumbukumbu_letter_run_ended, remedy: remedy}, _number)
+       when is_binary(remedy),
+       do: sentence(remedy)
+
+  defp advice(_error, number), do: "letter_send with in_reply_to: #{number} sends it yourself."
+
+  # The registry's words as a sentence: first letter up, one full stop.
+  defp sentence(words) do
+    {first, rest} = words |> String.trim() |> String.trim_trailing(".") |> String.split_at(1)
+    String.upcase(first) <> rest <> "."
   end
 
   defp quiet_return(%{kind: :kumbukumbu_letter_run_ended}), do: %{quiet: true}
