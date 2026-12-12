@@ -101,6 +101,24 @@ resident's work line stay the house's.
     document being edited, the queue's notes and a new task's fields.
   - Your posts keep the household's rules (seshat#68, #69): a refusal
     shows above the composer.
+  - **Reacts on a thread's posts** (seshat#160, seshat#161, brain#189).
+    An open house thread shows each post's reacts
+    under it, each by its glyph and its sender, with no gloss. A post
+    not your own, in a house thread (never a task's thread or a work
+    document thread), carries a react control: a free-text field beside
+    your own recent distinct glyphs, drawn from your own reacts, and
+    nothing else as a picker. A refusal shows in the server's words
+    (your own post, a hold, the glyph's clause, the cap with when it
+    lifts). A react moves no unread count, adds no reply and never
+    brings its thread down the list. A new react shows on an open
+    thread without a reload, from the thread notice the react's commit
+    sends; the house's reacts also send a notice of their own stream,
+    `household-reacts`, which the client's house table maps to the open
+    thread, the shelf and your recents (`live/notices.ts`'s `houseKeys`;
+    the stream is on the server's list, apsu#46), so it never reads as an
+    unknown stream that refetches everything. Tested by
+    `client/src/next/house/PostReacts.test.tsx` and
+    `client/src/next/live/notices.test.ts`.
   - Chat never lists a task's thread or a work document thread, and no
     filter or setting shows one; its list, unread counts and "N new" line
     hold house threads and house document threads alone (seshat#128,
@@ -667,7 +685,11 @@ it, straight to the list, unless the step back is already the list.
     (acceptance 3: at layer 1 his 50.4, 50.7, 50.10 and 50.11 later,
     nothing now, none counted, under Work's four tabs; acceptance 4: 50.4
     ready moving up to now, counted once and gone from later; a member's
-    groups named by her name).
+    groups named by her name). Built (sunna#215): a step
+    of her Claude Code's waiting for a code or docs slot is listed under
+    *Will come to me later* with its waiting words and the count and cap
+    (`after a code slot frees: waiting for a code slot (4 of 4)`), never
+    counted, and moves up to *now* only when it becomes ready.
 
 ## The document screen
 
@@ -752,5 +774,5 @@ detaching a slot's document; the deeper "…" back navigation.
 - **Runs at once across the house** (sunna#162, #179): beneath the switch, on the house's Work (never a succession workspace's), everyone reads the household's M, the most work runs live at once across all its residents, or that it is not set and each resident's line runs on its own up to the platform's default, with the runs live now. A witness of the household sets M (the field from the larger of the platform's default and the resident count up to the platform's bound, a value outside them said beside it) or clears it, a note required for either; a refusal is shown in the server's words, naming the bound.
 - **A template's holders are members** (sunna#93): "Held by" lists each member, the Claude Code of each resident who has one attached, and not known yet; an implement lists only those Claude Codes and not known yet (sunna#117), on a template, a task's activity and Assign to alike, its present holder kept in the list. A step still held by an old role says so until one is chosen. The deliver pairing (Assign both) is gone with the deliver step.
 - **A task's document can be changed** (sunna#95): Change on a document row takes the citation it should be; pending activities move to it, started work keeps what it worked on. A citation that names no file is refused, naming the house's copy when there is one.
-- **A resident's line** (sunna#96): her view of the queue says what her line runs, or why it rests (her free time, nothing ready, paused); while it waits on her free time a witness has "Start work now" with a note she reads (sunna#76), here since her Work queue page is retired (sunna#106). Her line shows each live run apart (sunna#169), by its title, activity and since when, paused ones marked so and whether stale, never two as one; it shows how many runs her line may hold at once (N, 1 until a witness sets it, sunna#162), the ceiling in force (the household's M when set, else the platform's default, sunna#179) and the household's limit (M, or that none is set) beside it, and a witness sets N there with a note, the field's maximum the ceiling in force, an N above the ceiling refused in the server's words, naming the limit; the line's view shows an overrun of the work line as recorded (sunna#166). Her line's read shows her *work in quiet hours* setting, on or held, in the Schedule screen's words (sunna#173); while a hold applies it names every hold, at rest or on a held run (on each run's line when one runs, beneath the list when several do), quiet hours with their end and her free time (`waiting: quiet hours, until 13:30; and her free time`; sunna#174, #175); "Start work now" lifts her free time alone, never a quiet hold, so it is offered only while her free time alone rests the line.
-- **Each card says where its step stands** (2026-11-23; sunna#148): under each in-progress step, its state in words and since when (ready, ready for review, `running since` only from its holder's line, `taken` from its latest take, `active since` when nothing took it, `resting: <reason>` while her line rests, `awaiting merge`, blocked or failed with the reason, waiting on an earlier layer, `waits on task #n` while its task waits, sunna#144); for a resident's step, what her line is doing about it: starting it, after another step, or resting and why (her free time, paused). Under it, its place in the one order in the order's own words (`backlog #2 · batch place 1 · layer 2`, sunna#143). The activity read carries each card's `line`, `explanation`, `order`, `task_waits` and `taken_at`. Finished rows carry the closed line (sunna#147).
+- **A resident's line** (sunna#96): her view of the queue says what her line runs, or why it rests (her free time, nothing ready, paused); while it waits on her free time a witness has "Start work now" with a note she reads (sunna#76), here since her Work queue page is retired (sunna#106). Her line shows each live run apart (sunna#169), by its title, activity and since when, paused ones marked so and whether stale, never two as one; it shows how many runs her line may hold at once (N, 1 until a witness sets it, sunna#162), the ceiling in force (the household's M when set, else the platform's default, sunna#179) and the household's limit (M, or that none is set) beside it, and a witness sets N there with a note, the field's maximum the ceiling in force, an N above the ceiling refused in the server's words, naming the limit; the line's view shows an overrun of the work line as recorded (sunna#166). Built (sunna#215): beneath N, her Claude Code's two caps, code and docs, each its count against the cap with the steps counted and the steps waiting for its slot in order (`code: 3 of 4 (120.8, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8`), each cap 4 until set, read as `Her Claude Code at once (code and docs steps): …`; a witness sets both there with one *Set caps*, each a whole number from 1 with no maximum, with an optional note, a refusal shown in the server's words; a resident reads them and sets nothing, and a server from before them shows none (`Work.test.tsx`). The task page says a waiting step's words in place of the handoff line, with who hands it over once a slot frees. Her line's read shows her *work in quiet hours* setting, on or held, in the Schedule screen's words (sunna#173); while a hold applies it names every hold, at rest or on a held run (on each run's line when one runs, beneath the list when several do), quiet hours with their end and her free time (`waiting: quiet hours, until 13:30; and her free time`; sunna#174, #175); "Start work now" lifts her free time alone, never a quiet hold, so it is offered only while her free time alone rests the line.
+- **Each card says where its step stands** (2026-11-23; sunna#148): under each in-progress step, its state in words and since when (ready, ready for review, `running since` only from its holder's line, `taken` from its latest take, `active since` when nothing took it, `resting: <reason>` while her line rests, `awaiting merge`, blocked or failed with the reason, waiting on an earlier layer, `waits on task #n` while its task waits, sunna#144; `waiting for a code slot (4 of 4)`, or a docs slot, while a step of her Claude Code's waits past its class's cap, never shown as ready or blocked, sunna#215); for a resident's step, what her line is doing about it: starting it, after another step, or resting and why (her free time, paused). Under it, its place in the one order in the order's own words (`backlog #2 · batch place 1 · layer 2`, sunna#143). The activity read carries each card's `line`, `explanation`, `order`, `task_waits` and `taken_at`. Finished rows carry the closed line (sunna#147).

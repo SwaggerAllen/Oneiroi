@@ -123,6 +123,7 @@
     "household_edit",
     "household_post",
     "household_reply",
+    "household_react",
     "household_promote",
     "household_unpromote",
     "household_watch",
@@ -2022,7 +2023,7 @@
     },
     {
       "function": {
-        "description": "Your work line (sunna#33, #86): the house queue activity it is running, or why it rests, and while its next step is held, every hold (sunna#175); the day's runs and each activity's since it last moved (sunna#101); the last run the platform cut off, if any (sunna#100); and work in quiet hours, on or held, your witness's setting (sunna#173). Your work itself is the house queue's: queue_list and queue_task read it.",
+        "description": "Your work line (sunna#33, #86): the house queue activity it is running, or why it rests, and while its next step is held, every hold (sunna#175); the day's runs and each activity's since it last moved (sunna#101); the last run the platform cut off, if any (sunna#100); work in quiet hours, on or held, your witness's setting (sunna#173); and your Claude Code's code and docs caps, your witness's, with the steps it holds against each and the steps waiting for a slot (sunna#215). Your work itself is the house queue's: queue_list and queue_task read it.",
         "name": "work_list",
         "parameters": {
           "properties": {
@@ -3616,6 +3617,44 @@
           },
           "required": [
             "thread"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "React on a post in a house thread: its trunk or a reply, with an emoji (any emoji; letters, digits, punctuation and other symbols are not reacts, and a digit or # is one only as its keycap, 1️⃣ or #️⃣). It is seen, never signed off: it closes, approves or decides nothing, needs no turn or token, spends no post quota and wakes nobody. Never on your own post, a task's thread or a work document thread. The post's author is told once, in one line on her next turn. A react already standing (yours, the same glyph on the same post) answers its number again and records nothing. Your react: line in a chat reply is not this: that one reacts on your witness's message or a letter.",
+        "name": "household_react",
+        "parameters": {
+          "properties": {
+            "glyph": {
+              "description": "the emoji",
+              "type": "string"
+            },
+            "post": {
+              "description": "trunk, or a reply's number (1, 2, ...)",
+              "type": "string"
+            },
+            "space": {
+              "description": "house, the default and the only one: a react goes on a house thread's posts; mine and succession are refused, named",
+              "enum": [
+                "house",
+                "mine",
+                "succession"
+              ],
+              "type": "string"
+            },
+            "thread": {
+              "description": "threads/<id>, or the id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "thread",
+            "post",
+            "glyph"
           ],
           "type": "object"
         }
@@ -6856,6 +6895,7 @@
     "household_edit",
     "household_post",
     "household_reply",
+    "household_react",
     "household_promote",
     "household_unpromote",
     "household_watch",

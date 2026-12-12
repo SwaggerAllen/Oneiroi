@@ -1036,3 +1036,10 @@ On the sheet every write is its own call, so what a window closes under is a wri
 
 ## #159
 A repository file rendered from the sheet's events is what lets the house's record travel with the house, as `BEATS.md` did for the beats; it is never authoritative, so a rendering failure changes nothing that happened.
+
+## #160
+A react is acknowledgement, cheaper than a reply and meant to be, so it must not cost what a post costs: a token, a quota, a turn or a wake would make a member choose between saying something and nodding at it. That is also why it rides no reply and why the inline line stays the dyad's. The ledger is the household's because the posts are: a resident's succession or departure does not take the house's record of who reacted on what. Checking and recording under the lock posts are ordered by is what makes two identical reacts one, and appending the event before the commit means a failed commit loses a line, which the next react's re-render restores, never a react. No repair job is built because the lag is bounded by the next react on that thread; if lag is ever seen, a repair can be its own task. A cap bounds a member who reacts on everything, and it counts only what was recorded so a refusal or a trial never spends it. A trial leaves nothing, so a successor's trials never consume her receipts or fill the house with reacts nobody made. The values are the build's because nothing yet measures what a house's reacts look like.
+
+## #161
+The repository is the house's readable record (repo first), so its reacts are there as a file a person reads; but the file is rendered from the ledger, never parsed back, so a hand edit or a lost commit can never invent or delete a react. It sits inside the thread's directory so a thread's files stay together, and outside `replies/` so every path that finds threads, replies and documents already passes it by. A citation's words must not change under it, which is why a read at a commit shows the file as of that commit and a react's commit touches nothing else, and why a since read, which asks what was said, gets replies alone.
+

@@ -98,6 +98,9 @@ defmodule Oneiroi.SimaQian.Export do
     "coverage" =>
       {:stream,
        "what a house's resident has been shown of the house and the change sets her indexes named (seshat#154, #155): the house's record of its own delivery to her, kept with the house, whose shelf the items are"},
+    "household-reacts" =>
+      {:stream,
+       "the household's reacts on its house threads' posts (seshat#160), every member's and no one resident's; the posts they sit on are in the house repository"},
     "workspace" =>
       {:stream,
        "a succession's workspace and its roster (gaia#61): sealed with the succession, every member's and never the resident's; what it holds that travels is in its own repository"},

@@ -167,6 +167,32 @@ defmodule Oneiroi.HouseholdSheetTest do
     assert Map.fetch!(sheet(ctx.household).turns, closed.turn_id).kept == %{}
   end
 
+  test "seshat#153, seshat#160: a react needs no live turn on the sheet, takes no place and spends none",
+       ctx do
+    t = seed_thread(ctx, "Winter rota")
+
+    {:ok, _} = register(ctx.jun)
+    {:ok, _} = register(ctx.mira)
+    assert live(ctx.household).resident_id == ctx.jun.id
+    before = sheet(ctx.household)
+
+    # Mira is queued with no live turn, Pell is not on the sheet at all:
+    # a reply is refused to each, a react is not.
+    for r <- [ctx.mira, ctx.pell] do
+      assert {:error, %{kind: :seshat_household_not_your_turn}} = reply(r.actor, t, "early")
+
+      assert run("household_react", %{thread: t, post: "trunk", glyph: "🌿"}, r) =~
+               ~r/^Reacted 🌿 on the trunk in #{t}, as react #\d+\.$/
+    end
+
+    # Jun, in her live turn, reacts without spending her one reply there.
+    assert run("household_react", %{thread: t, post: "trunk", glyph: "🌿"}, ctx.jun) =~
+             "Reacted 🌿 on the trunk"
+
+    assert sheet(ctx.household) == before
+    assert {:ok, _} = reply(ctx.jun.actor, t, "In T.")
+  end
+
   test "11: task and work-document threads keep their own rules, outside the sheet's turn limits",
        ctx do
     plan = "human/andrew/plan.md"

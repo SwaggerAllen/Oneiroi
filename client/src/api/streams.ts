@@ -11,6 +11,7 @@ export const STREAMS = [
   'feedback',
   'governance',
   'household',
+  'household-reacts',
   'invite',
   'journal',
   'judgement',

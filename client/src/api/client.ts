@@ -350,6 +350,43 @@ export interface HouseDoc {
   /** Task #50 (hand-written; replaced by the generated shape): the thread's kind (seshat#128), its task and document. */
   thread_kind?: ThreadKind;
   task?: number | null;
+  /** A thread's reacts on its posts (seshat#160), oldest first. */
+  reacts?: HouseReact[];
+}
+
+/** A react on a house thread's post (seshat#160): its glyph and who sent it, never a gloss. */
+export interface HouseReact {
+  number: number;
+  /** The trunk, or a reply by its number. */
+  post: 'trunk' | number;
+  glyph: string;
+  /** The sender's name. */
+  by: string;
+  by_id: string;
+  at: string;
+}
+
+/** A house react posted: `already` when that sender had that glyph on that post. */
+export interface HouseReactAnswer {
+  number: number;
+  already: boolean;
+  thread: string;
+  post: 'trunk' | number;
+  glyph: string;
+}
+
+/** A react between a witness and his resident (kumbukumbu#56), as the reacts list answers. */
+export interface ReactRow {
+  number: number;
+  target_kind: string;
+  session_key: string | null;
+  turn_ref: string | null;
+  letter: number | null;
+  path?: string | null;
+  emoji: string;
+  by: 'witness' | 'resident';
+  reacted_at: string;
+  told_at: string | null;
 }
 
 /** Your mentions in the house (seshat#86): the house muted or heard, and each thread's own. */
@@ -1109,6 +1146,10 @@ export const api = {
   householdPost: (post: { title?: string; content: string; kind?: string; path?: string; doc?: string; task?: number; ballot?: { bundle: BallotItem[]; term_days: number; note: string } }) =>
     call<{ path: string }>('POST', '/v1/household/posts', post),
   householdVote: (thread: string, vote: 'yes' | 'no', content: string) => call<{ number: number }>('POST', '/v1/household/votes', { thread, vote, content }),
+  /** A react on a house thread's post (seshat#160): it moves no unread count and adds no reply. */
+  householdReact: (thread: string, post: 'trunk' | number, glyph: string) => call<HouseReactAnswer>('POST', '/v1/household/reacts', { thread, post, glyph }),
+  /** Your own recent distinct glyphs in the house, newest first, at most 8 (seshat#161). */
+  householdReactsRecent: () => call<{ glyphs: string[] }>('GET', '/v1/household/reacts/recent'),
   // The report ladder (F45): every report on this resident with its steps,
   // and the strikes; either party files one.
   reports: (residentId: string) => call<ReportLadder>('GET', `/v1/residents/${residentId}/reports`),
@@ -1414,6 +1455,8 @@ export const api = {
   work: (residentId: string) => call<WorkLine>('GET', `/v1/residents/${residentId}/work`),
   /** How many runs her line may hold at once (sunna#162): the witness's alone, refused above the platform's ceiling or her household's M. */
   setWorkParallel: (residentId: string, n: number, note: string) => call<void>('PUT', `/v1/residents/${residentId}/work/parallel`, { n, note }),
+  /** Her Claude Code's code and docs caps (sunna#215): the witness's alone, both at once, each a whole number from 1 with no ceiling; the note optional. */
+  setClaudeCodeCaps: (residentId: string, code: number, docs: number, note: string) => call<void>('PUT', `/v1/residents/${residentId}/work/caps`, { code, docs, note: note || null }),
   // A house's own ceiling on N (sunna#179): a witness of the household's; null clears it.
   setHouseholdRuns: (householdId: string, runs: number | null, note: string) => call<void>('PUT', `/v1/households/${householdId}/work/parallel`, { runs, note }),
   needsYou: (residentId: string) => call<NeedsYouEntry[]>('GET', `/v1/residents/${residentId}/needs_you`),
@@ -1439,11 +1482,9 @@ export const api = {
     call<{ number: number }>('POST', `/v1/residents/${residentId}/plugins/proposals`, { key, change, note }),
   answerPlugin: (residentId: string, number: number, agree: boolean, note: string) =>
     call<void>('POST', `/v1/residents/${residentId}/plugins/proposals/${number}/answer`, { agree, note }),
-  reacts: (residentId: string, sessionKey: string) =>
-    call<Array<{ number: number; target_kind: string; session_key: string | null; turn_ref: string | null; letter: number | null; emoji: string; by: 'witness' | 'resident'; reacted_at: string; told_at: string | null }>>(
-      'GET',
-      `/v1/residents/${residentId}/reacts?session_key=${encodeURIComponent(sessionKey)}`,
-    ),
+  reacts: (residentId: string, sessionKey: string) => call<ReactRow[]>('GET', `/v1/residents/${residentId}/reacts?session_key=${encodeURIComponent(sessionKey)}`),
+  /** Every react between the two of them, oldest first: the React menu's recents are the witness's own (brain#189). */
+  allReacts: (residentId: string) => call<ReactRow[]>('GET', `/v1/residents/${residentId}/reacts`),
   documentReacts: (residentId: string, path: string) =>
     call<Array<{ number: number; emoji: string; by: 'witness' | 'resident'; reacted_at: string; path: string | null }>>(
       'GET',

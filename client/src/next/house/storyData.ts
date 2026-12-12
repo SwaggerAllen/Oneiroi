@@ -172,6 +172,7 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
 
 export const card = (taskN: number, title: string, assignee: string, view: QueueCard['view'], layer = 0): QueueCard => ({
   answered_at: null,
+  slot_wait: null,
   act: `${taskN}.${layer + 1}`,
   task: taskN,
   layer,
@@ -254,6 +255,7 @@ export const backlog: QueueBacklog = {
 
 export const activity = (layer: number, extra: Partial<QueueActivity> = {}): QueueActivity => ({
   act_id: `1.${layer + 1}`,
+  slot_wait: null,
   task: 1,
   layer,
   position: 0,
@@ -576,6 +578,12 @@ export const twoRuns: WorkLine = {
   held: null,
   runs: [workRun(1, '1.2'), workRun(2, '2.1', { since: '2026-11-29T10:00:00Z', state: 'paused', paused_at: '2026-11-29T10:30:00Z', stale: true, turn: 4 })],
   parallel: { n: 2, ceiling: 3, platform_ceiling: 1, m: 3, household_live: 3 },
+  // Her Claude Code's caps beneath N (sunna#215): code full, one waiting.
+  caps: {
+    code: { cap: 4, count: 4, counted: ['120.8', '121.9', '123.8', '124.8'], waiting: ['125.8'] },
+    docs: { cap: 4, count: 1, counted: ['126.5'], waiting: [] },
+    words: 'code: 4 of 4 (120.8, 121.9, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8',
+  },
   money: { overrun_nanos: 0 },
 };
 
@@ -596,7 +604,7 @@ export const overrun: WorkLine = { ...twoRuns, budget: { cap: 5e9, left: 0, peri
 /** The household's M set by its witness (sunna#179): 3 across its two residents, all three live. */
 export const householdRunsSet: QueueOverview = { ...overview, parallel: { m: 3, platform_ceiling: 1, residents: 2, house_max: 4, household_live: 3 } };
 
-export const oldServer: WorkLine = (({ runs: _r, parallel: _p, money: _m, ...rest }) => rest)(twoRuns);
+export const oldServer: WorkLine = (({ runs: _r, parallel: _p, money: _m, caps: _c, ...rest }) => rest)(twoRuns);
 
 /** Task 1's page with its second step held by Lily's line. */
 export const taskPageRunning: QueueTaskPage = { ...taskPage, layers: [[activity(0)], [activity(1, { assignee: 'resident:r1', view: 'active', gated: false })]] };
