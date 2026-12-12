@@ -50,6 +50,24 @@ describe('a mail thread card', () => {
   });
 });
 
+describe("a house letter's card names whose mail it is (kumbukumbu#44, task #43)", () => {
+  afterEach(cleanup);
+
+  // Ex 3: the chat's letter-wake card (Chat.tsx's WokeMail) is this card
+  // under the subject the chat is open on: Scarlett's reads Scarlett.
+  it("reads Scarlett's name on Scarlett's card, never Lily's", () => {
+    const l: HouseLetter = { ...letter(1, null, 'own', 'your own conversation “Oneiroi chat”'), to: 'house' };
+    render(
+      <SubjectContext.Provider value={{ id: 'r2', slug: 'scarlett', name: 'Scarlett' }}>
+        <MailThreadCard thread={mailThreads([l])[0]} all={[l]} open />
+      </SubjectContext.Provider>,
+    );
+    const card = screen.getByLabelText('Mail thread #1');
+    expect(card.querySelector(`.${css.open}`)?.textContent).toBe('unread, waiting for any of Scarlett’s conversations');
+    expect(card.textContent).not.toMatch(/Lily/);
+  });
+});
+
 describe('the Mail tab', () => {
   afterEach(() => {
     cleanup();
@@ -85,5 +103,34 @@ describe('the Mail tab', () => {
     const card = screen.getByLabelText('Mail thread #1');
     expect(card.querySelector(`.${css.closed}`)?.textContent).toBe('to an ended run, noticed as #3');
     expect(card.querySelector(`p.${css.meta}`)?.textContent).toMatch(/ · to an ended run, noticed as #3$/);
+  });
+
+  // Task #43, Ex 1 and 2: the tab passes the subject's name, so the state
+  // line agrees with the heading above it, and the letter stays under Open.
+  it.each([
+    ['Lily', 'r1', 'lily'],
+    ['Scarlett', 'r2', 'scarlett'],
+  ])('names %s on an unread letter to the house on her Mail', async (name, id, slug) => {
+    const house: HouseLetter = { ...letter(1, null, 'own', 'your own conversation “Oneiroi chat”'), to: 'house' };
+    vi.spyOn(api, 'letters').mockResolvedValue([house]);
+    vi.spyOn(api, 'correspondence').mockResolvedValue([]);
+    vi.spyOn(api, 'replies').mockResolvedValue([]);
+    vi.spyOn(api, 'blocks').mockResolvedValue([]);
+    vi.spyOn(api, 'letterAddresses').mockResolvedValue([]);
+    vi.spyOn(api, 'recordClassificationProposals').mockResolvedValue([]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <SubjectContext.Provider value={{ id, slug, name }}>
+          <Mail />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole('button', { name: 'Open · 1' })).toBeTruthy();
+    expect(screen.getByText(`LETTERS BETWEEN ${name.toUpperCase()}'S CONVERSATIONS`)).toBeTruthy();
+    const card = screen.getByLabelText('Mail thread #1');
+    expect(card.querySelector(`.${css.open}`)?.textContent).toBe(`unread, waiting for any of ${name}’s conversations`);
+    if (name !== 'Lily') expect(card.textContent).not.toMatch(/Lily/);
   });
 });
