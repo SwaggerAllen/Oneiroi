@@ -1372,7 +1372,7 @@ defmodule Oneiroi.Kumbukumbu do
   @spec threads_sender() :: String.t()
   defexport(threads_sender(), do: Memories.threads_sender())
 
-  @doc "A house letter from the oracle to the conversation `session_key` (brain#49), sent by the platform."
+  @doc "A house letter from the platform to the conversation `session_key`, recording no answer, so from `the platform` (kumbukumbu#165)."
   @spec letter_to_session(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, term()} | {:error, term()}
   defexport(letter_to_session(resident_id, session_key, text, actor),
@@ -1438,6 +1438,10 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "What a letter delivered to her chat was meant for, said plainly (kumbukumbu#138): the ended work run's title, task and activity; nil for any other letter."
   @spec letter_meant_for(map()) :: String.t() | nil
   defexport(letter_meant_for(letter), do: Memories.meant_for(letter))
+
+  @doc "The run a redirected letter was meant for, worded as kumbukumbu#145's refusal and its `meant for` line word it (kumbukumbu#164): `“<title>” (task #<t>, activity <a>)`, what the record lacks left out."
+  @spec letter_run_named(map()) :: String.t()
+  defexport(letter_run_named(meant_for), do: Memories.run_named(meant_for))
 
   @doc "Every house letter, oldest first, with the conversations that read each."
   @spec letters(String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]

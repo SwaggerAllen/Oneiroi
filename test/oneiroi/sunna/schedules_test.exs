@@ -405,13 +405,14 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert [%{channel: "letter", delivered: false, causes: [%{"number" => ^held}]} | _] =
              Enum.filter(Sunna.wakes([ctx.id], 200), &(not &1.delivered))
 
-    # The oracle's answer is not held by it.
+    # The platform's letter is not held by it. It records no answer kind,
+    # so it is from the platform (kumbukumbu#165).
     {:ok, _} =
       Kumbukumbu.letter_to_session(ctx.id, main, "The reader, on #9: kept.", Actor.platform())
 
     Clock.Fake.advance(60)
     assert :ok = Sunna.tick(ctx.id)
-    assert List.last(notes.()).content =~ "from the platform (the oracle)"
+    assert List.last(notes.()).content =~ "from the platform (the platform)"
   end
 
   # sunna#62: the platform's answer to what the chat asked (research, the
@@ -420,7 +421,9 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   test "the platform's answer addressed back to the chat wakes it", ctx do
     {:ok, main} = Kumbukumbu.main_session(ctx.id, ctx.witness.id, ctx.actor)
 
-    {:ok, %{from: "the oracle"}} =
+    # Sent by the kindless writer (letter_to_session/4), so from the
+    # platform (kumbukumbu#165): it wakes by its address, not its name.
+    {:ok, %{from: "the platform"}} =
       Kumbukumbu.letter_to_session(
         ctx.id,
         main,
@@ -432,7 +435,50 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert :ok = Sunna.tick(ctx.id)
     assert [note, _reply] = transcript(ctx, main)
     assert note.content =~ "letters came for you here"
-    assert note.content =~ "from the platform (the oracle)"
+    assert note.content =~ "from the platform (the platform)"
+  end
+
+  # kumbukumbu#165's example 9: the check-in's digest is from the digest
+  # and records its kind, and that changes nothing of what it wakes: to
+  # Free time with no session, it wakes no chat, and a conversation's
+  # digest answer beside it still does.
+  test "the check-in's digest, from the digest, wakes no chat", ctx do
+    {:ok, main} = Kumbukumbu.main_session(ctx.id, ctx.witness.id, ctx.actor)
+    assert Oneiroi.Brain.checkin_part(ctx.id, "digest") =~ "digest #1"
+    assert :ok = Oneiroi.Seshat.fail_digest(ctx.id, 1, "Gmail did not answer", Actor.platform())
+
+    assert [letter] =
+             ctx.id |> Kumbukumbu.letters() |> Enum.filter(&(&1.to_name == "Free time"))
+
+    assert letter.from_name == "the digest"
+    assert letter.answer == %{"kind" => "digest", "number" => 1, "path" => nil}
+    assert is_nil(letter.to_session)
+    assert Kumbukumbu.waiting_answers(ctx.id, main) == []
+    assert Kumbukumbu.late_answers(ctx.id, main) == []
+
+    Clock.Fake.advance(60)
+    assert :ok = Sunna.tick(ctx.id)
+    assert transcript(ctx, main) == []
+
+    refute Enum.any?(
+             Sunna.wakes([ctx.id], 200),
+             &(%{"kind" => "letter", "number" => letter.number} in (&1.causes || []))
+           )
+
+    # The control: a digest a conversation asked, answered to its session, wakes it.
+    {:ok, %{from: "the digest"}} =
+      Kumbukumbu.letter_to_session(
+        ctx.id,
+        main,
+        "The reader, on digest #2: compiled.",
+        Actor.platform(),
+        %{answer: %{kind: "digest", number: 2}}
+      )
+
+    Clock.Fake.advance(60)
+    assert :ok = Sunna.tick(ctx.id)
+    assert [note, _reply] = transcript(ctx, main)
+    assert note.content =~ "from the platform (the digest)"
   end
 
   test "a letter waits out quiet hours and wakes the chat when they end", ctx do

@@ -145,6 +145,48 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
   defp returned(ctx),
     do: Enum.filter(letters(ctx), &(&1.text =~ "could not be sent as its reply"))
 
+  # A returned letter's head: what comes before her words, or before the
+  # line saying where they are kept.
+  defp head(text), do: text |> String.split(" What you said", parts: 2) |> hd()
+
+  # The ended-run kind's remedy, from its one registry entry (sunna#185).
+  defp remedy do
+    {_kind, _meaning, opts} = List.keyfind(Kumbukumbu.errors(), :kumbukumbu_letter_run_ended, 0)
+    opts[:remedy]
+  end
+
+  # That remedy as the returned head gives it: a sentence of its own.
+  defp remedy_sentence do
+    {first, rest} = String.split_at(remedy(), 1)
+    String.upcase(first) <> rest <> "."
+  end
+
+  # The run ends while her wake's turn runs, after the evaluation named
+  # its letter as the reply target; her turn answers `answer`.
+  defp race!(ctx, answer) do
+    a = run!(ctx, 27, "27.1")
+    n = work_letter(ctx, a, "a question from #27")
+
+    Fake.script(
+      fn _request ->
+        # Once: a second call finds it ended already.
+        _ =
+          WorkRouter.dispatch(%Commands.EndActivityRun{
+            actor: Actor.platform(),
+            at: Clock.now(),
+            id: ctx.id,
+            run_id: a
+          })
+
+        {:ok, answer}
+      end,
+      for: ctx.id
+    )
+
+    tick_at(ctx, 60)
+    n
+  end
+
   defp parallel!(ctx, runs) do
     {:ok, [_]} =
       WorkRouter.dispatch(%Commands.SetWorkParallel{
@@ -363,27 +405,8 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
 
   test "example 6: a run that ends while her wake runs refuses the reply, and her words come back quiet",
        ctx do
-    a = run!(ctx, 27, "27.1")
-    n = work_letter(ctx, a, "a question from #27")
-
     # The run is live at the evaluation and ends while her turn runs.
-    Fake.script(
-      fn _request ->
-        # Once: a second call finds it ended already.
-        _ =
-          WorkRouter.dispatch(%Commands.EndActivityRun{
-            actor: Actor.platform(),
-            at: Clock.now(),
-            id: ctx.id,
-            run_id: a
-          })
-
-        {:ok, @answer}
-      end,
-      for: ctx.id
-    )
-
-    tick_at(ctx, 60)
+    n = race!(ctx, @answer)
     assert [note] = chat_wakes(ctx)
     assert note.content =~ "Your answer here is your reply to letter ##{n}"
     assert Sunna.work_runs(ctx.id) == []
@@ -394,11 +417,15 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
     assert back.quiet == true
     assert back.to_session == ctx.chat
 
-    # reply_refused's words, unchanged: the head, the reason, her words.
+    # The head names the refusal, then gives the kind's remedy in place of
+    # advice to make the send just refused (sunna#185); her words follow.
     assert back.text =~
              "Your answer to letter ##{n} could not be sent as its reply: the work run it is addressed to has ended"
 
-    assert back.text =~ "letter_send with in_reply_to: #{n} sends it yourself."
+    assert head(back.text) =~ "no letter was sent (kumbukumbu#145). " <> remedy_sentence()
+    assert head(back.text) =~ "queue_task_note" and head(back.text) =~ "queue_question"
+    assert head(back.text) =~ "once a run of the task is live"
+    refute head(back.text) =~ "in_reply_to"
     assert back.text =~ "What you said, kept here so it is not lost:\n\n" <> @answer
 
     # No wake follows it, and her chat's inbox returns it.
@@ -406,6 +433,48 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
     tick_at(ctx, 60)
     assert [_] = chat_wakes(ctx)
     assert back.number in numbers(Kumbukumbu.inbox(ctx.id, ctx.chat))
+  end
+
+  test "example 6, too long: the run ends mid-wake and her words are too long to copy; the same reworded head, quiet",
+       ctx do
+    # The ended-run check runs before the letter's length is checked, so
+    # the reply is refused as ended; her words then sink the copy too.
+    n = race!(ctx, String.duplicate("a", 20_001))
+    assert [_note] = chat_wakes(ctx)
+    refute Enum.any?(letters(ctx), &(&1.in_reply_to == n))
+
+    assert [back] = returned(ctx)
+    assert back.quiet == true
+    assert back.to_session == ctx.chat
+    assert back.text =~ "it is your last message in this chat"
+    assert head(back.text) =~ "the work run it is addressed to has ended"
+    assert head(back.text) =~ remedy_sentence()
+    refute back.text =~ "in_reply_to"
+
+    tick_at(ctx, 60)
+    assert [_] = chat_wakes(ctx)
+    assert back.number in numbers(Kumbukumbu.inbox(ctx.id, ctx.chat))
+  end
+
+  test "the refusal at send and the returned letter give the same advice, from the one registry entry",
+       ctx do
+    n = race!(ctx, @answer)
+    assert [back] = returned(ctx)
+    assert back.text =~ "letter ##{n}"
+
+    # Her chat's own letter to the run, now ended, is refused at send.
+    said = letter_send(ctx, ctx.chat, %{to: "Work · #27", text: "one more thing"})
+    assert said =~ "Not done"
+
+    # Both carry the registered remedy, and so name the same tools.
+    {_first, rest} = String.split_at(remedy(), 1)
+    assert said =~ rest
+    assert head(back.text) =~ rest
+
+    for tool <- ["queue_task_note", "queue_question"] do
+      assert remedy() =~ tool
+      assert said =~ tool and head(back.text) =~ tool
+    end
   end
 
   # Scarlett's bound: only the ended-run refusal comes back quiet.
@@ -425,11 +494,167 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
     assert back.quiet == false
     assert back.text =~ "it is your last message in this chat"
 
+    # Its head is the one every other kind keeps, word for word (sunna#185).
+    assert head(back.text) =~ "letter_send with in_reply_to: #{n} sends it yourself."
+    refute back.text =~ "queue_task_note"
+
     # It wakes her chat, as a refused reply always has.
     Fake.clear(for: ctx.id)
     Fake.reply(@answer, for: ctx.id)
     tick_at(ctx, 60)
     assert [_, again] = chat_wakes(ctx)
     assert again.content =~ "##{back.number} from"
+  end
+
+  # ---- kumbukumbu#164: the receipt names where the letter went ----
+
+  defp free!(ctx) do
+    {:ok, free} =
+      Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.witness.id], Actor.platform())
+
+    free
+  end
+
+  defp code!(ctx) do
+    {:ok, code} =
+      Kumbukumbu.open_adapter(ctx.id, "laptop", [ctx.witness.id], ctx.her,
+        runtime: "claude-code",
+        label: "Oneiroi"
+      )
+
+    code
+  end
+
+  defp sent_number(said) do
+    assert [_, n] = Regex.run(~r/Sent letter #(\d+)/, said)
+    String.to_integer(n)
+  end
+
+  # The receipt's words for a letter #138 redirected, run A's.
+  defp assert_redirect_receipt(said, from, n) do
+    assert said =~ ~r/^Sent letter ##{n} from #{Regex.escape(from)} to Oneiroi chat/
+
+    assert said ==
+             "Sent letter ##{n} from #{from} to Oneiroi chat, not to Work · #27: " <>
+               "“Work · #27” (task #27, activity 27.1) had ended, so the letter went to your Oneiroi chat instead."
+
+    assert said =~ "“Work · #27” (task #27, activity 27.1) had ended"
+    assert said =~ "went to your Oneiroi chat"
+    refute said =~ "to Work · #27."
+  end
+
+  test "receipt 1: free time's letter to an ended run says it went to her chat, and why", ctx do
+    a = run!(ctx, 27, "27.1")
+    :ok = end!(ctx, a)
+    free = free!(ctx)
+
+    said = letter_send(ctx, free, %{to: "Work · #27", text: "an idea for the task"})
+    n = sent_number(said)
+    assert_redirect_receipt(said, "Free time", n)
+
+    # The record, the wake and the hold are as they were.
+    assert %{to_name: "Oneiroi chat", to_session: nil, meant_for: %{"title" => "Work · #27"}} =
+             l = letter(ctx, n)
+
+    refute WorkLetters.held?(l)
+    tick_at(ctx, 60)
+    assert [note] = chat_wakes(ctx)
+    assert note.content =~ "##{n} from"
+  end
+
+  for sender <- [:code, :run] do
+    test "receipt 2/3: #{sender}'s letter to an ended run gets the same receipt", ctx do
+      parallel!(ctx, 2)
+      a = run!(ctx, 27, "27.1")
+
+      {key, from} =
+        case unquote(sender) do
+          :code -> {code!(ctx), "Claude Code · Oneiroi"}
+          :run -> {run!(ctx, 24, "24.1"), "Work · #24"}
+        end
+
+      :ok = end!(ctx, a)
+
+      said = letter_send(ctx, key, %{to: "Work · #27", text: "a word for #27"})
+      n = sent_number(said)
+      assert_redirect_receipt(said, from, n)
+
+      l = letter(ctx, n)
+      assert %{from_name: ^from, to_name: "Oneiroi chat"} = l
+      # A work run's letter to her chat is held as sunna#168 says, unchanged.
+      assert WorkLetters.held?(l) == (unquote(sender) == :run)
+    end
+  end
+
+  test "receipt 4: free time's letter to a live run is today's receipt, by title, spaces and all",
+       ctx do
+    a = run!(ctx, 27, "27.1")
+    free = free!(ctx)
+
+    said = letter_send(ctx, free, %{to: "Work · #27", text: "how is it going?"})
+    n = sent_number(said)
+    assert said == "Sent letter ##{n} from Free time to Work · #27."
+    assert %{to_name: "Work · #27", to_session: ^a, meant_for: nil} = letter(ctx, n)
+
+    spaced = letter_send(ctx, free, %{to: " Work · #27 ", text: "and another"})
+    m = sent_number(spaced)
+    assert spaced == "Sent letter ##{m} from Free time to  Work · #27 ."
+    assert %{to_name: "Work · #27", to_session: ^a} = letter(ctx, m)
+  end
+
+  test "receipt 5: letters to her chat, the house and Free time get today's receipts", ctx do
+    free = free!(ctx)
+
+    to_chat = letter_send(ctx, free, %{to: "Oneiroi chat", text: "one"})
+    assert to_chat == "Sent letter ##{sent_number(to_chat)} from Free time to Oneiroi chat."
+
+    to_house = letter_send(ctx, free, %{to: "house", text: "two"})
+    assert to_house == "Sent letter ##{sent_number(to_house)} from Free time to house."
+
+    to_free = letter_send(ctx, ctx.chat, %{to: "Free time", text: "three"})
+    assert to_free == "Sent letter ##{sent_number(to_free)} from Oneiroi chat to Free time."
+  end
+
+  test "receipt 6: her chat's letter to an ended run is still #145's refusal", ctx do
+    a = run!(ctx, 27, "27.1")
+    :ok = end!(ctx, a)
+    before = length(letters(ctx))
+
+    said = letter_send(ctx, ctx.chat, %{to: "Work · #27", text: "one more thing"})
+    assert said =~ "Not done"
+    assert said =~ "“Work · #27” (task #27, activity 27.1) has ended"
+    refute said =~ "Sent letter"
+    assert length(letters(ctx)) == before
+  end
+
+  test "the send's success carries what was recorded: the address and the run it was meant for",
+       ctx do
+    a = run!(ctx, 27, "27.1")
+    free = free!(ctx)
+
+    assert {:ok, %{to: "Work · #27", meant_for: nil}} =
+             Kumbukumbu.send_letter(ctx.id, free, %{to: "Work · #27", text: "live"}, ctx.her)
+
+    :ok = end!(ctx, a)
+
+    assert {:ok, %{number: n, to: "Oneiroi chat", meant_for: meant_for}} =
+             Kumbukumbu.send_letter(ctx.id, free, %{to: "Work · #27", text: "ended"}, ctx.her)
+
+    assert meant_for == %{"title" => "Work · #27", "key" => a, "task" => 27, "act" => "27.1"}
+    assert letter(ctx, n).meant_for == meant_for
+  end
+
+  test "U4: a run the record names without its task or activity keeps its title and leaves the rest out" do
+    assert Kumbukumbu.letter_run_named(%{"title" => "Work · #27", "task" => 27, "act" => "27.1"}) ==
+             "“Work · #27” (task #27, activity 27.1)"
+
+    assert Kumbukumbu.letter_run_named(%{"title" => "Work · #27", "task" => 27, "act" => nil}) ==
+             "“Work · #27” (task #27)"
+
+    assert Kumbukumbu.letter_run_named(%{"title" => "Work", "task" => nil, "act" => nil}) ==
+             "“Work”"
+
+    assert Kumbukumbu.letter_meant_for(%{meant_for: %{"title" => "Work", "task" => nil}}) ==
+             "meant for “Work”, which had ended"
   end
 end
