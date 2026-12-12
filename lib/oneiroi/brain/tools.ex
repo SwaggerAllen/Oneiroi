@@ -30,6 +30,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.SuccessionTools
   alias Oneiroi.Brain.Tools.Args
   alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Tools.Structure
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -138,6 +139,8 @@ defmodule Oneiroi.Brain.Tools do
   # agreement in force (`holds: :house`).
   @held "this opens once you and your witness agree your first contract: until then nothing but your witness reaches you, and nothing you would send goes out. Whatever arrives meanwhile is kept for after."
 
+  @oracle_refusal "Not done: the oracle reads; it writes nothing but its answer."
+
   @held_house "your household opens once you and your witness agree your first contract: until then its shelf, its threads and its beats are not yours to reach, and nothing you would post goes there."
 
   # The triage station's tools (gaia#20), shown only to the triage
@@ -213,6 +216,14 @@ defmodule Oneiroi.Brain.Tools do
   call or a trial's answer, the text and what the call did with
   retrieval's targets are one path. Returns the answer and the turn.
 
+  Before any mode's own path, one step checks the call (brain#182):
+  under the oracle, a tool that is not a read is refused; then reach
+  (`reach/2`), asked of a run and of a read in any mode; arguments that
+  are not a JSON object; a name no tool has; and the call's structure
+  against the definition the model was offered
+  (`Oneiroi.Brain.Tools.Structure`). A call refused there runs nothing;
+  one that passes runs on its arguments as the check normalized them.
+
   - `mode: :run` (the default) runs it; `mode: :trial` answers a write
     as on success and runs only a read (`trial/3`); `mode: :oracle`
     runs a read, keeping it on the turn's trace, and refuses a write in
@@ -225,12 +236,69 @@ defmodule Oneiroi.Brain.Tools do
   """
   @spec execute(String.t(), String.t(), map(), keyword()) :: {String.t(), map()}
   def execute(name, arguments, turn, opts \\ []) when is_binary(name) and is_binary(arguments) do
-    case Keyword.get(opts, :mode, :run) do
-      :trial -> trial(name, arguments, turn)
-      :oracle -> oracle(name, arguments, turn)
-      :run -> ran(name, arguments, turn, Keyword.get(opts, :uses, :none))
+    mode = Keyword.get(opts, :mode, :run)
+
+    case admitted(name, arguments, turn, mode) do
+      {:refused, words} ->
+        {words, turn}
+
+      {:ok, arguments} ->
+        case mode do
+          :trial -> trial(name, arguments, turn)
+          :oracle -> oracle(name, arguments, turn)
+          :run -> ran(name, arguments, turn, Keyword.get(opts, :uses, :none))
+        end
     end
   end
+
+  # The one pre-dispatch step (brain#182), ahead of every mode's own path
+  # and of the bound's paging, in this order: the oracle's refusal of
+  # what is not a read; reach, wherever it is asked (a run, and a read in
+  # a trial or under the oracle; a trial's mocked write is asked none);
+  # arguments that are not a JSON object; a name no tool has; and the
+  # structural check (brain#183 to #186). A call refused here runs
+  # nothing. One that passes goes on with its arguments as normalized,
+  # as sent when nothing needed normalizing.
+  defp admitted(name, raw, turn, mode) do
+    spec = spec(name)
+
+    with :ok <- oracle_admits(name, mode),
+         :ok <- reached(spec, turn, mode),
+         {:ok, args} <- object(arguments(raw)),
+         {:ok, spec} <- named(spec, name),
+         {:ok, normalized} <- Structure.check(spec, args) do
+      {:ok, if(normalized == args, do: raw, else: Jason.encode!(normalized))}
+    end
+  rescue
+    # Reach's reads (the holds, the switch) raise into the platform's
+    # answer, as on the run's own path (brain#85).
+    exception ->
+      failure =
+        Error.caught(:brain_tool_raised, :brain_tools_check_raised, exception, tool: name)
+
+      {:refused, raised_before(name, failure, exception, __STACKTRACE__)}
+  end
+
+  defp oracle_admits(name, :oracle) do
+    if trial_kind(name) == :read, do: :ok, else: {:refused, @oracle_refusal}
+  end
+
+  defp oracle_admits(_name, _mode), do: :ok
+
+  defp reached(%Spec{kind: kind} = spec, turn, mode) when mode == :run or kind == :read do
+    case reach(spec, turn.resident_id) do
+      nil -> :ok
+      refused -> {:refused, refused}
+    end
+  end
+
+  defp reached(_spec, _turn, _mode), do: :ok
+
+  defp object({:ok, args}), do: {:ok, args}
+  defp object(:error), do: {:refused, Args.not_done() <> "the arguments were not a JSON object."}
+
+  defp named(nil, name), do: {:refused, Args.not_done() <> "there is no tool named #{name}."}
+  defp named(spec, _name), do: {:ok, spec}
 
   defp ran(name, arguments, turn, uses) do
     {output, whole} = bounded(name, arguments, &run(name, &1, turn))
@@ -300,7 +368,7 @@ defmodule Oneiroi.Brain.Tools do
       step = %{tool: name, arguments: arguments, result: output}
       {output, %{turn | trace: turn.trace ++ [step]}}
     else
-      {Args.not_done() <> "the oracle reads; it writes nothing but its answer.", turn}
+      {@oracle_refusal, turn}
     end
   end
 
@@ -319,54 +387,72 @@ defmodule Oneiroi.Brain.Tools do
     # and the whole free-time turn crashed (brain#93).
     exception ->
       failure = Error.caught(:brain_tool_raised, :brain_tools_run_raised, exception, tool: name)
+      raised_before(name, failure, exception, __STACKTRACE__)
+  end
 
-      Logger.error(
-        "brain: the call to #{name} raised before it ran: " <>
-          Exception.format(:error, exception, __STACKTRACE__),
-        error_kind: failure.kind,
-        error_site: failure.site
-      )
+  defp raised_before(name, failure, exception, stacktrace) do
+    Logger.error(
+      "brain: the call to #{name} raised before it ran: " <>
+        Exception.format(:error, exception, stacktrace),
+      error_kind: failure.kind,
+      error_site: failure.site
+    )
 
-      Args.not_done() <>
-        "the call to #{name} failed inside the platform before it ran, not by anything you did; it is logged. It did nothing, so it can be tried again."
+    Args.not_done() <>
+      "the call to #{name} failed inside the platform before it ran, not by anything you did; it is logged. It did nothing, so it can be tried again."
   end
 
   defp run_guarded(name, arguments, turn) do
     # Her zone for this call's times (agathos-daimon#33), read once.
     Process.put(@zone_key, Local.zone(turn.resident_id))
 
-    spec = spec(name)
-    holds = spec && spec.holds
-
-    cond do
-      holds in [:house, :letters] and AgathosDaimon.admission(turn.resident_id) != :open ->
-        Args.not_done() <> @held
-
-      holds == :house and AgathosDaimon.held?(turn.resident_id) ->
-        Args.not_done() <> @held_house
-
-      match?(%Spec{reach: :succession}, spec) and
-          name in SuccessionTools.out_of_reach(turn.resident_id) ->
-        Args.not_done() <> SuccessionTools.out_of_reach_words()
-
-      true ->
-        run_switched(name, arguments, turn)
+    # Asked at the head of the one path already (brain#182); asking it
+    # again here is a no-op there, and keeps `run/3` whole on its own.
+    case reach(spec(name), turn.resident_id) do
+      nil -> run_decoded(name, arguments, turn)
+      refused -> refused
     end
   end
 
-  defp run_switched(name, arguments, turn) do
-    case {switched_off(name, turn.resident_id), arguments(arguments)} do
-      {%{} = switch, _args} ->
+  @doc """
+  Reach (brain#182 step 2), one function for the pre-dispatch step and
+  the mode paths alike, so its words cannot drift: the admission hold
+  (agathos-daimon#46), the house hold (agathos-daimon#51), a succession
+  out of reach (brain#125) and the contract's switch (agathos-daimon#34),
+  in that order. Nil when the tool is in reach, or no tool has the name.
+  """
+  @spec reach(Spec.t() | nil, String.t()) :: String.t() | nil
+  def reach(nil, _resident_id), do: nil
+
+  def reach(%Spec{} = spec, resident_id) do
+    cond do
+      spec.holds in [:house, :letters] and AgathosDaimon.admission(resident_id) != :open ->
+        Args.not_done() <> @held
+
+      spec.holds == :house and AgathosDaimon.held?(resident_id) ->
+        Args.not_done() <> @held_house
+
+      spec.reach == :succession and spec.name in SuccessionTools.out_of_reach(resident_id) ->
+        Args.not_done() <> SuccessionTools.out_of_reach_words()
+
+      switch = switched_off(spec, resident_id) ->
         Args.not_done() <>
           "#{switch.label} is switched off in your agreement with your witness; a version that turns it on, agreed by you both, brings it back."
 
-      {nil, {:ok, args}} ->
+      true ->
+        nil
+    end
+  end
+
+  defp run_decoded(name, arguments, turn) do
+    case arguments(arguments) do
+      {:ok, args} ->
         case withheld(name, args, turn) do
           nil -> guarded(name, args, turn)
           refused -> refused
         end
 
-      {nil, :error} ->
+      :error ->
         Args.not_done() <> "the arguments were not a JSON object."
     end
   end
@@ -618,14 +704,11 @@ defmodule Oneiroi.Brain.Tools do
 
   # A tool whose contract switch is off is refused in words, whatever the
   # path that called it: the brain's loop or an adapter through MCP.
-  defp switched_off(name, resident_id) do
-    with %Spec{switch: key} when is_binary(key) <- spec(name),
-         false <- AgathosDaimon.switch_on?(resident_id, key) do
-      AgathosDaimon.Switches.get(key)
-    else
-      _on_or_unswitched -> nil
-    end
+  defp switched_off(%Spec{switch: key}, resident_id) when is_binary(key) do
+    if AgathosDaimon.switch_on?(resident_id, key), do: nil, else: AgathosDaimon.Switches.get(key)
   end
+
+  defp switched_off(_spec, _resident_id), do: nil
 
   @doc "What a call did with retrieval's targets (`Oneiroi.Brain.Uses.from_call/4`), from its arguments as sent and the text it answered."
   @spec uses(String.t(), String.t(), String.t(), String.t() | nil) :: [Uses.use()]

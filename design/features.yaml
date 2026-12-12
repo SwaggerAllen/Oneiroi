@@ -434,5 +434,5 @@ features:
     system: "library, schedule, brain, memory, client"
   - id: F98
     feature: "Structural refusal of malformed tool calls: every call checked once against the definition the model was offered, refused with every fault named and nothing run"
-    today: "planned (proposed, brain#182 to #186, not built): one check ahead of every mode and of paging, after the oracle's refusal, reach and the decode (brain#182); unknown keys on every tool, `turn` reserved, missing required, broken constraints and wrong shapes, nested where the schema declares structure (brain#183); `together`, `one_of` and `when` declared on the spec (brain#184); one form, one renderer, counted as failed (brain#185, janus#11); the coercion table (brain#186)"
+    today: "built (brain#182 to #186, PR #266): one check ahead of every mode and of paging, after the oracle's refusal, reach and the decode, the platform loop's own `rounds_extend` the one exception (brain#182); unknown keys on every tool, `turn` reserved, missing required, broken constraints and wrong shapes, nested where the schema declares structure (brain#183); `together`, `one_of` and `when` declared on the spec (brain#184); one form, one renderer, counted as failed (brain#185, janus#11); the coercion table (brain#186)"
     system: "brain"

@@ -35,7 +35,11 @@ defmodule Oneiroi.Brain.Tools.Correspondence do
         [],
         kind: :read,
         holds: :letters,
-        switch: "correspondence"
+        switch: "correspondence",
+        constraints: [
+          %{exactly_one: ~w(number thread)},
+          %{when: {"from", :any}, all: ~w(thread)}
+        ]
       ),
       spec(
         "reply_draft",
@@ -53,7 +57,11 @@ defmodule Oneiroi.Brain.Tools.Correspondence do
         kind: :write,
         holds: :letters,
         audience: :correspondent,
-        switch: "correspondence"
+        switch: "correspondence",
+        constraints: [
+          %{exactly_one: ~w(in_reply_to platform)},
+          %{when: {"platform", :any}, all: ~w(account to)}
+        ]
       ),
       spec(
         "correspondent_block",

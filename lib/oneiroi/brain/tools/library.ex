@@ -43,7 +43,13 @@ defmodule Oneiroi.Brain.Tools.Library do
           note: %{type: "string"}
         },
         [:kind, :note],
-        kind: :write
+        kind: :write,
+        coerce: %{
+          "approvable" => :bool_text,
+          "cites" => :bool_text,
+          "has_status" => :bool_text,
+          "removable" => :bool_text
+        }
       ),
       spec(
         "kind_gate",
@@ -54,7 +60,8 @@ defmodule Oneiroi.Brain.Tools.Library do
           note: %{type: "string"}
         },
         [:kind, :approvable, :note],
-        kind: :write
+        kind: :write,
+        coerce: %{"approvable" => :bool_text}
       ),
       spec(
         "kind_gate_answer",
@@ -65,7 +72,8 @@ defmodule Oneiroi.Brain.Tools.Library do
           note: %{type: "string"}
         },
         [:number, :agree, :note],
-        kind: :write
+        kind: :write,
+        coerce: %{"agree" => :bool_text}
       ),
       spec(
         "library_search",
@@ -149,7 +157,11 @@ defmodule Oneiroi.Brain.Tools.Library do
           note: %{type: "string"}
         },
         [:accept],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{exactly_one: ~w(path kind)},
+          %{when: {"kind", :any}, all: ~w(id)}
+        ]
       )
     ]
   end

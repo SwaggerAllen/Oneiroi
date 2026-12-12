@@ -1,0 +1,414 @@
+defmodule Oneiroi.Brain.Tools.Structure do
+  @moduledoc """
+  The structural check (brain#182 to #186): one step at the head of the
+  one path every call takes (`Oneiroi.Brain.Tools.execute/4`), reading
+  the definition the model was offered and the constraints its spec
+  declares, and refusing a call with any of four faults before anything
+  of it runs:
+
+  1. an unknown key: one the offered definition does not name (`turn`
+     reserved on every path, brain#183);
+  2. a missing required key: absent, null, or text that is blank;
+  3. a broken constraint (`together`, `one_of`, `when`, brain#184);
+  4. a wrong shape: a type or enum the coercion table (brain#186)
+     neither accepts nor normalizes.
+
+  It descends wherever the schema declares structure: every item of an
+  array that declares `items`, and every object that declares
+  `properties`; an object declared with none is a free map. Declared
+  bounds and formats stay the tools' own, and so does every fault the
+  definition cannot see.
+
+  A call that passes runs on its arguments as normalized: digits for a
+  whole number, a number or a boolean where text is wanted, and, where
+  the spec's `coerce` says the tool read them so before the check, `#12`
+  for a number (`:hash`), `"true"` or `"false"` for a boolean
+  (`:bool_text`) and one value for a list (`:wrap`).
+
+  Every refusal is rendered here, in one form (brain#185): the `Not done:
+  ` prefix and a fixed opening no other answer uses (`opening/0`, which
+  janus#11 counts as a failed call), every fault by its path in the
+  definition's spelling, the type of each parameter at fault, the tool's
+  parameters by name, and one recovery hint.
+  """
+
+  alias Oneiroi.Brain.Tools.Args
+  alias Oneiroi.Brain.Tools.Spec
+
+  @opening "the tool was not run, because the call does not fit its definition."
+
+  @doc "The fixed opening of every structural refusal, prefix included: what janus#11 counts it by."
+  @spec opening() :: String.t()
+  def opening, do: Args.not_done() <> @opening
+
+  @typedoc "One fault the check found."
+  @type fault ::
+          {:unknown, String.t(), term(), String.t() | nil}
+          | {:missing, String.t(), map()}
+          | {:shape, String.t(), term(), map()}
+          | {:constraint, Spec.constraint(), [String.t()]}
+
+  @doc """
+  Checks `args` (a decoded object) against the definition `spec` offers
+  and its constraints: `{:ok, normalized}` for a call that fits, else
+  `{:refused, words}`.
+  """
+  @spec check(Spec.t(), map()) :: {:ok, map()} | {:refused, String.t()}
+  def check(%Spec{} = spec, args) when is_map(args) do
+    params = Spec.definition(spec).function.parameters
+
+    {normalized, faults} =
+      object(params, args, %{at: "", schema: "", coerce: spec.coerce, top: bound_from(spec)})
+
+    case faults ++ constraint_faults(spec.constraints, normalized) do
+      [] -> {:ok, normalized}
+      faults -> {:refused, render(spec.name, params, faults)}
+    end
+  end
+
+  # The `from` a read paged by the bound is offered (brain#139): checked
+  # only as a known key, its value the offset reader's (brain#183).
+  defp bound_from(%Spec{kind: :read, params: params}) when not is_map_key(params, :from),
+    do: :bound
+
+  defp bound_from(_spec), do: :own
+
+  # ---- the four faults ----
+
+  defp object(schema, args, ctx) do
+    props = Map.new(schema[:properties] || %{}, fn {k, v} -> {to_string(k), v} end)
+    required = Enum.map(schema[:required] || [], &to_string/1)
+
+    {normalized, faults} =
+      args
+      |> Enum.sort()
+      |> Enum.reduce({%{}, []}, fn {key, value}, {acc, faults} ->
+        {v, found} = key_value(key, value, props, required, ctx)
+        {Map.put(acc, key, v), faults ++ found}
+      end)
+
+    missing =
+      for name <- required,
+          missing?(Map.get(args, name), ctx),
+          do: {:missing, join(ctx.at, name), props[name] || %{}}
+
+    {normalized, faults ++ missing}
+  end
+
+  # One key of an object: its value as normalized, and the faults in it.
+  defp key_value(key, value, props, required, ctx) do
+    cond do
+      # `turn` is every runtime's own, reserved on every path and never
+      # checked for its shape (brain#183); the bound's `from` is the
+      # offset reader's.
+      reserved?(key, ctx) ->
+        {value, []}
+
+      # Reported once, with the required names absent.
+      Map.has_key?(props, key) and key in required and missing?(value, ctx) ->
+        {value, []}
+
+      Map.has_key?(props, key) ->
+        value(props[key], value, join(ctx.at, key), child(ctx, key))
+
+      true ->
+        {value, [{:unknown, join(ctx.at, key), value, near(key, Map.keys(props))}]}
+    end
+  end
+
+  defp reserved?("turn", %{top: top}) when top != nil, do: true
+  defp reserved?("from", %{top: :bound}), do: true
+  defp reserved?(_key, _ctx), do: false
+
+  defp child(ctx, key), do: %{ctx | schema: join(ctx.schema, key), top: nil}
+
+  defp join("", key), do: key
+  defp join(at, key), do: at <> "." <> key
+
+  # Absent, null, or (for a parameter of the call itself) blank text. Inside
+  # a declared object blank text is a value: `document_edit`'s `new: ""`
+  # deletes, and refusing it would refuse a call the coercion table does
+  # not list (brain#186).
+  defp missing?(nil, _ctx), do: true
+  defp missing?(v, %{top: top}) when is_binary(v) and top != nil, do: String.trim(v) == ""
+  defp missing?(_v, _ctx), do: false
+
+  defp value(_schema, nil, _at, _ctx), do: {nil, []}
+
+  defp value(%{type: "string"} = schema, v, at, _ctx) when is_binary(v), do: enum(schema, v, at)
+
+  defp value(%{type: "string"} = schema, v, at, _ctx) when is_number(v) or is_boolean(v),
+    do: enum(schema, to_string(v), at)
+
+  defp value(%{type: "integer"}, v, _at, _ctx) when is_integer(v), do: {v, []}
+
+  defp value(%{type: "integer"} = schema, v, at, ctx) when is_binary(v) do
+    cond do
+      v =~ ~r/\A-?\d+\z/ -> {String.to_integer(v), []}
+      coerces?(ctx, :hash) and v =~ ~r/\A#+\d+\z/ -> {Args.numbered(v), []}
+      true -> {v, [{:shape, at, v, schema}]}
+    end
+  end
+
+  defp value(%{type: "boolean"}, v, _at, _ctx) when is_boolean(v), do: {v, []}
+
+  defp value(%{type: "boolean"} = schema, v, at, ctx) when v in ["true", "false"] do
+    if coerces?(ctx, :bool_text), do: {v == "true", []}, else: {v, [{:shape, at, v, schema}]}
+  end
+
+  defp value(%{type: "array"} = schema, v, at, ctx) when is_list(v), do: items(schema, v, at, ctx)
+
+  defp value(%{type: "array"} = schema, v, at, ctx) do
+    if coerces?(ctx, :wrap),
+      do: items(schema, [v], at, ctx),
+      else: {v, [{:shape, at, v, schema}]}
+  end
+
+  defp value(%{type: "object", properties: _} = schema, v, at, ctx) when is_map(v),
+    do: object(schema, v, %{ctx | at: at})
+
+  defp value(%{type: "object"}, v, _at, _ctx) when is_map(v), do: {v, []}
+
+  defp value(%{type: type} = schema, v, at, _ctx) when is_binary(type),
+    do: {v, [{:shape, at, v, schema}]}
+
+  # A schema with no type says nothing to check.
+  defp value(_schema, v, _at, _ctx), do: {v, []}
+
+  defp items(%{items: item} = _schema, list, at, ctx) do
+    ctx = %{ctx | schema: ctx.schema <> "[]"}
+
+    {values, faults} =
+      list
+      |> Enum.with_index(1)
+      |> Enum.map(fn {v, i} -> value(item, v, "#{at}[#{i}]", ctx) end)
+      |> Enum.unzip()
+
+    {values, List.flatten(faults)}
+  end
+
+  defp items(_schema, list, _at, _ctx), do: {list, []}
+
+  defp enum(%{enum: values} = schema, v, at) do
+    if v in values, do: {v, []}, else: {v, [{:shape, at, v, schema}]}
+  end
+
+  defp enum(_schema, v, _at), do: {v, []}
+
+  defp coerces?(%{coerce: coerce, schema: path}, how),
+    do: how in List.wrap(Map.get(coerce || %{}, path))
+
+  # The known name a key was probably meant to be: one or two edits away
+  # (one, for a name of three letters or fewer), or the same but for case.
+  defp near(key, known) do
+    known
+    |> Enum.map(&{&1, distance(String.downcase(key), String.downcase(&1))})
+    |> Enum.filter(fn {name, d} -> d <= if(String.length(name) <= 3, do: 1, else: 2) end)
+    |> Enum.min_by(fn {name, d} -> {d, name} end, fn -> nil end)
+    |> case do
+      nil -> nil
+      {name, _d} -> name
+    end
+  end
+
+  @doc false
+  @spec distance(String.t(), String.t()) :: non_neg_integer()
+  def distance(a, b) do
+    b = String.graphemes(b)
+
+    a
+    |> String.graphemes()
+    |> Enum.with_index(1)
+    |> Enum.reduce(Enum.to_list(0..length(b)), fn {ca, i}, prev -> row(ca, i, b, prev) end)
+    |> List.last()
+  end
+
+  # One row of the edit-distance table, from the row before it.
+  defp row(ca, i, b, prev) do
+    {row, _rest} = Enum.reduce(b, {[i], prev}, &cell(ca, &1, &2))
+    Enum.reverse(row)
+  end
+
+  defp cell(ca, cb, {[left | _] = acc, [diag, up | rest]}) do
+    cost = if ca == cb, do: 0, else: 1
+    {[Enum.min([left + 1, up + 1, diag + cost]) | acc], [up | rest]}
+  end
+
+  # ---- the constraints (brain#184) ----
+
+  @doc "Whether a value counts as given: `false`, null and blank text do not."
+  @spec given?(term()) :: boolean()
+  def given?(nil), do: false
+  def given?(false), do: false
+  def given?(v) when is_binary(v), do: String.trim(v) != ""
+  def given?(_v), do: true
+
+  defp constraint_faults(constraints, args) do
+    for c <- constraints || [], applies?(c, args), names = broken(c, args), names != nil do
+      {:constraint, c, names}
+    end
+  end
+
+  defp applies?(%{when: {param, :any}}, args), do: given?(args[param])
+
+  # A value of the wrong shape is a fault of its own, never a trigger.
+  defp applies?(%{when: {param, values}}, args) do
+    value = args[param]
+    given?(value) and scalar?(value) and to_string(value) in values
+  end
+
+  defp applies?(_c, _args), do: true
+
+  defp scalar?(v), do: is_binary(v) or is_number(v) or is_boolean(v)
+
+  # The names at fault when the constraint is broken, else nil.
+  defp broken(%{all: names}, args) do
+    case Enum.reject(names, &given?(args[&1])) do
+      [] -> nil
+      absent -> absent
+    end
+  end
+
+  defp broken(%{at_least_one: names}, args),
+    do: if(Enum.any?(names, &given?(args[&1])), do: nil, else: names)
+
+  defp broken(%{exactly_one: names}, args),
+    do: if(Enum.count(names, &given?(args[&1])) == 1, do: nil, else: names)
+
+  defp broken(%{together: names}, args) do
+    case Enum.count(names, &given?(args[&1])) do
+      n when n in [0, length(names)] -> nil
+      _some -> Enum.reject(names, &given?(args[&1]))
+    end
+  end
+
+  @doc "A constraint in the words the spec declares it in."
+  @spec rule(Spec.constraint()) :: String.t()
+  def rule(%{when: {param, how}} = c), do: "#{trigger(param, how)} needs #{needs(c)}"
+  def rule(%{together: names}), do: "#{both(names)} go together"
+  def rule(c), do: needs(c)
+
+  defp trigger(param, :any), do: param
+  defp trigger(param, values), do: "#{param} #{either(values)}"
+
+  defp needs(%{all: names}), do: both(names)
+  defp needs(%{at_least_one: names}), do: "at least one of #{both(names)}"
+  defp needs(%{exactly_one: names}), do: "exactly one of #{both(names)}"
+  defp needs(%{together: names}), do: both(names)
+
+  defp both([one]), do: one
+  defp both(names), do: Enum.join(Enum.drop(names, -1), ", ") <> " and " <> List.last(names)
+
+  defp either([one]), do: one
+  defp either(values), do: Enum.join(Enum.drop(values, -1), ", ") <> " or " <> List.last(values)
+
+  # ---- the one renderer (brain#185) ----
+
+  defp render(name, params, faults) do
+    props = Map.new(params.properties, fn {k, v} -> {to_string(k), v} end)
+
+    lines = Enum.map(faults, &("- " <> fault_words(&1)))
+
+    at_fault =
+      faults
+      |> Enum.flat_map(&fault_params(&1, props))
+      |> Enum.uniq_by(&elem(&1, 0))
+      |> Enum.map_join("; ", fn {path, schema} -> "#{path}: #{type_words(schema)}" end)
+
+    named = props |> Map.keys() |> Enum.sort()
+
+    Enum.join(
+      [opening()] ++
+        lines ++
+        if(at_fault == "", do: [], else: ["At fault: #{at_fault}."]) ++
+        [
+          "#{name}'s parameters: #{if named == [], do: "none", else: Enum.join(named, ", ")}.",
+          hint(name, params, faults)
+        ],
+      "\n"
+    )
+  end
+
+  defp fault_words({:unknown, at, value, nil}),
+    do: "#{at} (sent as #{encode(value)}) is not one of this tool's parameters."
+
+  defp fault_words({:unknown, at, value, meant}),
+    do:
+      "#{at} (sent as #{encode(value)}) is not one of this tool's parameters; probably #{sibling(at, meant)} was meant."
+
+  defp fault_words({:missing, at, _schema}), do: "#{at} is required and was not given."
+
+  defp fault_words({:shape, at, value, schema}),
+    do: "#{at} was sent as #{encode(value)}, which is not #{shape_words(schema)}."
+
+  defp fault_words({:constraint, c, names}),
+    do: "the rule \"#{rule(c)}\" is broken: #{broken_words(c, names)}."
+
+  defp broken_words(%{exactly_one: _}, names), do: "#{given_words(names)}"
+  defp broken_words(%{at_least_one: _}, names), do: "none of #{both(names)} was given"
+  defp broken_words(_c, [one]), do: "#{one} was not given"
+  defp broken_words(_c, names), do: "#{both(names)} were not given"
+
+  defp given_words(names), do: "of #{both(names)}, " <> "not exactly one was given"
+
+  # The known name beside an unknown one, in the same object.
+  defp sibling(at, meant) do
+    case String.split(at, ".") |> Enum.drop(-1) do
+      [] -> meant
+      parents -> Enum.join(parents, ".") <> "." <> meant
+    end
+  end
+
+  defp fault_params({:unknown, _at, _v, nil}, _props), do: []
+  defp fault_params({:unknown, _at, _v, meant}, props), do: [{meant, props[meant] || %{}}]
+  defp fault_params({:missing, at, schema}, _props), do: [{at, schema}]
+  defp fault_params({:shape, at, _v, schema}, _props), do: [{at, schema}]
+
+  defp fault_params({:constraint, _c, names}, props),
+    do: for(n <- names, do: {n, props[n] || %{}})
+
+  defp shape_words(%{enum: values}), do: "one of " <> Enum.join(values, ", ")
+  defp shape_words(%{type: "integer"}), do: "a whole number"
+  defp shape_words(%{type: "string"}), do: "text"
+  defp shape_words(%{type: "boolean"}), do: "true or false"
+  defp shape_words(%{type: "array"}), do: "a list"
+  defp shape_words(%{type: "object"}), do: "an object"
+  defp shape_words(_schema), do: "of the type declared"
+
+  defp type_words(%{type: "array", items: item}), do: "array of #{type_words(item)}"
+  defp type_words(%{type: type, enum: values}), do: "#{type}, one of #{Enum.join(values, ", ")}"
+  defp type_words(%{type: type}), do: type
+  defp type_words(_schema), do: "any"
+
+  defp hint(_name, _params, [{:unknown, at, _v, meant}]) when meant != nil,
+    do: "Send the call again with #{sibling(at, meant)} in place of #{at}."
+
+  defp hint(_name, _params, [{:unknown, at, _v, nil}]),
+    do: "Send the call again without #{at}."
+
+  defp hint(_name, _params, [{:missing, at, schema}]),
+    do: "Send the call again with #{at} (#{type_words(schema)})."
+
+  defp hint(_name, _params, [{:shape, at, _v, schema}]),
+    do: "Send the call again with #{at} as #{shape_words(schema)}."
+
+  defp hint(_name, _params, [{:constraint, c, _names}]),
+    do: "Send the call again keeping \"#{rule(c)}\"."
+
+  defp hint(name, params, _faults) do
+    case Enum.map(params.required || [], &to_string/1) do
+      [] ->
+        "The shortest call #{name} takes carries none of its parameters; fix each fault above."
+
+      required ->
+        "The shortest call #{name} takes carries #{both(required)}; fix each fault above."
+    end
+  end
+
+  defp encode(value) do
+    case Jason.encode(value) do
+      {:ok, json} -> json
+      _error -> inspect(value)
+    end
+  end
+end

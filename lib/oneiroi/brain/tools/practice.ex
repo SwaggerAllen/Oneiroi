@@ -46,7 +46,12 @@ defmodule Oneiroi.Brain.Tools.Practice do
           note: %{type: "string"}
         },
         [:name, :stance],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{when: {"seed_number", :any}, all: ~w(note)},
+          %{at_least_one: ~w(words tags times)}
+        ],
+        coerce: %{"tags" => :wrap, "times" => :wrap, "words" => :wrap}
       ),
       spec(
         "habit_cite",
