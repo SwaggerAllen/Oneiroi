@@ -262,10 +262,11 @@ defmodule Oneiroi.Brain.Tools.Library do
     name = to_string(args["path"] || "")
 
     with {:ok, from} <- offset(args["from"]),
-         {:ok, %{document: row, content: content}} <- Seshat.read(turn.resident_id, name) do
+         {:ok, %{document: row, content: content} = read} <- Seshat.read(turn.resident_id, name) do
       content = read_file(turn, row.path, content)
 
       library_page(row, content, from, name) <>
+        pinned_line(read[:pinned]) <>
         peeked(turn, row) <>
         leased(Seshat.lease(turn.resident_id, row.path)) <>
         shared_line(Seshat.household_shared_from(turn.resident, row.path)) <>
@@ -644,6 +645,14 @@ defmodule Oneiroi.Brain.Tools.Library do
         end) <>
         ". household_read reads the feedback; household_edit with from: this path copies this draft over as its next."
 
+  # The explicit read at a pin (seshat#146): the bytes are the cited
+  # version's, said so, never the document as it is now.
+  defp pinned_line(nil), do: ""
+
+  defp pinned_line(pin),
+    do:
+      "\n\n(This is the document as it stood at #{pin}, as cited. library_read with its path, or the citation without the pin, reads it as it is now.)"
+
   # A page of a document: a header naming the path, the kind, the bytes
   # and which characters these are, with the call that reads the next;
   # then the text exactly as on disk, so the pages join back to the file.
@@ -915,6 +924,11 @@ defmodule Oneiroi.Brain.Tools.Library do
     not_done() <>
       "#{e.details[:path]} is a registered document, and its file is missing from the repository#{since}. The library still holds its row; restoring the file, or writing it again, brings it back."
   end
+
+  defp unreadable(%{kind: :seshat_pin_unread} = e),
+    do:
+      not_done() <>
+        "#{e.details[:path]} reads nothing at its pin: #{e.details[:why]}. A pinned citation is read as it stood then; library_read without the pin reads the document as it is now."
 
   defp unreadable(e), do: text({:error, e})
 

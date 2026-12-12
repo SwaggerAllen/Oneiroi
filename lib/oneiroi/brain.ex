@@ -71,6 +71,10 @@ defmodule Oneiroi.Brain do
   alias Oneiroi.Brain.WaitingOnHer
   alias Oneiroi.Kumbukumbu
 
+  # The code port (seshat#147): a code citation's file read through the
+  # pull requests' port, this system's own repository access.
+  @behaviour Oneiroi.Seshat.Code
+
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
 
@@ -827,5 +831,25 @@ defmodule Oneiroi.Brain do
           :ok | {:error, term()}
   defexport(set_react_vocabulary(resident_id, pairs, actor),
     do: Reactions.set_vocabulary(resident_id, pairs, actor)
+  )
+
+  @doc """
+  A code citation's file (seshat#146, #147, `Oneiroi.Seshat.Code`): its
+  words at a commit of the platform's own repository, or on its default
+  branch when `ref` is nil, read through the pull requests' port with
+  the witness's GitHub read token (gaia#24) when he has one.
+  """
+  @impl Oneiroi.Seshat.Code
+  @spec code_file(String.t() | nil, String.t(), String.t(), String.t() | nil) ::
+          {:ok, binary()} | :absent | :unreachable_commit | :unreachable_repository
+  defexport(code_file(account_id, repo, path, ref),
+    do: Pulls.file_at(repo, path, ref, account_id && Oneiroi.Gaia.github_token_for(account_id))
+  )
+
+  @doc "Whether a repository is the one the pull requests' port reads (`BRAIN_PULLS_REPO`, seshat#147)."
+  @impl Oneiroi.Seshat.Code
+  @spec code_repo?(String.t()) :: boolean()
+  defexport(code_repo?(repo),
+    do: String.downcase(to_string(repo)) == String.downcase(Pulls.own_repo())
   )
 end

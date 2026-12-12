@@ -7,10 +7,14 @@ defmodule Oneiroi.Seshat.Reasons do
   reason's words carry their facts (a path, a commit, a count) and no
   more.
 
-  Started by the binding stage (seshat#145, #149), which says the
-  document's and the pin's; the notices, the transcript's, the scopes',
-  code's and the outside sources' words are listed here for the stages
-  that say them.
+  Every resolution path answers from here (seshat#152): a document's and
+  a pin's (seshat#145), the notices on a citation that still resolves
+  (seshat#146, #151), a transcript's, the scopes' (seshat#147), code's
+  and the outside sources'. Where a scope hides existence, the hidden
+  and the absent read with one reason: `:not_published` for a
+  housemate's, `:unknown_scope` for a scope the reader may not learn,
+  `:no_such_document` for a house's hidden thread or document,
+  `:unreachable_repository` for a private repository.
   """
 
   @reasons [
@@ -60,10 +64,13 @@ defmodule Oneiroi.Seshat.Reasons do
 
   @doc """
   A reason's words. Those that carry facts take them: `:ambiguous` its
-  count; `:removed` its date and by whom; `:archived` its date, by whom,
+  count; `:removed` its date and by whom (`by:` a party's kind, `who:` a house author's name); `:archived` its date, by whom,
   why and where; `:no_such_revision` its path and commit;
-  `:changed_since` its pin; `:followed_from` its path; `:no_copy_at` its
-  commit.
+  `:changed_since` its pin, and `read: true` the pinned read's pointer,
+  `replies:` a thread's count since, `branch: true` or `gone: path`
+  code's default branch (seshat#146); `:followed_from` its path;
+  `:refetched` `copy:` the latest copy's date or `cited_copy:` the cited
+  one's (seshat#151); `:no_copy_at` its commit.
   """
   @spec words(reason(), keyword()) :: String.t()
   def words(reason, facts \\ [])
@@ -72,7 +79,7 @@ defmodule Oneiroi.Seshat.Reasons do
   def words(:no_document_holds, _), do: "no document holds this path"
   def words(:unbound, _), do: "no document held this path when cited"
   def words(:ambiguous, f), do: "ambiguous: #{f[:count]} documents have held this path"
-  def words(:removed, f), do: "removed on #{day(f[:at])} by the #{f[:by]}"
+  def words(:removed, f), do: "removed on #{day(f[:at])} by #{whom(f)}"
 
   def words(:archived, f),
     do: "archived to #{f[:to]} on #{day(f[:at])} by the #{f[:by]}: #{f[:why]}"
@@ -82,9 +89,12 @@ defmodule Oneiroi.Seshat.Reasons do
   def words(:ambiguous_commit, _), do: "ambiguous commit"
   def words(:malformed_pin, _), do: "malformed pin"
   def words(:anchor_not_found, _), do: "anchor not found"
-  def words(:changed_since, f), do: "cited at #{f[:pin]}; changed since"
+
+  def words(:changed_since, f),
+    do: "cited at #{f[:pin]}; changed since" <> what_changed(f) <> pinned_read(f)
+
   def words(:followed_from, f), do: "followed from #{f[:path]}"
-  def words(:refetched, _), do: "refetched since this was cited"
+  def words(:refetched, f), do: copy_of(f) <> "refetched since this was cited"
   def words(:turn_not_found, _), do: "turn not found"
   def words(:private_to_her, _), do: "private to her"
   def words(:unreachable_record, _), do: "unreachable record"
@@ -100,6 +110,33 @@ defmodule Oneiroi.Seshat.Reasons do
   def words(:code_needs_pin, _), do: "a code citation needs a pin"
   def words(:commissioned_no_copy, _), do: "commissioned and has no copy yet"
   def words(:no_copy_at, f), do: "no copy at #{f[:pin]}"
+
+  # By whom: a party's kind ("the witness"), or a house's author by name.
+  defp whom(f), do: if(f[:who], do: f[:who], else: "the #{f[:by]}")
+
+  # What changed, where the decision says it (seshat#146): a thread's
+  # replies since the pin, code on its default branch.
+  defp what_changed(f) do
+    cond do
+      f[:replies] == 1 -> ": 1 reply"
+      is_integer(f[:replies]) -> ": #{f[:replies]} replies"
+      f[:gone] -> ": no longer at #{f[:gone]} on the default branch"
+      f[:branch] -> " on the default branch"
+      true -> ""
+    end
+  end
+
+  defp pinned_read(f), do: if(f[:read], do: "; @#{f[:pin]} reads the cited version", else: "")
+
+  # Which copy (seshat#151): the latest's date when it is read, the
+  # cited one's when a pin bound it.
+  defp copy_of(f) do
+    cond do
+      f[:cited_copy] -> "cited at the copy of #{day(f[:cited_copy])}; "
+      f[:copy] -> "copy of #{day(f[:copy])}; "
+      true -> ""
+    end
+  end
 
   defp day(%DateTime{} = at), do: at |> DateTime.to_date() |> Date.to_iso8601()
   defp day(other), do: to_string(other)

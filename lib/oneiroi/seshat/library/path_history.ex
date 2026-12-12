@@ -194,6 +194,23 @@ defmodule Oneiroi.Seshat.PathHistory do
     end
   end
 
+  @doc """
+  Where a house's or a workspace's lineage is now, as `now/2` answers
+  for hers: `{:held, path}`, `{:removed, row}` (its `author` and `at`
+  who and when), or nil for a lineage the scope never recorded. A house
+  records no move, so a lineage holds one path.
+  """
+  @spec house_now(tuple(), String.t()) :: {:held, String.t()} | {:removed, map()} | nil
+  def house_now(repo, lineage) do
+    case Scope.platform(fn -> Store.house_lineage_history(key(repo), lineage) end) do
+      [] -> nil
+      rows -> house_ended(List.last(rows))
+    end
+  end
+
+  defp house_ended(%{event: "removed"} = r), do: {:removed, r}
+  defp house_ended(%{path: path}), do: {:held, path}
+
   @doc "The copy edges a lineage in a scope has, oldest first."
   @spec copies(tuple(), String.t()) :: [map()]
   def copies(repo, lineage), do: Scope.platform(fn -> Store.copies(key(repo), lineage) end)

@@ -353,6 +353,67 @@ defmodule Oneiroi.Seshat.Household.Reading do
   defp owner_name(w, owner_id), do: Workspace.name_of(w, owner_id)
 
   @doc false
+  def readable?(%Actor{} = actor, repo, path) do
+    case workspace_of(actor, repo) do
+      {:ok, w} -> readable_in?(actor, w, path)
+      _none -> false
+    end
+  end
+
+  defp workspace_of(actor, {:household, _id} = repo) do
+    with {:ok, %Workspace{repo: ^repo} = w} <- Core.workspace(actor), do: {:ok, w}
+  end
+
+  defp workspace_of(actor, repo) do
+    Enum.find_value(Gaia.workspaces_of(actor), :none, fn
+      %{kind: "succession", state: state, id: id} when state != "removed" ->
+        case Core.workspace(actor, {:succession, id}) do
+          {:ok, %Workspace{repo: ^repo} = w} -> {:ok, w}
+          _other -> nil
+        end
+
+      _other ->
+        nil
+    end)
+  end
+
+  # Only a witness reading `own` is ever narrowed; the file's ids are
+  # read from the house as it stands.
+  defp readable_in?(%Actor{kind: :witness} = actor, %Workspace{kind: :household} = w, path) do
+    case Config.fetch!(:seshat, :household_witness_reads) do
+      :whole -> true
+      :own -> took_part?(actor, w, path)
+    end
+  end
+
+  defp readable_in?(_actor, _w, _path), do: true
+
+  defp took_part?(actor, w, path) do
+    with {:ok, now} <- Core.provision(w),
+         ids when is_list(ids) <- authors(now, path, Files.thread_path(path)) do
+      visible?(actor, w, ids)
+    else
+      _unread -> false
+    end
+  end
+
+  # Who wrote a house document (its frontmatter's author), or every
+  # poster of a thread; none when it cannot be read.
+  defp authors(now, path, nil) do
+    case Files.file(now, path) do
+      text when is_binary(text) -> [elem(Files.frontmatter(text), 0)["by_id"]]
+      _absent -> :absent
+    end
+  end
+
+  defp authors(now, _path, thread) do
+    case Files.load_thread(now, thread) do
+      {:ok, t} -> Files.ids(t)
+      _absent -> :absent
+    end
+  end
+
+  @doc false
   # What a witness reads (seshat#64, the resident's lean on design
   # household-communication §8, his word awaited): `whole` (the default),
   # every witness every room; `own`, a witness only what it or a resident

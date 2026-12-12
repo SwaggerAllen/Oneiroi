@@ -37,6 +37,11 @@ defmodule Oneiroi.Brain.Pulls do
   # A file's words at a commit (brain#181), for a diff GitHub sent none of.
   @callback contents(repo :: String.t(), path :: String.t(), ref :: String.t(), token :: term()) ::
               {:ok, binary()} | {:error, term()}
+  # Whether the repository serves a commit (seshat#147's code
+  # citation): GitHub's commit by its sha, refused when it has none.
+  @callback commit(repo :: String.t(), sha :: String.t(), token :: term()) ::
+              {:ok, map()} | {:error, term()}
+
   # Whether `base` contains `head` (brain#164): GitHub's comparison of the
   # two, its `status` "behind" or "identical" when it does.
   @callback compare(repo :: String.t(), base :: String.t(), head :: String.t(), token :: term()) ::
@@ -683,6 +688,35 @@ defmodule Oneiroi.Brain.Pulls do
   end
 
   defp names(_other), do: {:error, Error.new(:brain_pulls_invalid, :brain_pulls_files_invalid)}
+
+  @doc """
+  A file's words at a commit in the platform's own repository, or on its
+  default branch when `ref` is nil (seshat#146, #147's code citation),
+  read through the port with the token given, as every read here is:
+  `{:ok, words}`, `:absent` when the repository serves the commit and
+  no file is at that path, `:unreachable_commit` when it does not serve
+  the commit, `:unreachable_repository` for any other repository or a
+  read that failed. Nothing is cloned or mirrored.
+  """
+  @spec file_at(String.t(), String.t(), String.t() | nil, term()) ::
+          {:ok, binary()} | :absent | :unreachable_commit | :unreachable_repository
+  def file_at(repo, path, ref, token \\ nil) do
+    cond do
+      String.downcase(repo) != String.downcase(repo()) -> :unreachable_repository
+      is_binary(ref) and not served?(repo, ref, token) -> :unreachable_commit
+      true -> contents_at(repo, path, ref, token)
+    end
+  end
+
+  defp served?(repo, ref, token), do: match?({:ok, _}, fetch(:commit, [repo, ref], token))
+
+  defp contents_at(repo, path, ref, token) do
+    case fetch(:contents, [repo, path, ref], token) do
+      {:ok, words} -> {:ok, words}
+      {:error, %Error{kind: :brain_pulls_absent}} -> :absent
+      _failed -> :unreachable_repository
+    end
+  end
 
   @doc "The platform's own repository, `owner/name` (`BRAIN_PULLS_REPO`): what `github:pr/<n>` names a pull request of (sunna#139)."
   @spec own_repo() :: String.t()

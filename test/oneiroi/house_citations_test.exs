@@ -132,18 +132,17 @@ defmodule Oneiroi.HouseCitationsTest do
 
     resident = %{id: ctx.wren.id, slug: ctx.wren.slug}
     [house_cite | _] = cites
+    # Followed, it opens the house as it stands (seshat#146); nothing
+    # changed since the pin, so nothing is said of it.
     assert {:ok, label} = Citations.resolve(resident, house_cite)
-    assert label =~ "Plans" and label =~ "house #{ctx.house}, thread, at "
+    assert label == "Plans (house #{ctx.house}, thread)"
 
+    # In seshat#152's words.
     unknown = Enum.find(cites, &(&1.slug == "house/nowhere-at-all"))
-
-    assert {:unresolved, "no house is named nowhere-at-all"} =
-             Citations.resolve(resident, unknown)
+    assert {:unresolved, "no house"} = Citations.resolve(resident, unknown)
 
     never = Enum.find(cites, &(&1.pin == "deadbeefdead"))
-
-    assert Citations.resolve(resident, never) ==
-             {:unresolved, "house #{ctx.house} never had that commit"}
+    assert Citations.resolve(resident, never) == {:unresolved, "no such commit"}
 
     # A house that is not hers: named, and not where she lives.
     other = Fixtures.account!()
@@ -161,7 +160,7 @@ defmodule Oneiroi.HouseCitationsTest do
                ref: "CONTRACT.md"
              })
 
-    assert why =~ "is not yours"
+    assert why == "not yours"
   end
 
   test "an unnamed house reads as before and says it cannot be cited yet", ctx do

@@ -234,6 +234,24 @@ defmodule Oneiroi.Seshat.Household do
   """
   defdelegate published_by_housemates(actor, path), to: Housemates
 
+  @doc """
+  The housemate a slug names for a reader in the same house (seshat#147):
+  `{:ok, %{id, name, slug}}`, a resident of the reader's own house other
+  than the reader; `:none` for anyone else, whether or not the slug
+  names a resident, so the answer never says who exists outside it.
+  """
+  defdelegate housemate(actor, slug), to: Housemates
+
+  @doc """
+  Whether a reader may read a path of a house's or a succession
+  workspace's repository under its visibility rule (seshat#147, #64): a
+  resident and a member reading whole read every file; a witness under
+  `own` reads a thread or document only when it or a resident it
+  witnesses took part. False for a repository the reader is not a
+  member of.
+  """
+  defdelegate readable?(actor, repo, path), to: Reading
+
   @doc "Whether a path reads as a housemate's citation, `<slug>:<path>`."
   defdelegate housemate_cite?(cite), to: Housemates
 

@@ -244,6 +244,10 @@ defmodule Oneiroi.Seshat.Errors do
        "the document is registered and its file is missing from the repository",
        remedy:
          "restore the file or write it again; the registry keeps the row and the index marks it missing until then"},
+      {:seshat_pin_unread,
+       "a pinned citation is read as it stood at its pin (seshat#146), and this one reads nothing there",
+       remedy:
+         "the reason says why (no such revision, no such commit, a lineage that ended); read it without the pin for the document as it is now"},
       {:seshat_other_resident,
        "that citation names another resident's library, which library_read does not open: it reads your own",
        remedy:

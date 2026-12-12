@@ -34,7 +34,7 @@ defmodule Oneiroi.Brain.Pulls.GitHub do
     ]
 
     case Req.get(@api <> "/repos/#{repo}/contents/" <> Enum.join(segments, "/"),
-           params: [ref: ref],
+           params: if(ref, do: [ref: ref], else: []),
            headers: raw,
            decode_body: false,
            retry: false,
@@ -45,6 +45,10 @@ defmodule Oneiroi.Brain.Pulls.GitHub do
       {:error, exception} -> {:error, unanswered(exception)}
     end
   end
+
+  # A commit the repository serves (seshat#147), by its sha or a prefix.
+  @impl true
+  def commit(repo, sha, token), do: get("/repos/#{repo}/commits/#{sha}", [], token)
 
   @impl true
   def checks(repo, sha, token) do

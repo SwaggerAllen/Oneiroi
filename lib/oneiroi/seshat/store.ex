@@ -482,6 +482,16 @@ defmodule Oneiroi.Seshat.Store do
         )
       )
 
+  @doc "A lineage's rows in a house's or a workspace's path history, in commit order (seshat#147's follow by house lineage)."
+  def house_lineage_history({kind, id}, lineage),
+    do:
+      Repo.all(
+        from(h in HousePathHistory,
+          where: h.scope_kind == ^kind and h.scope_id == ^id and h.lineage == ^lineage,
+          order_by: [h.at, h.sequence]
+        )
+      )
+
   @doc "Inserts a house's path-history rows, each once."
   def insert_house_path_history([]), do: 0
 

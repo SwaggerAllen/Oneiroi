@@ -212,7 +212,8 @@ defmodule Oneiroi.Kumbukumbu.BookmarkBleedTest do
     assert {:unresolved, why} =
              Citations.resolve(me, %{slug: lily.slug, kind: "bookmark", ref: "8"})
 
-    assert why =~ "another resident"
+    # A housemate's record is not published to her (seshat#147, #152).
+    assert why == "not published to you"
     refute why =~ "own line"
 
     # The short form names her own: the retrieval ledger's target.

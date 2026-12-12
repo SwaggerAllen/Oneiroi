@@ -26,7 +26,10 @@ defmodule Oneiroi.Seshat.Documents do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Index
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Occurrences
   alias Oneiroi.Seshat.PathHistory
+  alias Oneiroi.Seshat.Reasons
+  alias Oneiroi.Seshat.Resolution
   alias Oneiroi.Seshat.Router
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Seshat.UserKinds
@@ -319,13 +322,61 @@ defmodule Oneiroi.Seshat.Documents do
   registry's segments cannot contain, so the anchor is never part of a
   path), or a citation of the resident's own slug
   (`<slug>:writing/<slug>`, resolved to its file as citations resolve).
-  A citation of another resident's slug is refused by name.
+  A citation of another resident's slug is refused by name. A pinned
+  citation of her own document is the explicit read at the pin
+  (seshat#146, amending #27): the lineage's bytes at that commit, from
+  the path it had then, its row the lineage's now, and `pinned` the
+  commit; a pin that binds nothing is refused in seshat#152's words.
   """
   def read(resident_id, name) when is_binary(name) do
-    with {:ok, path} <- path_named(resident_id, String.trim(name)), do: fetch(resident_id, path)
+    name = String.trim(name)
+
+    case pinned_citation(resident_id, name) do
+      {:ok, occ} -> read_pinned(resident_id, occ)
+      :none -> with {:ok, path} <- path_named(resident_id, name), do: fetch(resident_id, path)
+    end
   end
 
   def read(resident_id, _name), do: fetch(resident_id, nil)
+
+  defp pinned_citation(resident_id, name) do
+    with [%{target: ^name, pin: pin, form: :resident} = occ] when is_binary(pin) <-
+           Citations.extract(name),
+         {:ok, %{slug: own}} <- AgathosDaimon.fetch(resident_id),
+         true <- occ.slug == own and is_nil(occ[:server]),
+         true <- Occurrences.document?(occ) and occ.kind not in ["web", "doc"] do
+      {:ok, occ}
+    else
+      _not_pinned -> :none
+    end
+  end
+
+  defp read_pinned(resident_id, occ) do
+    {:ok, r} = AgathosDaimon.fetch(resident_id)
+
+    case Resolution.follow(%{id: resident_id, slug: r.slug}, occ, pinned: true) do
+      {:ok, %{content: content, opens: opens}} when is_binary(content) ->
+        row =
+          Scope.resident(resident_id, fn -> Store.document(opens.path) end) ||
+            %Store.Document{path: opens.path, kind: opens.kind}
+
+        {:ok, %{document: row, content: content, discussions: [], pinned: occ.pin}}
+
+      {:ok, _no_bytes} ->
+        {:error,
+         Error.new(:seshat_pin_unread, :seshat_documents_read_pinned_empty,
+           path: occ.target,
+           why: Reasons.words(:no_such_revision, path: occ.ref, pin: occ.pin)
+         )}
+
+      {:unresolved, %{words: words}} ->
+        {:error,
+         Error.new(:seshat_pin_unread, :seshat_documents_read_pinned,
+           path: occ.target,
+           why: words
+         )}
+    end
+  end
 
   defp path_named(resident_id, name) do
     case Citations.extract(name) do

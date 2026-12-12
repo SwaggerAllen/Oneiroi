@@ -416,14 +416,19 @@ defmodule Oneiroi.Seshat.Index do
   defp bind_new(rows, resident_id, doc) do
     repo = {:resident, resident_id}
 
-    with true <- Enum.any?(rows, &is_binary(&1.path)),
+    with true <- Enum.any?(rows, &(is_binary(&1.path) or &1.kind in ["web", "doc"])),
          true <- RebuildMark.done?(repo) do
       carried = doc.path |> Store.references() |> MapSet.new(& &1.target)
       {fresh, kept} = Enum.split_with(rows, &(not MapSet.member?(carried, &1.target)))
       ctx = Binding.context(repo, IdentityRebuild.scopes(resident_id, fresh))
 
       {_ctx, bound} =
-        Binding.bind_rows(ctx, &Binding.resident_segments(&1, doc.lineage, doc.path), fresh)
+        IdentityRebuild.bind_file(
+          ctx,
+          resident_id,
+          &Binding.resident_segments(&1, doc.lineage, doc.path),
+          fresh
+        )
 
       Enum.sort_by(bound ++ kept, & &1.ordinal)
     else

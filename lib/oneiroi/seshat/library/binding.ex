@@ -41,7 +41,9 @@ defmodule Oneiroi.Seshat.Binding do
   """
 
   alias Oneiroi.Seshat.CitationTable
+  alias Oneiroi.Seshat.ExternalCopy
   alias Oneiroi.Seshat.PathHistory
+  alias Oneiroi.Seshat.Published
   alias Oneiroi.Seshat.RewriteMaps
   alias Oneiroi.SimaQian.Repos
 
@@ -390,6 +392,99 @@ defmodule Oneiroi.Seshat.Binding do
       end
 
     Map.merge(row, %{binding: encode(outcome), moment: encode_moment(moment), identity: identity})
+  end
+
+  # ---- across scopes: a housemate's, an outside source's ----
+
+  @doc """
+  A housemate's occurrences bound only as far as her published commits
+  show (seshat#147): `owners` maps each housemate's slug, as written, to
+  her id. A row bound to one of her lineages keeps it only when that
+  lineage held the cited path at a commit she published of it, and a
+  pinned row only when the pin is such a commit; any other outcome of
+  hers, a pin that binds nothing among them, is `unbound`, so nothing
+  stored beside her housemate's string says what she has not published.
+  """
+  @spec published_only([map()], %{String.t() => String.t()}) :: [map()]
+  def published_only(rows, owners) when map_size(owners) == 0, do: rows
+
+  def published_only(rows, owners) do
+    Enum.map(rows, fn row ->
+      case Map.fetch(owners, row[:slug]) do
+        {:ok, owner} when is_binary(row.binding) -> published_row(row, owner)
+        _other -> row
+      end
+    end)
+  end
+
+  defp published_row(row, owner) do
+    published = Enum.filter(Published.all(owner), &(&1.path == row.path))
+
+    held? =
+      case decode(row.binding) do
+        {:bound, lineage} ->
+          Enum.any?(published, fn p ->
+            pin_matches?(row[:pin], p.commit) and
+              PathHistory.lineage_at(owner, p.path, p.commit) == {:ok, lineage}
+          end)
+
+        _other ->
+          false
+      end
+
+    if held?, do: row, else: %{row | binding: encode(:unbound), identity: nil}
+  end
+
+  defp pin_matches?(nil, _commit), do: true
+  defp pin_matches?(pin, commit), do: String.starts_with?(commit, pin)
+
+  @doc """
+  An outside source's occurrences in her own scope bound to the copy
+  that stood at their moment (seshat#151): `binding` the copy's digest,
+  or `no_copy_at` for a pin no copy stood at and `no_copy` for a string
+  written before the first copy; `moment` beside it. Rows of any other
+  target, or bound already, pass as they are. `segments` as for
+  `bind_rows/4`.
+  """
+  @spec bind_copies(t(), (t() -> {t(), [map()]}), [map()], String.t(), String.t()) ::
+          {t(), [map()]}
+  def bind_copies(ctx, segments, rows, resident_id, own) do
+    {rows, {ctx, _segs}} =
+      Enum.map_reduce(rows, {ctx, nil}, fn row, {ctx, segs} ->
+        with true <- copy_row?(row, own),
+             %{} = x <- ExternalCopy.by_citation(resident_id, row.kind, row.ref) do
+          {ctx, segs, moment} = moment_of(ctx, segments, segs, row, nil)
+          {copy_row(row, x, resident_id, moment), {ctx, segs}}
+        else
+          _other -> {row, {ctx, segs}}
+        end
+      end)
+
+    {ctx, rows}
+  end
+
+  defp copy_row?(%{kind: kind, slug: slug, binding: nil} = row, own)
+       when kind in ["web", "doc"],
+       do: slug == own and here?(row[:server])
+
+  defp copy_row?(_row, _own), do: false
+
+  defp copy_row(row, x, resident_id, moment) do
+    commit =
+      case moment do
+        {:pin, pin} -> pin
+        {:commit, sha, _at} -> sha
+        _unplaced -> nil
+      end
+
+    binding =
+      case commit && ExternalCopy.copy_at(resident_id, x, commit) do
+        %{digest: digest} when is_binary(digest) -> digest
+        _none when is_nil(commit) -> nil
+        _none -> if row[:pin], do: "no_copy_at", else: "no_copy"
+      end
+
+    Map.merge(row, %{binding: binding, moment: encode_moment(moment)})
   end
 
   # ---- binding ----

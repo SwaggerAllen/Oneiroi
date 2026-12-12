@@ -1,0 +1,1089 @@
+defmodule Oneiroi.Seshat.Resolution do
+  @moduledoc """
+  Resolving and following one citation for one reader (seshat#145,
+  #146, #147, #151, #152): what the reader learns, and nothing more.
+
+  **The reader.** A resident (`%{id, slug}` or her actor) or a witness
+  (his actor). A citation's scope is read against the reader: her own
+  slug is hers, and she resolves all of it; a resident her witness
+  witnesses is resolved for him under the agreement (a private,
+  unshared session is "private to her"); a housemate's slug resolves
+  only through the commits she published to the house (seshat#85), never
+  her working copy; any other slug is "unknown scope", whether or not a
+  resident holds it. A house resolves for its members under its read and
+  visibility rules, a succession's workspace for its roster, code
+  through the pull requests' port (`Oneiroi.Seshat.Code`), another
+  server never.
+
+  **Following.** A document opens at its lineage's current bytes and
+  path; a pin only says which version was cited, with "cited at <pin>;
+  changed since; @<pin> reads the cited version" when the lineage changed
+  since. The pinned read (`pinned: true`) gives the lineage's bytes at
+  the pin, from the path it had then: the only way old bytes are read
+  here. A pinned house thread opens as it stands, saying how many
+  replies came since. Code opens at its pin. An outside source opens its
+  latest copy, saying when it was refetched since the citation.
+
+  **The answer.** `{:ok, followed}`, `followed` a map of `label`,
+  `notices` (each `%{reason, words}`, the reason one of
+  `Oneiroi.Seshat.Reasons.all/0`), `opens` (where the target is now:
+  `scope`, `kind`, `path`, and `commit`, `session` or `turn` where they
+  apply) and `content` (the pinned read's bytes, else nil); or
+  `{:unresolved, %{reason, words}}`. Every reason's words are
+  `Reasons.words/2`'s; the few `reason: nil` answers are words the closed
+  list does not name (a record kind's missing row, a session that is not
+  there, an unknown outside source, a registered document whose file is
+  gone, a malformed citation the grammar names otherwise).
+  """
+
+  alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Config
+  alias Oneiroi.Ethos
+  alias Oneiroi.Eunomia
+  alias Oneiroi.Gaia
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Ref
+  alias Oneiroi.Scope
+  alias Oneiroi.Seshat.Binding
+  alias Oneiroi.Seshat.ExternalCopy
+  alias Oneiroi.Seshat.Household
+  alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.PathHistory
+  alias Oneiroi.Seshat.Published
+  alias Oneiroi.Seshat.Reasons
+  alias Oneiroi.Seshat.RebuildMark
+  alias Oneiroi.Seshat.Store
+  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.Sunna
+
+  @records ~w(bookmark habit seed soul commitment position prediction date figure)
+
+  @type notice :: %{reason: Reasons.reason(), words: String.t()}
+  @type followed :: %{
+          label: String.t(),
+          notices: [notice()],
+          opens: map(),
+          content: String.t() | nil
+        }
+  @type unresolved :: %{reason: Reasons.reason() | nil, words: String.t()}
+  @type result :: {:ok, followed()} | {:unresolved, unresolved()}
+
+  # ---- the reader ----
+
+  @doc """
+  A reader from a resident (`%{id, slug}`, her actor) or a witness's
+  actor: `%{actor, own}`, `own` her `%{id, slug}` for a resident.
+  """
+  @spec reader(map() | Actor.t()) :: map()
+  def reader(%{actor: %Actor{}, own: _} = reader), do: reader
+
+  def reader(%Actor{kind: :resident, id: id} = actor) do
+    case AgathosDaimon.fetch(id) do
+      {:ok, r} -> %{actor: actor, own: %{id: id, slug: r.slug}}
+      _gone -> %{actor: actor, own: nil}
+    end
+  end
+
+  def reader(%Actor{} = actor), do: %{actor: actor, own: nil}
+
+  def reader(%{id: id, slug: slug}),
+    do: %{actor: Actor.new(:resident, id), own: %{id: id, slug: slug}}
+
+  # Whose a slug is to this reader: hers, a resident her witness reads,
+  # a housemate, or unknown (never told apart from a slug nobody holds).
+  defp relation(%{own: %{slug: slug} = own}, slug), do: {:own, own}
+
+  defp relation(%{actor: %Actor{kind: :witness, id: account}} = reader, slug) do
+    found =
+      Enum.find_value(Gaia.witnessed_residents(account), fn id ->
+        case AgathosDaimon.fetch(id) do
+          {:ok, %{slug: ^slug}} -> %{id: id, slug: slug}
+          _other -> nil
+        end
+      end)
+
+    if found, do: {:witness, found}, else: housemate(reader, slug)
+  end
+
+  defp relation(reader, slug), do: housemate(reader, slug)
+
+  defp housemate(%{actor: actor}, slug) do
+    case Household.housemate(actor, slug) do
+      {:ok, owner} -> {:housemate, owner}
+      :none -> :unknown
+    end
+  end
+
+  # ---- following ----
+
+  @doc """
+  Follows one citation (an occurrence as the grammar reads it, with its
+  stored `binding` and `moment` when it has them) for a reader.
+  `pinned: true` asks for the explicit read at the pin. See the
+  moduledoc for the answer.
+  """
+  @spec follow(map() | Actor.t(), map(), keyword()) :: result()
+  def follow(reader, citation, opts \\ []) do
+    reader = reader(reader)
+
+    case citation do
+      %{server: server} when is_binary(server) ->
+        if server == Config.fetch!(:apsu, :server_name),
+          do: here(reader, citation, opts),
+          else: reason(:unreachable_server)
+
+      _short ->
+        here(reader, citation, opts)
+    end
+  end
+
+  @doc """
+  A followed citation in one line, its notices after its label:
+  `<label> (<notice>; <notice>)`; what a footnote and a reference row
+  carry.
+  """
+  @spec line(followed()) :: String.t()
+  def line(%{label: label, notices: []}), do: label
+
+  def line(%{label: label, notices: notices}),
+    do: "#{label} (#{Enum.map_join(notices, "; ", &notice_text/1)})"
+
+  defp notice_text(%{words: words, to: to}), do: "#{words}, moved to #{to}"
+  defp notice_text(%{words: words}), do: words
+
+  @doc "Whether `<her slug>:<kind>/<ref>` resolves for her now (the records port, kumbukumbu#127)."
+  @spec resolves?(String.t(), String.t(), String.t()) :: boolean()
+  def resolves?(resident_id, kind, ref) do
+    case AgathosDaimon.fetch(resident_id) do
+      {:ok, r} ->
+        match?(
+          {:ok, _},
+          own(
+            reader(%{id: resident_id, slug: r.slug}),
+            own_of(r),
+            %{kind: kind, ref: ref, anchor: nil},
+            [],
+            :own
+          )
+        )
+
+      _gone ->
+        false
+    end
+  end
+
+  defp own_of(r), do: %{id: r.id, slug: r.slug}
+
+  defp here(_reader, %{malformed: malformed}, _opts) when is_binary(malformed) do
+    if malformed == Reasons.words(:malformed_pin),
+      do: reason(:malformed_pin),
+      else: {:unresolved, %{reason: nil, words: malformed}}
+  end
+
+  defp here(reader, %{form: :code} = c, opts), do: code(reader, c, opts)
+
+  defp here(reader, %{slug: "house/" <> house} = c, opts),
+    do: shared(reader, c, opts, {:house, house})
+
+  defp here(reader, %{slug: "succession/" <> name} = c, opts),
+    do: shared(reader, c, opts, {:succession, name})
+
+  defp here(reader, %{slug: slug} = c, opts) do
+    case relation(reader, slug) do
+      {:own, r} -> own(reader, r, c, opts, :own)
+      {:witness, r} -> own(reader, r, c, opts, :witness)
+      {:housemate, owner} -> housemates(owner, c, opts)
+      :unknown -> reason(:unknown_scope)
+    end
+  end
+
+  # ---- her own scope (and her witness's reading of it) ----
+
+  defp own(reader, r, %{kind: "transcript"} = c, _opts, how), do: transcript(reader, r, c, how)
+
+  defp own(_reader, r, %{kind: kind} = c, opts, _how) when kind in ["web", "doc"],
+    do: external(r, c, opts)
+
+  defp own(reader, r, %{kind: kind} = c, _opts, how) when kind in @records,
+    do: record(reader, r, kind, anchored(c), how)
+
+  defp own(_reader, r, c, opts, _how), do: document(r, c, opts)
+
+  defp anchored(%{anchor: anchor} = c) when is_binary(anchor), do: Ref.anchored(c)
+  defp anchored(c), do: c.ref
+
+  # ---- records ----
+
+  defp record(_reader, r, "bookmark", ref, how) do
+    with {:ok, number} <- integer(ref),
+         {:ok, b, _span} <- Kumbukumbu.bookmark(r.id, number) do
+      if how == :witness and private_bookmark?(r.id, b),
+        do: reason(:private_to_her),
+        else: ok(b.line, opens(r.slug, "bookmark", nil, ref: ref))
+    else
+      _other -> missing("no bookmark #{ref}")
+    end
+  end
+
+  defp record(_reader, r, "habit", ref, _how) do
+    with {:ok, number} <- integer(ref),
+         %{} = h <- Enum.find(Ethos.habits(r.id), &(&1.number == number)) do
+      ok("#{h.name} (#{h.stance})", opens(r.slug, "habit", nil, ref: ref))
+    else
+      _other -> missing("no habit #{ref}")
+    end
+  end
+
+  defp record(_reader, r, "seed", ref, _how) do
+    with {:ok, number} <- integer(ref),
+         %{} = s <- Enum.find(Ethos.seeds(r.id), &(&1.number == number)) do
+      ok("#{s.text} (#{s.state})", opens(r.slug, "seed", nil, ref: ref))
+    else
+      _other -> missing("no seed #{ref}")
+    end
+  end
+
+  defp record(_reader, r, "soul", ref, _how) do
+    with {:ok, number} <- integer(ref),
+         %{} = l <- Enum.find(AgathosDaimon.soul_lines(r.id), &(&1.number == number)) do
+      ok(l.text, opens(r.slug, "soul", nil, ref: ref))
+    else
+      _other -> missing("no soul line #{ref}")
+    end
+  end
+
+  defp record(_reader, r, "commitment", ref, _how) do
+    with {:ok, number} <- integer(ref),
+         %{} = c <- Enum.find(Ethos.commitments(r.id), &(&1.number == number)) do
+      ok("#{c.text} (to #{c.to}, #{c.state})", opens(r.slug, "commitment", nil, ref: ref))
+    else
+      _other -> missing("no commitment #{ref}")
+    end
+  end
+
+  defp record(_reader, r, "position", ref, _how) do
+    with {:ok, number} <- integer(ref),
+         %{} = p <- Enum.find(Eunomia.positions(r.id), &(&1.number == number)) do
+      label =
+        if p.replaced_by,
+          do: "#{p.statement} (replaced by position #{p.replaced_by})",
+          else: p.statement
+
+      ok(label, opens(r.slug, "position", nil, ref: ref))
+    else
+      _other -> missing("no position #{ref}")
+    end
+  end
+
+  defp record(_reader, r, "prediction", ref, _how) do
+    %{open: open, resolved: resolved} = Eunomia.predictions(r.id)
+
+    with {:ok, number} <- integer(ref),
+         %{} = p <- Enum.find(open ++ resolved, &(&1.number == number)) do
+      ok(p.statement, opens(r.slug, "prediction", nil, ref: ref))
+    else
+      _other -> missing("no prediction #{ref}")
+    end
+  end
+
+  defp record(_reader, r, "date", ref, _how) do
+    with {:ok, number} <- integer(ref),
+         %{} = d <- Enum.find(Sunna.today(r.id).dates, &(&1.number == number)) do
+      ok(d.title, opens(r.slug, "date", nil, ref: ref))
+    else
+      _other -> missing("no date #{ref}")
+    end
+  end
+
+  defp record(_reader, r, "figure", ref, _how) do
+    case Config.fetch!(:seshat, :figures).figure(r.id, ref) do
+      nil -> missing("no figure #{ref}")
+      f -> ok("#{f.label}: #{f.value}", opens(r.slug, "figure", nil, ref: ref))
+    end
+  end
+
+  # A bookmark made in a private, unshared session, as the witness's
+  # read withholds it (kumbukumbu#62).
+  defp private_bookmark?(resident_id, b) do
+    case Kumbukumbu.for_witness(resident_id, [b]) do
+      [%{private: true}] -> true
+      _shown -> false
+    end
+  end
+
+  # ---- transcripts (kumbukumbu#163) ----
+
+  # The session is the segment before the turn; a turn opens the session
+  # at it, a ledger's sequence at the turn holding it. Her witness reads
+  # under the agreement: a private, unshared session is "private to her"
+  # and no words.
+  defp transcript(reader, r, occ, how) do
+    {key, segment} =
+      case String.split(occ[:identity] || occ.ref, "/", parts: 2) do
+        [key] -> {key, nil}
+        [key, segment] -> {key, segment}
+      end
+
+    seen = if how == :witness, do: {:account, reader.actor.id}, else: {:resident, r.id}
+    scope = {:resident, r.id}
+
+    case Kumbukumbu.visible_session(seen, key) do
+      {:ok, session} ->
+        transcript_at(r, session, key, turn(scope, key, segment))
+
+      {:error, %{kind: :kumbukumbu_session_private}} ->
+        reason(:private_to_her)
+
+      _other ->
+        missing("no session #{key}")
+    end
+  end
+
+  defp transcript_at(r, session, key, :whole),
+    do: ok("session #{session.kind} #{key}", opens(r.slug, "transcript", nil, session: key))
+
+  defp transcript_at(r, session, key, {:turn, ref}),
+    do:
+      ok(
+        "session #{session.kind} #{key}, turn #{ref}",
+        opens(r.slug, "transcript", nil, session: key, turn: ref)
+      )
+
+  # A record from before the refusal at write (seshat#148) whose turn is
+  # gone resolves to the session, saying so.
+  defp transcript_at(r, session, key, :not_found),
+    do:
+      ok(
+        "session #{session.kind} #{key}",
+        opens(r.slug, "transcript", nil, session: key),
+        [notice(:turn_not_found)]
+      )
+
+  defp turn(_scope, _key, nil), do: :whole
+
+  defp turn(scope, key, segment) do
+    turn_ref =
+      if Regex.match?(~r/\A\d+\z/, segment),
+        do: Kumbukumbu.turn_of_sequence(scope, key, String.to_integer(segment)),
+        else: segment
+
+    case turn_ref && Kumbukumbu.turn_place(scope, key, turn_ref) do
+      {_offset, _count} -> {:turn, turn_ref}
+      _absent -> :not_found
+    end
+  end
+
+  # ---- outside sources (seshat#151) ----
+
+  # The target is the source; each fetch is a copy. Unpinned, the latest
+  # copy, with "refetched since this was cited" when the copy that stood
+  # when the occurrence was written is not it. Pinned, the copy that
+  # stood at the pin (its binding, the copy's digest): followed, the
+  # latest, saying it was cited at an older copy when they differ; read,
+  # the cited copy.
+  defp external(r, c, opts) do
+    case ExternalCopy.by_citation(r.id, c.kind, c.ref) do
+      nil ->
+        missing("no external source #{c.kind}/#{c.ref}; external_add commissions it by its URL")
+
+      %{path: nil} ->
+        reason(:commissioned_no_copy)
+
+      x ->
+        external_copy(r, c, x, opts)
+    end
+  end
+
+  defp external_copy(r, c, x, opts) do
+    case removed_copy(r.id, x.path) do
+      {:removed, row} ->
+        reason(:removed, at: row.at, by: row.actor_kind)
+
+      :kept ->
+        case c[:pin] do
+          nil -> external_latest(r, c, x)
+          pin -> external_pinned(r, c, x, pin, opts)
+        end
+    end
+  end
+
+  # A source whose copy file she removed reads as removed, when and by
+  # whom (seshat#151), never as an unknown key.
+  defp removed_copy(resident_id, path) do
+    with nil <- Scope.resident(resident_id, fn -> Store.document(path) end),
+         %{lineage: lineage} <- resident_id |> PathHistory.intervals(path) |> List.last(),
+         {:removed, row} <- PathHistory.now(resident_id, lineage) do
+      {:removed, row}
+    else
+      _kept -> :kept
+    end
+  end
+
+  defp external_latest(r, c, x) do
+    cited = cited_copy(r.id, x, c[:moment])
+
+    external_now(r, c, x, cited && cited.digest != x.content_hash, copy: x.fetched_at)
+  end
+
+  defp external_pinned(r, c, x, pin, opts) do
+    case ExternalCopy.copy_at(r.id, x, pin) do
+      nil ->
+        reason(:no_copy_at, pin: pin)
+
+      cited ->
+        if pinned?(opts, pin),
+          do: external_pinned_read(r, c, x, cited, pin),
+          else: external_pinned_follow(r, c, x, cited)
+    end
+  end
+
+  defp external_pinned_follow(r, c, x, cited),
+    do: external_now(r, c, x, cited.digest != x.content_hash, cited_copy: cited.fetched_at)
+
+  # The latest copy, saying it was refetched since the cited one when
+  # they differ (seshat#151).
+  defp external_now(r, c, x, refetched?, facts) do
+    case ExternalCopy.read(r.id, c.kind, anchored(c)) do
+      {:ok, %{found: found, text: text}} ->
+        ok(
+          external_label(x, found, text),
+          opens(r.slug, c.kind, x.path, key: x.key),
+          if(refetched?, do: [notice(:refetched, facts)], else: [])
+        )
+
+      _unread ->
+        missing("no external source #{c.kind}/#{c.ref}")
+    end
+  end
+
+  defp external_pinned_read(r, c, x, cited, pin) do
+    {found, text} = ExternalCopy.section(ExternalCopy.body(cited.text), c[:anchor])
+    copy = %{x | fetched_at: cited.fetched_at || x.fetched_at, content_hash: cited.digest}
+
+    ok(
+      external_label(copy, found, text),
+      opens(r.slug, c.kind, cited.path, key: x.key, commit: pin),
+      [],
+      cited.text
+    )
+  end
+
+  # The copy that stood when an unpinned occurrence was written: its
+  # stored moment's commit, when it has one.
+  defp cited_copy(resident_id, x, "commit:" <> sha), do: ExternalCopy.copy_at(resident_id, x, sha)
+  defp cited_copy(_resident_id, _x, _moment), do: nil
+
+  defp external_label(x, found, text),
+    do:
+      "#{x.title || x.url}#{section_label(found, text)} (copy of #{day(x.fetched_at)}, #{short(x.content_hash)}#{commit_label(x.commit)})"
+
+  defp section_label(:heading, text), do: " § " <> heading_of(text)
+  defp section_label(:near, text), do: " § " <> heading_of(text) <> " (the nearest heading)"
+  defp section_label(:passage, _text), do: " (a passage holding the anchor's words)"
+  defp section_label(:missing, _text), do: " (the anchor is not in this copy)"
+  defp section_label(_whole, _text), do: ""
+
+  defp heading_of(text),
+    do:
+      text
+      |> String.split("\n")
+      |> hd()
+      |> String.replace(~r/\A#+\s*/, "")
+      |> String.slice(0, 120)
+
+  defp short("sha256:" <> hex), do: "sha256:" <> String.slice(hex, 0, 12)
+  defp short(other), do: to_string(other)
+
+  defp commit_label(nil), do: ""
+  defp commit_label(c), do: ", commit " <> String.slice(c, 0, 12)
+
+  defp day(%DateTime{} = at), do: at |> DateTime.to_date() |> Date.to_iso8601()
+  defp day(other), do: to_string(other)
+
+  # ---- her documents (seshat#145, #146) ----
+
+  # A document's occurrence's binding followed, never its path. Bound,
+  # the lineage is followed wherever it went; not bound yet (an
+  # occurrence from before the identity rebuild, or a citation read with
+  # no occurrence), the lineage that holds the path now, else the last
+  # one that held it; a pin read with no stored binding binds here, once
+  # her scope is rebuilt.
+  defp document(r, c, opts) do
+    path = Ref.document_path(c.kind, c.ref)
+
+    case binding(r.id, c, path) do
+      {:bound, lineage} -> lineage(r, c, lineage, path, opts)
+      nil -> unbound_yet(r, c, path, opts)
+      :unbound -> unbound(r.id, path)
+      :ambiguous -> ambiguous(r.id, path)
+      {:pin, :no_such_revision} -> reason(:no_such_revision, path: path, pin: c[:pin])
+      {:pin, failure} -> reason(failure)
+    end
+  end
+
+  defp binding(resident_id, c, path) do
+    case Binding.decode(c[:binding]) do
+      nil -> pin_binding(resident_id, c[:pin], path)
+      outcome -> outcome
+    end
+  end
+
+  defp pin_binding(_resident_id, nil, _path), do: nil
+
+  defp pin_binding(resident_id, pin, path) do
+    if RebuildMark.done?({:resident, resident_id}) do
+      case PathHistory.lineage_at(resident_id, path, pin) do
+        {:ok, lineage} -> {:bound, lineage}
+        :none -> {:pin, :no_such_revision}
+        :unplaced -> :ambiguous
+        {:error, %{kind: :seshat_ambiguous_commit}} -> {:pin, :ambiguous_commit}
+        {:error, _none} -> {:pin, :no_such_commit}
+      end
+    end
+  end
+
+  defp unbound_yet(r, c, path, opts) do
+    case Scope.resident(r.id, fn -> Store.document(path) end) do
+      %{lineage: lineage} when is_binary(lineage) -> lineage(r, c, lineage, path, opts)
+      %{} = row -> held(r, c, row, path, path, opts)
+      nil -> last_held(r, c, path, opts)
+    end
+  end
+
+  defp last_held(r, c, path, opts) do
+    case r.id |> PathHistory.intervals(path) |> List.last() do
+      %{lineage: lineage} -> lineage(r, c, lineage, path, opts)
+      nil -> reason(:no_such_document)
+    end
+  end
+
+  defp unbound(resident_id, path) do
+    if PathHistory.rows(resident_id, path) == [],
+      do: reason(:no_such_document),
+      else: reason(:unbound)
+  end
+
+  # "N documents have held this path", and each she may read: every one
+  # in her own scope, by where it is now.
+  defp ambiguous(resident_id, path) do
+    lineages =
+      resident_id |> PathHistory.intervals(path) |> Enum.map(& &1.lineage) |> Enum.uniq()
+
+    words = Reasons.words(:ambiguous, count: length(lineages))
+    where = Enum.map_join(lineages, ", ", &where_now(resident_id, &1))
+
+    {:unresolved,
+     %{reason: :ambiguous, words: if(where == "", do: words, else: words <> ": " <> where)}}
+  end
+
+  defp where_now(resident_id, lineage) do
+    case PathHistory.now(resident_id, lineage) do
+      {:held, at} -> at
+      {:archived, r} -> r.other_path <> " (archived)"
+      {:removed, r} -> r.path <> " (removed)"
+      _other -> lineage
+    end
+  end
+
+  defp lineage(r, c, lineage, path, opts) do
+    case PathHistory.now(r.id, lineage) do
+      {:held, at} ->
+        held_at(r, c, at, path, lineage, opts)
+
+      {:archived, row} ->
+        archived(r, c, row, path, opts)
+
+      {:removed, row} ->
+        ended(r, c, path, opts, :removed, at: row.at, by: row.actor_kind)
+
+      _never ->
+        held_at(r, c, path, path, lineage, opts)
+    end
+  end
+
+  # The row at the path a lineage holds, or, for a lineage with no
+  # history (a document from before this build), the cited path's row
+  # when it is that lineage's.
+  defp held_at(r, c, at, cited, lineage, opts) do
+    case Scope.resident(r.id, fn -> Store.document(at) end) do
+      nil -> reason(:no_such_document)
+      %{lineage: other} when not is_nil(other) and other != lineage -> reason(:no_such_document)
+      row -> held(r, c, row, at, cited, opts)
+    end
+  end
+
+  defp held(_r, _c, %{missing_at: gone}, at, _cited, _opts) when not is_nil(gone),
+    do: missing("#{at} is missing from the repository")
+
+  defp held(r, c, row, at, cited, opts) do
+    repo = {:resident, r.id}
+    current = Repos.text(repo, at)
+    pin = c[:pin]
+    then = pin && text_at(repo, pin, cited)
+    read? = pinned?(opts, pin)
+
+    notices =
+      []
+      |> add(at != cited, followed(cited, at))
+      |> add(is_binary(then) and then != current, notice(:changed_since, pin: pin, read: true))
+      |> add(
+        anchor_missing?(c[:anchor], if(read?, do: then, else: current)),
+        notice(:anchor_not_found)
+      )
+
+    ok(
+      row.title || at,
+      opens(r.slug, row.kind, at, commit: read? && pin),
+      notices,
+      if(read?, do: then)
+    )
+  end
+
+  # The archived lineage, followed to the archive (seshat#45 as amended
+  # by #144: the tombstone file at the old path is no document); the
+  # pinned read still gives the bytes that stood then.
+  defp archived(r, c, row, cited, opts) do
+    facts = [to: row.other_path, at: row.at, by: row.actor_kind, why: row.why]
+
+    case Scope.resident(r.id, fn -> Store.document(row.other_path) end) do
+      %{} = doc ->
+        pin = c[:pin]
+        read? = pinned?(opts, pin)
+        then = read? && text_at({:resident, r.id}, pin, cited)
+
+        ok(
+          doc.title || row.other_path,
+          opens(r.slug, doc.kind, row.other_path, commit: read? && pin),
+          [notice(:archived, facts)],
+          if(is_binary(then), do: then)
+        )
+
+      nil ->
+        ended(r, c, cited, opts, :archived, facts)
+    end
+  end
+
+  # A lineage that ended: unresolved, said with when and by whom; the
+  # pinned read still gives the bytes that stood at the pin (seshat#146).
+  defp ended(r, c, cited, opts, why, facts) do
+    pin = c[:pin]
+
+    with true <- pinned?(opts, pin),
+         then when is_binary(then) <- text_at({:resident, r.id}, pin, cited) do
+      ok(
+        Path.basename(cited, ".md"),
+        opens(r.slug, kind_of(cited), cited, commit: pin),
+        [notice(why, facts)],
+        then
+      )
+    else
+      _not_read -> reason(why, facts)
+    end
+  end
+
+  # ---- a housemate's scope (seshat#147, through seshat#85) ----
+
+  # Only through the commits she published to the house: unpinned, the
+  # latest published commit of the cited lineage (or of the path, for an
+  # occurrence not bound to one); pinned, a commit she published of that
+  # path. Anything else, existing or not, is "not published to you".
+  # Records, transcripts and outside sources are never published.
+  defp housemates(owner, %{kind: kind} = c, opts) do
+    if kind in ["transcript", "web", "doc" | @records],
+      do: reason(:not_published),
+      else: housemate_document(owner, c, opts)
+  end
+
+  defp housemate_document(owner, c, opts) do
+    path = Ref.document_path(c.kind, c.ref)
+    published = Published.all(owner.id)
+
+    lineage =
+      case Binding.decode(c[:binding]) do
+        {:bound, lineage} -> lineage
+        _other -> nil
+      end
+
+    case c[:pin] do
+      nil -> housemate_latest(owner, c, path, lineage, published)
+      pin -> housemate_pinned(owner, c, path, lineage, pin, published, opts)
+    end
+  end
+
+  defp housemate_latest(owner, c, path, lineage, published) do
+    case latest_of(owner, path, lineage, published) do
+      nil ->
+        reason(:not_published)
+
+      e ->
+        with {:ok, text} <- published_text(owner, e) do
+          notices =
+            []
+            |> add(e.path != path, followed(path, e.path))
+            |> add(anchor_missing?(c[:anchor], text), notice(:anchor_not_found))
+
+          ok(
+            title(e.path, text),
+            opens(c.slug, kind_of(e.path), e.path, commit: e.commit),
+            notices
+          )
+        end
+    end
+  end
+
+  defp housemate_pinned(owner, c, path, lineage, pin, published, opts) do
+    with %{} = cited <-
+           Enum.find(published, &(&1.path == path and String.starts_with?(&1.commit, pin))) ||
+             :unpublished,
+         {:ok, then} <- published_text(owner, cited) do
+      latest = latest_of(owner, path, lineage || lineage_of(owner, path, cited.commit), published)
+      {now_path, now_text} = published_now(owner, latest, path, then)
+      read? = pinned?(opts, pin)
+
+      notices =
+        []
+        |> add(not read? and now_path != path, followed(path, now_path))
+        |> add(now_text != then, notice(:changed_since, pin: pin, read: true))
+        |> add(
+          anchor_missing?(c[:anchor], if(read?, do: then, else: now_text)),
+          notice(:anchor_not_found)
+        )
+
+      if read?,
+        do: housemate_at(c, path, cited.commit, then, notices, then),
+        else: housemate_at(c, now_path, latest && latest.commit, now_text, notices, nil)
+    else
+      _unpublished -> reason(:not_published)
+    end
+  end
+
+  # Her latest published words of the lineage, or the cited ones when
+  # none later can be read.
+  defp published_now(_owner, nil, path, then), do: {path, then}
+
+  defp published_now(owner, latest, path, then) do
+    case published_text(owner, latest) do
+      {:ok, text} -> {latest.path, text}
+      _none -> {path, then}
+    end
+  end
+
+  defp housemate_at(c, path, commit, text, notices, content),
+    do:
+      ok(title(path, text), opens(c.slug, kind_of(path), path, commit: commit), notices, content)
+
+  # The newest published commit of a lineage, at whichever path it had
+  # then, only as far as her published commits show it; of the path
+  # alone when no lineage is known.
+  defp latest_of(_owner, path, nil, published),
+    do: published |> Enum.filter(&(&1.path == path)) |> List.last()
+
+  defp latest_of(owner, _path, lineage, published) do
+    published
+    |> Enum.reverse()
+    |> Enum.find(&(lineage_of(owner, &1.path, &1.commit) == lineage))
+  end
+
+  defp lineage_of(owner, path, commit) do
+    case PathHistory.lineage_at(owner.id, path, commit) do
+      {:ok, lineage} -> lineage
+      _other -> nil
+    end
+  end
+
+  defp published_text(owner, e) do
+    case text_at({:resident, owner.id}, e.commit, e.path) do
+      text when is_binary(text) -> {:ok, text}
+      _none -> reason(:not_published)
+    end
+  end
+
+  # ---- a house's or a succession's (seshat#147, #79, #116) ----
+
+  # Members only, under the house's read and visibility rules; a
+  # succession's workspace, its roster. A document is followed by its
+  # house lineage (the binding's), and opens as it stands now; a pinned
+  # thread says how many replies came since. The pinned read is the
+  # house as it stood at its own commit.
+  defp shared(reader, c, opts, {form, name}) do
+    pin = c[:pin]
+    kind = c.kind
+
+    read? = pinned?(opts, pin)
+
+    with {:ok, cite} <- parse(form, name, kind, c.ref),
+         {:ok, at, notices0} <- shared_path(reader, c, cite, read?),
+         {:ok, doc} <- shared_read(reader, %{cite | path: at, at: if(read?, do: pin)}),
+         {:ok, then} <- shared_then(reader, cite, pin, read?, doc) do
+      notices =
+        notices0
+        |> Kernel.++(
+          if not read? and changed?(doc, then), do: [changed_notice(doc, then, pin)], else: []
+        )
+        |> add(anchor_missing?(c[:anchor], doc.content), notice(:anchor_not_found))
+
+      scope = if form == :house, do: "house #{name}", else: "succession #{name}"
+
+      ok(
+        "#{doc.title || doc.path} (#{scope}, #{doc.kind})",
+        opens(c.slug, doc.kind, doc.path, commit: read? && pin),
+        notices,
+        if(read?, do: doc.content)
+      )
+    else
+      {:unresolved, _} = unresolved -> unresolved
+      {:error, e} -> shared_refused(e, form, c)
+      :error -> missing("not a #{form} citation: #{form}/<name>:thread/<id> or :doc/<path>")
+    end
+  end
+
+  defp parse(:house, name, kind, ref), do: Ref.parse_house(Ref.house(name, kind, ref))
+
+  defp parse(:succession, name, kind, ref),
+    do: Ref.parse_succession(Ref.succession(name, kind, ref))
+
+  # A document bound to a house lineage is read where that lineage is
+  # now (a house records no move, so a removed lineage reads removed).
+  defp shared_path(reader, %{kind: "doc", slug: slug} = c, cite, read?) do
+    with {:bound, lineage} <- Binding.decode(c[:binding]),
+         {^slug, repo} <- Enum.find(Household.citing_scopes(reader.actor), &(elem(&1, 0) == slug)) do
+      case PathHistory.house_now(repo, lineage) do
+        {:held, at} when at == cite.path -> {:ok, at, []}
+        {:held, at} -> {:ok, at, [followed(cite.path, at)]}
+        {:removed, row} -> removed_house(cite, row, read?)
+        nil -> {:ok, cite.path, []}
+      end
+    else
+      _not_bound -> {:ok, cite.path, []}
+    end
+  end
+
+  defp shared_path(_reader, _c, cite, _read?), do: {:ok, cite.path, []}
+
+  # A removed house lineage reads removed; pinned, the house as it stood
+  # at the pin still reads, saying so.
+  defp removed_house(cite, row, read?) do
+    facts = [at: row.at, who: row.author || "a member"]
+
+    if read?,
+      do: {:ok, cite.path, [notice(:removed, facts)]},
+      else: reason(:removed, facts)
+  end
+
+  defp shared_read(reader, cite), do: Household.read_cited(reader.actor, cite)
+
+  # What stood at the pin, for the notice: nil unpinned or when the read
+  # was the pinned one already.
+  defp shared_then(_reader, _cite, nil, _read?, _doc), do: {:ok, nil}
+  defp shared_then(_reader, _cite, _pin, true, _doc), do: {:ok, nil}
+
+  defp shared_then(reader, cite, pin, false, _doc) do
+    case shared_read(reader, %{cite | at: pin}) do
+      {:ok, then} ->
+        {:ok, then}
+
+      {:error, %{kind: :sima_qian_repos_absent}} ->
+        reason(:no_such_commit)
+
+      {:error, %{kind: kind}}
+      when kind in [:seshat_household_no_such_document, :seshat_household_no_such_thread] ->
+        reason(:no_such_revision, path: cite.path, pin: pin)
+
+      {:error, e} ->
+        {:error, e}
+    end
+  end
+
+  defp changed?(_doc, nil), do: false
+  defp changed?(%{kind: "thread"} = doc, then), do: length(doc.replies) > length(then.replies)
+  defp changed?(doc, then), do: doc.content != then.content
+
+  defp changed_notice(%{kind: "thread"} = doc, then, pin),
+    do:
+      notice(:changed_since,
+        pin: pin,
+        replies: length(doc.replies) - length(then.replies),
+        read: true
+      )
+
+  defp changed_notice(_doc, _then, pin), do: notice(:changed_since, pin: pin, read: true)
+
+  # The house's refusals, each in the closed list's words: a house the
+  # reader has left, or any house not hers, "not yours"; an unknown one
+  # "no house"; a commit it never had "no such commit"; a thread or
+  # document absent or hidden from this reader, "no such document"; a
+  # workspace not on the reader's roster reads as a scope she may not
+  # learn, a removed one "removed".
+  defp shared_refused(%{site: :seshat_household_cited_house_unknown}, _form, _c),
+    do: reason(:no_house)
+
+  defp shared_refused(%{kind: :seshat_household_not_member}, :house, _c), do: reason(:not_yours)
+
+  defp shared_refused(%{kind: :seshat_workspace_not_member}, _form, _c),
+    do: reason(:unknown_scope)
+
+  defp shared_refused(%{kind: :seshat_workspace_removed}, _form, _c),
+    do: reason(:workspace_removed)
+
+  defp shared_refused(%{kind: :sima_qian_repos_absent}, _form, _c), do: reason(:no_such_commit)
+
+  defp shared_refused(_e, _form, %{pin: pin, ref: ref} = c) when is_binary(pin),
+    do: reason(:no_such_revision, path: shared_ref(c.kind, ref), pin: pin)
+
+  defp shared_refused(_e, _form, _c), do: reason(:no_such_document)
+
+  defp shared_ref("thread", ref), do: "threads/" <> ref
+  defp shared_ref(_doc, ref), do: ref
+
+  # ---- code (seshat#146, #147) ----
+
+  # Read only through the pull requests' port, for the repository it
+  # serves: any other is "unreachable repository" whether or not it
+  # exists. A file opens at its pin, never followed across a rename; the
+  # follow says when it changed on the default branch since, or is no
+  # longer at that path there. A file needs its pin.
+  defp code(_reader, %{kind: "pr"} = c, _opts) do
+    port = Config.fetch!(:seshat, :code)
+
+    with "github/" <> repo <- c.slug || :none,
+         true <- port.code_repo?(repo) do
+      ok("pull request ##{c.ref} (#{repo})", opens(c.slug, "pr", nil, ref: c.ref))
+    else
+      _not_served -> reason(:unreachable_repository)
+    end
+  end
+
+  defp code(reader, %{kind: "file"} = c, opts) do
+    port = Config.fetch!(:seshat, :code)
+    account = account_of(reader)
+
+    with "github/" <> repo <- c.slug || :none,
+         true <- port.code_repo?(repo) || :unreachable_repository,
+         pin when is_binary(pin) <- c[:pin] || :code_needs_pin,
+         {:ok, text} <- port.code_file(account, repo, c.ref, pin) do
+      notices =
+        []
+        |> add(anchor_missing?(c[:anchor], text, :lines), notice(:anchor_not_found))
+        |> Kernel.++(default_branch(port, account, repo, c.ref, pin, text))
+
+      ok(
+        "#{c.ref} at #{String.slice(pin, 0, 12)} (#{repo})",
+        opens(c.slug, "file", c.ref, commit: pin),
+        notices,
+        if(pinned?(opts, pin), do: text)
+      )
+    else
+      :absent -> reason(:no_such_revision, path: c.ref, pin: c[:pin])
+      :code_needs_pin -> reason(:code_needs_pin)
+      :unreachable_commit -> reason(:unreachable_commit)
+      _unreachable -> reason(:unreachable_repository)
+    end
+  end
+
+  defp code(_reader, _c, _opts), do: reason(:unreachable_repository)
+
+  defp default_branch(port, account, repo, path, pin, text) do
+    case port.code_file(account, repo, path, nil) do
+      {:ok, ^text} -> []
+      {:ok, _other} -> [notice(:changed_since, pin: pin, branch: true)]
+      :absent -> [notice(:changed_since, pin: pin, gone: path)]
+      _unread -> []
+    end
+  end
+
+  defp account_of(%{actor: %Actor{kind: :witness, id: id}}), do: id
+
+  defp account_of(%{own: %{id: id}}) do
+    case AgathosDaimon.fetch(id) do
+      {:ok, %{account_id: account}} -> account
+      _none -> nil
+    end
+  end
+
+  defp account_of(_reader), do: nil
+
+  # ---- anchors (seshat#146) ----
+
+  # An anchor missing from the bytes read: the whole target, said so,
+  # never unresolved. A document's anchor is a heading (or the words of
+  # one, or a passage holding them); code's, `L<a>[-L<b>]` lines.
+  defp anchor_missing?(anchor, text, how \\ :heading)
+  defp anchor_missing?(nil, _text, _how), do: false
+  defp anchor_missing?(_anchor, nil, _how), do: false
+
+  defp anchor_missing?(anchor, text, :lines) do
+    case Regex.run(~r/\AL(\d+)(?:-L(\d+))?\z/, anchor) do
+      [_whole, a | b] ->
+        last = text |> String.split("\n") |> length()
+
+        top =
+          b
+          |> List.first()
+          |> then(&if(&1, do: String.to_integer(&1), else: String.to_integer(a)))
+
+        String.to_integer(a) < 1 or top > last
+
+      nil ->
+        true
+    end
+  end
+
+  defp anchor_missing?(anchor, text, :heading) do
+    {found, _section} = ExternalCopy.section(ExternalCopy.body(text), anchor)
+    found == :missing
+  end
+
+  # ---- shared ----
+
+  defp pinned?(opts, pin), do: is_binary(pin) and Keyword.get(opts, :pinned, false)
+
+  defp text_at(repo, commit, path) do
+    with {:ok, files} <- Repos.snapshot_at(repo, commit), do: Repos.at(repo, files, path)
+  end
+
+  defp title(path, text) do
+    front = ExternalCopy.frontmatter(text)
+
+    cond do
+      is_binary(front["title"]) and front["title"] != "" ->
+        String.trim(front["title"], "\"")
+
+      heading = Regex.run(~r/^#\s+(.+)$/m, text) ->
+        heading |> List.last() |> String.trim()
+
+      true ->
+        path |> Path.basename() |> Path.rootname()
+    end
+  end
+
+  defp kind_of(path), do: Kinds.kind_of(path).kind
+
+  defp followed(from, to),
+    do: %{reason: :followed_from, words: Reasons.words(:followed_from, path: from), to: to}
+
+  defp notice(reason, facts \\ []), do: %{reason: reason, words: Reasons.words(reason, facts)}
+
+  defp add(notices, true, notice), do: notices ++ [notice]
+  defp add(notices, _false, _notice), do: notices
+
+  defp opens(scope, kind, path, more) do
+    more = Enum.reject(more, fn {_k, v} -> v in [nil, false] end)
+    Map.merge(%{scope: scope, kind: kind, path: path}, Map.new(more))
+  end
+
+  defp ok(label, opens, notices \\ [], content \\ nil),
+    do: {:ok, %{label: label, notices: notices, opens: opens, content: content}}
+
+  defp reason(name, facts \\ []),
+    do: {:unresolved, %{reason: name, words: Reasons.words(name, facts)}}
+
+  defp missing(words), do: {:unresolved, %{reason: nil, words: words}}
+
+  defp integer(ref) do
+    case Integer.parse(ref) do
+      {n, ""} -> {:ok, n}
+      _other -> :error
+    end
+  end
+end

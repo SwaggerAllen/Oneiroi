@@ -11,6 +11,7 @@ defmodule Oneiroi.Seshat.ExternalCopy do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian
+  alias Oneiroi.SimaQian.Repos
 
   @doc "One external source by its citation's kind and ref (the anchor after `#` ignored), or nil."
   def by_citation(resident_id, kind, ref) when kind in ["web", "doc"] do
@@ -48,6 +49,69 @@ defmodule Oneiroi.Seshat.ExternalCopy do
 
       other ->
         other
+    end
+  end
+
+  @doc """
+  The copy of an outside source that stood at a commit of her repository
+  (seshat#151): `%{digest, fetched_at, path, text}` from the copy file's
+  own frontmatter there, or nil when no copy stood then. Read at its
+  path now and at the name it had before its first copy was titled
+  (seshat#74).
+  """
+  @spec copy_at(String.t(), map(), String.t()) :: map() | nil
+  def copy_at(resident_id, x, commit) do
+    repo = {:resident, resident_id}
+
+    with {:ok, files} <- Repos.snapshot_at(repo, commit),
+         {path, text} <- Enum.find_value(copy_paths(x), &copy_file(repo, files, &1)) do
+      front = frontmatter(text)
+
+      %{
+        digest: front["content_hash"],
+        fetched_at: instant(front["fetched_at"]),
+        path: path,
+        text: text
+      }
+    else
+      _none -> nil
+    end
+  end
+
+  defp copy_paths(%{path: path, kind: "web", key: key}),
+    do: Enum.uniq(Enum.reject([path, "external/web/#{key}.md"], &is_nil/1))
+
+  defp copy_paths(%{path: path}), do: Enum.reject([path], &is_nil/1)
+
+  defp copy_file(repo, files, path) do
+    case Repos.at(repo, files, path) do
+      text when is_binary(text) -> {path, text}
+      _none -> nil
+    end
+  end
+
+  @doc "A copy's frontmatter as `key => value`, the words left as written."
+  @spec frontmatter(String.t()) :: map()
+  def frontmatter(text) do
+    case Regex.run(~r/\A---\r?\n(.*?)\r?\n---/s, text) do
+      [_whole, block] -> block |> String.split(~r/\r?\n/) |> Enum.reduce(%{}, &front_line/2)
+      nil -> %{}
+    end
+  end
+
+  defp front_line(line, acc) do
+    case String.split(line, ":", parts: 2) do
+      [k, v] -> Map.put(acc, String.trim(k), String.trim(v))
+      _other -> acc
+    end
+  end
+
+  defp instant(nil), do: nil
+
+  defp instant(text) do
+    case DateTime.from_iso8601(text) do
+      {:ok, at, _offset} -> at
+      _other -> nil
     end
   end
 

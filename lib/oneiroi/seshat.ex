@@ -60,6 +60,7 @@ defmodule Oneiroi.Seshat do
       Citations,
       Index,
       Figures,
+      Code,
       Router,
       IndexWorker,
       Household,
@@ -117,6 +118,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.PluginFiles
   alias Oneiroi.Seshat.Provenance
   alias Oneiroi.Seshat.Published
+  alias Oneiroi.Seshat.Reasons
   alias Oneiroi.Seshat.RebuildMark
   alias Oneiroi.Seshat.RecordTargets
   alias Oneiroi.Seshat.Researches
@@ -206,7 +208,12 @@ defmodule Oneiroi.Seshat do
        cast: &__MODULE__.cast_figures/1,
        default: "huginn_muninn",
        usage:
-         "which figures port implementation resolves a `figure/<key>` citation (`Oneiroi.Seshat.Figures`): huginn_muninn, the audits, in every build so far"}
+         "which figures port implementation resolves a `figure/<key>` citation (`Oneiroi.Seshat.Figures`): huginn_muninn, the audits, in every build so far"},
+      {:code, "SESHAT_CODE",
+       cast: &__MODULE__.cast_code/1,
+       default: "brain",
+       usage:
+         "which code port implementation reads a code citation's file (`Oneiroi.Seshat.Code`, seshat#147): brain, the pull requests' port (brain#71), the only repository access the house has"}
     ]
   end
 
@@ -218,6 +225,14 @@ defmodule Oneiroi.Seshat do
 
   # oneiroi:allow error_site: Oneiroi.Config's cast contract, a bare {:error, text} report line
   def cast_figures(other), do: {:error, "is #{inspect(other)}, expected \"huginn_muninn\""}
+
+  # The brain reads this system, so its module is named as an atom here
+  # too, as the figures port's is.
+  @doc false
+  def cast_code("brain"), do: {:ok, :"Elixir.Oneiroi.Brain"}
+
+  # oneiroi:allow error_site: Oneiroi.Config's cast contract, a bare {:error, text} report line
+  def cast_code(other), do: {:error, "is #{inspect(other)}, expected \"brain\""}
 
   @impl Oneiroi.Component
   def oban_queues do
@@ -1249,6 +1264,29 @@ defmodule Oneiroi.Seshat do
   @doc "What a document cites, each reference resolved now and the row marked (spec §6.5: resolution when read)."
   @spec references(String.t(), String.t()) :: [map()]
   defexport(references(resident_id, path), do: Citations.references(resident_id, path))
+
+  @doc "The same, with `reader:` (an actor, her witness) resolving each for that reader under seshat#147's rules and marking nothing."
+  @spec references(String.t(), String.t(), keyword()) :: [map()]
+  defexport(references(resident_id, path, opts),
+    do: Citations.references(resident_id, path, opts)
+  )
+
+  @doc """
+  Follows one citation for a reader (seshat#146, #147, #151, #152): its
+  label, its notices (each `%{reason, words}`), where it opens now, and
+  with `pinned: true` the bytes at its pin; or the reason it does not
+  resolve, in `Oneiroi.Seshat.Reasons`' words. `from: {resident_id,
+  path}` names the citing document whose stored occurrence (its binding
+  and moment) the follow reads by. The reader is a resident (`%{id,
+  slug}`, her actor) or a witness's actor.
+  """
+  @spec follow(map() | Oneiroi.Actor.t(), String.t(), keyword()) ::
+          {:ok, map()} | {:unresolved, map()}
+  defexport(follow(reader, citation, opts), do: Citations.follow(reader, citation, opts))
+
+  @doc "Every reason a citation may not resolve, and every notice on one that does, by name (seshat#152)."
+  @spec citation_reasons() :: [atom()]
+  defexport(citation_reasons(), do: Reasons.all())
 
   @doc "The documents citing a target, the other way round."
   @spec cited_by(String.t(), String.t()) :: [map()]

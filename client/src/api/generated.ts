@@ -140,6 +140,25 @@ export interface CheckinPart {
   label: string;
 }
 
+/** One citation followed for the signed-in reader (seshat#146, #147): resolved, its label, its notices and where it opens now (`opens`: the scope as cited, the kind, the path and, for code or the pinned read, the commit; a transcript's session and turn; a source's key; a record's or pull request's ref); `content` the bytes at the pin when the pinned read was asked; unresolved, the reason by name and its words (seshat#152), a hidden target reading exactly as an absent one. `reason` is null for the few words the closed list does not name. */
+export interface CitationFollow {
+  citation: string;
+  content: string | null;
+  label: string | null;
+  notices: CitationNotice[];
+  opens: { commit: string | null; key: string | null; kind: string; path: string | null; ref: string | null; scope: string | null; session: string | null; turn: string | null; } | null;
+  reason: 'no_such_document' | 'no_document_holds' | 'unbound' | 'ambiguous' | 'removed' | 'archived' | 'no_such_revision' | 'no_such_commit' | 'ambiguous_commit' | 'malformed_pin' | 'anchor_not_found' | 'changed_since' | 'followed_from' | 'refetched' | 'turn_not_found' | 'private_to_her' | 'unreachable_record' | 'not_published' | 'not_yours' | 'no_house' | 'workspace_removed' | 'unknown_scope' | 'unreachable_server' | 'unreachable_scope' | 'unreachable_repository' | 'unreachable_commit' | 'code_needs_pin' | 'commissioned_no_copy' | 'no_copy_at' | null;
+  resolved: boolean;
+  words: string | null;
+}
+
+/** A notice on a citation that still resolves (seshat#146, #151, #152): changed since its pin, followed from a path (`to` where it is now), archived or removed, anchor not found, refetched since; `words` as the reader reads them. */
+export interface CitationNotice {
+  reason: 'no_such_document' | 'no_document_holds' | 'unbound' | 'ambiguous' | 'removed' | 'archived' | 'no_such_revision' | 'no_such_commit' | 'ambiguous_commit' | 'malformed_pin' | 'anchor_not_found' | 'changed_since' | 'followed_from' | 'refetched' | 'turn_not_found' | 'private_to_her' | 'unreachable_record' | 'not_published' | 'not_yours' | 'no_house' | 'workspace_removed' | 'unknown_scope' | 'unreachable_server' | 'unreachable_scope' | 'unreachable_repository' | 'unreachable_commit' | 'code_needs_pin' | 'commissioned_no_copy' | 'no_copy_at';
+  to: string | null;
+  words: string;
+}
+
 /** What the resident will see next in a session (brain#41): the next turn's assembly as a dry run, in order, with the server's own words for the rule. */
 export interface ContextPreview {
   compacts_first: boolean;

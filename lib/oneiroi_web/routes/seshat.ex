@@ -61,6 +61,7 @@ defmodule OneiroiWeb.Routes.Seshat do
       {:witness, :get, "/residents/:id/books", :BookController, :index},
       {:witness, :post, "/residents/:id/books", :BookController, :import},
       {:witness, :get, "/residents/:id/library/cited-by", :LibraryController, :cited_by},
+      {:witness, :get, "/residents/:id/library/follow", :LibraryController, :follow},
       {:witness, :post, "/residents/:id/library/adopt", :LibraryController, :adopt},
       {:witness, :post, "/residents/:id/library/publish", :LibraryController, :publish},
       {:witness, :post, "/residents/:id/library/discussions", :LibraryController, :discuss},

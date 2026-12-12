@@ -162,7 +162,9 @@ defmodule Oneiroi.Seshat.DocumentsTest do
              %{
                target: "lily:bookmark/1",
                resolved: false,
-               reason: "cites lily, another resident" <> _
+               # Not hers nor a housemate's: a scope she may not learn
+               # (seshat#147, #152).
+               reason: "unknown scope"
              }
            ] = Seshat.references(id, "design/plan.md")
 

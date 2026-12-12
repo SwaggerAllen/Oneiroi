@@ -15,6 +15,7 @@ defmodule Oneiroi.Seshat.Researches do
   """
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
@@ -22,8 +23,10 @@ defmodule Oneiroi.Seshat.Researches do
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Externals
   alias Oneiroi.Seshat.Router
   alias Oneiroi.Seshat.Store
+  alias Oneiroi.SimaQian.Repos
 
   # Notes past these are cut: a pass that read more has said enough.
   @max_sources 20
@@ -129,13 +132,29 @@ defmodule Oneiroi.Seshat.Researches do
       title = to_string(field(source, :title) || url)
       notes = source |> field(:notes) |> to_string() |> String.slice(0, @note_chars)
       path = "#{dir}/#{i}-#{slug(title)}.md"
-      content = "# #{title}\n\nSource: #{url}\n\n#{notes}\n"
+      content = "# #{title}\n\nSource: #{url}#{pinned_copy(resident_id, url)}\n\n#{notes}\n"
 
       case Documents.write(resident_id, path, content, actor, core: true, provenance: provenance) do
         {:ok, _} -> {:cont, {:ok, acc ++ [%{url: url, title: title, path: path}]}}
         {:error, _} = failed -> {:halt, failed}
       end
     end)
+  end
+
+  # A note quoting a source she has a copy of cites that copy, pinned
+  # (seshat#151): `<slug>:web/<key>@<commit>` at the commit her latest
+  # copy stands at, so the note says which copy its reader read beside.
+  # A URL with no copy is an address only, never a citation.
+  defp pinned_copy(resident_id, url) do
+    with {:ok, %{kind: kind, key: key}} <- Externals.locate(url),
+         %{kind: ^kind, path: path} = x when is_binary(path) <-
+           Scope.resident(resident_id, fn -> Store.external_by_key(key) end),
+         {:ok, %{slug: slug}} <- AgathosDaimon.fetch(resident_id),
+         {:ok, [%{sha: sha} | _]} <- Repos.log({:resident, resident_id}, nil, 1) do
+      " (" <> Externals.citation(slug, x) <> "@" <> String.slice(sha, 0, 12) <> ")"
+    else
+      _no_copy -> ""
+    end
   end
 
   defp task(row, found, notes) do
