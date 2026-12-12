@@ -511,6 +511,15 @@ defmodule Oneiroi.Gaia.Store do
       field(:candidate_note, :string)
       field(:candidate_by, :string)
       field(:candidate_at, :utc_datetime_usec)
+      # A memory report's description (gaia#67), nil on the others: the
+      # filing it was made by, correction or not-found, its reason and an
+      # other's text, the record's kind and the day it was filed.
+      field(:memory_key, :string)
+      field(:memory_kind, :string)
+      field(:memory_reason, :string)
+      field(:memory_other, :string)
+      field(:memory_record_kind, :string)
+      field(:memory_day, :string)
     end
   end
 

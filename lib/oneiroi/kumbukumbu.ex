@@ -444,6 +444,17 @@ defmodule Oneiroi.Kumbukumbu do
     do: Ledger.assemble(resident_id, session_key, turn_ref, audience, names, rows)
   )
 
+  @doc "A page of a record a turn was shown (brain#177): its ref and version, the exact words and where they start; what the memory door's read check reads."
+  @spec note_shown(String.t(), String.t() | nil, String.t(), String.t(), non_neg_integer()) ::
+          :ok
+  defexport(note_shown(resident_id, turn_ref, ref, text, from),
+    do: TurnReads.shown(resident_id, turn_ref, ref, text, from)
+  )
+
+  @doc "What a turn was shown (brain#177): `[{ref, text, from}]`."
+  @spec turn_shown(String.t(), String.t() | nil) :: [{String.t(), String.t(), non_neg_integer()}]
+  defexport(turn_shown(resident_id, turn_ref), do: TurnReads.shown_of(resident_id, turn_ref))
+
   @doc "A turn read these inputs deliberately (kumbukumbu#80): its ledger counts them."
   @spec note_read(String.t(), String.t() | nil, [map()]) :: :ok
   defexport(note_read(resident_id, turn_ref, inputs),
@@ -1630,7 +1641,7 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.name_of(resident_id, session_key)
   )
 
-  @doc "Revises a memory: attrs target_kind, target_id, kind (fact or stance), text, note; a fact by either party or a stance by the resident applies, a stance by the witness is proposed."
+  @doc "Revises a memory: attrs target_kind, target_id, kind (fact or stance), text, note; a fact by either party or a stance by the resident applies; a stance by the witness, or his fact on her bookmark (kumbukumbu#147), is proposed."
   @spec revise(String.t(), map(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(revise(resident_id, attrs, actor), do: Memories.revise(resident_id, attrs, actor))
 

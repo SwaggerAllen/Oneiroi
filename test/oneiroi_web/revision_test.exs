@@ -36,7 +36,8 @@ defmodule OneiroiWeb.RevisionTest do
     base = "/v1/residents/#{id}/revisions"
     assert [] = conn |> get(base) |> json_response(200)
 
-    assert %{"number" => 1, "state" => "applied"} =
+    # His fact on her bookmark is proposed (kumbukumbu#147).
+    assert %{"number" => 1, "state" => "proposed"} =
              conn
              |> post(base, %{
                target_kind: "bookmark",

@@ -46,7 +46,11 @@ defmodule Oneiroi.Brain.Tools.Oracle do
         },
         [:questions],
         kind: :write,
-        switch: "oracle"
+        switch: "oracle",
+        constraints: [
+          %{when: {"audience", ~w(person workspace correspondent processor)}, all: ~w(to)}
+        ],
+        coerce: %{"questions" => :wrap, "questions[].sources" => :wrap}
       ),
       spec(
         "oracle_list",

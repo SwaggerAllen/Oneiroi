@@ -43,7 +43,13 @@ defmodule Oneiroi.Brain.Tools.Library do
           note: %{type: "string"}
         },
         [:kind, :note],
-        kind: :write
+        kind: :write,
+        coerce: %{
+          "approvable" => :bool_text,
+          "cites" => :bool_text,
+          "has_status" => :bool_text,
+          "removable" => :bool_text
+        }
       ),
       spec(
         "kind_gate",
@@ -54,7 +60,8 @@ defmodule Oneiroi.Brain.Tools.Library do
           note: %{type: "string"}
         },
         [:kind, :approvable, :note],
-        kind: :write
+        kind: :write,
+        coerce: %{"approvable" => :bool_text}
       ),
       spec(
         "kind_gate_answer",
@@ -65,7 +72,8 @@ defmodule Oneiroi.Brain.Tools.Library do
           note: %{type: "string"}
         },
         [:number, :agree, :note],
-        kind: :write
+        kind: :write,
+        coerce: %{"agree" => :bool_text}
       ),
       spec(
         "library_search",
@@ -149,7 +157,11 @@ defmodule Oneiroi.Brain.Tools.Library do
           note: %{type: "string"}
         },
         [:accept],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{exactly_one: ~w(path kind)},
+          %{when: {"kind", :any}, all: ~w(id)}
+        ]
       )
     ]
   end
@@ -262,10 +274,12 @@ defmodule Oneiroi.Brain.Tools.Library do
     name = to_string(args["path"] || "")
 
     with {:ok, from} <- offset(args["from"]),
-         {:ok, %{document: row, content: content}} <- Seshat.read(turn.resident_id, name) do
-      content = read_file(turn, row.path, content)
+         {:ok, %{document: row, content: raw}} <- Seshat.read(turn.resident_id, name) do
+      content = read_file(turn, row.path, raw)
+      shown(turn, row.path, raw, content, from)
 
       library_page(row, content, from, name) <>
+        annotated(turn, row) <>
         peeked(turn, row) <>
         leased(Seshat.lease(turn.resident_id, row.path)) <>
         shared_line(Seshat.household_shared_from(turn.resident, row.path)) <>
@@ -851,9 +865,7 @@ defmodule Oneiroi.Brain.Tools.Library do
         Page.past_end(from, row.path, total)
 
       true ->
-        chunk = String.slice(content, from, Page.size(Config.fetch!(:brain, :library_read_chars)))
-        size = String.length(chunk)
-        size = if from + size >= total, do: size, else: line_end(chunk, size)
+        {chunk, size} = page_cut(content, from, total)
 
         page = %{
           tool: "library_read",
@@ -870,6 +882,48 @@ defmodule Oneiroi.Brain.Tools.Library do
           "\n" <> String.slice(chunk, 0, size) <> Page.cut(page)
     end
   end
+
+  # A page's words: from `from`, under the bound, ending at a line's end
+  # when one falls in its second half.
+  defp page_cut(content, from, total) do
+    chunk = String.slice(content, from, Page.size(Config.fetch!(:brain, :library_read_chars)))
+    size = String.length(chunk)
+    {chunk, if(from + size >= total, do: size, else: line_end(chunk, size))}
+  end
+
+  # The page as shown, at the file's version, for the memory door's read
+  # check (brain#177): a correction replaces only words its turn was
+  # shown whole. A portrait read claim by claim is shown as the file.
+  defp shown(turn, path, raw, content, from) do
+    if Seshat.Kinds.text?(path) and String.valid?(content) and from < String.length(content) do
+      {chunk, size} = page_cut(content, from, String.length(content))
+      words = if content == raw, do: String.slice(chunk, 0, size), else: ""
+
+      Kumbukumbu.note_shown(
+        turn.resident_id,
+        Map.get(turn, :turn_ref),
+        "file:#{path}@#{Seshat.Documents.hash(raw)}",
+        words,
+        from
+      )
+    end
+
+    :ok
+  end
+
+  # An imported original corrected through the memory door is annotated
+  # beside its words (seshat#136): its corrections close every page.
+  defp annotated(turn, %{kind: "memory", path: path}) do
+    case Seshat.memory_annotations(turn.resident_id, path) do
+      [] ->
+        ""
+
+      lines ->
+        "\n\nAnnotated beside these words (they stand as written):\n" <> Enum.join(lines, "\n")
+    end
+  end
+
+  defp annotated(_turn, _row), do: ""
 
   defp page_header(row, content, from, upto, total) do
     head = "#{row.path} (#{row.kind}, #{byte_size(content)} bytes#{imported(row, ", ", "")})"

@@ -229,16 +229,16 @@ defmodule OneiroiWeb.ConversationsApartTest do
     %{"turn_ref" => b_ref} = start(ctx, b, "in Oneiroi")
 
     assert %{"content" => [%{"text" => "Bookmarked as #1."}], "_meta" => meta} =
-             call(ctx, "bookmark_add", %{line: "the catapult build", turn: a_ref})
+             call(ctx, "bookmark_add", %{line: "the catapult build", summary: "s", turn: a_ref})
 
     assert %{"oneiroi/turn" => %{"ref" => ^a_ref, "rule" => "named"}} = meta
 
     assert %{"content" => [%{"text" => "Bookmarked as #2."}]} =
-             call(ctx, "bookmark_add", %{line: "the Oneiroi tests", turn: b_ref})
+             call(ctx, "bookmark_add", %{line: "the Oneiroi tests", summary: "s", turn: b_ref})
 
     # Named nothing: the newest open turn, and the answer says where.
     assert %{"content" => [%{"text" => text}], "_meta" => %{"oneiroi/turn" => newest}} =
-             call(ctx, "bookmark_add", %{line: "unnamed"})
+             call(ctx, "bookmark_add", %{line: "unnamed", summary: "s"})
 
     assert text =~ "Bookmarked as #3."
     assert text =~ "No turn was named, so this went to the conversation in Oneiroi."
@@ -257,7 +257,7 @@ defmodule OneiroiWeb.ConversationsApartTest do
     capture(ctx, a, a_ref, "in catapult")
 
     assert %{"_meta" => %{"oneiroi/turn" => %{"ref" => ^b_ref, "rule" => "newest"}}} =
-             call(ctx, "bookmark_add", %{line: "late", turn: a_ref})
+             call(ctx, "bookmark_add", %{line: "late", summary: "s", turn: a_ref})
 
     # The tools say they take it.
     %{"result" => %{"tools" => tools}} =

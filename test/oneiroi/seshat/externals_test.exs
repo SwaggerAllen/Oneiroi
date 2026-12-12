@@ -62,6 +62,31 @@ defmodule Oneiroi.Seshat.ExternalsTest do
         resident: ctx.lily
       })
 
+  # The reader's POST of a copy indexes the library, and the index copies
+  # frontmatter words onto the document row: a long title (kept to 300
+  # characters) and a long page heading both land whole (2026-12-12, 500).
+  test "a copy whose title and page heading run past 255 characters is kept, and indexed with its title",
+       ctx do
+    title = String.duplicate("A very long title ", 20) |> String.trim()
+    heading = String.duplicate("Heading ", 50) |> String.trim()
+    assert String.length(title) > 300
+    url = "https://ducktyping.substack.com/p/long"
+    assert {:ok, 1, :new} = Seshat.commission_external(ctx.id, nil, url, ctx.witness)
+
+    assert {:ok, path} =
+             Seshat.external_fetched(
+               ctx.id,
+               1,
+               %{text: "# #{heading}\n\nWords.\n", title: title},
+               ctx.reader
+             )
+
+    assert %{title: kept} = Enum.find(Seshat.documents(ctx.id), &(&1.path == path))
+    assert kept =~ "A very long title"
+    assert String.length(kept) > 255
+    assert %{status: "fetched", path: ^path} = Seshat.external(ctx.id, 1)
+  end
+
   test "a URL names a page by its digest, or a GitHub file by its path at its ref" do
     assert {:ok,
             %{kind: "web", key: key, url: "https://ducktyping.substack.com/p/house", ref: nil}} =

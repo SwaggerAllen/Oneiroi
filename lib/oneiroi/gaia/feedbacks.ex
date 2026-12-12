@@ -61,6 +61,130 @@ defmodule Oneiroi.Gaia.Feedbacks do
     end
   end
 
+  @doc """
+  Files a memory report (gaia#67), the memory door's alone (seshat#134):
+  `key` (its filing, so a retry files nothing more), `memory_kind`
+  (correction or not_found), `reason`, `other`, `record_kind`, `day` and
+  `body` (the account). The reporter is recorded as on every report: a resident
+  with her witness's account beside her, or the witness. Answers the
+  report's number, the same one again for a key already filed.
+  """
+  def file_memory_report(attrs, %Actor{} = actor) do
+    {account, resident} = parties(actor)
+
+    command = %Commands.FileMemoryReport{
+      actor: actor,
+      at: Clock.now(),
+      id: stream(),
+      key: attrs[:key],
+      memory_kind: attrs[:memory_kind],
+      reason: attrs[:reason],
+      other: attrs[:other],
+      record_kind: attrs[:record_kind],
+      day: attrs[:day],
+      body: attrs[:body],
+      account_id: account,
+      resident_id: resident
+    }
+
+    case FeedbackRouter.dispatch(command) do
+      {:ok, [event]} ->
+        {:ok, event.number}
+
+      {:ok, []} ->
+        {:ok, memory_number(attrs[:key])}
+
+      {:error, %Error{}} = refused ->
+        refused
+
+      {:error, reason} ->
+        {:error,
+         Error.caught(:gaia_dispatch_failed, :gaia_feedback_memory_dispatch_failed, reason)}
+    end
+  end
+
+  @doc "The memory report a filing was sent as (gaia#67), or nil: its number, status and the note on its last move."
+  def memory_report(key) when is_binary(key) do
+    stream = stream()
+
+    Scope.platform(fn ->
+      Repo.one(from(f in Store.Feedback, where: f.stream_key == ^stream and f.memory_key == ^key))
+    end)
+  end
+
+  def memory_report(_key), do: nil
+
+  @doc "Which of `keys` a memory report has been filed under (gaia#67): the set of those already sent."
+  @spec memory_report_keys([String.t()]) :: MapSet.t(String.t())
+  def memory_report_keys([]), do: MapSet.new()
+
+  def memory_report_keys(keys) when is_list(keys) do
+    stream = stream()
+
+    Scope.platform(fn ->
+      Repo.all(
+        from(f in Store.Feedback,
+          where: f.stream_key == ^stream and f.memory_key in ^keys,
+          select: f.memory_key
+        )
+      )
+    end)
+    |> MapSet.new()
+  end
+
+  @doc """
+  A memory report as the platform reads it (gaia#67, #68), one text from
+  its description: what the filer is shown before it goes, what the
+  readback shows as sent, and what the triage list reads. Takes the
+  report's fields (`memory_kind`, `reason`, `other`, `record_kind`, `day`,
+  `body`) by either their command or their row names.
+  """
+  @spec memory_text(map()) :: String.t()
+  def memory_text(r) do
+    other = either(r, :other)
+    reason = String.replace(to_string(either(r, :reason)), "_", " ")
+    reason = if is_binary(other), do: "#{reason} (#{other})", else: reason
+
+    "Memory report: #{memory_what(field(r, :memory_kind))}, reason #{reason}, about #{memory_record(r)}, filed #{either(r, :day)}. Account: #{field(r, :body)}"
+  end
+
+  @row_names %{
+    reason: :memory_reason,
+    other: :memory_other,
+    record_kind: :memory_record_kind,
+    day: :memory_day
+  }
+
+  defp memory_what("not_found"), do: "a not-found"
+  defp memory_what(_correction), do: "a correction"
+
+  defp memory_record(r), do: record_words(either(r, :record_kind))
+
+  # A field by its command name, else its row's `memory_` name.
+  defp either(r, key), do: field(r, key) || field(r, Map.fetch!(@row_names, key))
+
+  defp record_words(kind) when kind in ~w(journal_row scene bookmark transcript letter document),
+    do:
+      %{
+        "journal_row" => "a journal row",
+        "scene" => "a scene",
+        "bookmark" => "a bookmark",
+        "transcript" => "a message in a transcript",
+        "letter" => "a letter",
+        "document" => "a document"
+      }[kind]
+
+  defp record_words(kind), do: "a #{kind} document"
+
+  defp field(map, key), do: Map.get(map, key) || Map.get(map, to_string(key))
+
+  defp memory_number(key) do
+    case memory_report(key) do
+      %{number: n} -> n
+      nil -> nil
+    end
+  end
+
   @doc "Moves a report's status, with a note: the operator's, or the triage resident's."
   def move(number, status, note, %Actor{} = actor) do
     with :ok <- may_move(actor) do

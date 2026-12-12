@@ -23,6 +23,7 @@ defmodule Oneiroi.Sunna.Work do
   # key, task, activity and state (`:running` or `:paused`, sunna#165),
   # and its one hold (sunna#186): its start, the holds that apply now and
   # quiet hours' end while they do (`held_since`, `holds`, `held_until`);
+  # and the step a pause held for its resume to carry (`held`, sunna#165);
   # `parallel`: her N (sunna#162); `run_day` and `day_runs`: the day's
   # runs, counted at each claim (sunna#163); `sessions`: her open task
   # sessions, each `{space, task}` to its conversation's key (sunna#188).
@@ -159,14 +160,22 @@ defmodule Oneiroi.Sunna.Work do
     end
   end
 
-  # The turn a paused run waits to take (sunna#165).
+  # A step's pause check is its hold (sunna#165), and its answer decides:
+  # recorded while the run is paused, and the resume carries the step;
+  # nothing while it runs, and the caller carries it; refused by name once
+  # it has ended, and nothing does. Her stream takes one command at a
+  # time, so the hold and the resume are ordered and each step has one
+  # carrier, whichever lands first.
   def execute(%__MODULE__{runs: runs}, %Commands.HoldActivityRun{run_id: id} = c) do
     case runs do
       %{^id => %{state: :paused}} ->
         %Events.ActivityRunHeld{actor: c.actor, at: c.at, id: c.id, run_id: id, turn: c.turn}
 
-      _not_paused ->
+      %{^id => _running} ->
         []
+
+      _ended ->
+        {:error, Error.new(:sunna_work_run_ended, :sunna_work_hold_run_ended)}
     end
   end
 
@@ -272,15 +281,22 @@ defmodule Oneiroi.Sunna.Work do
   # (`WorkRest.stopped?/1`, sunna#111): a line a stop rested under
   # earlier words was refused nothing and resumed nothing.
   # Every run the stop paused is taken up with it (sunna#165): there is no
-  # resume of one run alone.
+  # resume of one run alone. Each carries the step its hold recorded, if
+  # any, and spends it.
   def execute(%__MODULE__{rested: rested} = s, %Commands.ResumeWork{actor: %{kind: kind}} = c)
       when kind in [:witness, :resident] do
     if WorkRest.stopped?(rested),
       do: [
         %Events.WorkResumed{actor: c.actor, at: c.at, id: c.id, note: c.note}
         | for(
-            {run_id, %{state: :paused}} <- oldest(s.runs),
-            do: %Events.ActivityRunResumed{actor: c.actor, at: c.at, id: c.id, run_id: run_id}
+            {run_id, %{state: :paused} = run} <- oldest(s.runs),
+            do: %Events.ActivityRunResumed{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              run_id: run_id,
+              held_turn: Map.get(run, :held)
+            }
           )
       ],
       else: []
@@ -327,7 +343,8 @@ defmodule Oneiroi.Sunna.Work do
       n: s.seq + 1,
       held_since: nil,
       held_until: nil,
-      holds: []
+      holds: [],
+      held: nil
     }
 
     %{
@@ -361,12 +378,16 @@ defmodule Oneiroi.Sunna.Work do
 
   def apply(%__MODULE__{} = s, %Events.ActivityRunPaused{run_id: id}), do: state(s, id, :paused)
   # The resume's fresh hold baseline (sunna#186): a hold open at the pause
-  # goes on from the resume's instant.
+  # goes on from the resume's instant. The held step is spent here, once
+  # (sunna#165), whether or not this event carried it.
   def apply(%__MODULE__{} = s, %Events.ActivityRunResumed{run_id: id} = e),
-    do: s |> state(id, :running) |> rebase(id, e.at)
+    do: s |> state(id, :running) |> rebase(id, e.at) |> held(id, nil)
 
   def apply(%__MODULE__{} = s, %Events.ActivityRunTurned{}), do: s
-  def apply(%__MODULE__{} = s, %Events.ActivityRunHeld{}), do: s
+
+  def apply(%__MODULE__{} = s, %Events.ActivityRunHeld{run_id: id, turn: turn}),
+    do: held(s, id, turn)
+
   def apply(%__MODULE__{} = s, %Events.ActivityRunTurnEnded{}), do: s
   def apply(%__MODULE__{} = s, %Events.WorkParallelSet{runs: n}), do: %{s | parallel: n}
 
@@ -505,6 +526,14 @@ defmodule Oneiroi.Sunna.Work do
 
   # Runs in the order they were claimed.
   defp oldest(runs), do: Enum.sort_by(runs, fn {_id, r} -> r.n end)
+
+  # A run's held step (sunna#165): set by its hold, spent by its resume.
+  defp held(%__MODULE__{runs: runs} = s, id, turn) do
+    case runs do
+      %{^id => run} -> %{s | runs: Map.put(runs, id, Map.put(run, :held, turn))}
+      _gone -> s
+    end
+  end
 
   defp hold(s, act, set) do
     case live(s, %{act: act}) do

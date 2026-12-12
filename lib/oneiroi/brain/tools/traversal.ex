@@ -37,7 +37,11 @@ defmodule Oneiroi.Brain.Tools.Traversal do
           from: %{type: "integer", minimum: 0}
         },
         [],
-        kind: :read
+        kind: :read,
+        constraints: [
+          %{exactly_one: ~w(expression continue run)},
+          %{when: {"from", :any}, all: ~w(run)}
+        ]
       )
     ]
   end
