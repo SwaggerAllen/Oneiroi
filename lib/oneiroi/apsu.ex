@@ -24,6 +24,7 @@ defmodule Oneiroi.Apsu do
   alias Oneiroi.Apsu.Spans
   alias Oneiroi.Apsu.SubscriptionLag
   alias Oneiroi.Apsu.Vault
+  alias Oneiroi.Ref.Grammar
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -96,6 +97,16 @@ defmodule Oneiroi.Apsu do
        external: true,
        usage:
          "the origin the endpoint answers as (its url: at boot), which every browser mutation's Origin is checked against"},
+      # The server's name in a citation (apsu#64): how a scope's server is
+      # spelled, `<scope>@<name>:…`. No value is decided here, and there is
+      # no default: unset, a citation's canonical form cannot be written
+      # (Oneiroi.Ref.Grammar.canonical/2 names the absence) and a citation
+      # naming any server is never followed.
+      {:server_name, "APSU_SERVER_NAME",
+       cast: &__MODULE__.cast_server_name/1,
+       required: false,
+       usage:
+         "this server's name in a citation (apsu#64): a domain its operator controls, lowercase labels joined by dots; unset, no canonical citation is written and a server-qualified citation resolves as unreachable server"},
       {:secret_key_base, "APSU_SECRET_KEY_BASE",
        cast: &__MODULE__.cast_secret_key_base/1,
        secret: true,
@@ -175,6 +186,17 @@ defmodule Oneiroi.Apsu do
         {:error,
          "must be at least 64 bytes (Plug.Session.Cookie's minimum), or base64 of at least 32, " <>
            "is #{byte_size(raw)} bytes"}
+    end
+  end
+
+  @doc "A server's name (apsu#64): the grammar's domain shape, or refused."
+  @spec cast_server_name(String.t()) :: {:ok, String.t()} | {:error, String.t()}
+  def cast_server_name(raw) do
+    if Grammar.server?(raw) do
+      {:ok, raw}
+    else
+      # oneiroi:allow error_site: Oneiroi.Config's cast contract, a bare {:error, text} report line
+      {:error, "is not a server's name: lowercase labels of letters, digits and -, at least two"}
     end
   end
 

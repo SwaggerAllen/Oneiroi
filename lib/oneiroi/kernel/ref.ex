@@ -26,38 +26,13 @@ defmodule Oneiroi.Ref do
   dependency, and the compile-connected ratchet stays at 0.
   """
 
+  alias Oneiroi.Ref.Grammar
   alias Oneiroi.Ref.Kinds
 
-  # A ref opens and closes on a letter, a digit, `-` or `_`, so the full
-  # stop closing a sentence stays with the sentence; `-` and `_` because a
-  # session key is base64url and opens or closes on them about one time
-  # in sixteen, which cut a transcript citation short.
-  @ref "([A-Za-z0-9_-](?:[A-Za-z0-9_.\\/#:-]*[A-Za-z0-9_-])?)"
-
-  # A house's ref stops before `@` and never takes a `:`, so the commit
-  # is its own group.
-  @house_ref "([A-Za-z0-9_-](?:[A-Za-z0-9_.\\/#-]*[A-Za-z0-9_-])?)(?:@([0-9a-f]{7,40}))?"
-  @house_name "([a-z][a-z0-9-]{1,39})"
-  @succession_name "([a-z][a-z0-9-]*-[0-9]+)"
-
-  @house_citation Regex.compile!(
-                    "(?<![\\w\\/:])house\\/" <> @house_name <> ":(thread|doc)\\/" <> @house_ref
-                  )
-  @house_whole Regex.compile!(
-                 "\\Ahouse\\/" <> @house_name <> ":(thread|doc)\\/" <> @house_ref <> "\\z"
-               )
-  @succession_citation Regex.compile!(
-                         "(?<![\\w\\/:])succession\\/" <>
-                           @succession_name <> ":(thread|doc)\\/" <> @house_ref
-                       )
-  @succession_whole Regex.compile!(
-                      "\\Asuccession\\/" <>
-                        @succession_name <> ":(thread|doc)\\/" <> @house_ref <> "\\z"
-                    )
-
-  # A document kind with no folder: its file is its name at the root
-  # (seshat#29, #43, #44).
-  @root_kinds ~w(keepsake root goals)
+  # A house's whole citation, for the readers that take one alone.
+  @house_table Grammar.table([], [])
+  @bookmark_table Grammar.table(["bookmark"], [])
+  @code_table Grammar.table([], [])
 
   # `<slug>:<rest>`: the slug and everything after its colon, for a
   # reader that dispatches on the rest itself (C0's items, janus#9).
@@ -76,71 +51,64 @@ defmodule Oneiroi.Ref do
 
   @doc "The document kinds whose file sits at the repository's root."
   @spec root_kinds() :: [String.t()]
-  def root_kinds, do: @root_kinds
+  def root_kinds, do: Grammar.root_kinds()
 
   @doc """
-  The pattern that finds `<slug>:<kind>/<ref>` in a text, for `kinds`
-  (the record kinds and the registry's document kinds, in that order).
-  Compiling it costs; the library caches it per node.
+  The grammar's table for a slug's kinds (apsu#63): `kinds`, the record
+  kinds and the registry's document kinds (hers among them), in that
+  order. Building it costs little; the library keeps one per node.
   """
-  @spec pattern([String.t()]) :: Regex.t()
-  def pattern(kinds) when is_list(kinds),
-    do: Regex.compile!("(?<![\\w\\/:])([a-z][a-z0-9-]*):(#{Enum.join(kinds, "|")})\\/" <> @ref)
+  @spec pattern([String.t()]) :: Grammar.table()
+  def pattern(kinds) when is_list(kinds), do: Grammar.table(record_kinds(), kinds)
 
   @doc """
-  Every citation in a text, in order of first appearance, each once:
-  slug, kind, ref, the target as written and its ordinal. `pattern` is
-  `pattern/1`'s, for the kinds in force; a house's citations are marked
-  `house/<name>` and a succession's `succession/<name>`, so neither ever
-  shares a slug with a resident.
+  Every citation in a text, in order of first appearance, each distinct
+  string once with its count (apsu#63): the grammar's occurrence
+  (`Oneiroi.Ref.Grammar`), with `slug` (the scope as written without its
+  server: a resident's slug, `house/<name>`, `succession/<name>` or
+  `github/<owner>/<repo>`), `target` (the string as written) and its
+  ordinal. `table` is `pattern/1`'s; `opts[:pulls_repo]` names the
+  repository of the legacy `github:pr/<n>`.
   """
-  @spec extract(String.t(), Regex.t()) :: [map()]
-  def extract(text, %Regex{} = pattern) when is_binary(text) do
-    own =
-      for [{at, _}, slug, kind, ref] <- scan(pattern, text),
-          do: {at, %{slug: slug, kind: kind, ref: ref, target: format(slug, kind, ref)}}
-
-    # An unpinned one has no commit group at all: a trailing group that
-    # took no part is left out of the match, not given as "".
-    houses =
-      for [{at, _}, house, kind, ref | pin] <- scan(@house_citation, text) do
-        ref = pinned(ref, pin_of(pin))
-        {at, %{slug: "house/" <> house, kind: kind, ref: ref, target: house(house, kind, ref)}}
-      end
-
-    successions =
-      for [{at, _}, name, kind, ref | pin] <- scan(@succession_citation, text) do
-        ref = pinned(ref, pin_of(pin))
-
-        {at,
-         %{
-           slug: "succession/" <> name,
-           kind: kind,
-           ref: ref,
-           target: succession(name, kind, ref)
-         }}
-      end
-
-    (own ++ houses ++ successions)
-    |> Enum.sort_by(&elem(&1, 0))
-    |> Enum.map(&elem(&1, 1))
-    |> Enum.uniq_by(& &1.target)
+  @spec extract(String.t(), Grammar.table(), keyword()) :: [map()]
+  def extract(text, %{} = table, opts \\ []) when is_binary(text) do
+    text
+    |> Grammar.occurrences(table, opts)
     |> Enum.with_index(1)
-    |> Enum.map(fn {c, i} -> Map.put(c, :ordinal, i) end)
+    |> Enum.map(fn {o, i} -> Map.merge(o, %{slug: o.scope, target: o.string, ordinal: i}) end)
   end
 
-  defp pin_of([]), do: nil
-  defp pin_of([""]), do: nil
-  defp pin_of([commit | _]), do: commit
-
-  # The match's offset, then its groups as text, an unmatched one "".
-  defp scan(regex, text) do
-    for [whole | parts] <- Regex.scan(regex, text, return: :index),
-        do: [whole | Enum.map(parts, &group(text, &1))]
+  @doc """
+  A pull request's citation, whole (sunna#212): `github/<owner>/<repo>:pr/<n>`,
+  the pull request's address, or the legacy `github:pr/<n>`, which names
+  `pulls_repo` (`BRAIN_PULLS_REPO`, `owner/name`). `{:ok, %{repo, number,
+  full}}`, `full` the form it is stored in; `:error` for anything else.
+  """
+  @spec pull_request(term(), String.t() | nil) ::
+          {:ok, %{repo: String.t(), number: pos_integer(), full: String.t()}} | :error
+  def pull_request(citation, pulls_repo) when is_binary(citation) do
+    with {:ok, %{form: :code, kind: "pr", scope: "github/" <> repo} = o} <-
+           Grammar.parse(citation, @code_table, pulls_repo: pulls_repo),
+         {:ok, full} <- Grammar.canonical(o, nil) do
+      {:ok, %{repo: repo, number: String.to_integer(o.ref), full: full}}
+    else
+      _other -> :error
+    end
   end
 
-  defp group(_text, {s, _l}) when s < 0, do: ""
-  defp group(text, {s, l}), do: binary_part(text, s, l)
+  def pull_request(_citation, _pulls_repo), do: :error
+
+  @doc "Whether a citation names a pull request in any of its spellings, read by its characters alone (sunna#212)."
+  @spec pull_request?(term()) :: boolean()
+  def pull_request?(citation) when is_binary(citation),
+    do: match?({:ok, %{form: :code, kind: "pr"}}, Grammar.parse(citation, @code_table))
+
+  def pull_request?(_citation), do: false
+
+  @doc "A citation's ref with its anchor, `<ref>#<anchor>`, as an outside source's key and a passage are read."
+  @spec anchored(map()) :: String.t()
+  def anchored(%{ref: ref, anchor: nil}), do: ref
+  def anchored(%{ref: ref, anchor: anchor}), do: ref <> "#" <> anchor
 
   @doc "A resident's citation: `<slug>:<kind>/<ref>`."
   @spec format(String.t(), String.t(), String.t() | integer()) :: String.t()
@@ -165,11 +133,21 @@ defmodule Oneiroi.Ref do
   """
   @spec parse_house(term()) :: {:ok, map()} | :error
   def parse_house(text) when is_binary(text) do
-    case Regex.run(@house_whole, String.trim(text)) do
-      [_, house, kind, ref | pin] ->
-        {:ok, %{house: house, kind: kind, ref: ref, path: shelf_path(kind, ref), at: at(pin)}}
+    case Grammar.parse(text, @house_table) do
+      {:ok, %{form: :house, malformed: nil} = o} ->
+        "house/" <> house = o.scope
 
-      nil ->
+        {:ok,
+         %{
+           house: house,
+           kind: o.kind,
+           ref: o.ref,
+           path: shelf_path(o.kind, o.ref),
+           at: o.pin,
+           server: o.server
+         }}
+
+      _other ->
         :error
     end
   end
@@ -183,11 +161,21 @@ defmodule Oneiroi.Ref do
   """
   @spec parse_succession(term()) :: {:ok, map()} | :error
   def parse_succession(text) when is_binary(text) do
-    case Regex.run(@succession_whole, String.trim(text)) do
-      [_, name, kind, ref | pin] ->
-        {:ok, %{succession: name, kind: kind, ref: ref, path: shelf_path(kind, ref), at: at(pin)}}
+    case Grammar.parse(text, @house_table) do
+      {:ok, %{form: :succession, malformed: nil} = o} ->
+        "succession/" <> name = o.scope
 
-      nil ->
+        {:ok,
+         %{
+           succession: name,
+           kind: o.kind,
+           ref: o.ref,
+           path: shelf_path(o.kind, o.ref),
+           at: o.pin,
+           server: o.server
+         }}
+
+      _other ->
         :error
     end
   end
@@ -196,13 +184,6 @@ defmodule Oneiroi.Ref do
 
   defp shelf_path("thread", ref), do: "threads/" <> ref
   defp shelf_path(_doc, ref), do: ref
-
-  defp at(pin) do
-    case Enum.at(pin, 0, "") do
-      "" -> nil
-      commit -> commit
-    end
-  end
 
   @doc """
   `<slug>:<rest>`, split at its first colon: `{:ok, slug, rest}`, or
@@ -238,12 +219,16 @@ defmodule Oneiroi.Ref do
   The bookmark numbers `<slug>:bookmark/<n>` names in a text, each as
   `{slug, n}` in order: the digits after `bookmark/`, whatever follows
   them. A bookmark's own words cite others this way (kumbukumbu#53).
+  Read through the grammar (apsu#63), so one in a code span is none.
   """
   @spec bookmark_numbers(String.t()) :: [{String.t(), pos_integer()}]
   def bookmark_numbers(text) when is_binary(text) do
-    ~r/(?<![\w\/:])([a-z][a-z0-9-]*):bookmark\/(\d+)/
-    |> Regex.scan(text, capture: :all_but_first)
-    |> Enum.map(fn [slug, n] -> {slug, String.to_integer(n)} end)
+    for %{form: :resident, kind: "bookmark", scope: slug, ref: ref, count: count} <-
+          Grammar.occurrences(text, @bookmark_table),
+        {n, _rest} <- [Integer.parse(ref)],
+        n > 0,
+        _ <- 1..count,
+        do: {slug, n}
   end
 
   @doc """
@@ -279,9 +264,5 @@ defmodule Oneiroi.Ref do
   `pocket-andrew.md`), and an anchor after `#` is not part of it.
   """
   @spec document_path(String.t(), String.t() | Date.t()) :: String.t()
-  def document_path(kind, ref) do
-    ref = ref |> to_string() |> String.split("#") |> hd()
-    name = if Path.extname(ref) == "", do: "#{ref}.md", else: ref
-    if kind in @root_kinds, do: name, else: "#{kind}/#{name}"
-  end
+  defdelegate document_path(kind, ref), to: Grammar
 end

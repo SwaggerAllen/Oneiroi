@@ -376,8 +376,11 @@ defmodule Oneiroi.Brain.Tools.Reader do
     cond do
       is_binary(args["citation"]) and args["citation"] != "" ->
         case Citations.extract(args["citation"]) do
-          [%{slug: ^slug, kind: kind, ref: ref}] when kind in ["web", "doc"] -> {:ok, kind, ref}
-          _other -> not_done() <> "that is not one of your web or doc citations."
+          [%{slug: ^slug, kind: kind} = c] when kind in ["web", "doc"] ->
+            {:ok, kind, Oneiroi.Ref.anchored(c)}
+
+          _other ->
+            not_done() <> "that is not one of your web or doc citations."
         end
 
       x = Seshat.external(turn.resident_id, integer(args["number"])) ->

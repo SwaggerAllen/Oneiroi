@@ -57,19 +57,23 @@ defmodule Oneiroi.Seshat.Citations do
         kinds =
           Enum.uniq(Ref.record_kinds() ++ Enum.map(Kinds.all(), & &1.kind) ++ user_kinds())
 
-        regex = Ref.pattern(kinds)
+        table = Ref.pattern(kinds)
 
-        :persistent_term.put({__MODULE__, :citation}, regex)
-        regex
+        :persistent_term.put({__MODULE__, :citation}, table)
+        table
 
-      regex ->
-        regex
+      table ->
+        table
     end
   end
 
   # ---- parsing, pure ----
 
-  @doc "Every citation in a text, in order of first appearance, each once: slug, kind, ref and the target as written."
+  @doc """
+  Every citation in a text, in order of first appearance, each distinct
+  string once with its count (apsu#63): slug, kind, ref, pin, anchor and
+  the target as written.
+  """
   @spec extract(String.t()) :: [map()]
   def extract(text) when is_binary(text), do: Ref.extract(text, citation())
 
@@ -101,7 +105,7 @@ defmodule Oneiroi.Seshat.Citations do
         strip_parenthetical(whole, inner)
       end)
     )
-    |> String.replace(citation(), "")
+    |> without_citations()
     |> String.replace(~r/[ \t]+([,.;:!?])/, "\\1")
     |> String.replace(~r/[ \t]{2,}/, " ")
   end
@@ -110,18 +114,28 @@ defmodule Oneiroi.Seshat.Citations do
   # "and", commas) goes whole; one with words of its own keeps them.
   defp strip_parenthetical(whole, inner) do
     cond do
-      not Regex.match?(citation(), inner) ->
+      extract(inner) == [] ->
         whole
 
       Regex.match?(
         ~r/\A[\s,;]*(?:(?:see|cf\.?|and|also|the)\s*[,;]?\s*)*\z/i,
-        String.replace(inner, citation(), "")
+        without_citations(inner)
       ) ->
         ""
 
       true ->
         whole
     end
+  end
+
+  # Every occurrence's string taken out, longest first, so a string is
+  # never cut inside a longer one that holds it.
+  defp without_citations(text) do
+    text
+    |> extract()
+    |> Enum.map(& &1.target)
+    |> Enum.sort_by(&(-String.length(&1)))
+    |> Enum.reduce(text, &String.replace(&2, &1, ""))
   end
 
   @doc "The frontmatter (`key: value` lines between `---` fences) and the body."
@@ -260,8 +274,28 @@ defmodule Oneiroi.Seshat.Citations do
   # ---- resolving ----
 
   @doc "Resolves one citation for the resident now: `{:ok, label}` or `{:unresolved, reason}`."
-  def resolve(%{id: resident_id}, %{slug: "house/" <> house, kind: kind, ref: ref}) do
-    with {:ok, cite} <- house(Ref.house(house, kind, ref)),
+  def resolve(resident, citation) do
+    case citation do
+      %{server: server} when is_binary(server) ->
+        if server == server_name(),
+          do: resolve_here(resident, citation),
+          else: {:unresolved, "unreachable server"}
+
+      _short ->
+        resolve_here(resident, citation)
+    end
+  end
+
+  # This server's name (apsu#64): a citation naming any other server, or
+  # any server at all while this one has no name, is never followed.
+  defp server_name, do: Config.fetch!(:apsu, :server_name)
+
+  # Code (apsu#63) is read from no repository yet: the house's access to
+  # one (seshat#147) is not built, so every code citation is unreachable.
+  defp resolve_here(_resident, %{form: :code}), do: {:unresolved, "unreachable repository"}
+
+  defp resolve_here(%{id: resident_id}, %{slug: "house/" <> house, kind: kind, ref: ref} = c) do
+    with {:ok, cite} <- house(Ref.house(house, kind, Ref.pinned(ref, c[:pin]))),
          {:ok, doc} <- Household.read_cited(Actor.new(:resident, resident_id), cite) do
       pin = if doc.commit, do: ", at #{String.slice(doc.commit, 0, 12)}", else: ""
       since = if doc.since, do: "; #{doc.since}", else: ""
@@ -287,8 +321,8 @@ defmodule Oneiroi.Seshat.Citations do
 
   # A succession's workspace (seshat#116): resolved for a reader on its
   # roster alone.
-  def resolve(%{id: resident_id}, %{slug: "succession/" <> name, kind: kind, ref: ref}) do
-    with {:ok, cite} <- succession(Ref.succession(name, kind, ref)),
+  defp resolve_here(%{id: resident_id}, %{slug: "succession/" <> name, kind: kind, ref: ref} = c) do
+    with {:ok, cite} <- succession(Ref.succession(name, kind, Ref.pinned(ref, c[:pin]))),
          {:ok, doc} <- Household.read_cited(Actor.new(:resident, resident_id), cite) do
       pin = if doc.commit, do: ", at #{String.slice(doc.commit, 0, 12)}", else: ""
       {:ok, "#{doc.title || doc.path} (succession #{name}, #{doc.kind}#{pin})"}
@@ -298,13 +332,25 @@ defmodule Oneiroi.Seshat.Citations do
     end
   end
 
-  def resolve(%{id: resident_id, slug: slug}, %{slug: cited, kind: kind, ref: ref}) do
-    if cited == slug,
-      do: resolve_kind(resident_id, kind, ref),
-      else:
+  defp resolve_here(%{id: resident_id, slug: slug}, %{slug: cited, kind: kind} = c) do
+    cond do
+      c[:malformed] ->
+        {:unresolved, c.malformed}
+
+      cited == slug and kind == "transcript" ->
+        resolve_transcript(resident_id, c)
+
+      cited == slug ->
+        resolve_kind(resident_id, kind, anchored(c))
+
+      true ->
         {:unresolved,
          "cites #{cited}, another resident; sharing between residents is not resolvable yet"}
+    end
   end
+
+  defp anchored(%{anchor: anchor} = c) when is_binary(anchor), do: Ref.anchored(c)
+  defp anchored(c), do: c.ref
 
   @doc "Whether `<her slug>:<kind>/<ref>` resolves for her now: the records port's answer (kumbukumbu#127)."
   @spec resolves?(String.t(), String.t(), String.t()) :: boolean()
@@ -395,11 +441,9 @@ defmodule Oneiroi.Seshat.Citations do
   end
 
   defp resolve_kind(resident_id, "transcript", ref) do
-    key = ref |> String.split("#") |> hd()
-
-    case Kumbukumbu.transcript({:resident, resident_id}, key) do
-      {:ok, session, _messages} -> {:ok, "session #{session.kind} #{key}"}
-      _other -> {:unresolved, "no session #{key}"}
+    case Ref.extract("x:transcript/" <> ref, Ref.pattern([])) do
+      [occ] -> resolve_transcript(resident_id, occ)
+      _other -> {:unresolved, "no session #{ref}"}
     end
   end
 
@@ -434,6 +478,48 @@ defmodule Oneiroi.Seshat.Citations do
         {:ok, row.title || path}
     end
   end
+
+  # A transcript (kumbukumbu#163): the session is the segment before the
+  # turn, never the whole `<session>/<turn>`; a turn opens the session at
+  # it, a ledger's sequence at the turn that holds it. A record from
+  # before a citation had to resolve when written (seshat#148, not built)
+  # whose turn is gone resolves to the session, saying so.
+  defp resolve_transcript(resident_id, %{identity: identity} = occ) do
+    scope = {:resident, resident_id}
+
+    {key, segment} =
+      case String.split(identity || occ.ref, "/", parts: 2) do
+        [key] -> {key, nil}
+        [key, segment] -> {key, segment}
+      end
+
+    case Kumbukumbu.visible_session(scope, key) do
+      {:ok, session} -> {:ok, transcript_label(session, key, turn(scope, key, segment))}
+      _other -> {:unresolved, "no session #{key}"}
+    end
+  end
+
+  defp turn(_scope, _key, nil), do: :whole
+
+  defp turn(scope, key, segment) do
+    turn_ref =
+      if Regex.match?(~r/\A\d+\z/, segment),
+        do: Kumbukumbu.turn_of_sequence(scope, key, String.to_integer(segment)),
+        else: segment
+
+    case turn_ref && Kumbukumbu.turn_place(scope, key, turn_ref) do
+      {_offset, _count} -> {:turn, turn_ref}
+      _absent -> :not_found
+    end
+  end
+
+  defp transcript_label(session, key, :whole), do: "session #{session.kind} #{key}"
+
+  defp transcript_label(session, key, {:turn, ref}),
+    do: "session #{session.kind} #{key}, turn #{ref}"
+
+  defp transcript_label(session, key, :not_found),
+    do: "session #{session.kind} #{key} (turn not found)"
 
   defp section_label(:heading, text), do: " § " <> heading_of(text)
   defp section_label(:near, text), do: " § " <> heading_of(text) <> " (the nearest heading)"
@@ -483,7 +569,7 @@ defmodule Oneiroi.Seshat.Citations do
     marked =
       Enum.map(rows, fn r ->
         {resolved?, label, reason} =
-          case resolve(resident, %{slug: r.slug, kind: r.kind, ref: r.ref}) do
+          case resolve(resident, stored(r)) do
             {:ok, label} -> {true, label, nil}
             {:unresolved, reason} -> {false, nil, reason}
           end
@@ -493,6 +579,16 @@ defmodule Oneiroi.Seshat.Citations do
 
     if mark?, do: mark(resident_id, marked, now)
     Enum.map(marked, &shape/1)
+  end
+
+  # A reference as the index kept it, read again through the grammar from
+  # its string as written, so its pin, anchor and server count (apsu#63);
+  # a row the grammar no longer reads keeps its own parts.
+  defp stored(r) do
+    case Ref.extract(r.target, citation()) do
+      [%{target: target} = occ] when target == r.target -> occ
+      _other -> %{slug: r.slug, kind: r.kind, ref: r.ref}
+    end
   end
 
   defp mark(resident_id, marked, now) do

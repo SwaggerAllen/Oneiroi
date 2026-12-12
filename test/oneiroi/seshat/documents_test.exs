@@ -832,4 +832,93 @@ defmodule Oneiroi.Seshat.DocumentsTest do
     assert {:error, %Seshat.Error{kind: :seshat_keepsake_note_invalid}} =
              Seshat.note_keepsake(id, "pocket-andrew.md", String.duplicate("w", 1_001), ctx.brain)
   end
+
+  # apsu#63, #64, kumbukumbu#163: a citation's server, its pin, code, and a
+  # transcript's turn, read through the one grammar when a review
+  # resolves its references.
+  test "a citation names its server, keeps its pin, and a transcript turn is its own target",
+       ctx do
+    %{id: id, slug: slug, key: key} = ctx
+    configure(%{{:apsu, :server_name} => "home.example"})
+    at = Clock.now()
+
+    :ok =
+      Kumbukumbu.capture(
+        id,
+        key,
+        "t-1",
+        at,
+        [
+          %{role: :user, content: "the loaf", sent_at: at, actor: ctx.actor},
+          %{
+            role: :assistant,
+            content: "about the loaf",
+            sent_at: DateTime.add(at, 1),
+            actor: ctx.brain
+          }
+        ],
+        ctx.brain
+      )
+
+    {:ok, _session, [first | _]} = Kumbukumbu.transcript({:resident, id}, key)
+    assert {:ok, _} = Seshat.write(id, "design/oven.md", "# Oven\n", ctx.brain)
+
+    piece = """
+    # Turns
+
+    The turn #{slug}:transcript/#{key}/t-1, again as #{slug}:transcript/#{key}#t-1 and by the
+    ledger as #{slug}:transcript/#{key}/#{first.sequence}; a turn that never was,
+    #{slug}:transcript/#{key}/t-9; the whole #{slug}:transcript/#{key}. Here
+    #{slug}@home.example:design/oven.md and elsewhere #{slug}@other.example:design/oven.md.
+    Pinned wrongly #{slug}:bookmark/1@abcdef0 and #{slug}:design/oven@xyz. Code
+    github/owner/repo:file/lib/a.ex@abcdef0#L3. Shown as `#{slug}:bookmark/1`, never read.
+    """
+
+    assert {:ok, _} = Seshat.write(id, "writing/turns.md", piece, ctx.brain)
+    assert {:ok, review} = Seshat.review(id, "writing/turns.md")
+    by_target = Map.new(review.references, &{&1.target, &1})
+
+    label = "session main #{key}, turn t-1"
+    assert %{resolved: true, label: ^label} = by_target["#{slug}:transcript/#{key}/t-1"]
+
+    assert %{resolved: true, label: ^label} = by_target["#{slug}:transcript/#{key}#t-1"]
+
+    assert %{resolved: true, label: ^label} =
+             by_target["#{slug}:transcript/#{key}/#{first.sequence}"]
+
+    assert %{resolved: true, label: "session main " <> gone} =
+             by_target["#{slug}:transcript/#{key}/t-9"]
+
+    assert gone == "#{key} (turn not found)"
+
+    assert %{resolved: true, label: "session main " <> ^key} =
+             by_target["#{slug}:transcript/#{key}"]
+
+    assert %{resolved: true, label: "Oven"} = by_target["#{slug}@home.example:design/oven.md"]
+
+    assert %{resolved: false, reason: "unreachable server"} =
+             by_target["#{slug}@other.example:design/oven.md"]
+
+    assert %{resolved: false, reason: "malformed pin"} = by_target["#{slug}:bookmark/1@abcdef0"]
+    assert %{resolved: false, reason: "malformed pin"} = by_target["#{slug}:design/oven@xyz"]
+
+    assert %{resolved: false, reason: "unreachable repository"} =
+             by_target["github/owner/repo:file/lib/a.ex@abcdef0#L3"]
+
+    refute Map.has_key?(by_target, "#{slug}:bookmark/1")
+  end
+
+  test "with no server name, a citation naming any server is never followed (apsu#64)", ctx do
+    %{id: id, slug: slug} = ctx
+    assert {:ok, _} = Seshat.write(id, "design/oven.md", "# Oven\n", ctx.brain)
+    piece = "# Here\n\n#{slug}@home.example:design/oven.md and #{slug}:design/oven.\n"
+    assert {:ok, _} = Seshat.write(id, "writing/here.md", piece, ctx.brain)
+    assert {:ok, review} = Seshat.review(id, "writing/here.md")
+    by_target = Map.new(review.references, &{&1.target, &1})
+
+    assert %{resolved: false, reason: "unreachable server"} =
+             by_target["#{slug}@home.example:design/oven.md"]
+
+    assert %{resolved: true, label: "Oven"} = by_target["#{slug}:design/oven"]
+  end
 end

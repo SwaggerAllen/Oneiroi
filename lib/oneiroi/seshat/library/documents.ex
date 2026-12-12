@@ -325,7 +325,9 @@ defmodule Oneiroi.Seshat.Documents do
 
   defp path_named(resident_id, name) do
     case Citations.extract(name) do
-      [%{target: ^name, slug: slug, kind: kind, ref: ref}] ->
+      [%{target: ^name, slug: slug, kind: kind} = c] ->
+        ref = Oneiroi.Ref.anchored(c)
+
         {:ok, %{slug: own}} = AgathosDaimon.fetch(resident_id)
 
         cond do
