@@ -1,6 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.Audience do
   @moduledoc """
-  The audience decision (kumbukumbu#79; Lily's `design/audience-policy.md`
+  The audience decision (kumbukumbu#79, kumbukumbu#97; Lily's `design/audience-policy.md`
   @41423231be51, Scarlett's pencil and the witness's answers): the one
   service every composition and delivery asks whether its inputs may
   reach its audience. Domains say what a memory is about (`Domains`);
@@ -14,9 +14,10 @@ defmodule Oneiroi.Kumbukumbu.Audience do
   narrow (§3).
 
   **Audiences.** Resolved, never named (§2.3, §2.8): a kind (`dyad`,
-  `conversation`, `person`, `household`, `thread`, `workspace`,
-  `correspondent`, `publication`, `export`, `processor`), an id, the
-  participants at decision time, its visibility and delivery route. The
+  `conversation`, `person`, `household`, `workspace`, `correspondent`,
+  `publication`, `processor`, `researcher`; kumbukumbu#97: no export,
+  which carries her whole record to her, and no thread, which counts as
+  its household's or workspace's), an id, the participants at decision time, its visibility and delivery route. The
   dyad (the resident and her witness) and her own private context are
   always permitted: fail closed governs disclosure, never memory itself
   (§0.2), and unclassified material is never disclosed outside them (the
@@ -27,9 +28,9 @@ defmodule Oneiroi.Kumbukumbu.Audience do
   policy: an explicit deny wins, else an explicit allow, else the
   domain's default (the witness's call, 2026-11-20). A domain with no
   policy is unresolved and denies every audience past the dyad. The
-  common room with no policy of its own reaches any audience but a
-  publication, an export or a processor, which need one (a configuration
-  point, his to change by agreement).
+  common room with no policy of its own reaches every audience but a
+  publication or a processor, which need one (a configuration point,
+  his to change by agreement).
 
   **Modes.** `:soft` for the resident's own composition: a withheld input
   is named with the domains that conflict, and may be deliberately
@@ -52,7 +53,7 @@ defmodule Oneiroi.Kumbukumbu.Audience do
   alias Oneiroi.Kumbukumbu.Error
 
   # The common room with no policy of its own is not public by default
-  # (her pencil, §9.8): publication, export and processors need a policy.
+  # (her pencil, §9.8): publication and processors need a policy.
   # The public audiences the common room does not reach unless its own
   # policy says so (kumbukumbu#97). The export is no audience: it carries
   # her whole record to her, and nothing is kept from it.
