@@ -132,7 +132,14 @@ defmodule Oneiroi.Seshat.AtWriteTest do
     refused?.(HouseQueue.finish(h, 1, "1.1", %{note: bad}, w.actor))
     refused?.(HouseQueue.decide(h, 1, "1.2", %{outcome: "approved", note: bad}, w.actor))
 
+    # Nothing written: no row, no bookmark, no letter of hers.
     assert Kumbukumbu.bookmarks(w.id) == []
+
+    assert Scope.resident(w.id, fn ->
+             {Oneiroi.Seshat.Store.all_journal_entries(), Oneiroi.Seshat.Store.all_scenes()}
+           end) == {[], []}
+
+    refute Enum.any?(Kumbukumbu.letters(w.id), &(&1.text == bad))
   end
 
   test "records as citers: a journal row's citation bound at its writing and found by cited-by; a citation attached to a bookmark resolves when attached, with who and why, the bookmark's words untouched (seshat#145, #148)",
