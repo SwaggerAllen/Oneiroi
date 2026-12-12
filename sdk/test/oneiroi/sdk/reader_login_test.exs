@@ -23,6 +23,7 @@ defmodule Oneiroi.SDK.ReaderLoginTest do
   @success "the window is closed; the substack profile keeps whatever you signed in to"
   @already "a Chrome is already open on the substack profile, so no new window was opened: close that Chrome and run login again"
   @waits "a sign-in is open on the substack profile; this run waits for next time"
+  @interrupted "interrupted before Chrome was started: no window was opened, and login leaves no sign-in mark of its own"
 
   setup tags do
     ctx = new(tags[:platform] || "wsl", proof: Map.get(tags, :proof, true))
@@ -466,6 +467,68 @@ defmodule Oneiroi.SDK.ReaderLoginTest do
         assert out =~ "no window was opened: the answer was not yes"
         assert started(ctx) == ""
         assert marks(ctx) == []
+      end
+
+      for sig <- ~w(INT TERM HUP) do
+        @tag proof: false
+        test "example 20: login interrupted (#{sig}) at the prompt removes its own mark", ctx do
+          job = start(ctx, ["login"])
+          mark = "signin-substack.#{job.pid}"
+          await_hook(ctx, "login-published", mark)
+          await_text(job, "Type yes if no reader browser is running on the substack profile")
+          assert marks(ctx) == [mark]
+
+          System.cmd("kill", ["-#{unquote(sig)}", "#{job.pid}"])
+          {out, 7} = finish(job)
+          assert out =~ @interrupted
+          assert marks(ctx) == []
+          assert started(ctx) == ""
+
+          {out, 0} = run(ctx, ["scrape"])
+          refute out =~ @waits
+          assert models(ctx) == "model browser-profile\n"
+        end
+
+        @tag proof: false
+        test "example 20: login interrupted (#{sig}) before its checks removes its own mark",
+             ctx do
+          pause(ctx, "login-published", "signin-substack.")
+          job = start(ctx, ["login"])
+          await_paused(ctx, "login-published")
+          mark = "signin-substack.#{job.pid}"
+          assert marks(ctx) == [mark]
+
+          System.cmd("kill", ["-#{unquote(sig)}", "#{job.pid}"])
+          unpause(ctx, "login-published")
+          {out, 7} = finish(job)
+          assert out =~ @interrupted
+          refute out =~ "Type yes"
+          assert marks(ctx) == []
+          assert started(ctx) == ""
+
+          {_out, 0} = run(ctx, ["scrape"])
+          assert models(ctx) == "model browser-profile\n"
+        end
+      end
+
+      for sig <- ~w(TERM HUP) do
+        test "a signal (#{sig}) once its Chrome is started leaves the mark to the window", ctx do
+          {job, mark} = open_signin(ctx)
+          before = mark_text(ctx, mark)
+          chrome = lock_pid(ctx.profile)
+
+          System.cmd("kill", ["-#{unquote(sig)}", "#{job.pid}"])
+          {out, status} = finish(job)
+          assert status != 0
+          refute out =~ @interrupted
+          assert marks(ctx) == [mark]
+          assert mark_text(ctx, mark) == before
+          assert alive?(chrome)
+
+          {out, 0} = run(ctx, ["scrape"])
+          assert out =~ @waits
+          assert models(ctx) == ""
+        end
       end
 
       @tag proof: false

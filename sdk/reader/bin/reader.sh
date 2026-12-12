@@ -746,6 +746,7 @@ mark_publish() {
     { rm -f "$tmp"; return 1; }
   hook mark-written "$name"
   if ln "$tmp" "$MARKS/$name" 2> /dev/null; then
+    MARK_PUBLISHED="$name"
     rm -f "$tmp"
     hook mark-published "$name"
     return 0
@@ -977,6 +978,12 @@ login_window() {
   local platform="$1" chrome="$2" key="$3" profile="$4" origin="$5" mine="signin-$3.$$" log child status ending
   local check="check that DISPLAY or WAYLAND_DISPLAY is set, that GUI apps are not turned off in .wslconfig, and run wsl --update"
   local already="a Chrome is already open on the $key profile, so no new window was opened: close that Chrome and run login again"
+  # From its mark until Chrome is started, an interrupt opens nothing:
+  # login removes its own mark, if it published it, and exits 7. The
+  # trap is cleared just before the launch, so no removal reaches past
+  # it: from then on the mark follows the window, interrupted or not.
+  LOGIN_MINE="$mine"
+  trap login_interrupted INT TERM HUP
   mark_publish "$mine" "$key"
   case $? in
     0) ;;
@@ -1007,6 +1014,7 @@ login_window() {
   else
     say "opening Chrome on the $key profile through WSLg: sign in, then close the window"
   fi
+  trap - INT TERM HUP
   "$chrome" --user-data-dir="$profile" --no-first-run "$origin" > "$log" 2>&1 &
   child=$!
   mark_add "$mine" "$key" "$child" ||
@@ -1094,6 +1102,15 @@ login_checks() {
     esac
   done
   return 0
+}
+
+# An interrupt (INT, TERM or HUP) between login's mark and its Chrome:
+# no window was opened, so its own mark goes, and nothing else.
+login_interrupted() {
+  trap - INT TERM HUP
+  [ "${MARK_PUBLISHED:-}" = "$LOGIN_MINE" ] && rm -f "$MARKS/$LOGIN_MINE"
+  say "interrupted before Chrome was started: no window was opened, and login leaves no sign-in mark of its own"
+  exit 7
 }
 
 login_refuse() {
