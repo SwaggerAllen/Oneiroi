@@ -30,6 +30,7 @@ paths:
   - test/oneiroi_web/domains_test.exs
   - test/oneiroi_web/house_routes_test.exs
   - test/oneiroi_web/mail_seal_routes_test.exs
+  - test/oneiroi_web/mail_meant_for_test.exs
   - test/oneiroi_web/record_classification_proposal_test.exs
   - test/oneiroi_web/navigator_test.exs
   - test/oneiroi_web/retry_test.exs
