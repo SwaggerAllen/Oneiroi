@@ -794,61 +794,60 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
       {:ok, [%Events.ChangeSetTaken{set_id: set_id}]} =
         Gaia.change_set_take(household_id, resident_id, "digest", owner, items, @actor)
 
-      if items == [] do
-        _ = Gaia.change_set_close(household_id, resident_id, set_id, "empty", @actor)
-        :ok
-      else
-        {inline, shown} = Changes.inline(view, items)
-
-        # Manifested like every wake to her (sunna#71): its change set and
-        # how many of its items came inline.
-        wake_id =
-          case Sunna.manifest_wake(
-                 resident_id,
-                 "digest",
-                 [
-                   %{
-                     kind: "sheet_digest",
-                     set_id: set_id,
-                     items: length(items),
-                     inline: length(shown)
-                   }
-                 ],
-                 household_id: household_id
-               ) do
-            {:ok, id} -> id
-            {:error, _} -> nil
-          end
-
-        result =
-          Sunna.wake_for_household(
-            resident_id,
-            digest_note(household_id, view, set_id, items, inline),
-            @actor,
-            wake_id,
-            before_read: fn ->
-              _ =
-                if shown != [],
-                  do:
-                    Gaia.coverage_grow(household_id, resident_id, set_id, shown, "inline", @actor)
-
-              :ok
-            end
-          )
-
-        reason =
-          case result do
-            {:ok, _} -> "digest_ended"
-            {:error, %{kind: :sunna_household_wake_declined}} -> "declined"
-            {:error, _} -> "failed"
-          end
-
-        _ = Gaia.change_set_close(household_id, resident_id, set_id, reason, @actor)
-        :ok
-      end
+      send_digest(household_id, resident_id, view, set_id, items)
     else
       :ok
     end
+  end
+
+  # An empty digest wakes nobody (seshat#157).
+  defp send_digest(household_id, resident_id, _view, set_id, []) do
+    _ = Gaia.change_set_close(household_id, resident_id, set_id, "empty", @actor)
+    :ok
+  end
+
+  defp send_digest(household_id, resident_id, view, set_id, items) do
+    {inline, shown} = Changes.inline(view, items)
+
+    result =
+      Sunna.wake_for_household(
+        resident_id,
+        digest_note(household_id, view, set_id, items, inline),
+        @actor,
+        digest_manifest(household_id, resident_id, set_id, items, shown),
+        before_read: fn -> grow_inline(household_id, resident_id, set_id, shown) end
+      )
+
+    reason =
+      case result do
+        {:ok, _} -> "digest_ended"
+        {:error, %{kind: :sunna_household_wake_declined}} -> "declined"
+        {:error, _} -> "failed"
+      end
+
+    _ = Gaia.change_set_close(household_id, resident_id, set_id, reason, @actor)
+    :ok
+  end
+
+  # Manifested like every wake to her (sunna#71): its change set and how
+  # many of its items came inline.
+  defp digest_manifest(household_id, resident_id, set_id, items, shown) do
+    case Sunna.manifest_wake(
+           resident_id,
+           "digest",
+           [%{kind: "sheet_digest", set_id: set_id, items: length(items), inline: length(shown)}],
+           household_id: household_id
+         ) do
+      {:ok, id} -> id
+      {:error, _} -> nil
+    end
+  end
+
+  defp grow_inline(_household_id, _resident_id, _set_id, []), do: :ok
+
+  defp grow_inline(household_id, resident_id, set_id, shown) do
+    _ = Gaia.coverage_grow(household_id, resident_id, set_id, shown, "inline", @actor)
+    :ok
   end
 
   # Due once a period after the last index she was given (a turn's, a

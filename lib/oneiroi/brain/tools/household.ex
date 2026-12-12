@@ -434,17 +434,7 @@ defmodule Oneiroi.Brain.Tools.Household do
     kind = if path, do: "new_doc", else: "new_thread"
 
     case Seshat.household_post_kept_write(turn.resident, to_string(kept), kind, path, fn k ->
-           attrs =
-             if kind == "new_doc",
-               do: %{
-                 "kind" => "document",
-                 "path" => path || k.target,
-                 "content" => k.content,
-                 "title" => k.title
-               },
-               else: %{"title" => k.title || args["title"], "content" => k.content}
-
-           Seshat.household_post(turn.resident, attrs, origin(turn))
+           Seshat.household_post(turn.resident, kept_attrs(kind, path, k, args), origin(turn))
          end) do
       {:ok, posted} -> "Posted #{posted.path}, the #{kind_words(kind)} kept on turn #{kept}."
       other -> other
@@ -906,11 +896,28 @@ defmodule Oneiroi.Brain.Tools.Household do
 
       waiting ->
         "\n\nKept for you on the sheet, never posted for you (a turn's window closed under these, or they were your closing words): in a later turn, the same write with kept: <turn> posts one as that turn's write to its target; a draft goes where you name.\n" <>
-          Enum.map_join(waiting, "\n", fn k ->
-            "- turn #{k.turn_id}, #{k.key}#{if k.title, do: " \"#{k.title}\"", else: ""}: #{k.content}"
-          end)
+          Enum.map_join(waiting, "\n", &kept_line/1)
     end
   end
+
+  defp kept_line(k),
+    do: "- turn #{k.turn_id}, #{k.key}#{kept_title(k.title)}: #{k.content}"
+
+  defp kept_title(nil), do: ""
+  defp kept_title(title), do: " \"#{title}\""
+
+  # A kept new document posts as a document at its path; a kept new
+  # thread with its title.
+  defp kept_attrs("new_doc", path, k, _args),
+    do: %{
+      "kind" => "document",
+      "path" => path || k.target,
+      "content" => k.content,
+      "title" => k.title
+    }
+
+  defp kept_attrs(_kind, _path, k, args),
+    do: %{"title" => k.title || args["title"], "content" => k.content}
 
   # ---- a succession's workspace (seshat#114) ----
 

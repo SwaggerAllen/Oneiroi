@@ -146,7 +146,7 @@ defmodule Oneiroi.Gaia.Sheets do
       })
 
   @doc "The house's sheet as its stream holds it (gaia#76)."
-  @spec sheet(String.t()) :: %Sheet{}
+  @spec sheet(String.t()) :: Sheet.t()
   def sheet(household_id) do
     case Commanded.aggregate_state(
            Oneiroi.Commanded,
@@ -208,7 +208,7 @@ defmodule Oneiroi.Gaia.Sheets do
       })
 
   @doc "Her coverage and change sets as her stream holds them (seshat#155)."
-  @spec coverage(String.t(), String.t()) :: %Coverage{}
+  @spec coverage(String.t(), String.t()) :: Coverage.t()
   def coverage(household_id, resident_id) do
     case Commanded.aggregate_state(
            Oneiroi.Commanded,

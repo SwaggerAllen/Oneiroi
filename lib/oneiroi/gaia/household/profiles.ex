@@ -15,8 +15,8 @@ defmodule Oneiroi.Gaia.Household.Profiles do
   alias Oneiroi.Gaia.Commands
   alias Oneiroi.Gaia.Error
   alias Oneiroi.Gaia.Events
-  alias Oneiroi.Gaia.HouseSettings, as: Settings
   alias Oneiroi.Gaia.Household.Members
+  alias Oneiroi.Gaia.HouseSettings, as: Settings
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]

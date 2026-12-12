@@ -12,8 +12,8 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
   use Oneiroi.Worker, queue: :seshat_household_turns, max_attempts: 1
 
   alias Oneiroi.Seshat.Household
-  alias Oneiroi.Seshat.HouseholdSheet
   alias Oneiroi.Seshat.HouseholdRounds
+  alias Oneiroi.Seshat.HouseholdSheet
   alias Oneiroi.Seshat.HouseWorking
   alias Oneiroi.Seshat.Workspace
 

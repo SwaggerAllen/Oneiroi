@@ -100,18 +100,26 @@ defmodule Oneiroi.Seshat.Household.SheetTurns do
         keep_late(household_id, live, id, target, sheet)
 
       live ->
-        case first_write(live, sheet.kind, target) do
-          nil -> :ok
-          first -> {:error, target_twice(live, first)}
-        end
+        once_a_target(live, sheet.kind, target)
 
-      last && last.ending == "expired" && last.reason != "held" ->
+      late_keepable?(last) ->
         keep_late(household_id, last, id, target, sheet)
 
       true ->
         {:error, not_your_turn(s, id)}
     end
   end
+
+  defp once_a_target(live, kind, target) do
+    case first_write(live, kind, target) do
+      nil -> :ok
+      first -> {:error, target_twice(live, first)}
+    end
+  end
+
+  # Her last turn closed by its window (not a hold): a late write is kept.
+  defp late_keepable?(%{ending: "expired", reason: reason}), do: reason != "held"
+  defp late_keepable?(_last), do: false
 
   @doc false
   # The write recorded on her turn (gaia#71), after the quota passed.

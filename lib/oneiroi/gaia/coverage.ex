@@ -28,6 +28,8 @@ defmodule Oneiroi.Gaia.Coverage do
   alias Oneiroi.Gaia.Error
   alias Oneiroi.Gaia.Events
 
+  @type t :: %__MODULE__{}
+
   defstruct id: nil,
             household_id: nil,
             resident_id: nil,

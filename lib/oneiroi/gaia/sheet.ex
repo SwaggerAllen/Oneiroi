@@ -40,6 +40,8 @@ defmodule Oneiroi.Gaia.Sheet do
   alias Oneiroi.Gaia.Error
   alias Oneiroi.Gaia.Events
 
+  @type t :: %__MODULE__{}
+
   defstruct id: nil,
             demands: %{},
             next_demand: 1,
@@ -92,7 +94,7 @@ defmodule Oneiroi.Gaia.Sheet do
     t = Map.get(s.turns, c.turn_id)
 
     cond do
-      is_nil(t) or t.resident_id != c.resident_id ->
+      not hers?(t, c.resident_id) ->
         {:error, Error.new(:gaia_sheet_no_turn, :gaia_sheet_close_not_hers, turn_id: c.turn_id)}
 
       t.ending != nil ->
@@ -113,7 +115,7 @@ defmodule Oneiroi.Gaia.Sheet do
         ending = if t.writes == [], do: "skipped", else: "closed"
         ended = ended(s, c, t, ending, nil)
 
-        if c.again == true and not s.fenced and not Map.has_key?(s.demands, c.resident_id),
+        if again?(s, c),
           do: ended |> queue(c, c.resident_id, "again") |> issued(c),
           else: issued(ended, c)
     end
@@ -252,7 +254,7 @@ defmodule Oneiroi.Gaia.Sheet do
       c.kind not in @kinds or not is_binary(c.target) ->
         {:error, Error.new(:gaia_sheet_invalid, :gaia_sheet_claim_shape)}
 
-      is_nil(t) or t.resident_id != c.resident_id ->
+      not hers?(t, c.resident_id) ->
         {:error, Error.new(:gaia_sheet_no_turn, :gaia_sheet_claim_no_turn)}
 
       past?(c.at, t) ->
@@ -282,6 +284,13 @@ defmodule Oneiroi.Gaia.Sheet do
         ]
     end
   end
+
+  defp hers?(nil, _resident_id), do: false
+  defp hers?(t, resident_id), do: t.resident_id == resident_id
+
+  # `again` on her close queues her next, unless fenced or queued already.
+  defp again?(s, c),
+    do: c.again == true and not s.fenced and not Map.has_key?(s.demands, c.resident_id)
 
   # The first write the turn already made of this kind to this target: a
   # reply in the thread, an edit of the document; any new document; any

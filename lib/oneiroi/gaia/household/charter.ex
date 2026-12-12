@@ -14,11 +14,11 @@ defmodule Oneiroi.Gaia.Household.Charter do
   `next_ballot`; reads the members and the founder.
   """
 
-  alias Oneiroi.Gaia.HouseSettings
   alias Oneiroi.Gaia.Commands
   alias Oneiroi.Gaia.Error
   alias Oneiroi.Gaia.Events
   alias Oneiroi.Gaia.Household.Members
+  alias Oneiroi.Gaia.HouseSettings
 
   @prose_max 20_000
   @bundle_max 20

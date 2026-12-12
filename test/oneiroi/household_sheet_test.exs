@@ -20,6 +20,8 @@ defmodule Oneiroi.HouseholdSheetTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Household
+  alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.HouseholdTurnWorker
   alias Oneiroi.SimaQian
 
@@ -316,8 +318,8 @@ defmodule Oneiroi.HouseholdSheetTest do
     t = seed_thread(ctx, "Winter rota")
     for i <- 1..6, do: {:ok, _} = reply(ctx.andrew, t, String.duplicate("Reply #{i}. ", 30))
 
-    {:ok, view} = Oneiroi.Seshat.Household.provision(ctx.household)
-    items = Oneiroi.Seshat.Household.Changes.items(view, ctx.household, ctx.mira.id)
+    {:ok, view} = Household.provision(ctx.household)
+    items = Changes.items(view, ctx.household, ctx.mira.id)
     assert length(items) == 7
 
     {:ok, [%{set_id: set_id}]} =
@@ -341,8 +343,8 @@ defmodule Oneiroi.HouseholdSheetTest do
     assert Gaia.coverage(ctx.household, ctx.mira.id).threads == before
 
     # 30: what the pages returned is covered; the late reply stays unread.
-    {:ok, view} = Oneiroi.Seshat.Household.provision(ctx.household)
-    left = Oneiroi.Seshat.Household.Changes.items(view, ctx.household, ctx.mira.id)
+    {:ok, view} = Household.provision(ctx.household)
+    left = Changes.items(view, ctx.household, ctx.mira.id)
     assert length(left) == 7 - p1.shown - p2.shown + 1
   end
 
