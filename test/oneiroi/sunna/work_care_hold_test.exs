@@ -701,17 +701,15 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     assert {:ok, [%Events.ActivityRunEnded{stopped: true}, %Events.ActivityRunPaused{}]} =
              end_run!(ctx, run_id: "other-run", stopped: true, stopped_by: :witness)
 
-    # Its held step, run while paused, holds the turn for the resume and
-    # touches nothing of the hold (the paused branch, sunna#165). Run
-    # here as a call, its job left waiting as `WorkLineTest`'s stop does:
-    # a job that completed while paused is not queued again by the
-    # resume, its turn's uniqueness counting the completed one (named in
-    # the PR as beside-work, not sunna#186's).
+    # Its held step's job executes while paused, as Oban runs it: its
+    # hold is recorded, so the resume will carry the turn, and it touches
+    # nothing of the care hold (sunna#165). The job completes.
     at!("10:40")
-    %{args: %{"turn" => 2}} = step(key)
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 2)
+    assert %{args: %{"turn" => 2}} = held = step(key)
+    assert :ok = run!(held)
     assert %{state: "paused", held_turn: "2"} = row(ctx, key)
     assert [%Events.QuietHoldOpened{}] = holds(ctx)
+    assert [] = Enum.filter(jobs(key), &(&1.state in ~w(available scheduled)))
 
     at!("11:00")
     close_pass!(ctx, first)
@@ -726,6 +724,10 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     assert %{state: "running", held_seconds: 0} = resumed = row(ctx, key)
     assert same?(resumed.held_since, "15:00")
     assert same?(resumed.clock_at, "15:00")
+
+    # The resume carries turn 2 as a new job, beside the completed one.
+    assert [%{state: "completed"}, %{state: "available", args: %{"turn" => 2}}] =
+             Enum.filter(jobs(key), &(&1.args["turn"] == 2))
 
     assert {:snooze, 600} = run!(step(key))
 
