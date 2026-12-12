@@ -370,6 +370,13 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :runs]
   end
 
+  defmodule ClaudeCodeCapsSet do
+    # Her Claude Code's two caps (sunna#215): how many code steps and how
+    # many docs steps it holds handed off at once, each a whole number
+    # from 1; the witness's, with a note, both set by one decision.
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :code, :docs]
+  end
+
   defmodule WorkStarted do
     # A run of an item claimed, in its conversation, on the resident's day.
     use Oneiroi.Event, version: 1, fields: [:id, :number, :session_key, :day]

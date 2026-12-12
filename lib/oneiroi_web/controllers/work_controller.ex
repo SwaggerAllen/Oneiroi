@@ -96,6 +96,35 @@ defmodule OneiroiWeb.WorkController do
     end
   end
 
+  operation(:caps,
+    summary:
+      "Set her Claude Code's code and docs caps (sunna#215): how many steps of each class it holds handed off at once, a step past its class's cap waiting for a slot; the witness's, both at once, each a whole number from 1 with no ceiling (`sunna_work_caps_invalid` names the cap refused), with an optional note. Answers her caps and what it holds against each",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the caps and the note", "application/json",
+       %Schema{
+         type: :object,
+         required: [:code, :docs],
+         properties: %{
+           code: %Schema{type: :integer, minimum: 1},
+           docs: %Schema{type: :integer, minimum: 1},
+           note: %Schema{type: :string, nullable: true}
+         }
+       }},
+    responses: [
+      ok:
+        {"her caps and what her Claude Code holds", "application/json",
+         %Reference{"$ref": "#/components/schemas/ClaudeCodeCaps"}}
+    ]
+  )
+
+  def caps(conn, %{"id" => id} = params) do
+    case Sunna.work_set_caps(id, params["code"], params["docs"], params["note"], actor(conn)) do
+      {:ok, caps} -> json(conn, caps)
+      {:error, e} -> error(conn, 422, e)
+    end
+  end
+
   operation(:resume,
     summary:
       "Take up her work line after a stopped run (sunna#109): the stop rests it until resumed, and every run it paused is taken up with it (sunna#165); the witness's, with a note",

@@ -16,7 +16,8 @@ defmodule OneiroiWeb.WorkJSON do
       "RunProgress" => progress_schema(),
       "WorkQueue" => queue_schema(),
       "WorkRun" => run_schema(),
-      "WorkParallel" => parallel_schema()
+      "WorkParallel" => parallel_schema(),
+      "ClaudeCodeCaps" => caps_schema()
     }
 
   defp string, do: %Schema{type: :string}
@@ -143,10 +144,55 @@ defmodule OneiroiWeb.WorkJSON do
     )
   end
 
+  defp caps_schema do
+    class =
+      object(
+        ~w(cap count counted waiting)a,
+        %{
+          cap: %Schema{
+            type: :integer,
+            description: "The cap, her witness's, 4 until he sets it (sunna#215)."
+          },
+          count: %Schema{
+            type: :integer,
+            description:
+              "Her Claude Code's steps of the class handed off and still in progress, in every queue it works in; it may stand past the cap after a race, the deploy or a lowering."
+          },
+          counted: %Schema{
+            type: :array,
+            items: string(),
+            description:
+              "The steps counted, each its act id (a queue other than her household's before it)."
+          },
+          waiting: %Schema{
+            type: :array,
+            items: string(),
+            description: "The steps waiting for the class's slot, in the one order (sunna#143)."
+          }
+        }
+      )
+
+    object(
+      ~w(code docs words)a,
+      %{
+        code: %{class | description: "implement, resolve-conflicts and any other type"},
+        docs: %{class | description: "decision-transfer"},
+        words: %Schema{
+          type: :string,
+          description:
+            "The same in one line: `code: 3 of 4 (120.8, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8`."
+        }
+      },
+      title: "ClaudeCodeCaps",
+      description:
+        "Her Claude Code's code and docs caps and what it holds against each (sunna#215): a step past its class's cap waits for a slot."
+    )
+  end
+
   defp queue_schema do
     object(
       ~w(running_since running_act running_task running_key progress rested rested_at runs_today
-         runs_a_day activity_runs runs_an_activity cut budget runs parallel money
+         runs_a_day activity_runs runs_an_activity cut budget runs parallel caps money
          work_in_quiet_hours held)a,
       %{
         running_since: %Schema{
@@ -206,6 +252,7 @@ defmodule OneiroiWeb.WorkJSON do
           items: %Reference{"$ref": "#/components/schemas/WorkRun"}
         },
         parallel: %Reference{"$ref": "#/components/schemas/WorkParallel"},
+        caps: %Reference{"$ref": "#/components/schemas/ClaudeCodeCaps"},
         money:
           object(
             [:overrun_nanos],

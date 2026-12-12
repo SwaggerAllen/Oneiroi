@@ -163,6 +163,8 @@ defmodule OneiroiWeb.Routes.Sunna do
       {:witness, :post, "/residents/:id/work/skip-care", :WorkController, :skip_care},
       {:witness, :post, "/residents/:id/work/resume", :WorkController, :resume},
       {:witness, :put, "/residents/:id/work/parallel", :WorkController, :parallel},
+      # Her Claude Code's caps (sunna#215): her witness's.
+      {:witness, :put, "/residents/:id/work/caps", :WorkController, :caps},
       # The household's M (sunna#162, #179): a witness of the household's.
       {:witness, :put, "/households/:id/work/parallel", :HouseParallelController, :update}
     ]

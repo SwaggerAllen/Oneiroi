@@ -140,6 +140,16 @@ export interface CheckinPart {
   label: string;
 }
 
+/** Her Claude Code's code and docs caps and what it holds against each (sunna#215): a step past its class's cap waits for a slot. */
+export interface ClaudeCodeCaps {
+  /** implement, resolve-conflicts and any other type */
+  code: { cap: number; count: number; counted: string[]; waiting: string[]; };
+  /** decision-transfer */
+  docs: { cap: number; count: number; counted: string[]; waiting: string[]; };
+  /** The same in one line: `code: 3 of 4 (120.8, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8`. */
+  words: string;
+}
+
 /** What the resident will see next in a session (brain#41): the next turn's assembly as a dry run, in order, with the server's own words for the rule. */
 export interface ContextPreview {
   compacts_first: boolean;
@@ -995,6 +1005,8 @@ export interface QueueActivity {
   routed: { at: string; from: string; note: string | null; } | null;
   /** The template slot it works on (design, pr), or null. */
   slot: string | null;
+  /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
+  slot_wait: { cap: number; class: 'code' | 'docs'; count: number; words: string; } | null;
   status: string;
   task: number;
   throwback: string | null;
@@ -1031,7 +1043,7 @@ export interface QueueCard {
   /** The exact decision a question needs (sunna#157); null otherwise. */
   decision: string | null;
   destination: string | null;
-  /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed` or `waits on task #4`; null for a step not ready or active. */
+  /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4` or `waiting for a code slot (4 of 4)` (sunna#215); null for a step not ready or active. */
   explanation: string | null;
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
@@ -1057,6 +1069,8 @@ export interface QueueCard {
   reason: string | null;
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
+  /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
+  slot_wait: { cap: number; class: 'code' | 'docs'; count: number; words: string; } | null;
   status: string;
   /** When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active. */
   taken_at: string | null;
@@ -1100,7 +1114,7 @@ export interface QueueLaterCard {
   /** The exact decision a question needs (sunna#157); null otherwise. */
   decision: string | null;
   destination: string | null;
-  /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed` or `waits on task #4`; null for a step not ready or active. */
+  /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4` or `waiting for a code slot (4 of 4)` (sunna#215); null for a step not ready or active. */
   explanation: string | null;
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
@@ -1126,6 +1140,8 @@ export interface QueueLaterCard {
   reason: string | null;
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
+  /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
+  slot_wait: { cap: number; class: 'code' | 'docs'; count: number; words: string; } | null;
   status: string;
   /** When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active. */
   taken_at: string | null;
@@ -1135,7 +1151,7 @@ export interface QueueLaterCard {
   task_waits: ({ number: number; title: string; })[];
   throwback: string | null;
   type: string;
-  /** What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `its pull request merges`, `it is unblocked: <reason>`, `research #12 arrives, or its deadline passes at <instant>` (sunna#216). */
+  /** What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `a code slot frees: waiting for a code slot (4 of 4)` (sunna#215), `its pull request merges`, `it is unblocked: <reason>`, `research #12 arrives, or its deadline passes at <instant>` (sunna#216). */
   until: string;
   updated_at: string;
   view: QueueView;
@@ -2408,6 +2424,7 @@ export interface WorkQueue {
   activity_runs: ({ act: string; runs: number; })[];
   /** The work purpose's budget, in nanos, when it has a cap. */
   budget: { cap: number; left: number; period: string; spent: number; } | null;
+  caps: ClaudeCodeCaps;
   /** The last run the platform ended rather than she (sunna#100). */
   cut: { act: string; at: string | null; key: string | null; since: string | null; } | null;
   /** While a step of a live run is held (sunna#175): every hold that applies, named as a rest names them. */

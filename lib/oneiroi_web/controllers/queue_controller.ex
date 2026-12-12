@@ -173,7 +173,10 @@ defmodule OneiroiWeb.QueueController do
                 task(page.task, %{page.task.number => page.closed})
               ])
             ),
-          layers: Enum.map(page.layers, fn l -> Enum.map(l, &activity/1) end),
+          layers:
+            Enum.map(page.layers, fn l ->
+              Enum.map(l, &activity(&1, Map.get(page.slot_waits, &1.act_id)))
+            end),
           waits_on: Enum.map(page.waits_on, &Map.take(&1, [:number, :title, :reason])),
           waiting_tasks: Enum.map(page.waiting_tasks, &Map.take(&1, [:number, :title, :reason])),
           questions: page.questions,
@@ -978,9 +981,11 @@ defmodule OneiroiWeb.QueueController do
       ])
       |> Map.put(:closed, Map.get(lines, t.number))
 
-  defp activity(nil), do: nil
+  # Its slot wait (sunna#215) as the task page reads it; nil elsewhere.
+  defp activity(a, slot_wait \\ nil)
+  defp activity(nil, _slot_wait), do: nil
 
-  defp activity(a),
+  defp activity(a, slot_wait),
     do:
       a
       |> Map.take([
@@ -1018,6 +1023,7 @@ defmodule OneiroiWeb.QueueController do
       ])
       |> Map.put(:gated, a.type in QueueGraph.gated_types())
       |> Map.put(:routed, Sunna.queue_routed(a))
+      |> Map.put(:slot_wait, slot_wait)
 
   defp history(h),
     do: Map.take(h, [:act_id, :what, :outcome, :pin, :note, :actor_kind, :actor_id, :at])

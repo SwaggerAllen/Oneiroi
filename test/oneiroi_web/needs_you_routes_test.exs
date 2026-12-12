@@ -139,6 +139,29 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
              put_house.("nothing", %{runs: 2, note: "none"}) |> json_response(404)
   end
 
+  # sunna#215: the witness sets her Claude Code's caps beneath her N;
+  # her line reads them with what it holds; a cap below 1 refused by name.
+  test "the witness sets her Claude Code's code and docs caps, and her line reads them", ctx do
+    spec = OneiroiWeb.ApiSpec.spec()
+    put_caps = &(ctx.token |> as() |> put("/v1/residents/#{ctx.id}/work/caps", &1))
+
+    assert %{"caps" => %{"code" => %{"cap" => 4, "count" => 0}, "docs" => %{"cap" => 4}}} =
+             ctx.token |> as() |> get("/v1/residents/#{ctx.id}/work") |> json_response(200)
+
+    assert %{"error" => %{"kind" => "sunna_work_caps_invalid"}} =
+             put_caps.(%{code: 0, docs: 2, note: "none"}) |> json_response(422)
+
+    assert %{"code" => %{"cap" => 2}, "docs" => %{"cap" => 1}, "words" => words} =
+             caps = put_caps.(%{code: 2, docs: 1}) |> json_response(200)
+
+    assert words == "code: 0 of 2; docs: 0 of 1"
+    assert_schema(caps, "ClaudeCodeCaps", spec)
+
+    line = ctx.token |> as() |> get("/v1/residents/#{ctx.id}/work") |> json_response(200)
+    assert %{"caps" => %{"code" => %{"cap" => 2}, "words" => ^words}} = line
+    assert_schema(line, "WorkQueue", spec)
+  end
+
   # sunna#162: the witness sets her N; above the platform's ceiling (1
   # by default, sunna#179) it is refused by name.
   test "the witness sets her N on the work line, refused above the ceiling", ctx do
