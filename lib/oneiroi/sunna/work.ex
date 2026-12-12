@@ -141,6 +141,25 @@ defmodule Oneiroi.Sunna.Work do
     end
   end
 
+  # A live run's turn ended, and why (sunna#210): running or paused, since
+  # a stop pauses a run while its turn is in flight.
+  def execute(%__MODULE__{runs: runs}, %Commands.EndActivityRunTurn{run_id: id} = c) do
+    case runs do
+      %{^id => %{}} ->
+        %Events.ActivityRunTurnEnded{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          run_id: id,
+          turn: c.turn,
+          cause: c.cause
+        }
+
+      _gone ->
+        []
+    end
+  end
+
   # A step's pause check is its hold (sunna#165), and its answer decides:
   # recorded while the run is paused, and the resume carries the step;
   # nothing while it runs, and the caller carries it; refused by name once
@@ -369,6 +388,7 @@ defmodule Oneiroi.Sunna.Work do
   def apply(%__MODULE__{} = s, %Events.ActivityRunHeld{run_id: id, turn: turn}),
     do: held(s, id, turn)
 
+  def apply(%__MODULE__{} = s, %Events.ActivityRunTurnEnded{}), do: s
   def apply(%__MODULE__{} = s, %Events.WorkParallelSet{runs: n}), do: %{s | parallel: n}
 
   def apply(%__MODULE__{} = s, %Events.WorkSessionOpened{} = e),
