@@ -156,4 +156,34 @@ defmodule OneiroiWeb.DigestRoutesTest do
 
     assert letter.text =~ "The reader, on digest #1: compiled: #{path}, 0 item(s)."
   end
+
+  # kumbukumbu#165's example 9: the check-in's digest records the digest
+  # kind in #140's shape and so is from the digest; its routing is as
+  # before, and with no session it is no run key's waiting or late answer.
+  # That it wakes no chat is `Oneiroi.Sunna.SchedulesTest`'s.
+  test "a check-in's digest is from the digest, records its kind, and is still Free time's with no session",
+       ctx do
+    assert Oneiroi.Brain.checkin_part(ctx.id, "digest") =~ "Asked of the reader as digest #1"
+
+    assert %{"path" => path} =
+             ctx.reader
+             |> bearer()
+             |> post("/v1/residents/#{ctx.id}/digests/1/answer", %{summary: "Quiet.", items: []})
+             |> json_response(200)
+
+    assert [letter] =
+             ctx.id |> Kumbukumbu.letters() |> Enum.filter(&(&1.to_name == "Free time"))
+
+    assert letter.from_name == "the digest"
+    assert letter.answer == %{"kind" => "digest", "number" => 1, "path" => path}
+    assert is_nil(letter.to_session)
+    assert is_nil(letter.from_session)
+    refute letter.quiet
+    assert {"platform", "the platform (the digest)"} = Kumbukumbu.letter_origin(letter)
+
+    for key <- [ctx.main, "work-run-key"] do
+      refute letter.number in Enum.map(Kumbukumbu.waiting_answers(ctx.id, key), & &1.number)
+      refute letter.number in Enum.map(Kumbukumbu.late_answers(ctx.id, key), & &1.number)
+    end
+  end
 end

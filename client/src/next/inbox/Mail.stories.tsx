@@ -84,7 +84,7 @@ export const SealedCard: CardStory = {
 export const NoticedCard: CardStory = {
   render: (a) => <MailThreadCard {...a} />,
   args: (() => {
-    const noticed = [letter(8, null, 'platform', 'The oracle’s answer, after the run had ended.', { from: 'Oracle', to: '#37 a task · 37.8', origin_words: 'the platform', noticed_as: 12, read_by: ['Oneiroi chat'] })];
+    const noticed = [letter(8, null, 'platform', 'The oracle’s answer, after the run had ended.', { from: 'the oracle', to: '#37 a task · 37.8', origin_words: 'the platform (the oracle)', noticed_as: 12, read_by: ['Oneiroi chat'] })];
     return { thread: mailThreads(noticed)[0], all: noticed, open: true };
   })(),
 };
