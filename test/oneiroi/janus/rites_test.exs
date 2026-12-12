@@ -19,6 +19,7 @@ defmodule Oneiroi.Janus.RitesTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Structure
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
@@ -65,6 +66,21 @@ defmodule Oneiroi.Janus.RitesTest do
         resident: who.actor
       })
 
+  # Through the one path the turn loop and MCP take (`Tools.execute/4`),
+  # where the structural check stands (brain#182).
+  defp checked(who, name, args) do
+    {text, _turn} =
+      Tools.execute(name, Jason.encode!(args), %{
+        resident_id: who.id,
+        session_key: "s-1",
+        turn_ref: "t-1",
+        started_at: Clock.now(),
+        resident: who.actor
+      })
+
+    text
+  end
+
   defp wake_notes(who) do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
@@ -109,16 +125,41 @@ defmodule Oneiroi.Janus.RitesTest do
     :ok = Janus.endorse(id, 1, true, ctx.andrew)
 
     # A malformed key is named back, never read as another (the witness,
-    # 2026-11-29: Scarlett's model sent draft' for draft).
+    # 2026-11-29: Scarlett's model sent draft' for draft), by the one
+    # structural check (brain#183, #185).
     malformed =
-      tool(ctx.scarlett, "succession_room", %{
+      checked(ctx.scarlett, "succession_room", %{
         "action" => "endorse",
         "resident" => "Lily",
         "draft'" => 1
       })
 
-    assert malformed =~ "this call carried draft': 1, which succession_room does not read"
-    assert malformed =~ "named exactly:"
+    assert String.starts_with?(malformed, Structure.opening())
+
+    assert malformed =~
+             "draft' (sent as 1) is not one of this tool's parameters; probably draft was meant."
+
+    assert malformed =~ "succession_room's parameters: action, answer, basis,"
+
+    # Acceptance example 1: say with `text'` is refused, quoting it and
+    # its value, naming text as probably meant, listing the names; and
+    # nothing was said.
+    said =
+      checked(ctx.scarlett, "succession_room", %{
+        "action" => "say",
+        "resident" => "Lily",
+        "text'" => "I lean model."
+      })
+
+    assert String.starts_with?(said, Structure.opening())
+
+    assert said =~
+             ~s|text' (sent as "I lean model.") is not one of this tool's parameters; probably text was meant.|
+
+    assert said =~ "succession_room's parameters: "
+
+    assert said =~
+             ~s|the rule "action say needs resident and text" is broken: text was not given.|
 
     assert tool(ctx.scarlett, "succession_room", %{action: "endorse", resident: "Lily", draft: 1}) =~
              "endorsed"

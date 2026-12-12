@@ -52,7 +52,10 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
           status: %{type: "string"}
         },
         [:number],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{at_least_one: ~w(importance status)}
+        ]
       ),
       spec(
         "bookmark_open",
@@ -86,7 +89,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
           across_domains: %{type: "boolean"}
         },
         [],
-        kind: :read
+        kind: :read,
+        coerce: %{"across_domains" => :bool_text, "pinned" => :bool_text}
       ),
       spec(
         "bookmark_accept",
@@ -143,7 +147,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         %{used: %{type: "array", items: %{type: "integer"}}},
         [:used],
         kind: :write,
-        switch: "memory_learning"
+        switch: "memory_learning",
+        coerce: %{"used" => :wrap, "used[]" => :hash}
       )
     ]
   end

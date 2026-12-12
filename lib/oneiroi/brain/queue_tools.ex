@@ -61,7 +61,8 @@ defmodule Oneiroi.Brain.QueueTools do
         %{task: %{type: "integer"}},
         [:task],
         kind: :read,
-        holds: :house
+        holds: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_templates",
@@ -84,7 +85,10 @@ defmodule Oneiroi.Brain.QueueTools do
         [:name],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        constraints: [
+          %{at_least_one: ~w(from layers)}
+        ]
       ),
       spec(
         "queue_project_open",
@@ -116,7 +120,14 @@ defmodule Oneiroi.Brain.QueueTools do
         [:project, :slug, :title, :outcome],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        constraints: [
+          %{exactly_one: ~w(template layers)},
+          %{when: {"roles", :any}, all: ~w(template)},
+          %{when: {"slots", :any}, all: ~w(template)},
+          %{when: {"source_act", :any}, all: ~w(source_task)}
+        ],
+        coerce: %{"links" => :wrap, "source_task" => :hash, "start_layer" => :hash}
       ),
       spec(
         "queue_task_edit",
@@ -129,7 +140,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :layers, :note],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_move",
@@ -160,7 +172,16 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :act, :move],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        constraints: [
+          %{when: {"move", ~w(skip reopen own_layer hand_off)}, all: ~w(note)},
+          %{when: {"move", ~w(block)}, all: ~w(reason)},
+          %{when: {"move", ~w(fail)}, at_least_one: ~w(reason note)},
+          %{when: {"move", ~w(attach_pr)}, at_least_one: ~w(artifact result)},
+          %{when: {"move", ~w(route)}, all: ~w(assignee note)},
+          %{when: {"move", ~w(assign)}, all: ~w(assignee)}
+        ],
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_decide",
@@ -176,7 +197,11 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :act, :outcome],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        constraints: [
+          %{when: {"outcome", ~w(approved changes declined)}, all: ~w(note)}
+        ],
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_question",
@@ -194,7 +219,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :asks, :answerer, :decision, :lean],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_answer",
@@ -203,7 +229,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :question, :answer],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_question_withdraw",
@@ -212,7 +239,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :question, :note],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_task_note",
@@ -221,7 +249,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :note],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_fill_slot",
@@ -230,7 +259,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :slot, :artifact],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_task_document",
@@ -244,7 +274,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :citation],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_drop",
@@ -253,7 +284,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :note],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_task_wait",
@@ -268,7 +300,11 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :on],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        constraints: [
+          %{when: {"clear", :any}, all: ~w(note)}
+        ],
+        coerce: %{"on" => :hash, "task" => :hash}
       ),
       spec(
         "queue_archive",
@@ -277,7 +313,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :note],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       )
     ]
   end
