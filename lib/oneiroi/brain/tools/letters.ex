@@ -324,11 +324,22 @@ defmodule Oneiroi.Brain.Tools.Letters do
       else: not_done() <> "#{path} is not a keepsake at your root; keepsake_list names them."
   end
 
+  # A letter #138 redirected to her chat says so, and why, in the words
+  # of what was recorded on it (kumbukumbu#164); every other receipt is
+  # today's, byte for byte.
+  defp receipt(n, from, asked, %{to: to, meant_for: %{} = meant_for}),
+    do:
+      "Sent letter ##{n} from #{from} to #{to}, not to #{String.trim(asked)}: " <>
+        Kumbukumbu.letter_run_named(meant_for) <>
+        " had ended, so the letter went to your Oneiroi chat instead."
+
+  defp receipt(n, from, asked, _sent), do: "Sent letter ##{n} from #{from} to #{asked}."
+
   defp own_letter(args, turn) do
     keepsake = blank(args["keepsake"])
 
     with :ok <- given_keepsake(turn.resident_id, keepsake),
-         {:ok, %{number: n, from: from}} <-
+         {:ok, %{number: n, from: from} = sent} <-
            Kumbukumbu.send_letter(
              turn.resident_id,
              turn.session_key,
@@ -346,7 +357,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
          # A work run's letter to her chat is held as it is sent
          # (sunna#168); any other is no hold.
          :ok <- Oneiroi.Sunna.hold_work_letter(turn.resident_id, n) do
-      "Sent letter ##{n} from #{from} to #{args["to"]}."
+      receipt(n, from, args["to"], sent)
     else
       # The names travel with the refusal: the remedy says to pick one,
       # and the error's text alone does not say which there are.

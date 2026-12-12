@@ -68,12 +68,14 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
   end
 
   # The four prompts as they were before this rule, by sha256: each file
-  # with its one `{{waiting}}` slot taken out is exactly that file.
+  # with its one `{{waiting}}` slot taken out is exactly that file. The
+  # continuing note and the wrap as sunna#210 changed them: a cause and a
+  # gap slot in the one, a gap slot in the other.
   @before %{
     "queue_work" => "b30bf53e6dbffd2e08b2153b0866f7e8bc054d5add0a0d4874682c6669ab2cec",
     "queue_handoff" => "de3e0e4a0750d7495d6e6478e53d2a68c72c10f3f588b5d071cf830ab73598f5",
-    "queue_work_continue" => "677cac83042419322f27188ddb446a46ebb7ca9efecf8d11dbe60b6e6d60de80",
-    "queue_work_wrap" => "5b17f48fea6e7f5228189c3a6e0a3db70acf75b7514168ca0d6ff9362f396c2b"
+    "queue_work_continue" => "4789b08c36da85f75bb5e8c1ba55e52b720eb6079bd09547582362b72389ab5e",
+    "queue_work_wrap" => "eaa30bd031e39e262785a16a893b2ed9af7734a850da0110461a6a376605011e"
   }
 
   # The paragraph's opening, one answer or several.
@@ -431,7 +433,9 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
 
     n = answer!(ctx, kb, "research", 61, "research/61-the-brief.md")
     note = resumed!(ctx, kb, m, "wrap")
-    assert note =~ "has ended. Record where it stands"
+    # The pause is told after the wrap's first sentence (sunna#210).
+    assert note =~ "has ended. This run was paused at "
+    assert note =~ "before acting on what you knew. Record where it stands"
 
     assert note =~
              "research #61 (letter ##{n}), landed #{landed(ctx, n)}, kept at `research/61-the-brief.md`."
@@ -624,6 +628,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
                act: act,
                task: ctx.n,
                asking: QueueGuidance.asking(ctx.n, act),
+               gap: "",
                waiting: ""
              })
   end

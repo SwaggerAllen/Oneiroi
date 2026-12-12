@@ -410,6 +410,119 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
                "systems/alpha.md:16: docs: ALPHA_NEW #{@undeclared}"
              ]
     end
+
+    # apsu#66: a name listed twice. Each repeat is reported at its own
+    # line naming the first entry's; the first stays the entry.
+    defp again(name, first, n),
+      do:
+        "systems/README.md:#{n}: docs: #{name} is listed proposed again (lines #{first} and #{n}); keep one entry"
+
+    defp repeats(problems), do: Enum.filter(problems, &(&1 =~ "listed proposed again"))
+
+    test "a repeat citing the same decision is reported at its line, naming the first",
+         %{dir: dir} do
+      name_new!(dir)
+      propose!(dir, "ALPHA_NEW alpha#3\nALPHA_NEW alpha#3\n")
+      assert check(dir) == [again("ALPHA_NEW", 14, 15)]
+    end
+
+    test "a repeat citing another decision is the same single report", %{dir: dir} do
+      name_new!(dir)
+      propose!(dir, "ALPHA_NEW alpha#3\nALPHA_NEW beta#3\n")
+      assert check(dir) == [again("ALPHA_NEW", 14, 15)]
+    end
+
+    test "a repeat's citation is still the Citations rule's", %{dir: dir} do
+      name_new!(dir)
+      propose!(dir, "ALPHA_NEW alpha#3\nALPHA_NEW alpha#9\n")
+
+      assert Enum.sort(check(dir)) ==
+               Enum.sort([
+                 again("ALPHA_NEW", 14, 15),
+                 "systems/README.md:15: docs: alpha#9 names no decision of systems/alpha.md"
+               ])
+    end
+
+    test "a name listed three times draws two reports, each naming the first", %{dir: dir} do
+      name_new!(dir)
+      propose!(dir, "ALPHA_NEW alpha#3\nALPHA_NEW alpha#3\nALPHA_NEW beta#3\n")
+
+      assert check(dir) == [again("ALPHA_NEW", 14, 15), again("ALPHA_NEW", 14, 16)]
+      refute again("ALPHA_NEW", 15, 16) in check(dir)
+    end
+
+    test "declared, the first entry draws the declared report once; deleted, no repeat is left",
+         %{dir: dir} do
+      name_new!(dir)
+      propose!(dir, "ALPHA_NEW alpha#3\nALPHA_NEW beta#3\n")
+
+      declared =
+        "ALPHA_NEW is listed proposed and alpha's config/0 declares it; take the entry off"
+
+      assert check(dir, %{}, @declaring) == [
+               again("ALPHA_NEW", 14, 15),
+               "systems/README.md:14: docs: #{declared}"
+             ]
+
+      edit!(dir, "systems/README.md", "ALPHA_NEW alpha#3\n", "")
+
+      assert check(dir, %{}, @declaring) == ["systems/README.md:14: docs: #{declared}"]
+      assert repeats(check(dir, %{}, @declaring)) == []
+    end
+
+    test "an orphan listed twice is one orphan report, at the first, and the repeat",
+         %{dir: dir} do
+      propose!(dir, "ALPHA_NEW alpha#3\nALPHA_NEW alpha#3\n")
+
+      assert check(dir) == [
+               again("ALPHA_NEW", 14, 15),
+               "systems/README.md:14: docs: ALPHA_NEW is listed proposed and no setting doc names it outside the proposed and retired lists"
+             ]
+    end
+
+    test "a malformed line is never the first entry: the well-formed line after it is",
+         %{dir: dir} do
+      name_new!(dir)
+      propose!(dir, "ALPHA_NEW\nALPHA_NEW alpha#3\n")
+
+      assert check(dir) == [
+               "systems/README.md:14: docs: `ALPHA_NEW` is listed proposed but is not one setting name and one decision citation, so it exempts nothing"
+             ]
+
+      assert repeats(check(dir)) == []
+    end
+
+    test "proposed and retired is the both-lists report, never a repeat", %{dir: dir} do
+      edit!(dir, "systems/alpha.md", "- **#3 A rule.**", "- **#3 A rule, once `ALPHA_OLD`.**")
+      propose!(dir, "ALPHA_OLD alpha#3\n")
+
+      assert check(dir) == [
+               "systems/README.md:14: docs: ALPHA_OLD is listed both proposed and retired"
+             ]
+
+      assert repeats(check(dir)) == []
+    end
+
+    test "two names sharing one citation are not a repeat", %{dir: dir} do
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "- **#3 A rule.**",
+        "- **#3 A rule, `ALPHA_NEW` and `ALPHA_MORE`.**"
+      )
+
+      propose!(dir, "ALPHA_NEW alpha#3\nALPHA_MORE alpha#3\n")
+      assert check(dir) == []
+    end
+
+    test "a block with no repeated name, and no block, report no repeat", %{dir: dir} do
+      name_new!(dir)
+      assert repeats(check(dir)) == []
+      assert check(dir) == ["systems/alpha.md:16: docs: ALPHA_NEW #{@undeclared}"]
+
+      propose!(dir, "ALPHA_NEW alpha#3\n")
+      assert check(dir) == []
+    end
   end
 
   describe "tables" do
