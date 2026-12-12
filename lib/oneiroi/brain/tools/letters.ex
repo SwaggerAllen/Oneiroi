@@ -160,7 +160,15 @@ defmodule Oneiroi.Brain.Tools.Letters do
         # Read whole, so noted into the turn's ledger as the inbox notes
         # it (kumbukumbu#134), by her own dyad's labels (kumbukumbu#133).
         read_letters(turn, [letter])
-        letter_whole(letter)
+
+        letter_whole(letter) <>
+          case Oneiroi.Seshat.memory_annotations(turn.resident_id, "letter/#{letter.number}") do
+            [] ->
+              ""
+
+            lines ->
+              "\n\nAnnotated beside its words, which stand as sent:\n" <> Enum.join(lines, "\n")
+          end
     end
   end
 
@@ -238,6 +246,17 @@ defmodule Oneiroi.Brain.Tools.Letters do
       turn.resident_id
       |> Kumbukumbu.with_derived("letter", letters, & &1.number)
       |> Enum.map(&Map.put(&1, :labels, Kumbukumbu.letter_labels(turn.resident_id, &1)))
+
+    # Each letter as shown, whole, for the memory door (brain#177).
+    for l <- letters,
+        do:
+          Kumbukumbu.note_shown(
+            turn.resident_id,
+            Map.get(turn, :turn_ref),
+            "letter/#{l.number}",
+            to_string(l.text),
+            0
+          )
 
     for l <- letters,
         do:
@@ -324,11 +343,22 @@ defmodule Oneiroi.Brain.Tools.Letters do
       else: not_done() <> "#{path} is not a keepsake at your root; keepsake_list names them."
   end
 
+  # A letter #138 redirected to her chat says so, and why, in the words
+  # of what was recorded on it (kumbukumbu#164); every other receipt is
+  # today's, byte for byte.
+  defp receipt(n, from, asked, %{to: to, meant_for: %{} = meant_for}),
+    do:
+      "Sent letter ##{n} from #{from} to #{to}, not to #{String.trim(asked)}: " <>
+        Kumbukumbu.letter_run_named(meant_for) <>
+        " had ended, so the letter went to your Oneiroi chat instead."
+
+  defp receipt(n, from, asked, _sent), do: "Sent letter ##{n} from #{from} to #{asked}."
+
   defp own_letter(args, turn) do
     keepsake = blank(args["keepsake"])
 
     with :ok <- given_keepsake(turn.resident_id, keepsake),
-         {:ok, %{number: n, from: from}} <-
+         {:ok, %{number: n, from: from} = sent} <-
            Kumbukumbu.send_letter(
              turn.resident_id,
              turn.session_key,
@@ -346,7 +376,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
          # A work run's letter to her chat is held as it is sent
          # (sunna#168); any other is no hold.
          :ok <- Oneiroi.Sunna.hold_work_letter(turn.resident_id, n) do
-      "Sent letter ##{n} from #{from} to #{args["to"]}."
+      receipt(n, from, args["to"], sent)
     else
       # The names travel with the refusal: the remedy says to pick one,
       # and the error's text alone does not say which there are.

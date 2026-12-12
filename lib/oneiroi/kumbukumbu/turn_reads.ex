@@ -35,6 +35,36 @@ defmodule Oneiroi.Kumbukumbu.TurnReads do
 
   def note(_resident_id, _turn_ref, _inputs), do: :ok
 
+  @doc """
+  A page of a record a resident's turn was shown (brain#177): `ref` names
+  the record and its version (`file:<path>@<hash>` for a document, the
+  record's target for the rest), `text` the exact words shown and `from`
+  where they start in the record, in characters. The memory door reads
+  them to refuse a correction of words the turn did not read whole.
+  """
+  def shown(resident_id, turn_ref, ref, text, from)
+      when is_binary(turn_ref) and is_binary(ref) and is_binary(text) do
+    now = now()
+
+    safely(fn ->
+      sweep(now)
+      :ets.insert(@table, {{resident_id, turn_ref, :shown}, {ref, text, from || 0}, now})
+    end)
+
+    :ok
+  end
+
+  def shown(_resident_id, _turn_ref, _ref, _text, _from), do: :ok
+
+  @doc "What a resident's turn was shown, `[{ref, text, from}]`, oldest first."
+  def shown_of(resident_id, turn_ref) when is_binary(turn_ref),
+    do:
+      safely(fn ->
+        for {_, page, _} <- :ets.lookup(@table, {resident_id, turn_ref, :shown}), do: page
+      end) || []
+
+  def shown_of(_resident_id, _turn_ref), do: []
+
   @doc "What a resident's turn was assembled from, for an audience past the dyad (kumbukumbu#81): replaces the raw window in its ledger."
   def assembled(resident_id, turn_ref, inputs) when is_binary(turn_ref) and is_list(inputs) do
     now = now()

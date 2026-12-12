@@ -311,6 +311,14 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :run_id, :turn]
   end
 
+  defmodule ActivityRunTurnEnded do
+    # A turn of a live run ended, and why (sunna#210): `rounds_spent`,
+    # `outlasted` (the wake gave up waiting while the turn ran on) or
+    # `other`, the turn's own result whatever step comes next. Never for a
+    # stopped run's turn; it names no person.
+    use Oneiroi.Event, version: 1, fields: [:id, :run_id, :turn, :cause]
+  end
+
   defmodule ActivityRunPaused do
     # A live run paused by a stop on another of her runs (sunna#165): its
     # claim, conversation and place kept, its next turn not queued.
@@ -318,9 +326,10 @@ defmodule Oneiroi.Sunna.Events do
   end
 
   defmodule ActivityRunHeld do
-    # The turn a paused run waits to take (sunna#165): the next it would
-    # have queued when its turn in flight finished, or `wrap`; the resume
-    # queues it in the run's own conversation.
+    # The step a paused run waits to take (sunna#165): the turn its job
+    # found paused, the next a turn in flight at the stop would have
+    # queued, or `wrap`. Recorded only while the run is paused, and kept
+    # on the run until the resume takes it up and spends it.
     use Oneiroi.Event, version: 1, fields: [:id, :run_id, :turn]
   end
 
@@ -328,7 +337,17 @@ defmodule Oneiroi.Sunna.Events do
     # A paused run taken up by her line's resume (sunna#165): the same run,
     # counting nothing again (sunna#163); its stale clock starts again, and
     # a hold open at the pause goes on from the resume's instant (sunna#186).
-    use Oneiroi.Event, version: 1, fields: [:id, :run_id]
+    # Version 2 adds `held_turn`, the held step the resume carries and
+    # spends (a turn, `wrap`, or nil when nothing was held): the resume
+    # queues exactly that, never what the run shows. A version 1 event
+    # carried none, every resume before it having taken its hold up at
+    # once, so the upcaster reads it as nil.
+    use Oneiroi.Event, version: 2, fields: [:id, :run_id, :held_turn]
+  end
+
+  defimpl Commanded.Event.Upcaster, for: ActivityRunResumed do
+    # A version 1 event decodes with `held_turn` nil, which is its reading.
+    def upcast(event, _metadata), do: event
   end
 
   defmodule WorkSessionOpened do

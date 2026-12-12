@@ -34,6 +34,12 @@ describe('notices', () => {
     ]);
   });
 
+  // seshat#134 to #141: the stream is named whole, never read as `memory`'s.
+  it('reads memory reports and what waits on her again for a memory-reports notice', () => {
+    expect(keysFor('r1', n('memory-reports'))).toEqual([residentKey('r1', 'memory-reports'), residentKey('r1', 'bell', 'hers')]);
+    expect(keysFor('r1', n('memory'))).toEqual([residentKey('r1', 'memory'), chatKey('r1'), residentKey('r1', 'bell', 'hers')]);
+  });
+
   it('invalidates the whole resident for a stream it does not know', () => {
     expect(keysFor('r1', n('something-new'))).toEqual([residentKey('r1')]);
   });

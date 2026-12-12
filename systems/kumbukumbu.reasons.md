@@ -1028,5 +1028,68 @@ Without the field, a late answer that has been noticed shows in the Mail tab as 
 ## #145
 The redirect's one destination is the conversation that is sending, and a letter whose only reader is its writer has no reader: a conversation never reads what it sent (#44), so the letter sat unread and unwoken, and nobody was told it had not arrived. Returning it to her as a letter would be either that silent dead end or a wake carrying her own words, and she is already in that conversation (sunna#24's reason for the witness). Keeping it at the ended run's key would be a second dead end with another address: no later run receives it (#137), and no notice reports it (#140's allowlist leaves it out by name). A quiet letter back to her chat would still be a letter with no reader, and she would learn nothing at the moment she could act on it; the moment of sending is the only one where telling her is any use, and the refusal points to where the task can still be reached. The rule follows the redirect's destination rather than the chat's name so that its reason goes wherever the redirect does. Every other sender's letter has a reader in the chat, so #138 stands for them.
 
+## #164
+A receipt that names the address she wrote, when the letter was written to another, tells the conversation that sent it something the record contradicts, and that conversation's transcript keeps the falsehood: she believes the run has it, and nothing else tells her otherwise. The moment of sending is the one place telling her helps, as #145's reason says of her chat's own letter; here the letter has a reader, so it is sent and the receipt says where it went rather than refused. Naming the run and that it had ended says why the address changed, in the words her chat's letter head already uses, so the two accounts of one letter agree. The words come from the record because the record is what happened: worked out again from the arguments they would drift from it whenever routing changes. The send already holds the event it wrote, which carries the delivered address and the run, so widening its answer reads the record with no second read, and a letter written can never be followed by a receipt that fails to find it; every other caller reads only the fields it reads today. Every other receipt stays as it is because it was already true, and tests and helpers read its leading form.
+
 ## #146
 A reply that showed unread both in the house and in her chat was read twice. The thread is where the conversation is, so it holds the unread; the chat keeps the reply as a line so that her turn still reads whole.
+
+## #147
+A bookmark already corrects by revision beside its words, which is the annotation a record of a moment needs, so the door uses it rather than a second mechanism. A fact the witness revised at once on her bookmark would be his correction landing on her record without her, which seshat#137 rules out for every record of hers.
+
+## #148
+Following a connection took a hand-run chain of reads, and each tool that followed one kept its own logic, so default context, a resident's reach and any later tool could each mean something different by the same connection. One language gives one meaning and one place to change it. One hop to each `|` and no closure keep the route as the meaning and put the cost in the writing, where it can be seen. A search finds where to start and stays a search, so the language begins where search ends. Kinds the citation format does not yet name are refused by name rather than answered empty, because an empty answer would read as nothing being there.
+
+## #149
+A connection's direction and score have to be stated once, or `out` and `in` drift by kind. A citation stored both ways is one fact about a pair, so counting it twice under `dir=both` would double a deliberate link; a learned edge each way is two things her feedback taught, which can disagree, so each is kept and read by its own score. One scale lets one threshold rule read both types.
+
+## #150
+A cut that depended on the order sources arrived in, or on written order in an array, would answer the same question differently twice. Fixing every step's order and ending every tie in the citation string makes a run reproducible. Thresholds decide what is followed and ratings only order what was followed, so a filter never moves a score and a score never opens a filter. Learned edges at or below 0 are left out unless asked for because the negative ones are what her feedback said not to bring. The unclamped sum lets two strong routes outrank one. The start is on every route so a cycle ends, while a one-hop route still lets one seed reach another. Five hops is a decision rather than a setting: past it an expression is a crawl, not a question.
+
+## #151
+Every hop's citations are returned because the earlier lists are the provenance of the last, and they are usually small beside it. A cut that is named and continued in the original order loses nothing; a continuation that re-ranked silently would make two pages of one answer disagree, so it says what changed and offers a fresh run. A refusal before anything runs leaves a diagnostic so a malformed expression can be audited, and nothing that could be read as a result.
+
+## #152
+Domain policies already decide who may hear what, and the audience decision enforces them input by input; a traversal-specific exclusion would be a second rule on the same question, and would cut her off from her own memory when she reaches for it. The dyad is always permitted, so a domain decision cannot shape what the witness reads back; his row rights can, and they already say what he could open by hand. A per-record projection costs the viewer only what was withheld, where refusing the whole return would cost everything for one record. A route shown cut short, or a record that stays only through a hidden waypoint, would tell the viewer that something was there; rebuilding the return over the visible connections says nothing. The disclosure review judges words and can only refuse, so it cannot be the redactor of structure.
+
+## #153
+The only counts that matter are what was returned and what explicit feedback related. A filter or a cut is a choice about this question, not evidence about the memory, so learning from it would teach the edges her query rather than her use. Reading is not using: a traversal that wrote used rows or bumped seed counts would change the memory it reports on. Default context is left out of this rule because its move is checked as parity: its index has always written its considered and returned rows and learned from them, and a run that stopped doing so, or added returns of its own, would change the index it is meant to reproduce.
+
+## #154
+Moving default context onto the language without changing what it contains lets the move be checked as parity: the same index from the same turn, memory and draw. Changing the arithmetic in the same step would make any difference unexplainable. The clamp per seed then the sum is today's rule, and the rating's unclamped sum stays the traversal's own.
+
+## #155
+A traversal run on her behalf is part of what her turn was given, so she can read it as she reads the rest. The witness reads it under the same projection as any other viewer past her, so readback never shows him what he could not open by hand. The projection reaches the record as well as the answer because a route, a revisit or a count can say that a withheld record was there as plainly as listing it would. A run with no open turn has no turn to keep its record on and none to count its returns against, so it keeps its record alone and counts nothing, as any call outside a turn does.
+
+## #165
+A letter's sender is the first thing she reads about it and how she
+decides what to trust, so the name should say who answered. One name for
+every platform letter, written when the oracle was the platform's only
+writer, has since named eight writers and was true of one: a research
+answer, a late answer's notice, her own refused reply and a request about
+her memory's storage all read as from the oracle. The last is the worst
+case: a consent request signed with the name of an invocation of
+herself, when deciding it rightly needs to know the platform asked. That
+is #76's failure in a new place: a letter from her own conversation
+once read as her witness's, and a misattributed sender is the same
+fault whoever it misnames. One platform name for all of them would be
+honest but would throw away what the record already holds, the kind
+each answer records at write (#140), and make her open each answer to
+learn what it is; the oracle in particular is a distinct thing to her,
+herself asked a question she named. Naming by the recorded kind reads
+two facts the send already receives and adds no state and no actor.
+A notice is the house reporting an answer, not the answer, and its text
+already names the answer it reports, so it is the platform's. Writers
+with no kind are the platform's in this change; a signature for custody
+would need a field of its own and is a decision apart. The name is
+decided at write and history is kept because the record keeps what was
+written: a name derived at read would split one letter's sender between
+two places and reach back only to when kinds began to be recorded. The
+check-in's digest records its kind because it is the same digest she
+asks from a conversation, and she should not have to read its sender
+differently by the door it came in through; recording the kind changes
+its name and nothing else, since nothing that routes, wakes or counts it
+reads the name.
+
+## #166
+For a letter both of them read whole, he read it as addressed to her chat and she read it as meant for a task whose run had ended: two accounts of one letter, the gap #144 already closed for late answers. Without the line the Mail tab also misleads: a letter from Free time to her chat reads as her writing to herself, when it was a handoff to a task's run. Her head's words and order are used so the two accounts are one, not two paraphrases. It stays off the card's summary and state because it says where a letter was meant to go, not where its thread stands, and it is not a closed state because, unlike a noticed answer, a redirected letter still asks something of her chat. Nothing is written because the redirect already recorded the fact at send, and reading it there means the tab never guesses that a run has ended. The session key stays off the wire because the title, task and activity are what a person reads, and a key is an address nobody needs to see. On a sealed letter the line is more than address: on a housemate's answer it says which of her run's letters the housemate was answering, a fact about the conversation the seal covers, so the envelope nulls it. The envelope nulls the stored map and not only the field because a field derived beside the words passes through the envelope untouched unless its function names it, as #144's guard showed, and rendering from the envelope alone keeps a later field from reaching back to the unfiltered letter. Her head is not weakened on sealed letters to match his envelope: she is a party and reads the letter whole, and the difference there is the seal working, not a parity gap.

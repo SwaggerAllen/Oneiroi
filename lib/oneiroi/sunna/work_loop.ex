@@ -61,6 +61,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Sunna.WaitingAnswers
   alias Oneiroi.Sunna.Wakes
   alias Oneiroi.Sunna.WorkDecision
+  alias Oneiroi.Sunna.WorkGap
   alias Oneiroi.Sunna.WorkRest
   alias Oneiroi.Sunna.WorkRouter
   alias Oneiroi.Sunna.WorkTitle
@@ -165,58 +166,48 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   @doc """
   Takes up a line a stopped run rested (sunna#109), and checks at once.
-  Every run the stop paused is taken up with it (sunna#165): each one's
-  held turn is queued in its own conversation before the check can claim
-  anything new, counting no new run; one whose activity left her hands
-  while it was paused ends, as any run does when its activity moves.
+  Every run the stop paused is taken up with it (sunna#165): the step
+  each one's hold recorded, as its resume event carries it, is queued in
+  its own conversation before the check can claim anything new, counting
+  no new run; a run with nothing held is carried by its own job or its
+  turn's carry-on, which finds its hold not recorded; one whose activity
+  left her hands while it was paused ends, as any run does when its
+  activity moves.
   """
   def resume_by(resident_id, note, %Actor{} = actor) do
     command = %Commands.ResumeWork{actor: actor, at: Clock.now(), id: resident_id, note: note}
 
     with {:ok, events} <- WorkRouter.dispatch_sited(command) do
-      for %Events.ActivityRunResumed{run_id: run_id} <- events,
-          do: take_up(resident_id, run_id)
+      for %Events.ActivityRunResumed{run_id: run_id, held_turn: held} <- events,
+          do: take_up(resident_id, run_id, held)
 
       worker().enqueue_check(resident_id)
       :ok
     end
   end
 
-  defp take_up(resident_id, run_id) do
+  # The resume's event decides (sunna#165): the step it carries, spent by
+  # it, is queued here; with none, whatever carries the step (its job, or
+  # its turn's carry-on) finds its hold not recorded and carries it
+  # itself. The run's shown held turn decides nothing.
+  defp take_up(resident_id, run_id, held) do
     case live_run(resident_id, run_id) do
       %{household: h, task: task, act: act} = run when is_binary(h) and is_integer(task) ->
         cond do
           not still_hers?(resident_id, h, task, act) ->
             activity_close(resident_id, run_id, act, {:ok, :recorded})
 
-          # No turn held, or only one an earlier resume took up: its turn
-          # in flight has not finished, and its carry-on queues the next.
-          not held_step?(run) ->
+          is_nil(held) ->
             :ok
 
           true ->
-            worker().enqueue_held(resident_id, run_id, run, held_step(run.held_turn))
+            worker().enqueue_held(resident_id, run_id, run, held)
         end
 
       _gone ->
         :ok
     end
   end
-
-  # Whether the run's held turn is still to be taken: a later turn than
-  # the last it began, or its closing turn not begun. A hold stays on the
-  # run after the resume that took it up, and is spent once that turn
-  # begins.
-  defp held_step?(%{held_turn: nil}), do: false
-  defp held_step?(%{turn: "wrap"}), do: false
-  defp held_step?(%{held_turn: "wrap"}), do: true
-  defp held_step?(%{turn: nil}), do: true
-
-  defp held_step?(%{held_turn: held, turn: turned}),
-    do: String.to_integer(held) > String.to_integer(turned)
-
-  defp held_step("wrap"), do: "wrap"
-  defp held_step(turn), do: String.to_integer(turn)
 
   @doc """
   Takes up every resident line a stopped run rested among `members`
@@ -835,19 +826,17 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  defp mechanically(resident_id, %{artifact: "house/" <> _} = card) do
-    her = Actor.new(:resident, resident_id)
-
-    Queues.skip(
-      card.household,
-      card.task,
-      card.act,
-      "the document is already in the house; nothing to share",
-      her
-    )
+  # One on a workspace's citation is the one decision's (sunna#214): a
+  # house document passes itself (sunna#95), a house copy is skipped,
+  # refreshed or blocked; one on her own document is promoted as before.
+  defp mechanically(resident_id, card) do
+    case decided(resident_id, card) do
+      :own -> promote_own(resident_id, card)
+      done -> done
+    end
   end
 
-  defp mechanically(resident_id, card) do
+  defp promote_own(resident_id, card) do
     port = Config.fetch!(:sunna, :wake)
 
     result =
@@ -894,21 +883,89 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp named(%{details: details}) when is_list(details), do: Keyword.get(details, :named)
   defp named(_e), do: nil
 
-  defp start_or_pass(resident_id, %{type: "promote-to-house", artifact: "house/" <> _} = card) do
-    her = Actor.new(:resident, resident_id)
-    note = "the document is already in the house; nothing to share"
-
-    case Queues.skip(card.household, card.task, card.act, note, her) do
+  # Her line's door makes the same decision as the platform's (sunna#214):
+  # what it skips, refreshes or blocks is passed, and the line looks
+  # again; one not hers to move, or on her own document, is started as
+  # before.
+  defp start_or_pass(resident_id, %{type: "promote-to-house"} = card) do
+    case decided(resident_id, card) do
       :ok ->
         worker().enqueue_check(resident_id)
         {:passed, card.act}
 
-      _not_hers_to_pass ->
+      _own_or_not_hers ->
         start_activity(resident_id, card)
     end
   end
 
   defp start_or_pass(resident_id, card), do: start_activity(resident_id, card)
+
+  # sunna#214's one decision, asked through the wake port as the holder,
+  # and done: `:own` for her own document (each door's own path), `:ok`
+  # once the step is skipped, refreshed or blocked, `:not_hers` when the
+  # queue refused the move.
+  defp decided(resident_id, %{artifact: artifact} = card) when is_binary(artifact) do
+    if workspace_citation?(artifact),
+      do: act_on(resident_id, card, decision(resident_id, card)),
+      else: :own
+  end
+
+  defp decided(_resident_id, _card), do: :own
+
+  defp workspace_citation?(artifact),
+    do: String.starts_with?(artifact, "house/") or String.starts_with?(artifact, "succession/")
+
+  defp decision(resident_id, card) do
+    port = Config.fetch!(:sunna, :wake)
+
+    cond do
+      function_exported?(port, :promote_decision, 4) ->
+        port.promote_decision(resident_id, card.household, card.task, card.act)
+
+      # With no port, a house document still passes itself (sunna#95);
+      # a copy, which only the decision can prove, waits blocked.
+      not String.contains?(card.artifact, ":doc/shared/") ->
+        {:house_document, "the document is already in the house; nothing to share"}
+
+      true ->
+        {:block, refused_words(:no_port)}
+    end
+  end
+
+  defp act_on(_resident_id, _card, :own), do: :own
+
+  defp act_on(resident_id, card, {skip, note}) when skip in [:skip, :house_document],
+    do: moved(Queues.skip(card.household, card.task, card.act, note, her_actor(resident_id)))
+
+  defp act_on(resident_id, card, {:block, note}), do: block(resident_id, card, note)
+
+  defp act_on(resident_id, card, {:refresh, refresh}) do
+    port = Config.fetch!(:sunna, :wake)
+
+    case port.promote_refresh(resident_id, card.household, card.task, card.act, refresh) do
+      :ok ->
+        :ok
+
+      {:block, note} ->
+        block(resident_id, card, note)
+
+      refused ->
+        block(
+          resident_id,
+          card,
+          "the platform could not promote it: #{refused_words(refused)}; fix it and reopen it"
+        )
+    end
+  end
+
+  defp block(resident_id, card, note),
+    do:
+      moved(Queues.block(card.household, card.task, card.act, note, nil, her_actor(resident_id)))
+
+  defp moved(:ok), do: :ok
+  defp moved(_refused), do: :not_hers
+
+  defp her_actor(resident_id), do: Actor.new(:resident, resident_id)
 
   # Past its retries (sunna#172): how many times the platform failed it,
   # and the last failure's words; nil while it has retries left.
@@ -1212,16 +1269,18 @@ defmodule Oneiroi.Sunna.WorkLoop do
   ends as soon as the activity is no longer hers to work (she finished,
   skipped, blocked or failed it, or it went to someone else); spent
   turns or money bring the closing turn. It acts only while its run, by
-  its run id (its conversation's key), is live (sunna#163); a paused run
-  holds the turn for the resume (sunna#165).
+  its run id (its conversation's key), is live (sunna#163). Whether it is
+  paused is never read: the turn's hold is its pause check, and its
+  answer decides (sunna#165): recorded, the resume carries the turn;
+  not, the turn goes on here.
   """
   def activity_turn(resident_id, id, h, task, act, n) do
     case live_run_at(resident_id, id) do
-      %{act: ^act, state: "paused", run_id: run_id} ->
-        hold(resident_id, run_id, n)
-
       %{act: ^act, run_id: run_id, key: key} ->
-        turn(resident_id, {run_id, key}, {h, task, act}, n)
+        case hold(resident_id, run_id, n) do
+          :not_held -> turn(resident_id, {run_id, key}, {h, task, act}, n)
+          held_or_failed -> held_or_failed
+        end
 
       _ended ->
         :ok
@@ -1241,7 +1300,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
          _ <- turned(resident_id, run_id, n),
          _ <- Wakes.run(resident_id, "work", [%{kind: "activity", act: act, task: task, turn: n}]),
          {:ok, result} <-
-           wake(resident_id, key, activity_note(resident_id, key, {h, task, act}, n, left), :work) do
+           wake(
+             resident_id,
+             key,
+             activity_note(resident_id, {run_id, key}, {h, task, act}, n, left),
+             :work
+           ) do
       activity_carry_on(resident_id, run_id, {h, task, act}, n, result)
     else
       wait when is_integer(wait) ->
@@ -1253,8 +1317,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
       :moved ->
         activity_close(resident_id, run_id, act, {:ok, :recorded})
 
+      # Outlasted (brain#97): its own result (sunna#210), carried on as
+      # spent rounds are.
       {:error, %{kind: :brain_wake_outlasted}} ->
-        activity_carry_on(resident_id, run_id, {h, task, act}, n, %{rounds_spent: true})
+        activity_carry_on(resident_id, run_id, {h, task, act}, n, :outlasted)
 
       {:error, _} = failed ->
         activity_close(resident_id, run_id, act, failed)
@@ -1275,18 +1341,42 @@ defmodule Oneiroi.Sunna.WorkLoop do
         turn: turn
       })
 
-  # The turn a paused run waits to take (sunna#165): queued at the resume.
-  defp hold(resident_id, key, turn) do
-    _ =
-      WorkRouter.dispatch_sited(%Commands.HoldActivityRun{
+  # Why a turn ended (sunna#210): its own result, whatever comes next.
+  defp turn_cause(:outlasted), do: "outlasted"
+  defp turn_cause(%{rounds_spent: true}), do: "rounds_spent"
+  defp turn_cause(_other), do: "other"
+
+  # A run's turn ended, and why (sunna#210), before its next step is
+  # chosen: the continuing note's cause anchor.
+  defp turn_ended(resident_id, key, turn, cause),
+    do:
+      WorkRouter.dispatch_sited(%Commands.EndActivityRunTurn{
         actor: @actor,
         at: Clock.now(),
         id: resident_id,
         run_id: key,
-        turn: turn
+        turn: turn,
+        cause: cause
       })
 
-    :ok
+  # A step's pause check, which is its hold (sunna#165), her stream's
+  # answer deciding who carries the step: `:ok` when it recorded the hold,
+  # the run paused, and the resume will carry it; `:not_held` when the run
+  # is running, and the caller carries it as a running run's; `:ok` too
+  # when the run has ended, and nothing carries it.
+  defp hold(resident_id, key, turn) do
+    case WorkRouter.dispatch_sited(%Commands.HoldActivityRun{
+           actor: @actor,
+           at: Clock.now(),
+           id: resident_id,
+           run_id: key,
+           turn: turn
+         }) do
+      {:ok, [%Events.ActivityRunHeld{} | _]} -> :ok
+      {:ok, []} -> :not_held
+      {:error, %{kind: :sunna_work_run_ended}} -> :ok
+      {:error, _} = failed -> failed
+    end
   end
 
   # A stopped run (brain#61, sunna#109, #165): the run ends, who stopped
@@ -1314,28 +1404,35 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   defp activity_carry_on(resident_id, key, {h, task, act}, n, result) do
+    cause = turn_cause(result)
+    _ = turn_ended(resident_id, key, n, cause)
+
     next =
-      if match?(%{rounds_spent: true}, result) and n < Config.fetch!(:sunna, :work_turns),
+      if cause in ["rounds_spent", "outlasted"] and n < Config.fetch!(:sunna, :work_turns),
         do: n + 1,
         else: "wrap"
 
-    cond do
-      not still_hers?(resident_id, h, task, act) ->
-        activity_close(resident_id, key, act, {:ok, :recorded})
-
-      # Paused while its turn was in flight (sunna#165): the turn finished,
-      # and its next waits for the resume.
-      match?(%{state: "paused"}, live_run(resident_id, key)) ->
-        hold(resident_id, key, next)
-
-      next == "wrap" ->
-        worker().enqueue_activity_wrap(resident_id, key, h, task, act)
-        :ok
-
-      true ->
-        worker().enqueue_activity(resident_id, key, %{household: h, task: task, act: act}, next)
-        :ok
+    if still_hers?(resident_id, h, task, act) do
+      # Whether the run was paused while its turn was in flight
+      # (sunna#165) is its next step's hold: recorded, the resume carries
+      # the step; not, the run carries on here.
+      case hold(resident_id, key, next) do
+        :not_held -> carry(resident_id, key, {h, task, act}, next)
+        held_or_failed -> held_or_failed
+      end
+    else
+      activity_close(resident_id, key, act, {:ok, :recorded})
     end
+  end
+
+  defp carry(resident_id, key, {h, task, act}, "wrap") do
+    worker().enqueue_activity_wrap(resident_id, key, h, task, act)
+    :ok
+  end
+
+  defp carry(resident_id, key, {h, task, act}, next) do
+    worker().enqueue_activity(resident_id, key, %{household: h, task: task, act: act}, next)
+    :ok
   end
 
   # Whether the run's activity has left her hands (sunna#101): finished,
@@ -1383,9 +1480,14 @@ defmodule Oneiroi.Sunna.WorkLoop do
   @doc "An activity run's closing turn (sunna#86): she records where it stands with her queue tools; then the run ends and the next check comes. On the planning line, so a wrap never deepens the work line's overrun (sunna#166)."
   def activity_wrap(resident_id, id, _h, task, act) do
     case live_run_at(resident_id, id) do
-      %{act: ^act, state: "paused", run_id: run_id} -> hold(resident_id, run_id, "wrap")
-      %{act: ^act, run_id: run_id, key: key} -> wrap(resident_id, {run_id, key}, task, act)
-      _ended -> :ok
+      %{act: ^act, run_id: run_id, key: key} ->
+        case hold(resident_id, run_id, "wrap") do
+          :not_held -> wrap(resident_id, {run_id, key}, task, act)
+          held_or_failed -> held_or_failed
+        end
+
+      _ended ->
+        :ok
     end
   end
 
@@ -1402,6 +1504,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
                  Prompt.render!("queue_work_wrap", %{
                    act: act,
                    task: task,
+                   gap: WorkGap.gap_words(WorkGap.wrap(resident_id, run_id, act).gaps),
                    asking: QueueGuidance.asking(task, act),
                    waiting: WaitingAnswers.paragraph(resident_id, key)
                  }),
@@ -1490,7 +1593,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # Every turn's note and the wrap's carry the answers waiting at the
   # run's key (sunna#187), read as the note is rendered: after the hold
   # has let the step go, so a held step names what landed while it waited.
-  defp activity_note(resident_id, key, {h, task, act}, 1, left) do
+  defp activity_note(resident_id, {_run_id, key}, {h, task, act}, 1, left) do
     page = QueueReads.task(h, task)
     a = Enum.find(List.flatten(page.layers), &(&1.act_id == act))
 
@@ -1518,16 +1621,22 @@ defmodule Oneiroi.Sunna.WorkLoop do
     })
   end
 
-  defp activity_note(resident_id, key, {_h, task, act}, n, left),
-    do:
-      Prompt.render!("queue_work_continue", %{
-        act: act,
-        task: task,
-        turn: n,
-        turns: Config.fetch!(:sunna, :work_turns),
-        left: left,
-        waiting: WaitingAnswers.paragraph(resident_id, key)
-      })
+  # A later turn's note says why it runs and the time it waited (sunna#210),
+  # folded from the run's events after the hold has let the step go.
+  defp activity_note(resident_id, {run_id, key}, {_h, task, act}, n, left) do
+    facts = WorkGap.continuing(resident_id, run_id, act, n)
+
+    Prompt.render!("queue_work_continue", %{
+      act: act,
+      task: task,
+      turn: n,
+      turns: Config.fetch!(:sunna, :work_turns),
+      left: left,
+      cause: WorkGap.cause_words(facts.cause),
+      gap: WorkGap.gap_words(facts.gaps),
+      waiting: WaitingAnswers.paragraph(resident_id, key)
+    })
+  end
 
   defp cut(%{cut_act: act, cut_key: key} = state) when is_binary(act),
     do: %{act: act, key: key, since: state.cut_since, at: state.cut_at}

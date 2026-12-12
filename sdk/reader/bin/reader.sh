@@ -20,10 +20,15 @@
 #                       (xenia#19): read-only, through the route's profile
 #   reader.sh login [profile]  opens a profile's browser, visible, to sign
 #                     in once: Substack as the resident unless named; under
-#                     WSL2, Chrome for Linux through WSLg, saying the
-#                     window closed only once its own Chrome held the
-#                     profile and exited 0, and any other ending for
-#                     what it is (xenia#21)
+#                     WSL2, Chrome for Linux through WSLg, on the Mac
+#                     Chrome's own binary, saying the window closed only
+#                     once its own Chrome held the profile and exited 0,
+#                     and any other ending for what it is (xenia#21). It
+#                     marks the profile while its window can be open, and
+#                     the runs stand down from it (xenia#22, xenia#23)
+#   reader.sh login --closed [profile]  the witness's word that the
+#                     sign-in windows on a profile are closed, for a mark
+#                     whose login is gone (xenia#22)
 #
 # What to do comes from Oneiroi's route registry (xenia#19): every route
 # with its runner, its profile and whether it can fire. A profile the
@@ -79,14 +84,26 @@ setup() {
   WORK="$READER/work"
   mkdir -p "$STATE" "$WORK" && chmod 700 "$STATE" "$WORK"
   OUT="$(mktemp)"
-  trap 'rm -f "$OUT"; rmdir "$STATE/lock" 2>/dev/null' EXIT
+  trap reader_exit EXIT
+}
+
+# On a run's exit: its scratch file, the run lock unless another run
+# holds it, and its run marks (xenia#23), whatever ended it.
+reader_exit() {
+  rm -f "${OUT:-}"
+  [ -n "${KEEP_LOCK:-}" ] || rmdir "$STATE/lock" 2>/dev/null
+  local m
+  for m in ${RUN_MARKS[@]+"${RUN_MARKS[@]}"}; do rm -f "$m"; done
 }
 
 # One run at a time: the browser profile is one Chrome's. A lock older
-# than an hour is a run that died holding it.
+# than an hour is a run that died holding it. The lock covers a job, not
+# a run (`wait` drops it between jobs), so a run also marks each profile
+# it opens for its whole life, and stands down from a profile a sign-in
+# holds (`guard`, xenia#23).
 lock() {
   find "$STATE/lock" -maxdepth 0 -mmin +60 -exec rmdir {} \; 2>/dev/null
-  mkdir "$STATE/lock" 2>/dev/null || { say "another run holds the lock; later"; trap 'rm -f "$OUT"' EXIT; exit 0; }
+  mkdir "$STATE/lock" 2>/dev/null || { say "another run holds the lock; later"; KEEP_LOCK=1; exit 0; }
 }
 
 # Headless Claude Code in this folder, on the witness's plan, with the
@@ -152,16 +169,19 @@ wait_for_work() {
     say "$fresh approved repl$([ "$fresh" = 1 ] && echo y || echo ies) to send"
     send
     rmdir "$STATE/lock" 2>/dev/null
+    hook wait-gap
   fi
   if [ "${asked:-0}" -gt 0 ]; then
     say "$asked research question(s) open"
     research
     rmdir "$STATE/lock" 2>/dev/null
+    hook wait-gap
   fi
   if [ "$(jq -r '(.pieces // []) | length' "$OUT" 2>/dev/null || echo 0)" -gt 0 ]; then
     say "writing to draft or watch"
     publish
     rmdir "$STATE/lock" 2>/dev/null
+    hook wait-gap
     status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/waiting" "" "$OUT")"
   fi
   if [ "$(jq -r --rawfile gone "$STATE/fetch-given-up" \
@@ -170,17 +190,20 @@ wait_for_work() {
     say "external sources to fetch"
     fetch
     rmdir "$STATE/lock" 2>/dev/null
+    hook wait-gap
     status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/waiting" "" "$OUT")"
   fi
   if [ "$(jq -r '(.digests // []) | length' "$OUT" 2>/dev/null || echo 0)" -gt 0 ]; then
     say "a digest is asked"
     digest
     rmdir "$STATE/lock" 2>/dev/null
+    hook wait-gap
   fi
   if [ "$(jq -r '(.presence // []) | length' "$OUT" 2>/dev/null || echo 0)" -gt 0 ]; then
     say "presence interactions due"
     presence
     rmdir "$STATE/lock" 2>/dev/null
+    hook wait-gap
   fi
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/waiting" "" "$OUT")"
   touch "$STATE/route-given-up"
@@ -209,6 +232,9 @@ route() {
     sites="$(jq -r --argjson n "$number" '[.routes[].pending[]? | select(.number? == $n and has("prompt"))][0] | .sites | join(";")' "$WORK/routes.json")"
     browser="$(jq -r --argjson n "$number" '[.routes[].pending[]? | select(.number? == $n and has("prompt"))][0] | .browser // empty' "$WORK/routes.json")"
     rm -f "$WORK/landed.json"
+    # A run on a profile a sign-in holds waits for next time, no try
+    # counted (xenia#23).
+    [ -z "$browser" ] || guard "$(profile_key "$browser")" "$browser" || continue
     if [ -n "$browser" ] && [ -n "$sites" ]; then
       model route "Read(/work/route.json),Edit(/work/landed.json),$(browser read)" "$sites" "$browser" ||
         say "route run #$number ended badly"
@@ -243,6 +269,7 @@ route() {
 digest() {
   local number since status tries
   lock
+  guard substack browser-profile || return 0
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/digests" "" "$OUT")"
   [ "$status" = 200 ] || { say "Oneiroi answered $status to the digests"; return 0; }
   number="$(jq -r '.[0].number // empty' "$OUT")"
@@ -282,6 +309,7 @@ digest() {
 research() {
   local number status tries
   lock
+  guard research research-profile || return 0
   [ -n "$RESEARCH_ORIGINS" ] || { say "no research allowlist; the witness sets it on Connections"; return 0; }
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/research" "" "$OUT")"
   [ "$status" = 200 ] || { say "Oneiroi answered $status to the research"; return 0; }
@@ -426,6 +454,7 @@ fetch_doc() {
 send() {
   local status number tries url
   lock
+  guard substack browser-profile || return 0
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/replies" "" "$OUT")"
   [ "$status" = 200 ] || { say "Oneiroi answered $status to the replies"; return 0; }
   touch "$STATE/given-up"
@@ -474,6 +503,7 @@ send() {
 presence() {
   local status number reason url tries
   lock
+  guard substack browser-profile || return 0
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/reader/presence" "" "$WORK/presence.json")"
   [ "$status" = 200 ] || { say "Oneiroi answered $status to presence"; return 0; }
   [ "$(jq length "$WORK/presence.json")" -gt 0 ] || return 0
@@ -516,6 +546,7 @@ publish() {
   [ -n "${SUBSTACK_PUBLICATION:-}" ] ||
     { say "no SUBSTACK_PUBLICATION in reader.conf; the approved writing waits"; return 0; }
   lock
+  guard substack browser-profile || return 0
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/reader/pieces" "" "$OUT")"
   [ "$status" = 200 ] || { say "Oneiroi answered $status to the pieces"; return 0; }
   jq --arg pub "${SUBSTACK_PUBLICATION%/}" '{publication: $pub, to_draft, to_watch}' "$OUT" > "$WORK/pieces.json" || return 0
@@ -541,6 +572,7 @@ publish() {
 scrape() {
   local since count status
   lock
+  guard substack browser-profile || return 0
   since="$(cat "$STATE/last-scrape" 2>/dev/null || date -u -v-2d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '2 days ago' +%Y-%m-%dT%H:%M:%SZ)"
   # Each source only while its profile stands (xenia#19): a revoked one
   # gives the run no account and no tool to read it with.
@@ -607,13 +639,21 @@ browser() {
 
 # A profile signed in once, by hand: Substack's unless named. A profile
 # the witness made on Connections opens on its one origin, from Oneiroi.
+# `login --closed [profile]` is the witness's word that a sign-in whose
+# login is gone has closed its window (xenia#22).
 login() {
-  local key="${1:-substack}" profile origin
+  if [ "${1:-}" = --closed ]; then
+    login_closed "${2:-substack}"
+    return
+  fi
+  local key="${1:-substack}" profile origin chrome
   if [ "$key" = substack ]; then
     profile="$READER/browser-profile"
     origin="https://substack.com/sign-in"
   else
     setup && sites
+    # The sign-in takes no run lock, so it never drops one on its way out.
+    trap 'rm -f "$OUT"' EXIT
     profile="$READER/$(jq -r --arg k "$key" '[.profiles[] | select(.key == $k) | .browser][0] // empty' "$WORK/routes.json")"
     origin="$(jq -r --arg k "$key" '[.profiles[] | select(.key == $k) | .origin][0] // empty' "$WORK/routes.json")"
     [ -n "$origin" ] && [ "$profile" != "$READER/" ] || { say "no profile $key with an origin on Oneiroi"; exit 0; }
@@ -621,15 +661,263 @@ login() {
   mkdir -p "$profile"
   # Under WSL2 it is Chrome for Linux in the distro, shown through WSLg,
   # the one the headless runs use; Windows' Chrome is never driven
-  # (xenia#21). ONEIROI_PLATFORM names the shape, else the kernel does.
-  local platform="${ONEIROI_PLATFORM:-}"
-  [ -n "$platform" ] || { [ "$(uname -s)" = Darwin ] && platform=mac || platform=wsl; }
-  if [ "$platform" = mac ]; then
-    say "opening Chrome on the $key profile: sign in, then quit Chrome (Cmd-Q)"
-    open -na "Google Chrome" --args --user-data-dir="$profile" --no-first-run "$origin"
+  # (xenia#21). On the Mac, Chrome's own binary, started and waited on,
+  # so the sign-in knows when its window ends (xenia#22).
+  if [ "$(platform)" = mac ]; then
+    chrome="$(mac_chrome)" ||
+      { say "Google Chrome was not found (ONEIROI_READER_CHROME, /Applications, ~/Applications, Spotlight): install Google Chrome, then run login again"; exit 2; }
+    login_window mac "$chrome" "$key" "$profile" "$origin"
   else
     login_wsl "$key" "$profile" "$origin"
   fi
+}
+
+# The platform: ONEIROI_PLATFORM's, else the kernel's (Darwin a Mac,
+# anything else WSL2).
+platform() {
+  local platform="${ONEIROI_PLATFORM:-}"
+  [ -n "$platform" ] || { [ "$(uname -s)" = Darwin ] && platform=mac || platform=wsl; }
+  echo "$platform"
+}
+
+# Proof mode (xenia#22): only when reader.conf's READER_SIGNIN_PROOF names
+# the platform this reader runs on, which the witness sets by hand once
+# both signs were checked on this machine. Absent, unreadable or naming
+# another platform, it is witness mode. Read alone, so a sign-in needs
+# no configuration besides.
+proof_mode() {
+  local named
+  named="$(sed -n 's/^READER_SIGNIN_PROOF="\{0,1\}\([a-z]*\)"\{0,1\}[[:space:]]*$/\1/p' "$CONFIG/reader.conf" 2>/dev/null | tail -n 1)"
+  [ -n "$named" ] && [ "$named" = "$(platform)" ]
+}
+
+# The Mac's Chrome binary: ONEIROI_READER_CHROME when set, else the app
+# in /Applications, else in ~/Applications, else the first Google Chrome
+# Spotlight knows by its bundle id. Prints nothing and fails with none.
+mac_chrome() {
+  local inside="Contents/MacOS/Google Chrome" app
+  if [ -n "${ONEIROI_READER_CHROME:-}" ]; then
+    [ -x "$ONEIROI_READER_CHROME" ] && echo "$ONEIROI_READER_CHROME"
+    return
+  fi
+  for app in "/Applications/Google Chrome.app" "$HOME/Applications/Google Chrome.app"; do
+    [ -x "$app/$inside" ] && { echo "$app/$inside"; return 0; }
+  done
+  command -v mdfind > /dev/null || return 1
+  app="$(mdfind "kMDItemCFBundleIdentifier == 'com.google.Chrome'" 2>/dev/null | head -n 1)"
+  [ -n "$app" ] && [ -x "$app/$inside" ] && echo "$app/$inside"
+}
+
+# The suite's hooks: a named point and what it concerns, so a test can
+# pause a run or a sign-in there. Unset, nothing.
+hook() { [ -z "${ONEIROI_READER_HOOK:-}" ] || "$ONEIROI_READER_HOOK" "$@"; }
+
+# The marks (xenia#22, xenia#23) live under the reader's state folder,
+# never in a Chrome profile: `signin-<key>.<login pid>`,
+# `run-<key>.<pid>` and `closing-<key>.<pid>`. A mark reads
+#   key=<key>
+#   pid=<the pid in its name>
+#   holder=<pid>        (a sign-in's Chrome, and any it passed to)
+#   end
+# and one that does not is unreadable, which counts as held.
+MARKS="$READER/state"
+
+# The profile's key, as the route registry names it: `browser-profile`
+# is substack's, `research-profile` research's, `profile-<key>` its own.
+profile_key() {
+  case "$1" in
+    browser-profile) echo substack ;;
+    research-profile) echo research ;;
+    profile-*) echo "${1#profile-}" ;;
+    *) echo "$1" ;;
+  esac
+}
+
+# Publishes a mark whole: written under a dot name no mark matches, then
+# linked to its name, which never replaces a file already there. NAME KEY
+# [HOLDER…]. Fails 2 when the name is taken, 1 when it cannot write.
+mark_publish() {
+  local name="$1" key="$2" tmp holder
+  shift 2
+  mkdir -p "$MARKS" && chmod 700 "$MARKS" || return 1
+  tmp="$MARKS/.mark-$$-$RANDOM"
+  hook mark-writing "$name"
+  { echo "key=$key"; echo "pid=${name##*.}"; for holder in "$@"; do echo "holder=$holder"; done; echo end; } > "$tmp" ||
+    { rm -f "$tmp"; return 1; }
+  hook mark-written "$name"
+  if ln "$tmp" "$MARKS/$name" 2> /dev/null; then
+    MARK_PUBLISHED="$name"
+    rm -f "$tmp"
+    hook mark-published "$name"
+    return 0
+  fi
+  rm -f "$tmp"
+  [ -e "$MARKS/$name" ] || [ -L "$MARKS/$name" ] && return 2
+  return 1
+}
+
+# The pids a whole mark names, its own first, one a line. FILE KEY.
+# Fails on a mark that cannot be read or is not whole.
+mark_pids() {
+  local file="$1" key="$2" own="${1##*.}" body
+  case "$own" in '' | *[!0-9]*) return 1 ;; esac
+  body="$(cat "$file" 2> /dev/null)" || return 1
+  [ "$(printf '%s\n' "$body" | sed -n 1p)" = "key=$key" ] || return 1
+  [ "$(printf '%s\n' "$body" | sed -n 2p)" = "pid=$own" ] || return 1
+  [ "$(printf '%s\n' "$body" | sed -n '$p')" = end ] || return 1
+  [ -z "$(printf '%s\n' "$body" | sed '1,2d;$d' | grep -v '^holder=[0-9][0-9]*$')" ] || return 1
+  echo "$own"
+  printf '%s\n' "$body" | sed -n 's/^holder=//p'
+}
+
+# Adds a holder to the sign-in's own mark by a whole-mark replace: the
+# whole mark read, a whole new one written beside it with every pid kept,
+# then renamed over it. Only its login ever writes it. Fails, leaving the
+# mark as it was, when its own mark cannot be read. NAME KEY PID.
+mark_add() {
+  local name="$1" key="$2" pid="$3" pids tmp
+  hook mark-reading "$name"
+  pids="$(mark_pids "$MARKS/$name" "$key")" || return 1
+  printf '%s\n' "$pids" | grep -qx "$pid" && return 0
+  tmp="$MARKS/.mark-$$-$RANDOM"
+  { echo "key=$key"; echo "pid=${name##*.}"; printf '%s\n' "$pids" | sed '1d; s/^/holder=/'; echo "holder=$pid"; echo end; } > "$tmp" ||
+    { rm -f "$tmp"; return 1; }
+  hook mark-replace-written "$name"
+  mv -f "$tmp" "$MARKS/$name" || { rm -f "$tmp"; return 1; }
+  hook mark-replaced "$name"
+}
+
+# A run's or a closing's mark: live while the pid in its name is,
+# unreadable when not whole (held), else stale. FILE KEY.
+pid_mark_state() {
+  mark_pids "$1" "$2" > /dev/null || { echo unreadable; return; }
+  if alive "${1##*.}"; then echo live; else echo stale; fi
+}
+
+# A sign-in mark (xenia#23): live while any pid it names is alive;
+# unreadable (held) when not whole; with every pid gone, stale only on
+# proof that the profile's window ended, held while a holder lives or
+# nothing can tell, and in witness mode waiting on the witness. FILE KEY
+# PROFILE.
+signin_state() {
+  local pids pid
+  pids="$(mark_pids "$1" "$2")" || { echo unreadable; return; }
+  for pid in $pids; do alive "$pid" && { echo live; return; }; done
+  proof_mode || { echo waiting; return; }
+  if window_ended "$3" > /dev/null; then echo stale; else echo live; fi
+}
+
+# Whether a profile's window has ended (xenia#22): in one check, in
+# proof mode, its SingletonLock absent or naming a pid that is not alive,
+# and no live process here with the profile as its --user-data-dir.
+# Prints any live holders. Returns 0 ended, 1 held by them, 2 cannot tell
+# (a lock or a process table it cannot read, another host's lock, or
+# witness mode).
+window_ended() {
+  local profile="$1" lock pid holders
+  proof_mode || return 2
+  if [ -e "$profile/SingletonLock" ] || [ -L "$profile/SingletonLock" ]; then
+    lock="$(readlink "$profile/SingletonLock" 2> /dev/null)" || return 2
+    [ "${lock%-*}" = "$(uname -n)" ] || return 2
+    pid="${lock##*-}"
+    case "$pid" in '' | *[!0-9]*) return 2 ;; esac
+    alive "$pid" && holders="$pid"
+  fi
+  pid="$(profile_processes "$profile")" || return 2
+  holders="$(printf '%s\n%s\n' "${holders:-}" "$pid" | grep -v '^$' | sort -un)"
+  [ -z "$holders" ] && return 0
+  echo "$holders"
+  return 1
+}
+
+# The live processes with the profile's folder as their --user-data-dir,
+# one pid a line, from the process table: /proc under WSL2, ps on the
+# Mac (or ONEIROI_READER_PROCESSES, a command printing "<pid> <command
+# line>" lines, for the suite). Fails when the table cannot be read.
+profile_processes() {
+  local profile="$1" table line pid args
+  table="$(process_table)" || return 1
+  printf '%s\n' "$table" | while IFS= read -r line; do
+    line="${line#"${line%%[! ]*}"}"
+    pid="${line%% *}"
+    args=" ${line#* } "
+    case "$pid" in '' | *[!0-9]*) continue ;; esac
+    case "$args" in
+      *" --user-data-dir=$profile "* | *" --user-data-dir $profile "*) alive "$pid" && echo "$pid" ;;
+    esac
+  done
+  return 0
+}
+
+process_table() {
+  local proc
+  if [ -n "${ONEIROI_READER_PROCESSES:-}" ]; then
+    "$ONEIROI_READER_PROCESSES"
+    return
+  fi
+  if [ "$(platform)" = mac ]; then
+    ps -axww -o pid=,args=
+    return
+  fi
+  [ -r /proc/self/cmdline ] || return 1
+  for proc in /proc/[0-9]*; do
+    [ -r "$proc/cmdline" ] || continue
+    printf '%s %s\n' "${proc#/proc/}" "$(tr '\0' ' ' < "$proc/cmdline" 2> /dev/null)"
+  done
+}
+
+# Whether the profile's SingletonLock is there but cannot be read as
+# Chrome writes it (`<host>-<pid>`): counted as a live Chrome.
+lock_unreadable() {
+  local lock
+  [ -e "$1/SingletonLock" ] || [ -L "$1/SingletonLock" ] || return 1
+  lock="$(readlink "$1/SingletonLock" 2> /dev/null)" || return 0
+  case "${lock##*-}" in '' | *[!0-9]*) return 0 ;; esac
+  [ "$lock" = "${lock%-*}" ] && return 0
+  return 1
+}
+
+# A run's guard (xenia#23), after it takes the run lock and before it
+# starts a browser: it marks the profile for the run's whole life, then
+# stands down from a sign-in on it or a live Chrome there. KEY FOLDER.
+# Fails, having said why, when the run must wait; the job then returns 0
+# having counted no try, reported nothing and moved nothing.
+guard() {
+  local key="$1" profile="$READER/$2" name="run-$1.$$" file state holder rc
+  case " ${RUN_MARKS[*]+${RUN_MARKS[*]}} " in
+    *" $MARKS/$name "*) ;;
+    *)
+      mark_publish "$name" "$key"
+      rc=$?
+      # Its own pid's name already there is a leftover of a process
+      # long gone that had this pid: this run is that pid now.
+      [ "$rc" -eq 2 ] && rm -f "$MARKS/$name" && { mark_publish "$name" "$key"; rc=$?; }
+      [ "$rc" -eq 0 ] || { say "this run could not mark the $key profile in $MARKS; this run waits for next time"; return 1; }
+      RUN_MARKS+=("$MARKS/$name")
+      ;;
+  esac
+  hook run-marked "$name"
+  for file in "$MARKS/signin-$key".*; do
+    [ -e "$file" ] || [ -L "$file" ] || continue
+    state="$(signin_state "$file" "$key" "$profile")"
+    case "$state" in
+      live) say "a sign-in is open on the $key profile; this run waits for next time"; return 1 ;;
+      waiting)
+        say "a sign-in mark on the $key profile is waiting on the witness: if no sign-in window is open on it, run reader.sh login --closed $key or remove $file; this run waits for next time"
+        return 1
+        ;;
+      unreadable) say "the $key profile's sign-in mark at $file can't be read, so this run treats it as held and waits: remove it if no sign-in is open"; return 1 ;;
+      stale) rm -f "$file" ;;
+    esac
+  done
+  if lock_unreadable "$profile"; then
+    say "the $key profile's Chrome lock at $profile/SingletonLock can't be read, so this run treats it as held and waits: remove it if no sign-in is open"
+    return 1
+  fi
+  holder="$(profile_holder "$profile")"
+  [ -z "$holder" ] && return 0
+  say "a Chrome (pid $holder) is running on the $key profile, not a sign-in this reader opened; this run waits for next time"
+  return 1
 }
 
 # Who holds a profile, read off Chrome's own lock: `SingletonLock` is a
@@ -645,6 +933,13 @@ profile_holder() {
   alive "$pid" && echo "$pid"
 }
 
+# Whether any of the pids given is alive.
+any_alive() {
+  local pid
+  for pid in "$@"; do alive "$pid" && return 0; done
+  return 1
+}
+
 # A process still running: listed, and not a zombie waiting to be reaped.
 alive() {
   local stat
@@ -652,15 +947,11 @@ alive() {
   [ -n "$stat" ] && [ "${stat#Z}" = "$stat" ]
 }
 
-# Under WSL2 the success line is printed only once the Chrome this
-# started held the profile itself and then exited 0 (xenia#21). Every
-# other ending is said for what it is, with its own exit: 2 no Chrome
-# for Linux, 3 a Chrome already on the profile, 4 no window from WSLg,
-# 5 its own Chrome ended badly, 6 its Chrome never seen holding the
-# profile. It takes no run lock and never touches a Chrome it did not
-# start. Chrome's output, both streams, is kept in work/login-<key>.log.
+# Under WSL2, Chrome for Linux and a display before anything else: with
+# no Chrome for Linux it exits 2, with neither display variable set 4,
+# and never starts Chrome (xenia#21). The rest is the sign-in's window.
 login_wsl() {
-  local key="$1" profile="$2" origin="$3" chrome holder log child status
+  local key="$1" profile="$2" origin="$3" chrome
   local check="check that DISPLAY or WAYLAND_DISPLAY is set, that GUI apps are not turned off in .wslconfig, and run wsl --update"
   chrome="$(command -v google-chrome || command -v google-chrome-stable || true)"
   [ -n "$chrome" ] || { say "Chrome for Linux is not installed in this distro; the reader's runs need it too: install google-chrome-stable"; exit 2; }
@@ -668,54 +959,277 @@ login_wsl() {
     say "WSLg cannot show a window: neither DISPLAY nor WAYLAND_DISPLAY is set, so Chrome was not started; $check"
     exit 4
   fi
-  holder="$(profile_holder "$profile")"
-  if [ -n "$holder" ]; then
-    say "a Chrome is already open on the $key profile, so no new window was opened: close that Chrome and run login again"
+  login_window wsl "$chrome" "$key" "$profile" "$origin"
+}
+
+# The sign-in's window, on both platforms (xenia#21, xenia#22). It marks
+# the profile first, refuses while a run, a closing or another sign-in
+# holds it (7 a run, 8 a sign-in or a closing), refuses a Chrome already
+# there (3), and in witness mode opens only on the witness's yes (else
+# 7). Then it starts Chrome and waits on it. The success line is printed
+# only once the Chrome it started held the profile itself and exited 0;
+# every other ending is said for what it is: 3 a Chrome already on the
+# profile, 4 no window from WSLg, 5 its own Chrome ended badly, 6 its
+# Chrome never seen holding the profile. Its mark ends only with proof
+# that the window ended, or the witness's word. It never touches a
+# Chrome it did not start, and Chrome's output, both streams, is kept in
+# work/login-<key>.log.
+login_window() {
+  local platform="$1" chrome="$2" key="$3" profile="$4" origin="$5" mine="signin-$3.$$" log child status ending
+  local check="check that DISPLAY or WAYLAND_DISPLAY is set, that GUI apps are not turned off in .wslconfig, and run wsl --update"
+  local already="a Chrome is already open on the $key profile, so no new window was opened: close that Chrome and run login again"
+  # From its mark until Chrome is started, an interrupt opens nothing:
+  # login removes its own mark, if it published it, and exits 7. The
+  # trap is cleared just before the launch, so no removal reaches past
+  # it: from then on the mark follows the window, interrupted or not.
+  LOGIN_MINE="$mine"
+  trap login_interrupted INT TERM HUP
+  mark_publish "$mine" "$key"
+  case $? in
+    0) ;;
+    2) say "a sign-in mark named $mine is already in $MARKS and this login did not make it, so nothing was written and no window was opened"; exit 8 ;;
+    *) say "login could not write its sign-in mark in $MARKS, so no window was opened"; exit 8 ;;
+  esac
+  hook login-published "$mine"
+  login_checks "$key" "$profile" "$mine"
+  # A Chrome already on the profile, before Chrome is started: refused.
+  if lock_unreadable "$profile"; then
+    rm -f "$MARKS/$mine"
+    say "the $key profile's Chrome lock at $profile/SingletonLock can't be read, so login treats it as a Chrome already open and opened no window"
     exit 3
+  fi
+  if [ -n "$(profile_holder "$profile")" ] || { proof_mode && [ -n "$(profile_processes "$profile" 2> /dev/null)" ]; }; then
+    rm -f "$MARKS/$mine"
+    say "$already"
+    exit 3
+  fi
+  # Finding none is proof only in proof mode with a table it could read.
+  if ! proof_mode || ! profile_processes "$profile" > /dev/null 2>&1; then
+    login_ask "$key" "$profile" "$mine"
   fi
   mkdir -p "$READER/work"
   log="$READER/work/login-$key.log"
-  say "opening Chrome on the $key profile through WSLg: sign in, then close the window"
+  if [ "$platform" = mac ]; then
+    say "opening Chrome on the $key profile: sign in, then quit Chrome (Cmd-Q)"
+  else
+    say "opening Chrome on the $key profile through WSLg: sign in, then close the window"
+  fi
+  trap - INT TERM HUP
   "$chrome" --user-data-dir="$profile" --no-first-run "$origin" > "$log" 2>&1 &
   child=$!
+  mark_add "$mine" "$key" "$child" ||
+    say "the $key profile's sign-in mark at $MARKS/$mine can't be read, so login leaves it as it is"
   # Wait for its own Chrome to take hold of the profile, or to end first.
   # A Chrome that ends first never held it: it handed the address to one
   # already there, or it could not start.
   local bound="${ONEIROI_READER_LOGIN_HOLD_SECONDS:-30}" ticks=0 held=""
   while alive "$child"; do
-    [ "$(profile_holder "$profile")" = "$child" ] && { held=yes; break; }
+    [ "$(profile_holder "$profile")" = "$child" ] && { held=yes; hook login-held "$mine"; break; }
     ticks=$((ticks + 1))
     [ "$ticks" -eq $((bound * 10)) ] &&
       say "Chrome has not taken hold of the $key profile after ${bound}s, so login cannot tell its window is its own; it waits for it and claims nothing unless it does"
     sleep 0.1
   done
+  wait "$child"
+  status=$?
   if [ -n "$held" ]; then
-    wait "$child"; status=$?
-    if [ "$status" -eq 0 ]; then
-      say "the window is closed; the $key profile keeps whatever you signed in to"
-      return 0
+    ending=5
+    [ "$status" -eq 0 ] && ending=0
+  else
+    local holder
+    holder="$(profile_holder "$profile")"
+    if grep -q "Opening in existing browser session" "$log" 2> /dev/null || { [ -n "$holder" ] && [ "$holder" != "$child" ]; } ||
+      { [ "$status" -eq 0 ] && [ "$ticks" -lt $((bound * 10)) ]; }; then
+      ending=3
+    elif [ "$platform" = wsl ] && [ "$ticks" -lt $((bound * 10)) ]; then
+      ending=4
+    else
+      ending=6
     fi
-    say "Chrome ended with status $status; login cannot tell whether the sign-in was saved: run login again to see (Chrome's output is in $log)"
-    exit 5
   fi
-  wait "$child"; status=$?
-  holder="$(profile_holder "$profile")"
-  if grep -q "Opening in existing browser session" "$log" 2>/dev/null || { [ -n "$holder" ] && [ "$holder" != "$child" ]; } ||
-    { [ "$status" -eq 0 ] && [ "$ticks" -lt $((bound * 10)) ]; }; then
-    say "a Chrome is already open on the $key profile, so no new window was opened: close that Chrome and run login again"
-    exit 3
+  # The mark follows the window, not the launch: Chrome exiting is not
+  # its window ending.
+  login_follow "$key" "$profile" "$mine"
+  rm -f "$MARKS/$mine"
+  case "$ending" in
+    0) say "the window is closed; the $key profile keeps whatever you signed in to"; return 0 ;;
+    3) say "$already" ;;
+    4)
+      say "Chrome could not open a window (status $status); WSLg may not be showing windows: $check. The last lines Chrome wrote (all of it is in $log):"
+      tail -n 5 "$log" | sed 's/^/  /'
+      ;;
+    5) say "Chrome ended with status $status; login cannot tell whether the sign-in was saved: run login again to see (Chrome's output is in $log)" ;;
+    6) say "Chrome ended with status $status and login never saw it hold the $key profile; it cannot tell whether the sign-in was saved: run login again to see (Chrome's output is in $log)" ;;
+  esac
+  exit "$ending"
+}
+
+# After publishing its mark, what refuses a window (xenia#22): a live
+# run lock, or a live or unreadable run mark on the profile (7); a live or
+# unreadable closing mark, or another live, waiting or unreadable sign-in
+# mark on its key (8). Each refusal removes only its own mark. Stale
+# marks are passed over and may be removed. KEY PROFILE MINE.
+login_checks() {
+  local key="$1" profile="$2" mine="$3" file state
+  if [ -d "$MARKS/lock" ] && [ -z "$(find "$MARKS/lock" -maxdepth 0 -mmin +60 2> /dev/null)" ]; then
+    login_refuse 7 "a reader run is in progress, so no window was opened: run login again once it ends"
   fi
-  if [ "$ticks" -lt $((bound * 10)) ]; then
-    say "Chrome could not open a window (status $status); WSLg may not be showing windows: $check. The last lines Chrome wrote (all of it is in $log):"
-    tail -n 5 "$log" | sed 's/^/  /'
-    exit 4
+  for file in "$MARKS/run-$key".*; do
+    [ -e "$file" ] || [ -L "$file" ] || continue
+    case "$(pid_mark_state "$file" "$key")" in
+      live) login_refuse 7 "a reader run is in progress on the $key profile, so no window was opened: run login again once it ends" ;;
+      unreadable) login_refuse 7 "a reader run's mark at $file can't be read, so login treats it as a run in progress and opened no window: remove it if no run is going" ;;
+      stale) rm -f "$file" ;;
+    esac
+  done
+  for file in "$MARKS/closing-$key".*; do
+    [ -e "$file" ] || [ -L "$file" ] || continue
+    case "$(pid_mark_state "$file" "$key")" in
+      live) login_refuse 8 "the witness is closing sign-ins on the $key profile (reader.sh login --closed), so no window was opened: run login again once that ends" ;;
+      unreadable) login_refuse 8 "a closing mark at $file can't be read, so login treats it as held and opened no window: remove it if no closing is going" ;;
+      stale) rm -f "$file" ;;
+    esac
+  done
+  for file in "$MARKS/signin-$key".*; do
+    [ "$file" = "$MARKS/$mine" ] && continue
+    [ -e "$file" ] || [ -L "$file" ] || continue
+    state="$(signin_state "$file" "$key" "$profile")"
+    case "$state" in
+      live) login_refuse 8 "a sign-in is already open on the $key profile, so no new window was opened" ;;
+      waiting) login_refuse 8 "a sign-in mark on the $key profile is waiting on the witness, so no new window was opened: if no sign-in window is open on it, run reader.sh login --closed $key or remove $file" ;;
+      unreadable) login_refuse 8 "the $key profile's sign-in mark at $file can't be read, so login treats it as held and opened no window: remove it if no sign-in is open" ;;
+      stale) rm -f "$file" ;;
+    esac
+  done
+  return 0
+}
+
+# An interrupt (INT, TERM or HUP) between login's mark and its Chrome:
+# no window was opened, so its own mark goes, and nothing else.
+login_interrupted() {
+  trap - INT TERM HUP
+  [ "${MARK_PUBLISHED:-}" = "$LOGIN_MINE" ] && rm -f "$MARKS/$LOGIN_MINE"
+  say "interrupted before Chrome was started: no window was opened, and login leaves no sign-in mark of its own"
+  exit 7
+}
+
+login_refuse() {
+  hook login-refusing "$mine"
+  rm -f "$MARKS/$mine"
+  say "$2"
+  exit "$1"
+}
+
+# In witness mode, or with a process table it cannot read, finding no
+# Chrome proves nothing: login shows what it found and opens a window
+# only on the witness's explicit yes. Anything else, no answer or no
+# terminal included, removes its mark and exits 7. KEY PROFILE MINE.
+login_ask() {
+  local key="$1" profile="$2" mine="$3" runs answer
+  runs="$(cd "$MARKS" && ls -d "run-$key".* 2> /dev/null | tr '\n' ' ')"
+  say "login cannot prove that no reader browser is running on the $key profile (READER_SIGNIN_PROOF does not name this machine's platform, $(platform), or the process table could not be read). It found: run lock: $([ -d "$MARKS/lock" ] && echo "present" || echo none); run marks: ${runs:-none}; Chrome lock: $(readlink "$profile/SingletonLock" 2> /dev/null || echo none)"
+  printf 'Type yes if no reader browser is running on the %s profile: ' "$key"
+  read -r answer || answer=""
+  [ "$answer" = yes ] && return 0
+  rm -f "$MARKS/$mine"
+  say "no window was opened: the answer was not yes"
+  exit 7
+}
+
+# The mark follows the window (xenia#22): when the Chrome it started
+# exits, login asks for proof at once. Proof: done. Live holders: each
+# added to the mark, waited on, and asked again. Cannot tell: the mark
+# stays and login waits for the witness's Enter; with no answer it
+# leaves the mark and exits 8. KEY PROFILE MINE.
+login_follow() {
+  local key="$1" profile="$2" mine="$3" holders pid rc
+  while :; do
+    holders="$(window_ended "$profile")"
+    rc=$?
+    if [ "$rc" -eq 1 ]; then
+      for pid in $holders; do
+        mark_add "$mine" "$key" "$pid" ||
+          { say "the $key profile's sign-in mark at $MARKS/$mine can't be read, so login leaves it as it is"; rc=2; break; }
+      done
+    fi
+    if [ "$rc" -eq 1 ]; then
+      say "the window passed to Chrome pid $(echo "$holders" | head -n 1); login keeps the $key profile marked until it ends"
+      while any_alive $holders; do sleep 0.1; done
+      continue
+    fi
+    [ "$rc" -eq 0 ] && return 0
+    say "login can't tell whether the window on the $key profile is closed, so the profile stays marked"
+    printf 'Press Enter once every sign-in window on the %s profile is closed: ' "$key"
+    read -r _ && return 0
+    say "no answer: the $key profile stays marked; once every sign-in window on it is closed, run reader.sh login --closed $key"
+    exit 8
+  done
+}
+
+# The witness's close (xenia#22): it marks its closing first, then lists
+# the key's sign-in marks and offers only those whose login is gone. On
+# his exact yes it removes each offered file by its name, only if it
+# still reads byte for byte as shown and its login is still gone; then
+# its closing mark. 0 when done, 8 when he did not say yes.
+login_closed() {
+  local key="$1" mine="closing-$1.$$" file pid pids n=0 answer i listed=""
+  local -a offered=()
+  case "$key" in '' | *[!a-z0-9-]*) say "no profile $key"; exit 8 ;; esac
+  mark_publish "$mine" "$key"
+  case $? in
+    0) ;;
+    2) say "a closing mark named $mine is already in $MARKS and this command did not make it; nothing was written"; exit 8 ;;
+    *) say "could not write a closing mark in $MARKS"; exit 8 ;;
+  esac
+  for file in "$MARKS/signin-$key".*; do
+    [ -e "$file" ] || [ -L "$file" ] || continue
+    listed=yes
+    pid="${file##*.}"
+    if alive "$pid"; then
+      say "$file: its login (pid $pid) is running; that sign-in is its own to end, so it is left"
+      continue
+    fi
+    if pids="$(mark_pids "$file" "$key")"; then
+      say "$file: its login (pid $pid) is gone; it names $(for i in $pids; do alive "$i" && printf '%s (alive) ' "$i" || printf '%s (gone) ' "$i"; done)"
+    else
+      say "$file: its login (pid $pid) is gone, and the mark is not whole"
+    fi
+    cp "$file" "$MARKS/.closing-$$.$n" 2> /dev/null ||
+      { say "$file can't be read: remove it by hand if no sign-in window is open"; continue; }
+    offered+=("$file")
+    n=$((n + 1))
+  done
+  hook closed-listed "$mine"
+  if [ "$n" -eq 0 ]; then
+    rm -f "$MARKS/$mine"
+    say "$([ -n "$listed" ] && echo "no sign-in mark on the $key profile to remove" || echo "no sign-in mark on the $key profile")"
+    exit 0
   fi
-  say "Chrome ended with status $status and login never saw it hold the $key profile; it cannot tell whether the sign-in was saved: run login again to see (Chrome's output is in $log)"
-  exit 6
+  printf 'Type yes if no sign-in window is open on the %s profile, to remove the marks offered: ' "$key"
+  read -r answer || answer=""
+  if [ "$answer" != yes ]; then
+    rm -f "$MARKS/$mine" "$MARKS/.closing-$$".*
+    say "nothing was removed: the answer was not yes"
+    exit 8
+  fi
+  hook closed-confirmed "$mine"
+  i=0
+  while [ "$i" -lt "$n" ]; do
+    file="${offered[$i]}"
+    if cmp -s "$MARKS/.closing-$$.$i" "$file" && ! alive "${file##*.}"; then
+      rm -f "$file"
+      say "removed $file"
+    else
+      say "$file changed or its login is running again, so it is left"
+    fi
+    i=$((i + 1))
+  done
+  rm -f "$MARKS/$mine" "$MARKS/.closing-$$".*
+  exit 0
 }
 
 case "${1:-}" in
-  login) login "${2:-}" ;;
+  login) login "${2:-}" "${3:-}" ;;
   wait) setup && sites && wait_for_work ;;
   send) setup && sites && send ;;
   scrape) setup && sites && scrape ;;
@@ -725,5 +1239,5 @@ case "${1:-}" in
   publish) setup && sites && publish ;;
   route) setup && route ;;
   presence) setup && presence ;;
-  *) echo "usage: reader.sh wait|send|scrape|research|fetch|digest|publish|route|presence|login [profile]" >&2; exit 2 ;;
+  *) echo "usage: reader.sh wait|send|scrape|research|fetch|digest|publish|route|presence|login [--closed] [profile]" >&2; exit 2 ;;
 esac

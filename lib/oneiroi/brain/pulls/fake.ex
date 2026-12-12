@@ -27,6 +27,8 @@ defmodule Oneiroi.Brain.Pulls.Fake do
   @changed {__MODULE__, :changed}
   @runs {__MODULE__, :runs}
   @rerun_refused {__MODULE__, :rerun_refused}
+  @contents {__MODULE__, :contents}
+  @content_reads {__MODULE__, :content_reads}
 
   @doc "Sets pull request `number`: its row, its files (with patches) and its check runs."
   def put(number, pull, files, checks \\ []),
@@ -38,6 +40,17 @@ defmodule Oneiroi.Brain.Pulls.Fake do
 
   @doc "Makes reading pull request `number` raise, as a broken client would (brain#85)."
   def raise_on(number), do: :persistent_term.put(@key, Map.put(all(), number, :raise))
+
+  @doc """
+  Sets the words of `path` at commit `ref` (brain#181), or makes reading
+  them fail as GitHub would: an answer `%{status: _, headers: _, body: _}`,
+  or `:timeout` for none. Unset, GitHub has no such file there (a 404).
+  """
+  def content(ref, path, words_or_failure),
+    do: put_in_term(@contents, {ref, path}, words_or_failure)
+
+  @doc "The file reads made (brain#181), in order: `{path, ref}`."
+  def content_reads, do: :persistent_term.get(@content_reads, [])
 
   @doc "Makes GitHub refuse `token` (a 401), as it does an expired or revoked one (brain#168)."
   def refuse(token),
@@ -149,6 +162,8 @@ defmodule Oneiroi.Brain.Pulls.Fake do
     :persistent_term.erase(@changed)
     :persistent_term.erase(@runs)
     :persistent_term.erase(@rerun_refused)
+    :persistent_term.erase(@contents)
+    :persistent_term.erase(@content_reads)
     :persistent_term.erase(@key)
     :persistent_term.erase(@tokens)
     :persistent_term.erase(@contained)
@@ -299,6 +314,21 @@ defmodule Oneiroi.Brain.Pulls.Fake do
   def files(_repo, number, token) do
     seen(token)
     with :ok <- refused(token), :ok <- failing(number, token), do: with_pull(number, & &1.files)
+  end
+
+  @impl true
+  def contents(_repo, path, ref, token) do
+    seen(token)
+    :persistent_term.put(@content_reads, content_reads() ++ [{path, ref}])
+
+    with :ok <- refused(token) do
+      case Map.get(:persistent_term.get(@contents, %{}), {ref, path}) do
+        words when is_binary(words) -> {:ok, words}
+        nil -> {:error, GitHub.refusal(%{status: 404}, token)}
+        :timeout -> {:error, GitHub.unanswered(%Req.TransportError{reason: :timeout})}
+        answer -> {:error, GitHub.refusal(answer, token)}
+      end
+    end
   end
 
   @impl true

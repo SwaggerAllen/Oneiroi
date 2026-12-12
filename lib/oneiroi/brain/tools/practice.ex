@@ -12,6 +12,8 @@ defmodule Oneiroi.Brain.Tools.Practice do
   import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
 
+  @trigger_keys ~w(words tags times)
+
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
   def specs do
@@ -63,8 +65,25 @@ defmodule Oneiroi.Brain.Tools.Practice do
         needs_turn: true
       ),
       spec(
+        "habit_revise",
+        "Revise one of your habits, by its number: give only what changes, its name, its words, tags or times (each list replaces that one, [] clears it), or its stance; whatever you leave out stays as it is. A revision is the same disposition said again: reworded, retargeted, or with its stance turned. A different disposition is a new habit_define.",
+        %{
+          number: %{type: "integer"},
+          name: %{type: "string"},
+          words: %{type: "array", items: %{type: "string"}},
+          tags: %{type: "array", items: %{type: "string"}},
+          times: %{
+            type: "array",
+            items: %{type: "string", enum: ["morning", "afternoon", "evening", "night"]}
+          },
+          stance: %{type: "string", enum: ["keep", "change"]}
+        },
+        [:number],
+        kind: :write
+      ),
+      spec(
         "habit_list",
-        "Your habits with their habit and connection scores and how many days they were cited on.",
+        "Your habits with their habit and connection scores, how many days they were cited on, the trigger each answers, and how often each was revised.",
         %{},
         [],
         kind: :read
@@ -148,6 +167,40 @@ defmodule Oneiroi.Brain.Tools.Practice do
         movement(args)
       )
 
+  def call("habit_revise", args, turn) do
+    number = integer(args["number"])
+    trigger = args |> Map.take(@trigger_keys) |> Map.reject(fn {_k, v} -> is_nil(v) end)
+
+    attrs =
+      %{name: args["name"], stance: args["stance"]}
+      |> Map.reject(fn {_k, v} -> is_nil(v) end)
+      |> then(&if(trigger == %{}, do: &1, else: Map.put(&1, :trigger, trigger)))
+
+    cond do
+      is_nil(number) ->
+        "#{not_done()}name the habit to revise by its number; nothing was revised."
+
+      attrs == %{} ->
+        "#{not_done()}give at least one of name, words, tags, times or stance to revise habit ##{number}; nothing was revised."
+
+      true ->
+        case Ethos.revise_habit(turn.resident_id, number, attrs, turn.resident) do
+          {:ok, :unchanged} ->
+            "#{not_done()}habit ##{number} already reads so; nothing was revised."
+
+          {:ok, %{changed: [], after: now}} ->
+            "Revised habit ##{number} (it had been revised in another turn since I read it): #{values(now)}."
+
+          {:ok, %{changed: changed, before: was, after: now}} ->
+            "Revised habit ##{number}: " <>
+              Enum.map_join(changed, "; ", &field_change(&1, was, now)) <> "."
+
+          other ->
+            other
+        end
+    end
+  end
+
   def call("habit_list", _args, turn) do
     case Ethos.habits(turn.resident_id) do
       [] ->
@@ -160,7 +213,8 @@ defmodule Oneiroi.Brain.Tools.Practice do
           rows,
           "\n",
           &("##{&1.number} #{&1.name} (#{&1.stance}): habit #{&1.habit}, connection #{&1.connection}, cited on #{&1.days} day(s)" <>
-              intended(intentions, &1.number))
+              trigger_line(&1.trigger) <>
+              revised_line(&1.revisions) <> intended(intentions, &1.number))
         )
     end
   end
@@ -268,6 +322,39 @@ defmodule Oneiroi.Brain.Tools.Practice do
   end
 
   def answered(_name, _args, turn), do: {text(:ok), turn}
+
+  # A revision's answer names each changed field as old to new
+  # (ethos#29, brain#188), a trigger key as its lists.
+  defp field_change(field, was, now) when field in [:name, :stance],
+    do: "#{field} #{field_value(field, was)} → #{field_value(field, now)}"
+
+  defp field_change(key, was, now),
+    do: "#{key} #{list(was.trigger, key)} → #{list(now.trigger, key)}"
+
+  defp field_value(:name, habit), do: inspect(habit.name)
+  defp field_value(:stance, habit), do: to_string(habit.stance)
+
+  defp list(trigger, key),
+    do: "[" <> Enum.join(Map.get(trigger, Atom.to_string(key), []), ", ") <> "]"
+
+  defp values(habit),
+    do:
+      "name #{inspect(habit.name)}; stance #{habit.stance}; " <>
+        Enum.map_join(~w(words tags times)a, "; ", &"#{&1} #{list(habit.trigger, &1)}")
+
+  # Her list shows what she would revise (brain#188): the trigger's
+  # non-empty keys, and how often the habit was revised.
+  defp trigger_line(trigger) do
+    canonical = Ethos.Character.canonical(%{trigger: trigger}).trigger
+
+    case Enum.reject(@trigger_keys, &(canonical[&1] == [])) do
+      [] -> ""
+      keys -> "; " <> Enum.map_join(keys, "; ", &"#{&1}: #{Enum.join(canonical[&1], ", ")}")
+    end
+  end
+
+  defp revised_line(n) when is_integer(n) and n > 0, do: "; revised #{n}x"
+  defp revised_line(_none), do: ""
 
   # No seed has a number below one, so 0, or the -0 a model sent in
   # fixture run 41248366617's turn 4 for an argument it had no use for,
