@@ -160,7 +160,7 @@ defmodule Oneiroi.SimaQian.LogCopy do
     ev AS (
       INSERT INTO #{s}.events (event_id, event_type, causation_id, correlation_id, data, metadata, created_at)
       SELECT m.new_event, e.event_type, e.causation_id, e.correlation_id,
-             #{rekeyed("e.data", "$5::text", "$6::text")},
+             #{rekeyed(kept_redacted("e", "$5::text"), "$5::text", "$6::text")},
              #{merged("e.metadata", "$7")},
              e.created_at
       FROM m JOIN #{s}.events e ON e.event_id = m.old_event
@@ -174,6 +174,24 @@ defmodule Oneiroi.SimaQian.LogCopy do
     )
     SELECT (SELECT count(*) FROM ev) + 0 * (SELECT count(*) FROM se)
     """
+  end
+
+  # The export's redaction rule at copy time (seshat#158,
+  # `Export.kept_rule/0`): a kept event of another member's than `from`
+  # lands in the copy with its words null, before it is re-keyed; hers
+  # keep theirs. The data is a JSON object, or that object as a string.
+  defp kept_redacted(e, from) do
+    %{event: event, words: words} = Export.kept_rule()
+    types = Enum.map_join([Atom.to_string(event), Export.type(event)], ", ", &"'#{&1}'")
+
+    obj =
+      "(CASE jsonb_typeof(#{e}.data) WHEN 'string' THEN (#{e}.data #>> '{}')::jsonb ELSE #{e}.data END)"
+
+    nulls = "'" <> Jason.encode!(Map.new(words, &{&1, nil})) <> "'::jsonb"
+
+    "(CASE WHEN #{e}.event_type IN (#{types}) AND (#{obj} ->> 'resident_id') IS DISTINCT FROM #{from} " <>
+      "THEN (CASE jsonb_typeof(#{e}.data) WHEN 'string' THEN to_jsonb((#{obj} || #{nulls})::text) " <>
+      "ELSE #{obj} || #{nulls} END) ELSE #{e}.data END)"
   end
 
   @doc "How many events the copy `to`'s streams hold of their own (none linked from another stream)."

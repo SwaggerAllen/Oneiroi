@@ -533,9 +533,20 @@ defmodule Oneiroi.SimaQian.Export do
 
   # Another member's kept words on the house's sheet are hers alone
   # (seshat#158): her export carries that something was kept, never what.
-  defp others_kept(%Oneiroi.Gaia.Events.SheetWriteKept{resident_id: rid}, resident_id)
-       when rid != resident_id,
-       do: [:title, :content]
+  # The one rule, the fork's copy included (`kept_rule/0`).
+  @kept_event Oneiroi.Gaia.Events.SheetWriteKept
+  @kept_words [:title, :content]
+
+  @doc """
+  The sheet's redaction rule (seshat#158), one for the export and the
+  fork's copy: a `kept` event of another member's carries its `words`
+  fields as null.
+  """
+  @spec kept_rule() :: %{event: module(), words: [atom()]}
+  def kept_rule, do: %{event: @kept_event, words: @kept_words}
+
+  defp others_kept(%@kept_event{resident_id: rid}, resident_id) when rid != resident_id,
+    do: @kept_words
 
   defp others_kept(_event, _resident_id), do: []
 

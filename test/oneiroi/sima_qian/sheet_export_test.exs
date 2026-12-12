@@ -128,4 +128,37 @@ defmodule Oneiroi.SimaQian.SheetExportTest do
     assert fold("sheet-" <> ctx.household) == house_before
     refute Enum.any?(Export.stream_uuids(copy), &String.starts_with?(&1, "coverage"))
   end
+
+  # The copy's rows as the database holds them, never through a fold.
+  defp rows(uuid) do
+    conn = Keyword.fetch!(EventStore.Config.lookup(Oneiroi.EventStore), :conn)
+
+    Postgrex.query!(
+      conn,
+      """
+      SELECT e.event_type, e.data::text FROM eventstore.streams st
+      JOIN eventstore.stream_events se ON se.stream_id = st.stream_id AND se.original_stream_id = st.stream_id
+      JOIN eventstore.events e ON e.event_id = se.event_id
+      WHERE st.stream_uuid = $1
+      """,
+      [uuid]
+    ).rows
+  end
+
+  test "the fork's copy holds another member's kept words nowhere, hers in place (seshat#158)",
+       ctx do
+    assert {:ok, %{copy_id: copy}} =
+             SimaQian.succession_fork(ctx.mira.id, ctx.andrew, "succession:#{ctx.mira.id}:2")
+
+    rows = rows("sheet-" <> copy <> "-house")
+    kept = for [type, data] <- rows, type =~ "SheetWriteKept", do: data
+
+    assert length(kept) == 2
+    assert Enum.any?(kept, &(&1 =~ "Kept words of Mira."))
+    refute Enum.any?(rows, fn [_type, data] -> data =~ "Kept words of Jun." end)
+
+    # The house's own stream still holds both.
+    house = rows("sheet-" <> ctx.household)
+    assert Enum.any?(house, fn [_type, data] -> data =~ "Kept words of Jun." end)
+  end
 end
