@@ -21,6 +21,7 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.Binding
   alias Oneiroi.Seshat.CitationTable
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.ExternalCopy
@@ -28,6 +29,7 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Occurrences
   alias Oneiroi.Seshat.PathHistory
+  alias Oneiroi.Seshat.Reasons
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
@@ -197,8 +199,8 @@ defmodule Oneiroi.Seshat.Citations do
   hers first (`scope` nil), then each house's and succession's she may
   read (`scope` `house/<slug>` or `succession/<name>`), whose rows are
   resolved for her and marked nowhere. A document's occurrences are
-  matched by the lineage holding its path, or, not yet bound, by the
-  path itself (the binding is the identity rebuild's, seshat#145). Cited
+  matched by the lineage holding its path, or, not bound to a lineage
+  (not yet bound, unbound or ambiguous, seshat#145), by the path. Cited
   by of a session lists its own citers first and then each cited turn
   apart (`turn` on each row). A string with no identity (not a citation,
   or a legacy pull request with no repository named) is matched as
@@ -339,7 +341,7 @@ defmodule Oneiroi.Seshat.Citations do
       %{server: server} when is_binary(server) ->
         if server == server_name(),
           do: resolve_here(resident, citation),
-          else: {:unresolved, "unreachable server"}
+          else: reason(:unreachable_server)
 
       _short ->
         resolve_here(resident, citation)
@@ -352,7 +354,7 @@ defmodule Oneiroi.Seshat.Citations do
 
   # Code (apsu#63) is read from no repository yet: the house's access to
   # one (seshat#147) is not built, so every code citation is unreachable.
-  defp resolve_here(_resident, %{form: :code}), do: {:unresolved, "unreachable repository"}
+  defp resolve_here(_resident, %{form: :code}), do: reason(:unreachable_repository)
 
   defp resolve_here(%{id: resident_id}, %{slug: "house/" <> house, kind: kind, ref: ref} = c) do
     with {:ok, cite} <- house(Ref.house(house, kind, Ref.pinned(ref, c[:pin]))),
@@ -401,13 +403,22 @@ defmodule Oneiroi.Seshat.Citations do
         resolve_transcript(resident_id, c)
 
       cited == slug ->
-        resolve_kind(resident_id, kind, anchored(c))
+        resolve_own(resident_id, c)
 
       true ->
         {:unresolved,
          "cites #{cited}, another resident; sharing between residents is not resolvable yet"}
     end
   end
+
+  # Her own: a document by its binding (seshat#145), a record by its kind.
+  defp resolve_own(resident_id, %{form: :resident} = c) do
+    if Occurrences.document?(c),
+      do: resolve_document(resident_id, c),
+      else: resolve_kind(resident_id, c.kind, anchored(c))
+  end
+
+  defp resolve_own(resident_id, c), do: resolve_kind(resident_id, c.kind, anchored(c))
 
   defp anchored(%{anchor: anchor} = c) when is_binary(anchor), do: Ref.anchored(c)
   defp anchored(c), do: c.ref
@@ -524,20 +535,8 @@ defmodule Oneiroi.Seshat.Citations do
     end
   end
 
-  defp resolve_kind(resident_id, kind, ref) do
-    path = document_path(kind, ref)
-
-    case Scope.resident(resident_id, fn -> Store.document(path) end) do
-      nil ->
-        moved(resident_id, path)
-
-      %{missing_at: at} when not is_nil(at) ->
-        {:unresolved, "#{path} is missing from the repository"}
-
-      row ->
-        {:ok, row.title || path}
-    end
-  end
+  defp resolve_kind(resident_id, kind, ref),
+    do: resolve_document(resident_id, %{kind: kind, ref: ref})
 
   # A transcript (kumbukumbu#163): the session is the segment before the
   # turn, never the whole `<session>/<turn>`; a turn opens the session at
@@ -601,26 +600,117 @@ defmodule Oneiroi.Seshat.Citations do
   defp commit_label(nil), do: ""
   defp commit_label(c), do: ", commit " <> String.slice(c, 0, 12)
 
-  # A citation of a path a document moved from follows it (seshat#39).
-  # One of a path whose document was archived follows the lineage to the
-  # archive, said archived (seshat#45 as amended by #144: the tombstone
-  # file there is no document).
-  defp moved(resident_id, path) do
-    with to when is_binary(to) <- Scope.resident(resident_id, fn -> Store.moved_to(path) end),
-         %{missing_at: nil} = row <- Scope.resident(resident_id, fn -> Store.document(to) end) do
-      {:ok, "#{row.title || to} (moved to #{to})"}
-    else
-      _none -> archived(resident_id, path)
+  # A document (seshat#145): its occurrence's binding followed, never its
+  # path. Bound, the lineage is followed wherever it went: moved, it
+  # resolves at its current path saying so and from where; removed or
+  # archived, it says so, when and by whom (and for an archive why and
+  # where), never missing. Unbound, ambiguous or a pin that binds
+  # nothing, it says which. Not bound yet (an occurrence from before the
+  # identity rebuild, seshat#149, or a citation read with no occurrence),
+  # it follows the lineage that holds the path now, else the last one
+  # that held it; a path that never held anything is "no such document".
+  defp resolve_document(resident_id, c) do
+    path = document_path(c.kind, c.ref)
+
+    case Binding.decode(c[:binding]) do
+      {:bound, lineage} -> follow(resident_id, lineage, path)
+      nil -> unbound_yet(resident_id, path)
+      :unbound -> unbound(resident_id, path)
+      :ambiguous -> ambiguous(resident_id, path)
+      {:pin, :no_such_revision} -> reason(:no_such_revision, path: path, pin: c[:pin])
+      {:pin, failure} -> reason(failure)
     end
   end
 
-  defp archived(resident_id, path) do
-    with %{other_path: to} = r <- PathHistory.archived(resident_id, path),
-         %{} = row <- Scope.resident(resident_id, fn -> Store.document(to) end) do
-      {:ok,
-       "#{row.title || to} (archived to #{to} on #{Date.to_iso8601(DateTime.to_date(r.at))} by the #{r.actor_kind}: #{r.why})"}
-    else
-      _none -> {:unresolved, "no document #{path}"}
+  defp reason(name, facts \\ []), do: {:unresolved, Reasons.words(name, facts)}
+
+  defp unbound_yet(resident_id, path) do
+    case Scope.resident(resident_id, fn -> Store.document(path) end) do
+      %{lineage: lineage} when is_binary(lineage) -> follow(resident_id, lineage, path)
+      %{} = row -> held(row, path, path)
+      nil -> last_held(resident_id, path)
+    end
+  end
+
+  defp last_held(resident_id, path) do
+    case resident_id |> PathHistory.intervals(path) |> List.last() do
+      %{lineage: lineage} -> follow(resident_id, lineage, path)
+      nil -> reason(:no_such_document)
+    end
+  end
+
+  defp unbound(resident_id, path) do
+    if PathHistory.rows(resident_id, path) == [],
+      do: reason(:no_such_document),
+      else: reason(:unbound)
+  end
+
+  # "N documents have held this path", and each she may read: every one
+  # in her own scope, by where it is now.
+  defp ambiguous(resident_id, path) do
+    lineages =
+      resident_id |> PathHistory.intervals(path) |> Enum.map(& &1.lineage) |> Enum.uniq()
+
+    {:unresolved, reason} = reason(:ambiguous, count: length(lineages))
+    where = Enum.map_join(lineages, ", ", &where_now(resident_id, &1))
+    {:unresolved, if(where == "", do: reason, else: reason <> ": " <> where)}
+  end
+
+  defp where_now(resident_id, lineage) do
+    case PathHistory.now(resident_id, lineage) do
+      {:held, at} -> at
+      {:archived, r} -> r.other_path <> " (archived)"
+      {:removed, r} -> r.path <> " (removed)"
+      _other -> lineage
+    end
+  end
+
+  defp follow(resident_id, lineage, path) do
+    case PathHistory.now(resident_id, lineage) do
+      {:held, at} ->
+        held_at(resident_id, at, path, nil)
+
+      {:archived, r} ->
+        archived(resident_id, r)
+
+      {:removed, r} ->
+        reason(:removed, at: r.at, by: r.actor_kind)
+
+      _never ->
+        held_at(resident_id, path, path, lineage)
+    end
+  end
+
+  # The row at the path a lineage holds, or, for a lineage with no
+  # history (a document from before this build), the cited path's row
+  # when it is that lineage's.
+  defp held_at(resident_id, at, cited, lineage) do
+    case Scope.resident(resident_id, fn -> Store.document(at) end) do
+      nil -> reason(:no_such_document)
+      %{lineage: other} when not is_nil(lineage) and other != lineage -> reason(:no_such_document)
+      row -> held(row, at, cited)
+    end
+  end
+
+  defp held(%{missing_at: at}, path, _cited) when not is_nil(at),
+    do: {:unresolved, "#{path} is missing from the repository"}
+
+  defp held(row, path, path), do: {:ok, row.title || path}
+
+  defp held(row, at, cited),
+    do:
+      {:ok, "#{row.title || at} (#{Reasons.words(:followed_from, path: cited)}, moved to #{at})"}
+
+  # The archived lineage, followed to the archive (seshat#45 as amended
+  # by #144: the tombstone file at the old path is no document).
+  defp archived(resident_id, r) do
+    case Scope.resident(resident_id, fn -> Store.document(r.other_path) end) do
+      %{} = row ->
+        {:ok,
+         "#{row.title || r.other_path} (#{Reasons.words(:archived, to: r.other_path, at: r.at, by: r.actor_kind, why: r.why)})"}
+
+      nil ->
+        reason(:archived, to: r.other_path, at: r.at, by: r.actor_kind, why: r.why)
     end
   end
 
@@ -658,10 +748,14 @@ defmodule Oneiroi.Seshat.Citations do
   # its string as written, so its pin, anchor and server count (apsu#63);
   # a row the grammar no longer reads keeps its own parts.
   defp stored(r) do
-    case Ref.extract(r.target, citation()) do
-      [%{target: target} = occ] when target == r.target -> occ
-      _other -> %{slug: r.slug, kind: r.kind, ref: r.ref}
-    end
+    occ =
+      case Ref.extract(r.target, citation()) do
+        [%{target: target} = occ] when target == r.target -> occ
+        _other -> %{slug: r.slug, kind: r.kind, ref: r.ref}
+      end
+
+    # Its binding (seshat#145): a document's resolution follows it.
+    Map.put(occ, :binding, Map.get(r, :binding))
   end
 
   defp mark(resident_id, marked, now) do

@@ -21,7 +21,6 @@ defmodule Oneiroi.Seshat.Store do
     Digest,
     Discussion,
     Document,
-    DocumentMove,
     DocumentVersion,
     External,
     HousePathHistory,
@@ -307,17 +306,13 @@ defmodule Oneiroi.Seshat.Store do
     :ok
   end
 
-  @doc "Where a path moved to, following moves to the last (seshat#39); nil if it never moved. A chain is at most as long as the moves, and a cycle stops at the path it began from."
-  def moved_to(path, seen \\ MapSet.new()) do
-    case Repo.one(from(m in DocumentMove, where: m.from_path == ^path, select: m.to_path)) do
-      nil ->
-        nil
+  @doc "Gives a document from before this build the lineage the identity rebuild derived (seshat#149); a row with one keeps it."
+  def fill_document_lineage(path, lineage) do
+    Repo.update_all(from(d in Document, where: d.path == ^path and is_nil(d.lineage)),
+      set: [lineage: lineage]
+    )
 
-      to ->
-        if MapSet.member?(seen, to),
-          do: to,
-          else: moved_to(to, MapSet.put(seen, path)) || to
-    end
+    :ok
   end
 
   @doc "Completes a document row with what the index read of it."
@@ -480,7 +475,10 @@ defmodule Oneiroi.Seshat.Store do
       Repo.all(
         from(h in HousePathHistory,
           where: h.scope_kind == ^kind and h.scope_id == ^id and h.path == ^path,
-          order_by: h.sequence
+          # A row the identity rebuild derives from before this build is
+          # inserted after the rows recorded since, at its commit's
+          # instant: the instant orders them, the sequence within one.
+          order_by: [h.at, h.sequence]
         )
       )
 
@@ -530,9 +528,11 @@ defmodule Oneiroi.Seshat.Store do
         )
       )
 
-  @doc "Replaces a house file's occurrences, a carried string keeping its binding (seshat#149)."
+  @doc "Replaces a house file's occurrences, a carried string keeping its binding, its moment and its identity (seshat#149)."
   def replace_house_references({kind, id} = scope, path, rows) do
-    carried = house_references(scope, path) |> Map.new(&{&1.target, &1.binding})
+    carried =
+      house_references(scope, path)
+      |> Map.new(&{&1.target, %{binding: &1.binding, identity: &1.identity, moment: &1.moment}})
 
     Repo.delete_all(
       from(r in HouseReference,
@@ -540,8 +540,32 @@ defmodule Oneiroi.Seshat.Store do
       )
     )
 
-    rows = Enum.map(rows, &Map.put(&1, :binding, Map.get(carried, &1.target)))
+    rows = Enum.map(rows, &carry(&1, Map.get(carried, &1.target)))
     if rows != [], do: Repo.insert_all(HouseReference, rows)
+    :ok
+  end
+
+  @doc "Every occurrence a house's or a workspace's files hold, by file and ordinal."
+  def house_scope_references({kind, id}),
+    do:
+      Repo.all(
+        from(r in HouseReference,
+          where: r.scope_kind == ^kind and r.scope_id == ^id,
+          order_by: [r.from_path, r.ordinal]
+        )
+      )
+
+  @doc "Sets what the identity rebuild found of one house occurrence (seshat#149)."
+  def update_house_reference({kind, id}, path, ordinal, fields) when is_list(fields) do
+    Repo.update_all(
+      from(r in HouseReference,
+        where:
+          r.scope_kind == ^kind and r.scope_id == ^id and r.from_path == ^path and
+            r.ordinal == ^ordinal
+      ),
+      set: fields
+    )
+
     :ok
   end
 
@@ -606,13 +630,26 @@ defmodule Oneiroi.Seshat.Store do
     )
   end
 
+  @doc "Every occurrence in her files, by file and ordinal: what the identity rebuild binds (seshat#149)."
+  def all_references,
+    do: Repo.all(from(r in Reference, order_by: [r.from_path, r.ordinal]))
+
+  @doc "Sets what the identity rebuild found of one occurrence (seshat#149)."
+  def update_reference(path, ordinal, fields) when is_list(fields) do
+    Repo.update_all(from(r in Reference, where: r.from_path == ^path and r.ordinal == ^ordinal),
+      set: fields
+    )
+
+    :ok
+  end
+
   # An occurrence carried unchanged keeps what was found of it: its
-  # binding (seshat#149) and when it first resolved.
+  # binding, its moment (seshat#149) and when it first resolved.
   def replace_references(path, rows) do
     carried =
       from(r in Reference,
         where: r.from_path == ^path,
-        select: {r.target, %{binding: r.binding, identity: r.identity}}
+        select: {r.target, %{binding: r.binding, identity: r.identity, moment: r.moment}}
       )
       |> Repo.all()
       |> Map.new()
@@ -624,8 +661,13 @@ defmodule Oneiroi.Seshat.Store do
   end
 
   # A bound document occurrence keeps its lineage as its identity.
-  defp carry(row, %{binding: binding, identity: identity}) when not is_nil(binding),
-    do: %{row | binding: binding, identity: row.identity || identity}
+  defp carry(row, %{binding: binding, identity: identity} = was) when not is_nil(binding),
+    do:
+      Map.merge(row, %{
+        binding: binding,
+        identity: row[:identity] || identity,
+        moment: Map.get(was, :moment)
+      })
 
   defp carry(row, _none), do: row
 

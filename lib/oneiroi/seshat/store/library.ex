@@ -131,6 +131,7 @@ defmodule Oneiroi.Seshat.Store.HouseReference do
     field(:server, :string)
     field(:count, :integer, default: 1)
     field(:binding, :string)
+    field(:moment, :string)
     field(:commit, :string)
     field(:recorded_at, :utc_datetime_usec)
   end
@@ -233,7 +234,8 @@ defmodule Oneiroi.Seshat.Store.Reference do
     field(:checked_at, :utc_datetime_usec)
     # The occurrence (seshat#143): the target's identity beside the string
     # as written, the path a document's string names, its pin, anchor,
-    # server and count; `binding` nil until the identity rebuild binds it.
+    # server and count; `binding` nil until it is bound (seshat#145), and
+    # the moment it was bound at beside it.
     field(:identity, :string)
     field(:path, :string)
     field(:pin, :string)
@@ -241,6 +243,7 @@ defmodule Oneiroi.Seshat.Store.Reference do
     field(:server, :string)
     field(:count, :integer, default: 1)
     field(:binding, :string)
+    field(:moment, :string)
   end
 
   @type t :: %__MODULE__{}

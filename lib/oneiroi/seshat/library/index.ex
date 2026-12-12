@@ -21,10 +21,13 @@ defmodule Oneiroi.Seshat.Index do
   alias Oneiroi.Config
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.Binding
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.IdentityRebuild
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Occurrences
+  alias Oneiroi.Seshat.RebuildMark
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Seshat.Store.IndexRun
   alias Oneiroi.SimaQian.Repos
@@ -360,7 +363,11 @@ defmodule Oneiroi.Seshat.Index do
       end)
 
     Store.replace_chunks(doc.path, rows)
-    Store.replace_references(doc.path, reference_rows(resident_id, doc, kind, content))
+
+    Store.replace_references(
+      doc.path,
+      resident_id |> reference_rows(doc, kind, content) |> bind_new(resident_id, doc)
+    )
 
     Store.update_document(doc.path,
       hash: :crypto.hash(:sha256, content) |> Base.encode16(case: :lower),
@@ -398,6 +405,31 @@ defmodule Oneiroi.Seshat.Index do
   end
 
   defp reference_rows(_resident_id, _doc, _kind, _content), do: []
+
+  # An occurrence binds when it is extracted (seshat#4 as amended by
+  # #143, #145): each string new in this version, by its moment in the
+  # citing lineage's history, once the identity rebuild has bound her
+  # scope (seshat#149's order); a string carried unchanged keeps its
+  # binding, whatever it is (`Store.replace_references/2`).
+  defp bind_new([], _resident_id, _doc), do: []
+
+  defp bind_new(rows, resident_id, doc) do
+    repo = {:resident, resident_id}
+
+    with true <- Enum.any?(rows, &is_binary(&1.path)),
+         true <- RebuildMark.done?(repo) do
+      carried = doc.path |> Store.references() |> MapSet.new(& &1.target)
+      {fresh, kept} = Enum.split_with(rows, &(not MapSet.member?(carried, &1.target)))
+      ctx = Binding.context(repo, IdentityRebuild.scopes(resident_id, fresh))
+
+      {_ctx, bound} =
+        Binding.bind_rows(ctx, &Binding.resident_segments(&1, doc.lineage, doc.path), fresh)
+
+      Enum.sort_by(bound ++ kept, & &1.ordinal)
+    else
+      _not_yet -> rows
+    end
+  end
 
   defp record(resident_id, %IndexRun{} = run, actor),
     do: Scope.resident(resident_id, fn -> Store.insert_run(run_row(resident_id, actor, run)) end)

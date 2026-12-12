@@ -228,6 +228,10 @@ defmodule Oneiroi.Seshat.Errors do
       {:seshat_ambiguous_commit,
        "that prefix names more than one commit in the repository (seshat#145)",
        remedy: "give more of the commit's sha"},
+      {:seshat_identity_rebuild_failed,
+       "the identity rebuild failed for one scope (seshat#149); the platform is left unmarked, so the migration waits",
+       remedy:
+         "read the logged cause, then run the rebuild again: it is idempotent, and a scope already bound keeps its bindings"},
       {:seshat_identity_unrecorded,
        "a house commit landed and what it changed of identity (lineages, the path history, copies, occurrences) was not recorded (seshat#143, #144)",
        remedy:

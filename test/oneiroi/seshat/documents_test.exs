@@ -263,7 +263,8 @@ defmodule Oneiroi.Seshat.DocumentsTest do
 
     assert %{resolved: false, reason: "no bookmark 99"} = by_target["#{slug}:bookmark/99"]
 
-    assert %{resolved: false, reason: "no document writing/gone.md"} =
+    # A path that never held anything (seshat#145, #152's words).
+    assert %{resolved: false, reason: "no such document"} =
              by_target["#{slug}:writing/gone"]
 
     assert %{resolved: false, reason: "no position 9"} = by_target["#{slug}:position/9"]

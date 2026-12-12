@@ -5,8 +5,10 @@ defmodule Oneiroi.Seshat.Occurrences do
   the target it names. The grammar gives each distinct string once with
   its count (apsu#63); this names, for each, what is stored beside the
   string: the target's identity, the path a document's string names, its
-  pin, anchor, server and count, and its binding, which the identity
-  rebuild fills (seshat#145, #149) and which is nil until it has.
+  pin, anchor, server and count, and its binding (seshat#145), which the
+  index or a house's commit fills when it extracts a new string, or the
+  identity rebuild for one from before (seshat#149), and which is nil
+  until then.
 
   The identity, by target: a record's id as its kind's id form names it;
   a transcript's session, or its session and turn; a house's or a
@@ -27,7 +29,7 @@ defmodule Oneiroi.Seshat.Occurrences do
   The stored fields of one occurrence, from the grammar's (`Ref.extract/3`):
   `target` the string as written, `slug` its scope as written without
   its server, `kind`, `ref`, `identity`, `path`, `pin`, `anchor`,
-  `server`, `count` and `binding` (nil: the rebuild binds it).
+  `server`, `count` and `binding` (nil: `Binding` binds it).
   """
   @spec fields(map()) :: map()
   def fields(occ) do

@@ -31,11 +31,13 @@ defmodule Oneiroi.Seshat.HouseIdentity do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Ref
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.Binding
   alias Oneiroi.Seshat.CitationTable
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Occurrences
   alias Oneiroi.Seshat.PathHistory
+  alias Oneiroi.Seshat.RebuildMark
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Seshat.Workspace
 
@@ -51,7 +53,10 @@ defmodule Oneiroi.Seshat.HouseIdentity do
     {scope_kind, scope_id} = PathHistory.key(repo)
 
     Scope.platform(fn ->
+      # The lineages first, then the occurrences, so a citation of a
+      # document the same commit wrote binds to it.
       Enum.each(changes, &change(repo, {scope_kind, scope_id}, before, &1, commit, author, now))
+      cite(repo, {scope_kind, scope_id}, changes, commit, now)
     end)
 
     :ok
@@ -76,8 +81,6 @@ defmodule Oneiroi.Seshat.HouseIdentity do
         lineage -> history(scope, path, lineage, "removed", commit, author, now)
       end
     end
-
-    if citing?(path), do: Store.replace_house_references(scope, path, [])
   end
 
   defp change(repo, scope, before, change, commit, author, now) do
@@ -95,10 +98,77 @@ defmodule Oneiroi.Seshat.HouseIdentity do
 
       copied(repo, scope, lineage, path, words, commit, now)
     end
+  end
 
-    if citing?(path) and is_binary(words),
-      do:
-        Store.replace_house_references(scope, path, occurrences(scope, path, words, commit, now))
+  # Each citing file the commit wrote holds its occurrences; a string new
+  # in it binds at this commit, its moment (seshat#145), once the
+  # identity rebuild has bound the house (seshat#149); a carried one
+  # keeps its binding.
+  defp cite(repo, scope, changes, commit, now) do
+    bind? = RebuildMark.done?(repo)
+
+    Enum.each(changes, &cite_file(repo, scope, &1, commit, now, bind?))
+  end
+
+  defp cite_file(_repo, scope, {:delete, path, _base}, _commit, _now, _bind?) do
+    if citing?(path), do: Store.replace_house_references(scope, path, [])
+  end
+
+  defp cite_file(repo, scope, change, commit, now, bind?) do
+    {path, words} = put(change)
+
+    if citing?(path) and is_binary(words) do
+      rows = occurrences(scope, path, words, commit, now)
+      rows = if bind?, do: bind_new(repo, scope, path, rows, commit, now), else: rows
+      Store.replace_house_references(scope, path, rows)
+    end
+  end
+
+  defp bind_new(repo, scope, path, rows, commit, now) do
+    carried = scope |> Store.house_references(path) |> MapSet.new(& &1.target)
+    {fresh, kept} = Enum.split_with(rows, &(not MapSet.member?(carried, &1.target)))
+    ctx = Binding.context(repo, scopes(repo, fresh))
+    no_segments = fn ctx -> {ctx, []} end
+    {_ctx, bound} = Binding.bind_rows(ctx, no_segments, fresh, moment: {:commit, commit, now})
+    Enum.sort_by(bound ++ kept, & &1.ordinal)
+  end
+
+  @doc """
+  The scopes a house's occurrences name, to their repositories: the
+  house's own name and each member's slug a row names (seshat#145's
+  binding, here and in the identity rebuild).
+  """
+  @spec scopes(tuple(), [map()]) :: map()
+  def scopes(repo, rows) do
+    own = own_name(repo)
+
+    rows
+    |> Enum.map(& &1.slug)
+    |> Enum.uniq()
+    |> Enum.reduce(%{}, fn
+      ^own, acc ->
+        Map.put(acc, own, repo)
+
+      slug, acc ->
+        case String.contains?(slug, "/") or member(repo, slug) do
+          id when is_binary(id) -> Map.put(acc, slug, {:resident, id})
+          _other -> acc
+        end
+    end)
+  end
+
+  defp own_name({:household, id}) do
+    case Workspace.house(id) do
+      %Workspace{slug: slug} when is_binary(slug) -> "house/" <> slug
+      _other -> "house"
+    end
+  end
+
+  defp own_name({_succession, id}) do
+    case Workspace.succession(id) do
+      %Workspace{slug: slug} when is_binary(slug) -> "succession/" <> slug
+      _other -> nil
+    end
   end
 
   defp put({:create, path, words}), do: {path, words}
@@ -179,11 +249,12 @@ defmodule Oneiroi.Seshat.HouseIdentity do
     end
   end
 
+  @doc false
   # The member whose slug the source names: the house's, or the
   # workspace's roster.
-  defp member({:household, id}, slug), do: id |> Workspace.house() |> members() |> slug_of(slug)
+  def member({:household, id}, slug), do: id |> Workspace.house() |> members() |> slug_of(slug)
 
-  defp member({_succession, id}, slug) do
+  def member({_succession, id}, slug) do
     case Workspace.succession(id) do
       %Workspace{} = w -> w |> members() |> slug_of(slug)
       nil -> nil
@@ -208,7 +279,9 @@ defmodule Oneiroi.Seshat.HouseIdentity do
 
   # ---- occurrences ----
 
-  defp occurrences({kind, id}, path, words, commit, now) do
+  @doc "A citing file's occurrences, as the house's commit records them (and the identity rebuild, for a file from before this build)."
+  @spec occurrences(tuple(), String.t(), String.t(), String.t(), DateTime.t()) :: [map()]
+  def occurrences({kind, id}, path, words, commit, now) do
     words
     |> CitationTable.extract()
     |> Enum.map(fn occ ->
@@ -227,16 +300,18 @@ defmodule Oneiroi.Seshat.HouseIdentity do
 
   # ---- which files ----
 
-  # A house document: a household kind's file that is no container.
-  defp document?(path) do
+  @doc "Whether a house's file is a document: a household kind's file that is no container."
+  @spec document?(String.t()) :: boolean()
+  def document?(path) do
     case Kinds.kind_of(path) do
       %{} = kind -> Map.get(kind, :household, false) and not Kinds.container?(kind)
       nil -> false
     end
   end
 
-  # A file whose words cite: a house document or a thread's post.
-  defp citing?(path),
+  @doc "Whether a house's file cites: a house document or a thread's post."
+  @spec citing?(String.t()) :: boolean()
+  def citing?(path),
     do:
       String.ends_with?(path, ".md") and
         (document?(path) or String.starts_with?(path, "threads/"))

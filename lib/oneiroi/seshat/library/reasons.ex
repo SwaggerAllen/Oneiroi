@@ -1,0 +1,106 @@
+defmodule Oneiroi.Seshat.Reasons do
+  @moduledoc """
+  The words a reader reads when a citation does not resolve, or resolves
+  with a notice (seshat#152): one closed list, each reason a name the
+  build uses and the words the decision gives it. Nothing outside this
+  list is said of an unresolved citation that this module names; a
+  reason's words carry their facts (a path, a commit, a count) and no
+  more.
+
+  Started by the binding stage (seshat#145, #149), which says the
+  document's and the pin's; the notices, the transcript's, the scopes',
+  code's and the outside sources' words are listed here for the stages
+  that say them.
+  """
+
+  @reasons [
+    # A document (seshat#145).
+    :no_such_document,
+    :no_document_holds,
+    :unbound,
+    :ambiguous,
+    :removed,
+    :archived,
+    # A pin.
+    :no_such_revision,
+    :no_such_commit,
+    :ambiguous_commit,
+    :malformed_pin,
+    # Notices on a citation that still resolves.
+    :anchor_not_found,
+    :changed_since,
+    :followed_from,
+    :refetched,
+    # A transcript.
+    :turn_not_found,
+    :private_to_her,
+    :unreachable_record,
+    # Scopes.
+    :not_published,
+    :not_yours,
+    :no_house,
+    :workspace_removed,
+    :unknown_scope,
+    :unreachable_server,
+    :unreachable_scope,
+    # Code.
+    :unreachable_repository,
+    :unreachable_commit,
+    :code_needs_pin,
+    # Outside sources.
+    :commissioned_no_copy,
+    :no_copy_at
+  ]
+
+  @type reason :: atom()
+
+  @doc "Every reason the list names."
+  @spec all() :: [reason()]
+  def all, do: @reasons
+
+  @doc """
+  A reason's words. Those that carry facts take them: `:ambiguous` its
+  count; `:removed` its date and by whom; `:archived` its date, by whom,
+  why and where; `:no_such_revision` its path and commit;
+  `:changed_since` its pin; `:followed_from` its path; `:no_copy_at` its
+  commit.
+  """
+  @spec words(reason(), keyword()) :: String.t()
+  def words(reason, facts \\ [])
+
+  def words(:no_such_document, _), do: "no such document"
+  def words(:no_document_holds, _), do: "no document holds this path"
+  def words(:unbound, _), do: "no document held this path when cited"
+  def words(:ambiguous, f), do: "ambiguous: #{f[:count]} documents have held this path"
+  def words(:removed, f), do: "removed on #{day(f[:at])} by the #{f[:by]}"
+
+  def words(:archived, f),
+    do: "archived to #{f[:to]} on #{day(f[:at])} by the #{f[:by]}: #{f[:why]}"
+
+  def words(:no_such_revision, f), do: "no such revision: #{f[:path]} held nothing at #{f[:pin]}"
+  def words(:no_such_commit, _), do: "no such commit"
+  def words(:ambiguous_commit, _), do: "ambiguous commit"
+  def words(:malformed_pin, _), do: "malformed pin"
+  def words(:anchor_not_found, _), do: "anchor not found"
+  def words(:changed_since, f), do: "cited at #{f[:pin]}; changed since"
+  def words(:followed_from, f), do: "followed from #{f[:path]}"
+  def words(:refetched, _), do: "refetched since this was cited"
+  def words(:turn_not_found, _), do: "turn not found"
+  def words(:private_to_her, _), do: "private to her"
+  def words(:unreachable_record, _), do: "unreachable record"
+  def words(:not_published, _), do: "not published to you"
+  def words(:not_yours, _), do: "not yours"
+  def words(:no_house, _), do: "no house"
+  def words(:workspace_removed, _), do: "removed"
+  def words(:unknown_scope, _), do: "unknown scope"
+  def words(:unreachable_server, _), do: "unreachable server"
+  def words(:unreachable_scope, _), do: "unreachable scope"
+  def words(:unreachable_repository, _), do: "unreachable repository"
+  def words(:unreachable_commit, _), do: "unreachable commit"
+  def words(:code_needs_pin, _), do: "a code citation needs a pin"
+  def words(:commissioned_no_copy, _), do: "commissioned and has no copy yet"
+  def words(:no_copy_at, f), do: "no copy at #{f[:pin]}"
+
+  defp day(%DateTime{} = at), do: at |> DateTime.to_date() |> Date.to_iso8601()
+  defp day(other), do: to_string(other)
+end
