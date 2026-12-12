@@ -24,6 +24,8 @@ defmodule OneiroiWeb.Routes.Seshat do
       {:witness, :get, "/household/mentions", :HouseholdController, :mentions},
       {:witness, :put, "/household/mentions", :HouseholdController, :mute},
       {:witness, :post, "/household/replies", :HouseholdController, :reply},
+      {:witness, :post, "/household/reacts", :HouseholdController, :react},
+      {:witness, :get, "/household/reacts/recent", :HouseholdController, :react_recent},
       {:witness, :get, "/household/work/threads", :HouseholdController, :work_threads},
       {:witness, :get, "/household/beats", :HouseholdController, :beats},
       {:witness, :get, "/household/working", :HouseholdController, :working},

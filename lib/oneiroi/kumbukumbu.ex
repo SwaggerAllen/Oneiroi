@@ -62,6 +62,8 @@ defmodule Oneiroi.Kumbukumbu do
       DisclosureJudge,
       MemoryRouter,
       ReactsRouter,
+      # The react rules every surface shares (kumbukumbu#167).
+      ReactRules,
       TraversalRouter,
       Traversal,
       Traversal.Readback,

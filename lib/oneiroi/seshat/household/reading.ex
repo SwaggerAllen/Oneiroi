@@ -11,6 +11,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
   alias Oneiroi.Gaia
+  alias Oneiroi.Kumbukumbu.ReactRules
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Edits
@@ -34,6 +35,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
          {:ok, head} <- Repos.head(now.repo),
          {:ok, view, commit} <- pinned(now, Keyword.get(opts, :at), head),
          {:ok, doc} <- read_in(actor, w, view, name),
+         doc = with_reacts(doc, view, commit),
          {:ok, doc} <- after_point(now, doc, Keyword.get(opts, :since)) do
       # Reading a thread in a house wake is answering it (seshat#90).
       if w.kind == :household and actor.kind == :resident and is_binary(name) and
@@ -47,6 +49,27 @@ defmodule Oneiroi.Seshat.Household.Reading do
        |> Map.put(:since, since(actor, w, now, doc, commit, head))}
     end
   end
+
+  # A thread's reacts as its `reacts.md` stood at the commit read
+  # (seshat#161): each after its post, marked as of that commit; a react
+  # recorded after it never shows. A display of the file, never the
+  # ledger, and never counted as a reply.
+  defp with_reacts(%{kind: "thread", path: thread} = doc, view, commit) do
+    reacts = view |> Files.file(Path.join(thread, "reacts.md")) |> ReactRules.shown()
+
+    content =
+      Files.thread_text(
+        thread,
+        %{trunk: doc.trunk, replies: doc.replies},
+        doc.ballot,
+        doc.doc,
+        {reacts, commit}
+      )
+
+    %{doc | content: content} |> Map.put(:reacts, reacts)
+  end
+
+  defp with_reacts(doc, _view, _commit), do: doc
 
   @doc false
   def read_cited(actor, cite, opts \\ [])

@@ -101,6 +101,24 @@ resident's work line stay the house's.
     document being edited, the queue's notes and a new task's fields.
   - Your posts keep the household's rules (seshat#68, #69): a refusal
     shows above the composer.
+  - **Reacts on a thread's posts** (seshat#160, seshat#161, brain#189).
+    An open house thread shows each post's reacts
+    under it, each by its glyph and its sender, with no gloss. A post
+    not your own, in a house thread (never a task's thread or a work
+    document thread), carries a react control: a free-text field beside
+    your own recent distinct glyphs, drawn from your own reacts, and
+    nothing else as a picker. A refusal shows in the server's words
+    (your own post, a hold, the glyph's clause, the cap with when it
+    lifts). A react moves no unread count, adds no reply and never
+    brings its thread down the list. A new react shows on an open
+    thread without a reload, from the thread notice the react's commit
+    sends; the house's reacts also send a notice of their own stream,
+    `household-reacts`, which the client's house table maps to the open
+    thread, the shelf and your recents (`live/notices.ts`'s `houseKeys`;
+    the stream is on the server's list, apsu#46), so it never reads as an
+    unknown stream that refetches everything. Tested by
+    `client/src/next/house/PostReacts.test.tsx` and
+    `client/src/next/live/notices.test.ts`.
   - Chat never lists a task's thread or a work document thread, and no
     filter or setting shows one; its list, unread counts and "N new" line
     hold house threads and house document threads alone (seshat#128,
