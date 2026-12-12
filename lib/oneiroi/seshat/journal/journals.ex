@@ -15,10 +15,12 @@ defmodule Oneiroi.Seshat.Journals do
   alias Oneiroi.Config
   alias Oneiroi.Ref
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.AtWrite
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Journal
   alias Oneiroi.Seshat.JournalCommands, as: Commands
   alias Oneiroi.Seshat.JournalRouter, as: Router
+  alias Oneiroi.Seshat.RecordCiters
   alias Oneiroi.Seshat.RowsFiles
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Sunna
@@ -45,7 +47,11 @@ defmodule Oneiroi.Seshat.Journals do
   def add(resident_id, day, kind, text, register, %Actor{} = actor, opts \\ []) do
     day = day || today(resident_id)
 
-    with :ok <- open_day(resident_id, day, actor),
+    # Each citation new in the row resolves for its writer, or nothing
+    # is written; a short form is stored canonical (seshat#148).
+    with {:ok, %{text: text, summary: summary}, rewrites} <-
+           AtWrite.check_fields(actor, %{text: text, summary: opts[:summary]}, [:text, :summary]),
+         :ok <- open_day(resident_id, day, actor),
          {:ok, [event]} <-
            Router.dispatch_sited(%Commands.AddJournalEntry{
              actor: actor,
@@ -55,13 +61,23 @@ defmodule Oneiroi.Seshat.Journals do
              kind: kind,
              text: text,
              register: register,
-             summary: blank_to_nil(opts[:summary]),
+             summary: blank_to_nil(summary),
              session_key: opts[:provenance][:session_key],
              turn_ref: opts[:provenance][:turn_ref],
              labels: opts[:provenance][:labels] || @common_room
            }),
          :ok <- render_day(resident_id, day, actor) do
-      {:ok, %{day: day, number: event.number, kind: kind}}
+      # The row holds its citations as a record nobody edits (seshat#145).
+      :ok =
+        RecordCiters.record(
+          resident_id,
+          "journal",
+          "#{day}/#{event.number}",
+          Enum.join(Enum.reject([text, summary], &is_nil/1), "\n"),
+          event.at
+        )
+
+      {:ok, %{day: day, number: event.number, kind: kind, rewrites: rewrites}}
     end
   end
 

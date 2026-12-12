@@ -295,6 +295,13 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :from, :to, :acts, :pin]
   end
 
+  defmodule ArtifactsRespelled do
+    # A task's legacy pull request citations respelled to their full form
+    # by the citation migration (sunna#212, seshat#150): `changes`, each
+    # `%{"act", "field", "from", "to"}`.
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :changes]
+  end
+
   defmodule DocumentAttached do
     # A document attached to a task (sunna#91): its citation and its role,
     # a slot name or `source`.

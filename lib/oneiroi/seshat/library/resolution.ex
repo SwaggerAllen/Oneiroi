@@ -200,7 +200,8 @@ defmodule Oneiroi.Seshat.Resolution do
 
   # ---- her own scope (and her witness's reading of it) ----
 
-  defp own(reader, r, %{kind: "transcript"} = c, _opts, how), do: transcript(reader, r, c, how)
+  defp own(reader, r, %{kind: "transcript"} = c, opts, how),
+    do: transcript(reader, r, c, how, opts)
 
   defp own(_reader, r, %{kind: kind} = c, opts, _how) when kind in ["web", "doc"],
     do: external(r, c, opts)
@@ -318,7 +319,15 @@ defmodule Oneiroi.Seshat.Resolution do
   # at it, a ledger's sequence at the turn holding it. Her witness reads
   # under the agreement: a private, unshared session is "private to her"
   # and no words.
-  defp transcript(reader, r, occ, how) do
+  # A write citing a turn the session doesn't hold is refused
+  # (seshat#148); a read opens the session, saying so.
+  defp written_turn(r, session, {key, at}, opts) do
+    if opts[:write] == true and at == :not_found,
+      do: reason(:turn_not_found),
+      else: transcript_at(r, session, key, at)
+  end
+
+  defp transcript(reader, r, occ, how, opts) do
     {key, segment} =
       case String.split(occ[:identity] || occ.ref, "/", parts: 2) do
         [key] -> {key, nil}
@@ -334,7 +343,7 @@ defmodule Oneiroi.Seshat.Resolution do
 
       if how == :witness and sealed?(r, key, at),
         do: reason(:private_to_her),
-        else: transcript_at(r, session, key, at)
+        else: written_turn(r, session, {key, at}, opts)
     else
       :private ->
         reason(:private_to_her)
@@ -578,7 +587,31 @@ defmodule Oneiroi.Seshat.Resolution do
     case Scope.resident(r.id, fn -> Store.document(path) end) do
       %{lineage: lineage} when is_binary(lineage) -> lineage(r, c, lineage, path, opts)
       %{} = row -> held(r, c, row, path, path, opts)
-      nil -> last_held(r, c, path, opts)
+      nil -> if opts[:write], do: no_holder(r, path), else: last_held(r, c, path, opts)
+    end
+  end
+
+  # At write (seshat#145, #148): an unpinned path no document holds now
+  # is refused, saying to her where an earlier one was archived.
+  defp no_holder(r, path) do
+    words = Reasons.words(:no_document_holds)
+
+    case r.id |> PathHistory.intervals(path) |> List.last() do
+      %{lineage: lineage} ->
+        case PathHistory.now(r.id, lineage) do
+          {:archived, row} ->
+            {:unresolved,
+             %{
+               reason: :no_document_holds,
+               words: words <> "; an earlier document was archived from it to #{row.other_path}"
+             }}
+
+          _other ->
+            reason(:no_document_holds)
+        end
+
+      nil ->
+        reason(:no_document_holds)
     end
   end
 

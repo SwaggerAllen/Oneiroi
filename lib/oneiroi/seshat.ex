@@ -95,7 +95,9 @@ defmodule Oneiroi.Seshat do
     ]
 
   alias Oneiroi.Apsu.Jobs
+  alias Oneiroi.Seshat.AtWrite
   alias Oneiroi.Seshat.Books
+  alias Oneiroi.Seshat.CitationMigration
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Digests
   alias Oneiroi.Seshat.Documents
@@ -120,6 +122,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Published
   alias Oneiroi.Seshat.Reasons
   alias Oneiroi.Seshat.RebuildMark
+  alias Oneiroi.Seshat.RecordCiters
   alias Oneiroi.Seshat.RecordTargets
   alias Oneiroi.Seshat.Researches
   alias Oneiroi.Seshat.RewriteMaps
@@ -439,11 +442,21 @@ defmodule Oneiroi.Seshat do
 
   @doc "A resident posts a thread, a ballot's thread, or a document of a household kind (seshat#59, #63)."
   @spec household_post(Oneiroi.Actor.t(), map(), keyword()) :: {:ok, map()} | {:error, term()}
-  defexport(household_post(actor, attrs, opts \\ []), do: Household.post(actor, attrs, opts))
+  defexport(household_post(actor, attrs, opts \\ []),
+    do:
+      with(
+        {:ok, attrs, rewrites} <-
+          AtWrite.check_fields(actor, stringed(attrs), ["content", "title"]),
+        {:ok, answer} <- Household.post(actor, attrs, opts),
+        do: {:ok, with_rewrites(answer, rewrites)}
+      )
+  )
 
   @doc "A member edits a household document: its owner in owner mode, anyone in open mode (seshat#82)."
   @spec household_edit(Oneiroi.Actor.t(), String.t(), map()) :: {:ok, map()} | {:error, term()}
-  defexport(household_edit(actor, path, attrs), do: Household.edit(actor, path, attrs))
+  defexport(household_edit(actor, path, attrs),
+    do: Household.edit(actor, path, attrs, cite: &AtWrite.check/3)
+  )
 
   @doc "A resident promotes a file of hers to the house (seshat#99): published at a commit, mirrored read-only at shared/<slug>/<path>, with its audience and terms."
   @spec household_promote(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
@@ -580,8 +593,23 @@ defmodule Oneiroi.Seshat do
   @spec household_reply(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(household_reply(actor, thread, attrs, opts \\ []),
-    do: Household.reply(actor, thread, attrs, opts)
+    do:
+      with(
+        {:ok, attrs, rewrites} <- AtWrite.check_fields(actor, stringed(attrs), ["content"]),
+        {:ok, answer} <- Household.reply(actor, thread, attrs, opts),
+        do: {:ok, with_rewrites(answer, rewrites)}
+      )
   )
+
+  # A house write's citations are checked here, at the library's front
+  # (seshat#148): the household's own modules never call back into the
+  # resolution that reads them.
+  defp stringed(attrs), do: Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
+
+  defp with_rewrites(answer, rewrites) when is_map(answer),
+    do: Map.put(answer, :rewrites, rewrites)
+
+  defp with_rewrites(answer, _rewrites), do: answer
 
   @doc "A resident watches a household thread for the hours it states (seshat#62)."
   @spec household_watch(Oneiroi.Actor.t(), String.t(), integer()) ::
@@ -1237,6 +1265,25 @@ defmodule Oneiroi.Seshat do
     do: RewriteMaps.record(scope, commit, entries, act, by)
   )
 
+  @doc "The citation migration over every scope, in seshat#149's order (seshat#150): an operator's; `{:ok, %{scopes, done}}`."
+  @spec citation_migration() :: {:ok, map()}
+  defexport(citation_migration(), do: CitationMigration.run_all())
+
+  @doc "Her answer to the citation migration's ask, once (seshat#150): `yes` or `no`, with a note."
+  @spec citation_migration_answer(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(citation_migration_answer(resident_id, consent, note, actor),
+    do: CitationMigration.answer(resident_id, consent, note, actor)
+  )
+
+  @doc "What she reads of her own citation migration (seshat#150): its state, the strings asked about, the report and her map."
+  @spec citation_migration_report(String.t()) :: map()
+  defexport(citation_migration_report(resident_id), do: CitationMigration.report(resident_id))
+
+  @doc "A server's rename in a scope's repository (apsu#64), through the migration's machinery: an operator's, never run here."
+  @spec citation_rename(tuple(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(citation_rename(scope, from, to), do: CitationMigration.rename(scope, from, to))
+
   @doc "A scope's rewrite maps, every line oldest first (seshat#149): what a resident reads of her own and an export carries."
   @spec rewrite_map(tuple()) :: [map()]
   defexport(rewrite_map(scope), do: RewriteMaps.all(scope))
@@ -1385,6 +1432,46 @@ defmodule Oneiroi.Seshat do
   @spec exists(String.t(), String.t(), String.t()) :: :ok | :absent
   @impl Oneiroi.Kumbukumbu.Records
   defexport(exists(resident_id, kind, id), do: RecordTargets.exists(resident_id, kind, id))
+
+  @doc "Memory's records port: a bookmark's or a letter's citations checked for their writer (seshat#148)."
+  @spec check_citations(term(), map(), [term()]) :: {:ok, map(), [map()]} | {:error, Error.t()}
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(check_citations(writer, fields, keys),
+    do: AtWrite.check_fields(writer, fields, keys)
+  )
+
+  @doc "Memory's records port, and the brain's: a record's citations kept as it is written, bound at the event's instant (seshat#145)."
+  @spec record_citations(String.t(), String.t(), String.t(), String.t() | nil, DateTime.t()) ::
+          :ok
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(record_citations(resident_id, kind, id, text, at),
+    do: RecordCiters.record(resident_id, kind, id, text, at)
+  )
+
+  @doc """
+  Attaches a citation to her record nobody edits (seshat#148, citing
+  ahead): `kind` one of `RecordCiters.attachable/0`, `id` the record's,
+  `note` why. It must resolve for `actor` now; the record's words are
+  untouched. `{:ok, row}` or `{:error, %Error{kind: :seshat_attach_refused}}`.
+  """
+  @spec attach_citation(
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t(),
+          String.t()
+        ) ::
+          {:ok, map()} | {:error, Error.t()}
+  defexport(attach_citation(resident_id, kind, id, citation, actor, note),
+    do: RecordCiters.attach(resident_id, kind, id, citation, actor, note)
+  )
+
+  @doc "One record's citations, its words' and each attached with who attached it and why (seshat#148)."
+  @spec record_citations_of(String.t(), String.t(), String.t()) :: [map()]
+  defexport(record_citations_of(resident_id, kind, id),
+    do: RecordCiters.of_record(resident_id, kind, id)
+  )
 
   @doc """
   The one search's scope run for the witness (kumbukumbu#59, spec F66;

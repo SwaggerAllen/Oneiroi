@@ -118,6 +118,13 @@ defmodule Oneiroi.Brain.Tools.Library do
         kind: :read
       ),
       spec(
+        "citation_migration_answer",
+        "Answer the citation migration's ask (seshat#150), once: consent yes or no, with a note. Yes rewrites the citations its letter listed to their full form, in one commit with a map of every string it changed; no keeps your spellings, which are read forever, and your new writes are still stored in the full form.",
+        %{consent: %{type: "string", enum: ["yes", "no"]}, note: %{type: "string"}},
+        [:consent],
+        kind: :write
+      ),
+      spec(
         "writing_get",
         "Read a writing piece by its slug (writing/<slug>.md): the content and every reference it makes, resolved now. Other kinds of document are read with library_read.",
         %{slug: %{type: "string"}},
@@ -332,6 +339,19 @@ defmodule Oneiroi.Brain.Tools.Library do
     end
   end
 
+  def call("citation_migration_answer", args, turn) do
+    case Seshat.citation_migration_answer(
+           turn.resident_id,
+           to_string(args["consent"] || ""),
+           args["note"],
+           turn.resident
+         ) do
+      {:ok, %{state: "accepted"}} -> migration_answered("yes")
+      {:ok, %{state: "declined"}} -> migration_answered("no")
+      error -> text(error)
+    end
+  end
+
   # A slug that is the path of another kind is that kind's document, and
   # writing_get says which tool reads it rather than looking for
   # `writing/<that path>.md`, which is how a letter came to be "no
@@ -433,7 +453,16 @@ defmodule Oneiroi.Brain.Tools.Library do
       not_done() <>
         "name what you answer: path for a document, or kind and id for a record, as classification_list names it."
 
+  # Her answer to the citation migration, as the call and a trial say it.
+  defp migration_answered("yes"),
+    do: "Your yes is recorded; the migration rewrites the citations it listed when it next runs."
+
+  defp migration_answered(_no), do: "Your no is recorded; your spellings stay as you wrote them."
+
   @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
+  def answered("citation_migration_answer", args, turn),
+    do: {migration_answered(to_string(args["consent"])), turn}
+
   def answered("classification_answer", %{"kind" => kind} = args, turn)
       when is_binary(kind) and kind != "" do
     id = args["id"] |> to_string() |> String.trim()

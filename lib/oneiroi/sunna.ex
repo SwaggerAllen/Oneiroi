@@ -1044,6 +1044,22 @@ defmodule Oneiroi.Sunna do
   @spec queue_pr_citation?(term()) :: boolean()
   defexport(queue_pr_citation?(citation), do: QueueRules.pr_citation?(citation))
 
+  @doc "Every activity holding an artifact or a result, archived tasks' too: `%{task, act, artifact, result}` (sunna#212's respelling)."
+  @spec queue_artifacts(String.t()) :: [map()]
+  defexport(queue_artifacts(household_id), do: QueueReads.artifacts(household_id))
+
+  @doc """
+  The citation migration's respelling of one task's legacy pull request
+  citations to their full form (sunna#212, seshat#150): `changes`, each
+  `%{"act", "field", "from", "to"}` (`field` artifact or result); the
+  platform's alone, and a value no longer `from` is left as it is.
+  """
+  @spec queue_respell_artifacts(String.t(), pos_integer(), [map()], Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_respell_artifacts(household_id, task, changes, actor),
+    do: Queues.respell_artifacts(household_id, task, changes, actor)
+  )
+
   @doc "Attaches a pull request to a merge's review (sunna#139), `head` its head read now."
   @spec queue_attach_pr(
           String.t(),

@@ -244,6 +244,18 @@ defmodule Oneiroi.Seshat.Errors do
        "the document is registered and its file is missing from the repository",
        remedy:
          "restore the file or write it again; the registry keeps the row and the index marks it missing until then"},
+      {:seshat_citation_refused,
+       "a citation must resolve for its writer when it is written (seshat#148), and these do not; nothing was written",
+       remedy:
+         "each failing citation is named with its reason: cite the target where it is now, pin it to a commit that held it, or write without it and attach it once it exists"},
+      {:seshat_attach_refused,
+       "a citation is attached to a record of hers nobody edits, and must resolve when attached (seshat#148)",
+       remedy:
+         "the reason says which: a record that is not hers or not there, a kind nobody attaches to, or a citation that does not resolve"},
+      {:seshat_migration_refused,
+       "the citation migration runs only in its order (seshat#149, #150): after the identity rebuild has bound the scope, with this server named, and asks her once before her repository",
+       remedy:
+         "run the identity rebuild first, set APSU_SERVER_NAME, and ask her; an answer is hers and given once"},
       {:seshat_pin_unread,
        "a pinned citation is read as it stood at its pin (seshat#146), and this one reads nothing there",
        remedy:

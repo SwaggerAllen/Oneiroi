@@ -16,6 +16,7 @@ defmodule Oneiroi.Brain.HouseQueue do
   """
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
 
   alias Oneiroi.Brain.AutoMergeWorker
   alias Oneiroi.Brain.HouseCopy
@@ -39,6 +40,27 @@ defmodule Oneiroi.Brain.HouseQueue do
   (sunna#141); a result that is no pull request finishes all the same.
   """
   def finish(household_id, task, act, attrs, %Actor{} = actor) do
+    # A note's or a result's citations resolve for its writer, or the
+    # finish is refused (seshat#148).
+    with {:ok, attrs, _rewrites} <- Seshat.check_citations(actor, attrs, [:note, :result]),
+         :ok <- finish_checked(household_id, task, act, attrs, actor) do
+      queue_citations(actor, "#{household_id}/#{task}/#{act}/finish", [
+        attrs[:note],
+        attrs[:result]
+      ])
+    end
+  end
+
+  # A resident's queue note or result holds its citations as a record
+  # nobody edits (seshat#145), in her scope, bound at its writing.
+  defp queue_citations(%Actor{kind: :resident, id: resident_id}, id, words) do
+    text = words |> Enum.filter(&is_binary/1) |> Enum.join("\n")
+    Seshat.record_citations(resident_id, "queue", id, text, Clock.now())
+  end
+
+  defp queue_citations(_actor, _id, _words), do: :ok
+
+  defp finish_checked(household_id, task, act, attrs, actor) do
     head = head(household_id, task, act)
 
     attrs =
@@ -199,8 +221,17 @@ defmodule Oneiroi.Brain.HouseQueue do
   end
 
   @doc "Decides a review on what the reviewer read: `pin` (the head now when not named), the head read now beside it."
+  def decide(household_id, task, act, attrs, %Actor{} = actor) do
+    # A decision's note cites as any write does (seshat#148).
+    with {:ok, attrs, _rewrites} <- Seshat.check_citations(actor, attrs, [:note]),
+         :ok <- decide_checked(household_id, task, act, attrs, actor) do
+      at = DateTime.to_unix(Clock.now(), :microsecond)
+      queue_citations(actor, "#{household_id}/#{task}/#{act}/decide/#{at}", [attrs[:note]])
+    end
+  end
+
   # A waiver reads no revision: it pins none (sunna#180).
-  def decide(household_id, task, act, %{outcome: "waived"} = attrs, %Actor{} = actor) do
+  defp decide_checked(household_id, task, act, %{outcome: "waived"} = attrs, actor) do
     with :ok <- Sunna.queue_decide(household_id, task, act, attrs, actor) do
       _ = merged_already(household_id, task, act)
       _ = AutoMergeWorker.ask(household_id, task)
@@ -209,7 +240,7 @@ defmodule Oneiroi.Brain.HouseQueue do
     end
   end
 
-  def decide(household_id, task, act, attrs, %Actor{} = actor) do
+  defp decide_checked(household_id, task, act, attrs, actor) do
     head = head(household_id, task, act)
     # A pinned citation names its revision (sunna#99; the witness,
     # 2026-11-24: an approval of task #12's pinned document was refused

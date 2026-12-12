@@ -24,6 +24,7 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Seshat.Occurrences
   alias Oneiroi.Seshat.PathHistory
   alias Oneiroi.Seshat.Reasons
+  alias Oneiroi.Seshat.RecordCiters
   alias Oneiroi.Seshat.Resolution
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian
@@ -225,6 +226,13 @@ defmodule Oneiroi.Seshat.Citations do
           )
           |> Enum.map(&Map.put(&1, :scope, nil))
 
+        # Her records nobody edits that cite it, their words' and each
+        # attached (seshat#145, #148), `record` on each row.
+        records =
+          resident_id
+          |> resolve_rows(RecordCiters.citers(resident_id, match), false, reader)
+          |> Enum.map(&Map.put(&1, :scope, nil))
+
         houses =
           (reader || Actor.new(:resident, resident_id))
           |> house_citers(match)
@@ -234,7 +242,8 @@ defmodule Oneiroi.Seshat.Citations do
             |> Enum.map(&Map.put(&1, :scope, name))
           end)
 
-        Enum.sort_by(own, &session_order/1) ++ Enum.sort_by(houses, &session_order/1)
+        Enum.sort_by(own, &session_order/1) ++
+          records ++ Enum.sort_by(houses, &session_order/1)
     end
   end
 
@@ -486,7 +495,10 @@ defmodule Oneiroi.Seshat.Citations do
       count: Map.get(r, :count) || 1,
       identity: Map.get(r, :identity),
       binding: Map.get(r, :binding),
-      turn: Occurrences.turn(r)
+      turn: Occurrences.turn(r),
+      # A record nobody edits citing it (seshat#145, #148): its kind and
+      # id, and for one attached, who attached it, when and why.
+      record: Map.get(r, :record)
     }
   end
 

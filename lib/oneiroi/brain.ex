@@ -865,4 +865,9 @@ defmodule Oneiroi.Brain do
   defexport(code_repo?(repo),
     do: String.downcase(to_string(repo)) == String.downcase(Pulls.own_repo())
   )
+
+  @doc "The repository the legacy `github:pr/<n>` names (`BRAIN_PULLS_REPO`): the code port's, for the citations' canonical form (sunna#212, seshat#148)."
+  @impl Oneiroi.Seshat.Code
+  @spec pulls_repo() :: String.t() | nil
+  defexport(pulls_repo(), do: Pulls.own_repo())
 end

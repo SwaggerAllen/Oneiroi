@@ -33,6 +33,7 @@ defmodule Oneiroi.Seshat.Store do
     LineageCopy,
     Oracle,
     PathHistory,
+    RecordReference,
     Reference,
     Research,
     Scene,
@@ -590,6 +591,52 @@ defmodule Oneiroi.Seshat.Store do
       |> where_identity(match)
       |> Repo.all()
     end)
+  end
+
+  @doc "Her records' occurrences whose identity matches (seshat#145, #148), in citing order."
+  def record_cited_by_identity(match),
+    do:
+      from(r in RecordReference, order_by: [r.record_kind, r.record_id, r.ordinal])
+      |> where_identity(match)
+      |> Repo.all()
+
+  @doc "One record's occurrences, its words' first and then each attached, in order."
+  def record_references(record_kind, record_id),
+    do:
+      Repo.all(
+        from(r in RecordReference,
+          where: r.record_kind == ^record_kind and r.record_id == ^record_id,
+          order_by: [desc: is_nil(r.attached_by), asc: r.at, asc: r.ordinal]
+        )
+      )
+
+  @doc "A record occurrence's binding, its moment and identity, written when the sweep binds it."
+  def update_record_reference(row) do
+    from(r in RecordReference,
+      where:
+        r.record_kind == ^row.record_kind and r.record_id == ^row.record_id and
+          r.ordinal == ^row.ordinal
+    )
+    |> Repo.update_all(set: [binding: row.binding, moment: row.moment, identity: row.identity])
+
+    :ok
+  end
+
+  @doc "Every journal row of the scope's resident, oldest first (the record sweep, seshat#149)."
+  def all_journal_entries,
+    do: Repo.all(from(j in JournalEntry, order_by: [j.day, j.number]))
+
+  @doc "Every scene row of the scope's resident, oldest first (the record sweep, seshat#149)."
+  def all_scenes, do: Repo.all(from(s in Scene, order_by: [s.day, s.number]))
+
+  @doc "Every record occurrence of the scope's resident, for the owner's report."
+  def all_record_references,
+    do: Repo.all(from(r in RecordReference, order_by: [r.record_kind, r.record_id, r.ordinal]))
+
+  @doc "Records rows inserted; one already there (the same record, the same ordinal) stays."
+  def insert_record_references(rows) do
+    {n, _} = Repo.insert_all(RecordReference, rows, on_conflict: :nothing)
+    n
   end
 
   @doc "Her occurrences whose identity matches, by `match/1`'s clause, in citing order."

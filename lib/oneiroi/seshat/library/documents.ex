@@ -21,6 +21,7 @@ defmodule Oneiroi.Seshat.Documents do
   alias Oneiroi.Config
   alias Oneiroi.Gaia
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.AtWrite
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
@@ -50,6 +51,10 @@ defmodule Oneiroi.Seshat.Documents do
          :ok <- size_ok(content),
          {:ok, files} <- Repos.snapshot(repo(resident_id)),
          current = Repos.at(repo(resident_id), files, path),
+         # Each citation new in the write resolves for its writer, or
+         # nothing is written; a short form is stored canonical (seshat#148).
+         {:ok, %{text: content, rewrites: rewrites}} <-
+           AtWrite.check(actor, content, previous: current),
          :ok <- name_folder(kind, path, current, actor, Keyword.get(opts, :kept_draft, false)),
          :ok <- not_kept(kind, path, current, content, resident_id),
          {:ok, events} <-
@@ -70,8 +75,9 @@ defmodule Oneiroi.Seshat.Documents do
            }) do
       # The record first, as the aggregate may refuse; then the file,
       # through the repositories' port (sima-qian#57).
-      with {:ok, _} <- put(resident_id, path, content, current, Map.get(files, path), actor) do
-        written(resident_id, path, kind, events, actor)
+      with {:ok, _} <- put(resident_id, path, content, current, Map.get(files, path), actor),
+           {:ok, answer} <- written(resident_id, path, kind, events, actor) do
+        {:ok, Map.put(answer, :rewrites, rewrites)}
       end
     end
   end

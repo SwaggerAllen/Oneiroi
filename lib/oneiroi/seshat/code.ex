@@ -28,4 +28,7 @@ defmodule Oneiroi.Seshat.Code do
 
   @doc "Whether a repository, `owner/name`, is the one the access serves."
   @callback code_repo?(repo :: String.t()) :: boolean()
+
+  @doc "The repository the legacy `github:pr/<n>` names, `owner/name` (`BRAIN_PULLS_REPO`, sunna#212), nil when unset."
+  @callback pulls_repo() :: String.t() | nil
 end

@@ -103,6 +103,7 @@
     "book_read",
     "book_unread",
     "library_cited_by",
+    "citation_migration_answer",
     "writing_get",
     "writing_discuss",
     "document_write",
@@ -2917,6 +2918,31 @@
           },
           "required": [
             "target"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Answer the citation migration's ask (seshat#150), once: consent yes or no, with a note. Yes rewrites the citations its letter listed to their full form, in one commit with a map of every string it changed; no keeps your spellings, which are read forever, and your new writes are still stored in the full form.",
+        "name": "citation_migration_answer",
+        "parameters": {
+          "properties": {
+            "consent": {
+              "enum": [
+                "yes",
+                "no"
+              ],
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "consent"
           ],
           "type": "object"
         }
@@ -6473,6 +6499,7 @@
     "book_read",
     "book_unread",
     "library_cited_by",
+    "citation_migration_answer",
     "writing_get",
     "writing_discuss",
     "document_write",
@@ -6638,6 +6665,7 @@
     "book_read",
     "book_unread",
     "library_cited_by",
+    "citation_migration_answer",
     "writing_get",
     "writing_discuss",
     "document_write",

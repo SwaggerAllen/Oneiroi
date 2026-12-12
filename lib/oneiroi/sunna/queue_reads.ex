@@ -320,6 +320,25 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   @doc """
+  Every activity of the household's tasks, archived ones too, that holds
+  an artifact or a result: `%{task, act, artifact, result}`, for the
+  citation migration's respelling (sunna#212, seshat#150).
+  """
+  def artifacts(household_id),
+    do:
+      Scope.platform(fn ->
+        Repo.all(
+          from(a in S.Activity,
+            where:
+              a.household_id == ^household_id and
+                (not is_nil(a.artifact) or not is_nil(a.result)),
+            order_by: [a.task, a.act_id],
+            select: %{task: a.task, act: a.act_id, artifact: a.artifact, result: a.result}
+          )
+        )
+      end)
+
+  @doc """
   The backlog (sunna#103): the open tasks' entries in priority order,
   each a batch (its number, name and tasks in order) or a task in no
   batch, and whether it is open, the top always open; and what finished,

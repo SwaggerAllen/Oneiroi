@@ -349,6 +349,37 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     |> refresh(e.id, e.task, e.at)
   end)
 
+  fold(%E.ArtifactsRespelled{} = e, _metadata, fn multi ->
+    # Stored and read back, each change's keys come back as atoms.
+    changes =
+      e.changes |> List.wrap() |> Enum.map(&Map.new(&1, fn {k, v} -> {to_string(k), v} end))
+
+    multi =
+      changes
+      |> Enum.with_index()
+      |> Enum.reduce(multi, fn {change, i}, multi ->
+        %{"act" => act, "field" => field, "from" => from, "to" => to} = change
+        field = String.to_existing_atom(field)
+
+        Multi.update_all(
+          multi,
+          {:respelled, i},
+          # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+          from(a in S.Activity,
+            where: a.household_id == ^e.id and a.act_id == ^act and field(a, ^field) == ^from
+          ),
+          set: [{field, to}, {:updated_at, e.at}]
+        )
+      end)
+
+    changes
+    |> Enum.group_by(& &1["act"])
+    |> Enum.reduce(multi, fn {act, mine}, multi ->
+      note = Enum.map_join(mine, "; ", &"#{&1["to"]}, in place of #{&1["from"]}")
+      history(multi, e, act, "respelled", nil, nil, note)
+    end)
+  end)
+
   fold(%E.ActivityFailed{} = e, _metadata, fn multi ->
     on_activity(multi, e, fn multi ->
       multi

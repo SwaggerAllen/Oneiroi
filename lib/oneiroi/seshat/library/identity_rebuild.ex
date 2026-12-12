@@ -47,6 +47,7 @@ defmodule Oneiroi.Seshat.IdentityRebuild do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Binding
+  alias Oneiroi.Seshat.BindingScopes
   alias Oneiroi.Seshat.CitationTable
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household
@@ -55,6 +56,7 @@ defmodule Oneiroi.Seshat.IdentityRebuild do
   alias Oneiroi.Seshat.Occurrences
   alias Oneiroi.Seshat.PathHistory
   alias Oneiroi.Seshat.RebuildMark
+  alias Oneiroi.Seshat.RecordCiters
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian.Repos
 
@@ -150,7 +152,16 @@ defmodule Oneiroi.Seshat.IdentityRebuild do
       Enum.each(bound, &Store.update_reference(&1.from_path, &1.ordinal, written(&1)))
     end)
 
-    figures = Map.put(tally(bound), "path_history_rows", inserted)
+    # Her records nobody edits, from before this build, as citers
+    # (seshat#145), each at its event's instant.
+    {:ok, records} = RecordCiters.sweep(resident_id)
+
+    figures =
+      tally(bound)
+      |> Map.put("path_history_rows", inserted)
+      |> Map.put("record_occurrences", records.recorded)
+      |> Map.put("record_occurrences_bound", records.bound)
+
     :ok = RebuildMark.put(repo, figures)
     {:ok, figures}
   end
@@ -162,47 +173,13 @@ defmodule Oneiroi.Seshat.IdentityRebuild do
     end
   end
 
-  @doc """
-  The scopes a resident's occurrences name, to their repositories: her
-  own slug, each house and succession workspace she may read whose name
-  a row names, and each housemate a row names (seshat#145's binding, at
-  the index and here; a housemate's bound only as far as her published
-  commits show, `housemates/2` and `Binding.published_only/2`).
-  """
+  @doc "The scopes a resident's occurrences name, to their repositories (`Oneiroi.Seshat.BindingScopes.scopes/2`)."
   @spec scopes(String.t(), [map()]) :: map()
-  def scopes(resident_id, rows) do
-    own =
-      case AgathosDaimon.fetch(resident_id) do
-        {:ok, %{slug: slug}} -> %{slug => {:resident, resident_id}}
-        _none -> %{}
-      end
+  defdelegate scopes(resident_id, rows), to: BindingScopes
 
-    houses =
-      if Enum.any?(rows, &String.contains?(&1.slug || "", "/")),
-        do: Map.new(Household.citing_scopes(Actor.new(:resident, resident_id))),
-        else: %{}
-
-    mates = Map.new(housemates(resident_id, rows), fn {slug, id} -> {slug, {:resident, id}} end)
-    own |> Map.merge(houses) |> Map.merge(mates)
-  end
-
-  @doc "The housemates a resident's rows name, each slug as written to her id (seshat#147)."
+  @doc "The housemates a resident's rows name (`Oneiroi.Seshat.BindingScopes.housemates/2`)."
   @spec housemates(String.t(), [map()]) :: %{String.t() => String.t()}
-  def housemates(resident_id, rows) do
-    me = Actor.new(:resident, resident_id)
-
-    rows
-    |> Enum.map(&(&1[:slug] || ""))
-    |> Enum.reject(&(&1 == "" or String.contains?(&1, "/")))
-    |> Enum.uniq()
-    |> Enum.flat_map(fn slug ->
-      case Household.housemate(me, slug) do
-        {:ok, %{id: id}} -> [{slug, id}]
-        :none -> []
-      end
-    end)
-    |> Map.new()
-  end
+  defdelegate housemates(resident_id, rows), to: BindingScopes
 
   @doc """
   One citing file's rows bound (seshat#145, #147, #151): each document's

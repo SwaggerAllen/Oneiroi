@@ -284,3 +284,37 @@ defmodule Oneiroi.Seshat.Store.Discussion do
 
   @type t :: %__MODULE__{}
 end
+
+defmodule Oneiroi.Seshat.Store.RecordReference do
+  @moduledoc """
+  An occurrence a record nobody edits holds (seshat#145, #148): a
+  bookmark's, a journal row's, a scene's, a soul annotation's, a
+  letter's, a queue note's or result's; bound at the event that wrote
+  it, or attached afterwards with who attached it and why.
+  """
+  use Ecto.Schema
+  @primary_key false
+  schema "seshat_record_reference" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:record_kind, :string, primary_key: true)
+    field(:record_id, :string, primary_key: true)
+    field(:ordinal, :integer, primary_key: true)
+    field(:target, :string)
+    field(:slug, :string)
+    field(:kind, :string)
+    field(:ref, :string)
+    field(:identity, :string)
+    field(:path, :string)
+    field(:pin, :string)
+    field(:anchor, :string)
+    field(:server, :string)
+    field(:count, :integer, default: 1)
+    field(:binding, :string)
+    field(:moment, :string)
+    field(:at, :utc_datetime_usec)
+    field(:attached_by, :string)
+    field(:note, :string)
+  end
+
+  @type t :: %__MODULE__{}
+end

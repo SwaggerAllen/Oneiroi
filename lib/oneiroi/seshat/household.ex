@@ -276,7 +276,7 @@ defmodule Oneiroi.Seshat.Household do
   rewrites its words; `mode` (`owner` or `open`) is the owner's alone to
   change. The path keeps its history; a thread is never edited.
   """
-  defdelegate edit(actor, name, attrs), to: Edits
+  defdelegate edit(actor, name, attrs, opts \\ []), to: Edits
 
   @doc """
   A resident promotes a file of hers to the house (seshat#99): published

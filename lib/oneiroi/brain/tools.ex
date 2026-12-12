@@ -96,7 +96,7 @@ defmodule Oneiroi.Brain.Tools do
     memory_feedback state_set state_clear self_letter_write self_letter_list seed_plant seed_cite
     soul_cite seed_wilt seed_graduate presence_read presence_stage seed_list seed_open seed_search
     intention_record intention_list intention_close library_search
-    library_read book_read book_unread library_cited_by writing_get writing_discuss document_write
+    library_read book_read book_unread library_cited_by citation_migration_answer writing_get writing_discuss document_write
     document_edit document_publish document_remove document_move document_classify
     classification_list classification_answer household_read household_search household_mute household_edit
     household_post household_reply household_promote household_unpromote household_watch

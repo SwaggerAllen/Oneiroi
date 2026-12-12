@@ -762,6 +762,21 @@ defmodule Oneiroi.Sunna.Queues do
       })
 
   @doc """
+  The citation migration's respelling of a task's legacy pull request
+  citations (sunna#212, seshat#150): `changes`, each
+  `%{"act", "field", "from", "to"}`; the platform's alone.
+  """
+  def respell_artifacts(household_id, task, changes, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.RespellArtifacts{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        changes: changes
+      })
+
+  @doc """
   Attaches a pull request to a merge's review (sunna#139), in place of
   what it named; `head` the pull request's head read now, which an
   approval already given then stands for.

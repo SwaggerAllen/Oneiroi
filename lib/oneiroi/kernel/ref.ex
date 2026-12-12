@@ -78,6 +78,15 @@ defmodule Oneiroi.Ref do
     |> Enum.map(fn {o, i} -> Map.merge(o, %{slug: o.scope, target: o.string, ordinal: i}) end)
   end
 
+  @doc "Every appearance of a citation in `text`, ungrouped, each with its byte offset `at` (`Grammar.spans/3`)."
+  @spec spans(String.t(), Grammar.table(), keyword()) :: [map()]
+  def spans(text, %{} = table, opts \\ []) when is_binary(text),
+    do: Grammar.spans(text, table, opts)
+
+  @doc "The string a write stores for an occurrence (`Grammar.canonical/2`, apsu#63)."
+  @spec canonical(map(), String.t() | nil) :: {:ok, String.t()} | {:refused, atom()}
+  def canonical(occurrence, server), do: Grammar.canonical(occurrence, server)
+
   @doc """
   A pull request's citation, whole (sunna#212): `github/<owner>/<repo>:pr/<n>`,
   the pull request's address, or the legacy `github:pr/<n>`, which names

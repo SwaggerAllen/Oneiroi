@@ -318,6 +318,14 @@ defmodule Oneiroi.Sunna.QueueCommands do
       bounds: [artifact: 300]
   end
 
+  # The citation migration's respelling of a task's legacy pull request
+  # citations (sunna#212, seshat#150): `changes`, each
+  # `%{"act", "field", "from", "to"}`, `field` artifact or result. The
+  # platform's alone; a value no longer `from` is left as it is.
+  defmodule RespellArtifacts do
+    use Oneiroi.Command, fields: [:id, :task, :changes]
+  end
+
   # A task's layers edited after it is open (the witness, 2026-11-22):
   # `layers` is the whole new arrangement, each entry an existing
   # activity by `id` (with any fields to change while it is pending) or a

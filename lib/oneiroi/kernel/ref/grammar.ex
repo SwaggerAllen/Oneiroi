@@ -122,6 +122,20 @@ defmodule Oneiroi.Ref.Grammar do
   """
   @spec occurrences(String.t(), table(), keyword()) :: [occurrence()]
   def occurrences(text, %{} = table, opts \\ []) when is_binary(text) do
+    text
+    |> spans(table, opts)
+    |> Enum.group_by(& &1.string)
+    |> Enum.map(fn {_string, [first | _] = all} -> Map.put(first, :count, length(all)) end)
+    |> Enum.sort_by(& &1.at)
+  end
+
+  @doc """
+  Every appearance in `text`, in order, ungrouped: each occurrence where
+  it stands, `at` its byte offset (a rewrite replaces each in place,
+  seshat#150).
+  """
+  @spec spans(String.t(), table(), keyword()) :: [occurrence()]
+  def spans(text, %{} = table, opts \\ []) when is_binary(text) do
     code = code(text)
     excluded = code ++ address_ranges(text)
 
@@ -131,11 +145,7 @@ defmodule Oneiroi.Ref.Grammar do
           occ <- List.wrap(occurrence(text, match, table, opts)),
           do: Map.merge(occ, %{string: binary_part(text, at, len), at: at})
 
-    (cited ++ addresses(text, code))
-    |> Enum.sort_by(& &1.at)
-    |> Enum.group_by(& &1.string)
-    |> Enum.map(fn {_string, [first | _] = all} -> Map.put(first, :count, length(all)) end)
-    |> Enum.sort_by(& &1.at)
+    Enum.sort_by(cited ++ addresses(text, code), & &1.at)
   end
 
   @doc """

@@ -241,7 +241,7 @@ defmodule Oneiroi.Kumbukumbu do
        cast: &__MODULE__.cast_records/1,
        default: "seshat",
        usage:
-         "which records port implementation says whether a row a tag or a revision targets exists, for the taggable kinds memory does not own (`Oneiroi.Kumbukumbu.Records`, kumbukumbu#127): seshat, the library, in every build so far"},
+         "which records port implementation says whether a row a tag or a revision targets exists, for the taggable kinds memory does not own, and checks a bookmark's or a letter's citations at write (`Oneiroi.Kumbukumbu.Records`, kumbukumbu#127, seshat#148): seshat, the library, in every build so far"},
       {:work_runs, "KUMBUKUMBU_WORK_RUNS",
        cast: &__MODULE__.cast_work_runs/1,
        default: "sunna",
