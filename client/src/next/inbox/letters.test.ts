@@ -15,6 +15,7 @@ const letter = (n: number, extra: Partial<HouseLetter> = {}): HouseLetter => ({
   read_by: [],
   read_at: null,
   noticed_as: null,
+  meant_for: null,
   origin: 'platform',
   origin_words: 'the platform (the oracle)',
   ...extra,
