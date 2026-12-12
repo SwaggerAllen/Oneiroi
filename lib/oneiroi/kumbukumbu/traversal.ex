@@ -601,6 +601,61 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
     |> Enum.uniq()
   end
 
+  @doc """
+  A traversal cited as a place she looked (seshat#140), resolved under
+  her own read rights as her run of it would be (#152), and nothing run
+  or recorded: `{:ok, %{expression}}`, the expression as the language
+  writes it back; `{:refused, reason}` when it does not parse (#151's
+  reason); `{:not_hers, expression, term}` when a term's owner is
+  neither her slug nor a selector's `*` or `**`; and `{:unresolved,
+  expression, citation}` for a literal citation she cannot open (her
+  direct read opens every bookmark and turn of hers, so one she cannot
+  is not hers or does not exist).
+  """
+  @spec cited(String.t(), String.t()) ::
+          {:ok, %{expression: String.t()}}
+          | {:refused, String.t()}
+          | {:not_hers, String.t(), String.t()}
+          | {:unresolved, String.t(), String.t()}
+  def cited(resident_id, text) do
+    slug = slug(resident_id)
+
+    with {:ok, ast} <- Expression.parse(text),
+         atoms = Enum.flat_map([ast.start | Enum.map(ast.hops, & &1.term)], &atoms/1),
+         nil <- Enum.find(atoms, &(not owner_hers?(&1.text, slug))),
+         literals = atoms |> Enum.filter(& &1.literal) |> Enum.map(& &1.text) |> Enum.uniq(),
+         open = opened(resident_id, slug, literals),
+         nil <- Enum.find(literals, &(not Map.has_key?(open, &1))) do
+      {:ok, %{expression: ast.text}}
+    else
+      {:refused, reason} ->
+        {:refused, reason}
+
+      %{text: term} ->
+        {:not_hers, String.trim(text), term}
+
+      citation when is_binary(citation) ->
+        {:unresolved, String.trim(text), citation}
+    end
+  end
+
+  defp atoms(%{kind: :atom} = a), do: [a]
+  defp atoms(%{kind: :array, members: ms}), do: Enum.flat_map(ms, &atoms(&1.term))
+
+  # A term's owner: hers, or a selector's `*` or `**`, which run under
+  # her slug spells hers alone. A term naming no owner is no one's.
+  defp owner_hers?(t, slug) do
+    case String.split(t, ":", parts: 2) do
+      [owner, _rest] -> owner in [slug, "*", "**"]
+      [_no_owner] -> false
+    end
+  end
+
+  defp opened(_resident_id, _slug, []), do: %{}
+
+  defp opened(resident_id, slug, literals),
+    do: Graph.for_resident(resident_id, slug).nodes.(literals)
+
   # ---- a record read back from its row ----
 
   @keys ~w(expression start start_docs held_start hops revisits reached filtered notices citation kind time term docs items held conns from to type label via score dir member hop source target base continued_hop carry returned rating steps origin then targets run connection block added removed records)

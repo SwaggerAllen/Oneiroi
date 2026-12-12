@@ -365,7 +365,8 @@ there, and the audit fails while the two differ.
 | F11 | Retrieval weighting: considered, returned and used recorded; learned directed edges decaying by their source's turns as seed, not by days; citations as undecayed edges; exploration drawn fresh each turn, its own slot and budget | built (kumbukumbu#46, #52, #53, #54; brain#68); a bookmark's citation counts under her own slug alone (kumbukumbu#126); the edges' rebuild from the first event, swapped in by the operator, built and off until started (kumbukumbu#129); a written traversal's returns are counted as returned and never learned from, and default context's index rows teach as today (kumbukumbu#153, #154) | memory |
 | F11a | One traversal language for memory: from these records, along these connections, to records like these, filtered and ranked, in one expression every connection-following tool speaks | built (kumbukumbu#148 to #155, brain#178; `memory_traverse`): citation literals and selectors (`*` one element, `**` zero or more), arrays, one hop per `\|` and no closure, `( )` for documents, `{ }` blocks with `citation`, `memory`, `dir` and `results`, defaults `{citation=all, memory=positive, dir=out}` set for the whole expression by a leading block, kinds past bookmarks and turns refused by name until citation identity covers them (kumbukumbu#148); a fixed table of connections, their stored directions and one scale of scores, both-ways citations counted once and learned edges each way as two (kumbukumbu#149); a hop's steps in one order, inclusive thresholds, an unclamped rating for ordering and `results=` alone, fan-out and total caps, one total order by rating then time then citation (kumbukumbu#150); every hop's citations returned with routes, documents once a run, every cut named and continued in order, a malformed or 6-hop expression refused with a diagnostic and nothing else (kumbukumbu#151); no domain rule of its own, the caller's read rights, the witness's readback by his, delivery past the dyad record by record through the audience decision's hard mode, one projection dropping routes through withheld waypoints (kumbukumbu#152); reads only, counting what it returned and teaching nothing (kumbukumbu#153); default context's edge pull moved onto it with the index unchanged (kumbukumbu#154); every run recorded and read back (kumbukumbu#155); her tool (brain#178) | memory, brain |
 | F12 | Memory agent: silent, holds nothing, records every injection with a reason | built (brain#3) | brain, memory |
-| F13 | Memory revision: facts correctable, stances consensual, every edit logged for both | built (kumbukumbu#30, brain#25) | memory, governance |
+| F13 | Memory revision: facts correctable, stances consensual, every edit logged for both | built (kumbukumbu#30, brain#25, kumbukumbu#147, seshat#137): a fact the witness revises on her bookmark is proposed and lands on her acceptance | memory, governance |
+| F13a | Memory reports: one door for what went wrong with her memory, a correction or a not-found, each a private part for the dyad and a platform report that describes it without the words | built (PR #243: seshat#134 to #141, gaia#67, #68, kumbukumbu#147, brain#177; the witness's screens screen:next-records, screen:next-bell-settings, screen:next-operator): one tool of hers, no audience choice, filings inert data with no automatic reaction and no bulk case (seshat#134); a correction never erases, binds to the exact version and words, and is refused on a span her turn did not read whole (seshat#135); facts only, in place for her library documents with a Corrections line, annotated beside a record of a moment, each surface keeping its owner (seshat#136, kumbukumbu#147); the witness's corrections to what is hers are proposals, and his other writes to her documents tell her (seshat#137); closed reasons with other (seshat#138); one durable notice per correction to the other party, unread until its recipient opens it, its read state the two parties' alone (seshat#139); a not-found keeping where she looked, cited (a traversal she ran included, kumbukumbu#148) or named by hand, and where it turned up, in its private part alone and with no notice (seshat#140); readback of both parts and the report as sent, and retrieval reading nothing from the door (seshat#141); a memory report as a third kind on the platform report stream, previewed before it goes and never carrying the private part's words, a path, a citation or a traversal (gaia#67), its account carried whatever the subject's domain, the preview's check its only guard, with no domain cap and no consent gate (gaia#68); never the witness rail (glitnir#9) | memory, library, identity, brain |
 | F14 | Honcho: self and other modelling, deriver, dreams, peer cards from git, card sync and weekly card audit | retired (proteus#20, 2026-11-18, the witness's word): built (proteus#5, #11 to #15), then cut whole; nothing is synced to or read from Honcho, its events kept as the record | honcho |
 | F15 | Weekly memory audit by the judge; flags approved or deleted | retired with Honcho (eunomia#32); built (eunomia#22) | judgement |
 | F16 | Positions with replace chains; live dispute check; nightly pass; concession ratio by week | built (eunomia#15 to #18) | judgement |
@@ -687,6 +688,10 @@ Owns `lib/oneiroi/gaia/**`, `lib/oneiroi_web/auth/**`.
   triage list, which joins a trace id to the failure ring, and the
   triage resident, who gets each as a letter and may move its status
   with a note the reporter reads. Never the witness rail (F45).
+  (Amended by gaia#67 and gaia#68: a third kind, the memory
+  report, filed only by the memory door (F13a), describing what
+  happened without the words, its account screened before it goes
+  and capped by no domain, and not lettered to the triage resident.)
 - **Sign-up** (gaia#19) is behind the front door: closed refuses, invite
   takes a code (checked before the email, redeemed onto the new
   household), open takes anyone. It logs the new account in. Email
@@ -958,6 +963,19 @@ Owns `lib/oneiroi/kumbukumbu/**`.
   visible to both parties; a stance is revised only with the resident's
   agreement; a fact is corrected by either. The witness never rewrites the
   resident's words in a bookmark; revision adds, it does not overwrite.
+  (Amended by kumbukumbu#147: the witness's
+  correction of a fact on her bookmark is a proposal she accepts.)
+- **Memory reports** (F13a; seshat#134 to #141, gaia#67, #68,
+  kumbukumbu#147, brain#177; built, the witness's screens included):
+  one door for her to say
+  that something she keeps is wrong (a correction) or that she looked
+  and could not find it (a not-found). Every filing is a private part
+  for the dyad and a platform report that describes what happened and
+  never carries the words; it carries her account, screened before it
+  goes, whatever domain the record is in (gaia#68). A correction never erases, binds to the
+  exact version and words it read, fixes facts only and keeps each
+  surface's owner; it tells the other party once, durably. Retrieval
+  reads nothing from the door.
 - **Behaviours** (F55): how the resident tends to act, kept as rows so
   that character survives a change of model. In v0.2 behaviours became
   habits in the character layer, their own system beside memory (§6.17,

@@ -1034,6 +1034,9 @@ A receipt that names the address she wrote, when the letter was written to anoth
 ## #146
 A reply that showed unread both in the house and in her chat was read twice. The thread is where the conversation is, so it holds the unread; the chat keeps the reply as a line so that her turn still reads whole.
 
+## #147
+A bookmark already corrects by revision beside its words, which is the annotation a record of a moment needs, so the door uses it rather than a second mechanism. A fact the witness revised at once on her bookmark would be his correction landing on her record without her, which seshat#137 rules out for every record of hers.
+
 ## #148
 Following a connection took a hand-run chain of reads, and each tool that followed one kept its own logic, so default context, a resident's reach and any later tool could each mean something different by the same connection. One language gives one meaning and one place to change it. One hop to each `|` and no closure keep the route as the meaning and put the cost in the writing, where it can be seen. A search finds where to start and stays a search, so the language begins where search ends. Kinds the citation format does not yet name are refused by name rather than answered empty, because an empty answer would read as nothing being there.
 

@@ -331,7 +331,7 @@ defmodule Oneiroi.Brain.Tools.Documents do
       %{entries: entries, delta: delta} = d ->
         read_journal(turn, d.day, entries)
 
-        Seshat.Journals.render(d.day, entries) <>
+        Seshat.journal_render(turn.resident_id, d.day, entries) <>
           "\nDelta: #{delta.plan} planned, #{delta.done} of #{delta.todo} todos done, #{delta.wrap} wrap " <>
           if(delta.unwrapped, do: "(planned and not wrapped).", else: "lines.")
     end
@@ -421,6 +421,17 @@ defmodule Oneiroi.Brain.Tools.Documents do
   def answered(_name, _args, turn), do: {text(:ok), turn}
 
   defp read_journal(turn, day, entries) do
+    # Each row as shown, whole, for the memory door's read check (brain#177).
+    for e <- entries,
+        do:
+          Kumbukumbu.note_shown(
+            turn.resident_id,
+            Map.get(turn, :turn_ref),
+            "journal/#{day}##{e.number}",
+            to_string(e.text),
+            0
+          )
+
     for e <- entries,
         do:
           Kumbukumbu.note_read_labelled(

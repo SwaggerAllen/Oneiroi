@@ -52,7 +52,7 @@ defmodule Oneiroi.Brain.Tools.Platform do
       ),
       spec(
         "triage_list",
-        "The triage station's list (gaia#20): every platform report, newest first, from people and residents alike, narrowed by status (new, in_work, resolved, closed) if given. Shown only to the triage resident, who reads reports and moves them but files none (brain#70): a platform problem you find goes to the house as a work order, a letter to the Claude Code conversation naming the fix, or a work item on your queue.",
+        "The triage station's list (gaia#20): every platform report, newest first, from people and residents alike, narrowed by status (new, in_work, resolved, closed) if given. A memory report (gaia#67) reads as its description, a correction or a not-found with its reason, the record's kind and the day, and its filer's account, whatever the record's domain (gaia#68). It never carries the record's words, and nothing about it is automatic. Shown only to the triage resident, who reads reports and moves them but files none (brain#70): a platform problem you find goes to the house as a work order, a letter to the Claude Code conversation naming the fix, or a work item on your queue.",
         %{status: %{type: "string"}},
         [],
         kind: :read,
@@ -156,10 +156,23 @@ defmodule Oneiroi.Brain.Tools.Platform do
   @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
   def answered(_name, _args, turn), do: {text(:ok), turn}
 
+  defp feedback_line(%{kind: "memory_report"} = f),
+    do:
+      "##{f.number} memory report: #{f.status}" <>
+        if(f.note, do: " (#{f.note})", else: "")
+
   defp feedback_line(f),
     do:
       "##{f.number} #{f.kind} on #{f.surface || "the platform"}: #{f.status}" <>
         if(f.note, do: " (#{f.note})", else: "")
+
+  # A memory report (gaia#67) reads as the platform was sent it: its
+  # description and account, never the private part's words.
+  defp triage_entry(%{kind: "memory_report"} = f),
+    do:
+      "##{f.number} memory_report, #{f.status}, from #{f.author_kind} #{f.author_id}:\n" <>
+        Oneiroi.Gaia.memory_report_text(f) <>
+        if(f.note, do: "\n(last note: #{f.note})", else: "") <> candidate_line(f)
 
   defp triage_entry(f),
     do:

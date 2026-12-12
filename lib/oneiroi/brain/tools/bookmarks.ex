@@ -208,6 +208,16 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
             Kumbukumbu.bookmark_input(turn.resident_id, b)
           ])
 
+        # Its words as shown, whole, for the memory door (brain#177).
+        :ok =
+          Kumbukumbu.note_shown(
+            turn.resident_id,
+            Map.get(turn, :turn_ref),
+            "bookmark/#{b.number}",
+            Enum.join(Enum.reject([b.line, b.summary], &(&1 in [nil, ""])), "\n"),
+            0
+          )
+
         lines = Enum.map(messages, &"#{&1.role}: #{&1.content}")
 
         revisions =
