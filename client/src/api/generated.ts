@@ -282,7 +282,7 @@ export interface HerConsent {
   yes: boolean;
 }
 
-/** A house letter (kumbukumbu#44): the work log between Lily's conversations, addressed by name; `read_by` names the conversations that read it; `noticed_as` is the number of the notice that reported it as a late answer to an ended run (kumbukumbu#144). */
+/** A house letter (kumbukumbu#44): the work log between the resident's conversations, addressed by name; `read_by` names the conversations that read it; `noticed_as` is the number of the notice that reported it as a late answer to an ended run (kumbukumbu#144). */
 export interface HouseLetter {
   from: string;
   in_reply_to: number | null;

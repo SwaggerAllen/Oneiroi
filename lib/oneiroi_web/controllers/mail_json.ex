@@ -17,7 +17,7 @@ defmodule OneiroiWeb.MailJSON do
     %Schema{
       title: "HouseLetter",
       description:
-        "A house letter (kumbukumbu#44): the work log between Lily's conversations, addressed by name; `read_by` names the conversations that read it; `noticed_as` is the number of the notice that reported it as a late answer to an ended run (kumbukumbu#144).",
+        "A house letter (kumbukumbu#44): the work log between the resident's conversations, addressed by name; `read_by` names the conversations that read it; `noticed_as` is the number of the notice that reported it as a late answer to an ended run (kumbukumbu#144).",
       type: :object,
       additionalProperties: false,
       required: ~w(sealed number from to in_reply_to text keepsake sent_at read_by read_at
