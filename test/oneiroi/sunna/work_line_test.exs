@@ -47,6 +47,18 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     def session_working?(_resident_id, _key), do: true
   end
 
+  defmodule InFlight do
+    @moduledoc false
+    # The wake port with a turn in flight: whatever the test put in
+    # `:in_flight` lands while the turn is mid-call (a stop, a resume),
+    # then the turn finishes with its rounds spent, so its run goes on.
+    def wake(_resident_id, key, _note, purpose) do
+      with fun when is_function(fun, 0) <- Process.delete(:in_flight), do: fun.()
+      send(self(), {:woke, key, purpose})
+      {:ok, %{rounds_spent: true}}
+    end
+  end
+
   setup do
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)
@@ -1078,6 +1090,343 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert %{key: ^kb, turn: 1} = run_of(ctx.id, b)
   end
 
+  # ---- sunna#165's handoff: one carrier for a paused run's step ----
+
+  # Her work stream's events (sunna#165): what the aggregate decided.
+  defp work_events(id) do
+    case Oneiroi.EventStore.read_stream_forward("work-" <> id, 0, 10_000) do
+      {:ok, events} -> Enum.map(events, & &1.data)
+      {:error, :stream_not_found} -> []
+    end
+  end
+
+  defp turned(id, run_id, turn),
+    do:
+      for(
+        %Oneiroi.Sunna.Events.ActivityRunTurned{run_id: ^run_id, turn: ^turn} = e <-
+          work_events(id),
+        do: e
+      )
+
+  # Two runs of hers live, N = 3 so another can be claimed beside them:
+  # B's, the second task's, is the one paused.
+  defp two_runs!(ctx) do
+    configure(%{{:sunna, :work_runs_a_day} => 1000})
+    parallel!(ctx, 3)
+    m = task!(ctx, "second")
+    b = "#{m}.1"
+    assert {:started, [_a, ^b]} = WorkLoop.check(ctx.id)
+    %{run_id: rb} = run_of(ctx.id, b)
+    {rb, b}
+  end
+
+  # The held step each resume of the run carried (sunna#165), oldest
+  # first: a turn, `wrap`, or nil.
+  defp carried(id, run_id),
+    do:
+      for(
+        %Oneiroi.Sunna.Events.ActivityRunResumed{run_id: ^run_id} = e <- work_events(id),
+        do: Map.get(e, :held_turn, :absent)
+      )
+
+  # Another run of hers, claimed and stopped, which pauses every other
+  # live run (sunna#165): the stop itself, never the paused run's hold.
+  defp stop_another!(ctx, run_id) do
+    t = ctx.n + 1000 + System.unique_integer([:positive])
+    assert {:ok, _} = claim!(ctx, run_id, ctx.h, t, "#{t}.1")
+
+    assert {:ok, [_ended | _paused]} =
+             WorkRouter.dispatch_sited(%Commands.EndActivityRun{
+               actor: Actor.new(:job, "sunna_work"),
+               at: Clock.now(),
+               id: ctx.id,
+               run_id: run_id,
+               stopped: true,
+               stopped_by: :witness
+             })
+  end
+
+  # A step's job as Oban runs it: executed, then completed on `:ok`.
+  defp perform!(job) do
+    result = perform_job(WorkWorker, job.args)
+    Process.delete(:oneiroi_scope)
+    if result == :ok, do: complete_jobs([job])
+    result
+  end
+
+  defp waiting(run_id, turn),
+    do: Enum.filter(step_jobs(run_id, turn), &(&1.state in ~w(available scheduled)))
+
+  # Her answer to a turn, so a turn ends and its run goes to its wrap.
+  defp answers!(ctx) do
+    test = self()
+
+    Fake.script(
+      fn request ->
+        send(test, {:asked, request.messages})
+        {:ok, "Where it stands: still drafting."}
+      end,
+      for: ctx.id
+    )
+  end
+
+  # Past the dead-run bound (sunna#70) from now: the run is still live,
+  # carried by its next job, never ended as cut.
+  defp not_cut!(ctx, run_id) do
+    Clock.Fake.advance(180)
+    _ = WorkLoop.check(ctx.id)
+    assert Enum.any?(runs(ctx.id), &(&1.run_id == run_id))
+
+    refute Enum.any?(
+             work_events(ctx.id),
+             &match?(%Oneiroi.Sunna.Events.ActivityRunEnded{run_id: ^run_id}, &1)
+           )
+  end
+
+  # E7, the hold first.
+  test "a held step's job executing in the pause records its hold, and the resume carries the step once",
+       ctx do
+    {rb, b} = two_runs!(ctx)
+
+    stop_another!(ctx, "other-1")
+    assert %{state: :paused} = run_of(ctx.id, b)
+
+    flush()
+    assert [held] = waiting(rb, 1)
+    assert :ok = perform!(held)
+    refute_received {:asked, _}
+    assert [] = turned(ctx.id, rb, 1)
+
+    assert :ok = Sunna.work_resume(ctx.id, "go on", ctx.andrew)
+
+    assert [%{state: "completed"}, %{state: "available"} = resumed] = step_jobs(rb, 1)
+
+    answers!(ctx)
+    assert :ok = perform!(resumed)
+    assert_received {:asked, _}
+    assert [_one] = turned(ctx.id, rb, 1)
+    assert [] = waiting(rb, 1)
+    assert [_wrap] = waiting(rb, "wrap")
+    not_cut!(ctx, rb)
+    # The resume carried the step the hold recorded, and spent it.
+    assert [1] = carried(ctx.id, rb)
+  end
+
+  # E7, the resume first.
+  test "a resume landing before the held step's job carries nothing, and the job carries the step itself",
+       ctx do
+    {rb, b} = two_runs!(ctx)
+
+    stop_another!(ctx, "other-1")
+    assert %{state: :paused} = run_of(ctx.id, b)
+    assert :ok = Sunna.work_resume(ctx.id, "go on", ctx.andrew)
+
+    # The resume queued nothing: the step's one job is the one it had.
+    assert [job] = step_jobs(rb, 1)
+
+    answers!(ctx)
+    assert :ok = perform!(job)
+    assert_received {:asked, _}
+    assert [_one] = turned(ctx.id, rb, 1)
+    assert [%{state: "completed"}] = step_jobs(rb, 1)
+    refute Enum.any?(work_events(ctx.id), &match?(%Oneiroi.Sunna.Events.ActivityRunHeld{}, &1))
+    not_cut!(ctx, rb)
+    assert [nil] = carried(ctx.id, rb)
+  end
+
+  # E10: in flight at the stop, the resume first.
+  test "a turn in flight across a stop and its resume carries its next step itself, once",
+       ctx do
+    {rb, b} = two_runs!(ctx)
+
+    test = self()
+
+    in_flight!(fn ->
+      stop_another!(ctx, "other-1")
+      send(test, {:paused, run_of(ctx.id, b).state})
+      :ok = Sunna.work_resume(ctx.id, "go on", ctx.andrew)
+    end)
+
+    assert [job] = waiting(rb, 1)
+    assert :ok = perform!(job)
+    assert_received {:paused, :paused}
+    assert_received {:woke, _key, :work}
+
+    # Nothing was held, so the resume queued nothing; the carry-on, its
+    # hold not recorded, queued turn 2 as a running run's.
+    refute Enum.any?(work_events(ctx.id), &match?(%Oneiroi.Sunna.Events.ActivityRunHeld{}, &1))
+    assert [turn2] = step_jobs(rb, 2)
+    assert turn2.state == "available"
+
+    assert :ok = perform!(turn2)
+    assert [_one] = turned(ctx.id, rb, 2)
+    assert [%{state: "completed"}] = step_jobs(rb, 2)
+    not_cut!(ctx, rb)
+  end
+
+  # E11: a hold an earlier resume took up is spent with it. The job that
+  # resume queued is executing (Oban has it) when a second stop and a
+  # second resume land, so the second resume carries nothing; the job,
+  # its hold not recorded, carries the step, and the turn begins once.
+  test "a stale hold is not taken up twice: a second stop and resume carry only what was held since",
+       ctx do
+    {rb, b} = two_runs!(ctx)
+
+    stop_another!(ctx, "other-1")
+    assert [held] = waiting(rb, 1)
+    assert :ok = perform!(held)
+    assert :ok = Sunna.work_resume(ctx.id, "go on", ctx.andrew)
+    assert [%{state: "completed"}, %{state: "available"} = resumed] = step_jobs(rb, 1)
+
+    # Oban takes the job up; before its hold, a second stop and resume.
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.update_all(from(j in Oban.Job, where: j.id == ^resumed.id),
+        set: [state: "executing", attempted_at: DateTime.utc_now()]
+      )
+    end)
+
+    stop_another!(ctx, "other-2")
+    assert %{state: :paused} = run_of(ctx.id, b)
+    assert %{held_turn: "1"} = held_row(ctx, rb)
+    assert :ok = Sunna.work_resume(ctx.id, "go on again", ctx.andrew)
+
+    # The shown held turn stays, and decides nothing: no second job.
+    assert [%{state: "completed"}, %{state: "executing"}] = step_jobs(rb, 1)
+
+    answers!(ctx)
+    assert :ok = perform!(resumed)
+    assert [_one] = turned(ctx.id, rb, 1)
+    assert [] = waiting(rb, 1)
+    not_cut!(ctx, rb)
+    assert [1, nil] = carried(ctx.id, rb)
+  end
+
+  defp held_row(ctx, run_id) do
+    Oneiroi.Scope.resident(ctx.id, fn ->
+      %{held_turn: held} = Oneiroi.Repo.get_by(Oneiroi.Sunna.Store.WorkRun, run_id: run_id)
+      %{held_turn: held}
+    end)
+  end
+
+  # A job's state as Oban would leave it: snoozed (`scheduled`, later),
+  # taken up (`executing`), or finished (`completed`).
+  defp set_state!(job, state, set \\ []) do
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.update_all(from(j in Oban.Job, where: j.id == ^job.id),
+        set: [state: state] ++ set
+      )
+    end)
+  end
+
+  # The wake port's turn in flight, with `fun` landing mid-call.
+  defp in_flight!(fun) do
+    values = :persistent_term.get({Oneiroi.Config, :values})
+    configure_values(Map.put(values, {:sunna, :wake}, InFlight))
+    Process.put(:in_flight, fun)
+  end
+
+  # E4.
+  test "a step whose job never ran in the pause is carried by that job after the resume, which queues nothing",
+       ctx do
+    {rb, b} = two_runs!(ctx)
+    assert [job] = waiting(rb, 1)
+    # A care snooze still pending at the stop: the job waits, scheduled.
+    set_state!(job, "scheduled", scheduled_at: DateTime.add(DateTime.utc_now(), 600))
+
+    stop_another!(ctx, "other-1")
+    assert %{state: :paused} = run_of(ctx.id, b)
+    assert :ok = Sunna.work_resume(ctx.id, "go on", ctx.andrew)
+    assert [nil] = carried(ctx.id, rb)
+    assert [%{state: "scheduled"}] = step_jobs(rb, 1)
+
+    answers!(ctx)
+    assert :ok = perform!(job)
+    assert [_one] = turned(ctx.id, rb, 1)
+    assert [%{state: "completed"}] = step_jobs(rb, 1)
+    not_cut!(ctx, rb)
+  end
+
+  # E5 and E6: in flight at the stop, the hold first; then the step the
+  # resume carried in flight at a second stop.
+  test "a turn in flight at a stop holds its next step for the resume; a second stop holds only the step after",
+       ctx do
+    {rb, b} = two_runs!(ctx)
+    test = self()
+
+    in_flight!(fn ->
+      stop_another!(ctx, "other-1")
+      send(test, {:paused, run_of(ctx.id, b).state})
+    end)
+
+    assert [job] = waiting(rb, 1)
+    assert :ok = perform!(job)
+    assert_received {:paused, :paused}
+    assert %{held_turn: "2"} = held_row(ctx, rb)
+    assert [] = step_jobs(rb, 2)
+
+    assert :ok = Sunna.work_resume(ctx.id, "go on", ctx.andrew)
+    assert [2] = carried(ctx.id, rb)
+    assert [%{state: "available"} = two] = step_jobs(rb, 2)
+
+    in_flight!(fn ->
+      stop_another!(ctx, "other-2")
+      send(test, {:paused, run_of(ctx.id, b).state})
+    end)
+
+    assert :ok = perform!(two)
+    assert_received {:paused, :paused}
+    assert %{held_turn: "3"} = held_row(ctx, rb)
+
+    assert :ok = Sunna.work_resume(ctx.id, "go on again", ctx.andrew)
+    assert [2, 3] = carried(ctx.id, rb)
+    # Turn 2 is never queued again; turn 3 once.
+    assert [%{state: "completed"}] = step_jobs(rb, 2)
+    assert [%{state: "available"}] = step_jobs(rb, 3)
+    assert [_one] = turned(ctx.id, rb, 2)
+  end
+
+  # E8.
+  test "any enqueue of a step but the resume's counts a completed job of it",
+       ctx do
+    {rb, b} = two_runs!(ctx)
+    assert [job] = waiting(rb, 1)
+    answers!(ctx)
+    assert :ok = perform!(job)
+    assert [%{state: "completed"}] = step_jobs(rb, 1)
+
+    assert {:ok, %{conflict?: true}} =
+             WorkWorker.enqueue_activity(ctx.id, rb, run_of(ctx.id, b), 1)
+
+    assert [%{state: "completed"}] = step_jobs(rb, 1)
+  end
+
+  # E9.
+  test "a held step's job still executing as the resume lands: the resume queues the step, the old job carries nothing",
+       ctx do
+    {rb, b} = two_runs!(ctx)
+    stop_another!(ctx, "other-1")
+    assert %{state: :paused} = run_of(ctx.id, b)
+
+    assert [held] = waiting(rb, 1)
+    set_state!(held, "executing", attempted_at: DateTime.utc_now())
+    flush()
+    assert :ok = perform_job(WorkWorker, held.args)
+    Process.delete(:oneiroi_scope)
+    refute_received {:asked, _}
+
+    # Oban has not yet marked it completed when the resume inserts.
+    assert :ok = Sunna.work_resume(ctx.id, "go on", ctx.andrew)
+    assert [1] = carried(ctx.id, rb)
+    assert [%{state: "executing"}, %{state: "available"} = resumed] = step_jobs(rb, 1)
+    complete_jobs([held])
+
+    answers!(ctx)
+    assert :ok = perform!(resumed)
+    assert [_one] = turned(ctx.id, rb, 1)
+    assert [] = waiting(rb, 1)
+    not_cut!(ctx, rb)
+  end
+
   # Example 26, with brain#167's entry and its pushes.
   test "a stop on one of three: one entry lists the paused, a stop on a paused one joins it, each pushed once",
        ctx do
@@ -1273,10 +1622,12 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   # The work fixture's lines frozen at an older version (sima-qian#50): its
   # type and version, and the version and data fields its upcaster gives
   # it. A quiet hold recorded before sunna#186 reads as a hold of quiet
-  # hours alone.
+  # hours alone; a resume recorded before sunna#165's handoff carries no
+  # held step.
   @upcast %{
     {"Oneiroi.Sunna.Events.QuietHoldOpened", 1} => {2, %{holds: ["quiet"]}},
-    {"Oneiroi.Sunna.Events.QuietHoldMoved", 1} => {2, %{holds: ["quiet"]}}
+    {"Oneiroi.Sunna.Events.QuietHoldMoved", 1} => {2, %{holds: ["quiet"]}},
+    {"Oneiroi.Sunna.Events.ActivityRunResumed", 1} => {2, %{held_turn: nil}}
   }
 
   # sunna#169: a stream written before run ids replays as the one run of
@@ -1379,8 +1730,9 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     state =
       Enum.reduce(events, %Oneiroi.Sunna.Work{}, &Oneiroi.Sunna.Work.apply(&2, &1))
 
+    # A hold its version 1 resume took up is spent with it (sunna#165).
     assert %{
-             runs: %{^key => %{act: "1.1", state: :running, holds: ["quiet"]} = held},
+             runs: %{^key => %{act: "1.1", state: :running, holds: ["quiet"], held: nil} = held},
              rested: nil
            } =
              state
