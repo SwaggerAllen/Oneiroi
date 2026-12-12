@@ -17,9 +17,12 @@ defmodule Oneiroi.Seshat.Events do
     # ref, turn and labels, never their words; nil on every earlier
     # write and on a write no turn made, which leaves its words unproven;
     # `composed_for`, the audience a composition was made for (an
-    # oracle's answer, kumbukumbu#87), or nil.
+    # oracle's answer, kumbukumbu#87), or nil. Version 4 adds the
+    # document's lineage (seshat#144) and `registers`, true when this
+    # write gave the path a new lineage; nil on every earlier write,
+    # whose lineage `Oneiroi.Seshat.Lineages` mints from the stream.
     use Oneiroi.Event,
-      version: 3,
+      version: 4,
       fields: [
         :id,
         :path,
@@ -30,9 +33,11 @@ defmodule Oneiroi.Seshat.Events do
         :session_key,
         :turn_ref,
         :ledger,
-        :composed_for
+        :composed_for,
+        :lineage,
+        :registers
       ],
-      added: [:note, :session_key, :turn_ref, :ledger, :composed_for]
+      added: [:note, :session_key, :turn_ref, :ledger, :composed_for, :lineage, :registers]
   end
 
   defmodule DocumentAdopted do
@@ -41,25 +46,31 @@ defmodule Oneiroi.Seshat.Events do
     # #28): `%{source, commit, path, blob}`, the source repository's URL
     # without userinfo, the pinned commit, the path there and the git
     # blob sha the copy was verified against; nil for every other
-    # adoption, which is what a version 1 event upcasts to.
+    # adoption, which is what a version 1 event upcasts to. Version 3
+    # adds the lineage it registers (seshat#144), nil before.
     use Oneiroi.Event,
-      version: 2,
-      fields: [:id, :path, :kind, :hash, :bytes, :provenance],
-      added: [:provenance]
+      version: 3,
+      fields: [:id, :path, :kind, :hash, :bytes, :provenance, :lineage],
+      added: [:provenance, :lineage]
   end
 
   defmodule DocumentRemoved do
     # A document of a removable kind (scratch, human) taken out of the
     # library (seshat#33), by whom: the file leaves the repository and
-    # the event is what stays of it, never its content.
-    use Oneiroi.Event, version: 1, fields: [:id, :path, :kind]
+    # the event is what stays of it, never its content. Version 2 adds
+    # the lineage it ends (seshat#144), nil before.
+    use Oneiroi.Event, version: 2, fields: [:id, :path, :kind, :lineage], added: [:lineage]
   end
 
   defmodule DocumentMoved do
     # A document moved from one path, and so one kind, to another
     # (seshat#39), by whom, its bytes unchanged: the move is the record
     # of where it was, and a citation of the old path follows it.
-    use Oneiroi.Event, version: 1, fields: [:id, :from, :to, :from_kind, :to_kind, :hash]
+    # Version 2 adds the lineage moved (seshat#144), nil before.
+    use Oneiroi.Event,
+      version: 2,
+      fields: [:id, :from, :to, :from_kind, :to_kind, :hash, :lineage],
+      added: [:lineage]
   end
 
   defmodule DocumentPublished do
@@ -99,9 +110,10 @@ defmodule Oneiroi.Seshat.Events do
   defmodule DocumentArchived do
     # A document archived (seshat#45): its words moved whole to `to`
     # under frontmatter (who, when, why), and a tombstone left at the old
-    # path naming where it went and why, so a citation still resolves.
+    # path naming where it went and why. Version 2 adds the lineage
+    # archived (seshat#144), nil before; the tombstone is no lineage.
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
       fields: [
         :id,
         :path,
@@ -110,8 +122,10 @@ defmodule Oneiroi.Seshat.Events do
         :archived_hash,
         :archived_bytes,
         :tombstone_hash,
-        :tombstone_bytes
-      ]
+        :tombstone_bytes,
+        :lineage
+      ],
+      added: [:lineage]
   end
 
   defmodule KeepsakeRegistered do

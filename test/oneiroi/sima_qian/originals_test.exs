@@ -265,7 +265,8 @@ defmodule Oneiroi.SimaQian.OriginalsTest do
   end
 
   # Version 2 added the provenance (seshat#28); a version 1 adoption
-  # reads as carrying none, which is true of it.
+  # reads as carrying none, which is true of it. Version 3 added the
+  # lineage (seshat#144), nil on an earlier one.
   test "a DocumentAdopted of version 1 upcasts to no provenance" do
     v1 =
       JsonDecoder.decode(%DocumentAdopted{
@@ -278,7 +279,7 @@ defmodule Oneiroi.SimaQian.OriginalsTest do
         bytes: 1
       })
 
-    assert DocumentAdopted.__version__() == 2
-    assert %{provenance: nil, path: "wiki/a.md"} = Upcaster.upcast(v1, %{})
+    assert DocumentAdopted.__version__() == 3
+    assert %{provenance: nil, lineage: nil, path: "wiki/a.md"} = Upcaster.upcast(v1, %{})
   end
 end

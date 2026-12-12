@@ -222,6 +222,20 @@ defmodule Oneiroi.Seshat.Errors do
        "the file is in the repository under a kind's folder, and the library does not hold it yet",
        remedy:
          "adopt it (the resident's document_adopt, or the Library screen), and it reads like any other"},
+      {:seshat_no_such_commit,
+       "the repository names no commit by that sha or prefix (seshat#145)",
+       remedy: "name a commit the repository's history holds"},
+      {:seshat_ambiguous_commit,
+       "that prefix names more than one commit in the repository (seshat#145)",
+       remedy: "give more of the commit's sha"},
+      {:seshat_identity_unrecorded,
+       "a house commit landed and what it changed of identity (lineages, the path history, copies, occurrences) was not recorded (seshat#143, #144)",
+       remedy:
+         "the words are in the house's repository; the identity rebuild (seshat#149) reads them from its history"},
+      {:seshat_document_archived,
+       "the document that held this path was archived: its words, whole, are under archive/, and the file at this path is the tombstone, no document (seshat#45, #144)",
+       remedy:
+         "read it at the archive's path the error names; a document written at this path starts a new one"},
       {:seshat_document_missing,
        "the document is registered and its file is missing from the repository",
        remedy:

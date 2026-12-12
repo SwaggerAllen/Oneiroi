@@ -7,7 +7,7 @@ defmodule Oneiroi.Seshat.Store do
   by the index alone (spec §3.2: neither store nor event; an index run
   over files).
   """
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, subquery: 1]
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
   alias Oneiroi.Repo
@@ -24,12 +24,16 @@ defmodule Oneiroi.Seshat.Store do
     DocumentMove,
     DocumentVersion,
     External,
+    HousePathHistory,
+    HouseReference,
     IndexRun,
     JournalEntry,
     KindGate,
     KindGateProposal,
     Lease,
+    LineageCopy,
     Oracle,
+    PathHistory,
     Reference,
     Research,
     Scene,
@@ -435,6 +439,155 @@ defmodule Oneiroi.Seshat.Store do
     end)
   end
 
+  # ---- identity (seshat#143, #144) ----
+
+  @doc "A path's history in her scope, in the order its acts were recorded."
+  def path_history(path),
+    do: Repo.all(from(h in PathHistory, where: h.path == ^path, order_by: h.position))
+
+  @doc "A lineage's rows in her scope, in order: every path it held and how it left each."
+  def lineage_history(lineage),
+    do: Repo.all(from(h in PathHistory, where: h.lineage == ^lineage, order_by: h.position))
+
+  @doc "The paths whose latest act archived the lineage there: tombstone files, no documents (seshat#45 as amended)."
+  def tombstone_paths do
+    latest =
+      from(h in PathHistory,
+        distinct: h.path,
+        order_by: [asc: h.path, desc: h.position],
+        select: %{path: h.path, event: h.event}
+      )
+
+    from(l in subquery(latest), where: l.event == "archived", select: l.path) |> Repo.all()
+  end
+
+  @doc "Inserts path-history rows, each once: a row already there is left as it is, never updated."
+  def insert_path_history([]), do: 0
+
+  def insert_path_history(rows) do
+    {n, _} =
+      Repo.insert_all(PathHistory, rows,
+        on_conflict: :nothing,
+        conflict_target: [:resident_id, :position, :path]
+      )
+
+    n
+  end
+
+  @doc "A house's or a workspace's path history at a path, in commit order."
+  def house_path_history({kind, id}, path),
+    do:
+      Repo.all(
+        from(h in HousePathHistory,
+          where: h.scope_kind == ^kind and h.scope_id == ^id and h.path == ^path,
+          order_by: h.sequence
+        )
+      )
+
+  @doc "Inserts a house's path-history rows, each once."
+  def insert_house_path_history([]), do: 0
+
+  def insert_house_path_history(rows) do
+    {n, _} = Repo.insert_all(HousePathHistory, rows, on_conflict: :nothing)
+    n
+  end
+
+  @doc "The copy edges of a lineage in a scope, oldest first."
+  def copies({kind, id}, lineage),
+    do:
+      Repo.all(
+        from(c in LineageCopy,
+          where: c.scope_kind == ^kind and c.scope_id == ^id and c.lineage == ^lineage,
+          order_by: c.at
+        )
+      )
+
+  @doc "The copies made of a source lineage, in any scope."
+  def copies_of({kind, id}, lineage),
+    do:
+      Repo.all(
+        from(c in LineageCopy,
+          where:
+            c.source_scope_kind == ^kind and c.source_scope_id == ^id and
+              c.source_lineage == ^lineage,
+          order_by: c.at
+        )
+      )
+
+  @doc "Records a copy edge, once a lineage and commit."
+  def insert_copy(row) do
+    Repo.insert_all(LineageCopy, [row], on_conflict: :nothing)
+    :ok
+  end
+
+  @doc "A house's occurrences in one of its files."
+  def house_references({kind, id}, path),
+    do:
+      Repo.all(
+        from(r in HouseReference,
+          where: r.scope_kind == ^kind and r.scope_id == ^id and r.from_path == ^path,
+          order_by: r.ordinal
+        )
+      )
+
+  @doc "Replaces a house file's occurrences, a carried string keeping its binding (seshat#149)."
+  def replace_house_references({kind, id} = scope, path, rows) do
+    carried = house_references(scope, path) |> Map.new(&{&1.target, &1.binding})
+
+    Repo.delete_all(
+      from(r in HouseReference,
+        where: r.scope_kind == ^kind and r.scope_id == ^id and r.from_path == ^path
+      )
+    )
+
+    rows = Enum.map(rows, &Map.put(&1, :binding, Map.get(carried, &1.target)))
+    if rows != [], do: Repo.insert_all(HouseReference, rows)
+    :ok
+  end
+
+  @doc "The occurrences in the given houses' and workspaces' files whose identity matches, by `match/1`'s clause."
+  def house_cited_by(scopes, match) when is_list(scopes) do
+    scopes
+    |> Enum.flat_map(fn {kind, id} ->
+      from(r in HouseReference,
+        where: r.scope_kind == ^kind and r.scope_id == ^id,
+        order_by: [r.from_path, r.ordinal]
+      )
+      |> where_identity(match)
+      |> Repo.all()
+    end)
+  end
+
+  @doc "Her occurrences whose identity matches, by `match/1`'s clause, in citing order."
+  def cited_by_identity(match),
+    do:
+      from(r in Reference, order_by: [r.from_path, r.ordinal])
+      |> where_identity(match)
+      |> Repo.all()
+
+  # A document: bound to its lineage, or not bound yet and naming its
+  # path. A session: the session whole and each of its turns. Anything
+  # else: its identity under its scope and kind.
+  defp where_identity(q, {:document, slug, path, lineage}),
+    do:
+      from(r in q,
+        where:
+          r.slug == ^slug and
+            ((not is_nil(r.identity) and r.identity == ^(lineage || "")) or
+               (is_nil(r.identity) and r.path == ^path))
+      )
+
+  defp where_identity(q, {:session, slug, session}),
+    do:
+      from(r in q,
+        where:
+          r.slug == ^slug and r.kind == "transcript" and
+            (r.identity == ^session or like(r.identity, ^(session <> "/%")))
+      )
+
+  defp where_identity(q, {:identity, slug, kind, identity}),
+    do: from(r in q, where: r.slug == ^slug and r.kind == ^kind and r.identity == ^identity)
+
   # ---- references ----
 
   def references(path),
@@ -453,11 +606,28 @@ defmodule Oneiroi.Seshat.Store do
     )
   end
 
+  # An occurrence carried unchanged keeps what was found of it: its
+  # binding (seshat#149) and when it first resolved.
   def replace_references(path, rows) do
+    carried =
+      from(r in Reference,
+        where: r.from_path == ^path,
+        select: {r.target, %{binding: r.binding, identity: r.identity}}
+      )
+      |> Repo.all()
+      |> Map.new()
+
     Repo.delete_all(from(r in Reference, where: r.from_path == ^path))
+    rows = Enum.map(rows, &carry(&1, Map.get(carried, &1.target)))
     if rows != [], do: Repo.insert_all(Reference, rows)
     :ok
   end
+
+  # A bound document occurrence keeps its lineage as its identity.
+  defp carry(row, %{binding: binding, identity: identity}) when not is_nil(binding),
+    do: %{row | binding: binding, identity: row.identity || identity}
+
+  defp carry(row, _none), do: row
 
   @doc "Each document's citations of the resident's own bookmarks, path => numbers (kumbukumbu#53)."
   def bookmark_citations(slug) do

@@ -65,6 +65,26 @@ defmodule Oneiroi.Seshat.Household.Core do
   def workspace(%Actor{}, _space),
     do: {:error, Error.new(:seshat_household_not_member, :seshat_workspace_space_unknown)}
 
+  @doc false
+  def citing_scopes(%Actor{} = actor) do
+    house =
+      case workspace(actor, :house) do
+        {:ok, w} -> [{scope_name("house", w.slug), w.repo}]
+        _none -> []
+      end
+
+    successions =
+      for %{kind: "succession", state: state, id: id} <- Gaia.workspaces_of(actor),
+          state != "removed",
+          {:ok, w} <- [workspace(actor, {:succession, id})],
+          do: {scope_name("succession", w.slug), w.repo}
+
+    house ++ successions
+  end
+
+  defp scope_name(prefix, nil), do: prefix
+  defp scope_name(prefix, slug), do: prefix <> "/" <> slug
+
   defp not_on_roster,
     do: Error.new(:seshat_workspace_not_member, :seshat_workspace_not_on_roster)
 

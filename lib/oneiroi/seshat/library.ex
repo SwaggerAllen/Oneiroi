@@ -12,11 +12,15 @@ defmodule Oneiroi.Seshat.Library do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Events
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Lineages
 
+  # `lineages` (seshat#144): which lineage holds each path, folded by
+  # `Lineages.step/2`, the fold the identity rebuild runs too.
   # `oracles`: number => :open | :answered | :failed (seshat#34).
   defstruct [
     :id,
     documents: %{},
+    lineages: %Lineages{},
     discussions: MapSet.new(),
     oracles: %{},
     researches: %{},
@@ -33,15 +37,10 @@ defmodule Oneiroi.Seshat.Library do
 
   @url ~r/\Ahttps?:\/\/[^\s]+\z/
 
-  def execute(%__MODULE__{documents: documents}, %Commands.WriteDocument{} = c) do
+  def execute(%__MODULE__{documents: documents} = l, %Commands.WriteDocument{} = c) do
     case Map.get(documents, c.path) do
       %{hash: hash} when hash == c.hash ->
         []
-
-      # A tombstone holds its path for the citations that point at it
-      # (seshat#45): nothing is written over it.
-      %{kind: "tombstone"} ->
-        {:error, Error.new(:seshat_not_movable, :seshat_write_document_tombstone, path: c.path)}
 
       # A keepsake is written once (seshat#29): a registered keepsake is
       # never written again (#44), save a goals ledger registered as one
@@ -50,7 +49,12 @@ defmodule Oneiroi.Seshat.Library do
         {:error,
          Error.new(:seshat_keepsake_kept, :seshat_write_document_keepsake_kept, path: c.path)}
 
+      # New, or changed. An archive's tombstone file is no document
+      # (seshat#45 as amended by #144): a write at its path replaces it
+      # and starts a new lineage, as at any path no lineage holds.
       _new_or_changed ->
+        {lineage, registers} = Lineages.for_registration(l.lineages, c.id, c.path)
+
         %Events.DocumentWritten{
           actor: c.actor,
           at: c.at,
@@ -63,7 +67,9 @@ defmodule Oneiroi.Seshat.Library do
           session_key: c.session_key,
           turn_ref: c.turn_ref,
           ledger: c.ledger,
-          composed_for: c.composed_for
+          composed_for: c.composed_for,
+          lineage: lineage,
+          registers: registers
         }
     end
   end
@@ -162,7 +168,7 @@ defmodule Oneiroi.Seshat.Library do
   # Seshat #39: a registered document to a path nothing holds, its bytes
   # as registered. Into a keepsake is deciding it one (#31); a keepsake
   # moved is still never edited, so the move carries the same hash.
-  def execute(%__MODULE__{documents: documents}, %Commands.MoveDocument{} = c) do
+  def execute(%__MODULE__{documents: documents} = l, %Commands.MoveDocument{} = c) do
     case {Map.get(documents, c.from), Map.has_key?(documents, c.to)} do
       {nil, _taken} ->
         {:error, Error.new(:seshat_no_such_document, :seshat_move_document_absent, path: c.from)}
@@ -186,12 +192,13 @@ defmodule Oneiroi.Seshat.Library do
           to: c.to,
           from_kind: c.from_kind,
           to_kind: c.to_kind,
-          hash: c.hash
+          hash: c.hash,
+          lineage: Lineages.at(l.lineages, c.from)
         }
     end
   end
 
-  def execute(%__MODULE__{documents: documents}, %Commands.RemoveDocument{} = c) do
+  def execute(%__MODULE__{documents: documents} = l, %Commands.RemoveDocument{} = c) do
     cond do
       not Map.has_key?(documents, c.path) ->
         {:error,
@@ -203,23 +210,42 @@ defmodule Oneiroi.Seshat.Library do
         {:error, Error.new(:seshat_not_removable, :seshat_remove_document_kind, path: c.path)}
 
       true ->
-        %Events.DocumentRemoved{actor: c.actor, at: c.at, id: c.id, path: c.path, kind: c.kind}
+        %Events.DocumentRemoved{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          path: c.path,
+          kind: c.kind,
+          lineage: Lineages.at(l.lineages, c.path)
+        }
     end
   end
 
-  def execute(%__MODULE__{documents: documents}, %Commands.AdoptDocument{} = c) do
-    if Map.has_key?(documents, c.path),
-      do: [],
-      else: %Events.DocumentAdopted{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        path: c.path,
-        kind: c.kind,
-        hash: c.hash,
-        bytes: c.bytes,
-        provenance: c.provenance
-      }
+  def execute(%__MODULE__{documents: documents} = l, %Commands.AdoptDocument{} = c) do
+    cond do
+      Map.has_key?(documents, c.path) ->
+        []
+
+      # The tombstone file an archive left is no document (seshat#45 as
+      # amended by #144): never registered, only written over.
+      Lineages.tombstone?(l.lineages, c.path) ->
+        {:error, Error.new(:seshat_not_adopted, :seshat_adopt_document_tombstone, path: c.path)}
+
+      true ->
+        {lineage, _registers} = Lineages.for_registration(l.lineages, c.id, c.path)
+
+        %Events.DocumentAdopted{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          path: c.path,
+          kind: c.kind,
+          hash: c.hash,
+          bytes: c.bytes,
+          provenance: c.provenance,
+          lineage: lineage
+        }
+    end
   end
 
   # A draft published (seshat#85): the document must be in the library;
@@ -268,7 +294,7 @@ defmodule Oneiroi.Seshat.Library do
 
   # An archive (seshat#45): a registered document, not a tombstone
   # already, to a path under archive/ nothing holds.
-  def execute(%__MODULE__{documents: documents}, %Commands.ArchiveDocument{} = c) do
+  def execute(%__MODULE__{documents: documents} = l, %Commands.ArchiveDocument{} = c) do
     cond do
       not Map.has_key?(documents, c.path) ->
         {:error, Error.new(:seshat_no_such_document, :seshat_archive_absent, path: c.path)}
@@ -293,7 +319,8 @@ defmodule Oneiroi.Seshat.Library do
           archived_hash: c.archived_hash,
           archived_bytes: c.archived_bytes,
           tombstone_hash: c.tombstone_hash,
-          tombstone_bytes: c.tombstone_bytes
+          tombstone_bytes: c.tombstone_bytes,
+          lineage: Lineages.at(l.lineages, c.path)
         }
     end
   end
@@ -797,11 +824,15 @@ defmodule Oneiroi.Seshat.Library do
 
   def apply(%__MODULE__{} = s, %Events.DocumentMoved{} = e) do
     {doc, documents} = Map.pop(s.documents, e.from)
-    %{s | documents: Map.put(documents, e.to, %{doc | kind: Kinds.released(e.to_kind)})}
+
+    %{
+      lineage(s, e)
+      | documents: Map.put(documents, e.to, %{doc | kind: Kinds.released(e.to_kind)})
+    }
   end
 
   def apply(%__MODULE__{} = s, %Events.DocumentRemoved{} = e),
-    do: %{s | documents: Map.delete(s.documents, e.path)}
+    do: %{lineage(s, e) | documents: Map.delete(s.documents, e.path)}
 
   def apply(%__MODULE__{} = l, %Events.DocumentWritten{} = e), do: register(l, e)
   def apply(%__MODULE__{} = l, %Events.DocumentClassified{}), do: l
@@ -814,13 +845,16 @@ defmodule Oneiroi.Seshat.Library do
   def apply(%__MODULE__{} = l, %Events.ClassificationAnswered{} = e),
     do: put_proposal(l, e.path, nil)
 
+  # The archived document is at `archive/<path>`; the tombstone file at
+  # the old path is no document (seshat#45 as amended by #144), so the
+  # path is free for a new one.
   def apply(%__MODULE__{documents: docs} = l, %Events.DocumentArchived{} = e),
     do: %{
-      l
+      lineage(l, e)
       | documents:
           docs
           |> Map.put(e.to, %{kind: "archive", hash: e.archived_hash})
-          |> Map.put(e.path, %{kind: "tombstone", hash: e.tombstone_hash})
+          |> Map.delete(e.path)
     }
 
   def apply(%__MODULE__{documents: docs} = l, %Events.KeepsakeRegistered{path: path}),
@@ -855,7 +889,13 @@ defmodule Oneiroi.Seshat.Library do
   defp register(l, e) do
     kind = Kinds.released(e.kind)
     doc = Map.get(l.documents, e.path, %{kind: kind, hash: nil, url: nil})
+    l = lineage(l, e)
     %{l | id: e.id, documents: Map.put(l.documents, e.path, %{doc | kind: kind, hash: e.hash})}
+  end
+
+  defp lineage(l, e) do
+    {lineages, _rows} = Lineages.step(l.lineages, e)
+    %{l | lineages: lineages}
   end
 
   defp has_status?(kind) do

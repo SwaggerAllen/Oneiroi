@@ -21,51 +21,23 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.CitationTable
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.ExternalCopy
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Occurrences
+  alias Oneiroi.Seshat.PathHistory
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
 
-  # The character kinds (habit, seed, soul) were resolvable before they
-  # were in this list, so `<slug>:habit/<n>` never parsed as a citation
-  # and their resolver clauses were unreachable; found when the soul
-  # lines landed, by the test that cites all three.
-  # `memory` is a target and never a source (seshat#28): the resident
-  # may cite a day of the memory originals, and the originals mint no
-  # edge of their own.
-  # The record kinds, which are rows and not documents; every document
-  # kind comes from the registry (`Kinds.all/0`) at the call, so a kind
-  # added there is citable the day it lands. `human`, `oracle` and
-  # `scratch` were not, because this list was written out by hand: found
-  # when the resident cited the witness's posts by sentence (letter #26).
-  # The grammar is `Oneiroi.Ref`'s. Built once a node, from the kinds the registry names at the time.
-  # Her own kinds are citable as soon as they exist (seshat#51): every
-  # resident's, since a citation names its slug and is read across them.
-  defp user_kinds do
-    Scope.platform(fn -> Store.user_kinds() end) |> Enum.map(& &1.kind)
-  end
-
+  # The kinds table is `CitationTable`'s, a leaf the house's commit reads
+  # too (seshat#143), so that read names nothing that names the house.
   @doc "Forgets the built pattern, so the next extract learns a kind just defined (seshat#51)."
-  def relearn, do: :persistent_term.erase({__MODULE__, :citation})
+  defdelegate relearn, to: CitationTable
 
-  defp citation do
-    case :persistent_term.get({__MODULE__, :citation}, nil) do
-      nil ->
-        kinds =
-          Enum.uniq(Ref.record_kinds() ++ Enum.map(Kinds.all(), & &1.kind) ++ user_kinds())
-
-        table = Ref.pattern(kinds)
-
-        :persistent_term.put({__MODULE__, :citation}, table)
-        table
-
-      table ->
-        table
-    end
-  end
+  defp citation, do: CitationTable.table()
 
   # ---- parsing, pure ----
 
@@ -218,11 +190,99 @@ defmodule Oneiroi.Seshat.Citations do
     resolve_rows(resident_id, rows, Keyword.get(opts, :mark, true))
   end
 
-  @doc "The documents citing a target, resolved the same way, `mark:` as for `references/3`."
+  @doc """
+  Every occurrence of a target, resolved the same way, `mark:` as for
+  `references/3` (seshat#143): matched by the target's identity, so every
+  spelling, pin and anchor of it is found, and listed per citing scope,
+  hers first (`scope` nil), then each house's and succession's she may
+  read (`scope` `house/<slug>` or `succession/<name>`), whose rows are
+  resolved for her and marked nowhere. A document's occurrences are
+  matched by the lineage holding its path, or, not yet bound, by the
+  path itself (the binding is the identity rebuild's, seshat#145). Cited
+  by of a session lists its own citers first and then each cited turn
+  apart (`turn` on each row). A string with no identity (not a citation,
+  or a legacy pull request with no repository named) is matched as
+  written.
+  """
   def cited_by(resident_id, target, opts \\ []) when is_binary(target) do
-    rows = Scope.resident(resident_id, fn -> Store.cited_by(target) end)
-    resolve_rows(resident_id, rows, Keyword.get(opts, :mark, true))
+    mark? = Keyword.get(opts, :mark, true)
+
+    case identity_of(resident_id, target) do
+      nil ->
+        rows = Scope.resident(resident_id, fn -> Store.cited_by(target) end)
+        resolve_rows(resident_id, rows, mark?)
+
+      match ->
+        own =
+          resident_id
+          |> resolve_rows(
+            Scope.resident(resident_id, fn -> Store.cited_by_identity(match) end),
+            mark?
+          )
+          |> Enum.map(&Map.put(&1, :scope, nil))
+
+        houses =
+          resident_id
+          |> house_citers(match)
+          |> Enum.flat_map(fn {name, rows} ->
+            resident_id |> resolve_rows(rows, false) |> Enum.map(&Map.put(&1, :scope, name))
+          end)
+
+        Enum.sort_by(own, &session_order/1) ++ Enum.sort_by(houses, &session_order/1)
+    end
   end
+
+  # Each house's and succession's occurrences she may read, by its name.
+  defp house_citers(resident_id, match) do
+    for {name, repo} <- Household.citing_scopes(Actor.new(:resident, resident_id)),
+        rows = Scope.platform(fn -> Store.house_cited_by([PathHistory.key(repo)], match) end),
+        rows = readable_citers(resident_id, repo, rows),
+        rows != [],
+        do: {name, rows}
+  end
+
+  # A session's own citers first, then each turn's.
+  defp session_order(%{turn: nil, from_path: path, ordinal: n}), do: {0, nil, path, n}
+  defp session_order(%{turn: turn, from_path: path, ordinal: n}), do: {1, turn, path, n}
+
+  # What a target string is matched by: its identity under the grammar,
+  # a document's with the lineage holding its path in her scope now.
+  defp identity_of(resident_id, target) do
+    trimmed = String.trim(target)
+
+    case extract(trimmed) do
+      [%{target: ^trimmed} = occ] ->
+        Occurrences.cited_by_match(occ, current_lineage(resident_id, occ))
+
+      _not_one ->
+        nil
+    end
+  end
+
+  defp current_lineage(resident_id, %{form: :resident} = occ) do
+    with true <- Occurrences.document?(occ),
+         {:ok, %{slug: own}} <- AgathosDaimon.fetch(resident_id),
+         true <- occ.slug == own,
+         %{lineage: lineage} <-
+           Scope.resident(resident_id, fn -> Store.document(occ.identity) end) do
+      lineage
+    else
+      _none -> nil
+    end
+  end
+
+  defp current_lineage(_resident_id, _occ), do: nil
+
+  @doc """
+  The hook a reader's cited-by passes another scope's occurrences
+  through (seshat#143's "a reader's cited-by lists only occurrences in
+  documents that reader may read"): today the house's read rule, a member
+  reads every file of a house or a workspace whose roster she is on, and
+  `Household.citing_scopes/1` names only those. seshat#147's visibility
+  rules (a thread or document hidden from her) narrow it here.
+  """
+  @spec readable_citers(String.t(), tuple(), [map()]) :: [map()]
+  def readable_citers(_resident_id, _repo, rows), do: rows
 
   @doc """
   References that resolved once and do not now: every reference with a
@@ -542,10 +602,23 @@ defmodule Oneiroi.Seshat.Citations do
   defp commit_label(c), do: ", commit " <> String.slice(c, 0, 12)
 
   # A citation of a path a document moved from follows it (seshat#39).
+  # One of a path whose document was archived follows the lineage to the
+  # archive, said archived (seshat#45 as amended by #144: the tombstone
+  # file there is no document).
   defp moved(resident_id, path) do
     with to when is_binary(to) <- Scope.resident(resident_id, fn -> Store.moved_to(path) end),
          %{missing_at: nil} = row <- Scope.resident(resident_id, fn -> Store.document(to) end) do
       {:ok, "#{row.title || to} (moved to #{to})"}
+    else
+      _none -> archived(resident_id, path)
+    end
+  end
+
+  defp archived(resident_id, path) do
+    with %{other_path: to} = r <- PathHistory.archived(resident_id, path),
+         %{} = row <- Scope.resident(resident_id, fn -> Store.document(to) end) do
+      {:ok,
+       "#{row.title || to} (archived to #{to} on #{Date.to_iso8601(DateTime.to_date(r.at))} by the #{r.actor_kind}: #{r.why})"}
     else
       _none -> {:unresolved, "no document #{path}"}
     end
@@ -574,7 +647,7 @@ defmodule Oneiroi.Seshat.Citations do
             {:unresolved, reason} -> {false, nil, reason}
           end
 
-        %{r | resolved: resolved?, label: label, reason: reason, checked_at: now}
+        Map.merge(r, %{resolved: resolved?, label: label, reason: reason, checked_at: now})
       end)
 
     if mark?, do: mark(resident_id, marked, now)
@@ -609,8 +682,16 @@ defmodule Oneiroi.Seshat.Citations do
       resolved: r.resolved,
       label: r.label,
       reason: r.reason,
-      resolved_at: r.resolved_at,
-      checked_at: r.checked_at
+      resolved_at: Map.get(r, :resolved_at),
+      checked_at: r.checked_at,
+      # The occurrence (seshat#143): its pin, anchor and count, the
+      # identity beside the string, and the turn a session's citer names.
+      pin: Map.get(r, :pin),
+      anchor: Map.get(r, :anchor),
+      count: Map.get(r, :count) || 1,
+      identity: Map.get(r, :identity),
+      binding: Map.get(r, :binding),
+      turn: Occurrences.turn(r)
     }
   end
 

@@ -665,7 +665,7 @@ defmodule Oneiroi.Seshat.DocumentsTest do
              Seshat.write(id, "pocket-andrew.md", "# Edited\n", ctx.brain)
   end
 
-  test "an archived document keeps its words under archive/, leaves a tombstone its citations resolve to, and leaves search (seshat#45)",
+  test "an archived document keeps its words under archive/, leaves a tombstone file that is no document, its citations follow it, and it leaves search (seshat#45, #144)",
        ctx do
     id = ctx.id
     words = "# The ledger of the sixth\n\nHerons, counted.\n"
@@ -693,23 +693,53 @@ defmodule Oneiroi.Seshat.DocumentsTest do
     tombstone = File.read!(Path.join(ctx.dir, "lily-goals-2026-11-06.md"))
     assert tombstone =~ "its words, whole, are at archive/lily-goals-2026-11-06.md"
 
-    # The old citation still resolves, to the tombstone saying where.
-    assert {:ok, %{content: ^tombstone}} =
+    # The tombstone file is no document (seshat#144): the read of the old
+    # citation says where the words went, and a citation of it resolves
+    # to the archived document, said archived.
+    assert {:error, %{kind: :seshat_document_archived, details: details}} =
              Seshat.read(id, "#{ctx.slug}:keepsake/lily-goals-2026-11-06")
 
-    # Both read at their paths; neither is searched.
+    assert details[:to] == "archive/lily-goals-2026-11-06.md"
+
+    {:ok, resident} = Oneiroi.AgathosDaimon.fetch(id)
+
+    assert {:ok, label} =
+             Seshat.Citations.resolve(resident, %{
+               slug: ctx.slug,
+               kind: "keepsake",
+               ref: "lily-goals-2026-11-06"
+             })
+
+    assert label =~ "archived to archive/lily-goals-2026-11-06.md" and
+             label =~ "superseded by LILY-GOALS.md"
+
+    # The archive reads at its path; it is not searched, and the
+    # tombstone is no row, never offered for adoption and never adopted.
     assert {:ok, %{content: ^archived}} = Seshat.read(id, "archive/lily-goals-2026-11-06.md")
     docs = Seshat.documents(id)
 
-    assert %{kind: "archive", chunks: 0} =
+    assert %{kind: "archive", chunks: 0, lineage: lineage} =
              Enum.find(docs, &(&1.path == "archive/lily-goals-2026-11-06.md"))
 
-    assert %{kind: "tombstone", chunks: 0} =
-             Enum.find(docs, &(&1.path == "lily-goals-2026-11-06.md"))
+    refute Enum.find(docs, &(&1.path == "lily-goals-2026-11-06.md"))
+    refute "lily-goals-2026-11-06.md" in Seshat.unadopted(id)
 
-    # Nothing is written over a tombstone, and nothing is archived twice.
-    assert {:error, _} = Seshat.write(id, "lily-goals-2026-11-06.md", "# New\n", ctx.brain)
+    assert {:error, %{kind: :seshat_not_adopted}} =
+             Seshat.adopt(id, "lily-goals-2026-11-06.md", ctx.brain)
+
+    # Nothing is archived twice; a write at the old path replaces the
+    # tombstone file and starts a new lineage.
     assert {:error, _} = Seshat.archive(id, "lily-goals-2026-11-06.md", "again", ctx.brain)
+
+    assert {:ok, %{changed: true}} =
+             Seshat.write(id, "lily-goals-2026-11-06.md", "# New\n", ctx.brain)
+
+    assert File.read!(Path.join(ctx.dir, "lily-goals-2026-11-06.md")) == "# New\n"
+
+    assert %{lineage: new} =
+             Enum.find(Seshat.documents(id), &(&1.path == "lily-goals-2026-11-06.md"))
+
+    assert is_binary(new) and is_binary(lineage) and new != lineage
   end
 
   test "a root file is free until registered; a keepsake is registered, written once, offered rather than swept in, and cited by its name",

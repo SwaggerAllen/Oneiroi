@@ -24,6 +24,7 @@ defmodule Oneiroi.Seshat.Index do
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Occurrences
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Seshat.Store.IndexRun
   alias Oneiroi.SimaQian.Repos
@@ -376,19 +377,20 @@ defmodule Oneiroi.Seshat.Index do
 
   defp reference_rows(resident_id, doc, %{cites: true, kind: from_kind}, content) do
     if Kinds.text?(doc.path) do
+      # Each distinct string one occurrence, with its count, pin, anchor
+      # and server, and the target's identity beside it (seshat#143); its
+      # binding the identity rebuild's (seshat#145).
       content
       |> Citations.extract()
       |> Enum.map(
-        &%{
-          resident_id: resident_id,
-          from_path: doc.path,
-          ordinal: &1.ordinal,
-          from_kind: from_kind,
-          target: &1.target,
-          slug: &1.slug,
-          kind: &1.kind,
-          ref: &1.ref
-        }
+        &(&1
+          |> Occurrences.fields()
+          |> Map.merge(%{
+            resident_id: resident_id,
+            from_path: doc.path,
+            ordinal: &1.ordinal,
+            from_kind: from_kind
+          }))
       )
     else
       []

@@ -40,6 +40,99 @@ defmodule Oneiroi.Seshat.Store.Document do
     field(:source_blob, :string)
     field(:note, :string)
     field(:noted_at, :utc_datetime_usec)
+    # Its lineage (seshat#144): nil on a row from before the identity
+    # rebuild until the rebuild registers it.
+    field(:lineage, :binary_id)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Seshat.Store.PathHistory do
+  @moduledoc "One act in a resident's path history (seshat#144): a lineage given a path or taken from one; never updated or deleted."
+  use Ecto.Schema
+  @primary_key false
+  schema "seshat_path_history" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:position, :integer, primary_key: true)
+    field(:path, :string, primary_key: true)
+    field(:lineage, :binary_id)
+    field(:event, :string)
+    field(:other_path, :string)
+    field(:hash, :string)
+    field(:commit, :string)
+    field(:actor_kind, :string)
+    field(:why, :string)
+    field(:at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Seshat.Store.HousePathHistory do
+  @moduledoc "One act in a house's or a succession workspace's path history (seshat#144), at the commit that made it."
+  use Ecto.Schema
+  @primary_key false
+  schema "seshat_house_path_history" do
+    field(:sequence, :integer, read_after_writes: true)
+    field(:scope_kind, :string, primary_key: true)
+    field(:scope_id, :string, primary_key: true)
+    field(:commit, :string, primary_key: true)
+    field(:path, :string, primary_key: true)
+    field(:event, :string, primary_key: true)
+    field(:lineage, :binary_id)
+    field(:other_path, :string)
+    field(:author, :string)
+    field(:at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Seshat.Store.LineageCopy do
+  @moduledoc "A copy's edge (seshat#144): a lineage in its own scope copied from a source lineage at a commit; no citation follows one."
+  use Ecto.Schema
+  @primary_key false
+  schema "seshat_lineage_copy" do
+    field(:scope_kind, :string, primary_key: true)
+    field(:scope_id, :string, primary_key: true)
+    field(:lineage, :binary_id, primary_key: true)
+    field(:commit, :string, primary_key: true)
+    field(:path, :string)
+    field(:act, :string)
+    field(:source_scope_kind, :string)
+    field(:source_scope_id, :string)
+    field(:source_lineage, :binary_id)
+    field(:source_path, :string)
+    field(:source_commit, :string)
+    field(:at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Seshat.Store.HouseReference do
+  @moduledoc "A citation occurrence in a house's or a succession workspace's document or thread post (seshat#143): no edge, no index."
+  use Ecto.Schema
+  @primary_key false
+  schema "seshat_house_reference" do
+    field(:scope_kind, :string, primary_key: true)
+    field(:scope_id, :string, primary_key: true)
+    field(:from_path, :string, primary_key: true)
+    field(:ordinal, :integer, primary_key: true)
+    field(:target, :string)
+    field(:slug, :string)
+    field(:kind, :string)
+    field(:ref, :string)
+    field(:identity, :string)
+    field(:path, :string)
+    field(:pin, :string)
+    field(:anchor, :string)
+    field(:server, :string)
+    field(:count, :integer, default: 1)
+    field(:binding, :string)
+    field(:commit, :string)
+    field(:recorded_at, :utc_datetime_usec)
   end
 
   @type t :: %__MODULE__{}
@@ -138,6 +231,16 @@ defmodule Oneiroi.Seshat.Store.Reference do
     field(:label, :string)
     field(:resolved_at, :utc_datetime_usec)
     field(:checked_at, :utc_datetime_usec)
+    # The occurrence (seshat#143): the target's identity beside the string
+    # as written, the path a document's string names, its pin, anchor,
+    # server and count; `binding` nil until the identity rebuild binds it.
+    field(:identity, :string)
+    field(:path, :string)
+    field(:pin, :string)
+    field(:anchor, :string)
+    field(:server, :string)
+    field(:count, :integer, default: 1)
+    field(:binding, :string)
   end
 
   @type t :: %__MODULE__{}
