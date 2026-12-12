@@ -128,6 +128,14 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
 - **Reacts (kumbukumbu#56):** his reacts show on her replies, hers on
   his messages. The React menu lists each emoji with its meaning, from
   the reacts vocabulary.
+  (Proposed, not built: kumbukumbu#167, brain#189.) The menu gains a
+  free-text field beside the sender's own recent distinct glyphs, drawn
+  from the sender's own reacts, with the dyad's vocabulary shown as
+  favourites; nothing else is offered as a picker. Any emoji may be
+  typed there, whether the vocabulary has it or not; a glyph the
+  validator refuses shows the server's refusal, naming its clause. A
+  gloss is labelled as the vocabulary between the two of them, and a
+  glyph the vocabulary lacks shows bare.
 - **Peek:**
   - A citation chip opens a sheet over the chat on a phone, or a side
     panel at desktop width. The panel stays open while the witness
@@ -195,6 +203,8 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   outside mail and blocks (`screens/next-mail.md`).
 
 Not built:
+- the reacts' free-text field, recents and favourites, and the labelled
+  gloss (kumbukumbu#167, brain#189; proposed above);
 - places further back than the two weeks (the day-and-time jump
   reaches any time);
 - a day-level zoom on the navigator: on the two-week track, scenes
