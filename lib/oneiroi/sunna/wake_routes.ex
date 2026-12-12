@@ -227,11 +227,22 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   defp letter_waits?(resident_id) do
     resident_id
     |> Kumbukumbu.letters()
-    |> Enum.any?(
-      &(wakes?(&1) and &1.to_name not in ["house", "Free time"] and
-          &1.to_name not in &1.read_by and not Kumbukumbu.sent_to_sibling?(&1))
-    )
+    |> Enum.any?(&letter_waiting?/1)
   end
+
+  # One letter, as the pre-check counts it: it wakes, it is addressed
+  # somewhere the tick wakes, its addressee's name has not read it, it is
+  # not her own copy of a letter to a housemate, and the inbox of the
+  # conversation it names would return it by kumbukumbu#44's sender test,
+  # read from kumbukumbu's one definition (sunna#211): a conversation's
+  # letter to its own name never counts, since no inbox returns it and
+  # nothing would ever mark it read.
+  @doc false
+  def letter_waiting?(letter),
+    do:
+      wakes?(letter) and letter.to_name not in ["house", "Free time"] and
+        letter.to_name not in letter.read_by and not Kumbukumbu.sent_to_sibling?(letter) and
+        not Kumbukumbu.sent_by?(letter, letter.to_name)
 
   # A letter another conversation sent wakes the chat (#24), and so does a
   # household watch's poke (sunna#49), and her witness's words in her own

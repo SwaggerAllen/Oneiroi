@@ -1865,8 +1865,18 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   defp unread_by?(letter, name),
     do:
-      (letter.to_name == name or letter.to_name == "house") and letter.from_name != name and
+      (letter.to_name == name or letter.to_name == "house") and not sent_by?(letter, name) and
         name not in letter.read_by
+
+  @doc """
+  The named-reader sender test (kumbukumbu#44): whether the conversation
+  named `name` sent `letter`, by name, never by session key. A
+  conversation never reads what it sent, so its inbox leaves such a
+  letter out; the letter wake's pre-check reads the same test, from here,
+  so the two cannot drift apart on it (sunna#211). A work run's reading
+  by key (kumbukumbu#137) is not this test.
+  """
+  def sent_by?(letter, name), do: letter.from_name == name
 
   # The house's letters as the work runs share them: to the house, or to
   # the name `Work` before runs were titled, and from no work run.
