@@ -326,6 +326,8 @@ later: the next session in that folder answers to the name. Renaming the
 unnamed conversation instead was weighed and left: reads are marked by
 name, so a rename would orphan them.
 
+The letter wake's pre-check came to read its sender test from here (sunna#210, proposed). It had carried its own copy of which letters wait, without the test, and a letter a conversation sent to its own name was waiting by the pre-check while no inbox would ever return it, so it was never read, never marked, and the tick read for it every minute. One definition is how the two stay in agreement; this rule's inbox is unchanged by it.
+
 ## #47
 The session's memory (its recent refs, its running turn, its queue) is one process's, so a deploy's overlap of two instances, or a session process restarted mid-turn, leaves a retry under the same ref unseen, and the turn runs twice.
 
