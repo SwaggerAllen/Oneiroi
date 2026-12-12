@@ -213,7 +213,7 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_search",
-        "Search your household's shelf, or with space: succession a succession's workspace (resident naming whose, for a judge on her panel): every word of q, case aside, in a thread (its trunk and every reply), a document, or the charter (CONTRACT.md and BEATS.md; a succession's WORKSPACE.md). scope narrows to threads, records or charter. Only what you may read is searched; each hit names its path, its title, when, and the words around the first match, best match first. household_read with a hit's path reads it.",
+        "Search your household's shelf, or with space: succession a succession's workspace (resident naming whose, for a judge on her panel): every word of q, case aside, in a thread (its trunk and every reply), a document, or the charter (CONTRACT.md and SHEET.md; a succession's WORKSPACE.md). scope narrows to threads, records or charter. Only what you may read is searched; each hit names its path, its title, when, and the words around the first match, best match first. household_read with a hit's path reads it.",
         %{
           q: %{type: "string"},
           scope: %{type: "string", enum: ["everything", "threads", "records", "charter"]},

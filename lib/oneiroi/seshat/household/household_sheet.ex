@@ -83,15 +83,22 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
     cond do
       not SheetTurns.on?(household_id) ->
         {:error,
-         refused(:seshat_household_sheet_rounds, "the house talks in round-robin threads")}
+         refused(
+           Error.new(:seshat_household_sheet_refused, :seshat_household_sheet_rounds),
+           "the house talks in round-robin threads"
+         )}
 
       AgathosDaimon.held?(id) ->
-        {:error, refused(:seshat_household_sheet_held, "you are kept from the house just now")}
+        {:error,
+         refused(
+           Error.new(:seshat_household_sheet_refused, :seshat_household_sheet_held),
+           "you are kept from the house just now"
+         )}
 
       Gaia.household_wake_profile(household_id, "resident", id) == "self" ->
         {:error,
          refused(
-           :seshat_household_sheet_self,
+           Error.new(:seshat_household_sheet_refused, :seshat_household_sheet_self),
            "your wake profile is self, so the house never wakes you; household_profile on_turn lets it"
          )}
 
@@ -104,15 +111,11 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
     do:
       {:error,
        refused(
-         :seshat_household_sheet_witness,
+         Error.new(:seshat_household_sheet_refused, :seshat_household_sheet_witness),
          "a witness is never queued: you write at any time, within the quota"
        )}
 
-  defp refused(site, why),
-    do: %{
-      Error.new(:seshat_household_sheet_refused, site)
-      | remedy: "Not signed up: #{why}."
-    }
+  defp refused(%Error{} = e, why), do: %{e | remedy: "Not signed up: #{why}."}
 
   defp place(household_id, resident_id, already) do
     s = Gaia.sheet(household_id)
@@ -384,7 +387,10 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
            if(AgathosDaimon.held?(id),
              do:
                {:error,
-                refused(:seshat_household_kept_held, "you are kept from the house just now")},
+                refused(
+                  Error.new(:seshat_household_sheet_refused, :seshat_household_kept_held),
+                  "you are kept from the house just now"
+                )},
              else: :ok
            ),
          :ok <- still_applies(household_id, k, kind, target),
@@ -598,6 +604,24 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
     end
   end
 
+  # A wake that failed on a turn already ended before its delivery (its
+  # window, a hold, a flip): recorded as nothing done, naming the winner
+  # (gaia#73).
+  defp settle_turn(household_id, %{delivery: nil} = t, {:error, %{kind: kind} = e})
+       when kind != :brain_wake_outlasted do
+    case Gaia.sheet_delivery(
+           household_id,
+           t.turn_id,
+           "undelivered",
+           why(e),
+           SheetTurns.issue(household_id),
+           @actor
+         ) do
+      {:ok, events} -> SheetTurns.followed(household_id, events)
+      failed -> failed
+    end
+  end
+
   # A wake that outlasted the wait is still her turn, until its window
   # (brain#97, #166): it settles when it ends.
   defp settle_turn(_household_id, _t, {:error, %{kind: :brain_wake_outlasted}}), do: :ok
@@ -776,12 +800,32 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
       else
         {inline, shown} = Changes.inline(view, items)
 
+        # Manifested like every wake to her (sunna#71): its change set and
+        # how many of its items came inline.
+        wake_id =
+          case Sunna.manifest_wake(
+                 resident_id,
+                 "digest",
+                 [
+                   %{
+                     kind: "sheet_digest",
+                     set_id: set_id,
+                     items: length(items),
+                     inline: length(shown)
+                   }
+                 ],
+                 household_id: household_id
+               ) do
+            {:ok, id} -> id
+            {:error, _} -> nil
+          end
+
         result =
           Sunna.wake_for_household(
             resident_id,
             digest_note(household_id, view, set_id, items, inline),
             @actor,
-            nil,
+            wake_id,
             before_read: fn ->
               _ =
                 if shown != [],

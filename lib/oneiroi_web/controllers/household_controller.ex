@@ -30,7 +30,7 @@ defmodule OneiroiWeb.HouseholdController do
 
   operation(:files,
     summary:
-      "The household's repository as the Records view lists it (seshat#76): CONTRACT.md and BEATS.md, each thread, each household document, in the library's shape",
+      "The household's repository as the Records view lists it (seshat#76): CONTRACT.md and SHEET.md, each thread, each household document, in the library's shape",
     responses: [
       ok:
         {"the files", "application/json",

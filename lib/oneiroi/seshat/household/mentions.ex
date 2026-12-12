@@ -62,6 +62,12 @@ defmodule Oneiroi.Seshat.Household.Mentions do
         Gaia.household_muted?(household_id, m.id, posted.path) ->
           bank_mention(household_id, m, posted, reply, by)
 
+        # A `self` resident is never woken by the house's conversation on
+        # the sheet (gaia#74): her mention banks.
+        m.kind == "resident" and SheetTurns.on?(household_id) and
+            Gaia.household_wake_profile(household_id, "resident", m.id) == "self" ->
+          bank_mention(household_id, m, posted, reply, by)
+
         m.id in turns ->
           :her_turn_wakes_her
 

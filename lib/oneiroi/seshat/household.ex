@@ -143,7 +143,7 @@ defmodule Oneiroi.Seshat.Household do
   @doc """
   The household's repository as the Records view lists it (seshat#76):
   every file a member may read, in the library's shape, folder by kind.
-  The house's own (`CONTRACT.md`, `BEATS.md`) under `house`; each thread
+  The house's own (`CONTRACT.md`, `SHEET.md`) under `house`; each thread
   one entry under `thread`, read whole; each household document under
   its kind. Unpaged: a household's repository is small, and the tree
   wants all of it.

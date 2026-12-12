@@ -86,8 +86,8 @@ defmodule Oneiroi.Gaia.Sheet do
   end
 
   # Her close (gaia#71): with no write in the turn, a skip. `again` signs
-  # her up for her next in the same call. A close past the window is the
-  # window's: refused, the turn ended expired if nothing ended it yet.
+  # her up for her next in the same call. A close past the window is
+  # refused; the window's expiry ends the turn.
   defp close(s, c) do
     t = Map.get(s.turns, c.turn_id)
 

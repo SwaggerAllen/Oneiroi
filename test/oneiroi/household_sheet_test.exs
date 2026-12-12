@@ -311,6 +311,41 @@ defmodule Oneiroi.HouseholdSheetTest do
     assert jobs != []
   end
 
+  test "30, 32, 53, 54: a change set pages from its snapshot; a repeat adds nothing; later writes wait",
+       ctx do
+    t = seed_thread(ctx, "Winter rota")
+    for i <- 1..6, do: {:ok, _} = reply(ctx.andrew, t, String.duplicate("Reply #{i}. ", 30))
+
+    {:ok, view} = Oneiroi.Seshat.Household.provision(ctx.household)
+    items = Oneiroi.Seshat.Household.Changes.items(view, ctx.household, ctx.mira.id)
+    assert length(items) == 7
+
+    {:ok, [%{set_id: set_id}]} =
+      Gaia.change_set_take(ctx.household, ctx.mira.id, "turn", "turn:suite", items, ctx.andrew)
+
+    {:ok, p1} = Seshat.household_changes(ctx.mira.actor, set_id, 0, nil, 900)
+    assert p1.items == 7
+    assert p1.shown in 1..6
+    assert is_integer(p1.cursor)
+
+    # 53: a reply landing now is not in this set; the next page is the set's.
+    {:ok, _} = reply(ctx.andrew, t, "Late news.")
+    {:ok, p2} = Seshat.household_changes(ctx.mira.actor, set_id, p1.cursor, nil, 900)
+    assert p2.items == 7
+    refute p2.content =~ "Late news."
+
+    # 54: the same page again returns the same, and coverage is unchanged by it.
+    before = Gaia.coverage(ctx.household, ctx.mira.id).threads
+    {:ok, again} = Seshat.household_changes(ctx.mira.actor, set_id, p1.cursor, nil, 900)
+    assert again.content == p2.content
+    assert Gaia.coverage(ctx.household, ctx.mira.id).threads == before
+
+    # 30: what the pages returned is covered; the late reply stays unread.
+    {:ok, view} = Oneiroi.Seshat.Household.provision(ctx.household)
+    left = Oneiroi.Seshat.Household.Changes.items(view, ctx.household, ctx.mira.id)
+    assert length(left) == 7 - p1.shown - p2.shown + 1
+  end
+
   test "34: a mention of a resident on the sheet wakes her with a mention job; it authorizes no write",
        ctx do
     t = seed_thread(ctx, "Winter rota")
@@ -360,6 +395,34 @@ defmodule Oneiroi.HouseholdSheetTest do
           do: j.args["sheet_digest"]
 
     assert ctx.mira.id in digests
+
+    # Its run: one change set of its own, manifested, closed with the wake.
+    Fake.reply("Noted.", for: ctx.mira.id)
+
+    assert :ok =
+             perform_job(HouseholdTurnWorker, %{
+               "household_id" => ctx.household,
+               "sheet_digest" => ctx.mira.id
+             })
+
+    c = Gaia.coverage(ctx.household, ctx.mira.id)
+
+    assert Enum.any?(c.sets, fn {_, s} ->
+             s.kind == "digest" and s.closed == "digest_ended" and s.items != []
+           end)
+  end
+
+  test "37: a self resident's mention banks; nothing wakes her", ctx do
+    {:ok, _} = Seshat.household_profile(ctx.mira.actor, "self", "the suite")
+    t = seed_thread(ctx, "Winter rota")
+    {:ok, _} = reply(ctx.andrew, t, "What does @Mira think?")
+
+    assert [] ==
+             for(
+               j <- all_enqueued(worker: HouseholdTurnWorker),
+               j.args["sheet_mention"] == ctx.mira.id,
+               do: j
+             )
   end
 
   test "49, B19: the record reads the same after a restart, and SHEET.md renders it", ctx do
