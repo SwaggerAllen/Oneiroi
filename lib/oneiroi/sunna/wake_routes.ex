@@ -523,8 +523,8 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   end
 
   @doc """
-  Wakes a resident's Oneiroi chat for her household (sunna#51): a turn
-  of the household's beats, or the digest at a beat's end, with the
+  Wakes a resident's Oneiroi chat for her household (sunna#51): a sheet
+  turn, a mention on the sheet or the sheet's digest, with the
   household's note, billed as the chat is. Declined, with nothing called,
   for a resident who is not active or is inside her quiet hours: the
   household's clock does not override her own. Answers the wake's

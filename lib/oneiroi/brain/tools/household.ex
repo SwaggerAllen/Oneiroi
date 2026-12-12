@@ -456,7 +456,7 @@ defmodule Oneiroi.Brain.Tools.Household do
     # document thread on it (seshat#129).
     attrs = if is_binary(attrs["doc"]), do: promoting_task(attrs, turn), else: attrs
 
-    case Seshat.household_post(turn.resident, attrs, origin(turn)) do
+    case Seshat.household_post(turn.resident, attrs, written_by(turn)) do
       {:ok, %{ballot: %{ballot: n, closes_at: at}} = posted} ->
         "Posted #{posted.path}, ballot ##{n}: the bundle is fixed, and votes are open until #{at}."
 
@@ -503,7 +503,12 @@ defmodule Oneiroi.Brain.Tools.Household do
   def call("household_edit", args, turn) do
     attrs = Map.take(args, ~w(content mode from))
 
-    case Seshat.household_edit(turn.resident, to_string(args["path"] || ""), attrs) do
+    case Seshat.household_edit(
+           turn.resident,
+           to_string(args["path"] || ""),
+           attrs,
+           written_by(turn)
+         ) do
       {:ok, e} -> "Edited #{e.path} (#{e.mode} mode) at #{String.slice(e.commit, 0, 12)}."
       other -> other
     end
@@ -527,7 +532,7 @@ defmodule Oneiroi.Brain.Tools.Household do
            turn.resident,
            to_string(args["thread"] || ""),
            attrs,
-           origin(turn)
+           written_by(turn)
          ) do
       {:ok, %{vote: vote} = r} when is_binary(vote) ->
         "Replied in #{r.thread} as reply ##{r.number}, voting #{vote}."
@@ -792,7 +797,7 @@ defmodule Oneiroi.Brain.Tools.Household do
     if waiting == [],
       do: [],
       else: [
-        "\nKept for you, not posted (a turn's window closed before your answer was): household_reply with the thread and kept: <turn> posts one as it stands, in your turn there or once its rounds stop; nothing posts it for you.\n" <>
+        "\nKept for you, not posted (a turn's window closed before your answer was): household_reply with the thread and kept: <turn> posts one as it stands, in your turn there or once its rounds stop (on the house's sign-up sheet, in your live turn, as its one reply there); nothing posts it for you.\n" <>
           Enum.map_join(waiting, "\n", fn k ->
             "- turn #{k.turn_id} in #{k.thread}, round #{k.round}, closed #{local_stamp(k.closed_at)}: #{k.text}"
           end)
@@ -1522,6 +1527,11 @@ defmodule Oneiroi.Brain.Tools.Household do
       _main_or_none -> []
     end
   end
+
+  # Where she posts from, and the turn composing it: a write the sheet's
+  # window closed under is kept with it, for the disclosure check when
+  # she posts it later (seshat#158).
+  defp written_by(turn), do: origin(turn) ++ [turn_ref: Map.get(turn, :turn_ref)]
 
   # A mention in a task's thread wakes nobody (seshat#133): the answer says
   # how to ask.

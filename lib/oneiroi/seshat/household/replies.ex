@@ -58,7 +58,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
          reply = {text, vote, Files.integer(attrs["in_reply_to"]), to},
          {:ok, written} <-
            Files.locked(w, fn view ->
-             write_reply(actor, w, view, {thread, t}, by, reply)
+             write_reply(actor, w, view, {thread, t}, by, reply, Keyword.get(opts, :turn_ref))
            end) do
       {rounds, written} = Map.pop(written, :rounds, :none)
       house? = Files.house?(t)
@@ -173,7 +173,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
     Mentions.task_note(written, w, actor, attrs)
   end
 
-  defp write_reply(actor, w, view, {thread, t}, by, {text, vote, in_reply_to, to}) do
+  defp write_reply(actor, w, view, {thread, t}, by, {text, vote, in_reply_to, to}, ref) do
     # A vote is governance, never a post (seshat#67, #68): it waits on no
     # turn and spends no quota. A resident's answer to a house check-in is
     # the check-in's, not the sheet's (seshat#75): her first reply there
@@ -182,7 +182,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
     # window, no quota, no token.
     exempt? = vote != nil or Wakes.checkin_answer?(actor, t) or not Files.house?(t)
 
-    sheet = %{kind: "reply", words: %{content: text}}
+    sheet = %{kind: "reply", words: %{content: text}, ref: ref}
 
     with :ok <- if(exempt?, do: :ok, else: Gate.gate(actor, w, view, thread, :post, sheet)),
          {:ok, spent} <- reply_token(exempt?, actor, w, thread),

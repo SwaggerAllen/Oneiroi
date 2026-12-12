@@ -51,11 +51,11 @@ defmodule Oneiroi.Seshat.Household do
   - `Household.Reading`: `read/3`, `read_cited/2`, `cited_as/3`.
   - `Household.Posts`: `post/2`.
   - `Household.Replies`: `reply/3`, `answer_refused/3`, `answer_kept/3`.
-  - `Household.Edits`: `shared_from/2`, `sharing_of/1`, `edit/3`.
+  - `Household.Edits`: `shared_from/2`, `sharing_of/1`, `edit/4`.
   - `Household.Housemates`: `read_published/2`,
     `published_by_housemates/2`, `housemate_cite?/1`.
   - `Household.Documents`: document posts and sharing modes, for
-    `post/2` and `edit/3`.
+    `post/2` and `edit/4`.
   - `Household.TaskThreads`: a task's one thread, its platform lines and
     its link lines (seshat#128, #130, #131).
   - `Household.Rounds`: `rounds/3`, `post_kept/4`, `pushes/1`, `set_push/3`,
@@ -252,7 +252,7 @@ defmodule Oneiroi.Seshat.Household do
   rewrites its words; `mode` (`owner` or `open`) is the owner's alone to
   change. The path keeps its history; a thread is never edited.
   """
-  defdelegate edit(actor, name, attrs), to: Edits
+  defdelegate edit(actor, name, attrs, opts \\ []), to: Edits
 
   @doc """
   A resident promotes a file of hers to the house (seshat#99): published

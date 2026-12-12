@@ -611,6 +611,94 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
              Seshat.household_post_kept(ctx.scarlett.actor, thread, turn.turn_id)
   end
 
+  # B15, gaia#75 (4.39): a kept answer survives a flip to the sign-up
+  # sheet and posts by the sheet's route, in her live turn, checked as
+  # the round's own route checks it.
+  test "a kept round answer found after a flip to the sheet posts by the sheet's route", ctx do
+    {:ok, %{path: thread}} =
+      Seshat.household_post(ctx.lily.actor, %{"title" => "Herons", "content" => "Seen any?"})
+
+    turn = wake_closed_under(ctx, thread, "Two, at the weir, at dawn.")
+    assert Gaia.round_turn(ctx.household, turn.turn_id).kept == "Two, at the weir, at dawn."
+
+    # The house moves to the sheet, every member voting yes.
+    {:ok, %{path: ballot}} =
+      Seshat.household_post(ctx.andrew, %{
+        "title" => "The sheet",
+        "content" => "Shall we?",
+        "ballot" => %{
+          "bundle" => [%{"setting" => "conversation", "value" => "sheet"}],
+          "term_days" => 1,
+          "note" => "the flip"
+        }
+      })
+
+    for who <- [ctx.andrew, ctx.lily.actor, ctx.scarlett.actor],
+        do: {:ok, _} = Seshat.household_reply(who, ballot, %{"vote" => "yes"})
+
+    assert Gaia.household_shape(ctx.household).conversation == "sheet"
+
+    tool = fn args ->
+      Tools.run("household_reply", Jason.encode!(args), %{
+        resident_id: ctx.scarlett.id,
+        session_key: "s-1",
+        turn_ref: "t-1",
+        started_at: Clock.now(),
+        resident: ctx.scarlett.actor
+      })
+    end
+
+    kept = %{thread: thread, kept: String.to_integer(turn.turn_id)}
+
+    # Outside a turn of hers on the sheet, nothing posts.
+    refute is_binary(tool.(kept)) and tool.(kept) =~ "Posted"
+    assert Gaia.round_turn(ctx.household, turn.turn_id).kept_posted == nil
+
+    # In her live turn: her one reply in that thread.
+    {:ok, %{turn: %{turn_id: sheet_turn}}} = Seshat.household_register(ctx.scarlett.actor)
+    posted = tool.(kept)
+    assert posted =~ "Posted your words kept on turn #{turn.turn_id}"
+    [_, number] = Regex.run(~r/as reply #(\d+)/, posted)
+    number = String.to_integer(number)
+
+    {:ok, doc} = Seshat.household_read(ctx.andrew, thread)
+
+    assert Enum.any?(
+             doc.replies,
+             &(&1.body =~ "Two, at the weir, at dawn." and &1.meta["by_id"] == ctx.scarlett.id)
+           )
+
+    assert Gaia.round_turn(ctx.household, turn.turn_id).kept_posted == number
+
+    assert [%{kind: "reply", target: ^thread}] =
+             Map.fetch!(Gaia.sheet(ctx.household).turns, sheet_turn).writes
+
+    # Once: a second is refused, naming the reply.
+    assert {:error, %{kind: :seshat_household_kept_posted}} =
+             Seshat.household_post_kept_write(
+               ctx.scarlett.actor,
+               turn.turn_id,
+               "reply",
+               thread,
+               fn _ -> flunk("posted twice") end
+             )
+
+    # Hers alone.
+    {:ok, _} = Seshat.household_turn_end(ctx.scarlett.actor, false)
+    {:ok, _} = Seshat.household_register(ctx.lily.actor)
+
+    assert {:error, %{kind: kind}} =
+             Seshat.household_post_kept_write(
+               ctx.lily.actor,
+               turn.turn_id,
+               "reply",
+               thread,
+               fn _ -> flunk("not hers") end
+             )
+
+    assert kind in [:seshat_household_kept_not_hers, :seshat_household_no_kept_answer]
+  end
+
   test "a skip still records a skip: no expiry, nothing kept", ctx do
     {:ok, %{path: thread}} =
       Seshat.household_post(ctx.lily.actor, %{"title" => "Plans", "content" => "Sunday?"})

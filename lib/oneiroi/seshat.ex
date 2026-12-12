@@ -433,8 +433,11 @@ defmodule Oneiroi.Seshat do
   defexport(household_post(actor, attrs, opts \\ []), do: Household.post(actor, attrs, opts))
 
   @doc "A member edits a household document: its owner in owner mode, anyone in open mode (seshat#82)."
-  @spec household_edit(Oneiroi.Actor.t(), String.t(), map()) :: {:ok, map()} | {:error, term()}
-  defexport(household_edit(actor, path, attrs), do: Household.edit(actor, path, attrs))
+  @spec household_edit(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(household_edit(actor, path, attrs, opts \\ []),
+    do: Household.edit(actor, path, attrs, opts)
+  )
 
   @doc "A resident promotes a file of hers to the house (seshat#99): published at a commit, mirrored read-only at shared/<slug>/<path>, with its audience and terms."
   @spec household_promote(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::

@@ -204,7 +204,9 @@ defmodule Oneiroi.Seshat.Household.SheetTurns do
       target: target,
       title: get_in(sheet, [:words, :title]),
       content: get_in(sheet, [:words, :content]),
-      base: Map.get(sheet, :base)
+      base: Map.get(sheet, :base),
+      # The turn that composed it, for the disclosure check at posting.
+      ref: Map.get(sheet, :ref)
     }
 
     key = Gaia.Sheet.key(item.kind, target)

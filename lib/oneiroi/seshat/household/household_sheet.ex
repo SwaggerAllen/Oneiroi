@@ -30,8 +30,9 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   **Mentions and the digest** (seshat#156, #157). A mention wakes her
   with the post inline and her index, its own change set; a digest is
   her index once a period (`digest_hours`), skipping an empty one, a
-  `self` or held resident and one who opted out; it respects her quiet
-  hours. Neither is a turn, and neither authorizes a write.
+  `self` or held resident and one who opted out. Both respect her quiet
+  hours (sunna#51): a mention declined there delivers nothing and waits
+  in her next index. Neither is a turn, and neither authorizes a write.
 
   **The minute.** `HouseholdBeatWorker` runs `tick_all/0` each minute:
   for every house on the sheet, a turn past its window ended expired (a
@@ -379,20 +380,23 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   applying, and the disclosure check against the turn that composed it.
   """
   def post_kept(%Actor{kind: :resident, id: id} = actor, turn_id, kind, target, write) do
-    with {:ok, household_id} <- Core.household(actor),
-         s = Gaia.sheet(household_id),
-         {:ok, t} <- kept_turn(Map.get(s.turns, to_string(turn_id)), id, turn_id),
+    with {:ok, household_id} <- Core.household(actor) do
+      s = Gaia.sheet(household_id)
+
+      case round_kept(household_id, s, id, to_string(turn_id), kind, target) do
+        %{} = rt -> post_round_kept(actor, household_id, rt, write)
+        nil -> post_sheet_kept(actor, household_id, s, {to_string(turn_id), kind, target}, write)
+      end
+    end
+  end
+
+  def post_kept(%Actor{}, _turn_id, _kind, _target, _write),
+    do: {:error, Error.new(:seshat_household_rounds, :seshat_household_sheet_kept_resident)}
+
+  defp post_sheet_kept(%Actor{id: id}, household_id, s, {turn_id, kind, target}, write) do
+    with {:ok, t} <- kept_turn(Map.get(s.turns, turn_id), id, turn_id),
          {:ok, k} <- kept_item(t, kind, target),
-         :ok <-
-           if(AgathosDaimon.held?(id),
-             do:
-               {:error,
-                refused(
-                  Error.new(:seshat_household_sheet_refused, :seshat_household_kept_held),
-                  "you are kept from the house just now"
-                )},
-             else: :ok
-           ),
+         :ok <- not_held(id),
          :ok <- still_applies(household_id, k, kind, target),
          {:ok, _} <- HouseholdRounds.answer_allowed(household_id, id, k.ref, k.content || ""),
          {:ok, written} <- write.(k),
@@ -410,8 +414,63 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
     end
   end
 
-  def post_kept(%Actor{}, _turn_id, _kind, _target, _write),
-    do: {:error, Error.new(:seshat_household_rounds, :seshat_household_sheet_kept_resident)}
+  # A round-robin answer kept before the house moved to the sheet
+  # (seshat#158, brain#149): it survives the flip and posts by the
+  # sheet's route, as her live turn's one reply in its thread, with the
+  # same checks the round's own route makes. Her turn's number names it;
+  # where the sheet has a turn of hers by that number keeping a write to
+  # this thread, that one is meant. A draft never shadows it.
+  defp round_kept(household_id, s, id, turn_id, "reply", target) do
+    thread = Files.thread_path(to_string(target)) || target
+    sheet_turn = Map.get(s.turns, turn_id)
+
+    exact? =
+      match?(%{resident_id: ^id}, sheet_turn) and
+        Map.has_key?(sheet_turn.kept, Gaia.Sheet.key("reply", target))
+
+    with false <- exact?,
+         %{resident_id: ^id, thread: ^thread, kept: kept} = rt when is_binary(kept) <-
+           Gaia.round_turn(household_id, turn_id) do
+      rt
+    else
+      _sheet_or_none -> nil
+    end
+  end
+
+  defp round_kept(_household_id, _s, _id, _turn_id, _kind, _target), do: nil
+
+  defp post_round_kept(%Actor{id: id} = actor, household_id, rt, write) do
+    with :ok <- round_not_posted(rt),
+         :ok <- not_held(id),
+         # The composing turn, against the house's audience now (kumbukumbu#81).
+         {:ok, _} <- HouseholdRounds.answer_allowed(household_id, id, rt.kept_ref, rt.kept),
+         {:ok, written} <- write.(%{content: rt.kept, ref: rt.kept_ref}),
+         {:ok, _} <-
+           Gaia.round_kept_posted(household_id, rt.turn_id, id, written.number, actor) do
+      {:ok, written}
+    end
+  end
+
+  defp round_not_posted(%{kept_posted: n} = rt) when is_integer(n),
+    do:
+      {:error,
+       Error.new(:seshat_household_kept_posted, :seshat_household_sheet_round_kept_posted,
+         turn_id: rt.turn_id,
+         named: "reply ##{n}"
+       )}
+
+  defp round_not_posted(_rt), do: :ok
+
+  defp not_held(id) do
+    if AgathosDaimon.held?(id),
+      do:
+        {:error,
+         refused(
+           Error.new(:seshat_household_sheet_refused, :seshat_household_kept_held),
+           "you are kept from the house just now"
+         )},
+      else: :ok
+  end
 
   defp kept_turn(nil, _id, turn_id),
     do:
@@ -546,15 +605,28 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
     answer =
       Sunna.wake_for_household(t.resident_id, note, @actor, wake_id,
         answer_by: t.expires_at,
-        before_read: fn -> delivered(household_id, t, set_id, shown) end,
+        before_read: fn -> deliver(household_id, t, set_id, shown) end,
         late: &settle(household_id, t.turn_id, &1)
       )
 
     settle(household_id, t.turn_id, answer)
   end
 
+  @doc false
   # The manifest's read is the turn's delivery (gaia#73): the first
   # outcome wins; the content inline reached her then (seshat#155).
+  # Nothing is delivered to a held member (gaia#74): a hold that landed
+  # after the wake's run began ends her turn here, held, and the read
+  # is refused, so the wake stops unread.
+  def deliver(household_id, t, set_id, shown) do
+    if AgathosDaimon.held?(t.resident_id) do
+      _ = hold(household_id, t.resident_id)
+      {:error, Error.new(:seshat_household_turn_closed, :seshat_household_sheet_held_undelivered)}
+    else
+      delivered(household_id, t, set_id, shown)
+    end
+  end
+
   defp delivered(household_id, t, set_id, shown) do
     case Gaia.sheet_delivery(
            household_id,
@@ -736,6 +808,8 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   A mention's wake on the sheet: the post inline and her index, from a
   change set of its own; the inline post reaches her coverage when the
   manifest is read; the set closes when the wake ends. No turn, no write.
+  Inside her quiet hours it is declined (sunna#51): nothing delivered,
+  the post left outside her coverage for her next index or digest.
   """
   def run_mention(household_id, resident_id, thread, reply, wake_id) do
     if AgathosDaimon.held?(resident_id) do
@@ -757,8 +831,11 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
 
       note = mention_note(household_id, view, thread, reply, set_id, items, post)
 
+      # Her quiet hours hold it, as they hold a turn's wake (sunna#51,
+      # seshat#156): declined, nothing is delivered and her coverage does
+      # not grow, so the post waits in her next index or digest.
       result =
-        Sunna.wake_for_house(resident_id, note, @actor, wake_id,
+        Sunna.wake_for_household(resident_id, note, @actor, wake_id,
           before_read: fn ->
             _ =
               if post != [],
@@ -768,7 +845,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
           end
         )
 
-      _ = Gaia.change_set_close(household_id, resident_id, set_id, "mention_ended", @actor)
+      _ = Gaia.change_set_close(household_id, resident_id, set_id, mention_closed(result), @actor)
 
       case result do
         {:ok, _} -> :ok
@@ -776,6 +853,10 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
       end
     end
   end
+
+  defp mention_closed({:ok, _}), do: "mention_ended"
+  defp mention_closed({:error, %{kind: :sunna_household_wake_declined}}), do: "declined"
+  defp mention_closed({:error, _}), do: "failed"
 
   # ---- the digest (seshat#157) ----
 
@@ -866,8 +947,8 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   end
 
   defp due_after_last?(c, shape, now) do
-    case c.sets
-         |> Map.values()
+    case c
+         |> given()
          |> Enum.max_by(&DateTime.to_unix(&1.taken_at, :microsecond), fn -> nil end) do
       nil ->
         # Never shown the house: her first digest a period after the
@@ -882,6 +963,14 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
         DateTime.diff(now, at) >= shape.digest * 3600
     end
   end
+
+  # The indexes she was given: a mention declined (her quiet hours) or
+  # failed showed her nothing.
+  defp given(c),
+    do:
+      c.sets
+      |> Map.values()
+      |> Enum.reject(&(&1.kind == "mention" and &1.closed in ["declined", "failed"]))
 
   # ---- the minute ----
 
@@ -925,7 +1014,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
     c = Gaia.coverage(household_id, resident_id)
 
     _ =
-      if c.sets == %{} and not c.digest_out and not AgathosDaimon.held?(resident_id) do
+      if given(c) == [] and not c.digest_out and not AgathosDaimon.held?(resident_id) do
         with {:ok, [%Events.ChangeSetTaken{set_id: set_id}]} <-
                Gaia.change_set_take(
                  household_id,

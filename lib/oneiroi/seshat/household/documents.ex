@@ -38,7 +38,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
   # the document itself; feedback on it is its replies. With `task` (a
   # number the caller checked) it is that task's work document thread
   # (seshat#129), its kind and task in its trunk, written once.
-  def post_doc_thread(actor, %Workspace{} = w, view, attrs) do
+  def post_doc_thread(actor, %Workspace{} = w, view, attrs, ref \\ nil) do
     text = to_string(attrs["content"] || "")
     task = attrs["task"]
 
@@ -49,20 +49,20 @@ defmodule Oneiroi.Seshat.Household.Documents do
          title =
            Files.one_line(attrs["title"]) || "On #{meta["title"] || Path.basename(path, ".md")}",
          :ok <- Files.titled(title) do
-      Files.locked(w, &write_doc_thread(actor, w, &1, {path, title, text, task}))
+      Files.locked(w, &write_doc_thread(actor, w, &1, {path, title, text, task}, ref))
     else
       true -> {:error, Error.new(:seshat_household_invalid, :seshat_household_doc_post_thread)}
       other -> other
     end
   end
 
-  defp write_doc_thread(actor, w, view, {path, title, text, task}) do
+  defp write_doc_thread(actor, w, view, {path, title, text, task}, ref) do
     thread = "threads/" <> Files.fresh_id(view, title)
     by = Core.author(w, actor)
     commit = Files.doc_commit(view, path)
 
     # A task's threads take no turn's writes (seshat#132, #153): no turn, no quota.
-    sheet = %{kind: "new_thread", words: %{title: title, content: text}}
+    sheet = %{kind: "new_thread", words: %{title: title, content: text}, ref: ref}
 
     with :ok <- if(task, do: :ok, else: Gate.gate(actor, w, view, thread, :post, sheet)),
          meta =
@@ -311,7 +311,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
   end
 
   @doc false
-  def post_document(actor, %Workspace{} = w, _view, attrs) do
+  def post_document(actor, %Workspace{} = w, _view, attrs, ref \\ nil) do
     title = Files.one_line(attrs["title"])
 
     with :ok <- path_given(attrs["path"]),
@@ -324,7 +324,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
          text = text || "",
          :ok <- Files.worded(text, false) do
       Files.locked(w, fn view ->
-        write_document(actor, w, view, {path, title, text, sharing ++ source})
+        write_document(actor, w, view, {path, title, text, sharing ++ source}, ref)
       end)
     else
       true ->
@@ -335,7 +335,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
     end
   end
 
-  defp write_document(actor, w, view, {path, title, text, sharing}) do
+  defp write_document(actor, w, view, {path, title, text, sharing}, ref) do
     by = Core.author(w, actor)
     meta = thread_meta(title || Path.basename(path, ".md"), by, actor) ++ sharing
 
@@ -343,7 +343,8 @@ defmodule Oneiroi.Seshat.Household.Documents do
          :ok <-
            Gate.document_gate(actor, w, view, path, %{
              kind: "new_doc",
-             words: %{title: title, content: text}
+             words: %{title: title, content: text},
+             ref: ref
            }),
          changes = [
            {:create, path, Files.render(meta, text)} | Core.descriptor(view, Kinds.kind_of(path))

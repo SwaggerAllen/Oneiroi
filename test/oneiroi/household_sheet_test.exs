@@ -22,9 +22,12 @@ defmodule Oneiroi.HouseholdSheetTest do
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.Changes
+  alias Oneiroi.Seshat.Household.SheetTurns
+  alias Oneiroi.Seshat.HouseholdSheet
   alias Oneiroi.Seshat.HouseholdTurnWorker
   alias Oneiroi.Seshat.TaskThreadWorker
   alias Oneiroi.SimaQian
+  alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Queues
 
   @zone "Etc/UTC"
@@ -492,5 +495,272 @@ defmodule Oneiroi.HouseholdSheetTest do
     assert before.sheet == after_.sheet
     assert [%{resident_id: jun}] = before.sheet.queue
     assert jun == ctx.jun.id
+  end
+
+  # ---- 4.39: the as-built review's asks ----
+
+  defp mention_job!(ctx, who) do
+    [job | _] =
+      for j <- all_enqueued(worker: HouseholdTurnWorker),
+          j.args["sheet_mention"] == who.id,
+          do: j
+
+    job
+  end
+
+  defp woken_tells(r) do
+    me = self()
+
+    Fake.script(
+      fn _request ->
+        send(me, {:woken, r.id})
+        {:ok, ""}
+      end,
+      for: r.id
+    )
+  end
+
+  test "34, sunna#51: a mention inside her quiet hours wakes nothing; the post waits for her next index",
+       ctx do
+    # 09:00 UTC, her zone: inside 08:00 to 10:00.
+    :ok = Sunna.set_quiet_hours(ctx.mira.id, "08:00", "10:00", ctx.andrew)
+    t = seed_thread(ctx, "Winter rota")
+    {:ok, r} = reply(ctx.andrew, t, "What does @Mira think?")
+    job = mention_job!(ctx, ctx.mira)
+
+    woken_tells(ctx.mira)
+
+    assert {:error, %{kind: :sunna_household_wake_declined, site: :sunna_household_wake_quiet}} =
+             perform_job(HouseholdTurnWorker, job.args)
+
+    refute_received {:woken, _}
+
+    # Nothing reached her: the set closed declined, her coverage unchanged.
+    c = Gaia.coverage(ctx.household, ctx.mira.id)
+    assert [%{kind: "mention", closed: "declined"}] = Map.values(c.sets)
+    the_post = &(&1["t"] == t and &1["n"] == r.number)
+    {:ok, view} = Household.provision(ctx.household)
+    assert Enum.any?(Changes.items(view, ctx.household, ctx.mira.id), the_post)
+
+    # Her quiet hours over, her next turn's index names it and carries it.
+    Clock.Fake.advance(2 * 3600)
+    {:ok, %{turn: %{turn_id: turn_id}}} = register(ctx.mira)
+    assert run_wake(ctx.household, ctx.mira, "").delivery == "delivered"
+
+    c = Gaia.coverage(ctx.household, ctx.mira.id)
+    [set] = for {_id, s} <- c.sets, s.owner == "turn:" <> turn_id, do: s
+    assert Enum.any?(set.items, the_post)
+    assert Gaia.Coverage.covered?(c, Enum.find(set.items, the_post))
+  end
+
+  defp held_head!(ctx) do
+    slug = "held-#{System.unique_integer([:positive])}"
+    {:ok, held} = AgathosDaimon.create("Held", slug, ctx.witness.id, ctx.andrew)
+    assert AgathosDaimon.held?(held)
+
+    # Signed up before the hold landed: the sheet issues her turn.
+    {:ok, events} =
+      Gaia.sheet_sign_up(
+        ctx.household,
+        held,
+        "signup",
+        SheetTurns.issue(ctx.household),
+        Actor.new(:job, "suite")
+      )
+
+    :ok = SheetTurns.followed(ctx.household, events)
+    t = live(ctx.household)
+    assert t.resident_id == held
+    {held, t}
+  end
+
+  test "36, gaia#74: a turn issued to a held head is never delivered; it ends held at its wake",
+       ctx do
+    {held, t} = held_head!(ctx)
+    {:ok, _} = register(ctx.jun)
+    woken_tells(%{id: held})
+
+    [args | _] = Enum.filter(turn_jobs(ctx.household), &(&1["sheet_turn"] == t.turn_id))
+    assert :ok = perform_job(HouseholdTurnWorker, args)
+    refute_received {:woken, _}
+
+    ended = Map.fetch!(sheet(ctx.household).turns, t.turn_id)
+    assert is_nil(ended.delivered_at)
+    refute ended.delivery == "delivered"
+    assert {ended.ending, ended.reason} == {"expired", "held"}
+    assert live(ctx.household).resident_id == ctx.jun.id
+  end
+
+  test "36, gaia#74: nothing is delivered to a held member, a hold landing after her wake began included",
+       ctx do
+    {_held, t} = held_head!(ctx)
+
+    # The wake's read (its before_read): the hold found there ends the
+    # turn held, and the read is refused, so nothing reaches her.
+    assert {:error, %{site: :seshat_household_sheet_held_undelivered}} =
+             HouseholdSheet.deliver(ctx.household, t, "set-none", [])
+
+    ended = Map.fetch!(sheet(ctx.household).turns, t.turn_id)
+    assert is_nil(ended.delivered_at)
+    assert {ended.ending, ended.reason} == {"expired", "held"}
+  end
+
+  test "40: a kept edit no longer applying is refused, its words still kept for her", ctx do
+    {:ok, _} = register(ctx.jun)
+
+    {:ok, _} =
+      Seshat.household_post(ctx.jun.actor, %{
+        "kind" => "document",
+        "path" => "design/rota.md",
+        "title" => "Rota",
+        "content" => "Mondays: Jun.",
+        "mode" => "open"
+      })
+
+    {:ok, _} = turn_end(ctx.jun)
+    {:ok, %{turn: %{turn_id: turn_id}}} = register(ctx.mira)
+    Clock.Fake.advance(11 * 60)
+
+    assert {:error, %{kind: :seshat_household_turn_closed}} =
+             Seshat.household_edit(ctx.mira.actor, "design/rota.md", %{
+               "content" => "Mondays: Mira."
+             })
+
+    assert %{kind: "edit"} =
+             Map.fetch!(sheet(ctx.household).turns, turn_id).kept["edit:design/rota.md"]
+
+    # Jun's edit lands since.
+    {:ok, _} = register(ctx.jun)
+
+    {:ok, _} =
+      Seshat.household_edit(ctx.jun.actor, "design/rota.md", %{"content" => "Mondays: Pell."})
+
+    {:ok, _} = turn_end(ctx.jun)
+
+    {:ok, _} = register(ctx.mira)
+
+    assert {:error, %{kind: :seshat_household_kept_stale} = e} =
+             Seshat.household_post_kept_write(
+               ctx.mira.actor,
+               turn_id,
+               "edit",
+               "design/rota.md",
+               fn _ -> flunk("a stale edit is never written") end
+             )
+
+    assert e.remedy =~ "household_turns lists the kept words"
+    {:ok, mine} = Seshat.household_turns(ctx.mira.actor)
+    assert [%{content: "Mondays: Mira.", posted: nil}] = mine.you.kept
+  end
+
+  # What may reach the house narrows (kumbukumbu#80): recovery, declared
+  # in her agreement, granted to the house and then not.
+  defp recovery_turn!(ctx, ref) do
+    Fixtures.declare_domains!(ctx.mira.id, ctx.witness.id, ~w(recovery))
+    grant!(ctx, [%{"kind" => "household", "id" => ctx.household}])
+    :ok = Kumbukumbu.tag_domain(ctx.mira.id, ctx.mira.chat, ref, nil, "recovery", ctx.andrew)
+    at = Clock.now()
+
+    :ok =
+      Kumbukumbu.capture(
+        ctx.mira.id,
+        ctx.mira.chat,
+        ref,
+        at,
+        [
+          %{role: :user, content: "about the meeting", sent_at: at, actor: ctx.andrew},
+          %{role: :assistant, content: "The meeting at noon.", sent_at: at, actor: ctx.mira.actor}
+        ],
+        ctx.mira.actor
+      )
+  end
+
+  defp grant!(ctx, allow) do
+    {:ok, v} =
+      AgathosDaimon.propose_contract(
+        ctx.mira.id,
+        %{
+          "domain_policies" => [
+            %{
+              "domain" => %{"person" => "account:" <> ctx.witness.id, "domain" => "recovery"},
+              "default" => "deny",
+              "allow" => allow
+            }
+          ]
+        },
+        "",
+        "what the house may hear",
+        ctx.andrew
+      )
+
+    :ok = AgathosDaimon.agree_contract(ctx.mira.id, v, "agreed", ctx.mira.actor)
+  end
+
+  defp replies_by(ctx, t, who) do
+    {:ok, doc} = Seshat.household_read(ctx.andrew, t)
+    Enum.filter(doc.replies, &(&1.meta["by_id"] == who.id))
+  end
+
+  test "41: a kept reply is checked at posting against what the house may hear then; narrowed, refused",
+       ctx do
+    t = seed_thread(ctx, "Winter rota")
+    ref = "t-#{ctx.mira.slug}"
+    recovery_turn!(ctx, ref)
+
+    {:ok, %{turn: %{turn_id: turn_id}}} = register(ctx.mira)
+    Clock.Fake.advance(11 * 60)
+
+    # Her late reply, from the turn that saw recovery while the house might
+    # hear it: kept, with that turn named.
+    said = run("household_reply", %{"thread" => t, "content" => "I'll take Mondays."}, ctx.mira)
+    assert inspect(said) =~ "kept"
+    kept = Map.fetch!(sheet(ctx.household).turns, turn_id).kept["reply:" <> t]
+    assert kept.ref == ref
+
+    # The grant withdrawn; her next turn.
+    grant!(ctx, [])
+    Fake.clear(for: ctx.mira.id)
+    {:ok, _} = register(ctx.mira)
+
+    assert {:error, %{kind: :kumbukumbu_withheld_by_policy}} =
+             Seshat.household_post_kept_write(ctx.mira.actor, turn_id, "reply", t, fn k ->
+               Seshat.household_reply(ctx.mira.actor, t, %{"content" => k.content})
+             end)
+
+    assert replies_by(ctx, t, ctx.mira) == []
+    {:ok, mine} = Seshat.household_turns(ctx.mira.actor)
+    assert [%{content: "I'll take Mondays.", posted: nil}] = mine.you.kept
+  end
+
+  test "64: a kept draft is checked against the house's audience at posting, never leaked", ctx do
+    t = seed_thread(ctx, "Winter rota")
+    recovery_turn!(ctx, "t-rec")
+
+    {:ok, %{turn: %{turn_id: turn_id}}} = register(ctx.mira)
+    ended = run_wake(ctx.household, ctx.mira, "")
+    assert ended.ending == "ended"
+
+    # Her closing words, composed in the turn that saw recovery, kept.
+    {:ok, _} =
+      Gaia.sheet_keep(
+        ctx.household,
+        turn_id,
+        ctx.mira.id,
+        %{kind: "draft", content: "Noon suits me.", ref: "t-rec"},
+        Actor.new(:job, "suite")
+      )
+
+    grant!(ctx, [])
+    Fake.clear(for: ctx.mira.id)
+    {:ok, _} = register(ctx.mira)
+
+    assert {:error, %{kind: :kumbukumbu_withheld_by_policy}} =
+             Seshat.household_post_kept_write(ctx.mira.actor, turn_id, "reply", t, fn k ->
+               Seshat.household_reply(ctx.mira.actor, t, %{"content" => k.content})
+             end)
+
+    assert replies_by(ctx, t, ctx.mira) == []
+    {:ok, mine} = Seshat.household_turns(ctx.mira.actor)
+    assert [%{key: "draft", content: "Noon suits me.", posted: nil}] = mine.you.kept
   end
 end
