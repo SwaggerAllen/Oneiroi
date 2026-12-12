@@ -1265,7 +1265,9 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       asking: "",
       turns: 3,
       turn: 2,
-      left: "plenty"
+      left: "plenty",
+      cause: "",
+      gap: ""
     }
 
   # The work fixture's lines frozen at an older version (sima-qian#50): its
