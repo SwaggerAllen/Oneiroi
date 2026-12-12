@@ -71,7 +71,10 @@ defmodule Oneiroi.Brain.Tools.Household do
         [:path],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        constraints: [
+          %{at_least_one: ~w(content mode from)}
+        ]
       ),
       spec(
         "household_post",
@@ -155,7 +158,10 @@ defmodule Oneiroi.Brain.Tools.Household do
         [:thread],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        constraints: [
+          %{at_least_one: ~w(content vote kept)}
+        ]
       ),
       spec(
         "household_promote",
@@ -189,7 +195,10 @@ defmodule Oneiroi.Brain.Tools.Household do
         [:path],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        constraints: [
+          %{together: ~w(task act)}
+        ]
       ),
       spec(
         "household_search",

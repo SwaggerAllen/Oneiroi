@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RequestFailed } from '../../api/client';
 import type { RegressionCard, RegressionRunDetail, RoutesData, WorkLine } from '../../api/types';
-import { answerLine, argumentsText, capLine, householdRunsFloor, householdRunsLine, householdRunsOk, lines, loopLine, overrunLine, parallelLine, parallelOk, routeOk, saidOf, setupCommand, span, withCard } from './logic';
+import { answerLine, argumentsText, capLine, capsLine, householdRunsFloor, householdRunsLine, householdRunsOk, lines, loopLine, overrunLine, parallelLine, parallelOk, routeOk, saidOf, setupCommand, span, withCard } from './logic';
 
 const queue = (over: Partial<WorkLine> = {}): WorkLine => ({
   running_since: null,
@@ -53,6 +53,12 @@ describe('the work line', () => {
     expect(overrunLine(queue())).toBeNull();
     expect(loopLine('Mira', queue({ running_act: '23.4', running_task: 23, running_since: '2026-12-06T11:00:00Z' }), now)).toBe('Running activity 23.4 of task #23, for 1h. 1 of 6 runs today; work budget: no cap.');
     expect(loopLine('Mira', queue({ runs: [], rested: 'holding: nothing is ready' }), now)).toBe('Resting: holding: nothing is ready. 1 of 6 runs today; work budget: no cap.');
+  });
+
+  it("says her Claude Code's caps in the server's own line (sunna#215)", () => {
+    const words = 'code: 3 of 4 (120.8, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8';
+    const caps = { code: { cap: 4, count: 3, counted: ['120.8', '123.8', '124.8'], waiting: ['125.8'] }, docs: { cap: 4, count: 1, counted: ['126.5'], waiting: [] }, words };
+    expect(capsLine(caps)).toBe(`Her Claude Code at once (code and docs steps): ${words}.`);
   });
 
   it('says N, the ceiling and the household\'s M (sunna#162, #179)', () => {

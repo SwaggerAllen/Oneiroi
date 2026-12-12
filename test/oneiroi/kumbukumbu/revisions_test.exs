@@ -38,12 +38,14 @@ defmodule Oneiroi.Kumbukumbu.RevisionsTest do
     {:ok, id: resident.id, actor: actor, brain: brain, key: key, bookmark: n}
   end
 
-  test "facts apply from either party, stances from the resident; the witness's stance is proposed and the resident decides; the words stand beside the revision",
+  test "facts apply from either party, stances from the resident; the witness's stance, and his fact on her bookmark, are proposed and the resident decides; the words stand beside the revision",
        ctx do
     id = ctx.id
     n = ctx.bookmark
 
-    assert {:ok, %{number: 1, state: "applied"}} =
+    # His fact on her bookmark is proposed and lands on her acceptance
+    # (kumbukumbu#147).
+    assert {:ok, %{number: 1, state: "proposed"}} =
              Kumbukumbu.revise(
                id,
                %{
@@ -55,6 +57,8 @@ defmodule Oneiroi.Kumbukumbu.RevisionsTest do
                },
                ctx.actor
              )
+
+    assert :ok = Kumbukumbu.accept_revision(id, 1, "it was", ctx.brain)
 
     assert {:ok, %{number: 2, state: "applied"}} =
              Kumbukumbu.revise(

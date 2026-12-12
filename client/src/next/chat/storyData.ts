@@ -144,6 +144,7 @@ export const letter = (n: number, reply: number | null, origin: HouseLetter['ori
   read_by: [],
   read_at: null,
   noticed_as: null,
+  meant_for: null,
   origin,
   origin_words: origin === 'own' ? 'your own conversation “Oneiroi chat”' : 'your housemate Scarlett',
   ...extra,

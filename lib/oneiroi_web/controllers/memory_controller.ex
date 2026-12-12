@@ -202,7 +202,9 @@ defmodule OneiroiWeb.MemoryController do
   )
 
   # A sealed letter he is not a party to is its envelope (kumbukumbu#93):
-  # from, to and when, no words, no read state, no notice number (kumbukumbu#144).
+  # from, to and when, no words, no read state, no notice number (kumbukumbu#144)
+  # and nothing of what it was meant for (kumbukumbu#166). Every field below
+  # reads the letter `letter_for` returned, never the unfiltered one.
   def letters(conn, %{"id" => id}) do
     viewer = viewer(conn)
 
@@ -226,6 +228,11 @@ defmodule OneiroiWeb.MemoryController do
           # The notice that reported it, a late answer to an ended run
           # (kumbukumbu#144): derived on read, null on an envelope.
           noticed_as: l.noticed_as,
+          # What a letter the redirect delivered to her chat was meant
+          # for, in her letter list's words (kumbukumbu#166): derived on
+          # read, null for every other letter and on an envelope; never
+          # the run's key.
+          meant_for: Kumbukumbu.letter_meant_for(l),
           # Who it is from, said plainly (kumbukumbu#76; report #22).
           origin: elem(Kumbukumbu.letter_origin(l), 0),
           origin_words: elem(Kumbukumbu.letter_origin(l), 1)
@@ -666,7 +673,7 @@ defmodule OneiroiWeb.MemoryController do
 
   operation(:revise,
     summary:
-      "Revise a memory: a fact applies at once, a stance is proposed to the resident; the note is why",
+      "Revise a memory: a fact applies at once, except one on her bookmark, which is proposed to her as a stance is (kumbukumbu#147); the note is why",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the revision", "application/json",

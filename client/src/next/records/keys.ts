@@ -5,3 +5,6 @@ export const recordsKey = (id: string | null | undefined, ...rest: unknown[]): u
 
 /** Her memory's reads (bookmarks, the index, a bookmark's span), which the records tab shows. */
 export const memoryKey = (id: string | null | undefined, ...rest: unknown[]): unknown[] => residentKey(id, 'memory', ...rest);
+
+/** Memory reports (seshat#134 to #141): the list, a filing read back, a record's annotations; the `memory-reports` stream reads them again. */
+export const memoryReportsKey = (id: string | null | undefined, ...rest: unknown[]): unknown[] => residentKey(id, 'memory-reports', ...rest);

@@ -1,0 +1,13 @@
+{
+  "about": "One fixture for both sides of kumbukumbu#166: the server's words for a redirected letter's recorded map (Kumbukumbu.letter_meant_for/1, her letter list's head) and the Mail tab's line, held to the same words by a test on each side.",
+  "cases": [
+    {
+      "recorded": { "title": "Work · #27", "task": 27, "act": "27.1" },
+      "words": "meant for “Work · #27” (task #27, activity 27.1), which had ended"
+    },
+    {
+      "recorded": { "title": "Work · #27", "task": 27, "act": null },
+      "words": "meant for “Work · #27” (task #27), which had ended"
+    }
+  ]
+}

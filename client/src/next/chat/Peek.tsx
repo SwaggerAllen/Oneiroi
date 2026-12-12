@@ -9,6 +9,7 @@ import { Markdown } from './Markdown';
 import * as css from './peek.css';
 import { Retag } from './TurnTools';
 import { memoryKey, recordsKey } from '../records/keys';
+import { Annotations, Correct } from '../records/MemoryReports';
 import { residentKey } from '../state/keys';
 
 export interface PeekProps {
@@ -99,6 +100,9 @@ function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekPr
                 {new Date(bookmark.data.anchor_at).toLocaleString()} · {bookmark.data.tags.join(' · ')}
               </p>
               {!bookmark.data.private && <TurnDomain residentId={residentId} sessionKey={bookmark.data.session_key} turnRef={bookmark.data.anchor_ref} domain={bookmark.data.domain} />}
+              {/* A record of a moment: its annotations beside its words, and his correction proposed to her (seshat#135, #136). */}
+              <Annotations residentId={residentId} subject={`bookmark/${citation.ref}`} />
+              {!bookmark.data.private && <Correct residentId={residentId} subject={`bookmark/${citation.ref}`} />}
             </>
           ) : (
             <p className={css.note}>This bookmark couldn't be read here.</p>

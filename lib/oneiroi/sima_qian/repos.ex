@@ -154,6 +154,30 @@ defmodule Oneiroi.SimaQian.Repos do
       else: {:error, Error.new(:sima_qian_repos_absent, :sima_qian_repos_commit_invalid)}
   end
 
+  @doc """
+  The one commit a short sha names (sima-qian#89): `{:ok, full_sha}` for
+  a sha of 7 to 40 hex characters, or refused, naming it, as absent
+  (`sima_qian_repos_absent`) when no commit of the repository begins
+  with it and as ambiguous (`sima_qian_repos_ambiguous`) when more than
+  one does, two refusals and never one for both. Anything not 7 to 40
+  lower-case hex characters is absent. `snapshot_at/2` is unchanged.
+  """
+  def resolve(repo, sha) do
+    if is_binary(sha) and Regex.match?(~r/\A[0-9a-f]{7,40}\z/, sha),
+      do: client().resolve(repo, sha),
+      else:
+        {:error,
+         Error.new(:sima_qian_repos_absent, :sima_qian_repos_resolve_invalid, sha: inspect(sha))}
+  end
+
+  @doc "A file's bytes as they stood at `commit`, full or short; nil when the commit or the file is absent."
+  def text_at(repo, commit, path) do
+    case snapshot_at(repo, commit) do
+      {:ok, files} -> at(repo, files, path)
+      _absent -> nil
+    end
+  end
+
   @doc "A file's bytes in a snapshot, through the cache; nil when the snapshot has no such file."
   def at(repo, snapshot, path) do
     case Map.get(snapshot, path) do

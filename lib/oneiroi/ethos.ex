@@ -338,11 +338,24 @@ defmodule Oneiroi.Ethos do
           {:ok, pos_integer()} | {:error, term()}
   defexport(define_habit(resident_id, attrs, actor), do: Habits.define(resident_id, attrs, actor))
 
-  @doc "The resident revises a habit."
+  @doc "The resident revises a habit: what `attrs` leaves out is kept (ethos#29); `:ok` whether or not anything changed."
   @spec change_habit(String.t(), pos_integer(), map(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(change_habit(resident_id, number, attrs, actor),
     do: Habits.change(resident_id, number, attrs, actor)
+  )
+
+  @doc """
+  The resident revises a habit by what `attrs` gives (`name`, `trigger`,
+  `stance`), the rest kept (ethos#29): `{:ok, %{before, after, changed}}`
+  on a change, `{:ok, :unchanged}` when nothing was recorded, or
+  `{:error, e}`.
+  """
+  @spec revise_habit(String.t(), pos_integer(), map(), Oneiroi.Actor.t()) ::
+          {:ok, %{before: map(), after: map(), changed: [atom()]} | :unchanged}
+          | {:error, term()}
+  defexport(revise_habit(resident_id, number, attrs, actor),
+    do: Habits.revise(resident_id, number, attrs, actor)
   )
 
   @doc "The witness affirms a habit, with a note."

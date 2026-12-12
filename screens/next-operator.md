@@ -79,6 +79,18 @@ own (client#30), over the last resident (its heartbeats are hers);
   candidate it holds, with who converted it and when, and converting
   again replaces it. A converted report's row in the list names its
   disposition.
+  Memory reports (gaia#67 and gaia#68) are a
+  third kind on the same list: correction or not-found, its reason, the
+  record's kind, the day and the filer's account, under its reporter as
+  every report is, never the private words, a path, a citation or a
+  traversal, whatever domain its record is in (no domain caps it,
+  gaia#68). They move
+  and convert as every report does, and nothing about them is automatic.
+  *As built* (2026-12-11): a memory report's row reads "memory report"
+  with its entry in a line (correction or not found, the reason and what
+  "other" means, the record's kind, the day);
+  opened, the same line and the text the platform got in place of the
+  reporter's words.
 
 Every change shows what it did, or the server's refusal, on its card,
 and keeps what was typed when refused.

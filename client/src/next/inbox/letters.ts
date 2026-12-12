@@ -11,6 +11,9 @@ import type { HouseLetter } from '../../api/types';
 // and named by its notice's number, which the server derives on read;
 // before the notice it reads as any other letter, since the tab never
 // decides on its own that a run has ended. Nothing is written to say so.
+// A letter to the house waits on any of the conversations of the resident
+// whose mail it is (kumbukumbu#44), so `name` is hers: the subject the tab
+// is open on, never a constant (task #43).
 export type LetterState =
   | { kind: 'answered'; by: number }
   | { kind: 'closed'; readBy: string[] }
@@ -19,7 +22,7 @@ export type LetterState =
   | { kind: 'sealed' }
   | { kind: 'noticed'; as: number; readBy: string[] };
 
-export function letterState(letter: HouseLetter, all: HouseLetter[]): LetterState {
+export function letterState(letter: HouseLetter, all: HouseLetter[], name: string): LetterState {
   const reply = all.find((l) => l.in_reply_to === letter.number);
   if (reply) return { kind: 'answered', by: reply.number };
   // A sealed letter's read state is its parties' alone (kumbukumbu#93).
@@ -28,7 +31,7 @@ export function letterState(letter: HouseLetter, all: HouseLetter[]): LetterStat
   if (letter.read_by.length > 0 && letter.in_reply_to !== null) return { kind: 'closed', readBy: letter.read_by };
   if (letter.read_by.length > 0) return { kind: 'in_hand', readBy: letter.read_by };
   if (letter.to === 'Free time') return { kind: 'waiting', on: 'the next free time', clock: true };
-  if (letter.to === 'house') return { kind: 'waiting', on: 'any of Lily’s conversations', clock: false };
+  if (letter.to === 'house') return { kind: 'waiting', on: `any of ${name}’s conversations`, clock: false };
   return { kind: 'waiting', on: letter.to, clock: false };
 }
 

@@ -52,6 +52,8 @@ defmodule Oneiroi.Brain.NeedsYou do
     Oneiroi.Brain.NeedsYou.WorkStopped,
     # Her runner away, at its limit, or unable to run her model (brain#158).
     Oneiroi.Brain.NeedsYou.Runner,
+    # A correction's notice to him (seshat#139), until he opens it.
+    Oneiroi.Brain.NeedsYou.MemoryNotices,
     # A succession's parts waiting on him (janus#29), first in the list.
     Oneiroi.Brain.NeedsYou.Succession
   ]

@@ -418,6 +418,10 @@ defmodule Oneiroi.Ethos.SeedCaptureTest do
         ctx.brain
       )
 
+    # The stance it left out is kept (ethos#29; task #71's example 16):
+    # before, an omitted stance became keep, and this test hid the flip.
+    assert [%{stance: "change", name: "reads slowly"}] = Ethos.habits(ctx.id)
+
     assert [%{state: "open"}] = Ethos.intentions(ctx.id)
 
     assert run(chat, "intention_close", %{

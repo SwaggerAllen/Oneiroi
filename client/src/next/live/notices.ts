@@ -12,12 +12,16 @@ export interface Notice {
   position: number;
 }
 
-export type Area = 'chat' | 'sessions' | 'memory' | 'records' | 'time' | 'soul' | 'bell' | 'settings' | 'threads' | 'succession' | 'capture-failures';
+export type Area = 'chat' | 'sessions' | 'memory' | 'memory-reports' | 'records' | 'time' | 'soul' | 'bell' | 'settings' | 'threads' | 'succession' | 'capture-failures';
 
 export const BY_PREFIX: Record<string, Area[]> = {
   conversation: ['chat', 'sessions', 'capture-failures'],
   reacts: ['chat'],
   memory: ['memory', 'chat', 'bell'],
+  // Memory reports (seshat#134 to #141): the list, an open readback and
+  // the annotations, and what waits on her (his proposals, her notices).
+  // Named whole: its first word is another stream's.
+  'memory-reports': ['memory-reports', 'bell'],
   library: ['records', 'bell'],
   kinds: ['records', 'bell', 'settings'],
   routes: ['records', 'settings'],
@@ -58,7 +62,9 @@ export const DOC_CONTEXT = ['household', 'queue', 'context'];
  * again for a notice: the bell area invalidates only what waits on her.
  */
 export function keysFor(residentId: string, notice: Notice): unknown[][] {
-  const prefix = notice.stream.split('-')[0];
+  // A stream whose name has a dash (`memory-reports`) is matched whole
+  // before its first word is read as a prefix (`conversation-<key>`).
+  const prefix = Object.hasOwn(BY_PREFIX, notice.stream) ? notice.stream : notice.stream.split('-')[0];
   const areas = BY_PREFIX[prefix];
   if (!areas) return [residentKey(residentId)];
   const keys = areas.map((area) => (area === 'bell' ? residentKey(residentId, 'bell', 'hers') : residentKey(residentId, area)));

@@ -500,9 +500,22 @@ defmodule Oneiroi.Janus.PreparationTest do
 
   test "tool calls are counted by model each night, failures by the brain's own answers", ctx do
     # The markers are the brain's words for a call it could not run.
-    [malformed, unknown] = ToolUse.failures()
+    [malformed, unknown, structural] = ToolUse.failures()
     assert String.starts_with?(tool(ctx, "journal_add", "not json"), malformed)
     assert String.starts_with?(tool(ctx, "no_such_tool", %{}), unknown)
+
+    # And the structural refusal's fixed opening (brain#185), met on the
+    # one path every call takes.
+    {refused, _turn} =
+      Tools.execute("journal_add", ~s({"txt":"x"}), %{
+        resident_id: ctx.id,
+        session_key: "s-1",
+        turn_ref: "t-1",
+        started_at: Clock.now(),
+        resident: ctx.her
+      })
+
+    assert String.starts_with?(refused, structural)
 
     {:ok, key} = Kumbukumbu.main_session(ctx.id, ctx.witness.id, ctx.andrew)
     at = Clock.now()
@@ -512,11 +525,12 @@ defmodule Oneiroi.Janus.PreparationTest do
       %{role: :tool, content: "journal_add({}) -> Done.", sent_at: at, actor: ctx.her},
       %{role: :tool, content: "x(oops) -> #{malformed}.", sent_at: at, actor: ctx.her},
       %{role: :tool, content: "y({}) -> #{unknown} y.", sent_at: at, actor: ctx.her},
+      %{role: :tool, content: "z({}) -> #{refused}", sent_at: at, actor: ctx.her},
       %{role: :assistant, content: "Noted.", sent_at: at, actor: ctx.her}
     ]
 
     :ok = Kumbukumbu.capture(ctx.id, key, "t-9", at, calls, ctx.her)
     assert {:ok, _} = ToolUse.count(DateTime.to_date(at))
-    assert %{"fake/model" => {3, 2}} = Janus.tool_use()
+    assert %{"fake/model" => {4, 3}} = Janus.tool_use()
   end
 end
