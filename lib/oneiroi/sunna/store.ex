@@ -244,6 +244,10 @@ defmodule Oneiroi.Sunna.Store do
       field(:stopped_by, :string)
       # Her N (sunna#162): how many of her activities run at once.
       field(:parallel, :integer, default: 1)
+      # Her Claude Code's caps (sunna#215): nil until her witness sets
+      # them, each then the rule's default, 4.
+      field(:code_cap, :integer)
+      field(:docs_cap, :integer)
       # The stops resting her line, each its run's id, key, activity,
       # task, queue, who and when, oldest first (sunna#165, brain#167).
       field(:stops, {:array, :map}, default: [])

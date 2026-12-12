@@ -1356,6 +1356,8 @@ export const api = {
   work: (residentId: string) => call<WorkLine>('GET', `/v1/residents/${residentId}/work`),
   /** How many runs her line may hold at once (sunna#162): the witness's alone, refused above the platform's ceiling or her household's M. */
   setWorkParallel: (residentId: string, n: number, note: string) => call<void>('PUT', `/v1/residents/${residentId}/work/parallel`, { n, note }),
+  /** Her Claude Code's code and docs caps (sunna#215): the witness's alone, both at once, each a whole number from 1 with no ceiling; the note optional. */
+  setClaudeCodeCaps: (residentId: string, code: number, docs: number, note: string) => call<void>('PUT', `/v1/residents/${residentId}/work/caps`, { code, docs, note: note || null }),
   // A house's own ceiling on N (sunna#179): a witness of the household's; null clears it.
   setHouseholdRuns: (householdId: string, runs: number | null, note: string) => call<void>('PUT', `/v1/households/${householdId}/work/parallel`, { runs, note }),
   needsYou: (residentId: string) => call<NeedsYouEntry[]>('GET', `/v1/residents/${residentId}/needs_you`),

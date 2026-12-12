@@ -6,6 +6,7 @@ const names = { 'resident:l': 'Lily', 'witness:a': 'Andrew' };
 
 const card = (over: Partial<QueueCard> = {}): QueueCard => ({
   answered_at: null,
+  slot_wait: null,
   act: '3.2',
   task: 3,
   layer: 1,
@@ -241,6 +242,10 @@ describe("a Claude Code's step and a PR review's merge (sunna#117, #118)", () =>
   it('says it waits on her handoff, then on her Claude Code', () => {
     expect(stepStatus({ ...base, assignee: 'claude-code:l' }, now)).toBe('ready 1h ago · waiting on her handoff');
     expect(stepStatus({ ...base, assignee: 'claude-code:l', handed_off: true }, now)).toBe('handed over 30m ago; waiting on her Claude Code');
+  });
+  it('says a step past its class cap waits for a slot, neither ready nor blocked (sunna#215)', () => {
+    const slot_wait = { class: 'code' as const, count: 4, cap: 4, words: 'waiting for a code slot (4 of 4)' };
+    expect(stepStatus({ ...base, assignee: 'claude-code:l', slot_wait }, now)).toBe('waiting for a code slot (4 of 4)');
   });
   it('says an approved PR review waits on the merge', () => {
     expect(stepStatus({ ...base, view: 'active', type: 'review', awaiting_merge: true }, now)).toBe('awaiting merge 30m ago');

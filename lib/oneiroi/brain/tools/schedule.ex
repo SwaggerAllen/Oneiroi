@@ -46,7 +46,7 @@ defmodule Oneiroi.Brain.Tools.Schedule do
       ),
       spec(
         "work_list",
-        "Your work line (sunna#33, #86): the house queue activity it is running, or why it rests, and while its next step is held, every hold (sunna#175); the day's runs and each activity's since it last moved (sunna#101); the last run the platform cut off, if any (sunna#100); and work in quiet hours, on or held, your witness's setting (sunna#173). Your work itself is the house queue's: queue_list and queue_task read it.",
+        "Your work line (sunna#33, #86): the house queue activity it is running, or why it rests, and while its next step is held, every hold (sunna#175); the day's runs and each activity's since it last moved (sunna#101); the last run the platform cut off, if any (sunna#100); work in quiet hours, on or held, your witness's setting (sunna#173); and your Claude Code's code and docs caps, your witness's, with the steps it holds against each and the steps waiting for a slot (sunna#215). Your work itself is the house queue's: queue_list and queue_task read it.",
         %{},
         [],
         kind: :read
@@ -153,8 +153,15 @@ defmodule Oneiroi.Brain.Tools.Schedule do
           ""
       end
 
-    line_state(q) <> held(q) <> " " <> runs <> cut <> " " <> quiet_setting(q)
+    line_state(q) <> held(q) <> " " <> runs <> cut <> " " <> quiet_setting(q) <> caps(q)
   end
+
+  # Her Claude Code's read (sunna#215): the one line, in its own words.
+  defp caps(%{caps: %{words: words}}),
+    do:
+      " Your Claude Code's caps (set by your witness; a step past its class's cap waits for a slot): #{words}."
+
+  defp caps(_q), do: ""
 
   # Each live run apart (sunna#169): one says it as it always has.
   defp line_state(%{runs: [_, _ | _] = runs}),
