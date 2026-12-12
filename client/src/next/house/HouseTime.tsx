@@ -1,24 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAction, type Said } from '../state/useAction';
 import { useState } from 'react';
-import { api, type HouseActivity, type HouseBeats, type HouseCheckin } from '../../api/client';
+import { api, type HouseActivity, type HouseCheckin, type HouseSheetTurn, type HouseTurns } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { allZones, deviceZone, isTime } from '../time/rules';
 import * as css from '../time/time.css';
-import { ACTIVITY, BEATS, CHECKINS, HOUSE, when } from './keys';
+import { ACTIVITY, CHECKINS, HOUSE, TURNS, when } from './keys';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { useMyHouseLive } from './workRoutes';
 
 /**
  * The house's Time (screen:next-house), laid out as a resident's Rhythm
  * (the witness, 2026-11-16): the house's check-ins (gaia#41, seshat#75),
- * the beats as they stand (gaia#33 to #39), who is in the house, and the
+ * how the house talks and its turns, on the sign-up sheet (gaia#70 to
+ * #76) or in round-robin threads (gaia#53), who is in the house, and the
  * house's own clock, chosen from the zones the browser knows.
  */
 export function HouseTime() {
   const checkins = useQuery({ queryKey: CHECKINS, queryFn: api.houseCheckins });
   useMyHouseLive();
-  const beats = useQuery({ queryKey: BEATS, queryFn: api.householdBeats, refetchInterval: PUSHED_FALLBACK_MS });
+  const turns = useQuery({ queryKey: TURNS, queryFn: api.householdTurns, refetchInterval: PUSHED_FALLBACK_MS });
+  const t = turns.data;
+  const rr = t?.conversation === 'round_robin';
   const zone = checkins.data?.zone ?? 'Etc/UTC';
   return (
     <ScrollArea label="Time">
@@ -31,13 +34,11 @@ export function HouseTime() {
             <Checkins checkins={checkins.data.checkins} zone={zone} />
           </>
         )}
-        {beats.data && <Mode b={beats.data} />}
-        {beats.data && beats.data.conversation === 'round_robin' && <Rounds b={beats.data} />}
-        {beats.data && (beats.data.round_threads ?? []).length > 0 && <ThreadStates b={beats.data} />}
-        {beats.data && <Activity b={beats.data} />}
-        {beats.data && beats.data.conversation !== 'round_robin' && <Now b={beats.data} />}
-        {beats.data && <Members b={beats.data} />}
-        {beats.data && beats.data.conversation !== 'round_robin' && beats.data.closed.length > 0 && <Closed b={beats.data} />}
+        {t && <Mode b={t} />}
+        {t && (rr ? <Rounds b={t} /> : <Sheet b={t} />)}
+        {t && (t.round_threads ?? []).length > 0 && <ThreadStates b={t} />}
+        {t && <Activity b={t} />}
+        {t && <Members b={t} />}
         {checkins.data && <Zone zone={zone} />}
       </div>
     </ScrollArea>
@@ -191,15 +192,15 @@ function Checkin({ c, day }: { c: HouseCheckin; day: string }) {
  * §2 Gap 5): round-robin merged but not switched on read as broken, with
  * nothing on the screen to say which mode ran.
  */
-function Mode({ b }: { b: HouseBeats }) {
+function Mode({ b }: { b: HouseTurns }) {
   const rr = b.conversation === 'round_robin';
   return (
     <section className={css.section} aria-label="How the house talks">
       <h2 className={css.heading}>HOW THE HOUSE TALKS</h2>
       <p className={css.note}>
         {rr
-          ? 'In round-robin threads: each resident has a turn in each round of a thread, woken for it. The beats are off.'
-          : "In beats: turns fire each beat from the queue. Round-robin threads are built and off; the charter's “How the house talks” setting switches them on by ballot."}
+          ? "In round-robin threads: each resident has a turn in each round of a thread, woken for it. The sign-up sheet is off; the charter's “How the house talks” setting switches it back by ballot. You write at any time."
+          : "On the sign-up sheet: residents sign up when they have something to say and are woken in turn, least-recent poster first, one turn answering everything that changed. You write at any time. Round-robin threads are off; the charter's “How the house talks” setting switches them on by ballot."}
       </p>
       {rr && b.you.kind === 'witness' && <Pushes />}
     </section>
@@ -238,7 +239,7 @@ function Pushes() {
  * Every thread's rounds (gaia#55, Gap 6): running, with whose turn it is
  * and until when, or stopped until someone posts there; who opted out.
  */
-function ThreadStates({ b }: { b: HouseBeats }) {
+function ThreadStates({ b }: { b: HouseTurns }) {
   return (
     <section className={css.section} aria-label="Threads">
       <h2 className={css.heading}>THREADS</h2>
@@ -272,6 +273,9 @@ function cause(c: Record<string, unknown>): string {
   switch (c.kind) {
     case 'turn':
       return `turn ${String(c.turn_id)} in ${String(c.thread)}`;
+    case 'sheet_turn':
+      return `sheet turn #${String(c.turn_id)}`;
+    // The beats' turns, retired (gaia#69): read in the log's history.
     case 'beat_turn':
       return `beat turn #${String(c.turn)}`;
     case 'mention':
@@ -333,7 +337,7 @@ function activityLine(r: HouseActivity): { what: string; meta: string } {
  * banked unwoken, tokens, letters; envelopes only, newest first, for
  * one resident or all. Lily reads the same with wake_log_read.
  */
-function Activity({ b }: { b: HouseBeats }) {
+function Activity({ b }: { b: HouseTurns }) {
   const residents = b.profiles.filter((p) => p.kind === 'resident');
   const [who, setWho] = useState('');
   const q = useQuery({ queryKey: [...ACTIVITY, who], queryFn: () => api.householdActivity(who || undefined), refetchInterval: PUSHED_FALLBACK_MS });
@@ -391,11 +395,11 @@ function outcomeWords(t: { outcome: string | null; closed_under?: 'answer' | 'no
 }
 
 /**
- * Round-robin threads (gaia#53, seshat#89): the beats retire, and each
+ * Round-robin threads (gaia#53, seshat#89): the sheet is off, and each
  * thread's turns are the house's clock: who holds one now, until when,
  * and how the last ones went.
  */
-function Rounds({ b }: { b: HouseBeats }) {
+function Rounds({ b }: { b: HouseTurns }) {
   const turns = b.rounds ?? [];
   const open = turns.filter((t) => t.outcome === null);
   const lately = turns.filter((t) => t.outcome !== null).slice(0, 10);
@@ -430,95 +434,103 @@ function Rounds({ b }: { b: HouseBeats }) {
   );
 }
 
-function Now({ b }: { b: HouseBeats }) {
-  const open = b.open_turn;
+/** How a sheet turn ended, in the screen's words (screen:next-house); the server's own words otherwise. */
+function endingWords(t: HouseSheetTurn): string {
+  switch (t.ending) {
+    case 'closed':
+      return 'closed by her';
+    case 'skipped':
+      return 'skipped';
+    case 'ended':
+      return 'her wake ended';
+    case 'expired':
+      return t.reason === 'held' ? 'held' : 'the window closed';
+    case 'undelivered':
+      if (t.demand === 'given_back') return 'given back undelivered: her wake never started';
+      if (t.demand === 'dropped') return 'dropped: her wake never started, twice';
+      return 'undelivered: her wake never started';
+    case 'void':
+      return 'voided when the house stopped talking on the sheet';
+    default:
+      return t.ended ?? t.ending ?? '';
+  }
+}
+
+const WRITES: Record<string, string> = {
+  reply: 'a reply in',
+  edit: 'an edit of',
+  new_doc: 'a new document,',
+  new_thread: 'a new thread,',
+};
+
+/**
+ * What a turn wrote, by citation, never her words; a write the window
+ * closed under is said as kept for her, never as a pass (seshat#158).
+ */
+function wroteWords(t: HouseSheetTurn): string {
+  const wrote = t.writes.length === 0 ? 'wrote nothing' : `wrote ${t.writes.map((w) => `${WRITES[w.kind] ?? w.kind} ${w.target}`).join(', ')}`;
+  return t.kept > 0 ? `${wrote}; ${t.kept === 1 ? 'one write' : `${t.kept} writes`} kept for her` : wrote;
+}
+
+/**
+ * The sign-up sheet (gaia#70 to #76): who waits, in order, and since
+ * when; the turn live, whose and until when; and lately, how each turn
+ * ended and what it wrote.
+ */
+function Sheet({ b }: { b: HouseTurns }) {
+  const { queue, live, lately, fenced } = b.sheet;
   return (
-    <section className={css.section} aria-label="The beat now">
-      <h2 className={css.heading}>THE BEAT NOW</h2>
-      <p className={css.note}>
-        Began {when(b.beat.top)}, sign-up closed {when(b.beat.signup_closes)}, ends {when(b.beat.ends)}. {b.beat.turns_fired === 1 ? '1 turn' : `${b.beat.turns_fired} turns`} so far.
-      </p>
-      <div className={open ? css.rowHers : css.row}>
-        <span>{open ? `${open.name ?? 'A resident'} holds the turn` : 'No turn is open'}</span>
-        {open && <span className={css.meta}>until {when(open.ends_by)}</span>}
+    <section className={css.section} aria-label="The sheet">
+      <h2 className={css.heading}>THE SHEET</h2>
+      {fenced && <p className={css.note}>The sheet is closed: nothing queues or is woken from it.</p>}
+      <div className={live ? css.rowHers : css.row}>
+        <span>{live ? `${live.name ?? 'A resident'} holds the turn` : 'No turn is live'}</span>
+        {live && <span className={css.meta}>until {when(live.expires_at)}{live.delivered_at ? '' : ' · not woken yet'}</span>}
       </div>
-      {b.queue.length === 0 && <p className={css.note}>Nobody is waiting in this beat.</p>}
-      {b.queue.map((q) => (
+      {queue.length === 0 && <p className={css.note}>Nobody is waiting.</p>}
+      {queue.map((q) => (
         <div key={q.resident_id} className={css.row}>
           <span>
-            {q.position}. {q.name}
+            {q.position}. {q.name ?? 'A resident'}
           </span>
           <span className={css.meta}>
-            {q.turns_this_beat} this beat · {q.missed} missed
+            signed up {when(q.signed_up_at)}
+            {q.via && q.via !== 'signup' ? ` · ${q.via}` : ''}
           </span>
         </div>
       ))}
-      {(b.had_turn ?? []).length > 0 && <p className={css.note}>Had their turn this beat: {(b.had_turn ?? []).map((h) => h.name).join(', ')}.</p>}
-      <GiveTurn b={b} />
+      {lately.length > 0 && <h2 className={css.heading}>LATELY</h2>}
+      {lately.map((t) => (
+        <div key={t.turn_id} className={css.row}>
+          <span>
+            {t.name ?? 'A resident'} · turn #{t.turn_id}, {when(t.issued_at)}
+          </span>
+          <span className={css.meta}>
+            {endingWords(t)}; {wroteWords(t)}
+          </span>
+        </div>
+      ))}
       <p className={css.note}>
         Your posts: {b.you.quota_left} of {b.you.quota} left in {b.you.quota_window_hours} hours.
-        {b.upcoming.length > 0 ? ` Next beats: ${b.upcoming.slice(0, 3).map((u) => when(u.top)).join(', ')}.` : ''}
       </p>
     </section>
   );
 }
 
-/**
- * Give a resident a turn now (gaia#52; the witness, 2026-11-18: "here
- * take another turn"): out of the queue, in the beat running, her chat
- * woken with the turn's note. Not while another turn is open.
- */
-function GiveTurn({ b }: { b: HouseBeats }) {
-  const give = useHouseWrite((id: string) => api.householdGrantTurn(id));
-  const residents = b.profiles.filter((p) => p.kind === 'resident');
-  if (residents.length === 0) return null;
-  return (
-    <div className={css.addRow}>
-      {residents.map((r) => (
-        <button key={r.id} type="button" className={css.quiet} disabled={give.busy || b.open_turn !== null} onClick={() => give.write(r.id)}>
-          Give {r.name} a turn now
-        </button>
-      ))}
-      {b.open_turn !== null && <span className={css.note}>Once the open turn ends.</span>}
-      <Failed said={give.said} />
-    </div>
-  );
-}
-
 const PROFILES: Record<string, string> = {
-  every_beat: 'a digest each beat',
   on_turn: 'woken on her turn',
   self: 'wakes herself',
 };
 
-function Members({ b }: { b: HouseBeats }) {
+/** Each member and how she is woken (gaia#74): on her turn, or by herself; a stored every_beat reads as on_turn. */
+function Members({ b }: { b: HouseTurns }) {
   return (
     <section className={css.section} aria-label="Who is in the house">
       <h2 className={css.heading}>WHO IS IN THE HOUSE</h2>
       {b.profiles.map((p) => (
         <div key={p.id} className={p.kind === 'resident' ? css.rowHers : css.row}>
           <span>{p.name}</span>
-          <span className={css.meta}>
-            {p.kind === 'witness' ? 'witness · never woken' : (PROFILES[p.profile] ?? p.profile)}
-            {p.missed ? ` · ${p.missed} missed` : ''}
-          </span>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-function Closed({ b }: { b: HouseBeats }) {
-  return (
-    <section className={css.section} aria-label="Beats closed lately">
-      <h2 className={css.heading}>BEATS CLOSED LATELY</h2>
-      {b.closed.map((c) => (
-        <div key={c.beat_top} className={css.row}>
-          <span>{when(c.beat_top)}</span>
-          <span className={css.meta}>
-            {c.turns.length === 1 ? '1 turn' : `${c.turns.length} turns`}
-            {c.passed_over.length ? ` · ${c.passed_over.length} passed over` : ''}
-          </span>
+          <span className={css.meta}>{p.kind === 'witness' ? 'witness · never woken' : (PROFILES[p.profile === 'every_beat' ? 'on_turn' : (p.profile ?? 'on_turn')] ?? p.profile)}</span>
         </div>
       ))}
     </section>

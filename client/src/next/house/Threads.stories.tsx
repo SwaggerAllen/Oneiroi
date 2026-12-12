@@ -16,7 +16,7 @@ export const RoundRobinAndWorking: Story = {
     subject: HOUSE,
     api: {
       ...houseApi,
-      householdBeats: roundRobin,
+      householdTurns: roundRobin,
       householdWorking: {
         working: [
           { resident_id: 'r1', name: 'Lily', thread: 'threads/herons', since: '2026-11-30T10:00:00Z' },

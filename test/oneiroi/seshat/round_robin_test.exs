@@ -19,8 +19,6 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Household
-  alias Oneiroi.Seshat.HouseholdBeats
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdTurnWorker
   alias Oneiroi.SimaQian
@@ -61,9 +59,10 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
 
   defp reply(who, thread, text), do: Seshat.household_reply(who, thread, %{"content" => text})
 
-  test "the setting is in force: the beats' minute runs nothing", ctx do
-    assert Gaia.household_beat_shape(ctx.household).conversation == "round_robin"
-    assert :ok = HouseholdBeats.tick(ctx.household)
+  test "the setting is in force: the sheet's minute runs nothing", ctx do
+    assert Gaia.household_shape(ctx.household).conversation == "round_robin"
+    assert :ok = Seshat.tick_household_sheet(ctx.household)
+    assert all_enqueued(worker: HouseholdTurnWorker) == []
   end
 
   test "a post starts the rounds, her own turn counted; the next resident's token is woken",
@@ -151,7 +150,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     assert ctx.scarlett.id in r.optout
 
     # Who is still in, and who is out, by name (the witness, 2026-11-20).
-    {:ok, beats} = Seshat.household_beat(ctx.andrew)
+    {:ok, beats} = Seshat.household_turns(ctx.andrew)
 
     assert [%{opted_in: ["Lily"], opted_out: ["Scarlett"]}] =
              Enum.filter(beats.round_threads, &(&1.thread == thread))
@@ -310,7 +309,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     assert {:ok, only} = Seshat.household_activity(ctx.andrew, "Lily")
     assert Enum.all?(only, &(&1.resident_id == ctx.lily.id))
 
-    {:ok, beats} = Seshat.household_beat(ctx.andrew)
+    {:ok, beats} = Seshat.household_turns(ctx.andrew)
     assert [%{thread: ^thread, stopped: false, live: %{name: _}}] = beats.round_threads
   end
 
@@ -318,10 +317,10 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
   # a resident posts where no round runs; a witness's check-in reply
   # starts its rounds rather than waking the house; every note says the
   # chat is not the house.
-  test "under round-robin: no beats to register for, a resident posts where no round runs",
+  test "under round-robin: no sheet to sign up on, a resident posts where no round runs",
        ctx do
-    assert {:error, %{kind: :seshat_household_beats_off}} =
-             Seshat.household_register(ctx.lily.actor, %{})
+    assert {:error, %{kind: :seshat_household_sheet_refused}} =
+             Seshat.household_register(ctx.lily.actor)
 
     {:ok, %{path: thread}} =
       Seshat.household_post(ctx.lily.actor, %{"title" => "Quiet", "content" => "Anyone?"})
@@ -445,7 +444,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     for who <- [ctx.andrew, ctx.lily.actor, ctx.scarlett.actor],
         do: {:ok, _} = Seshat.household_reply(who, ballot, %{"vote" => "yes"})
 
-    assert Gaia.household_beat_shape(ctx.household).quota == 2
+    assert Gaia.household_shape(ctx.household).quota == 2
 
     {:ok, %{path: thread}} =
       Seshat.household_post(ctx.lily.actor, %{"title" => "Herons", "content" => "Seen any?"})

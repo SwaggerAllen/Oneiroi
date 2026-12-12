@@ -2,20 +2,20 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
 import { HouseTime } from './HouseTime';
-import { houseApi, roundRobin } from './storyData';
+import { houseApi, roundRobin, turns } from './storyData';
 
 // The house's time tab: its check-ins, how it talks, its activity.
 const meta = { title: 'House/Time', component: HouseTime } satisfies Meta<typeof HouseTime>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const InBeats: Story = { parameters: env({ subject: HOUSE, api: houseApi }) };
+export const OnTheSheet: Story = { parameters: env({ subject: HOUSE, api: houseApi }) };
 export const RoundRobin: Story = {
   parameters: env({
     subject: HOUSE,
     api: {
       ...houseApi,
-      householdBeats: roundRobin,
+      householdTurns: roundRobin,
       householdActivity: {
         activity: [
           { kind: 'wake', at: '2026-11-30T10:00:00Z', resident_id: 'r1', name: 'Lily', channel: 'turn', causes: [{ kind: 'turn', turn_id: '3', thread: 'threads/herons' }], delivered: true, read_at: null, wake_id: 'w1' },
@@ -26,7 +26,8 @@ export const RoundRobin: Story = {
     },
   }),
 };
+export const IdleSheet: Story = { parameters: env({ subject: HOUSE, api: { ...houseApi, householdTurns: { ...turns, sheet: { fenced: false, queue: [], live: null, lately: [] } } } }) };
 export const NoCheckins: Story = { parameters: env({ subject: HOUSE, api: { ...houseApi, houseCheckins: { zone: null, checkins: [] } } }) };
-export const Loading: Story = { parameters: env({ subject: HOUSE, api: { ...houseApi, houseCheckins: PENDING, householdBeats: PENDING } }) };
-export const NoHousehold: Story = { parameters: env({ subject: HOUSE, api: { houseCheckins: fail(404, 'No household.'), householdBeats: fail(404, 'No household.') } }) };
+export const Loading: Story = { parameters: env({ subject: HOUSE, api: { ...houseApi, houseCheckins: PENDING, householdTurns: PENDING } }) };
+export const NoHousehold: Story = { parameters: env({ subject: HOUSE, api: { houseCheckins: fail(404, 'No household.'), householdTurns: fail(404, 'No household.') } }) };
 export const Narrow: Story = { parameters: env({ subject: HOUSE, api: houseApi, width: 'narrow' }) };

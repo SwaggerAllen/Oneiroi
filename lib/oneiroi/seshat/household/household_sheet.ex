@@ -291,6 +291,8 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
       ending: t.ending,
       ended_at: t.ended_at,
       reason: t.reason,
+      # An undelivered turn's demand: given_back or dropped (gaia#73).
+      demand: Map.get(t, :demand),
       ended: t.ending && SheetTurns.ending_words(t),
       writes: Enum.map(t.writes, &%{kind: &1.kind, target: &1.target}),
       # Members see only that something was kept (seshat#158).

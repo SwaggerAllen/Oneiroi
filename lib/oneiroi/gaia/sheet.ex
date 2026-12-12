@@ -582,7 +582,10 @@ defmodule Oneiroi.Gaia.Sheet do
       reason: nil,
       writes: [],
       kept: %{},
-      nothing: []
+      nothing: [],
+      # An undelivered turn's demand: given back to its place, or dropped
+      # (gaia#73).
+      demand: nil
     }
 
     %{
@@ -620,9 +623,11 @@ defmodule Oneiroi.Gaia.Sheet do
     }
 
     %{s | demands: Map.put(s.demands, e.resident_id, demand)}
+    |> turn(e.turn_id, &Map.put(&1, :demand, "given_back"))
   end
 
-  def apply(%__MODULE__{} = s, %Events.SheetDemandDropped{}), do: s
+  def apply(%__MODULE__{} = s, %Events.SheetDemandDropped{} = e),
+    do: turn(s, e.turn_id, &Map.put(&1, :demand, "dropped"))
 
   def apply(%__MODULE__{} = s, %Events.SheetTurnWrote{} = e),
     do: turn(s, e.turn_id, &%{&1 | writes: &1.writes ++ [%{kind: e.kind, target: e.target}]})

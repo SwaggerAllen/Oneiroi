@@ -436,7 +436,12 @@ defmodule Oneiroi.Brain.Tools.Household do
     case Seshat.household_post_kept_write(turn.resident, to_string(kept), kind, path, fn k ->
            attrs =
              if kind == "new_doc",
-               do: %{"path" => path || k.target, "content" => k.content, "title" => k.title},
+               do: %{
+                 "kind" => "document",
+                 "path" => path || k.target,
+                 "content" => k.content,
+                 "title" => k.title
+               },
                else: %{"title" => k.title || args["title"], "content" => k.content}
 
            Seshat.household_post(turn.resident, attrs, origin(turn))

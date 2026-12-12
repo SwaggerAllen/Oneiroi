@@ -63,12 +63,14 @@ describe('notices', () => {
     expect(keysFor('r1', n('succession'))).toEqual([residentKey('r1', 'succession')]);
   });
 
-  it('reads the house again for its charter, and its beats and activity for a round', () => {
+  it('reads the house again for its charter, and its turns and activity for a round or the sheet', () => {
     expect(houseKeys(n('household'))).toEqual([['household']]);
-    expect(houseKeys(n('rounds'))).toEqual([
-      ['household', 'beats'],
-      ['household', 'activity'],
-    ]);
+    for (const stream of ['rounds', 'sheet']) {
+      expect(houseKeys(n(stream))).toEqual([
+        ['household', 'turns'],
+        ['household', 'activity'],
+      ]);
+    }
   });
 
   // Work's tabs (client#33 to #36): pushed, never polled.

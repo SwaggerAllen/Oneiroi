@@ -8,7 +8,7 @@ import { Composer } from './Composer';
 import { useStuckToBottom } from './stuck';
 import { Markdown } from '../chat/Markdown';
 import { ScrollArea } from '../shell/ScrollArea';
-import { BEATS, HOUSE, WORKING, when } from './keys';
+import { HOUSE, TURNS, WORKING, when } from './keys';
 import { HOUSE_SPACE, shelfKey, spaceApi, spaceRoot, threadKeyIn, useWorkspaceLive, type Space } from './space';
 import * as css from './threads.css';
 import { useHouseLive } from './workRoutes';
@@ -57,8 +57,8 @@ export function Threads({ space = HOUSE_SPACE }: { space?: Space } = {}) {
   // seem to find them").
   const unread = useQuery({ queryKey: unreadKey(), queryFn: api.unread, enabled: house }).data?.house?.threads ?? {};
   // Who is in each thread's rounds (the witness, 2026-11-20: "an indicator
-  // of who's still opted in to a thread"); nothing under the beats.
-  const rounds = useQuery({ queryKey: BEATS, queryFn: api.householdBeats, refetchInterval: PUSHED_FALLBACK_MS, enabled: house }).data?.round_threads ?? [];
+  // of who's still opted in to a thread"); nothing on the sheet.
+  const rounds = useQuery({ queryKey: TURNS, queryFn: api.householdTurns, refetchInterval: PUSHED_FALLBACK_MS, enabled: house }).data?.round_threads ?? [];
   const [open, setOpen] = useState<string | null>(null);
   const { scroll, list } = useStuckToBottom();
   // The shelf comes newest first; the conversation reads down to now.

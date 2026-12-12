@@ -93,9 +93,10 @@ export const isBell = (queryKey: readonly unknown[]) => queryKey[0] === 'residen
  */
 export function houseKeys(notice: Notice): unknown[][] {
   if (notice.stream.startsWith('threads')) return [['household'], unreadKey()];
-  // The charter, members and beats; the rounds (2026-11-26).
+  // The charter and members; the rounds (2026-11-26); the sign-up sheet
+  // (gaia#70 to #76). A resident's coverage is sealed and never arrives.
   if (notice.stream.startsWith('household')) return [['household']];
-  if (notice.stream.startsWith('rounds')) return [['household', 'beats'], ['household', 'activity']];
+  if (notice.stream.startsWith('rounds') || notice.stream.startsWith('sheet')) return [['household', 'turns'], ['household', 'activity']];
   return [['household', 'queue'], BELLS];
 }
 

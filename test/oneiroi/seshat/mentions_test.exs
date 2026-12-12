@@ -47,10 +47,12 @@ defmodule Oneiroi.Seshat.MentionsTest do
     {:ok, andrew: andrew, lily: lily, scarlett: scarlett, household: Gaia.household_of(andrew)}
   end
 
+  # On the sign-up sheet a mention is a mention wake (seshat#156): its
+  # job names the post, never its words; the note is built at its run.
   defp wakes(id) do
     for job <- all_enqueued(worker: HouseholdTurnWorker),
-        job.args["house_wake"] == id,
-        do: job.args["note"]
+        job.args["sheet_mention"] == id,
+        do: job.args
   end
 
   test "@name wakes her with where, never the words; @all wakes everyone but the writer", ctx do
@@ -60,9 +62,9 @@ defmodule Oneiroi.Seshat.MentionsTest do
         "content" => "@Lily what do you think? The secret ingredient is basil."
       })
 
-    assert [note] = wakes(ctx.lily.id)
-    assert note =~ "Andrew mentioned you in the household thread #{thread} (\"Dinner\")"
-    refute note =~ "basil"
+    assert [wake] = wakes(ctx.lily.id)
+    assert %{"thread" => ^thread, "reply" => nil} = wake
+    refute inspect(wake) =~ "basil"
     assert wakes(ctx.scarlett.id) == []
 
     # Her slug names her too, and a reply carries its number.
@@ -71,8 +73,7 @@ defmodule Oneiroi.Seshat.MentionsTest do
     {:ok, %{number: n}} =
       Seshat.household_reply(ctx.andrew, thread, %{"content" => "And @#{ctx.scarlett.slug}?"})
 
-    assert [scarlett_note] = wakes(ctx.scarlett.id)
-    assert scarlett_note =~ "reply ##{n}"
+    assert [%{"reply" => ^n}] = wakes(ctx.scarlett.id)
 
     # An email address or a longer word is not a mention.
     assert Household.named_in(ctx.household, "write to lily@example.org or @Lilyanne") == []
