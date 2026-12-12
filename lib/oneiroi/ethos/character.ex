@@ -77,6 +77,84 @@ defmodule Oneiroi.Ethos.Character do
 
   def trigger_ok?(_other), do: false
 
+  # ---- what a habit is, compared (ethos#29) ----
+
+  @fields [:name, :stance, :words, :tags, :times]
+
+  @doc """
+  A habit in canonical form: its name and stance as written, and its
+  trigger with string keys, all three of `words`, `tags` and `times`
+  present (an absent key an empty list), each a list of strings. Takes a
+  stored state, a projected row or an event's values alike.
+  """
+  @spec canonical(map() | nil) :: %{name: term(), stance: term(), trigger: map()}
+  def canonical(nil), do: %{name: nil, stance: nil, trigger: canonical_trigger(nil)}
+
+  def canonical(%{} = habit),
+    do: %{
+      name: Map.get(habit, :name),
+      stance: Map.get(habit, :stance),
+      trigger: canonical_trigger(Map.get(habit, :trigger))
+    }
+
+  @doc """
+  A change's habit: each nil field of the command filled from the stored
+  habit, and the trigger merged key by key (a key the command carries
+  replaces that key's list, `[]` clearing it; a key it leaves out keeps
+  its list). The lists are de-duplicated, keeping first occurrence. It
+  compares nothing; a key outside the three, which only a malformed
+  command carries, is kept for the checks to refuse.
+  """
+  @spec merge(map(), map()) :: %{name: term(), stance: term(), trigger: map()}
+  def merge(stored, change) do
+    base = canonical(stored)
+
+    trigger =
+      case Map.get(change, :trigger) do
+        %{} = given -> Map.merge(base.trigger, given)
+        _none -> base.trigger
+      end
+
+    %{
+      name: keep(Map.get(change, :name), base.name),
+      stance: keep(Map.get(change, :stance), base.stance),
+      trigger: Map.new(trigger, fn {k, v} -> {k, if(is_list(v), do: Enum.uniq(v), else: v)} end)
+    }
+  end
+
+  @doc """
+  The fields two canonical habits differ in, in the order
+  `#{inspect(@fields)}`: the name and the stance as written, each trigger
+  key as a set, so order and repetition within a list are no change.
+  The one definition of a difference (ethos#29).
+  """
+  @spec changed_fields(map(), map()) :: [atom()]
+  def changed_fields(a, b) do
+    Enum.filter(@fields, fn
+      field when field in [:name, :stance] ->
+        Map.get(a, field) != Map.get(b, field)
+
+      key ->
+        k = Atom.to_string(key)
+        MapSet.new(Map.get(a.trigger, k, [])) != MapSet.new(Map.get(b.trigger, k, []))
+    end)
+  end
+
+  @doc "Whether two canonical habits are the same: no field differs. Only the change clause asks it."
+  @spec same?(map(), map()) :: boolean()
+  def same?(a, b), do: changed_fields(a, b) == []
+
+  defp keep(nil, stored), do: stored
+  defp keep(given, _stored), do: given
+
+  defp canonical_trigger(%{} = trigger) do
+    Map.new(@trigger_keys, fn k ->
+      {k, trigger |> Map.get(k, []) |> List.wrap() |> Enum.map(&to_string/1)}
+    end)
+  end
+
+  defp canonical_trigger(_none), do: Map.new(@trigger_keys, &{&1, []})
+
   # ---- seeds ----
 
   def execute(%__MODULE__{seeds: seeds}, %Commands.PlantSeed{} = c) do
@@ -174,34 +252,26 @@ defmodule Oneiroi.Ethos.Character do
     end
   end
 
+  # A revision (ethos#29): what the command leaves nil keeps the stored
+  # value, the trigger merged key by key, and the merged habit is held
+  # to the checks a definition is; one that changes nothing, by the
+  # field-wise comparison, records nothing.
   def execute(%__MODULE__{habits: habits}, %Commands.ChangeHabit{} = c) do
-    cond do
-      not Map.has_key?(habits, c.number) ->
+    case Map.fetch(habits, c.number) do
+      :error ->
         {:error,
-         Error.new(:ethos_no_such_habit, :ethos_change_habit_no_such_habit, number: c.number)}
+         Error.new(:ethos_no_such_habit, :ethos_change_habit_no_such_habit,
+           number: c.number,
+           named: "you have no habit ##{c.number}"
+         )}
 
-      not text_ok?(c.name, @name_limit) ->
-        {:error, Error.new(:ethos_name_invalid, :ethos_change_habit_name_invalid)}
+      {:ok, stored} ->
+        merged = merge(stored, c)
 
-      c.stance not in @stances ->
-        {:error, Error.new(:ethos_stance_invalid, :ethos_change_habit_stance_invalid)}
-
-      not trigger_ok?(c.trigger) ->
-        {:error, Error.new(:ethos_trigger_invalid, :ethos_change_habit_trigger_invalid)}
-
-      Map.get(habits, c.number) == %{name: c.name, trigger: c.trigger, stance: c.stance} ->
-        []
-
-      true ->
-        %Events.HabitChanged{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          number: c.number,
-          name: c.name,
-          trigger: c.trigger,
-          stance: c.stance
-        }
+        case revision_refused(merged, c.number) do
+          nil -> changed_or_not(canonical(stored), merged, c)
+          refused -> refused
+        end
     end
   end
 
@@ -547,6 +617,71 @@ defmodule Oneiroi.Ethos.Character do
     do: {kind, number, target_kind, to_string(id)}
 
   defp habit_state(e), do: %{name: e.name, trigger: e.trigger, stance: e.stance}
+
+  # The existing checks, on the merged habit, each named (janus#89).
+  defp revision_refused(merged, number) do
+    cond do
+      not text_ok?(merged.name, @name_limit) ->
+        {:error,
+         Error.new(:ethos_name_invalid, :ethos_change_habit_name_invalid,
+           named:
+             "habit ##{number}'s name would be blank or longer than #{@name_limit} characters"
+         )}
+
+      merged.stance not in @stances ->
+        {:error,
+         Error.new(:ethos_stance_invalid, :ethos_change_habit_stance_invalid,
+           named: "the stance #{inspect(merged.stance)} is neither keep nor change"
+         )}
+
+      times_outside(merged.trigger) != [] ->
+        {:error,
+         Error.new(:ethos_trigger_invalid, :ethos_change_habit_times_invalid,
+           named:
+             "times #{Enum.map_join(times_outside(merged.trigger), ", ", &inspect/1)} is not one of #{Enum.join(@times, ", ")}"
+         )}
+
+      trigger_shape_ok?(merged.trigger) and trigger_empty?(merged.trigger) ->
+        {:error,
+         Error.new(:ethos_trigger_invalid, :ethos_change_habit_trigger_empty,
+           named: "that would leave habit ##{number}'s trigger with no words, tags or times"
+         )}
+
+      not trigger_ok?(merged.trigger) ->
+        {:error, Error.new(:ethos_trigger_invalid, :ethos_change_habit_trigger_invalid)}
+
+      true ->
+        nil
+    end
+  end
+
+  defp changed_or_not(stored, merged, c) do
+    if same?(stored, merged),
+      do: [],
+      else: %Events.HabitChanged{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        number: c.number,
+        name: merged.name,
+        trigger: merged.trigger,
+        stance: merged.stance
+      }
+  end
+
+  defp times_outside(trigger) do
+    case Map.get(trigger, "times", []) do
+      times when is_list(times) -> Enum.reject(times, &(&1 in @times))
+      _other -> []
+    end
+  end
+
+  defp trigger_shape_ok?(trigger),
+    do:
+      Enum.all?(Map.keys(trigger), &(&1 in @trigger_keys)) and
+        Enum.all?(Map.values(trigger), &(is_list(&1) and Enum.all?(&1, fn v -> is_binary(v) end)))
+
+  defp trigger_empty?(trigger), do: Enum.all?(Map.values(trigger), &(&1 == []))
 
   defp text_ok?(text, limit),
     do: is_binary(text) and String.trim(text) != "" and String.length(text) <= limit
