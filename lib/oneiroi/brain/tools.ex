@@ -86,7 +86,7 @@ defmodule Oneiroi.Brain.Tools do
     platform_health domain_tag delivery_redo domain_review domain_recategorize record_classify
     tag_list tag_propose tag_apply transcript_search soul_annotate mail_forward disclosure_review
     identity_file_retire soul_edit wash_list wash_resolve soul_edit_list soul_edit_accept
-    soul_edit_decline habit_define habit_cite habit_list commitment_make commitment_keep
+    soul_edit_decline habit_define habit_cite habit_revise habit_list commitment_make commitment_keep
     commitment_release commitment_list oracle_ask oracle_list free_time_list round_list
     free_time_plan plugin_list plugin_propose plugin_answer plugin_off kind_list kind_define
     kind_gate kind_gate_answer theme_propose route_list route_define route_ask budget_read

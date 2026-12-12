@@ -408,6 +408,8 @@ defmodule Oneiroi.Brain.TrialTest do
     {"soul_edit_accept", %{ref: "nope", note: "yes"}},
     {"soul_edit_decline", %{ref: "nope", note: "no"}},
     {"habit_cite", %{number: 1}},
+    # Her revision (brain#188): answered as done, nothing revised.
+    {"habit_revise", %{number: 1, name: "watches herons longer"}},
     {"commitment_keep", %{number: 1, note: "kept"}},
     {"commitment_release", %{number: 1, note: "released"}},
     {"seed_cite", %{number: 1}},
