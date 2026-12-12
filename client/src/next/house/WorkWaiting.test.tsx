@@ -119,6 +119,20 @@ describe("Work's waiting view (sunna#191)", () => {
     expect(now.textContent).toContain('a question to answer');
   });
 
+  it('lists a listening step under later, uncounted, saying what it listens for and its deadline (sunna#216)', async () => {
+    const listening: QueueLaterCard = {
+      ...his('50.5', 1, 'listening'),
+      listen: { id: 'l1', started_at: '2026-12-01T09:00:00Z', deadline_at: '2026-12-02T09:00:00Z', events: [{ kind: 'research', number: 12 }] },
+      until: 'research #12 arrives, or its deadline passes at 2026-12-02 09:00 UTC',
+    };
+    mount(() => ({ ...atLayerOne, later: [listening, ...atLayerOne.later] }));
+    await mine();
+    const later = await screen.findByRole('region', { name: 'Will come to me later' });
+    expect(acts(later)[0]).toBe('50.5');
+    expect(later.textContent).toContain('after research #12 arrives, or its deadline passes at 2026-12-02 09:00 UTC');
+    expect(within(screen.getByRole('region', { name: 'Needs my decision or action now' })).getByRole('heading').textContent).toBe('Needs my decision or action now · 0');
+  });
+
   it("names a member's groups by her name", async () => {
     mount(() => ({ ...atLayerOne, who: 'resident:r1', later: [] }));
     fireEvent.click(within(await screen.findByRole('group', { name: 'Whose work' })).getByRole('button', { name: 'Lily' }));

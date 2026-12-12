@@ -1051,6 +1051,8 @@ export interface QueueCard {
   layer: number;
   /** The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's. */
   line: QueueLine | null;
+  /** A listening step's open listen (sunna#216): what it waits for (each event's kind, research, oracle, external or reply, and number), when it began and its deadline; null for every other step. */
+  listen: { deadline_at: string; events: ({ kind: 'research' | 'oracle' | 'external' | 'reply'; number: number; })[]; id: string; started_at: string; } | null;
   /** On a merge's review into staging, why the platform has not merged its pull request yet (sunna#182, brain#169), in words; null when nothing is held. */
   merge_gate: string | null;
   /** Its name, from the template or the task's fork (sunna#90); null on a task opened before names. */
@@ -1120,6 +1122,8 @@ export interface QueueLaterCard {
   layer: number;
   /** The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's. */
   line: QueueLine | null;
+  /** A listening step's open listen (sunna#216): what it waits for (each event's kind, research, oracle, external or reply, and number), when it began and its deadline; null for every other step. */
+  listen: { deadline_at: string; events: ({ kind: 'research' | 'oracle' | 'external' | 'reply'; number: number; })[]; id: string; started_at: string; } | null;
   /** On a merge's review into staging, why the platform has not merged its pull request yet (sunna#182, brain#169), in words; null when nothing is held. */
   merge_gate: string | null;
   /** Its name, from the template or the task's fork (sunna#90); null on a task opened before names. */
@@ -1147,7 +1151,7 @@ export interface QueueLaterCard {
   task_waits: ({ number: number; title: string; })[];
   throwback: string | null;
   type: string;
-  /** What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `a code slot frees: waiting for a code slot (4 of 4)` (sunna#215), `its pull request merges`, `it is unblocked: <reason>`. */
+  /** What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `a code slot frees: waiting for a code slot (4 of 4)` (sunna#215), `its pull request merges`, `it is unblocked: <reason>`, `research #12 arrives, or its deadline passes at <instant>` (sunna#216). */
   until: string;
   updated_at: string;
   view: QueueView;
@@ -1446,8 +1450,8 @@ export interface QueueTaskWait {
   title: string;
 }
 
-/** An activity's view as the screens read it: ready or waiting (pending, by its layer), or its own status. */
-export type QueueView = 'ready' | 'waiting' | 'active' | 'blocked' | 'failed' | 'done' | 'skipped';
+/** An activity's view as the screens read it: ready or waiting (pending, by its layer), or its own status; listening, her own step waiting for named arrivals (sunna#216). */
+export type QueueView = 'ready' | 'waiting' | 'active' | 'blocked' | 'failed' | 'done' | 'skipped' | 'listening';
 
 /** Waiting on me (§2.2): who's ready and active activities in the one order (sunna#143); those ready in a closed backlog entry, not scheduled; the later ones, those of a task waiting on another (sunna#144) and the blocked ones; and the tasks who owns with their next action. */
 export interface QueueWaiting {

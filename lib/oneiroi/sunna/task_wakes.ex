@@ -47,6 +47,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.LateAnswers
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueStore, as: S
@@ -138,11 +139,27 @@ defmodule Oneiroi.Sunna.TaskWakes do
 
     for m <- woken, do: enqueue(household_id, task, ref, m, "post", about)
 
+    # A listening step's holder is not woken (sunna#216): the post waits in
+    # her task session, waking nothing, for her next run there.
+    for m <- listening(household_id, task),
+        m != by,
+        m not in woken,
+        do: enqueue(household_id, task, ref, m, "listening", about)
+
     # Her own post from her main chat: context for her task session.
     if Map.get(post, :origin) == "chat" and match?("resident:" <> _, by),
       do: enqueue(household_id, task, ref, by, "context", about)
 
     {:ok, woken}
+  end
+
+  # The holders of the task's listening steps (sunna#216), as members.
+  defp listening(household_id, task) do
+    household_id
+    |> QueueReads.activities(%{views: ["listening"], task: task})
+    |> Enum.map(&member(&1.assignee))
+    |> Enum.reject(&is_nil/1)
+    |> Enum.uniq()
   end
 
   defp poster_member(%Actor{} = actor), do: Assignee.of_actor(actor)
@@ -188,6 +205,42 @@ defmodule Oneiroi.Sunna.TaskWakes do
       "the document under your review, #{doc}, changed: its pin is now #{pin || "its latest"}"
 
     line(household_id, task, "draft:#{doc}@#{pin}", reviews, words)
+  end
+
+  # ---- an arrival, and an answer nobody listens for (sunna#216) ----
+
+  @doc """
+  A listen's arrival delivered to its holder by the one destination
+  (sunna#216): her step is active again, and the wake is a post's, a run
+  of her task session now or the letter waiting there. `about` names the
+  step (`act`), what arrived (`what`) and its letter (`letter`); `ref`
+  the listen, once a listen and cause.
+  """
+  @spec arrival(String.t(), pos_integer(), String.t(), String.t(), map()) :: :ok
+  def arrival(household_id, task, resident_id, listen_id, about),
+    do:
+      enqueue(
+        household_id,
+        task,
+        "listen:#{listen_id}",
+        "resident:" <> resident_id,
+        "arrival",
+        about
+      )
+
+  @doc """
+  An answer of the four kinds no listen names, landing at her task's open
+  session with no live run, delivered to her actionable step there by the
+  one destination with no notice (sunna#216): once an answer.
+  """
+  @spec answer(String.t(), pos_integer(), String.t(), map()) :: :ok
+  def answer(household_id, task, resident_id, %{number: n, answer: answer}) do
+    about = %{
+      "letter" => n,
+      "what" => "#{LateAnswers.kind_name(answer["kind"])} ##{answer["number"]}"
+    }
+
+    enqueue(household_id, task, "answer:#{n}", "resident:" <> resident_id, "answer", about)
   end
 
   defp same_doc?(artifact, doc) when is_binary(artifact) and is_binary(doc),
@@ -241,6 +294,18 @@ defmodule Oneiroi.Sunna.TaskWakes do
       with {:ok, _} <- TaskRouter.dispatch_sited(command), do: {:ok, :bell}
     else
       {:ok, :nobody}
+    end
+  end
+
+  # A post to a listening step's holder (sunna#216): into her open task
+  # session, waking nothing.
+  def deliver(%{"recipient" => "resident:" <> id, "kind" => "listening"} = w) do
+    case WorkLoop.open_session(id, w["household_id"], w["task"]) do
+      %{session_key: key} ->
+        letter(id, key, text(%{w | "kind" => "post"})) |> where(:session_listening)
+
+      nil ->
+        {:ok, :no_session}
     end
   end
 
@@ -342,6 +407,15 @@ defmodule Oneiroi.Sunna.TaskWakes do
         act: about["act"] || "on it"
       })
 
+  defp text(%{"kind" => kind, "about" => about} = w) when kind in ["arrival", "answer"],
+    do:
+      Prompt.render!("queue_task_arrival", %{
+        task: w["task"],
+        title: title(w),
+        what: arrival_words(kind, about),
+        letter: about["letter"]
+      })
+
   defp text(%{"kind" => "context", "about" => about} = w),
     do:
       Prompt.render!("queue_task_context", %{
@@ -360,6 +434,12 @@ defmodule Oneiroi.Sunna.TaskWakes do
         thread: about["thread"],
         reply: about["reply"]
       })
+
+  defp arrival_words("arrival", about),
+    do: "your step #{about["act"]} stopped listening: #{about["what"]} arrived"
+
+  defp arrival_words("answer", about),
+    do: "an answer came to your task session with no run live: #{about["what"]}"
 
   defp title(w) do
     case QueueReads.task(w["household_id"], w["task"]) do

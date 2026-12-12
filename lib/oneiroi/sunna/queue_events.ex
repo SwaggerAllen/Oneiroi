@@ -537,6 +537,26 @@ defmodule Oneiroi.Sunna.Events.Queue do
 
   # The household's queue moved to a stream per task (sunna#126): the
   # tasks whose events before the split are copied to their own streams.
+  defmodule ActivityListening do
+    # Her own active step set listening (sunna#216): `listen` the listen's
+    # id, `resident` her id, `events` what it waits for (each
+    # `%{"kind", "number"}`, a reply's with its thread's `root` and the
+    # `watermark`, the highest letter number in her store as it began; an
+    # external's with the outstanding fetch's `asked_at`), `deadline_at`
+    # when it blocks if nothing has come.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :listen, :resident, :events, :deadline_at],
+      instants: [:deadline_at]
+  end
+
+  defmodule ListenEnded do
+    # A listen's one end (sunna#216): `cause` arrival, deadline, move or
+    # close; `letter` the arriving letter's number, on an arrival. The
+    # step is active again; a deadline's block follows as its own event.
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :listen, :resident, :cause, :letter]
+  end
+
   # Once on the household's stream, nothing that does not know it can
   # write there again.
   defmodule QueueRestreamed do

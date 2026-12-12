@@ -97,7 +97,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:activities,
     summary:
-      "Activities by filter (§2.1): `who` (an assignee, anyone, unknown), `view` (comma-separated: ready, waiting, active, blocked, failed, done, skipped), `project`, `type` (an activity type) and `task` (a number); each with its task and, when blocked on a task, that task's title, next action and whose it is. Work's Questions (client#34) is `type=question`: open is `view=ready,active`, answered `view=done`, each with `answered_at`, oldest ready first",
+      "Activities by filter (§2.1): `who` (an assignee, anyone, unknown), `view` (comma-separated: ready, waiting, active, blocked, failed, done, skipped, listening), `project`, `type` (an activity type) and `task` (a number); each with its task and, when blocked on a task, that task's title, next action and whose it is. Work's Questions (client#34) is `type=question`: open is `view=ready,active`, answered `view=done`, each with `answered_at`, oldest ready first",
     parameters: [
       who: [in: :query, type: :string],
       view: [in: :query, type: :string],
