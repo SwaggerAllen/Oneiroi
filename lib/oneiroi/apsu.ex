@@ -20,6 +20,7 @@ defmodule Oneiroi.Apsu do
   alias Oneiroi.Apsu.Notices
   alias Oneiroi.Apsu.OpsActions
   alias Oneiroi.Apsu.Queue
+  alias Oneiroi.Apsu.ServerKey
   alias Oneiroi.Apsu.SpanReads
   alias Oneiroi.Apsu.Spans
   alias Oneiroi.Apsu.SubscriptionLag
@@ -465,6 +466,14 @@ defmodule Oneiroi.Apsu do
   defexport(record_ops_action(action, subject, facts, by),
     do: OpsActions.record(action, subject, facts, by)
   )
+
+  @doc "The server's identifier (apsu#64): its key's fingerprint, or nil while it has no key."
+  @spec server_fingerprint() :: String.t() | nil
+  defexport(server_fingerprint(), do: ServerKey.fingerprint())
+
+  @doc "The server's key, generated now if it has none (apsu#64, at the identity rebuild, seshat#149): `{:ok, fingerprint}`."
+  @spec ensure_server_key() :: {:ok, String.t()}
+  defexport(ensure_server_key(), do: ServerKey.ensure())
 
   @doc "The last acts recorded on `subject`, newest first (apsu#52)."
   @spec ops_actions(String.t()) :: [map()]
