@@ -134,11 +134,18 @@ defmodule OneiroiWeb.BellRoutesTest do
         ctx.me
       )
 
-    # A fact of his applies at once: it waits on nobody.
+    # A fact of his on anything but her bookmark applies at once: it
+    # waits on nobody (on her bookmark it is proposed, kumbukumbu#147).
     {:ok, %{state: "applied"}} =
       Kumbukumbu.revise(
         ctx.id,
-        %{target_kind: "bookmark", target_id: n, kind: "fact", text: "Darjeeling.", note: "n"},
+        %{
+          target_kind: "conversation",
+          target_id: key,
+          kind: "fact",
+          text: "Darjeeling.",
+          note: "n"
+        },
         ctx.me
       )
 

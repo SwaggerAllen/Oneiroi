@@ -82,6 +82,9 @@
     "external_fetch",
     "research_list",
     "memory_feedback",
+    "memory_report",
+    "memory_report_list",
+    "memory_report_answer",
     "state_set",
     "state_clear",
     "self_letter_write",
@@ -2145,7 +2148,7 @@
     },
     {
       "function": {
-        "description": "The triage station's list (gaia#20): every platform report, newest first, from people and residents alike, narrowed by status (new, in_work, resolved, closed) if given. Shown only to the triage resident, who reads reports and moves them but files none (brain#70): a platform problem you find goes to the house as a work order, a letter to the Claude Code conversation naming the fix, or a work item on your queue.",
+        "description": "The triage station's list (gaia#20): every platform report, newest first, from people and residents alike, narrowed by status (new, in_work, resolved, closed) if given. A memory report (gaia#67) reads as its description, a correction or a not-found with its reason, the record's kind and the day, and its filer's account, whatever the record's domain (gaia#68). It never carries the record's words, and nothing about it is automatic. Shown only to the triage resident, who reads reports and moves them but files none (brain#70): a platform problem you find goes to the house as a work order, a letter to the Claude Code conversation naming the fix, or a work item on your queue.",
         "name": "triage_list",
         "parameters": {
           "properties": {
@@ -2442,6 +2445,120 @@
           },
           "required": [
             "used"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "The memory door (seshat#134): one door for what went wrong with your memory. kind correction fixes a fact in a record (a date, a name, a number, a citation, an attribution, a quotation) that you read whole this turn: subject is the record (a library path, or your own record as bookmark/12, letter/4, transcript/<key>#<turn>, journal/<day>#<n>, scenes/<day>#<n>), old is the exact words as you read them, new what they should read. kind not_found says you looked for something and could not find it: what you looked for, where you looked (looked_cited, citations, or a memory_traverse expression you ran, as you wrote it; looked_named, each search as you would describe it), and with found_later where it turned up (found). reason is one of date, name, number, citation, attribution, quotation, other for a correction, found_later, never_found, other for a not-found; other is your words when the reason is other. account is your short account for the platform, which reads it without your record's words: never quote them, a path, a citation or a chain of moves in it. The first call files nothing: it answers the report exactly as the platform will read it and a confirm code; call again with confirm to file. Corrections never erase: the old words stay in the record's history beside the correction. Not this door: report_file (your witness, a protected rail), platform_report (the machinery), memory_feedback (retrieval's ranking); a stance, a tag, a domain or a classification each has its own tool, and the door names it.",
+        "name": "memory_report",
+        "parameters": {
+          "properties": {
+            "account": {
+              "type": "string"
+            },
+            "confirm": {
+              "type": "string"
+            },
+            "found": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "correction",
+                "not_found"
+              ],
+              "type": "string"
+            },
+            "looked_cited": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "looked_named": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "new": {
+              "type": "string"
+            },
+            "old": {
+              "type": "string"
+            },
+            "other": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "subject": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "what": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason",
+            "account"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Your memory door (seshat#141): your filings, newest first, your witness's correction proposals waiting on your answer, and the notices to you (a correction he made, a write of his to a document of yours), unread first. With number, one filing whole: both its parts, the report as the platform was sent it and its status, and its notice; reading a filing whose notice is yours opens it. With notice (filing:<n> or write:<n>), opens that notice. Nothing in retrieval, ranking or triage reads any of this.",
+        "name": "memory_report_list",
+        "parameters": {
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "notice": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Answer your witness's correction of a record of yours (seshat#137), by its proposal number: accept lands it as yours with him its proposer, once its base is checked again; decline, with your note, changes nothing.",
+        "name": "memory_report_answer",
+        "parameters": {
+          "properties": {
+            "accept": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "number",
+            "accept"
           ],
           "type": "object"
         }
@@ -6505,6 +6622,9 @@
     "external_fetch",
     "research_list",
     "memory_feedback",
+    "memory_report",
+    "memory_report_list",
+    "memory_report_answer",
     "state_set",
     "state_clear",
     "self_letter_write",
@@ -6671,6 +6791,9 @@
     "external_fetch",
     "research_list",
     "memory_feedback",
+    "memory_report",
+    "memory_report_list",
+    "memory_report_answer",
     "state_set",
     "state_clear",
     "self_letter_write",

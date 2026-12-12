@@ -673,7 +673,7 @@ defmodule OneiroiWeb.MemoryController do
 
   operation(:revise,
     summary:
-      "Revise a memory: a fact applies at once, a stance is proposed to the resident; the note is why",
+      "Revise a memory: a fact applies at once, except one on her bookmark, which is proposed to her as a stance is (kumbukumbu#147); the note is why",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the revision", "application/json",

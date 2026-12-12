@@ -193,7 +193,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   # ---- revisions (F13) ----
 
-  @doc "Revises a memory: a fact by either party applies, a stance by the resident applies, a stance by the witness is proposed; returns the number and whether it holds."
+  @doc "Revises a memory: a fact by either party applies, a stance by the resident applies; a stance by the witness, or his fact on her bookmark (kumbukumbu#147), is proposed; returns the number and whether it holds."
   def revise(resident_id, attrs, %Actor{} = actor) when is_map(attrs) do
     command = %Commands.Revise{
       actor: actor,

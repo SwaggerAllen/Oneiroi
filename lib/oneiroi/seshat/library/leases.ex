@@ -36,6 +36,7 @@ defmodule Oneiroi.Seshat.Leases do
   alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.MemoryNotices
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Seshat.Store.Lease
   alias Oneiroi.SimaQian
@@ -154,6 +155,7 @@ defmodule Oneiroi.Seshat.Leases do
       {:witness, false, {:ok, normal}} ->
         with {:ok, written} <- Documents.write(resident_id, normal, content, actor, opts) do
           renew_on_write(resident_id, normal, actor)
+          tell_her(resident_id, written, content, actor)
           {:ok, written}
         end
 
@@ -161,6 +163,19 @@ defmodule Oneiroi.Seshat.Leases do
         Documents.write(resident_id, path, content, actor, opts)
     end
   end
+
+  # A write of his to a document of hers is never silent (seshat#137):
+  # a changed file of a kind of hers (not his human/) tells her by a
+  # durable notice. A correction of his comes through the memory door,
+  # never here.
+  defp tell_her(resident_id, %{changed: true, path: path}, content, actor) do
+    case Kinds.kind_of(resident_id, path) do
+      %{access: :resident} -> MemoryNotices.witness_wrote(resident_id, path, content, actor)
+      _his_or_the_platforms -> :ok
+    end
+  end
+
+  defp tell_her(_resident_id, _written, _content, _actor), do: :ok
 
   # Hers: no lease, or one already taken, and the write goes in; a held
   # one is waited on, and taken when it has gone idle.
