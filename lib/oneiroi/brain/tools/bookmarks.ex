@@ -52,7 +52,10 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
           status: %{type: "string"}
         },
         [:number],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{at_least_one: ~w(importance status)}
+        ]
       ),
       spec(
         "bookmark_open",
@@ -86,7 +89,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
           across_domains: %{type: "boolean"}
         },
         [],
-        kind: :read
+        kind: :read,
+        coerce: %{"across_domains" => :bool_text, "pinned" => :bool_text}
       ),
       spec(
         "bookmark_accept",
@@ -143,7 +147,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         %{used: %{type: "array", items: %{type: "integer"}}},
         [:used],
         kind: :write,
-        switch: "memory_learning"
+        switch: "memory_learning",
+        coerce: %{"used" => :wrap, "used[]" => :hash}
       )
     ]
   end
@@ -203,6 +208,16 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
           Kumbukumbu.note_read(turn.resident_id, Map.get(turn, :turn_ref), [
             Kumbukumbu.bookmark_input(turn.resident_id, b)
           ])
+
+        # Its words as shown, whole, for the memory door (brain#177).
+        :ok =
+          Kumbukumbu.note_shown(
+            turn.resident_id,
+            Map.get(turn, :turn_ref),
+            "bookmark/#{b.number}",
+            Enum.join(Enum.reject([b.line, b.summary], &(&1 in [nil, ""])), "\n"),
+            0
+          )
 
         lines = Enum.map(messages, &"#{&1.role}: #{&1.content}")
 

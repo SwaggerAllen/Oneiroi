@@ -60,7 +60,10 @@ defmodule Oneiroi.Brain.Tools.Seeds do
           door_turn: %{type: "string"}
         },
         [:number, :to_kind, :to_id, :note],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{when: {"door", ~w(conversation_for witness)}, all: ~w(door_turn)}
+        ]
       ),
       spec(
         "seed_list",
@@ -111,7 +114,10 @@ defmodule Oneiroi.Brain.Tools.Seeds do
           note: %{type: "string"}
         },
         [:number, :as],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{when: {"as", ~w(dropped)}, all: ~w(note)}
+        ]
       )
     ]
   end

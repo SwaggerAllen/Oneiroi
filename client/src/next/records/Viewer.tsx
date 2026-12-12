@@ -12,6 +12,7 @@ import { useSubject } from '../state/resident';
 import { BackBar } from './BackBar';
 import { proposedLine, whoseWords } from './classify';
 import { ProposeDomain } from './ProposeClass';
+import { Annotations, Correct } from './MemoryReports';
 import { ProposeForC0 } from '../succession/Touches';
 import * as css from './records.css';
 import { recordsKey } from './keys';
@@ -86,6 +87,8 @@ export function Viewer({
           </a>
           <DocActions residentId={residentId} path={path} kind={doc?.kind ?? folder} onMoved={(to) => onOpen(`doc/${to}`)} onRemoved={onGone} />
           <DocReacts residentId={residentId} path={path} residentName={name} />
+          {/* A correction (seshat#135, #136): his own human/ document's lands, hers is a proposal. */}
+          {doc && <Correct residentId={residentId} subject={path} onOpen={onOpen} />}
           {lease && (
             <span className={css.leaseNote}>
               {lease.state === 'taken' ? `${name} took the lease to write` : lease.waiting_at ? `${name} is waiting on this file` : 'Open in an editor'}
@@ -97,6 +100,7 @@ export function Viewer({
         {doc && <ProposeForC0 citation={`${slug}:${path}`} />}
         {read.isPending && <p className={css.note}>Reading…</p>}
         {read.error && <p className={css.note}>This record couldn't be read.</p>}
+        {doc && <Annotations residentId={residentId} subject={path} />}
         {read.data && <Markdown text={read.data.content} onCite={onCite} breaks={path.startsWith('human-correspondence/')} />}
 
         {(read.data?.references.length ?? 0) > 0 && (

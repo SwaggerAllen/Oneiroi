@@ -22,6 +22,16 @@ defmodule Oneiroi.Brain.Tools.Spec do
     (kumbukumbu#41).
   - `switch`: the contract switch that governs it (agathos-daimon#34),
     the key `Oneiroi.AgathosDaimon.Switches` lists the tool under.
+  - `constraints`: the rules between its parameters (brain#184), each a
+    requirement (`all`, `at_least_one`, `exactly_one` or `together`, of
+    parameter names), with a `when` (a parameter given, with any value or
+    one of named values) for one that holds only then. Enforced by the
+    structural check (`Oneiroi.Brain.Tools.Structure`) and never rendered
+    into the definition, so the definitions stay as they were.
+  - `coerce`: where the tool read a value so before the check, and the
+    check keeps accepting it (brain#186), by parameter path (`used[]`
+    for an array's items): `:hash`, a number written `#12`; `:bool_text`,
+    `"true"` or `"false"`; `:wrap`, one value for a list of one.
   """
 
   @enforce_keys [:name, :description, :params, :required, :kind]
@@ -36,8 +46,19 @@ defmodule Oneiroi.Brain.Tools.Spec do
     reach: nil,
     audience: nil,
     needs_turn: false,
-    switch: nil
+    switch: nil,
+    constraints: [],
+    coerce: %{}
   ]
+
+  @typedoc "One constraint between a tool's parameters (brain#184)."
+  @type constraint :: %{
+          optional(:when) => {String.t(), :any | [String.t()]},
+          optional(:all) => [String.t()],
+          optional(:at_least_one) => [String.t()],
+          optional(:exactly_one) => [String.t()],
+          optional(:together) => [String.t()]
+        }
 
   @type t :: %__MODULE__{
           name: String.t(),
@@ -50,7 +71,9 @@ defmodule Oneiroi.Brain.Tools.Spec do
           reach: nil | :succession,
           audience: nil | :house | :letter | :correspondent | :publication | :researcher,
           needs_turn: boolean(),
-          switch: String.t() | nil
+          switch: String.t() | nil,
+          constraints: [constraint()],
+          coerce: %{String.t() => atom() | [atom()]}
         }
 
   @doc "A spec: the definition's four parts and the rules, as keywords."

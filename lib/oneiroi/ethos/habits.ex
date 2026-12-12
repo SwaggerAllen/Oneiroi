@@ -24,9 +24,11 @@ defmodule Oneiroi.Ethos.Habits do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Ethos.Character
   alias Oneiroi.Ethos.Commands
   alias Oneiroi.Ethos.Edge
   alias Oneiroi.Ethos.Error
+  alias Oneiroi.Ethos.Events
   alias Oneiroi.Ethos.Intentions
   alias Oneiroi.Ethos.Lane
   alias Oneiroi.Ethos.Seeds
@@ -64,9 +66,34 @@ defmodule Oneiroi.Ethos.Habits do
   defp graduate_seed(resident_id, seed_number, number, note, actor),
     do: Seeds.graduate(resident_id, seed_number, "habit", number, note || "", actor)
 
-  @doc "The resident revises a habit: new words, trigger or stance; the old stay in the log."
+  @doc """
+  The resident revises a habit: `:ok` whether or not anything changed,
+  the old values staying in the log. What `attrs` leaves out is kept
+  (ethos#29); `revise/4` says what changed.
+  """
+  @spec change(String.t(), pos_integer(), map(), Actor.t()) :: :ok | {:error, term()}
   def change(resident_id, number, attrs, %Actor{} = actor) when is_map(attrs) do
+    with {:ok, _revised} <- revise(resident_id, number, attrs, actor), do: :ok
+  end
+
+  @doc """
+  The resident revises a habit by what `attrs` gives (`name`, `trigger`,
+  `stance`), the rest kept by the aggregate (ethos#29). The events alone
+  say whether anything changed: `{:ok, :unchanged}` when none was
+  recorded, else `{:ok, %{before, after, changed}}`, `before` the
+  projected habit read just before the dispatch and `after` the recorded
+  values, both canonical, and `changed` their differing fields. A
+  revision from another turn landing between the read and the dispatch
+  can leave `changed` empty on a real change; the change still stands.
+  """
+  @spec revise(String.t(), pos_integer(), map(), Actor.t()) ::
+          {:ok, %{before: map(), after: map(), changed: [atom()]} | :unchanged}
+          | {:error, term()}
+  def revise(resident_id, number, attrs, %Actor{} = actor) when is_map(attrs) do
     with :ok <- resident_only(actor) do
+      before =
+        Scope.resident(resident_id, fn -> Enum.find(Store.habits(), &(&1.number == number)) end)
+
       command = %Commands.ChangeHabit{
         actor: actor,
         at: Clock.now(),
@@ -74,10 +101,25 @@ defmodule Oneiroi.Ethos.Habits do
         number: number,
         name: attrs[:name],
         trigger: normalise(attrs[:trigger]),
-        stance: attrs[:stance] || "keep"
+        stance: attrs[:stance]
       }
 
-      with {:ok, _} <- Edge.dispatch(command), do: :ok
+      case Edge.dispatch(command) do
+        {:ok, events} -> revised(before, events)
+        refused -> refused
+      end
+    end
+  end
+
+  defp revised(before, events) do
+    case Enum.find(List.wrap(events), &match?(%Events.HabitChanged{}, &1)) do
+      nil ->
+        {:ok, :unchanged}
+
+      event ->
+        before = Character.canonical(before)
+        now = Character.canonical(event)
+        {:ok, %{before: before, after: now, changed: Character.changed_fields(before, now)}}
     end
   end
 

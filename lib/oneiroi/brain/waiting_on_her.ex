@@ -38,7 +38,7 @@ defmodule Oneiroi.Brain.WaitingOnHer do
           }
   end
 
-  @kinds ~w(contract_proposal soul_edit bookmark_proposal revision plugin_proposal classification_proposal letter lease_wait)
+  @kinds ~w(contract_proposal soul_edit bookmark_proposal revision plugin_proposal classification_proposal letter lease_wait memory_proposal memory_notice)
 
   @doc "The entry kinds this list can hold."
   @spec kinds() :: [String.t()]
@@ -51,7 +51,8 @@ defmodule Oneiroi.Brain.WaitingOnHer do
     "bookmark_proposal" => "bookmark_accept or bookmark_decline",
     "revision" => "revision_accept or revision_decline",
     "plugin_proposal" => "plugin_answer",
-    "classification_proposal" => "classification_answer"
+    "classification_proposal" => "classification_answer",
+    "memory_proposal" => "memory_report_answer"
   }
 
   @doc """
@@ -95,7 +96,9 @@ defmodule Oneiroi.Brain.WaitingOnHer do
       &plugins/1,
       &classifications/1,
       &letters/1,
-      &leases/1
+      &leases/1,
+      &memory_proposals/1,
+      &memory_notices/1
     ]
     |> Enum.flat_map(& &1.(resident_id))
     |> Enum.sort_by(& &1.since, DateTime)
@@ -225,6 +228,43 @@ defmodule Oneiroi.Brain.WaitingOnHer do
 
   defp unread?(%{to_name: "house", read_by: read_by}), do: read_by == []
   defp unread?(%{to_name: to, read_by: read_by}), do: to not in read_by
+
+  # His corrections of what is hers, waiting on her answer (seshat#137):
+  # named by the record they correct, never by its words.
+  defp memory_proposals(resident_id) do
+    for p <- Seshat.memory_proposals(resident_id), p.state == "open" do
+      %Entry{
+        kind: "memory_proposal",
+        ref: p.number,
+        title: "A correction to #{p.subject}",
+        since: p.proposed_at,
+        screen: "records",
+        about: %{subject: p.subject, record_kind: p.record_kind, reason: p.reason}
+      }
+    end
+  end
+
+  # The notices to her not yet opened (seshat#139): his own correction,
+  # or a write of his to a document of hers (#137). Listed here, never
+  # marked read by being listed.
+  defp memory_notices(resident_id) do
+    for n <- Seshat.memory_notices(resident_id, "resident"), is_nil(n.read_at) do
+      %Entry{
+        kind: "memory_notice",
+        ref: n.id,
+        title:
+          if(n.kind == "write",
+            do: "Your witness wrote to #{n.path}",
+            else: "Your witness corrected #{n.subject}"
+          ),
+        since: n.at,
+        screen: "records",
+        about:
+          %{kind: n.kind, filing: n.filing, subject: n.subject, path: n.path, reason: n.reason}
+          |> Map.reject(fn {_key, value} -> is_nil(value) end)
+      }
+    end
+  end
 
   # A file she tried to write while his lease held it (seshat#55): she
   # is waiting on it until he releases it or it goes idle and her next
