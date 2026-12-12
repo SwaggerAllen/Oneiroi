@@ -50,7 +50,6 @@ defmodule Oneiroi.Seshat.MemoryReports do
   alias Oneiroi.Ethos
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Traversal.Readback
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Documents
@@ -440,38 +439,6 @@ defmodule Oneiroi.Seshat.MemoryReports do
     end)
   end
 
-  @doc """
-  Her filings, newest first, as `reader` reads them (seshat#141): she
-  reads them whole; the witness reads a traversal she cited as where she
-  looked under his own read rights (kumbukumbu#152), withheld whole when
-  it names a record he cannot open.
-  """
-  @spec list(String.t(), Actor.t()) :: [MemoryFiling.t()]
-  def list(resident_id, %Actor{} = reader),
-    do: Enum.map(list(resident_id), &for_reader(resident_id, &1, reader))
-
-  @doc """
-  A filing as `reader` reads it: whole to her; to the witness, each
-  traversal she cited as where she looked that names a record withheld
-  from him (a turn of a private session she has not shared, or a sealed
-  turn) reads `expression withheld`, whole, as his readback of the run
-  itself does (kumbukumbu#152). Hand-named places, and every other
-  place, are as filed.
-  """
-  @spec for_reader(String.t(), MemoryFiling.t(), Actor.t()) :: MemoryFiling.t()
-  def for_reader(resident_id, %MemoryFiling{looked: [_ | _] = looked} = f, %Actor{kind: :witness}),
-      do: %{f | looked: Enum.map(looked, &looked_for_witness(resident_id, &1))}
-
-  def for_reader(_resident_id, %MemoryFiling{} = f, _reader), do: f
-
-  defp looked_for_witness(resident_id, %{"cited" => c} = place) when is_binary(c) do
-    if MemorySubjects.traversal?(c) and Readback.witness_withheld?(resident_id, c),
-      do: %{place | "cited" => Readback.withheld_expression()},
-      else: place
-  end
-
-  defp looked_for_witness(_resident_id, place), do: place
-
   @doc "His correction proposals, newest first."
   @spec proposals(String.t()) :: [MemoryProposal.t()]
   def proposals(resident_id) do
@@ -504,7 +471,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
         if f.notice_to == Atom.to_string(actor.kind),
           do: open_notice(resident_id, "filing:#{f.number}", actor)
 
-        {:ok, readback(resident_id, for_reader(resident_id, filing(resident_id, number), actor))}
+        {:ok, readback(resident_id, filing(resident_id, number))}
     end
   end
 

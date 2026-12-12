@@ -606,16 +606,18 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   her own read rights as her run of it would be (#152), and nothing run
   or recorded: `{:ok, %{expression, records}}`, the expression as the
   language writes it back, the records its literal citations name
-  (`{:bookmark, n}` or `{:turn, key, ref}`) and `beyond`, whether it
-  reaches past them (a hop or a selector); `{:refused, reason}` when it
-  does not parse (#151's reason); `{:not_hers, expression, term}` when a
+  (`{:bookmark, n}` or `{:turn, key, ref}`) and `reached`, every record
+  it reaches, the same way, as #245's engine evaluates it over her
+  graph, uncapped and recorded nowhere; `{:refused, reason}` when it
+  does not parse, or when the engine refuses it before it runs (#151's
+  reason); `{:not_hers, expression, term}` when a
   term's owner is neither her slug nor a selector's `*` or `**`; and
   `{:unresolved, expression, citation}` for a literal citation she cannot
   open (her direct read opens every bookmark and turn of hers, so one she
   cannot is not hers or does not exist).
   """
   @spec cited(String.t(), String.t()) ::
-          {:ok, %{expression: String.t(), records: [tuple()], beyond: boolean()}}
+          {:ok, %{expression: String.t(), records: [tuple()], reached: [tuple()]}}
           | {:refused, String.t()}
           | {:not_hers, String.t(), String.t()}
           | {:unresolved, String.t(), String.t()}
@@ -627,12 +629,13 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
          nil <- Enum.find(atoms, &(not owner_hers?(&1.text, slug))),
          literals = atoms |> Enum.filter(& &1.literal) |> Enum.map(& &1.text) |> Enum.uniq(),
          open = opened(resident_id, slug, literals),
-         nil <- Enum.find(literals, &(not Map.has_key?(open, &1))) do
+         nil <- Enum.find(literals, &(not Map.has_key?(open, &1))),
+         {:ok, reached} <- reach(resident_id, slug, ast) do
       {:ok,
        %{
          expression: ast.text,
          records: Enum.map(literals, &Graph.parse(slug, &1)),
-         beyond: ast.hops != [] or Enum.any?(atoms, &(not &1.literal))
+         reached: Enum.map(reached, &Graph.parse(slug, &1))
        }}
     else
       {:refused, reason} ->
@@ -643,6 +646,28 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
 
       citation when is_binary(citation) ->
         {:unresolved, String.trim(text), citation}
+    end
+  end
+
+  # Everything the expression reaches, read off #245's engine over her
+  # graph, uncapped so every record a continuation would return is in it,
+  # and recorded nowhere: no run, no use, no weight (#153). The start,
+  # every hop's matches, and what a cut held back.
+  @uncapped %{fanout: 1_000_000, total: 1_000_000}
+
+  defp reach(resident_id, slug, ast) do
+    case Engine.run(ast, Graph.for_resident(resident_id, slug), @uncapped) do
+      {:refused, reason} ->
+        {:refused, reason}
+
+      %{record: rec} ->
+        {:ok,
+         (Enum.map(rec.start, & &1.citation) ++
+            rec.held_start ++
+            Enum.flat_map(rec.hops, fn h ->
+              Enum.map(h.items, & &1.citation) ++ Enum.map(h.held, & &1.target)
+            end))
+         |> Enum.uniq()}
     end
   end
 

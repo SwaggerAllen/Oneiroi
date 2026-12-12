@@ -725,7 +725,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
           ref
         )
 
-    test "a not-found citing a real traversal of hers is filed beside a search named by hand, the report carrying neither and, read most restrictively, the bare entry",
+    test "a not-found citing a real traversal of hers is filed beside a search named by hand, the report carrying neither, her account going",
          ctx do
       traversal = "#{ctx.slug}:bookmark/#{ctx.n} | {memory=all, dir=both} #{ctx.slug}:bookmark/*"
 
@@ -755,11 +755,59 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       refute text =~ "|"
       refute text =~ "journal"
 
-      # A hop or a selector reaches past the records it names, so it is
-      # read as reaching every domain of hers (gaia#68): the declared,
-      # restricted one caps the report to the bare entry.
-      assert r.memory_restricted == true
-      assert r.body == nil
+      # It reaches only her unrestricted bookmark, so her account goes
+      # (gaia#68, the builder's reading of 3.25/q4).
+      assert r.memory_restricted == false
+      assert r.body == "A memory was not in front of me."
+    end
+
+    test "a cited traversal reaching a restricted record sends the bare entry, and with its owner's consent her account",
+         ctx do
+      :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "t-rec", nil, "recovery", ctx.witness)
+      say(ctx, ctx.key, "t-rec", "the meeting words")
+
+      {:ok, _r} =
+        Kumbukumbu.add_bookmark(
+          ctx.id,
+          %{
+            session_key: ctx.key,
+            anchor_ref: "t-rec",
+            line: "the meeting",
+            summary: "a meeting",
+            turns_back: 1,
+            anchor_at: Clock.now()
+          },
+          ctx.lily
+        )
+
+      # The selector reaches the restricted bookmark; it names none.
+      args = %{
+        kind: "not_found",
+        what: "when I last went",
+        looked_cited: ["#{ctx.slug}:bookmark/*"],
+        reason: "never_found",
+        account: "I could not find a day."
+      }
+
+      preview = run(ctx, "memory_report", args, "tt7")
+      assert preview =~ "a restricted record"
+      refute preview =~ "I could not find a day."
+      file(ctx, args, "tt7")
+
+      assert [bare] = reports(ctx)
+      assert bare.memory_restricted == true
+      assert bare.body == nil
+      # Evaluating its reach recorded no run of hers.
+      assert Traversal.get(ctx.id, 1) == nil
+
+      # Its owner's consent lets her account go: only the reached
+      # record's domain counts, never every domain of hers.
+      assert :ok = Seshat.memory_consent(ctx.id, "recovery", true, ctx.witness)
+      file(ctx, Map.put(args, :what, "when I went before that"), "tt7b")
+
+      assert [_, given] = Enum.sort_by(reports(ctx), & &1.number)
+      assert given.memory_restricted == false
+      assert given.body == "I could not find a day."
     end
 
     test "the witness reads a cited place naming a private or sealed turn as its citation, never the turn's words; she reads the same",
@@ -796,7 +844,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
 
       # Andrew's answer to 3.25/q5: the citation is exposed to him, the
       # content never.
-      assert [his] = Seshat.memory_filings(ctx.id, ctx.witness)
+      assert [his] = Seshat.memory_filings(ctx.id)
       assert his.looked == looked
       assert his.found == private
       assert {:ok, one} = Seshat.memory_filing(ctx.id, 1, ctx.witness)
@@ -805,7 +853,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       refute inspect(one) =~ "private words"
       refute inspect(one) =~ "a sealed answer"
 
-      assert [hers] = Seshat.memory_filings(ctx.id, ctx.lily)
+      assert {:ok, %{filing: hers}} = Seshat.memory_filing(ctx.id, 1, ctx.lily)
       assert hers.looked == looked
     end
 
@@ -829,26 +877,14 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       nothing_landed(ctx)
     end
 
-    test "the witness reads a cited traversal naming a private turn withheld whole; she reads it whole, and his other places as filed",
+    test "the witness reads a cited traversal naming a private turn as its expression, whole, and never a turn's words",
          ctx do
       {:ok, pkey} =
         Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.account], ctx.lily,
           private: true
         )
 
-      at = Clock.now()
-
-      :ok =
-        Kumbukumbu.capture(
-          ctx.id,
-          pkey,
-          "p1",
-          at,
-          [%{role: :assistant, content: "private words", sent_at: at, actor: ctx.lily}],
-          ctx.lily,
-          []
-        )
-
+      say(ctx, pkey, "p1", "private words")
       private = "#{ctx.slug}:transcript/#{pkey}/p1 | {dir=in} #{ctx.slug}:bookmark/*"
       shared = "#{ctx.slug}:bookmark/#{ctx.n} | #{ctx.slug}:bookmark/*"
 
@@ -865,21 +901,22 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
                "tt3"
              ) =~ "Filed"
 
-      assert [hers] = Seshat.memory_filings(ctx.id, ctx.lily)
-      assert Enum.map(hers.looked, & &1["cited"]) == [private, shared, nil]
-
-      withheld = [
-        %{"cited" => "expression withheld"},
+      looked = [
+        %{"cited" => private},
         %{"cited" => shared},
         %{"named" => "scanned last week of my journal"}
       ]
 
-      assert [his] = Seshat.memory_filings(ctx.id, ctx.witness)
-      assert his.looked == withheld
-      assert {:ok, %{filing: one}} = Seshat.memory_filing(ctx.id, 1, ctx.witness)
-      assert one.looked == withheld
-      assert {:ok, %{filing: mine}} = Seshat.memory_filing(ctx.id, 1, ctx.lily)
-      assert hd(mine.looked) == %{"cited" => private}
+      # The builder's reading of Andrew's answer to 3.25/q5: an
+      # expression is citations, exposed to him; its results never.
+      assert {:ok, his} = Seshat.memory_filing(ctx.id, 1, ctx.witness)
+      assert his.filing.looked == looked
+      refute inspect(his) =~ "private words"
+      refute inspect(his) =~ "the tea was Assam"
+      assert [listed] = Seshat.memory_filings(ctx.id)
+      assert listed.looked == looked
+      assert {:ok, %{filing: hers}} = Seshat.memory_filing(ctx.id, 1, ctx.lily)
+      assert hers.looked == looked
     end
   end
 

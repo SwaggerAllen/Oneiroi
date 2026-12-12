@@ -115,16 +115,18 @@ defmodule Oneiroi.Seshat.MemorySubjects do
   reason), when a term names another resident, and when a record it
   names by literal citation is not one she can open (her direct read
   opens every bookmark and turn of hers, so one she cannot is not hers or
-  does not exist). Its labels are those of the records it names, for the
-  report's audience (gaia#68), and, when a hop or a selector reaches
-  past them, every domain of hers (the most restrictive reading).
+  does not exist). Its labels are those of every record it names or
+  reaches, read by #245's engine and recorded nowhere, for the report's
+  audience (gaia#68): one reaching a restricted record caps the report to
+  the bare entry unless its owner consented. The builder's reading of
+  Andrew's answer to 3.25/q4, subject to his correction at 3.28.
   """
   @spec traversal_place(String.t(), String.t()) ::
           {:ok, String.t(), [map()]} | {:error, Error.t()}
   def traversal_place(resident_id, name) do
     case Traversal.cited(resident_id, name) do
-      {:ok, %{expression: text, records: records, beyond: beyond}} ->
-        {:ok, text, traversal_labels(resident_id, records) ++ reach_labels(resident_id, beyond)}
+      {:ok, %{expression: text, records: records, reached: reached}} ->
+        {:ok, text, traversal_labels(resident_id, Enum.uniq(records ++ reached))}
 
       {:refused, reason} ->
         {:error,
@@ -145,27 +147,6 @@ defmodule Oneiroi.Seshat.MemorySubjects do
            named: "the traversal #{text} names #{citation}, which does not resolve"
          )}
     end
-  end
-
-  # What a hop or a selector reaches is not known without running it,
-  # and a run's reach moves as her memory does; read at its most
-  # restrictive, it reaches every domain of hers: each her messages are
-  # in, and each her contract declares (gaia#68). A restricted one then
-  # caps the report to the bare entry unless its owner consented.
-  defp reach_labels(_resident_id, false), do: []
-
-  defp reach_labels(resident_id, true) do
-    held =
-      for p <- Kumbukumbu.domain_pairs(resident_id),
-          do: %{"person" => p.person, "domain" => p.domain}
-
-    declared =
-      for %{domain: %{person: person, domain: domain}} <-
-            AgathosDaimon.domain_policies(resident_id).policies,
-          person != "*" and domain != "*",
-          do: %{"person" => person, "domain" => domain}
-
-    Enum.uniq(held ++ declared)
   end
 
   defp traversal_labels(resident_id, records) do

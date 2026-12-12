@@ -35,7 +35,7 @@ defmodule OneiroiWeb.MemoryReportController do
       |> Enum.sort_by(&{&1.read_at != nil, -DateTime.to_unix(&1.at, :microsecond)})
 
     json(conn, %{
-      filings: Enum.map(Seshat.memory_filings(id, actor(conn)), &MemoryReportJSON.filing/1),
+      filings: Enum.map(Seshat.memory_filings(id), &MemoryReportJSON.filing/1),
       proposals: Enum.map(Seshat.memory_proposals(id), &MemoryReportJSON.proposal/1),
       notices: Enum.map(notices, &MemoryReportJSON.notice/1),
       consents: Enum.map(Seshat.memory_consents(id), &MemoryReportJSON.consent/1),
