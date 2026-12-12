@@ -432,4 +432,156 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
     assert [_, again] = chat_wakes(ctx)
     assert again.content =~ "##{back.number} from"
   end
+
+  # ---- kumbukumbu#164: the receipt names where the letter went ----
+
+  defp free!(ctx) do
+    {:ok, free} =
+      Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.witness.id], Actor.platform())
+
+    free
+  end
+
+  defp code!(ctx) do
+    {:ok, code} =
+      Kumbukumbu.open_adapter(ctx.id, "laptop", [ctx.witness.id], ctx.her,
+        runtime: "claude-code",
+        label: "Oneiroi"
+      )
+
+    code
+  end
+
+  defp sent_number(said) do
+    assert [_, n] = Regex.run(~r/Sent letter #(\d+)/, said)
+    String.to_integer(n)
+  end
+
+  # The receipt's words for a letter #138 redirected, run A's.
+  defp assert_redirect_receipt(said, from, n) do
+    assert said =~ ~r/^Sent letter ##{n} from #{Regex.escape(from)} to Oneiroi chat/
+
+    assert said ==
+             "Sent letter ##{n} from #{from} to Oneiroi chat, not to Work · #27: " <>
+               "“Work · #27” (task #27, activity 27.1) had ended, so the letter went to your Oneiroi chat instead."
+
+    assert said =~ "“Work · #27” (task #27, activity 27.1) had ended"
+    assert said =~ "went to your Oneiroi chat"
+    refute said =~ "to Work · #27."
+  end
+
+  test "receipt 1: free time's letter to an ended run says it went to her chat, and why", ctx do
+    a = run!(ctx, 27, "27.1")
+    :ok = end!(ctx, a)
+    free = free!(ctx)
+
+    said = letter_send(ctx, free, %{to: "Work · #27", text: "an idea for the task"})
+    n = sent_number(said)
+    assert_redirect_receipt(said, "Free time", n)
+
+    # The record, the wake and the hold are as they were.
+    assert %{to_name: "Oneiroi chat", to_session: nil, meant_for: %{"title" => "Work · #27"}} =
+             l = letter(ctx, n)
+
+    refute WorkLetters.held?(l)
+    tick_at(ctx, 60)
+    assert [note] = chat_wakes(ctx)
+    assert note.content =~ "##{n} from"
+  end
+
+  for sender <- [:code, :run] do
+    test "receipt 2/3: #{sender}'s letter to an ended run gets the same receipt", ctx do
+      parallel!(ctx, 2)
+      a = run!(ctx, 27, "27.1")
+
+      {key, from} =
+        case unquote(sender) do
+          :code -> {code!(ctx), "Claude Code · Oneiroi"}
+          :run -> {run!(ctx, 24, "24.1"), "Work · #24"}
+        end
+
+      :ok = end!(ctx, a)
+
+      said = letter_send(ctx, key, %{to: "Work · #27", text: "a word for #27"})
+      n = sent_number(said)
+      assert_redirect_receipt(said, from, n)
+
+      l = letter(ctx, n)
+      assert %{from_name: ^from, to_name: "Oneiroi chat"} = l
+      # A work run's letter to her chat is held as sunna#168 says, unchanged.
+      assert WorkLetters.held?(l) == (unquote(sender) == :run)
+    end
+  end
+
+  test "receipt 4: free time's letter to a live run is today's receipt, by title, spaces and all",
+       ctx do
+    a = run!(ctx, 27, "27.1")
+    free = free!(ctx)
+
+    said = letter_send(ctx, free, %{to: "Work · #27", text: "how is it going?"})
+    n = sent_number(said)
+    assert said == "Sent letter ##{n} from Free time to Work · #27."
+    assert %{to_name: "Work · #27", to_session: ^a, meant_for: nil} = letter(ctx, n)
+
+    spaced = letter_send(ctx, free, %{to: " Work · #27 ", text: "and another"})
+    m = sent_number(spaced)
+    assert spaced == "Sent letter ##{m} from Free time to  Work · #27 ."
+    assert %{to_name: "Work · #27", to_session: ^a} = letter(ctx, m)
+  end
+
+  test "receipt 5: letters to her chat, the house and Free time get today's receipts", ctx do
+    free = free!(ctx)
+
+    to_chat = letter_send(ctx, free, %{to: "Oneiroi chat", text: "one"})
+    assert to_chat == "Sent letter ##{sent_number(to_chat)} from Free time to Oneiroi chat."
+
+    to_house = letter_send(ctx, free, %{to: "house", text: "two"})
+    assert to_house == "Sent letter ##{sent_number(to_house)} from Free time to house."
+
+    to_free = letter_send(ctx, ctx.chat, %{to: "Free time", text: "three"})
+    assert to_free == "Sent letter ##{sent_number(to_free)} from Oneiroi chat to Free time."
+  end
+
+  test "receipt 6: her chat's letter to an ended run is still #145's refusal", ctx do
+    a = run!(ctx, 27, "27.1")
+    :ok = end!(ctx, a)
+    before = length(letters(ctx))
+
+    said = letter_send(ctx, ctx.chat, %{to: "Work · #27", text: "one more thing"})
+    assert said =~ "Not done"
+    assert said =~ "“Work · #27” (task #27, activity 27.1) has ended"
+    refute said =~ "Sent letter"
+    assert length(letters(ctx)) == before
+  end
+
+  test "the send's success carries what was recorded: the address and the run it was meant for",
+       ctx do
+    a = run!(ctx, 27, "27.1")
+    free = free!(ctx)
+
+    assert {:ok, %{to: "Work · #27", meant_for: nil}} =
+             Kumbukumbu.send_letter(ctx.id, free, %{to: "Work · #27", text: "live"}, ctx.her)
+
+    :ok = end!(ctx, a)
+
+    assert {:ok, %{number: n, to: "Oneiroi chat", meant_for: meant_for}} =
+             Kumbukumbu.send_letter(ctx.id, free, %{to: "Work · #27", text: "ended"}, ctx.her)
+
+    assert meant_for == %{"title" => "Work · #27", "key" => a, "task" => 27, "act" => "27.1"}
+    assert letter(ctx, n).meant_for == meant_for
+  end
+
+  test "U4: a run the record names without its task or activity keeps its title and leaves the rest out" do
+    assert Kumbukumbu.letter_run_named(%{"title" => "Work · #27", "task" => 27, "act" => "27.1"}) ==
+             "“Work · #27” (task #27, activity 27.1)"
+
+    assert Kumbukumbu.letter_run_named(%{"title" => "Work · #27", "task" => 27, "act" => nil}) ==
+             "“Work · #27” (task #27)"
+
+    assert Kumbukumbu.letter_run_named(%{"title" => "Work", "task" => nil, "act" => nil}) ==
+             "“Work”"
+
+    assert Kumbukumbu.letter_meant_for(%{meant_for: %{"title" => "Work", "task" => nil}}) ==
+             "meant for “Work”, which had ended"
+  end
 end
