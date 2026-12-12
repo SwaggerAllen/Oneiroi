@@ -50,7 +50,6 @@ defmodule Oneiroi.Seshat.MemoryReports do
   alias Oneiroi.Ethos
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Kumbukumbu.Traversal.Readback
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -443,72 +442,35 @@ defmodule Oneiroi.Seshat.MemoryReports do
 
   @doc """
   Her filings, newest first, as `reader` reads them (seshat#141): she
-  reads them whole; the witness reads each place she cited under his own
-  read rights (kumbukumbu#152), withheld whole when it names a turn he
-  cannot open (`for_reader/3`).
+  reads them whole; the witness reads a traversal she cited as where she
+  looked under his own read rights (kumbukumbu#152), withheld whole when
+  it names a record he cannot open.
   """
   @spec list(String.t(), Actor.t()) :: [MemoryFiling.t()]
   def list(resident_id, %Actor{} = reader),
     do: Enum.map(list(resident_id), &for_reader(resident_id, &1, reader))
 
   @doc """
-  A filing as `reader` reads it: whole to her. To the witness, each place
-  she cited (where she looked, and where it turned up) that names a
-  record withheld from him reads withheld, whole, as his readback of a
-  traversal run does (kumbukumbu#152), by #152's own test (a turn of a
-  private session she has not shared, or a sealed turn): a traversal as
-  `expression withheld`, a single turn's citation as `place withheld`.
-  The single turn's case rests on the lean of open question 3.25/q5
-  (Andrew). Hand-named places, and every other place, are as filed.
+  A filing as `reader` reads it: whole to her; to the witness, each
+  traversal she cited as where she looked that names a record withheld
+  from him (a turn of a private session she has not shared, or a sealed
+  turn) reads `expression withheld`, whole, as his readback of the run
+  itself does (kumbukumbu#152). Hand-named places, and every other
+  place, are as filed.
   """
   @spec for_reader(String.t(), MemoryFiling.t(), Actor.t()) :: MemoryFiling.t()
-  def for_reader(resident_id, %MemoryFiling{} = f, %Actor{kind: :witness}) do
-    slug = Traversal.slug(resident_id)
-
-    %{
-      f
-      | looked: f.looked && Enum.map(f.looked, &looked_for_witness(resident_id, slug, &1)),
-        found: f.found && cited_for_witness(resident_id, slug, f.found)
-    }
-  end
+  def for_reader(resident_id, %MemoryFiling{looked: [_ | _] = looked} = f, %Actor{kind: :witness}),
+      do: %{f | looked: Enum.map(looked, &looked_for_witness(resident_id, &1))}
 
   def for_reader(_resident_id, %MemoryFiling{} = f, _reader), do: f
 
-  @withheld_place "place withheld"
-
-  defp looked_for_witness(resident_id, slug, %{"cited" => c} = place) when is_binary(c),
-    do: %{place | "cited" => cited_for_witness(resident_id, slug, c)}
-
-  defp looked_for_witness(_resident_id, _slug, place), do: place
-
-  defp cited_for_witness(resident_id, slug, c) do
-    cond do
-      MemorySubjects.traversal?(c) ->
-        if Readback.witness_withheld?(resident_id, c),
-          do: Readback.withheld_expression(),
-          else: c
-
-      turn = turn_cited(c) ->
-        {key, ref} = turn
-        # The turn in the traversal language's citation, so #152's own
-        # test decides it.
-        if Readback.witness_withheld?(resident_id, "#{slug}:transcript/#{key}/#{ref}"),
-          do: @withheld_place,
-          else: c
-
-      true ->
-        c
-    end
+  defp looked_for_witness(resident_id, %{"cited" => c} = place) when is_binary(c) do
+    if MemorySubjects.traversal?(c) and Readback.witness_withheld?(resident_id, c),
+      do: %{place | "cited" => Readback.withheld_expression()},
+      else: place
   end
 
-  # A single turn's citation as a filing keeps it (seshat#134):
-  # `transcript/<key>#<turn>`, with or without `<slug>:` in front.
-  defp turn_cited(c) do
-    case Regex.run(~r/\A(?:[^:\/]+:)?transcript\/([^#\/]+)#(.+)\z/u, c) do
-      [_, key, ref] -> {key, ref}
-      nil -> nil
-    end
-  end
+  defp looked_for_witness(_resident_id, place), do: place
 
   @doc "His correction proposals, newest first."
   @spec proposals(String.t()) :: [MemoryProposal.t()]

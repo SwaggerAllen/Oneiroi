@@ -673,7 +673,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     assert [%{author_kind: "resident"}] = reports(ctx)
   end
 
-  describe "where she looked (seshat#140, kumbukumbu#148, #152)" do
+  describe "a traversal as where she looked (seshat#140, kumbukumbu#148, #152)" do
     setup ctx do
       slug = Traversal.slug(ctx.id)
 
@@ -762,7 +762,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       assert r.body == nil
     end
 
-    test "the witness reads a cited place naming a private turn withheld whole; she reads it whole",
+    test "the witness reads a cited place naming a private or sealed turn as its citation, never the turn's words; she reads the same",
          ctx do
       {:ok, pkey} =
         Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.account], ctx.lily,
@@ -770,65 +770,43 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
         )
 
       say(ctx, pkey, "p1", "private words")
-      place = "transcript/#{pkey}#p1"
+      say(ctx, ctx.key, "s1", "a sealed answer", sealed: ["resident:#{ctx.id}"])
+      private = "transcript/#{pkey}#p1"
+      sealed = "transcript/#{ctx.key}#s1"
 
       assert file(
                ctx,
                %{
                  kind: "not_found",
                  what: "which tea we talked about",
-                 looked_cited: [place],
+                 looked_cited: [private, sealed],
                  looked_named: ["scanned last week of my journal"],
                  reason: "found_later",
-                 found: "#{ctx.slug}:#{place}",
+                 found: "#{ctx.slug}:#{private}",
                  account: "A memory was not in front of me until later."
                },
                "tt5"
              ) =~ "Filed"
 
-      assert [hers] = Seshat.memory_filings(ctx.id, ctx.lily)
-      assert hers.looked == [%{"cited" => place}, %{"named" => "scanned last week of my journal"}]
-      assert hers.found == place
-
-      withheld = [
-        %{"cited" => "place withheld"},
+      looked = [
+        %{"cited" => private},
+        %{"cited" => sealed},
         %{"named" => "scanned last week of my journal"}
       ]
 
+      # Andrew's answer to 3.25/q5: the citation is exposed to him, the
+      # content never.
       assert [his] = Seshat.memory_filings(ctx.id, ctx.witness)
-      assert his.looked == withheld
-      assert his.found == "place withheld"
-      assert {:ok, %{filing: one}} = Seshat.memory_filing(ctx.id, 1, ctx.witness)
-      assert one.looked == withheld
-      assert one.found == "place withheld"
-      assert {:ok, %{filing: mine}} = Seshat.memory_filing(ctx.id, 1, ctx.lily)
-      assert mine.looked == hers.looked
-      assert mine.found == place
-    end
+      assert his.looked == looked
+      assert his.found == private
+      assert {:ok, one} = Seshat.memory_filing(ctx.id, 1, ctx.witness)
+      assert one.filing.looked == looked
+      assert one.filing.found == private
+      refute inspect(one) =~ "private words"
+      refute inspect(one) =~ "a sealed answer"
 
-    test "a cited place naming a sealed turn is withheld from him, and one naming a turn he can open stays visible",
-         ctx do
-      say(ctx, ctx.key, "s1", "a sealed answer", sealed: ["resident:#{ctx.id}"])
-      say(ctx, ctx.key, "o1", "an open answer")
-      sealed = "transcript/#{ctx.key}#s1"
-      open = "transcript/#{ctx.key}#o1"
-
-      assert file(
-               ctx,
-               %{
-                 kind: "not_found",
-                 what: "which tea we talked about",
-                 looked_cited: [sealed, open],
-                 reason: "never_found",
-                 account: "A memory was not in front of me."
-               },
-               "tt6"
-             ) =~ "Filed"
-
-      assert [his] = Seshat.memory_filings(ctx.id, ctx.witness)
-      assert his.looked == [%{"cited" => "place withheld"}, %{"cited" => open}]
       assert [hers] = Seshat.memory_filings(ctx.id, ctx.lily)
-      assert hers.looked == [%{"cited" => sealed}, %{"cited" => open}]
+      assert hers.looked == looked
     end
 
     test "a traversal that does not run, one naming another resident and one naming a record she cannot open are each refused by name, nothing filed",
