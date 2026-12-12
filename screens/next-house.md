@@ -216,7 +216,9 @@ resident's work line stay the house's.
     its name, what it does, and its value in force ("by ballot") or its
     default ("the default"; proposed, not built: the beats' own settings
     leave the list, and "How the house talks" offers `sheet`, the
-    default, and `round_robin`, gaia#69), and **Add to the ballot**, which adds that
+    default, and `round_robin`, gaia#69; `witness_posts` leaves with
+    them, and the digest's period joins the list, daily by default,
+    gaia#69, seshat#157), and **Add to the ballot**, which adds that
     setting to the one ballot being drafted below, beside whatever is
     already there ("In the ballot" once it is); the witness, 2026-11-18:
     "a ballot could contain any number of settings changes and rules".

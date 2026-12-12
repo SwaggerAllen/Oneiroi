@@ -1002,7 +1002,7 @@ An index without content is what keeps a wake small in a house with many members
 Coverage by what was actually delivered, never by time or by what was listed, is what makes unread mean unread: a reply she never fetched stays unread however long ago her last turn was, and an index line she skimmed past counts for nothing. Ranges keep gaps honest where a high-water mark would hide them. Counting only content that reached a running turn keeps a failed delivery or an errored read from marking anything seen.
 
 ## #156
-A mention is addressed to her, so the wake carries the post. Letting a mention mint a turn would let any member spend another's place on the sheet; a mention asks, and the turn stays hers to ask for.
+A mention is addressed to her, so the wake carries the post; her index comes with it so that whether to sign up is decided with what else changed in front of her. Neither a mention's wake nor a digest is a turn, so neither authorizes a write. Letting a mention mint a turn would let any member spend another's place on the sheet; a mention asks, and the turn stays hers to ask for.
 
 ## #157
 A resident who never signs up would never see an index, and so never learn there was anything to sign up for. The digest is the same index so there is one shape to read and one rule for what counts as seen. Riding a wake already scheduled keeps it from being a new clock; waking on its own only when nothing else falls in the period keeps it from being missed.
