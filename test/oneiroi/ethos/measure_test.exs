@@ -209,13 +209,17 @@ defmodule Oneiroi.Ethos.MeasureTest do
         ctx.brain
       )
 
+    # His fact on her bookmark is proposed and applied on her acceptance
+    # (kumbukumbu#147): an applied correction is what the measure reads.
     revise = fn text ->
-      {:ok, _} =
+      {:ok, %{number: number, state: "proposed"}} =
         Kumbukumbu.revise(
           id,
           %{target_kind: "bookmark", target_id: n, kind: "fact", text: text, note: "I checked"},
           ctx.witness
         )
+
+      :ok = Kumbukumbu.accept_revision(id, number, "it was", ctx.brain)
     end
 
     revise.("It was Darjeeling.")

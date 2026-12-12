@@ -23,12 +23,15 @@ defmodule OneiroiWeb.NeedsYouJSON do
                       provider_credits turn_failed contract_to_answer remote_public activity
                       work_stopped succession_envelope succession_backup succession_ready
                       succession_judge succession_results succession_room succession_question
-                      succession_goodbye succession_screening_failed runner task_post)
-  @needs_you_screens ~w(inbox agreement kinds theme settings chat queue succession work)
+                      succession_goodbye succession_screening_failed runner task_post
+                      memory_notice)
+  @needs_you_screens ~w(inbox agreement kinds theme settings chat queue succession work
+                        records)
 
   @waiting_kinds ~w(contract_proposal soul_edit bookmark_proposal revision plugin_proposal
-                    classification_proposal letter lease_wait)
-  @waiting_screens ~w(agreement soul memory chat library)
+                    classification_proposal letter lease_wait memory_proposal
+                    memory_notice)
+  @waiting_screens ~w(agreement soul memory chat library records)
 
   defp string, do: %Schema{type: :string}
   defp nullable_string, do: %Schema{type: :string, nullable: true}
