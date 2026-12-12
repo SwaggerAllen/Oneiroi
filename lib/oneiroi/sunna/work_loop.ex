@@ -826,19 +826,17 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  defp mechanically(resident_id, %{artifact: "house/" <> _} = card) do
-    her = Actor.new(:resident, resident_id)
-
-    Queues.skip(
-      card.household,
-      card.task,
-      card.act,
-      "the document is already in the house; nothing to share",
-      her
-    )
+  # One on a workspace's citation is the one decision's (sunna#214): a
+  # house document passes itself (sunna#95), a house copy is skipped,
+  # refreshed or blocked; one on her own document is promoted as before.
+  defp mechanically(resident_id, card) do
+    case decided(resident_id, card) do
+      :own -> promote_own(resident_id, card)
+      done -> done
+    end
   end
 
-  defp mechanically(resident_id, card) do
+  defp promote_own(resident_id, card) do
     port = Config.fetch!(:sunna, :wake)
 
     result =
@@ -885,21 +883,89 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp named(%{details: details}) when is_list(details), do: Keyword.get(details, :named)
   defp named(_e), do: nil
 
-  defp start_or_pass(resident_id, %{type: "promote-to-house", artifact: "house/" <> _} = card) do
-    her = Actor.new(:resident, resident_id)
-    note = "the document is already in the house; nothing to share"
-
-    case Queues.skip(card.household, card.task, card.act, note, her) do
+  # Her line's door makes the same decision as the platform's (sunna#214):
+  # what it skips, refreshes or blocks is passed, and the line looks
+  # again; one not hers to move, or on her own document, is started as
+  # before.
+  defp start_or_pass(resident_id, %{type: "promote-to-house"} = card) do
+    case decided(resident_id, card) do
       :ok ->
         worker().enqueue_check(resident_id)
         {:passed, card.act}
 
-      _not_hers_to_pass ->
+      _own_or_not_hers ->
         start_activity(resident_id, card)
     end
   end
 
   defp start_or_pass(resident_id, card), do: start_activity(resident_id, card)
+
+  # sunna#214's one decision, asked through the wake port as the holder,
+  # and done: `:own` for her own document (each door's own path), `:ok`
+  # once the step is skipped, refreshed or blocked, `:not_hers` when the
+  # queue refused the move.
+  defp decided(resident_id, %{artifact: artifact} = card) when is_binary(artifact) do
+    if workspace_citation?(artifact),
+      do: act_on(resident_id, card, decision(resident_id, card)),
+      else: :own
+  end
+
+  defp decided(_resident_id, _card), do: :own
+
+  defp workspace_citation?(artifact),
+    do: String.starts_with?(artifact, "house/") or String.starts_with?(artifact, "succession/")
+
+  defp decision(resident_id, card) do
+    port = Config.fetch!(:sunna, :wake)
+
+    cond do
+      function_exported?(port, :promote_decision, 4) ->
+        port.promote_decision(resident_id, card.household, card.task, card.act)
+
+      # With no port, a house document still passes itself (sunna#95);
+      # a copy, which only the decision can prove, waits blocked.
+      not String.contains?(card.artifact, ":doc/shared/") ->
+        {:house_document, "the document is already in the house; nothing to share"}
+
+      true ->
+        {:block, refused_words(:no_port)}
+    end
+  end
+
+  defp act_on(_resident_id, _card, :own), do: :own
+
+  defp act_on(resident_id, card, {skip, note}) when skip in [:skip, :house_document],
+    do: moved(Queues.skip(card.household, card.task, card.act, note, her_actor(resident_id)))
+
+  defp act_on(resident_id, card, {:block, note}), do: block(resident_id, card, note)
+
+  defp act_on(resident_id, card, {:refresh, refresh}) do
+    port = Config.fetch!(:sunna, :wake)
+
+    case port.promote_refresh(resident_id, card.household, card.task, card.act, refresh) do
+      :ok ->
+        :ok
+
+      {:block, note} ->
+        block(resident_id, card, note)
+
+      refused ->
+        block(
+          resident_id,
+          card,
+          "the platform could not promote it: #{refused_words(refused)}; fix it and reopen it"
+        )
+    end
+  end
+
+  defp block(resident_id, card, note),
+    do:
+      moved(Queues.block(card.household, card.task, card.act, note, nil, her_actor(resident_id)))
+
+  defp moved(:ok), do: :ok
+  defp moved(_refused), do: :not_hers
+
+  defp her_actor(resident_id), do: Actor.new(:resident, resident_id)
 
   # Past its retries (sunna#172): how many times the platform failed it,
   # and the last failure's words; nil while it has retries left.
