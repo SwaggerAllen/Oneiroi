@@ -19,6 +19,13 @@ defmodule OneiroiWeb.ClientTypesTest do
     end
   end
 
+  # Task #43, Ex 7: a schema describes every resident's letters, so it names none of them.
+  test "a house letter's description names no resident" do
+    %{"HouseLetter" => %Schema{description: description}} = OneiroiWeb.MailJSON.schemas()
+    assert description =~ "the work log between the resident's conversations"
+    refute description =~ ~r/Lily|Scarlett/
+  end
+
   test "the stream names are every router's prefix, as a notice names it" do
     streams = Oneiroi.Apsu.notice_streams()
     assert "conversation" in streams and "threads" in streams and "queue" in streams
