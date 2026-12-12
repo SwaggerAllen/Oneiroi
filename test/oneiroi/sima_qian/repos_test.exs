@@ -123,6 +123,52 @@ defmodule Oneiroi.SimaQian.ReposTest do
     refute head == first
     assert {:error, %{kind: :sima_qian_repos_absent}} = Repos.snapshot_at(repo, "deadbeefdead")
     assert {:error, %{kind: :sima_qian_repos_absent}} = Repos.snapshot_at(repo, "not a sha")
+
+    # A short sha resolves to its one commit (sima-qian#89), by 7, 12 or
+    # 40 characters; one no commit begins with is absent, and anything
+    # not 7 to 40 hex characters is refused as absent too.
+    for prefix <- [String.slice(first, 0, 7), String.slice(first, 0, 12), first] do
+      assert {:ok, ^first} = Repos.resolve(repo, prefix)
+    end
+
+    assert {:ok, ^head} = Repos.resolve(repo, String.slice(head, 0, 9))
+    absent = absent_prefix(repo)
+
+    assert {:error, %{kind: :sima_qian_repos_absent, details: d}} = Repos.resolve(repo, absent)
+    assert d[:sha] == absent
+
+    for bad <- ["abc12", "ABCDEF1", "not a sha", nil] do
+      assert {:error, %{kind: :sima_qian_repos_absent}} = Repos.resolve(repo, bad)
+    end
+  end
+
+  # A prefix of 7 that no commit of the repository begins with.
+  defp absent_prefix(repo) do
+    {:ok, log} = Repos.log(repo, nil, 100)
+    taken = Enum.map(log, & &1.sha)
+
+    Enum.find(
+      ["0000000", "1111111", "2222222", "3333333"],
+      fn p -> not Enum.any?(taken, &String.starts_with?(&1, p)) end
+    )
+  end
+
+  # Neither adapter can make two commits sharing 7 hex characters in a
+  # test, so the ambiguity both answer is held on the matching they share.
+  test "a prefix two commits begin with is ambiguous, never absent (sima-qian#89)" do
+    a = "abcdef1" <> String.duplicate("0", 33)
+    b = "abcdef1" <> String.duplicate("1", 33)
+    c = "1234567" <> String.duplicate("2", 33)
+
+    assert {:error, %{kind: :sima_qian_repos_ambiguous, details: d}} =
+             Repos.Adapter.one_commit("abcdef1", [a, b, c])
+
+    assert d[:sha] == "abcdef1"
+    assert d[:commits] == 2
+    assert {:ok, ^a} = Repos.Adapter.one_commit("abcdef10", [a, b, c])
+
+    assert {:error, %{kind: :sima_qian_repos_absent}} =
+             Repos.Adapter.one_commit("fffffff", [a, b])
   end
 
   test "the local adapter holds every condition", ctx do

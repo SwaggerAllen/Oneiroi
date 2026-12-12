@@ -120,7 +120,7 @@ defmodule Oneiroi.Sunna.PromoteBranchesTest do
   defp run(ctx, n), do: HouseQueue.promote_activity(ctx.id, ctx.h, n, "#{n}.1")
 
   test "a house document is skipped by the platform, saying it is in the house already", ctx do
-    n = promote(ctx, "house/x:doc/shared/a.md")
+    n = promote(ctx, "house/x:doc/notes/a.md")
     _ = WorkLoop.check(ctx.id)
 
     assert %{status: "skipped", note: "the document is already in the house; nothing to share"} =
