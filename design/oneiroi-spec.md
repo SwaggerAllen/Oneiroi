@@ -844,8 +844,11 @@ Owns `lib/oneiroi/kumbukumbu/**`.
 - **Weighting** (F11, built as kumbukumbu#46; design/memory-weighting.md):
   the index is ranked against the turn's words, deterministically
   (Position #46): the nearest bookmarks are considered, the top of them
-  are the seed, and a candidate scores its similarity plus the learned
-  edges from the seed to it. Edges are directed ("when this is in play,
+  are the seed, and a candidate scores its similarity plus λ times the
+  sum, over the seeds, of the edge from each seed to it: that edge's
+  learned weight decayed plus its citations' part, the two added and
+  then bounded in [-1, 1] before the seeds are summed (kumbukumbu#53,
+  kumbukumbu#154). Edges are directed ("when this is in play,
   that is worth bringing"), learned from what was returned with a seed
   and from what the resident's `memory_feedback` says helped, never from
   the ranker's own cut and never against a correction; they decay toward
