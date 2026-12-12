@@ -10,7 +10,11 @@ defmodule Oneiroi.Sunna.WorkWorker do
   by her free time alone, ten minutes at a time; it goes on only when
   neither holds. A change to her setting or her quiet hours moves a
   quiet-held job to now (sunna#177); the uniqueness on the run's id and
-  turn keeps it one job throughout. A job names its run by `run_id`,
+  turn, counting every job of the step ever enqueued, keeps it one job
+  throughout. The one exception is a paused run's resume (sunna#165): it
+  queues the step its hold recorded as a new job, unique against jobs
+  still waiting alone, since the job that recorded the hold has completed
+  or is finishing and carries nothing. A job names its run by `run_id`,
   never by its conversation, which a task session's runs share
   (sunna#188); a job from before names its run by `session_key`, the
   run's id then.
@@ -82,8 +86,9 @@ defmodule Oneiroi.Sunna.WorkWorker do
   @doc """
   Enqueues a paused run's held step at its resume (sunna#165): turn `n`
   or `"wrap"`. The step's own job ran while the run was paused, recorded
-  the hold and completed, so only a job still waiting is the same step:
-  a completed hold never stands in for the turn it held.
+  the hold and completed, or is still finishing, so only a job still
+  waiting is the same step: a completed or executing hold never stands
+  in for the turn it held.
   """
   def enqueue_held(resident_id, run_id, %{household: h, task: task, act: act}, turn),
     do: activity_job(resident_id, run_id, h, task, act, turn, states: [:available, :scheduled])
