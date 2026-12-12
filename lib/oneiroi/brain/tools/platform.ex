@@ -82,7 +82,13 @@ defmodule Oneiroi.Brain.Tools.Platform do
         },
         [:number, :disposition, :note],
         kind: :write,
-        triage: :only
+        triage: :only,
+        constraints: [
+          %{when: {"disposition", ~w(duplicate)}, all: ~w(duplicate_of)},
+          %{when: {"disposition", ~w(already_delivered)}, all: ~w(delivered_by)},
+          %{when: {"disposition", ~w(accepted_as_task)}, all: ~w(task)}
+        ],
+        coerce: %{"duplicate_of" => :hash, "task" => :hash}
       )
     ]
   end
