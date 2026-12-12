@@ -180,7 +180,7 @@ defmodule Oneiroi.Sunna.Errors do
       {:sunna_queue_pr_required,
        "a merge's review is of a pull request, and what it names is not one: approved, it would wait on a merge the platform can never see (sunna#140)",
        remedy:
-         "attach the PR first: the activity's Attach the PR, or the attach_pr move, with github:pr/<n> or the pull request's address"},
+         "attach the PR first: the activity's Attach the PR, or the attach_pr move, with github/<owner>/<repo>:pr/<n>, the pull request's address or github:pr/<n>"},
       {:sunna_queue_not_a_merge_review,
        "a pull request is attached only to a review whose approval lets a merge (sunna#139)",
        remedy: "attach it to the task's merge review, or attach it to the task as a document"},

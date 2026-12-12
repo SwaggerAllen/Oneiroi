@@ -20,6 +20,7 @@ defmodule Oneiroi.Brain.HouseQueue do
   alias Oneiroi.Brain.AutoMergeWorker
   alias Oneiroi.Brain.MergePassWorker
   alias Oneiroi.Brain.MergeWatchWorker
+  alias Oneiroi.Brain.Pulls
   alias Oneiroi.Brain.QueueHeads
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
@@ -40,6 +41,7 @@ defmodule Oneiroi.Brain.HouseQueue do
 
     attrs =
       attrs
+      |> stored_result()
       |> Map.put(:head, head)
       |> Map.put_new(:pin, head)
       |> Map.put(:base, built_on(household_id, task, act, head, "resolve-conflicts"))
@@ -55,6 +57,13 @@ defmodule Oneiroi.Brain.HouseQueue do
       carry_pr(household_id, task, act, attrs[:result], actor)
     end
   end
+
+  # A pull request's citation in any spelling is stored in its full form
+  # (sunna#212); any other result as it is.
+  defp stored_result(%{result: result} = attrs) when is_binary(result),
+    do: %{attrs | result: Pulls.stored(String.trim(result))}
+
+  defp stored_result(attrs), do: attrs
 
   # The build's pull request onto the reviews of its merge (sunna#141),
   # and a decision transfer's onto the task's PR slot first (sunna#153), so
@@ -103,7 +112,7 @@ defmodule Oneiroi.Brain.HouseQueue do
   (sunna#161).
   """
   def fill_slot(household_id, task, slot, artifact, %Actor{} = actor) do
-    artifact = if is_binary(artifact), do: String.trim(artifact), else: artifact
+    artifact = if is_binary(artifact), do: Pulls.stored(String.trim(artifact)), else: artifact
     base = if Sunna.queue_pr_citation?(artifact), do: QueueHeads.base(artifact)
     Sunna.queue_fill_slot(household_id, task, slot, artifact, actor, base: base)
   end
@@ -114,7 +123,7 @@ defmodule Oneiroi.Brain.HouseQueue do
   the pull request has merged already (sunna#118).
   """
   def attach_pr(household_id, task, act, artifact, %Actor{} = actor) do
-    artifact = if is_binary(artifact), do: String.trim(artifact), else: artifact
+    artifact = if is_binary(artifact), do: Pulls.stored(String.trim(artifact)), else: artifact
     pr? = Sunna.queue_pr_citation?(artifact)
     head = if pr?, do: QueueHeads.head(household_id, artifact)
     base = if pr?, do: QueueHeads.base(artifact)

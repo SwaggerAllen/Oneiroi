@@ -8,4 +8,4 @@
 - each new setting named by its exact name that no `config/0` declares yet listed in `systems/README.md`'s `oneiroi:proposed-settings` block, one name and the decision that proposes it a line (apsu#62);
 - no implementation code.
 
-Finish it with the pull request's citation as its result (github:pr/<n>, or its address), which fills the task's PR slot so the transfer review, the implement, the PR review and the release work on that pull request, and a note naming the successor documents: the repository paths that now carry the proposal's decisions.
+Finish it with the pull request's citation as its result (github/<owner>/<repo>:pr/<n>, its address, or github:pr/<n>; it is stored in the first form), which fills the task's PR slot so the transfer review, the implement, the PR review and the release work on that pull request, and a note naming the successor documents: the repository paths that now carry the proposal's decisions.

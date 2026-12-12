@@ -42,15 +42,11 @@ defmodule Oneiroi.Sunna.QueueRules do
 
   @doc """
   Whether a citation names a pull request, in a form the merge watch reads
-  (sunna#139): `https://github.com/<owner>/<repo>/pull/<n>`, or
-  `github:pr/<n>` for one of the platform's own repository.
+  (sunna#139, #212): `github/<owner>/<repo>:pr/<n>`, the pull request's
+  address, or the legacy `github:pr/<n>`, read through the grammar
+  (apsu#63).
   """
-  def pr_citation?(citation) when is_binary(citation),
-    do:
-      Regex.match?(~r{\Ahttps://github\.com/[^/\s]+/[^/\s]+/pull/\d+/?\z}, citation) or
-        Regex.match?(~r{\Agithub:pr/\d+\z}, citation)
-
-  def pr_citation?(_none), do: false
+  def pr_citation?(citation), do: Oneiroi.Ref.pull_request?(citation)
 
   # ---- a task's head and layers ----
 
