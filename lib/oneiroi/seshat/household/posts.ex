@@ -1,7 +1,7 @@
 defmodule Oneiroi.Seshat.Household.Posts do
   @moduledoc """
   A post (seshat#59, #60): a thread, a thread on a document, or a
-  household document, through the beats' gate, with its mentions and
+  household document, through the gate (seshat#153), with its mentions and
   the round after.
 
   Its public functions are reached through `Oneiroi.Seshat.Household`,
@@ -172,7 +172,11 @@ defmodule Oneiroi.Seshat.Household.Posts do
     thread = "threads/" <> Files.fresh_id(view, title)
     by = Core.author(w, actor)
 
-    with :ok <- Gate.gate(actor, w, view, thread, :post),
+    with :ok <-
+           Gate.gate(actor, w, view, thread, :post, %{
+             kind: "new_thread",
+             words: %{title: title, content: text}
+           }),
          {:ok, opened} <- Documents.open_ballot(w.id, thread, ballot, actor),
          meta = Documents.thread_meta(title, by, actor) ++ Documents.ballot_meta(opened),
          path = Path.join(thread, @trunk),

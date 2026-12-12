@@ -8,7 +8,7 @@ defmodule Oneiroi.Seshat.Threads do
 
   Its audience is the dyad: she and her witness write and read it, and
   nothing in it reaches the house, a housemate or a house citation. The
-  house's machinery stays the house's: no beats, no quota, no ballots,
+  house's machinery stays the house's: no sheet, no quota, no ballots,
   no rounds, no mentions. A document has one thread here, opened by the
   first post on it and found again by every later one (seshat#107). A
   reply by her witness wakes her main chat with a letter naming the

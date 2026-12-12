@@ -1330,7 +1330,7 @@ defmodule Oneiroi.Sunna do
   @spec tick(String.t()) :: :ok | :skipped
   defexport(tick(resident_id), do: TickWorker.tick(resident_id))
 
-  @doc "Wakes a resident's Oneiroi chat for her household's beats, with the household's note (sunna#51); `opts` carries `late:` and `answer_by:` (brain#166)."
+  @doc "Wakes a resident's Oneiroi chat for her house (sunna#51): a sheet turn, a digest or a round's turn, with the house's note; `opts` carries `late:`, `answer_by:` (brain#166) and `before_read:` (gaia#73)."
   @spec wake_for_household(String.t(), String.t(), Oneiroi.Actor.t(), String.t() | nil, keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(wake_for_household(resident_id, note, actor, wake_id \\ nil, opts \\ []),
@@ -1356,11 +1356,11 @@ defmodule Oneiroi.Sunna do
     do: ClosingText.settle(answer, handlers)
   )
 
-  @doc "Wakes a resident's chat for a house check-in, quiet hours aside (sunna#65)."
-  @spec wake_for_house(String.t(), String.t(), Oneiroi.Actor.t(), String.t() | nil) ::
+  @doc "Wakes a resident's chat for a house check-in or a mention, quiet hours aside (sunna#65); `before_read:` as `wake_for_household/5`'s."
+  @spec wake_for_house(String.t(), String.t(), Oneiroi.Actor.t(), String.t() | nil, keyword()) ::
           {:ok, :woken} | {:error, term()}
-  defexport(wake_for_house(resident_id, note, actor, wake_id \\ nil),
-    do: WakeRoutes.wake_for_house(resident_id, note, actor, wake_id)
+  defexport(wake_for_house(resident_id, note, actor, wake_id \\ nil, opts \\ []),
+    do: WakeRoutes.wake_for_house(resident_id, note, actor, wake_id, opts)
   )
 
   @doc "Manifests a wake (sunna#71): its channel and what it carried; options `household_id`, `delivered`. Answers its id."

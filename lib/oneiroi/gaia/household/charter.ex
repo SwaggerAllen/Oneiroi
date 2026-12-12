@@ -14,7 +14,7 @@ defmodule Oneiroi.Gaia.Household.Charter do
   `next_ballot`; reads the members and the founder.
   """
 
-  alias Oneiroi.Gaia.Beats
+  alias Oneiroi.Gaia.HouseSettings
   alias Oneiroi.Gaia.Commands
   alias Oneiroi.Gaia.Error
   alias Oneiroi.Gaia.Events
@@ -300,26 +300,27 @@ defmodule Oneiroi.Gaia.Household.Charter do
     end
   end
 
-  defp bundle_refused(h, bundle) do
+  defp bundle_refused(_h, bundle) do
     cond do
       not bundle?(bundle) ->
         {:error, Error.new(:gaia_ballot_invalid, :gaia_household_ballot_bundle)}
 
-      not beats_kept?(h, bundle) ->
-        {:error, Error.new(:gaia_beats_invalid, :gaia_household_ballot_beats)}
+      not settings_ok?(bundle) ->
+        {:error, Error.new(:gaia_house_settings_invalid, :gaia_household_ballot_settings)}
 
       true ->
         nil
     end
   end
 
-  # A ballot may change the beats' shape, never take them away (gaia#33):
-  # each beat setting in its bounds, and the shape it leaves still a beat.
-  defp beats_kept?(h, bundle) do
-    settings = for %{"setting" => k, "value" => v} <- bundle, into: %{}, do: {k, v}
-
-    Enum.all?(settings, fn {k, v} -> Beats.setting_ok?(k, v) end) and
-      Beats.shape_ok?(Map.merge(Members.settings(h), settings))
+  # A ballot may change the house's settings, never leave it without a
+  # way to talk (gaia#69): each setting in its bounds, `conversation`
+  # sheet or round_robin, a retired `beats` refused.
+  defp settings_ok?(bundle) do
+    Enum.all?(
+      for(%{"setting" => k, "value" => v} <- bundle, do: {k, v}),
+      fn {k, v} -> HouseSettings.setting_ok?(k, v) end
+    )
   end
 
   # The members at the close are the electorate: a majority of them

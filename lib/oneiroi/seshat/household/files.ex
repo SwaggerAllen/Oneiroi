@@ -116,7 +116,7 @@ defmodule Oneiroi.Seshat.Household.Files do
 
   @doc false
   # The ids of the house's threads (seshat#128): its shelf, unread,
-  # search, mentions and beats read these, never a task's threads.
+  # search, mentions, the sheet and the index read these, never a task's threads.
   def house_thread_ids(view),
     do: Enum.filter(thread_ids(view), &(meta_kind(trunk_meta(view, "threads/" <> &1)) == "house"))
 
@@ -364,9 +364,15 @@ defmodule Oneiroi.Seshat.Household.Files do
   # `threads/<id>`, its trunk's path, a reply's, or the id alone.
   def thread_path(name) when is_binary(name) do
     case String.split(String.trim(name), "/", trim: true) do
-      ["threads", id | _] -> if segment?(id), do: "threads/" <> id
-      [id] -> if segment?(id) and id not in [@contract, "contract", "beats"], do: "threads/" <> id
-      _ -> nil
+      ["threads", id | _] ->
+        if segment?(id), do: "threads/" <> id
+
+      [id] ->
+        if segment?(id) and id not in [@contract, "contract", "beats", "sheet"],
+          do: "threads/" <> id
+
+      _ ->
+        nil
     end
   end
 

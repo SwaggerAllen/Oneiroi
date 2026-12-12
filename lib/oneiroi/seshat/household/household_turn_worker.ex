@@ -1,17 +1,18 @@
 defmodule Oneiroi.Seshat.HouseholdTurnWorker do
   @moduledoc """
-  A household turn's wake, or a beat's digest (seshat#70): enqueued by the
-  beats' minute when a turn fires or a beat closes. A turn wakes its
-  resident's Oneiroi chat (sunna#51), ends with the wake, and fires the
-  next; a digest wakes a resident whose profile is every_beat. Run once:
-  a wake is a paid turn, so a job orphaned mid-run is not retried, and a
-  turn ended already wakes nobody. Each wake marks its resident as
-  working in the house while it runs, in the thread it names (seshat#90).
+  The house's wakes: a sign-up sheet turn's wake and expiry, a mention's
+  wake and a digest on the sheet, and the sheet's record (seshat#153 to
+  #159); a round-robin turn's wake and expiry (seshat#89); a check-in's
+  wake (seshat#75). Each wakes its resident's Oneiroi chat (sunna#51).
+  Run once: a wake is a paid turn, so a job orphaned mid-run is not
+  retried, and a turn ended already wakes nobody. Each wake marks its
+  resident as working in the house while it runs, in the thread it
+  names (seshat#90).
   """
   use Oneiroi.Worker, queue: :seshat_household_turns, max_attempts: 1
 
   alias Oneiroi.Seshat.Household
-  alias Oneiroi.Seshat.HouseholdBeats
+  alias Oneiroi.Seshat.HouseholdSheet
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseWorking
   alias Oneiroi.Seshat.Workspace
@@ -55,21 +56,39 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
   def run(%{"household_id" => household_id, "round_expire" => turn_id}),
     do: HouseholdRounds.expire(household_id, turn_id)
 
-  def run(%{"household_id" => household_id, "turn" => turn}) do
-    t = Oneiroi.Gaia.household_turn(household_id, turn)
+  # A sheet turn's wake, its expiry, a mention's wake and a digest
+  # (gaia#71 to #73, seshat#156, #157), and the sheet's record (seshat#159).
+  def run(%{"household_id" => household_id, "sheet_turn" => turn_id} = args) do
+    t = Map.get(Oneiroi.Gaia.sheet(household_id).turns, turn_id)
 
     HouseWorking.during(household_id, t && t.resident_id, nil, fn ->
-      HouseholdBeats.run_turn(household_id, turn)
+      HouseholdSheet.run_turn(household_id, turn_id, args["wake_id"])
     end)
   end
 
-  def run(%{"household_id" => household_id, "digest" => resident_id, "beat_top" => top}) do
-    {:ok, at, _} = DateTime.from_iso8601(top)
+  def run(%{"household_id" => household_id, "sheet_expire" => turn_id}),
+    do: HouseholdSheet.expire(household_id, turn_id)
 
+  def run(%{"household_id" => household_id, "sheet_mention" => resident_id} = args) do
+    HouseWorking.during(household_id, resident_id, args["thread"], fn ->
+      HouseholdSheet.run_mention(
+        household_id,
+        resident_id,
+        args["thread"],
+        args["reply"],
+        args["wake_id"]
+      )
+    end)
+  end
+
+  def run(%{"household_id" => household_id, "sheet_digest" => resident_id}) do
     HouseWorking.during(household_id, resident_id, nil, fn ->
-      HouseholdBeats.run_digest(household_id, resident_id, at)
+      HouseholdSheet.run_digest(household_id, resident_id)
     end)
   end
+
+  def run(%{"household_id" => household_id, "sheet_render" => _}),
+    do: HouseholdSheet.render(household_id)
 
   # Her turn's answer is her reply (seshat#94, sunna#137): posted under
   # her name in the turn's space, spending the token, as household_reply

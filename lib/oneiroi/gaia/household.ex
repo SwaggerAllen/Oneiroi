@@ -30,7 +30,7 @@ defmodule Oneiroi.Gaia.Household do
   - `Household.Charter`: the contract and its ballots;
   - `Household.Attention`: mentions, a witness's pushes, the watch;
   - `Household.Checkins`: the house's clock and check-ins;
-  - `Household.Turns`: the beats, their registrations and turns.
+  - `Household.Profiles`: each member's wake profile; the retired beats' events fold here as history.
 
   Each part names what it handles (`handles/0`, `folds/0`), and
   `Household.Members` is what they share. The parts read the state as a
@@ -44,7 +44,7 @@ defmodule Oneiroi.Gaia.Household do
   alias Oneiroi.Gaia.Household.Charter
   alias Oneiroi.Gaia.Household.Checkins
   alias Oneiroi.Gaia.Household.Membership
-  alias Oneiroi.Gaia.Household.Turns
+  alias Oneiroi.Gaia.Household.Profiles
 
   defstruct [
     :id,
@@ -57,18 +57,8 @@ defmodule Oneiroi.Gaia.Household do
     ballots: %{},
     threads: MapSet.new(),
     next_ballot: 1,
-    # The beats (gaia#33 to #38): each member's own wake profile, the
-    # registrations, each for one beat ({resident, top's unix
-    # microsecond} => when), opportunities missed
-    # since her last completed turn, the turn open now, and each beat not
-    # yet closed with its turns (top's unix microsecond => beat).
+    # Each member's own wake profile (gaia#37, #74).
     profiles: %{},
-    regs: %{},
-    missed: %{},
-    open_turn: nil,
-    next_turn: 1,
-    beats: %{},
-    closed_through: nil,
     # House check-ins (gaia#41): the workspace's clock, its check-ins by
     # key, and each {key, day} fired.
     zone: "Etc/UTC",
@@ -80,7 +70,7 @@ defmodule Oneiroi.Gaia.Household do
 
   # The parts, in no order that matters: each command and each event
   # belongs to exactly one (`test/oneiroi/gaia/household_parts_test.exs`).
-  @parts [Membership, Charter, Attention, Checkins, Turns]
+  @parts [Membership, Charter, Attention, Checkins, Profiles]
 
   @doc "The parts the aggregate's clauses are split into (gaia#63)."
   @spec parts() :: [module()]

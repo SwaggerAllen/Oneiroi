@@ -15,6 +15,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.SheetTurns
   alias Oneiroi.Seshat.Household.Wakes
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.Workspace
@@ -28,10 +29,12 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   # A post or a reply naming a member, `@<name>` (a resident's name or
   # slug, a witness's name or name-folder) or `@all`, is a post and a
   # request to wake them: a resident's chat woken with a note saying
-  # where, never the words (the house wakes' own job); a witness's
+  # where, never the words (the house wakes' own job), or on the sign-up
+  # sheet with the post inline and her index (seshat#156); a witness's
   # devices pushed, content-free. A member who muted the house or the
-  # thread is not woken; the mention waits in her next turn's or digest's
-  # note. A wake is a request, never an obligation.
+  # thread is not woken, and one kept from the house neither (gaia#74):
+  # the mention waits in her next index. A wake is a request, never an
+  # obligation, and never a turn.
   def mentioned({:ok, posted} = ok, workspace, %Actor{} = actor, attrs, reply) do
     w = Core.house(workspace)
 
@@ -75,7 +78,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   # so is one opted out whose granted turn is live (gaia#60). One opted out
   # with no turn still hears the mention.
   defp taking_turns(household_id, thread) do
-    with "round_robin" <- Gaia.household_beat_shape(household_id).conversation,
+    with "round_robin" <- Gaia.household_shape(household_id).conversation,
          %{} = t <- Gaia.round_thread(household_id, thread),
          true <- HouseholdRounds.running?(t) do
       live = t.live_turn && Gaia.round_turn(household_id, t.live_turn)
@@ -138,13 +141,25 @@ defmodule Oneiroi.Seshat.Household.Mentions do
     if not AgathosDaimon.held?(id) do
       wake_id = Wakes.manifest(id, "mention", [mention_cause(posted, reply, by)], household_id)
 
-      Jobs.enqueue(@house_wake_worker, %{
-        "household_id" => household_id,
-        "house_wake" => id,
-        "note" => note,
-        "thread" => posted.path,
-        "wake_id" => wake_id
-      })
+      # On the sign-up sheet (seshat#156) the wake carries the post's
+      # words and her index; it is no turn.
+      if SheetTurns.on?(household_id),
+        do:
+          Jobs.enqueue(@house_wake_worker, %{
+            "household_id" => household_id,
+            "sheet_mention" => id,
+            "thread" => posted.path,
+            "reply" => reply,
+            "wake_id" => wake_id
+          }),
+        else:
+          Jobs.enqueue(@house_wake_worker, %{
+            "household_id" => household_id,
+            "house_wake" => id,
+            "note" => note,
+            "thread" => posted.path,
+            "wake_id" => wake_id
+          })
     end
   end
 

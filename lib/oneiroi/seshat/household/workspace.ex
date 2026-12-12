@@ -18,7 +18,7 @@ defmodule Oneiroi.Seshat.Workspace do
   - `audience`: who its words go to, as Kumbukumbu decides a delivery.
   - `members`: its members as Gaia names them (`kind`, `id`, `name`,
     `joined_at`, and for the house what each signed).
-  - `policy`: the house machinery it runs (contract, ballots, beats,
+  - `policy`: the house machinery it runs (contract, ballots, the sheet,
     gate, check-ins, mentions, watch, rounds, direct turns). The house
     runs every part but direct turns; a succession's runs its rounds and
     direct turns alone (seshat#121).
@@ -48,7 +48,7 @@ defmodule Oneiroi.Seshat.Workspace do
   @parts [
     :contract,
     :ballots,
-    :beats,
+    :sheet,
     :gate,
     :checkins,
     :mentions,

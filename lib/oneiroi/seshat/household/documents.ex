@@ -61,8 +61,10 @@ defmodule Oneiroi.Seshat.Household.Documents do
     by = Core.author(w, actor)
     commit = Files.doc_commit(view, path)
 
-    # A task's threads run no beats (seshat#132): no window, no quota.
-    with :ok <- if(task, do: :ok, else: Gate.gate(actor, w, view, thread, :post)),
+    # A task's threads take no turn's writes (seshat#132, #153): no turn, no quota.
+    sheet = %{kind: "new_thread", words: %{title: title, content: text}}
+
+    with :ok <- if(task, do: :ok, else: Gate.gate(actor, w, view, thread, :post, sheet)),
          meta =
            thread_meta(title, by, actor) ++
              work_meta(task) ++
@@ -337,8 +339,12 @@ defmodule Oneiroi.Seshat.Household.Documents do
     by = Core.author(w, actor)
     meta = thread_meta(title || Path.basename(path, ".md"), by, actor) ++ sharing
 
-    with :ok <- Gate.document_gate(actor, w, view, path),
-         false <- Files.has?(view, path),
+    with false <- Files.has?(view, path),
+         :ok <-
+           Gate.document_gate(actor, w, view, path, %{
+             kind: "new_doc",
+             words: %{title: title, content: text}
+           }),
          changes = [
            {:create, path, Files.render(meta, text)} | Core.descriptor(view, Kinds.kind_of(path))
          ],

@@ -61,7 +61,7 @@ defmodule Oneiroi.Seshat.Household.Wakes do
         do:
           "after your answers the thread's round-robin turns hold the talk, one of you at a time.",
         else:
-          "your witness's reply wakes you all, and from there the household's beats hold the talk."
+          "your witness's reply wakes you all, and from there the house's sign-up sheet holds the talk: household_register signs you up for a turn."
 
     body =
       "The house checks in: #{label}. Each of you answers here, once, in your own words; " <>
@@ -118,7 +118,7 @@ defmodule Oneiroi.Seshat.Household.Wakes do
 
   @doc false
   # The witness's reply in a check-in thread wakes the whole house; after
-  # it the beats and the watch hold the talk (the witness, 2026-11-16).
+  # it the sheet and the watch hold the talk (the witness, 2026-11-16).
   def wake_house_on_witness(
         household_id,
         thread,
@@ -142,8 +142,8 @@ defmodule Oneiroi.Seshat.Household.Wakes do
       household_id,
       fn _id ->
         "Your witness replied in the house check-in thread #{thread} (\"#{title}\"), reply ##{written.number}. " <>
-          "household_read with that path reads it. To answer again, register for a beat (household_register) " <>
-          "or watch the thread (household_watch): the beats hold the talk from here. " <>
+          "household_read with that path reads it. To answer again, sign up on the house's sheet (household_register) " <>
+          "or watch the thread (household_watch): the sheet holds the talk from here. " <>
           Core.post_line()
       end,
       thread

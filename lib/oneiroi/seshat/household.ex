@@ -65,13 +65,16 @@ defmodule Oneiroi.Seshat.Household do
   - `Household.Contract`: `propose_contract/4`, `sign_contract/1`,
     `contract/1`, `close_ballot/3`.
   - `Household.Wakes`: `open_checkin/4`, `wake_house/3`, `manifest/5`.
-  - `Household.Gate`: `posts/3`, `writes/1`, `write_beats/3`.
+  - `Household.Gate`: `posts/3`, `writes/1` (from `Household.Writes`); the
+    sheet's part of the gate is `Household.SheetTurns`.
+  - `Household.Changes`: `changes/5`, the index and the change sets.
   - `Household.Core`: `post_line/0`, `member_household/1`,
     `provision/1`.
   - `Household.Files`: the repository's files, read and written, for
     everything above.
   """
 
+  alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Contract
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Documents
@@ -407,12 +410,16 @@ defmodule Oneiroi.Seshat.Household do
   """
   defdelegate close_ballot(household_id, ballot, actor), to: Contract
 
+  @doc """
+  Her household read asked for the changes (seshat#154): the page of a
+  change set of hers from `cursor`, narrowed to a thread or a document,
+  within `budget`; what it returned counts as shown (seshat#155).
+  """
+  defdelegate changes(actor, set_id, cursor, filter, budget), to: Changes, as: :read
+
   @doc false
   defdelegate posts(writes, member_id, since), to: Gate
 
   @doc false
   defdelegate writes(view), to: Gate
-
-  @doc false
-  defdelegate write_beats(household_id, body, message), to: Gate
 end

@@ -20,7 +20,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   alias Oneiroi.Sunna
 
   @contract "CONTRACT.md"
-  @beats "BEATS.md"
+  @sheet "SHEET.md"
   @cutover "records/work-queue-at-cutover.md"
   @page 50
 
@@ -135,7 +135,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   defp own_files(_house),
     do: [
       {@contract, "The household contract"},
-      {@beats, "The household's beats"},
+      {@sheet, "The house's sign-up sheet"},
       # The old work queues as they stood at the cutover (sunna#84).
       {@cutover, "The work queue at cutover"}
     ]

@@ -16,12 +16,12 @@ defmodule Oneiroi.Gaia.Households do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia.Accounts
-  alias Oneiroi.Gaia.Beats
   alias Oneiroi.Gaia.Commands
   alias Oneiroi.Gaia.Door
   alias Oneiroi.Gaia.Error
   alias Oneiroi.Gaia.Events
   alias Oneiroi.Gaia.HouseholdRouter
+  alias Oneiroi.Gaia.HouseSettings
   alias Oneiroi.Gaia.Store
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -615,15 +615,15 @@ defmodule Oneiroi.Gaia.Households do
     end)
   end
 
-  # ---- the beats (gaia#33 to #38) ----
+  # ---- the house's settings (gaia#69) ----
 
-  @doc "Every household's id, for the minute's look at the beats (gaia#33: every household runs on beats)."
+  @doc "Every household's id, for the minute's look at every house's sheet."
   def all_ids do
     Scope.platform(fn -> Repo.all(from(h in Store.Household, select: h.id)) end)
   end
 
-  @doc "The beats' shape in force for a household: its contract's settings over the defaults (gaia#33)."
-  def beat_shape(household_id) do
+  @doc "The house's settings in force: its contract's over the defaults (gaia#69)."
+  def settings(household_id) do
     settings =
       Scope.platform(fn ->
         Repo.one(
@@ -636,7 +636,7 @@ defmodule Oneiroi.Gaia.Households do
         )
       end)
 
-    Beats.shape(settings)
+    HouseSettings.shape(settings)
   end
 
   @doc "The Gitea instance the household's repositories are on (gaia#43), or nil for the primary."
@@ -764,343 +764,23 @@ defmodule Oneiroi.Gaia.Households do
     })
   end
 
-  @doc "A resident registers for one beat, by its top (gaia#35, #39); answers it, and whether she was registered for it already."
-  def register_beat(household_id, beat_top, %Actor{} = actor) do
-    command = %Commands.RegisterHouseholdBeat{
-      actor: actor,
-      at: Clock.now(),
-      id: household_id,
-      beat_top: beat_top
-    }
-
-    case HouseholdRouter.dispatch(command) do
-      {:ok, [%Events.HouseholdBeatRegistered{beat_top: top}]} ->
-        {:ok, %{beat_top: top, already: false}}
-
-      {:ok, []} ->
-        {:ok, %{beat_top: beat_top, already: true}}
-
-      other ->
-        refused(other)
-    end
-  end
-
-  @doc "The minute's look at one household's beats (gaia#35, #36, #38): answers the events it recorded."
-  def tick_beats(household_id, %Actor{} = actor) do
-    events(%Commands.TickHouseholdBeats{actor: actor, at: Clock.now(), id: household_id})
-  end
-
-  @doc "Ends a turn with its outcome and a note (gaia#36); a turn ended already is no event."
-  def end_turn(household_id, turn, outcome, note, %Actor{} = actor) do
-    events(%Commands.EndHouseholdTurn{
-      actor: actor,
-      at: Clock.now(),
-      id: household_id,
-      turn: turn,
-      outcome: outcome,
-      note: note
-    })
-  end
-
-  @doc "The platform opens a turn for a resident now, outside the queue (gaia#36): the dev seed's and the suite's."
-  def open_turn(household_id, resident_id, note, %Actor{} = actor) do
-    command = %Commands.OpenHouseholdTurn{
-      actor: actor,
-      at: Clock.now(),
-      id: household_id,
-      resident_id: resident_id,
-      note: note
-    }
-
-    case HouseholdRouter.dispatch(command) do
-      {:ok, [%Events.HouseholdTurnFired{} = e]} -> {:ok, turn_of(e)}
-      other -> refused(other)
-    end
-  end
-
-  defp events(command) do
-    case HouseholdRouter.dispatch(command) do
-      {:ok, events} when is_list(events) -> {:ok, events}
-      other -> refused(other)
-    end
-  end
-
-  @doc "A fired turn as the beats read it."
-  def turn_of(%Events.HouseholdTurnFired{} = e),
-    do: %{
-      turn: e.turn,
-      resident_id: e.resident_id,
-      beat_top: e.beat_top,
-      fired_at: e.at,
-      ends_by: e.ends_by,
-      opened_by: e.opened_by,
-      missed: e.missed
-    }
-
-  @doc "One turn by its number, or nil."
-  def turn(household_id, number) do
-    Scope.platform(fn ->
-      Repo.one(
-        from(t in Store.HouseholdTurn,
-          where: t.household_id == ^household_id and t.turn == ^number
-        )
-      )
-    end)
-    |> turn_row()
-  end
-
-  @doc "The turn a resident holds at `at`: fired, not ended, its guideline not run out; or nil."
-  def open_turn_of(household_id, resident_id, %DateTime{} = at) do
-    Scope.platform(fn ->
-      Repo.one(
-        from(t in Store.HouseholdTurn,
-          where:
-            t.household_id == ^household_id and t.speaker_id == ^resident_id and
-              is_nil(t.ended_at) and t.ends_by > ^at,
-          order_by: [desc: t.turn],
-          limit: 1
-        )
-      )
-    end)
-    |> turn_row()
-  end
-
-  @doc "A resident's latest turn before this one, or nil."
-  def last_turn(household_id, resident_id, before \\ nil) do
-    Scope.platform(fn ->
-      query =
-        from(t in Store.HouseholdTurn,
-          where: t.household_id == ^household_id and t.speaker_id == ^resident_id,
-          order_by: [desc: t.turn],
-          limit: 1
-        )
-
-      query = if before, do: from(t in query, where: t.turn < ^before), else: query
-      Repo.one(query)
-    end)
-    |> turn_row()
-  end
-
-  defp turn_row(nil), do: nil
-
-  defp turn_row(t),
-    do: %{
-      turn: t.turn,
-      resident_id: t.speaker_id,
-      beat_top: t.beat_top,
-      fired_at: t.fired_at,
-      ends_by: t.ends_by,
-      opened_by: t.opened_by,
-      missed: t.missed,
-      ended_at: t.ended_at,
-      outcome: t.outcome,
-      note: t.note
-    }
-
-  defp member_row(household_id, kind, id) do
-    Scope.platform(fn ->
-      Repo.one(
-        from(m in Store.HouseholdBeatMember,
-          where: m.household_id == ^household_id and m.member_kind == ^kind and m.member_id == ^id
-        )
-      )
-    end) ||
-      %Store.HouseholdBeatMember{household_id: household_id, member_kind: kind, member_id: id}
-  end
-
-  @doc """
-  The household's beats as its members read them at `at` (gaia#33 to
-  #38): the shape and its phase; the beat now (its top, when sign-up
-  closes, when it ends) and the next top; the turn open; the queue in
-  the order the next turns fire, each with her position, what she has
-  missed and the beat she waits for; every member's wake profile; and
-  the beats closed lately, newest first.
-  """
-  def beats(household_id, %DateTime{} = at) do
-    shape = beat_shape(household_id)
-    top = Beats.top(household_id, shape, at)
-    signup = Beats.signup_closes(top, shape)
-    members = members(household_id)
-
-    {rows, regs, turns, closed} =
+  @doc "A member's wake profile (gaia#37, #74): her own, or the default; a stored every_beat reads as on_turn."
+  def wake_profile(household_id, kind, id) do
+    stored =
       Scope.platform(fn ->
-        {Repo.all(from(m in Store.HouseholdBeatMember, where: m.household_id == ^household_id)),
-         Repo.all(
-           from(r in Store.HouseholdRegistration,
-             where: r.household_id == ^household_id and r.beat_top >= ^top,
-             order_by: [r.beat_top, r.registered_at]
-           )
-         ),
-         Repo.all(
-           from(t in Store.HouseholdTurn,
-             where: t.household_id == ^household_id and t.beat_top == ^top,
-             order_by: t.turn
-           )
-         ),
-         Repo.all(
-           from(b in Store.HouseholdBeat,
-             where: b.household_id == ^household_id,
-             order_by: [desc: b.beat_top],
-             limit: 12
-           )
-         )}
+        Repo.one(
+          from(m in Store.HouseholdBeatMember,
+            where:
+              m.household_id == ^household_id and m.member_kind == ^kind and m.member_id == ^id,
+            select: m.profile
+          )
+        )
       end)
 
-    rows = Map.new(rows, &{{&1.member_kind, &1.member_id}, &1})
-    names = Map.new(members, &{&1.id, &1.name})
-    counts = Enum.frequencies_by(turns, & &1.speaker_id)
-
-    open =
-      Enum.find_value(turns, fn t ->
-        if is_nil(t.ended_at), do: turn_row(t)
-      end) || open_anywhere(household_id)
-
-    missed = for {{_kind, id}, row} <- rows, into: %{}, do: {id, row.missed}
-    # Who still waits in the beat running (gaia#51): a registrant whose
-    # share of its turns is spent has had her turn, and is not waiting.
-    queue = queue(Enum.filter(regs, &(&1.beat_top == top)), missed, counts, top, shape.share)
-
-    had_turn =
-      for t <- turns,
-          spent_share?(Map.get(counts, t.speaker_id, 0), shape.share),
-          uniq: true,
-          do: %{resident_id: t.speaker_id, name: names[t.speaker_id]}
-
-    %{
-      household_id: household_id,
-      shape: shape,
-      phase_minutes: Beats.phase(household_id, shape.beat),
-      now: at,
-      beat: %{
-        top: top,
-        signup_closes: signup,
-        ends: Beats.ends(top, shape),
-        turns_fired: length(turns),
-        turns: Enum.map(turns, &turn_row/1)
-      },
-      next_top: Beats.ends(top, shape),
-      open_turn: open && Map.put(open, :name, names[open.resident_id]),
-      queue: Enum.map(queue, &Map.put(&1, :name, names[&1.resident_id])),
-      had_turn: had_turn,
-      registrations: registrations(regs, missed, names),
-      upcoming:
-        Enum.map(
-          Beats.upcoming(household_id, shape, at, 6),
-          &%{top: &1, signup_closes: Beats.signup_closes(&1, shape)}
-        ),
-      profiles: Enum.map(members, &profile_of(&1, rows[{&1.kind, &1.id}], shape)),
-      closed: Enum.map(closed, &closed_of/1)
-    }
-  end
-
-  # Whether a member's turns this beat have used her share (gaia#42):
-  # "many" is the cap's alone, so never spent by count.
-  defp spent_share?(_count, "many"), do: false
-  defp spent_share?(count, share) when is_integer(share), do: count >= share
-  defp spent_share?(_count, _share), do: false
-
-  # The beat running's registrants in the order its turns fire (gaia#35):
-  # fewest turns in it, most missed, earliest registered.
-  defp queue(regs, missed, counts, top, share) do
-    regs
-    |> Enum.map(
-      &%{
-        resident_id: &1.speaker_id,
-        registered_at: &1.registered_at,
-        missed: Map.get(missed, &1.speaker_id, 0),
-        count: Map.get(counts, &1.speaker_id, 0)
-      }
-    )
-    |> Enum.reject(&spent_share?(&1.count, share))
-    |> Beats.order()
-    |> Enum.with_index(1)
-    |> Enum.map(fn {q, i} ->
-      %{
-        position: i,
-        resident_id: q.resident_id,
-        registered_at: q.registered_at,
-        missed: q.missed,
-        turns_this_beat: q.count,
-        waits_for: top
-      }
-    end)
-  end
-
-  # Every registration from the beat running on, by beat, each beat's
-  # registrants in the order they would fire as things stand.
-  defp registrations(regs, missed, names) do
-    regs
-    |> Enum.group_by(& &1.beat_top)
-    |> Enum.sort_by(fn {top, _} -> DateTime.to_unix(top, :microsecond) end)
-    |> Enum.map(fn {top, rs} ->
-      ordered =
-        rs
-        |> Enum.map(
-          &%{
-            resident_id: &1.speaker_id,
-            registered_at: &1.registered_at,
-            missed: Map.get(missed, &1.speaker_id, 0),
-            count: 0
-          }
-        )
-        |> Beats.order()
-
-      %{
-        beat_top: top,
-        residents: Enum.map(ordered, &Map.put(&1, :name, names[&1.resident_id]))
-      }
-    end)
-  end
-
-  defp profile_of(m, nil, shape),
-    do: %{
-      kind: m.kind,
-      id: m.id,
-      name: m.name,
-      profile: default_profile(m.kind, shape),
-      missed: 0
-    }
-
-  defp profile_of(m, row, shape),
-    do: %{
-      kind: m.kind,
-      id: m.id,
-      name: m.name,
-      profile: row.profile || default_profile(m.kind, shape),
-      missed: row.missed
-    }
-
-  defp closed_of(b),
-    do: %{
-      beat_top: b.beat_top,
-      closed_at: b.closed_at,
-      turns: b.turns,
-      passed_over: b.passed_over,
-      carried: b.carried,
-      note: b.note
-    }
-
-  defp default_profile("witness", _shape), do: "self"
-  defp default_profile(_resident, shape), do: shape.resident_profile
-
-  defp open_anywhere(household_id) do
-    Scope.platform(fn ->
-      Repo.one(
-        from(t in Store.HouseholdTurn,
-          where: t.household_id == ^household_id and is_nil(t.ended_at),
-          order_by: [desc: t.turn],
-          limit: 1
-        )
-      )
-    end)
-    |> turn_row()
-  end
-
-  @doc "A member's wake profile: her own, or the default (gaia#37)."
-  def wake_profile(household_id, kind, id) do
-    case member_row(household_id, kind, id) do
-      %{profile: p} when is_binary(p) -> p
-      _none -> default_profile(kind, beat_shape(household_id))
+    case stored do
+      p when is_binary(p) -> HouseSettings.profile(p)
+      _none when kind == "witness" -> "self"
+      _none -> settings(household_id).resident_profile
     end
   end
 

@@ -176,13 +176,15 @@ defmodule Oneiroi.Seshat.Household.Replies do
   defp write_reply(actor, w, view, {thread, t}, by, {text, vote, in_reply_to, to}) do
     # A vote is governance, never a post (seshat#67, #68): it waits on no
     # turn and spends no quota. A resident's answer to a house check-in is
-    # the check-in's, not the beats' (seshat#75): her first reply there
-    # waits on no turn either. Anything else goes through the beats.
-    # A task's threads run no beats and no rounds (seshat#132): no
+    # the check-in's, not the sheet's (seshat#75): her first reply there
+    # waits on no turn either. Anything else goes through the gate.
+    # A task's threads take no turn and no rounds (seshat#132, #153): no
     # window, no quota, no token.
     exempt? = vote != nil or Wakes.checkin_answer?(actor, t) or not Files.house?(t)
 
-    with :ok <- if(exempt?, do: :ok, else: Gate.gate(actor, w, view, thread, :post)),
+    sheet = %{kind: "reply", words: %{content: text}}
+
+    with :ok <- if(exempt?, do: :ok, else: Gate.gate(actor, w, view, thread, :post, sheet)),
          {:ok, spent} <- reply_token(exempt?, actor, w, thread),
          {:ok, written} <-
            append_reply(actor, w.id, view, {thread, t}, by, {text, vote, in_reply_to, to}) do
@@ -202,7 +204,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
 
   @doc false
   # After a write, the thread's rounds start (or again, stopped) and every
-  # turn issued is woken (seshat#89); nothing under the beats.
+  # turn issued is woken (seshat#89); nothing on the sheet.
   # Its workspace's: a succession's runs no house rounds (seshat#114).
   # A house round starts only from a person (seshat#132): never from a
   # resident's work session, never in a task's threads.
@@ -277,7 +279,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
 
   # A succession's witnesses post (seshat#114): no ballot bars them there.
   defp may_reply(%Actor{kind: :witness}, _vote, w) do
-    if not Workspace.runs?(w, :ballots) or Gaia.household_beat_shape(w.id).witnesses_post,
+    if not Workspace.runs?(w, :ballots) or Gaia.household_shape(w.id).witnesses_post,
       do: :ok,
       else:
         {:error, Error.new(:seshat_household_residents_write, :seshat_household_witness_replies)}

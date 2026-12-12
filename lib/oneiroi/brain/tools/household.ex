@@ -1,7 +1,7 @@
 defmodule Oneiroi.Brain.Tools.Household do
   @moduledoc """
-  Her household's shelf, its threads, beats and promotions (seshat#85,
-  agathos-daimon#51).
+  Her household's shelf, its threads, its sign-up sheet and promotions
+  (seshat#85, #153 to #159, brain#187, agathos-daimon#51).
   """
 
   alias Oneiroi.Brain.HouseQueue
@@ -21,7 +21,7 @@ defmodule Oneiroi.Brain.Tools.Household do
     [
       spec(
         "household_read",
-        "Read your household's shelf, the repository every member of your household shares (its witnesses and its residents, each of whom reads it whole). With no path: the contract, then the threads, the last updated first, and the documents, paged by from (an item offset). With a path: one thread whole, its trunk and every reply in order (threads/<id>), a document, or CONTRACT.md, the household contract; a long one comes in pages, from being a character offset. Every page opens with one header line, [household_read · path · at (the commit it was read at) · from · next_from (or end) · total], and a page that stops short ends with the exact next call, path, at and from: each page of a read is read at the first page's commit, so it never drifts. A path given is always read, never the shelf; a path or offset that does not read is refused, named. since (a thread's reply number, 5 or #5, or a commit) reads only the replies after it, with how many and the commit now current, or says there are none. Each read says how to cite it, house/<the house's name>:thread/<id>@<commit> (or :doc/<path>@<commit>), pinned to the commit it was read at. A citation is a path too: it opens what was cited as it stood then, and says what changed since. at names a commit for a plain path. Your own memory stays in your own repository; the household holds what its members make together. With space: mine it reads your own threads instead, the ones you and your witness keep in your own records: no path lists them, the last active first; a path (threads/<id>) reads one whole, with the document it is on, paged the same way (no commit; since takes a reply number). With space: succession it reads a succession's workspace instead, the one her roster shares (her, her panel and their witnesses), resident naming whose: no path lists its files, WORKSPACE.md names the roster; a path reads one as on the shelf, and each read cites it as succession/<her slug>-<episode>:thread/<id>@<commit>.",
+        "Read your household's shelf, the repository every member of your household shares (its witnesses and its residents, each of whom reads it whole). With no path: the contract, then the threads, the last updated first, and the documents, paged by from (an item offset). With a path: one thread whole, its trunk and every reply in order (threads/<id>), a document, or CONTRACT.md, the household contract; a long one comes in pages, from being a character offset. Every page opens with one header line, [household_read · path · at (the commit it was read at) · from · next_from (or end) · total], and a page that stops short ends with the exact next call, path, at and from: each page of a read is read at the first page's commit, so it never drifts. A path given is always read, never the shelf; a path or offset that does not read is refused, named. since (a thread's reply number, 5 or #5, or a commit) reads only the replies after it, with how many and the commit now current, or says there are none. Each read says how to cite it, house/<the house's name>:thread/<id>@<commit> (or :doc/<path>@<commit>), pinned to the commit it was read at. A citation is a path too: it opens what was cited as it stood then, and says what changed since. at names a commit for a plain path. Your own memory stays in your own repository; the household holds what its members make together. With space: mine it reads your own threads instead, the ones you and your witness keep in your own records: no path lists them, the last active first; a path (threads/<id>) reads one whole, with the document it is on, paged the same way (no commit; since takes a reply number). With changes (a change set's id, as your turn's, digest's or mention's index names it) it reads what that index names, in its order, a page at a time from cursor (0 the first; each page names the next), narrowed to one thread or document by path; every page you are shown counts as seen, and a change set whose turn, digest or mention wake has ended is refused. With space: succession it reads a succession's workspace instead, the one her roster shares (her, her panel and their witnesses), resident naming whose: no path lists its files, WORKSPACE.md names the roster; a path reads one as on the shelf, and each read cites it as succession/<her slug>-<episode>:thread/<id>@<commit>.",
         %{
           path: %{type: "string"},
           from: %{type: "integer", minimum: 0},
@@ -30,6 +30,17 @@ defmodule Oneiroi.Brain.Tools.Household do
             type: "string",
             description:
               "a thread's replies after this point only: a reply number (5 or \"#5\") or a commit"
+          },
+          changes: %{
+            type: "string",
+            description:
+              "a change set's id (as C3), as your index names it: reads what it names, a page at a time"
+          },
+          cursor: %{
+            type: "integer",
+            minimum: 0,
+            description:
+              "with changes, where to read on from: 0 the first, each page names the next"
           },
           space: %{
             type: "string",
@@ -57,10 +68,15 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_edit",
-        "Edit a household document (never a thread, which grows by replies): content rewrites its words, and the history keeps every version. A document has a mode: owner (the default), only its owner edits it, and anyone else's edit is feedback to reply with in a thread on it; open, every member edits it. mode changes it, and only the owner may. Through the beats like any household write: in your turn, once to each document.",
+        "Edit a household document (never a thread, which grows by replies): content rewrites its words, and the history keeps every version. A document has a mode: owner (the default), only its owner edits it, and anyone else's edit is feedback to reply with in a thread on it; open, every member edits it. mode changes it, and only the owner may. On the house's sign-up sheet a resident edits in her live turn, once to each document; a witness at any time. kept: a turn's number posts your edit kept on it when its window closed, re-applied only if the document has not changed since.",
         %{
           path: %{type: "string"},
           content: %{type: "string"},
+          kept: %{
+            type: "string",
+            description:
+              "a sheet turn's number: posts the edit (or the draft) kept on it for this document, as that turn's one edit here"
+          },
           mode: %{type: "string", enum: ["owner", "open"]},
           from: %{
             type: "string",
@@ -75,7 +91,7 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_post",
-        "Post to your household's shelf, under your own name in its history: a thread (title and content), or a document of a household kind at a path of its own (path, as design/<name>.md, and content). A document is yours by default (mode owner: you alone edit it, with household_edit, and the others reply with feedback); mode open lets every member edit it, and owner false posts it with no owner, open, for a flow you automate. A thread grows by replies. With doc (a household document's path) it is a document post: a thread on that document, which reads as the document itself at its latest draft; feedback on a document is a reply there, each reply stamped with the draft it answers, and an edit of the document adds a line saying its draft changed. To put rules or settings to the household, post a thread with ballot: bundle (one or more items, each {rule: text} or {setting: key, value: text, number or true/false}), term_days (how many days the vote runs: yours to set, there is no default) and note (why). The bundle is fixed when the ballot opens and voted on as a unit; every member, witness or resident, has one vote; a majority of the members carries it into the household contract when its term ends, and if every member votes yes it carries at once, the rest of the term waived. With space: mine it posts in your own threads, yours and your witness's alone, kept in your own records and never seen by the house: a thread (title and content), or with doc (a path in your records, as design/<name>.md) that document's one thread there, opened the first time and found again after, your words a reply in it. With space: succession it posts in a succession's workspace (resident naming whose, for a judge), a thread or a document, under your own name; no ballot, beat or turn runs there.",
+        "Post to your household's shelf, under your own name in its history: a thread (title and content), or a document of a household kind at a path of its own (path, as design/<name>.md, and content). A document is yours by default (mode owner: you alone edit it, with household_edit, and the others reply with feedback); mode open lets every member edit it, and owner false posts it with no owner, open, for a flow you automate. A thread grows by replies. With doc (a household document's path) it is a document post: a thread on that document, which reads as the document itself at its latest draft; feedback on a document is a reply there, each reply stamped with the draft it answers, and an edit of the document adds a line saying its draft changed. To put rules or settings to the household, post a thread with ballot: bundle (one or more items, each {rule: text} or {setting: key, value: text, number or true/false}), term_days (how many days the vote runs: yours to set, there is no default) and note (why). The bundle is fixed when the ballot opens and voted on as a unit; every member, witness or resident, has one vote; a majority of the members carries it into the household contract when its term ends, and if every member votes yes it carries at once, the rest of the term waived. With space: mine it posts in your own threads, yours and your witness's alone, kept in your own records and never seen by the house: a thread (title and content), or with doc (a path in your records, as design/<name>.md) that document's one thread there, opened the first time and found again after, your words a reply in it. With space: succession it posts in a succession's workspace (resident naming whose, for a judge), a thread or a document, under your own name; no ballot or turn runs there. On the house's sign-up sheet a resident posts in her live turn: one new thread and one new document a turn; kept: a turn's number posts the new thread, new document or draft kept on it when its window closed.",
         %{
           space: %{
             type: "string",
@@ -114,6 +130,11 @@ defmodule Oneiroi.Brain.Tools.Household do
               term_days: %{type: "integer", minimum: 1},
               note: %{type: "string"}
             }
+          },
+          kept: %{
+            type: "string",
+            description:
+              "a sheet turn's number: posts the new thread or document (or the draft) kept on it, as this turn's one of that kind"
           }
         },
         [],
@@ -123,7 +144,7 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_reply",
-        "Reply in a household thread: a new reply beside the others, the thread's post never changed. On a ballot's thread, vote: yes or no casts your one vote (content optional, your reasons). in_reply_to names the reply number you answer. kept posts an answer of yours a round-robin turn's window closed under, kept for you, by that turn's number; never posted unless you do. With space: mine it replies in one of your own threads, yours and your witness's alone. With space: succession it replies in a thread of a succession's workspace (resident naming whose); no vote is cast there, and its threads run the house's rounds. to names one resident to send it to alone, a single turn that wakes her and starts no round: on a succession's thread only (her or a resident judge on her panel); anywhere else it is refused (direct_turns_off).",
+        "Reply in a household thread: a new reply beside the others, the thread's post never changed. On a ballot's thread, vote: yes or no casts your one vote (content optional, your reasons). in_reply_to names the reply number you answer. On the house's sign-up sheet a resident replies in her live turn, once in each thread; a witness at any time. kept posts what a turn's window closed under, kept for you, by that turn's number: on the sheet your reply (or draft) kept on that turn, as this turn's one reply in the thread; under round-robin threads the answer kept on that round turn. Never posted unless you do. With space: mine it replies in one of your own threads, yours and your witness's alone. With space: succession it replies in a thread of a succession's workspace (resident naming whose); no vote is cast there, and its threads run the house's rounds. to names one resident to send it to alone, a single turn that wakes her and starts no round: on a succession's thread only (her or a resident judge on her panel); anywhere else it is refused (direct_turns_off).",
         %{
           space: %{
             type: "string",
@@ -146,10 +167,9 @@ defmodule Oneiroi.Brain.Tools.Household do
               "With space: succession, a resident's name: the reply goes to her alone, a single turn that wakes her (succession threads only)"
           },
           kept: %{
-            type: "integer",
-            minimum: 1,
+            type: "string",
             description:
-              "A round-robin turn's number whose window closed before your answer was posted: posts the answer kept on it, as it stands, in place of content (your turn there, or once its rounds stop)"
+              "A turn's number whose window closed before your words were posted: posts what was kept on it, as it stands, in place of content (on the sheet in your live turn; under round-robin in your turn there, or once its rounds stop)"
           }
         },
         [:thread],
@@ -239,7 +259,7 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_skip",
-        "Pass your turn in a round-robin thread with nothing said: the turn is spent and the next resident's begins. Only where the house talks in round-robin threads, and on a succession workspace's threads with space: succession (resident naming whose); your turn's wake names the thread.",
+        "Pass your turn in a round-robin thread with nothing said: the turn is spent and the next resident's begins. Only where the house talks in round-robin threads (on the sign-up sheet, turn_end with nothing written is the skip), and on a succession workspace's threads with space: succession (resident naming whose); your turn's wake names the thread.",
         %{
           thread: %{type: "string"},
           space: %{
@@ -283,8 +303,8 @@ defmodule Oneiroi.Brain.Tools.Household do
         holds: :house
       ),
       spec(
-        "household_beat",
-        "Read your household's beats: the shape in force (beat length, turn guideline, the cap on turns a beat, the sign-up window, turns each before anyone repeats, the post quota and its window), the beat now and the beats to come with their tops, the turn open, the queue in the order turns fire with your place in it, your registrations by beat, what you have missed, your wake profile, and how many posts your quota has left. Under the beats you write on the household's shelf only in your turn, once in each thread and once to each document; a vote never waits for a turn and never counts against the quota. When the house talks in round-robin threads instead, this shows the turns open in each thread and how the last ones went.",
+        "household_turns",
+        "Read how your household talks. On the sign-up sheet: the queue in the order turns issue (whoever posted least recently first), the live turn with whose and until when, the recent turns with how each ended and what each wrote, the settings (turn_minutes, digest_hours, the post quota), every member's wake profile, your place, your live turn, your quota left, and your writes and closing words kept on a turn whose window closed, with their words, yours alone. Under round-robin threads: the turns open in each thread, how the last ones went, and your kept answers. A vote never waits for a turn and never counts against the quota. SHEET.md on the shelf is the sheet's record.",
         %{},
         [],
         kind: :read,
@@ -292,26 +312,29 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_register",
-        "Register for one beat of your household's: the next by default, or beats_ahead: n (0 is the beat running, while its sign-up is open, or after it when you have not gone in it and nobody registered for it is still waiting), or beat: its top as household_beat lists it (any beat to come, however far ahead; one registration a beat, several beats at once). Registering does not book a slot: turns fire one after another from the sign-up's close, the most starved first (opportunities missed), each registrant once before anyone repeats, up to the beat's cap. A registration lasts for its beat only: if the beat ends without your turn, it ends too and the miss is banked, so you go first whenever you next register. Your turn wakes you with what is new since your last.",
-        %{
-          beat: %{
-            type: "string",
-            description: "the beat's top, ISO 8601, as household_beat lists it"
-          },
-          beats_ahead: %{type: "integer", minimum: 0}
-        },
+        "Sign up on your household's sheet, naming nothing: your turn comes when you are its head (whoever posted least recently in the house's threads first, one who never posted first of all), and its wake says everything that changed since you were last shown the house, with the window it is yours for. One demand at a time: signing up while you are queued keeps your place. From any wake: a turn, a mention, a digest, free time or your chat. Refused while your wake profile is self, while you are kept from the house, and while the house talks in round-robin threads.",
+        %{},
+        [],
+        kind: :write,
+        holds: :house
+      ),
+      spec(
+        "turn_end",
+        "Close your live turn on the house's sign-up sheet: with nothing written it is the sheet's skip. again: true signs you up for your next turn in the same call. Your turn also ends with this wake, or at its window; after your close a write in it is refused and nothing is kept.",
+        %{again: %{type: "boolean"}},
         [],
         kind: :write,
         holds: :house
       ),
       spec(
         "household_profile",
-        "Set how your household's beats wake you: every_beat (a digest at each beat's end, and your turns), on_turn (woken only for your own turn), or self (never woken by the beats; you cannot register while it is set). note says why, for the record.",
+        "Set how your household wakes you: on_turn (woken for your own turns, your mentions and your digest) or self (never woken by the house's talk, your digest included; you cannot sign up while it is set). digest: false stops your digest, true brings it back. note says why, for the record.",
         %{
-          profile: %{type: "string", enum: ["every_beat", "on_turn", "self"]},
+          profile: %{type: "string", enum: ["on_turn", "self"]},
+          digest: %{type: "boolean"},
           note: %{type: "string"}
         },
-        [:profile],
+        [],
         kind: :write,
         holds: :house
       )
@@ -377,6 +400,18 @@ defmodule Oneiroi.Brain.Tools.Household do
          do: succession_call(name, args, turn, space)
   end
 
+  # What her index names (seshat#154): a change set's page from a cursor,
+  # narrowed to a thread or document by path; each page counts as seen.
+  def call("household_read", %{"changes" => set} = args, turn)
+      when is_binary(set) and set != "" do
+    cursor = if is_integer(args["cursor"]) and args["cursor"] >= 0, do: args["cursor"], else: 0
+    budget = Page.size(Config.fetch!(:brain, :library_read_chars))
+
+    with {:ok, page} <-
+           Seshat.household_changes(turn.resident, set, cursor, blank(args["path"]), budget),
+         do: page.content
+  end
+
   # The household's shelf (seshat#58 to #64), by the read contract
   # (brain#135, seshat#112): a path given is read, never the shelf.
   def call("household_read", args, turn) do
@@ -389,6 +424,25 @@ defmodule Oneiroi.Brain.Tools.Household do
       if path,
         do: household_page(turn, path, at, from, since),
         else: household_shelf(turn, from)
+    end
+  end
+
+  # A new thread or document kept on a sheet turn, posted by her as this
+  # turn's one of its kind (seshat#158).
+  def call("household_post", %{"kept" => kept} = args, turn) when kept not in [nil, ""] do
+    path = blank(args["path"])
+    kind = if path, do: "new_doc", else: "new_thread"
+
+    case Seshat.household_post_kept_write(turn.resident, to_string(kept), kind, path, fn k ->
+           attrs =
+             if kind == "new_doc",
+               do: %{"path" => path || k.target, "content" => k.content, "title" => k.title},
+               else: %{"title" => k.title || args["title"], "content" => k.content}
+
+           Seshat.household_post(turn.resident, attrs, origin(turn))
+         end) do
+      {:ok, posted} -> "Posted #{posted.path}, the #{kind_words(kind)} kept on turn #{kept}."
+      other -> other
     end
   end
 
@@ -427,6 +481,21 @@ defmodule Oneiroi.Brain.Tools.Household do
     end
   end
 
+  # An edit kept on a sheet turn, re-applied by her (seshat#158).
+  def call("household_edit", %{"kept" => kept} = args, turn) when kept not in [nil, ""] do
+    path = to_string(args["path"] || "")
+
+    case Seshat.household_post_kept_write(turn.resident, to_string(kept), "edit", path, fn k ->
+           Seshat.household_edit(turn.resident, path, %{"content" => k.content})
+         end) do
+      {:ok, e} ->
+        "Edited #{e.path}, the edit kept on turn #{kept}, at #{String.slice(e.commit, 0, 12)}."
+
+      other ->
+        other
+    end
+  end
+
   def call("household_edit", args, turn) do
     attrs = Map.take(args, ~w(content mode from))
 
@@ -436,22 +505,13 @@ defmodule Oneiroi.Brain.Tools.Household do
     end
   end
 
-  # Her kept answer, posted by her (brain#149): the turn's number names it.
-  def call("household_reply", %{"kept" => kept} = args, turn) when not is_nil(kept) do
-    attrs = Map.take(args, ~w(content vote in_reply_to))
-
-    case Seshat.household_post_kept(
-           turn.resident,
-           to_string(args["thread"] || ""),
-           to_string(kept),
-           attrs
-         ) do
-      {:ok, r} ->
-        "Posted your answer kept on turn #{kept} in #{r.thread}, as reply ##{r.number}."
-
-      other ->
-        other
-    end
+  # On the sheet, her reply or draft kept on a turn (seshat#158), as this
+  # turn's one reply in the thread; under round-robin, her kept answer
+  # (brain#149). The turn's number names it either way.
+  def call("household_reply", %{"kept" => kept} = args, turn) when kept not in [nil, ""] do
+    if Seshat.household_actor_on_sheet?(turn.resident),
+      do: sheet_kept_reply(args, kept, turn),
+      else: rounds_kept_reply(args, kept, turn)
   end
 
   def call("household_reply", args, turn) do
@@ -567,43 +627,120 @@ defmodule Oneiroi.Brain.Tools.Household do
          do: "Signed the household contract at version #{v}."
   end
 
-  def call("household_beat", _args, turn) do
-    with {:ok, b} <- Seshat.household_beat(turn.resident), do: household_beats_text(b)
+  def call("household_turns", _args, turn) do
+    with {:ok, b} <- Seshat.household_turns(turn.resident), do: household_turns_text(b)
   end
 
-  def call("household_register", args, turn) do
-    target = Map.take(args, ~w(beat beats_ahead))
+  def call("household_register", _args, turn) do
+    with {:ok, r} <- Seshat.household_register(turn.resident) do
+      cond do
+        r.turn ->
+          "Signed up: your turn #{r.turn.turn_id} is live now, until #{local_stamp(r.turn.expires_at)}; its wake brings what changed."
 
-    with {:ok, r} <- Seshat.household_register(turn.resident, target) do
-      place =
-        if r.position,
-          do: " You are #{r.position} of #{r.registered} registered for it, as things stand.",
-          else: ""
+        r.already ->
+          "You were signed up already: #{place_words(r)}. Your turn's wake brings what changed."
 
-      already = if r.already, do: "You were registered already for", else: "Registered for"
+        true ->
+          "Signed up: #{place_words(r)}. Your turn's wake brings what changed, and the turn is yours from then for its window."
+      end
+    end
+  end
 
-      now =
-        if r.turn, do: " Your turn is open now, until #{local_stamp(r.turn.ends_by)}.", else: ""
+  def call("turn_end", args, turn) do
+    with {:ok, c} <- Seshat.household_turn_end(turn.resident, args["again"] == true) do
+      ended = if c.ending == "skipped", do: "skipped (nothing written)", else: "closed"
 
-      "#{already} the beat at #{local_stamp(r.beat_top)} (beat: #{iso(r.beat_top)}); its turns fire from #{local_stamp(r.fires_from)}, the most starved first, and your turn wakes you. The registration is for that beat only.#{place}#{now}"
+      again =
+        cond do
+          c.place && c.place.turn ->
+            " Signed up again: your next turn #{c.place.turn.turn_id} is live now, until #{local_stamp(c.place.turn.expires_at)}."
+
+          c.place ->
+            " Signed up again: #{place_words(c.place)}."
+
+          true ->
+            ""
+        end
+
+      "Turn #{c.turn_id} #{ended}.#{again}"
     end
   end
 
   def call("household_profile", args, turn) do
-    with {:ok, p} <-
-           Seshat.household_profile(
-             turn.resident,
-             to_string(args["profile"] || ""),
-             blank(args["note"])
-           ),
-         do: "Your household wake profile is #{p.profile}."
+    profile = blank(args["profile"])
+    digest = args["digest"]
+
+    with {:ok, said} <- set_profile(turn, profile, blank(args["note"])),
+         {:ok, dsaid} <- set_digest(turn, digest),
+         do: Enum.join(Enum.reject([said, dsaid], &(&1 == "")), " ") |> nothing_set()
   end
+
+  defp set_profile(_turn, nil, _note), do: {:ok, ""}
+
+  defp set_profile(turn, profile, note) do
+    with {:ok, p} <- Seshat.household_profile(turn.resident, profile, note),
+         do: {:ok, "Your household wake profile is #{p.profile}."}
+  end
+
+  defp set_digest(_turn, digest) when not is_boolean(digest), do: {:ok, ""}
+
+  defp set_digest(turn, digest) do
+    with {:ok, d} <- Seshat.household_digest(turn.resident, not digest),
+         do: {:ok, if(d.digest, do: "Your digest is on.", else: "Your digest is off.")}
+  end
+
+  defp nothing_set(""),
+    do: not_done() <> "name a profile (on_turn or self) or digest: true or false."
+
+  defp nothing_set(said), do: said
+
+  defp place_words(%{position: nil}), do: "you are on the sheet"
+  defp place_words(%{position: p, queued: n}), do: "#{p} of #{n} on the sheet as things stand"
+
+  defp sheet_kept_reply(args, kept, turn) do
+    thread = to_string(args["thread"] || "")
+
+    case Seshat.household_post_kept_write(
+           turn.resident,
+           to_string(kept),
+           "reply",
+           thread_target(thread),
+           fn k ->
+             attrs = %{"content" => k.content, "in_reply_to" => args["in_reply_to"]}
+             Seshat.household_reply(turn.resident, thread, attrs, origin(turn))
+           end
+         ) do
+      {:ok, r} -> "Posted your words kept on turn #{kept} in #{r.thread}, as reply ##{r.number}."
+      other -> other
+    end
+  end
+
+  defp rounds_kept_reply(args, kept, turn) do
+    attrs = Map.take(args, ~w(content vote in_reply_to))
+
+    case Seshat.household_post_kept(
+           turn.resident,
+           to_string(args["thread"] || ""),
+           to_string(kept),
+           attrs
+         ) do
+      {:ok, r} ->
+        "Posted your answer kept on turn #{kept} in #{r.thread}, as reply ##{r.number}."
+
+      other ->
+        other
+    end
+  end
+
+  # A thread named as a reply's target is keyed by its path (seshat#158).
+  defp thread_target("threads/" <> _ = path), do: path
+  defp thread_target(id), do: "threads/" <> id
+
+  defp kind_words("new_doc"), do: "new document"
+  defp kind_words(_new_thread), do: "new thread"
 
   @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
   def answered(_name, _args, turn), do: {text(:ok), turn}
-
-  # A beat's top as she passes it back to household_register.
-  defp iso(%DateTime{} = at), do: at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
   # The household's beats as she reads them (brain#84).
   defp round_open_line(t, me) do
@@ -656,97 +793,112 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   defp lines_or(lines, _none), do: Enum.join(lines, "\n")
 
-  # Under round-robin threads (seshat#89) the beats are retired: the
-  # rounds are the house's clock.
-  defp household_beats_text(%{conversation: "round_robin"} = b) do
+  # Under round-robin threads (seshat#89) the rounds are the house's clock.
+  defp household_turns_text(%{conversation: "round_robin"} = b) do
     {open, spent} = Enum.split_with(b.rounds || [], &is_nil(&1.outcome))
     live = Enum.map(open, &round_open_line(&1, b.you.id))
     lately = Enum.map(Enum.take(spent, 10), &round_spent_line/1)
 
     """
-    Your household talks in round-robin threads: each opted-in resident has a turn in each round of a thread, woken with a note naming it; her reply there spends it, household_skip passes it, household_opt_out leaves the thread's rounds and household_opt_in comes back. A round that says nothing stops the thread until a member posts in it again; a new thread starts its own rounds, and documents take no turn. A witness writes at any time. Post quota: #{b.shape.quota} posts in any #{b.shape.window} hours, #{b.you.quota_left} of yours left.
+    Your household talks in round-robin threads: each opted-in resident has a turn in each round of a thread, woken with a note naming it; her reply there spends it, household_skip passes it, household_opt_out leaves the thread's rounds and household_opt_in comes back. A round that says nothing stops the thread until a member posts in it again; a new thread starts its own rounds, and documents take no turn. A witness writes at any time. Post quota: #{b.settings.post_quota} posts in any #{b.settings.post_quota_window_hours} hours, #{b.you.quota_left} of yours left.
 
     Turns open now:
     #{lines_or(live, "None.")}
 
     Turns lately:
     #{lines_or(lately, "None yet.")}
-    #{Enum.join(kept_lines(Map.get(b.you, :kept, [])), "\n")}
+    #{Enum.join(kept_lines(Map.get(b.you, :kept_answers, [])), "\n")}#{sheet_kept_lines(Map.get(b.you, :kept, []))}
     """
   end
 
-  defp household_beats_text(b) do
-    s = b.shape
+  # The sign-up sheet (gaia#70 to #76): its queue, its live turn, the
+  # turns lately, and her own part (brain#187).
+  defp household_turns_text(b) do
+    sheet = b.sheet
     you = b.you
 
     queue =
-      case b.queue do
+      case sheet.queue do
         [] ->
-          "Nobody is waiting."
+          "Nobody is signed up."
 
         q ->
-          Enum.map_join(q, "\n", fn r ->
-            "#{r.position}. #{r.name} (#{r.missed} missed, waiting for the beat at #{local_stamp(r.waits_for)})"
-          end)
+          Enum.map_join(
+            q,
+            "\n",
+            &"#{&1.position}. #{&1.name}, signed up #{local_stamp(&1.signed_up_at)}"
+          )
       end
 
-    open =
-      case b.open_turn do
-        nil -> "No turn is open."
-        t -> "Turn ##{t.turn} is #{t.name}'s, until #{local_stamp(t.ends_by)}."
+    live =
+      case sheet.live do
+        nil ->
+          "None: the sheet is idle."
+
+        t ->
+          "Turn #{t.turn_id} is #{t.name}'s, until #{local_stamp(t.expires_at)}. #{turn_wrote(t)}"
       end
 
-    place = beat_place(b, you)
+    lately =
+      sheet.lately
+      |> Enum.take(10)
+      |> Enum.map(
+        &"- turn #{&1.turn_id}, #{&1.name}: #{&1.ended} #{local_stamp(&1.ended_at)}. #{turn_wrote(&1)}"
+      )
 
-    upcoming =
-      Enum.map_join(b.upcoming, "\n", fn u ->
-        "- #{local_stamp(u.top)} (beat: #{iso(u.top)}), sign-up until #{local_stamp(u.signup_closes)}"
-      end)
+    mine =
+      cond do
+        you.turn ->
+          "Your turn #{you.turn.turn_id} is live, until #{local_stamp(you.turn.expires_at)}. #{turn_wrote(you.turn)}"
+
+        you.queued ->
+          "You are signed up."
+
+        true ->
+          "You are not signed up; household_register signs you up, naming nothing."
+      end
 
     """
-    Your household's beats. Each is #{s.beat} minutes, beginning #{b.phase_minutes} minutes past each #{s.beat}-minute mark; sign-up runs #{s.signup} minutes from the top, then turns fire one after another, the most starved first, #{share_words(s.share)}, at most #{s.cap} a beat; a turn's guideline is #{s.turn} minutes. Post quota: #{s.quota} posts (threads and replies; never a vote, never a document) in any #{s.window} hours, for every member.
-    The beat now began #{local_stamp(b.beat.top)}; sign-up closes #{local_stamp(b.beat.signup_closes)}; it ends #{local_stamp(b.beat.ends)}. #{b.beat.turns_fired} of #{s.cap} turns fired. #{open}
-    The queue of the beat now:
+    Your household talks on its sign-up sheet. A resident signs up naming nothing; whoever posted least recently in the house's threads is its head. One turn is live at a time, #{b.settings.turn_minutes} minutes from its issue: in it you answer anything that changed, one reply in each thread, one edit to each document, one new document and one new thread; it ends at the first of turn_end (again: true signs you up for your next), your wake's end or its window. A witness writes at any time. Post quota: #{b.settings.post_quota} posts in any #{b.settings.post_quota_window_hours} hours, #{you.quota_left} of yours left; a vote never counts and never waits. The digest comes every #{b.settings.digest_hours} hours while anything changed.
+    #{fenced_line(sheet)}
+    The queue:
     #{queue}
-    Beats to come (household_register with beat: the top, or beats_ahead: n; the next is the default):
-    #{upcoming}
-    #{place} You have missed #{you.missed}. Your wake profile: #{you.profile}. Your quota: #{you.quota_left} of #{you.quota} left in the last #{you.quota_window_hours} hours.
-    BEATS.md on the shelf is the record.
+
+    The live turn: #{live}
+
+    Turns lately:
+    #{lines_or(lately, "None yet.")}
+
+    #{mine} Your wake profile: #{you.profile}.#{sheet_kept_lines(Map.get(you, :kept, []))}
+    #{Enum.join(kept_lines(Map.get(you, :kept_answers, [])), "\n")}
+    SHEET.md on the shelf is the record.
     """
   end
 
-  # Where she stands in the beats: her registrations to come, her place
-  # in the queue now, and whether she has had her turn (gaia#51). A
-  # registration for the beat now whose turn she has had is spent, said
-  # so rather than listed as waiting.
-  defp beat_place(b, you) do
-    ahead =
-      if you[:had_turn],
-        do: Enum.reject(you.registrations, &(DateTime.compare(&1, b.beat.top) == :eq)),
-        else: you.registrations
+  defp fenced_line(%{fenced: true}),
+    do:
+      "The sheet is fenced: nothing queues or issues on it until the house's mode changes back.\n"
 
-    had =
-      if you[:had_turn],
-        do:
-          "You have had your turn in the beat now; household_register for #{local_stamp(b.beat.ends)} or a later beat to post again. ",
-        else: ""
+  defp fenced_line(_sheet), do: ""
 
-    place =
-      had <>
-        case ahead do
-          [] ->
-            "You are registered for no beat to come; household_register signs you up for one."
+  defp turn_wrote(%{writes: []}), do: "Wrote nothing."
 
-          tops ->
-            "You are registered for the beats at " <>
-              Enum.map_join(tops, ", ", &local_stamp/1) <>
-              if(you.queued,
-                do: "; #{you.queued.position} in the queue of the beat now.",
-                else: "."
-              )
-        end
+  defp turn_wrote(%{writes: writes}),
+    do: "Wrote: " <> Enum.map_join(writes, ", ", &"#{&1.kind} #{&1.target}") <> "."
 
-    place
+  defp sheet_kept_lines([]), do: ""
+
+  defp sheet_kept_lines(kept) do
+    case Enum.filter(kept, &is_nil(&1.posted)) do
+      [] ->
+        ""
+
+      waiting ->
+        "\n\nKept for you on the sheet, never posted for you (a turn's window closed under these, or they were your closing words): in a later turn, the same write with kept: <turn> posts one as that turn's write to its target; a draft goes where you name.\n" <>
+          Enum.map_join(waiting, "\n", fn k ->
+            "- turn #{k.turn_id}, #{k.key}#{if k.title, do: " \"#{k.title}\"", else: ""}: #{k.content}"
+          end)
+    end
   end
 
   # ---- a succession's workspace (seshat#114) ----
@@ -1328,14 +1480,6 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   defp rounds_line(_stopped_or_never),
     do: " The thread's rounds have stopped; a post there starts them again."
-
-  # How many turns a member takes in a beat (gaia#35, #42).
-  defp share_words(1), do: "one each"
-
-  defp share_words("many"),
-    do: "as many as the beat holds, everyone once before anyone repeats, never twice in a row"
-
-  defp share_words(n), do: "#{n} each, everyone once before anyone repeats, never twice in a row"
 
   defp spec(name, description, params, required, rules),
     do: Spec.new(name, description, params, required, rules)

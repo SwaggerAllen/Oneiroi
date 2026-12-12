@@ -124,7 +124,7 @@ defmodule Oneiroi.Seshat.Household.Core do
   def post_line, do: HouseholdRounds.post_line()
 
   @doc false
-  # The household the actor is a member of, for the beats' own calls.
+  # The household the actor is a member of, for the sheet's own calls.
   def member_household(%Actor{} = actor), do: household(actor)
 
   @doc false
@@ -135,7 +135,7 @@ defmodule Oneiroi.Seshat.Household.Core do
 
   def may_post(%Actor{kind: :witness}, %Workspace{} = w) do
     if not Workspace.runs?(w, :ballots) or
-         Gaia.household_beat_shape(w.household_id).witnesses_post,
+         Gaia.household_shape(w.household_id).witnesses_post,
        do: :ok,
        else:
          {:error, Error.new(:seshat_household_residents_write, :seshat_household_witness_writes)}
@@ -171,7 +171,7 @@ defmodule Oneiroi.Seshat.Household.Core do
   # ---- provisioning (sima-qian#51, seshat#59) ----
 
   @doc false
-  # The house's by its workspace, or by its household's id (the beats').
+  # The house's by its workspace, or by its household's id (the sheet's).
   # A succession's carries WORKSPACE.md in CONTRACT.md's place
   # (seshat#114), and once archived is read as it stands, never written.
   def provision(workspace) do

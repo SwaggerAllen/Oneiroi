@@ -20,7 +20,8 @@ defmodule Oneiroi.Apsu.Notices do
   row it announces. An event several projectors fold is announced once
   by each; the client coalesces on `position`. A stream that is not a
   resident's, or whose prefix is sealed (the regression stream,
-  eunomia#12), is never announced. Nothing here may stop a projector:
+  eunomia#12; a house resident's coverage, seshat#155, keyed by the
+  house before her), is never announced. Nothing here may stop a projector:
   any failure is swallowed and logged.
 
   `since/2` replays what a resident missed from a cursor, reading the
@@ -35,7 +36,7 @@ defmodule Oneiroi.Apsu.Notices do
   alias Oneiroi.Apsu.PubSub
 
   @uuid ~r/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/
-  @sealed ~w(regression)
+  @sealed ~w(regression coverage)
   # A stream announced under another's name: a house queue task's own
   # stream (sunna#124) is the queue's, as it was before the split, so a
   # page that follows the queue hears every move on its tasks.

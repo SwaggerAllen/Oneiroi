@@ -64,7 +64,7 @@ defmodule Oneiroi.Seshat do
       IndexWorker,
       Household,
       HouseholdBallotWorker,
-      HouseholdBeats,
+      HouseholdSheet,
       HouseholdBeatWorker,
       HouseholdTurnWorker,
       PieceReviews,
@@ -103,7 +103,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.Household.TaskThreads
-  alias Oneiroi.Seshat.HouseholdBeats
+  alias Oneiroi.Seshat.HouseholdSheet
   alias Oneiroi.Seshat.Index
   alias Oneiroi.Seshat.IndexWorker
   alias Oneiroi.Seshat.Journals
@@ -592,20 +592,60 @@ defmodule Oneiroi.Seshat do
   @spec household_sign_contract(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(household_sign_contract(actor), do: Household.sign_contract(actor))
 
-  @doc "A resident registers for one beat: by its top (`beat`) or `beats_ahead`, the next by default (gaia#35, #39, brain#84)."
-  @spec household_register(Oneiroi.Actor.t(), map()) :: {:ok, map()} | {:error, term()}
-  defexport(household_register(actor, target), do: HouseholdBeats.register(actor, target))
+  @doc "A resident signs up on the house's sheet, naming nothing (gaia#70, brain#187): her place, or already queued."
+  @spec household_register(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
+  defexport(household_register(actor), do: HouseholdSheet.sign_up(actor))
 
-  @doc "The household's beats as a member reads them, with her own place, profile and quota left (seshat#68, gaia#33 to #38)."
-  @spec household_beat(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
-  defexport(household_beat(actor), do: HouseholdBeats.state(actor))
+  @doc "A resident closes her live sheet turn (gaia#71), `again` signing her up for her next."
+  @spec household_turn_end(Oneiroi.Actor.t(), boolean()) :: {:ok, map()} | {:error, term()}
+  defexport(household_turn_end(actor, again), do: HouseholdSheet.close(actor, again))
 
-  @doc "A member sets her own wake profile, with a note (gaia#37)."
+  @doc "How the house talks as a member reads it (gaia#76): the sheet, the rounds, the profiles, and her own part, her kept writes hers alone."
+  @spec household_turns(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
+  defexport(household_turns(actor), do: HouseholdSheet.state(actor))
+
+  @doc "A member sets her own wake profile, on_turn or self, with a note (gaia#37, #74)."
   @spec household_profile(Oneiroi.Actor.t(), String.t(), String.t() | nil) ::
           {:ok, map()} | {:error, term()}
   defexport(household_profile(actor, profile, note),
-    do: HouseholdBeats.set_profile(actor, profile, note)
+    do: HouseholdSheet.set_profile(actor, profile, note)
   )
+
+  @doc "A resident opts out of her digest, or back in (seshat#157)."
+  @spec household_digest(Oneiroi.Actor.t(), boolean()) :: {:ok, map()} | {:error, term()}
+  defexport(household_digest(actor, out), do: HouseholdSheet.digest(actor, out))
+
+  @doc "Her household read asked for the changes (seshat#154): a change set's page from a cursor, narrowed to a thread or document, within a budget."
+  @spec household_changes(
+          Oneiroi.Actor.t(),
+          String.t(),
+          non_neg_integer() | nil,
+          String.t() | nil,
+          pos_integer() | nil
+        ) :: {:ok, map()} | {:error, term()}
+  defexport(household_changes(actor, set_id, cursor, filter, budget),
+    do: Household.changes(actor, set_id, cursor, filter, budget)
+  )
+
+  @doc "Her kept item posted in her live turn as its one write to its target (seshat#158); `write` makes the write with the kept words."
+  @spec household_post_kept_write(
+          Oneiroi.Actor.t(),
+          String.t(),
+          String.t(),
+          String.t() | nil,
+          (map() -> {:ok, map()} | {:error, term()})
+        ) :: {:ok, map()} | {:error, term()}
+  defexport(household_post_kept_write(actor, turn_id, kind, target, write),
+    do: HouseholdSheet.post_kept(actor, turn_id, kind, target, write)
+  )
+
+  @doc "Whether the resident's or witness's house talks on the sign-up sheet (gaia#69)."
+  @spec household_actor_on_sheet?(Oneiroi.Actor.t()) :: boolean()
+  defexport(household_actor_on_sheet?(actor), do: HouseholdSheet.actor_on?(actor))
+
+  @doc "Whether the house talks on the sign-up sheet (gaia#69)."
+  @spec household_on_sheet?(String.t()) :: boolean()
+  defexport(household_on_sheet?(household_id), do: HouseholdSheet.on?(household_id))
 
   @doc "The caller's household's clock and house check-ins (seshat#75)."
   @spec house_checkins(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
@@ -631,27 +671,9 @@ defmodule Oneiroi.Seshat do
   @spec tick_house_checkins(String.t()) :: :ok
   defexport(tick_house_checkins(household_id), do: HouseCheckins.tick(household_id))
 
-  @doc "The household beats' minute for one household (seshat#70)."
-  @spec tick_household_beats(String.t()) :: :ok | {:error, term()}
-  defexport(tick_household_beats(household_id), do: HouseholdBeats.tick(household_id))
-
-  @doc "A witness gives a resident a turn now, woken as a scheduled one is (gaia#52)."
-  @spec household_grant_turn(Oneiroi.Actor.t(), String.t()) :: {:ok, map()} | {:error, term()}
-  defexport(household_grant_turn(actor, resident_id),
-    do: HouseholdBeats.grant_turn(actor, resident_id)
-  )
-
-  @doc "The platform opens a household turn for a resident now, waking nobody (gaia#36): the dev seed's and the suite's."
-  @spec household_open_turn(String.t(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
-  defexport(household_open_turn(household_id, resident_id, note),
-    do: HouseholdBeats.open_turn(household_id, resident_id, note)
-  )
-
-  @doc "The platform ends a turn it opened by hand, completed (gaia#36)."
-  @spec household_end_turn(String.t(), integer(), String.t()) :: :ok | {:error, term()}
-  defexport(household_end_turn(household_id, turn, note),
-    do: HouseholdBeats.end_turn(household_id, turn, note)
-  )
+  @doc "The sign-up sheet's minute for one house (gaia#72, #74, seshat#157): the suite's and the minute's."
+  @spec tick_household_sheet(String.t()) :: :ok
+  defexport(tick_household_sheet(household_id), do: HouseholdSheet.tick(household_id))
 
   @doc "Closes a household ballot whose term has run (seshat#63); the job's unit."
   @spec close_household_ballot(String.t(), integer(), Oneiroi.Actor.t()) ::

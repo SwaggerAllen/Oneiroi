@@ -499,4 +499,120 @@ defmodule Oneiroi.Gaia.Events do
   defmodule WorkspaceClosed do
     use Oneiroi.Event, version: 1, fields: [:id, :outcome], decision: true
   end
+
+  # ---- the sign-up sheet (gaia#70 to #76), on `sheet-<household id>` ----
+
+  # A resident's demand on the sheet: her signup (`signup`), the again of
+  # her close (`again`), or her finished work's post-back (`work`).
+  defmodule SheetDemandQueued do
+    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :demand_id, :via]
+  end
+
+  # A queued demand taken off the sheet, with why: `held` (gaia#74),
+  # `flip` (gaia#75): the audit record of each.
+  defmodule SheetDemandCancelled do
+    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :demand_id, :reason]
+  end
+
+  # A demand issued as a turn (gaia#71): its own id, and its window's end
+  # counted from now (gaia#72); `redelivered` how often the demand was
+  # given back before (gaia#73).
+  defmodule SheetTurnIssued do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :turn_id, :resident_id, :demand_id, :expires_at, :redelivered],
+      instants: [:expires_at]
+  end
+
+  # The turn's delivery outcome `delivered` (gaia#73): its wake's note
+  # went into her turn.
+  defmodule SheetTurnDelivered do
+    use Oneiroi.Event, version: 1, fields: [:id, :turn_id]
+  end
+
+  # The turn's delivery outcome `undelivered` (gaia#73): its wake failed
+  # or was declined before its note went in; the turn is void.
+  defmodule SheetTurnUndelivered do
+    use Oneiroi.Event, version: 1, fields: [:id, :turn_id, :reason]
+  end
+
+  # An undelivered turn's demand given back to its place, once (gaia#73):
+  # keyed by the demand and the failed turn; `count` the redeliveries.
+  defmodule SheetDemandRedelivered do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :demand_id, :turn_id, :resident_id, :count]
+  end
+
+  # A demand given back once that failed again, dropped (gaia#73).
+  defmodule SheetDemandDropped do
+    use Oneiroi.Event, version: 1, fields: [:id, :demand_id, :turn_id, :resident_id, :reason]
+  end
+
+  # A write the live turn authorized (gaia#71): `kind` reply, edit,
+  # new_doc or new_thread, and its target.
+  defmodule SheetTurnWrote do
+    use Oneiroi.Event, version: 1, fields: [:id, :turn_id, :kind, :target]
+  end
+
+  # A turn's end (gaia#71, #73, #74, #75): `closed` (her close, a write
+  # in it), `skipped` (her close, nothing written), `ended` (her wake
+  # ended), `expired` (its window; before delivery, its delivery outcome
+  # too), `held` (a hold) or `void` (a flip).
+  defmodule SheetTurnEnded do
+    use Oneiroi.Event, version: 1, fields: [:id, :turn_id, :ending, :reason]
+  end
+
+  # A delivery outcome that lost to one recorded first (gaia#73): nothing
+  # done, naming the winner.
+  defmodule SheetNothingDone do
+    use Oneiroi.Event, version: 1, fields: [:id, :turn_id, :attempted, :winner]
+  end
+
+  # A write the window closed under, kept for her by target (seshat#158):
+  # `key` the target's key, the words as she wrote them, and `ref` the
+  # turn of hers that composed them (kumbukumbu#81).
+  defmodule SheetWriteKept do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :turn_id, :resident_id, :key, :kind, :target, :title, :content, :ref, :base]
+  end
+
+  # A kept item posted by her (seshat#158): what it became.
+  defmodule SheetKeptPosted do
+    use Oneiroi.Event, version: 1, fields: [:id, :turn_id, :resident_id, :key, :posted_as]
+  end
+
+  # The sheet fenced off by a flip to round-robin, or open again (gaia#75).
+  defmodule SheetFenced do
+    use Oneiroi.Event, version: 1, fields: [:id, :fenced, :note]
+  end
+
+  # ---- her coverage of the house (seshat#154, #155, #157), on
+  # `coverage-<household id>-<resident id>` ----
+
+  # A change set snapshotted (seshat#154): `kind` turn, digest or mention,
+  # `owner` the turn's or wake's id, and its items in their fixed order.
+  defmodule ChangeSetTaken do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :household_id, :resident_id, :set_id, :kind, :owner, :items]
+  end
+
+  # A change set's end, with why: `ended` (its turn or wake ended),
+  # `delivered` (a digest read), `failed`, or `empty`.
+  defmodule ChangeSetClosed do
+    use Oneiroi.Event, version: 1, fields: [:id, :set_id, :reason]
+  end
+
+  # Items delivered into a running wake or turn (seshat#155): `via`
+  # inline (a manifest read) or page (a read's page). Only new ones.
+  defmodule CoverageGrown do
+    use Oneiroi.Event, version: 1, fields: [:id, :set_id, :items, :via]
+  end
+
+  # Her digest opted out of, or back into (seshat#157).
+  defmodule DigestOptSet do
+    use Oneiroi.Event, version: 1, fields: [:id, :out]
+  end
 end

@@ -89,6 +89,12 @@ defmodule Oneiroi.SimaQian.Export do
     "rounds" =>
       {:stream,
        "the household's round-robin turns, every member's and no one resident's (gaia#53); the threads they gate are on the household's shelf"},
+    "sheet" =>
+      {:stream,
+       "the household's sign-up sheet, every member's and no one resident's (gaia#70); the house's repository carries it as SHEET.md (seshat#159)"},
+    "coverage" =>
+      {:stream,
+       "what a house's resident has been shown of the house and the change sets her indexes named (seshat#154, #155): the house's record of its own delivery to her, kept with the house, whose shelf the items are"},
     "workspace" =>
       {:stream,
        "a succession's workspace and its roster (gaia#61): sealed with the succession, every member's and never the resident's; what it holds that travels is in its own repository"},

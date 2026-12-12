@@ -169,28 +169,9 @@ defmodule Oneiroi.Gaia.Commands do
     use Oneiroi.Command, fields: [:id, :thread, :hours], bounds: [thread: 255]
   end
 
-  # The beats (gaia#33 to #38).
+  # A member's wake profile (gaia#37, #74).
   defmodule SetHouseholdWakeProfile do
     use Oneiroi.Command, decision: true, fields: [:id, :profile], bounds: [profile: 32]
-  end
-
-  # A registration is for one beat, named by its top (gaia#35, #39).
-  defmodule RegisterHouseholdBeat do
-    use Oneiroi.Command, fields: [:id, :beat_top]
-  end
-
-  # The minute's look at the beats: time out an overrun turn, close the
-  # beats that ended, fire the next turn when one is due.
-  defmodule TickHouseholdBeats do
-    use Oneiroi.Command, fields: [:id]
-  end
-
-  defmodule EndHouseholdTurn do
-    use Oneiroi.Command, decision: true, fields: [:id, :turn, :outcome], bounds: [outcome: 32]
-  end
-
-  defmodule OpenHouseholdTurn do
-    use Oneiroi.Command, decision: true, fields: [:id, :resident_id]
   end
 
   # The invite stream (gaia#18). `id` is the invite's.
@@ -325,5 +306,81 @@ defmodule Oneiroi.Gaia.Commands do
 
   defmodule CloseWorkspace do
     use Oneiroi.Command, fields: [:id, :outcome], decision: true, bounds: [outcome: 16]
+  end
+
+  # ---- the sign-up sheet (gaia#70 to #75) ----
+  #
+  # Every command that can end a turn or queue a demand carries what the
+  # next issue needs, so the aggregate decides it on the spot: `window`,
+  # the turn's seconds (gaia#72), and `posted`, each resident's latest
+  # post in the house's conversational threads as unix seconds (gaia#70's
+  # order; nil for one who never posted).
+
+  defmodule SignUpOnSheet do
+    use Oneiroi.Command,
+      fields: [:id, :resident_id, :via, :window, :posted],
+      bounds: [via: 16]
+  end
+
+  defmodule CloseSheetTurn do
+    use Oneiroi.Command, fields: [:id, :turn_id, :resident_id, :again, :window, :posted]
+  end
+
+  defmodule EndSheetTurn do
+    use Oneiroi.Command,
+      fields: [:id, :turn_id, :ending, :reason, :window, :posted],
+      bounds: [ending: 16, reason: 255]
+  end
+
+  defmodule RecordSheetDelivery do
+    use Oneiroi.Command,
+      fields: [:id, :turn_id, :outcome, :reason, :window, :posted],
+      bounds: [outcome: 16, reason: 255]
+  end
+
+  defmodule ApplySheetHold do
+    use Oneiroi.Command, fields: [:id, :resident_id, :window, :posted]
+  end
+
+  defmodule ClaimSheetWrite do
+    use Oneiroi.Command,
+      fields: [:id, :resident_id, :kind, :target],
+      bounds: [kind: 16, target: 255]
+  end
+
+  defmodule KeepSheetWrite do
+    use Oneiroi.Command,
+      fields: [:id, :turn_id, :resident_id, :kind, :target, :title, :content, :ref, :base],
+      bounds: [kind: 16, target: 255, title: 255, base: 64]
+  end
+
+  defmodule MarkSheetKeptPosted do
+    use Oneiroi.Command,
+      fields: [:id, :turn_id, :resident_id, :key, :posted_as],
+      bounds: [key: 300, posted_as: 300]
+  end
+
+  defmodule FenceSheet do
+    use Oneiroi.Command, fields: [:id, :fenced, :note], bounds: [note: 500]
+  end
+
+  # ---- delivered coverage and change sets (seshat#154, #155, #157) ----
+
+  defmodule TakeChangeSet do
+    use Oneiroi.Command,
+      fields: [:id, :household_id, :resident_id, :kind, :owner, :items],
+      bounds: [kind: 16, owner: 64]
+  end
+
+  defmodule CloseChangeSet do
+    use Oneiroi.Command, fields: [:id, :set_id, :reason], bounds: [reason: 32]
+  end
+
+  defmodule GrowCoverage do
+    use Oneiroi.Command, fields: [:id, :set_id, :items, :via], bounds: [via: 16]
+  end
+
+  defmodule SetDigestOptOut do
+    use Oneiroi.Command, fields: [:id, :out]
   end
 end
