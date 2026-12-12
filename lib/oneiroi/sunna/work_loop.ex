@@ -165,58 +165,48 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   @doc """
   Takes up a line a stopped run rested (sunna#109), and checks at once.
-  Every run the stop paused is taken up with it (sunna#165): each one's
-  held turn is queued in its own conversation before the check can claim
-  anything new, counting no new run; one whose activity left her hands
-  while it was paused ends, as any run does when its activity moves.
+  Every run the stop paused is taken up with it (sunna#165): the step
+  each one's hold recorded, as its resume event carries it, is queued in
+  its own conversation before the check can claim anything new, counting
+  no new run; a run with nothing held is carried by its own job or its
+  turn's carry-on, which finds its hold not recorded; one whose activity
+  left her hands while it was paused ends, as any run does when its
+  activity moves.
   """
   def resume_by(resident_id, note, %Actor{} = actor) do
     command = %Commands.ResumeWork{actor: actor, at: Clock.now(), id: resident_id, note: note}
 
     with {:ok, events} <- WorkRouter.dispatch_sited(command) do
-      for %Events.ActivityRunResumed{run_id: run_id} <- events,
-          do: take_up(resident_id, run_id)
+      for %Events.ActivityRunResumed{run_id: run_id, held_turn: held} <- events,
+          do: take_up(resident_id, run_id, held)
 
       worker().enqueue_check(resident_id)
       :ok
     end
   end
 
-  defp take_up(resident_id, run_id) do
+  # The resume's event decides (sunna#165): the step it carries, spent by
+  # it, is queued here; with none, whatever carries the step (its job, or
+  # its turn's carry-on) finds its hold not recorded and carries it
+  # itself. The run's shown held turn decides nothing.
+  defp take_up(resident_id, run_id, held) do
     case live_run(resident_id, run_id) do
       %{household: h, task: task, act: act} = run when is_binary(h) and is_integer(task) ->
         cond do
           not still_hers?(resident_id, h, task, act) ->
             activity_close(resident_id, run_id, act, {:ok, :recorded})
 
-          # No turn held, or only one an earlier resume took up: its turn
-          # in flight has not finished, and its carry-on queues the next.
-          not held_step?(run) ->
+          is_nil(held) ->
             :ok
 
           true ->
-            worker().enqueue_held(resident_id, run_id, run, held_step(run.held_turn))
+            worker().enqueue_held(resident_id, run_id, run, held)
         end
 
       _gone ->
         :ok
     end
   end
-
-  # Whether the run's held turn is still to be taken: a later turn than
-  # the last it began, or its closing turn not begun. A hold stays on the
-  # run after the resume that took it up, and is spent once that turn
-  # begins.
-  defp held_step?(%{held_turn: nil}), do: false
-  defp held_step?(%{turn: "wrap"}), do: false
-  defp held_step?(%{held_turn: "wrap"}), do: true
-  defp held_step?(%{turn: nil}), do: true
-
-  defp held_step?(%{held_turn: held, turn: turned}),
-    do: String.to_integer(held) > String.to_integer(turned)
-
-  defp held_step("wrap"), do: "wrap"
-  defp held_step(turn), do: String.to_integer(turn)
 
   @doc """
   Takes up every resident line a stopped run rested among `members`
@@ -1212,16 +1202,18 @@ defmodule Oneiroi.Sunna.WorkLoop do
   ends as soon as the activity is no longer hers to work (she finished,
   skipped, blocked or failed it, or it went to someone else); spent
   turns or money bring the closing turn. It acts only while its run, by
-  its run id (its conversation's key), is live (sunna#163); a paused run
-  holds the turn for the resume (sunna#165).
+  its run id (its conversation's key), is live (sunna#163). Whether it is
+  paused is never read: the turn's hold is its pause check, and its
+  answer decides (sunna#165): recorded, the resume carries the turn;
+  not, the turn goes on here.
   """
   def activity_turn(resident_id, id, h, task, act, n) do
     case live_run_at(resident_id, id) do
-      %{act: ^act, state: "paused", run_id: run_id} ->
-        hold(resident_id, run_id, n)
-
       %{act: ^act, run_id: run_id, key: key} ->
-        turn(resident_id, {run_id, key}, {h, task, act}, n)
+        case hold(resident_id, run_id, n) do
+          :not_held -> turn(resident_id, {run_id, key}, {h, task, act}, n)
+          held_or_failed -> held_or_failed
+        end
 
       _ended ->
         :ok
@@ -1275,18 +1267,24 @@ defmodule Oneiroi.Sunna.WorkLoop do
         turn: turn
       })
 
-  # The turn a paused run waits to take (sunna#165): queued at the resume.
+  # A step's pause check, which is its hold (sunna#165), her stream's
+  # answer deciding who carries the step: `:ok` when it recorded the hold,
+  # the run paused, and the resume will carry it; `:not_held` when the run
+  # is running, and the caller carries it as a running run's; `:ok` too
+  # when the run has ended, and nothing carries it.
   defp hold(resident_id, key, turn) do
-    _ =
-      WorkRouter.dispatch_sited(%Commands.HoldActivityRun{
-        actor: @actor,
-        at: Clock.now(),
-        id: resident_id,
-        run_id: key,
-        turn: turn
-      })
-
-    :ok
+    case WorkRouter.dispatch_sited(%Commands.HoldActivityRun{
+           actor: @actor,
+           at: Clock.now(),
+           id: resident_id,
+           run_id: key,
+           turn: turn
+         }) do
+      {:ok, [%Events.ActivityRunHeld{} | _]} -> :ok
+      {:ok, []} -> :not_held
+      {:error, %{kind: :sunna_work_run_ended}} -> :ok
+      {:error, _} = failed -> failed
+    end
   end
 
   # A stopped run (brain#61, sunna#109, #165): the run ends, who stopped
@@ -1319,23 +1317,27 @@ defmodule Oneiroi.Sunna.WorkLoop do
         do: n + 1,
         else: "wrap"
 
-    cond do
-      not still_hers?(resident_id, h, task, act) ->
-        activity_close(resident_id, key, act, {:ok, :recorded})
-
-      # Paused while its turn was in flight (sunna#165): the turn finished,
-      # and its next waits for the resume.
-      match?(%{state: "paused"}, live_run(resident_id, key)) ->
-        hold(resident_id, key, next)
-
-      next == "wrap" ->
-        worker().enqueue_activity_wrap(resident_id, key, h, task, act)
-        :ok
-
-      true ->
-        worker().enqueue_activity(resident_id, key, %{household: h, task: task, act: act}, next)
-        :ok
+    if still_hers?(resident_id, h, task, act) do
+      # Whether the run was paused while its turn was in flight
+      # (sunna#165) is its next step's hold: recorded, the resume carries
+      # the step; not, the run carries on here.
+      case hold(resident_id, key, next) do
+        :not_held -> carry(resident_id, key, {h, task, act}, next)
+        held_or_failed -> held_or_failed
+      end
+    else
+      activity_close(resident_id, key, act, {:ok, :recorded})
     end
+  end
+
+  defp carry(resident_id, key, {h, task, act}, "wrap") do
+    worker().enqueue_activity_wrap(resident_id, key, h, task, act)
+    :ok
+  end
+
+  defp carry(resident_id, key, {h, task, act}, next) do
+    worker().enqueue_activity(resident_id, key, %{household: h, task: task, act: act}, next)
+    :ok
   end
 
   # Whether the run's activity has left her hands (sunna#101): finished,
@@ -1383,9 +1385,14 @@ defmodule Oneiroi.Sunna.WorkLoop do
   @doc "An activity run's closing turn (sunna#86): she records where it stands with her queue tools; then the run ends and the next check comes. On the planning line, so a wrap never deepens the work line's overrun (sunna#166)."
   def activity_wrap(resident_id, id, _h, task, act) do
     case live_run_at(resident_id, id) do
-      %{act: ^act, state: "paused", run_id: run_id} -> hold(resident_id, run_id, "wrap")
-      %{act: ^act, run_id: run_id, key: key} -> wrap(resident_id, {run_id, key}, task, act)
-      _ended -> :ok
+      %{act: ^act, run_id: run_id, key: key} ->
+        case hold(resident_id, run_id, "wrap") do
+          :not_held -> wrap(resident_id, {run_id, key}, task, act)
+          held_or_failed -> held_or_failed
+        end
+
+      _ended ->
+        :ok
     end
   end
 
