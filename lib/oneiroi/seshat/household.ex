@@ -82,6 +82,7 @@ defmodule Oneiroi.Seshat.Household do
   alias Oneiroi.Seshat.Household.Mentions
   alias Oneiroi.Seshat.Household.Posts
   alias Oneiroi.Seshat.Household.Promotions
+  alias Oneiroi.Seshat.Household.Reacts
   alias Oneiroi.Seshat.Household.Reading
   alias Oneiroi.Seshat.Household.Replies
   alias Oneiroi.Seshat.Household.Rounds
@@ -277,6 +278,28 @@ defmodule Oneiroi.Seshat.Household do
   a new file; the trunk is never touched. Watchers are poked after.
   """
   defdelegate reply(actor, thread_name, attrs, opts \\ []), to: Replies
+
+  @doc """
+  A member reacts on a house thread's post (seshat#160): the trunk
+  (`"trunk"`) or a reply by its number, with a glyph kumbukumbu#167
+  passes. One step under the house's write lock, the event first and
+  `threads/<id>/reacts.md` rendered after it (seshat#161). Free to give:
+  no token, quota, turn, round or wake. `{:ok, %{number, already}}`, a
+  repeat answering the first's number; each refusal names its rule.
+  """
+  defdelegate react(actor, thread_name, post, glyph, opts \\ []), to: Reacts
+
+  @doc "The member's own recent distinct glyphs in the house, newest first (seshat#160)."
+  defdelegate react_recent(actor), to: Reacts, as: :recent
+
+  @doc "The house's reacts ledger's highest number, 0 before the first, for a trial's answer (brain#190)."
+  defdelegate react_highest(actor), to: Reacts, as: :highest
+
+  @doc "The house's reacts on a resident's posts not yet told her, by thread (brain#189), or nil."
+  defdelegate reacts_untold(resident_id), to: Reacts, as: :untold
+
+  @doc "The house's reacts on an author's posts through `through` were told her on a turn of `session_key` (brain#189)."
+  defdelegate tell_reacts(household_id, author_id, through, session_key), to: Reacts, as: :tell
 
   @doc """
   Her round-robin turn's answer could not be posted for her (seshat#94,

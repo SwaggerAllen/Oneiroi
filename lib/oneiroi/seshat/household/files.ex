@@ -242,18 +242,36 @@ defmodule Oneiroi.Seshat.Household.Files do
   end
 
   @doc false
-  def thread_text(thread, t, ballot, doc) do
+  # `reacts`: the thread's reacts as its `reacts.md` stood at the commit
+  # read (seshat#161), with that commit, each shown after its post in a
+  # block marked as of the commit; none, no block.
+  def thread_text(thread, t, ballot, doc, reacts \\ {[], nil}) do
     head =
       "# #{t.trunk.meta["title"]}\n#{thread}, posted by #{t.trunk.meta["by"]} at #{t.trunk.meta["posted_at"]}" <>
         ballot_line(ballot)
 
-    replies = Enum.map_join(t.replies, "\n\n", &reply_text(&1, doc))
+    replies =
+      Enum.map_join(t.replies, "\n\n", fn r ->
+        reply_text(r, doc) <> reacts_block(reacts, reply_number(r))
+      end)
 
     head <>
       "\n\n" <>
       String.trim(t.trunk.body) <>
+      reacts_block(reacts, "trunk") <>
       doc_text(doc) <>
       if(replies == "", do: "\n\nNo replies yet.", else: "\n\n" <> replies)
+  end
+
+  defp reacts_block({reacts, commit}, post) do
+    case Enum.filter(reacts, &(&1.post == post)) do
+      [] ->
+        ""
+
+      mine ->
+        "\n(reacts, as of #{if commit, do: short(commit), else: "the head"}: " <>
+          Enum.map_join(mine, ", ", &"#{&1.glyph} by #{&1.by}") <> ")"
+    end
   end
 
   defp reply_text(%{meta: %{"draft" => "changed"}} = r, _doc),

@@ -199,6 +199,21 @@ defmodule Oneiroi.Seshat do
        tag: :bound,
        usage:
          "how long the witness's edit lease goes without a renewal before it is takeable (seshat#55): never revoked, taken only by the resident's write waiting on that file, his draft kept; five minutes, a guess at an editor left open, not measured"},
+      # The cap on a member's house reacts (seshat#160): the build's
+      # values, guesses at a member who reacts on everything in a busy
+      # house, not measured; only recorded reacts count.
+      {:house_react_cap, "SESHAT_HOUSE_REACT_CAP",
+       cast: :integer,
+       default: "120",
+       tag: :bound,
+       usage:
+         "how many reacts one member records on the house's threads in any SESHAT_HOUSE_REACT_WINDOW_HOURS (seshat#160); repeats, refusals and a trial's calls never count; past it a react is refused naming when the cap lifts; a guess, not measured"},
+      {:house_react_window_hours, "SESHAT_HOUSE_REACT_WINDOW_HOURS",
+       cast: :integer,
+       default: "24",
+       tag: :bound,
+       usage:
+         "the window SESHAT_HOUSE_REACT_CAP counts over, in hours, rolling (seshat#160); a guess, not measured"},
       {:figures, "SESHAT_FIGURES",
        cast: &__MODULE__.cast_figures/1,
        default: "huginn_muninn",
@@ -250,7 +265,9 @@ defmodule Oneiroi.Seshat do
       Oneiroi.Seshat.Projectors.Scenes,
       Oneiroi.Seshat.Projectors.Pieces,
       Oneiroi.Seshat.Projectors.Kinds,
-      Oneiroi.Seshat.Projectors.Theme
+      Oneiroi.Seshat.Projectors.Theme,
+      # The household's reacts ledger (seshat#160).
+      Oneiroi.Seshat.Projectors.HouseReacts
     ]
 
   # ---- the registry ----
@@ -563,6 +580,38 @@ defmodule Oneiroi.Seshat do
           {:ok, map()} | {:error, term()}
   defexport(household_reply(actor, thread, attrs, opts \\ []),
     do: Household.reply(actor, thread, attrs, opts)
+  )
+
+  @doc "A member reacts on a house thread's trunk or reply (seshat#160): `{:ok, %{number, already, thread, post, glyph}}`, free to give, one step under the house's lock."
+  @spec household_react(
+          Oneiroi.Actor.t(),
+          String.t(),
+          String.t() | integer(),
+          String.t(),
+          keyword()
+        ) ::
+          {:ok, map()} | {:error, term()}
+  defexport(household_react(actor, thread, post, glyph, opts \\ []),
+    do: Household.react(actor, thread, post, glyph, opts)
+  )
+
+  @doc "The member's own recent distinct glyphs in the house, newest first (seshat#160)."
+  @spec household_react_recent(Oneiroi.Actor.t()) :: {:ok, [String.t()]} | {:error, term()}
+  defexport(household_react_recent(actor), do: Household.react_recent(actor))
+
+  @doc "The house's reacts ledger's highest number, 0 before the first: a trial's answer numbers after it (brain#190)."
+  @spec household_react_highest(Oneiroi.Actor.t()) :: {:ok, non_neg_integer()} | {:error, term()}
+  defexport(household_react_highest(actor), do: Household.react_highest(actor))
+
+  @doc "The house's reacts on her posts not yet told her (brain#189): `%{household_id, through, threads}` or nil."
+  @spec house_reacts_untold(String.t()) :: map() | nil
+  defexport(house_reacts_untold(resident_id), do: Household.reacts_untold(resident_id))
+
+  @doc "The house's reacts on her posts through `through` were told on a turn of `session_key` (brain#189): the household's marker for her."
+  @spec tell_house_reacts(String.t(), String.t(), pos_integer(), String.t()) ::
+          :ok | {:error, term()}
+  defexport(tell_house_reacts(household_id, author_id, through, session_key),
+    do: Household.tell_reacts(household_id, author_id, through, session_key)
   )
 
   @doc "A resident watches a household thread for the hours it states (seshat#62)."

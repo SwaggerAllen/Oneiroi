@@ -306,4 +306,35 @@ defmodule Oneiroi.Seshat.Events do
     # note; accepted, THEME.md is written with the proposal's seeds.
     use Oneiroi.Event, version: 1, fields: [:id, :number, :agree], decision: true
   end
+
+  defmodule HouseReacted do
+    # A member's react on a house thread's post (seshat#160), on the
+    # household's own ledger, `household-reacts-<household_id>`, outside
+    # every resident's stream. `post` is "trunk" or a reply's number as
+    # text; `post_by_id` the post's author, whose told-line it rides
+    # (brain#189); `glyph` its NFC form, passed by kumbukumbu#167;
+    # `thread_title` the trunk's title, fixed at its posting, for that
+    # line. Numbered dense and increasing by the ledger.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :number,
+        :thread,
+        :thread_title,
+        :post,
+        :post_by_id,
+        :glyph,
+        :by_id,
+        :by_kind,
+        :by_name
+      ]
+  end
+
+  defmodule HouseReactsTold do
+    # The house's reacts on an author's posts through `through` were told
+    # her on a turn of `session_key` (brain#189): the household's marker
+    # for that author, which only rises.
+    use Oneiroi.Event, version: 1, fields: [:id, :author_id, :through, :session_key]
+  end
 end

@@ -119,6 +119,7 @@
     "household_edit",
     "household_post",
     "household_reply",
+    "household_react",
     "household_promote",
     "household_unpromote",
     "household_watch",
@@ -3437,6 +3438,44 @@
     },
     {
       "function": {
+        "description": "React on a post in a house thread: its trunk or a reply, with an emoji (any emoji; letters, digits, punctuation and other symbols are not reacts, and a digit or # is one only as its keycap, 1️⃣ or #️⃣). It is seen, never signed off: it closes, approves or decides nothing, needs no turn or token, spends no post quota and wakes nobody. Never on your own post, a task's thread or a work document thread. The post's author is told once, in one line on her next turn. A react already standing (yours, the same glyph on the same post) answers its number again and records nothing. Your react: line in a chat reply is not this: that one reacts on your witness's message or a letter.",
+        "name": "household_react",
+        "parameters": {
+          "properties": {
+            "glyph": {
+              "description": "the emoji",
+              "type": "string"
+            },
+            "post": {
+              "description": "trunk, or a reply's number (1, 2, ...)",
+              "type": "string"
+            },
+            "space": {
+              "description": "house, the default and the only one: a react goes on a house thread's posts; mine and succession are refused, named",
+              "enum": [
+                "house",
+                "mine",
+                "succession"
+              ],
+              "type": "string"
+            },
+            "thread": {
+              "description": "threads/<id>, or the id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "thread",
+            "post",
+            "glyph"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
         "description": "Promote a file of your own to the house: it is published at a commit (commit, else your latest draft) and copied, its words only, to shared/<your slug>/<your path>, a read-only snapshot naming its source. terms sets what the house may do with it: workspace_only (the default) keeps it in this house; may_reshare lets the house carry it further. Your later drafts stay yours until you promote again, which refreshes the same copy and says so in its document post (the first promotion opens one, where the house's feedback goes). note says why, in your words. With space: succession it promotes to a succession's workspace instead (resident naming whose, for a judge), its copy's audience that workspace's roster.",
         "name": "household_promote",
         "parameters": {
@@ -6654,6 +6693,7 @@
     "household_edit",
     "household_post",
     "household_reply",
+    "household_react",
     "household_promote",
     "household_unpromote",
     "household_watch",

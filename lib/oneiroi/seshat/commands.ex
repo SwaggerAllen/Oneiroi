@@ -192,4 +192,15 @@ defmodule Oneiroi.Seshat.Commands do
     # seshat#56: the witness accepts or declines her proposal, with a note.
     use Oneiroi.Command, fields: [:id, :number, :agree], decision: true
   end
+
+  # A house thread's reacts (seshat#160), on `household-reacts-<household_id>`;
+  # `id` is the household.
+  defmodule ReactInHouse do
+    use Oneiroi.Command,
+      fields: [:id, :thread, :thread_title, :post, :post_by_id, :glyph, :by_name]
+  end
+
+  defmodule TellHouseReacts do
+    use Oneiroi.Command, fields: [:id, :author_id, :through, :session_key]
+  end
 end

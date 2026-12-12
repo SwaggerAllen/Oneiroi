@@ -178,6 +178,11 @@ defmodule Oneiroi.Brain.Turn.Capture do
       if turn.told.reacts,
         do: :ok = Kumbukumbu.tell_reacts(resident_id, turn.told.reacts, key)
 
+      # The household's marker for her, to the highest number the
+      # captured line carried (brain#189).
+      with {household_id, through} <- Map.get(turn.told, :house_reacts),
+           do: :ok = Oneiroi.Seshat.tell_house_reacts(household_id, resident_id, through, key)
+
       if turn.told.proposals,
         do:
           :ok =

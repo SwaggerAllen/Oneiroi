@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { font, radius, vars } from '../theme/contract.css';
+import { font, radius, status, vars } from '../theme/contract.css';
 
 export const row = style({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 });
 
@@ -53,3 +53,68 @@ export const item = style({
 });
 
 export const emoji = style({ fontSize: 18, width: 22, textAlign: 'center' });
+
+// The react control's dialog (kumbukumbu#167, seshat#161): favourites in
+// a dyad, the sender's recents, and the free-text field.
+export const dialog = style({ outline: 'none', display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 320 });
+
+export const group = style({ display: 'flex', flexDirection: 'column' });
+
+export const choice = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  minHeight: 40,
+  padding: '0 10px',
+  border: 'none',
+  background: 'none',
+  borderRadius: radius.s,
+  color: vars.color.text,
+  font: `14px ${font.ui}`,
+  textAlign: 'left',
+  cursor: 'pointer',
+  selectors: { '&:hover, &:focus-visible': { background: vars.color.surface } },
+});
+
+export const recents = style({ display: 'flex', flexWrap: 'wrap', gap: 2, padding: '0 4px' });
+
+export const glyph = style({
+  minWidth: 36,
+  minHeight: 36,
+  border: 'none',
+  background: 'none',
+  borderRadius: radius.s,
+  fontSize: 18,
+  cursor: 'pointer',
+  selectors: { '&:hover, &:focus-visible': { background: vars.color.surface } },
+});
+
+export const free = style({ display: 'flex', alignItems: 'center', gap: 4, padding: 4 });
+
+export const field = style({
+  flex: 1,
+  minWidth: 0,
+  minHeight: 36,
+  padding: '0 10px',
+  borderRadius: radius.s,
+  border: `1px solid ${vars.color.border}`,
+  background: vars.color.surface,
+  color: vars.color.text,
+  font: `15px ${font.ui}`,
+  outline: 'none',
+  selectors: { '&:focus': { borderColor: vars.color.witness.border } },
+});
+
+export const refused = style({
+  margin: 4,
+  padding: '6px 10px',
+  borderRadius: radius.s,
+  background: status.warnSurface,
+  border: `1px solid ${status.warnBorder}`,
+  color: status.warnText,
+  fontSize: 13,
+  lineHeight: '18px',
+});
+
+/** A house react: its glyph and its senders, in no party's colour. */
+export const house = style({ ...pill, background: vars.color.surface, color: vars.color.textMuted, border: `1px solid ${vars.color.border}` });

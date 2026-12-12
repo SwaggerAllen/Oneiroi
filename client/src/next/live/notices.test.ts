@@ -71,6 +71,22 @@ describe('notices', () => {
     ]);
   });
 
+  // A react on a house thread's post (seshat#160): its thread's reads
+  // alone, never the unread counts, the queue or a bell, and never the
+  // charter's generic household branch.
+  it("reads the house's thread reads alone for a react on a thread's post", () => {
+    const covers = (keys: unknown[][], key: unknown[]) => keys.some((k) => k.every((x, i) => x === key[i]));
+    const keys = houseKeys(n('household-reacts-h1'));
+    expect(keys).toEqual([['household', 'thread'], ['household', 'shelf'], ['household', 'reacts']]);
+    expect(covers(keys, ['household', 'thread', 'threads/quiet-mornings'])).toBe(true);
+    expect(covers(keys, ['household', 'shelf'])).toBe(true);
+    expect(covers(keys, unreadKey())).toBe(false);
+    expect(covers(keys, ['household', 'queue', 'task', 1])).toBe(false);
+    expect(covers(keys, BELLS)).toBe(false);
+    expect(covers(keys, ['household', 'contract'])).toBe(false);
+    expect(houseKeys(n('household-reacts'))).toEqual(keys);
+  });
+
   // Work's tabs (client#33 to #36): pushed, never polled.
   it("reads Work's Chat and unread again on a thread written, and its Questions, Records and task counts on a queue notice", () => {
     const covers = (keys: unknown[][], key: unknown[]) => keys.some((k) => k.every((x, i) => x === key[i]));

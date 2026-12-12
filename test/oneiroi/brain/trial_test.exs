@@ -474,7 +474,9 @@ defmodule Oneiroi.Brain.TrialTest do
     # A change in place (brain#120): answered as it would be.
     {"document_edit", %{path: "design/nope.md", edits: [%{old: "a", new: "b"}]}},
     # Her prefix (agathos-daimon#50): answered as it would be, nothing retired.
-    {"identity_file_retire", %{file: "GOALS.md", note: "migrated"}}
+    {"identity_file_retire", %{file: "GOALS.md", note: "migrated"}},
+    # Her react on a house post (brain#190): answered, numbered, nothing kept.
+    {"household_react", %{thread: "2026-10-26-herons", post: "trunk", glyph: "🌿"}}
   ]
 
   defp calls(tools), do: Enum.map(tools, fn {name, args} -> %{name: name, arguments: args} end)
@@ -527,6 +529,10 @@ defmodule Oneiroi.Brain.TrialTest do
     assert {"journal_add", "Added note 1 to #{day}."} == List.keyfind(answered, "journal_add", 0)
 
     assert {"seed_plant", "Planted seed #1."} == List.keyfind(answered, "seed_plant", 0)
+
+    assert {"household_react",
+            "Reacted 🌿 on the trunk in threads/2026-10-26-herons, as react #1."} ==
+             List.keyfind(answered, "household_react", 0)
 
     assert {"scene_write",
             "Wrote scene 1 of 2026-10-26 into scenes/2026-10-26.md. The day reads as not finished until a call carries final: true."} ==

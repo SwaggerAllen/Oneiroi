@@ -158,6 +158,27 @@ defmodule Oneiroi.Brain.Tools.Household do
         audience: :house
       ),
       spec(
+        "household_react",
+        "React on a post in a house thread: its trunk or a reply, with an emoji (any emoji; letters, digits, punctuation and other symbols are not reacts, and a digit or # is one only as its keycap, 1️⃣ or #️⃣). It is seen, never signed off: it closes, approves or decides nothing, needs no turn or token, spends no post quota and wakes nobody. Never on your own post, a task's thread or a work document thread. The post's author is told once, in one line on her next turn. A react already standing (yours, the same glyph on the same post) answers its number again and records nothing. Your react: line in a chat reply is not this: that one reacts on your witness's message or a letter.",
+        %{
+          thread: %{type: "string", description: "threads/<id>, or the id"},
+          post: %{
+            type: "string",
+            description: "trunk, or a reply's number (1, 2, ...)"
+          },
+          glyph: %{type: "string", description: "the emoji"},
+          space: %{
+            type: "string",
+            enum: ["house", "mine", "succession"],
+            description:
+              "house, the default and the only one: a react goes on a house thread's posts; mine and succession are refused, named"
+          }
+        },
+        [:thread, :post, :glyph],
+        kind: :write,
+        holds: :house
+      ),
+      spec(
         "household_promote",
         "Promote a file of your own to the house: it is published at a commit (commit, else your latest draft) and copied, its words only, to shared/<your slug>/<your path>, a read-only snapshot naming its source. terms sets what the house may do with it: workspace_only (the default) keeps it in this house; may_reshare lets the house carry it further. Your later drafts stay yours until you promote again, which refreshes the same copy and says so in its document post (the first promotion opens one, where the house's feedback goes). note says why, in your words. With space: succession it promotes to a succession's workspace instead (resident naming whose, for a judge), its copy's audience that workspace's roster.",
         %{
@@ -476,6 +497,27 @@ defmodule Oneiroi.Brain.Tools.Household do
     end
   end
 
+  # A react on a house thread's post (seshat#160, brain#190): never
+  # through household_reply, nothing that call does.
+  def call("household_react", args, turn) do
+    case Seshat.household_react(
+           turn.resident,
+           to_string(args["thread"] || ""),
+           react_post(args["post"]),
+           args["glyph"],
+           space: react_space(args["space"])
+         ) do
+      {:ok, %{already: true} = r} ->
+        "Your #{r.glyph} on #{post_words(r.post)} in #{r.thread} already stood, as react ##{r.number}; nothing new was recorded."
+
+      {:ok, r} ->
+        "Reacted #{r.glyph} on #{post_words(r.post)} in #{r.thread}, as react ##{r.number}."
+
+      other ->
+        other
+    end
+  end
+
   # A promotion that stands for a house queue activity (sunna#80) finishes
   # it with the copy made, after the promotion's own checks.
   def call("household_promote", %{"task" => task, "act" => act} = args, turn)
@@ -600,7 +642,39 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
+  # In a trial (brain#40, brain#190): as on success, numbered after the
+  # house's ledger and what this trial minted, with nothing run.
+  def answered("household_react", args, turn) do
+    highest =
+      case Seshat.household_react_highest(turn.resident) do
+        {:ok, n} -> n
+        _none -> 0
+      end
+
+    {n, turn} = mint(turn, "house_react", highest)
+    post = react_post(args["post"])
+
+    {"Reacted #{args["glyph"]} on #{post_words(post)} in #{thread_words(args["thread"])}, as react ##{n}.",
+     turn}
+  end
+
   def answered(_name, _args, turn), do: {text(:ok), turn}
+
+  defp react_post(n) when is_integer(n), do: n
+  defp react_post(post) when is_binary(post), do: String.trim(post)
+  defp react_post(other), do: other
+
+  defp react_space(nil), do: :house
+  defp react_space("house"), do: :house
+  defp react_space(other), do: {:space, other}
+
+  defp thread_words("threads/" <> _ = thread), do: thread
+  defp thread_words(id) when is_binary(id), do: "threads/" <> id
+  defp thread_words(other), do: to_string(other)
+
+  defp post_words("trunk"), do: "the trunk"
+  defp post_words(n) when is_integer(n), do: "reply ##{n}"
+  defp post_words(n), do: "reply ##{n}"
 
   # A beat's top as she passes it back to household_register.
   defp iso(%DateTime{} = at), do: at |> DateTime.truncate(:second) |> DateTime.to_iso8601()

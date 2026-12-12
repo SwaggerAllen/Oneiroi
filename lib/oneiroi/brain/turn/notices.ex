@@ -49,6 +49,9 @@ defmodule Oneiroi.Brain.Turn.Notices do
 
   defp notice_reason(:reacts), do: "the witness's reacts, told once (kumbukumbu#56)"
 
+  defp notice_reason(:house_reacts),
+    do: "the house's reacts on her house posts, told once (brain#189)"
+
   defp notice_reason(:proposals),
     do: "the witness's proposals that arrived, told once (brain#110)"
 

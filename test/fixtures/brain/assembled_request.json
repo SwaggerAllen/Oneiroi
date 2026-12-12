@@ -183,6 +183,7 @@
     "household_edit",
     "household_post",
     "household_reply",
+    "household_react",
     "household_promote",
     "household_unpromote",
     "household_watch",

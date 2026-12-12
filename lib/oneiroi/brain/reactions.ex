@@ -13,6 +13,7 @@ defmodule Oneiroi.Brain.Reactions do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Conversation
+  alias Oneiroi.Kumbukumbu.ReactRules
   alias Oneiroi.Seshat
 
   @file_name "REACTIONS.md"
@@ -32,12 +33,18 @@ defmodule Oneiroi.Brain.Reactions do
     end
   end
 
-  @doc "Reads `- <emoji> <meaning>` lines; anything else in the file is prose, kept and ignored."
+  @doc """
+  Reads `- <emoji> <meaning>` lines whose glyph passes the one validator
+  (kumbukumbu#167, brain#189), as its NFC form; anything else in the
+  file is prose, kept and ignored. The file's bytes are never rewritten:
+  a line whose glyph fails gives no palette entry and no gloss, and a
+  keycap line (`- 1️⃣ first`) parses.
+  """
   def parse(content) do
     for line <- String.split(content, "\n"),
         [_, emoji, meaning] <- [Regex.run(~r/^\s*[-*]\s+(\S+)\s+(?:[-:—]\s*)?(.+?)\s*$/u, line)],
-        not String.match?(emoji, ~r/[\p{L}\p{N}]/u),
-        do: {emoji, meaning}
+        {:ok, glyph} <- [ReactRules.validate(emoji)],
+        do: {glyph, meaning}
   end
 
   @doc "Writes the vocabulary as the file, by either party."
@@ -71,15 +78,32 @@ defmodule Oneiroi.Brain.Reactions do
           here: session_key
         }
 
-        {"Reacted since you last spoke (seen, never signed off; nothing here closes anything): " <>
+        {"Reacted since you last spoke (#{ReactRules.seen()}): " <>
            Enum.map_join(reacts, "; ", &part(&1, said)) <> ".", List.last(reacts).number}
     end
   end
 
-  defp part(r, said) do
-    meaning = if m = said.gloss[r.emoji], do: " (#{m})", else: ""
+  # Glossed as the vocabulary between the two of them, or bare where the
+  # vocabulary has no line for the glyph (brain#189): an old react whose
+  # glyph no longer passes is still told, bare, as it was stored.
+  @doc """
+  The house's line for her (brain#189): her house posts' reacts not yet
+  told her, one bounded line, three threads named with each glyph and
+  its count and the rest counted, no gloss; with the household's marker
+  it moves at capture, `{household_id, through}`. Nil when there are none.
+  """
+  def house_untold(resident_id) do
+    case Seshat.house_reacts_untold(resident_id) do
+      %{threads: threads, household_id: household_id, through: through} ->
+        {ReactRules.house_line(threads), {household_id, through}}
 
-    "#{r.emoji}#{meaning} on #{where(r, said.here, said.titles)}, #{Local.stamp(said.zone, r.reacted_at)}"
+      nil ->
+        nil
+    end
+  end
+
+  defp part(r, said) do
+    "#{ReactRules.dyad_glyph(r.emoji, said.gloss)} on #{where(r, said.here, said.titles)}, #{Local.stamp(said.zone, r.reacted_at)}"
   end
 
   defp where(%{target_kind: "letter", letter: n}, _here, _titles), do: "letter ##{n}"

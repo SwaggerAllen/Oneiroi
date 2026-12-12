@@ -83,7 +83,8 @@ export const isBell = (queryKey: readonly unknown[]) => queryKey[0] === 'residen
  * What a household notice reads again (sunna#80, seshat#109): a queue
  * change, the queue's queries (the document screens' contexts among
  * them) and the bell, which lists what of the queue waits on him; a
- * thread written, the house's reads and the unread counts.
+ * thread written, the house's reads and the unread counts; a react on a
+ * thread's post, its thread's reads alone.
  *
  * Work's tabs (client#33 to #36) sit under these roots: its Chat's
  * threads under the house's (`['household', 'work', 'threads']`), read
@@ -93,6 +94,9 @@ export const isBell = (queryKey: readonly unknown[]) => queryKey[0] === 'residen
  */
 export function houseKeys(notice: Notice): unknown[][] {
   if (notice.stream.startsWith('threads')) return [['household'], unreadKey()];
+  // A react on a thread's post (seshat#160): its thread reads again, and
+  // the shelf and your recents; never the unread counts, the queue or a bell.
+  if (notice.stream.startsWith('household-reacts')) return [['household', 'thread'], ['household', 'shelf'], ['household', 'reacts']];
   // The charter, members and beats; the rounds (2026-11-26).
   if (notice.stream.startsWith('household')) return [['household']];
   if (notice.stream.startsWith('rounds')) return [['household', 'beats'], ['household', 'activity']];
