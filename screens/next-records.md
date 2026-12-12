@@ -145,7 +145,8 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   hers with where each stands and her answer's note; the notices both
   ways, unread first, his own unread one with **Mark opened**. No
   consent is listed or given here: a report goes with its account
-  whatever the domain (gaia#68), and the consents' screen is task #77's.
+  whatever the domain (gaia#68), and a domain owner's consent to such a
+  report is a separate decision, not made here.
   Listing
   marks nothing read; reading a filing whose notice is his opens it,
   and the bell is read again. **Correct** shows on a `human/` document
