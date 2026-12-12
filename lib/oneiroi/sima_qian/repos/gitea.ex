@@ -25,10 +25,13 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   alias Oneiroi.SimaQian.Git
   alias Oneiroi.SimaQian.Gitea
   alias Oneiroi.SimaQian.GiteaQueue
+  alias Oneiroi.SimaQian.Repos.Adapter
   alias Oneiroi.SimaQian.Repos.WriteLock
 
   @branch "main"
   @tree_page 1000
+  # Gitea's default ceiling on a page of commits.
+  @commit_page 50
 
   @impl true
   def read(repo, path) do
@@ -71,6 +74,72 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
         {:error, %{kind: :sima_qian_gitea_failed}} -> absent_commit(commit)
         other -> other
       end
+    end
+  end
+
+  @impl true
+  # The one commit a short sha names (sima-qian#89). Gitea's own lookup
+  # of a commit answers one it can name; it answers an ambiguous prefix
+  # as it answers a missing one, so on anything but a commit beginning
+  # with the sha, the branch's commits are walked and matched here, and
+  # the two refusals told apart.
+  def resolve(repo, sha) do
+    with {:ok, {inst, org, name}} <- Gitea.locate(repo) do
+      case get(inst, "/repos/#{org}/#{name}/git/commits/#{sha}",
+             stat: false,
+             files: false,
+             verification: false
+           ) do
+        {:ok, 200, %{"sha" => full}} when is_binary(full) ->
+          named(inst, org, name, sha, full)
+
+        {:ok, status, _} when status in [400, 404, 409, 422, 500] ->
+          walked(inst, org, name, sha)
+
+        other ->
+          failed(other)
+      end
+    end
+  end
+
+  # A commit Gitea named by more than the sha (a ref of that name, say)
+  # is not the one the sha begins: walked instead.
+  defp named(inst, org, name, sha, full) do
+    if String.starts_with?(full, sha),
+      do: {:ok, full},
+      else: walked(inst, org, name, sha)
+  end
+
+  defp walked(inst, org, name, sha) do
+    with {:ok, commits} <- commit_pages(inst, org, name, 1, []),
+         do: Adapter.one_commit(sha, commits)
+  end
+
+  defp commit_pages(inst, org, name, page, acc) do
+    case get(inst, "/repos/#{org}/#{name}/commits",
+           sha: @branch,
+           limit: @commit_page,
+           page: page,
+           stat: false,
+           files: false,
+           verification: false
+         ) do
+      {:ok, 200, [_ | _] = commits} ->
+        acc = acc ++ for(%{"sha" => s} <- commits, do: s)
+
+        if length(commits) < @commit_page,
+          do: {:ok, acc},
+          else: commit_pages(inst, org, name, page + 1, acc)
+
+      {:ok, 200, []} ->
+        {:ok, acc}
+
+      # An empty repository, or one not made yet: no commits.
+      {:ok, status, _} when status in [404, 409] ->
+        {:ok, acc}
+
+      other ->
+        failed(other)
     end
   end
 
