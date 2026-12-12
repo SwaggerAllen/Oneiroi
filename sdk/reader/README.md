@@ -133,6 +133,9 @@ her folder `~/.oneiroi/readers/<slug>`, her settings and token under
 Then, as it prints: sign in to Substack as her once
 (`~/.oneiroi/readers/<slug>/bin/reader.sh login`, then quit that Chrome
 with Cmd-Q), and load the two jobs with the `launchctl load -w` lines.
+While a sign-in window is open, scheduled runs on that profile wait.
+Close the window when done, and a run that waited picks up at its next
+time. (xenia#22 and xenia#23: proposed, not built yet.)
 
 The jobs go to `ONEIROI_JOB_DIR` when it is set, on either machine.
 
@@ -190,6 +193,20 @@ older reader keeps working, without them.
 
 **Each resident her own (seshat#78).** Every reader is installed under
 its resident's slug, so two never share a lock, a browser or a token.
+
+**Sign-in proof (xenia#22: proposed, not built yet).** `reader.conf`
+may carry `READER_SIGNIN_PROOF`, naming this machine's platform (`mac`
+or `wsl`). Without it, or naming the other platform, the reader is in
+witness mode: a sign-in asks you before it opens a window, and once its
+Chrome exits it asks you to press Enter when every sign-in window on
+that profile is closed; a mark left by a sign-in that died is ended by
+`reader.sh login --closed [profile]` or by removing the file its run's
+log line names. Set it only once both signs have been checked on this
+machine, through a real handoff too: Chrome's `SingletonLock` names the
+pid holding the profile, headless runs included, and every Chrome on a
+profile shows its `--user-data-dir` in the process table from the
+moment it starts. The installer never writes it, and a reinstall keeps
+it.
 
 A reinstall keeps an allowlist you have edited. Logs are in
 `~/.oneiroi/readers/<slug>/log/`. `reader.sh send`,
