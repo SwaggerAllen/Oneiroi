@@ -6,7 +6,7 @@ import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueQues
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { actName, historyLine, mergeGate, removedBy, showsRangeDiff, waivedLine, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, stepWords, rearranged, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names, askerWords, decisionWords, heldByQuestions, historyOfQuestion, isQuestionCitation, leanWords, mayCloseQuestion, openQuestionsOn, questionBy, questionsBeside, questionsByStep, workLayers } from './queueText';
+import { actName, historyLine, mergeGate, removedBy, showsRangeDiff, waivedLine, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, PR_SPELLINGS, prStored, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, stepWords, rearranged, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names, askerWords, decisionWords, heldByQuestions, historyOfQuestion, isQuestionCitation, leanWords, mayCloseQuestion, openQuestionsOn, questionBy, questionsBeside, questionsByStep, workLayers } from './queueText';
 import { OwnLayerMove, ReopenFinished } from './OwnLayer';
 import { AttachPr, MergeWaiting } from './AttachPr';
 import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside, WithdrawQuestion } from './Questions';
@@ -876,12 +876,12 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen, held = f
           <TextArea label="Note, or the reason" value={note} onChange={(e) => setNote(e.target.value)} />
           {live && a.type !== 'review' && carriesTo.length > 0 && (
             <div className={css.column}>
-              <Field label={`Its pull request, for ${carriesTo.join(', ')} (github:pr/<n> or its address)`} value={result} onChange={(e) => setResult(e.target.value)} placeholder="github:pr/179" />
+              <Field label={`Its pull request, for ${carriesTo.join(', ')} (${PR_SPELLINGS})`} value={result} onChange={(e) => setResult(e.target.value)} placeholder="github/owner/repo:pr/179" />
               <span className={css.meta}>
                 {result.trim() === ''
                   ? `${carriesTo.join(', ')} reviews the merge and names no pull request yet: give it here, or attach it there later.`
                   : isPrCitation(result.trim())
-                    ? `Finishing attaches ${result.trim()} to ${carriesTo.join(', ')}.`
+                    ? `Finishing attaches ${result.trim()} to ${carriesTo.join(', ')}${prStored(result) && prStored(result) !== result.trim() ? `, stored as ${prStored(result)}` : ''}.`
                     : `That is not a pull request: it finishes all the same, and ${carriesTo.join(', ')} will ask for the PR.`}
               </span>
             </div>
