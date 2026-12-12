@@ -47,7 +47,7 @@ the switch to the new client). Built 2026-11-10.
     sealed come before it, its read marks if any follow as
     `; read by <names>`, and one no notice has reported yet reads as
     today; (kumbukumbu#166, amending kumbukumbu#138 and
-    kumbukumbu#93; proposed, not built) a letter the redirect delivered
+    kumbukumbu#93) a letter the redirect delivered
     to her chat because the run it was addressed to had ended, which
     you read whole, says what it was meant for in her letter list's
     words, `meant for “<title>” (task #<task>, activity <act>), which
@@ -68,7 +68,7 @@ the switch to the new client). Built 2026-11-10.
     (screen:next-records); a sealed letter has none. The chat's letter
     wake cards carry the same, the noticed line and its closed state
     included (kumbukumbu#144), and the meant-for line in the same place
-    (kumbukumbu#166, proposed, not built);
+    (kumbukumbu#166);
   - **Write a letter** to one of her conversations by name, to Free
     time (her next free time reads it first), or to the house;
   - the mail from outside the house (xenia#12), by thread, newest first,
@@ -93,5 +93,4 @@ written to Free time.
 
 Not built:
 - marking a thread read from here (the resident marks her mail read);
-- a count of unread outside mail on the Chat switch;
-- the meant-for line on a redirected letter (kumbukumbu#166, proposed).
+- a count of unread outside mail on the Chat switch.
