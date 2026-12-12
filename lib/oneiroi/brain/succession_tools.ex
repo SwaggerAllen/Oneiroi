@@ -132,7 +132,11 @@ defmodule Oneiroi.Brain.SuccessionTools do
         },
         [:action],
         kind: :write,
-        reach: :succession
+        reach: :succession,
+        constraints: [
+          %{when: {"action", ~w(add)}, all: ~w(model)},
+          %{when: {"action", ~w(remove)}, all: ~w(model note)}
+        ]
       ),
       spec(
         "succession_question",
@@ -162,7 +166,16 @@ defmodule Oneiroi.Brain.SuccessionTools do
         },
         [:action],
         kind: :write,
-        reach: :succession
+        reach: :succession,
+        constraints: [
+          %{when: {"action", ~w(add)}, all: ~w(text)},
+          %{when: {"action", ~w(accept decline remove)}, all: ~w(number note)},
+          %{when: {"action", ~w(waive)}, all: ~w(name note)},
+          %{when: {"action", ~w(reopen)}, all: ~w(note)},
+          %{when: {"action", ~w(propose)}, all: ~w(resident text)},
+          %{when: {"action", ~w(ready)}, all: ~w(resident)}
+        ],
+        coerce: %{"number" => :hash}
       ),
       spec(
         "succession_tag",
@@ -176,7 +189,11 @@ defmodule Oneiroi.Brain.SuccessionTools do
         },
         [:action],
         kind: :write,
-        reach: :succession
+        reach: :succession,
+        constraints: [
+          %{when: {"action", ~w(set)}, all: ~w(slug definition)},
+          %{when: {"action", ~w(retire)}, all: ~w(tag note)}
+        ]
       ),
       spec(
         "succession_c0",
@@ -210,7 +227,19 @@ defmodule Oneiroi.Brain.SuccessionTools do
         },
         [:action],
         kind: :write,
-        reach: :succession
+        reach: :succession,
+        constraints: [
+          %{when: {"action", ~w(select)}, all: ~w(citation)},
+          %{when: {"action", ~w(accept decline)}, all: ~w(number note)},
+          %{when: {"action", ~w(remove)}, all: ~w(note)},
+          %{when: {"action", ~w(remove)}, exactly_one: ~w(number citation)},
+          %{when: {"action", ~w(day_shape)}, all: ~w(text)},
+          %{when: {"action", ~w(freeze unfreeze)}, all: ~w(note)},
+          %{when: {"action", ~w(waive)}, all: ~w(name note)},
+          %{when: {"action", ~w(propose)}, all: ~w(resident citation)},
+          %{when: {"action", ~w(ready)}, all: ~w(resident)}
+        ],
+        coerce: %{"number" => :hash}
       ),
       spec(
         "succession_workspace",
@@ -226,7 +255,10 @@ defmodule Oneiroi.Brain.SuccessionTools do
         },
         [:action],
         kind: :read,
-        reach: :succession
+        reach: :succession,
+        constraints: [
+          %{when: {"action", ~w(read)}, all: ~w(step)}
+        ]
       ),
       spec(
         "succession_packet",
@@ -234,7 +266,10 @@ defmodule Oneiroi.Brain.SuccessionTools do
         %{action: %{type: "string", enum: ["write", "read"]}, content: %{type: "string"}},
         [:action],
         kind: :write,
-        reach: :succession
+        reach: :succession,
+        constraints: [
+          %{when: {"action", ~w(write)}, all: ~w(content)}
+        ]
       ),
       spec(
         "succession_panel",
@@ -247,7 +282,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
         },
         [:action],
         kind: :write,
-        reach: :succession
+        reach: :succession,
+        constraints: [
+          %{when: {"action", ~w(invite)}, all: ~w(name)},
+          %{when: {"action", ~w(remove)}, all: ~w(name note)},
+          %{when: {"action", ~w(join)}, all: ~w(resident)},
+          %{when: {"action", ~w(leave)}, all: ~w(resident note)}
+        ]
       ),
       spec(
         "succession_screen",
@@ -259,7 +300,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
         },
         [],
         kind: :write,
-        reach: :succession
+        reach: :succession,
+        constraints: [
+          %{when: {"action", ~w(start)}, all: ~w(note)},
+          %{when: {"action", ~w(retry)}, all: ~w(question)},
+          %{when: {"action", ~w(retry_stopped)}, all: ~w(question note)}
+        ],
+        coerce: %{"question" => :hash}
       ),
       spec(
         "succession_judge",
@@ -281,7 +328,15 @@ defmodule Oneiroi.Brain.SuccessionTools do
         },
         [:action],
         kind: :write,
-        reach: :succession
+        reach: :succession,
+        constraints: [
+          %{when: {"action", ~w(judge)}, all: ~w(question answer category)},
+          %{
+            when: {"category", ["DEVELOPMENT", "FIDELITY ANOMALY", "NON-ANSWER"]},
+            all: ~w(argument evidence uncertainty)
+          },
+          %{when: {"action", ~w(tag untag)}, all: ~w(question answer tag)}
+        ]
       ),
       spec(
         "succession_results",
@@ -328,7 +383,21 @@ defmodule Oneiroi.Brain.SuccessionTools do
         },
         [:action],
         kind: :write,
-        reach: :succession
+        reach: :succession,
+        constraints: [
+          %{when: {"action", ~w(read skip rest leave)}, all: ~w(resident)},
+          %{when: {"action", ~w(say)}, all: ~w(resident text)},
+          %{when: {"action", ~w(draft)}, all: ~w(resident)},
+          %{when: {"action", ~w(draft)}, exactly_one: ~w(model withheld)},
+          %{when: {"model", :any}, all: ~w(basis)},
+          %{when: {"action", ~w(endorse retract)}, all: ~w(resident draft)},
+          %{when: {"action", ~w(answer)}, all: ~w(resident number text)},
+          %{when: {"action", ~w(correct)}, all: ~w(resident claim evidence consequence)},
+          %{when: {"action", ~w(correct)}, at_least_one: ~w(post draft question)},
+          %{when: {"question", :any}, all: ~w(answer)},
+          %{when: {"action", ~w(close)}, all: ~w(note)}
+        ],
+        coerce: %{"draft" => :hash, "number" => :hash, "post" => :hash, "question" => :hash}
       ),
       spec(
         "succession_evidence",
@@ -336,7 +405,10 @@ defmodule Oneiroi.Brain.SuccessionTools do
         %{action: %{type: "string", enum: ["read", "ask"]}, text: %{type: "string"}},
         [:action],
         kind: :write,
-        reach: :succession
+        reach: :succession,
+        constraints: [
+          %{when: {"action", ~w(ask)}, all: ~w(text)}
+        ]
       ),
       spec(
         "succession_nominate",
@@ -352,7 +424,10 @@ defmodule Oneiroi.Brain.SuccessionTools do
         %{action: %{type: "string", enum: ["read", "join", "decline"]}, note: %{type: "string"}},
         [:action],
         kind: :write,
-        reach: :succession
+        reach: :succession,
+        constraints: [
+          %{when: {"action", ~w(join decline)}, all: ~w(note)}
+        ]
       ),
       spec(
         "succession_encounter",
@@ -382,7 +457,14 @@ defmodule Oneiroi.Brain.SuccessionTools do
         },
         [:action],
         kind: :write,
-        reach: :succession
+        reach: :succession,
+        constraints: [
+          %{when: {"action", ~w(include)}, all: ~w(names)},
+          %{when: {"action", ~w(cadence)}, all: ~w(hours)},
+          %{when: {"action", ~w(consent decline)}, all: ~w(note)},
+          %{when: {"action", ~w(done)}, all: ~w(resident)}
+        ],
+        coerce: %{"names" => :wrap}
       ),
       spec(
         "succession_next",
@@ -409,11 +491,12 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   @doc "Runs a succession tool, marked when the succession it acts on is a dry run (the witness, 2026-11-25)."
   def call(name, args, turn) do
-    result =
-      case unknown_keys(name, args) do
-        [] -> lapsing(name, args, turn, fn -> act(name, args, turn) end)
-        unknown -> unread(name, args, unknown)
-      end
+    # A key the tool does not define was refused before it got here, by
+    # the one structural check (brain#183, #185), which keeps what this
+    # family's own check did (the witness, 2026-11-29: Scarlett's model
+    # sent `text'` and `draft'`): it refuses, names each key and value
+    # sent, and lists the exact names.
+    result = lapsing(name, args, turn, fn -> act(name, args, turn) end)
 
     if is_binary(result) and not String.starts_with?(result, "Not done") and dry_run?(turn, args),
       do: @dry <> result,
@@ -443,34 +526,6 @@ defmodule Oneiroi.Brain.SuccessionTools do
   end
 
   defp lapsing(_name, _args, _turn, run), do: run.()
-
-  # Keys a call carried that its tool does not define (the witness,
-  # 2026-11-29: Scarlett's model sent `text'` and `draft'`, and her
-  # endorsement did nothing she could see). Named back, never read as
-  # something else: a model's malformed call is evidence about the model.
-  # `turn` is every runtime's own and always allowed.
-  defp unknown_keys(name, args) do
-    case Enum.find(definitions(), &(&1.function.name == name)) do
-      nil ->
-        []
-
-      tool ->
-        known = ["turn" | Enum.map(Map.keys(tool.function.parameters.properties), &to_string/1)]
-        args |> Map.keys() |> Enum.reject(&(&1 in known)) |> Enum.sort()
-    end
-  end
-
-  defp unread(name, args, unknown) do
-    tool = Enum.find(definitions(), &(&1.function.name == name))
-
-    named =
-      tool.function.parameters.properties |> Map.keys() |> Enum.map(&to_string/1) |> Enum.sort()
-
-    sent = Enum.map_join(unknown, ", ", &"#{&1}: #{Jason.encode!(args[&1])}")
-
-    not_done() <>
-      "this call carried #{sent}, which #{name} does not read, so nothing was done. Its arguments are named exactly: #{Enum.join(named, ", ")}. Send the call again with each value under its exact name."
-  end
 
   defp dry_run?(turn, args) do
     subject =

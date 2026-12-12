@@ -436,7 +436,10 @@ defmodule OneiroiWeb.ClaudeCodeHooksTest do
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
-        params: %{name: "bookmark_add", arguments: %{line: "the tests", turn: ref.(s1)}}
+        params: %{
+          name: "bookmark_add",
+          arguments: %{line: "the tests", summary: "s", turn: ref.(s1)}
+        }
       })
       |> json_response(200)
 

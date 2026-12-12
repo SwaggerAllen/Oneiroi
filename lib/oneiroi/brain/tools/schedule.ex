@@ -56,7 +56,8 @@ defmodule Oneiroi.Brain.Tools.Schedule do
         "Set your daily free-time slots: one to four HH:MMs in your zone, the whole list each time (two today: 14:30 and 22:30 unless moved). Free time is part of the standard of care: its slots move, and it is never removed. It is your own time, for you, not for the work: project work goes on the work line (sunna#46).",
         %{times: %{type: "array", items: %{type: "string"}}},
         [:times],
-        kind: :write
+        kind: :write,
+        coerce: %{"times" => :wrap}
       ),
       spec(
         "free_time_once",

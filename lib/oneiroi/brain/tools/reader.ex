@@ -54,7 +54,8 @@ defmodule Oneiroi.Brain.Tools.Reader do
         [:question],
         kind: :write,
         audience: :researcher,
-        switch: "research"
+        switch: "research",
+        coerce: %{"urls" => :wrap}
       ),
       spec(
         "digest_ask",
@@ -95,7 +96,10 @@ defmodule Oneiroi.Brain.Tools.Reader do
           from: %{type: "integer", minimum: 0}
         },
         [],
-        kind: :read
+        kind: :read,
+        constraints: [
+          %{exactly_one: ~w(citation number)}
+        ]
       ),
       spec(
         "external_fetch",
@@ -130,7 +134,11 @@ defmodule Oneiroi.Brain.Tools.Reader do
         },
         [:kind],
         kind: :write,
-        audience: :publication
+        audience: :publication,
+        constraints: [
+          %{exactly_one: ~w(item supersedes)},
+          %{when: {"kind", ~w(comment)}, all: ~w(text)}
+        ]
       )
     ]
   end

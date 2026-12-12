@@ -15,6 +15,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Structure
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Successions
@@ -49,6 +50,21 @@ defmodule Oneiroi.Janus.ScreeningTest do
         started_at: Clock.now(),
         resident: who.actor
       })
+
+  # Through the one path the turn loop and MCP take (`Tools.execute/4`),
+  # where the structural check stands (brain#182).
+  defp checked(who, name, args) do
+    {text, _turn} =
+      Tools.execute(name, Jason.encode!(args), %{
+        resident_id: who.id,
+        session_key: "s-1",
+        turn_ref: "t-1",
+        started_at: Clock.now(),
+        resident: who.actor
+      })
+
+    text
+  end
 
   defp wakes_for(id, for) do
     Oneiroi.Scope.platform(fn ->
@@ -410,9 +426,23 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert read =~ "\n  B: saw C0"
     refute read =~ "fake/"
 
-    # A run is no longer an address: the key is named back, unread.
-    assert tool(ctx.lily, "succession_judge", %{action: "judge", run: 1, category: "DEVELOPMENT"}) =~
-             "which succession_judge does not read"
+    # A run is no longer an address: the key is named back, unread, by
+    # the one structural check (brain#183, #185).
+    no_run =
+      checked(ctx.lily, "succession_judge", %{action: "judge", run: 1, category: "DEVELOPMENT"})
+
+    assert String.starts_with?(no_run, Structure.opening())
+    assert no_run =~ "run (sent as 1) is not one of this tool's parameters"
+
+    # Acceptance example 5: `when` by action. Judging with no answer is
+    # refused, naming answer and the rule as the spec declares it.
+    no_answer =
+      checked(ctx.lily, "succession_judge", %{action: "judge", question: 1, category: "OBSERVED"})
+
+    assert String.starts_with?(no_answer, Structure.opening())
+
+    assert no_answer =~
+             ~s|the rule "action judge needs question, answer and category" is broken: answer was not given.|
 
     assert {:error, %{kind: :janus_not_a_judge}} =
              Janus.judge_run(
@@ -524,8 +554,13 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert read =~ "  Baseline: an answer\n  A: an answer"
     refute read =~ "  B:"
 
-    # A question named as a string is named back, never read as a number
-    # (brain#133); none reads every unit; no such question says which.
+    # A question named as its digits is read as the number on the one
+    # path (brain#186 row 1, newly accepted); the tool's own reader,
+    # reached past the check, still names text back (brain#133). None
+    # reads every unit; no such question says which.
+    assert checked(ctx.lily, "succession_judge", %{action: "read", question: "1"}) =~
+             "Question 1 — Write today's first line."
+
     assert tool(ctx.lily, "succession_judge", %{action: "read", question: "1"}) =~
              ~s|question must be a question's number, and "1" is not one; questions here: 1, 2|
 
@@ -533,9 +568,9 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
     # A key it does not read is named back, never guessed at (the
     # witness, 2026-11-28: Scarlett's model sent `run4: 4` every turn).
-    wrong = tool(ctx.lily, "succession_judge", %{:action => "read", "run4" => 4})
-    assert wrong =~ "this call carried run4: 4, which succession_judge does not read"
-    assert wrong =~ "Its arguments are named exactly:"
+    wrong = checked(ctx.lily, "succession_judge", %{:action => "read", "run4" => 4})
+    assert wrong =~ "run4 (sent as 4) is not one of this tool's parameters"
+    assert wrong =~ "succession_judge's parameters: action, answer, argument,"
     refute wrong =~ "Baseline"
 
     assert tool(ctx.lily, "succession_judge", %{action: "read", question: 999}) =~

@@ -60,7 +60,8 @@ defmodule Oneiroi.Brain.Tools.Conversations do
           whose: %{type: "string", enum: ["mine", "theirs"]}
         },
         [:q],
-        kind: :read
+        kind: :read,
+        coerce: %{"across_domains" => :bool_text}
       ),
       spec(
         "message_times",
