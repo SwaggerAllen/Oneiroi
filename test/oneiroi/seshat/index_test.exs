@@ -79,6 +79,36 @@ defmodule Oneiroi.Seshat.IndexTest do
     assert [%{outcome: "ok", by_kind: "witness"} | _] = Seshat.index_runs(id, 10)
   end
 
+  # The index run reads a document's status and title from its own
+  # frontmatter, words whose length nothing upstream bounds: a long
+  # `status:` overflowed varchar(255) on the seshat_document row and the
+  # fetched endpoint answered 500 (2026-12-12).
+  test "a document whose status and title run past 255 characters is indexed with both whole",
+       ctx do
+    status = String.duplicate("under review by the witness; ", 12) |> String.trim()
+    title = String.duplicate("A very long title ", 20) |> String.trim()
+    assert String.length(status) > 300 and String.length(title) > 300
+
+    assert {:ok, %{indexed: true}} =
+             Seshat.write(
+               ctx.id,
+               "writing/long.md",
+               "---\nstatus: #{status}\ntitle: #{title}\n---\n\n# Heading\n\nWords.",
+               ctx.brain
+             )
+
+    assert %{status: ^status, title: ^title} =
+             Enum.find(Seshat.documents(ctx.id), &(&1.path == "writing/long.md"))
+
+    heading = String.duplicate("Heading ", 50) |> String.trim()
+
+    assert {:ok, %{indexed: true}} =
+             Seshat.write(ctx.id, "wiki/long.md", "# #{heading}\n\nWords.", ctx.brain)
+
+    assert %{title: ^heading} =
+             Enum.find(Seshat.documents(ctx.id), &(&1.path == "wiki/long.md"))
+  end
+
   # Lily's library is about 549,000 tokens in about a thousand chunks;
   # one request carried them all until the import was sized.
   test "a library larger than a request is embedded in batches, each metered, its vectors in order",
