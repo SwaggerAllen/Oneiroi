@@ -110,4 +110,5 @@ above (apsu#66). The transfer adds each entry, and the
 build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
+SUNNA_LISTEN_HOURS sunna#216
 ```
