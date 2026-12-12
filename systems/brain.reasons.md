@@ -1195,3 +1195,6 @@ One tool keeps the language one call, so she writes a traversal where she used t
 
 ## #181
 GitHub omits the patch of a file whose diff it judges too large, and a system doc written as a few very long lines is such a file at a hundred changed lines: a reviewing resident told only that the file had no diff could not read the change she was asked to review, and spent twenty runs looking for another way in. The words at both commits are a read the port already has the token for, so building the diff costs no new credential or host. It is compared against the merge base because that is what GitHub's list compares, so the lines match the counts the meta shows. Saying on every page that it was built keeps the resident from taking it for GitHub's own, and naming each failed read with its side and commit, never trying another commit, keeps a missing or refused read from passing for an empty change. The bounds keep one call from loading a huge or binary file or from a comparison whose cost grows with the square of the lines that differ.
+
+## #187
+A turn that can write in many places needs a close of her own and a way to read what changed without paging thread by thread; a signup that names nothing is all one house-wide turn needs. The kept writes need a listing that outlives `household_beat`, or retiring the beats would hide her own unposted words from her.

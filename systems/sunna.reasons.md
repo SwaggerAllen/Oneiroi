@@ -1021,3 +1021,6 @@ A release is composed from what staging holds. A task that waits on another unti
 
 ## #209
 A pin on a step says which revision the step works on, and a promote reads it as the revision approved. A pin that came from filling a slot was neither: it was the revision that happened to exist when the slot was filled. After a redraft it named words the draft had replaced, and the promote copied them faithfully, so the house held revision 4 while the queue said revision 5 was shared (task #2, 2026-12-10, reported by the witness and blocked by Scarlett's review). The draft finishing is the moment a new revision exists for the steps after it, so that is where the pin moves; moving it there keeps the promote's own rule (promote at the pin) intact rather than teaching the promote to second-guess pins.
+
+## #213
+#137 exists so that a failed tool call never costs her the words: a wake's printed closing text is its answer. A sheet turn has no single target, so that text cannot simply be posted, and leaving it in chat would bring back on the sheet exactly the loss #137 closed. Keeping it as a draft with no target keeps the words without guessing where they belong; she names the target herself next turn. Nothing is guessed and nothing is lost. A mention's wake and a digest authorize no write, so their words were never an answer to post.
