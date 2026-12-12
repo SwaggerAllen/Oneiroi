@@ -583,6 +583,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
          do: Scope.run(scope, fn -> Store.turn_place(key, turn_ref) end)
   end
 
+  @doc "Whether a turn of hers is sealed to a letter's parties (kumbukumbu#95), read under her own scope."
+  def turn_sealed?(resident_id, key, turn_ref),
+    do: Scope.resident(resident_id, fn -> Store.turn_sealed?(key, turn_ref) end)
+
   @doc "The turn that holds a ledger's sequence (kumbukumbu#163): its ref, or nil; refused as `transcript/2` refuses."
   def turn_of_sequence(scope, key, sequence) when is_integer(sequence) do
     with {:ok, _session, _} <- visible(scope, key),

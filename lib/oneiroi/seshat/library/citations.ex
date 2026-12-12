@@ -23,6 +23,7 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Occurrences
   alias Oneiroi.Seshat.PathHistory
+  alias Oneiroi.Seshat.Reasons
   alias Oneiroi.Seshat.Resolution
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian
@@ -384,7 +385,7 @@ defmodule Oneiroi.Seshat.Citations do
         Resolution.follow(reader, with_occurrence(occ, opts[:from]), opts)
 
       _not_one ->
-        {:unresolved, %{reason: nil, words: "not a citation: #{trimmed}"}}
+        {:unresolved, %{reason: nil, words: Reasons.unnamed_words(:malformed, text: trimmed)}}
     end
   end
 

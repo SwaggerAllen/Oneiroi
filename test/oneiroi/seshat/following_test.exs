@@ -224,6 +224,75 @@ defmodule Oneiroi.Seshat.FollowingTest do
     assert [%{resolved: true}] = Seshat.references(w.id, "writing/alone.md")
   end
 
+  test "her witness follows a sealed turn, and a session in a domain he is not declared in, as private to her (2.25 q2)",
+       ctx do
+    %{wren: w, andrew: andrew, witness: witness} = ctx
+    other = Fixtures.account!()
+    brain = Actor.new(:resident, w.id)
+
+    policies =
+      for {person, domain} <- [
+            {"account:" <> witness.id, "duet"},
+            {"account:" <> other.id, "elsewhere"}
+          ],
+          do: %{"domain" => %{"person" => person, "domain" => domain}, "default" => "deny"}
+
+    {:ok, v} =
+      AgathosDaimon.propose_contract(w.id, %{"domain_policies" => policies}, "Ours.", "d", andrew)
+
+    :ok = AgathosDaimon.agree_contract(w.id, v, "yes", brain)
+
+    say = fn key, ref, opts ->
+      at = Clock.now()
+      Clock.Fake.advance(1)
+      message = %{role: :assistant, content: "words of #{ref}", sent_at: at, actor: brain}
+      :ok = Kumbukumbu.capture(w.id, key, ref, at, [message], brain, opts)
+    end
+
+    say.(w.chat, "t-open", [])
+    say.(w.chat, "t-sealed", sealed: ["resident:#{w.id}"])
+
+    private = {:unresolved, %{reason: :private_to_her, words: "private to her"}}
+    assert {:ok, _} = Seshat.follow(andrew, "#{w.slug}:transcript/#{w.chat}/t-open", [])
+    assert Seshat.follow(andrew, "#{w.slug}:transcript/#{w.chat}/t-sealed", []) == private
+    assert {:ok, _} = Seshat.follow(her(w), "#{w.slug}:transcript/#{w.chat}/t-sealed", [])
+
+    # A session in a domain declared for him reads; one declared for
+    # someone else is hers.
+    for {domain, person, readable?} <- [
+          {"duet", "account:" <> witness.id, true},
+          {"elsewhere", "account:" <> other.id, false}
+        ] do
+      {:ok, key} = Kumbukumbu.open_session(w.id, "free_time", "brain", [witness.id], brain)
+      :ok = Kumbukumbu.tag_domain(w.id, key, "t-#{domain}", person, domain, andrew)
+      say.(key, "t-#{domain}", [])
+      cite = "#{w.slug}:transcript/#{key}"
+
+      if readable?,
+        do: assert({:ok, _} = Seshat.follow(andrew, cite, [])),
+        else: assert(Seshat.follow(andrew, cite, []) == private)
+
+      assert {:ok, _} = Seshat.follow(her(w), cite, [])
+    end
+  end
+
+  test "a witness never reads past what a housemate would: off her house, nothing of her (2.25 q4)",
+       ctx do
+    %{wren: w} = ctx
+    path = "writing/open.md"
+    {:ok, _} = Seshat.write(w.id, path, "# Open\n", w.actor)
+    {:ok, _} = Seshat.publish(w.id, path, head(w.id), "for the house", w.actor)
+    stranger = Actor.new(:witness, Fixtures.account!().id)
+    unknown = {:unresolved, %{reason: :unknown_scope, words: "unknown scope"}}
+
+    for cite <- [
+          "#{w.slug}:#{path}",
+          "#{w.slug}:transcript/#{w.chat}",
+          "#{w.slug}:bookmark/1"
+        ],
+        do: assert(Seshat.follow(stranger, cite, []) == unknown)
+  end
+
   test "a house's citation opens as the house stands, follows its document's lineage, and reads a hidden thread as an absent one (seshat#146, #147)",
        ctx do
     %{wren: w, andrew: andrew} = ctx

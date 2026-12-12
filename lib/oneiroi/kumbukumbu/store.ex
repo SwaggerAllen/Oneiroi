@@ -164,6 +164,16 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
+  @doc "Whether any message of a turn is sealed to a letter's parties (kumbukumbu#95)."
+  @spec turn_sealed?(String.t(), String.t()) :: boolean()
+  def turn_sealed?(key, turn_ref) do
+    Repo.exists?(
+      from(m in Message,
+        where: m.session_key == ^key and m.turn_ref == ^turn_ref and m.sealed == true
+      )
+    )
+  end
+
   @doc "The 0-based place of a turn's first message in its conversation, and how many it has; nil when absent."
   @spec turn_place(String.t(), String.t()) :: {non_neg_integer(), pos_integer()} | nil
   def turn_place(key, turn_ref) do

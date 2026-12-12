@@ -56,11 +56,45 @@ defmodule Oneiroi.Seshat.Reasons do
     :no_copy_at
   ]
 
+  # The five answers the list keeps by their words and no reason's name
+  # (seshat#152, 2.25 q1): a record kind's missing row, a session that is
+  # not there, an unknown outside source, a registered document whose
+  # file is gone, and a malformed citation other than its pin.
+  @unnamed [:missing_row, :no_session, :unknown_source, :file_missing, :malformed]
+
   @type reason :: atom()
 
   @doc "Every reason the list names."
   @spec all() :: [reason()]
   def all, do: @reasons
+
+  @doc "The answers the list keeps by their words alone, with reason nil (seshat#152)."
+  @spec unnamed() :: [atom()]
+  def unnamed, do: @unnamed
+
+  @doc """
+  An unnamed answer's words (seshat#152): `:missing_row` its `kind` and
+  `ref` ("no bookmark 42"); `:no_session` its `key`; `:unknown_source`
+  its `kind` and `ref`, and `hint: true` the way to commission it;
+  `:file_missing` its `path`; `:malformed` the `form` it is not and its
+  `shape`, or the `text` that is no citation.
+  """
+  @spec unnamed_words(atom(), keyword()) :: String.t()
+  def unnamed_words(:missing_row, f), do: "no #{f[:kind]} #{f[:ref]}"
+  def unnamed_words(:no_session, f), do: "no session #{f[:key]}"
+
+  def unnamed_words(:unknown_source, f),
+    do:
+      "no external source #{f[:kind]}/#{f[:ref]}" <>
+        if(f[:hint], do: "; external_add commissions it by its URL", else: "")
+
+  def unnamed_words(:file_missing, f), do: "#{f[:path]} is missing from the repository"
+
+  def unnamed_words(:malformed, f) do
+    if f[:text],
+      do: "not a citation: #{f[:text]}",
+      else: "not a #{f[:form]} citation: #{f[:shape]}"
+  end
 
   @doc """
   A reason's words. Those that carry facts take them: `:ambiguous` its

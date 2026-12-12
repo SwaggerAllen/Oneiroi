@@ -780,6 +780,12 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.turn_place(scope, key, turn_ref)
   )
 
+  @doc "Whether a turn of hers is sealed to a letter's parties (kumbukumbu#95): a witness reads it as having been said, never what."
+  @spec turn_sealed?(String.t(), String.t(), String.t()) :: boolean()
+  defexport(turn_sealed?(resident_id, key, turn_ref),
+    do: Conversations.turn_sealed?(resident_id, key, turn_ref)
+  )
+
   @doc "The turn that holds a ledger's sequence in a session (kumbukumbu#163): its ref, or nil."
   defexport(turn_of_sequence(scope, key, sequence),
     do: Conversations.turn_of_sequence(scope, key, sequence)

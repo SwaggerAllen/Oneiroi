@@ -222,7 +222,7 @@ defmodule Oneiroi.Seshat.Resolution do
         do: reason(:private_to_her),
         else: ok(b.line, opens(r.slug, "bookmark", nil, ref: ref))
     else
-      _other -> missing("no bookmark #{ref}")
+      _other -> unnamed(:missing_row, kind: "bookmark", ref: ref)
     end
   end
 
@@ -231,7 +231,7 @@ defmodule Oneiroi.Seshat.Resolution do
          %{} = h <- Enum.find(Ethos.habits(r.id), &(&1.number == number)) do
       ok("#{h.name} (#{h.stance})", opens(r.slug, "habit", nil, ref: ref))
     else
-      _other -> missing("no habit #{ref}")
+      _other -> unnamed(:missing_row, kind: "habit", ref: ref)
     end
   end
 
@@ -240,7 +240,7 @@ defmodule Oneiroi.Seshat.Resolution do
          %{} = s <- Enum.find(Ethos.seeds(r.id), &(&1.number == number)) do
       ok("#{s.text} (#{s.state})", opens(r.slug, "seed", nil, ref: ref))
     else
-      _other -> missing("no seed #{ref}")
+      _other -> unnamed(:missing_row, kind: "seed", ref: ref)
     end
   end
 
@@ -249,7 +249,7 @@ defmodule Oneiroi.Seshat.Resolution do
          %{} = l <- Enum.find(AgathosDaimon.soul_lines(r.id), &(&1.number == number)) do
       ok(l.text, opens(r.slug, "soul", nil, ref: ref))
     else
-      _other -> missing("no soul line #{ref}")
+      _other -> unnamed(:missing_row, kind: "soul line", ref: ref)
     end
   end
 
@@ -258,7 +258,7 @@ defmodule Oneiroi.Seshat.Resolution do
          %{} = c <- Enum.find(Ethos.commitments(r.id), &(&1.number == number)) do
       ok("#{c.text} (to #{c.to}, #{c.state})", opens(r.slug, "commitment", nil, ref: ref))
     else
-      _other -> missing("no commitment #{ref}")
+      _other -> unnamed(:missing_row, kind: "commitment", ref: ref)
     end
   end
 
@@ -272,7 +272,7 @@ defmodule Oneiroi.Seshat.Resolution do
 
       ok(label, opens(r.slug, "position", nil, ref: ref))
     else
-      _other -> missing("no position #{ref}")
+      _other -> unnamed(:missing_row, kind: "position", ref: ref)
     end
   end
 
@@ -283,7 +283,7 @@ defmodule Oneiroi.Seshat.Resolution do
          %{} = p <- Enum.find(open ++ resolved, &(&1.number == number)) do
       ok(p.statement, opens(r.slug, "prediction", nil, ref: ref))
     else
-      _other -> missing("no prediction #{ref}")
+      _other -> unnamed(:missing_row, kind: "prediction", ref: ref)
     end
   end
 
@@ -292,13 +292,13 @@ defmodule Oneiroi.Seshat.Resolution do
          %{} = d <- Enum.find(Sunna.today(r.id).dates, &(&1.number == number)) do
       ok(d.title, opens(r.slug, "date", nil, ref: ref))
     else
-      _other -> missing("no date #{ref}")
+      _other -> unnamed(:missing_row, kind: "date", ref: ref)
     end
   end
 
   defp record(_reader, r, "figure", ref, _how) do
     case Config.fetch!(:seshat, :figures).figure(r.id, ref) do
-      nil -> missing("no figure #{ref}")
+      nil -> unnamed(:missing_row, kind: "figure", ref: ref)
       f -> ok("#{f.label}: #{f.value}", opens(r.slug, "figure", nil, ref: ref))
     end
   end
@@ -328,17 +328,48 @@ defmodule Oneiroi.Seshat.Resolution do
     seen = if how == :witness, do: {:account, reader.actor.id}, else: {:resident, r.id}
     scope = {:resident, r.id}
 
-    case Kumbukumbu.visible_session(seen, key) do
-      {:ok, session} ->
-        transcript_at(r, session, key, turn(scope, key, segment))
+    with {:ok, session} <- Kumbukumbu.visible_session(seen, key),
+         :ok <- witness_may_read(how, reader, r, session) do
+      at = turn(scope, key, segment)
+
+      if how == :witness and sealed?(r, key, at),
+        do: reason(:private_to_her),
+        else: transcript_at(r, session, key, at)
+    else
+      :private ->
+        reason(:private_to_her)
 
       {:error, %{kind: :kumbukumbu_session_private}} ->
         reason(:private_to_her)
 
       _other ->
-        missing("no session #{key}")
+        unnamed(:no_session, key: key)
     end
   end
+
+  # Her witness reads a session under the agreement (2.25 q2): a session
+  # in a domain he is not declared in is "private to her", the record
+  # said to exist and nothing of it given; the common room he reads.
+  defp witness_may_read(:witness, reader, r, session) do
+    case Kumbukumbu.session_domain(session) do
+      nil -> :ok
+      %{person: person, domain: domain} -> declared_for(reader, r, person, domain)
+    end
+  end
+
+  defp witness_may_read(_how, _reader, _r, _session), do: :ok
+
+  defp declared_for(reader, r, person, domain) do
+    ours = person in ["account:#{reader.actor.id}", "resident:#{r.id}"]
+
+    if ours and AgathosDaimon.domain_declared?(r.id, person, domain),
+      do: :ok,
+      else: :private
+  end
+
+  # A turn sealed to a letter's parties (kumbukumbu#95) is hers alone.
+  defp sealed?(r, key, {:turn, ref}), do: Kumbukumbu.turn_sealed?(r.id, key, ref)
+  defp sealed?(_r, _key, _whole), do: false
 
   defp transcript_at(r, session, key, :whole),
     do: ok("session #{session.kind} #{key}", opens(r.slug, "transcript", nil, session: key))
@@ -385,7 +416,7 @@ defmodule Oneiroi.Seshat.Resolution do
   defp external(r, c, opts) do
     case ExternalCopy.by_citation(r.id, c.kind, c.ref) do
       nil ->
-        missing("no external source #{c.kind}/#{c.ref}; external_add commissions it by its URL")
+        unnamed(:unknown_source, kind: c.kind, ref: c.ref, hint: true)
 
       %{path: nil} ->
         reason(:commissioned_no_copy)
@@ -453,7 +484,7 @@ defmodule Oneiroi.Seshat.Resolution do
         )
 
       _unread ->
-        missing("no external source #{c.kind}/#{c.ref}")
+        unnamed(:unknown_source, kind: c.kind, ref: c.ref)
     end
   end
 
@@ -614,7 +645,7 @@ defmodule Oneiroi.Seshat.Resolution do
   end
 
   defp held(_r, _c, %{missing_at: gone}, at, _cited, _opts) when not is_nil(gone),
-    do: missing("#{at} is missing from the repository")
+    do: unnamed(:file_missing, path: at)
 
   defp held(r, c, row, at, cited, opts) do
     repo = {:resident, r.id}
@@ -832,9 +863,14 @@ defmodule Oneiroi.Seshat.Resolution do
         if(read?, do: doc.content)
       )
     else
-      {:unresolved, _} = unresolved -> unresolved
-      {:error, e} -> shared_refused(e, form, c)
-      :error -> missing("not a #{form} citation: #{form}/<name>:thread/<id> or :doc/<path>")
+      {:unresolved, _} = unresolved ->
+        unresolved
+
+      {:error, e} ->
+        shared_refused(e, form, c)
+
+      :error ->
+        unnamed(:malformed, form: form, shape: "#{form}/<name>:thread/<id> or :doc/<path>")
     end
   end
 
@@ -1078,7 +1114,9 @@ defmodule Oneiroi.Seshat.Resolution do
   defp reason(name, facts \\ []),
     do: {:unresolved, %{reason: name, words: Reasons.words(name, facts)}}
 
-  defp missing(words), do: {:unresolved, %{reason: nil, words: words}}
+  # The five answers kept by their words alone (seshat#152).
+  defp unnamed(name, facts),
+    do: {:unresolved, %{reason: nil, words: Reasons.unnamed_words(name, facts)}}
 
   defp integer(ref) do
     case Integer.parse(ref) do
