@@ -36,8 +36,11 @@ the switch to the new client). Built 2026-11-10.
     oldest first; each letter says plainly who it is from (kumbukumbu#76:
     her own conversation, her witness, a housemate, the house or the
     platform), her own marked "Hers" and in her colour (the colour her replies wear in correspondence; never on others' letters), and the thread's newest says where it
-    stands (answered, read, waiting on whom); (kumbukumbu#144, amending
-    kumbukumbu#142) a late answer a notice reported as #k says
+    stands (answered, read, waiting on whom; for a letter to the house,
+    waiting on whom names the resident whose mail it is (kumbukumbu#44),
+    `unread, waiting for any of <name>’s conversations`, the name the
+    tab's heading carries); (kumbukumbu#144,
+    amending kumbukumbu#142) a late answer a notice reported as #k says
     `to an ended run, noticed as #k` at the end of its own line and in
     its thread's state line, never unread or waiting, and is not
     open, so its thread leaves Open and stays under All; answered and
