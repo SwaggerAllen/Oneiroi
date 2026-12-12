@@ -101,6 +101,21 @@ resident's work line stay the house's.
     document being edited, the queue's notes and a new task's fields.
   - Your posts keep the household's rules (seshat#68, #69): a refusal
     shows above the composer.
+  - **Reacts on a thread's posts** (seshat#160, seshat#161, brain#189;
+    proposed, not built). An open house thread shows each post's reacts
+    under it, each by its glyph and its sender, with no gloss. A post
+    not your own, in a house thread (never a task's thread or a work
+    document thread), carries a react control: a free-text field beside
+    your own recent distinct glyphs, drawn from your own reacts, and
+    nothing else as a picker. A refusal shows in the server's words
+    (your own post, a hold, the glyph's clause, the cap with when it
+    lifts). A react moves no unread count, adds no reply and never
+    brings its thread down the list. A new react shows on an open
+    thread without a reload, from the thread notice the react's commit
+    sends; if the house's reacts send a notice of their own stream, the
+    client's notice table maps that stream to the threads (`live/notices.ts`'s
+    `BY_PREFIX`, held to the server's list by apsu#46), so it never reads
+    as an unknown stream that refetches everything.
   - Chat never lists a task's thread or a work document thread, and no
     filter or setting shows one; its list, unread counts and "N new" line
     hold house threads and house document threads alone (seshat#128,
@@ -230,6 +245,7 @@ resident's work line stay the house's.
 - In Records: a record's history, editing, reacts and what cites it,
   which the resident's records have and the house's repository does not
   yet serve.
+- Reacts on a house thread's posts (seshat#160; proposed above).
 
 ## Work (the house queue)
 
