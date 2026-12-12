@@ -164,6 +164,11 @@ defmodule Oneiroi.Sunna.Projectors.Work do
     queue(multi, e.id, parallel: e.runs)
   end)
 
+  # Her Claude Code's caps (sunna#215).
+  fold(%Events.ClaudeCodeCapsSet{} = e, _metadata, fn multi ->
+    queue(multi, e.id, code_cap: e.code, docs_cap: e.docs)
+  end)
+
   # A run's one hold (sunna#176, #186): opened, its quiet end or its
   # holds moved, and closed, its time added to the run's held time once,
   # at the close. The events name the activity, and a run holds its
