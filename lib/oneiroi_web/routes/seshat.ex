@@ -111,8 +111,6 @@ defmodule OneiroiWeb.Routes.Seshat do
        :correct},
       {:witness, :post, "/residents/:id/memory-reports/notices/open", :MemoryReportController,
        :open_notice},
-      {:witness, :put, "/residents/:id/memory-reports/consents", :MemoryReportController,
-       :consent},
       {:witness, :get, "/residents/:id/memory-reports/:number", :MemoryReportController, :show}
     ]
   end

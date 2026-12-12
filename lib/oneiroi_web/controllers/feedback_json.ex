@@ -86,16 +86,15 @@ defmodule OneiroiWeb.FeedbackJSON do
     }
   end
 
-  @doc "A memory report's description (gaia#67, #68), or nil on a bug or a feature request."
+  @doc "A memory report's description (gaia#67), or nil on a bug or a feature request."
   @spec memory(map()) :: map() | nil
   def memory(%{kind: "memory_report"} = f),
     do: %{
       kind: f.memory_kind,
       reason: f.memory_reason,
       other: f.memory_other,
-      record_kind: if(f.memory_restricted, do: "a restricted record", else: f.memory_record_kind),
+      record_kind: f.memory_record_kind,
       day: f.memory_day,
-      restricted: f.memory_restricted == true,
       text: Oneiroi.Gaia.memory_report_text(f)
     }
 
@@ -105,17 +104,16 @@ defmodule OneiroiWeb.FeedbackJSON do
     %Schema{
       title: "MemoryReportDescription",
       description:
-        "A memory report's description (gaia#67, #68): correction or not-found, its reason and an other's text, the kind of record (\"a restricted record\" for a restricted subject's bare entry), the day it was filed, and the whole report as the platform reads it. Never the private part's words, a path, a citation or a traversal.",
+        "A memory report's description (gaia#67): correction or not-found, its reason and an other's text, the kind of record, the day it was filed, and the whole report as the platform reads it. Never the private part's words, a path, a citation or a traversal.",
       type: :object,
       additionalProperties: false,
-      required: ~w(kind reason other record_kind day restricted text)a,
+      required: ~w(kind reason other record_kind day text)a,
       properties: %{
         kind: %Schema{type: :string, enum: ~w(correction not_found)},
         reason: %Schema{type: :string},
         other: %Schema{type: :string, nullable: true},
         record_kind: %Schema{type: :string},
         day: %Schema{type: :string, description: "YYYY-MM-DD"},
-        restricted: %Schema{type: :boolean},
         text: %Schema{type: :string, description: "the report exactly as the platform reads it"}
       }
     }
@@ -136,8 +134,7 @@ defmodule OneiroiWeb.FeedbackJSON do
         surface: %Schema{type: :string, nullable: true},
         body: %Schema{
           type: :string,
-          nullable: true,
-          description: "the reporter's words; a memory report's account, none when withheld"
+          description: "the reporter's words; a memory report's account"
         },
         trace_id: %Schema{type: :string, nullable: true},
         author_kind: %Schema{type: :string},

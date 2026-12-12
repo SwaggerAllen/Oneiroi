@@ -29,8 +29,7 @@ defmodule Oneiroi.Seshat.MemoryReportLedger do
             keys: %{},
             proposals: %{},
             notices: %{},
-            writes: MapSet.new(),
-            consents: %{}
+            writes: MapSet.new()
 
   def execute(%__MODULE__{} = s, %C.FileMemory{} = c) do
     cond do
@@ -192,21 +191,6 @@ defmodule Oneiroi.Seshat.MemoryReportLedger do
     end
   end
 
-  def execute(%__MODULE__{} = s, %C.SetReportConsent{} = c) do
-    given = c.given == true
-
-    if Map.get(s.consents, {c.person, c.domain}, false) == given,
-      do: [],
-      else: %Events.ReportConsentSet{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        person: c.person,
-        domain: c.domain,
-        given: given
-      }
-  end
-
   def apply(%__MODULE__{} = s, %Events.MemoryFiled{} = e) do
     s = %{s | next: e.number + 1, keys: Map.put(s.keys, e.key, e.number)}
 
@@ -251,9 +235,6 @@ defmodule Oneiroi.Seshat.MemoryReportLedger do
         writes: MapSet.put(s.writes, {e.path, e.hash}),
         notices: Map.put(s.notices, "write:#{e.number}", %{to: "resident", read: false})
     }
-
-  def apply(%__MODULE__{} = s, %Events.ReportConsentSet{} = e),
-    do: %{s | consents: Map.put(s.consents, {e.person, e.domain}, e.given)}
 
   defp hers_to_accept(%{kind: :resident}), do: :ok
 

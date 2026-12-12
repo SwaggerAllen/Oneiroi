@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api, RequestFailed } from '../../api/client';
-import type { MemoryConsent, MemoryFiling, MemoryReports as Reports } from '../../api/types';
+import type { MemoryFiling } from '../../api/types';
 import { ScrollArea } from '../shell/ScrollArea';
-import { meKey, residentKey } from '../state/keys';
+import { residentKey } from '../state/keys';
 import { useSubject } from '../state/resident';
 import { useAction } from '../state/useAction';
 import { BackBar } from './BackBar';
@@ -17,7 +17,7 @@ const listKey = (id: string) => memoryReportsKey(id, 'list');
  * Memory reports (`reports`, screen:next-records, seshat#134 to #141):
  * the filings, hers and his, each opening whole; his corrections of hers
  * and where each stands; the notices both ways with their read state,
- * which its two parties alone see; and the consents recorded (gaia#68).
+ * which its two parties alone see.
  * Listing marks no notice read.
  */
 export function MemoryReportsPage({ residentId, onOpen, onBack }: { residentId: string; onOpen: (path: string) => void; onBack: () => void }) {
@@ -106,30 +106,10 @@ export function MemoryReportsPage({ residentId, onOpen, onBack }: { residentId: 
               })}
               {open.said && <p className={css.note}>{open.said.text}</p>}
             </section>
-
-            <Consents consents={r.consents} name={name} />
           </>
         )}
       </div>
     </ScrollArea>
-  );
-}
-
-/** The consents recorded for domains of a person's own life (gaia#68), as they stand; giving one has no screen yet. */
-function Consents({ consents, name }: { consents: Reports['consents']; name: string }) {
-  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
-  const who = (c: MemoryConsent) =>
-    c.person.startsWith('resident:') ? name : me.data?.account_id && c.person === `account:${me.data.account_id}` ? 'you' : c.person.replace(/^account:/, 'account ');
-  return (
-    <section className={css.card} aria-label="Consents">
-      <h2 className={css.cardHeading}>CONSENTS · {consents.length}</h2>
-      {consents.length === 0 && <p className={css.note}>None recorded: a report about a restricted domain carries only its bare entry.</p>}
-      {consents.map((c) => (
-        <p key={`${c.person}-${c.domain}`} className={css.note}>
-          {who(c)} · {c.domain} · {c.given ? 'given' : 'withdrawn'} · {new Date(c.at).toLocaleString()}
-        </p>
-      ))}
-    </section>
   );
 }
 
@@ -173,7 +153,6 @@ export function Readback({ residentId, n, onOpen, onBack }: { residentId: string
               <pre className={css.diff} style={{ whiteSpace: 'pre-wrap' }}>
                 {d.report_text}
               </pre>
-              {d.filing.report.restricted && <p className={css.note}>A restricted record: the platform got its bare entry alone.</p>}
               {d.report_note && <p className={css.note}>The operator: “{d.report_note}”</p>}
             </section>
             {d.notice && (

@@ -1,10 +1,10 @@
 defmodule OneiroiWeb.MemoryReportController do
   @moduledoc """
-  The memory door, the witness's side (seshat#134 to #141, gaia#67,
-  #68): the dyad's filings, his corrections (of his own documents and
+  The memory door, the witness's side (seshat#134 to #141, gaia#67):
+  the dyad's filings, his corrections (of his own documents and
   words, landing; of hers, a proposal she answers), each previewed as the
   platform will read it before it goes; a filing read back whole, which
-  opens his notice; his notices opened; his standing consents; and the
+  opens his notice; his notices opened; and the
   corrections beside a record. He files no not-found (seshat#134).
   """
   use OneiroiWeb, :controller
@@ -24,7 +24,7 @@ defmodule OneiroiWeb.MemoryReportController do
 
   operation(:index,
     summary:
-      "The memory door (seshat#141): the filings newest first, his proposals, the notices of the dyad, the consents and the closed reasons; listing marks no notice read",
+      "The memory door (seshat#141): the filings newest first, his proposals, the notices of the dyad and the closed reasons; listing marks no notice read",
     parameters: [id: [in: :path, type: :string]],
     responses: [ok: {"the door", "application/json", @reports}]
   )
@@ -38,7 +38,6 @@ defmodule OneiroiWeb.MemoryReportController do
       filings: Enum.map(Seshat.memory_filings(id), &MemoryReportJSON.filing/1),
       proposals: Enum.map(Seshat.memory_proposals(id), &MemoryReportJSON.proposal/1),
       notices: Enum.map(notices, &MemoryReportJSON.notice/1),
-      consents: Enum.map(Seshat.memory_consents(id), &MemoryReportJSON.consent/1),
       reasons: Seshat.memory_reasons()
     })
   end
@@ -103,27 +102,6 @@ defmodule OneiroiWeb.MemoryReportController do
 
   def open_notice(conn, %{"id" => id} = params) do
     case Seshat.memory_open_notice(id, params["notice"], actor(conn)) do
-      :ok -> index(conn, %{"id" => id})
-      {:error, e} -> error(conn, status(e.kind), e)
-    end
-  end
-
-  operation(:consent,
-    summary:
-      "His standing consent for a domain of his own life (gaia#68): given, a restricted subject's report in it carries the account; read when a filing is made, never applied to one already sent",
-    parameters: [id: [in: :path, type: :string]],
-    request_body:
-      {"the consent", "application/json",
-       %Schema{
-         type: :object,
-         required: [:domain, :give],
-         properties: %{domain: %Schema{type: :string}, give: %Schema{type: :boolean}}
-       }},
-    responses: [ok: {"the door", "application/json", @reports}]
-  )
-
-  def consent(conn, %{"id" => id} = params) do
-    case Seshat.memory_consent(id, params["domain"], params["give"], actor(conn)) do
       :ok -> index(conn, %{"id" => id})
       {:error, e} -> error(conn, status(e.kind), e)
     end

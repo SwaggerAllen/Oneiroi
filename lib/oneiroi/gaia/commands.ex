@@ -227,7 +227,7 @@ defmodule Oneiroi.Gaia.Commands do
     use Oneiroi.Command, fields: [:id, :number, :status, :note]
   end
 
-  # A memory report (gaia#67, #68): filed only by the memory door
+  # A memory report (gaia#67): filed only by the memory door
   # (seshat#134), once per filing, keyed by the filing.
   defmodule FileMemoryReport do
     use Oneiroi.Command,
@@ -240,7 +240,6 @@ defmodule Oneiroi.Gaia.Commands do
         :record_kind,
         :day,
         :body,
-        :restricted,
         :account_id,
         :resident_id
       ]

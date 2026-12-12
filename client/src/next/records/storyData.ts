@@ -178,7 +178,7 @@ export const filing = (f: Partial<MemoryFiling> & { number: number }): MemoryFil
   what: null,
   looked: [],
   found: null,
-  report: { memory_kind: 'correction', reason: 'date', other: null, record_kind: 'notes', day: '2026-12-11', body: 'The ice went out the day after the storm, a Tuesday.', restricted: false },
+  report: { memory_kind: 'correction', reason: 'date', other: null, record_kind: 'notes', day: '2026-12-11', body: 'The ice went out the day after the storm, a Tuesday.' },
   notice_to: 'witness',
   proposal: null,
   filed_by: 'resident',
@@ -205,7 +205,7 @@ export const memoryReports: MemoryReports = {
       what: 'a letter about the lake in March',
       looked: [{ cited: 'transcript/s-12', named: null }, { cited: null, named: 'searched for "lake" in her letters' }],
       notice_to: null,
-      report: { memory_kind: 'not_found', reason: 'never_found', other: null, record_kind: 'a restricted record', day: '2026-12-10', body: null, restricted: true },
+      report: { memory_kind: 'not_found', reason: 'never_found', other: null, record_kind: 'record', day: '2026-12-10', body: 'She remembered a letter about the lake, and no letter says so.' },
       filed_at: '2026-12-10T09:00:00Z',
     }),
   ],
@@ -217,15 +217,14 @@ export const memoryReports: MemoryReports = {
     { id: 'filing:3', kind: 'correction', to: 'witness', filing: 3, subject: 'notes/the-lake.md', record_kind: 'notes', reason: 'date', path: null, hash: null, at: '2026-12-11T10:00:00Z', read_at: null },
     { id: 'write:2', kind: 'write', to: 'resident', filing: null, subject: null, record_kind: null, reason: null, path: 'essays/on-attention.md', hash: HASH, at: '2026-12-10T08:00:00Z', read_at: '2026-12-10T09:30:00Z' },
   ],
-  consents: [{ person: 'resident:r1', domain: 'recovery', given: true, at: '2026-12-01T09:00:00Z' }],
   reasons: { correction: ['date', 'name', 'number', 'citation', 'attribution', 'quotation', 'other'], not_found: ['found_later', 'never_found', 'other'] },
 };
 
-export const noMemoryReports: MemoryReports = { ...memoryReports, filings: [], proposals: [], notices: [], consents: [] };
+export const noMemoryReports: MemoryReports = { ...memoryReports, filings: [], proposals: [], notices: [] };
 
 export const readback = (f: MemoryFiling = memoryReports.filings[1]): MemoryReadback => ({
   filing: f,
-  report_text: `Memory report: a ${f.kind === 'correction' ? 'correction' : 'not-found'}, reason ${f.reason}, about ${f.report.record_kind}, filed ${f.report.day}.${f.report.body ? ` Account: ${f.report.body}` : ''}`,
+  report_text: `Memory report: a ${f.kind === 'correction' ? 'correction' : 'not-found'}, reason ${f.reason}, about ${f.report.record_kind}, filed ${f.report.day}. Account: ${f.report.body}`,
   report_number: 41,
   report_status: 'new',
   report_note: null,

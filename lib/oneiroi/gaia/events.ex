@@ -345,13 +345,13 @@ defmodule Oneiroi.Gaia.Events do
       ]
   end
 
-  # A memory report (gaia#67, #68), on the same stream and numbered with
-  # the rest: filed only by the memory door (seshat#134), keyed by its
-  # filing so one filing is one report. It describes what happened and
-  # never carries the words: correction or not-found, its reason (with an
-  # other's text), the kind of record its subject is, or "a restricted
-  # record" (`restricted`), the day it was filed, and the filer's account
-  # as `body`, nil when a restricted subject withholds it. The reporter is
+  # A memory report (gaia#67), on the same stream and numbered with the
+  # rest: filed only by the memory door (seshat#134), keyed by its filing
+  # so one filing is one report. It describes what happened and never
+  # carries the words: correction or not-found, its reason (with an
+  # other's text), the kind of record its subject is, the day it was
+  # filed, and the filer's account as `body`, screened before it goes
+  # and capped by no domain (gaia#68). The reporter is
   # recorded as on every report. Not a `FeedbackFiled`, so no letter goes
   # to the triage resident.
   defmodule MemoryReportFiled do
@@ -367,7 +367,6 @@ defmodule Oneiroi.Gaia.Events do
         :record_kind,
         :day,
         :body,
-        :restricted,
         :author_kind,
         :author_id,
         :account_id,

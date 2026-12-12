@@ -1,8 +1,8 @@
 defmodule Oneiroi.Brain.Tools.MemoryReports do
   @moduledoc """
   The memory door (seshat#134 to #141, gaia#67, #68): one door for what
-  went wrong with her memory, a correction or a not-found, its readback,
-  her answers to his proposals and her standing consents.
+  went wrong with her memory, a correction or a not-found, its readback
+  and her answers to his proposals.
   """
 
   alias Oneiroi.Brain.Tools.Spec
@@ -50,13 +50,6 @@ defmodule Oneiroi.Brain.Tools.MemoryReports do
         "Answer your witness's correction of a record of yours (seshat#137), by its proposal number: accept lands it as yours with him its proposer, once its base is checked again; decline, with your note, changes nothing.",
         %{number: %{type: "integer"}, accept: %{type: "boolean"}, note: %{type: "string"}},
         [:number, :accept],
-        kind: :write
-      ),
-      spec(
-        "memory_report_consent",
-        "Your standing consent (gaia#68) for a domain of your own life the agreement declares: given, a filing whose subject is in it sends the platform its account and other words; without it, the report is the bare entry. Read when a filing is made, never applied to a report already sent; give false to take it back.",
-        %{domain: %{type: "string"}, give: %{type: "boolean"}},
-        [:domain, :give],
         kind: :write
       )
     ]
@@ -150,17 +143,6 @@ defmodule Oneiroi.Brain.Tools.MemoryReports do
             text(refused)
         end
     end
-  end
-
-  def call("memory_report_consent", args, turn) do
-    with :ok <-
-           Seshat.memory_consent(turn.resident_id, args["domain"], args["give"], turn.resident),
-         do:
-           if(args["give"],
-             do: "Consent given for #{args["domain"]}: from now, its filings send their account.",
-             else:
-               "Consent taken back for #{args["domain"]}: from now, its filings send the bare entry."
-           )
   end
 
   @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."

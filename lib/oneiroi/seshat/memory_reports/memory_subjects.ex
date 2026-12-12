@@ -2,7 +2,7 @@ defmodule Oneiroi.Seshat.MemorySubjects do
   @moduledoc """
   What a memory filing names (seshat#134, #136): a subject in the forms
   the library resolves, read now, with whose it is, how a correction of it
-  lands, its words, its version and its labels. A name that does not
+  lands, its words and its version. A name that does not
   resolve is refused by name and never guessed.
 
   The forms: a document's path (`design/notes.md`) or her citation of it
@@ -34,7 +34,6 @@ defmodule Oneiroi.Seshat.MemorySubjects do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Journals
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Provenance
   alias Oneiroi.Seshat.Scenes
 
   @in_place ~w(writing design wiki research scratch goals)
@@ -49,7 +48,6 @@ defmodule Oneiroi.Seshat.MemorySubjects do
           owner: :resident | :witness,
           text: String.t(),
           version: String.t(),
-          labels: [map()],
           shown: [String.t()],
           path: String.t() | nil
         }
@@ -71,17 +69,17 @@ defmodule Oneiroi.Seshat.MemorySubjects do
 
   @doc """
   Whether a place a not-found names resolves (seshat#134, #140): `{:ok,
-  normalized, labels}` or a refusal naming it. A place may be any record
+  normalized}` or a refusal naming it. A place may be any record
   the library resolves, read or not, hers or his.
   """
-  @spec place(String.t(), String.t()) :: {:ok, String.t(), [map()]} | {:error, Error.t()}
+  @spec place(String.t(), String.t()) :: {:ok, String.t()} | {:error, Error.t()}
   def place(resident_id, name) when is_binary(name) do
     trimmed = String.trim(name)
 
     with {:ok, target} <- target(resident_id, trimmed) do
       case read(resident_id, target, nil) do
         {:ok, s} ->
-          {:ok, s.subject, s.labels}
+          {:ok, s.subject}
 
         {:error, %Error{kind: kind}} = refused
         when kind in [:seshat_memory_unresolved, :seshat_memory_args] ->
@@ -90,7 +88,7 @@ defmodule Oneiroi.Seshat.MemorySubjects do
         # A place that is real but not correctable (a keepsake, his
         # document) is still a place she looked.
         {:error, _not_correctable} ->
-          {:ok, trimmed, []}
+          {:ok, trimmed}
       end
     end
   end
@@ -110,23 +108,20 @@ defmodule Oneiroi.Seshat.MemorySubjects do
   @doc """
   A traversal she cites as where she looked (seshat#140), resolved under
   her own read rights as her run of it would be (kumbukumbu#152): `{:ok,
-  expression, labels}`, the expression as the language writes it back,
+  expression}`, the expression as the language writes it back,
   or a refusal naming it. Refused when it does not parse (kumbukumbu#151's
   reason), when a term names another resident, and when a record it
   names by literal citation is not one she can open (her direct read
   opens every bookmark and turn of hers, so one she cannot is not hers or
-  does not exist). Its labels are those of every record it names or
-  reaches, read by #245's engine and recorded nowhere, for the report's
-  audience (gaia#68): one reaching a restricted record caps the report to
-  the bare entry unless its owner consented. The builder's reading of
-  Andrew's answer to 3.25/q4, subject to his correction at 3.28.
+  does not exist). Nothing it reaches bears on the report: no domain caps
+  it (gaia#68).
   """
   @spec traversal_place(String.t(), String.t()) ::
-          {:ok, String.t(), [map()]} | {:error, Error.t()}
+          {:ok, String.t()} | {:error, Error.t()}
   def traversal_place(resident_id, name) do
     case Traversal.cited(resident_id, name) do
-      {:ok, %{expression: text, records: records, reached: reached}} ->
-        {:ok, text, traversal_labels(resident_id, Enum.uniq(records ++ reached))}
+      {:ok, %{expression: text}} ->
+        {:ok, text}
 
       {:refused, reason} ->
         {:error,
@@ -147,18 +142,6 @@ defmodule Oneiroi.Seshat.MemorySubjects do
            named: "the traversal #{text} names #{citation}, which does not resolve"
          )}
     end
-  end
-
-  defp traversal_labels(resident_id, records) do
-    numbers = for {:bookmark, n} <- records, do: n
-
-    bookmarks =
-      if numbers == [],
-        do: [],
-        else: resident_id |> Kumbukumbu.bookmark_labels(numbers) |> Map.values() |> Enum.concat()
-
-    turns = for {:turn, _key, ref} <- records, do: Kumbukumbu.turn_label_set(resident_id, ref)
-    Enum.uniq(bookmarks ++ Enum.concat(turns))
   end
 
   # ---- naming ----
@@ -217,7 +200,6 @@ defmodule Oneiroi.Seshat.MemorySubjects do
 
       {:ok,
        subject("bookmark/#{number}", "bookmark", "revision", :resident, text,
-         labels: Map.get(Kumbukumbu.bookmark_labels(resident_id, [number]), number, []),
          shown: ["bookmark/#{number}"]
        )}
     end
@@ -230,7 +212,6 @@ defmodule Oneiroi.Seshat.MemorySubjects do
         {"own", _words} ->
           {:ok,
            subject("letter/#{number}", "letter", "annotation", :resident, to_string(l.text),
-             labels: Kumbukumbu.letter_labels(resident_id, l),
              shown: ["letter/#{number}"]
            )}
 
@@ -277,7 +258,6 @@ defmodule Oneiroi.Seshat.MemorySubjects do
         else:
           {:ok,
            subject("transcript/#{key}##{turn}", "transcript", "annotation", owner, m.content,
-             labels: Kumbukumbu.turn_label_set(resident_id, turn),
              shown: ["transcript/#{key}##{turn}"],
              role: m.role
            )}
@@ -306,7 +286,6 @@ defmodule Oneiroi.Seshat.MemorySubjects do
 
       {:ok,
        subject(name, "journal_row", "annotation", owner, e.text,
-         labels: List.wrap(Map.get(e, :labels)),
          shown: [name, "file:" <> Journals.path(day)],
          day: day,
          number: n
@@ -319,18 +298,9 @@ defmodule Oneiroi.Seshat.MemorySubjects do
 
     with [%{scenes: rows}] <- Scenes.days(resident_id, day, day),
          %{} = s <- Enum.find(rows, &(&1.number == n and &1.kind == "scene")) || unresolved(name) do
-      path = Scenes.path(day)
-
-      labels =
-        case Documents.fetch(resident_id, path) do
-          {:ok, %{content: content}} -> file_labels(resident_id, path, content)
-          _none -> []
-        end
-
       {:ok,
        subject(name, "scene", "annotation", :resident, "#{s.title}\n#{s.summary}",
-         labels: labels,
-         shown: ["file:" <> path],
+         shown: ["file:" <> Scenes.path(day)],
          day: day,
          number: n
        )}
@@ -353,17 +323,17 @@ defmodule Oneiroi.Seshat.MemorySubjects do
       with {:ok, normal} <- normalized(resident_id, path),
            {:ok, %{document: row, content: content}} <- fetched(resident_id, normal) do
         kind = Kinds.kind_of(resident_id, normal)
-        classify(resident_id, normal, row, kind, content)
+        classify(normal, row, kind, content)
       end
     end
   end
 
-  defp classify(resident_id, path, row, kind, content) do
+  defp classify(path, row, kind, content) do
     kind_name = (kind && kind.kind) || row.kind
 
     case door(row.kind, kind_name, path) do
       {:ok, how, owner} ->
-        {:ok, doc_subject(resident_id, path, content, kind_name, how, owner, row)}
+        {:ok, doc_subject(path, content, kind_name, how, owner)}
 
       refused ->
         refused
@@ -398,24 +368,13 @@ defmodule Oneiroi.Seshat.MemorySubjects do
          named: "#{path} is a #{kind_name} document, which the door does not correct"
        )}
 
-  defp doc_subject(resident_id, path, content, kind, how, owner, row) do
-    labels =
-      file_labels(resident_id, path, content) ++
-        if(is_binary(row.class_domain),
-          do: [%{"person" => row.class_person, "domain" => row.class_domain}],
-          else: []
-        )
-
+  defp doc_subject(path, content, kind, how, owner) do
     subject(path, kind, how, owner, content,
-      labels: labels,
       version: Documents.hash(content),
       shown: ["file:" <> path],
       path: path
     )
   end
-
-  defp file_labels(resident_id, path, content),
-    do: List.wrap(Kumbukumbu.ledger_labels(Provenance.ledger_of(resident_id, path, content)))
 
   defp subject(name, record_kind, how, owner, text, opts) do
     %{
@@ -425,7 +384,6 @@ defmodule Oneiroi.Seshat.MemorySubjects do
       owner: owner,
       text: text || "",
       version: Keyword.get(opts, :version) || record_version(text || ""),
-      labels: Keyword.get(opts, :labels, []),
       shown: Keyword.get(opts, :shown, []),
       path: Keyword.get(opts, :path),
       day: Keyword.get(opts, :day),

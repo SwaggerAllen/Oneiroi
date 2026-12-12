@@ -143,8 +143,10 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   opens `reports`: the filings, hers and his, newest first, each with
   its notice's read state and opening `reports/<n>`; his corrections of
   hers with where each stands and her answer's note; the notices both
-  ways, unread first, his own unread one with **Mark opened**; and the
-  consents recorded, read only (giving one has no screen yet). Listing
+  ways, unread first, his own unread one with **Mark opened**. No
+  consent is listed or given here: a report goes with its account
+  whatever the domain (gaia#68), and the consents' screen is task #77's.
+  Listing
   marks nothing read; reading a filing whose notice is his opens it,
   and the bell is read again. **Correct** shows on a `human/` document
   and **Propose a correction** on every other document and on a

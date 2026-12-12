@@ -98,12 +98,3 @@ defmodule Oneiroi.Seshat.Events.WitnessWriteNoticed do
   """
   use Oneiroi.Event, version: 1, fields: [:id, :number, :path, :hash]
 end
-
-defmodule Oneiroi.Seshat.Events.ReportConsentSet do
-  @moduledoc """
-  A domain owner's standing consent (gaia#68): `person` (`account:<id>`
-  or `resident:<id>`) and `domain`, `given` or taken back. Read when a
-  filing is made, never applied to a report already sent.
-  """
-  use Oneiroi.Event, version: 1, fields: [:id, :person, :domain, :given]
-end

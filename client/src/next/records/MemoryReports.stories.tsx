@@ -25,8 +25,8 @@ export const ReadWhole: Story = {
   parameters: env({ api: { memoryReport: readback() } }),
 };
 
-/** A not-found about a restricted record: the platform got the bare entry alone. */
-export const ReadNotFoundRestricted: Story = {
+/** A not-found read whole: the platform got her account, screened, and none of the places she looked. */
+export const ReadNotFound: Story = {
   render: () => <Readback residentId="r1" n={2} onOpen={() => undefined} onBack={() => undefined} />,
   parameters: env({ api: { memoryReport: readback(memoryReports.filings[2]) } }),
 };

@@ -15,11 +15,10 @@ defmodule Oneiroi.Seshat.MemoryReports do
   3. For a correction: facts only (#136), the exact base (#135), the
      exact words, and from a turn, the words read whole in that turn
      (brain#177).
-  4. The report as the platform will read it (gaia#67): restricted to
-     the bare entry when a subject's domain reaches no one past the dyad
-     and its owner has not consented (gaia#68); refused when the account
-     or an other's text holds the private part's words, a path, a
-     citation or a traversal.
+  4. The report as the platform will read it (gaia#67): refused when
+     the account or an other's text holds the private part's words, a
+     path, a citation or a traversal. No domain caps it (gaia#68): the
+     account always goes once it passes that check.
   5. Shown before it goes: without `confirm`, the code of the report
      exactly as it will be sent, nothing is filed and the report is
      answered for her to read (gaia#67).
@@ -63,7 +62,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
   alias Oneiroi.Seshat.MemorySubjects
   alias Oneiroi.Seshat.Provenance
   alias Oneiroi.Seshat.Scenes
-  alias Oneiroi.Seshat.Store.{MemoryConsent, MemoryFiling, MemoryNotice, MemoryProposal}
+  alias Oneiroi.Seshat.Store.{MemoryFiling, MemoryNotice, MemoryProposal}
   alias Oneiroi.Seshat.Versions
 
   @correction_reasons ~w(date name number citation attribution quotation other)
@@ -126,7 +125,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
          :ok <- located(s, old),
          :ok <- read_whole(resident_id, s, old, actor, turn),
          {:ok, report} <-
-           report(resident_id, "correction", reason, account, s.record_kind, s.labels, [
+           report("correction", reason, account, s.record_kind, [
              {"the correction's old words", old},
              {"the correction's new words", new}
            ]) do
@@ -218,25 +217,16 @@ defmodule Oneiroi.Seshat.MemoryReports do
          {:ok, reason} <- reason("not_found", attrs),
          {:ok, account} <- account(attrs),
          {:ok, what} <- required_text(attrs["what"], "what is what you looked for, in your words"),
-         {:ok, cited, cited_labels} <- cited_places(resident_id, attrs["looked_cited"]),
+         {:ok, cited} <- cited_places(resident_id, attrs["looked_cited"]),
          {:ok, named} <- named_places(attrs["looked_named"]),
          :ok <- some_place(cited, named),
-         {:ok, found, found_labels} <- found(resident_id, reason.reason, attrs["found"]),
+         {:ok, found} <- found(resident_id, reason.reason, attrs["found"]),
          record_kind = found_kind(resident_id, found),
          private =
            Enum.map(cited, &{"a place you looked", &1}) ++
              Enum.map(named, &{"a search you named by hand", &1}) ++
              if(found, do: [{"where it turned up", found}], else: []),
-         {:ok, report} <-
-           report(
-             resident_id,
-             "not_found",
-             reason,
-             account,
-             record_kind,
-             cited_labels ++ found_labels,
-             private
-           ) do
+         {:ok, report} <- report("not_found", reason, account, record_kind, private) do
       preview = preview(report)
 
       if attrs["confirm"] != preview.confirm,
@@ -319,7 +309,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
          :ok <- located(s, p.old),
          reason = %{reason: p.reason, other: p.other},
          {:ok, report} <-
-           report(resident_id, "correction", reason, p.account, s.record_kind, s.labels, [
+           report("correction", reason, p.account, s.record_kind, [
              {"the correction's old words", p.old},
              {"the correction's new words", p.new}
            ]),
@@ -381,51 +371,6 @@ defmodule Oneiroi.Seshat.MemoryReports do
       )
     end)
   end
-
-  # ---- consent (gaia#68) ----
-
-  @doc """
-  A domain owner's standing consent (gaia#68): the owner alone gives or
-  takes it back, for a domain of their own the agreement declares. Read
-  when a filing is made, never applied to a report already sent.
-  """
-  @spec consent(String.t(), String.t(), boolean(), Actor.t()) :: :ok | {:error, Error.t()}
-  def consent(resident_id, domain, given, %Actor{} = actor) do
-    person = person(actor, resident_id)
-
-    cond do
-      is_nil(person) ->
-        {:error, Error.new(:seshat_memory_not_yours, :seshat_memory_reports_consent_party)}
-
-      not is_binary(domain) or not AgathosDaimon.domain_declared?(resident_id, person, domain) ->
-        args(
-          "domain names a domain of your own life the agreement declares, not #{inspect(domain)}"
-        )
-
-      not is_boolean(given) ->
-        args("give is true to consent and false to take it back")
-
-      true ->
-        command = %C.SetReportConsent{
-          actor: actor,
-          at: Clock.now(),
-          id: resident_id,
-          person: person,
-          domain: domain,
-          given: given
-        }
-
-        with {:ok, _} <- MemoryReportsRouter.dispatch_sited(command), do: :ok
-    end
-  end
-
-  @doc "The consents on record (gaia#68): `[%{person, domain, given, at}]`."
-  @spec consents(String.t()) :: [MemoryConsent.t()]
-  def consents(resident_id),
-    do:
-      Scope.resident(resident_id, fn ->
-        Repo.all(from(c in MemoryConsent, where: c.resident_id == ^resident_id))
-      end)
 
   # ---- reads (seshat#141) ----
 
@@ -784,12 +729,12 @@ defmodule Oneiroi.Seshat.MemoryReports do
          named: "a correction proposed to her is hers alone to answer"
        )}
 
-  defp cited_places(_resident_id, nil), do: {:ok, [], []}
+  defp cited_places(_resident_id, nil), do: {:ok, []}
 
   defp cited_places(resident_id, places) when is_list(places) do
-    Enum.reduce_while(places, {:ok, [], []}, fn place, {:ok, names, labels} ->
+    Enum.reduce_while(places, {:ok, []}, fn place, {:ok, names} ->
       case is_binary(place) && cited_place(resident_id, place) do
-        {:ok, name, more} -> {:cont, {:ok, names ++ [name], labels ++ more}}
+        {:ok, name} -> {:cont, {:ok, names ++ [name]}}
         {:error, _} = refused -> {:halt, refused}
         _not_text -> {:halt, args("looked_cited is a list of citations")}
       end
@@ -825,12 +770,8 @@ defmodule Oneiroi.Seshat.MemoryReports do
 
   defp some_place(_cited, _named), do: :ok
 
-  defp found(resident_id, "found_later", place) when is_binary(place) do
-    case MemorySubjects.place(resident_id, place) do
-      {:ok, name, labels} -> {:ok, name, labels}
-      refused -> refused
-    end
-  end
+  defp found(resident_id, "found_later", place) when is_binary(place),
+    do: MemorySubjects.place(resident_id, place)
 
   defp found(_resident_id, "found_later", _none),
     do: args("found is where it turned up, a citation: a found_later names it")
@@ -838,7 +779,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
   defp found(_resident_id, _reason, place) do
     if present?(place),
       do: args("found is for a reason of found_later"),
-      else: {:ok, nil, []}
+      else: {:ok, nil}
   end
 
   defp found_kind(_resident_id, nil), do: "record"
@@ -852,21 +793,20 @@ defmodule Oneiroi.Seshat.MemoryReports do
 
   # ---- the report (gaia#67, #68) ----
 
-  defp report(resident_id, kind, reason, account, record_kind, labels, private) do
-    restricted = restricted(resident_id, labels)
-    withheld = restricted != [] and not consented?(resident_id, restricted)
-
+  # The report carries her account and an other's text whenever they pass
+  # the preview's check; no domain caps it (gaia#68, Andrew's answer to
+  # 3.25/q6).
+  defp report(kind, reason, account, record_kind, private) do
     with :ok <- clean(account, private, "the account"),
          :ok <- clean(reason.other, private, "the other text") do
       {:ok,
        %{
          "memory_kind" => kind,
          "reason" => reason.reason,
-         "other" => if(withheld, do: nil, else: reason.other),
+         "other" => reason.other,
          "record_kind" => record_kind,
          "day" => Clock.now() |> DateTime.to_date() |> Date.to_iso8601(),
-         "body" => if(withheld, do: nil, else: account),
-         "restricted" => restricted != [] and withheld
+         "body" => account
        }}
     end
   end
@@ -884,68 +824,6 @@ defmodule Oneiroi.Seshat.MemoryReports do
          )}
     end
   end
-
-  # A label is restricted (gaia#68) when its domain's policy in force
-  # does not allow the platform report's audience. kumbukumbu#79 names no
-  # audience kind for the platform, so a domain is restricted when its
-  # policy reaches no one past the dyad and her own household: no policy at all; or a default other than allow and
-  # no grant past them (Andrew's recovery: deny, household:strut
-  # allowed). A grant to the dyad, to her own household (by its id or
-  # slug) or to her own research pass reaches no one past them; any
-  # other grant, a household not hers or a wildcard included, does,
-  # unless a deny takes it back.
-  defp restricted(resident_id, labels) do
-    pairs =
-      for l <- List.wrap(labels),
-          person = get(l, "person"),
-          domain = get(l, "domain"),
-          is_binary(person) and is_binary(domain),
-          uniq: true,
-          do: {person, domain}
-
-    if pairs == [] do
-      []
-    else
-      policies = AgathosDaimon.domain_policies(resident_id).policies
-      house = own_household(resident_id)
-      Enum.filter(pairs, &closed?(&1, policies, house))
-    end
-  end
-
-  defp closed?({person, domain}, policies, house) do
-    case Enum.find(policies, &(&1.domain == %{person: person, domain: domain})) do
-      nil -> true
-      p -> p.default != "allow" and not Enum.any?(p.allow, &past_house?(&1, p.deny, house))
-    end
-  end
-
-  # A grant reaches past the dyad and her household unless it names
-  # one of them, or a deny takes it back.
-  defp past_house?(grant, deny, house) do
-    not within?(grant, house) and
-      not Enum.any?(deny, &(&1.kind == grant.kind and &1.id in [grant.id, "*"]))
-  end
-
-  defp within?(%{kind: kind}, _house) when kind in ["dyad", "researcher"], do: true
-  defp within?(%{kind: "household", id: id}, house), do: id != "*" and id in house
-  defp within?(_grant, _house), do: false
-
-  # Her own household's names, its id and its slug, or none.
-  defp own_household(resident_id) do
-    case Gaia.resident_household(resident_id) do
-      %{id: id} -> Enum.reject([id, Gaia.household_slug(id)], &is_nil/1)
-      _none -> []
-    end
-  end
-
-  defp consented?(resident_id, restricted) do
-    given = for c <- consents(resident_id), c.given, into: MapSet.new(), do: {c.person, c.domain}
-    Enum.all?(restricted, &MapSet.member?(given, &1))
-  end
-
-  defp get(%{} = l, "person"), do: Map.get(l, "person") || Map.get(l, :person)
-  defp get(%{} = l, "domain"), do: Map.get(l, "domain") || Map.get(l, :domain)
-  defp get(_other, _key), do: nil
 
   @doc "The report as the filer is shown it before it goes (gaia#67): the report, its text and its code."
   @spec preview(map()) :: map()
@@ -1004,8 +882,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
       other: f.report["other"],
       record_kind: f.report["record_kind"],
       day: f.report["day"],
-      body: f.report["body"],
-      restricted: f.report["restricted"] == true
+      body: f.report["body"]
     }
 
     _ = Gaia.file_memory_report(attrs, actor)
@@ -1093,17 +970,6 @@ defmodule Oneiroi.Seshat.MemoryReports do
 
   defp other_party(%Actor{kind: :witness}), do: "resident"
   defp other_party(_her), do: "witness"
-
-  defp person(%Actor{kind: :resident, id: id}, id), do: "resident:" <> id
-
-  defp person(%Actor{kind: :witness, id: id}, resident_id) do
-    case AgathosDaimon.fetch(resident_id) do
-      {:ok, %{account_id: ^id}} -> "account:" <> id
-      _other -> nil
-    end
-  end
-
-  defp person(_actor, _resident_id), do: nil
 
   defp proposer_actor(%{proposed_by: "witness"} = p) do
     case AgathosDaimon.fetch(p.resident_id) do

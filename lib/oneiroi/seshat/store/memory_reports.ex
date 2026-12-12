@@ -87,18 +87,3 @@ defmodule Oneiroi.Seshat.Store.MemoryNotice do
 
   @type t :: %__MODULE__{}
 end
-
-defmodule Oneiroi.Seshat.Store.MemoryConsent do
-  @moduledoc "A domain owner's standing consent to a restricted subject's account reaching the platform (gaia#68)."
-  use Ecto.Schema
-  @primary_key false
-  schema "seshat_memory_consent" do
-    field(:resident_id, :binary_id, primary_key: true)
-    field(:person, :string, primary_key: true)
-    field(:domain, :string, primary_key: true)
-    field(:given, :boolean)
-    field(:at, :utc_datetime_usec)
-  end
-
-  @type t :: %__MODULE__{}
-end

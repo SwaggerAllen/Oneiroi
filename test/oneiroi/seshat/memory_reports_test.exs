@@ -551,18 +551,31 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     end
   end
 
-  test "case 11: a not-found about a record in a restricted domain of his sends the bare entry, and with his recorded consent her account too",
+  # Case 11 (gaia#68, Andrew's answer to 3.25/q6: no domain cap). His
+  # recovery domain as it is, deny by default with her household
+  # allowed: a record in it caps nothing, so her account goes, and the
+  # preview's screen (gaia#67) is the only guard between the platform and
+  # that domain: an account holding the private words, a path, a citation
+  # or a traversal is refused for the private-domain record as for any.
+  test "case 11: a not-found about a record in a private domain of his sends her account, screened: the private words, a path, a citation and a traversal are refused, and the report carries none",
        ctx do
-    # His recovery domain as it is: deny, the household allowed. It
-    # allows no audience the platform report reaches (gaia#68).
     recovery_shaped!(ctx)
 
     {:ok, _} =
-      Seshat.journal_add(ctx.id, nil, "note", "Went to the meeting.", nil, nil, ctx.lily, %{
-        session_key: ctx.key,
-        turn_ref: "t0",
-        labels: [ctx.recovery]
-      })
+      Seshat.journal_add(
+        ctx.id,
+        nil,
+        "note",
+        "Went to the meeting at Saint Jude's.",
+        nil,
+        nil,
+        ctx.lily,
+        %{
+          session_key: ctx.key,
+          turn_ref: "t0",
+          labels: [ctx.recovery]
+        }
+      )
 
     day = Oneiroi.Sunna.today(ctx.id).day
 
@@ -571,55 +584,93 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       what: "when I last went",
       looked_named: ["searched my notes"],
       reason: "found_later",
-      found: "journal/#{day}#1",
-      account: "I could not find a day until later."
+      found: "journal/#{day}#1"
     }
 
+    for {account, boundary} <- [
+          {"I searched my notes twice before it came up.", "a search you named by hand"},
+          {"It was in notes/meetings.md all along.", "a path"},
+          {"It turned up at journal/#{day}#1 later.", "a citation"},
+          {"I went from my notes -> the journal.", "a traversal"}
+        ] do
+      refused = run(ctx, "memory_report", Map.put(args, :account, account), "t11")
+      assert refused =~ "Not done", refused
+      assert refused =~ "The account holds #{boundary},", refused
+    end
+
+    nothing_landed(ctx)
+
+    account = "I could not find a day until later."
+    args = Map.put(args, :account, account)
     preview = run(ctx, "memory_report", args, "t11")
-    assert preview =~ "a restricted record"
-    refute preview =~ "I could not find a day until later."
+    assert preview =~ "about a journal row"
+    assert preview =~ "Account: #{account}"
+    refute preview =~ "restricted"
     file(ctx, args, "t11")
 
-    assert [bare] = reports(ctx)
-    assert bare.memory_restricted == true
-    assert bare.body == nil
+    assert [r] = reports(ctx)
+    assert r.body == account
+    assert r.memory_record_kind == "journal_row"
+    text = Gaia.memory_report_text(r)
+    assert text =~ "Account: #{account}"
 
-    assert :ok = Seshat.memory_consent(ctx.id, "recovery", true, ctx.witness)
-    file(ctx, Map.put(args, :what, "when I went before that"), "t11b")
-
-    assert [_, given] = Enum.sort_by(reports(ctx), & &1.number)
-    assert given.memory_restricted == false
-    assert given.body == "I could not find a day until later."
+    # The day it was filed is the report's own; the record's place is not.
+    for private <- ["searched my notes", "journal/", "#1", "Saint Jude", "|", "->"],
+        do: refute(text =~ private, "the report holds #{private}: #{text}")
   end
 
-  test "gaia#68: a not-found about a common-room record, in no domain, sends her account",
+  test "case 11, a correction: a record in a private domain of his is corrected with her account, refused when the account quotes its words",
        ctx do
     recovery_shaped!(ctx)
 
     {:ok, _} =
-      Seshat.journal_add(ctx.id, nil, "note", "Went for tea.", nil, nil, ctx.lily, %{
-        session_key: ctx.key,
-        turn_ref: "t0"
-      })
+      Seshat.journal_add(
+        ctx.id,
+        nil,
+        "note",
+        "Went to the meeting at Saint Jude's.",
+        nil,
+        nil,
+        ctx.lily,
+        %{
+          session_key: ctx.key,
+          turn_ref: "t0",
+          labels: [ctx.recovery]
+        }
+      )
 
     day = Oneiroi.Sunna.today(ctx.id).day
+    assert run(ctx, "journal_read", %{day: day}, "t11r") =~ "Saint Jude"
 
-    file(
-      ctx,
-      %{
-        kind: "not_found",
-        what: "when we went for tea",
-        looked_named: ["searched my notes"],
-        reason: "found_later",
-        found: "journal/#{day}#1",
-        account: "I could not find a day until later."
-      },
-      "t11c"
-    )
+    args = %{
+      kind: "correction",
+      subject: "journal/#{day}#1",
+      old: "Saint Jude's",
+      new: "Saint Anne's",
+      reason: "name"
+    }
+
+    quoting =
+      run(
+        ctx,
+        "memory_report",
+        Map.put(args, :account, "It said Saint Jude's, not the right church."),
+        "t11r"
+      )
+
+    assert quoting =~ "Not done", quoting
+    assert quoting =~ "The account holds the correction's old words,", quoting
+    nothing_landed(ctx)
+
+    account = "I wrote a place's name wrong."
+    assert file(ctx, Map.put(args, :account, account), "t11r") =~ "(annotation)"
 
     assert [r] = reports(ctx)
-    assert r.memory_restricted == false
-    assert r.body == "I could not find a day until later."
+    assert r.body == account
+    text = Gaia.memory_report_text(r)
+    refute text =~ "Jude"
+    refute text =~ "Anne"
+    refute text =~ "journal/"
   end
 
   # The report the platform stopped before sending is sent once on
@@ -825,13 +876,10 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       refute text =~ "|"
       refute text =~ "journal"
 
-      # It reaches only her unrestricted bookmark, so her account goes
-      # (gaia#68, the builder's reading of 3.25/q4).
-      assert r.memory_restricted == false
       assert r.body == "A memory was not in front of me."
     end
 
-    test "a cited traversal reaching a restricted record sends the bare entry, and with its owner's consent her account",
+    test "a cited traversal reaching a record in a private domain sends her account, screened, and runs nothing",
          ctx do
       recovery_shaped!(ctx)
       :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "t-rec", nil, "recovery", ctx.witness)
@@ -851,7 +899,8 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
           ctx.lily
         )
 
-      # The selector reaches the restricted bookmark; it names none.
+      # The selector reaches the recovery bookmark; no domain caps the
+      # report (gaia#68, 3.25/q6), so her account goes.
       args = %{
         kind: "not_found",
         what: "when I last went",
@@ -861,24 +910,15 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       }
 
       preview = run(ctx, "memory_report", args, "tt7")
-      assert preview =~ "a restricted record"
-      refute preview =~ "I could not find a day."
+      assert preview =~ "Account: I could not find a day."
+      refute preview =~ "restricted"
       file(ctx, args, "tt7")
 
-      assert [bare] = reports(ctx)
-      assert bare.memory_restricted == true
-      assert bare.body == nil
-      # Evaluating its reach recorded no run of hers.
+      assert [r] = reports(ctx)
+      assert r.body == "I could not find a day."
+      refute Gaia.memory_report_text(r) =~ "bookmark"
+      # Citing it ran nothing and recorded no run of hers.
       assert Traversal.get(ctx.id, 1) == nil
-
-      # Its owner's consent lets her account go: only the reached
-      # record's domain counts, never every domain of hers.
-      assert :ok = Seshat.memory_consent(ctx.id, "recovery", true, ctx.witness)
-      file(ctx, Map.put(args, :what, "when I went before that"), "tt7b")
-
-      assert [_, given] = Enum.sort_by(reports(ctx), & &1.number)
-      assert given.memory_restricted == false
-      assert given.body == "I could not find a day."
     end
 
     test "the witness reads a cited place naming a private or sealed turn as its citation, never the turn's words; she reads the same",
@@ -978,7 +1018,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
         %{"named" => "scanned last week of my journal"}
       ]
 
-      # The builder's reading of Andrew's answer to 3.25/q5: an
+      # Andrew's answer to 3.25/q5: an
       # expression is citations, exposed to him; its results never.
       assert {:ok, his} = Seshat.memory_filing(ctx.id, 1, ctx.witness)
       assert his.filing.looked == looked

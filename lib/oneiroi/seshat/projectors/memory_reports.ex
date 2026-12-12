@@ -1,8 +1,7 @@
 defmodule Oneiroi.Seshat.Projectors.MemoryReports do
   @moduledoc """
-  Folds the memory door's stream (seshat#134 to #141, gaia#68): filings,
-  his proposals and her answers, the durable notices and their reads, and
-  the domain owners' consents.
+  Folds the memory door's stream (seshat#134 to #141): filings, his
+  proposals and her answers, and the durable notices and their reads.
 
   Eventual, from the log's current end (conventions §16, apsu#39): new to
   a long-lived log, it holds no dispatch and replays nothing, and no
@@ -19,7 +18,7 @@ defmodule Oneiroi.Seshat.Projectors.MemoryReports do
   alias Ecto.Multi
   alias Oneiroi.Seshat.Events
 
-  alias Oneiroi.Seshat.Store.{MemoryConsent, MemoryFiling, MemoryNotice, MemoryProposal}
+  alias Oneiroi.Seshat.Store.{MemoryFiling, MemoryNotice, MemoryProposal}
 
   fold(%Events.MemoryFiled{} = e, _metadata, fn multi ->
     multi
@@ -115,22 +114,6 @@ defmodule Oneiroi.Seshat.Projectors.MemoryReports do
         at: e.at
       },
       on_conflict: :nothing
-    )
-  end)
-
-  fold(%Events.ReportConsentSet{} = e, _metadata, fn multi ->
-    Multi.insert(
-      multi,
-      :consent,
-      %MemoryConsent{
-        resident_id: e.id,
-        person: e.person,
-        domain: e.domain,
-        given: e.given,
-        at: e.at
-      },
-      on_conflict: {:replace, [:given, :at]},
-      conflict_target: [:resident_id, :person, :domain]
     )
   end)
 

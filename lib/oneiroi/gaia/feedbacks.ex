@@ -62,11 +62,10 @@ defmodule Oneiroi.Gaia.Feedbacks do
   end
 
   @doc """
-  Files a memory report (gaia#67, #68), the memory door's alone
-  (seshat#134): `key` (its filing, so a retry files nothing more),
-  `memory_kind` (correction or not_found), `reason`, `other`,
-  `record_kind`, `day`, `body` (the account, or nil when withheld) and
-  `restricted`. The reporter is recorded as on every report: a resident
+  Files a memory report (gaia#67), the memory door's alone (seshat#134):
+  `key` (its filing, so a retry files nothing more), `memory_kind`
+  (correction or not_found), `reason`, `other`, `record_kind`, `day` and
+  `body` (the account). The reporter is recorded as on every report: a resident
   with her witness's account beside her, or the witness. Answers the
   report's number, the same one again for a key already filed.
   """
@@ -84,7 +83,6 @@ defmodule Oneiroi.Gaia.Feedbacks do
       record_kind: attrs[:record_kind],
       day: attrs[:day],
       body: attrs[:body],
-      restricted: attrs[:restricted] == true,
       account_id: account,
       resident_id: resident
     }
@@ -139,36 +137,28 @@ defmodule Oneiroi.Gaia.Feedbacks do
   its description: what the filer is shown before it goes, what the
   readback shows as sent, and what the triage list reads. Takes the
   report's fields (`memory_kind`, `reason`, `other`, `record_kind`, `day`,
-  `body`, `restricted`) by either their command or their row names.
+  `body`) by either their command or their row names.
   """
   @spec memory_text(map()) :: String.t()
   def memory_text(r) do
     other = either(r, :other)
     reason = String.replace(to_string(either(r, :reason)), "_", " ")
     reason = if is_binary(other), do: "#{reason} (#{other})", else: reason
-    body = field(r, :body)
 
-    "Memory report: #{memory_what(field(r, :memory_kind))}, reason #{reason}, about #{memory_record(r)}, filed #{either(r, :day)}." <>
-      if(is_binary(body), do: " Account: #{body}", else: "")
+    "Memory report: #{memory_what(field(r, :memory_kind))}, reason #{reason}, about #{memory_record(r)}, filed #{either(r, :day)}. Account: #{field(r, :body)}"
   end
 
   @row_names %{
     reason: :memory_reason,
     other: :memory_other,
     record_kind: :memory_record_kind,
-    day: :memory_day,
-    restricted: :memory_restricted
+    day: :memory_day
   }
 
   defp memory_what("not_found"), do: "a not-found"
   defp memory_what(_correction), do: "a correction"
 
-  defp memory_record(r),
-    do:
-      if(either(r, :restricted) == true,
-        do: "a restricted record",
-        else: record_words(either(r, :record_kind))
-      )
+  defp memory_record(r), do: record_words(either(r, :record_kind))
 
   # A field by its command name, else its row's `memory_` name.
   defp either(r, key), do: field(r, key) || field(r, Map.fetch!(@row_names, key))

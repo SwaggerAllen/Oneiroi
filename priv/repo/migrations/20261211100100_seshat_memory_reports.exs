@@ -2,10 +2,9 @@ defmodule Oneiroi.Repo.Migrations.SeshatMemoryReports do
   use Ecto.Migration
   import Oneiroi.Migration
 
-  # The memory door (seshat#134 to #141, gaia#68): her filings with their
-  # private parts and the platform report as sent, his correction
-  # proposals, the durable notices and the domain owners' consents. The
-  # dyad's alone, under her resident scope; folded from
+  # The memory door (seshat#134 to #141): her filings with their private
+  # parts and the platform report as sent, his correction proposals and
+  # the durable notices. The dyad's alone, under her resident scope; folded from
   # `memory-reports-<resident_id>`.
   def change do
     projection :seshat_memory_filing, scope: :resident do
@@ -72,14 +71,5 @@ defmodule Oneiroi.Repo.Migrations.SeshatMemoryReports do
     end
 
     create(unique_index(:seshat_memory_notice, [:resident_id, :id]))
-
-    projection :seshat_memory_consent, scope: :resident do
-      add(:person, :text, null: false)
-      add(:domain, :string, null: false)
-      add(:given, :boolean, null: false)
-      add(:at, :utc_datetime_usec, null: false)
-    end
-
-    create(unique_index(:seshat_memory_consent, [:resident_id, :person, :domain]))
   end
 end

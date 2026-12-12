@@ -257,7 +257,7 @@ defmodule Oneiroi.Seshat do
       Oneiroi.Seshat.Projectors.Pieces,
       Oneiroi.Seshat.Projectors.Kinds,
       Oneiroi.Seshat.Projectors.Theme,
-      # The memory door's filings, proposals, notices and consents
+      # The memory door's filings, proposals and notices
       # (seshat#134 to #141): eventual, from the log's current end.
       Oneiroi.Seshat.Projectors.MemoryReports
     ]
@@ -750,17 +750,6 @@ defmodule Oneiroi.Seshat do
   @doc "The memory notices for `witness` or `resident`, newest first; listing reads none (seshat#139)."
   @spec memory_notices(String.t(), String.t()) :: [map()]
   defexport(memory_notices(resident_id, to), do: MemoryReports.notices(resident_id, to))
-
-  @doc "A domain owner's standing consent to a restricted subject's account reaching the platform (gaia#68)."
-  @spec memory_consent(String.t(), String.t(), boolean(), Oneiroi.Actor.t()) ::
-          :ok | {:error, term()}
-  defexport(memory_consent(resident_id, domain, given, actor),
-    do: MemoryReports.consent(resident_id, domain, given, actor)
-  )
-
-  @doc "The domain owners' consents on record (gaia#68)."
-  @spec memory_consents(String.t()) :: [map()]
-  defexport(memory_consents(resident_id), do: MemoryReports.consents(resident_id))
 
   @doc "Her filings, newest first (seshat#141)."
   @spec memory_filings(String.t()) :: [map()]

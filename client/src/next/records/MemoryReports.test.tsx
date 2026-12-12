@@ -39,7 +39,7 @@ describe('memory reports (screen:next-records, seshat#134 to #141)', () => {
     vi.restoreAllMocks();
   });
 
-  it('lists the filings, his corrections of hers, the notices and the consents, and opens a filing whole', async () => {
+  it('lists the filings, his corrections of hers and the notices, and opens a filing whole', async () => {
     vi.spyOn(api, 'memoryReports').mockResolvedValue(memoryReports);
     vi.spyOn(api, 'me').mockResolvedValue({ email: 'a@example.com', residents: ['r1'] });
     const onOpen = vi.fn();
@@ -50,7 +50,7 @@ describe('memory reports (screen:next-records, seshat#134 to #141)', () => {
     const proposals = screen.getByRole('region', { name: 'Your corrections of hers' });
     expect(proposals.textContent).toContain('waiting on Mira');
     expect(proposals.textContent).toContain('declined: “I saw it blue.”');
-    expect(screen.getByRole('region', { name: 'Consents' }).textContent).toContain('Mira · recovery · given');
+    expect(screen.queryByRole('region', { name: 'Consents' })).toBeNull();
     fireEvent.click(within(filings).getByRole('button', { name: /Correction 3/ }));
     expect(onOpen).toHaveBeenCalledWith('reports/3');
   });

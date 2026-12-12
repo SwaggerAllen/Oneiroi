@@ -11,11 +11,10 @@ defmodule Oneiroi.Gaia.Feedback do
   the report's words and leaves its status where it is; converting it
   again records the new candidate, which replaces the last.
 
-  A memory report (gaia#67, #68) is a third kind on the same stream,
-  numbered with the rest and keyed by the memory door's filing: the same
-  key again records nothing, so a retry or a restart never files a second
-  report for one filing. Its words are the filer's account alone, nil
-  when a restricted subject withholds it.
+  A memory report (gaia#67) is a third kind on the same stream, numbered
+  with the rest and keyed by the memory door's filing: the same key
+  again records nothing, so a retry or a restart never files a second
+  report for one filing. Its words are the filer's account alone.
 
   Who may move a report is the service's to check (the operator, or the
   triage resident): the aggregate holds what may follow what.
@@ -83,7 +82,6 @@ defmodule Oneiroi.Gaia.Feedback do
           record_kind: c.record_kind,
           day: c.day,
           body: c.body,
-          restricted: c.restricted == true,
           author_kind: Atom.to_string(c.actor.kind),
           author_id: c.actor.id,
           account_id: c.account_id,
@@ -258,9 +256,9 @@ defmodule Oneiroi.Gaia.Feedback do
 
   # The memory door built it (seshat#134); this holds only the shape the
   # stream keeps: a key, one of the two kinds, a reason, a day, an account
-  # within #20's bound or none, and the filer's account.
+  # id, and the filer's account within #20's bound (gaia#68 caps none).
   defp memory_valid?(c) do
-    Enum.all?([c.key, c.reason, c.record_kind, c.day, c.account_id], &present?/1) and
+    Enum.all?([c.key, c.reason, c.record_kind, c.day, c.account_id, c.body], &present?/1) and
       c.memory_kind in @memory_kinds and bounded?(c.body) and bounded?(c.other)
   end
 

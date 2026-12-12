@@ -32,9 +32,8 @@ defmodule Oneiroi.Gaia.Projectors.Feedback do
     )
   end)
 
-  # A memory report (gaia#67, #68): its kind is the stream's third, its
-  # words the account alone (or none), its description in columns of
-  # its own.
+  # A memory report (gaia#67): its kind is the stream's third, its words
+  # the account alone, its description in columns of its own.
   fold(%Events.MemoryReportFiled{} = e, _metadata, fn multi ->
     Multi.insert(
       multi,
@@ -58,8 +57,7 @@ defmodule Oneiroi.Gaia.Projectors.Feedback do
         memory_reason: e.reason,
         memory_other: e.other,
         memory_record_kind: e.record_kind,
-        memory_day: e.day,
-        memory_restricted: e.restricted == true
+        memory_day: e.day
       },
       on_conflict: :nothing,
       conflict_target: [:id]

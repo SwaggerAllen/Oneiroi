@@ -60,8 +60,4 @@ defmodule Oneiroi.Seshat.MemoryReportCommands do
   defmodule NoticeWitnessWrite do
     use Oneiroi.Command, fields: [:id, :path, :hash]
   end
-
-  defmodule SetReportConsent do
-    use Oneiroi.Command, fields: [:id, :person, :domain, :given]
-  end
 end

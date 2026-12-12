@@ -148,7 +148,6 @@
     "memory_report",
     "memory_report_list",
     "memory_report_answer",
-    "memory_report_consent",
     "state_set",
     "state_clear",
     "self_letter_write",

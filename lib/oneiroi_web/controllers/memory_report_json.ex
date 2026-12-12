@@ -1,8 +1,8 @@
 defmodule OneiroiWeb.MemoryReportJSON do
   @moduledoc """
-  The memory door's shapes for the witness (seshat#134 to #141, gaia#67,
-  #68): her filings and his, his proposals, the notices of the dyad, the
-  standing consents, a filing read back whole, and a filing's answer (its
+  The memory door's shapes for the witness (seshat#134 to #141, gaia#67):
+  her filings and his, his proposals, the notices of the dyad, a filing
+  read back whole, and a filing's answer (its
   preview, its landing or his proposal). The dyad's alone: the operator
   reads memory reports only as platform reports (`FeedbackReport`).
   """
@@ -19,7 +19,6 @@ defmodule OneiroiWeb.MemoryReportJSON do
       "MemoryFiling" => filing_schema(),
       "MemoryProposal" => proposal_schema(),
       "MemoryNotice" => notice_schema(),
-      "MemoryConsent" => consent_schema(),
       "MemoryReports" => list_schema(),
       "MemoryReadback" => readback_schema(),
       "MemoryFilingAnswer" => answer_schema(),
@@ -38,10 +37,9 @@ defmodule OneiroiWeb.MemoryReportJSON do
       memory_kind: r["memory_kind"],
       reason: r["reason"],
       other: r["other"],
-      record_kind: if(r["restricted"] == true, do: "a restricted record", else: r["record_kind"]),
+      record_kind: r["record_kind"],
       day: r["day"],
-      body: r["body"],
-      restricted: r["restricted"] == true
+      body: r["body"]
     }
   end
 
@@ -84,10 +82,6 @@ defmodule OneiroiWeb.MemoryReportJSON do
   def notice(n),
     do: Map.take(n, ~w(id kind to filing subject record_kind reason path hash at read_at)a)
 
-  @doc "One consent."
-  @spec consent(map()) :: map()
-  def consent(c), do: Map.take(c, ~w(person domain given at)a)
-
   @doc "A filing read back whole (seshat#141)."
   @spec readback(map()) :: map()
   def readback(r),
@@ -113,18 +107,17 @@ defmodule OneiroiWeb.MemoryReportJSON do
     %Schema{
       title: "MemoryReportSent",
       description:
-        "The platform report a filing sends (gaia#67, #68): never the private part's words, a path, a citation or a traversal; a restricted subject's is the bare entry, its record kind \"a restricted record\" and no account or other.",
+        "The platform report a filing sends (gaia#67, #68): her account always, screened before it goes, and never the private part's words, a path, a citation or a traversal; no domain caps it.",
       type: :object,
       additionalProperties: false,
-      required: ~w(memory_kind reason other record_kind day body restricted)a,
+      required: ~w(memory_kind reason other record_kind day body)a,
       properties: %{
         memory_kind: %Schema{type: :string, enum: ~w(correction not_found)},
         reason: string(),
         other: nullable_string(),
         record_kind: string(),
         day: %Schema{type: :string, description: "YYYY-MM-DD"},
-        body: %Schema{type: :string, nullable: true, description: "the filer's account"},
-        restricted: %Schema{type: :boolean}
+        body: %Schema{type: :string, description: "the filer's account"}
       }
     }
   end
@@ -273,36 +266,18 @@ defmodule OneiroiWeb.MemoryReportJSON do
     }
   end
 
-  defp consent_schema do
-    %Schema{
-      title: "MemoryConsent",
-      description:
-        "A domain owner's standing consent (gaia#68): given, a restricted subject's filing in that domain sends its account; read when a filing is made.",
-      type: :object,
-      additionalProperties: false,
-      required: ~w(person domain given at)a,
-      properties: %{
-        person: %Schema{type: :string, description: "account:<id> or resident:<id>"},
-        domain: string(),
-        given: %Schema{type: :boolean},
-        at: at()
-      }
-    }
-  end
-
   defp list_schema do
     %Schema{
       title: "MemoryReports",
       description:
-        "The memory door for the dyad (seshat#141): the filings newest first, his proposals, the notices (both directions, unread first), the consents and the closed reasons (seshat#138).",
+        "The memory door for the dyad (seshat#141): the filings newest first, his proposals, the notices (both directions, unread first) and the closed reasons (seshat#138).",
       type: :object,
       additionalProperties: false,
-      required: ~w(filings proposals notices consents reasons)a,
+      required: ~w(filings proposals notices reasons)a,
       properties: %{
         filings: %Schema{type: :array, items: ref("MemoryFiling")},
         proposals: %Schema{type: :array, items: ref("MemoryProposal")},
         notices: %Schema{type: :array, items: ref("MemoryNotice")},
-        consents: %Schema{type: :array, items: ref("MemoryConsent")},
         reasons: %Schema{
           type: :object,
           additionalProperties: false,

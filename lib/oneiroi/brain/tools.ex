@@ -94,7 +94,7 @@ defmodule Oneiroi.Brain.Tools do
     message_times work_list tool_request approval_request ask_list platform_report
     platform_report_list triage_list triage_move triage_convert transcript_read research_ask digest_ask
     digest_list external_add external_list external_read external_fetch research_list
-    memory_feedback memory_report memory_report_list memory_report_answer memory_report_consent
+    memory_feedback memory_report memory_report_list memory_report_answer
     state_set state_clear self_letter_write self_letter_list seed_plant seed_cite
     soul_cite seed_wilt seed_graduate presence_read presence_stage seed_list seed_open seed_search
     intention_record intention_list intention_close library_search

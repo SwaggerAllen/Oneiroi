@@ -84,7 +84,6 @@
     "memory_report",
     "memory_report_list",
     "memory_report_answer",
-    "memory_report_consent",
     "state_set",
     "state_clear",
     "self_letter_write",
@@ -2096,7 +2095,7 @@
     },
     {
       "function": {
-        "description": "The triage station's list (gaia#20): every platform report, newest first, from people and residents alike, narrowed by status (new, in_work, resolved, closed) if given. A memory report (gaia#67) reads as its description, a correction or a not-found with its reason, the record's kind and the day, and its filer's account; a restricted one is the bare entry (gaia#68). It never carries the record's words, and nothing about it is automatic. Shown only to the triage resident, who reads reports and moves them but files none (brain#70): a platform problem you find goes to the house as a work order, a letter to the Claude Code conversation naming the fix, or a work item on your queue.",
+        "description": "The triage station's list (gaia#20): every platform report, newest first, from people and residents alike, narrowed by status (new, in_work, resolved, closed) if given. A memory report (gaia#67) reads as its description, a correction or a not-found with its reason, the record's kind and the day, and its filer's account, whatever the record's domain (gaia#68). It never carries the record's words, and nothing about it is automatic. Shown only to the triage resident, who reads reports and moves them but files none (brain#70): a platform problem you find goes to the house as a work order, a letter to the Claude Code conversation naming the fix, or a work item on your queue.",
         "name": "triage_list",
         "parameters": {
           "properties": {
@@ -2507,28 +2506,6 @@
           "required": [
             "number",
             "accept"
-          ],
-          "type": "object"
-        }
-      },
-      "type": "function"
-    },
-    {
-      "function": {
-        "description": "Your standing consent (gaia#68) for a domain of your own life the agreement declares: given, a filing whose subject is in it sends the platform its account and other words; without it, the report is the bare entry. Read when a filing is made, never applied to a report already sent; give false to take it back.",
-        "name": "memory_report_consent",
-        "parameters": {
-          "properties": {
-            "domain": {
-              "type": "string"
-            },
-            "give": {
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "domain",
-            "give"
           ],
           "type": "object"
         }
@@ -6594,7 +6571,6 @@
     "memory_report",
     "memory_report_list",
     "memory_report_answer",
-    "memory_report_consent",
     "state_set",
     "state_clear",
     "self_letter_write",
@@ -6763,7 +6739,6 @@
     "memory_report",
     "memory_report_list",
     "memory_report_answer",
-    "memory_report_consent",
     "state_set",
     "state_clear",
     "self_letter_write",

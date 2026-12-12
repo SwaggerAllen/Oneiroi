@@ -379,7 +379,6 @@ defmodule Oneiroi.Brain.TrialTest do
     {"memory_report",
      %{kind: "not_found", what: "the herons", reason: "never_found", account: "Not there."}},
     {"memory_report_answer", %{number: 1, accept: false, note: "no"}},
-    {"memory_report_consent", %{domain: "herons", give: true}},
     {"state_set", %{key: "noticing", text: "Herons at dusk."}},
     {"state_clear", %{key: "noticing"}},
     {"dispute_settle", %{ref: "abc", outcome: "held", note: "seen often"}},

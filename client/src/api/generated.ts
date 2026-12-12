@@ -230,8 +230,8 @@ export interface FeedbackReport {
   account_id: string;
   author_id: string | null;
   author_kind: string;
-  /** the reporter's words; a memory report's account, none when withheld */
-  body: string | null;
+  /** the reporter's words; a memory report's account */
+  body: string;
   filed_at: string;
   kind: 'bug' | 'feature_request' | 'memory_report';
   memory: MemoryReportDescription | null;
@@ -600,15 +600,6 @@ export interface MemoryAnnotations {
   version: string | null;
 }
 
-/** A domain owner's standing consent (gaia#68): given, a restricted subject's filing in that domain sends its account; read when a filing is made. */
-export interface MemoryConsent {
-  at: string;
-  domain: string;
-  given: boolean;
-  /** account:<id> or resident:<id> */
-  person: string;
-}
-
 /** His correction (seshat#135, #137): the subject, the version he was shown (`MemoryAnnotations.version`), the exact old words and the new, a closed reason with other's text, his account for the platform report, and the preview's confirm code to file it. */
 export interface MemoryCorrection {
   /** his account for the platform report */
@@ -720,7 +711,7 @@ export interface MemoryReadback {
   report_text: string;
 }
 
-/** A memory report's description (gaia#67, #68): correction or not-found, its reason and an other's text, the kind of record ("a restricted record" for a restricted subject's bare entry), the day it was filed, and the whole report as the platform reads it. Never the private part's words, a path, a citation or a traversal. */
+/** A memory report's description (gaia#67): correction or not-found, its reason and an other's text, the kind of record, the day it was filed, and the whole report as the platform reads it. Never the private part's words, a path, a citation or a traversal. */
 export interface MemoryReportDescription {
   /** YYYY-MM-DD */
   day: string;
@@ -728,27 +719,24 @@ export interface MemoryReportDescription {
   other: string | null;
   reason: string;
   record_kind: string;
-  restricted: boolean;
   /** the report exactly as the platform reads it */
   text: string;
 }
 
-/** The platform report a filing sends (gaia#67, #68): never the private part's words, a path, a citation or a traversal; a restricted subject's is the bare entry, its record kind "a restricted record" and no account or other. */
+/** The platform report a filing sends (gaia#67, #68): her account always, screened before it goes, and never the private part's words, a path, a citation or a traversal; no domain caps it. */
 export interface MemoryReportSent {
   /** the filer's account */
-  body: string | null;
+  body: string;
   /** YYYY-MM-DD */
   day: string;
   memory_kind: 'correction' | 'not_found';
   other: string | null;
   reason: string;
   record_kind: string;
-  restricted: boolean;
 }
 
-/** The memory door for the dyad (seshat#141): the filings newest first, his proposals, the notices (both directions, unread first), the consents and the closed reasons (seshat#138). */
+/** The memory door for the dyad (seshat#141): the filings newest first, his proposals, the notices (both directions, unread first) and the closed reasons (seshat#138). */
 export interface MemoryReports {
-  consents: MemoryConsent[];
   filings: MemoryFiling[];
   notices: MemoryNotice[];
   proposals: MemoryProposal[];
@@ -2354,8 +2342,8 @@ export interface TriagedReport {
   account_id: string;
   author_id: string | null;
   author_kind: string;
-  /** the reporter's words; a memory report's account, none when withheld */
-  body: string | null;
+  /** the reporter's words; a memory report's account */
+  body: string;
   candidate: TriageCandidate | null;
   filed_at: string;
   kind: 'bug' | 'feature_request' | 'memory_report';

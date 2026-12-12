@@ -1,9 +1,9 @@
 defmodule OneiroiWeb.MemoryReportsRoutesTest do
   @moduledoc """
-  The memory door's witness routes (seshat#134 to #141, gaia#67, #68):
-  his correction previewed then landed or proposed, the list, a filing
-  read back (opening his notice), his notice on the bell, his consent,
-  and the corrections beside a record; each answer held to its schema.
+  The memory door's witness routes (seshat#134 to #141, gaia#67): his
+  correction previewed then landed or proposed, the list, a filing read
+  back (opening his notice), his notice on the bell, and the corrections
+  beside a record; each answer held to its schema.
   """
   use OneiroiWeb.ConnCase, async: true
 
@@ -18,7 +18,6 @@ defmodule OneiroiWeb.MemoryReportsRoutesTest do
     resident = Fixtures.resident!(account)
     witness = Actor.new(:witness, account.id)
     :ok = Oneiroi.Gaia.name_witness(account.id, "Andrew", witness)
-    Fixtures.declare_domains!(resident.id, account.id, ~w(recovery))
     {:ok, token, _} = Oneiroi.Gaia.issue_token(account.id, "t", witness)
     {:ok, dir} = Oneiroi.SimaQian.repository_dir(resident.id)
     on_exit(fn -> File.rm_rf!(dir) end)
@@ -134,23 +133,5 @@ defmodule OneiroiWeb.MemoryReportsRoutesTest do
 
     assert %{"error" => %{"kind" => "malformed_id"}} =
              ctx |> as() |> get(base(ctx) <> "/seven") |> json_response(422)
-  end
-
-  test "his consent for a domain of his is recorded; a domain he has not declared is refused",
-       ctx do
-    consents =
-      ctx
-      |> as()
-      |> put(base(ctx) <> "/consents", %{domain: "recovery", give: true})
-      |> json_response(200)
-
-    assert [%{"domain" => "recovery", "given" => true, "person" => "account:" <> _}] =
-             consents["consents"]
-
-    assert %{"error" => %{"kind" => "seshat_memory_args"}} =
-             ctx
-             |> as()
-             |> put(base(ctx) <> "/consents", %{domain: "garden", give: true})
-             |> json_response(422)
   end
 end
