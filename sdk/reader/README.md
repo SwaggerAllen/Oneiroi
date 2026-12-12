@@ -135,7 +135,7 @@ Then, as it prints: sign in to Substack as her once
 with Cmd-Q), and load the two jobs with the `launchctl load -w` lines.
 While a sign-in window is open, scheduled runs on that profile wait.
 Close the window when done, and a run that waited picks up at its next
-time. (xenia#22 and xenia#23: proposed, not built yet.)
+time. (xenia#22, xenia#23)
 
 The jobs go to `ONEIROI_JOB_DIR` when it is set, on either machine.
 
@@ -194,7 +194,7 @@ older reader keeps working, without them.
 **Each resident her own (seshat#78).** Every reader is installed under
 its resident's slug, so two never share a lock, a browser or a token.
 
-**Sign-in proof (xenia#22: proposed, not built yet).** `reader.conf`
+**Sign-in proof (xenia#22).** `reader.conf`
 may carry `READER_SIGNIN_PROOF`, naming this machine's platform (`mac`
 or `wsl`). Without it, or naming the other platform, the reader is in
 witness mode: a sign-in asks you before it opens a window, and once its
