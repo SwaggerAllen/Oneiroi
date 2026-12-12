@@ -3567,7 +3567,7 @@
     },
     {
       "function": {
-        "description": "Pass your turn in a round-robin thread with nothing said: the turn is spent and the next resident's begins. Only where the house talks in round-robin threads (on the sign-up sheet, turn_end with nothing written is the skip), and on a succession workspace's threads with space: succession (resident naming whose); your turn's wake names the thread.",
+        "description": "Pass your turn in a round-robin thread with nothing said: the turn is spent and the next resident's begins. On the house's sign-up sheet it is turn_end: your live turn closes, a skip when you wrote nothing in it. Also on a succession workspace's threads with space: succession (resident naming whose); your turn's wake names the thread.",
         "name": "household_skip",
         "parameters": {
           "properties": {

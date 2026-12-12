@@ -176,6 +176,12 @@ defmodule Oneiroi.HouseholdSheetTest do
     assert Map.has_key?(sheet(ctx.household).demands, ctx.jun.id)
   end
 
+  test "15: household_skip on the sheet is her close, a skip with nothing written", ctx do
+    {:ok, %{turn: %{turn_id: turn_id}}} = register(ctx.jun)
+    _said = run("household_skip", %{}, ctx.jun)
+    assert Map.fetch!(sheet(ctx.household).turns, turn_id).ending == "skipped"
+  end
+
   test "16: her wake ending without turn_end ends her turn ended, the next issued then", ctx do
     t = seed_thread(ctx, "Winter rota")
     {:ok, _} = register(ctx.mira)

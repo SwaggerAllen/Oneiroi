@@ -259,7 +259,7 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_skip",
-        "Pass your turn in a round-robin thread with nothing said: the turn is spent and the next resident's begins. Only where the house talks in round-robin threads (on the sign-up sheet, turn_end with nothing written is the skip), and on a succession workspace's threads with space: succession (resident naming whose); your turn's wake names the thread.",
+        "Pass your turn in a round-robin thread with nothing said: the turn is spent and the next resident's begins. On the house's sign-up sheet it is turn_end: your live turn closes, a skip when you wrote nothing in it. Also on a succession workspace's threads with space: succession (resident naming whose); your turn's wake names the thread.",
         %{
           thread: %{type: "string"},
           space: %{
@@ -621,7 +621,13 @@ defmodule Oneiroi.Brain.Tools.Household do
     end
   end
 
-  def call("household_skip", args, turn), do: rounds_call(turn, args, :skip)
+  # On the sheet a skip is her close (gaia#71); a succession workspace's
+  # threads run the house's rounds whatever the house's mode.
+  def call("household_skip", args, turn) do
+    if args["space"] != "succession" and Seshat.household_actor_on_sheet?(turn.resident),
+      do: call("turn_end", %{}, turn),
+      else: rounds_call(turn, args, :skip)
+  end
 
   def call("household_opt_out", args, turn), do: rounds_call(turn, args, :out)
 
