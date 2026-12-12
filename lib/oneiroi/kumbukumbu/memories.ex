@@ -1235,7 +1235,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   The letter as `viewer` may have it: whole, or its envelope, every
   word-carrying field and its read state gone (from, to, when, its
   number and thread kept), and no notice number either, whatever its
-  letter's notice (kumbukumbu#144).
+  letter's notice (kumbukumbu#144), nor what a redirected letter was
+  meant for, neither the map the redirect recorded nor anything derived
+  from it (kumbukumbu#166).
   """
   def letter_for(letter, viewer) do
     case letter_view(letter, viewer) do
@@ -1251,7 +1253,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
             turn_ref: nil,
             read_by: [],
             read_at: nil,
-            noticed_as: nil
+            noticed_as: nil,
+            meant_for: nil
         }
     end
   end
