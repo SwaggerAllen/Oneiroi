@@ -886,8 +886,14 @@ defmodule Oneiroi.Seshat.MemoryReports do
   end
 
   # A label is restricted (gaia#68) when its domain's policy in force
-  # reaches no audience past the dyad: no policy at all, or a deny
-  # default with nothing allowed.
+  # does not allow the platform report's audience. kumbukumbu#79 names no
+  # audience kind for the platform, so a domain is restricted when its
+  # policy reaches no one past the dyad and her own household: no policy at all; or a default other than allow and
+  # no grant past them (Andrew's recovery: deny, household:strut
+  # allowed). A grant to the dyad, to her own household (by its id or
+  # slug) or to her own research pass reaches no one past them; any
+  # other grant, a household not hers or a wildcard included, does,
+  # unless a deny takes it back.
   defp restricted(resident_id, labels) do
     pairs =
       for l <- List.wrap(labels),
@@ -901,14 +907,34 @@ defmodule Oneiroi.Seshat.MemoryReports do
       []
     else
       policies = AgathosDaimon.domain_policies(resident_id).policies
-      Enum.filter(pairs, &closed?(&1, policies))
+      house = own_household(resident_id)
+      Enum.filter(pairs, &closed?(&1, policies, house))
     end
   end
 
-  defp closed?({person, domain}, policies) do
+  defp closed?({person, domain}, policies, house) do
     case Enum.find(policies, &(&1.domain == %{person: person, domain: domain})) do
       nil -> true
-      p -> p.default != "allow" and p.allow == []
+      p -> p.default != "allow" and not Enum.any?(p.allow, &past_house?(&1, p.deny, house))
+    end
+  end
+
+  # A grant reaches past the dyad and her household unless it names
+  # one of them, or a deny takes it back.
+  defp past_house?(grant, deny, house) do
+    not within?(grant, house) and
+      not Enum.any?(deny, &(&1.kind == grant.kind and &1.id in [grant.id, "*"]))
+  end
+
+  defp within?(%{kind: kind}, _house) when kind in ["dyad", "researcher"], do: true
+  defp within?(%{kind: "household", id: id}, house), do: id != "*" and id in house
+  defp within?(_grant, _house), do: false
+
+  # Her own household's names, its id and its slug, or none.
+  defp own_household(resident_id) do
+    case Gaia.resident_household(resident_id) do
+      %{id: id} -> Enum.reject([id, Gaia.household_slug(id)], &is_nil/1)
+      _none -> []
     end
   end
 

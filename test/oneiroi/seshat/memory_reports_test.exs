@@ -8,6 +8,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.NeedsYou
   alias Oneiroi.Brain.Tools
@@ -20,16 +21,24 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
   alias Oneiroi.Seshat.MemoryReportCheck
   alias Oneiroi.Seshat.MemoryReports
   alias Oneiroi.Seshat.MemoryReportSweepWorker
+  alias Oneiroi.SimaQian
 
   setup do
     witness = Fixtures.account!()
-    resident = Fixtures.resident!(witness)
     andrew = Actor.new(:witness, witness.id)
+    # Her household, founded before she joins it, so a domain can allow
+    # it as Andrew's recovery allows household:strut.
+    {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding", [])
+    resident = Fixtures.resident!(witness)
     :ok = Gaia.name_witness(witness.id, "Andrew", andrew)
     Fixtures.declare_domains!(resident.id, witness.id, ~w(recovery))
     {:ok, key} = Kumbukumbu.main_session(resident.id, witness.id, andrew)
-    {:ok, dir} = Oneiroi.SimaQian.repository_dir(resident.id)
-    on_exit(fn -> File.rm_rf!(dir) end)
+    {:ok, dir} = SimaQian.repository_dir(resident.id)
+
+    on_exit(fn ->
+      File.rm_rf!(dir)
+      File.rm_rf!(SimaQian.Household.dir(witness.id))
+    end)
 
     {:ok,
      id: resident.id,
@@ -39,6 +48,33 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
      witness: andrew,
      lily: Actor.new(:resident, resident.id, "fake/model"),
      recovery: %{"person" => "account:" <> witness.id, "domain" => "recovery"}}
+  end
+
+  # A domain shaped as Andrew's recovery (gaia#68): deny by default, her
+  # own household allowed, for both of its persons.
+  defp recovery_shaped!(ctx) do
+    %{id: id} = Gaia.resident_household(ctx.id)
+    # By its slug, as Andrew's names household:strut; by its id without one.
+    house = Gaia.household_slug(id) || id
+
+    policies =
+      for person <- ["account:" <> ctx.account, "resident:" <> ctx.id],
+          do: %{
+            "domain" => %{"person" => person, "domain" => "recovery"},
+            "default" => "deny",
+            "allow" => [%{"kind" => "household", "id" => house}]
+          }
+
+    {:ok, v} =
+      AgathosDaimon.propose_contract(
+        ctx.id,
+        %{"domain_policies" => policies},
+        "Recovery allows the household.",
+        "declared",
+        ctx.witness
+      )
+
+    :ok = AgathosDaimon.agree_contract(ctx.id, v, "yes", ctx.lily)
   end
 
   defp turn(ctx, ref),
@@ -517,6 +553,10 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
 
   test "case 11: a not-found about a record in a restricted domain of his sends the bare entry, and with his recorded consent her account too",
        ctx do
+    # His recovery domain as it is: deny, the household allowed. It
+    # allows no audience the platform report reaches (gaia#68).
+    recovery_shaped!(ctx)
+
     {:ok, _} =
       Seshat.journal_add(ctx.id, nil, "note", "Went to the meeting.", nil, nil, ctx.lily, %{
         session_key: ctx.key,
@@ -550,6 +590,36 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     assert [_, given] = Enum.sort_by(reports(ctx), & &1.number)
     assert given.memory_restricted == false
     assert given.body == "I could not find a day until later."
+  end
+
+  test "gaia#68: a not-found about a common-room record, in no domain, sends her account",
+       ctx do
+    recovery_shaped!(ctx)
+
+    {:ok, _} =
+      Seshat.journal_add(ctx.id, nil, "note", "Went for tea.", nil, nil, ctx.lily, %{
+        session_key: ctx.key,
+        turn_ref: "t0"
+      })
+
+    day = Oneiroi.Sunna.today(ctx.id).day
+
+    file(
+      ctx,
+      %{
+        kind: "not_found",
+        what: "when we went for tea",
+        looked_named: ["searched my notes"],
+        reason: "found_later",
+        found: "journal/#{day}#1",
+        account: "I could not find a day until later."
+      },
+      "t11c"
+    )
+
+    assert [r] = reports(ctx)
+    assert r.memory_restricted == false
+    assert r.body == "I could not find a day until later."
   end
 
   # The report the platform stopped before sending is sent once on
@@ -763,6 +833,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
 
     test "a cited traversal reaching a restricted record sends the bare entry, and with its owner's consent her account",
          ctx do
+      recovery_shaped!(ctx)
       :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "t-rec", nil, "recovery", ctx.witness)
       say(ctx, ctx.key, "t-rec", "the meeting words")
 
