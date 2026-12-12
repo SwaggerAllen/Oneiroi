@@ -43,7 +43,7 @@ defmodule Oneiroi.Brain.Tools.Structure do
 
   @typedoc "One fault the check found."
   @type fault ::
-          {:unknown, String.t(), term(), String.t() | nil}
+          {:unknown, String.t(), term(), String.t() | nil, map()}
           | {:missing, String.t(), map()}
           | {:shape, String.t(), term(), map()}
           | {:constraint, Spec.constraint(), [String.t()]}
@@ -112,7 +112,8 @@ defmodule Oneiroi.Brain.Tools.Structure do
         value(props[key], value, join(ctx.at, key), child(ctx, key))
 
       true ->
-        {value, [{:unknown, join(ctx.at, key), value, near(key, Map.keys(props))}]}
+        meant = near(key, Map.keys(props))
+        {value, [{:unknown, join(ctx.at, key), value, meant, props[meant] || %{}}]}
     end
   end
 
@@ -329,10 +330,10 @@ defmodule Oneiroi.Brain.Tools.Structure do
     )
   end
 
-  defp fault_words({:unknown, at, value, nil}),
+  defp fault_words({:unknown, at, value, nil, _schema}),
     do: "#{at} (sent as #{encode(value)}) is not one of this tool's parameters."
 
-  defp fault_words({:unknown, at, value, meant}),
+  defp fault_words({:unknown, at, value, meant, _schema}),
     do:
       "#{at} (sent as #{encode(value)}) is not one of this tool's parameters; probably #{sibling(at, meant)} was meant."
 
@@ -359,8 +360,10 @@ defmodule Oneiroi.Brain.Tools.Structure do
     end
   end
 
-  defp fault_params({:unknown, _at, _v, nil}, _props), do: []
-  defp fault_params({:unknown, _at, _v, meant}, props), do: [{meant, props[meant] || %{}}]
+  # A near miss names the parameter it was meant for, at its own path
+  # and with its own schema, nested or not.
+  defp fault_params({:unknown, _at, _v, nil, _schema}, _props), do: []
+  defp fault_params({:unknown, at, _v, meant, schema}, _props), do: [{sibling(at, meant), schema}]
   defp fault_params({:missing, at, schema}, _props), do: [{at, schema}]
   defp fault_params({:shape, at, _v, schema}, _props), do: [{at, schema}]
 
@@ -380,10 +383,10 @@ defmodule Oneiroi.Brain.Tools.Structure do
   defp type_words(%{type: type}), do: type
   defp type_words(_schema), do: "any"
 
-  defp hint(_name, _params, [{:unknown, at, _v, meant}]) when meant != nil,
+  defp hint(_name, _params, [{:unknown, at, _v, meant, _schema}]) when meant != nil,
     do: "Send the call again with #{sibling(at, meant)} in place of #{at}."
 
-  defp hint(_name, _params, [{:unknown, at, _v, nil}]),
+  defp hint(_name, _params, [{:unknown, at, _v, nil, _schema}]),
     do: "Send the call again without #{at}."
 
   defp hint(_name, _params, [{:missing, at, schema}]),

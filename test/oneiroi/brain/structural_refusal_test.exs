@@ -140,6 +140,25 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       refute String.starts_with?(deleted, "Not done")
     end
 
+    test "a nested near miss names the meant parameter at its own path, with its own type" do
+      # `nw` is one edit from `new`; the At-fault line once named the bare
+      # `new`, looked up at the top level (so `any`), beside the nested one.
+      words =
+        refusal("document_edit", %{
+          "path" => "writing/a.md",
+          "edits" => [%{"old" => "x", "nw" => "y"}]
+        })
+
+      assert String.split(words, "\n") == [
+               opening(),
+               ~s|- edits[1].nw (sent as "y") is not one of this tool's parameters; probably edits[1].new was meant.|,
+               "- edits[1].new is required and was not given.",
+               "At fault: edits[1].new: string.",
+               "document_edit's parameters: edits, path.",
+               "The shortest call document_edit takes carries path and edits; fix each fault above."
+             ]
+    end
+
     test "4: one_of and when, on correspondence_read", ctx do
       Fixtures.agreed!(ctx.id, ctx.account.id)
 
@@ -695,11 +714,28 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
   end
 
   defp near(props, base) do
-    for name <- Map.keys(props), name != "turn", not Map.has_key?(props, name <> "_") do
-      value = Map.get(base, name, sample(props[name]))
+    top =
+      for name <- Map.keys(props), name != "turn", not Map.has_key?(props, name <> "_") do
+        value = Map.get(base, name, sample(props[name]))
 
-      {"near miss of #{name}", base |> Map.delete(name) |> Map.put(name <> "_", value),
-       "#{name}_ (sent as"}
+        {"near miss of #{name}", base |> Map.delete(name) |> Map.put(name <> "_", value),
+         "#{name}_ (sent as"}
+      end
+
+    top ++ nested_near(props, base)
+  end
+
+  # A near miss inside each declared object: the At-fault line names
+  # the meant parameter at its own path, never the bare name.
+  defp nested_near(props, base) do
+    for {name, first, item} <- object_items(props, base),
+        key <- item.properties |> Map.keys() |> Enum.map(&to_string/1),
+        not Map.has_key?(item.properties, String.to_atom(key <> "_")) do
+      value = Map.get(first, key, sample(prop(item.properties, key)))
+      moved = first |> Map.delete(key) |> Map.put(key <> "_", value)
+
+      {"near miss of #{name}[1].#{key}", Map.put(base, name, [moved]),
+       "At fault: #{name}[1].#{key}: "}
     end
   end
 
