@@ -226,7 +226,7 @@ features:
     system: "client, all"
   - id: F55
     feature: "Behaviours: how the resident tends to act, as rows that survive a change of model (became habits in the character layer, §6.17)"
-    today: "built as habits (ethos#3 to #11, brain#29)"
+    today: "built as habits (ethos#3 to #11, brain#29); built (ethos#29, brain#188, PR #272): her `habit_revise` revising a habit by what she gives, omitted fields kept by the aggregate for every caller and the trigger merged key by key, a revision that changes nothing writing nothing under a canonical, set-wise comparison, `habit_list` showing each trigger and its revision count"
     system: "character"
   - id: F55a
     feature: "Seeds in any turn and change intentions: a seed planted at the moment she notices, keeping its origin turn; one seed opened and seeds searched by phrase; a wish to change something that exists recorded as its own record"

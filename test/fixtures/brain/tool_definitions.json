@@ -41,6 +41,7 @@
     "soul_edit_decline",
     "habit_define",
     "habit_cite",
+    "habit_revise",
     "habit_list",
     "commitment_make",
     "commitment_keep",
@@ -1359,7 +1360,59 @@
     },
     {
       "function": {
-        "description": "Your habits with their habit and connection scores and how many days they were cited on.",
+        "description": "Revise one of your habits, by its number: give only what changes, its name, its words, tags or times (each list replaces that one, [] clears it), or its stance; whatever you leave out stays as it is. A revision is the same disposition said again: reworded, retargeted, or with its stance turned. A different disposition is a new habit_define.",
+        "name": "habit_revise",
+        "parameters": {
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "stance": {
+              "enum": [
+                "keep",
+                "change"
+              ],
+              "type": "string"
+            },
+            "tags": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "times": {
+              "items": {
+                "enum": [
+                  "morning",
+                  "afternoon",
+                  "evening",
+                  "night"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "words": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "number"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Your habits with their habit and connection scores, how many days they were cited on, the trigger each answers, and how often each was revised.",
         "name": "habit_list",
         "parameters": {
           "properties": {
@@ -6528,6 +6581,7 @@
     "soul_edit_decline",
     "habit_define",
     "habit_cite",
+    "habit_revise",
     "habit_list",
     "commitment_make",
     "commitment_keep",
@@ -6694,6 +6748,7 @@
     "soul_edit_decline",
     "habit_define",
     "habit_cite",
+    "habit_revise",
     "habit_list",
     "commitment_make",
     "commitment_keep",
