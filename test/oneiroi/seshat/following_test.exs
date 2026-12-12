@@ -81,6 +81,13 @@ defmodule Oneiroi.Seshat.FollowingTest do
     first = String.slice(head(w.id), 0, 12)
     assert {:ok, _} = IdentityRebuild.run_resident(w.id)
 
+    # Unchanged since its pin, her read of it says nothing of the pin
+    # (brain#180).
+    unchanged = run("library_read", %{path: "#{w.slug}:scratch/garden.md@#{first}"}, w)
+    assert unchanged =~ "First words."
+    refute unchanged =~ "changed since"
+    refute unchanged =~ "pinned: true"
+
     {:ok, _} = Seshat.write(w.id, "scratch/garden.md", "# Garden\n\nSecond words.\n", w.actor)
     {:ok, _} = Seshat.move(w.id, "scratch/garden.md", "scratch/flowers.md", w.actor)
 
@@ -113,6 +120,10 @@ defmodule Oneiroi.Seshat.FollowingTest do
     read = run("library_read", %{path: pinned}, w)
     assert read =~ "Second words." and read =~ "scratch/flowers.md"
     assert read =~ "followed from scratch/garden.md" and read =~ changed
+
+    assert read =~
+             "It was pinned at #{first} and has changed since; library_read with path: #{inspect(pinned)} and pinned: true reads the version that was cited."
+
     refute read =~ "First words."
 
     read = run("library_read", %{path: pinned, pinned: true}, w)

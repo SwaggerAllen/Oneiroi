@@ -86,6 +86,13 @@ defmodule Oneiroi.HouseCitationsTest do
     [_, cite] = Regex.run(~r/Cite as (house\/\S+?)\.(?:\s|$)/, read)
     assert cite =~ ~r|\Ahouse/#{ctx.house}:thread/[a-z0-9-]+@[0-9a-f]{12}\z|
 
+    # Unchanged since its pin, her read of it says nothing of the pin
+    # (brain#180).
+    unchanged = run("household_read", %{path: cite}, ctx.wren)
+    assert unchanged =~ "For the week."
+    refute unchanged =~ "changed since"
+    refute unchanged =~ "pinned: true"
+
     # A witness writes a thread once a beat: the next beat, he replies.
     Clock.Fake.advance(86_400)
     {:ok, _} = Seshat.household_reply(ctx.andrew, posted.path, %{"content" => "Yes, Sunday."})
@@ -95,7 +102,10 @@ defmodule Oneiroi.HouseCitationsTest do
     followed = run("household_read", %{path: cite}, ctx.wren)
     assert followed =~ "Yes, Sunday."
     assert followed =~ "changed since: 1 reply"
-    assert followed =~ "pinned: true reads it as it stood"
+    [_, pin] = String.split(cite, "@")
+
+    assert followed =~
+             "It was pinned at #{pin} and has changed since; household_read with path: #{inspect(cite)} and pinned: true reads the version that was cited."
 
     # ... and the pinned read, asked for, is the thread as it stood: no
     # reply yet, and one since.

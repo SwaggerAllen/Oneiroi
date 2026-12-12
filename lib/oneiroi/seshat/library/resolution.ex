@@ -1131,7 +1131,18 @@ defmodule Oneiroi.Seshat.Resolution do
   defp followed(from, to),
     do: %{reason: :followed_from, words: Reasons.words(:followed_from, path: from), to: to}
 
-  defp notice(reason, facts \\ []), do: %{reason: reason, words: Reasons.words(reason, facts)}
+  # A changed-since notice carries its pin, for a reader that names the
+  # pinned read in its own words (brain#180).
+  defp notice(reason, facts \\ [])
+
+  defp notice(:changed_since, facts),
+    do: %{
+      reason: :changed_since,
+      words: Reasons.words(:changed_since, facts),
+      pin: facts[:pin]
+    }
+
+  defp notice(reason, facts), do: %{reason: reason, words: Reasons.words(reason, facts)}
 
   defp add(notices, true, notice), do: notices ++ [notice]
   defp add(notices, _false, _notice), do: notices

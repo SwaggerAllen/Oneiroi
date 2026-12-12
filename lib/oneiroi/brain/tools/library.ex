@@ -788,13 +788,8 @@ defmodule Oneiroi.Brain.Tools.Library do
   defp follow_line(_asked, []), do: ""
 
   defp follow_line(asked, notices) do
-    again =
-      if Enum.any?(notices, &(&1.reason == :changed_since)),
-        do:
-          " library_read with path: #{inspect(asked)} and pinned: true reads the cited version.",
-        else: ""
-
-    "\n\n(Followed #{asked}: #{Enum.map_join(notices, "; ", &notice_words/1)}.#{again})"
+    "\n\n(Followed #{asked}: #{Enum.map_join(notices, "; ", &notice_words/1)}." <>
+      pinned_since(notices, "library_read", asked) <> ")"
   end
 
   defp notice_words(%{words: words, to: to}) when is_binary(to), do: "#{words}, moved to #{to}"

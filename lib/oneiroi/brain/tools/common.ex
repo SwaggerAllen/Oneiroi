@@ -89,6 +89,21 @@ defmodule Oneiroi.Brain.Tools.Common do
 
   def stored(_none), do: ""
 
+  @doc """
+  When a pinned citation was opened as it stands and changed since its pin
+  (brain#180): a sentence naming the pin and `pinned: true` as the way to
+  the version that was cited. Nothing when it has not changed.
+  """
+  def pinned_since(notices, tool, asked) do
+    case Enum.find(notices, &(&1.reason == :changed_since)) do
+      %{pin: pin} when is_binary(pin) ->
+        " It was pinned at #{pin} and has changed since; #{tool} with path: #{inspect(asked)} and pinned: true reads the version that was cited."
+
+      _unchanged ->
+        ""
+    end
+  end
+
   def text(:ok), do: "Done."
 
   def text(text) when is_binary(text), do: text

@@ -963,7 +963,8 @@ defmodule Oneiroi.Brain.Tools.Household do
   defp followed_line(page, asked, notices) when is_binary(page),
     do:
       page <>
-        "\n\n(Followed #{asked}: #{Enum.map_join(notices, "; ", & &1.words)}. household_read with path: #{inspect(asked)} and pinned: true reads it as it stood.)"
+        "\n\n(Followed #{asked}: #{Enum.map_join(notices, "; ", & &1.words)}." <>
+        pinned_since(notices, "household_read", asked) <> ")"
 
   defp followed_line(other, _asked, _notices), do: other
 
