@@ -15,6 +15,8 @@ import { useHouseLive } from './workRoutes';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { meKey, unreadKey } from '../state/keys';
 import { useAction } from '../state/useAction';
+import { PostReacts } from './PostReacts';
+import { reactsOn, type PostRef } from './houseReacts';
 
 /**
  * The house's Chat (screen:next-house; the witness, 2026-11-16: "more like
@@ -250,6 +252,16 @@ function Body({ doc, path, accountId, house, work, onJump }: { doc: HouseDoc; pa
   const mine = (p: HousePost) => byKind(p) === 'witness' && p.meta.by_id === accountId;
   // A platform line or a link line is never unread (seshat#130, #131).
   const quiet = (p: HousePost) => byKind(p) === 'platform' || byKind(p) === 'link';
+  // Reacts (seshat#160, #161): a post's show under it; a post with an
+  // author not you, in a house thread (never a task's or a work
+  // document's), takes yours. Whose posts are yours waits on who you are.
+  const reactable = house && doc.thread_kind === 'house' && !!accountId;
+  const canReact = (p: HousePost) => reactable && !quiet(p) && !!p.meta.by_id && p.meta.by_id !== accountId;
+  const reactsUnder = (p: HousePost, post: PostRef) => <PostReacts thread={path} post={post} reacts={reactsOn(doc.reacts, post)} canReact={canReact(p)} />;
+  const replyNumber = (r: HousePost) => {
+    const n = Number(r.meta.reply);
+    return Number.isInteger(n) && n > 0 ? n : null;
+  };
   const replies = doc.replies ?? [];
   // The first unread: the trunk when the whole thread is new, else the
   // first reply by someone else after the mark.
@@ -290,6 +302,7 @@ function Body({ doc, path, accountId, house, work, onJump }: { doc: HouseDoc; pa
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {fresh === 'trunk' && <New at={start} />}
       {doc.trunk && <Words body={doc.trunk.body} />}
+      {doc.trunk && reactsUnder(doc.trunk, 'trunk')}
       {posted && <PostedDoc doc={posted} />}
       {latest && (
         <button
@@ -333,6 +346,7 @@ function Body({ doc, path, accountId, house, work, onJump }: { doc: HouseDoc; pa
               <Words body={r.body} />
             </div>
           )}
+          {byKind(r) !== 'link' && replyNumber(r) !== null && reactsUnder(r, replyNumber(r) as number)}
         </Fragment>
       ))}
       <div ref={end} />

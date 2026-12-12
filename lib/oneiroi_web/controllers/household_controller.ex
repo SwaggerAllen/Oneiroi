@@ -481,6 +481,54 @@ defmodule OneiroiWeb.HouseholdController do
     end
   end
 
+  operation(:react,
+    summary:
+      "React on a house thread's post as this witness (seshat#160): its trunk or a reply by number, with an emoji kumbukumbu#167 passes. Free to give: no quota, turn or wake; never on your own post, a task's thread or a work document thread; a repeat answers the first's number with already true",
+    request_body:
+      {"the react", "application/json",
+       %Schema{
+         type: :object,
+         required: [:thread, :post, :glyph],
+         properties: %{
+           thread: %Schema{type: :string},
+           post: %Schema{
+             oneOf: [%Schema{type: :string}, %Schema{type: :integer}],
+             description: "trunk, or a reply's number"
+           },
+           glyph: %Schema{type: :string}
+         }
+       }},
+    responses: [
+      created:
+        {"its number, and whether it already stood", "application/json", %Schema{type: :object}}
+    ]
+  )
+
+  def react(conn, params) do
+    case Seshat.household_react(
+           actor(conn),
+           to_string(params["thread"] || ""),
+           params["post"],
+           params["glyph"]
+         ) do
+      {:ok, r} -> conn |> put_status(201) |> json(r)
+      {:error, e} -> error(conn, 422, e)
+    end
+  end
+
+  operation(:react_recent,
+    summary:
+      "This witness's own recent distinct glyphs in the house, newest first, at most eight (seshat#160): the react control's recents",
+    responses: [ok: {"the glyphs", "application/json", %Schema{type: :object}}]
+  )
+
+  def react_recent(conn, _params) do
+    case Seshat.household_react_recent(actor(conn)) do
+      {:ok, glyphs} -> json(conn, %{glyphs: glyphs})
+      {:error, e} -> error(conn, 404, e)
+    end
+  end
+
   operation(:work_threads,
     summary:
       "Work's threads (seshat#128, #129): each house queue task with its one thread and its work document threads, their replies, last post and unread for this witness; by task, project, member (who) and unread=1",

@@ -62,6 +62,8 @@ defmodule Oneiroi.Kumbukumbu do
       DisclosureJudge,
       MemoryRouter,
       ReactsRouter,
+      # The react rules every surface shares (kumbukumbu#167).
+      ReactRules,
       TraversalRouter,
       Traversal,
       Traversal.Readback,
@@ -1370,6 +1372,10 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "The labels a letter counts by in her dyad (kumbukumbu#133): a housemate's letter by her own dyad's labels alone, else the common room; any other as it stands."
   @spec letter_labels(String.t(), map()) :: [map()] | nil
   defexport(letter_labels(resident_id, letter), do: Memories.letter_labels(resident_id, letter))
+
+  @doc "The named-reader sender test (kumbukumbu#44): whether the conversation named `name` sent the letter; its inbox never returns such a letter, and the letter wake's pre-check reads the same test (sunna#211)."
+  @spec sent_by?(map(), String.t()) :: boolean()
+  defexport(sent_by?(letter, name), do: Memories.sent_by?(letter, name))
 
   @doc "Whether a letter came from a household sibling (kumbukumbu#65)."
   @spec from_sibling?(map()) :: boolean()
