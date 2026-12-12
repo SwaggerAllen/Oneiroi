@@ -1525,6 +1525,9 @@ Owns `lib/oneiroi/sima_qian/**`.
   - `rounds`: the household's round-robin turns (gaia#53), every
     member's and no one resident's; the threads they gate are on the
     household's shelf.
+  - `household-reacts`: the household's reacts on its house threads'
+    posts (seshat#160), every member's and no one resident's; the
+    posts they sit on are in the house repository.
   - `workspace`: a succession's workspace and its roster (gaia#61),
     sealed with the succession: every member's and never the resident's;
     what of it travels is in its own repository.

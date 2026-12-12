@@ -92,6 +92,9 @@ defmodule Oneiroi.SimaQian.Export do
     "rounds" =>
       {:stream,
        "the household's round-robin turns, every member's and no one resident's (gaia#53); the threads they gate are on the household's shelf"},
+    "household-reacts" =>
+      {:stream,
+       "the household's reacts on its house threads' posts (seshat#160), every member's and no one resident's; the posts they sit on are in the house repository"},
     "workspace" =>
       {:stream,
        "a succession's workspace and its roster (gaia#61): sealed with the succession, every member's and never the resident's; what it holds that travels is in its own repository"},
