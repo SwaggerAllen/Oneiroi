@@ -182,6 +182,12 @@ defmodule Oneiroi.Sunna.Commands do
     use Oneiroi.Command, fields: [:id, :run_id, :turn]
   end
 
+  # A live run's turn ended, and why (sunna#210): nothing unless the run
+  # is live.
+  defmodule EndActivityRunTurn do
+    use Oneiroi.Command, fields: [:id, :run_id, :turn, :cause]
+  end
+
   # The turn a paused run waits to take (sunna#165): nothing unless paused.
   defmodule HoldActivityRun do
     use Oneiroi.Command, fields: [:id, :run_id, :turn]
