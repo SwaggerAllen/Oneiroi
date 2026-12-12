@@ -49,7 +49,7 @@ defmodule Oneiroi.SimaQian.Rebuild do
            :ok <- refuse_if_imported(url, root),
            {:ok, lines} <- read_lines(clone),
            id = Ecto.UUID.generate(),
-           :ok <- append(id, lines),
+           :ok <- append(id, lines, slug_metadata(lines)),
            {:ok, _} <- import_event(id, url, attestation, root, sequence, actor),
            {:ok, _} <- custody(id, witness_account_id, actor) do
         :telemetry.execute([:oneiroi, :sima_qian, :rebuild], %{events: length(lines)}, %{
@@ -121,6 +121,25 @@ defmodule Oneiroi.SimaQian.Rebuild do
       |> Enum.sort_by(& &1["sequence"])
 
     {:ok, lines}
+  end
+
+  @doc """
+  Whether a replay keeps her slug (agathos-daimon#7 as amended by
+  sima-qian#88): `%{"slug_kept" => true}` when no resident here holds
+  the slug her records were created under, so the registry keeps it;
+  otherwise nothing, and the registry derives one. Decided once, here,
+  and carried on the events, so a later replay of the projection agrees.
+  """
+  @spec slug_metadata([map()]) :: map()
+  def slug_metadata(lines) do
+    created =
+      Enum.find(lines, &(&1["type"] == "Oneiroi.AgathosDaimon.Events.ResidentCreated"))
+
+    slug = created && get_in(created, ["data", "slug"])
+
+    if is_binary(slug) and not Enum.any?(Oneiroi.AgathosDaimon.residents(), &(&1.slug == slug)),
+      do: %{"slug_kept" => true},
+      else: %{}
   end
 
   # The events as recorded, re-keyed to the new resident, each into the

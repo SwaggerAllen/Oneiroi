@@ -52,9 +52,13 @@ defmodule Oneiroi.SimaQian.Import do
       # Assembled on the disk, then committed and sent to Gitea whole
       # (sima-qian#57): the import reads and writes the repository it is
       # making, which is not on the platform's server until it is done.
-      Repos.locally(fn ->
-        assemble(remote, clone, url, source, attrs, witness_account_id, actor)
-      end)
+      with {:ok, done} <-
+             Repos.locally(fn ->
+               assemble(remote, clone, url, source, attrs, witness_account_id, actor)
+             end),
+           {:ok, identity} <- identity(done.id, done.carried) do
+        {:ok, done |> Map.delete(:carried) |> Map.put(:renamed, identity[:renamed])}
+      end
     after
       File.rm_rf(clone)
     end
@@ -66,6 +70,8 @@ defmodule Oneiroi.SimaQian.Import do
          {attestation, root, sequence} <- Rebuild.attestation(clone),
          :ok <- Rebuild.refuse_if_imported(source, root),
          {:ok, lines} <- Rebuild.read_lines(clone),
+         {:ok, carried} <- carried(clone),
+         :ok <- lineages_free(carried),
          {:ok, id, how} <- resident(lines, attrs, witness_account_id, actor),
          {:ok, _} <- Rebuild.import_event(id, source, attestation, root, sequence, actor),
          :ok <- custody(how, id, witness_account_id, actor),
@@ -105,10 +111,50 @@ defmodule Oneiroi.SimaQian.Import do
          translated: translated && Map.take(translated, [:source, :counts]),
          not_transferred: Enum.map(ledger.left_behind, &elem(&1, 0)),
          reasons: Map.new(ledger.left_behind),
-         unaccounted: ledger.unaccounted
+         unaccounted: ledger.unaccounted,
+         carried: carried
        }}
     end
   end
+
+  # Her citations' identity as her export carried it (sima-qian#88), or
+  # none: a repository from before it, or from elsewhere.
+  # sobelow_skip ["Traversal.FileModule"]
+  defp carried(clone) do
+    path = Path.join([clone, "records", "citations.json"])
+
+    with true <- File.regular?(path),
+         {:ok, %{} = identity} <- Jason.decode(File.read!(path)) do
+      {:ok, identity}
+    else
+      _none -> {:ok, nil}
+    end
+  end
+
+  # A carried lineage id another scope here already holds refuses the
+  # import, never merged (sima-qian#88).
+  defp lineages_free(nil), do: :ok
+
+  defp lineages_free(carried) do
+    ids = for row <- carried["path_history"] || [], do: row["lineage"]
+
+    case library().lineages_taken(ids) do
+      [] ->
+        :ok
+
+      taken ->
+        {:error,
+         Error.new(:sima_qian_lineage_collision, :sima_qian_import_lineage_collision,
+           lineages: taken
+         )}
+    end
+  end
+
+  # After the import's own commit (so its history begins as ours,
+  # sima-qian#39): her bindings from her carried history, then her
+  # own-scope citations rewritten when her name changed (sima-qian#88).
+  defp identity(_id, nil), do: {:ok, %{renamed: nil}}
+  defp identity(id, carried), do: library().citation_identity_imported(id, carried)
 
   # The repository assembled: every file it holds as one commit, the
   # first of a history of its own, then (on Gitea) sent whole and the
@@ -177,7 +223,9 @@ defmodule Oneiroi.SimaQian.Import do
 
   defp resident(lines, _attrs, _witness_account_id, _actor) do
     id = Ecto.UUID.generate()
-    with :ok <- Rebuild.append(id, lines), do: {:ok, id, :replayed}
+
+    with :ok <- Rebuild.append(id, lines, Rebuild.slug_metadata(lines)),
+         do: {:ok, id, :replayed}
   end
 
   # A resident created here is the witness's already; a replayed one is

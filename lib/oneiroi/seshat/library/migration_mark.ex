@@ -52,6 +52,40 @@ defmodule Oneiroi.Seshat.MigrationMark do
     end)
   end
 
+  @doc """
+  A platform write's citation that would not have resolved for its
+  owner (seshat#148's exemption): appended to the platform row's report
+  under `platform_writes`, so the migration's report names it and
+  nothing goes silent. Nothing is kept before the platform is marked.
+  """
+  @spec finding(map()) :: :ok
+  def finding(finding) when is_map(finding) do
+    {kind, id} = @platform
+
+    Scope.platform(fn ->
+      Repo.query!(
+        """
+        UPDATE seshat_citation_migration
+           SET report = jsonb_set(report, '{platform_writes}',
+                 coalesce(report->'platform_writes', '[]'::jsonb) || jsonb_build_array($3::jsonb))
+         WHERE scope_kind = $1 AND scope_id = $2
+        """,
+        [kind, id, finding]
+      )
+    end)
+
+    :ok
+  end
+
+  @doc "The platform writes' findings (`finding/1`), oldest first, each a map with string keys."
+  @spec findings() :: [map()]
+  def findings do
+    case row(@platform) do
+      %{report: %{"platform_writes" => found}} when is_list(found) -> found
+      _none -> []
+    end
+  end
+
   @doc "A scope's row written in `state`, with `fields`."
   @spec put({String.t(), String.t()}, String.t(), keyword()) :: :ok
   def put({kind, id}, state, fields) do

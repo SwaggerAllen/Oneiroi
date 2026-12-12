@@ -1025,11 +1025,11 @@ defmodule Oneiroi.Kumbukumbu do
 
   # ---- bookmarks, tags, taggings (spec §6.3) ----
 
-  @doc "The resident bookmarks a moment; returns its number. Attrs: session_key, anchor_ref, line, summary, turns_back, proposal_ref, anchor_at."
-  @spec add_bookmark(String.t(), map(), Oneiroi.Actor.t()) ::
-          {:ok, pos_integer()} | {:error, term()}
-  defexport(add_bookmark(resident_id, attrs, actor),
-    do: Memories.add_bookmark(resident_id, attrs, actor)
+  @doc "The resident bookmarks a moment; returns its number (with `rewrites: true`, `%{number, rewrites}`, each short form stored canonical, brain#180). Attrs: session_key, anchor_ref, line, summary, turns_back, proposal_ref, anchor_at."
+  @spec add_bookmark(String.t(), map(), Oneiroi.Actor.t(), keyword()) ::
+          {:ok, pos_integer() | map()} | {:error, term()}
+  defexport(add_bookmark(resident_id, attrs, actor, opts \\ []),
+    do: Memories.add_bookmark(resident_id, attrs, actor, opts)
   )
 
   @doc "Grows a bookmark's span to `turns_back` turns."

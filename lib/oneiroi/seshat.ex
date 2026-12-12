@@ -97,6 +97,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Seshat.AtWrite
   alias Oneiroi.Seshat.Books
+  alias Oneiroi.Seshat.CitationIdentity
   alias Oneiroi.Seshat.CitationMigration
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Digests
@@ -1067,6 +1068,23 @@ defmodule Oneiroi.Seshat do
   @spec adopt(String.t(), String.t(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(adopt(resident_id, path, actor), do: Documents.adopt(resident_id, path, actor))
 
+  @doc "Her citations' identity as her export carries it (sima-qian#88)."
+  @impl Oneiroi.SimaQian.Library
+  @spec citation_identity(String.t()) :: map()
+  defexport(citation_identity(resident_id), do: CitationIdentity.export(resident_id))
+
+  @doc "The carried lineage ids a scope here already holds (sima-qian#88)."
+  @impl Oneiroi.SimaQian.Library
+  @spec lineages_taken([String.t()]) :: [String.t()]
+  defexport(lineages_taken(ids), do: CitationIdentity.taken(ids))
+
+  @doc "An import's bindings from her carried history, then her rename (sima-qian#88)."
+  @impl Oneiroi.SimaQian.Library
+  @spec citation_identity_imported(String.t(), map()) :: {:ok, map()} | {:error, term()}
+  defexport(citation_identity_imported(resident_id, carried),
+    do: CitationIdentity.imported(resident_id, carried)
+  )
+
   @doc "Adopts every unadopted file under the kinds' folders and runs the index once; the records system's library port, so an import lands its files here (sima-qian#15)."
   @impl Oneiroi.SimaQian.Library
   @spec adopt_all(String.t(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
@@ -1280,6 +1298,10 @@ defmodule Oneiroi.Seshat do
   @spec citation_migration_report(String.t()) :: map()
   defexport(citation_migration_report(resident_id), do: CitationMigration.report(resident_id))
 
+  @doc "Every platform write whose citation would not have resolved for its resident (seshat#148's exemption): the operator's report."
+  @spec citation_platform_findings() :: [map()]
+  defexport(citation_platform_findings(), do: CitationMigration.platform_findings())
+
   @doc "A server's rename in a scope's repository (apsu#64), through the migration's machinery: an operator's, never run here."
   @spec citation_rename(tuple(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
   defexport(citation_rename(scope, from, to), do: CitationMigration.rename(scope, from, to))
@@ -1466,6 +1488,14 @@ defmodule Oneiroi.Seshat do
   defexport(attach_citation(resident_id, kind, id, citation, actor, note),
     do: RecordCiters.attach(resident_id, kind, id, citation, actor, note)
   )
+
+  @doc "Her chat turn's citations shown back to her (seshat#148's speech surface, brain#180): each that does not resolve with its reason, each short form with its full form; never a refusal."
+  @spec spoken_citations(Oneiroi.Actor.t() | map(), String.t() | nil) :: [map()]
+  defexport(spoken_citations(speaker, text), do: AtWrite.spoken(speaker, text))
+
+  @doc "The record kinds a citation may be attached to (seshat#148)."
+  @spec attachable_records() :: [String.t()]
+  defexport(attachable_records(), do: RecordCiters.attachable())
 
   @doc "One record's citations, its words' and each attached with who attached it and why (seshat#148)."
   @spec record_citations_of(String.t(), String.t(), String.t()) :: [map()]

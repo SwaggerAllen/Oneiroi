@@ -75,6 +75,20 @@ defmodule Oneiroi.Brain.Tools.Common do
     end
   end
 
+  @doc """
+  Each short form a write stored canonical (brain#180, seshat#148): a
+  line after the write's answer, or nothing when none was rewritten.
+  Takes the write's answer (its `rewrites`) or the rewrites themselves.
+  """
+  def stored(%{rewrites: rewrites}), do: stored(rewrites)
+
+  def stored([_ | _] = rewrites),
+    do:
+      " Stored canonical: " <>
+        Enum.map_join(rewrites, "; ", &"#{&1.from} as #{&1.to}") <> "."
+
+  def stored(_none), do: ""
+
   def text(:ok), do: "Done."
 
   def text(text) when is_binary(text), do: text

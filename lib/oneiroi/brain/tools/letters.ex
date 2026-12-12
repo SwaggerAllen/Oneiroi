@@ -357,7 +357,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
          # A work run's letter to her chat is held as it is sent
          # (sunna#168); any other is no hold.
          :ok <- Oneiroi.Sunna.hold_work_letter(turn.resident_id, n) do
-      receipt(n, from, args["to"], sent)
+      receipt(n, from, args["to"], sent) <> stored(sent)
     else
       # The names travel with the refusal: the remedy says to pick one,
       # and the error's text alone does not say which there are.

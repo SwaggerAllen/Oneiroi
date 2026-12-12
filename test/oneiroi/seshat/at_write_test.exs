@@ -25,6 +25,7 @@ defmodule Oneiroi.Seshat.AtWriteTest do
   alias Oneiroi.Seshat.CitationMigration
   alias Oneiroi.Seshat.Externals
   alias Oneiroi.Seshat.IdentityRebuild
+  alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Queues
@@ -112,6 +113,29 @@ defmodule Oneiroi.Seshat.AtWriteTest do
     assert SimaQian.repository_text(w.id, "writing/old.md") =~ "#{s}:writing/gone"
   end
 
+  test "a platform write passes unchecked, and a citation in it that would not resolve is a finding in her migration report (seshat#148's exemption)",
+       %{wren: w} do
+    enforce!()
+    platform = Actor.new(:platform, "letters")
+    missing = "#{w.slug}:writing/missing"
+
+    assert {:ok, %{rewrites: []}} =
+             Seshat.write(w.id, "writing/from-platform.md", "See #{missing}.\n", platform)
+
+    assert SimaQian.repository_text(w.id, "writing/from-platform.md") =~ missing
+
+    assert [
+             %{
+               "citation" => ^missing,
+               "reason" => "no_document_holds",
+               "by" => "platform:letters"
+             }
+           ] =
+             CitationMigration.report(w.id).platform_writes
+
+    assert [%{"citation" => ^missing}] = Seshat.citation_platform_findings()
+  end
+
   test "every other write path refuses a citation that does not resolve for its writer: a journal row, a scene, a bookmark, a letter, a house post and reply, a queue note, a decision's note (seshat#148)",
        %{wren: w, household: h} do
     enforce!()
@@ -136,7 +160,7 @@ defmodule Oneiroi.Seshat.AtWriteTest do
     assert Kumbukumbu.bookmarks(w.id) == []
 
     assert Scope.resident(w.id, fn ->
-             {Oneiroi.Seshat.Store.all_journal_entries(), Oneiroi.Seshat.Store.all_scenes()}
+             {Store.all_journal_entries(), Store.all_scenes()}
            end) == {[], []}
 
     refute Enum.any?(Kumbukumbu.letters(w.id), &(&1.text == bad))
@@ -204,7 +228,7 @@ defmodule Oneiroi.Seshat.AtWriteTest do
 
     # As if written before this build: no row at all.
     Scope.resident(w.id, fn ->
-      Oneiroi.Repo.delete_all(Oneiroi.Seshat.Store.RecordReference)
+      Oneiroi.Repo.delete_all(Store.RecordReference)
     end)
 
     assert Seshat.record_citations_of(w.id, "journal", id) == []

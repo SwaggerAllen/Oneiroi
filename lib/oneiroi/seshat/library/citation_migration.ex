@@ -425,6 +425,48 @@ defmodule Oneiroi.Seshat.CitationMigration do
     end
   end
 
+  @doc """
+  Her name changed on import (sima-qian#88): every string of her own
+  scope in her repository, under her old slug (bare, or with her old
+  server), respelled under her new name, one commit, its map's act
+  `import`, under #150's rules and exceptions (transcripts, delivered
+  letters and rendered files are left alone and read through the map).
+  Other scopes are never rewritten, and no alias is kept. The new name
+  is her slug at this server, or her slug alone where this server has
+  no name.
+  """
+  @spec import_rename(tuple(), {String.t(), String.t() | nil}, {String.t(), String.t() | nil}) ::
+          {:ok, map()} | {:error, Error.t()}
+  def import_rename(repo, {old_slug, _} = old, {new_slug, new_server} = new)
+      when is_binary(old_slug) and is_binary(new_slug) do
+    with {:ok, files} <- Repos.snapshot(repo) do
+      name = if is_binary(new_server), do: "#{new_slug}@#{new_server}", else: new_slug
+
+      commit(
+        repo,
+        plan_files(repo, files, &imported(&1, &2, old, name)),
+        "import",
+        "An import under a new name (sima-qian#88): #{full_name(old)} to #{full_name(new)}"
+      )
+    end
+  end
+
+  defp imported(
+         %{form: :resident, scope: slug, server: server} = span,
+         _binding,
+         {slug, at},
+         name
+       )
+       when is_nil(server) or server == at do
+    [_scope, rest] = String.split(span.string, ":", parts: 2)
+    {:rewrite, "#{name}:#{rest}"}
+  end
+
+  defp imported(_span, _binding, _old, _name), do: :keep
+
+  defp full_name({slug, nil}), do: slug
+  defp full_name({slug, server}), do: "#{slug}@#{server}"
+
   defp commit(repo, %{entries: []}, act, _message) do
     if act == "migration",
       do: :ok = put(PathHistory.key(repo), "migrated", migrated_at: Clock.now())
@@ -547,10 +589,28 @@ defmodule Oneiroi.Seshat.CitationMigration do
     {:ok, %{scopes: Map.new(resident_runs ++ house_runs), done: done}}
   end
 
-  @doc "What a resident reads of her own migration: its state, her map, and what it could not bind."
+  @doc """
+  What a resident reads of her own migration: its state (when she was
+  asked, and answered), her map, each of her own rewrites as old, new
+  and where (file and line, 2.25 q7's lean), and each platform write
+  whose citation of her scope would not have resolved (seshat#148's
+  exemption, 2.25 q8).
+  """
   @spec report(String.t()) :: map()
   def report(resident_id) do
     repo = {:resident, resident_id}
-    %{state: state(repo), map: RewriteMaps.all(repo)}
+    map = RewriteMaps.all(repo)
+    scope = "resident:#{resident_id}"
+
+    %{
+      state: state(repo),
+      map: map,
+      rewrites: Enum.map(map, &%{old: &1.old, new: &1.new, where: "#{&1.file}:#{&1.line}"}),
+      platform_writes: Enum.filter(MigrationMark.findings(), &(&1["scope"] == scope))
+    }
   end
+
+  @doc "Every platform write's finding (seshat#148's exemption): the operator's report."
+  @spec platform_findings() :: [map()]
+  def platform_findings, do: MigrationMark.findings()
 end

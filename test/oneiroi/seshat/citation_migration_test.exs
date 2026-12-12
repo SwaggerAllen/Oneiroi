@@ -112,6 +112,13 @@ defmodule Oneiroi.Seshat.CitationMigrationTest do
            ] =
              RewriteMaps.all(repo)
 
+    # Her report lists her own rewrites: old, new and where (2.25 q7).
+    assert [
+             %{new: ^full, where: "writing/citing.md:1"},
+             %{new: ^full, where: "writing/citing.md:3"}
+           ] =
+             CitationMigration.report(w.id).rewrites
+
     rows = Map.new(Seshat.references(w.id, "writing/citing.md"), &{&1.target, &1})
     assert %{binding: ^bound, resolved: true} = rows[full]
     assert %{binding: "unbound"} = rows["#{s}:writing/never"]

@@ -39,17 +39,22 @@ defmodule Oneiroi.Brain.HouseQueue do
   `result` carries it to the merge reviews after it that name none
   (sunna#141); a result that is no pull request finishes all the same.
   """
-  def finish(household_id, task, act, attrs, %Actor{} = actor) do
+  def finish(household_id, task, act, attrs, %Actor{} = actor, opts \\ []) do
     # A note's or a result's citations resolve for its writer, or the
-    # finish is refused (seshat#148).
-    with {:ok, attrs, _rewrites} <- Seshat.check_citations(actor, attrs, [:note, :result]),
-         :ok <- finish_checked(household_id, task, act, attrs, actor) do
-      queue_citations(actor, "#{household_id}/#{task}/#{act}/finish", [
-        attrs[:note],
-        attrs[:result]
-      ])
-    end
+    # finish is refused (seshat#148); `rewrites: true` answers `{:ok,
+    # rewrites}`, each short form stored canonical (brain#180).
+    with {:ok, attrs, rewrites} <- Seshat.check_citations(actor, attrs, [:note, :result]),
+         :ok <- finish_checked(household_id, task, act, attrs, actor),
+         :ok <-
+           queue_citations(actor, "#{household_id}/#{task}/#{act}/finish", [
+             attrs[:note],
+             attrs[:result]
+           ]),
+         do: rewritten(rewrites, opts)
   end
+
+  defp rewritten(rewrites, opts),
+    do: if(opts[:rewrites] == true, do: {:ok, rewrites}, else: :ok)
 
   # A resident's queue note or result holds its citations as a record
   # nobody edits (seshat#145), in her scope, bound at its writing.
@@ -221,13 +226,14 @@ defmodule Oneiroi.Brain.HouseQueue do
   end
 
   @doc "Decides a review on what the reviewer read: `pin` (the head now when not named), the head read now beside it."
-  def decide(household_id, task, act, attrs, %Actor{} = actor) do
+  def decide(household_id, task, act, attrs, %Actor{} = actor, opts \\ []) do
     # A decision's note cites as any write does (seshat#148).
-    with {:ok, attrs, _rewrites} <- Seshat.check_citations(actor, attrs, [:note]),
-         :ok <- decide_checked(household_id, task, act, attrs, actor) do
-      at = DateTime.to_unix(Clock.now(), :microsecond)
-      queue_citations(actor, "#{household_id}/#{task}/#{act}/decide/#{at}", [attrs[:note]])
-    end
+    with {:ok, attrs, rewrites} <- Seshat.check_citations(actor, attrs, [:note]),
+         :ok <- decide_checked(household_id, task, act, attrs, actor),
+         at = DateTime.to_unix(Clock.now(), :microsecond),
+         :ok <-
+           queue_citations(actor, "#{household_id}/#{task}/#{act}/decide/#{at}", [attrs[:note]]),
+         do: rewritten(rewrites, opts)
   end
 
   # A waiver reads no revision: it pins none (sunna#180).

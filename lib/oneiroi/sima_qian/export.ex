@@ -34,7 +34,9 @@ defmodule Oneiroi.SimaQian.Export do
 
   Beside the lines, reading copies rendered from them on the same run
   (`Oneiroi.SimaQian.Readable`, sima-qian#41): the transcripts by day
-  and the bookmarks, never read back. What the repository does not carry
+  and the bookmarks, never read back; and `records/citations.json`, her
+  citations' identity (sima-qian#88), which an offline reader resolves
+  her own citations by. What the repository does not carry
   at all is `exceptions/0`, the code's copy of spec §6.10's list.
   """
 
@@ -212,6 +214,7 @@ defmodule Oneiroi.SimaQian.Export do
 
     File.write!(Path.join(root, "README.md"), readme())
     readable = write_readable(dir, Enum.reverse(conversations), Readable.whole(whole, private))
+    citations = write_citations(resident_id, root)
     identity = identity_files(resident_id, dir)
     own = "resident-" <> resident_id
 
@@ -224,7 +227,7 @@ defmodule Oneiroi.SimaQian.Export do
     {:ok,
      %{
        through: through,
-       files: identity ++ ["records/README.md" | Enum.reverse(files)] ++ readable,
+       files: identity ++ ["records/README.md", citations | Enum.reverse(files)] ++ readable,
        kept: kept(days, plan),
        private: private,
        lines: length(exported),
@@ -425,6 +428,18 @@ defmodule Oneiroi.SimaQian.Export do
 
     for full <- stale, Path.relative_to(full, dir) not in paths, do: File.rm!(full)
     paths
+  end
+
+  # Her citations' identity (sima-qian#88): her name, her kinds, her path
+  # history with its lineage ids, her bindings and her rewrite maps, read
+  # through the library port and written whole, so her own citations
+  # resolve offline (`Oneiroi.SimaQian.Offline`). Every list in a fixed
+  # order, no instant of the export's own: unchanged, the same bytes.
+  # sobelow_skip ["Traversal.FileModule"]
+  defp write_citations(resident_id, root) do
+    identity = Config.fetch!(:sima_qian, :library).citation_identity(resident_id)
+    File.write!(Path.join(root, "citations.json"), Jason.encode!(identity, pretty: true) <> "\n")
+    "records/citations.json"
   end
 
   # The identity files (spec §6.2) at the repository root, as last

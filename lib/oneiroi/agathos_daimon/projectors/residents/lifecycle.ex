@@ -57,9 +57,14 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents.Lifecycle do
       resident_id: e.id,
       account_id: e.witness_account_id,
       # A succession's cutover puts her own events back under her own id
-      # (sima-qian#68): her slug, unsuffixed.
+      # (sima-qian#68): her slug, unsuffixed. An import keeps her slug
+      # when it was free here (agathos-daimon#7 as amended by
+      # sima-qian#88), decided once at the import and carried on the
+      # events; otherwise it is derived.
       slug:
-        if(Rows.imported?(metadata) and not Rows.cutover?(metadata),
+        if(
+          Rows.imported?(metadata) and not Rows.cutover?(metadata) and
+            not Rows.slug_kept?(metadata),
           do: e.slug <> "-" <> String.slice(e.id, 0, 8),
           else: e.slug
         ),

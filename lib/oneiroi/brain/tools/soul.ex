@@ -133,7 +133,7 @@ defmodule Oneiroi.Brain.Tools.Soul do
 
     # Her note's citations resolve for her, or the annotation is refused
     # (seshat#148).
-    with {:ok, %{"note" => note}, _rewrites} <-
+    with {:ok, %{"note" => note}, rewrites} <-
            Seshat.check_citations(
              turn.resident,
              Map.take(args, ["note"]) |> Map.put_new("note", nil),
@@ -159,7 +159,7 @@ defmodule Oneiroi.Brain.Tools.Soul do
           Clock.now()
         )
 
-      annotated_words(args)
+      annotated_words(args) <> stored(rewrites)
     end
   end
 

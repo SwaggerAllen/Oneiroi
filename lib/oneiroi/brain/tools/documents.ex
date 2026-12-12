@@ -307,8 +307,11 @@ defmodule Oneiroi.Brain.Tools.Documents do
            turn.resident,
            labelled(turn, args["text"])
          ) do
-      {:ok, %{day: day, number: n, kind: kind}} -> "Added #{kind} #{n} to #{day}."
-      other -> other
+      {:ok, %{day: day, number: n, kind: kind} = added} ->
+        "Added #{kind} #{n} to #{day}." <> stored(added)
+
+      other ->
+        other
     end
   end
 
@@ -435,16 +438,16 @@ defmodule Oneiroi.Brain.Tools.Documents do
       if(lease.kept_at,
         do: "; his unsaved draft is kept at #{lease.kept_at}, never lost.",
         else: "; he had no unsaved draft to keep."
-      ) <> if(written.indexed, do: " Indexed.", else: "")
+      ) <> if(written.indexed, do: " Indexed.", else: "") <> stored(written)
   end
 
-  defp written({:ok, %{path: path, changed: changed, indexed: indexed}}, _turn) do
+  defp written({:ok, %{path: path, changed: changed, indexed: indexed} = written}, _turn) do
     "Written #{path}" <>
       if(changed, do: "", else: " (unchanged)") <>
       if(indexed,
         do: " and indexed.",
         else: "; the index did not run clean, it will again tonight."
-      )
+      ) <> stored(written)
   end
 
   defp written(other, _turn), do: other
@@ -480,9 +483,10 @@ defmodule Oneiroi.Brain.Tools.Documents do
           "Closed #{day}."
       end
 
-    if done.complete,
+    if(done.complete,
       do: what <> " The day is finished.",
       else: what <> " The day reads as not finished until a call carries final: true."
+    ) <> stored(done)
   end
 
   defp keepsake_line(r) do

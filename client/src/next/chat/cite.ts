@@ -78,3 +78,6 @@ export function targetsFor(slug: string, path: string): string[] {
   const bare = ref.replace(/\.md$/, '');
   return [...new Set([`${slug}:${kind}/${ref}`, `${slug}:${kind}/${bare}`])];
 }
+
+/** Her citation as a string again, pin and anchor kept: what the server follows. */
+export const citationString = (c: Citation) => `${c.slug}:${c.kind}/${c.ref}${c.pin ? `@${c.pin}` : ''}${c.anchor ? `#${c.anchor}` : ''}`;

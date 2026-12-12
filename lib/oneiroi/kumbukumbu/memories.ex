@@ -64,14 +64,17 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   `anchor_ref` (the turn it was in), `line`, `summary`, `turns_back`
   (default 1) and, for a witness's proposal accepted, `proposal_ref`.
   `anchor_at` may be given for a turn still in flight; otherwise it is
-  the captured turn's first instant. Returns the bookmark's number.
+  the captured turn's first instant. Returns the bookmark's number, or
+  with `rewrites: true` `%{number, rewrites}`: each short form the line
+  and summary stored canonical (brain#180).
   """
-  @spec add_bookmark(String.t(), map(), Actor.t()) :: {:ok, pos_integer()} | {:error, term()}
-  def add_bookmark(resident_id, attrs, %Actor{} = actor) when is_map(attrs) do
+  @spec add_bookmark(String.t(), map(), Actor.t(), keyword()) ::
+          {:ok, pos_integer() | map()} | {:error, term()}
+  def add_bookmark(resident_id, attrs, %Actor{} = actor, opts \\ []) when is_map(attrs) do
     # Each citation new in the line or summary resolves for its writer,
     # or nothing is written (seshat#148, through the records port).
     with :ok <- resident_only(actor),
-         {:ok, attrs, _rewrites} <- citations(actor, attrs, [:line, :summary]),
+         {:ok, attrs, rewrites} <- citations(actor, attrs, [:line, :summary]),
          {:ok, anchor_at} <- anchor_at(resident_id, attrs),
          {:ok, number} <- Oneiroi.AgathosDaimon.mint_id(resident_id, "bookmark", actor) do
       command = %Commands.AddBookmark{
@@ -101,10 +104,19 @@ defmodule Oneiroi.Kumbukumbu.Memories do
             command.at
           )
 
-        {:ok, number}
+        added(number, rewrites, opts)
       end
     end
   end
+
+  # The answer: the number, or with `rewrites: true` the number and each
+  # short form stored canonical (brain#180).
+  defp added(number, rewrites, opts),
+    do:
+      if(opts[:rewrites] == true,
+        do: {:ok, %{number: number, rewrites: rewrites}},
+        else: {:ok, number}
+      )
 
   def extend_bookmark(resident_id, number, turns_back, %Actor{} = actor) do
     with :ok <- resident_only(actor) do

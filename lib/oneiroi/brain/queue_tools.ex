@@ -16,6 +16,7 @@ defmodule Oneiroi.Brain.QueueTools do
   alias Oneiroi.Brain.HouseQueue
   alias Oneiroi.Brain.Pulls
   alias Oneiroi.Brain.QueueDocs
+  alias Oneiroi.Brain.Tools.Common
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
@@ -399,8 +400,16 @@ defmodule Oneiroi.Brain.QueueTools do
 
     result = move(args["move"], args, {h, task, act}, actor)
 
-    with :ok <- result,
-         do: "#{act}: #{args["move"]} recorded.#{stored_line(args)}#{next_line(h, task)}"
+    case result do
+      :ok ->
+        "#{act}: #{args["move"]} recorded.#{stored_line(args)}#{next_line(h, task)}"
+
+      {:ok, rewrites} when is_list(rewrites) ->
+        "#{act}: #{args["move"]} recorded.#{stored_line(args)}#{canonical(result)}#{next_line(h, task)}"
+
+      other ->
+        other
+    end
   end
 
   defp run("queue_decide", args, h, actor, _me) do
@@ -416,9 +425,9 @@ defmodule Oneiroi.Brain.QueueTools do
       waive_rest: args["waive_rest"] == true
     }
 
-    with :ok <- HouseQueue.decide(h, task, act, attrs, actor),
+    with {:ok, rewrites} <- HouseQueue.decide(h, task, act, attrs, actor, rewrites: true),
          do:
-           "#{act}: #{args["outcome"]}. #{decided_words(act, args["outcome"])}#{next_line(h, task)}"
+           "#{act}: #{args["outcome"]}. #{decided_words(act, args["outcome"])}#{canonical({:ok, rewrites})}#{next_line(h, task)}"
   end
 
   defp run("queue_task_document", %{"detach" => true} = args, h, actor, _me) do
@@ -611,6 +620,10 @@ defmodule Oneiroi.Brain.QueueTools do
   defp next_text(nil, _names), do: "nothing open"
   defp next_text(a, names), do: "#{a.type} (#{a.act_id}), #{name_of(a.assignee, names)}"
 
+  # Each short form a move's note or result stored canonical (brain#180).
+  defp canonical({:ok, rewrites}), do: Common.stored(rewrites)
+  defp canonical(_ok), do: ""
+
   defp move("take", _args, {h, task, act}, actor), do: HouseQueue.take(h, task, act, actor)
 
   defp move("finish", args, {h, task, act}, actor) do
@@ -619,7 +632,8 @@ defmodule Oneiroi.Brain.QueueTools do
       task,
       act,
       %{note: trimmed(args["note"]), result: trimmed(args["result"])},
-      actor
+      actor,
+      rewrites: true
     )
   end
 

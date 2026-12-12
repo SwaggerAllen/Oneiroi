@@ -17,6 +17,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Seshat
 
   # The rows that fingerprint a turn's input rather than name something
   # it drew on (kumbukumbu#120): never counted as drawn on.
@@ -64,7 +65,8 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
     # Whether the turn ran out of tool rounds rather than finishing: a
     # free-time pass that did is woken again (sunna#26).
-    with {:ok, captured} <- finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ [reply]) do
+    with {:ok, captured} <-
+           finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ [reply | spoken(turn, reply)]) do
       {:ok, Map.put(captured, :rounds_spent, Map.get(turn, :rounds_spent, false))}
     end
   end
@@ -240,6 +242,33 @@ defmodule Oneiroi.Brain.Turn.Capture do
       |> Enum.flat_map(&Uses.from_reply(&1.content, turn.slug))
 
     Uses.from_injections(turn.injections) ++ turn.uses ++ replies
+  end
+
+  # The speech surface (seshat#148, brain#180): one line after her turn
+  # naming each citation she said that does not resolve, with its reason,
+  # and each short form with its full form. Her words stand; the line
+  # refuses nothing and authorizes nothing.
+  defp spoken(turn, %{content: content}) do
+    case Seshat.spoken_citations(Actor.new(:resident, turn.resident_id), content) do
+      [] ->
+        []
+
+      said ->
+        lines =
+          Enum.map_join(said, "; ", fn
+            %{form: nil} = s -> "#{s.citation} does not resolve: #{s.words}"
+            s -> "#{s.citation} is short for #{s.form}"
+          end)
+
+        [
+          %{
+            role: :system,
+            content: Prompt.render!("citations_spoken", %{lines: lines}),
+            sent_at: Clock.now(),
+            actor: Actor.platform()
+          }
+        ]
+    end
   end
 
   defp public_message(m) do

@@ -1,6 +1,7 @@
 import type { Gift } from '../next/onboarding/gift';
 import type {
   CatalogModel,
+  CitationFollow,
   Category,
   DisclosureEntry,
   Judging,
@@ -1239,6 +1240,9 @@ export const api = {
       references: Array<{ target: string; kind: string; ref: string; resolved: boolean; label: string | null; reason: string | null }>;
       discussions: Array<{ session_key: string; opened_at: string }>;
     }>('GET', `/v1/residents/${residentId}/library/documents/${path}`),
+  // A citation followed for the reader (seshat#146, #152, client#38): the server's resolution with its notices, or its reason.
+  citationFollow: (residentId: string, citation: string) =>
+    call<CitationFollow>('GET', `/v1/residents/${residentId}/library/follow?citation=${encodeURIComponent(citation)}`),
   citedBy: (residentId: string, target: string) =>
     call<Array<{ from_path: string; target: string; resolved: boolean; label: string | null }>>(
       'GET',

@@ -23,10 +23,14 @@ defmodule Oneiroi.Seshat.AtWrite do
   the migration has run (`enforced?/0`, the rebuild's mark and the
   migration's, `Oneiroi.Seshat.MigrationMark`). Before that, a write
   passes as it was written. The platform's own writes (its letters, the
-  migration) are not a writer's, and pass.
+  migration) are not a writer's, and pass unchecked; a citation in one
+  that would not resolve for the resident it names is a finding in the
+  migration's report (`MigrationMark.finding/1`), never silent.
   """
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Seshat.Canonical
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.MigrationMark
@@ -52,9 +56,17 @@ defmodule Oneiroi.Seshat.AtWrite do
   def check(writer, text, opts \\ [])
 
   def check(writer, text, opts) when is_binary(text) do
-    if enforced?() and writer?(writer),
-      do: checked(writer, text, opts),
-      else: {:ok, %{text: text, rewrites: []}}
+    cond do
+      not enforced?() ->
+        {:ok, %{text: text, rewrites: []}}
+
+      writer?(writer) ->
+        checked(writer, text, opts)
+
+      true ->
+        :ok = unchecked(writer, text)
+        {:ok, %{text: text, rewrites: []}}
+    end
   end
 
   def check(_writer, text, _opts), do: {:ok, %{text: text, rewrites: []}}
@@ -92,23 +104,77 @@ defmodule Oneiroi.Seshat.AtWrite do
   end
 
   @doc """
-  A conversation turn's words (seshat#148, "What's spoken"): never
-  refused and never respelled; each citation in them that does not
-  resolve for the speaker, `%{citation, reason, words}`, to be shown
-  back to her. Answered whether or not the refusal is on.
+  A conversation turn's words (seshat#148, "What's spoken", the speech
+  surface): never refused and never respelled. Each citation in them
+  that does not resolve for the speaker, `%{citation, reason, words,
+  form: nil}`, and each short form a write would have stored in its
+  full form, `%{citation, reason: nil, words, form}`, to be shown back
+  to her in one line after her turn (brain#180). Answered whether or not
+  the refusal is on; it authorizes nothing.
   """
-  @spec spoken(Actor.t() | map(), String.t()) :: [failure()]
+  @spec spoken(Actor.t() | map(), String.t()) :: [map()]
   def spoken(speaker, text) when is_binary(text) do
     if writer?(speaker) do
-      for occ <- Canonical.occurrences(text),
-          {:unresolved, why} <- [Resolution.follow(speaker, occ, write: true)],
-          do: failure(occ, why)
+      text
+      |> Canonical.occurrences()
+      |> Enum.uniq_by(& &1.string)
+      |> Enum.flat_map(&said(speaker, &1))
     else
       []
     end
   end
 
   def spoken(_speaker, _text), do: []
+
+  # The platform's own write passes unchecked (seshat#148's exemption,
+  # 2.25 q8): each citation of a resident's scope in it that would not
+  # resolve for her is a finding in the migration's report
+  # (`MigrationMark.finding/1`), so nothing goes silent.
+  defp unchecked(writer, text) do
+    owners = Map.new(AgathosDaimon.residents(), &{&1.slug, &1.id})
+
+    for occ <- Canonical.occurrences(text),
+        id <- [owners[occ[:slug]]],
+        occ[:form] == :resident and is_binary(id),
+        {:unresolved, why} <- [Resolution.follow(%{id: id, slug: occ.slug}, occ, write: true)] do
+      MigrationMark.finding(%{
+        "scope" => "resident:#{id}",
+        "citation" => occ.string,
+        "reason" => why.reason && Atom.to_string(why.reason),
+        "words" => why.words,
+        "by" => by(writer),
+        "at" => DateTime.to_iso8601(Clock.now())
+      })
+    end
+
+    :ok
+  end
+
+  defp by(%Actor{kind: kind, id: id}), do: "#{kind}:#{id}"
+  defp by(_other), do: "platform"
+
+  defp said(speaker, occ) do
+    case Resolution.follow(speaker, occ, write: true) do
+      {:unresolved, why} ->
+        [Map.put(failure(occ, why), :form, nil)]
+
+      {:ok, followed} ->
+        case canonical(occ, followed) do
+          {:ok, form} when form != occ.string ->
+            [
+              %{
+                citation: occ.string,
+                reason: nil,
+                words: "a write stores it as #{form}",
+                form: form
+              }
+            ]
+
+          _as_said ->
+            []
+        end
+    end
+  end
 
   # A resident or her witness writes; the platform's own hand does not.
   defp writer?(%Actor{kind: kind}), do: kind in [:resident, :witness]
@@ -193,9 +259,12 @@ defmodule Oneiroi.Seshat.AtWrite do
   defp refused(failures) do
     words = Enum.map_join(failures, "; ", &"#{&1.citation}: #{&1.words}")
 
+    # `named` leads the refusal's words (brain#180): each failing
+    # citation with its reason, before the rule.
     Error.new(:seshat_citation_refused, :seshat_at_write_refused,
       failures: failures,
-      words: words
+      words: words,
+      named: "these citations do not resolve, " <> words
     )
   end
 end

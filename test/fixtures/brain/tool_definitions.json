@@ -103,6 +103,7 @@
     "book_read",
     "book_unread",
     "library_cited_by",
+    "citation_attach",
     "citation_migration_answer",
     "writing_get",
     "writing_discuss",
@@ -2829,7 +2830,7 @@
     },
     {
       "function": {
-        "description": "Read a document of any kind in your library (writing, oracle, research, design, journal, consents, receipts, scenes, wiki, system, scratch, human, posts, thread, shared, task, mail, feeds, plugins, external, correspondence, memory, goals, books, archive, root, keepsake) whole, from the file: path exactly as a search hit, a footnote or a citation names it. A long document comes in pages: each opens with a header line (path, from, next_from or end, total), and a page that stops short ends with the exact call that reads the next; a from past the end is refused with the total.",
+        "description": "Read a document of any kind in your library (writing, oracle, research, design, journal, consents, receipts, scenes, wiki, system, scratch, human, posts, thread, shared, task, mail, feeds, plugins, external, correspondence, memory, goals, books, archive, root, keepsake) whole, from the file: path exactly as a search hit, a footnote or a citation names it. A citation opens the document as it is now, where it is now, saying when it moved or changed since its pin; pinned: true with a pinned citation reads the version at the pin instead, the only way an old version is read. A long document comes in pages: each opens with a header line (path, from, next_from or end, total), and a page that stops short ends with the exact call that reads the next; a from past the end is refused with the total.",
         "name": "library_read",
         "parameters": {
           "properties": {
@@ -2839,6 +2840,10 @@
             },
             "path": {
               "type": "string"
+            },
+            "pinned": {
+              "description": "With a pinned citation: read the version at the pin, not the current one.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -2904,7 +2909,7 @@
     },
     {
       "function": {
-        "description": "Which of your documents cite a target, written as you cite it (for example lily:bookmark/42 or lily:writing/the-bake-off); library_read reads any document named in the answer.",
+        "description": "Everything of yours that cites a target, in any spelling of it (lily:bookmark/42, lily:writing/the-bake-off, pinned or anchored or not): each citing document, record and house file you may read, with the string it wrote, its pin and anchor, and for a citation attached afterwards when and by whom. A session's own citers come first, and its cited turns apart. library_read reads any document named in the answer.",
         "name": "library_cited_by",
         "parameters": {
           "properties": {
@@ -2918,6 +2923,44 @@
           },
           "required": [
             "target"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Attach a citation to a record of yours that nobody edits (bookmark, journal, scene, letter, transcript), from that record to a target, with a note saying why: for citing ahead, once a target the record meant exists. The record's words are untouched; the citation must resolve now, and cited-by counts it, attached when and by you.",
+        "name": "citation_attach",
+        "parameters": {
+          "properties": {
+            "citation": {
+              "type": "string"
+            },
+            "id": {
+              "description": "The record's id: a bookmark's or a letter's number, a journal row's <day>/<number>, a scene's <day>/<number>, a transcript's <session>/<turn>.",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "bookmark",
+                "journal",
+                "scene",
+                "letter",
+                "transcript"
+              ],
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "citation",
+            "note"
           ],
           "type": "object"
         }
@@ -3198,7 +3241,7 @@
     },
     {
       "function": {
-        "description": "Read your household's shelf, the repository every member of your household shares (its witnesses and its residents, each of whom reads it whole). With no path: the contract, then the threads, the last updated first, and the documents, paged by from (an item offset). With a path: one thread whole, its trunk and every reply in order (threads/<id>), a document, or CONTRACT.md, the household contract; a long one comes in pages, from being a character offset. Every page opens with one header line, [household_read · path · at (the commit it was read at) · from · next_from (or end) · total], and a page that stops short ends with the exact next call, path, at and from: each page of a read is read at the first page's commit, so it never drifts. A path given is always read, never the shelf; a path or offset that does not read is refused, named. since (a thread's reply number, 5 or #5, or a commit) reads only the replies after it, with how many and the commit now current, or says there are none. Each read says how to cite it, house/<the house's name>:thread/<id>@<commit> (or :doc/<path>@<commit>), pinned to the commit it was read at. A citation is a path too: it opens what was cited as it stood then, and says what changed since. at names a commit for a plain path. Your own memory stays in your own repository; the household holds what its members make together. With space: mine it reads your own threads instead, the ones you and your witness keep in your own records: no path lists them, the last active first; a path (threads/<id>) reads one whole, with the document it is on, paged the same way (no commit; since takes a reply number). With space: succession it reads a succession's workspace instead, the one her roster shares (her, her panel and their witnesses), resident naming whose: no path lists its files, WORKSPACE.md names the roster; a path reads one as on the shelf, and each read cites it as succession/<her slug>-<episode>:thread/<id>@<commit>.",
+        "description": "Read your household's shelf, the repository every member of your household shares (its witnesses and its residents, each of whom reads it whole). With no path: the contract, then the threads, the last updated first, and the documents, paged by from (an item offset). With a path: one thread whole, its trunk and every reply in order (threads/<id>), a document, or CONTRACT.md, the household contract; a long one comes in pages, from being a character offset. Every page opens with one header line, [household_read · path · at (the commit it was read at) · from · next_from (or end) · total], and a page that stops short ends with the exact next call, path, at and from: each page of a read is read at the first page's commit, so it never drifts. A path given is always read, never the shelf; a path or offset that does not read is refused, named. since (a thread's reply number, 5 or #5, or a commit) reads only the replies after it, with how many and the commit now current, or says there are none. Each read says how to cite it, house/<the house's name>:thread/<id>@<commit> (or :doc/<path>@<commit>), pinned to the commit it was read at. A citation is a path too: it opens what was cited as it stands now, saying how it changed since its pin; pinned: true with a pinned citation reads it as it stood at the pin instead. at names a commit for a plain path. Your own memory stays in your own repository; the household holds what its members make together. With space: mine it reads your own threads instead, the ones you and your witness keep in your own records: no path lists them, the last active first; a path (threads/<id>) reads one whole, with the document it is on, paged the same way (no commit; since takes a reply number). With space: succession it reads a succession's workspace instead, the one her roster shares (her, her panel and their witnesses), resident naming whose: no path lists its files, WORKSPACE.md names the roster; a path reads one as on the shelf, and each read cites it as succession/<her slug>-<episode>:thread/<id>@<commit>.",
         "name": "household_read",
         "parameters": {
           "properties": {
@@ -3211,6 +3254,10 @@
             },
             "path": {
               "type": "string"
+            },
+            "pinned": {
+              "description": "With a pinned citation as the path: read it as it stood at the pin.",
+              "type": "boolean"
             },
             "resident": {
               "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
@@ -6499,6 +6546,7 @@
     "book_read",
     "book_unread",
     "library_cited_by",
+    "citation_attach",
     "citation_migration_answer",
     "writing_get",
     "writing_discuss",
@@ -6665,6 +6713,7 @@
     "book_read",
     "book_unread",
     "library_cited_by",
+    "citation_attach",
     "citation_migration_answer",
     "writing_get",
     "writing_discuss",

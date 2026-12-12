@@ -107,7 +107,15 @@ defmodule Oneiroi.Seshat.FollowingTest do
     assert {:ok, %{content: "# Garden\n\nFirst words.\n", pinned: ^first}} =
              Seshat.read(w.id, pinned)
 
+    # Her library read (brain#180): the citation opens the document as
+    # it is now, where it is now, with the follow's notices; the pin is
+    # read only when she asks for it.
     read = run("library_read", %{path: pinned}, w)
+    assert read =~ "Second words." and read =~ "scratch/flowers.md"
+    assert read =~ "followed from scratch/garden.md" and read =~ changed
+    refute read =~ "First words."
+
+    read = run("library_read", %{path: pinned, pinned: true}, w)
     assert read =~ "First words." and read =~ "as it stood at #{first}"
     refute read =~ "Second words."
 

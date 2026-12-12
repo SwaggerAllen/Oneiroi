@@ -83,6 +83,7 @@ defmodule Oneiroi.SimaQian.ExportTest do
               through: 3,
               files: [
                 "records/README.md",
+                "records/citations.json",
                 "records/events/2026-10-26.jsonl"
               ]
             }} =
@@ -114,7 +115,7 @@ defmodule Oneiroi.SimaQian.ExportTest do
   end
 
   test "the watermark holds back what may still be being written", %{r: r, dir: dir} do
-    assert {:ok, %{through: 0, files: ["records/README.md"]}} =
+    assert {:ok, %{through: 0, files: ["records/README.md", "records/citations.json"]}} =
              Export.write(r.id, dir)
 
     refute File.exists?(Path.join(dir, "records/events/2026-10-26.jsonl"))
@@ -127,7 +128,8 @@ defmodule Oneiroi.SimaQian.ExportTest do
     {:ok, 3} = Oneiroi.AgathosDaimon.mint_id(r.id, "bookmark", actor)
     Clock.Fake.advance(120)
 
-    assert {:ok, %{through: 4, files: ["records/README.md", first, second]}} =
+    assert {:ok,
+            %{through: 4, files: ["records/README.md", "records/citations.json", first, second]}} =
              Export.write(r.id, dir)
 
     assert first == "records/events/2026-10-26.jsonl"

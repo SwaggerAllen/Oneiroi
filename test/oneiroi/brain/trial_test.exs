@@ -467,6 +467,9 @@ defmodule Oneiroi.Brain.TrialTest do
     # Her answer to the citation migration (seshat#150): answered as it
     # would be, nothing recorded.
     {"citation_migration_answer", %{consent: "no", note: "keep mine"}},
+    # Her attaching a citation to a record (brain#180): answered as it
+    # would be, nothing attached.
+    {"citation_attach", %{kind: "bookmark", id: "1", citation: "x:writing/y", note: "ahead"}},
     # Her classification (seshat#102): answered as it would be, nothing kept.
     {"document_classify", %{path: "design/note.md", domain: "none"}},
     # Her recategorizing (kumbukumbu#110): answered as it would be.

@@ -90,8 +90,16 @@ defmodule Oneiroi.HouseCitationsTest do
     Clock.Fake.advance(86_400)
     {:ok, _} = Seshat.household_reply(ctx.andrew, posted.path, %{"content" => "Yes, Sunday."})
 
-    # The citation opens the thread as it stood: no reply yet, and one since.
-    then = run("household_read", %{path: cite}, ctx.wren)
+    # Her citation opens the thread as it stands now, saying what came
+    # since its pin (brain#180, seshat#146) ...
+    followed = run("household_read", %{path: cite}, ctx.wren)
+    assert followed =~ "Yes, Sunday."
+    assert followed =~ "changed since: 1 reply"
+    assert followed =~ "pinned: true reads it as it stood"
+
+    # ... and the pinned read, asked for, is the thread as it stood: no
+    # reply yet, and one since.
+    then = run("household_read", %{path: cite, pinned: true}, ctx.wren)
     refute then =~ "Yes, Sunday."
     assert then =~ "1 reply since it was cited"
 
