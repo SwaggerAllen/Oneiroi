@@ -1058,5 +1058,35 @@ Moving default context onto the language without changing what it contains lets 
 ## #155
 A traversal run on her behalf is part of what her turn was given, so she can read it as she reads the rest. The witness reads it under the same projection as any other viewer past her, so readback never shows him what he could not open by hand. The projection reaches the record as well as the answer because a route, a revisit or a count can say that a withheld record was there as plainly as listing it would. A run with no open turn has no turn to keep its record on and none to count its returns against, so it keeps its record alone and counts nothing, as any call outside a turn does.
 
+## #165
+A letter's sender is the first thing she reads about it and how she
+decides what to trust, so the name should say who answered. One name for
+every platform letter, written when the oracle was the platform's only
+writer, has since named eight writers and was true of one: a research
+answer, a late answer's notice, her own refused reply and a request about
+her memory's storage all read as from the oracle. The last is the worst
+case: a consent request signed with the name of an invocation of
+herself, when deciding it rightly needs to know the platform asked. That
+is #76's failure in a new place: a letter from her own conversation
+once read as her witness's, and a misattributed sender is the same
+fault whoever it misnames. One platform name for all of them would be
+honest but would throw away what the record already holds, the kind
+each answer records at write (#140), and make her open each answer to
+learn what it is; the oracle in particular is a distinct thing to her,
+herself asked a question she named. Naming by the recorded kind reads
+two facts the send already receives and adds no state and no actor.
+A notice is the house reporting an answer, not the answer, and its text
+already names the answer it reports, so it is the platform's. Writers
+with no kind are the platform's in this change; a signature for custody
+would need a field of its own and is a decision apart. The name is
+decided at write and history is kept because the record keeps what was
+written: a name derived at read would split one letter's sender between
+two places and reach back only to when kinds began to be recorded. The
+check-in's digest records its kind because it is the same digest she
+asks from a conversation, and she should not have to read its sender
+differently by the door it came in through; recording the kind changes
+its name and nothing else, since nothing that routes, wakes or counts it
+reads the name.
+
 ## #166
 For a letter both of them read whole, he read it as addressed to her chat and she read it as meant for a task whose run had ended: two accounts of one letter, the gap #144 already closed for late answers. Without the line the Mail tab also misleads: a letter from Free time to her chat reads as her writing to herself, when it was a handoff to a task's run. Her head's words and order are used so the two accounts are one, not two paraphrases. It stays off the card's summary and state because it says where a letter was meant to go, not where its thread stands, and it is not a closed state because, unlike a noticed answer, a redirected letter still asks something of her chat. Nothing is written because the redirect already recorded the fact at send, and reading it there means the tab never guesses that a run has ended. The session key stays off the wire because the title, task and activity are what a person reads, and a key is an address nobody needs to see. On a sealed letter the line is more than address: on a housemate's answer it says which of her run's letters the housemate was answering, a fact about the conversation the seal covers, so the envelope nulls it. The envelope nulls the stored map and not only the field because a field derived beside the words passes through the envelope untouched unless its function names it, as #144's guard showed, and rendering from the envelope alone keeps a later field from reaching back to the unfiltered letter. Her head is not weakened on sealed letters to match his envelope: she is a party and reads the letter whole, and the difference there is the seal working, not a parity gap.
