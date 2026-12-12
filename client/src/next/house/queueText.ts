@@ -530,7 +530,7 @@ export function replacedDocument(layers: { act_id: string; artifact: string | nu
  * show the current status of the current activity"): its view in words,
  * since when, and for a resident's step what her line is doing about it.
  */
-export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | 'updated_at' | 'line' | 'type'> & Partial<Pick<QueueCard, 'awaiting_merge' | 'awaiting_release' | 'handed_off' | 'assignee' | 'task_waits' | 'taken_at'>>, now = Date.now()): string {
+export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | 'updated_at' | 'line' | 'type'> & Partial<Pick<QueueCard, 'awaiting_merge' | 'awaiting_release' | 'handed_off' | 'assignee' | 'task_waits' | 'taken_at' | 'slot_wait'>>, now = Date.now()): string {
   const ago = (iso: string | null | undefined) => (iso ? ` ${since(iso, now)} ago` : '');
   // An approved PR review waits on its merge (sunna#118, #148).
   if (c.awaiting_merge) return `awaiting merge${ago(c.updated_at)}`;
@@ -538,6 +538,8 @@ export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | '
   if (c.awaiting_release) return `waits on the release into main${ago(c.updated_at)}`;
   // Its task waits on another (sunna#144): information, never a lock.
   if (c.view === 'ready' && c.task_waits && c.task_waits.length > 0) return `waits on ${c.task_waits.map((t) => `task #${t.number}`).join(', ')}`;
+  // Past its class's cap, her Claude Code's step waits for a slot, neither ready nor blocked (sunna#215).
+  if (c.view === 'ready' && c.slot_wait) return c.slot_wait.words;
   // A Claude Code's step waits on its resident's handoff, then on it (sunna#117).
   if (c.view === 'ready' && c.assignee?.startsWith('claude-code:')) return c.handed_off ? `handed over${ago(c.updated_at)}; waiting on her Claude Code` : `ready${ago(c.ready_at)} · waiting on her handoff`;
   switch (c.view) {

@@ -1,6 +1,6 @@
 // The operator shell's logic, apart from its components (screens/next-operator.md).
 import type { CandidateRequest, Invite, InviteDefaults, InviteRequest, PlatformRole } from '../../api/client';
-import type { LetterRepair, SnapshotFound, SnapshotRebuild, SnapshotVerify, TriageCandidate } from '../../api/types';
+import type { LetterRepair, MemoryReportDescription, SnapshotFound, SnapshotRebuild, SnapshotVerify, TriageCandidate, TriagedReport } from '../../api/types';
 
 export const dollars = (nanos: number) => `$${(nanos / 1_000_000_000).toFixed(2).replace(/\.00$/, '')}`;
 
@@ -66,6 +66,23 @@ export function skuOf(d: InviteDraft): InviteRequest | null {
 
 export const REPORT_STATUSES = ['new', 'in_work', 'resolved', 'closed'] as const;
 export const statusWord = (s: string) => s.replace('_', ' ');
+
+/** A report's kind in a word: a problem, a feature, or a memory report (gaia#67). */
+export const reportKindWord = (k: TriagedReport['kind']) => (k === 'bug' ? 'problem' : k === 'feature_request' ? 'feature' : 'memory report');
+
+/**
+ * A memory report's entry in a line (gaia#67, #68): correction or
+ * not-found, its reason, the record's kind and the day; no domain caps
+ * it (gaia#68), so its account is in its text.
+ */
+export function memoryLine(m: MemoryReportDescription): string {
+  const kind = m.kind === 'correction' ? 'correction' : 'not found';
+  const reason = m.other ? `${m.reason.replace(/_/g, ' ')} (${m.other})` : m.reason.replace(/_/g, ' ');
+  return `${kind} · ${reason} · ${m.record_kind} · ${m.day}`;
+}
+
+/** What a report's row shows of its words: the memory report's line, else the reporter's words. */
+export const reportWords = (r: Pick<TriagedReport, 'body' | 'memory'>) => (r.memory ? memoryLine(r.memory) : r.body);
 
 /** A triage candidate's dispositions (gaia#66), and what each names. */
 export const DISPOSITIONS = ['duplicate', 'already_delivered', 'needs_investigation', 'accepted_as_task'] as const;

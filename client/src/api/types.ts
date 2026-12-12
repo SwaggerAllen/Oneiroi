@@ -17,6 +17,7 @@ import type {
   ThreadRound,
   SnapshotState,
   StepNoThread,
+  ClaudeCodeCaps,
   WorkParallel,
   WorkQueue,
   WorkRun,
@@ -195,10 +196,12 @@ export type WorkLineParallel = WorkParallel;
 /** Her work line as `GET /v1/residents/:id/work` answers it; task 27's
  * fields optional, since a server from before the deploy sends none and
  * the line then reads its `running_*` fields (the oldest live run) alone. */
-export type WorkLine = Omit<WorkQueue, 'runs' | 'parallel' | 'money'> & {
+export type WorkLine = Omit<WorkQueue, 'runs' | 'parallel' | 'money' | 'caps'> & {
   runs?: WorkLineRun[];
   parallel?: WorkParallel;
   money?: WorkQueue['money'];
+  /** Her Claude Code's caps (sunna#215); none from a server before them. */
+  caps?: ClaudeCodeCaps;
 };
 
 /** A run a stop paused, as the bell's work-stopped entry lists it (brain#167). */
@@ -207,3 +210,4 @@ export interface PausedWorkRun {
   act: string;
   title: string;
 }
+

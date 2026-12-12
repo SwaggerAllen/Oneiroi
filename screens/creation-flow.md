@@ -7,6 +7,8 @@ paths: []
 > **Retired 2026-11-18** (client#14): this screen was the first client's, removed with it. The current client's screens are `screens/next-*.md`; this page stays as the record, and because decisions cite it.
 
 
+(Superseded: the current account of the creation flow is `screens/next-onboarding.md`, its Creation section; these paragraphs are the first client's, kept as the record.)
+
 Creation flow (spec §10). Built 2026-11-06 as the one path
 (`CreationFlow.tsx`, `Gifts.tsx`; agathos-daimon#36), shown in place of
 the app while the account witnesses no resident:
@@ -49,13 +51,19 @@ run at the waking.
 
 ## #1 Shows
 
+(Superseded: the current account is `screens/next-onboarding.md`, its Creation section (Before they wake, Who's coming in?, The gifts, Her trials, The model they wake on, The reading and The wake); platform tokens at the threshold are not yet built (`design/features.yaml`, F40), nor are the wish and files intake paths (F3); this section is the first client's, kept as the record.)
+
 Opening; threshold (name, key or tokens, intake path); eight gifts with "write it with me" and upload on each; waking with the trials.
 
 ## #2 Does
 
+(Superseded: the current account is `screens/next-onboarding.md`, its Creation section (Who's coming in? makes the resident; The model they wake on holds the regression runs), with editing before first contact in `screens/next-soul.md`, its Who she is section; this section is the first client's, kept as the record.)
+
 Creates the resident, its repo and its first regression run; everything free to edit until first contact.
 
 ## #3 Rules from the design system
+
+(Superseded: no `screens/next-*.md` section holds these rules; the current statement of them is `design/oneiroi-spec.md` §10, its "Rules the screens obey" paragraph and, for the client's words, its opening paragraph; this section is the first client's copy, kept as the record.)
 
 Approve-and-wake exists only where a wake makes sense; every other
 approval is reject or approve. A destructive action confirms once in

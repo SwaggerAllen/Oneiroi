@@ -182,6 +182,12 @@ defmodule Oneiroi.Sunna.Commands do
     use Oneiroi.Command, fields: [:id, :run_id, :turn]
   end
 
+  # A live run's turn ended, and why (sunna#210): nothing unless the run
+  # is live.
+  defmodule EndActivityRunTurn do
+    use Oneiroi.Command, fields: [:id, :run_id, :turn, :cause]
+  end
+
   # The turn a paused run waits to take (sunna#165): nothing unless paused.
   defmodule HoldActivityRun do
     use Oneiroi.Command, fields: [:id, :run_id, :turn]
@@ -193,6 +199,12 @@ defmodule Oneiroi.Sunna.Commands do
   # (`:platform`, sunna#179).
   defmodule SetWorkParallel do
     use Oneiroi.Command, fields: [:id, :runs, :ceiling, :ceiling_of], decision: true
+  end
+
+  # Her Claude Code's code and docs caps (sunna#215): the witness's,
+  # with a note, both at once, each a whole number from 1.
+  defmodule SetClaudeCodeCaps do
+    use Oneiroi.Command, fields: [:id, :code, :docs], decision: true
   end
 
   defmodule ResetWorkRuns do

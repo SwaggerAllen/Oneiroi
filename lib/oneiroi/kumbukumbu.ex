@@ -446,6 +446,17 @@ defmodule Oneiroi.Kumbukumbu do
     do: Ledger.assemble(resident_id, session_key, turn_ref, audience, names, rows)
   )
 
+  @doc "A page of a record a turn was shown (brain#177): its ref and version, the exact words and where they start; what the memory door's read check reads."
+  @spec note_shown(String.t(), String.t() | nil, String.t(), String.t(), non_neg_integer()) ::
+          :ok
+  defexport(note_shown(resident_id, turn_ref, ref, text, from),
+    do: TurnReads.shown(resident_id, turn_ref, ref, text, from)
+  )
+
+  @doc "What a turn was shown (brain#177): `[{ref, text, from}]`."
+  @spec turn_shown(String.t(), String.t() | nil) :: [{String.t(), String.t(), non_neg_integer()}]
+  defexport(turn_shown(resident_id, turn_ref), do: TurnReads.shown_of(resident_id, turn_ref))
+
   @doc "A turn read these inputs deliberately (kumbukumbu#80): its ledger counts them."
   @spec note_read(String.t(), String.t() | nil, [map()]) :: :ok
   defexport(note_read(resident_id, turn_ref, inputs),
@@ -1374,7 +1385,7 @@ defmodule Oneiroi.Kumbukumbu do
   @spec threads_sender() :: String.t()
   defexport(threads_sender(), do: Memories.threads_sender())
 
-  @doc "A house letter from the oracle to the conversation `session_key` (brain#49), sent by the platform."
+  @doc "A house letter from the platform to the conversation `session_key`, recording no answer, so from `the platform` (kumbukumbu#165)."
   @spec letter_to_session(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, term()} | {:error, term()}
   defexport(letter_to_session(resident_id, session_key, text, actor),
@@ -1632,7 +1643,7 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.name_of(resident_id, session_key)
   )
 
-  @doc "Revises a memory: attrs target_kind, target_id, kind (fact or stance), text, note; a fact by either party or a stance by the resident applies, a stance by the witness is proposed."
+  @doc "Revises a memory: attrs target_kind, target_id, kind (fact or stance), text, note; a fact by either party or a stance by the resident applies; a stance by the witness, or his fact on her bookmark (kumbukumbu#147), is proposed."
   @spec revise(String.t(), map(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(revise(resident_id, attrs, actor), do: Memories.revise(resident_id, attrs, actor))
 

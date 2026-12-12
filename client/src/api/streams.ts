@@ -19,6 +19,7 @@ export const STREAMS = [
   'ledger',
   'library',
   'memory',
+  'memory-reports',
   'pieces',
   'platform',
   'plugins',

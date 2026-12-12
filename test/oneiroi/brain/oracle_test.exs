@@ -140,6 +140,7 @@ defmodule Oneiroi.Brain.OracleTest do
     refute content =~ "the reading did not say what its question left out"
     assert content =~ "Sources: bookmark/1. Confidence: high"
 
+    # From the oracle because it records the oracle kind (kumbukumbu#165).
     assert Enum.any?(
              Kumbukumbu.letters(ctx.id),
              &(&1.from_name == "the oracle" and &1.text =~ "answered: #{path}")
@@ -270,9 +271,12 @@ defmodule Oneiroi.Brain.OracleTest do
     assert reason =~ "tool_calls: "
     assert reason =~ "ask the question again"
 
+    # A failure letter records the oracle kind too, so it is from the
+    # oracle by its kind, never by a special case (kumbukumbu#165).
     assert Enum.any?(
              Kumbukumbu.letters(ctx.id),
-             &(&1.from_name == "the oracle" and &1.text =~ "answered no words (ended: ")
+             &(&1.from_name == "the oracle" and &1.text =~ "answered no words (ended: " and
+                 match?(%{"kind" => "oracle", "number" => 1}, &1.answer))
            )
   end
 
@@ -283,9 +287,12 @@ defmodule Oneiroi.Brain.OracleTest do
     assert [%{status: "failed", reason: reason}] = Seshat.oracles(ctx.id, [])
     assert is_binary(reason)
 
+    # A failure letter records the oracle kind too, so it is from the
+    # oracle by its kind, never by a special case (kumbukumbu#165).
     assert Enum.any?(
              Kumbukumbu.letters(ctx.id),
-             &(&1.from_name == "the oracle" and &1.text =~ "could not be answered")
+             &(&1.from_name == "the oracle" and &1.text =~ "could not be answered" and
+                 match?(%{"kind" => "oracle", "number" => 1}, &1.answer))
            )
   end
 end

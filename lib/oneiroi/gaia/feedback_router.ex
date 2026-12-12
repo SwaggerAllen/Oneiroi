@@ -5,5 +5,5 @@ defmodule Oneiroi.Gaia.FeedbackRouter do
     aggregate: "Oneiroi.Gaia.Feedback",
     prefix: "feedback-",
     commands: "Oneiroi.Gaia.Commands",
-    dispatching: ~w(FileFeedback MoveFeedback ConvertFeedback)
+    dispatching: ~w(FileFeedback FileMemoryReport MoveFeedback ConvertFeedback)
 end

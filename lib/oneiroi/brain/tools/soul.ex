@@ -36,7 +36,8 @@ defmodule Oneiroi.Brain.Tools.Soul do
           note: %{type: "string"}
         },
         [:number],
-        kind: :write
+        kind: :write,
+        coerce: %{"domains" => :wrap}
       ),
       spec(
         "identity_file_retire",
@@ -61,7 +62,14 @@ defmodule Oneiroi.Brain.Tools.Soul do
           cites: %{type: "array", items: %{type: "integer"}}
         },
         [:file],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{when: {"file", ["SOUL.md"]}, all: ~w(op)},
+          %{when: {"op", ~w(add)}, all: ~w(text)},
+          %{when: {"op", ~w(reword)}, all: ~w(number text)},
+          %{when: {"op", ~w(retire)}, all: ~w(number)},
+          %{when: {"file", ["IDENTITY.md", "GOALS.md", "LINKS.md"]}, all: ~w(content)}
+        ]
       ),
       spec(
         "wash_list",

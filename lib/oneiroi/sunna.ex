@@ -505,6 +505,19 @@ defmodule Oneiroi.Sunna do
     do: WorkLoop.set_parallel_by(resident_id, runs, note, actor)
   )
 
+  @doc "Sets her Claude Code's code and docs caps (sunna#215): how many steps of each class it holds handed off at once; the witness's, each a whole number from 1 with no ceiling, with an optional note. Answers her caps and what it holds against each."
+  @spec work_set_caps(
+          String.t(),
+          pos_integer(),
+          pos_integer(),
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) ::
+          {:ok, map()} | {:error, term()}
+  defexport(work_set_caps(resident_id, code, docs, note, actor),
+    do: WorkLoop.set_caps_by(resident_id, code, docs, note, actor)
+  )
+
   @doc """
   A person's post in a task's thread or one of its work document threads
   (sunna#189): wakes the task's actionable members, each once, the poster
@@ -1035,6 +1048,10 @@ defmodule Oneiroi.Sunna do
   defexport(queue_fill_slot(household_id, task, slot, artifact, actor, opts \\ []),
     do: Queues.fill_slot(household_id, task, slot, artifact, actor, opts)
   )
+
+  @doc "A document's key on the queue (sunna#108): its citation without the pin, `.md` where it names no extension."
+  @spec queue_doc_key(String.t()) :: String.t()
+  defexport(queue_doc_key(citation), do: Oneiroi.Sunna.Queue.doc_key(citation))
 
   @doc "Whether a citation names a pull request in a form the merge watch reads (sunna#139)."
   @spec queue_pr_citation?(term()) :: boolean()
