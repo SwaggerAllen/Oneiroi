@@ -914,9 +914,15 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         quiet: platform(actor, attrs[:quiet])
       }
 
+      # What was recorded rides back with the number (kumbukumbu#164): the
+      # address the letter was written to and, when #138 redirected it,
+      # the run it was meant for, from the event itself, never read back.
       case Router.dispatch_sited(command) do
-        {:ok, [%Events.HouseLetterSent{number: n, from: from}]} -> {:ok, %{number: n, from: from}}
-        other -> other
+        {:ok, [%Events.HouseLetterSent{number: n, from: from} = sent]} ->
+          {:ok, %{number: n, from: from, to: sent.to, meant_for: sent.meant_for}}
+
+        other ->
+          other
       end
     end
   end
@@ -963,7 +969,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
        when is_binary(session_key) and is_binary(from) and from == to do
     {:error,
      Error.new(:kumbukumbu_letter_run_ended, :kumbukumbu_memories_letter_run_ended,
-       named: "“#{m["title"]}”#{run_of(m)} has ended",
+       named: run_named(m) <> " has ended",
        title: m["title"],
        task: m["task"],
        act: m["act"]
@@ -972,13 +978,20 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   defp not_back_to_sender(_session_key, _from, _attrs), do: :ok
 
-  defp run_of(m) do
-    case Enum.reject(
-           [m["task"] && "task ##{m["task"]}", m["act"] && "activity #{m["act"]}"],
-           &is_nil/1
-         ) do
-      [] -> ""
-      what -> " (" <> Enum.join(what, ", ") <> ")"
+  @doc """
+  The run a letter was meant for (kumbukumbu#138), worded as #145's
+  refusal, the letter's `meant for` line and #164's receipt all word it:
+  `“Work · #27” (task #27, activity 27.1)`, a task or an activity the
+  record lacks left out, the title always kept.
+  """
+  def run_named(%{} = m) do
+    title = m["title"] || m[:title]
+    task = m["task"] || m[:task]
+    act = m["act"] || m[:act]
+
+    case Enum.reject([task && "task ##{task}", act && "activity #{act}"], &is_nil/1) do
+      [] -> "“#{title}”"
+      what -> "“#{title}” (" <> Enum.join(what, ", ") <> ")"
     end
   end
 
@@ -1222,7 +1235,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   The letter as `viewer` may have it: whole, or its envelope, every
   word-carrying field and its read state gone (from, to, when, its
   number and thread kept), and no notice number either, whatever its
-  letter's notice (kumbukumbu#144).
+  letter's notice (kumbukumbu#144), nor what a redirected letter was
+  meant for, neither the map the redirect recorded nor anything derived
+  from it (kumbukumbu#166).
   """
   def letter_for(letter, viewer) do
     case letter_view(letter, viewer) do
@@ -1238,7 +1253,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
             turn_ref: nil,
             read_by: [],
             read_at: nil,
-            noticed_as: nil
+            noticed_as: nil,
+            meant_for: nil
         }
     end
   end
@@ -1324,18 +1340,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   `meant for “Work · #27” (task #27, activity 27.1), which had ended`;
   nil for a letter addressed where it went.
   """
-  def meant_for(%{meant_for: %{} = m}) do
-    title = m["title"] || m[:title]
-    task = m["task"] || m[:task]
-    act = m["act"] || m[:act]
-
-    what =
-      [task && "task ##{task}", act && "activity #{act}"]
-      |> Enum.reject(&is_nil/1)
-      |> Enum.join(", ")
-
-    "meant for “#{title}”" <> if(what == "", do: "", else: " (#{what})") <> ", which had ended"
-  end
+  def meant_for(%{meant_for: %{} = m}), do: "meant for " <> run_named(m) <> ", which had ended"
 
   def meant_for(_letter), do: nil
 

@@ -1450,6 +1450,10 @@ defmodule Oneiroi.Kumbukumbu do
   @spec letter_meant_for(map()) :: String.t() | nil
   defexport(letter_meant_for(letter), do: Memories.meant_for(letter))
 
+  @doc "The run a redirected letter was meant for, worded as kumbukumbu#145's refusal and its `meant for` line word it (kumbukumbu#164): `“<title>” (task #<t>, activity <a>)`, what the record lacks left out."
+  @spec letter_run_named(map()) :: String.t()
+  defexport(letter_run_named(meant_for), do: Memories.run_named(meant_for))
+
   @doc "Every house letter, oldest first, with the conversations that read each."
   @spec letters(String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
   defexport(letters(resident_id), do: Memories.letters(resident_id))
