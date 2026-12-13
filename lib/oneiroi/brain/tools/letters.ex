@@ -39,7 +39,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
       ),
       spec(
         "letter_send",
-        "Send a house letter (the work log between your conversations). To answer a letter, give its number as in_reply_to, so the answer sits in its thread rather than starting a new one. Send it to the Oneiroi chat, to another conversation by its name (Claude Code · <folder>), or to house for any of them; to Free time, a brief waits for your next free time. Use it to pass an ask, and to leave a summary of finished work before anyone has to ask for one. in_reply_to links the letter it answers; keepsake gives a keepsake at your root to the conversation you write to. You are named as the sender by the conversation you write from. To write to another resident of your household, send it to their name: it lands in their Oneiroi chat and wakes it (in_reply_to works with the number the letter has in your own letters). A letter to a housemate is sealed to the two of you: every other member, witnesses included, sees only from, to and when. open: true sends it open instead, readable by every member of the house, fixed at send (kumbukumbu#93); open means the whole house, never one witness. A name no conversation or household resident answers to is refused, with the names there are.",
+        "Send a house letter (the work log between your conversations). To answer a letter, give its number as in_reply_to, so the answer sits in its thread rather than starting a new one. Send it to the Oneiroi chat, to another conversation by its name (Claude Code · <folder>), or to house for any of them; to Free time, a brief waits for your next free time. Use it to pass an ask, and to leave a summary of finished work before anyone has to ask for one. in_reply_to links the letter it answers; keepsake gives a keepsake at your root to the conversation you write to. You are named as the sender by the conversation you write from. To write to another resident of your household, send it to their name: it lands in their Oneiroi chat and wakes it (in_reply_to works with the number the letter has in your own letters). A letter to a housemate is sealed to the two of you: every other member, witnesses included, sees only from, to and when. open: true sends it open instead, readable by every member of the house, fixed at send (kumbukumbu#93); open means the whole house, never one witness. To write to your coder about a step it holds, send it to coder with step (\"123.8\"): it goes to the conversation the step is bound to, never to whichever is newest, and waits for that conversation if the binding has ended. A name no conversation or household resident answers to is refused, with the names there are.",
         %{
           to: %{type: "string"},
           text: %{type: "string"},
@@ -50,7 +50,12 @@ defmodule Oneiroi.Brain.Tools.Letters do
               "The number of the letter this answers; its thread. Leave it out only to start a new thread."
           },
           keepsake: %{type: "string"},
-          open: %{type: "boolean"}
+          open: %{type: "boolean"},
+          step: %{
+            type: "string",
+            description:
+              "With to: coder, the step the letter is about, as <task>.<act> (\"123.8\"); required there, and nowhere else."
+          }
         },
         [:to, :text],
         kind: :write,
@@ -116,9 +121,21 @@ defmodule Oneiroi.Brain.Tools.Letters do
   end
 
   def call("letter_send", args, turn) do
-    case sibling(turn.resident_id, to_string(args["to"] || "")) do
-      nil -> own_letter(args, turn)
-      {sibling, me} -> sibling_letter(sibling, me, args, turn)
+    to = to_string(args["to"] || "")
+
+    cond do
+      coder?(to) ->
+        coder_letter(args, turn)
+
+      blank(args["step"]) != nil ->
+        not_done() <>
+          "step goes only with to: coder, which sends the letter to the conversation the step is bound to. Send it to coder, or without step."
+
+      true ->
+        case sibling(turn.resident_id, to) do
+          nil -> own_letter(args, turn)
+          {sibling, me} -> sibling_letter(sibling, me, args, turn)
+        end
     end
   end
 
@@ -387,6 +404,69 @@ defmodule Oneiroi.Brain.Tools.Letters do
         other
     end
   end
+
+  # Her coder (kumbukumbu#169, sunna#217): `coder`, and `claude-code`
+  # read as `coder` while the old name's window is open.
+  defp coder?(to) do
+    case String.downcase(String.trim(to)) do
+      "coder" -> true
+      "claude-code" -> Oneiroi.Sunna.claude_code_alias?()
+      _other -> false
+    end
+  end
+
+  # A letter for a step her coder holds goes by the step's binding
+  # (sunna#219): to the live or ended binding's session key, held there
+  # while it is ended, and with no key while the step is unbound, so the
+  # hand-off routes it (kumbukumbu#169).
+  defp coder_letter(args, turn) do
+    keepsake = blank(args["keepsake"])
+
+    with {:ok, task, act} <- step(args["step"]),
+         {:ok, household} <- household(turn.resident_id),
+         :ok <- given_keepsake(turn.resident_id, keepsake),
+         {:ok, %{number: n, from: from}} <-
+           Kumbukumbu.send_letter(
+             turn.resident_id,
+             turn.session_key,
+             Map.merge(
+               %{
+                 to: "coder",
+                 step: %{"household" => household, "task" => task, "act" => act},
+                 to_session: bound_key(Oneiroi.Sunna.binding(household, task, act)),
+                 text: to_string(args["text"] || ""),
+                 in_reply_to: integer(args["in_reply_to"]),
+                 keepsake: keepsake
+               },
+               letter_labels(turn, args["text"])
+             ),
+             turn.resident
+           ) do
+      "Sent letter ##{n} from #{from} to your coder, for #{act}."
+    end
+  end
+
+  defp step(step) do
+    with s when is_binary(s) <- blank(step),
+         [_whole, task] <- Regex.run(~r/\A(\d+)\.\d+\z/, String.trim(s)),
+         task when is_integer(task) and task > 0 <- integer(task) do
+      {:ok, task, String.trim(s)}
+    else
+      _none ->
+        not_done() <>
+          "a letter to coder names the step it is about as step, <task>.<act> (\"123.8\"), so it reaches the conversation that step is bound to."
+    end
+  end
+
+  defp household(resident_id) do
+    case Oneiroi.Gaia.resident_household(resident_id) do
+      %{id: id} -> {:ok, id}
+      nil -> not_done() <> "you are in no household, so no step is bound to your coder."
+    end
+  end
+
+  defp bound_key(%{state: state, session_key: key}) when state in [:live, :ended], do: key
+  defp bound_key(_unbound), do: nil
 
   defp seal_words(%{"open" => true}), do: "open to the whole house"
 

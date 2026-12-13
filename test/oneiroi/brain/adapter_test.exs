@@ -61,7 +61,7 @@ defmodule Oneiroi.Brain.AdapterTest do
   defp comparable(rows),
     do:
       rows
-      |> Enum.reject(&(&1.label in ~w(madeleine transcript notice runtime where near-miss)))
+      |> Enum.reject(&(&1.label in ~w(madeleine transcript notice runtime coder_identity where near-miss)))
       |> Enum.map(fn
         %{label: "index"} -> {"index"}
         # Its draws are random each read, so its size is too.
