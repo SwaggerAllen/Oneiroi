@@ -21,6 +21,7 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian.Repos.Cache
 
   @threads 30
   @replies 10
@@ -149,7 +150,7 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
   end
 
   defp cold(state) do
-    :ets.delete_all_objects(:sima_qian_blobs)
+    Cache.clear()
     Agent.update(state, &%{&1 | peak: 0, reads: 0, trees: 0})
   end
 
