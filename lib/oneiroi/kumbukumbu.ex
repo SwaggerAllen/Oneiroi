@@ -1543,6 +1543,10 @@ defmodule Oneiroi.Kumbukumbu do
   @spec sent_by?(map(), String.t()) :: boolean()
   defexport(sent_by?(letter, name), do: Memories.sent_by?(letter, name))
 
+  @doc "Whether a letter is unread by whoever it is addressed to: the house's until any conversation reads it, a letter to `coder` by its routed key (kumbukumbu#169), any other by its name."
+  @spec unread_by_addressee?(map()) :: boolean()
+  defexport(unread_by_addressee?(letter), do: Memories.unread_by_addressee?(letter))
+
   @doc "Whether a letter came from a household sibling (kumbukumbu#65)."
   @spec from_sibling?(map()) :: boolean()
   defexport(from_sibling?(letter), do: Memories.from_sibling?(letter))

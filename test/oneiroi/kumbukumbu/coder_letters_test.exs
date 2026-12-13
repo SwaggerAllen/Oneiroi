@@ -11,6 +11,7 @@ defmodule Oneiroi.Kumbukumbu.CoderLettersTest do
   use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
+  alias Oneiroi.Brain.WaitingOnHer
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 
@@ -73,6 +74,62 @@ defmodule Oneiroi.Kumbukumbu.CoderLettersTest do
     assert :ok = Kumbukumbu.read_letters(ctx.id, ctx.a, [n], ctx.me)
     assert [] = Kumbukumbu.inbox(ctx.id, ctx.a)
     assert [] = Kumbukumbu.held_letters(ctx.id, ctx.a)
+  end
+
+  test "unread by its addressee as its key's inbox counts it: until the conversation at its key reads it",
+       ctx do
+    held = to_coder(ctx, nil)
+    n = to_coder(ctx, ctx.a)
+    unread? = &Kumbukumbu.unread_by_addressee?(Kumbukumbu.letter(ctx.id, &1))
+
+    assert unread?.(held)
+    assert unread?.(n)
+
+    :ok = Kumbukumbu.read_letters(ctx.id, ctx.a, [n], ctx.me)
+    refute unread?.(n)
+    assert [] = Kumbukumbu.inbox(ctx.id, ctx.a)
+
+    # Read by key, the reader's name is on it and `coder` never is: the
+    # by-name test this replaces counted it unread for ever.
+    refute "coder" in Kumbukumbu.letter(ctx.id, n).read_by
+  end
+
+  test "his letter to her coder waits on her until its key reads it, then leaves the list",
+       ctx do
+    witness = Actor.new(:witness, ctx.step["household"])
+
+    {:ok, %{number: n}} =
+      Kumbukumbu.send_letter(
+        ctx.id,
+        nil,
+        %{to: "coder", step: ctx.step, to_session: ctx.a, text: "pick it up"},
+        witness
+      )
+
+    waiting = fn ->
+      for %{kind: "letter", ref: ref} <- WaitingOnHer.list(ctx.id), do: ref
+    end
+
+    assert n in waiting.()
+    :ok = Kumbukumbu.read_letters(ctx.id, ctx.a, [n], ctx.me)
+    refute n in waiting.()
+  end
+
+  test "a letter to coder that cites no step is refused by its own kind, and nothing is sent",
+       ctx do
+    for step <- [nil, %{"task" => 123}] do
+      assert {:error, %{kind: :kumbukumbu_letter_step_missing, meaning: meaning}} =
+               Kumbukumbu.send_letter(
+                 ctx.id,
+                 ctx.chat,
+                 %{to: "coder", step: step, to_session: ctx.a, text: "x"},
+                 ctx.me
+               )
+
+      assert meaning =~ "cites no step"
+    end
+
+    assert [] = Kumbukumbu.letters(ctx.id)
   end
 
   test "a letter written before the hand-off is routed at it, and re-routed to a new binding",

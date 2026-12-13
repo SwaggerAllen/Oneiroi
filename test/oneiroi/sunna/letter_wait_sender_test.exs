@@ -198,6 +198,29 @@ defmodule Oneiroi.Sunna.LetterWaitSenderTest do
     stopped_at_pre_check(ctx)
   end
 
+  # A letter to coder is held at its step's key and woken by the coder's
+  # own watch or the daemon (kumbukumbu#169); by name it never reads as
+  # read, so the chat's pre-check leaves it out.
+  test "a letter to her coder never keeps the chat's pre-check alive", ctx do
+    {:ok, %{number: n}} =
+      Kumbukumbu.send_letter(
+        ctx.id,
+        nil,
+        %{
+          to: "coder",
+          to_session: ctx.code,
+          step: %{"household" => ctx.witness.id, "task" => 123, "act" => "123.8"},
+          text: "pick up 123.8"
+        },
+        Actor.platform()
+      )
+
+    refute WakeRoutes.letter_waiting?(Kumbukumbu.letter(ctx.id, n))
+    tick_at(ctx, 60)
+    assert transcript(ctx) == []
+    stopped_at_pre_check(ctx)
+  end
+
   test "example 6: free time's, a housemate's, a watch's poke and a platform answer each wake the chat as before; the witness's wakes nothing",
        ctx do
     senders = [

@@ -68,7 +68,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # `runtime_turn_id`, the runtime's own id for the turn (Codex's
     # `turn_id`; nil under Claude Code, whose hook carries none); `model`,
     # the model the runtime reported at the turn's start, as reported and
-    # never verified, nil read as `model unreported`; `speaker`,
+    # never verified, nil until a capture reports one (TurnCaptured
+    # version 4), else read as `model unreported`; `speaker`,
     # `"witness"` or `"platform"`, the platform's only when the turn-start
     # hook found a wake's pending nonce and it matched the wake sent;
     # `wake_id`, that wake; `lease_id`, the SHA-256 of the turn lease
@@ -231,8 +232,13 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # no last assistant message came; and `stopped`, `ouroboros` when the
     # reply was cut at the safe word in capitals. Nil on earlier versions
     # and on every other capture, read as an ordinary stop.
+    # Version 4 adds `model`, a coder's: the model its runtime reported
+    # with the capture (Claude Code's Stop carries one, its prompt hook
+    # none), as reported and never verified; it fills the turn's model
+    # only where its start recorded none. Nil on earlier versions and on
+    # every capture that reported none.
     use Oneiroi.Event,
-      version: 3,
+      version: 4,
       fields: [
         :id,
         :resident_id,
@@ -244,9 +250,10 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :runtime_turn_id,
         :ending,
         :reply_unavailable,
-        :stopped
+        :stopped,
+        :model
       ],
-      added: [:sealed, :runtime_turn_id, :ending, :reply_unavailable, :stopped],
+      added: [:sealed, :runtime_turn_id, :ending, :reply_unavailable, :stopped, :model],
       instants: [:started_at]
   end
 

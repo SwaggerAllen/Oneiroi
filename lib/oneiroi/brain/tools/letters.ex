@@ -426,7 +426,28 @@ defmodule Oneiroi.Brain.Tools.Letters do
   # (sunna#219): to the live or ended binding's session key, held there
   # while it is ended, and with no key while the step is unbound, so the
   # hand-off routes it (kumbukumbu#169).
+  # One citing no step is memory's to refuse, by its own kind
+  # (`kumbukumbu_letter_step_missing`), as the witness's route is refused:
+  # one check, named the same on every path.
   defp coder_letter(args, turn) do
+    if blank(args["step"]) == nil,
+      do: stepless_letter(args, turn),
+      else: stepped_letter(args, turn)
+  end
+
+  defp stepless_letter(args, turn) do
+    case Kumbukumbu.send_letter(
+           turn.resident_id,
+           turn.session_key,
+           %{to: "coder", text: to_string(args["text"] || "")},
+           turn.resident
+         ) do
+      {:error, _} = refused -> text(refused)
+      {:ok, %{number: n, from: from}} -> "Sent letter ##{n} from #{from} to your coder."
+    end
+  end
+
+  defp stepped_letter(args, turn) do
     keepsake = blank(args["keepsake"])
 
     with {:ok, task, act} <- step(args["step"]),

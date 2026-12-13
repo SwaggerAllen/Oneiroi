@@ -231,7 +231,8 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
           runtime_turn_id: c.runtime_turn_id,
           ending: c.ending,
           reply_unavailable: c.reply_unavailable,
-          stopped: c.stopped
+          stopped: c.stopped,
+          model: c.model
         }
 
         # A capture at Stop or an interruption ends a coder's turn

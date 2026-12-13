@@ -187,8 +187,24 @@ defmodule Oneiroi.Brain.CoderAssemblyTest do
       assert Letters.call("letter_send", args, ctx.turn) =~ "step goes only with to: coder"
     end
 
-    test "is refused, naming the check, without a step or with one malformed", ctx do
-      for step <- [nil, "", "123", "x.8", "123.8.1"] do
+    test "is refused without a step by memory's own kind, naming what it lacks", ctx do
+      for step <- [nil, "", "  "] do
+        text =
+          Letters.call(
+            "letter_send",
+            %{"to" => "coder", "step" => step, "text" => "hi"},
+            ctx.turn
+          )
+
+        assert text =~ "Not done: The letter to coder cites no step."
+        assert text =~ "Name the step it is about"
+      end
+
+      assert Kumbukumbu.letters(ctx.id) == []
+    end
+
+    test "is refused, naming the check, with a step malformed", ctx do
+      for step <- ["123", "x.8", "123.8.1"] do
         text =
           Letters.call(
             "letter_send",

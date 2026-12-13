@@ -339,12 +339,24 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       runtime_turn_id: Keyword.get(opts, :runtime_turn_id),
       ending: Keyword.get(opts, :ending),
       reply_unavailable: Keyword.get(opts, :reply_unavailable),
-      stopped: stopped
+      stopped: stopped,
+      # The model the capture reports (kumbukumbu#169): a turn whose start
+      # recorded none takes it; as reported, never verified.
+      model: reported_model(Keyword.get(opts, :model))
     }
 
     with {:ok, _events} <- Router.dispatch_sited(command),
          do: Reacts.record_lifted(resident_id, lifted)
   end
+
+  defp reported_model(model) when is_binary(model) do
+    case String.trim(model) do
+      "" -> nil
+      m -> String.slice(m, 0, 128)
+    end
+  end
+
+  defp reported_model(_none), do: nil
 
   @safe_word ~r/\bOUROBOROS\b/
 

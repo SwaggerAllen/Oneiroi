@@ -390,6 +390,17 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
         stopped: Map.get(e, :stopped)
       ]
     )
+    # The model the capture reported (kumbukumbu#169, version 4): taken
+    # by a turn whose start recorded none, never over one it did.
+    |> Multi.update_all(
+      :turn_model,
+      from(t in Turn,
+        where:
+          t.resident_id == ^e.resident_id and t.session_key == ^e.session_key and
+            t.turn_ref == ^e.turn_ref and is_nil(t.model)
+      ),
+      set: [model: Map.get(e, :model)]
+    )
   end)
 
   fold(%Events.ContextAssembled{} = e, _metadata, fn multi ->

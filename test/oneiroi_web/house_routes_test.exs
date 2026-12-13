@@ -84,4 +84,17 @@ defmodule OneiroiWeb.HouseRoutesTest do
              |> post("/v1/residents/#{ctx.id}/letters", %{to: "nobody", text: "x"})
              |> json_response(422)
   end
+
+  # A letter to coder goes by its step's binding (kumbukumbu#169); one
+  # citing no step would reach no conversation, so it is refused by its
+  # own kind, naming what it lacks, and nothing is sent.
+  test "a letter to coder that cites no step is refused, naming the step it lacks", ctx do
+    assert %{"error" => %{"kind" => "kumbukumbu_letter_step_missing", "meaning" => meaning}} =
+             ctx.conn
+             |> post("/v1/residents/#{ctx.id}/letters", %{to: "coder", text: "Pick it up."})
+             |> json_response(422)
+
+    assert meaning =~ "cites no step"
+    assert [] = ctx.conn |> get("/v1/residents/#{ctx.id}/letters") |> json_response(200)
+  end
 end

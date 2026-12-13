@@ -32,7 +32,12 @@ defmodule Oneiroi.Truss.WakesTest do
       Kumbukumbu.send_letter(
         resident.id,
         chat,
-        %{to: "coder", to_session: key, text: "Pick up 123.8 where it stopped."},
+        %{
+          to: "coder",
+          to_session: key,
+          step: %{"household" => account.id, "task" => 123, "act" => "123.8"},
+          text: "Pick up 123.8 where it stopped."
+        },
         Actor.new(:resident, resident.id)
       )
 

@@ -122,6 +122,52 @@ defmodule OneiroiWeb.AttemptRoutesTest do
              [{"codex", "gpt-6.3-astra"}, {"codex", "model unreported"}]
   end
 
+  # Claude Code reports no model at the turn's start and its Stop does:
+  # a turn whose start recorded none takes the capture's, as reported;
+  # one that recorded a model keeps it; one reported neither way stays
+  # `model unreported`, the runtime always the bound one.
+  test "a capture's model fills a turn whose start reported none, never one that did", ctx do
+    by = Actor.new(:witness, ctx.witness.id)
+    {:ok, token} = AgathosDaimon.register_adapter(ctx.id, "coder-claude-code", "brain", by)
+    cc = put_req_header(ctx.codex, "authorization", "Bearer " <> token)
+
+    %{"key" => key} =
+      cc |> post("/v1/residents/#{ctx.id}/sessions", %{label: "Oneiroi"}) |> json_response(201)
+
+    me = Actor.new(:resident, ctx.id)
+
+    turns =
+      for {started, captured, at} <- [
+            {nil, "claude-opus-5-5", "10:00"},
+            {"claude-sonnet-5", "claude-opus-5-5", "10:05"},
+            {nil, " ", "10:10"}
+          ] do
+        ref = Kumbukumbu.turn_ref()
+        {:ok, _} = Kumbukumbu.start_turn(ctx.id, key, ref, me, %{model: started})
+
+        cc
+        |> post("/v1/residents/#{ctx.id}/turns", %{
+          session_key: key,
+          turn_ref: ref,
+          started_at: "2026-12-13T#{at}:00Z",
+          model: captured,
+          messages: [%{role: "user", content: "hi #{at}"}, %{role: "assistant", content: "ok"}]
+        })
+        |> json_response(201)
+
+        ref
+      end
+
+    assert %{"turns" => shown} =
+             ctx.his |> get("/v1/residents/#{ctx.id}/sessions/#{key}") |> json_response(200)
+
+    assert Enum.map(turns, &{shown[&1]["runtime"], shown[&1]["model"]}) == [
+             {"claude-code", "claude-opus-5-5"},
+             {"claude-code", "claude-sonnet-5"},
+             {"claude-code", "model unreported"}
+           ]
+  end
+
   test "the attempt record answers its settlement, idempotently", ctx do
     %{"key" => key} = open(ctx)
     path = "/v1/residents/#{ctx.id}/attempts"

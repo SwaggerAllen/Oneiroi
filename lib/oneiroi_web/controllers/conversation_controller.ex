@@ -748,6 +748,11 @@ defmodule OneiroiWeb.ConversationController do
              type: :boolean,
              description:
                "a coder's: no last assistant message came, his words alone are captured"
+           },
+           model: %Schema{
+             type: :string,
+             description:
+               "a coder's: the model its runtime reported with the turn's end (Claude Code's Stop carries one); a turn whose start recorded none takes it, as reported, never verified (kumbukumbu#169)"
            }
          }
        }},
@@ -817,8 +822,9 @@ defmodule OneiroiWeb.ConversationController do
         "session_key, started_at and messages are required"
       )
 
-  # A coder adapter's capture (kumbukumbu#169): how its turn ended, and
-  # the reply cut at the safe word by the platform.
+  # A coder adapter's capture (kumbukumbu#169): how its turn ended, the
+  # model its runtime reported, and the reply cut at the safe word by the
+  # platform.
   defp capture_opts(conn, params, runtime_turn_id) do
     coder? =
       case adapter(conn) do
@@ -831,7 +837,8 @@ defmodule OneiroiWeb.ConversationController do
         coder: true,
         runtime_turn_id: runtime_turn_id,
         ending: string(params["ending"]),
-        reply_unavailable: params["reply_unavailable"] == true
+        reply_unavailable: params["reply_unavailable"] == true,
+        model: string(params["model"])
       ],
       else: []
   end
@@ -881,7 +888,7 @@ defmodule OneiroiWeb.ConversationController do
            model: %Schema{
              type: :string,
              description:
-               "the model the runtime reported at the turn's start; absent or empty is recorded `model unreported`"
+               "the model the runtime reported at the turn's start; absent or empty, the turn takes the one its capture reports, else is recorded `model unreported`"
            },
            wake_nonce: %Schema{
              type: :string,
