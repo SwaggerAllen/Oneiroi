@@ -621,4 +621,114 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
       assert Enum.map(ranked.ranked, & &1.bookmark.number) == [7, 5, 3]
     end
   end
+
+  describe "a span is read off its own turns (kumbukumbu#45)" do
+    # A long conversation with big captured turns: 400 turns of two 20 kB
+    # messages, each turn one capture, and a turn `x` captured twice, its
+    # first capture between u390 and u391 and its second between u398
+    # and u399, so its place is its first.
+    setup ctx do
+      blob = String.duplicate("x", 20_000)
+      base = 1_000_000
+      at = ~U[2026-11-01 00:00:00.000000Z]
+
+      message = fn ref, seq, p ->
+        %{
+          resident_id: ctx.id,
+          account_id: ctx.account,
+          session_key: ctx.key,
+          sent_at: DateTime.add(at, seq, :second),
+          hash: "#{ref}-#{seq}-#{p}",
+          turn_ref: ref,
+          sequence: seq,
+          position: p,
+          role: "assistant",
+          content: blob
+        }
+      end
+
+      rows =
+        for(i <- 1..400, p <- 0..1, do: message.("u#{i}", base + 10 * i, p)) ++
+          [message.("x", base + 3905, 0), message.("x", base + 3985, 0)]
+
+      Scope.resident(ctx.id, fn ->
+        rows |> Enum.chunk_every(200) |> Enum.each(&Repo.insert_all(Store.Message, &1))
+      end)
+
+      :ok
+    end
+
+    defp message_rows(fun) do
+      parent = self()
+      id = "span-probe-#{inspect(parent)}"
+
+      :telemetry.attach(
+        id,
+        [:oneiroi, :apsu, :repo, :query],
+        fn _event, _measures, meta, _config ->
+          with "kumbukumbu_message" <- meta.source,
+               {:ok, %{num_rows: n}} <- meta.result,
+               do: send(parent, {:message_rows, n})
+        end,
+        nil
+      )
+
+      result = fun.()
+      :telemetry.detach(id)
+      {result, collect_rows(0)}
+    end
+
+    defp collect_rows(acc) do
+      receive do
+        {:message_rows, n} -> collect_rows(acc + n)
+      after
+        0 -> acc
+      end
+    end
+
+    defp spans(run),
+      do: for(c <- run.gathered, c.label == "spans", do: c.to)
+
+    test "out of a bookmark: its anchor and the turns before it, in transcript order, and nothing more read",
+         ctx do
+      late = bookmark(ctx, ctx.key, "u400", "the last", 4)
+      mid = bookmark(ctx, ctx.key, "u392", "the middle", 3)
+
+      {run, read} = message_rows(fn -> Traversal.default_context(ctx.id, [late], [late]) end)
+      assert spans(run) == Enum.map(~w(u397 u398 u399 u400), &t(ctx, &1))
+      # The span's own turns, a walk's batch or two, and the targets'
+      # times: never the conversation's 802 messages.
+      assert read < 40
+
+      run = Traversal.default_context(ctx.id, [mid], [mid])
+      assert spans(run) == Enum.map(~w(x u391 u392), &t(ctx, &1))
+    end
+
+    test "into a turn: the bookmarks whose span holds it, and only those", ctx do
+      mid = bookmark(ctx, ctx.key, "u392", "the middle", 3)
+      _late = bookmark(ctx, ctx.key, "u400", "the last", 4)
+
+      {out, read} =
+        message_rows(fn ->
+          call(
+            ctx,
+            %{"expression" => "#{t(ctx, "x")} | {dir=in} #{ctx.slug}:bookmark/*"},
+            turn(ctx)
+          )
+        end)
+
+      assert out =~ "[1] #{b(ctx, mid)}"
+      refute out =~ "[2]"
+      assert read < 60
+
+      out =
+        call(
+          ctx,
+          %{"expression" => "#{t(ctx, "u393")} | {dir=in} #{ctx.slug}:bookmark/*"},
+          turn(ctx)
+        )
+
+      assert out =~ "Hop 1 · #{ctx.slug}:bookmark/*:\n  (nothing)"
+    end
+  end
 end

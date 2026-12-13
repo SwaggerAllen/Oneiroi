@@ -215,6 +215,38 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
       assert_in_delta hd(last(view(rec))).rating, 1.6, 1.0e-12
     end
 
+    test "default context's record grows with the connections, never with connections × candidates" do
+      # Two seeds, each learned toward 60 bookmarks and citing 20, over
+      # an array of 40 candidates: 160 connections, and a member each.
+      rows =
+        for s <- [1, 2], x <- 101..160 do
+          learned(b(s), b(x), 0.1)
+        end ++ for(s <- [1, 2], x <- 201..220, do: cite(b(s), b(x)))
+
+      rows = List.flatten(rows)
+      candidates = Enum.map_join(131..170, ", ", &b/1)
+
+      rec =
+        run(
+          "[lily:bookmark/1, lily:bookmark/2] | {citation=all, memory=all} [#{candidates}]",
+          rows
+        )
+
+      out = Enum.count(rows, &(&1.from in [b(1), b(2)]))
+      assert out == 160
+      # Each connection once in what it reached, and once per reason it
+      # was filtered; 40 members would have made it 40 times.
+      assert length(rec.reached) == out
+      assert length(rec.filtered) == out
+
+      # The 30 candidates reached are kept. Every connection fails some
+      # member's term, so each is tallied once as filtered by term.
+      v = view(rec)
+      assert length(last(v)) == 30
+      assert v.reached == 80
+      assert v.filtered == out
+    end
+
     # Example 7 amended by Lily, 1.47/q1: the hop out of a turn by what it
     # cites is refused by name (kumbukumbu#148, #149), not answered with a
     # notice.
