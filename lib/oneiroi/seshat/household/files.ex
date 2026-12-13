@@ -4,18 +4,33 @@ defmodule Oneiroi.Seshat.Household.Files do
   repository at its head, a thread and its replies read from it, the
   documents on the shelf, paths and frontmatter, the commit, and the
   lock that orders the household's writes. It calls no other
-  `Household` module but the `FrontMatter` leaf.
+  `Household` module but the `FrontMatter` leaf and the read model
+  (`Model`), which calls none but that leaf.
+
+  An imported space (seshat#162, #163) is read from the read model's
+  rows: `view/1`, `file/2`, `warm/2`, `doc_commit/2`, `head/1` and
+  `at_commit/2` answer from them with no Gitea read, but for a pinned
+  read the rows cannot answer (seshat#164). A space not yet imported is
+  read from the repository as before, until every space is.
 
   Its public functions are reached through `Oneiroi.Seshat.Household`,
   which carries their docs.
   """
 
+  import Ecto.Query, only: [from: 2]
+
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Notices
   alias Oneiroi.Apsu.PubSub
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.FrontMatter
+  alias Oneiroi.Seshat.Household.Model
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Store.HouseCommit
+  alias Oneiroi.Seshat.Store.HouseFile
+  alias Oneiroi.Seshat.Store.HousePost
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
 
@@ -23,6 +38,9 @@ defmodule Oneiroi.Seshat.Household.Files do
   @trunk "trunk.md"
   @title_max 200
   @text_max 64_000
+  # The texts an imported space's rows hold, by blob, for this process
+  # (`warm/2`).
+  @texts {__MODULE__, :texts}
 
   # ---- the repository at its head (sima-qian#57) ----
 
@@ -30,11 +48,58 @@ defmodule Oneiroi.Seshat.Household.Files do
   # The household's repository at its head (sima-qian#57): one tree call,
   # the files read from it through the blob cache.
   # Its workspace's (seshat#113): the struct names the repository.
-  def view(%Workspace{repo: repo}) do
-    with {:ok, files} <- Repos.snapshot(repo), do: {:ok, %{repo: repo, files: files}}
+  # An imported space's (seshat#162) is its rows' `path => blob sha`, one
+  # query and no text, the workspace kept as `model` so its files are
+  # read from the rows too.
+  def view(%Workspace{repo: repo} = w) do
+    if modelled?(w) do
+      Process.delete(@texts)
+      {:ok, %{repo: repo, files: rows_files(w), model: w}}
+    else
+      with {:ok, files} <- Repos.snapshot(repo), do: {:ok, %{repo: repo, files: files}}
+    end
+  end
+
+  # Only a house's or a succession workspace's repository has a space.
+  defp modelled?(%Workspace{repo: {kind, _id}} = w) when kind in [:household, :workspace],
+    do: Model.imported?(w)
+
+  defp modelled?(_w), do: false
+
+  # Every file at the space's head, a post's or any other's, by its blob.
+  defp rows_files(w) do
+    {kind, id} = Model.space(w)
+
+    posts =
+      from(p in HousePost,
+        where: p.space_kind == ^kind and p.space_id == ^id,
+        select: {p.path, p.blob_sha}
+      )
+
+    files =
+      from(f in HouseFile,
+        where: f.space_kind == ^kind and f.space_id == ^id,
+        select: {f.path, f.blob_sha},
+        union_all: ^posts
+      )
+
+    Scope.platform(fn -> files |> Repo.all() |> Map.new() end)
   end
 
   @doc false
+  # A file's text in the view: an imported space's from its rows by the
+  # blob the view names (a blob's sha names its bytes, so a pinned view's
+  # unchanged file is read from them too), the repository's only for a
+  # blob no row holds; at a pin, a file changed since is read as it stood
+  # (`at_commit/2`).
+  def file(%{model: w} = view, path) do
+    case Map.get(view.files, path) do
+      nil -> nil
+      :changed -> pinned_file(view, w, path)
+      sha -> row_text(w, sha) || Repos.at(view.repo, view.files, path)
+    end
+  end
+
   def file(view, path), do: Repos.at(view.repo, view.files, path)
 
   @doc false
@@ -45,15 +110,165 @@ defmodule Oneiroi.Seshat.Household.Files do
   # (sima-qian#90), so a listing that reads every thread and document
   # waits on a few batches of reads, not a round trip per file, when the
   # cache is cold. Its bytes are read through `file/2` as before.
+  # An imported space's are read from its rows together, two queries
+  # however many, and held for this process until its next `view/1`.
+  def warm(%{model: w} = view, paths) do
+    held = Process.get(@texts, %{})
+
+    shas =
+      for p <- paths,
+          sha = Map.get(view.files, p),
+          is_binary(sha),
+          not Map.has_key?(held, sha),
+          uniq: true,
+          do: sha
+
+    if shas != [], do: Process.put(@texts, Map.merge(held, rows_texts(w, shas)))
+    :ok
+  end
+
   def warm(view, paths) do
     _ = Repos.blobs(view.repo, for(p <- paths, sha = Map.get(view.files, p), sha != nil, do: sha))
     :ok
   end
 
+  # The texts the rows hold by blob, read once and held for the process
+  # (a blob's sha names its bytes, so a held text is never stale); reset
+  # by every imported `view/1`, so a process holds one view's files at
+  # most.
+  defp row_text(w, sha) do
+    held = Process.get(@texts, %{})
+
+    case Map.fetch(held, sha) do
+      {:ok, text} ->
+        text
+
+      :error ->
+        text = rows_texts(w, [sha])[sha]
+        if text, do: Process.put(@texts, Map.put(held, sha, text))
+        text
+    end
+  end
+
+  defp rows_texts(w, shas) do
+    {kind, id} = Model.space(w)
+
+    posts =
+      from(p in HousePost,
+        where: p.space_kind == ^kind and p.space_id == ^id and p.blob_sha in ^shas,
+        select: {p.blob_sha, p.text}
+      )
+
+    files =
+      from(f in HouseFile,
+        where: f.space_kind == ^kind and f.space_id == ^id and f.blob_sha in ^shas,
+        select: {f.blob_sha, f.text},
+        union_all: ^posts
+      )
+
+    Scope.platform(fn -> files |> Repo.all() |> Map.new() end)
+  end
+
+  # ---- the head and a pin (sima-qian#61, seshat#164) ----
+
+  @doc false
+  # The commit the view's space is at, nil before the first: an imported
+  # space's as its rows have it, else the repository's.
+  def head(%{model: w}) do
+    case Model.head(w) do
+      {:ok, %{sha: sha}} -> {:ok, sha}
+      {:ok, nil} -> {:ok, nil}
+    end
+  end
+
+  def head(view), do: Repos.head(view.repo)
+
+  @doc false
+  # The view as the space stood at `commit`, full or short (sima-qian#61).
+  # An imported space at a commit its rows know (seshat#164): its posts
+  # and files written at or before it from the rows, a thread's reacts as
+  # its revision then, and a document or root file changed since marked
+  # `:changed`, read from the repository at the pin only if it is read.
+  # At a commit the rows do not know (from before the import), the
+  # repository's tree at it, one read, its blobs from the rows where they
+  # hold them.
+  def at_commit(%{model: w} = view, commit) do
+    case Model.commit_seq(w, commit) do
+      {:ok, seq} -> {:ok, Map.merge(view, %{files: rows_files_at(w, seq), pin: {commit, seq}})}
+      :unknown -> snapshot_at(view, commit)
+    end
+  end
+
+  def at_commit(view, commit), do: snapshot_at(view, commit)
+
+  defp snapshot_at(view, commit) do
+    with {:ok, files} <- Repos.snapshot_at(view.repo, commit),
+         do: {:ok, view |> Map.delete(:pin) |> Map.put(:files, files)}
+  end
+
+  # The files at the commit numbered `seq`: the posts then (a thread only
+  # grows, and a post is written once), the other files no later commit
+  # wrote, and every other path a later commit wrote or removed marked
+  # `:changed`.
+  defp rows_files_at(w, seq) do
+    {kind, id} = Model.space(w)
+
+    posts =
+      from(p in HousePost,
+        where: p.space_kind == ^kind and p.space_id == ^id and p.seq <= ^seq,
+        select: {p.path, p.blob_sha}
+      )
+
+    files =
+      from(f in HouseFile,
+        where: f.space_kind == ^kind and f.space_id == ^id and f.seq <= ^seq,
+        select: {f.path, f.blob_sha},
+        union_all: ^posts
+      )
+
+    later =
+      from(c in HouseCommit,
+        where: c.space_kind == ^kind and c.space_id == ^id and c.seq > ^seq,
+        select: c.paths
+      )
+
+    {then, changed} = Scope.platform(fn -> {Repo.all(files), Repo.all(later)} end)
+
+    marked =
+      for paths <- changed, path <- paths, not post_path?(path), into: %{}, do: {path, :changed}
+
+    Map.merge(Map.new(then), marked)
+  end
+
+  defp post_path?(path), do: Regex.match?(~r{\Athreads/[^/]+/(trunk\.md|replies/[^/]+)\z}, path)
+
+  # A file changed since the pin: a thread's reacts as their revision then
+  # (seshat#161), anything else one read of the repository at the pin.
+  defp pinned_file(%{pin: {commit, seq}} = view, w, path) do
+    case Regex.run(~r{\A(threads/[^/]+)/reacts\.md\z}, path) do
+      [_, thread] -> Model.reacts_text(w, thread, seq)
+      nil -> Repos.text_at(view.repo, commit, path)
+    end
+  end
+
   # ---- a document's draft (seshat#83) ----
 
   @doc false
-  # The commit that last changed a document: its draft.
+  # The commit that last changed a document: its draft. An imported
+  # space's from its file's row.
+  def doc_commit(%{model: w}, path) do
+    {kind, id} = Model.space(w)
+
+    Scope.platform(fn ->
+      Repo.one(
+        from(f in HouseFile,
+          where: f.space_kind == ^kind and f.space_id == ^id and f.path == ^path,
+          select: f.last_commit
+        )
+      )
+    end)
+  end
+
   def doc_commit(view, path) do
     case Repos.history(view.repo, path, 1) do
       {:ok, [%{commit: sha} | _]} -> sha

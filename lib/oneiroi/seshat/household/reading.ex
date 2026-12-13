@@ -20,7 +20,6 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.Seshat.HouseWorking
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.SimaQian.Repos
 
   @contract "CONTRACT.md"
   @workspace "WORKSPACE.md"
@@ -33,7 +32,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   def read(%Actor{} = actor, name, opts \\ []) do
     with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
          {:ok, now} <- Core.provision(w),
-         {:ok, head} <- Repos.head(now.repo),
+         {:ok, head} <- Files.head(now),
          {:ok, view, commit} <- pinned(now, Keyword.get(opts, :at), head),
          {:ok, doc} <- read_in(actor, w, view, name),
          doc = with_reacts(doc, view, commit),
@@ -150,9 +149,9 @@ defmodule Oneiroi.Seshat.Household.Reading do
     do: {:ok, Map.put(doc, :new, Files.replies_after(doc, doc.doc, n))}
 
   defp after_point(now, %{kind: "thread"} = doc, {:commit, at}) do
-    with {:ok, files} <- Repos.snapshot_at(now.repo, at) do
+    with {:ok, then_view} <- Files.at_commit(now, at) do
       n =
-        case Files.load_thread(%{now | files: files}, doc.path) do
+        case Files.load_thread(then_view, doc.path) do
           {:ok, then} -> Files.last_reply(then)
           _absent -> 0
         end
@@ -198,7 +197,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   defp pinned(now, nil, head), do: {:ok, now, head}
 
   defp pinned(now, at, _head) do
-    with {:ok, files} <- Repos.snapshot_at(now.repo, at), do: {:ok, %{now | files: files}, at}
+    with {:ok, view} <- Files.at_commit(now, at), do: {:ok, view, at}
   end
 
   @doc false
