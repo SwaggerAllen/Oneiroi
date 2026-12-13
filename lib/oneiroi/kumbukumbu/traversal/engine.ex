@@ -167,16 +167,19 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Engine do
     targets = by_dir |> Map.values() |> List.flatten() |> Enum.map(& &1.to) |> Enum.uniq()
     nodes = if targets == [], do: %{}, else: graph.nodes.(targets)
 
-    {results, st} =
+    {results, {st, _have}} =
       members
       |> Enum.with_index()
-      |> Enum.map_reduce(st, fn {{b, term}, mi}, st ->
-        member(
-          st,
-          %{n: n, mi: mi, block: b, term: term, caps: caps, order: order},
-          by_dir[b.dir],
-          nodes
-        )
+      |> Enum.map_reduce({st, %{}}, fn {{b, term}, mi}, {st, have} ->
+        {result, seen} =
+          member(
+            st,
+            %{n: n, mi: mi, block: b, term: term, caps: caps, order: order},
+            by_dir[b.dir],
+            nodes
+          )
+
+        {result, tally(st, have, seen)}
       end)
 
     st =
@@ -245,12 +248,6 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Engine do
     {revisits, live} =
       Enum.split_with(open, fn c -> c.to in View.route_nodes(st.routes[c.from]) end)
 
-    st = %{
-      st
-      | revisits: Enum.reverse(Enum.map(revisits, &[m.n, &1.from, &1.to]), st.revisits),
-        reached: Enum.reverse(Enum.map(live, &[m.n, &1.from, &1.to]), st.reached)
-    }
-
     # (4) thresholds, a pair type by type (a learned edge each way apart).
     {passed, below} =
       live
@@ -265,14 +262,12 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Engine do
     # (5) the target term.
     {matched, unmatched} = Enum.split_with(passed, &matches?(m.term, &1.to))
 
-    st = %{
-      st
-      | filtered:
-          Enum.reverse(
-            Enum.map(below, &[m.n, &1.from, &1.to, "threshold"]) ++
-              Enum.map(unmatched, &[m.n, &1.from, &1.to, "term"]),
-            st.filtered
-          )
+    seen = %{
+      revisits: Enum.map(revisits, &[m.n, &1.from, &1.to]),
+      reached: Enum.map(live, &[m.n, &1.from, &1.to]),
+      filtered:
+        Enum.map(below, &[m.n, &1.from, &1.to, "threshold"]) ++
+          Enum.map(unmatched, &[m.n, &1.from, &1.to, "term"])
     }
 
     matched =
@@ -309,7 +304,34 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Engine do
         }
       )
 
-    {%{kept: kept, held: fan_held ++ results_held}, st}
+    {%{kept: kept, held: fan_held ++ results_held}, seen}
+  end
+
+  # A hop's tallies hold each connection once, whatever the number of
+  # members that read it: a member's entries join the hop's only past
+  # the count an earlier member already put there, so an array of N
+  # members over C connections records C entries, never N × C
+  # (kumbukumbu#150). Two connections of one pair in one member (a
+  # citation and a learned edge) stay two entries.
+  defp tally(st, have, seen) do
+    Enum.reduce([:revisits, :reached, :filtered], {st, have}, fn key, {st, have} ->
+      {list, have} = join(key, seen[key], Map.get(st, key), have)
+      {Map.put(st, key, list), have}
+    end)
+  end
+
+  defp join(key, entries, acc, have) do
+    {acc, have, _local} =
+      Enum.reduce(entries, {acc, have, %{}}, fn e, {acc, have, local} ->
+        k = Map.get(local, e, 0) + 1
+        local = Map.put(local, e, k)
+
+        if k > Map.get(have, {key, e}, 0),
+          do: {[e | acc], Map.put(have, {key, e}, k), local},
+          else: {acc, have, local}
+      end)
+
+    {acc, have}
   end
 
   defp fanout(matched, _nodes, %{caps: %{fanout: nil}}), do: {matched, []}

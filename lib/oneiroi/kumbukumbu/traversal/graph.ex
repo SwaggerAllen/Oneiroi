@@ -257,10 +257,8 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   defp spans_out([], _slug), do: []
 
   defp spans_out(numbers, slug) do
-    bookmarks = Repo.all(from(b in Bookmark, where: b.number in ^numbers, order_by: b.number))
-    by_session = session_turns(Enum.map(bookmarks, & &1.session_key))
-
-    for b <- bookmarks, ref <- span(b, by_session) do
+    for b <- span_bookmarks(from(b in Bookmark, where: b.number in ^numbers)),
+        ref <- span(b) do
       %{
         from: bookmark(slug, b.number),
         to: turn(slug, b.session_key, ref),
@@ -275,15 +273,31 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
 
   defp spans_in([], _slug), do: []
 
+  # The bookmarks of the named turns' conversations whose anchor is at
+  # or after the earliest named turn there: no other can span one.
+  # Each span is then read as `spans_out` reads it, its own turns only.
   defp spans_in(turns, slug) do
-    keys = turns |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
     wanted = MapSet.new(turns)
-    by_session = session_turns(keys)
+    firsts = turns |> turn_seqs() |> earliest()
+    keys = Map.keys(firsts)
 
-    from(b in Bookmark, where: b.session_key in ^keys, order_by: b.number)
-    |> Repo.all()
+    candidates =
+      if keys == [],
+        do: [],
+        else: span_bookmarks(from(b in Bookmark, where: b.session_key in ^keys))
+
+    anchors = candidates |> Enum.map(&{&1.session_key, &1.anchor_ref}) |> turn_seqs()
+
+    candidates
+    |> Enum.filter(fn b ->
+      case Map.fetch(anchors, {b.session_key, b.anchor_ref}) do
+        {:ok, seq} -> seq >= Map.fetch!(firsts, b.session_key)
+        :error -> false
+      end
+    end)
     |> Enum.flat_map(fn b ->
-      for ref <- span(b, by_session), MapSet.member?(wanted, {b.session_key, ref}) do
+      for ref <- span(b, Map.fetch!(anchors, {b.session_key, b.anchor_ref})),
+          MapSet.member?(wanted, {b.session_key, ref}) do
         %{
           from: turn(slug, b.session_key, ref),
           to: bookmark(slug, b.number),
@@ -297,29 +311,111 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
     end)
   end
 
-  # The turn refs of each conversation, in transcript order.
-  defp session_turns(keys) do
-    keys = keys |> Enum.reject(&is_nil/1) |> Enum.uniq()
-
-    from(m in Message,
-      where: m.session_key in ^keys and not is_nil(m.turn_ref),
-      group_by: [m.session_key, m.turn_ref],
-      order_by: [m.session_key, min(m.sequence)],
-      select: {m.session_key, m.turn_ref}
+  defp span_bookmarks(query) do
+    from(b in query,
+      order_by: b.number,
+      select: %{
+        number: b.number,
+        session_key: b.session_key,
+        anchor_ref: b.anchor_ref,
+        turns_back: b.turns_back
+      }
     )
     |> Repo.all()
-    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
   end
 
   # A bookmark's span is turns (kumbukumbu#45): its anchor and the
-  # `turns_back - 1` captured before it in its conversation.
-  defp span(b, by_session) do
-    refs = Map.get(by_session, b.session_key, [])
+  # `turns_back - 1` captured before it in its conversation, in
+  # transcript order (a turn's place is its first message's sequence).
+  # Read off those turns alone, never the rest of the conversation: a
+  # conversation can hold thousands of turns and megabytes of captured
+  # output, and the span is a handful of them.
+  defp span(%{session_key: nil}), do: []
+  defp span(%{anchor_ref: nil}), do: []
 
-    case Enum.find_index(refs, &(&1 == b.anchor_ref)) do
-      nil -> []
-      i -> Enum.slice(refs, max(i - max(b.turns_back || 1, 1) + 1, 0)..i)
+  defp span(b) do
+    case turn_seqs([{b.session_key, b.anchor_ref}]) do
+      %{} = seqs when map_size(seqs) == 0 -> []
+      seqs -> span(b, Map.fetch!(seqs, {b.session_key, b.anchor_ref}))
     end
+  end
+
+  defp span(b, anchor_seq) do
+    back = max(b.turns_back || 1, 1) - 1
+    before = turns_before(b.session_key, b.anchor_ref, anchor_seq, back)
+    before ++ [b.anchor_ref]
+  end
+
+  # The `want` turns placed latest before `below`, oldest first. Walks
+  # back one capture at a time in batches of `want` (a capture is one
+  # turn's), then reads each turn found for its true place, its first
+  # capture: once `want` turns placed at or after the lowest capture
+  # walked are known, no turn not yet seen can place later than them.
+  defp turns_before(_key, _anchor, _below, 0), do: []
+  defp turns_before(_key, _anchor, nil, _want), do: []
+
+  defp turns_before(key, anchor, below, want), do: walk(key, anchor, below, want, %{})
+
+  defp walk(key, anchor, below, want, placed) do
+    rows =
+      from(m in Message,
+        where:
+          m.session_key == ^key and m.sequence < ^below and not is_nil(m.turn_ref) and
+            m.turn_ref != ^anchor,
+        distinct: [desc: m.sequence],
+        order_by: [desc: m.sequence],
+        limit: ^want,
+        select: {m.sequence, m.turn_ref}
+      )
+      |> Repo.all()
+
+    new = rows |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> Enum.reject(&Map.has_key?(placed, &1))
+
+    placed =
+      new
+      |> Enum.map(&{key, &1})
+      |> turn_seqs()
+      |> Enum.reduce(placed, fn {{_k, r}, seq}, acc -> Map.put(acc, r, seq) end)
+
+    lowest = rows |> List.last() |> then(&(&1 && elem(&1, 0)))
+    known = Enum.count(placed, fn {_r, seq} -> lowest == nil or seq >= lowest end)
+
+    if length(rows) < want or known >= want do
+      placed
+      |> Enum.sort_by(fn {r, seq} -> {seq, r} end, :desc)
+      |> Enum.take(want)
+      |> Enum.reverse()
+      |> Enum.map(&elem(&1, 0))
+    else
+      walk(key, anchor, lowest, want, placed)
+    end
+  end
+
+  # Each named turn's place in its conversation, its first capture's
+  # sequence, read off that turn's own messages.
+  defp turn_seqs(turns) do
+    turns = turns |> Enum.reject(fn {k, r} -> is_nil(k) or is_nil(r) end) |> Enum.uniq()
+
+    if turns == [] do
+      %{}
+    else
+      keys = turns |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+      refs = turns |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
+      wanted = MapSet.new(turns)
+
+      from(m in Message,
+        where: m.turn_ref in ^refs and m.session_key in ^keys,
+        group_by: [m.session_key, m.turn_ref],
+        select: {{m.session_key, m.turn_ref}, min(m.sequence)}
+      )
+      |> Repo.all()
+      |> Enum.filter(fn {kr, _seq} -> MapSet.member?(wanted, kr) end)
+      |> Map.new()
+    end
+  end
+
+  defp earliest(seqs) do
+    Enum.reduce(seqs, %{}, fn {{k, _r}, seq}, acc -> Map.update(acc, k, seq, &min(&1, seq)) end)
   end
 
   defp conn(slug, from, to, type, label, via, score, dir),

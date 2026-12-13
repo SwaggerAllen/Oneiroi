@@ -1045,8 +1045,12 @@ Following a connection took a hand-run chain of reads, and each tool that follow
 ## #149
 A connection's direction and score have to be stated once, or `out` and `in` drift by kind. A citation stored both ways is one fact about a pair, so counting it twice under `dir=both` would double a deliberate link; a learned edge each way is two things her feedback taught, which can disagree, so each is kept and read by its own score. One scale lets one threshold rule read both types.
 
+A span is a handful of turns, and a conversation can hold thousands with megabytes of captured output: reading every turn of a cited conversation to find a span's few made the database time and the work grow with the conversation, and on a long Claude Code session the read ran past the statement timeout and failed the turn. A span is read off its own turns so its cost is the span's.
+
 ## #150
 A cut that depended on the order sources arrived in, or on written order in an array, would answer the same question differently twice. Fixing every step's order and ending every tie in the citation string makes a run reproducible. Thresholds decide what is followed and ratings only order what was followed, so a filter never moves a score and a score never opens a filter. Learned edges at or below 0 are left out unless asked for because the negative ones are what her feedback said not to bring. The unclamped sum lets two strong routes outrank one. The start is on every route so a cycle ends, while a one-hop route still lets one seed reach another. Five hops is a decision rather than a setting: past it an expression is a crawl, not a question.
+
+The record tallies each connection once because a member that reads the same connections as its neighbours adds nothing to what the record says was reached or filtered, only copies of it. Kept per member, default context's record held every gathered connection once per candidate, so a resident whose seeds carry many learned edges wrote, on every turn, an event of connections times candidates that every subscriber of the log decodes.
 
 ## #151
 Every hop's citations are returned because the earlier lists are the provenance of the last, and they are usually small beside it. A cut that is named and continued in the original order loses nothing; a continuation that re-ranked silently would make two pages of one answer disagree, so it says what changed and offers a fresh run. A refusal before anything runs leaves a diagnostic so a malformed expression can be audited, and nothing that could be read as a result.
