@@ -23,12 +23,109 @@ defmodule Oneiroi.Kumbukumbu.Commands do
   end
 
   defmodule StartTurn do
-    use Oneiroi.Command, fields: [:id, :resident_id, :session_key, :turn_ref]
+    # A coder's turn (kumbukumbu#169, #170) adds what its runtime
+    # reported, who spoke, the wake it answered and the lease's hash.
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :turn_ref,
+        :runtime_turn_id,
+        :model,
+        :speaker,
+        :wake_id,
+        :lease_id
+      ]
   end
 
   defmodule CaptureTurn do
+    # A coder's capture (kumbukumbu#169) adds the runtime's turn id, how
+    # the turn ended, whether its reply was unavailable and the safe word.
     use Oneiroi.Command,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :started_at, :messages, :sealed]
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :turn_ref,
+        :started_at,
+        :messages,
+        :sealed,
+        :runtime_turn_id,
+        :ending,
+        :reply_unavailable,
+        :stopped
+      ]
+  end
+
+  # How a started turn ended (kumbukumbu#170, #171).
+  defmodule CloseTurn do
+    use Oneiroi.Command, fields: [:id, :resident_id, :session_key, :turn_ref, :how]
+  end
+
+  # A coder's conversation ended or resumed by its runtime (kumbukumbu#169).
+  defmodule EndSession do
+    use Oneiroi.Command, fields: [:id, :resident_id, :session_key, :reason]
+  end
+
+  defmodule ResumeSession do
+    use Oneiroi.Command, fields: [:id, :resident_id, :session_key]
+  end
+
+  # A secondary run registered and ended (kumbukumbu#170), on the
+  # primary conversation's stream.
+  defmodule StartDelegation do
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :delegation_id,
+        :turn_ref,
+        :lease_id,
+        :household,
+        :task,
+        :act,
+        :runtime,
+        :worktree
+      ]
+  end
+
+  defmodule EndDelegation do
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :delegation_id,
+        :model,
+        :started,
+        :ended,
+        :outcome,
+        :reason,
+        :reset,
+        :brief,
+        :final_message,
+        :worker_session_id,
+        :worker_turn_id
+      ]
+  end
+
+  # Attempt lines and a terminal from the local record (kumbukumbu#171).
+  # `patterns` are the runtime's recorded limit patterns, read at the
+  # command edge from its fixture so the aggregate stays pure:
+  # `[{regex, reset_capture}]`.
+  defmodule RecordAttempts do
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :runtime_turn_id,
+        :lines,
+        :terminal,
+        :patterns
+      ]
   end
 
   defmodule RecordDisclosureVerdict do

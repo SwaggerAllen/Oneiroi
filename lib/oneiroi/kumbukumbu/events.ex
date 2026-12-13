@@ -64,7 +64,156 @@ defmodule Oneiroi.Kumbukumbu.Events do
   defmodule TurnStarted do
     # The adapter contract's `turn-start` (spec §8): the session the next
     # tool calls are attributed to, and the id the capture will carry.
-    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :session_key, :turn_ref]
+    # Version 2 adds, for a coder's turn (kumbukumbu#169, #170):
+    # `runtime_turn_id`, the runtime's own id for the turn (Codex's
+    # `turn_id`; nil under Claude Code, whose hook carries none); `model`,
+    # the model the runtime reported at the turn's start, as reported and
+    # never verified, nil read as `model unreported`; `speaker`,
+    # `"witness"` or `"platform"`, the platform's only when the turn-start
+    # hook found a wake's pending nonce and it matched the wake sent;
+    # `wake_id`, that wake; `lease_id`, the SHA-256 of the turn lease
+    # minted for her primary coder's turn, the lease itself never stored.
+    # Nil on every other turn and on version 1, which is the truth about it.
+    use Oneiroi.Event,
+      version: 2,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :turn_ref,
+        :runtime_turn_id,
+        :model,
+        :speaker,
+        :wake_id,
+        :lease_id
+      ],
+      added: [:runtime_turn_id, :model, :speaker, :wake_id, :lease_id]
+  end
+
+  defmodule TurnClosed do
+    # How a started turn ended (kumbukumbu#170, #171): `how` one of
+    # `stop` (a Stop that did not continue the turn), `interrupt`,
+    # `next_turn` (closed when the session's next turn started),
+    # `session_end` and `sweep` (the launcher's next start, after the
+    # runtime was killed). The lease minted at its start is stale from
+    # here; written once a turn.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :how]
+  end
+
+  defmodule SessionEnded do
+    # A coder's conversation ended (kumbukumbu#169, sunna#219): its
+    # runtime's session-end hook, with the runtime's reason. Its open turn
+    # is closed `session_end` beside it.
+    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :session_key, :reason]
+  end
+
+  defmodule SessionResumed do
+    # An ended coder's conversation resumed under the same key (sunna#219,
+    # D8.8): only after a `SessionEnded`.
+    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :session_key]
+  end
+
+  defmodule DelegationStarted do
+    # A secondary run registered against a turn lease (kumbukumbu#170),
+    # on the primary conversation's stream: its own `delegation_id`, the
+    # step (`household`, `task`, `act`), the primary's `session_key` and
+    # `turn_ref` taken from the lease and never from whichever turn is
+    # open, the `lease_id` (the lease's SHA-256), the secondary's
+    # `runtime` and the `worktree` it runs in.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :delegation_id,
+        :turn_ref,
+        :lease_id,
+        :household,
+        :task,
+        :act,
+        :runtime,
+        :worktree
+      ]
+  end
+
+  defmodule Delegated do
+    # A secondary run's end (kumbukumbu#170), keyed by its id and written
+    # once: the model it reported, when it started and ended, its outcome
+    # (`done`, `failed`, `limited`, or `abandoned` when the daemon on
+    # reconnect no longer listed it), the reason, the reset a limit
+    # carried, the brief and the final message, and the secondary's own
+    # session and turn ids as local facts, never a conversation's key.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :delegation_id,
+        :model,
+        :started,
+        :ended,
+        :outcome,
+        :reason,
+        :reset,
+        :brief,
+        :final_message,
+        :worker_session_id,
+        :worker_turn_id
+      ],
+      instants: [:started, :ended, :reset]
+  end
+
+  defmodule AttemptRecorded do
+    # One line of the local attempt record (kumbukumbu#171): the runtime's
+    # turn, a local sequence number, the attempt's status (`completed`,
+    # `failed`, `cancelled`), its error and the subagent's id when the
+    # attempt was a subagent's. Once per (session, runtime turn, seq).
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :runtime_turn_id,
+        :seq,
+        :status,
+        :error,
+        :agent_id
+      ]
+  end
+
+  defmodule AttemptsTerminated do
+    # A turn's attempts reached their terminal (kumbukumbu#171): its kind
+    # (`stop`, `interrupt`, `next_turn`, `session_end`, `sweep`) and `n`,
+    # the number of attempt lines the spool held then. The settlement
+    # waits until all `n` have arrived. Once per (session, runtime turn).
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :resident_id, :session_key, :runtime_turn_id, :kind, :n]
+  end
+
+  defmodule LimitReported do
+    # A turn settled `limit` (kumbukumbu#171): its last root attempt
+    # failed with an error the runtime's recorded fixture matches. The
+    # reset when the error carried one, nil otherwise. At most once per
+    # (session, runtime turn); what it blocks is sunna#219's.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :turn_ref,
+        :runtime_turn_id,
+        :runtime,
+        :reset,
+        :error
+      ],
+      instants: [:reset]
   end
 
   defmodule TurnCaptured do
@@ -75,9 +224,29 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # letter a turn answers (`resident:<id>` each), so its words are theirs
     # and its witness reads that it happened, never what it said; nil on
     # every other turn and on version 1.
+    # Version 3 adds, for a coder's capture (kumbukumbu#169):
+    # `runtime_turn_id`, the runtime's own turn id; `ending`, `stop`,
+    # `interrupted` (his words alone) or `ended_without_stop` (settled by
+    # a later terminal, his words alone); `reply_unavailable`, true when
+    # no last assistant message came; and `stopped`, `ouroboros` when the
+    # reply was cut at the safe word in capitals. Nil on earlier versions
+    # and on every other capture, read as an ordinary stop.
     use Oneiroi.Event,
-      version: 2,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :started_at, :messages, :sealed],
+      version: 3,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :turn_ref,
+        :started_at,
+        :messages,
+        :sealed,
+        :runtime_turn_id,
+        :ending,
+        :reply_unavailable,
+        :stopped
+      ],
+      added: [:sealed, :runtime_turn_id, :ending, :reply_unavailable, :stopped],
       instants: [:started_at]
   end
 

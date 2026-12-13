@@ -1,0 +1,7 @@
+{
+  "runtime": "codex",
+  "recorded_at": null,
+  "source": "none yet: no real Codex usage limit has been recorded (kumbukumbu#171, task #123 question Q2). Until one is, this file holds no pattern, so nothing matches and nothing blocks. Record one with the kit's ONEIROI_RECORD_FIXTURES and `mix oneiroi.limit_fixture`.",
+  "patterns": [],
+  "sequence": []
+}

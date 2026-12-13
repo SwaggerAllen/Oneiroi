@@ -924,6 +924,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         meant_for: attrs[:meant_for],
         answer: platform(actor, attrs[:answer]),
         notice_of: platform(actor, attrs[:notice_of]),
+        # The step a letter for her coder is for (kumbukumbu#169).
+        step: Oneiroi.Kumbukumbu.Coders.step_map(attrs[:step]),
         # A reply refused because its run had ended comes back quiet
         # (sunna#185): the platform's choice alone, never a sender's.
         quiet: platform(actor, attrs[:quiet])
@@ -1914,6 +1916,10 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   # hook named its folder was called `Claude Code`, a letter to `Claude
   # Code · Oneiroi` was accepted, and nothing would ever have read it.
   # A malformed `to` is the aggregate's to refuse, as it always was.
+  # `coder` addresses the conversation a step is bound to (kumbukumbu
+  # #169): the letter goes by its key, given or routed at the hand-off.
+  defp addressed(_resident_id, "coder"), do: :ok
+
   defp addressed(resident_id, to) when is_binary(to) and to != "" do
     names = addresses(resident_id)
 

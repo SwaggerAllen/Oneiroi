@@ -165,6 +165,11 @@ defmodule Oneiroi.Kumbukumbu.Store.HouseLetter do
     # it reports.
     field(:answer, :map)
     field(:notice_of, :integer)
+    # The step a letter is for (kumbukumbu#169), `%{"household", "task",
+    # "act"}`; its `to_session` is its effective key, the latest routing
+    # (`LetterRouted`) else the key it was sent to.
+    field(:step, :map)
+    field(:routed_at, :utc_datetime_usec)
     # The notice that reported this letter as a late answer
     # (kumbukumbu#142), read from the notices when the letters are read.
     field(:noticed_as, :integer, virtual: true)
