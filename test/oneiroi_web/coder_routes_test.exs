@@ -11,6 +11,7 @@ defmodule OneiroiWeb.CoderRoutesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 
@@ -19,7 +20,7 @@ defmodule OneiroiWeb.CoderRoutesTest do
     lily = Fixtures.resident!(account)
     andrew = Actor.new(:witness, account.id)
     {:ok, _} = AgathosDaimon.register_adapter(lily.id, "coder-codex", "brain", andrew)
-    Oneiroi.Apsu.Clock.Fake.advance(60)
+    Clock.Fake.advance(60)
     {:ok, _} = AgathosDaimon.register_adapter(lily.id, "coder-claude-code", "brain", andrew)
 
     {:ok, key} =

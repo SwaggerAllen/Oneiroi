@@ -4,6 +4,9 @@ paths:
   - lib/oneiroi/agathos_daimon/**
   - lib/oneiroi/agathos_daimon.ex
   - lib/oneiroi_web/controllers/resident_controller.ex
+  - lib/oneiroi_web/controllers/coder_controller.ex
+  - lib/oneiroi_web/controllers/coder_json.ex
+  - test/oneiroi_web/coder_routes_test.exs
   - lib/oneiroi_web/controllers/resident_json.ex
   - lib/oneiroi_web/controllers/adapter_json.ex
   - lib/oneiroi_web/controllers/file_controller.ex
@@ -73,17 +76,18 @@ The plugins aggregate on `plugins-<id>` (#37, `PluginLedger`, its router, `Plugi
 `ModelPinChanged`, `ModelChangeTold`, `TimezoneSet`,
 `AdapterRegistered`, `AdapterRevoked`, `SelfLetterWritten`,
 `SelfLettersDelivered`, `SelfLettersRead`, `SelfLettersExported`,
-`StateLineSet`, `StateLineCleared`, `GiftReadGiven` (#40)); the `agathos_daimon_resident`
+`StateLineSet`, `StateLineCleared`, `GiftReadGiven` (#40), `CodersAssigned`, `SecondaryLimited`, `SecondaryLimitCleared`, `AdapterRenamed` (her coders' roles and the `coding-agent` rename, read through `Coders` and `CoderNames`, sunna#217, sunna#218)); the `agathos_daimon_resident`
 projection, scoped by both the resident and its witness's account, and
 the `agathos_daimon_file`, `agathos_daimon_soul_edit`,
 `agathos_daimon_soul_line`, `agathos_daimon_contract`,
 `agathos_daimon_adapter`, `agathos_daimon_self_letter`,
-`agathos_daimon_self_letter_receipt`, `agathos_daimon_state_line` and
+`agathos_daimon_self_letter_receipt`, `agathos_daimon_state_line`,
+`agathos_daimon_coder_limit` (a limited secondary coder, sunna#218) and
 `agathos_daimon_gift_read` (#40) projections under the resident's scope, all folded by
 `Projectors.Residents` (its folds split into the parts under `projectors/residents/`, #66); the custody wire form (`account:<id>`,
 `community`); the build-owned `AGENTS.md` template (the Honcho
 custom-instructions template retired, #52); the `/v1/residents` routes (index, create, show, import,
-remote, originals, backup, timezone, adapters) and, under
+remote, originals, backup, timezone, adapters, coders) and, under
 `/v1/residents/:id`, the files (with each file's read and reads, #40),
 creation drafts (#39), soul-edits (with their answers, #43, and the
 witness's withdrawal, #44), soul-lines and self-letters
@@ -119,7 +123,7 @@ Its tables besides those: `agathos_daimon_plugin` and `agathos_daimon_plugin_pro
 - **#13 `AGENTS.md` is rendered, never stored.** From `priv/templates/AGENTS.md` with the name and slug, served read-only beside the files, so a template change reaches every resident and no event carries a build artefact.
 - **#14 The identity files are in the repository and the soul class.** The export writes them at the root as last written and the backup commits them with `SOUL.md` as one class; a rebuild reproduces them from their events.
 - **#15 The chat model is a pin on the resident, and a change after first contact is told once.** A pin records the model and why: a regression run's favourite or the witness's choice, exported as spec §3.1 draws it; a pin to the pinned model records nothing. After first contact the resident is owed a notice until the brain's next turn captures it and marks her told; before first contact the pin changes freely and nobody is told (spec §6.4).
-- **#16 An adapter is a registration with a role and a token shown once.** (Amended by kumbukumbu#169, proposed and not built: a coder adapter, `coder-<runtime>`, is bound to its runtime at registration, and a request naming another runtime is refused.) Registering records the adapter, its role and its token's hash (the hash redacted from the export); registering again rotates, and revoking removes it. The lookup by hash on a request takes the platform scope by name, as identity's token lookup does (gaia#8). An adapter's token is a principal for the four adapter-contract paths and nothing else, speaks as the resident's actor, and the user messages it captures carry the witness's kind.
+- **#16 An adapter is a registration with a role and a token shown once.** (Amended by kumbukumbu#169, built in task #123: a coder adapter, `coder-<runtime>`, is bound to its runtime at registration, and a request naming another runtime is refused.) (Amended by dioscuri#16 and sunna#218, built in task #123: the adapter named `coding-agent` is renamed `coder-claude-code` in place, its token kept; and her coders' roles, primary, secondaries, fallback and cap, are one record on her stream, set by her witness alone, derived from her coder adapters in the order first registered while never set, with a limited secondary recorded until its reset or his clearing.) Registering records the adapter, its role and its token's hash (the hash redacted from the export); registering again rotates, and revoking removes it. The lookup by hash on a request takes the platform scope by name, as identity's token lookup does (gaia#8). An adapter's token is a principal for the four adapter-contract paths and nothing else, speaks as the resident's actor, and the user messages it captures carry the witness's kind.
 - **#17 The time zone is the resident's.** An IANA name on the resident stream, checked at the command edge by shifting a known instant into it; no setting supplies a default, and a resident with none reads as `Etc/UTC`. The schedule reads it for every time of day and every day (sunna#10); it is the witness's to set until the resident has a say in where it lives.
 - **#18 The identity context and the active roster are exports.** The stable prefix (spec §5) is the identity files as written, in a fixed order, then the rendered `AGENTS.md`, read by the brain's every turn and the sealed regression session alike, so the two cannot drift. The active roster, the one a nightly job walks, is read under the platform scope by name (conventions §12).
 - **#19 The Honcho custom instructions are rendered, never stored, like `AGENTS.md`.** (Superseded by agathos-daimon#52: Honcho retired, 2026-11-18.) The name and the two peer names filled `priv/templates/honcho-custom-instructions.md`; the bridge set it as each peer's configuration (proteus#12) and the export wrote it under `honcho/` (sima-qian#13).

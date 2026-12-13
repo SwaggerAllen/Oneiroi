@@ -95,12 +95,15 @@ defmodule Oneiroi.Sunna do
       {Store, []}
     ]
 
+  alias Oneiroi.Config
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Backfill
   alias Oneiroi.Sunna.Bindings
-  alias Oneiroi.Sunna.Delegations
   alias Oneiroi.Sunna.Calendar
   alias Oneiroi.Sunna.ClosingText
+  alias Oneiroi.Sunna.CoderAlias
+  alias Oneiroi.Sunna.CoderBells
+  alias Oneiroi.Sunna.Delegations
   alias Oneiroi.Sunna.Firings
   alias Oneiroi.Sunna.QueueAutoMerge
   alias Oneiroi.Sunna.QueueMergePass
@@ -795,25 +798,25 @@ defmodule Oneiroi.Sunna do
   `SUNNA_CLAUDE_CODE_ALIAS_UNTIL`, a write naming one is refused.
   """
   @spec coder_alias(term()) :: {:ok, term(), boolean()} | {:error, term()}
-  defexport(coder_alias(fields), do: Oneiroi.Sunna.CoderAlias.at_edge(fields))
+  defexport(coder_alias(fields), do: CoderAlias.at_edge(fields))
 
   @doc "The last day of sunna#217's window, as YYYY-MM-DD."
   @spec coder_alias_until() :: String.t()
   defexport(coder_alias_until(),
-    do: Date.to_iso8601(Oneiroi.Config.fetch!(:sunna, :claude_code_alias_until))
+    do: Date.to_iso8601(Config.fetch!(:sunna, :claude_code_alias_until))
   )
 
   @doc "The deprecation line a write in sunna#217's window is answered with."
   @spec coder_alias_line() :: String.t()
-  defexport(coder_alias_line(), do: Oneiroi.Sunna.CoderAlias.deprecation_line())
+  defexport(coder_alias_line(), do: CoderAlias.deprecation_line())
 
   @doc "Her coder's bell entries (sunna#218, #219): its limits, its bindings ended and its late runs."
   @spec coder_bells(String.t()) :: [map()]
-  defexport(coder_bells(resident_id), do: Oneiroi.Sunna.CoderBells.entries(resident_id))
+  defexport(coder_bells(resident_id), do: CoderBells.entries(resident_id))
 
   @doc "The kinds of her coder's bell and the screen each opens."
   @spec coder_bell_stages() :: [map()]
-  defexport(coder_bell_stages(), do: Oneiroi.Sunna.CoderBells.stages())
+  defexport(coder_bell_stages(), do: CoderBells.stages())
 
   @doc "Registers a run of her secondary coder for a step (sunna#218), or the refusal naming its check."
   @spec delegation_register(String.t(), map(), Oneiroi.Actor.t()) ::

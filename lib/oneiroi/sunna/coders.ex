@@ -53,14 +53,7 @@ defmodule Oneiroi.Sunna.Coders do
       "reset" => e.reset && DateTime.to_iso8601(e.reset)
     }
 
-    coder = Assignee.print(Assignee.coder(id))
-
-    steps =
-      for s <- Bindings.bound_to(key, ~w(live ended)),
-          s.assignee == coder,
-          s.status == "active" or (s.handed_off and s.status in ~w(pending)) or
-            blocked_by?(s, turn),
-          do: s
+    steps = limited_steps(id, key, turn)
 
     results =
       for s <- steps do
@@ -184,6 +177,21 @@ defmodule Oneiroi.Sunna.Coders do
       {:error, error} -> log(error)
     end
   end
+
+  # The settlement's set: her coder's steps bound, live or ended, to the
+  # limited conversation, handed off or active, and those it already blocked.
+  defp limited_steps(id, key, turn) do
+    coder = Assignee.print(Assignee.coder(id))
+
+    for s <- Bindings.bound_to(key, ~w(live ended)),
+        s.assignee == coder,
+        in_play?(s) or blocked_by?(s, turn),
+        do: s
+  end
+
+  defp in_play?(%{status: "active"}), do: true
+  defp in_play?(%{status: "pending", handed_off: true}), do: true
+  defp in_play?(_step), do: false
 
   # A step this settlement already blocked: the same event again answers
   # it as blocked, once (sunna#219's idempotency on step and turn).

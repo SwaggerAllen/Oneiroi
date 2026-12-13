@@ -55,40 +55,41 @@ defmodule Oneiroi.Sunna.Delegations do
          {:ok, household, task, act} <- bound(resident_id, step, lease.session_key),
          {:ok, coders, runtime} <- secondary(resident_id),
          :ok <- worktree_given(worktree) do
-      Scope.resident(resident_id, fn ->
-        :ok = Store.lock_coder_runs(resident_id)
-        open = Kumbukumbu.open_delegations(resident_id)
+      run = %{
+        session_key: lease.session_key,
+        turn_ref: lease.turn_ref,
+        lease_id: lease.lease_id,
+        household: household,
+        task: task,
+        act: act,
+        runtime: runtime,
+        worktree: worktree
+      }
 
-        with :ok <- free(open, worktree),
-             :ok <- room(open, coders.cap),
-             {:ok, %{delegation_id: id}} <-
-               Kumbukumbu.start_delegation(
-                 resident_id,
-                 %{
-                   session_key: lease.session_key,
-                   turn_ref: lease.turn_ref,
-                   lease_id: lease.lease_id,
-                   household: household,
-                   task: task,
-                   act: act,
-                   runtime: runtime,
-                   worktree: worktree
-                 },
-                 actor
-               ) do
-          {:ok,
-           %{
-             delegation_id: id,
-             runtime: runtime,
-             step: step,
-             turn_ref: lease.turn_ref,
-             session_key: lease.session_key,
-             cap: coders.cap,
-             running: length(open) + 1,
-             fallback: coders.fallback
-           }}
-        end
-      end)
+      Scope.resident(resident_id, fn -> take_place(resident_id, run, step, coders, actor) end)
+    end
+  end
+
+  # Checks 4 and 5 under her lock: a free worktree, a place under the cap,
+  # then the record.
+  defp take_place(resident_id, run, step, coders, actor) do
+    :ok = Store.lock_coder_runs(resident_id)
+    open = Kumbukumbu.open_delegations(resident_id)
+
+    with :ok <- free(open, run.worktree),
+         :ok <- room(open, coders.cap),
+         {:ok, %{delegation_id: id}} <- Kumbukumbu.start_delegation(resident_id, run, actor) do
+      {:ok,
+       %{
+         delegation_id: id,
+         runtime: run.runtime,
+         step: step,
+         turn_ref: run.turn_ref,
+         session_key: run.session_key,
+         cap: coders.cap,
+         running: length(open) + 1,
+         fallback: coders.fallback
+       }}
     end
   end
 

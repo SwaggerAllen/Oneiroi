@@ -6,7 +6,7 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
   timezone, and her runtime (brain#154).
 
   Writes `chat_model`, `model_told`, `model_chosen`, `adapters`,
-  `coders`, `coder_limits` and `timezone`; reads the state, formation and the contract for the
+  `timezone`; reads the state, formation and the contract for the
   adapter's guard.
   """
 
@@ -157,8 +157,8 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
   end
 
   # Her coders' roles (sunna#218): her witness's alone, the whole record
-  # each time; the same record again is no change.
-  def execute(%{} = r, %Commands.AssignCoders{} = c) do
+  # each time.
+  def execute(%{}, %Commands.AssignCoders{} = c) do
     record = %{
       primary: c.primary,
       secondaries: c.secondaries,
@@ -176,9 +176,6 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
          Error.new(:agathos_daimon_coders_invalid, :agathos_daimon_resident_coders_invalid,
            problem: problem
          )}
-
-      r.coders == record ->
-        []
 
       true ->
         %Events.CodersAssigned{
@@ -217,30 +214,24 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
          )}
   end
 
-  def execute(%{coder_limits: limits}, %Commands.ClearSecondaryLimited{} = c) do
-    cond do
-      c.reason not in ["reset", "witness"] or (c.reason == "witness" and c.actor.kind != :witness) ->
-        {:error,
-         Error.new(
-           :agathos_daimon_not_witnessed,
-           :agathos_daimon_resident_clear_limit_not_witness
-         )}
-
-      not Map.has_key?(limits, c.runtime) ->
-        {:error,
-         Error.new(:agathos_daimon_coders_not_limited, :agathos_daimon_resident_clear_limit_none,
-           runtime: c.runtime
-         )}
-
-      true ->
-        %Events.SecondaryLimitCleared{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          runtime: c.runtime,
-          reason: c.reason
-        }
-    end
+  # Whether it is limited is read from the projection by the service
+  # (`Coders.clear_limited/4`); the stream keeps no copy.
+  def execute(%{}, %Commands.ClearSecondaryLimited{} = c) do
+    if c.reason not in ["reset", "witness"] or
+         (c.reason == "witness" and c.actor.kind != :witness),
+       do:
+         {:error,
+          Error.new(
+            :agathos_daimon_not_witnessed,
+            :agathos_daimon_resident_clear_limit_not_witness
+          )},
+       else: %Events.SecondaryLimitCleared{
+         actor: c.actor,
+         at: c.at,
+         id: c.id,
+         runtime: c.runtime,
+         reason: c.reason
+       }
   end
 
   # The rename keeps the token (sunna#217): once, and only while the old
@@ -289,22 +280,11 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
   def apply(%{} = r, %Events.AdapterRevoked{} = e),
     do: %{r | adapters: Map.delete(r.adapters, e.adapter)}
 
-  def apply(%{} = r, %Events.CodersAssigned{} = e),
-    do: %{
-      r
-      | coders: %{
-          primary: e.primary,
-          secondaries: e.secondaries,
-          fallback: e.fallback,
-          cap: e.cap
-        }
-    }
+  def apply(%{} = r, %Events.CodersAssigned{}), do: r
 
-  def apply(%{} = r, %Events.SecondaryLimited{} = e),
-    do: %{r | coder_limits: Map.put_new(r.coder_limits, e.runtime, e.at)}
+  def apply(%{} = r, %Events.SecondaryLimited{}), do: r
 
-  def apply(%{} = r, %Events.SecondaryLimitCleared{} = e),
-    do: %{r | coder_limits: Map.delete(r.coder_limits, e.runtime)}
+  def apply(%{} = r, %Events.SecondaryLimitCleared{}), do: r
 
   def apply(%{} = r, %Events.AdapterRenamed{} = e) do
     {role, adapters} = Map.pop(r.adapters, e.from)
@@ -318,8 +298,13 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
   @doc "What is wrong with a coders record (sunna#218), in words, or nil."
   @spec coders_problem(map()) :: String.t() | nil
   def coders_problem(%{primary: primary, secondaries: secondaries, fallback: fallback, cap: cap}) do
-    runtimes = CoderNames.runtimes()
+    runtimes_problem(primary, secondaries, CoderNames.runtimes()) ||
+      settings_problem(fallback, cap)
+  end
 
+  def coders_problem(_record), do: "her coders name a primary, secondaries, fallback and cap"
+
+  defp runtimes_problem(primary, secondaries, runtimes) do
     cond do
       primary not in runtimes ->
         "the primary is not a runtime the platform knows"
@@ -333,16 +318,14 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
       primary in secondaries ->
         "the secondary is the primary"
 
-      not is_boolean(fallback) ->
-        "fallback is true or false"
-
-      not (is_integer(cap) and cap in 1..16) ->
-        "the cap is a whole number from 1 to 16"
-
       true ->
         nil
     end
   end
 
-  def coders_problem(_record), do: "her coders name a primary, secondaries, fallback and cap"
+  defp settings_problem(fallback, _cap) when not is_boolean(fallback),
+    do: "fallback is true or false"
+
+  defp settings_problem(_fallback, cap) when is_integer(cap) and cap in 1..16, do: nil
+  defp settings_problem(_fallback, _cap), do: "the cap is a whole number from 1 to 16"
 end

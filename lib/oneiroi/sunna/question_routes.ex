@@ -175,16 +175,7 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
   defp deliver(household_id, holder, text, cause) do
     case Assignee.parse(holder) do
       {:ok, %Assignee{kind: :coder, id: id}} ->
-        case bound(household_id, cause) do
-          %{state: state} = b when state in [:live, :ended, :pending] ->
-            step_letter(id, household_id, cause, b, text)
-
-          nil ->
-            case claude_code_conversation(id) do
-              nil -> wake(household_id, id, text, cause)
-              to -> letter(id, to, text)
-            end
-        end
+        to_coder(household_id, id, text, cause)
 
       {:ok, %Assignee{kind: :resident, id: id}} ->
         wake(household_id, id, text, cause)
@@ -195,6 +186,19 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
 
       _nobody ->
         {:ok, :nobody}
+    end
+  end
+
+  defp to_coder(household_id, id, text, cause) do
+    case {bound(household_id, cause), claude_code_conversation(id)} do
+      {%{state: state} = b, _newest} when state in [:live, :ended, :pending] ->
+        step_letter(id, household_id, cause, b, text)
+
+      {nil, nil} ->
+        wake(household_id, id, text, cause)
+
+      {nil, to} ->
+        letter(id, to, text)
     end
   end
 

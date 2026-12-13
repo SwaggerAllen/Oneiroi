@@ -17,6 +17,7 @@ defmodule Oneiroi.AgathosDaimon.Coders do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.CoderNames
   alias Oneiroi.AgathosDaimon.Commands
+  alias Oneiroi.AgathosDaimon.Error
   alias Oneiroi.AgathosDaimon.Residents
   alias Oneiroi.AgathosDaimon.Router
   alias Oneiroi.AgathosDaimon.Store
@@ -141,6 +142,16 @@ defmodule Oneiroi.AgathosDaimon.Coders do
   @doc "Clears a limited secondary (sunna#218): `reset` when its time came, `witness` by her witness."
   @spec clear_limited(String.t(), String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
   def clear_limited(resident_id, runtime, reason, %Actor{} = actor) do
+    if Map.has_key?(coders(resident_id).limited, runtime),
+      do: clear(resident_id, runtime, reason, actor),
+      else:
+        {:error,
+         Error.new(:agathos_daimon_coders_not_limited, :agathos_daimon_coders_clear_limit_none,
+           runtime: runtime
+         )}
+  end
+
+  defp clear(resident_id, runtime, reason, actor) do
     command = %Commands.ClearSecondaryLimited{
       actor: actor,
       at: Clock.now(),

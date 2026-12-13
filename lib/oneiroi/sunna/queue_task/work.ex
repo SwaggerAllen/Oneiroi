@@ -39,10 +39,10 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueTask.Binding
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueGraph, as: G
   alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.QueueTask.Binding
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]

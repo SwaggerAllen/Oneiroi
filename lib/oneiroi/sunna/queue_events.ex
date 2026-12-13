@@ -679,6 +679,10 @@ defmodule Oneiroi.Sunna.CoderAlias do
   with a UUID; nothing else is touched.
   """
 
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Config
+  alias Oneiroi.Sunna.Error
+
   @old ~r/\Aclaude-code:([0-9a-fA-F-]{36})\z/
 
   @doc "The value with every old coder spelling rewritten; a struct keeps its type."
@@ -717,17 +721,17 @@ defmodule Oneiroi.Sunna.CoderAlias do
         {:ok, fields, false}
 
       Date.compare(
-        DateTime.to_date(Oneiroi.Apsu.Clock.now()),
-        Oneiroi.Config.fetch!(:sunna, :claude_code_alias_until)
+        DateTime.to_date(Clock.now()),
+        Config.fetch!(:sunna, :claude_code_alias_until)
       ) != :gt ->
         {:ok, upcast, true}
 
       true ->
         {:error,
-         Oneiroi.Sunna.Error.new(
+         Error.new(
            :sunna_claude_code_alias_retired,
            :sunna_coder_alias_retired,
-           until: Date.to_iso8601(Oneiroi.Config.fetch!(:sunna, :claude_code_alias_until))
+           until: Date.to_iso8601(Config.fetch!(:sunna, :claude_code_alias_until))
          )}
     end
   end
@@ -736,7 +740,7 @@ defmodule Oneiroi.Sunna.CoderAlias do
   @spec deprecation_line() :: String.t()
   def deprecation_line,
     do:
-      "claude-code:<id> is read as coder:<id> until #{Date.to_iso8601(Oneiroi.Config.fetch!(:sunna, :claude_code_alias_until))}; name her coder coder:<id> (sunna#217)"
+      "claude-code:<id> is read as coder:<id> until #{Date.to_iso8601(Config.fetch!(:sunna, :claude_code_alias_until))}; name her coder coder:<id> (sunna#217)"
 
   @doc "The queue's events, every one of which may carry a coder in its values."
   @spec events() :: [module()]

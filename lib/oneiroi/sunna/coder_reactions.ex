@@ -19,11 +19,11 @@ defmodule Oneiroi.Sunna.CoderReactions do
 
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Kumbukumbu.Events.LimitReported
+  alias Oneiroi.Kumbukumbu.Events.Memory.WakeAnswered
   alias Oneiroi.Kumbukumbu.Events.SessionEnded
   alias Oneiroi.Kumbukumbu.Events.SessionResumed
-  alias Oneiroi.Kumbukumbu.Events.Memory.WakeAnswered
-  alias Oneiroi.Sunna.CoderWorker
   alias Oneiroi.Sunna.Coders
+  alias Oneiroi.Sunna.CoderWorker
 
   @impl Commanded.Event.Handler
   def init(config) do

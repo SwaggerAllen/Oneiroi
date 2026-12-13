@@ -9,6 +9,7 @@ defmodule OneiroiWeb.DelegationRoutesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
@@ -19,7 +20,7 @@ defmodule OneiroiWeb.DelegationRoutesTest do
     andrew = Actor.new(:witness, account.id)
     me = Actor.new(:resident, lily.id)
     {:ok, primary} = AgathosDaimon.register_adapter(lily.id, "coder-claude-code", "brain", andrew)
-    Oneiroi.Apsu.Clock.Fake.advance(60)
+    Clock.Fake.advance(60)
     {:ok, secondary} = AgathosDaimon.register_adapter(lily.id, "coder-codex", "brain", andrew)
 
     {:ok, key} =

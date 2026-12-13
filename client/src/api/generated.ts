@@ -982,8 +982,12 @@ export interface QueueActivity {
   awaiting_merge: boolean;
   /** A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it. */
   awaiting_release: boolean;
+  /** Its binding to one of her coder's conversations (sunna#219): live, ended or pending (handed off with none open), the runtime, the conversation's title and key, and where the handoff stands in words: `handed off; delivered to <conversation>, not yet read`, `read in turn <ref>`, `read in turn <ref>, not taken`, `bound conversation ended`. Null when unbound. */
+  binding: { runtime: string | null; session_key: string | null; state: 'live' | 'ended' | 'pending'; title: string | null; words: string | null; } | null;
   /** The exact decision a question needs (sunna#157); null otherwise. */
   decision: string | null;
+  /** Her secondary's runs for the step, oldest first (sunna#218); on the task page alone, null elsewhere and for a step no coder holds. */
+  delegations: ({ brief?: string | null; delegation_id?: string; ended_at?: string | null; final_message?: string | null; model?: string | null; outcome?: string | null; reason?: string | null; runtime?: string; started_at?: string; turn_ref?: string; worktree?: string | null; })[] | null;
   destination: string | null;
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
@@ -1007,6 +1011,8 @@ export interface QueueActivity {
   slot: string | null;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
   slot_wait: { cap: number; class: 'code' | 'docs'; count: number; words: string; } | null;
+  /** A block's source (sunna#219): for a block by her coder's usage limit, kind `limit`, the conversation's key, the turn, the runtime and its reset; null otherwise. */
+  source: unknown | null;
   status: string;
   task: number;
   throwback: string | null;

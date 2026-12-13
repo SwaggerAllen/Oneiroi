@@ -50,7 +50,15 @@ defmodule OneiroiWeb.CoderController do
   def show(conn, %{"id" => id}) do
     if reader?(conn, id),
       do: json(conn, CoderJSON.show(id)),
-      else: not_witnessed(conn, :agathos_daimon_web_coders_show_not_witnessed)
+      else:
+        error(
+          conn,
+          404,
+          ResidentError.new(
+            :agathos_daimon_not_witnessed,
+            :agathos_daimon_web_coders_show_not_witnessed
+          )
+        )
   end
 
   operation(:update,
@@ -82,8 +90,18 @@ defmodule OneiroiWeb.CoderController do
            ) do
       json(conn, CoderJSON.show(id))
     else
-      false -> not_witnessed(conn, :agathos_daimon_web_coders_update_not_witnessed)
-      {:error, %{kind: _} = e} -> error(conn, 422, e)
+      false ->
+        error(
+          conn,
+          404,
+          ResidentError.new(
+            :agathos_daimon_not_witnessed,
+            :agathos_daimon_web_coders_update_not_witnessed
+          )
+        )
+
+      {:error, %{kind: _} = e} ->
+        error(conn, 422, e)
     end
   end
 
@@ -106,8 +124,18 @@ defmodule OneiroiWeb.CoderController do
          :ok <- AgathosDaimon.clear_secondary_limited(id, p["runtime"], "witness", actor(conn)) do
       json(conn, CoderJSON.show(id))
     else
-      false -> not_witnessed(conn, :agathos_daimon_web_coders_clear_not_witnessed)
-      {:error, %{kind: _} = e} -> error(conn, 422, e)
+      false ->
+        error(
+          conn,
+          404,
+          ResidentError.new(
+            :agathos_daimon_not_witnessed,
+            :agathos_daimon_web_coders_clear_not_witnessed
+          )
+        )
+
+      {:error, %{kind: _} = e} ->
+        error(conn, 422, e)
     end
   end
 
@@ -124,13 +152,5 @@ defmodule OneiroiWeb.CoderController do
       nil ->
         witnesses?(conn, id)
     end
-  end
-
-  defp not_witnessed(conn, site) do
-    error(
-      conn,
-      404,
-      ResidentError.new(:agathos_daimon_not_witnessed, site)
-    )
   end
 end

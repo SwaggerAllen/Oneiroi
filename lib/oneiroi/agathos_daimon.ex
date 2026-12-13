@@ -55,6 +55,7 @@ defmodule Oneiroi.AgathosDaimon do
 
   alias Oneiroi.AgathosDaimon.Agreements
   alias Oneiroi.AgathosDaimon.AskService
+  alias Oneiroi.AgathosDaimon.CoderNames
   alias Oneiroi.AgathosDaimon.Coders
   alias Oneiroi.AgathosDaimon.Files
   alias Oneiroi.AgathosDaimon.Gifts
@@ -511,7 +512,7 @@ defmodule Oneiroi.AgathosDaimon do
 
   @doc "What a coder runtime is called where it is read: `Codex`, `Claude Code`."
   @spec runtime_name(String.t() | nil) :: String.t()
-  defexport(runtime_name(runtime), do: Oneiroi.AgathosDaimon.CoderNames.runtime_name(runtime))
+  defexport(runtime_name(runtime), do: CoderNames.runtime_name(runtime))
 
   @doc "Her secondaries' limits, current and cleared, for the bell (sunna#218)."
   @spec coder_limits(String.t()) :: [map()]
