@@ -501,6 +501,32 @@ defmodule Oneiroi.Kumbukumbu.Coders do
     |> Map.drop([:__meta__, :resident_id])
   end
 
+  # ---- a coder's permission prompts (truss#6) ----
+
+  @permission_fields ~w(request_id record turn_ref household task act role delegation_id runtime tool summary decision answered_by reason outcome)a
+
+  @doc """
+  Records a stage of a coder's permission prompt on the conversation its
+  turn is in (truss#6, kumbukumbu#170), once per `record` key.
+  """
+  @spec record_permission(String.t(), String.t(), map(), Actor.t()) :: :ok | {:error, term()}
+  def record_permission(resident_id, stage, attrs, %Actor{} = actor) when is_map(attrs) do
+    command =
+      struct(
+        Commands.RecordPermission,
+        Map.merge(Map.take(attrs, @permission_fields), %{
+          actor: actor,
+          at: Clock.now(),
+          id: Conversations.stream(resident_id, attrs.session_key),
+          resident_id: resident_id,
+          session_key: attrs.session_key,
+          stage: stage
+        })
+      )
+
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+  end
+
   # ---- the attempt record and its settlement (kumbukumbu#171) ----
 
   @doc """

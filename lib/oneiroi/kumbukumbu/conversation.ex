@@ -42,7 +42,10 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
     attempts: %{},
     terminals: %{},
     limited: MapSet.new(),
-    delegations: %{}
+    delegations: %{},
+    # The permission records already written, by their `record` key
+    # (truss#6), so a redelivery writes none twice.
+    permissions: MapSet.new()
   ]
 
   # `encounter`: a succession's encounter, each side's own thread
@@ -282,6 +285,22 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       resident_id: c.resident_id,
       session_key: c.session_key
     }
+
+  def execute(%__MODULE__{permissions: p} = s, %Commands.RecordPermission{} = c) do
+    cond do
+      MapSet.member?(p, c.record) ->
+        []
+
+      c.stage not in ~w(asked answered settled) ->
+        {:error,
+         Error.new(:kumbukumbu_permission_invalid, :kumbukumbu_conversation_permission_stage,
+           stage: c.stage
+         )}
+
+      true ->
+        permission_event(s, c)
+    end
+  end
 
   def execute(%__MODULE__{delegations: d}, %Commands.StartDelegation{} = c) do
     if Map.has_key?(d, c.delegation_id),
@@ -629,6 +648,15 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   def apply(%__MODULE__{} = s, %Events.Delegated{} = e),
     do: %{s | delegations: Map.put(s.delegations, e.delegation_id, true)}
 
+  def apply(%__MODULE__{} = s, %Events.CoderPermissionAsked{record: r}),
+    do: %{s | permissions: MapSet.put(s.permissions, r)}
+
+  def apply(%__MODULE__{} = s, %Events.CoderPermissionAnswered{record: r}),
+    do: %{s | permissions: MapSet.put(s.permissions, r)}
+
+  def apply(%__MODULE__{} = s, %Events.CoderPermissionSettled{record: r}),
+    do: %{s | permissions: MapSet.put(s.permissions, r)}
+
   def apply(%__MODULE__{} = s, %Events.AttemptRecorded{} = e) do
     line = %{status: e.status, error: e.error, agent_id: e.agent_id}
 
@@ -859,5 +887,39 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
     {DateTime.to_iso8601(started_at),
      :crypto.hash(:sha256, joined) |> Base.encode16(case: :lower)}
+  end
+
+  # The stage's event, its common facts from the command (truss#6).
+  defp permission_event(_s, %Commands.RecordPermission{} = c) do
+    common = %{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      resident_id: c.resident_id,
+      session_key: c.session_key,
+      request_id: c.request_id,
+      record: c.record,
+      turn_ref: c.turn_ref,
+      household: c.household,
+      task: c.task,
+      act: c.act
+    }
+
+    case c.stage do
+      "asked" ->
+        struct(
+          Events.CoderPermissionAsked,
+          Map.merge(common, Map.take(c, ~w(role delegation_id runtime tool summary)a))
+        )
+
+      "answered" ->
+        struct(
+          Events.CoderPermissionAnswered,
+          Map.merge(common, Map.take(c, ~w(decision answered_by reason)a))
+        )
+
+      "settled" ->
+        struct(Events.CoderPermissionSettled, Map.put(common, :outcome, c.outcome))
+    end
   end
 end

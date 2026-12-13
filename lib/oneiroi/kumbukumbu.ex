@@ -755,6 +755,18 @@ defmodule Oneiroi.Kumbukumbu do
     do: Coders.record_attempts(resident_id, key, runtime_turn_id, lines, terminal, actor)
   )
 
+  @doc """
+  Records a stage of a coder's permission prompt (`asked`, `answered` or
+  `settled`) on the conversation of the turn it belongs to (truss#6):
+  `attrs` carries `session_key`, `request_id`, `record` (its once-key)
+  and the stage's facts. A repeated `record` writes nothing.
+  """
+  @spec record_permission(String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(record_permission(resident_id, stage, attrs, actor),
+    do: Coders.record_permission(resident_id, stage, attrs, actor)
+  )
+
   @doc "Whether a session holds a settlement not yet settled (sunna#219 waits on it)."
   @spec settlement_pending?(String.t(), String.t()) :: boolean()
   defexport(settlement_pending?(resident_id, key),
