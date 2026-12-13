@@ -8,6 +8,7 @@ defmodule Oneiroi.TrussContractTest do
   @u1 "6f1c3a52-1d2e-4b8a-9c3d-0e1f2a3b4c5d"
   @u2 "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
   @nonce "0123456789abcdef0123456789abcdef"
+  @hash String.duplicate("0f", 32)
   @coder "coder:" <> @u2
 
   defp frames do
@@ -93,7 +94,8 @@ defmodule Oneiroi.TrussContractTest do
            "delegation_id" => @u1,
            "worker_session_id" => nil,
            "worker_turn_id" => "turn 1"
-         }
+         },
+         "input_hash" => @hash
        }},
       {:to_daemon_local,
        %{
@@ -106,7 +108,10 @@ defmodule Oneiroi.TrussContractTest do
        }},
       {:to_daemon_local,
        %{"type" => "delegation_close", "delegation_id" => @u1, "outcome" => "limited"}},
-      {:to_daemon_local, %{"type" => "tool_done", "session_key" => "s1", "tool" => "Bash"}},
+      {:to_daemon_local,
+       %{"type" => "tool_done", "session_key" => "s1", "tool" => "Bash", "input_hash" => @hash}},
+      {:to_daemon_local,
+       %{"type" => "tool_done", "session_key" => "s1", "tool" => "Bash", "input_hash" => nil}},
       {:to_hook,
        %{"type" => "decision", "request_id" => @u1, "decision" => "allow", "reason" => nil}},
       {:to_hook, %{"type" => "ok"}},
@@ -118,6 +123,21 @@ defmodule Oneiroi.TrussContractTest do
     for {direction, map} <- frames() do
       assert {:ok, message} = TrussContract.decode(JSON.encode!(map), direction), inspect(map)
       assert JSON.decode!(TrussContract.encode(message)) == map
+    end
+  end
+
+  test "an ask or tool_done from a hook older than the input hash reads it as null; a bad one is malformed" do
+    old = %{"type" => "tool_done", "session_key" => "s1", "tool" => "Bash"}
+
+    assert {:ok, %{input_hash: nil}} =
+             TrussContract.decode(JSON.encode!(old), :to_daemon_local)
+
+    for bad <- [String.upcase(@hash), "abc", 7] do
+      assert {:malformed, nil, "input_hash is not" <> _} =
+               TrussContract.decode(
+                 JSON.encode!(Map.put(old, "input_hash", bad)),
+                 :to_daemon_local
+               )
     end
   end
 

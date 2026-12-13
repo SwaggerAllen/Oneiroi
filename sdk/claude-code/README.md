@@ -415,7 +415,9 @@ says which. A primary turn the platform never started is denied without
 asking, since the prompt would name no turn. While a Claude Code
 primary waits, `scripts/post-tool.sh` (PostToolUse) tells the daemon if
 the tool ran anyway, the dialog having been answered at the keyboard
-first.
+first. Both hooks send the SHA-256 of the tool's input, written compact
+with its keys sorted, so the daemon closes only the request whose input
+ran, never another prompt for the same tool.
 
 ### The folder's instructions
 

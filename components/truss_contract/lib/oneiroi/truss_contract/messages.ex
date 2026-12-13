@@ -366,12 +366,16 @@ defmodule Oneiroi.TrussContract.Message.Ask do
   @behaviour Oneiroi.TrussContract.Message
   alias Oneiroi.TrussContract.Field
 
-  defstruct [:request_id, :nonce, :runtime, :tool, :summary, :subject]
+  defstruct [:request_id, :nonce, :runtime, :tool, :summary, :subject, :input_hash]
   @type t :: %__MODULE__{}
 
   @impl true
   def type, do: "ask"
 
+  # `input_hash`: the SHA-256 of the tool's input as the hooks write it
+  # canonically (keys sorted, compact), which a primary's `tool_done`
+  # carries too, so the daemon closes the very request the tool that ran
+  # was asked for; null from a hook older than it.
   @impl true
   def fields do
     [
@@ -380,7 +384,8 @@ defmodule Oneiroi.TrussContract.Message.Ask do
       runtime: :runtime,
       tool: {:string, 200},
       summary: {:string, 4_000},
-      subject: {:struct, Oneiroi.TrussContract.Subject}
+      subject: {:struct, Oneiroi.TrussContract.Subject},
+      input_hash: {:null, :sha256}
     ]
   end
 
@@ -450,11 +455,14 @@ defmodule Oneiroi.TrussContract.Message.ToolDone do
   @moduledoc """
   A primary's PostToolUse hook to daemon, local: the runtime ran a tool,
   so a prompt for it still waiting was answered at the machine (contract Q3).
+  `input_hash` is the ran tool's input hashed as the `ask` hashed it, so
+  the daemon closes only the request it matches; null from an older hook,
+  which closes by session and tool alone.
   """
   @behaviour Oneiroi.TrussContract.Message
   alias Oneiroi.TrussContract.Field
 
-  defstruct [:session_key, :tool]
+  defstruct [:session_key, :tool, :input_hash]
   @type t :: %__MODULE__{}
 
   @impl true
@@ -464,7 +472,8 @@ defmodule Oneiroi.TrussContract.Message.ToolDone do
   def fields do
     [
       session_key: :key,
-      tool: {:string, 200}
+      tool: {:string, 200},
+      input_hash: {:null, :sha256}
     ]
   end
 

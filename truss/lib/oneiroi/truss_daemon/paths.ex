@@ -17,6 +17,10 @@ defmodule Oneiroi.TrussDaemon.Paths do
   @spec token_file(Path.t()) :: Path.t()
   def token_file(base), do: Path.join(truss_dir(base), "token")
 
+  @doc "The handled-once record of the platform's messages (truss#4)."
+  @spec handled_file(Path.t()) :: Path.t()
+  def handled_file(base), do: Path.join(truss_dir(base), "handled.json")
+
   @doc "The local Unix socket."
   @spec socket_file(Path.t()) :: Path.t()
   def socket_file(base), do: Path.join(truss_dir(base), "sock")

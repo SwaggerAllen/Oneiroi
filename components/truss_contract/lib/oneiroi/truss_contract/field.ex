@@ -8,7 +8,9 @@ defmodule Oneiroi.TrussContract.Field do
 
   Types:
   - `:uuid` a lowercase UUID v4; `:hex32` 32 lowercase hex characters
-    (a lease or a nonce); `:key` the platform's session key or turn ref
+    (a lease or a nonce); `:sha256` 64 lowercase hex characters (a
+    SHA-256, as a hook's tool input hash); `:key` the platform's session
+    key or turn ref
   - `{:string, max}` a printable string of at most `max` bytes
   - `:slug` a coder's slug; `:runtime` a runtime's name; `:coder` the
     assignee `coder:<uuid>`
@@ -23,6 +25,7 @@ defmodule Oneiroi.TrussContract.Field do
 
   @uuid ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/
   @hex32 ~r/\A[0-9a-f]{32}\z/
+  @sha256 ~r/\A[0-9a-f]{64}\z/
   @key ~r/\A[A-Za-z0-9_-]{1,128}\z/
   @slug ~r/\A[a-z][a-z0-9-]{1,39}\z/
   @runtime ~r/\A[a-z][a-z0-9-]{1,31}\z/
@@ -31,6 +34,7 @@ defmodule Oneiroi.TrussContract.Field do
   @type t ::
           :uuid
           | :hex32
+          | :sha256
           | :key
           | :bool
           | :slug
@@ -59,6 +63,10 @@ defmodule Oneiroi.TrussContract.Field do
 
   def check(:uuid, value), do: by_regex(@uuid, value, 36, "is not a lowercase UUID v4")
   def check(:hex32, value), do: by_regex(@hex32, value, 32, "is not 32 lowercase hex characters")
+
+  def check(:sha256, value),
+    do: by_regex(@sha256, value, 64, "is not 64 lowercase hex characters")
+
   def check(:key, value), do: by_regex(@key, value, 128, "is not a session key")
   def check(:slug, value), do: by_regex(@slug, value, 40, "is not a slug")
   def check(:runtime, value), do: by_regex(@runtime, value, 32, "is not a runtime name")

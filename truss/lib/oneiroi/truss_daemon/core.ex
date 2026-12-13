@@ -19,7 +19,7 @@ defmodule Oneiroi.TrussDaemon.Core do
   alias Oneiroi.TrussContract.Message
   alias Oneiroi.TrussContract.Subject
   alias Oneiroi.TrussDaemon
-  alias Oneiroi.TrussDaemon.{Coders, Config, Delivery, Permissions, Wake}
+  alias Oneiroi.TrussDaemon.{Coders, Config, Delivery, Handled, Paths, Permissions, Wake}
 
   @expired_reason "no answer within 10 minutes; denied"
   @delegation_ended_reason "the delegated run ended"
@@ -31,7 +31,8 @@ defmodule Oneiroi.TrussDaemon.Core do
   Options: `:config` (`Config.t()`), `:transport` (`{module, server}`),
   optional `:name`, `:wake_env` (`Wake.Env.t()`), `:proc` (a
   `ProcTree`), `:expiry_ms` (595_000), `:watch_ms` (1_000, or nil for no
-  timer), `:on_revoke` (stops the VM with status 0).
+  timer), `:on_revoke` (stops the VM with status 0), `:handled_file`
+  (the handled-once record, `Paths.handled_file/1` of the config's base).
   """
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts) do
@@ -54,6 +55,8 @@ defmodule Oneiroi.TrussDaemon.Core do
   def init(opts) do
     %Config{} = config = Keyword.fetch!(opts, :config)
     {:ok, tasks} = Task.Supervisor.start_link()
+    handled = Keyword.get(opts, :handled_file, Paths.handled_file(config.base))
+    seen = Handled.load(handled, now(), TrussContract.replay_ttl_seconds())
 
     state = %{
       config: config,
@@ -65,7 +68,8 @@ defmodule Oneiroi.TrussDaemon.Core do
       on_revoke: Keyword.get(opts, :on_revoke, fn -> System.stop(0) end),
       tasks: tasks,
       up: false,
-      delivery: Delivery.new(),
+      handled: handled,
+      delivery: Delivery.new(seen),
       wakes: %{},
       delegations: %{},
       requests: Permissions.new(),
@@ -224,7 +228,16 @@ defmodule Oneiroi.TrussDaemon.Core do
   end
 
   defp remember(state, msg_id, reply),
-    do: %{state | delivery: Delivery.remember(state.delivery, msg_id, now(), reply)}
+    do: record(state, Delivery.remember(state.delivery, msg_id, now(), reply))
+
+  # The handled-once record changed: kept, and written to disk so a
+  # restart keeps it too (truss#4).
+  defp record(state, delivery) do
+    delivery = %{delivery | seen: Handled.bound(delivery.seen)}
+
+    if delivery.seen != state.delivery.seen, do: Handled.save(state.handled, delivery.seen)
+    %{state | delivery: delivery}
+  end
 
   # -- the wake (truss#5) -------------------------------------------------
 
@@ -246,7 +259,7 @@ defmodule Oneiroi.TrussDaemon.Core do
   defp wake_done(state, ref, outcome) do
     {entry, wakes} = Map.pop(state.wakes, ref)
     {state, reply} = wake_result(%{state | wakes: wakes}, entry.wake_id, outcome)
-    %{state | delivery: Delivery.reply(state.delivery, entry.msg_id, reply)}
+    record(state, Delivery.reply(state.delivery, entry.msg_id, reply))
   end
 
   defp wake_result(state, wake_id, outcome) do
@@ -341,8 +354,8 @@ defmodule Oneiroi.TrussDaemon.Core do
     {ok(), %{state | delegations: Map.delete(state.delegations, id)}}
   end
 
-  defp local_request(state, %Message.ToolDone{session_key: key, tool: tool}, _peer, _conn) do
-    case Permissions.oldest_primary(state.requests, key, tool) do
+  defp local_request(state, %Message.ToolDone{} = done, _peer, _conn) do
+    case Permissions.done_by(state.requests, done.session_key, done.tool, done.input_hash) do
       nil -> {ok(), state}
       request_id -> {ok(), settle(state, request_id, @at_machine_reason, "answered_at_machine")}
     end
@@ -402,6 +415,7 @@ defmodule Oneiroi.TrussDaemon.Core do
         nonce: ask.nonce,
         runtime: ask.runtime,
         tool: ask.tool,
+        input_hash: ask.input_hash,
         conn: conn,
         monitor: Process.monitor(conn),
         timer: Process.send_after(self(), {:expire, ask.request_id}, state.expiry_ms)
@@ -454,11 +468,10 @@ defmodule Oneiroi.TrussDaemon.Core do
         if now == before, do: acc, else: changed(acc, slug, runtime, before, key, idle)
       end)
 
-    %{
-      state
-      | coders: seen,
-        delivery: Delivery.prune(state.delivery, now(), TrussContract.replay_ttl_seconds())
-    }
+    record(
+      %{state | coders: seen},
+      Delivery.prune(state.delivery, now(), TrussContract.replay_ttl_seconds())
+    )
   end
 
   defp changed(state, slug, runtime, before, key, idle) do
@@ -569,5 +582,6 @@ defmodule Oneiroi.TrussDaemon.Core do
 
   defp transmit(%{transport: {module, server}}, frame), do: module.send_frame(server, frame)
 
-  defp now, do: System.monotonic_time(:second)
+  # Wall-clock seconds: the handled-once record outlives the VM.
+  defp now, do: System.os_time(:second)
 end

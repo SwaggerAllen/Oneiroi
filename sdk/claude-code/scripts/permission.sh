@@ -27,7 +27,9 @@
 # While it waits it leaves a mark naming the tool, which the PostToolUse
 # hook (post-tool.sh) reads: if Claude Code's own dialog was answered at
 # the keyboard first and the tool ran, that hook tells the daemon, which
-# closes the request as answered at the machine (contract §12 Q3).
+# closes the request as answered at the machine (contract §12 Q3). The
+# ask carries the tool input's hash (`oneiroi_input_hash`), which that
+# hook sends too, so the daemon closes the very request the tool ran for.
 #
 # The nonce goes only to the daemon: never to stdout, the model or a log.
 # `--runtime <name>` names the runtime where nothing else does: a worker
@@ -43,7 +45,7 @@ oneiroi_answer() {
 }
 
 main() {
-  local payload session tool summary subject state key turn request nonce ask reply expiry decision reason mark=""
+  local payload session tool summary subject state key turn request nonce ask reply expiry decision reason hash mark=""
   payload="$(cat)"
   [ -n "${ONEIROI_DELEGATION:-}" ] || [ -n "${ONEIROI_SLUG:-}" ] || return 0
   expiry="${ONEIROI_PERMISSION_EXPIRY:-600}"
@@ -78,9 +80,11 @@ main() {
 
   request="$(oneiroi_uuid)"
   nonce="$(openssl rand -hex 16 2>/dev/null)"
+  hash="$(oneiroi_input_hash "$payload")"
   ask="$(jq -cn --arg r "$request" --arg n "$nonce" --arg rt "$(oneiroi_runtime)" --arg t "$tool" \
-    --arg s "$summary" --argjson subj "$subject" \
-    '{type: "ask", request_id: $r, nonce: $n, runtime: $rt, tool: $t, summary: $s, subject: $subj}')"
+    --arg s "$summary" --argjson subj "$subject" --arg h "$hash" \
+    '{type: "ask", request_id: $r, nonce: $n, runtime: $rt, tool: $t, summary: $s, subject: $subj,
+      input_hash: (if $h == "" then null else $h end)}')"
 
   SECONDS=0
   reply="$(oneiroi_local "$ask" "$expiry" | jq -c --arg r "$request" \

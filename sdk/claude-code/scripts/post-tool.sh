@@ -4,9 +4,12 @@
 # own permission dialog while the relay (permission.sh) waits, and an
 # answer given there runs the tool. When a tool ran that a relay request
 # of this session is still waiting on, this tells the daemon
-# (`tool_done{session_key, tool}` on the local socket), which closes that
-# request as answered at the machine. Anything else does nothing at all,
-# quickly: no request waiting, no daemon, or a session not a coder's.
+# (`tool_done{session_key, tool, input_hash}` on the local socket), which
+# closes that request as answered at the machine. It carries the tool
+# input's hash, made as the relay made its ask's (`oneiroi_input_hash`),
+# so of two requests for one tool only the one whose input ran is
+# closed. Anything else does nothing at all, quickly: no request
+# waiting, no daemon, or a session not a coder's.
 #
 # Reads Claude Code's payload on stdin ({"session_id", "tool_name", ...});
 # a trailing `--kit <hash>` is ignored.
@@ -29,7 +32,9 @@ main() {
   [ -n "$hit" ] || return 0
   key="$(cat "$state/key" 2>/dev/null)"
   [ -n "$key" ] || return 0
-  oneiroi_local "$(jq -cn --arg k "$key" --arg t "$tool" '{type: "tool_done", session_key: $k, tool: $t}')" 2 > /dev/null
+  oneiroi_local "$(jq -cn --arg k "$key" --arg t "$tool" --arg h "$(oneiroi_input_hash "$payload")" \
+    '{type: "tool_done", session_key: $k, tool: $t,
+      input_hash: (if $h == "" then null else $h end)}')" 2 > /dev/null
 }
 
 main "$@"

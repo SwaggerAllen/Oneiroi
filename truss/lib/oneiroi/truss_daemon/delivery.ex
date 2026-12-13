@@ -8,8 +8,10 @@ defmodule Oneiroi.TrussDaemon.Delivery do
   (a `wake_result` or `permission_result` frame, same `msg_id`), so a
   repeat is acked again and given that same reply, never handled twice.
 
-  Kept in memory: a daemon restart forgets it, as it forgets the hooks
-  waiting on it.
+  The outbox is kept in memory, as the hooks waiting on the daemon are,
+  and a restart forgets it. The record is kept on disk as well
+  (`Oneiroi.TrussDaemon.Handled`), so a restarted daemon still handles
+  each message once; its times are wall-clock seconds.
   """
 
   defstruct outbox: [], seen: %{}
@@ -21,9 +23,9 @@ defmodule Oneiroi.TrussDaemon.Delivery do
           seen: %{String.t() => {integer(), reply()}}
         }
 
-  @doc "An empty outbox and record."
-  @spec new() :: t()
-  def new, do: %__MODULE__{}
+  @doc "An empty outbox, and the record `seen` (empty unless loaded)."
+  @spec new(%{String.t() => {integer(), reply()}}) :: t()
+  def new(seen \\ %{}), do: %__MODULE__{seen: seen}
 
   @doc "Keeps an outgoing frame until acked."
   @spec push(t(), String.t(), atom(), frame()) :: t()
