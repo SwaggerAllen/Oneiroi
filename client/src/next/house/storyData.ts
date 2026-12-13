@@ -289,6 +289,9 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
   ready_at: '2026-11-29T10:00:00Z',
   updated_at: '2026-11-29T10:00:00Z',
   gated: layer > 0,
+  binding: null,
+  delegations: null,
+  source: null,
   ...extra,
 });
 
@@ -754,4 +757,64 @@ export const prReviewDocContext: DocumentContext = {
   house: null,
   review: { ...card(1, 'Resolve conflicts, the merge pass and the reset buttons', 'witness:a1', 'ready', 2), act: '1.4', name: 'PR review', gated: true, action: 'merge', destination: 'staging', artifact: PR },
   merge: { latest: conflictFact, range_diff: rangeDiffTaskPage.merge?.range_diff ?? null },
+};
+
+// Her coder on a task's steps (sunna#218, #219): a step bound to a live conversation with two delegated runs, one done and one running,
+// and a step her primary's usage limit blocked, its source turn named.
+const coderStep = (layer: number, extra: Partial<QueueActivity>) => activity(layer, { assignee: 'coder:r1', type: 'implement', name: 'Build it', slot: null, gated: false, ...extra });
+
+export const coderRuns: NonNullable<QueueActivity['delegations']> = [
+  {
+    delegation_id: '7d0c2a9e-1f53-4b8e-9a2c-3e4f5a6b7c8d',
+    runtime: 'codex',
+    model: 'gpt-6.3-astra',
+    outcome: 'done',
+    reason: null,
+    started_at: '2026-12-13T09:10:00Z',
+    ended_at: '2026-12-13T09:42:00Z',
+    turn_ref: 't-118',
+    worktree: '~/Oneiroi/lily-code/wt-1-2-client',
+    brief: 'Build the client side of the queue area: the settings card, the bell entries and the task page pieces.',
+    final_message: 'Done: three files, their tests and stories; lint, typecheck and the suite green.',
+  },
+  {
+    delegation_id: '1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9',
+    runtime: 'codex',
+    model: null,
+    outcome: null,
+    reason: null,
+    started_at: '2026-12-13T09:15:00Z',
+    ended_at: null,
+    turn_ref: 't-118',
+    worktree: '~/Oneiroi/lily-code/wt-1-2-docs',
+    brief: 'Bring the screen docs to what the client now shows.',
+    final_message: null,
+  },
+];
+
+export const coderTaskPage: QueueTaskPage = {
+  ...taskPage,
+  layers: [
+    [activity(0)],
+    [
+      coderStep(1, {
+        act_id: '1.2',
+        view: 'active',
+        status: 'active',
+        binding: { state: 'live', runtime: 'claude-code', title: 'On rivers: the client', session_key: 's-coder-1', words: 'read in turn t-118' },
+        delegations: coderRuns,
+      }),
+      coderStep(1, {
+        act_id: '1.3',
+        position: 1,
+        name: 'Docs',
+        view: 'blocked',
+        status: 'blocked',
+        reason: 'Claude Code usage limit; resets 2026-12-13 20:00 UTC',
+        binding: { state: 'live', runtime: 'claude-code', title: 'On rivers: the docs', session_key: 's-coder-2', words: null },
+        source: { kind: 'limit', session_key: 's-coder-2', turn_ref: 't-121', runtime: 'claude-code', reset: '2026-12-13T20:00:00Z' },
+        delegations: [],
+      }),
+    ],
+  ],
 };

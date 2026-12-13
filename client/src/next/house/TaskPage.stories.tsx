@@ -4,7 +4,7 @@ import { LONG } from '../../stories/data';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
-import { escalatedTaskPage, overview, queueApi, rangeDiffTaskPage, resetTaskPage, resolveTaskPage, taskPage, waivedTaskPage } from './storyData';
+import { coderTaskPage, escalatedTaskPage, overview, queueApi, rangeDiffTaskPage, resetTaskPage, resolveTaskPage, taskPage, waivedTaskPage } from './storyData';
 
 // A task's page, an activity's, and a new activity's.
 const names = { 'witness:a1': 'you', 'resident:r1': 'Lily', 'resident:r2': 'Scarlett' };
@@ -52,3 +52,9 @@ export const ResetOntoRefused: Story = {
 // The server's `template_before` (sunna#205, amended) names the template the task had before.
 const ontoEssay: QueueResetSeen = { ...resetTaskPage.resets[0], kind: 'template', template: 'essay', template_before: 'doc-to-pr', version_before: 3, version_after: 1, reason: 'opened by hand; onto the essay flow' };
 export const AfterResetOntoAnotherTemplate: Story = { parameters: on({ ...queueApi, queueTask: { ...resetTaskPage, resets: [...resetTaskPage.resets, ontoEssay] } }) };
+
+// Her coder on the steps (sunna#218, #219): a bound step with two delegated runs, and a step her primary's limit blocked.
+export const CoderSteps: Story = { parameters: on({ ...queueApi, queueTask: coderTaskPage }) };
+export const CoderStepDelegated: Story = { parameters: on({ ...queueApi, queueTask: coderTaskPage }), render: (a) => <ActivityPage {...a} actId="1.2" /> };
+export const CoderStepLimited: Story = { parameters: on({ ...queueApi, queueTask: coderTaskPage }), render: (a) => <ActivityPage {...a} actId="1.3" /> };
+export const CoderStepsNarrow: Story = { parameters: on({ ...queueApi, queueTask: coderTaskPage }, 'narrow'), render: (a) => <ActivityPage {...a} actId="1.2" /> };
