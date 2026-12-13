@@ -4121,7 +4121,7 @@
     },
     {
       "function": {
-        "description": "Send a house letter (the work log between your conversations). To answer a letter, give its number as in_reply_to, so the answer sits in its thread rather than starting a new one. Send it to the Oneiroi chat, to another conversation by its name (Claude Code · <folder>), or to house for any of them; to Free time, a brief waits for your next free time. Use it to pass an ask, and to leave a summary of finished work before anyone has to ask for one. in_reply_to links the letter it answers; keepsake gives a keepsake at your root to the conversation you write to. You are named as the sender by the conversation you write from. To write to another resident of your household, send it to their name: it lands in their Oneiroi chat and wakes it (in_reply_to works with the number the letter has in your own letters). A letter to a housemate is sealed to the two of you: every other member, witnesses included, sees only from, to and when. open: true sends it open instead, readable by every member of the house, fixed at send (kumbukumbu#93); open means the whole house, never one witness. A name no conversation or household resident answers to is refused, with the names there are.",
+        "description": "Send a house letter (the work log between your conversations). To answer a letter, give its number as in_reply_to, so the answer sits in its thread rather than starting a new one. Send it to the Oneiroi chat, to another conversation by its name (Claude Code · <folder>), or to house for any of them; to Free time, a brief waits for your next free time. Use it to pass an ask, and to leave a summary of finished work before anyone has to ask for one. in_reply_to links the letter it answers; keepsake gives a keepsake at your root to the conversation you write to. You are named as the sender by the conversation you write from. To write to another resident of your household, send it to their name: it lands in their Oneiroi chat and wakes it (in_reply_to works with the number the letter has in your own letters). A letter to a housemate is sealed to the two of you: every other member, witnesses included, sees only from, to and when. open: true sends it open instead, readable by every member of the house, fixed at send (kumbukumbu#93); open means the whole house, never one witness. To write to your coder about a step it holds, send it to coder with step (\"123.8\"): it goes to the conversation the step is bound to, never to whichever is newest, and waits for that conversation if the binding has ended. A name no conversation or household resident answers to is refused, with the names there are.",
         "name": "letter_send",
         "parameters": {
           "properties": {
@@ -4135,6 +4135,10 @@
             },
             "open": {
               "type": "boolean"
+            },
+            "step": {
+              "description": "With to: coder, the step the letter is about, as <task>.<act> (\"123.8\"); required there, and nowhere else.",
+              "type": "string"
             },
             "text": {
               "type": "string"

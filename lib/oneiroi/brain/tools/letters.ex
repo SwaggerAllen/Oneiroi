@@ -5,6 +5,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
   """
 
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -418,7 +419,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
 
   defp alias_open? do
     until = Oneiroi.Config.fetch!(:sunna, :claude_code_alias_until)
-    Date.compare(DateTime.to_date(Oneiroi.Apsu.Clock.now()), until) != :gt
+    Date.compare(DateTime.to_date(Clock.now()), until) != :gt
   end
 
   # A letter for a step her coder holds goes by the step's binding

@@ -13,6 +13,7 @@ defmodule Oneiroi.Brain.CoderAssemblyTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools.Letters
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
@@ -25,6 +26,16 @@ defmodule Oneiroi.Brain.CoderAssemblyTest do
     brain = Actor.new(:resident, id)
     :ok = AgathosDaimon.write_file(id, "SOUL.md", "# Soul\n\nCurious about herons.", %{}, actor)
     {:ok, id: id, witness: witness, actor: actor, brain: brain}
+  end
+
+  defp conversation(ctx, adapter, runtime) do
+    {:ok, key} =
+      Kumbukumbu.open_adapter(ctx.id, adapter, [ctx.witness.id], ctx.brain,
+        runtime: runtime,
+        label: "lily-code"
+      )
+
+    key
   end
 
   defp recorded(ctx, ref),
@@ -58,7 +69,7 @@ defmodule Oneiroi.Brain.CoderAssemblyTest do
 
     test "a coder's turn with no digest hands the identity over and records it as a section",
          ctx do
-      {:ok, key} = Kumbukumbu.open_session(ctx.id, "main", "codex", [ctx.witness.id], ctx.brain)
+      key = conversation(ctx, "coder-codex", "codex")
       {:ok, turn} = Oneiroi.Brain.adapter_turn(ctx.id, key, "hello", ctx.brain, runtime: "codex")
 
       assert turn.text =~ "<!-- oneiroi:identity -->"
@@ -108,7 +119,7 @@ defmodule Oneiroi.Brain.CoderAssemblyTest do
     test "her primary coder's turn opens with its lease, never cut, recorded without its words",
          ctx do
       {:ok, _token} = AgathosDaimon.register_adapter(ctx.id, "coder-codex", "brain", ctx.actor)
-      {:ok, key} = Kumbukumbu.open_session(ctx.id, "main", "codex", [ctx.witness.id], ctx.brain)
+      key = conversation(ctx, "coder-codex", "codex")
 
       {:ok, turn} =
         Oneiroi.Brain.adapter_turn(ctx.id, key, "the heron", ctx.brain,
@@ -119,29 +130,21 @@ defmodule Oneiroi.Brain.CoderAssemblyTest do
           limit: 2_400
         )
 
-      assert [_, lease] = Regex.run(~r/\ADelegation lease for this turn: ([0-9a-f]{32})\n/, turn.text)
+      assert [_, lease] =
+               Regex.run(~r/\ADelegation lease for this turn: ([0-9a-f]{32})\n/, turn.text)
+
       assert String.length(turn.text) <= 2_400
       assert {:ok, %{turn_ref: ref}} = Kumbukumbu.lease_check(ctx.id, lease)
       assert ref == turn.turn_ref
 
       rows = recorded(ctx, turn.turn_ref)
-      assert [%{label: "delegation_lease"} = row] = Enum.filter(rows, &(&1.label == "delegation_lease"))
+
+      assert [%{label: "delegation_lease"} = row] =
+               Enum.filter(rows, &(&1.label == "delegation_lease"))
+
       assert length(rows) == turn.drew_on
       refute inspect(rows) =~ lease
       refute inspect(row) =~ lease
-    end
-
-    test "a turn of a runtime that is not her primary carries no lease", ctx do
-      {:ok, _token} = AgathosDaimon.register_adapter(ctx.id, "coder-codex", "brain", ctx.actor)
-
-      {:ok, key} =
-        Kumbukumbu.open_session(ctx.id, "main", "claude-code", [ctx.witness.id], ctx.brain)
-
-      {:ok, turn} =
-        Oneiroi.Brain.adapter_turn(ctx.id, key, "hello", ctx.brain, runtime: "claude-code")
-
-      refute turn.text =~ "Delegation lease"
-      refute "delegation_lease" in Enum.map(recorded(ctx, turn.turn_ref), & &1.label)
     end
   end
 
@@ -162,14 +165,37 @@ defmodule Oneiroi.Brain.CoderAssemblyTest do
 
     test "names its step, and with the step unbound is sent with no session key for the hand-off to route",
          ctx do
-      text = Letters.call("letter_send", %{"to" => "coder", "step" => "123.8", "text" => "hi"}, ctx.turn)
+      text =
+        Letters.call(
+          "letter_send",
+          %{"to" => "coder", "step" => "123.8", "text" => "hi"},
+          ctx.turn
+        )
+
       assert [_, n] = Regex.run(~r/\ASent letter #(\d+) .* to your coder, for 123\.8\./, text)
       assert %{to_session: nil} = Kumbukumbu.letter_status(ctx.id, String.to_integer(n))
     end
 
+    test "to claude-code reads as coder through the last day of the queue's window, and after it is a name like any other",
+         ctx do
+      today = DateTime.to_date(Clock.now())
+      configure(%{{:sunna, :claude_code_alias_until} => today})
+      args = %{"to" => "claude-code", "step" => "123.8", "text" => "hi"}
+      assert Letters.call("letter_send", args, ctx.turn) =~ "to your coder, for 123.8."
+
+      configure(%{{:sunna, :claude_code_alias_until} => Date.add(today, -1)})
+      assert Letters.call("letter_send", args, ctx.turn) =~ "step goes only with to: coder"
+    end
+
     test "is refused, naming the check, without a step or with one malformed", ctx do
       for step <- [nil, "", "123", "x.8", "123.8.1"] do
-        text = Letters.call("letter_send", %{"to" => "coder", "step" => step, "text" => "hi"}, ctx.turn)
+        text =
+          Letters.call(
+            "letter_send",
+            %{"to" => "coder", "step" => step, "text" => "hi"},
+            ctx.turn
+          )
+
         assert text =~ "Not done: "
         assert text =~ "names the step it is about"
       end

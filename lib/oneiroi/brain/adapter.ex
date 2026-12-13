@@ -37,6 +37,7 @@ defmodule Oneiroi.Brain.Adapter do
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Error
+  alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
@@ -246,7 +247,7 @@ defmodule Oneiroi.Brain.Adapter do
      [
        %{
          label: "delegation_lease",
-         tokens: Oneiroi.Brain.Plugin.tokens(text),
+         tokens: Plugin.tokens(text),
          reason:
            "this turn's delegation lease, which her primary coder's delegations register under (kumbukumbu#170); its words are not kept"
        }
