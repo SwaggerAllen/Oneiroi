@@ -1678,6 +1678,9 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
     Prompt.render!(prompt, %{
       name: name(resident_id),
+      # Her primary coder's runtime by name (sunna#217): the handoff binds
+      # the step to one of its conversations (sunna#219).
+      coder: AgathosDaimon.runtime_name(QueueReads.primary_runtime(resident_id)),
       act: act,
       type: a.type,
       task: task,

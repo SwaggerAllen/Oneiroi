@@ -797,6 +797,12 @@ defmodule Oneiroi.Sunna do
   @spec coder_alias(term()) :: {:ok, term(), boolean()} | {:error, term()}
   defexport(coder_alias(fields), do: Oneiroi.Sunna.CoderAlias.at_edge(fields))
 
+  @doc "The last day of sunna#217's window, as YYYY-MM-DD."
+  @spec coder_alias_until() :: String.t()
+  defexport(coder_alias_until(),
+    do: Date.to_iso8601(Oneiroi.Config.fetch!(:sunna, :claude_code_alias_until))
+  )
+
   @doc "The deprecation line a write in sunna#217's window is answered with."
   @spec coder_alias_line() :: String.t()
   defexport(coder_alias_line(), do: Oneiroi.Sunna.CoderAlias.deprecation_line())
