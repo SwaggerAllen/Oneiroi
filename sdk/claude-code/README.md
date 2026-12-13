@@ -363,7 +363,7 @@ information.** …".
 | `CLAUDE.md` for code, kept if present | `AGENTS.md`, the same text. Both folder files become neutral project text, and her identity moves into the SessionStart prefix, so a secondary never reads it | Filename; **and, on both sides alike, identity out of the folder** |
 | No memory of its own | `features.memories`, `memories.use_memories` and `memories.generate_memories` all `false` | None in effect |
 | — | `features.goals = false` | One default overridden |
-| Remote Control from the phone | Woken from the platform by the daemon after local target and idle checks; permission prompts answered from the phone through a PermissionRequest hook matched by nonce, denied on expiry, with no at-the-machine fallback; attachable on the machine through tmux | **Yes: phone reach through ours, for both runtimes** |
+| Remote Control from the phone | Woken from the platform by the daemon after local target and idle checks; permission prompts answered from the phone through a PermissionRequest hook matched by nonce, denied on expiry, with nothing waiting on the machine (its own dialog may still answer first: the first answer wins, truss#6); attachable on the machine through tmux | **Yes: phone reach through ours, for both runtimes** |
 | Assignee `claude-code:<id>`, adapter `coding-agent` | `coder:<id>`; adapters `coder-<runtime>` for both | Renamed on both sides alike |
 | One coder per resident, doing everything | A primary the queue sees, which delegates code to headless secondary runs through `oneiroi-delegate`, several at once, each in its own worktree; either runtime in either role; the primary does the work itself when the secondary is limited, with fallback on | New for both |
 | — | A worker home per runtime, with no token, no MCP server, no instructions file and only the local recorder and permission relay; each run gets a registered `delegation_id`, an allowlisted environment and no project-scope config | New for both |
@@ -380,18 +380,23 @@ None of these is a fact yet. The build observes each from a real run,
 records a fixture where a matcher depends on it, and amends this README
 in its pull request.
 
-- The usage limit's error text, and whether it carries a reset time.
+- The usage limit's error text. Both runtimes emit a limit event with a
+  reset time (Codex's `account/rateLimits/updated`, Claude Code's
+  `rate_limit_event`).
 - The hook order when the final model request fails: which of Stop and
   Interrupt runs, if either, and whether the synchronous recorder's line
   is written before Stop or Interrupt starts.
-- Whether subagent attempts carry `agent_id`.
-- Codex's defaults for `sandbox_mode` and `model` (setup sets the
-  sandbox explicitly either way).
-- The AGENTS.md byte cap, word for word.
+- Whether subagent attempts carry `agent_id` (a main-session hook's
+  input carries none on either runtime).
+- Codex's default for `sandbox_mode` (setup sets it explicitly either
+  way). Its default model was `gpt-6.3-astra` on 2026-12-12.
+- The AGENTS.md byte cap's wording (the setting is `project_doc_max_bytes`,
+  32768 by default).
 - Whether Codex's app server can start a turn in an existing
   conversation (if it can, it replaces tmux as Codex's wake driver).
-- Whether a resume keeps `session_id` (if not, a resumed conversation
-  binds nothing).
+- Whether Claude Code's resume keeps `session_id` (Codex's does, and its
+  session start says `resume`); if not, a resumed conversation binds
+  nothing.
 - Also unread: whether a Stop continuation fires UserPromptSubmit and
   how it is labelled (if it cannot be told from his words, the
   continuation is dropped); each runtime's flags for loading no project
@@ -399,32 +404,57 @@ in its pull request.
   changes for Codex; which paths each runtime reads instructions files
   from; the limit's shape in a headless run; and the Goals page.
 
-### Gated on observation (no facts here yet)
+### Observed (Gate B, task #123, 2026-12-12)
 
-Four facts decide parts of this design and are not written here, because
-nothing has observed them. The first three are to be observed by
-scripts on a Mac and under WSL2 once Codex is installed, before the
-build relies on them:
+Observed by scripts in throwaway folders on a Mac (codex-cli 0.177.4,
+Claude Code 2.1.337) and under WSL2 (kernel 6.18, codex-cli 0.177.4
+installed inside WSL, Claude Code 2.1.346). The record is
+`lily:research/codex-gate-b-observations.md` on task #123.
 
-1. **Headless runs.** Whether each runtime runs headless in a chosen
-   folder and home, with a final message and an exit `oneiroi-delegate`
-   can read. A runtime that cannot cannot be a secondary.
-2. **Permission prompts.** For each runtime, as an interactive primary
-   and as a headless secondary: whether a PermissionRequest hook fires
-   and can answer allow and deny, whether its timeout reaches the
-   expiry, and what the runtime does on a deny. Without them there is no
-   phone path.
-3. **The sandbox.** Whether each runtime's sandbox can deny the
-   secondary reads of `~/.config/oneiroi/coders/`. Where one cannot, the
-   witness chooses between running the secondary as a separate OS user
-   and accepting that residual, which is then named here.
-4. **Parallel delegation from a Codex primary**: settled by the review
-   per Andrew, reading unconfirmed. Whether a Codex primary can run
-   several `oneiroi-delegate` commands at once is taken as settled by
-   the review's point on parallel delegation; his confirmation is
-   pending, and it stays open until then. If it proves it
-   cannot, a Codex primary delegates one run at a time, and that
-   departure is named here.
+1. **Headless runs.** Both runtimes run headless in a chosen folder.
+   Codex: `codex exec -C <dir> --json -o <file>`; the final message is in
+   the file and in the `item.completed` with `phase: "final_answer"`.
+   Claude Code: `-p --output-format json`; read `result`, `is_error`,
+   `session_id` and `permission_denials`. A deny exits 0 on both, and
+   Claude Code reports a login failure as `subtype: "success"` with
+   `is_error: true`, so `oneiroi-delegate` reads the final message and
+   the denials, never the exit code alone. A chosen home
+   (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`) is honoured and needs its own
+   sign-in.
+2. **Permission prompts.** On both runtimes, interactive and headless, a
+   PermissionRequest hook fires and answers allow or deny with the same
+   output, `hookSpecificOutput.decision.behavior`. Timeouts of 600, 720
+   and 86400 seconds are accepted, and a hook answering after 75 seconds
+   is honoured. A hook past its timeout is a deny. On a deny the tool
+   does not run and the model is told the hook's message. Departures:
+   - Codex's `exec` skips configured hooks unless hook trust is given,
+     and its interactive mode trusts each project hook by hash in its
+     global config.
+   - Codex's hook input carries `turn_id`; Claude Code's carries
+     `prompt_id` and no `turn_id`, so the turn is taken from the lease.
+   - Claude Code starts in auto mode, which approves without asking the
+     hook; the launcher pins a mode that asks.
+   - **The race at the keyboard.** Claude Code shows its own permission
+     dialog while the hook waits (Codex shows "Running hook" and nothing
+     else). Whichever answer lands first governs; a dialog answer is
+     recorded as decided at the machine and the relay's request as
+     superseded (truss#6).
+3. **The sandbox.** Neither runtime denies reads of
+   `~/.config/oneiroi/coders/` by default; both do when told to. Codex: a
+   permission profile with the path set to `deny` (Linux: namespaces and
+   seccomp inside the binary). Claude Code: the sandbox's `denyRead` for
+   Bash and a `Read(...)` deny rule for its Read tool, both needed. Under
+   WSL2, Claude Code's sandbox turned itself off with only a warning while
+   `socat` was missing, and Bash read the path, so setup checks its
+   dependencies and the launcher refuses a secondary whose sandbox reports
+   itself disabled. A denied path reads as missing on Linux and as not
+   permitted on a Mac. Codex's `workspace-write` also leaves `/tmp`
+   writable unless excluded.
+4. **Parallel delegation from a Codex primary** is settled by the
+   review (the turn lease, kumbukumbu#170), not observed; Andrew
+   confirmed that reading on 2026-12-12. If it proves it cannot, a
+   Codex primary delegates one run at a time, and this README names the
+   departure.
 
 ## A writing room
 
