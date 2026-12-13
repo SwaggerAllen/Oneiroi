@@ -1,0 +1,439 @@
+#!/usr/bin/env bash
+# oneiroi-delegate: the primary coder hands a step's code to a headless
+# run of the secondary's runtime (dioscuri#17, kumbukumbu#170, sunna#218;
+# contract §5). Run from the primary's own shell, where its launcher set
+# ONEIROI_URL, ONEIROI_RESIDENT, ONEIROI_SLUG and ONEIROI_RUNTIME:
+#
+#   oneiroi-delegate --step <task.act> --worktree <path> --brief <file> --lease <lease>
+#                    [--model <slug>] [--timeout <minutes>]
+#
+# In order, each refusal starting nothing:
+# 1. Local checks: the worktree is under the coding folder
+#    (`outside_folder`), is a git working tree's top (`not_a_worktree`),
+#    and no instructions file there or in any folder above it up to $HOME
+#    carries the identity marker (`identity_in_folder`, naming the file).
+# 2. Registration with the platform, with the primary's token read from
+#    its 0600 file (never the environment): the lease, the step's
+#    binding, the secondary, the worktree and the cap are the platform's
+#    checks (`unknown_lease`, `stale_lease`, `not_bound`, `wrong_session`,
+#    `no_secondary`, `limited`, `worktree_busy`, `at_capacity`). Nothing
+#    answering is `unregistered`, which is no limit and no fallback.
+# 3. With the runtime the platform names as secondary: the environment
+#    the run would get holds no value containing the token
+#    (`credential_in_env`); Claude Code's sandbox has what it needs
+#    (`sandbox_disabled`: socat and bubblewrap under Linux, Gate B: it
+#    turns itself off without them and the run reads what it should
+#    not); Codex's worker hooks are trusted at their current hashes
+#    (`hooks_untrusted`: `codex exec` skips untrusted hooks silently, Gate
+#    B, so the run would ask nobody). A refusal here ends the registered
+#    run as failed, its reason the refusal.
+# 4. The truss daemon is told the run is open (its socket; no daemon is
+#    no refusal, and the permission relay then denies at once).
+# 5. The run, in the worktree, with the worker home, under an empty
+#    environment plus the allowlist (PATH, LANG, LC_*, TERM, TMPDIR, USER,
+#    LOGNAME, SHELL, HOME, the runtime's home variable, its own sign-in
+#    where that is an environment variable, and ONEIROI_DELEGATION, the
+#    run's id). Codex: `codex exec -C <worktree> --json -o <file>`. Claude
+#    Code: print mode with JSON output, its permission mode pinned to
+#    manual, only the worker home's settings, its sandbox required, and
+#    an empty strict MCP config. A Claude Code run that reports its
+#    sandbox disabled or unavailable is stopped: failed, `sandbox_disabled`.
+# 6. Settled here, by kumbukumbu#171's rule: root attempts only, `limited`
+#    exactly when the last root attempt failed with an error the limit
+#    fixture matches (sdk/coder/limits/<runtime>.json); with no attempt
+#    lines, from the run's own output against the same fixture. A deny
+#    and a login failure both exit 0 (Gate B), so the outcome is read
+#    from the run's report, never its exit code alone.
+# 7. The daemon is told the run closed; the run's end is recorded with
+#    the brief and the final message (an end the platform did not take is
+#    kept and sent by the next run).
+# 8. Printed: the secondary's final message, then one line:
+#      oneiroi-delegate: outcome=done delegation=<id>
+#      oneiroi-delegate: outcome=failed delegation=<id> reason=<word>
+#      oneiroi-delegate: outcome=limited delegation=<id> reset=<iso8601|none> fallback=on|off
+#      oneiroi-delegate: refused=<word> [holder=<id>] [reset=<iso8601|none>] <one sentence>
+#    Exit 0 done, 1 failed, 3 limited, 4 refused, 5 unregistered, 2 a
+#    usage error (nothing registered).
+#
+# It never makes, removes or switches a worktree: those are the
+# primary's.
+set -uo pipefail
+
+kit="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+usage() {
+  echo "oneiroi-delegate: $*" >&2
+  echo "usage: oneiroi-delegate --step <task.act> --worktree <path> --brief <file> --lease <lease> [--model <slug>] [--timeout <minutes>]" >&2
+  exit 2
+}
+
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# The refusal line, and its exit: 5 for `unregistered`, 4 for the rest.
+# WORD SENTENCE [HOLDER] [RESET].
+refuse() {
+  local line="oneiroi-delegate: refused=$1"
+  [ -n "${3:-}" ] && line="$line holder=$3"
+  [ -n "${4:-}" ] && line="$line reset=$4"
+  echo "$line $2"
+  [ "$1" = unregistered ] && exit 5
+  exit 4
+}
+
+step="" worktree="" brief="" lease="" lease_given="" model="" timeout_min=120
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --step) step="${2:-}" ;;
+    --worktree) worktree="${2:-}" ;;
+    --brief) brief="${2:-}" ;;
+    --lease) lease="${2:-}" lease_given=1 ;;
+    --model) model="${2:-}" ;;
+    --timeout) timeout_min="${2:-}" ;;
+    *) usage "unknown option $1" ;;
+  esac
+  [ $# -ge 2 ] || usage "$1 needs a value"
+  shift 2
+done
+
+[ -n "${ONEIROI_URL:-}" ] && [ -n "${ONEIROI_RESIDENT:-}" ] && [ -n "${ONEIROI_SLUG:-}" ] && [ -n "${ONEIROI_RUNTIME:-}" ] ||
+  usage "run it from the primary coder's shell, where its launcher (oneiroi-claude-code or oneiroi-codex) set ONEIROI_URL, ONEIROI_RESIDENT, ONEIROI_SLUG and ONEIROI_RUNTIME"
+URL="${ONEIROI_URL%/}"
+RESIDENT="$ONEIROI_RESIDENT"
+SLUG="$ONEIROI_SLUG"
+printf '%s' "$step" | grep -Eq '^[1-9][0-9]*\.[A-Za-z0-9]+$' || usage "--step is <task>.<act>, as 123.8"
+[ -n "$worktree" ] || usage "--worktree names the worktree the run works in"
+[ -f "$brief" ] && [ -r "$brief" ] && [ -s "$brief" ] || usage "--brief names a file holding the brief"
+printf '%s' "$timeout_min" | grep -Eq '^[1-9][0-9]*$' || usage "--timeout is a number of minutes"
+coders="${ONEIROI_CODERS_DIR:-$HOME/.config/oneiroi/coders}/$SLUG"
+token_file="$coders/$ONEIROI_RUNTIME.token"
+[ -r "$token_file" ] || usage "no token for the primary at $token_file: run setup.sh coder --runtime $ONEIROI_RUNTIME"
+TOKEN="$(tr -d '\n' < "$token_file")"
+[ -n "$TOKEN" ] || usage "the token file $token_file is empty"
+
+# One request with the primary's token, read by curl from its stdin so it
+# is on no command line. METHOD PATH BODY_FILE(or "") OUT_FILE; prints the
+# status, 000 when nothing answered.
+api() {
+  local -a data=()
+  [ -n "$3" ] && data=(--data-binary "@$3")
+  printf 'header = "Authorization: Bearer %s"\n' "$TOKEN" |
+    curl -sS -K - -X "$1" --max-time 30 -H 'Content-Type: application/json' -H 'Accept: application/json' \
+      ${data[@]+"${data[@]}"} -o "$4" -w '%{http_code}' "$URL$2" 2>/dev/null || true
+}
+
+# One line to the truss daemon's local socket, its answer ignored: a
+# daemon not running is no refusal (contract §5.1, step 4).
+local_send() {
+  local sock="$HOME/.config/oneiroi/truss/sock"
+  [ -S "$sock" ] || return 0
+  if command -v socat > /dev/null 2>&1; then
+    printf '%s\n' "$1" | socat -t 2 -T 2 - "UNIX-CONNECT:$sock" > /dev/null 2>&1
+  elif command -v nc > /dev/null 2>&1; then
+    printf '%s\n' "$1" | nc -U -w 2 "$sock" > /dev/null 2>&1
+  fi
+  return 0
+}
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# Ends the platform kept no record of, sent again first (idempotent on
+# the delegation's id).
+pending="$coders/pending-ends"
+if [ -d "$pending" ]; then
+  for f in "$pending"/*.json; do
+    [ -e "$f" ] || continue
+    id="$(basename "$f" .json)"
+    case "$(api POST "/v1/residents/$RESIDENT/delegations/$id/end" "$f" "$tmp/pending.out")" in
+      2??) rm -f "$f" ;;
+    esac
+  done
+fi
+
+# 1. The local checks.
+[ -n "$lease_given" ] && [ -n "$lease" ] || refuse unknown_lease "No --lease was given: pass the line \"Delegation lease for this turn\" from this turn's context."
+printf '%s' "$lease" | grep -Eq '^[0-9a-f]{32}$' ||
+  refuse unknown_lease "The lease is not one Oneiroi minted (32 lowercase hex characters): pass this turn's own."
+
+folder_path="${ONEIROI_ROOMS_DIR:-$HOME/Oneiroi}/$SLUG-code"
+folder="$(cd "$folder_path" 2>/dev/null && pwd -P)" || refuse outside_folder "The coding folder $folder_path is not there, so no worktree can be under it."
+if [ -d "$worktree" ]; then
+  wt="$(cd "$worktree" && pwd -P)"
+else
+  wt="$worktree"
+fi
+case "$wt" in
+  "$folder"/*) ;;
+  *) refuse outside_folder "$worktree is not under the coding folder $folder: make the worktree there (git worktree add)." ;;
+esac
+[ -d "$wt" ] || refuse not_a_worktree "$worktree is not a directory."
+top="$(git -C "$wt" rev-parse --show-toplevel 2>/dev/null)" && top="$(cd "$top" && pwd -P)" || top=""
+[ "$(git -C "$wt" rev-parse --is-inside-work-tree 2>/dev/null)" = true ] && [ "$top" = "$wt" ] ||
+  refuse not_a_worktree "$worktree is not a git working tree (a repository's checkout or a linked worktree, named at its top)."
+
+home_real="$(cd "$HOME" && pwd -P)"
+dir="$wt"
+while :; do
+  for name in AGENTS.md AGENTS.override.md CLAUDE.md CLAUDE.local.md .claude/CLAUDE.md; do
+    if [ -f "$dir/$name" ] && grep -q 'oneiroi:identity' "$dir/$name" 2>/dev/null; then
+      refuse identity_in_folder "$dir/$name carries the identity marker (oneiroi:identity), which a secondary run would read: take her identity out of it first."
+    fi
+  done
+  [ "$dir" = "$home_real" ] || [ "$dir" = / ] && break
+  dir="$(dirname "$dir")"
+done
+
+# 2. Registration.
+jq -n --arg s "$step" --arg l "$lease" --arg w "$wt" '{step: $s, lease: $l, worktree: $w}' > "$tmp/register.json"
+status="$(api POST "/v1/residents/$RESIDENT/delegations" "$tmp/register.json" "$tmp/register.out")"
+case "$status" in
+  201) ;;
+  000 | 5??) refuse unregistered "Oneiroi did not answer (status $status), so nothing was registered and nothing started; this is no limit, and nothing falls back." ;;
+  *)
+    word="$(jq -r '.error.details.refusal // empty' "$tmp/register.out" 2>/dev/null)"
+    if [ -n "$word" ]; then
+      meaning="$(jq -r '.error.meaning // "Oneiroi refused the delegation."' "$tmp/register.out" 2>/dev/null)"
+      holder="$(jq -r '.error.details.holder // empty' "$tmp/register.out" 2>/dev/null)"
+      reset=""
+      if [ "$word" = limited ]; then reset="$(jq -r '.error.details.reset // "none"' "$tmp/register.out" 2>/dev/null)"; fi
+      refuse "$word" "$meaning" "$holder" "$reset"
+    fi
+    refuse unregistered "Oneiroi did not register the run (status $status), and nothing started."
+    ;;
+esac
+did="$(jq -r '.delegation_id // empty' "$tmp/register.out")"
+runtime="$(jq -r '.runtime // empty' "$tmp/register.out")"
+fallback="$(jq -r 'if .fallback == false then "off" else "on" end' "$tmp/register.out")"
+printf '%s' "$did" | grep -Eq '^[0-9a-f-]{36}$' && [ -n "$runtime" ] ||
+  refuse unregistered "Oneiroi's answer named no delegation, so nothing started."
+
+started_at="$(now)"
+outcome="" reason="" reset="" final="" wmodel="" wsession="" wturn=""
+
+# The run's end, recorded with the primary's token; kept for the next run
+# when the platform does not take it.
+finish() {
+  jq -n --arg o "$outcome" --arg r "$reason" --arg m "$wmodel" --arg s "$started_at" --arg e "$(now)" \
+    --arg reset "$reset" --rawfile b "$brief" --arg f "$final" --arg ws "$wsession" --arg wt "$wturn" '
+    def cut: if length > 200000 then .[0:200000] + "\n[cut at 200,000 characters]" else . end;
+    {outcome: $o, reason: (if $r == "" then null else $r end), model: (if $m == "" then null else $m end),
+     started_at: $s, ended_at: $e, reset: (if $reset == "" or $reset == "none" then null else $reset end),
+     brief: ($b | cut), final_message: ($f | cut),
+     worker_session_id: (if $ws == "" then null else $ws end),
+     worker_turn_id: (if $wt == "" then null else $wt end)}' > "$tmp/end.json"
+  local_send "$(jq -cn --arg d "$did" --arg o "$outcome" '{type: "delegation_close", delegation_id: $d, outcome: $o}')"
+  case "$(api POST "/v1/residents/$RESIDENT/delegations/$did/end" "$tmp/end.json" "$tmp/end.out")" in
+    2??) jq -e '.fallback == false' "$tmp/end.out" > /dev/null 2>&1 && fallback=off ;;
+    *)
+      mkdir -p "$pending" && chmod 700 "$pending" && cp "$tmp/end.json" "$pending/$did.json"
+      echo "oneiroi-delegate: Oneiroi did not take this run's end; it is kept and sent by the next oneiroi-delegate." >&2
+      ;;
+  esac
+}
+
+# A refusal after registration ends the registered run as failed.
+refuse_registered() {
+  outcome=failed reason="$1"
+  finish
+  refuse "$1" "$2"
+}
+
+# 3. The checks that need the runtime.
+case "$runtime" in
+  codex)
+    worker="${ONEIROI_WORKER_HOME:-$HOME/.codex-$SLUG-worker}"
+    home_var=CODEX_HOME
+    signin=(OPENAI_API_KEY CODEX_API_KEY)
+    ;;
+  claude-code)
+    worker="${ONEIROI_WORKER_HOME:-$HOME/.claude-$SLUG-worker}"
+    home_var=CLAUDE_CONFIG_DIR
+    signin=(CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY)
+    ;;
+  *) refuse_registered no_secondary "Oneiroi named $runtime as the secondary, a runtime this kit has no driver for." ;;
+esac
+
+# The allowlist, by construction: nothing else reaches the run.
+envs=()
+for name in PATH LANG TERM TMPDIR USER LOGNAME SHELL HOME "${signin[@]}" $(env | sed -n 's/^\(LC_[A-Za-z0-9_]*\)=.*/\1/p'); do
+  [ -n "${!name:-}" ] && envs+=("$name=${!name}")
+done
+envs+=("$home_var=$worker" "ONEIROI_DELEGATION=$did")
+for pair in "${envs[@]}"; do
+  case "${pair#*=}" in
+    *"$TOKEN"*) refuse_registered credential_in_env "${pair%%=*} would carry the primary's token into the run: unset it in the primary's shell first." ;;
+  esac
+done
+
+[ -d "$worker" ] || {
+  outcome=failed reason=no_worker_home
+  finish
+  echo "oneiroi-delegate: outcome=failed delegation=$did reason=no_worker_home"
+  exit 1
+}
+
+if [ "$runtime" = claude-code ]; then
+  case "$(uname -s)" in
+    Linux)
+      for dep in socat bwrap; do
+        command -v "$dep" > /dev/null 2>&1 ||
+          refuse_registered sandbox_disabled "$dep is not installed, and without it Claude Code's sandbox turns itself off and the run could read what it must not: install bubblewrap and socat."
+      done
+      ;;
+    Darwin)
+      command -v sandbox-exec > /dev/null 2>&1 ||
+        refuse_registered sandbox_disabled "sandbox-exec is not on this Mac, so Claude Code's sandbox cannot run."
+      ;;
+  esac
+fi
+
+# Codex skips a hook it does not trust, silently (Gate B), so a run whose
+# relay is untrusted would ask nobody: its app server's hooks/list says,
+# for the worker home, whether each hook is trusted at its current hash.
+if [ "$runtime" = codex ]; then
+  : > "$tmp/hooks.out"
+  (
+    printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"oneiroi-delegate","version":"1"}}}' \
+      '{"jsonrpc":"2.0","method":"initialized"}' \
+      "$(jq -cn --arg w "$wt" '{jsonrpc: "2.0", id: 2, method: "hooks/list", params: {cwds: [$w]}}')"
+    i=0
+    while [ "$i" -lt 150 ] && ! grep -q '"id":2' "$tmp/hooks.out" 2>/dev/null; do
+      sleep 0.1
+      i=$((i + 1))
+    done
+  ) | (cd "$wt" && env -i "${envs[@]}" codex app-server) > "$tmp/hooks.out" 2>/dev/null
+  untrusted="$(jq -r --arg src "$worker/hooks.json" '
+    select(.id == 2) | [.result.data[]?.hooks[]? | select(.sourcePath == $src)] as $h
+    | if ($h | length) < 2 then "missing"
+      else ($h | map(select(.trustStatus != "trusted" and .trustStatus != "managed")) | map(.eventName) | join(" "))
+      end' "$tmp/hooks.out" 2>/dev/null)"
+  [ -n "$(jq -r 'select(.id == 2) | .id' "$tmp/hooks.out" 2>/dev/null)" ] || untrusted="unread"
+  if [ -n "$untrusted" ]; then
+    refuse_registered hooks_untrusted "The worker home's hooks are not trusted at their current hashes ($untrusted), and Codex skips an untrusted hook silently: open CODEX_HOME=$worker codex, then /hooks, and trust them."
+  fi
+fi
+
+# 4. The daemon hears the run is open.
+local_send "$(jq -cn --arg d "$did" --arg s "$SLUG" --arg r "$runtime" --arg w "$wt" --argjson p "$$" \
+  '{type: "delegation_open", delegation_id: $d, slug: $s, runtime: $r, worktree: $w, pid: $p}')"
+
+# 5. The run.
+case "$runtime" in
+  codex)
+    cmd=(codex exec -C "$wt" --json -o "$tmp/final.txt")
+    [ -n "$model" ] && cmd+=(-m "$model")
+    cmd+=(-)
+    ;;
+  claude-code)
+    cmd=(claude -p --output-format json --permission-mode manual --setting-sources user
+      --settings "$worker/settings.json" --strict-mcp-config --mcp-config '{"mcpServers":{}}')
+    [ -n "$model" ] && cmd+=(--model "$model")
+    ;;
+esac
+set -m
+(cd "$wt" && exec env -i "${envs[@]}" "${cmd[@]}") < "$brief" > "$tmp/out" 2> "$tmp/err" &
+child=$!
+set +m
+deadline=$(($(date +%s) + timeout_min * 60))
+stopped=""
+while kill -0 "$child" 2>/dev/null; do
+  if [ "$runtime" = claude-code ] && grep -Eq 'Sandbox disabled|sandbox required but unavailable' "$tmp/err" 2>/dev/null; then
+    stopped=sandbox_disabled
+  elif [ "$(date +%s)" -ge "$deadline" ]; then
+    stopped=timeout
+  fi
+  if [ -n "$stopped" ]; then
+    kill -TERM -- "-$child" 2>/dev/null || kill -TERM "$child" 2>/dev/null
+    sleep 1
+    kill -KILL -- "-$child" 2>/dev/null
+    break
+  fi
+  sleep 1
+done
+wait "$child" 2>/dev/null
+rc=$?
+[ "$runtime" = claude-code ] && [ -z "$stopped" ] && grep -Eq 'Sandbox disabled|sandbox required but unavailable' "$tmp/err" 2>/dev/null && stopped=sandbox_disabled
+
+# 6. Settling. The fixture's first pattern matching ERROR, as `reset`
+# (ISO 8601, or epoch seconds made ISO), or nothing.
+limit_of() {
+  local fixture="${ONEIROI_LIMITS_DIR:-$kit/limits}/$runtime.json"
+  [ -f "$fixture" ] || return 1
+  jq -r --arg e "$1" '
+    first(.patterns[]? | select(.regex as $r | $e | test($r)) | . as $p |
+      if $p.reset_capture then (($e | capture($p.regex))[$p.reset_capture] // "none") else "none" end) // empty
+    | if test("^[0-9]+$") then (tonumber | todate) else . end' "$fixture" 2>/dev/null | grep . || return 1
+}
+
+case "$runtime" in
+  codex)
+    final="$(cat "$tmp/final.txt" 2>/dev/null)"
+    rundir="$worker/oneiroi/$did"
+    wmodel="$(jq -r '.model // empty' "$rundir/ids.json" 2>/dev/null)"
+    wsession="$(jq -r '.session_id // empty' "$rundir/ids.json" 2>/dev/null)"
+    wturn="$(jq -r '.turn_id // empty' "$rundir/ids.json" 2>/dev/null)"
+    [ -n "$wsession" ] || wsession="$(jq -r 'select(.type == "thread.started") | .thread_id' "$tmp/out" 2>/dev/null | head -1)"
+    lines="$rundir/attempts/$(printf '%s' "$wturn" | tr -c 'A-Za-z0-9_-' '_').jsonl"
+    if [ -n "$wturn" ] && [ -s "$lines" ]; then
+      lasterr="$(jq -rs '[.[] | select(.agent_id == null)] | last | select(.status == "failed") | .error // ""' "$lines" 2>/dev/null)"
+      failed_last="$(jq -s '[.[] | select(.agent_id == null)] | last | .status == "failed"' "$lines" 2>/dev/null)"
+    else
+      lasterr="$(jq -r 'select(.type == "turn.failed" or .type == "error") | (.error.message // .message // "")' "$tmp/out" 2>/dev/null | tail -1)"
+      failed_last="$([ -n "$lasterr" ] && echo true || echo false)"
+    fi
+    if [ -n "$stopped" ]; then
+      outcome=failed reason="$stopped"
+    elif [ "$failed_last" = true ] && reset="$(limit_of "$lasterr")"; then
+      outcome=limited
+    elif [ "$rc" -ne 0 ]; then
+      outcome=failed reason="exit_$rc"
+    elif [ -z "$final" ]; then
+      outcome=failed reason=no_final_message
+    else
+      outcome=done
+    fi
+    rm -rf "$rundir"
+    ;;
+  claude-code)
+    final="$(jq -r '.result // empty' "$tmp/out" 2>/dev/null)"
+    wsession="$(jq -r '.session_id // empty' "$tmp/out" 2>/dev/null)"
+    wmodel="$(jq -r '.modelUsage // {} | keys | first // empty' "$tmp/out" 2>/dev/null)"
+    is_error="$(jq -r 'if has("is_error") then .is_error | tostring else empty end' "$tmp/out" 2>/dev/null)"
+    if [ -n "$stopped" ]; then
+      outcome=failed reason="$stopped"
+    elif [ "$is_error" = true ] && reset="$(limit_of "$final")"; then
+      outcome=limited
+    elif [ "$is_error" = true ]; then
+      outcome=failed reason=is_error
+    elif [ -z "$is_error" ]; then
+      outcome=failed reason="exit_$rc"
+    else
+      outcome=done
+    fi
+    ;;
+esac
+
+# 7. The end.
+finish
+
+# 8. What the primary reads.
+[ -n "$final" ] && printf '%s\n' "$final"
+case "$outcome" in
+  done)
+    echo "oneiroi-delegate: outcome=done delegation=$did"
+    exit 0
+    ;;
+  limited)
+    if [ "$fallback" = off ]; then
+      echo "oneiroi-delegate: the secondary ($runtime) is limited and automatic fallback is off: block step $step with the limit as its reason (queue_move block), and do not write its code yourself."
+    else
+      echo "oneiroi-delegate: the secondary ($runtime) is limited and automatic fallback is on: do step $step yourself, from this run's worktree ($wt), where it left its work."
+    fi
+    echo "oneiroi-delegate: outcome=limited delegation=$did reset=${reset:-none} fallback=$fallback"
+    exit 3
+    ;;
+  *)
+    echo "oneiroi-delegate: outcome=failed delegation=$did reason=${reason:-unknown}"
+    exit 1
+    ;;
+esac
