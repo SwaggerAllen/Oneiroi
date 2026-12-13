@@ -394,7 +394,7 @@ table by role, the pinned chat model (spec §5).
 
 ## #9 Depends on
 
-Boundary deps, as `lib/oneiroi/brain.ex` declares them: agathos-daimon, ethos, eunomia, gaia, glitnir, huginn-muninn, janus, kumbukumbu, kvasir, nisaba, seshat, sima-qian, sunna, xenia.
+Boundary deps, as `lib/oneiroi/brain.ex` declares them: agathos-daimon, ethos, eunomia, gaia, glitnir, huginn-muninn, janus, kumbukumbu, kvasir, nisaba, seshat, sima-qian, sunna, truss, xenia.
 
 The ledger for every model call; memory for capture, the transcript and
 the context record; the resident system for the resident's name, its
@@ -404,7 +404,8 @@ the resident's positions, disputes and predictions, and judgement reaches
 back only through its trial port (eunomia#10, #16); the
 audits for the figures, and the audits
 never reach back; the library for its tools, and the library never
-reaches back.
+reaches back; truss for the bell's coder permission prompts and its
+daemon's state, and truss never reaches back.
 
 ## Structural refusal: the coercion table and the constraint table
 
