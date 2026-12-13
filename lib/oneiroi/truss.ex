@@ -62,7 +62,7 @@ defmodule Oneiroi.Truss do
   def pubsub_topics, do: [:daemons]
 
   @impl Oneiroi.Component
-  def children, do: [Oneiroi.Truss.Sweeper]
+  def children, do: [Oneiroi.Truss.Sweeper, Oneiroi.Truss.LetterWakes]
 
   @doc "Registers a truss daemon for a machine: `{:ok, token, registration}`, the token shown once."
   @spec register_daemon(String.t(), String.t(), Oneiroi.Actor.t()) ::
@@ -113,6 +113,18 @@ defmodule Oneiroi.Truss do
   defexport(revoke_message(),
     do: %Oneiroi.TrussContract.Message.Revoke{msg_id: Permissions.uuid()}
   )
+
+  @doc "Considers the held letters of each idle coder a daemon reported (truss#5)."
+  @spec idle(Link.t(), [map()]) :: :ok
+  defexport(idle(link, coders), do: Link.idle(link, coders))
+
+  @doc "A resident's held letters waiting on an offline daemon, for the bell."
+  @spec offline_holds(String.t()) :: [map()]
+  defexport(offline_holds(resident_id), do: Oneiroi.Truss.Wakes.offline_holds(resident_id))
+
+  @doc "A resident's conversations whose latest wake found the wrong target, for the bell."
+  @spec wrong_targets(String.t()) :: [{map(), map() | nil}]
+  defexport(wrong_targets(resident_id), do: Oneiroi.Truss.Wakes.wrong_targets(resident_id))
 
   @doc "The served release file for a target."
   @spec release(String.t()) :: {:ok, String.t()} | {:error, term()}

@@ -62,6 +62,13 @@ defmodule OneiroiWeb.TrussSocket do
 
   def handle_info({:truss_close}, link), do: {:stop, :normal, link}
 
+  # After a hello or an idle state is acknowledged, the coders it
+  # reported idle are considered for their held letters (truss#5).
+  def handle_info({:truss_idle, coders}, link) do
+    Truss.idle(link, coders)
+    {:ok, link}
+  end
+
   def handle_info({:oneiroi, _topic, _payload, _trace} = envelope, link) do
     case PubSub.receive(envelope) do
       {:send, hash, message} when hash == link.token_hash ->

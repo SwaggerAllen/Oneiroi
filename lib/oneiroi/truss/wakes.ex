@@ -1,0 +1,236 @@
+defmodule Oneiroi.Truss.Wakes do
+  @moduledoc """
+  The platform's side of the wake (truss#5): a letter held for a primary
+  coder's conversation is carried to the daemon on that coder's machine
+  as a `wake` only when the platform's record shows the conversation
+  running, idle on the daemon's word, and with no open turn; the daemon
+  then makes its own three checks and types the one fixed line. The
+  nonce is Kumbukumbu's (`issue_wake/4`), so the turn it begins is
+  recognised as the platform's by nonce alone (kumbukumbu#169).
+
+  A conversation has at most one wake standing: the turn a wake begins
+  reads every held letter, so the oldest is named and the rest ride with
+  it. A wake answered busy or typing stands no longer and is sent again
+  when the daemon next reports that conversation idle. Claude Code with
+  its conversation running is never woken from here: its letter watch
+  wakes it (kumbukumbu#48). A daemon offline holds the letter; the bell
+  says so once per held letter, and the reconnect's hello sends again.
+  """
+
+  require Logger
+
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Notices
+  alias Oneiroi.Apsu.PubSub
+  alias Oneiroi.Gaia
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Scope
+  alias Oneiroi.Truss.Store
+  alias Oneiroi.Truss.Store.Coder
+  alias Oneiroi.Truss.Store.Daemon
+  alias Oneiroi.Truss.Store.Wake
+  alias Oneiroi.TrussContract.Message
+
+  @doc """
+  Sends a wake for `key`'s held letters when every platform-side check
+  passes; answers what it did: `{:sent, wake_id}`, or the reason it did
+  not (`:nothing_held`, `:standing`, `:not_idle`, `:offline`, …).
+  """
+  @spec consider(String.t(), String.t()) :: {:sent, String.t()} | atom()
+  def consider(resident_id, key) when is_binary(resident_id) and is_binary(key) do
+    with {:ok, resident} <- resident(resident_id),
+         {:ok, conversation} <- idle_conversation(resident_id, key),
+         [letter | _] <- Kumbukumbu.held_letters(resident_id, key),
+         [] <- scoped(resident.account_id, fn -> Store.standing_wakes(resident_id, key) end),
+         {:ok, coder, daemon} <- coder(resident, conversation.runtime),
+         :ok <- wakeable(coder, conversation.runtime, key) do
+      if daemon.online, do: send_wake(resident, coder, key, letter), else: offline(resident)
+    else
+      [] -> :nothing_held
+      [%Wake{} | _] -> :standing
+      reason when is_atom(reason) -> reason
+      {:error, reason} when is_atom(reason) -> reason
+    end
+  end
+
+  def consider(_resident_id, _key), do: :no_key
+
+  @doc """
+  On a reconnect, the wakes the daemon never acknowledged stand no
+  longer: the nonce is never stored, so each held letter is considered
+  afresh once the hello is read, under a new wake.
+  """
+  @spec supersede_unacked(String.t(), String.t()) :: non_neg_integer()
+  def supersede_unacked(account_id, token_hash) do
+    scoped(account_id, fn ->
+      token_hash
+      |> Store.unacked_wakes()
+      |> Enum.count(&(Store.update_wake(&1.wake_id, outcome: "superseded") == 1))
+    end)
+  end
+
+  @doc "A daemon acknowledged a wake."
+  def acked(account_id, token_hash, msg_id),
+    do: scoped(account_id, fn -> Store.mark_wake_acked(token_hash, msg_id) end)
+
+  @doc "What the daemon answered a wake; a wrong target rings the bell once."
+  def answered(account_id, token_hash, %Message.WakeResult{wake_id: id, outcome: outcome}) do
+    case scoped(account_id, fn -> Store.wake(id) end) do
+      %Wake{token_hash: ^token_hash} = w ->
+        scoped(account_id, fn ->
+          Store.update_wake(id, outcome: outcome, answered_at: Clock.now(), acked: true)
+        end)
+
+        if outcome in ["wrong_target", "no_session"] do
+          ring(w.resident_id)
+          Gaia.notify(account_id)
+        end
+
+        :ok
+
+      _other ->
+        Logger.warning("truss: a wake_result named no wake of this daemon", component: "truss")
+        :ok
+    end
+  end
+
+  @doc "Each idle coder a daemon reports, considered for its held letters."
+  def idle(account_id, coders) do
+    residents = AgathosDaimon.for_witness(account_id)
+
+    for %{idle: true, session_key: key, slug: slug} <- coders,
+        is_binary(key),
+        %{id: id} <- [Enum.find(residents, &(&1.slug == slug))] do
+      consider(id, key)
+    end
+  end
+
+  @doc "The resident's held letters waiting on an offline daemon, for the bell."
+  def offline_holds(resident_id) do
+    with {:ok, resident} <- resident(resident_id) do
+      scoped(resident.account_id, fn ->
+        for %Coder{session_key: key} = c <- Store.coders_of_account(resident.account_id),
+            c.slug == resident.slug,
+            is_binary(key),
+            %Daemon{online: false} = d <- [Store.daemon(c.token_hash)],
+            do: {d, c, key}
+      end)
+      |> Enum.flat_map(fn {d, c, key} ->
+        letters = Kumbukumbu.held_letters(resident_id, key)
+        Enum.map(letters, &%{daemon: d, coder: c, letter: &1, held: length(letters)})
+      end)
+    else
+      _other -> []
+    end
+  end
+
+  @doc "The resident's conversations whose latest wake found the wrong target, for the bell."
+  def wrong_targets(resident_id) do
+    with {:ok, resident} <- resident(resident_id) do
+      scoped(resident.account_id, fn ->
+        Store.latest_wakes(resident_id)
+        |> Enum.uniq_by(& &1.session_key)
+        |> Enum.filter(&(&1.outcome in ["wrong_target", "no_session"]))
+        |> Enum.map(&{&1, Store.daemon(&1.token_hash)})
+      end)
+    else
+      _other -> []
+    end
+  end
+
+  defp resident(resident_id) do
+    case AgathosDaimon.fetch(resident_id) do
+      {:ok, %{account_id: account_id, slug: slug}} when is_binary(account_id) ->
+        {:ok, %{id: resident_id, account_id: account_id, slug: slug}}
+
+      _other ->
+        {:error, :no_resident}
+    end
+  end
+
+  defp idle_conversation(resident_id, key) do
+    case Kumbukumbu.conversation(resident_id, key) do
+      nil -> {:error, :no_conversation}
+      %{ended: true} -> {:error, :ended}
+      %{open_turn: turn} when not is_nil(turn) -> {:error, :turn_open}
+      %{runtime: runtime} = c when is_binary(runtime) -> {:ok, c}
+      _other -> {:error, :no_runtime}
+    end
+  end
+
+  defp coder(resident, runtime) do
+    scoped(resident.account_id, fn ->
+      Store.coders_of_account(resident.account_id)
+      |> Enum.filter(&(&1.slug == resident.slug and &1.runtime == runtime))
+      |> Enum.map(&{&1, Store.daemon(&1.token_hash)})
+      |> Enum.find(fn {_c, d} -> match?(%Daemon{}, d) end)
+    end)
+    |> case do
+      {coder, daemon} -> {:ok, coder, daemon}
+      nil -> {:error, :no_daemon}
+    end
+  end
+
+  # Claude Code running this conversation wakes itself (kumbukumbu#48);
+  # a conversation the daemon reports running waits until it is idle.
+  defp wakeable(%Coder{session_key: key}, "claude-code", key), do: {:error, :wakes_itself}
+  defp wakeable(%Coder{session_key: key, idle: false}, _runtime, key), do: {:error, :not_idle}
+  defp wakeable(%Coder{}, _runtime, _key), do: :ok
+
+  defp send_wake(resident, coder, key, letter) do
+    case Kumbukumbu.issue_wake(resident.id, key, letter, :daemon) do
+      {:ok, %{wake_id: wake_id, nonce: nonce}} ->
+        msg_id = Ecto.UUID.generate()
+
+        scoped(resident.account_id, fn ->
+          Store.insert_wake!(%Wake{
+            wake_id: wake_id,
+            account_id: resident.account_id,
+            resident_id: resident.id,
+            token_hash: coder.token_hash,
+            slug: coder.slug,
+            runtime: coder.runtime,
+            session_key: key,
+            letter: letter,
+            msg_id: msg_id,
+            sent_at: Clock.now()
+          })
+        end)
+
+        message = %Message.Wake{
+          msg_id: msg_id,
+          wake_id: wake_id,
+          coder: "coder:" <> resident.id,
+          slug: coder.slug,
+          runtime: coder.runtime,
+          session_key: key,
+          letter: letter,
+          nonce: nonce
+        }
+
+        PubSub.broadcast(:truss, :daemons, {:send, coder.token_hash, message})
+        {:sent, wake_id}
+
+      {:error, e} ->
+        Logger.warning("truss: a wake was not issued", Oneiroi.Error.metadata(e))
+        :not_issued
+    end
+  end
+
+  defp offline(resident) do
+    ring(resident.id)
+    Gaia.notify(resident.account_id)
+    :offline
+  end
+
+  defp ring(resident_id) do
+    PubSub.broadcast(
+      :apsu,
+      :notices,
+      {resident_id, %{kind: "TrussWake", stream: "truss", ref: nil, position: Notices.head()}}
+    )
+  end
+
+  defp scoped(account_id, fun), do: Scope.account(account_id, fun)
+end

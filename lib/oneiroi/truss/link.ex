@@ -15,13 +15,17 @@ defmodule Oneiroi.Truss.Link do
 
   require Logger
 
+  alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.Truss.Permissions
   alias Oneiroi.Truss.Store
   alias Oneiroi.Truss.Store.Daemon
   alias Oneiroi.Truss.Store.Received
+  alias Oneiroi.Truss.Wakes
   alias Oneiroi.TrussContract
   alias Oneiroi.TrussContract.Message
 
@@ -84,6 +88,7 @@ defmodule Oneiroi.Truss.Link do
       do: Logger.warning("truss: the daemon called a message malformed", component: "truss")
 
     Permissions.acked(link.account_id, link.token_hash, msg_id)
+    Wakes.acked(link.account_id, link.token_hash, msg_id)
     {[], link, :ok}
   end
 
@@ -139,7 +144,12 @@ defmodule Oneiroi.Truss.Link do
         end)
 
         link = %{link | daemon_id: hello.daemon_id}
-        {Permissions.unacked(link.account_id, link.token_hash), link, :ok}
+        abandon(link, hello)
+        Wakes.supersede_unacked(link.account_id, link.token_hash)
+        answers = Permissions.unacked(link.account_id, link.token_hash)
+        # Held wakes go out on the topic after the hello's ack.
+        send(self(), {:truss_idle, hello.coders})
+        {answers, link, :ok}
     end
   end
 
@@ -156,6 +166,7 @@ defmodule Oneiroi.Truss.Link do
       })
     end)
 
+    if s.idle, do: send(self(), {:truss_idle, [s]})
     {[], link, :ok}
   end
 
@@ -163,6 +174,9 @@ defmodule Oneiroi.Truss.Link do
     case Permissions.request(link.account_id, link.token_hash, m) do
       {:ok, _prompt} ->
         {[], link, :ok}
+
+      {:denied, answer} ->
+        {[answer], link, :ok}
 
       {:error, e} ->
         Logger.warning("truss: a permission prompt was not placed", Oneiroi.Error.metadata(e))
@@ -182,10 +196,45 @@ defmodule Oneiroi.Truss.Link do
     {[], link, :ok}
   end
 
-  # Wakes are carried, not yet sent, by this build: a result is logged.
   defp handle(%Message.WakeResult{} = m, link) do
-    Logger.info("truss: wake #{m.wake_id} answered #{m.outcome}", component: "truss")
+    Wakes.answered(link.account_id, link.token_hash, m)
     {[], link, :ok}
+  end
+
+  # A delegation the platform shows open on this machine's coders that
+  # the hello does not list ended while the daemon was away: recorded
+  # `abandoned` (kumbukumbu#170, truss#4), its waiting prompts expired.
+  defp abandon(link, hello) do
+    listed = MapSet.new(hello.delegations, & &1.delegation_id)
+    slugs = MapSet.new(hello.coders, & &1.slug)
+
+    for %{id: resident_id, slug: slug} <- AgathosDaimon.for_witness(link.account_id),
+        MapSet.member?(slugs, slug) do
+      gone =
+        for %{delegation_id: id} <- Kumbukumbu.open_delegations(resident_id),
+            not MapSet.member?(listed, id),
+            do: id
+
+      if gone != [] do
+        :ok =
+          Kumbukumbu.mark_abandoned(
+            resident_id,
+            gone,
+            Actor.new(:hands, "truss:" <> link.token_hash)
+          )
+
+        Permissions.expire_delegations(link.account_id, gone)
+      end
+    end
+
+    :ok
+  end
+
+  @doc "Considers the held letters of each idle coder a hello or state reported."
+  @spec idle(t(), [map()]) :: :ok
+  def idle(%__MODULE__{} = link, coders) do
+    Wakes.idle(link.account_id, coders)
+    :ok
   end
 
   defp pin(nil, hello, link) do

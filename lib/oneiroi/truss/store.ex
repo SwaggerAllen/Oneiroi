@@ -63,7 +63,7 @@ defmodule Oneiroi.Truss.Store do
       field(:delegation_id, :string)
       field(:household, :string)
       field(:task, :integer)
-      field(:act, :integer)
+      field(:act, :string)
       # waiting | answered | settled
       field(:state, :string)
       field(:decision, :string)
@@ -90,6 +90,30 @@ defmodule Oneiroi.Truss.Store do
       field(:msg_id, :string, primary_key: true)
       field(:reply, :string)
       field(:at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule Wake do
+    @moduledoc "A wake sent for a held letter, until answered (truss#5)."
+    use Ecto.Schema
+    @primary_key false
+    schema "truss_wake" do
+      field(:wake_id, :string, primary_key: true)
+      field(:account_id, :binary_id)
+      field(:resident_id, :binary_id)
+      field(:token_hash, :string)
+      field(:slug, :string)
+      field(:runtime, :string)
+      field(:session_key, :string)
+      field(:letter, :integer)
+      field(:msg_id, :string)
+      field(:acked, :boolean, default: false)
+      # nil while unanswered; then a wake_result outcome
+      field(:outcome, :string)
+      field(:sent_at, :utc_datetime_usec)
+      field(:answered_at, :utc_datetime_usec)
     end
 
     @type t :: %__MODULE__{}
@@ -173,6 +197,14 @@ defmodule Oneiroi.Truss.Store do
         )
       )
 
+  def waiting_for_delegations(ids),
+    do:
+      Repo.all(
+        from(p in Prompt,
+          where: p.delegation_id in ^ids and p.state in ["waiting", "answered"]
+        )
+      )
+
   def unacked_answers(token_hash),
     do:
       Repo.all(
@@ -199,6 +231,57 @@ defmodule Oneiroi.Truss.Store do
       Repo.all(
         from(p in Prompt,
           where: p.state in ["waiting", "answered"] and p.expires_at < ^before
+        )
+      )
+
+  # Wakes
+
+  def insert_wake!(%Wake{} = w), do: Repo.insert!(w)
+  def wake(wake_id), do: Repo.get(Wake, wake_id)
+
+  def update_wake(wake_id, changes) do
+    {n, _} = Repo.update_all(from(w in Wake, where: w.wake_id == ^wake_id), set: changes)
+    n
+  end
+
+  # The wakes standing for a conversation's letters: unanswered, or typed
+  # or started (the turn they began reads the letter).
+  def standing_wakes(resident_id, session_key),
+    do:
+      Repo.all(
+        from(w in Wake,
+          where:
+            w.resident_id == ^resident_id and w.session_key == ^session_key and
+              (is_nil(w.outcome) or w.outcome in ["typed", "started"])
+        )
+      )
+
+  def unacked_wakes(token_hash),
+    do:
+      Repo.all(
+        from(w in Wake,
+          where: w.token_hash == ^token_hash and not w.acked and is_nil(w.outcome),
+          order_by: [asc: w.sent_at]
+        )
+      )
+
+  def mark_wake_acked(token_hash, msg_id) do
+    {n, _} =
+      Repo.update_all(
+        from(w in Wake, where: w.token_hash == ^token_hash and w.msg_id == ^msg_id),
+        set: [acked: true]
+      )
+
+    n
+  end
+
+  # A conversation's latest answered wake, for the wrong-target bell.
+  def latest_wakes(resident_id),
+    do:
+      Repo.all(
+        from(w in Wake,
+          where: w.resident_id == ^resident_id and not is_nil(w.outcome),
+          order_by: [desc: w.answered_at]
         )
       )
 

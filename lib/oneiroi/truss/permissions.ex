@@ -19,6 +19,7 @@ defmodule Oneiroi.Truss.Permissions do
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Config
   alias Oneiroi.Gaia
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.Truss.Commands
   alias Oneiroi.Truss.Error
@@ -39,7 +40,9 @@ defmodule Oneiroi.Truss.Permissions do
   @doc """
   Records a prompt the daemon forwarded. `{:ok, prompt}`, or `{:error, e}`
   when it cannot be placed (no coder of the account with that slug).
-  A repeat of a recorded prompt is `{:ok, prompt}` and records nothing.
+  A repeat of a recorded prompt is `{:ok, prompt}` and records nothing. A
+  secondary's subject that does not resolve is `{:denied, answer}`: the
+  platform's own deny, to send back as this message's reply.
   """
   def request(account_id, token_hash, %Message.PermissionRequest{} = m) do
     case Scope.account(account_id, fn -> Store.prompt(m.request_id) end) do
@@ -58,59 +61,105 @@ defmodule Oneiroi.Truss.Permissions do
   end
 
   defp place(account_id, token_hash, m) do
-    with {:ok, resident_id} <- resident(account_id, m.slug),
-         {:ok, placed} <- subject(m.subject) do
-      now = Clock.now()
-
-      command =
-        struct(
-          Commands.RequestPermission,
-          Map.merge(placed, %{
-            actor: Actor.new(:resident, resident_id),
-            at: now,
-            id: m.request_id,
-            account_id: account_id,
-            resident_id: resident_id,
-            slug: m.slug,
-            runtime: m.runtime,
-            tool: m.tool,
-            summary: m.summary,
-            nonce_hash: hash(m.nonce)
-          })
-        )
-
-      with {:ok, _events} <- Router.dispatch_sited(command) do
-        prompt =
-          struct(
-            Prompt,
-            Map.merge(placed, %{
-              request_id: m.request_id,
-              account_id: account_id,
-              resident_id: resident_id,
-              token_hash: token_hash,
-              nonce: m.nonce,
-              slug: m.slug,
-              runtime: m.runtime,
-              tool: m.tool,
-              summary: m.summary,
-              state: "waiting",
-              requested_at: now,
-              expires_at: DateTime.add(now, expiry_seconds(), :second)
-            })
-          )
-
-        {:ok, _} = Scope.account(account_id, fn -> Store.insert_prompt(prompt) end)
-        ring(resident_id, prompt.request_id)
-        # Rung once, content-free, when the prompt first stands.
-        Gaia.notify(account_id)
-        {:ok, prompt}
+    with {:ok, resident_id} <- resident(account_id, m.slug) do
+      case subject(resident_id, m.subject) do
+        {:ok, placed} -> record(account_id, token_hash, resident_id, placed, m)
+        {:deny, reason} -> deny(account_id, token_hash, resident_id, m, reason)
       end
     end
   end
 
+  defp record(account_id, token_hash, resident_id, placed, m) do
+    begin(account_id, token_hash, resident_id, placed, m, fn prompt ->
+      ring(resident_id, prompt.request_id)
+      # Rung once, content-free, when the prompt first stands.
+      Gaia.notify(account_id)
+      {:ok, prompt}
+    end)
+  end
+
+  # The platform's own answer (truss#4): deny, only for a secondary's
+  # subject that does not resolve. Recorded, never shown on the bell.
+  defp deny(account_id, token_hash, resident_id, m, reason) do
+    placed = %{
+      role: "secondary",
+      session_key: nil,
+      turn_ref: nil,
+      delegation_id: m.subject.delegation_id,
+      household: nil,
+      task: nil,
+      act: nil
+    }
+
+    begin(account_id, token_hash, resident_id, placed, m, fn prompt ->
+      with {:ok, _} <-
+             Router.dispatch_sited(%Commands.AnswerPermission{
+               actor: Actor.platform(),
+               at: Clock.now(),
+               id: prompt.request_id,
+               decision: "deny",
+               answered_by: "platform",
+               reason: reason
+             }) do
+        # The answer is this message's reply: sent on the daemon's own
+        # socket and replayed with it on a repeat (truss#4).
+        {:denied, record_answer(prompt, "deny", "platform", reason)}
+      end
+    end)
+  end
+
+  # Records the prompt (its event, then its row), then `then` with it.
+  defp begin(account_id, token_hash, resident_id, placed, m, then) do
+    now = Clock.now()
+
+    command =
+      struct(
+        Commands.RequestPermission,
+        Map.merge(placed, %{
+          actor: Actor.new(:resident, resident_id),
+          at: now,
+          id: m.request_id,
+          account_id: account_id,
+          resident_id: resident_id,
+          slug: m.slug,
+          runtime: m.runtime,
+          tool: m.tool,
+          summary: m.summary,
+          nonce_hash: hash(m.nonce)
+        })
+      )
+
+    with {:ok, _events} <- Router.dispatch_sited(command) do
+      prompt =
+        struct(
+          Prompt,
+          Map.merge(placed, %{
+            request_id: m.request_id,
+            account_id: account_id,
+            resident_id: resident_id,
+            token_hash: token_hash,
+            nonce: m.nonce,
+            slug: m.slug,
+            runtime: m.runtime,
+            tool: m.tool,
+            summary: m.summary,
+            state: "waiting",
+            requested_at: now,
+            expires_at: DateTime.add(now, expiry_seconds(), :second)
+          })
+        )
+
+      {:ok, _} = Scope.account(account_id, fn -> Store.insert_prompt(prompt) end)
+      then.(prompt)
+    end
+  end
+
   # A primary's subject names its conversation and the platform's turn
-  # ref; its step is the step bound to that conversation, when one is.
-  defp subject(%Subject.Primary{session_key: key, turn_id: turn_ref}),
+  # ref. A secondary's resolves through its run's registration
+  # (kumbukumbu#170): the primary turn and step of the lease that
+  # registered it, even after that turn ended; a delegation with no
+  # registration, or one already ended, is denied by the platform.
+  defp subject(_resident_id, %Subject.Primary{session_key: key, turn_id: turn_ref}),
     do:
       {:ok,
        %{
@@ -123,16 +172,27 @@ defmodule Oneiroi.Truss.Permissions do
          act: nil
        }}
 
-  # A secondary's subject resolves through its run's registration
-  # (kumbukumbu#170), which this build does not reach yet: see the
-  # truss doc's #6 for what stays marked.
-  defp subject(%Subject.Secondary{}),
-    do:
-      {:error,
-       Error.new(:truss_request_invalid, :truss_permission_secondary_unplaced,
-         refusal: "secondary_unplaced",
-         reason: "a secondary's prompt is placed through its registration, not built yet"
-       )}
+  defp subject(resident_id, %Subject.Secondary{delegation_id: id}) do
+    case Kumbukumbu.delegation(resident_id, id) do
+      nil ->
+        {:deny, "unknown_delegation"}
+
+      %{outcome: outcome} when not is_nil(outcome) ->
+        {:deny, "delegation_ended"}
+
+      d ->
+        {:ok,
+         %{
+           role: "secondary",
+           session_key: d.session_key,
+           turn_ref: d.turn_ref,
+           delegation_id: id,
+           household: d.household,
+           task: d.task,
+           act: d.act && to_string(d.act)
+         }}
+    end
+  end
 
   @doc """
   The witness's answer. `{:ok, outcome}`: `sent` when it was the first
@@ -168,6 +228,12 @@ defmodule Oneiroi.Truss.Permissions do
   end
 
   defp send_answer(%Prompt{} = prompt, decision, answered_by, reason) do
+    deliver(prompt.token_hash, record_answer(prompt, decision, answered_by, reason))
+    ring(prompt.resident_id, prompt.request_id)
+    "sent"
+  end
+
+  defp record_answer(%Prompt{} = prompt, decision, answered_by, reason) do
     msg_id = uuid()
 
     Scope.account(prompt.account_id, fn ->
@@ -181,13 +247,7 @@ defmodule Oneiroi.Truss.Permissions do
       )
     end)
 
-    deliver(
-      prompt.token_hash,
-      answer_message(%{prompt | answer_msg_id: msg_id}, decision, answered_by, reason)
-    )
-
-    ring(prompt.resident_id, prompt.request_id)
-    "sent"
+    answer_message(%{prompt | answer_msg_id: msg_id}, decision, answered_by, reason)
   end
 
   @doc "The `permission_answer` an answered prompt carries, re-sent until acknowledged."
@@ -269,6 +329,12 @@ defmodule Oneiroi.Truss.Permissions do
           false
       end
     end)
+  end
+
+  @doc "Expires every prompt still waiting of the delegations a daemon's hello no longer lists."
+  def expire_delegations(account_id, ids) do
+    Scope.account(account_id, fn -> Store.waiting_for_delegations(ids) end)
+    |> Enum.each(&settled(&1, "expired", Actor.platform()))
   end
 
   @doc "The prompts waiting on the witness for a resident's coders, oldest first."

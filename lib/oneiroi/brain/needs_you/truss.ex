@@ -6,9 +6,11 @@ defmodule Oneiroi.Brain.NeedsYou.Truss do
   answered at the machine, or it expires. It rings once, when it first
   stands (`Oneiroi.Truss`, through Gaia's push).
 
-  The daemon offline with a letter held and a wake that found the wrong
-  target (`truss_offline`, `truss_wrong_target`) are declared here and
-  come with the wakes (truss#5).
+  The daemon offline with a letter held for one of her coder's
+  conversations is an entry per held letter, standing until the daemon
+  is back or the letter is read; a wake that found the wrong target (or
+  no session) is an entry per conversation, standing until a later wake
+  there is typed (truss#5).
   """
   @behaviour Oneiroi.Brain.NeedsYou.Source
 
@@ -24,7 +26,10 @@ defmodule Oneiroi.Brain.NeedsYou.Truss do
     ]
 
   @impl true
-  def entries(resident_id) do
+  def entries(resident_id),
+    do: prompts(resident_id) ++ offline(resident_id) ++ wrong(resident_id)
+
+  defp prompts(resident_id) do
     for p <- Truss.waiting_prompts(resident_id) do
       %Entry{
         kind: "coder_permission",
@@ -45,7 +50,36 @@ defmodule Oneiroi.Brain.NeedsYou.Truss do
     end
   end
 
-  defp step(%{task: task, act: act}) when is_integer(task) and is_integer(act),
+  defp offline(resident_id) do
+    for %{daemon: d, coder: c, letter: letter, held: held} <- Truss.offline_holds(resident_id) do
+      %Entry{
+        kind: "truss_offline",
+        ref: "#{d.token_hash}:#{c.runtime}:#{letter}",
+        since: d.since,
+        screen: "settings",
+        about: %{machine: d.machine, since: d.since, held_letters: held}
+      }
+    end
+  end
+
+  defp wrong(resident_id) do
+    for {w, d} <- Truss.wrong_targets(resident_id) do
+      %Entry{
+        kind: "truss_wrong_target",
+        ref: w.wake_id,
+        since: w.answered_at || w.sent_at,
+        screen: "settings",
+        about: %{
+          machine: d && d.machine,
+          slug: w.slug,
+          runtime: w.runtime,
+          session_key: w.session_key
+        }
+      }
+    end
+  end
+
+  defp step(%{task: task, act: act}) when is_integer(task) and not is_nil(act),
     do: "#{task}.#{act}"
 
   defp step(_prompt), do: nil
