@@ -525,7 +525,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     # The transfer goes on, unblocked.
     assert %{status: "pending", view: "ready"} = act(ctx, n, transfer)
 
-    # Answered: a letter to her Claude Code's conversation, from the house queue.
+    # Answered: a letter to her coder's bound conversation, from the house queue.
     :ok = Queues.answer_question(ctx.h, n, q, "Yes; changes no documents.", ctx.scarlett)
     back = %{"direction" => "answered", "household_id" => ctx.h, "task" => n, "act" => q}
     assert_enqueued([worker: QuestionWorker, args: back], 2_000)
@@ -534,7 +534,10 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert [letter] =
              for(l <- Kumbukumbu.letters(ctx.lily_id), l.from_name == "the house queue", do: l)
 
-    assert letter.to_name =~ "Claude Code"
+    # To her coder, at the conversation the handoff bound the step to (sunna#219).
+    assert %{state: :live, session_key: key} = Sunna.binding(ctx.h, n, transfer)
+    assert letter.to_name == "coder"
+    assert letter.to_session == key
     assert letter.text =~ "Yes; changes no documents."
     assert letter.text =~ "Keep the old name?"
 

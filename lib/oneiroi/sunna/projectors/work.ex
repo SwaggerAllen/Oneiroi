@@ -19,6 +19,7 @@ defmodule Oneiroi.Sunna.Projectors.Work do
   alias Ecto.Multi
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.QueueStore
+  alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.Store.{WorkActivityRuns, WorkLine, WorkRun, WorkSession}
   alias Oneiroi.Sunna.WorkRest
 
@@ -162,6 +163,23 @@ defmodule Oneiroi.Sunna.Projectors.Work do
   # Her N (sunna#162).
   fold(%Events.WorkParallelSet{} = e, _metadata, fn multi ->
     queue(multi, e.id, parallel: e.runs)
+  end)
+
+  # A bell her coder owes (sunna#218, #219), one a ref.
+  fold(%Events.CoderNoticed{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      {:coder_notice, e.ref},
+      %Store.CoderNotice{
+        resident_id: e.id,
+        kind: e.kind,
+        ref: e.ref,
+        about: e.about,
+        since: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :kind, :ref]
+    )
   end)
 
   # Her Claude Code's caps (sunna#215).

@@ -31,6 +31,7 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Bindings
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.WakeRoutes
@@ -167,14 +168,22 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
   defp reason_words(r) when is_binary(r) and r != "", do: " (#{r})"
   defp reason_words(_none), do: ""
 
-  # Her Claude Code: a letter from the house queue to its conversation, the
-  # one most recently opened; with none, her chat's wake.
+  # Her coder: a letter from the house queue to the conversation the step
+  # is bound to (sunna#219), or held for the step while its binding is
+  # pending; a step never bound goes to the conversation most recently
+  # opened, as before; with none, her chat's wake.
   defp deliver(household_id, holder, text, cause) do
     case Assignee.parse(holder) do
       {:ok, %Assignee{kind: :coder, id: id}} ->
-        case claude_code_conversation(id) do
-          nil -> wake(household_id, id, text, cause)
-          to -> letter(id, to, text)
+        case bound(household_id, cause) do
+          %{state: state} = b when state in [:live, :ended, :pending] ->
+            step_letter(id, household_id, cause, b, text)
+
+          nil ->
+            case claude_code_conversation(id) do
+              nil -> wake(household_id, id, text, cause)
+              to -> letter(id, to, text)
+            end
         end
 
       {:ok, %Assignee{kind: :resident, id: id}} ->
@@ -186,6 +195,34 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
 
       _nobody ->
         {:ok, :nobody}
+    end
+  end
+
+  defp bound(household_id, cause) do
+    case step_of(cause) do
+      {task, act} -> Bindings.binding(household_id, task, act)
+      nil -> nil
+    end
+  end
+
+  # The step a letter is for: an answer's asking step, else the cause's act.
+  defp step_of(%{task: task, asks: act}) when is_integer(task) and is_binary(act), do: {task, act}
+  defp step_of(%{task: task, act: act}) when is_integer(task) and is_binary(act), do: {task, act}
+  defp step_of(_cause), do: nil
+
+  defp step_letter(resident_id, household_id, cause, binding, text) do
+    {task, act} = step_of(cause)
+
+    attrs = %{
+      to: "coder",
+      text: text,
+      to_session: binding.session_key,
+      step: %{"household" => household_id, "task" => task, "act" => act}
+    }
+
+    case Kumbukumbu.send_letter(resident_id, nil, attrs, @actor) do
+      {:ok, _sent} -> {:ok, :letter}
+      {:error, _} = failed -> failed
     end
   end
 

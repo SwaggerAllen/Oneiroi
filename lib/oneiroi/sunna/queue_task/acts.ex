@@ -176,7 +176,12 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
 
   @doc "The state with one activity's fields set."
   @spec put_act(map(), String.t(), keyword()) :: map()
-  def put_act(s, id, kv), do: %{s | acts: Map.update!(s.acts, id, &Enum.into(kv, &1))}
+  # A handoff cleared (a reassignment, a reopen, a send-back) clears its
+  # binding with it (sunna#219): the next handoff binds afresh.
+  def put_act(s, id, kv) do
+    kv = if kv[:handed_off] == false, do: Keyword.put(kv, :binding, nil), else: kv
+    %{s | acts: Map.update!(s.acts, id, &Enum.into(kv, &1))}
+  end
 
   @doc """
   One past the highest activity number in these layers: an id is never

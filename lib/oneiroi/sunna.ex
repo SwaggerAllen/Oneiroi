@@ -98,6 +98,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Backfill
   alias Oneiroi.Sunna.Bindings
+  alias Oneiroi.Sunna.Delegations
   alias Oneiroi.Sunna.Calendar
   alias Oneiroi.Sunna.ClosingText
   alias Oneiroi.Sunna.Firings
@@ -126,6 +127,11 @@ defmodule Oneiroi.Sunna do
   @impl Oneiroi.Component
   def config do
     [
+      {:claude_code_alias_until, "SUNNA_CLAUDE_CODE_ALIAS_UNTIL",
+       cast: &__MODULE__.cast_date/1,
+       default: "2027-01-13",
+       usage:
+         "the last day a write naming her coder as claude-code:<id> is accepted, read as coder:<id> with a deprecation line (sunna#217's window); after it such a write is refused naming the new spelling. One month from the build"},
       {:free_time_default, "SUNNA_FREE_TIME_DEFAULT",
        cast: &__MODULE__.cast_slots/1,
        default: "14:30,22:30",
@@ -342,13 +348,32 @@ defmodule Oneiroi.Sunna do
       else: {:error, "is #{inspect(value)}, expected HH:MM slots separated by commas"}
   end
 
+  @doc false
+  def cast_date(value) when is_binary(value) do
+    case Date.from_iso8601(String.trim(value)) do
+      {:ok, date} ->
+        {:ok, date}
+
+      _bad ->
+        # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
+        {:error, "is #{inspect(value)}, expected a date, YYYY-MM-DD"}
+    end
+  end
+
   @impl Oneiroi.Component
   def oban_queues do
     [
       {:sunna_tick, cron: [{"* * * * *", Oneiroi.Sunna.TickWorker}]},
       {:sunna_free_time, []},
       # At boot, every open listen past its deadline decided (sunna#216).
-      {:sunna_work, cron: [{"@reboot", Oneiroi.Sunna.ListenWorker}]},
+      {:sunna_work,
+       cron: [
+         {"@reboot", Oneiroi.Sunna.ListenWorker},
+         # Her coder's sweep (sunna#217, #218): the old adapter renamed at
+         # boot, and each minute a limited secondary whose reset came cleared.
+         {"@reboot", Oneiroi.Sunna.CoderWorker},
+         {"* * * * *", Oneiroi.Sunna.CoderWorker}
+       ]},
       # The memory backfill, one pass of one day a job (sunna#59).
       {:sunna_backfill, []}
     ]
@@ -368,7 +393,8 @@ defmodule Oneiroi.Sunna do
       Oneiroi.Sunna.QuestionWakes,
       Oneiroi.Sunna.LateAnswerWakes,
       Oneiroi.Sunna.TaskSessions,
-      Oneiroi.Sunna.ListenWakes
+      Oneiroi.Sunna.ListenWakes,
+      Oneiroi.Sunna.CoderReactions
     ]
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
@@ -761,6 +787,64 @@ defmodule Oneiroi.Sunna do
           :ok | {:error, term()}
   defexport(queue_hand_off(household_id, task, act, note, actor),
     do: Queues.hand_off(household_id, task, act, note, actor)
+  )
+
+  @doc """
+  Reads a write's fields in sunna#217's window: every `claude-code:<id>`
+  as `coder:<id>`, answering `{:ok, fields, deprecated?}`; after
+  `SUNNA_CLAUDE_CODE_ALIAS_UNTIL`, a write naming one is refused.
+  """
+  @spec coder_alias(term()) :: {:ok, term(), boolean()} | {:error, term()}
+  defexport(coder_alias(fields), do: Oneiroi.Sunna.CoderAlias.at_edge(fields))
+
+  @doc "The deprecation line a write in sunna#217's window is answered with."
+  @spec coder_alias_line() :: String.t()
+  defexport(coder_alias_line(), do: Oneiroi.Sunna.CoderAlias.deprecation_line())
+
+  @doc "Her coder's bell entries (sunna#218, #219): its limits, its bindings ended and its late runs."
+  @spec coder_bells(String.t()) :: [map()]
+  defexport(coder_bells(resident_id), do: Oneiroi.Sunna.CoderBells.entries(resident_id))
+
+  @doc "The kinds of her coder's bell and the screen each opens."
+  @spec coder_bell_stages() :: [map()]
+  defexport(coder_bell_stages(), do: Oneiroi.Sunna.CoderBells.stages())
+
+  @doc "Registers a run of her secondary coder for a step (sunna#218), or the refusal naming its check."
+  @spec delegation_register(String.t(), map(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(delegation_register(resident_id, attrs, actor),
+    do: Delegations.register(resident_id, attrs, actor)
+  )
+
+  @doc "Records a run's end once (sunna#218): the outcome, her fallback and the late letter's fate."
+  @spec delegation_finish(String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(delegation_finish(resident_id, delegation_id, attrs, actor),
+    do: Delegations.finish(resident_id, delegation_id, attrs, actor)
+  )
+
+  @doc "A step's binding to her coder's conversation as its page shows it, with its words (sunna#219); nil when unbound."
+  @spec queue_binding_view(map()) :: map() | nil
+  defexport(queue_binding_view(row), do: Bindings.view(row))
+
+  @doc "A step's runs of her secondary, oldest first (sunna#218); nil for a step no coder holds."
+  @spec queue_delegations(String.t(), map()) :: [map()] | nil
+  defexport(queue_delegations(household_id, activity),
+    do: Delegations.for_step(household_id, activity)
+  )
+
+  @doc "`queue_hand_off/5` binding the step to the conversation `session_key:` names (sunna#219)."
+  @spec queue_hand_off(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t() | nil,
+          Oneiroi.Actor.t(),
+          keyword()
+        ) ::
+          :ok | {:error, term()}
+  defexport(queue_hand_off(household_id, task, act, note, actor, opts),
+    do: Queues.hand_off(household_id, task, act, note, actor, opts)
   )
 
   @doc """

@@ -182,7 +182,52 @@ defmodule OneiroiWeb.QueueJSON do
           description: "The template slot it works on (design, pr), or null."
         },
         imported: %Schema{type: :boolean},
-        result: %Schema{type: :string, nullable: true}
+        result: %Schema{type: :string, nullable: true},
+        binding: %Schema{
+          type: :object,
+          nullable: true,
+          description:
+            "Its binding to one of her coder's conversations (sunna#219): live, ended or pending (handed off with none open), the runtime, the conversation's title and key, and where the handoff stands in words: `handed off; delivered to <conversation>, not yet read`, `read in turn <ref>`, `read in turn <ref>, not taken`, `bound conversation ended`. Null when unbound.",
+          additionalProperties: false,
+          required: [:state, :runtime, :title, :session_key, :words],
+          properties: %{
+            state: %Schema{type: :string, enum: ~w(live ended pending)},
+            runtime: %Schema{type: :string, nullable: true},
+            title: %Schema{type: :string, nullable: true},
+            session_key: %Schema{type: :string, nullable: true},
+            words: %Schema{type: :string, nullable: true}
+          }
+        },
+        source: %Schema{
+          type: :object,
+          nullable: true,
+          description:
+            "A block's source (sunna#219): for a block by her coder's usage limit, kind `limit`, the conversation's key, the turn, the runtime and its reset; null otherwise.",
+          additionalProperties: true
+        },
+        delegations: %Schema{
+          type: :array,
+          nullable: true,
+          description:
+            "Her secondary's runs for the step, oldest first (sunna#218); on the task page alone, null elsewhere and for a step no coder holds.",
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            properties: %{
+              delegation_id: %Schema{type: :string},
+              runtime: %Schema{type: :string},
+              model: %Schema{type: :string, nullable: true},
+              outcome: %Schema{type: :string, nullable: true},
+              reason: %Schema{type: :string, nullable: true},
+              started_at: %Schema{type: :string, format: :"date-time"},
+              ended_at: %Schema{type: :string, format: :"date-time", nullable: true},
+              turn_ref: %Schema{type: :string},
+              worktree: %Schema{type: :string, nullable: true},
+              brief: %Schema{type: :string, nullable: true},
+              final_message: %Schema{type: :string, nullable: true}
+            }
+          }
+        }
       })
 
     %Schema{

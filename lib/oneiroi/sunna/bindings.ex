@@ -4,18 +4,300 @@ defmodule Oneiroi.Sunna.Bindings do
   (sunna#219): the session key a handoff bound it to, the runtime and the
   state, `live`, `ended` or `pending` (handed off with no conversation
   open, settled when the conversation the daemon starts answers its
-  wake).
+  wake). Every later letter for the step goes to that key.
+
+  The handoff's edge works out which conversation (`for_hand_off/4`); the
+  transitions come from the conversation's own events
+  (`Oneiroi.Sunna.CoderReactions`); the step's stream decides each
+  (`Oneiroi.Sunna.QueueTask.Binding`).
   """
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.QueueCommands, as: C
+  alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.TaskRouter
 
   @type state :: :live | :ended | :pending
   @type t :: %{
           state: state(),
           session_key: String.t() | nil,
           runtime: String.t() | nil,
-          resident_id: String.t()
+          resident_id: String.t() | nil,
+          title: String.t() | nil,
+          since: DateTime.t() | nil,
+          letters: [pos_integer()]
         }
 
   @doc "The step's binding, or nil when none (never bound, or cleared by a reopen)."
   @spec binding(String.t(), pos_integer(), String.t()) :: t() | nil
-  def binding(_household_id, _task, _act), do: nil
+  def binding(household_id, task, act) do
+    Scope.platform(fn ->
+      Repo.one(
+        from(a in S.Activity,
+          where: a.household_id == ^household_id and a.task == ^task and a.act_id == ^act
+        )
+      )
+    end)
+    |> of_row()
+  end
+
+  @doc "The binding an activity row holds, or nil."
+  @spec of_row(map() | nil) :: t() | nil
+  def of_row(%{binding_state: state} = a) when state in ~w(live ended pending) do
+    %{
+      state: String.to_existing_atom(state),
+      session_key: a.binding_session_key,
+      runtime: a.binding_runtime,
+      resident_id: Assignee.resident_id(a.assignee),
+      title: a.binding_title,
+      since: a.binding_since,
+      letters: a.binding_letters || []
+    }
+  end
+
+  def of_row(_row), do: nil
+
+  @doc """
+  A step's binding as its page shows it (sunna#219, amending sunna#148):
+  state, runtime, title, session key and its words, where its handoff
+  stands: delivered and not yet read, read in a turn (and not taken
+  while the step is not active), its conversation ended, or waiting for
+  a conversation; nil with no binding. A step blocked by its coder's
+  limit says the block, not the ended conversation.
+  """
+  @spec view(map()) :: map() | nil
+  def view(row) do
+    case of_row(row) do
+      nil ->
+        nil
+
+      b ->
+        %{
+          state: Atom.to_string(b.state),
+          runtime: b.runtime,
+          title: b.title,
+          session_key: b.session_key,
+          words: words(b, row)
+        }
+    end
+  end
+
+  defp words(%{state: :pending}, _row), do: "handed off; waiting for her coder's conversation"
+
+  defp words(%{state: :ended}, %{status: "blocked", block_source: %{"kind" => "limit"}}), do: nil
+  defp words(%{state: :ended}, _row), do: "bound conversation ended"
+
+  defp words(%{state: :live} = b, row) do
+    where = b.title || AgathosDaimon.runtime_name(b.runtime)
+
+    case read_in(b) do
+      nil ->
+        "handed off; delivered to #{where}, not yet read"
+
+      turn ->
+        if row.status == "active",
+          do: "read in turn #{turn}",
+          else: "read in turn #{turn}, not taken"
+    end
+  end
+
+  # The turn that read the handoff: its latest letter's, once that turn ended.
+  defp read_in(%{letters: []}), do: nil
+
+  defp read_in(%{resident_id: id, letters: letters}) when is_binary(id),
+    do: Kumbukumbu.letter_status(id, Enum.max(letters))[:read_in]
+
+  defp read_in(_b), do: nil
+
+  @doc """
+  The steps bound to a session key in states given, across households:
+  `[%{household_id, task, act, state, status, handed_off}]`. A platform
+  read by name: the key is hers alone, and the caller is her
+  conversation's own event.
+  """
+  @spec bound_to(String.t(), [String.t()]) :: [map()]
+  def bound_to(session_key, states) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(a in S.Activity,
+          where: a.binding_session_key == ^session_key and a.binding_state in ^states,
+          select: %{
+            household_id: a.household_id,
+            task: a.task,
+            act: a.act_id,
+            state: a.binding_state,
+            status: a.status,
+            handed_off: a.handed_off,
+            assignee: a.assignee,
+            runtime: a.binding_runtime,
+            source: a.block_source
+          }
+        )
+      )
+    end)
+  end
+
+  @doc "Her steps bound pending, waiting on the conversation the daemon starts (sunna#219)."
+  @spec pending_for(String.t()) :: [map()]
+  def pending_for(resident_id) do
+    coder = Assignee.print(Assignee.coder(resident_id))
+
+    Scope.platform(fn ->
+      Repo.all(
+        from(a in S.Activity,
+          where: a.assignee == ^coder and a.binding_state == "pending",
+          order_by: [a.binding_since],
+          select: %{household_id: a.household_id, task: a.task, act: a.act_id}
+        )
+      )
+    end)
+  end
+
+  @doc """
+  The binding a handoff makes (sunna#219), worked out at its edge:
+  `{:ok, attrs}` with `resident_id`, `runtime`, `session_key` (nil:
+  pending) and `title`; `:none` when the step is no coder's, which the
+  handoff itself refuses. Refused when her primary is detached, when the
+  key named is no open conversation of her primary's, or when none is
+  named and several are open, listing them.
+  """
+  @spec for_hand_off(String.t(), pos_integer(), String.t(), String.t() | nil) ::
+          {:ok, map()} | :none | {:error, Error.t()}
+  def for_hand_off(household_id, task, act, key) do
+    with %{assignee: assignee} <- activity(household_id, task, act),
+         {:ok, %{kind: :coder, id: id}} <- Assignee.parse(assignee) do
+      runtime = QueueReads.primary_runtime(id)
+
+      if Kumbukumbu.runtime_attached?(id, runtime),
+        do: choose(id, runtime, key, Kumbukumbu.open_coder_conversations(id, runtime)),
+        else:
+          {:error,
+           Error.new(:sunna_handoff_coder_detached, :sunna_bindings_coder_detached,
+             refusal: "coder_detached",
+             runtime: runtime
+           )}
+    else
+      _other -> :none
+    end
+  end
+
+  defp choose(id, runtime, nil, []),
+    do: {:ok, %{resident_id: id, runtime: runtime, session_key: nil, title: nil}}
+
+  defp choose(id, runtime, nil, [one]),
+    do:
+      {:ok, %{resident_id: id, runtime: runtime, session_key: one.session_key, title: one.title}}
+
+  defp choose(_id, runtime, nil, open),
+    do:
+      {:error,
+       Error.new(:sunna_handoff_conversation_ambiguous, :sunna_bindings_several_open,
+         refusal: "several_open",
+         runtime: runtime,
+         open: Enum.map(open, &%{session_key: &1.session_key, title: &1.title})
+       )}
+
+  defp choose(id, runtime, key, open) do
+    case Enum.find(open, &(&1.session_key == key)) do
+      %{} = one ->
+        {:ok, %{resident_id: id, runtime: runtime, session_key: key, title: one.title}}
+
+      nil ->
+        {:error,
+         Error.new(:sunna_handoff_conversation_unknown, :sunna_bindings_not_open,
+           refusal: "not_open",
+           session_key: key,
+           runtime: runtime,
+           open: Enum.map(open, &%{session_key: &1.session_key, title: &1.title})
+         )}
+    end
+  end
+
+  @doc "Routes the step's letters to the bound key (kumbukumbu#169), answering the numbers there."
+  @spec route(String.t(), String.t(), pos_integer(), String.t(), String.t(), Actor.t()) ::
+          [pos_integer()]
+  def route(resident_id, household_id, task, act, key, actor) do
+    step = %{"household" => household_id, "task" => task, "act" => act}
+
+    case Kumbukumbu.route_letters(resident_id, step, key, actor) do
+      {:ok, numbers} -> numbers
+      _failed -> []
+    end
+  end
+
+  @doc "Ends a step's live binding to `key`, from that conversation's end."
+  @spec end_binding(map(), String.t(), String.t() | nil) :: :ok | {:error, term()}
+  def end_binding(step, key, reason),
+    do:
+      dispatch(%C.EndBinding{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: step.household_id,
+        task: step.task,
+        act: step.act,
+        session_key: key,
+        reason: reason
+      })
+
+  @doc "Makes a step's ended binding to `key` live again, from that session's resumption."
+  @spec resume_binding(map(), String.t()) :: :ok | {:error, term()}
+  def resume_binding(step, key),
+    do:
+      dispatch(%C.ResumeBinding{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: step.household_id,
+        task: step.task,
+        act: step.act,
+        session_key: key
+      })
+
+  @doc "Settles a pending binding on the conversation that answered its wake, routing its letters there."
+  @spec settle(String.t(), map(), String.t(), String.t() | nil) :: :ok | {:error, term()}
+  def settle(resident_id, step, key, wake_id) do
+    actor = Actor.platform()
+    letters = route(resident_id, step.household_id, step.task, step.act, key, actor)
+
+    title =
+      case Kumbukumbu.conversation(resident_id, key) do
+        %{title: title} -> title
+        nil -> nil
+      end
+
+    dispatch(%C.SettleBinding{
+      actor: actor,
+      at: Clock.now(),
+      id: step.household_id,
+      task: step.task,
+      act: step.act,
+      session_key: key,
+      title: title,
+      wake_id: wake_id,
+      letters: letters
+    })
+  end
+
+  defp dispatch(command) do
+    with {:ok, _} <- TaskRouter.dispatch_sited(command), do: :ok
+  end
+
+  defp activity(household_id, task, act) do
+    Scope.platform(fn ->
+      Repo.one(
+        from(a in S.Activity,
+          where: a.household_id == ^household_id and a.task == ^task and a.act_id == ^act
+        )
+      )
+    end)
+  end
 end

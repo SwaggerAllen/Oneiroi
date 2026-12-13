@@ -74,6 +74,10 @@ defmodule Oneiroi.AgathosDaimon.Resident do
     chat_model: nil,
     model_told: true,
     adapters: %{},
+    # Her coders' roles as her witness set them (sunna#218), nil while
+    # derived; and each limited secondary, since when.
+    coders: nil,
+    coder_limits: %{},
     timezone: "Etc/UTC",
     contract: %{version: 0, in_force: nil, open: nil},
     # Formation (agathos-daimon#46): whether the creation flow made them,

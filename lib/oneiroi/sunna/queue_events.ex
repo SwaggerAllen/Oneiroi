@@ -76,7 +76,14 @@ defmodule Oneiroi.Sunna.Events.Queue do
   end
 
   defmodule ActivityBlocked do
-    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :reason, :waits_on]
+    # Version 2 adds `source` (sunna#219): for a block her primary coder's
+    # usage limit made, `%{"kind" => "limit", "session_key", "turn_ref",
+    # "runtime", "reset"}`, the turn the task page names; nil for every
+    # other block and on an older event.
+    use Oneiroi.Event,
+      version: 2,
+      added: [:source],
+      fields: [:id, :task, :act, :reason, :waits_on, :source]
   end
 
   defmodule ActivityReopened do
@@ -557,6 +564,45 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :listen, :resident, :cause, :letter]
   end
 
+  # A step handed to her coder bound to one of her primary's
+  # conversations (sunna#219): its session key, the runtime and the
+  # conversation's title then; `session_key` nil for a pending binding,
+  # handed off with no conversation open, settled when the conversation
+  # the daemon starts answers its wake. `letters`: the step's letters
+  # routed to the key then, the handoff's among them, whose reading the
+  # step's words follow.
+  defmodule StepBound do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :resident_id, :runtime, :session_key, :title, :letters]
+  end
+
+  # A pending binding settled on the conversation whose first turn
+  # answered the wake (sunna#219).
+  defmodule BindingSettled do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :session_key, :title, :wake_id, :letters]
+  end
+
+  # The bound conversation ended (sunna#219): the step is neither moved,
+  # blocked nor failed, and reads `bound conversation ended`.
+  defmodule BindingEnded do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :session_key, :reason]
+  end
+
+  # The same session resumed after its end (sunna#219): live again.
+  defmodule BindingResumed do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :session_key]
+  end
+
+  # Her primary's usage limit could not block this step (its task closed
+  # meanwhile, or the step no longer live; sunna#219): recorded on the
+  # settlement, the step left as it is.
+  defmodule LimitBlockRefused do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :turn_ref, :reason]
+  end
+
   # Once on the household's stream, nothing that does not know it can
   # write there again.
   defmodule QueueRestreamed do
@@ -657,6 +703,41 @@ defmodule Oneiroi.Sunna.CoderAlias do
 
   def upcast(other), do: other
 
+  @doc """
+  A write's fields at the edge (the queue's routes and tools): in the
+  window, `{:ok, upcast, deprecated?}`; after its last day, a write
+  naming the old spelling is refused, naming the new one.
+  """
+  @spec at_edge(term()) :: {:ok, term(), boolean()} | {:error, term()}
+  def at_edge(fields) do
+    upcast = upcast(fields)
+
+    cond do
+      upcast == fields ->
+        {:ok, fields, false}
+
+      Date.compare(
+        DateTime.to_date(Oneiroi.Apsu.Clock.now()),
+        Oneiroi.Config.fetch!(:sunna, :claude_code_alias_until)
+      ) != :gt ->
+        {:ok, upcast, true}
+
+      true ->
+        {:error,
+         Oneiroi.Sunna.Error.new(
+           :sunna_claude_code_alias_retired,
+           :sunna_coder_alias_retired,
+           until: Date.to_iso8601(Oneiroi.Config.fetch!(:sunna, :claude_code_alias_until))
+         )}
+    end
+  end
+
+  @doc "The line a write in the window is answered with beside its result."
+  @spec deprecation_line() :: String.t()
+  def deprecation_line,
+    do:
+      "claude-code:<id> is read as coder:<id> until #{Date.to_iso8601(Oneiroi.Config.fetch!(:sunna, :claude_code_alias_until))}; name her coder coder:<id> (sunna#217)"
+
   @doc "The queue's events, every one of which may carry a coder in its values."
   @spec events() :: [module()]
   def events do
@@ -722,6 +803,11 @@ defmodule Oneiroi.Sunna.CoderAlias do
       E.BacklogArranged,
       E.ActivityListening,
       E.ListenEnded,
+      E.StepBound,
+      E.BindingSettled,
+      E.BindingEnded,
+      E.BindingResumed,
+      E.LimitBlockRefused,
       E.QueueRestreamed
     ]
   end

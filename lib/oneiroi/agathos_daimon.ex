@@ -490,7 +490,40 @@ defmodule Oneiroi.AgathosDaimon do
           set: boolean(),
           limited: %{optional(String.t()) => map()}
         }
-  defexport(coders(id), do: Coders.derived(id))
+  defexport(coders(id), do: Coders.coders(id))
+
+  @doc "Her witness sets her coders: `%{primary, secondaries, fallback, cap}`, the whole record (sunna#218)."
+  @spec set_coders(String.t(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(set_coders(id, attrs, actor), do: Coders.set(id, attrs, actor))
+
+  @doc "Records her secondary limited (sunna#218): runtime, reset, the run, the step and the primary turn."
+  @spec record_secondary_limited(String.t(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(record_secondary_limited(id, attrs, actor),
+    do: Coders.record_limited(id, attrs, actor)
+  )
+
+  @doc "Clears her limited secondary: `reset` when its time came, `witness` by her witness (sunna#218)."
+  @spec clear_secondary_limited(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(clear_secondary_limited(id, runtime, reason, actor),
+    do: Coders.clear_limited(id, runtime, reason, actor)
+  )
+
+  @doc "What a coder runtime is called where it is read: `Codex`, `Claude Code`."
+  @spec runtime_name(String.t() | nil) :: String.t()
+  defexport(runtime_name(runtime), do: Oneiroi.AgathosDaimon.CoderNames.runtime_name(runtime))
+
+  @doc "Her secondaries' limits, current and cleared, for the bell (sunna#218)."
+  @spec coder_limits(String.t()) :: [map()]
+  defexport(coder_limits(id), do: Coders.limits(id))
+
+  @doc "Every limited secondary whose reset has passed, across residents (sunna#218's sweep)."
+  @spec coder_limits_due(DateTime.t()) :: [map()]
+  defexport(coder_limits_due(now), do: Coders.due(now))
+
+  @doc "Renames every resident's `coding-agent` adapter to `coder-claude-code`, its token kept (sunna#217); idempotent."
+  @spec rename_coding_agents() :: [String.t()]
+  defexport(rename_coding_agents(), do: Coders.rename_coding_agents())
 
   # ---- the dyad contract and custody (spec §6.12) ----
 

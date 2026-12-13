@@ -39,6 +39,10 @@ defmodule OneiroiWeb.Routes.AgathosDaimon do
       {:witness, :delete, "/residents/:id/adapters/:adapter", :ResidentController,
        :revoke_adapter},
       {:witness, :put, "/residents/:id/timezone", :ResidentController, :timezone},
+      # Her coders' roles (sunna#218).
+      {:witness, :get, "/residents/:id/coders", :CoderController, :show},
+      {:witness, :put, "/residents/:id/coders", :CoderController, :update},
+      {:witness, :post, "/residents/:id/coders/clear-limit", :CoderController, :clear_limit},
       {:witness, :get, "/me/custody-proposals", :AgreementController, :proposals},
       {:witness, :get, "/residents/:id/plugins", :PluginController, :index},
       {:witness, :post, "/residents/:id/plugins/proposals", :PluginController, :propose},

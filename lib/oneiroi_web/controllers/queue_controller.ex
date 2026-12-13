@@ -29,6 +29,11 @@ defmodule OneiroiWeb.QueueController do
 
   plug(:household)
 
+  # sunna#217's window: a write naming her coder claude-code:<id> is read
+  # as coder:<id>, answered with a deprecation header; after the window's
+  # last day it is refused, naming the new spelling.
+  plug(:coder_alias when action not in [:show, :waiting, :activities, :records, :task_page])
+
   operation(:show,
     summary:
       "The house queue's overview: whether it is paused, the household's M and its bounds (sunna#179; null on a succession workspace's queue), the members as the queue names them, the projects, the templates (and the starters the platform ships), and the tasks open first",
@@ -175,7 +180,11 @@ defmodule OneiroiWeb.QueueController do
             ),
           layers:
             Enum.map(page.layers, fn l ->
-              Enum.map(l, &activity(&1, Map.get(page.slot_waits, &1.act_id)))
+              Enum.map(l, fn a ->
+                a
+                |> activity(Map.get(page.slot_waits, a.act_id))
+                |> Map.put(:delegations, delegations(conn.assigns.household_id, a))
+              end)
             end),
           waits_on: Enum.map(page.waits_on, &Map.take(&1, [:number, :title, :reason])),
           waiting_tasks: Enum.map(page.waiting_tasks, &Map.take(&1, [:number, :title, :reason])),
@@ -194,6 +203,33 @@ defmodule OneiroiWeb.QueueController do
           },
           thread: Seshat.task_thread_path(page.task.number)
         })
+    end
+  end
+
+  # A coder's step's runs of her secondary (sunna#218), as the page lists
+  # them; nil for a step no coder holds.
+  defp delegations(household_id, a) do
+    case Sunna.queue_delegations(household_id, a) do
+      nil ->
+        nil
+
+      runs ->
+        Enum.map(runs, fn d ->
+          d
+          |> Map.take([
+            :delegation_id,
+            :runtime,
+            :model,
+            :outcome,
+            :reason,
+            :started_at,
+            :turn_ref,
+            :worktree,
+            :brief,
+            :final_message
+          ])
+          |> Map.put(:ended_at, d.ended)
+        end)
     end
   end
 
@@ -295,7 +331,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:move,
     summary:
-      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), unwaive (note: the reviewer's waiver taken back, her standing waiver on the task withdrawn and a review she waived open again, sunna#184), own_layer (note: the activity into a new layer of its own directly after it, sunna#131; an asking step takes its questions with it, sunna#197), hand_off (note: a resident's Claude Code activity handed to it, by her or a witness, sunna#117), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes, declined or waived; a step's finish, skip and every decision on it wait for its own open questions, sunna#197; a move naming a question, by its citation or an old alias, is refused naming the question move that fits, sunna#180, a review still pending waived ahead, sunna#184; pin, return_to, withhold, note, the note optional for a waiver; waive_rest with approved or waived, sunna#181)",
+      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), unwaive (note: the reviewer's waiver taken back, her standing waiver on the task withdrawn and a review she waived open again, sunna#184), own_layer (note: the activity into a new layer of its own directly after it, sunna#131; an asking step takes its questions with it, sunna#197), hand_off (note, session_key: a step held by her coder, `coder:<id>`, handed to it, by her or a witness, sunna#117, and bound to the conversation of her primary coder session_key names, or to her one open conversation, or pending with none open, sunna#219), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes, declined or waived; a step's finish, skip and every decision on it wait for its own open questions, sunna#197; a move naming a question, by its citation or an old alias, is refused naming the question move that fits, sunna#180, a review still pending waived ahead, sunna#184; pin, return_to, withhold, note, the note optional for a waiver; waive_rest with approved or waived, sunna#181)",
     parameters: [
       number: [in: :path, type: :integer],
       act: [in: :path, type: :string],
@@ -875,7 +911,7 @@ defmodule OneiroiWeb.QueueController do
     do: Sunna.queue_own_layer(h, n, act, p["note"], a)
 
   defp apply_move("hand_off", p, {h, n, act}, a),
-    do: Sunna.queue_hand_off(h, n, act, blank(p["note"]), a)
+    do: Sunna.queue_hand_off(h, n, act, blank(p["note"]), a, session_key: blank(p["session_key"]))
 
   defp apply_move("fail", p, {h, n, act}, a), do: Sunna.queue_fail(h, n, act, p["reason"], a)
 
@@ -1024,6 +1060,26 @@ defmodule OneiroiWeb.QueueController do
       |> Map.put(:gated, a.type in QueueGraph.gated_types())
       |> Map.put(:routed, Sunna.queue_routed(a))
       |> Map.put(:slot_wait, slot_wait)
+      # Her coder's binding and a limit block's source (sunna#219); the
+      # step's runs of her secondary are the task page's alone (sunna#218).
+      |> Map.put(:binding, Sunna.queue_binding_view(a))
+      |> Map.put(:source, Map.get(a, :block_source))
+      |> Map.put(:delegations, nil)
+
+  defp coder_alias(%Plug.Conn{params: params} = conn, _opts) do
+    case Sunna.coder_alias(params) do
+      {:ok, _same, false} ->
+        conn
+
+      {:ok, upcast, true} ->
+        conn
+        |> Map.put(:params, upcast)
+        |> put_resp_header("oneiroi-deprecation", Sunna.coder_alias_line())
+
+      {:error, e} ->
+        conn |> error(422, e) |> halt()
+    end
+  end
 
   defp history(h),
     do: Map.take(h, [:act_id, :what, :outcome, :pin, :note, :actor_kind, :actor_id, :at])

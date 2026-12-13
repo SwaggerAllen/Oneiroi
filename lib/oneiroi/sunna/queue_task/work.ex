@@ -39,6 +39,7 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.QueueTask.Binding
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueGraph, as: G
   alias Oneiroi.Sunna.QueueRules, as: R
@@ -177,8 +178,14 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
   def apply(%{} = s, %E.ActivitySkipped{} = e),
     do: put_act(s, e.act, status: "skipped", waits_on: nil)
 
-  def apply(%{} = s, %E.ActivityBlocked{} = e),
-    do: put_act(s, e.act, status: "blocked", waits_on: e.waits_on)
+  def apply(%{} = s, %E.ActivityBlocked{} = e) do
+    s = put_act(s, e.act, status: "blocked", waits_on: e.waits_on)
+
+    case e.source do
+      %{} = source -> Binding.limit_turn(s, e.act, source["turn_ref"] || source[:turn_ref])
+      _none -> s
+    end
+  end
 
   def apply(%{} = s, %E.ActivityReopened{} = e),
     do:
