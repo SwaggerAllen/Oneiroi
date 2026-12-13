@@ -297,7 +297,9 @@ forces it. Every departure is in the table below.
   downloads this Oneiroi's release for the machine
   (`<oneiroi>/setup/truss/<target>`, targets `darwin-arm64`,
   `darwin-x86_64`, `linux-x86_64`), checks its SHA-256 against the pin
-  in the kit's `truss/releases.json`, unpacks it under
+  in the kit's `truss/releases.json` (written as
+  `{version, targets: {<target>: <sha256> | null}}`; the kit also reads
+  a target given as `{sha256}`, a form never written), unpacks it under
   `~/.oneiroi/truss/<version>/` with `current` linked to it and
   `~/.local/bin/oneiroi-truss` to its start script, and writes its job
   without starting it: `com.oneiroi.truss` under launchd on a Mac, the
@@ -490,10 +492,13 @@ information.** …".
 - **A continuation's wake file.** The continuation never becomes a
   prompt (observed), so nothing would answer a wake file's nonce, and
   the Stop hook writes none; the platform's continuation nonce goes
-  unanswered.
+  unanswered. It is recorded as a continuation, so it is never taken for
+  a missed wake: no bell, no failed or offline wake, no retry, no turn
+  ended without a stop. It counts toward the hour's bound.
 - **Claude Code's model per turn.** Its UserPromptSubmit carries no
   model; the Stop payload does (`model`), and the capture body has no
-  field for it.
+  field for it, so its turns read `model unreported`. That means no
+  model was reported, never an unknown runtime.
 - Also unread: what an untrusted project changes for Codex; which
   paths each runtime reads instructions files from; the limit's shape
   in a headless run; and the Goals page.
