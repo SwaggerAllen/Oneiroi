@@ -403,6 +403,9 @@ defmodule Oneiroi.Seshat.Errors do
        remedy: "memory_report_list names your notices"},
       {:seshat_memory_no_filing, "no filing of hers has that number (seshat#141)",
        remedy: "memory_report_list names her filings"},
+      {:seshat_house_import_unread,
+       "a space's one-time import into the house's read model could not read every file at the repository's head, so it recorded nothing (seshat#163)",
+       remedy: "the import's job tries again; until it lands the space is read as before"},
       {:seshat_dispatch_failed,
        "the command did not reach the library, the journal or the scenes aggregate: the command middleware or the event store refused it",
        remedy:

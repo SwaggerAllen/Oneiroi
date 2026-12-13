@@ -250,8 +250,10 @@ defmodule Oneiroi.Seshat do
       # reading's reply (seshat#142).
       {:seshat_books, []},
       # The house's read model's one-time imports (seshat#163), one space
-      # at a time.
-      {:seshat_house_model, concurrency: 1}
+      # at a time; the sweep queues each space with none, off the boot
+      # path, a new one included.
+      {:seshat_house_model,
+       concurrency: 1, cron: [{"*/5 * * * *", Oneiroi.Seshat.Household.ModelImportWorker}]}
     ]
   end
 
@@ -277,6 +279,9 @@ defmodule Oneiroi.Seshat do
       Oneiroi.Seshat.Projectors.Theme,
       # The household's reacts ledger (seshat#160).
       Oneiroi.Seshat.Projectors.HouseReacts,
+      # The house's read model (seshat#162): eventual, from the log's
+      # current end; each space's files before it come by its import.
+      Oneiroi.Seshat.Projectors.HouseModel,
       # The memory door's filings, proposals and notices
       # (seshat#134 to #141): eventual, from the log's current end.
       Oneiroi.Seshat.Projectors.MemoryReports
