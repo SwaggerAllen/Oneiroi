@@ -116,6 +116,9 @@ defmodule Oneiroi.MixProject do
   defp deps do
     [
       {:oneiroi_daedalus, path: "components/daedalus"},
+      # The truss socket's contract (truss#4), Apache-2.0, shared with the
+      # daemon in truss/ so both ends parse one closed schema.
+      {:oneiroi_truss_contract, path: "components/truss_contract"},
       {:phoenix, "~> 1.8.1"},
       {:bandit, "~> 1.5"},
       {:jason, "~> 1.4"},
@@ -178,13 +181,14 @@ defmodule Oneiroi.MixProject do
       # test/partitions.txt when CI splits the suite (apsu#58).
       test: ["ecto.drop --quiet", "ecto.create --quiet", "ecto.migrate --quiet", "oneiroi.test"],
       # The audit's globs are rooted at the working directory, so the
-      # invoker that knows this repo has three mix projects lives here
+      # invoker that knows this repo's mix projects lives here
       # and nowhere the shipped task could know a layout. It exits 1
       # rather than skipping when a project's deps are unresolved.
       "oneiroi.audit.all": [
         "oneiroi.audit",
         "cmd --cd components/daedalus mix oneiroi.audit",
-        "cmd --cd sdk mix oneiroi.audit"
+        "cmd --cd sdk mix oneiroi.audit",
+        "cmd --cd components/truss_contract mix oneiroi.audit"
       ]
     ]
   end
