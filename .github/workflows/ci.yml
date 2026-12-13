@@ -91,7 +91,18 @@ jobs:
             components/daedalus/_build
             sdk/deps
             sdk/_build
-          key: mix-${{ runner.os }}-${{ hashFiles('.tool-versions', 'mix.lock', 'components/daedalus/mix.lock', 'sdk/mix.lock') }}
+            components/truss_contract/deps
+            components/truss_contract/_build
+            truss/deps
+            truss/_build
+          key: mix-${{ runner.os }}-${{ hashFiles('.tool-versions', 'mix.lock', 'components/daedalus/mix.lock', 'sdk/mix.lock', 'components/truss_contract/mix.lock', 'truss/mix.lock') }}
+
+      # The truss daemon's relay test speaks to its local socket through
+      # socat, as the kit's permission hook does (truss#6); without it the
+      # test compiles out and that path goes unchecked.
+      - name: socat
+        if: matrix.partition == 1
+        run: sudo apt-get update && sudo apt-get install -y socat
 
       # oneiroi:gates
       - name: deps
@@ -137,6 +148,12 @@ jobs:
       - name: sdk
         if: matrix.partition == 1
         run: cd sdk && mix deps.get --check-locked && mix hex.audit && mix format --check-formatted && mix credo --strict && mix compile --warnings-as-errors && mix xref graph --format cycles --fail-above 0 && mix xref graph --label compile-connected --fail-above 0 && mix oneiroi.audit && mix test
+      - name: truss contract
+        if: matrix.partition == 1
+        run: cd components/truss_contract && mix deps.get --check-locked && mix hex.audit && mix format --check-formatted && mix credo --strict && mix compile --warnings-as-errors && mix xref graph --format cycles --fail-above 0 && mix xref graph --label compile-connected --fail-above 0 && mix oneiroi.audit && mix test
+      - name: truss
+        if: matrix.partition == 1
+        run: cd truss && mix deps.get --check-locked && mix hex.audit && mix format --check-formatted && mix credo --strict && mix compile --warnings-as-errors && mix xref graph --format cycles --fail-above 0 && mix xref graph --label compile-connected --fail-above 0 && mix oneiroi.audit && mix test
       # oneiroi:gates end
 
       # The WSL2 job shape, checked by systemd itself (dioscuri#14): every
