@@ -394,6 +394,13 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate work_unread(actor), to: Rounds
 
   @doc """
+  The house's unread and Work's in one answer, `{:ok, %{house: unread,
+  work: unread}}`, each in the shape of `unread/1`, from one read of the
+  house (seshat#96, #128).
+  """
+  defdelegate unreads(actor), to: Rounds
+
+  @doc """
   Work's threads (seshat#128, #129): each house queue task with its
   thread and its work document threads, their replies, last post and
   unread; filtered by task, project, member and unread.

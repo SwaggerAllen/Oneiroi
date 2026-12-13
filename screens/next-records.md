@@ -13,6 +13,9 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   - Each folder says whether it is hers, how many documents it holds, and
     WAITS when a gate proposal of hers is open on it.
   - The gear opens the folder's settings.
+  - A tree whose read failed says so in its place, "The records could
+    not be read: <why>.", with **Reload**; what was shown before stays
+    (2026-12-13, screen:next-house).
   - **Sort** (the witness, 2026-11-11): Recently updated by default,
     then Least recently updated, Newest added and Name. Files order
     within their folder, and under a date order the folders follow
