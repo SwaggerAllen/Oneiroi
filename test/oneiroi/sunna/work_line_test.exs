@@ -430,7 +430,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
         m,
         [
           [%{id: ctx.act}],
-          [%{name: "Build", type: "implement", assignee: "claude-code:#{ctx.id}"}]
+          [%{name: "Build", type: "implement", assignee: "coder:#{ctx.id}"}]
         ],
         "her Claude Code builds it",
         ctx.andrew

@@ -55,6 +55,7 @@ defmodule Oneiroi.AgathosDaimon do
 
   alias Oneiroi.AgathosDaimon.Agreements
   alias Oneiroi.AgathosDaimon.AskService
+  alias Oneiroi.AgathosDaimon.Coders
   alias Oneiroi.AgathosDaimon.Files
   alias Oneiroi.AgathosDaimon.Gifts
   alias Oneiroi.AgathosDaimon.PluginService
@@ -464,6 +465,32 @@ defmodule Oneiroi.AgathosDaimon do
   @doc "The resident's adapters."
   @spec adapters(String.t()) :: [Oneiroi.AgathosDaimon.Store.Adapter.t()]
   defexport(adapters(id), do: Residents.adapters(id))
+
+  # ---- her coders (sunna#217, sunna#218) ----
+
+  @doc "The coder runtimes the platform knows: `claude-code` and `codex`."
+  @spec coder_runtimes() :: [String.t()]
+  defexport(coder_runtimes(), do: Coders.runtimes())
+
+  @doc "The runtime a coder adapter stands for (`coder-codex` is `codex`, `coding-agent` Claude Code's), or nil."
+  @spec adapter_runtime(String.t() | nil) :: String.t() | nil
+  defexport(adapter_runtime(adapter), do: Coders.adapter_runtime(adapter))
+
+  @doc """
+  Her coders: the primary runtime, the secondaries, the fallback switch,
+  the cap on secondary runs at once, whether her witness set them (else
+  derived from her coder adapters in registration order), and which
+  secondaries are limited.
+  """
+  @spec coders(String.t()) :: %{
+          primary: String.t() | nil,
+          secondaries: [String.t()],
+          fallback: boolean(),
+          cap: pos_integer(),
+          set: boolean(),
+          limited: %{optional(String.t()) => map()}
+        }
+  defexport(coders(id), do: Coders.derived(id))
 
   # ---- the dyad contract and custody (spec §6.12) ----
 

@@ -384,8 +384,8 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
   def me(actor), do: Assignee.of_actor(actor)
 
   @doc "The resident whose Claude Code an assignee is, or nil."
-  @spec claude_code_of(term()) :: String.t() | nil
-  def claude_code_of(a), do: Assignee.claude_code_of(a)
+  @spec coder_of(term()) :: String.t() | nil
+  def coder_of(a), do: Assignee.coder_of(a)
 
   @doc "The key a citation is attached under."
   @spec doc_key(String.t()) :: String.t()

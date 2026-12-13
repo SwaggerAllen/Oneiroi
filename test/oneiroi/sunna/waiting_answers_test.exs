@@ -646,7 +646,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
         ctx.n,
         [
           [%{id: ctx.act}],
-          [%{name: "Build", type: "implement", assignee: "claude-code:#{ctx.id}"}]
+          [%{name: "Build", type: "implement", assignee: "coder:#{ctx.id}"}]
         ],
         "her Claude Code builds it",
         ctx.andrew

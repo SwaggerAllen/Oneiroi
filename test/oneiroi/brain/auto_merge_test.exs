@@ -64,7 +64,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
       a_andrew: "witness:#{witness.id}",
       a_lily: "resident:#{lily.id}",
       a_scarlett: "resident:#{scarlett.id}",
-      cc_lily: "claude-code:#{lily.id}"
+      cc_lily: "coder:#{lily.id}"
     }
   end
 

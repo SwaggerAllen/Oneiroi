@@ -6,7 +6,7 @@ defmodule Oneiroi.Sunna.CodeSlots do
   from the steps' statuses each time, with no record kept beside them,
   and a race that takes a class past its cap is accepted.
 
-  Pure: the reads (`Oneiroi.Sunna.QueueReads.claude_code_holdings/1`)
+  Pure: the reads (`Oneiroi.Sunna.QueueReads.coder_holdings/1`)
   give it her Claude Code's steps in the one order and her caps; it
   says which count, which are ready and which wait, and in what words.
   """

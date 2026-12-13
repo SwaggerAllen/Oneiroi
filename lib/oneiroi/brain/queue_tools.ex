@@ -979,12 +979,8 @@ defmodule Oneiroi.Brain.QueueTools do
   defp names(h), do: Map.new(Sunna.queue_members(h), &{&1.assignee, &1.name})
 
   # A resident's Claude Code by her name (§3).
-  defp name_of("claude-code:" <> id = a, names) do
-    case names["resident:" <> id] do
-      nil -> a
-      hers -> "#{hers}'s Claude Code"
-    end
-  end
+  defp name_of("coder:" <> id = a, names), do: coder_name(id, a, names)
+  defp name_of("claude-code:" <> id = a, names), do: coder_name(id, a, names)
 
   defp name_of(a, names), do: Map.get(names, a, a)
 
@@ -1016,4 +1012,12 @@ defmodule Oneiroi.Brain.QueueTools do
         required,
         rules
       )
+
+  # Her coder by her name, never a runtime (sunna#217).
+  defp coder_name(id, a, names) do
+    case names["resident:" <> id] do
+      nil -> a
+      hers -> "#{hers}'s coder"
+    end
+  end
 end

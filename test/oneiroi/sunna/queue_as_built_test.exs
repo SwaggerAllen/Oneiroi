@@ -40,7 +40,7 @@ defmodule Oneiroi.Sunna.QueueAsBuiltTest do
             id: "23.7",
             name: "Implement",
             type: "implement",
-            assignee: "claude-code:lily",
+            assignee: "coder:lily",
             artifact: @pr
           }
         ],

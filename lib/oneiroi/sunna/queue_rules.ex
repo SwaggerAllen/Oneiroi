@@ -271,7 +271,7 @@ defmodule Oneiroi.Sunna.QueueRules do
   """
   def builder_ok?(type, assignee, builders) do
     case Assignee.parse(assignee) do
-      {:ok, %Assignee{kind: :claude_code, id: id}} -> id in List.wrap(builders)
+      {:ok, %Assignee{kind: :coder, id: id}} -> id in List.wrap(builders)
       _other -> type not in @built or is_nil(assignee) or Assignee.unknown?(assignee)
     end
   end

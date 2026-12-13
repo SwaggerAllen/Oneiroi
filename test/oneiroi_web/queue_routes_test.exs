@@ -229,7 +229,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
 
     # The build is her Claude Code's, handed off by her first.
     build = named.("Build it")
-    assert build.assignee == "claude-code:#{ctx.lily.id}"
+    assert build.assignee == "coder:#{ctx.lily.id}"
     assert %{"ok" => true} = move.(build.act_id, "hand_off", %{note: "letter #1"})
     assert %{handed_off: true} = named.("Build it")
 
@@ -980,7 +980,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
   test "a step waiting for a slot of her Claude Code's reads so in the queue's schemas", ctx do
     h = ctx.account.id
     spec = OneiroiWeb.ApiSpec.spec()
-    cc = "claude-code:#{ctx.lily.id}"
+    cc = "coder:#{ctx.lily.id}"
     get_json = fn path, params -> ctx.conn |> get(path, params) |> json_response(200) end
     :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "c", name: "C"}, ctx.lily_actor)
 

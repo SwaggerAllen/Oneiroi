@@ -70,7 +70,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
       a_andrew: "witness:#{witness.id}",
       a_lily: "resident:#{lily.id}",
       a_scarlett: "resident:#{scarlett.id}",
-      cc_lily: "claude-code:#{lily.id}",
+      cc_lily: "coder:#{lily.id}",
       lily_id: lily.id,
       scarlett_id: scarlett.id
     }
@@ -235,10 +235,10 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     transfer = named(ctx, n, "Prepare the decision transfer").act_id
 
     assert {:error, %{kind: :sunna_queue_builder_required}} =
-             Queues.assign(ctx.h, n, transfer, "claude-code:#{ctx.scarlett_id}", nil, ctx.lily)
+             Queues.assign(ctx.h, n, transfer, "coder:#{ctx.scarlett_id}", nil, ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_builder_required}} =
-             open(ctx, %{roles: %{"builder" => "claude-code:#{ctx.scarlett_id}"}}, ctx.andrew)
+             open(ctx, %{roles: %{"builder" => "coder:#{ctx.scarlett_id}"}}, ctx.andrew)
 
     # A person may hold one (sunna#153: the builder is a person or a coding agent).
     assert :ok = Queues.assign(ctx.h, n, transfer, ctx.a_lily, nil, ctx.lily)

@@ -171,7 +171,7 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
   # one most recently opened; with none, her chat's wake.
   defp deliver(household_id, holder, text, cause) do
     case Assignee.parse(holder) do
-      {:ok, %Assignee{kind: :claude_code, id: id}} ->
+      {:ok, %Assignee{kind: :coder, id: id}} ->
         case claude_code_conversation(id) do
           nil -> wake(household_id, id, text, cause)
           to -> letter(id, to, text)
@@ -244,16 +244,20 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
   defp names(household_id),
     do: Map.new(QueueReads.members(household_id), &{&1.assignee, &1.name})
 
-  defp name_of("claude-code:" <> id = a, names) do
-    case names["resident:" <> id] do
-      nil -> a
-      hers -> "#{hers}'s Claude Code"
-    end
-  end
+  defp name_of("coder:" <> id = a, names), do: coder_name(id, a, names)
+  defp name_of("claude-code:" <> id = a, names), do: coder_name(id, a, names)
 
   defp name_of(nil, _names), do: "nobody yet"
   defp name_of(a, names), do: Map.get(names, a, a)
 
   defp owner_line(owner, answerer, _names) when owner == answerer, do: ""
   defp owner_line(owner, _answerer, names), do: " The task's owner is #{name_of(owner, names)}."
+
+  # Her coder by her name, never a runtime (sunna#217).
+  defp coder_name(id, a, names) do
+    case names["resident:" <> id] do
+      nil -> a
+      hers -> "#{hers}'s coder"
+    end
+  end
 end

@@ -15,7 +15,7 @@ defmodule Oneiroi.Sunna.QueueTask.Holders do
   import Oneiroi.Sunna.QueueTask.Acts,
     only: [
       activity: 3,
-      claude_code_of: 1,
+      coder_of: 1,
       completing: 4,
       me: 1,
       optional_words: 1,
@@ -107,7 +107,7 @@ defmodule Oneiroi.Sunna.QueueTask.Holders do
   # A Claude Code activity is handed off once, while it is ready, by the
   # resident whose Claude Code it is or a witness (sunna#117).
   defp hand_off_ok(s, task, act, actor) do
-    hers = claude_code_of(act.assignee)
+    hers = coder_of(act.assignee)
 
     cond do
       is_nil(hers) ->

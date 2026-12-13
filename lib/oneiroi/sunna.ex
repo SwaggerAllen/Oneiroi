@@ -97,6 +97,7 @@ defmodule Oneiroi.Sunna do
 
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Backfill
+  alias Oneiroi.Sunna.Bindings
   alias Oneiroi.Sunna.Calendar
   alias Oneiroi.Sunna.ClosingText
   alias Oneiroi.Sunna.Firings
@@ -633,6 +634,14 @@ defmodule Oneiroi.Sunna do
   @doc "The household's members as the queue names them (`resident:<id>`, `witness:<id>`), with the house's name for each."
   @spec queue_members(String.t()) :: [map()]
   defexport(queue_members(household_id), do: QueueReads.members(household_id))
+
+  @doc """
+  A step's binding to her primary coder's conversation (sunna#219):
+  `%{state: :live | :ended | :pending, session_key, runtime, resident_id}`,
+  or nil when it has none.
+  """
+  @spec binding(String.t(), pos_integer(), String.t()) :: Bindings.t() | nil
+  defexport(binding(household_id, task, act), do: Bindings.binding(household_id, task, act))
 
   @doc "The queue's workspace's members as Gaia names them (sunna#135): a household's for the house, a succession workspace's roster for its own."
   @spec queue_roster(String.t()) :: [map()]

@@ -1080,7 +1080,7 @@ defmodule Oneiroi.Sunna.Queues do
 
   defp resident_of(assignee) do
     case Assignee.parse(assignee) do
-      {:ok, %Assignee{kind: kind, id: id}} when kind in [:resident, :claude_code] -> id
+      {:ok, %Assignee{kind: kind, id: id}} when kind in [:resident, :coder] -> id
       _other -> nil
     end
   end
