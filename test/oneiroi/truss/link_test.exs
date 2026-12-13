@@ -15,6 +15,7 @@ defmodule Oneiroi.Truss.LinkTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Scope
   alias Oneiroi.Truss
+  alias Oneiroi.Truss.Permissions
   alias Oneiroi.Truss.Store
   alias Oneiroi.TrussContract
   alias Oneiroi.TrussContract.Message
@@ -213,8 +214,8 @@ defmodule Oneiroi.Truss.LinkTest do
 
   test "a prompt its daemon never settles expires on the platform, denied", ctx do
     {request_id, _, _} = request(ctx.link, ctx.resident.slug, primary())
-    Clock.Fake.advance(Oneiroi.Truss.Permissions.expiry_seconds() + 61)
-    assert Oneiroi.Truss.Permissions.expire_overdue() >= 1
+    Clock.Fake.advance(Permissions.expiry_seconds() + 61)
+    assert Permissions.expire_overdue() >= 1
 
     assert %{state: "settled", outcome: "expired"} =
              Scope.account(ctx.account.id, fn -> Store.prompt(request_id) end)

@@ -157,6 +157,21 @@ header's bell and gear. Built 2026-11-10.
   why; a blocked step's known reset time; a bound conversation that
   ended; a delegation that ended after a reopen; the daemon offline
   with a letter held; and a wake that found the wrong target.
+  *As built, the truss parts* (task #123): a prompt reads "Her coder
+  asks", `· SECONDARY` for a delegated run, with the runtime, the tool,
+  the runtime's description as text and the time left, and **Allow** and
+  **Deny** (`PermissionEntry.tsx`); after an answer the entry stays in
+  place with its outcome: sent, superseded by an earlier answer, answered
+  at the machine, or timed out and denied. A primary's prompt names no
+  step yet (truss#6's *As built*). "Truss daemon offline" names the
+  machine, one entry per held letter; "A wake found the wrong
+  conversation" names the machine, one per conversation; both open
+  Settings' connections, where the witness registers a daemon (its token
+  shown once), sees each machine online or offline since when, and
+  revokes it (`TrussDaemon.tsx`). The list does not refresh on its own
+  yet, and her own view of Settings shows no daemons, since only the
+  witness reads them. The limit, binding and delegation entries are the
+  queue's and not built here.
 
 Not built:
 - "Report this" on failures;

@@ -35,6 +35,7 @@ defmodule Oneiroi.Truss do
   alias Oneiroi.Truss.Link
   alias Oneiroi.Truss.Permissions
   alias Oneiroi.Truss.Releases
+  alias Oneiroi.Truss.Wakes
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -120,11 +121,11 @@ defmodule Oneiroi.Truss do
 
   @doc "A resident's held letters waiting on an offline daemon, for the bell."
   @spec offline_holds(String.t()) :: [map()]
-  defexport(offline_holds(resident_id), do: Oneiroi.Truss.Wakes.offline_holds(resident_id))
+  defexport(offline_holds(resident_id), do: Wakes.offline_holds(resident_id))
 
   @doc "A resident's conversations whose latest wake found the wrong target, for the bell."
   @spec wrong_targets(String.t()) :: [{map(), map() | nil}]
-  defexport(wrong_targets(resident_id), do: Oneiroi.Truss.Wakes.wrong_targets(resident_id))
+  defexport(wrong_targets(resident_id), do: Wakes.wrong_targets(resident_id))
 
   @doc "The served release file for a target."
   @spec release(String.t()) :: {:ok, String.t()} | {:error, term()}

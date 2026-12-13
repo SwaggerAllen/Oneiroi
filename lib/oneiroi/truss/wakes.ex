@@ -43,14 +43,19 @@ defmodule Oneiroi.Truss.Wakes do
          {:ok, conversation} <- idle_conversation(resident_id, key),
          [letter | _] <- Kumbukumbu.held_letters(resident_id, key),
          [] <- scoped(resident.account_id, fn -> Store.standing_wakes(resident_id, key) end),
-         {:ok, coder, daemon} <- coder(resident, conversation.runtime),
-         :ok <- wakeable(coder, conversation.runtime, key) do
-      if daemon.online, do: send_wake(resident, coder, key, letter), else: offline(resident)
+         {:ok, coder, daemon} <- coder(resident, conversation.runtime) do
+      # Offline first: what the daemon last reported of the coder is
+      # stale once it is gone, and the letter waits on the bell.
+      cond do
+        not daemon.online -> offline(resident)
+        (refused = wakeable(coder, conversation.runtime, key)) != :ok -> elem(refused, 1)
+        true -> send_wake(resident, coder, key, letter)
+      end
     else
       [] -> :nothing_held
       [%Wake{} | _] -> :standing
       reason when is_atom(reason) -> reason
-      {:error, reason} when is_atom(reason) -> reason
+      {:skip, reason} -> reason
     end
   end
 
@@ -108,34 +113,43 @@ defmodule Oneiroi.Truss.Wakes do
 
   @doc "The resident's held letters waiting on an offline daemon, for the bell."
   def offline_holds(resident_id) do
-    with {:ok, resident} <- resident(resident_id) do
-      scoped(resident.account_id, fn ->
-        for %Coder{session_key: key} = c <- Store.coders_of_account(resident.account_id),
-            c.slug == resident.slug,
-            is_binary(key),
-            %Daemon{online: false} = d <- [Store.daemon(c.token_hash)],
-            do: {d, c, key}
-      end)
-      |> Enum.flat_map(fn {d, c, key} ->
-        letters = Kumbukumbu.held_letters(resident_id, key)
-        Enum.map(letters, &%{daemon: d, coder: c, letter: &1, held: length(letters)})
-      end)
-    else
-      _other -> []
+    case resident(resident_id) do
+      {:ok, resident} ->
+        resident
+        |> offline_coders()
+        |> Enum.flat_map(fn {d, c, key} ->
+          letters = Kumbukumbu.held_letters(resident_id, key)
+          Enum.map(letters, &%{daemon: d, coder: c, letter: &1, held: length(letters)})
+        end)
+
+      _other ->
+        []
     end
+  end
+
+  defp offline_coders(resident) do
+    scoped(resident.account_id, fn ->
+      for %Coder{session_key: key} = c <- Store.coders_of_account(resident.account_id),
+          c.slug == resident.slug,
+          is_binary(key),
+          %Daemon{online: false} = d <- [Store.daemon(c.token_hash)],
+          do: {d, c, key}
+    end)
   end
 
   @doc "The resident's conversations whose latest wake found the wrong target, for the bell."
   def wrong_targets(resident_id) do
-    with {:ok, resident} <- resident(resident_id) do
-      scoped(resident.account_id, fn ->
-        Store.latest_wakes(resident_id)
-        |> Enum.uniq_by(& &1.session_key)
-        |> Enum.filter(&(&1.outcome in ["wrong_target", "no_session"]))
-        |> Enum.map(&{&1, Store.daemon(&1.token_hash)})
-      end)
-    else
-      _other -> []
+    case resident(resident_id) do
+      {:ok, resident} ->
+        scoped(resident.account_id, fn ->
+          Store.latest_wakes(resident_id)
+          |> Enum.uniq_by(& &1.session_key)
+          |> Enum.filter(&(&1.outcome in ["wrong_target", "no_session"]))
+          |> Enum.map(&{&1, Store.daemon(&1.token_hash)})
+        end)
+
+      _other ->
+        []
     end
   end
 
@@ -145,17 +159,17 @@ defmodule Oneiroi.Truss.Wakes do
         {:ok, %{id: resident_id, account_id: account_id, slug: slug}}
 
       _other ->
-        {:error, :no_resident}
+        {:skip, :no_resident}
     end
   end
 
   defp idle_conversation(resident_id, key) do
     case Kumbukumbu.conversation(resident_id, key) do
-      nil -> {:error, :no_conversation}
-      %{ended: true} -> {:error, :ended}
-      %{open_turn: turn} when not is_nil(turn) -> {:error, :turn_open}
+      nil -> {:skip, :no_conversation}
+      %{ended: true} -> {:skip, :ended}
+      %{open_turn: turn} when not is_nil(turn) -> {:skip, :turn_open}
       %{runtime: runtime} = c when is_binary(runtime) -> {:ok, c}
-      _other -> {:error, :no_runtime}
+      _other -> {:skip, :no_runtime}
     end
   end
 
@@ -168,14 +182,15 @@ defmodule Oneiroi.Truss.Wakes do
     end)
     |> case do
       {coder, daemon} -> {:ok, coder, daemon}
-      nil -> {:error, :no_daemon}
+      nil -> {:skip, :no_daemon}
     end
   end
 
+  # Not errors: a wake not sent now, named for the log and the caller.
   # Claude Code running this conversation wakes itself (kumbukumbu#48);
   # a conversation the daemon reports running waits until it is idle.
-  defp wakeable(%Coder{session_key: key}, "claude-code", key), do: {:error, :wakes_itself}
-  defp wakeable(%Coder{session_key: key, idle: false}, _runtime, key), do: {:error, :not_idle}
+  defp wakeable(%Coder{session_key: key}, "claude-code", key), do: {:skip, :wakes_itself}
+  defp wakeable(%Coder{session_key: key, idle: false}, _runtime, key), do: {:skip, :not_idle}
   defp wakeable(%Coder{}, _runtime, _key), do: :ok
 
   defp send_wake(resident, coder, key, letter) do

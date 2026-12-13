@@ -1,0 +1,125 @@
+defmodule Oneiroi.Truss.WakesTest do
+  @moduledoc """
+  The wake (truss#5): a letter held for her coder's idle conversation
+  sends the daemon one wake, carrying the nonce once; a standing wake is
+  not sent twice; the daemon offline puts the held letter on the bell;
+  a wrong target or no session is an entry until a later wake is typed.
+  """
+  use Oneiroi.DataCase, async: true
+
+  alias Oneiroi.Actor
+  alias Oneiroi.Apsu.PubSub
+  alias Oneiroi.Brain.NeedsYou.Truss, as: Bell
+  alias Oneiroi.Fixtures
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Truss
+  alias Oneiroi.Truss.Wakes
+  alias Oneiroi.TrussContract.Message
+
+  setup do
+    account = Fixtures.account!()
+    resident = Fixtures.resident!(account)
+    actor = Actor.new(:witness, account.id)
+    {:ok, chat} = Kumbukumbu.main_session(resident.id, account.id, actor)
+
+    {:ok, key} =
+      Kumbukumbu.open_adapter(resident.id, "codex", [account.id], actor,
+        label: "/home/andre/Oneiroi",
+        runtime: "codex"
+      )
+
+    {:ok, _} =
+      Kumbukumbu.send_letter(
+        resident.id,
+        chat,
+        %{to: "coder", to_session: key, text: "Pick up 123.8 where it stopped."},
+        Actor.new(:resident, resident.id)
+      )
+
+    {:ok, token, _} = Truss.register_daemon(account.id, "andre-pc", actor)
+    {:ok, link} = Truss.authenticate(token)
+    :ok = PubSub.subscribe(:truss, :daemons)
+    {:ok, account: account, resident: resident, key: key, link: link}
+  end
+
+  defp hello(ctx, idle) do
+    Truss.frame(
+      JSON.encode!(%{
+        "type" => "hello",
+        "msg_id" => Ecto.UUID.generate(),
+        "daemon_id" => "6f1c3a52-1d2e-4b8a-9c3d-0e1f2a3b4c5d",
+        "machine" => "andre-pc",
+        "version" => "0.1.0",
+        "coders" => [
+          %{
+            "slug" => ctx.resident.slug,
+            "runtime" => "codex",
+            "session_key" => ctx.key,
+            "idle" => idle
+          }
+        ],
+        "delegations" => []
+      }),
+      ctx.link
+    )
+  end
+
+  defp state(ctx, link, idle) do
+    Truss.frame(
+      JSON.encode!(%{
+        "type" => "state",
+        "msg_id" => Ecto.UUID.generate(),
+        "slug" => ctx.resident.slug,
+        "runtime" => "codex",
+        "session_key" => ctx.key,
+        "idle" => idle
+      }),
+      link
+    )
+  end
+
+  test "a held letter for an idle conversation sends one wake; a standing one is not sent again",
+       ctx do
+    assert [_ | _] = Kumbukumbu.held_letters(ctx.resident.id, ctx.key)
+    :ok = Truss.connected(ctx.link)
+    {[%Message.Ack{}], link, :ok} = hello(ctx, false)
+    hash = link.token_hash
+    # Running: nothing typed.
+    refute_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{}}, _}, 50
+
+    {[%Message.Ack{}], link, :ok} = state(ctx, link, true)
+    assert_receive {:truss_idle, [%Message.State{idle: true}] = coders}
+    :ok = Truss.idle(link, coders)
+
+    assert_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{} = wake}, _}
+    assert wake.session_key == ctx.key
+    assert wake.runtime == "codex"
+    assert wake.coder == "coder:" <> ctx.resident.id
+    assert byte_size(wake.nonce) == 32
+
+    # A second idle report while the wake stands sends nothing.
+    :ok = Truss.idle(link, coders)
+    refute_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{}}, _}, 50
+
+    # A wrong target stands on the bell until a later wake is typed.
+    :ok =
+      Wakes.answered(ctx.account.id, hash, %Message.WakeResult{
+        msg_id: Ecto.UUID.generate(),
+        wake_id: wake.wake_id,
+        outcome: "wrong_target"
+      })
+
+    assert [%{kind: "truss_wrong_target", about: %{machine: "andre-pc", runtime: "codex"}}] =
+             Enum.filter(Bell.entries(ctx.resident.id), &(&1.kind == "truss_wrong_target"))
+  end
+
+  test "the daemon offline: the held letter is an entry on the bell", ctx do
+    {[%Message.Ack{}], link, :ok} = hello(ctx, false)
+    :ok = Truss.disconnected(link)
+
+    assert :offline = Wakes.consider(ctx.resident.id, ctx.key)
+
+    assert [%{kind: "truss_offline", about: %{machine: "andre-pc", held_letters: 1}}] =
+             Enum.filter(Bell.entries(ctx.resident.id), &(&1.kind == "truss_offline"))
+  end
+end

@@ -45,16 +45,20 @@ defmodule Oneiroi.Truss.Daemons do
   def revoke(account_id, token_hash, %Actor{} = actor) do
     case Scope.account(account_id, fn -> Store.daemon(token_hash) end) do
       %Daemon{account_id: ^account_id} ->
-        with :ok <- Gaia.revoke_token(account_id, token_hash, actor) do
-          PubSub.broadcast(:truss, :daemons, {:revoke, token_hash})
-          Scope.account(account_id, fn -> Store.delete_daemon(token_hash) end)
-          :ok
-        end
+        with :ok <- Gaia.revoke_token(account_id, token_hash, actor),
+             do: forget(account_id, token_hash)
 
       _other ->
         {:error,
          Error.new(:truss_no_such_daemon, :truss_daemons_revoke_absent, refusal: "no_such_daemon")}
     end
+  end
+
+  # Its socket is told `revoke` and closed; its row goes.
+  defp forget(account_id, token_hash) do
+    PubSub.broadcast(:truss, :daemons, {:revoke, token_hash})
+    Scope.account(account_id, fn -> Store.delete_daemon(token_hash) end)
+    :ok
   end
 
   @doc "A registration as the routes show it."

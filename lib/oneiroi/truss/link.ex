@@ -114,20 +114,19 @@ defmodule Oneiroi.Truss.Link do
           end)
 
         {replies, link, action} = handle(message, link)
-
-        case replies do
-          [reply | _] ->
-            scoped(link, fn ->
-              Store.set_reply(link.token_hash, msg_id, TrussContract.encode(reply))
-            end)
-
-          [] ->
-            :ok
-        end
-
+        keep_reply(link, msg_id, replies)
         {[ack(msg_id) | replies], link, action}
     end
   end
+
+  # The reply is recorded with the message, replayed on its repeat.
+  defp keep_reply(_link, _msg_id, []), do: :ok
+
+  defp keep_reply(link, msg_id, [reply | _]),
+    do:
+      scoped(link, fn ->
+        Store.set_reply(link.token_hash, msg_id, TrussContract.encode(reply))
+      end)
 
   defp handle(%Message.Hello{} = hello, link) do
     case scoped(link, fn -> Store.daemon(link.token_hash) end) do

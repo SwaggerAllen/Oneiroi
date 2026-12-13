@@ -121,7 +121,10 @@ defmodule OneiroiWeb.TrussController do
   operation(:release, false)
 
   # The daemon's release for setup (contract §12 Q1's lean): served from
-  # TRUSS_RELEASE_DIR; setup checks the pinned hash.
+  # TRUSS_RELEASE_DIR; setup checks the pinned hash. The path is never
+  # the caller's: the target must be one of the three named, and the
+  # file name is built from it.
+  # sobelow_skip ["Traversal.SendFile"]
   def release(conn, %{"target" => target}) do
     case Truss.release(target) do
       {:ok, path} ->
