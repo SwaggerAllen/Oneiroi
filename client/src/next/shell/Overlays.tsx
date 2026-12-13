@@ -18,6 +18,7 @@ import { ThemeSheet } from './ThemeSheet';
 import { Answer, answersInPlace, type Answered } from '../inbox/Answers';
 import { switchSubject, useSubjectChoice } from '../state/subject';
 import { useUnread } from './unread';
+import { LoadFailed } from '../ui/parts';
 import { isSuccessionNeed, needHref } from '../succession/logic';
 import { SuccessionMenu } from '../succession/Menu';
 import { SuccessionRow } from '../succession/Subjects';
@@ -539,7 +540,7 @@ export function SubjectSheet() {
   const setWaking = useSubjectChoice((s) => s.setWaking);
   const residents = useQuery({ queryKey: residentsKey(), queryFn: api.residents });
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
-  const unread = useUnread();
+  const { counts: unread, failed: unreadFailed, reload: reloadUnread } = useUnread();
   const operator = (me.data?.roles ?? []).some((r) => r === 'super_admin' || r === 'admin');
   // Choosing a subject goes to its root, the one shown included (client#30;
   // Andrew, 2026-12-04: picking Lily again from her Records did nothing).
@@ -553,6 +554,8 @@ export function SubjectSheet() {
   };
   return (
     <div className={css.stack}>
+      {/* A failed read leaves the counts unknown, not zero: said, with Reload. */}
+      {unreadFailed && <LoadFailed what="Unread counts" error={unreadFailed} onReload={reloadUnread} className={css.note} buttonClassName={css.markRead} />}
       <h3 className={css.heading}>THE HOUSEHOLD</h3>
       <nav className={css.group} aria-label="The household">
         <div className={css.rowWrap}>

@@ -109,12 +109,64 @@ export class RequestFailed extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+/**
+ * How long a read the house page waits on (the witness, 2026-12-13: its
+ * reads hung about forty seconds, until the phone's browser gave up, and
+ * the page said nothing). Past it the read is a failure the page names,
+ * with Reload, instead of an endless "Reading…".
+ */
+export const READ_TIMEOUT_MS = 20_000;
+
+/** A read the server did not answer within its timeout: aborted here, and said as a failure. */
+export class RequestTimedOut extends Error {
+  readonly ms: number;
+
+  constructor(ms: number) {
+    super(`no answer in ${Math.round(ms / 1000)} seconds`);
+    this.ms = ms;
+  }
+}
+
+/** Why a read failed, in plain words, for the line that says so. */
+export function whyFailed(error: unknown): string {
+  if (error instanceof RequestTimedOut) return `the server did not answer within ${Math.round(error.ms / 1000)} seconds`;
+  if (error instanceof RequestFailed) {
+    if (error.status >= 500) return `the server answered with an error (${error.status})`;
+    return error.error?.meaning ?? `the server refused it (${error.status})`;
+  }
+  // fetch rejects with a TypeError when the network or the server cannot be reached.
+  if (error instanceof TypeError) return 'the server could not be reached';
+  return error instanceof Error ? error.message : 'something went wrong';
+}
+
+async function call<T>(method: string, path: string, body?: unknown, timeoutMs?: number): Promise<T> {
+  if (timeoutMs === undefined) return send<T>(method, path, body);
+  const abort = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    abort.abort();
+  }, timeoutMs);
+  try {
+    return await send<T>(method, path, body, abort.signal);
+  } catch (e) {
+    if (timedOut) throw new RequestTimedOut(timeoutMs);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** A read with the read timeout: a hung request becomes a failure the page can say. */
+const read = <T>(path: string) => call<T>('GET', path, undefined, READ_TIMEOUT_MS);
+
+async function send<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, {
     method,
     credentials: 'include',
     headers: body === undefined ? {} : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
   });
   if (response.status === 204) return undefined as T;
   const text = await response.text();
@@ -1109,10 +1161,10 @@ export const api = {
   },
   // The house as its own subject (screen:next-house): the shelf, the
   // charter (the household contract), its turns, and posting in it.
-  householdShelf: (from = 0) => call<HouseShelf>('GET', `/v1/household?from=${from}`),
+  householdShelf: (from = 0) => read<HouseShelf>(`/v1/household?from=${from}`),
   householdSearch: (q: string, scope: string) =>
     call<{ q: string; scope: string; results: HouseHit[] }>('GET', `/v1/household/search?${new URLSearchParams({ q, scope }).toString()}`),
-  householdFiles: () => call<LibraryIndex>('GET', '/v1/household/files'),
+  householdFiles: () => read<LibraryIndex>('/v1/household/files'),
   householdContract: () => call<HouseContract>('GET', '/v1/household/contract'),
   householdSign: () => call<HouseContract>('POST', '/v1/household/contract/signature'),
   householdProposeCharter: (prose: string, note: string, bundle: BallotItem[] = []) => call<HouseContract>('POST', '/v1/household/contract', { prose, note, bundle }),
@@ -1122,7 +1174,7 @@ export const api = {
   householdSetProfile: (profile: 'on_turn' | 'self', note?: string) => call<unknown>('PUT', '/v1/household/turns/profile', { profile, ...(note ? { note } : {}) }),
   /** What the witness has not read, by workspace (gaia#58, seshat#96). */
   unread: () =>
-    call<{ residents: { id: string; count: number }[]; house: { count: number; threads: Record<string, number>; seen?: Record<string, string> } | null; work?: WorkUnread | null }>('GET', '/v1/unread'),
+    read<{ residents: { id: string; count: number }[]; house: { count: number; threads: Record<string, number>; seen?: Record<string, string> } | null; work?: WorkUnread | null }>('/v1/unread'),
   /** Read up to an instant: a resident's chat (her id), or a house thread. */
   markRead: (subject: string, at: string, thread?: string) => call<void>('PUT', '/v1/unread', { subject, at, ...(thread ? { thread } : {}) }),
   /** This witness's pushes from the house (seshat#95): a round's end, a thread's rounds running out. */

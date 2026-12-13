@@ -47,7 +47,7 @@ function pageOf(place: ReturnType<typeof usePlace>): { page: SettingsSection | n
  * workspace was last on; each other tab shows where it was left.
  */
 export function Shell({ residentId, residentName, waiting, failing = false, onReconnect, renderTab, house = false }: ShellProps) {
-  const unread = useUnread();
+  const unread = useUnread().counts;
   const subject = useSubject();
   const base = subjectBase(subject);
   const place = usePlace();
