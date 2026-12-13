@@ -41,19 +41,25 @@ defmodule Oneiroi.Seshat.Household.Shelf do
       threads =
         view
         |> Files.house_thread_ids()
-        |> Enum.map(&Files.thread_summary(view, &1, ballots))
+        |> then(&Files.summaries(view, &1, ballots))
         |> Enum.filter(&Reading.visible?(actor, w, &1.ids))
         # Last updated first (the witness, 2026-11-19: "sort by last
         # updated, not created"): a reply brings its thread up.
         |> Enum.sort_by(&{&1.last_reply_at || &1.posted_at, &1.path}, :desc)
 
+      # The documents as the tree lists them, read only for the page (or
+      # for a witness's `own` reads, which need each one's poster).
       documents =
         view
-        |> Files.documents()
-        |> Enum.filter(&Reading.visible?(actor, w, [&1.by_id]))
+        |> Files.document_entries()
+        |> Enum.filter(fn entry ->
+          Reading.visible?(actor, w, fn -> [Files.document(view, entry).by_id] end)
+        end)
 
       items = threads ++ documents
       page = items |> Enum.drop(from) |> Enum.take(@page)
+      :ok = Files.warm(view, for({_kind, path, _name} <- page, do: path))
+      page = Enum.map(page, &listed(view, &1))
 
       {:ok,
        %{
@@ -69,6 +75,9 @@ defmodule Oneiroi.Seshat.Household.Shelf do
        }}
     end
   end
+
+  defp listed(view, {_kind, _path, _name} = entry), do: Files.document(view, entry)
+  defp listed(_view, thread), do: thread
 
   @doc false
   # `space:` names the workspace (seshat#114): the house, the default, or
@@ -90,7 +99,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
       threads =
         view
         |> Files.thread_ids()
-        |> Enum.map(&Files.thread_summary(view, &1, ballots))
+        |> then(&Files.summaries(view, &1, ballots))
         |> Enum.filter(&Reading.visible?(actor, household_id, &1.ids))
         |> Enum.map(
           &file_row("thread", &1.path, &1.title, &1.last_reply_at || &1.posted_at, &1.by,

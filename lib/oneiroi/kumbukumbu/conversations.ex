@@ -270,11 +270,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   """
   def main_session(resident_id, account_id, %Actor{} = actor) do
     existing =
-      Scope.account(account_id, fn ->
-        Store.sessions()
-        |> Enum.filter(&(&1.resident_id == resident_id and &1.kind == "main"))
-        |> Enum.min_by(&{DateTime.to_unix(&1.opened_at, :microsecond), &1.key}, fn -> nil end)
-      end)
+      Scope.account(account_id, fn -> Store.first_main(resident_id) end)
 
     case existing do
       %{key: key} -> {:ok, key}

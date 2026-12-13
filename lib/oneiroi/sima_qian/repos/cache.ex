@@ -4,8 +4,8 @@ defmodule Oneiroi.SimaQian.Repos.Cache do
   change, so a hit is never stale and nothing is ever invalidated. A
   thread's trunk and replies are written once, so after the first view a
   shelf costs one tree call and no reads. ETS owned by this process, lost
-  on restart (the next read fills it again), and cleared whole when it
-  passes its bound, which keeps it simple and its memory capped.
+  on restart (the next read fills it again); at its bound a tenth of it
+  is dropped, so its memory stays capped without a whole cold start.
   """
   use GenServer
 
@@ -30,10 +30,23 @@ defmodule Oneiroi.SimaQian.Repos.Cache do
   @doc "Keeps `bytes` under `sha`."
   def put(sha, bytes) do
     if :ets.whereis(@table) != :undefined do
-      if :ets.info(@table, :size) >= @bound, do: :ets.delete_all_objects(@table)
+      if :ets.info(@table, :size) >= @bound, do: evict(@table, div(@bound, 10))
       :ets.insert(@table, {sha, bytes})
     end
 
     :ok
+  end
+
+  # A tenth of the table, in its own order, not the whole of it: emptied
+  # whole, every listing after it read cold at once (2026-12-13).
+  defp evict(table, n) do
+    table
+    |> :ets.first()
+    |> Stream.unfold(fn
+      :"$end_of_table" -> nil
+      key -> {key, :ets.next(table, key)}
+    end)
+    |> Enum.take(n)
+    |> Enum.each(&:ets.delete(table, &1))
   end
 end

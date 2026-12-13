@@ -550,6 +550,10 @@ defmodule Oneiroi.Seshat do
   @spec household_work_unread(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(household_work_unread(actor), do: Household.work_unread(actor))
 
+  @doc "A witness's unread in the house and under Work together (seshat#96, #128), from one read of the house."
+  @spec household_unreads(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
+  defexport(household_unreads(actor), do: Household.unreads(actor))
+
   @doc "Work's threads (seshat#128, #129): each task with its thread and its work document threads; `filter` by task, project, who, unread."
   @spec household_work_threads(Oneiroi.Actor.t(), map()) :: {:ok, map()} | {:error, term()}
   defexport(household_work_threads(actor, filter \\ %{}),
