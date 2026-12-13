@@ -672,6 +672,16 @@ defmodule Oneiroi.Kumbukumbu do
     do: Coders.turn(resident_id, key, turn_ref)
   )
 
+  @doc "The turn a runtime's own turn id names in a session, or nil (kumbukumbu#169)."
+  @spec turn_ref_of(String.t(), String.t(), String.t() | nil) :: String.t() | nil
+  defexport(turn_ref_of(resident_id, key, runtime_turn_id),
+    do: Coders.turn_ref_of(resident_id, key, runtime_turn_id)
+  )
+
+  @doc "A session's turn records by turn ref, under a scope: runtime turn id, reported model, speaker, how each ended."
+  @spec coder_turns(Oneiroi.Scope.t(), String.t()) :: map()
+  defexport(coder_turns(scope, key), do: Coders.turns(scope, key))
+
   @doc "Records a coder's conversation ended by its runtime, closing its open turn (kumbukumbu#169, sunna#219)."
   @spec end_session(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
           :ok | {:error, term()}

@@ -21,6 +21,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains
@@ -925,7 +926,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         answer: platform(actor, attrs[:answer]),
         notice_of: platform(actor, attrs[:notice_of]),
         # The step a letter for her coder is for (kumbukumbu#169).
-        step: Oneiroi.Kumbukumbu.Coders.step_map(attrs[:step]),
+        step: Coders.step_map(attrs[:step]),
         # A reply refused because its run had ended comes back quiet
         # (sunna#185): the platform's choice alone, never a sender's.
         quiet: platform(actor, attrs[:quiet])

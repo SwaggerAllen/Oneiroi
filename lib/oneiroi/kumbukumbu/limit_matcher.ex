@@ -58,6 +58,9 @@ defmodule Oneiroi.Kumbukumbu.LimitMatcher do
     end
   end
 
+  # The runtime is a registered name, checked against a slug before it
+  # names a file under the app's own priv directory.
+  # sobelow_skip ["Traversal.FileModule"]
   defp read(runtime) do
     if Regex.match?(~r/\A[a-z][a-z0-9-]{1,31}\z/, runtime) do
       path = Path.join([Application.app_dir(:oneiroi), @dir, runtime <> ".json"])
@@ -106,9 +109,12 @@ defmodule Oneiroi.Kumbukumbu.LimitMatcher do
 
       _not_iso ->
         case Integer.parse(text) do
-          {seconds, ""} -> DateTime.from_unix!(seconds)
+          {seconds, ""} -> unix(DateTime.from_unix(seconds))
           _neither -> nil
         end
     end
   end
+
+  defp unix({:ok, at}), do: at
+  defp unix(_out_of_range), do: nil
 end

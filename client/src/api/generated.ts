@@ -2272,6 +2272,8 @@ export interface Transcript {
   /** the window's: whether earlier messages remain */
   more_before?: boolean;
   session: Session;
+  /** an adapter's conversation's: each shown turn as recorded (kumbukumbu#169), by turn ref: `runtime`, `model` as reported or `model unreported`, `speaker` (witness or platform), `ending`, `reply_unavailable`, `stopped` and `closed` (how the turn ended) */
+  turns?: Record<string, { closed?: string | null; ending?: string | null; model?: string; reply_unavailable?: boolean; runtime?: string | null; speaker?: 'witness' | 'platform'; stopped?: string | null; }>;
 }
 
 /** A cut that bit (kumbukumbu#150, #151): its kind, its hop (0 for the start), how many it held back, and the source for a fan-out. */

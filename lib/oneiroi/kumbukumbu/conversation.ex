@@ -14,6 +14,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events
   alias Oneiroi.Kumbukumbu.Kinds
+  alias Oneiroi.Kumbukumbu.LimitMatcher
 
   defstruct [
     :id,
@@ -758,47 +759,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
     new_terminal =
       if c.terminal != nil and not Map.has_key?(s.terminals, rt), do: c.terminal
 
-    recorded =
-      Enum.map(new_lines, fn l ->
-        %Events.AttemptRecorded{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          resident_id: c.resident_id,
-          session_key: c.session_key,
-          runtime_turn_id: rt,
-          seq: l.seq,
-          status: l.status,
-          error: Map.get(l, :error),
-          agent_id: Map.get(l, :agent_id)
-        }
-      end)
-
-    terminated =
-      if new_terminal,
-        do: [
-          %Events.AttemptsTerminated{
-            actor: c.actor,
-            at: c.at,
-            id: c.id,
-            resident_id: c.resident_id,
-            session_key: c.session_key,
-            runtime_turn_id: rt,
-            kind: new_terminal.kind,
-            n: new_terminal.n
-          }
-        ],
-        else: []
-
-    after_lines =
-      Enum.reduce(new_lines, held, fn l, acc ->
-        Map.put(acc, l.seq, %{
-          status: l.status,
-          error: Map.get(l, :error),
-          agent_id: Map.get(l, :agent_id)
-        })
-      end)
-
+    after_lines = Enum.reduce(new_lines, held, &Map.put(&2, &1.seq, attempt(&1)))
     terminal = Map.get(s.terminals, rt) || new_terminal
     turn_ref = Map.get(s.runtime_turns, rt)
 
@@ -808,32 +769,65 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
          do: limit_of(after_lines, terminal.n, c.patterns),
          else: :none
 
-    reported =
-      case limit do
-        {:limit, reset, error} ->
-          [
-            %Events.LimitReported{
-              actor: c.actor,
-              at: c.at,
-              id: c.id,
-              resident_id: c.resident_id,
-              session_key: c.session_key,
-              turn_ref: turn_ref,
-              runtime_turn_id: rt,
-              runtime: s.runtime,
-              reset: reset,
-              error: error
-            }
-          ]
-
-        :none ->
-          []
-      end
-
     closed = if new_terminal, do: closed_by(s, turn_ref, new_terminal.kind, c), else: []
 
-    recorded ++ terminated ++ reported ++ closed
+    Enum.map(new_lines, &attempt_recorded(c, &1)) ++
+      terminated(c, new_terminal) ++ reported(s, c, turn_ref, limit) ++ closed
   end
+
+  defp attempt(l),
+    do: %{status: l.status, error: Map.get(l, :error), agent_id: Map.get(l, :agent_id)}
+
+  defp attempt_recorded(c, l) do
+    %Events.AttemptRecorded{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      resident_id: c.resident_id,
+      session_key: c.session_key,
+      runtime_turn_id: c.runtime_turn_id,
+      seq: l.seq,
+      status: l.status,
+      error: Map.get(l, :error),
+      agent_id: Map.get(l, :agent_id)
+    }
+  end
+
+  defp terminated(_c, nil), do: []
+
+  defp terminated(c, terminal) do
+    [
+      %Events.AttemptsTerminated{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        resident_id: c.resident_id,
+        session_key: c.session_key,
+        runtime_turn_id: c.runtime_turn_id,
+        kind: terminal.kind,
+        n: terminal.n
+      }
+    ]
+  end
+
+  defp reported(s, c, turn_ref, {:limit, reset, error}) do
+    [
+      %Events.LimitReported{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        resident_id: c.resident_id,
+        session_key: c.session_key,
+        turn_ref: turn_ref,
+        runtime_turn_id: c.runtime_turn_id,
+        runtime: s.runtime,
+        reset: reset,
+        error: error
+      }
+    ]
+  end
+
+  defp reported(_s, _c, _turn_ref, :none), do: []
 
   @doc "Whether a runtime turn's settlement is complete: its terminal arrived and every line it counts (kumbukumbu#171)."
   @spec complete?(map(), map() | nil) :: boolean()
@@ -851,7 +845,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       |> List.last()
 
     with %{status: "failed", error: error} when is_binary(error) <- last,
-         {:limit, reset} <- Oneiroi.Kumbukumbu.LimitMatcher.match_with(patterns || [], error) do
+         {:limit, reset} <- LimitMatcher.match_with(patterns || [], error) do
       {:limit, reset, error}
     else
       _other -> :none

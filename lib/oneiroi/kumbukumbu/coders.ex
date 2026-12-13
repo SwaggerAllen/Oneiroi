@@ -169,7 +169,8 @@ defmodule Oneiroi.Kumbukumbu.Coders do
            Error.new(:kumbukumbu_lease_stale, :kumbukumbu_coders_lease_stale,
              refusal: "stale_lease",
              turn_ref: t.turn_ref,
-             closed: t.closed_how
+             closed: t.closed_how,
+             shown: %{refusal: "stale_lease", turn_ref: t.turn_ref}
            )}
       end
     else
@@ -183,7 +184,8 @@ defmodule Oneiroi.Kumbukumbu.Coders do
     do:
       {:error,
        Error.new(:kumbukumbu_lease_unknown, :kumbukumbu_coders_lease_unknown,
-         refusal: "unknown_lease"
+         refusal: "unknown_lease",
+         shown: %{refusal: "unknown_lease"}
        )}
 
   @doc "Whether a started turn has no `TurnClosed` yet."
@@ -662,7 +664,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
        Error.new(
          :kumbukumbu_continuation_refused,
          :kumbukumbu_coders_continuation_refused,
-         [refusal: word] ++ details
+         [refusal: word, shown: Map.new([{:refusal, word} | details])] ++ details
        )}
 
   defp waiting?(resident_id, key, letter) when is_integer(letter),
@@ -804,7 +806,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
     end)
   end
 
-  @doc "A step as letters and routing carry it: `%{\"household\", \"task\", \"act\"}`, or nil."
+  @doc ~s(A step as letters and routing carry it: `%{"household", "task", "act"}`, or nil.)
   @spec step_map(term()) :: map() | nil
   def step_map(%{} = step) do
     household = Map.get(step, "household") || Map.get(step, :household)
