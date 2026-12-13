@@ -189,6 +189,12 @@ block is the same on both. Native Windows without WSL is not.
   provenance of each rule; `systems/daedalus.md` says where they resolve.
 - `sdk/` — the adapter SDK, its own mix project, Apache-2.0. Never copy
   core code into it; never add a copyleft dependency under it.
+- The truss daemon (proposed, not built: truss#3) — the truss server's
+  first piece, an OTP application in a Mix project of its own, with the
+  socket contract in a small library the platform and the daemon both
+  depend on. When it is built it gets its own gate line in the block
+  below, as each mix project has, and the coder kit installs its
+  release; until then nothing here changes.
 - `client/` — the React client; its look is derived at runtime from three
   seeds (`client/src/next/theme`), and `client/src/tokens.json` is that look
   written out, held to it by a test (client#17), with Storybook. `vite build` writes to

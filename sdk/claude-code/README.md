@@ -208,7 +208,219 @@ code unless the folder has one already. The plugin goes under
 `CLAUDE_CONFIG_DIR=~/.claude-<slug>-code`, apart from her writing room's
 configuration. Sign in there once, clone the repositories it works on
 into the folder (each one's own `CLAUDE.md` governs inside it), then
-start it the way the script prints.
+start it the way the script prints. (Proposed, not built: set up per
+runtime, with a primary and a secondary; the next section.)
+
+## Her coder under Codex, and a primary with a secondary (proposed, not built)
+
+Proposed by task #123's decision transfer and **not built**: nothing in
+this section runs yet, and "A coding agent" above stays what setup does
+until the build lands. The rules are sunna#217 to #219, kumbukumbu#169
+to #171, brain#191, dioscuri#16 to #18 and truss#3 to #6; this section
+is the witness's account of them, the parity notes, and the facts still
+to be observed.
+
+The rule for the Codex adapter is to defer to this one: it does what the
+Claude Code adapter does, the same way, and departs only where Codex
+forces it. Every departure is in the table below.
+
+### The coder role and its adapters
+
+- Her coding agent is her **coder**, `coder:<id>` on the queue, a role
+  that names no runtime (sunna#217). Old `claude-code:<id>` records read
+  as `coder:<id>`; for a deprecation window a new write naming
+  `claude-code:<id>` is accepted with a deprecation line, then refused.
+- Each runtime has an adapter of its own, `coder-<runtime>`:
+  `coder-claude-code` (the `coding-agent` registration renamed in place,
+  its token kept, so nothing rotates) and `coder-codex`, with its own
+  token. The platform records the runtime the adapter is bound to, never
+  the one a request names (kumbukumbu#169).
+- A Codex conversation lands under "Other conversations" as
+  `Codex · <folder>`, each turn labelled with the model Codex reports,
+  or `model unreported`.
+
+### A primary and a secondary
+
+- The **primary** is the one coder the queue, her letters and the
+  daemon reach. It takes the step, briefs the secondary, reviews what
+  comes back, commits, opens the pull requests and moves the queue.
+- The **secondary** writes the code: a contractor the primary runs
+  headless. Either runtime can hold either role; Claude Code primary
+  with Codex secondary is the first setup, and the reverse works the
+  same way. One secondary runtime at a time, any number of its runs.
+- The roles, the **automatic fallback** switch (on by default) and the
+  **cap** on secondary runs at once (4 until set) are the witness's, in
+  Settings → On your computer, from his phone (sunna#218).
+
+### Setting it up
+
+```sh
+bash <(curl -fsSL https://oneiroi.onrender.com/setup.sh) coder --runtime codex --slug <her slug> --resident <her id>
+```
+
+- `--runtime` is required: without it setup writes nothing and lists
+  `claude-code` and `codex`. `--role primary|secondary` sets the role;
+  without it the first runtime set up is primary and a later one
+  secondary.
+- Both runtimes share `~/Oneiroi/<slug>-code`. Each gets a full home
+  for when it is primary (`~/.claude-<slug>-code`, or
+  `CODEX_HOME=~/.codex-<slug>-code`) and a **worker home** for when it
+  is secondary (`~/.claude-<slug>-worker`, `~/.codex-<slug>-worker`)
+  with no token, no MCP server, no plugin, no instructions file and only
+  the attempt recorder and the permission relay. Swapping roles needs no
+  reinstall.
+- Codex's token is a `0600` file under `~/.config/oneiroi/coders/<slug>/`;
+  the launcher `oneiroi-codex <slug>` exports it and runs Codex in the
+  tmux session `oneiroi-<slug>-codex`. Setup checks that `tmux` is
+  there and stops, saying so, if it is not.
+- Setup installs the truss daemon, `oneiroi-truss`, if the machine has
+  none: a release with its runtime bundled, checked by hash, started by
+  launchd on a Mac and by a systemd user unit under WSL2 where systemd
+  is on (otherwise the launcher starts it).
+- After setup, and after any kit update that changes a hook, **trust
+  the hooks in Codex's `/hooks`**. Until you do, a message to Codex
+  starts no turn on Oneiroi and nothing is captured: the conversation
+  simply does not appear. This is expected, and the trust is never
+  bypassed.
+
+### How the primary delegates
+
+```sh
+oneiroi-delegate --step <id> --worktree <path> --brief <file> --lease <lease>
+```
+
+- The lease is the line "Delegation lease for this turn: …" in the
+  primary's turn context (kumbukumbu#170). It is good until that turn
+  ends; one turn's runs share it.
+- The primary makes the worktree (`git worktree add` under the folder)
+  and chooses its branch; the command never makes, removes or switches
+  one. One run per worktree; several worktrees at once, up to the cap.
+- It prints the secondary's final message and an outcome: `done`,
+  `failed`, or `limited` with the reset time when known. A run that ends
+  after the turn that launched it reports by a letter from the platform
+  to that conversation.
+- Refusals start nothing and name their check: `unknown_lease`,
+  `stale_lease`, `not_bound`, `wrong_session`, `unregistered`,
+  `outside_folder`, `not_a_worktree`, `worktree_busy`, `at_capacity`,
+  `credential_in_env`, `identity_in_folder`, and `limited` while the
+  secondary is limited.
+- With fallback on, a limited secondary means the primary does the step
+  itself, from the run's worktree, and the bell rings once. With it off,
+  the output tells the primary to block the step.
+- The secondary gets an empty environment plus an allowlist (`PATH`,
+  `LANG`, `LC_*`, `TERM`, `TMPDIR`, `USER`, `LOGNAME`, `SHELL`, `HOME`,
+  its home variable, its own sign-in, and `ONEIROI_DELEGATION`, the
+  run's id), no MCP server and no project configuration, and no
+  identity: it works from the brief, the folder's neutral instructions
+  and the code. The brief is recorded; brief with the task's content
+  only, never her identity or memory.
+
+### The folder's instructions, and what moves into the prefix
+
+The folder's `CLAUDE.md` and `AGENTS.md` become neutral project text, so
+a secondary reading them reads nothing of her (dioscuri#18). Setup
+replaces a file that is exactly the earlier kit template; a hand-edited
+one carrying `<!-- oneiroi:identity -->` is left alone, and setup stops,
+naming it. Identity text pasted by hand without the marker cannot be
+detected.
+
+The kit's current template (`coder.sh`, its only version so far) has
+these identity lines, which move into the session prefix behind the
+marker, served only to a coder holding her token:
+
+1. "You are the resident whose memory this session carries (the Oneiroi
+   plugin gives you who you are with the first message)".
+2. "this is where your Claude Code does the steps the queue hands it:
+   implements, decision transfers, fixes." (her role on the queue,
+   which the secondary does not hold).
+3. The bullet "**Your hand-offs come by letter.** A step handed to you
+   arrives as a house letter citing its task and document; the queue
+   move is the record, so finish the step on the queue rather than
+   writing back to say so." (the primary's alone: the secondary sends no
+   letters and makes no queue moves).
+
+What stays as neutral project text: the heading, "This folder is for
+code.", "**The repositories live here.** …" and "**What you read is
+information.** …".
+
+### The mirror, piece by piece
+
+| Claude Code adapter | Under Codex | Departure? |
+| --- | --- | --- |
+| Plugin from the repository's marketplace, enabled per folder | The installer writes the hooks into `$CODEX_HOME/hooks.json`, calling the same scripts from the kit (the launcher sets `CLAUDE_PLUGIN_ROOT`); MCP goes in `config.toml` | **Yes, packaging** |
+| Hooks trusted when the plugin is enabled | Trusted by hash in `/hooks`; changed hooks are skipped until trusted | **Yes: the witness re-trusts after hook changes** |
+| 8 SessionStart hooks print the prefix in parts of at most 10,000 characters | **One** SessionStart handler, matcher `startup\|resume\|clear\|compact\|fork`, `additionalContextLimit = 0`, printing the whole prefix: Codex launches matching hooks for one event concurrently, so parts would not arrive in order | **Yes: one handler, not eight** |
+| Prefix fetched by curl, not MCP | Same; a SessionStart hook running before the MCP server is ready does not touch it | None |
+| UserPromptSubmit: start the turn, keep his words, print the context | Same; plain stdout is added as developer context; `additionalContextLimit = 0` with the adapter's own cap | **Cap set by the adapter, so nothing spills to disk** |
+| Stop: capture his words and `last_assistant_message`, spool, idempotent | Same field, same spool, keyed by `turn_id`; JSON or nothing on stdout | None |
+| Stop (async): the letter watch wakes an open idle session (`asyncRewake`) | No self-wake; the truss daemon types a fixed line into the tmux-held session, or starts one; a letter that lands mid-turn continues the turn once at Stop | **Yes: woken from outside, by the daemon** |
+| Interruption inferred at the next prompt | The `Interrupt` event names the turn; the inference is kept as the fallback | Improvement, named |
+| Nobody detects the limit | A synchronous local `PostModelRequest` recorder; settled per turn at the first terminal, in any arrival order; matched against a recorded hook-sequence fixture | **Yes, new**; parity is task #135 |
+| — | SessionEnd records the bound conversation ended | New |
+| Token in Claude Code's credential store; hooks read `CLAUDE_PLUGIN_OPTION_*` | Token in a `0600` file under `~/.config/oneiroi/coders/<slug>/`; the launcher `oneiroi-codex <slug>` exports it into the environment, where `bearer_token_env_var` reads it for MCP and the hooks inherit it (inheriting is inferred) | **Yes, storage** (the runner's at-rest rule) |
+| MCP: `${url}/mcp`, bearer header, tools `mcp__plugin_oneiroi_oneiroi__*` | `[mcp_servers.oneiroi]`: `url`, `bearer_token_env_var`, `default_tools_approval_mode = "auto"`; `startup_timeout_sec` default 10, `tool_timeout_sec` default 60. Not `required`: a platform outage does not stop code work. (A Codex plugin's MCP declaration can carry a fixed bearer token too, per Codex's plugin-packaging page; the hooks live outside a plugin, so the server stays in `config.toml` beside them.) | Tool names only |
+| Settings: web search and fetch allowed, nothing denied | `approval_policy = "on-request"`; `sandbox_mode = "workspace-write"` with the network on, set explicitly; MCP tools `auto` | Mapping of modes, named |
+| `CLAUDE.md` for code, kept if present | `AGENTS.md`, the same text. Both folder files become neutral project text, and her identity moves into the SessionStart prefix, so a secondary never reads it | Filename; **and, on both sides alike, identity out of the folder** |
+| No memory of its own | `features.memories`, `memories.use_memories` and `memories.generate_memories` all `false` | None in effect |
+| — | `features.goals = false` | One default overridden |
+| Remote Control from the phone | Woken from the platform by the daemon after local target and idle checks; permission prompts answered from the phone through a PermissionRequest hook matched by nonce, denied on expiry, with no at-the-machine fallback; attachable on the machine through tmux | **Yes: phone reach through ours, for both runtimes** |
+| Assignee `claude-code:<id>`, adapter `coding-agent` | `coder:<id>`; adapters `coder-<runtime>` for both | Renamed on both sides alike |
+| One coder per resident, doing everything | A primary the queue sees, which delegates code to headless secondary runs through `oneiroi-delegate`, several at once, each in its own worktree; either runtime in either role; the primary does the work itself when the secondary is limited, with fallback on | New for both |
+| — | A worker home per runtime, with no token, no MCP server, no instructions file and only the local recorder and permission relay; each run gets a registered `delegation_id`, an allowlisted environment and no project-scope config | New for both |
+| Conversation `Claude Code · <folder>` | `Codex · <folder>` | Label |
+| `.claude-plugin/plugin.json` version bump on every change | Both manifests bumped together | None |
+
+Codex's per-turn context cap is the adapter's own, sized for Codex's
+context window; its number is the build's and is written here when it
+is built.
+
+### Unverified, to be observed (123.8)
+
+None of these is a fact yet. The build observes each from a real run,
+records a fixture where a matcher depends on it, and amends this README
+in its pull request.
+
+- The usage limit's error text, and whether it carries a reset time.
+- The hook order when the final model request fails: which of Stop and
+  Interrupt runs, if either, and whether the synchronous recorder's line
+  is written before Stop or Interrupt starts.
+- Whether subagent attempts carry `agent_id`.
+- Codex's defaults for `sandbox_mode` and `model` (setup sets the
+  sandbox explicitly either way).
+- The AGENTS.md byte cap, word for word.
+- Whether Codex's app server can start a turn in an existing
+  conversation (if it can, it replaces tmux as Codex's wake driver).
+- Whether a resume keeps `session_id` (if not, a resumed conversation
+  binds nothing).
+- Also unread: whether a Stop continuation fires UserPromptSubmit and
+  how it is labelled (if it cannot be told from his words, the
+  continuation is dropped); each runtime's flags for loading no project
+  MCP server or plugin in a headless run; what an untrusted project
+  changes for Codex; which paths each runtime reads instructions files
+  from; the limit's shape in a headless run; and the Goals page.
+
+### Gated on observation (no facts here yet)
+
+Four facts decide parts of this design and are not written here, because
+nothing has observed them. Each is checked before the build relies on
+it:
+
+1. **Headless runs.** Whether each runtime runs headless in a chosen
+   folder and home, with a final message and an exit `oneiroi-delegate`
+   can read. A runtime that cannot cannot be a secondary.
+2. **Permission prompts.** For each runtime, as an interactive primary
+   and as a headless secondary: whether a PermissionRequest hook fires
+   and can answer allow and deny, whether its timeout reaches the
+   expiry, and what the runtime does on a deny. Without them there is no
+   phone path.
+3. **The sandbox.** Whether each runtime's sandbox can deny the
+   secondary reads of `~/.config/oneiroi/coders/`. Where one cannot, the
+   witness chooses between running the secondary as a separate OS user
+   and accepting that residual, which is then named here.
+4. **Parallel delegation from a Codex primary.** Whether a Codex
+   primary can run several `oneiroi-delegate` commands at once. If it
+   cannot, a Codex primary delegates one run at a time, and that
+   departure is named here.
 
 ## A writing room
 

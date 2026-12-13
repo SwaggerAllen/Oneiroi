@@ -144,6 +144,20 @@ header's bell and gear. Built 2026-11-10.
   (C9), filed to the platform's triage list (gaia#20) with the tab it
   came from as its surface.
 
+- **Her coder** (proposed, not built: sunna#218, sunna#219, truss#5,
+  truss#6). A permission prompt from her coder, primary or secondary,
+  is an entry of its own with **Allow** and **Deny**, naming the step,
+  the runtime, the tool and the runtime's description of the action, and
+  `secondary` for a delegated run; two prompts are two entries, each
+  answered alone; the first answer wins, a late one reads that the
+  prompt timed out and was denied. One entry each, rung once: the
+  secondary limited ("Codex limit reached; Claude Code is doing 123.8
+  itself; resets <time>", or no reset given) and its reset; a settled
+  primary limit listing every step it blocked and any it could not, and
+  why; a blocked step's known reset time; a bound conversation that
+  ended; a delegation that ended after a reopen; the daemon offline
+  with a letter held; and a wake that found the wrong target.
+
 Not built:
 - "Report this" on failures;
 - the always-visible alpha entry for feedback.
