@@ -42,7 +42,7 @@ config :oneiroi, Oneiroi.Commanded,
   # whose one stream holds every file write, id minted and record of her
   # life, and whose fork's copy timed out folding it whole (agathos-daimon#68);
   # and a conversation, whose stream carries every turn's context and
-  # messages, and the traversal log, every run's record (kumbukumbu#169).
+  # messages, and the traversal log, every run's record (kumbukumbu#172).
   # `snapshot_version` is the state's shape: a change to it is a bump,
   # and a snapshot of another shape is ignored and the stream read whole.
   # The cadence is a guess, not measured.

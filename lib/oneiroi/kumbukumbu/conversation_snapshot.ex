@@ -1,6 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.ConversationSnapshot do
   @moduledoc """
-  The conversation aggregate's state as a snapshot (kumbukumbu#169),
+  The conversation aggregate's state as a snapshot (kumbukumbu#172),
   written through Commanded's JSON serializer every `snapshot_every`
   events and read back when the aggregate starts, so a session loads
   from its last snapshot and the events after it rather than from its

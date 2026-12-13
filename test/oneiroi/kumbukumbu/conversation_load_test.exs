@@ -1,6 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.ConversationLoadTest do
   @moduledoc """
-  A conversation's cold load is bounded (apsu#68, kumbukumbu#169): a
+  A conversation's cold load is bounded (apsu#68, kumbukumbu#172): a
   long session whose events carry large contexts and messages loads
   from its first event within a heap bound, because no forward read
   decodes more than `APSU_EVENT_READ_BATCH` events at once; the state it
