@@ -25,6 +25,7 @@ import { meKey, residentKey, residentsKey, unreadKey } from '../state/keys';
 import { useAction } from '../state/useAction';
 import { workHref, workPath } from '../house/workRoutes';
 import { filingOf } from '../records/memory';
+import { PermissionEntry, permissionApi, runtimeName, type CoderPermissionAbout, type PermissionDecision, type PermissionOutcome, type TrussEntry, type TrussKind } from './PermissionEntry';
 
 /** The bell, its notifications explainer, Settings and Feedback: sheets over the shell. */
 export function Overlays() {
@@ -64,6 +65,13 @@ export function Overlays() {
   );
 }
 
+// The truss's entries (contract §8): her coder's permission prompts, and the daemon's state.
+const TRUSS_WORDS: Record<TrussKind, string> = {
+  coder_permission: 'Her coder asks',
+  truss_offline: 'Truss daemon offline',
+  truss_wrong_target: 'A wake found the wrong conversation',
+};
+
 const WORDS: Record<NeedsYouEntry['kind'], string> = {
   reply_to_approve: 'A reply to approve',
   reply_to_send: 'A reply to send',
@@ -95,6 +103,7 @@ const WORDS: Record<NeedsYouEntry['kind'], string> = {
   runner: 'Her runner',
   // A correction she made, or a proposal of his she accepted (seshat#139): unread until he opens it.
   memory_notice: 'A correction she made',
+  ...TRUSS_WORDS,
 };
 
 const HERS: Record<string, string> = {
@@ -156,6 +165,16 @@ export function Bell() {
   // server's list has caught up yet.
   const [answered, setAnswered] = useState<Map<string, { entry: NeedsYouEntry; answer: Answered }>>(() => new Map());
   const keep = (entry: NeedsYouEntry) => (answer: Answered) => setAnswered((m) => new Map(m).set(keyOf(entry), { entry, answer }));
+  // Her coder's prompts answered here, each with what its answer came to, kept in place until the bell closes.
+  const [permissions, setPermissions] = useState<Map<string, { outcome: PermissionOutcome; decision: PermissionDecision }>>(() => new Map());
+  const answerPermission = (entry: NeedsYouEntry) => (decision: PermissionDecision) => {
+    const about = (entry as unknown as TrussEntry<CoderPermissionAbout>).about;
+    return permissionApi.answer(about.request_id, decision).then((outcome) => {
+      setPermissions((m) => new Map(m).set(keyOf(entry), { outcome, decision }));
+      keep(entry)({ word: outcome === 'sent' ? (decision === 'allow' ? 'ALLOWED' : 'DENIED') : 'NOT SENT', yes: outcome === 'sent' && decision === 'allow', note: '' });
+      return outcome;
+    });
+  };
   // The server lists the notifications question too; it shows as its own item.
   const everything = (needs.data ?? []).filter((e) => e.kind !== 'notifications');
   // The house queue's backlog is a section of its own, in the queue's one
@@ -191,7 +210,16 @@ export function Bell() {
       {all.map((e, i) => [
         // The notifications question follows the succession's entries and the failures, which come first (brain#89).
         i === all.findIndex((x) => !ahead(x)) && notifications.ask ? <NotificationsAsk key="notifications-ask" name={name} onOpen={() => setOverlay('push')} /> : null,
-        answered.has(keyOf(e)) ? (
+        kindOf(e) === 'coder_permission' ? (
+          <PermissionEntry
+            key={keyOf(e)}
+            entry={e as unknown as TrussEntry<CoderPermissionAbout>}
+            onAnswer={answerPermission(e)}
+            outcome={permissions.get(keyOf(e))}
+          />
+        ) : isTruss(e) ? (
+          <TrussItem key={keyOf(e)} entry={e} slug={slug} onOpen={() => setOverlay(null)} />
+        ) : answered.has(keyOf(e)) ? (
           <AnsweredCard key={keyOf(e)} entry={e} answer={(answered.get(keyOf(e)) as { answer: Answered }).answer} />
         ) : isSuccessionNeed(e) ? (
           <SuccessionItem key={keyOf(e)} entry={e} onOpen={() => setOverlay(null)} />
@@ -262,6 +290,37 @@ export function Bell() {
 }
 
 const keyOf = (e: NeedsYouEntry) => `${e.kind}-${e.ref}`;
+
+/** An entry's kind as sent: wider than the generated union until it is regenerated with the truss's and the coder's kinds. */
+const kindOf = (e: NeedsYouEntry): string => e.kind;
+const isTruss = (e: NeedsYouEntry) => kindOf(e) === 'truss_offline' || kindOf(e) === 'truss_wrong_target';
+
+/** The daemon's state from the bell: offline with letters held, or a wake that found the wrong conversation; each opens Settings. */
+function TrussItem({ entry, slug, onOpen }: { entry: NeedsYouEntry; slug: string; onOpen: () => void }) {
+  const about = (entry as unknown as TrussEntry<Record<string, string | number | null | undefined>>).about;
+  const offline = kindOf(entry) === 'truss_offline';
+  const held = Number(about.held_letters ?? 0);
+  return (
+    <a className={css.item} href={inHers('#/settings/connections', slug)} onClick={onOpen}>
+      <span className={css.itemKind}>
+        {offline ? TRUSS_WORDS.truss_offline : TRUSS_WORDS.truss_wrong_target} · {String(about.machine ?? '')}
+        {entry.long ? ' · A WHILE' : ''}
+      </span>
+      {offline ? (
+        <span>
+          {about.since ? `Offline since ${new Date(String(about.since)).toLocaleString()}` : 'Offline'}
+          {held > 0 ? ` · ${held} ${held === 1 ? 'letter' : 'letters'} held` : ''}
+        </span>
+      ) : (
+        <span>
+          {runtimeName(String(about.runtime ?? ''))}
+          {about.slug ? ` · ${String(about.slug)}` : ''}: the wake found a conversation other than {String(about.session_key ?? 'the bound one')}, and typed nothing.
+        </span>
+      )}
+      <span className={css.since}>since {new Date(entry.since).toLocaleString()}</span>
+    </a>
+  );
+}
 
 /** A correction's notice in words: which correction, of what, and why (seshat#139). */
 const noticeWords = (e: NeedsYouEntry) => {

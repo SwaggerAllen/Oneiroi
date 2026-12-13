@@ -1,0 +1,120 @@
+defmodule Oneiroi.Truss do
+  @moduledoc """
+  The truss daemon's platform end (systems/truss.md #3 to #6): the socket
+  a witness's machine holds, the registry of its tokens, and the phone
+  permission path. The daemon itself is the `truss/` project and the
+  messages both ends speak are `components/truss_contract/`; this system
+  is the platform's side of that contract and nothing more. Nothing calls
+  it but Brain's bell source and the web layer.
+  """
+  use Oneiroi.System, slug: :truss
+
+  use Boundary,
+    top_level?: true,
+    deps: [
+      Oneiroi,
+      Oneiroi.Gaia,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Kumbukumbu,
+      Oneiroi.Sunna,
+      Commanded,
+      Commanded.Commands.Router,
+      Commanded.Event.Handler,
+      Commanded.Middleware,
+      Commanded.Serialization.JsonDecoder,
+      Ecto,
+      Ecto.Changeset,
+      Ecto.Multi,
+      Ecto.Query,
+      Ecto.Schema,
+      Jason
+    ],
+    exports: [Error, Router, {Events, []}, {Commands, []}, {Store, []}]
+
+  alias Oneiroi.Truss.Daemons
+  alias Oneiroi.Truss.Link
+  alias Oneiroi.Truss.Permissions
+  alias Oneiroi.Truss.Releases
+
+  @impl Oneiroi.Component
+  def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
+
+  @impl Oneiroi.Component
+  def config do
+    [
+      {:permission_expiry_seconds, "TRUSS_PERMISSION_EXPIRY_SECONDS",
+       cast: :integer,
+       default: "600",
+       tag: :bound,
+       usage:
+         "how long a coder's permission prompt waits for the witness before it is denied (truss#6): the kit's hook gives up at the same 600 seconds and the daemon at 595, so the platform settles one its daemon never reported this long after it arrived, plus a minute's grace"},
+      {:release_dir, "TRUSS_RELEASE_DIR",
+       default: "",
+       usage:
+         "the directory the truss daemon's releases are served from to setup, one oneiroi_truss-<target>.tar.gz per target (truss#3); empty serves none, and setup says the release is missing"}
+    ]
+  end
+
+  @impl Oneiroi.Component
+  defdelegate errors, to: Oneiroi.Truss.Errors, as: :all
+
+  @impl Oneiroi.Component
+  def pubsub_topics, do: [:daemons]
+
+  @impl Oneiroi.Component
+  def children, do: [Oneiroi.Truss.Sweeper]
+
+  @doc "Registers a truss daemon for a machine: `{:ok, token, registration}`, the token shown once."
+  @spec register_daemon(String.t(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, String.t(), map()} | {:error, term()}
+  defexport(register_daemon(account_id, machine, actor),
+    do: Daemons.register(account_id, machine, actor)
+  )
+
+  @doc "The account's registered truss daemons."
+  @spec daemons(String.t()) :: [map()]
+  defexport(daemons(account_id), do: Daemons.list(account_id))
+
+  @doc "Revokes a daemon by its token's hash: its token, its socket, its row."
+  @spec revoke_daemon(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(revoke_daemon(account_id, token_hash, actor),
+    do: Daemons.revoke(account_id, token_hash, actor)
+  )
+
+  @doc "The witness's answer to a prompt: `{:ok, sent | expired | superseded | answered_at_machine}`."
+  @spec answer(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, String.t()} | {:error, term()}
+  defexport(answer(account_id, request_id, decision, actor),
+    do: Permissions.answer(account_id, request_id, decision, actor)
+  )
+
+  @doc "The permission prompts waiting on the witness for a resident's coders, oldest first."
+  @spec waiting_prompts(String.t()) :: [Oneiroi.Truss.Store.Prompt.t()]
+  defexport(waiting_prompts(resident_id), do: Permissions.waiting(resident_id))
+
+  @doc "The link for a daemon's raw token, or :error (scope `truss` only)."
+  @spec authenticate(String.t() | nil) :: {:ok, Link.t()} | :error
+  defexport(authenticate(raw), do: Link.authenticate(raw))
+
+  @doc "A daemon took its socket."
+  @spec connected(Link.t()) :: :ok
+  defexport(connected(link), do: Link.connected(link))
+
+  @doc "A daemon's socket closed."
+  @spec disconnected(Link.t()) :: :ok
+  defexport(disconnected(link), do: Link.disconnected(link))
+
+  @doc "Reads one of a daemon's frames: the frames to send back, the link, and whether to close."
+  @spec frame(binary(), Link.t()) :: Link.result()
+  defexport(frame(text, link), do: Link.frame(text, link))
+
+  @doc "The `revoke` the socket sends a daemon whose token the witness revoked."
+  @spec revoke_message() :: struct()
+  defexport(revoke_message(),
+    do: %Oneiroi.TrussContract.Message.Revoke{msg_id: Permissions.uuid()}
+  )
+
+  @doc "The served release file for a target."
+  @spec release(String.t()) :: {:ok, String.t()} | {:error, term()}
+  defexport(release(target), do: Releases.path(target))
+end
