@@ -150,6 +150,49 @@ export interface ClaudeCodeCaps {
   words: string;
 }
 
+/** A secondary held back by its own usage limit (sunna#218): since when, its reset if one was given, and the run that hit it if one did. */
+export interface CoderLimit {
+  delegation_id: string | null;
+  /** When the limit lifts; null when none was given, until her witness clears it. */
+  reset: string | null;
+  runtime: string;
+  since: string;
+}
+
+/** The limited secondary her witness clears before its reset (sunna#218). */
+export interface CoderLimitClear {
+  runtime: string;
+}
+
+/** Her coder's roles (sunna#218): which runtime is primary and which secondary, the automatic fallback switch, the cap on secondary runs at once, whether her witness set them, which runtimes are attached, each limited secondary and how many delegated runs are going. */
+export interface Coders {
+  /** The coder runtimes that have opened a conversation of hers. */
+  attached: string[];
+  /** The most secondary runs at once. */
+  cap: number;
+  /** Whether her primary does the work itself while the secondary is limited. */
+  fallback: boolean;
+  /** Each limited secondary, in runtime order. */
+  limited: CoderLimit[];
+  /** The runtime the queue hands her code steps to; null with no coder attached. */
+  primary: string | null;
+  /** Her delegated runs going now. */
+  running: number;
+  /** The runtime her primary hands runs to, or none: at most one. */
+  secondaries: string[];
+  /** False while the roles are derived from registration order. */
+  set: boolean;
+}
+
+/** The whole record her witness saves (sunna#218): primary, at most one secondary (not the primary), fallback, cap 1 to 16; each bad value refused by name. */
+export interface CodersSet {
+  cap: number;
+  fallback: boolean;
+  primary: string;
+  /** At most one, never the primary. */
+  secondaries: string[];
+}
+
 /** What the resident will see next in a session (brain#41): the next turn's assembly as a dry run, in order, with the server's own words for the rule. */
 export interface ContextPreview {
   compacts_first: boolean;
@@ -173,6 +216,26 @@ export interface CorrespondenceMessage {
   text: string | null;
   thread: string | null;
   verified: boolean;
+}
+
+/** A secondary's run ended (sunna#218), the first end's answer on a repeat: its outcome, her fallback switch and the late letter's fate, `none` while the delegating turn is open, else `sent`, `held` (its binding ended) or `bell` (the step's binding is gone). */
+export interface DelegationEnded {
+  delegation_id: string;
+  fallback: boolean;
+  letter: 'none' | 'sent' | 'held' | 'bell';
+  outcome: 'done' | 'failed' | 'limited';
+}
+
+/** A secondary's run registered (sunna#218): its id, the runtime it runs on, the step, the delegating turn and conversation, and her cap, runs going (this one counted) and fallback switch. */
+export interface DelegationRegistered {
+  cap: number;
+  delegation_id: string;
+  fallback: boolean;
+  running: number;
+  runtime: string;
+  session_key: string;
+  step: string;
+  turn_ref: string;
 }
 
 /** One serving, by reference and digest, never its content (janus#22). */

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { api, RequestFailed } from '../../api/client';
-import type { ApiError } from '../../api/types';
+import { api } from '../../api/client';
+import type { Coders, CodersSet } from '../../api/types';
 import { CopyButton } from '../CopyButton';
 import { resetWords, runtimeName } from '../shell/CoderNotice';
 import { useSubject } from '../state/resident';
@@ -114,7 +114,7 @@ export function OnYourComputer({ daemon }: { daemon?: ReactNode }) {
   const act = useAct();
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
   const live = (names: string[]) => (adapters.data ?? []).find((x) => names.includes(x.adapter) && !x.revoked_at);
-  const coders = useQuery({ queryKey: settingsKey(id, 'coders'), queryFn: () => codersApi.read(id), retry: false });
+  const coders = useQuery({ queryKey: settingsKey(id, 'coders'), queryFn: () => api.coders(id), retry: false });
   // Which role a runtime's command names: the roles once read, otherwise registration order (the first coder set up is primary).
   const roleOf = (runtime: CoderRuntime): 'primary' | 'secondary' => {
     if (coders.data?.primary) return coders.data.primary === runtime ? 'primary' : 'secondary';
@@ -211,58 +211,8 @@ export function OnYourComputer({ daemon }: { daemon?: ReactNode }) {
 
 // ---- Her coder's roles (sunna#218; contract §4.2)
 
-/** A secondary held back by its own usage limit: since when, and its reset if one was given. */
-export interface CoderLimit {
-  runtime: string;
-  reset: string | null;
-  since: string;
-  delegation_id: string;
-}
-
-/** `GET /v1/residents/:id/coders`: her coder's roles, which runtimes are attached, the limited and the runs going. */
-export interface Coders {
-  primary: string | null;
-  secondaries: string[];
-  fallback: boolean;
-  cap: number;
-  /** False while the roles are derived from registration order. */
-  set: boolean;
-  attached: string[];
-  limited: CoderLimit[];
-  running: number;
-}
-
-/** The whole record a save sends. */
-export type CodersSet = Pick<Coders, 'primary' | 'secondaries' | 'fallback' | 'cap'>;
-
 export const CAP_MIN = 1;
 export const CAP_MAX = 16;
-
-// The coders routes are not in the generated client; the same door as `api`'s, typed here from contract §4.2.
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const response = await fetch(path, {
-    method,
-    credentials: 'include',
-    headers: body === undefined ? {} : { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const text = await response.text();
-  let json: unknown = null;
-  try {
-    json = text ? (JSON.parse(text) as unknown) : null;
-  } catch {
-    if (response.ok) throw new RequestFailed(response.status, null);
-  }
-  if (!response.ok) throw new RequestFailed(response.status, (json as { error?: ApiError } | null)?.error ?? null);
-  return json as T;
-}
-
-/** Her coder's three routes, the witness's: read, save the whole record, clear a secondary's limit. */
-export const codersApi = {
-  read: (residentId: string) => call<Coders>('GET', `/v1/residents/${residentId}/coders`),
-  set: (residentId: string, set: CodersSet) => call<Coders>('PUT', `/v1/residents/${residentId}/coders`, set),
-  clearLimit: (residentId: string, runtime: string) => call<Coders>('POST', `/v1/residents/${residentId}/coders/clear-limit`, { runtime }),
-};
 
 const listed = (runtimes: string[]) => (runtimes.length > 0 ? runtimes.map(runtimeName).join(', ') : 'none');
 
@@ -338,7 +288,7 @@ export function CoderRoles({ coders }: { coders: Coders }) {
       />
       {!capOk && <p className={css.refused}>The cap is a whole number from {CAP_MIN} to {CAP_MAX}.</p>}
       <div>
-        <button type="button" className={css.primary} disabled={act.busy || !capOk} onClick={() => void act.run(() => codersApi.set(id, { ...draft, primary }).then(answered))}>
+        <button type="button" className={css.primary} disabled={act.busy || !capOk} onClick={() => void act.run(() => api.setCoders(id, { ...draft, primary }).then(answered))}>
           Save the roles
         </button>
       </div>
@@ -347,7 +297,7 @@ export function CoderRoles({ coders }: { coders: Coders }) {
           <p className={css.text}>
             {runtimeName(l.runtime)} is limited since {new Date(l.since).toLocaleString()}; {resetWords(l.reset)}.
           </p>
-          <button type="button" className={css.secondary} disabled={act.busy} onClick={() => void act.run(() => codersApi.clearLimit(id, l.runtime).then(answered))}>
+          <button type="button" className={css.secondary} disabled={act.busy} onClick={() => void act.run(() => api.clearCoderLimit(id, l.runtime).then(answered))}>
             Clear limit
           </button>
         </div>

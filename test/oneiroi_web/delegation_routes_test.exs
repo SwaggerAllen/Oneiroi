@@ -7,6 +7,8 @@ defmodule OneiroiWeb.DelegationRoutesTest do
   """
   use OneiroiWeb.ConnCase, async: true
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -67,7 +69,7 @@ defmodule OneiroiWeb.DelegationRoutesTest do
     body = %{step: ctx.step, lease: ctx.lease, worktree: "/home/w/Oneiroi/lily-code/wt-a"}
 
     assert %{"delegation_id" => id, "runtime" => "codex", "running" => 1, "cap" => 4} =
-             ctx.primary |> bearer() |> post(path, body) |> json_response(201)
+             registered = ctx.primary |> bearer() |> post(path, body) |> json_response(201)
 
     assert %{"error" => %{"details" => %{"refusal" => "worktree_busy", "holder" => ^id}}} =
              ctx.primary |> bearer() |> post(path, body) |> json_response(409)
@@ -75,13 +77,20 @@ defmodule OneiroiWeb.DelegationRoutesTest do
     ended = %{outcome: "done", model: "gpt-6.3-astra", brief: "b", final_message: "f"}
 
     assert %{"outcome" => "done", "letter" => "none", "fallback" => true} =
+             first =
              ctx.primary |> bearer() |> post("#{path}/#{id}/end", ended) |> json_response(200)
 
     assert %{"outcome" => "done"} =
+             repeat =
              ctx.primary
              |> bearer()
              |> post("#{path}/#{id}/end", %{outcome: "failed"})
              |> json_response(200)
+
+    # Each answer is what its schema says (apsu#49).
+    spec = OneiroiWeb.ApiSpec.spec()
+    assert_schema(registered, "DelegationRegistered", spec)
+    for body <- [first, repeat], do: assert_schema(body, "DelegationEnded", spec)
 
     # Her primary's token reads the roles too.
     assert %{"primary" => "claude-code", "running" => 0} =

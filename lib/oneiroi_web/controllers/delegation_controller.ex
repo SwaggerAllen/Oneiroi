@@ -12,7 +12,7 @@ defmodule OneiroiWeb.DelegationController do
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Sunna
   alias OneiroiWeb.DelegationJSON
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["adapters"])
 
@@ -36,19 +36,7 @@ defmodule OneiroiWeb.DelegationController do
     responses: [
       created:
         {"registered", "application/json",
-         %Schema{
-           type: :object,
-           properties: %{
-             delegation_id: %Schema{type: :string},
-             runtime: %Schema{type: :string},
-             step: %Schema{type: :string},
-             turn_ref: %Schema{type: :string},
-             session_key: %Schema{type: :string},
-             cap: %Schema{type: :integer},
-             running: %Schema{type: :integer},
-             fallback: %Schema{type: :boolean}
-           }
-         }}
+         %Reference{"$ref": "#/components/schemas/DelegationRegistered"}}
     ]
   )
 
@@ -83,16 +71,7 @@ defmodule OneiroiWeb.DelegationController do
        }},
     responses: [
       ok:
-        {"ended", "application/json",
-         %Schema{
-           type: :object,
-           properties: %{
-             delegation_id: %Schema{type: :string},
-             outcome: %Schema{type: :string},
-             fallback: %Schema{type: :boolean},
-             letter: %Schema{type: :string, enum: ~w(none sent held bell)}
-           }
-         }}
+        {"ended", "application/json", %Reference{"$ref": "#/components/schemas/DelegationEnded"}}
     ]
   )
 
