@@ -204,9 +204,15 @@ defmodule Oneiroi.Seshat.Household.Documents do
     :ok
   end
 
+  # A succession's lines are written under the house's lock (seshat#162),
+  # so its commit and its events keep the space's order; called from
+  # inside an edit's or a promotion's step, it runs on in theirs.
   def draft_changed(%Workspace{} = w, path, from, to) do
-    {:ok, view} = Files.view(w)
+    _ = Files.locked(w, &draft_lines(&1, path, from, to))
+    :ok
+  end
 
+  defp draft_lines(view, path, from, to) do
     changes =
       for id <- Files.thread_ids(view),
           thread = "threads/" <> id,
@@ -227,8 +233,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
          Files.render(meta, "Draft changed: #{Files.short(from || "")} → #{Files.short(to)}.")}
       end
 
-    _ = Files.commit(view, changes, "Draft changed: #{path}", @platform)
-    :ok
+    Files.commit(view, changes, "Draft changed: #{path}", @platform)
   end
 
   @doc false

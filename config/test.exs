@@ -138,7 +138,8 @@ config :oneiroi, Oneiroi.Commanded,
     Oneiroi.Sunna.Queue => [snapshot_every: 3, snapshot_version: 4],
     Oneiroi.Sunna.QueueTask => [snapshot_every: 3, snapshot_version: 2],
     Oneiroi.Nisaba.Ledger => [snapshot_every: 3, snapshot_version: 1],
-    Oneiroi.AgathosDaimon.Resident => [snapshot_every: 3, snapshot_version: 1]
+    Oneiroi.AgathosDaimon.Resident => [snapshot_every: 3, snapshot_version: 1],
+    Oneiroi.Seshat.HouseFiles => [snapshot_every: 3, snapshot_version: 1]
   }
 
 # Every event carries its dispatching test's pids, an async test's
