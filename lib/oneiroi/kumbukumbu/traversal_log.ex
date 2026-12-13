@@ -8,6 +8,8 @@ defmodule Oneiroi.Kumbukumbu.TraversalLog do
   alias Oneiroi.Kumbukumbu.Commands
   alias Oneiroi.Kumbukumbu.Events
 
+  # Its snapshot is the next number alone (kumbukumbu#169).
+  @derive Jason.Encoder
   defstruct next: 1
 
   def execute(%__MODULE__{next: n}, %Commands.RecordTraversal{} = c),
