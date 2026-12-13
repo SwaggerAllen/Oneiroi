@@ -36,7 +36,7 @@ defmodule Oneiroi.Seshat.HouseFilesTest do
       {:ok, actor: Actor.platform(), at: Clock.now()}
     end
 
-    defp commit(ctx, sha, changes),
+    defp commit(ctx, sha, changes, parent \\ nil),
       do: %Commands.RecordHouseCommit{
         actor: ctx.actor,
         at: ctx.at,
@@ -46,7 +46,8 @@ defmodule Oneiroi.Seshat.HouseFilesTest do
         sha: sha,
         message: "m",
         changes: changes,
-        paths: Enum.map(changes, & &1["path"])
+        paths: Enum.map(changes, & &1["path"]),
+        parent: parent
       }
 
     defp import(ctx, sha, files),
@@ -117,6 +118,49 @@ defmodule Oneiroi.Seshat.HouseFilesTest do
                HouseFiles.execute(s, commit(ctx, "s1", [@write]))
     end
 
+    defp moves(state, ctx, sha, parent) do
+      events = HouseFiles.execute(state, commit(ctx, sha, [@write], parent))
+      %Events.HouseCommitRecorded{head: head, parent: ^parent} = List.last(events)
+      {head, fold(state, events)}
+    end
+
+    test "a commit on the head moves it; the space's first commit moves it from none", ctx do
+      assert {true, s} = moves(%HouseFiles{}, ctx, "s1", nil)
+      assert s.head == "s1"
+      assert {true, s} = moves(s, ctx, "s2", "s1")
+      assert s.head == "s2"
+    end
+
+    test "a late record after a later commit leaves the head at the later commit", ctx do
+      # s2 was written on s1 and its record failed; s3, written on s1 as
+      # the rows had it, is recorded first and moves the head.
+      {true, s} = moves(%HouseFiles{}, ctx, "s1", nil)
+      {true, s} = moves(s, ctx, "s3", "s1")
+
+      # s2's re-record: its files at the next seq, the head left at s3.
+      assert {false, s} = moves(s, ctx, "s2", "s1")
+      assert s.head == "s3" and s.seq == 3
+
+      # A job queued before the parent was carried is late too.
+      assert {false, s} = moves(s, ctx, "s4", nil)
+      assert s.head == "s3"
+
+      # The sha is still taken once.
+      assert {:error, %Error{kind: :seshat_house_commit_recorded}} =
+               HouseFiles.execute(s, commit(ctx, "s2", [@write], "s3"))
+    end
+
+    test "an import's sha is the head: a commit on it moves the head", ctx do
+      {true, s} = moves(%HouseFiles{}, ctx, "s1", nil)
+      files = [%{"path" => "a.md", "text" => "a", "blob_sha" => "b1"}]
+      s = fold(s, HouseFiles.execute(s, import(ctx, "s2", files)))
+      assert s.head == "s2"
+
+      assert {false, s} = moves(s, ctx, "s0", "s1")
+      assert {true, s} = moves(s, ctx, "s3", "s2")
+      assert s.head == "s3"
+    end
+
     test "a removed space records nothing more; a second removal is nothing", ctx do
       remove = %Commands.RemoveHouseSpace{
         actor: ctx.actor,
@@ -134,7 +178,14 @@ defmodule Oneiroi.Seshat.HouseFilesTest do
     end
 
     test "the snapshot carries the shas as a list and reads back the same state" do
-      s = %HouseFiles{id: "household-h1", seq: 4, shas: MapSet.new(["s1", "s2"]), imported: true}
+      s = %HouseFiles{
+        id: "household-h1",
+        seq: 4,
+        shas: MapSet.new(["s1", "s2"]),
+        head: "s2",
+        imported: true
+      }
+
       decoded = s |> Jason.encode!() |> Jason.decode!(keys: :atoms)
 
       assert JsonDecoder.decode(struct(HouseFiles, decoded)) == s
@@ -233,6 +284,8 @@ defmodule Oneiroi.Seshat.HouseFilesTest do
         )
 
       :sys.replace_state(pid, &%{&1 | aggregate_state: %HouseFiles{shas: :broken}})
+      parent = HouseCommits.parent({:household, ctx.h})
+      assert is_binary(parent)
 
       assert {:ok, sha} =
                Files.locked(ctx.w, fn view ->
@@ -244,6 +297,8 @@ defmodule Oneiroi.Seshat.HouseFilesTest do
       assert [job] = all_enqueued(worker: HouseCommitWorker)
       assert %{"sha" => ^sha, "space_kind" => "household", "space_id" => h} = job.args
       assert h == ctx.h
+      # The head it was written on, as the rows had it.
+      assert job.args["parent"] == parent
 
       # The broken process ended with the raise; the next loads from its
       # stream, and the job records the commit; run again, it records

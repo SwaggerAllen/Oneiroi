@@ -8,7 +8,11 @@ defmodule Oneiroi.Seshat.Household.HouseCommits do
     `SESHAT_HOUSE_FILE_BYTES`, or one that is not UTF-8 text, naming it:
     every event carries one file whole, as JSON, and every subscription
     decodes every event.
-  - `record/5` dispatches `RecordHouseCommit`, which waits on the read
+  - `parent/1` reads, before the commit, the head it is written on, as
+    the space's rows have it; `record/6` carries it, so the aggregate
+    moves the head only for a commit written on its head (the head never
+    moves back when a late record lands after a later commit).
+  - `record/6` dispatches `RecordHouseCommit`, which waits on the read
     model's projection by name (apsu#41). A dispatch that fails leaves the
     commit as the record and asks `HouseCommitWorker` to record it again
     with the same changes; until then the rows are behind the repository,
@@ -21,6 +25,8 @@ defmodule Oneiroi.Seshat.Household.HouseCommits do
   It calls no `Household` module, since `Files` calls it.
   """
 
+  import Ecto.Query, only: [from: 2]
+
   require Logger
 
   alias Oneiroi.Actor
@@ -28,9 +34,12 @@ defmodule Oneiroi.Seshat.Household.HouseCommits do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Config
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.HouseFilesRouter
+  alias Oneiroi.Seshat.Store.HouseSpace
 
   # Named as an atom: the worker calls `Files`, which calls this module.
   @worker :"Elixir.Oneiroi.Seshat.HouseCommitWorker"
@@ -86,18 +95,45 @@ defmodule Oneiroi.Seshat.Household.HouseCommits do
   end
 
   @doc """
-  Records a landed commit (`sha`) of `changes`, written under the author
-  `by`, on the space's stream; `:ok` whether it landed now or was handed
-  to the re-dispatch job. Its events' actor is the commit's writer, read
-  off its author (`actor/1`).
+  The head a commit about to land is written on, as the space's rows
+  have it (seshat#162): read under the house's lock, before the write,
+  so it is the head the aggregate last moved to (or one commit behind
+  it, while a record that timed out waiting on the projection still
+  folds: that commit then leaves the head, and the next one moves it).
+  `nil` for a space with no head, or a repository that records nothing.
   """
-  @spec record(term(), list(), term(), String.t(), map()) :: :ok
-  def record({kind, id} = repo, changes, sha, message, by) when is_binary(sha) do
+  @spec parent(term()) :: String.t() | nil
+  def parent({kind, id} = repo) do
+    if recorded?(repo) do
+      kind = space_kind(kind)
+
+      Scope.platform(fn ->
+        Repo.one(
+          from(s in HouseSpace,
+            where: s.space_kind == ^kind and s.space_id == ^id,
+            select: s.head_sha
+          )
+        )
+      end)
+    end
+  end
+
+  def parent(_repo), do: nil
+
+  @doc """
+  Records a landed commit (`sha`) of `changes`, written under the author
+  `by` on the head `parent` (`parent/1`), on the space's stream; `:ok`
+  whether it landed now or was handed to the re-dispatch job. Its
+  events' actor is the commit's writer, read off its author (`actor/1`).
+  """
+  @spec record(term(), list(), term(), String.t(), map(), String.t() | nil) :: :ok
+  def record({kind, id} = repo, changes, sha, message, by, parent) when is_binary(sha) do
     if recorded?(repo) and changes != [] do
       args = %{
         "space_kind" => space_kind(kind),
         "space_id" => id,
         "sha" => sha,
+        "parent" => parent,
         "message" => message,
         "actor" => job_actor(actor(by)),
         "changes" => Enum.map(changes, &change/1)
@@ -113,7 +149,7 @@ defmodule Oneiroi.Seshat.Household.HouseCommits do
   end
 
   # `{:ok, :nothing}`: no commit landed, nothing to record.
-  def record(_repo, _changes, _sha, _message, _by), do: :ok
+  def record(_repo, _changes, _sha, _message, _by, _parent), do: :ok
 
   @doc """
   The actor a commit's author names (seshat#162): a witness's by the id
@@ -160,7 +196,7 @@ defmodule Oneiroi.Seshat.Household.HouseCommits do
   end
 
   @doc """
-  The re-dispatch job's step (`args` as `record/5` queued them), given
+  The re-dispatch job's step (`args` as `record/6` queued them), given
   the space's files at its head now, `path => blob`: a write still at its
   blob and a removal still absent are recorded; a path changed since is
   the later commit's to record. `:ok` once recorded, or once the space
@@ -178,7 +214,7 @@ defmodule Oneiroi.Seshat.Household.HouseCommits do
 
   defp dispatch(args, changes) do
     %Commands.RecordHouseCommit{
-      # The writer's, as `record/5` read it; a job queued before it was
+      # The writer's, as `record/6` read it; a job queued before it was
       # carried, the platform's.
       actor: Actor.from_map(args["actor"]) || Actor.platform(),
       at: Clock.now(),
@@ -186,6 +222,9 @@ defmodule Oneiroi.Seshat.Household.HouseCommits do
       space_kind: args["space_kind"],
       space_id: args["space_id"],
       sha: args["sha"],
+      # A job queued before the parent was carried has none: a late
+      # record, which never moves the head (unless the space has none).
+      parent: args["parent"],
       message: args["message"],
       changes: changes,
       paths: Enum.map(args["changes"], & &1["path"])

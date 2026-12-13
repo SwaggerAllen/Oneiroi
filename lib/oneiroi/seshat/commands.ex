@@ -211,9 +211,11 @@ defmodule Oneiroi.Seshat.Commands do
     # A commit that landed, recorded: `changes` one map a file, string
     # keyed as a job's args are, `%{"op" => "write", "path", "text",
     # "blob_sha"}` or `%{"op" => "remove", "path"}`; `paths` every path
-    # the commit changed.
+    # the commit changed; `parent` the head it was written on, as the
+    # space's rows had it (nil: none, or a re-record job queued before it
+    # was carried).
     use Oneiroi.Command,
-      fields: [:id, :space_kind, :space_id, :sha, :message, :changes, :paths]
+      fields: [:id, :space_kind, :space_id, :sha, :message, :changes, :paths, :parent]
   end
 
   defmodule ImportHouse do

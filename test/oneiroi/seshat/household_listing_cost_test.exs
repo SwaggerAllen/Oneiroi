@@ -369,8 +369,10 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
 
   # A later commit writing one file, recorded as the write side records
   # it (`RecordHouseCommit`, which waits on the projection).
+  # Written on the head the rows have, as `Files.commit/4` records one.
   defp commit!(w, sha, path, text) do
     {kind, id} = Model.space(w)
+    {:ok, parent} = Model.head(w)
 
     assert {:ok, _} =
              HouseFilesRouter.dispatch_sited(%Commands.RecordHouseCommit{
@@ -381,6 +383,7 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
                space_id: id,
                sha: sha,
                message: "an edit",
+               parent: parent && parent.sha,
                paths: [path],
                changes: [
                  %{

@@ -517,6 +517,54 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
              end)
   end
 
+  test "the head never moves back: a late record after a later commit leaves it; a commit on it, or on the import, moves it",
+       ctx do
+    model_head = fn ->
+      {:ok, %{sha: sha}} = Model.head(ctx.w)
+      sha
+    end
+
+    assert {:ok, a} = commit(ctx, [{:create, "notes/a.md", "a\n"}], "a")
+    assert model_head.() == a
+
+    # b lands on a and its record fails (written past the write side);
+    # c, written on a as the rows have it, is recorded and moves the head.
+    b_changes = [{:create, "notes/b.md", "b\n"}]
+    {:ok, b} = Repos.write(ctx.repo, b_changes, "b", @platform)
+    assert {:ok, c} = commit(ctx, [{:create, "notes/c.md", "c\n"}], "c")
+    assert model_head.() == c
+
+    # b's re-record lands after c: its files reach the rows, the head stays.
+    assert :ok =
+             perform_job(Oneiroi.Seshat.HouseCommitWorker, %{
+               "space_kind" => "household",
+               "space_id" => ctx.household,
+               "sha" => b,
+               "parent" => a,
+               "message" => "b",
+               "actor" => %{"kind" => "platform", "id" => nil},
+               "changes" => [
+                 %{
+                   "op" => "write",
+                   "path" => "notes/b.md",
+                   "text" => "b\n",
+                   "blob_sha" => HouseCommits.blob_sha("b\n")
+                 }
+               ]
+             })
+
+    assert {:ok, _seq} = Model.commit_seq(ctx.w, b)
+    assert Model.file(ctx.w, "notes/b.md") == "b\n"
+    assert model_head.() == c
+    assert head(ctx) == c
+
+    # Imported at the repository's head, then a commit on it.
+    import!(ctx)
+    assert model_head.() == c
+    assert {:ok, d} = commit(ctx, [{:create, "notes/d.md", "d\n"}], "d")
+    assert model_head.() == d and head(ctx) == d
+  end
+
   test "a removed file leaves its thread or row, and a removed reacts.md reads as none from then",
        ctx do
     step(ctx, fn ->

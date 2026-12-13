@@ -51,7 +51,7 @@ config :oneiroi, Oneiroi.Commanded,
     Oneiroi.Sunna.QueueTask => [snapshot_every: 50, snapshot_version: 3],
     Oneiroi.Nisaba.Ledger => [snapshot_every: 200, snapshot_version: 1],
     Oneiroi.AgathosDaimon.Resident => [snapshot_every: 100, snapshot_version: 1],
-    Oneiroi.Seshat.HouseFiles => [snapshot_every: 100, snapshot_version: 1]
+    Oneiroi.Seshat.HouseFiles => [snapshot_every: 100, snapshot_version: 2]
   }
 
 # The migrator is what `mix ecto.*` acts on; the application's Repo
