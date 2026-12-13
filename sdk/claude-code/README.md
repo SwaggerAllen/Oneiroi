@@ -402,8 +402,9 @@ in its pull request.
 ### Gated on observation (no facts here yet)
 
 Four facts decide parts of this design and are not written here, because
-nothing has observed them. Each is checked before the build relies on
-it:
+nothing has observed them. The first three are to be observed by
+scripts on a Mac and under WSL2 once Codex is installed, before the
+build relies on them:
 
 1. **Headless runs.** Whether each runtime runs headless in a chosen
    folder and home, with a final message and an exit `oneiroi-delegate`
@@ -417,8 +418,11 @@ it:
    secondary reads of `~/.config/oneiroi/coders/`. Where one cannot, the
    witness chooses between running the secondary as a separate OS user
    and accepting that residual, which is then named here.
-4. **Parallel delegation from a Codex primary.** Whether a Codex
-   primary can run several `oneiroi-delegate` commands at once. If it
+4. **Parallel delegation from a Codex primary**: settled by the review
+   per Andrew, reading unconfirmed. Whether a Codex primary can run
+   several `oneiroi-delegate` commands at once is taken as settled by
+   the review's point on parallel delegation; his confirmation is
+   pending, and it stays open until then. If it proves it
    cannot, a Codex primary delegates one run at a time, and that
    departure is named here.
 
