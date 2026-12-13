@@ -39,7 +39,15 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
 
     def call(conn, state), do: route(conn, state, conn.method, conn.path_info)
 
+    # The head names the files held, so it moves when they do.
+    defp route(conn, state, "GET", ["api", "v1", "repos", _o, _r, "branches", "main"]) do
+      head = :crypto.hash(:sha, :erlang.term_to_binary(Agent.get(state, & &1.files)))
+      json(conn, 200, %{commit: %{id: Base.encode16(head, case: :lower)}})
+    end
+
     defp route(conn, state, "GET", ["api", "v1", "repos", _o, _r, "git", "trees", _ref]) do
+      Agent.update(state, &%{&1 | trees: &1.trees + 1})
+
       tree =
         for {p, b} <- Agent.get(state, & &1.files),
             do: %{type: "blob", path: p, sha: Repos.Local.sha(b)}
@@ -87,7 +95,8 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
 
     state =
       start_supervised!(
-        {Agent, fn -> %{files: files, delay: @delay_ms, in_flight: 0, peak: 0, reads: 0} end}
+        {Agent,
+         fn -> %{files: files, delay: @delay_ms, in_flight: 0, peak: 0, reads: 0, trees: 0} end}
       )
 
     server = start_supervised!({Bandit, plug: {Gitea, state}, ip: {127, 0, 0, 1}, port: 0})
@@ -124,7 +133,7 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
     docs =
       for d <- 1..@documents,
           do:
-            {:create, "notes/doc-#{d}.md",
+            {:create, "design/doc-#{d}.md",
              page(meta.(%{"title" => "Doc #{d}", "posted_at" => iso(at)}))}
 
     {:ok, _} =
@@ -141,33 +150,71 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
 
   defp cold(state) do
     :ets.delete_all_objects(:sima_qian_blobs)
-    Agent.update(state, &%{&1 | peak: 0, reads: 0})
+    Agent.update(state, &%{&1 | peak: 0, reads: 0, trees: 0})
   end
 
+  # Cold: the cache emptied, as after a deploy. Answers the reads made,
+  # the most in flight and the statements run.
   defp read_cold(ctx, fun) do
     cold(ctx.state)
-    {{:ok, _}, statements} = count_statements(fun)
+    {{:ok, answer}, statements} = count_statements(fun)
     s = Agent.get(ctx.state, & &1)
-
-    # Every file read once at most, several at a time.
-    assert s.reads <= ctx.blobs
-    assert s.reads > @threads * @replies
-    assert s.peak > 1, "the blobs were read one at a time"
+    assert s.reads <= ctx.blobs, "a file read twice"
 
     # A locate per blob was a scoped read (three statements) per file; a
     # batch's is one, so the count no longer grows with the files.
-    assert statements < div(s.reads, 2), "#{statements} statements for #{s.reads} blob reads"
+    assert statements < 120, "#{statements} statements for #{s.reads} blob reads"
+    {answer, s}
   end
 
-  test("a cold shelf reads its files together", ctx,
-    do: read_cold(ctx, fn -> Seshat.household_shelf(ctx.witness, 0) end)
-  )
+  test "a cold shelf reads each thread's trunk and last reply, and the page's documents", ctx do
+    {shelf, s} = read_cold(ctx, fn -> Seshat.household_shelf(ctx.witness, 0) end)
 
-  test("a cold files list reads its files together", ctx,
-    do: read_cold(ctx, fn -> Seshat.household_files(ctx.witness) end)
-  )
+    # Every reply was read before; now the trunks, the last replies and
+    # the contract, several at a time.
+    assert s.reads <= 2 * @threads + min(@documents, 50 - @threads) + 2, "#{s.reads} blob reads"
+    assert s.peak > 1, "the blobs were read one at a time"
 
-  test("a cold unread count reads its files together", ctx,
-    do: read_cold(ctx, fn -> Seshat.household_unread(ctx.witness) end)
-  )
+    # As it was: newest reply first, the replies counted, the documents
+    # after the threads.
+    assert shelf.total == @threads + @documents
+    assert length(shelf.threads) == @threads
+    [first | _] = shelf.threads
+    assert first.path == "threads/2026-12-01-thread-#{@threads}"
+    assert first.replies == @replies
+
+    assert first.last_reply_at ==
+             iso(DateTime.add(~U[2026-12-01 00:00:00Z], @threads * 100 + @replies))
+
+    refute Map.has_key?(first, :ids)
+    assert length(shelf.documents) == min(@documents, 50 - @threads)
+    assert hd(shelf.documents).title == "Doc 1"
+
+    # Warm, and nothing written since: the head asked for, the tree not.
+    Agent.update(ctx.state, &%{&1 | reads: 0, trees: 0})
+    assert {:ok, ^shelf} = Seshat.household_shelf(ctx.witness, 0)
+    assert %{reads: 0, trees: 0} = Agent.get(ctx.state, &Map.take(&1, [:reads, :trees]))
+  end
+
+  test "a cold files list reads each thread's trunk and last reply, and every document", ctx do
+    {files, s} = read_cold(ctx, fn -> Seshat.household_files(ctx.witness) end)
+    assert s.reads <= 2 * @threads + @documents + 2, "#{s.reads} blob reads"
+    assert s.peak > 1, "the blobs were read one at a time"
+
+    thread = Enum.find(files.documents, &(&1.path == "threads/2026-12-01-thread-1"))
+    assert thread.versions == @replies + 1
+    assert Enum.count(files.documents, &(&1.kind == "design")) == @documents
+  end
+
+  test "a cold unread count reads the house once, its files together", ctx do
+    {%{house: house, work: work}, s} =
+      read_cold(ctx, fn -> Seshat.household_unreads(ctx.witness) end)
+
+    assert s.reads > @threads * @replies
+    assert s.peak > 1, "the blobs were read one at a time"
+    assert s.trees == 1, "the house's tree read #{s.trees} times"
+    # Her posts, every one, after the first look's baseline or not.
+    assert house.count in [0, @threads * (@replies + 1)]
+    assert work == %{count: 0, threads: %{}, seen: %{}}
+  end
 end

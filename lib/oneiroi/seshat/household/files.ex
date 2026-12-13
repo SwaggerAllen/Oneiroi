@@ -76,11 +76,7 @@ defmodule Oneiroi.Seshat.Household.Files do
   # ---- files ----
 
   @doc false
-  # Every caller goes on to read the threads, so their files are read
-  # together first (`warm/2`).
   def thread_ids(view) do
-    :ok = warm(view, Repos.under(view.files, "threads"))
-
     for path <- Map.keys(view.files),
         [_, id] <- [Regex.run(~r{\Athreads/([^/]+)/trunk\.md\z}, path)],
         do: id
@@ -132,34 +128,85 @@ defmodule Oneiroi.Seshat.Household.Files do
   # The ids of the house's threads (seshat#128): its shelf, unread,
   # search, mentions, the sheet and the index read these, never a task's threads.
   def house_thread_ids(view),
-    do: Enum.filter(thread_ids(view), &(meta_kind(trunk_meta(view, "threads/" <> &1)) == "house"))
+    do:
+      Enum.filter(trunked_ids(view), &(meta_kind(trunk_meta(view, "threads/" <> &1)) == "house"))
 
   @doc false
   # The ids of the task threads and work document threads, which Work
   # lists (seshat#128).
   def work_thread_ids(view),
-    do: Enum.reject(thread_ids(view), &(meta_kind(trunk_meta(view, "threads/" <> &1)) == "house"))
+    do:
+      Enum.reject(trunked_ids(view), &(meta_kind(trunk_meta(view, "threads/" <> &1)) == "house"))
+
+  # Every thread's id, its trunks read together first (`warm/2`): a
+  # thread's kind is in its trunk.
+  defp trunked_ids(view) do
+    ids = thread_ids(view)
+    :ok = warm(view, Enum.map(ids, &Path.join(["threads", &1, @trunk])))
+    ids
+  end
 
   @doc false
+  # The threads' files, trunks and replies, read together (`warm/2`),
+  # for a caller about to read them all.
+  def warm_threads(view, ids),
+    do: warm(view, Enum.flat_map(ids, &Repos.under(view.files, "threads/" <> &1)))
+
+  @doc false
+  # The threads' listing summaries, their trunks and last replies read
+  # together first.
+  def summaries(view, ids, ballots) do
+    :ok =
+      warm(
+        view,
+        Enum.flat_map(ids, fn id ->
+          thread = "threads/" <> id
+
+          [
+            Path.join(thread, @trunk)
+            | Enum.take(Repos.under(view.files, thread <> "/replies"), -1)
+          ]
+        end)
+      )
+
+    Enum.map(ids, &thread_summary(view, &1, ballots))
+  end
+
+  @doc false
+  # A thread as a listing shows it, from its trunk and its last reply
+  # alone, the replies counted off the tree: a shelf or a files list
+  # never reads every reply. `ids`, its posters for a witness's `own`
+  # reads (seshat#64), is a function, called only where it is needed,
+  # since it reads every reply.
   def thread_summary(view, id, ballots) do
     thread = "threads/" <> id
-    {:ok, t} = load_thread(view, thread)
-    last = List.last(t.replies)
+    replies = Repos.under(view.files, Path.join(thread, "replies"))
+    :ok = warm(view, [Path.join(thread, @trunk) | Enum.take(replies, -1)])
+    meta = trunk_meta(view, thread)
+
+    last =
+      replies
+      |> List.last()
+      |> then(&(&1 && view |> file(&1) |> to_string() |> frontmatter() |> elem(0)))
+
     ballot = ballots[thread]
 
     %{
       kind: "thread",
       path: thread,
-      title: t.trunk.meta["title"],
-      by: t.trunk.meta["by"],
-      posted_at: t.trunk.meta["posted_at"],
-      replies: length(t.replies),
-      last_reply_at: last && last.meta["at"],
+      title: meta["title"],
+      by: meta["by"],
+      posted_at: meta["posted_at"],
+      replies: length(replies),
+      last_reply_at: last && last["at"],
       ballot: ballot && Map.take(ballot, [:number, :closes_at, :closed_at, :passed]),
-      thread_kind: thread_kind(t),
-      task: thread_task(t),
-      doc: t.trunk.meta["doc"],
-      ids: ids(t)
+      thread_kind: thread_kind(meta),
+      task: thread_task(meta),
+      doc: meta["doc"],
+      ids: fn ->
+        {:ok, t} = load_thread(view, thread)
+        ids(t)
+      end
     }
   end
 
@@ -168,36 +215,44 @@ defmodule Oneiroi.Seshat.Household.Files do
 
   @doc false
   def documents(view) do
-    paths =
-      for kind <- Kinds.household(),
-          not Kinds.container?(kind),
-          path <- Repos.under(view.files, kind.folder),
-          name = Path.basename(path),
-          in_folder?(kind, path),
-          name != Kinds.descriptor_name(),
-          do: {kind, path, name}
+    entries = document_entries(view)
+    :ok = warm(view, Enum.map(entries, &elem(&1, 1)))
+    Enum.map(entries, &document(view, &1))
+  end
 
-    :ok = warm(view, Enum.map(paths, &elem(&1, 1)))
+  @doc false
+  # The documents on the shelf as the tree lists them, `{kind, path,
+  # name}`, in the shelf's order, none of them read.
+  def document_entries(view) do
+    for kind <- Kinds.household(),
+        not Kinds.container?(kind),
+        path <- Repos.under(view.files, kind.folder),
+        name = Path.basename(path),
+        in_folder?(kind, path),
+        name != Kinds.descriptor_name(),
+        do: {kind, path, name}
+  end
 
-    for {kind, path, name} <- paths do
-      {meta, _} = view |> file(path) |> to_string() |> frontmatter()
+  @doc false
+  # One document's listing row, from its front matter.
+  def document(view, {kind, path, name}) do
+    {meta, _} = view |> file(path) |> to_string() |> frontmatter()
 
-      %{
-        kind: kind.kind,
-        path: path,
-        title: meta["title"] || name,
-        by: meta["by"],
-        by_id: meta["by_id"],
-        posted_at: meta["posted_at"],
-        edited_by: meta["edited_by"],
-        edited_by_id: meta["edited_by_id"],
-        edited_at: meta["edited_at"],
-        source: meta["source"],
-        mode: meta["mode"],
-        terms: meta["terms"],
-        unpromoted_at: meta["unpromoted_at"]
-      }
-    end
+    %{
+      kind: kind.kind,
+      path: path,
+      title: meta["title"] || name,
+      by: meta["by"],
+      by_id: meta["by_id"],
+      posted_at: meta["posted_at"],
+      edited_by: meta["edited_by"],
+      edited_by_id: meta["edited_by_id"],
+      edited_at: meta["edited_at"],
+      source: meta["source"],
+      mode: meta["mode"],
+      terms: meta["terms"],
+      unpromoted_at: meta["unpromoted_at"]
+    }
   end
 
   # A document sits in its kind's folder; a witness's, one deeper, in the
@@ -217,6 +272,7 @@ defmodule Oneiroi.Seshat.Household.Files do
     trunk = Path.join(thread, @trunk)
 
     if has?(view, trunk) do
+      :ok = warm(view, Repos.under(view.files, thread))
       replies = replies(view, thread)
       {meta, body} = view |> file(trunk) |> to_string() |> frontmatter()
 

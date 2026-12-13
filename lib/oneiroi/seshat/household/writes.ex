@@ -29,15 +29,20 @@ defmodule Oneiroi.Seshat.Household.Writes do
   # The house's alone: a task's threads are Work's (seshat#128), and
   # count in no house unread, quota, beat or mention.
   def writes(view) do
+    ids = Files.house_thread_ids(view)
+    :ok = Files.warm_threads(view, ids)
+
     threads =
-      for id <- Files.house_thread_ids(view),
+      for id <- ids,
           thread = "threads/" <> id,
           {:ok, t} <- [Files.load_thread(view, thread)],
           w <- thread_writes(thread, t),
           do: w
 
+    docs = Files.documents(view)
+
     documents =
-      for d <- Files.documents(view),
+      for d <- docs,
           at = instant(d.posted_at),
           at != nil,
           do: %{
@@ -53,7 +58,7 @@ defmodule Oneiroi.Seshat.Household.Writes do
 
     # The last edit of each document counts as its editor's write (seshat#82).
     edits =
-      for d <- Files.documents(view),
+      for d <- docs,
           at = instant(d.edited_at),
           at != nil,
           do: %{
@@ -76,7 +81,10 @@ defmodule Oneiroi.Seshat.Household.Writes do
   # member. A platform line and a link line are no member's, so never
   # among them (seshat#130).
   def work_writes(view) do
-    for id <- Files.work_thread_ids(view),
+    ids = Files.work_thread_ids(view)
+    :ok = Files.warm_threads(view, ids)
+
+    for id <- ids,
         thread = "threads/" <> id,
         {:ok, t} <- [Files.load_thread(view, thread)],
         w <- thread_writes(thread, t),

@@ -26,6 +26,7 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   alias Oneiroi.SimaQian.Gitea
   alias Oneiroi.SimaQian.GiteaQueue
   alias Oneiroi.SimaQian.Repos.Adapter
+  alias Oneiroi.SimaQian.Repos.Cache
   alias Oneiroi.SimaQian.Repos.WriteLock
 
   @branch "main"
@@ -59,9 +60,33 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   end
 
   @impl true
+  # The tree at the branch's head commit, kept by that commit
+  # (sima-qian#90): a commit's tree never changes, so while nothing new is
+  # written a listing asks for the head alone, never the tree's pages
+  # again. With no head to name (an empty or missing repository), the
+  # branch's tree as before.
   def tree(repo) do
-    with {:ok, {inst, org, name}} <- Gitea.locate(repo),
-         do: tree_pages(inst, org, name, @branch, 1, [])
+    with {:ok, {inst, org, name} = located} <- Gitea.locate(repo) do
+      case branch_head(inst, org, name) do
+        {:ok, commit} when is_binary(commit) -> cached_tree(located, commit)
+        _none -> tree_pages(inst, org, name, @branch, 1, [])
+      end
+    end
+  end
+
+  defp cached_tree({inst, org, name}, commit) do
+    key = {:tree, inst, org, name, commit}
+
+    case Cache.get(key) do
+      nil ->
+        with {:ok, files} <- tree_pages(inst, org, name, commit, 1, []) do
+          Cache.put(key, files)
+          {:ok, files}
+        end
+
+      files ->
+        {:ok, files}
+    end
   end
 
   @impl true
@@ -166,13 +191,15 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
 
   @impl true
   def head(repo) do
-    with {:ok, {inst, org, name}} <- Gitea.locate(repo) do
-      case get(inst, "/repos/#{org}/#{name}/branches/#{@branch}", []) do
-        {:ok, 200, %{"commit" => %{"id" => id}}} -> {:ok, id}
-        # No commit yet, or no repository yet: nothing to pin.
-        {:ok, 404, _} -> {:ok, nil}
-        other -> failed(other)
-      end
+    with {:ok, {inst, org, name}} <- Gitea.locate(repo), do: branch_head(inst, org, name)
+  end
+
+  defp branch_head(inst, org, name) do
+    case get(inst, "/repos/#{org}/#{name}/branches/#{@branch}", []) do
+      {:ok, 200, %{"commit" => %{"id" => id}}} -> {:ok, id}
+      # No commit yet, or no repository yet: nothing to pin.
+      {:ok, 404, _} -> {:ok, nil}
+      other -> failed(other)
     end
   end
 

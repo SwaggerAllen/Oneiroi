@@ -32,17 +32,12 @@ defmodule OneiroiWeb.UnreadController do
           {:ok, key} <- [Kumbukumbu.main_session(r.id, p.account_id, actor)],
           do: %{id: r.id, count: chat_unread(p.account_id, r.id, key, actor)}
 
-    house =
-      case Seshat.household_unread(actor) do
-        {:ok, h} -> h
-        {:error, _} -> nil
-      end
-
-    # Work's threads, apart from the house's (seshat#128).
-    work =
-      case Seshat.household_work_unread(actor) do
-        {:ok, w} -> w
-        {:error, _} -> nil
+    # Work's threads, apart from the house's (seshat#128), both from one
+    # read of the house.
+    {house, work} =
+      case Seshat.household_unreads(actor) do
+        {:ok, %{house: h, work: w}} -> {h, w}
+        {:error, _} -> {nil, nil}
       end
 
     json(conn, %{residents: residents, house: house, work: work})

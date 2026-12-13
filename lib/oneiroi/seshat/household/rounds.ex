@@ -18,6 +18,8 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   alias Oneiroi.Seshat.Household.Replies
   alias Oneiroi.Seshat.HouseholdRounds
 
+  @none %{count: 0, threads: %{}, seen: %{}}
+
   @doc false
   # `space:` as a reply's (seshat#114): a succession workspace's threads
   # run the house's rounds too (seshat#122), her pass there the house's
@@ -119,7 +121,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
          do: {:ok, counted(actor, "house:" <> ws.id, Gate.writes(view))}
   end
 
-  def unread(%Actor{}), do: {:ok, %{count: 0, threads: %{}, seen: %{}}}
+  def unread(%Actor{}), do: {:ok, @none}
 
   @doc false
   # Work's unread (seshat#128): the members' posts in the task's threads
@@ -132,7 +134,23 @@ defmodule Oneiroi.Seshat.Household.Rounds do
          do: {:ok, counted(actor, "work:" <> ws.id, Gate.work_writes(view))}
   end
 
-  def work_unread(%Actor{}), do: {:ok, %{count: 0, threads: %{}, seen: %{}}}
+  def work_unread(%Actor{}), do: {:ok, @none}
+
+  @doc false
+  # The house's unread and Work's together (seshat#96, #128), from one
+  # read of the house's tree: the unread count reads both on every load.
+  def unreads(%Actor{kind: :witness} = actor) do
+    with {:ok, ws} <- Core.workspace(actor),
+         {:ok, view} <- Core.provision(ws),
+         do:
+           {:ok,
+            %{
+              house: counted(actor, "house:" <> ws.id, Gate.writes(view)),
+              work: counted(actor, "work:" <> ws.id, Gate.work_writes(view))
+            }}
+  end
+
+  def unreads(%Actor{}), do: {:ok, %{house: @none, work: @none}}
 
   defp counted(actor, subject, writes) do
     marks = Gaia.seen(actor.id, subject)

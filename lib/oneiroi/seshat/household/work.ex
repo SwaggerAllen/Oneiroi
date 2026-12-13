@@ -31,7 +31,7 @@ defmodule Oneiroi.Seshat.Household.Work do
       by_task =
         view
         |> Files.work_thread_ids()
-        |> Enum.map(&Files.thread_summary(view, &1, %{}))
+        |> then(&Files.summaries(view, &1, %{}))
         |> Enum.flat_map(
           &if(&1.task && Reading.visible?(actor, w, &1.ids), do: [summary(&1, unread)], else: [])
         )
