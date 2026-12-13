@@ -148,8 +148,10 @@ defmodule Oneiroi.Kumbukumbu.MemoryCommands do
 
   defmodule ReadHouseLetters do
     # `session`: a work run's key, whose letters are read by key
-    # (kumbukumbu#137); nil for a read by name.
-    use Oneiroi.Command, fields: [:id, :numbers, :by, :session]
+    # (kumbukumbu#137); nil for a read by name. `keyed`: a coder's
+    # conversation (kumbukumbu#169), which reads the letters to `coder`
+    # routed to its key by key and every other by its name.
+    use Oneiroi.Command, fields: [:id, :numbers, :by, :session, :keyed]
   end
 
   defmodule ClearUndeclaredDomains do

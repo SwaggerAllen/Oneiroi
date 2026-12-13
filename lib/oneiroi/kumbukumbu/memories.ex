@@ -1836,10 +1836,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         :ok
 
       reader ->
-        {name, session} =
+        {name, session, keyed} =
           case reader do
-            {:work, key, title} -> {title, key}
-            name -> {name, nil}
+            {:work, key, title} -> {title, key, nil}
+            {:coder, key, title} -> {title, key, true}
+            name -> {name, nil, nil}
           end
 
         command = %Commands.ReadHouseLetters{
@@ -1848,7 +1849,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
           id: resident_id,
           numbers: numbers,
           by: name,
-          session: session
+          session: session,
+          keyed: keyed
         }
 
         with {:ok, _} <- Router.dispatch_sited(command), do: :ok
@@ -1863,6 +1865,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     case Scope.resident(resident_id, fn -> Store.session(session_key) end) do
       nil -> nil
       %{kind: "work"} = s -> {:work, session_key, Conversation.title(s)}
+      # Her coder's conversation reads its step's letters by key
+      # (kumbukumbu#169), every other by its name.
+      %{kind: "adapter"} = s -> {:coder, session_key, Conversation.title(s)}
       s -> Conversation.title(s)
     end
   end
@@ -1888,6 +1893,14 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       true -> false
     end
   end
+
+  defp unread_by?(%{to_name: "coder"} = letter, {:coder, key, _title}),
+    do:
+      letter.to_session == key and letter.from_session != key and
+        key not in (Map.get(letter, :read_sessions) || [])
+
+  defp unread_by?(%{to_name: "coder"}, _reader), do: false
+  defp unread_by?(letter, {:coder, _key, title}), do: unread_by?(letter, title)
 
   defp unread_by?(letter, name),
     do:

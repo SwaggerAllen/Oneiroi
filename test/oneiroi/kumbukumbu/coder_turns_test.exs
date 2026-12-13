@@ -17,6 +17,14 @@ defmodule Oneiroi.Kumbukumbu.CoderTurnsTest do
     resident = Fixtures.resident!(witness)
     me = Actor.new(:resident, resident.id)
 
+    {:ok, _token} =
+      Oneiroi.AgathosDaimon.register_adapter(
+        resident.id,
+        "coder-codex",
+        "brain",
+        Actor.new(:witness, witness.id)
+      )
+
     {:ok, key} =
       Kumbukumbu.open_adapter(resident.id, "coder-codex", [witness.id], me,
         label: "/home/w/Oneiroi/lily-code",
@@ -59,6 +67,22 @@ defmodule Oneiroi.Kumbukumbu.CoderTurnsTest do
     assert {:ok, %{turn_ref: ^t2}} = Kumbukumbu.lease_check(ctx.id, l2)
     assert Kumbukumbu.turn_open?(ctx.id, ctx.key, t2)
     refute Kumbukumbu.turn_open?(ctx.id, ctx.key, t1)
+  end
+
+  test "only her primary's conversations carry a lease", ctx do
+    {:ok, other} =
+      Kumbukumbu.open_adapter(ctx.id, "coder-claude-code", [ctx.witness.id], ctx.me,
+        label: "lily-code",
+        runtime: "claude-code"
+      )
+
+    assert {:ok, %{lease: nil}} =
+             Kumbukumbu.start_turn(ctx.id, other, Kumbukumbu.turn_ref(), ctx.me, %{})
+
+    {:ok, chat} = Kumbukumbu.main_session(ctx.id, ctx.witness.id, ctx.me)
+
+    assert {:ok, %{lease: nil}} =
+             Kumbukumbu.start_turn(ctx.id, chat, Kumbukumbu.turn_ref(), ctx.me, %{})
   end
 
   test "a missing, garbled or another resident's lease is unknown", ctx do

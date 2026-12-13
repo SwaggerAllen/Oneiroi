@@ -522,6 +522,41 @@ defmodule Oneiroi.Kumbukumbu.Memory do
       else: []
   end
 
+  # Her coder's conversation (kumbukumbu#169): the letters to `coder`
+  # whose effective key is its own, read by that key; every other letter
+  # by its name, as #44 reads them.
+  def execute(%__MODULE__{} = m, %Commands.ReadHouseLetters{session: key, keyed: true} = c)
+      when is_binary(key) do
+    wanted = c.numbers |> List.wrap() |> Enum.uniq() |> Enum.sort()
+
+    keyed =
+      unread(m, wanted, key, {:session, key}, &(&1.to == "coder" and &1.to_session == key))
+
+    named =
+      Enum.reject(wanted, fn n -> match?(%{to: "coder"}, Map.get(m.letters, n)) end)
+
+    by_name =
+      case execute(m, %{c | session: nil, keyed: nil, numbers: named}) do
+        %Events.HouseLettersRead{} = e -> [e]
+        _none -> []
+      end
+
+    if keyed == [],
+      do: by_name,
+      else:
+        by_name ++
+          [
+            %Events.HouseLettersRead{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              numbers: keyed,
+              by: c.by,
+              session: key
+            }
+          ]
+  end
+
   # A work run reads by its key (kumbukumbu#137): the letters addressed
   # to its key, marked read for that key alone, and the house's (and any
   # addressed to the name `Work` before runs were titled), marked under

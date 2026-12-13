@@ -15,6 +15,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu.Commands
   alias Oneiroi.Kumbukumbu.Conversation
@@ -86,8 +87,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
   # adapter's conversation in the runtime her roles name primary.
   defp lease_due?(resident_id, %Session{kind: "adapter", runtime: runtime})
        when is_binary(runtime),
-       # Wave 0: every coder runtime until `AgathosDaimon.coders/1` lands.
-       do: resident_id != nil and runtime in ["claude-code", "codex"]
+       do: AgathosDaimon.coders(resident_id).primary == runtime
 
   defp lease_due?(_resident_id, _session), do: false
 
