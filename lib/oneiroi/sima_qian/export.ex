@@ -101,6 +101,9 @@ defmodule Oneiroi.SimaQian.Export do
     "household-reacts" =>
       {:stream,
        "the household's reacts on its house threads' posts (seshat#160), every member's and no one resident's; the posts they sit on are in the house repository"},
+    "house-files" =>
+      {:stream,
+       "a house's or a succession workspace's files as events (seshat#162), every member's and no one resident's; the files themselves are in the house's or the workspace's repository, which is their record"},
     "workspace" =>
       {:stream,
        "a succession's workspace and its roster (gaia#61): sealed with the succession, every member's and never the resident's; what it holds that travels is in its own repository"},

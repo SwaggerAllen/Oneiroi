@@ -17,7 +17,6 @@ defmodule Oneiroi.Seshat.Household.Core do
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.SimaQian.Repos
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
   @contract "CONTRACT.md"
@@ -182,19 +181,24 @@ defmodule Oneiroi.Seshat.Household.Core do
         [] ->
           {:ok, view}
 
-        changes ->
-          # Two first readers may both write the descriptor; the second
-          # finds it there, and reads the house again.
-          _ = provide(view.repo, changes, w)
+        _changes ->
+          _ = provide(w)
           Files.view(w)
       end
     end
   end
 
-  # Held to the workspace's seal like every write to it (seshat#115).
-  defp provide(repo, changes, w) do
-    with :ok <- Files.unsealed(repo, changes),
-         do: Repos.write(repo, changes, commit_message(w), @platform)
+  # Under the house's lock and through `Files.commit/4`, as every write
+  # (seshat#162): held to the workspace's seal (seshat#115), recorded as
+  # events and announced. What to write is read again inside the lock, so
+  # of two first readers the second finds the descriptor there.
+  defp provide(w) do
+    Files.locked(w, fn view ->
+      case provisions(view, w) do
+        [] -> {:ok, :nothing}
+        changes -> Files.commit(view, changes, commit_message(w), @platform)
+      end
+    end)
   end
 
   defp provisions(_view, %Workspace{kind: :succession, state: state}) when state != "open",

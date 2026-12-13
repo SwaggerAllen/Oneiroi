@@ -4,8 +4,9 @@ defmodule Oneiroi.Seshat.Household.Files do
   repository at its head, a thread and its replies read from it, the
   documents on the shelf, paths and frontmatter, the commit, and the
   lock that orders the household's writes. It calls no other
-  `Household` module but the `FrontMatter` leaf and the read model
-  (`Model`), which calls none but that leaf.
+  `Household` module but the `FrontMatter` leaf, the read model
+  (`Model`), which calls none but that leaf, and `HouseCommits`, which
+  records its commits as events (seshat#162).
 
   An imported space (seshat#162, #163) is read from the read model's
   rows: `view/1`, `file/2`, `warm/2`, `doc_commit/2`, `head/1` and
@@ -26,6 +27,7 @@ defmodule Oneiroi.Seshat.Household.Files do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.FrontMatter
+  alias Oneiroi.Seshat.Household.HouseCommits
   alias Oneiroi.Seshat.Household.Model
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Store.HouseCommit
@@ -735,10 +737,16 @@ defmodule Oneiroi.Seshat.Household.Files do
   @doc false
   # One commit under the writer's name (sima-qian#52), every file created
   # where it was absent (seshat#59: written once, so two writers never
-  # land on one file) or put where it was as read (sima-qian#57).
+  # land on one file) or put where it was as read (sima-qian#57). A
+  # house's or a workspace's commit is then recorded as events
+  # (seshat#162), still under the house's lock, and only then announced:
+  # the page that refetches on the notice reads the rows it made. A file
+  # over the events' bound is refused before anything is written.
   def commit(view, changes, message, by) do
     with :ok <- unsealed(view.repo, changes),
-         {:ok, _} = written <- Repos.write(view.repo, changes, message, by) do
+         :ok <- HouseCommits.bounded(view.repo, changes),
+         {:ok, sha} = written <- Repos.write(view.repo, changes, message, by) do
+      :ok = HouseCommits.record(view.repo, changes, sha, message)
       announce(view.repo, changes)
       written
     end
@@ -831,10 +839,27 @@ defmodule Oneiroi.Seshat.Household.Files do
   # lock keeps the front's name it had before the split, as an atom: an
   # alias here would be a runtime edge up to the front, the cycle the
   # gate refuses.
+  #
+  # Held already by this process (a draft-changed line written from inside
+  # an edit's step, provisioning from inside a write's), the step runs on
+  # in it: `:global.trans/2` taken again by its holder releases the lock
+  # when the inner step ends, while the outer one still runs.
   def locked(%Workspace{} = w, fun) do
-    :global.trans({{:"Elixir.Oneiroi.Seshat.Household", w.id}, self()}, fn ->
+    held = {__MODULE__, :locked, w.id}
+
+    if Process.get(held) do
       with {:ok, view} <- view(w), do: fun.(view)
-    end)
+    else
+      :global.trans({{:"Elixir.Oneiroi.Seshat.Household", w.id}, self()}, fn ->
+        Process.put(held, true)
+
+        try do
+          with {:ok, view} <- view(w), do: fun.(view)
+        after
+          Process.delete(held)
+        end
+      end)
+    end
   end
 
   @doc false

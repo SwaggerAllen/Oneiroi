@@ -39,7 +39,10 @@ config :oneiroi, Oneiroi.Commanded,
   # (sunna#124), and each task; and a resident's ledger, which grows by
   # every model call she makes (nisaba#28); and the resident aggregate,
   # whose one stream holds every file write, id minted and record of her
-  # life, and whose fork's copy timed out folding it whole (agathos-daimon#68).
+  # life, and whose fork's copy timed out folding it whole (agathos-daimon#68);
+  # and a house's files (seshat#162), whose every event carries a file's
+  # whole text, so a load reads a hundred events at most, never the house's
+  # history.
   # `snapshot_version` is the state's shape: a change to it is a bump,
   # and a snapshot of another shape is ignored and the stream read whole.
   # The cadence is a guess, not measured.
@@ -47,7 +50,8 @@ config :oneiroi, Oneiroi.Commanded,
     Oneiroi.Sunna.Queue => [snapshot_every: 50, snapshot_version: 4],
     Oneiroi.Sunna.QueueTask => [snapshot_every: 50, snapshot_version: 3],
     Oneiroi.Nisaba.Ledger => [snapshot_every: 200, snapshot_version: 1],
-    Oneiroi.AgathosDaimon.Resident => [snapshot_every: 100, snapshot_version: 1]
+    Oneiroi.AgathosDaimon.Resident => [snapshot_every: 100, snapshot_version: 1],
+    Oneiroi.Seshat.HouseFiles => [snapshot_every: 100, snapshot_version: 1]
   }
 
 # The migrator is what `mix ecto.*` acts on; the application's Repo
