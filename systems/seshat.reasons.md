@@ -1043,3 +1043,15 @@ A react is acknowledgement, cheaper than a reply and meant to be, so it must not
 ## #161
 The repository is the house's readable record (repo first), so its reacts are there as a file a person reads; but the file is rendered from the ledger, never parsed back, so a hand edit or a lost commit can never invent or delete a react. It sits inside the thread's directory so a thread's files stay together, and outside `replies/` so every path that finds threads, replies and documents already passes it by. A citation's words must not change under it, which is why a read at a commit shows the file as of that commit and a react's commit touches nothing else, and why a since read, which asks what was said, gets replies alone.
 
+
+## #162
+A read that reached Gitea on every request cost 1.6 to 5.6 seconds warm and minutes under load, piled up behind abandoned requests, and took production down on 2026-12-13. Every other record in Oneiroi is kept as events beside its files, and every other page reads a projection of them; the house's files were the one record with no events, which is why its reads had nowhere to go but the repository. One file an event keeps what every subscription decodes small, after a single huge event decoded by every subscriber took production down on 2026-12-12. The commit lands before its events, so a row never names a file git lacks; a write that waits on the projection by name keeps read-your-writes without making anything strong.
+
+## #163
+The events start at the deploy, and the files before it exist only in git, so each space's state is carried into the log once, as events the projection folds like any other; after that the space never reads Gitea for its current state. One space at a time keeps the import from re-creating the fan-out behind the outage. A reconcile would only re-read what the events already hold, since nothing outside writes these repositories.
+
+## #164
+Most pinned reads are a resident's paged read carrying its first page's commit (#112), which the rows answer exactly. A document's history is git's, and copying every revision into Postgres would be the second history #79's reason declines.
+
+## #165
+A read that commits is a write nobody asked for, outside the lock and the announce, and it is what made every house read touch Gitea. A short lag in the file after a join is harmless: the contract's read answers from Gaia.

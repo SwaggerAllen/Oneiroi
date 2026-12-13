@@ -110,4 +110,5 @@ above (apsu#66). The transfer adds each entry, and the
 build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
+SESHAT_HOUSE_FILE_BYTES seshat#162
 ```

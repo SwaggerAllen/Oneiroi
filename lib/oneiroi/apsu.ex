@@ -377,7 +377,8 @@ defmodule Oneiroi.Apsu do
 
   @doc """
   Oban's configuration, composed from every system's `oban_queues/0`:
-  the queues at the declared concurrency and the crontab from the
+  the queues at the declared concurrency (a queue's own `concurrency:`,
+  else `APSU_QUEUE_CONCURRENCY`) and the crontab from the
   queues' `cron:` entries, and Lifeline's rescue of orphaned jobs. A
   root artifact composed from declarations, never edited (conventions
   §4). In test Oban runs in manual mode and starts no queue and no
@@ -387,7 +388,11 @@ defmodule Oneiroi.Apsu do
   def oban_config do
     inventory = Composer.inventory(Oneiroi.Boot.components())
     concurrency = Oneiroi.Config.fetch!(:apsu, :queue_concurrency)
-    queues = for entry <- inventory.oban_queues, do: {entry.queue, concurrency}
+    # A queue may declare its own (`concurrency:`), as one whose jobs must
+    # run one at a time does.
+    queues =
+      for entry <- inventory.oban_queues,
+          do: {entry.queue, Keyword.get(entry.opts, :concurrency, concurrency)}
 
     crontab =
       for entry <- inventory.oban_queues,

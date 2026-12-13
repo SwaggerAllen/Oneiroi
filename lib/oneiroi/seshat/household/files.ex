@@ -4,7 +4,7 @@ defmodule Oneiroi.Seshat.Household.Files do
   repository at its head, a thread and its replies read from it, the
   documents on the shelf, paths and frontmatter, the commit, and the
   lock that orders the household's writes. It calls no other
-  `Household` module.
+  `Household` module but the `FrontMatter` leaf.
 
   Its public functions are reached through `Oneiroi.Seshat.Household`,
   which carries their docs.
@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.Household.Files do
   alias Oneiroi.Apsu.Notices
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Household.FrontMatter
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
@@ -514,25 +515,7 @@ defmodule Oneiroi.Seshat.Household.Files do
   end
 
   @doc false
-  def frontmatter("---\n" <> rest) do
-    case String.split(rest, "\n---\n", parts: 2) do
-      [head, body] ->
-        meta = head |> String.split("\n", trim: true) |> Enum.flat_map(&meta_line/1) |> Map.new()
-        {meta, String.trim_leading(body, "\n")}
-
-      _ ->
-        {%{}, rest}
-    end
-  end
-
-  def frontmatter(text), do: {%{}, text}
-
-  defp meta_line(line) do
-    case String.split(line, ": ", parts: 2) do
-      [k, v] -> [{k, v}]
-      _ -> []
-    end
-  end
+  def frontmatter(text), do: FrontMatter.parse(text)
 
   @doc false
   # One commit under the writer's name (sima-qian#52), every file created

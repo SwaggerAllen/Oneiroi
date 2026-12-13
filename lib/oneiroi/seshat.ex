@@ -248,7 +248,10 @@ defmodule Oneiroi.Seshat do
       {:seshat_memory_reports, cron: [{"*/5 * * * *", Oneiroi.Seshat.MemoryReportSweepWorker}]},
       # A book's history file and the index run it starts, after the
       # reading's reply (seshat#142).
-      {:seshat_books, []}
+      {:seshat_books, []},
+      # The house's read model's one-time imports (seshat#163), one space
+      # at a time.
+      {:seshat_house_model, concurrency: 1}
     ]
   end
 

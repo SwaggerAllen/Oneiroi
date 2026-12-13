@@ -118,6 +118,10 @@ defmodule Oneiroi.Component do
   own `queue:` is not the entry it was declared under is a job that will
   run somewhere nobody declared.
 
+  `concurrency:` — the queue's own concurrency, a positive integer, for a
+  queue whose jobs must run one at a time (or a few) whatever the
+  host's default per queue is.
+
   Most queues have no schedule, so the bare atom stays the spelling a
   diff shows:
 
