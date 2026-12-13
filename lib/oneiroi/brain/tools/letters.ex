@@ -406,13 +406,19 @@ defmodule Oneiroi.Brain.Tools.Letters do
   end
 
   # Her coder (kumbukumbu#169, sunna#217): `coder`, and `claude-code`
-  # read as `coder` while the old name's window is open.
+  # read as `coder` through the last day of the old name's window, the
+  # queue's setting; past it `claude-code` is a name like any other.
   defp coder?(to) do
     case String.downcase(String.trim(to)) do
       "coder" -> true
-      "claude-code" -> Oneiroi.Sunna.claude_code_alias?()
+      "claude-code" -> alias_open?()
       _other -> false
     end
+  end
+
+  defp alias_open? do
+    until = Oneiroi.Config.fetch!(:sunna, :claude_code_alias_until)
+    Date.compare(DateTime.to_date(Oneiroi.Apsu.Clock.now()), until) != :gt
   end
 
   # A letter for a step her coder holds goes by the step's binding
