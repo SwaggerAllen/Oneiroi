@@ -96,7 +96,10 @@ defmodule Oneiroi.Seshat.HouseFiles do
       sha: c.sha,
       path: f["path"],
       blob_sha: f["blob_sha"],
-      text: f["text"]
+      text: f["text"],
+      # A commit's file was last changed by that commit; the import names
+      # each shelf document's own last commit (seshat#83's draft).
+      last_commit: f["last_commit"] || c.sha
     }
 
   defp file_event(%{"op" => "remove"} = f, c, seq),

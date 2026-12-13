@@ -359,10 +359,11 @@ defmodule Oneiroi.Seshat.Events do
   defmodule HouseFileWritten do
     # A file a commit put or created, or the import found at the head:
     # its whole text as the repository holds it, front matter included,
-    # and its blob sha.
+    # its blob sha, and the commit that last changed it (a commit's own
+    # sha; at the import, a shelf document's last commit as git has it).
     use Oneiroi.Event,
       version: 1,
-      fields: [:id, :space_kind, :space_id, :seq, :sha, :path, :blob_sha, :text]
+      fields: [:id, :space_kind, :space_id, :seq, :sha, :path, :blob_sha, :text, :last_commit]
   end
 
   defmodule HouseFileRemoved do

@@ -92,6 +92,9 @@ defmodule Oneiroi.AgathosDaimon.Residents do
     end
   end
 
+  @doc "The resident a slug names, or nil: slugs are platform-wide, so read under the platform scope by name."
+  def id_by_slug(slug) when is_binary(slug), do: Scope.platform(fn -> Store.id_by_slug(slug) end)
+
   @doc "Marks the resident lapsed (spec §6.2); idempotent on one already lapsed."
   def lapse(id, reason, %Actor{} = actor) do
     command = %Commands.LapseResident{actor: actor, at: Clock.now(), id: id, reason: reason}

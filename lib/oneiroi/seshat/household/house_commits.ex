@@ -8,7 +8,7 @@ defmodule Oneiroi.Seshat.Household.HouseCommits do
     `SESHAT_HOUSE_FILE_BYTES`, or one that is not UTF-8 text, naming it:
     every event carries one file whole, as JSON, and every subscription
     decodes every event.
-  - `record/4` dispatches `RecordHouseCommit`, which waits on the read
+  - `record/5` dispatches `RecordHouseCommit`, which waits on the read
     model's projection by name (apsu#41). A dispatch that fails leaves the
     commit as the record and asks `HouseCommitWorker` to record it again
     with the same changes; until then the rows are behind the repository,
@@ -24,6 +24,7 @@ defmodule Oneiroi.Seshat.Household.HouseCommits do
   require Logger
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Config
@@ -85,17 +86,20 @@ defmodule Oneiroi.Seshat.Household.HouseCommits do
   end
 
   @doc """
-  Records a landed commit (`sha`) of `changes` on the space's stream;
-  `:ok` whether it landed now or was handed to the re-dispatch job.
+  Records a landed commit (`sha`) of `changes`, written under the author
+  `by`, on the space's stream; `:ok` whether it landed now or was handed
+  to the re-dispatch job. Its events' actor is the commit's writer, read
+  off its author (`actor/1`).
   """
-  @spec record(term(), list(), term(), String.t()) :: :ok
-  def record({kind, id} = repo, changes, sha, message) when is_binary(sha) do
+  @spec record(term(), list(), term(), String.t(), map()) :: :ok
+  def record({kind, id} = repo, changes, sha, message, by) when is_binary(sha) do
     if recorded?(repo) and changes != [] do
       args = %{
         "space_kind" => space_kind(kind),
         "space_id" => id,
         "sha" => sha,
         "message" => message,
+        "actor" => job_actor(actor(by)),
         "changes" => Enum.map(changes, &change/1)
       }
 
@@ -109,7 +113,35 @@ defmodule Oneiroi.Seshat.Household.HouseCommits do
   end
 
   # `{:ok, :nothing}`: no commit landed, nothing to record.
-  def record(_repo, _changes, _sha, _message), do: :ok
+  def record(_repo, _changes, _sha, _message, _by), do: :ok
+
+  @doc """
+  The actor a commit's author names (seshat#162): a witness's by the id
+  in its address, a resident's by the slug in hers
+  (`Household.Core.author/2`, `SimaQian.Repos.author/1`); the platform
+  for its own renders, and for an author no party is found for.
+  """
+  @spec actor(map()) :: Actor.t()
+  def actor(%{email: email}) when is_binary(email) do
+    case String.split(email, "@", parts: 2) do
+      [id, "witnesses.oneiroi.invalid"] when id != "" ->
+        Actor.new(:witness, id)
+
+      [slug, "residents.oneiroi.invalid"] when slug != "" ->
+        case AgathosDaimon.resident_id_by_slug(slug) do
+          id when is_binary(id) -> Actor.new(:resident, id)
+          nil -> Actor.platform()
+        end
+
+      _platform ->
+        Actor.platform()
+    end
+  end
+
+  def actor(_by), do: Actor.platform()
+
+  # The actor as a job's args carry it (JSON), read back by `Actor.from_map/1`.
+  defp job_actor(%Actor{kind: kind, id: id}), do: %{"kind" => Atom.to_string(kind), "id" => id}
 
   defp again(args, e) do
     Logger.warning(
@@ -128,7 +160,7 @@ defmodule Oneiroi.Seshat.Household.HouseCommits do
   end
 
   @doc """
-  The re-dispatch job's step (`args` as `record/4` queued them), given
+  The re-dispatch job's step (`args` as `record/5` queued them), given
   the space's files at its head now, `path => blob`: a write still at its
   blob and a removal still absent are recorded; a path changed since is
   the later commit's to record. `:ok` once recorded, or once the space
@@ -146,7 +178,9 @@ defmodule Oneiroi.Seshat.Household.HouseCommits do
 
   defp dispatch(args, changes) do
     %Commands.RecordHouseCommit{
-      actor: Actor.platform(),
+      # The writer's, as `record/5` read it; a job queued before it was
+      # carried, the platform's.
+      actor: Actor.from_map(args["actor"]) || Actor.platform(),
       at: Clock.now(),
       id: args["space_kind"] <> "-" <> args["space_id"],
       space_kind: args["space_kind"],

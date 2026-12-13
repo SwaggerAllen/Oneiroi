@@ -4,8 +4,9 @@ defmodule Oneiroi.Seshat.HouseCommitWorker do
   landed (seshat#162), with the changes it was queued with, under the
   house's lock. The aggregate takes a sha once, so a record that did land
   (a dispatch that timed out waiting on the projection) is settled, never
-  doubled. Its args: `space_kind`, `space_id`, `sha`, `message`, and
-  `changes` as `Household.HouseCommits.record/4` wrote them.
+  doubled. Its args: `space_kind`, `space_id`, `sha`, `message`, the
+  writer's `actor`, and `changes`, as `Household.HouseCommits.record/5`
+  wrote them.
   """
   use Oneiroi.Worker, queue: :seshat_household
 

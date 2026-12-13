@@ -7,9 +7,11 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
   as the write side records it, one event per file and one closing the
   commit, and folded; the same repository then imported whole into the
   emptied space folds to the same rows and the same reads, which are the
-  repository's files. The write side's command is not in this slice:
-  its events are built here and folded through the projection, and the
-  import's dispatch is a recorder of the same shape (task #162, C2).
+  repository's files. Each write records its own events through the
+  write side (`Files.commit/4`, `RecordHouseCommit`, which waits on the
+  projection); the import dispatches `ImportHouse`, which waits on none,
+  and its events are folded here as the projection's process folds them
+  once it reaches them.
   """
   use Oneiroi.DataCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
@@ -23,9 +25,14 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Repo
+  alias Oneiroi.SandboxCallers
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Events
+  alias Oneiroi.Seshat.HouseFilesRouter
+  alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.HouseCommits
   alias Oneiroi.Seshat.Household.Model
   alias Oneiroi.Seshat.Household.ModelImport
   alias Oneiroi.Seshat.Household.ModelImportWorker
@@ -43,6 +50,24 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
   @tables [HousePost, HouseFile, HouseThread, HouseReactsRev, HouseCommit, HouseSpace]
+
+  defmodule Counted do
+    @moduledoc "The local repositories, each call told to the test that made it, as a fake Gitea counts them."
+    alias Oneiroi.SimaQian.Repos.Adapter
+    alias Oneiroi.SimaQian.Repos.Local
+
+    @behaviour Adapter
+
+    for {name, arity} <- Adapter.behaviour_info(:callbacks) do
+      args = Macro.generate_arguments(arity, __MODULE__)
+
+      @impl true
+      def unquote(name)(unquote_splicing(args)) do
+        send(List.last(Process.get(:"$callers", [self()])), {:repos_call, unquote(name)})
+        Local.unquote(name)(unquote_splicing(args))
+      end
+    end
+  end
 
   setup do
     witness = Fixtures.account!()
@@ -79,6 +104,8 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
 
   # ---- the events, as the write side records them ----
 
+  # The projection's fold of an event the test builds (a removal of the
+  # space's rows), under a handler name of its own.
   defp fold(ctx, event) do
     :counters.add(ctx.log, 1, 1)
 
@@ -90,22 +117,6 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
              })
   end
 
-  defp next_seq(ctx) do
-    :counters.add(ctx.log, 2, 1)
-    :counters.get(ctx.log, 2)
-  end
-
-  defp base(ctx, seq, sha),
-    do: [
-      actor: Actor.platform(),
-      at: Clock.now(),
-      id: "household-" <> ctx.household,
-      space_kind: "household",
-      space_id: ctx.household,
-      seq: seq,
-      sha: sha
-    ]
-
   defp snapshot(ctx) do
     {:ok, files} = Repos.snapshot(ctx.repo)
     files
@@ -116,59 +127,38 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
     head
   end
 
-  # One step of the script: what it changed in the repository recorded as
-  # one commit's events (`RecordHouseCommit`'s), and folded.
-  defp step(ctx, fun) do
-    before = snapshot(ctx)
-    assert {:ok, _} = fun.()
-    record_diff(ctx, before, snapshot(ctx))
-  end
+  # One step of the script: a write through the house's code, whose
+  # commit records its events and waits on the projection.
+  defp step(_ctx, fun), do: assert({:ok, _} = fun.())
 
-  defp record_diff(ctx, before, after_files) do
-    written = for {path, sha} <- Enum.sort(after_files), before[path] != sha, do: {path, sha}
+  # A platform commit through `Files.commit/4`, as the house's code makes
+  # one, under the house's lock.
+  defp commit(ctx, changes, message),
+    do: Files.locked(ctx.w, &Files.commit(&1, changes, message, @platform))
 
-    removed =
-      for path <- Enum.sort(Map.keys(before)), not Map.has_key?(after_files, path), do: path
+  # The import as its job runs it, then its events folded as the
+  # projection's own process folds them when it reaches them (the import
+  # waits on none; under an async test nothing else folds them).
+  defp import!(ctx) do
+    stream = "house-files-household-" <> ctx.household
+    before = version(stream)
+    assert :ok = ModelImport.import_space(ctx.w)
+    now = version(stream)
 
-    seq = next_seq(ctx)
-    sha = head(ctx)
-    b = base(ctx, seq, sha)
-
-    for {path, blob} <- written do
-      {:ok, text} = Repos.blob(ctx.repo, blob)
-      fold(ctx, struct!(Events.HouseFileWritten, b ++ [path: path, blob_sha: blob, text: text]))
-    end
-
-    for path <- removed, do: fold(ctx, struct!(Events.HouseFileRemoved, b ++ [path: path]))
-
-    paths = Enum.map(written, &elem(&1, 0)) ++ removed
-
-    fold(
-      ctx,
-      struct!(Events.HouseCommitRecorded, b ++ [paths: paths, message: "a step"])
+    SandboxCallers.fold_inline(
+      Oneiroi.Commanded,
+      stream,
+      now,
+      now - before,
+      %{SandboxCallers.key() => SandboxCallers.callers()},
+      ["seshat_house_model"]
     )
   end
 
-  # The import's dispatch, as `ImportHouse` records it: each file found,
-  # then the close.
-  defp recorder(ctx) do
-    fn %Workspace{} = w, sha, files ->
-      assert w.repo == ctx.repo
-      seq = next_seq(ctx)
-      b = base(ctx, seq, sha)
-
-      for f <- files,
-          do:
-            fold(
-              ctx,
-              struct!(
-                Events.HouseFileWritten,
-                b ++ [path: f.path, blob_sha: f.blob_sha, text: f.text]
-              )
-            )
-
-      fold(ctx, struct!(Events.HouseImported, b ++ [files: length(files)]))
-      :ok
+  defp version(stream) do
+    case Commanded.EventStore.stream_forward(Oneiroi.Commanded, stream) do
+      {:error, :stream_not_found} -> 0
+      events -> Enum.count(events)
     end
   end
 
@@ -234,8 +224,8 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
     # A task's thread, a stray file and its removal, as one platform commit
     # and then another: the files the house's code writes besides the shelf.
     step(ctx, fn ->
-      Repos.write(
-        ctx.repo,
+      commit(
+        ctx,
         [
           {:create, "threads/task-1/trunk.md",
            "---\ntitle: Task 1\nby: Oneiroi\nby_kind: platform\nposted_at: 2026-12-13T10:00:00Z\nthread_kind: task\ntask: 1\n---\n\nThe task.\n"},
@@ -243,14 +233,11 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
            "---\nby: Andrew\nby_id: #{ctx.andrew.id}\nat: 2026-12-13T11:00:00Z\nreply: 1\n---\n\nOn it.\n"},
           {:create, "notes/stray.md", "a stray file\n"}
         ],
-        "A task",
-        @platform
+        "A task"
       )
     end)
 
-    step(ctx, fn ->
-      Repos.write(ctx.repo, [{:delete, "notes/stray.md", :any}], "Tidy", @platform)
-    end)
+    step(ctx, fn -> commit(ctx, [{:delete, "notes/stray.md", :any}], "Tidy") end)
 
     garden
   end
@@ -362,16 +349,47 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
     assert {:ok, %{trunk: %{meta: %{"title" => "The garden"}}, replies: [_, _]}} =
              folded.thread[garden]
 
+    # Each document's draft is the commit that last changed it.
+    drafts = drafts(ctx, folded.documents)
+    assert drafts["human/andrew/plan.md"] == last_commit(ctx, "human/andrew/plan.md")
+
     # The space removed: every row goes.
     remove_space(ctx)
     for schema <- @tables, do: assert(count(ctx, schema) == 0)
     refute Model.imported?(ctx.w)
 
     # Imported whole into the emptied space: the same rows, the same reads.
-    assert :ok = ModelImport.import_space(ctx.w, recorder(ctx))
+    import!(ctx)
     assert Model.imported?(ctx.w)
     assert reads(ctx) == folded
     assert rows(ctx) == folded_rows
+
+    # An imported document's draft is still its own last commit, read once
+    # at the import, never the import's head (seshat#83).
+    assert drafts(ctx, folded.documents) == drafts
+    refute drafts["human/andrew/plan.md"] == head(ctx)
+    {:ok, view} = Files.view(ctx.w)
+    assert Files.doc_commit(view, "human/andrew/plan.md") == drafts["human/andrew/plan.md"]
+  end
+
+  defp drafts(ctx, documents) do
+    {kind, id} = Model.space(ctx.w)
+    paths = Enum.map(documents, & &1.path)
+
+    Scope.platform(fn ->
+      Repo.all(
+        from(f in HouseFile,
+          where: f.space_kind == ^kind and f.space_id == ^id and f.path in ^paths,
+          select: {f.path, f.last_commit}
+        )
+      )
+    end)
+    |> Map.new()
+  end
+
+  defp last_commit(ctx, path) do
+    {:ok, [%{commit: sha} | _]} = Repos.history(ctx.repo, path, 1)
+    sha
   end
 
   test "an import's close removes what a lower commit wrote and the import did not; the commits before it are no longer the model's",
@@ -381,69 +399,122 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
     end)
 
     [%{path: kept}] = Model.threads(ctx.w, :house)
-    {:ok, %{sha: first, seq: 1}} = Model.head(ctx.w)
-    assert {:ok, 1} = Model.commit_seq(ctx.w, first)
+    {:ok, %{sha: first, seq: posted}} = Model.head(ctx.w)
+    assert {:ok, ^posted} = Model.commit_seq(ctx.w, first)
 
     # A thread and a document the model holds that the repository then
-    # loses with no events (as before the deploy): the import is the truth.
-    b = base(ctx, next_seq(ctx), String.duplicate("a", 40))
+    # loses with no commit (as before the deploy): the import is the truth.
+    lost = String.duplicate("a", 40)
 
-    fold(
-      ctx,
-      struct!(
-        Events.HouseFileWritten,
-        b ++
-          [
-            path: "threads/gone/trunk.md",
-            blob_sha: "b1",
-            text: "---\ntitle: Gone\nposted_at: 2026-12-13T10:00:00Z\n---\n\nGone.\n"
-          ]
-      )
-    )
-
-    fold(
-      ctx,
-      struct!(
-        Events.HouseFileWritten,
-        b ++ [path: "threads/gone/reacts.md", blob_sha: "b3", text: "- trunk 🌿\n"]
-      )
-    )
-
-    fold(
-      ctx,
-      struct!(
-        Events.HouseFileWritten,
-        b ++ [path: "human/andrew/gone.md", blob_sha: "b2", text: "---\ntitle: Gone\n---\n\nx\n"]
-      )
-    )
-
-    fold(ctx, struct!(Events.HouseCommitRecorded, b ++ [paths: [], message: "lost"]))
+    assert {:ok, _} =
+             HouseFilesRouter.dispatch_sited(%Commands.RecordHouseCommit{
+               actor: Actor.platform(),
+               at: Clock.now(),
+               id: "household-" <> ctx.household,
+               space_kind: "household",
+               space_id: ctx.household,
+               sha: lost,
+               message: "lost",
+               paths: ["threads/gone/trunk.md", "threads/gone/reacts.md", "human/andrew/gone.md"],
+               changes: [
+                 %{
+                   "op" => "write",
+                   "path" => "threads/gone/trunk.md",
+                   "blob_sha" => "b1",
+                   "text" => "---\ntitle: Gone\nposted_at: 2026-12-13T10:00:00Z\n---\n\nGone.\n"
+                 },
+                 %{
+                   "op" => "write",
+                   "path" => "threads/gone/reacts.md",
+                   "blob_sha" => "b3",
+                   "text" => "- trunk 🌿\n"
+                 },
+                 %{
+                   "op" => "write",
+                   "path" => "human/andrew/gone.md",
+                   "blob_sha" => "b2",
+                   "text" => "---\ntitle: Gone\n---\n\nx\n"
+                 }
+               ]
+             })
 
     assert Enum.map(Model.threads(ctx.w, :house), & &1.path) |> Enum.sort() ==
              Enum.sort([kept, "threads/gone"])
 
-    assert :ok = ModelImport.import_space(ctx.w, recorder(ctx))
+    import!(ctx)
+    imported = posted + 2
 
     assert Enum.map(Model.threads(ctx.w, :house), & &1.path) == [kept]
     assert Model.file(ctx.w, "human/andrew/gone.md") == nil
     assert Model.reacts_text(ctx.w, "threads/gone", 99) == nil
-    assert {:ok, %{sha: sha, seq: 3}} = Model.head(ctx.w)
+    assert {:ok, %{sha: sha, seq: ^imported}} = Model.head(ctx.w)
     assert sha == head(ctx)
-    # The repository did not move: the import names the same head, at its
-    # own seq; the lost commit is no longer the model's.
+    # The repository did not move: the import names the same head, a sha
+    # a commit already recorded, at its own seq (one commit row a sha);
+    # the lost commit is no longer the model's.
     assert sha == first
-    assert {:ok, 3} = Model.commit_seq(ctx.w, sha)
-    assert Model.commit_seq(ctx.w, String.duplicate("a", 40)) == :unknown
+    assert {:ok, ^imported} = Model.commit_seq(ctx.w, sha)
+    assert Model.commit_seq(ctx.w, lost) == :unknown
+    assert count(ctx, HouseCommit) == 1
 
     # The write before the import is held at the import's seq; a write
     # after it folds on top.
-    assert {:ok, %{trunk: _, replies: []}} = Model.thread(ctx.w, kept, at_seq: 3)
+    assert {:ok, %{trunk: _, replies: []}} = Model.thread(ctx.w, kept, at_seq: imported)
     later()
     step(ctx, fn -> Seshat.household_reply(ctx.andrew, kept, %{"content" => "After."}) end)
     assert {:ok, %{replies: [_]}} = Model.thread(ctx.w, kept)
-    assert {:ok, %{replies: []}} = Model.thread(ctx.w, kept, at_seq: 3)
-    assert {:ok, %{sha: _, seq: 4}} = Model.head(ctx.w)
+    assert {:ok, %{replies: []}} = Model.thread(ctx.w, kept, at_seq: imported)
+    after_import = imported + 1
+    assert {:ok, %{sha: _, seq: ^after_import}} = Model.head(ctx.w)
     assert Model.imported?(ctx.w)
+  end
+
+  test "a commit recorded again with its files changed since folds its close alone", ctx do
+    step(ctx, fn ->
+      Seshat.household_post(ctx.andrew, %{"title" => "Here", "content" => "Words."})
+    end)
+
+    {:ok, %{seq: seq}} = Model.head(ctx.w)
+    sha = String.duplicate("c", 40)
+
+    # The job's step for a commit whose file a later commit changed: the
+    # write is the later commit's to record, so only the close remains,
+    # its paths naming a file no event of its own carries.
+    assert :ok =
+             HouseCommits.redispatch(
+               %{
+                 "space_kind" => "household",
+                 "space_id" => ctx.household,
+                 "sha" => sha,
+                 "message" => "late",
+                 "actor" => %{"kind" => "witness", "id" => ctx.andrew.id},
+                 "changes" => [
+                   %{
+                     "op" => "write",
+                     "path" => "notes/late.md",
+                     "text" => "x",
+                     "blob_sha" => "b9"
+                   }
+                 ]
+               },
+               %{"notes/late.md" => "newer"}
+             )
+
+    next = seq + 1
+    assert {:ok, ^next} = Model.commit_seq(ctx.w, sha)
+    assert Model.file(ctx.w, "notes/late.md") == nil
+
+    {kind, id} = Model.space(ctx.w)
+
+    assert ["notes/late.md"] ==
+             Scope.platform(fn ->
+               Repo.one(
+                 from(c in HouseCommit,
+                   where: c.space_kind == ^kind and c.space_id == ^id and c.sha == ^sha,
+                   select: c.paths
+                 )
+               )
+             end)
   end
 
   test "a removed file leaves its thread or row, and a removed reacts.md reads as none from then",
@@ -461,12 +532,7 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
     reply = hd(Repos.under(snapshot(ctx), thread <> "/replies"))
 
     step(ctx, fn ->
-      Repos.write(
-        ctx.repo,
-        [{:delete, reply, :any}, {:delete, thread <> "/reacts.md", :any}],
-        "Tidy",
-        @platform
-      )
+      commit(ctx, [{:delete, reply, :any}, {:delete, thread <> "/reacts.md", :any}], "Tidy")
     end)
 
     assert [%{replies: 0, last_reply_at: nil, last_reply_number: 0}] =
@@ -476,9 +542,7 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
     assert Model.reacts_text(ctx.w, thread, reacted) =~ "🌿"
     assert Model.reacts_text(ctx.w, thread, reacted + 1) == ""
 
-    step(ctx, fn ->
-      Repos.write(ctx.repo, [{:delete, thread <> "/trunk.md", :any}], "Gone", @platform)
-    end)
+    step(ctx, fn -> commit(ctx, [{:delete, thread <> "/trunk.md", :any}], "Gone") end)
 
     assert Model.threads(ctx.w, :all) == []
   end
@@ -498,7 +562,7 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
 
     assert [%{args: %{"space_kind" => "household"}}] = jobs
 
-    assert :ok = ModelImport.import_space(ctx.w, recorder(ctx))
+    import!(ctx)
     rows_once = rows(ctx)
 
     assert :ok = ModelImport.import_space(ctx.w, &never_called/3)
@@ -515,6 +579,26 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
 
     assert :ok = ModelImport.enqueue_unimported()
     refute_enqueued(worker: ModelImportWorker, args: %{"space_id" => ctx.household})
+  end
+
+  test "an import that landed but has not folded is done when its job runs again", ctx do
+    step(ctx, fn ->
+      Seshat.household_post(ctx.andrew, %{"title" => "Twice", "content" => "Once."})
+    end)
+
+    stream = "house-files-household-" <> ctx.household
+    {:ok, head} = Repos.head(ctx.repo)
+    files = [%{path: "notes/a.md", blob_sha: "b1", text: "a\n", last_commit: nil}]
+
+    # Its events on the stream (as when the dispatch timed out after they
+    # landed), whether or not they have folded yet.
+    assert :ok = ModelImport.record(ctx.w, head, files)
+    landed = version(stream)
+
+    # The job's retry: the aggregate refuses a second import, which is the
+    # import done; nothing more is recorded.
+    assert :ok = ModelImport.record(ctx.w, head, files)
+    assert version(stream) == landed
   end
 
   test "a space with no repository is imported empty; a workspace removed or gone is not imported",
@@ -558,11 +642,144 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
       )
 
     log =
-      capture_log(fn -> assert :ok = ModelImport.import_space(ctx.w, recorder(ctx)) end)
+      capture_log(fn -> import!(ctx) end)
 
     assert log =~ "left out SHEET.md"
     assert log =~ "left out notes/binary.bin"
     assert Model.file(ctx.w, "SHEET.md") == nil
     assert [%{title: "Big"}] = Model.threads(ctx.w, :house)
+  end
+
+  describe "end to end (seshat#162 to #164)" do
+    # Each house route's read, by the function behind it.
+    defp routes(ctx, thread),
+      do: [
+        shelf: fn -> Seshat.household_shelf(ctx.andrew, 0) end,
+        files: fn -> Seshat.household_files(ctx.andrew) end,
+        read_thread: fn -> Seshat.household_read(ctx.andrew, thread) end,
+        read_document: fn -> Seshat.household_read(ctx.andrew, "human/andrew/plan.md") end,
+        read_contract: fn -> Seshat.household_read(ctx.andrew, "CONTRACT.md") end,
+        contract: fn -> Seshat.household_contract(ctx.andrew) end,
+        turns: fn -> Seshat.household_turns(ctx.andrew) end,
+        unread: fn -> Seshat.household_unreads(ctx.andrew) end,
+        search: fn -> Seshat.household_search(ctx.andrew, "draft", "everything") end
+      ]
+
+    # Each route's answer, and the repository calls made for it.
+    defp answers(ctx, thread) do
+      flush_calls()
+
+      for {route, read} <- routes(ctx, thread) do
+        assert {:ok, answer} = read.(), "#{route} refused"
+        {route, {answer, flush_calls()}}
+      end
+    end
+
+    defp flush_calls(calls \\ []) do
+      receive do
+        {:repos_call, name} -> flush_calls([name | calls])
+      after
+        0 -> Enum.reverse(calls)
+      end
+    end
+
+    defp imported_at(ctx, at) do
+      {kind, id} = Model.space(ctx.w)
+
+      Scope.platform(fn ->
+        Repo.update_all(
+          from(s in HouseSpace, where: s.space_kind == ^kind and s.space_id == ^id),
+          set: [imported_at: at]
+        )
+      end)
+    end
+
+    test "writes to an imported space reach its rows, and every read answers from them as the repository would",
+         ctx do
+      step(ctx, fn ->
+        Seshat.household_post(ctx.andrew, %{"title" => "Before", "content" => "Old words."})
+      end)
+
+      step(ctx, fn ->
+        Seshat.household_post(ctx.andrew, %{
+          "kind" => "human",
+          "path" => "human/andrew/plan.md",
+          "content" => "First draft."
+        })
+      end)
+
+      draft = last_commit(ctx, "human/andrew/plan.md")
+      import!(ctx)
+      assert Model.imported?(ctx.w)
+
+      # Imported and unedited: its draft is its own commit, not the head.
+      {:ok, view} = Files.view(ctx.w)
+      assert Files.doc_commit(view, "human/andrew/plan.md") == draft
+
+      configure(%{{:sima_qian, :repos_client} => Counted})
+      later()
+
+      # Real writes through `Files.commit/4`, each recording its events.
+      step(ctx, fn ->
+        Seshat.household_post(ctx.andrew, %{"title" => "After", "content" => "New words."})
+      end)
+
+      [%{path: thread} | _] = Model.threads(ctx.w, :house)
+      step(ctx, fn -> Seshat.household_reply(ctx.andrew, thread, %{"content" => "A reply."}) end)
+      step(ctx, fn -> Seshat.household_react(ctx.wren, thread, 1, "🌿") end)
+
+      step(ctx, fn ->
+        Seshat.household_edit(ctx.andrew, "human/andrew/plan.md", %{
+          "content" => "Second draft."
+        })
+      end)
+
+      step(ctx, fn -> Seshat.household_sign_contract(ctx.wren) end)
+      step(ctx, fn -> SheetTurns.render(ctx.household) end)
+
+      # The events carry their writers.
+      {:ok, events} =
+        Oneiroi.EventStore.read_stream_forward("house-files-household-" <> ctx.household)
+
+      actors =
+        for %{data: %Events.HouseCommitRecorded{actor: a, message: m}} <- events,
+            do: {m, a.kind, a.id}
+
+      assert {"Post: After", :witness, ctx.andrew.id} in actors
+
+      assert Enum.any?(actors, fn {m, kind, id} ->
+               String.starts_with?(m, "Reacts on") and kind == :resident and id == ctx.wren_id
+             end)
+
+      assert Enum.any?(actors, fn {m, kind, _} ->
+               m == "Sheet: the record" and kind == :platform
+             end)
+
+      # The edited document's draft is the edit's commit.
+      edited = last_commit(ctx, "human/andrew/plan.md")
+      refute edited == draft
+      {:ok, view} = Files.view(ctx.w)
+      assert Files.doc_commit(view, "human/andrew/plan.md") == edited
+
+      # Every route from the rows: not one repository call.
+      from_rows = answers(ctx, thread)
+
+      for {route, {_answer, calls}} <- from_rows,
+          do: assert(calls == [], "#{route} called the repository: #{inspect(calls)}")
+
+      # The same routes read the old way, from the repository: the same
+      # answers.
+      imported = Model.head(ctx.w)
+      imported_at(ctx, nil)
+      from_repository = answers(ctx, thread)
+      imported_at(ctx, Clock.now())
+      assert Model.head(ctx.w) == imported
+
+      for {route, {answer, _calls}} <- from_rows do
+        {was, calls} = from_repository[route]
+        assert calls != [], "#{route} read no repository unimported"
+        assert answer == was, "#{route} answered otherwise from the rows"
+      end
+    end
   end
 end

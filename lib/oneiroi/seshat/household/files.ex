@@ -746,7 +746,7 @@ defmodule Oneiroi.Seshat.Household.Files do
     with :ok <- unsealed(view.repo, changes),
          :ok <- HouseCommits.bounded(view.repo, changes),
          {:ok, sha} = written <- Repos.write(view.repo, changes, message, by) do
-      :ok = HouseCommits.record(view.repo, changes, sha, message)
+      :ok = HouseCommits.record(view.repo, changes, sha, message, by)
       announce(view.repo, changes)
       written
     end

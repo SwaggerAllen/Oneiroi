@@ -87,7 +87,7 @@ defmodule Oneiroi.Seshat.Projectors.HouseModel do
 
   fold(%Events.HouseCommitRecorded{} = e, _metadata, fn multi ->
     multi
-    |> Multi.insert(:commit, commit_row(e, e.paths || []), on_conflict: :nothing)
+    |> Multi.insert(:commit, commit_row(e, e.paths || []), commit_upsert())
     |> Multi.insert(:space, space_row(e, nil), head_upsert(e))
   end)
 
@@ -126,7 +126,7 @@ defmodule Oneiroi.Seshat.Projectors.HouseModel do
     # An empty repository has no head to name.
     multi =
       if is_binary(e.sha),
-        do: Multi.insert(multi, :commit, commit_row(e, []), on_conflict: :nothing),
+        do: Multi.insert(multi, :commit, commit_row(e, []), commit_upsert()),
         else: multi
 
     Multi.insert(multi, :space, space_row(e, usec(e.at)),
@@ -251,7 +251,7 @@ defmodule Oneiroi.Seshat.Projectors.HouseModel do
       posted_at: instant(meta["posted_at"]),
       edited_at: instant(meta["edited_at"]),
       edited_by_id: meta["edited_by_id"],
-      last_commit: e.sha,
+      last_commit: e.last_commit || e.sha,
       seq: e.seq
     }
   end
@@ -292,6 +292,14 @@ defmodule Oneiroi.Seshat.Projectors.HouseModel do
     do: [
       on_conflict: {:replace, [:head_sha, :head_seq]},
       conflict_target: [:space_kind, :space_id]
+    ]
+
+  # A sha is one commit's row, at the latest `seq` that recorded it: an
+  # import may sit at a sha a commit already recorded (seshat#163).
+  defp commit_upsert,
+    do: [
+      on_conflict: {:replace, [:seq, :at, :paths]},
+      conflict_target: [:space_kind, :space_id, :sha]
     ]
 
   # A file written again replaces its row whole.

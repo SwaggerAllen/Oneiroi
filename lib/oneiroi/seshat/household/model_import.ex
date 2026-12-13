@@ -9,7 +9,9 @@ defmodule Oneiroi.Seshat.Household.ModelImport do
     sima-qian#90 bounds them) and records each file as a
     `HouseFileWritten` event and the import's close as `HouseImported`,
     which the projection folds like any other. An empty repository is
-    imported as empty.
+    imported as empty. Each shelf document also carries the commit that
+    last changed it, one history read a document at the import, so a
+    document thread's draft (seshat#83) is never the import's head.
   - `enqueue_unimported/0` queues an import for every house and every
     succession workspace not removed that has none. An import runs once
     per space, ever: the rows persist, and a space imported is never
@@ -27,9 +29,11 @@ defmodule Oneiroi.Seshat.Household.ModelImport do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Jobs
+  alias Oneiroi.Config
   alias Oneiroi.Gaia
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Model
@@ -46,20 +50,26 @@ defmodule Oneiroi.Seshat.Household.ModelImport do
   # A bound, not measured.
   @batch 64
 
-  # SEAM (task #162, C1): SESHAT_HOUSE_FILE_BYTES is declared by the write
-  # slice in `Oneiroi.Seshat.config/0`. Once it is, this reads
-  # `Oneiroi.Config.fetch!(:seshat, :house_file_bytes)`; until then, the
-  # proposed value (decision-delta §1).
-  @file_bytes 262_144
+  # The router by name, as `Oneiroi.Router` names every one: it reaches
+  # the aggregate, whose events the projection this module reads folds.
+  @router :"Elixir.Oneiroi.Seshat.HouseFilesRouter"
 
-  # SEAM (task #162, C1): the write slice's router and command, named as
-  # atoms as every router and command is (`Oneiroi.Router`), and built at
-  # run time while they are not in this branch.
-  @router "Oneiroi.Seshat.HouseFilesRouter"
-  @import_house "Oneiroi.Seshat.Commands.ImportHouse"
+  # Refusals that mean the import is done, or never will be: a second
+  # import (one landed, its dispatch timed out or its fold not yet read),
+  # or a space removed since it was queued.
+  @settled [:seshat_house_imported, :seshat_house_files_removed]
 
-  @typedoc "A file found at the head: its path, its blob and its whole text."
-  @type found :: %{path: String.t(), blob_sha: String.t(), text: String.t()}
+  @typedoc """
+  A file found at the head: its path, its blob, its whole text, and the
+  commit that last changed it (a shelf document's, read once at the
+  import for its draft, seshat#83; nil for any other file).
+  """
+  @type found :: %{
+          path: String.t(),
+          blob_sha: String.t(),
+          text: String.t(),
+          last_commit: String.t() | nil
+        }
 
   @typedoc "What records an import: the space, the head's sha (nil when empty) and the files."
   @type recorder :: (Workspace.t(), String.t() | nil, [found()] -> :ok | {:error, term()})
@@ -79,6 +89,7 @@ defmodule Oneiroi.Seshat.Household.ModelImport do
   defp import_view(w, view, record) do
     with {:ok, head} <- Repos.head(w.repo),
          {:ok, files} <- found(w, head, view),
+         {:ok, files} <- drafts(view, files),
          do: record.(w, head, files)
   end
 
@@ -102,7 +113,7 @@ defmodule Oneiroi.Seshat.Household.ModelImport do
           for {path, sha} <- entries,
               text = Map.fetch!(bytes, sha),
               carried?(w, path, text),
-              do: %{path: path, blob_sha: sha, text: text}
+              do: %{path: path, blob_sha: sha, text: text, last_commit: nil}
 
         {:ok, files}
 
@@ -115,10 +126,43 @@ defmodule Oneiroi.Seshat.Household.ModelImport do
     end
   end
 
+  # Each shelf document's last commit, one history read a document, once
+  # at the import and never per request: a document thread's
+  # `doc_commit` names its draft (seshat#83), which the import's own head
+  # is not for a document unedited since. A history unread and nothing is
+  # recorded (the job tries again).
+  defp drafts(view, files) do
+    documents = MapSet.new(Files.document_entries(view), &elem(&1, 1))
+
+    files
+    |> Enum.reduce_while({:ok, []}, fn f, {:ok, acc} ->
+      case draft(view, documents, f) do
+        {:ok, f} -> {:cont, {:ok, [f | acc]}}
+        {:error, _} = failed -> {:halt, failed}
+      end
+    end)
+    |> case do
+      {:ok, found} -> {:ok, Enum.reverse(found)}
+      failed -> failed
+    end
+  end
+
+  defp draft(view, documents, f) do
+    if MapSet.member?(documents, f.path) do
+      case Repos.history(view.repo, f.path, 1) do
+        {:ok, [%{commit: sha} | _]} -> {:ok, %{f | last_commit: sha}}
+        {:ok, []} -> {:ok, f}
+        {:error, _} = failed -> failed
+      end
+    else
+      {:ok, f}
+    end
+  end
+
   # One file an event, under the bound, and text Postgres holds.
   defp carried?(w, path, text) do
     cond do
-      byte_size(text) > @file_bytes ->
+      byte_size(text) > Config.fetch!(:seshat, :house_file_bytes) ->
         left_out(w, path, "over SESHAT_HOUSE_FILE_BYTES (#{byte_size(text)} bytes)")
 
       not String.valid?(text) or String.contains?(text, <<0>>) ->
@@ -142,28 +186,46 @@ defmodule Oneiroi.Seshat.Household.ModelImport do
     false
   end
 
-  # The import as the write slice's command (task #162, C1): `ImportHouse`
-  # on the space's stream, `sha` the head and `files` what was found. The
-  # aggregate refuses a second import; a refusal of one already recorded
-  # is the import done.
-  defp record(w, sha, files) do
+  @doc false
+  # The import as `ImportHouse` on the space's stream, `sha` the head and
+  # `files` what was found, keyed as the command's changes are. It waits on
+  # no projection (a whole house folded would hold the dispatch past its
+  # timeout): a dispatch that failed after its events landed is retried by
+  # the job, and the aggregate's refusal of a second import is the import
+  # done.
+  @spec record(Workspace.t(), String.t() | nil, [found()]) :: :ok | {:error, term()}
+  def record(w, sha, files) do
     {kind, id} = Model.space(w)
 
-    command =
-      struct!(Module.concat([@import_house]),
-        actor: Actor.platform(),
-        at: Clock.now(),
-        id: "#{kind}-#{id}",
-        sha: sha,
-        files: files
-      )
-
-    case Module.concat([@router]).dispatch_sited(command) do
+    %Commands.ImportHouse{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: "#{kind}-#{id}",
+      space_kind: kind,
+      space_id: id,
+      sha: sha,
+      files: Enum.map(files, &file/1)
+    }
+    |> @router.dispatch_sited()
+    |> case do
       {:ok, _events} -> :ok
-      {:error, %{kind: :seshat_house_already_imported}} -> :ok
+      {:error, %Error{kind: kind}} when kind in @settled -> :ok
       {:error, _} = refused -> refused
     end
   end
+
+  # A document's own last commit, else the aggregate's default: the
+  # import's sha.
+  defp file(%{last_commit: nil} = f),
+    do: %{"path" => f.path, "blob_sha" => f.blob_sha, "text" => f.text}
+
+  defp file(f),
+    do: %{
+      "path" => f.path,
+      "blob_sha" => f.blob_sha,
+      "text" => f.text,
+      "last_commit" => f.last_commit
+    }
 
   @doc "Queues an import for every house and succession workspace not removed and not yet imported, one at a time (seshat#163)."
   @spec enqueue_unimported() :: :ok | {:error, term()}

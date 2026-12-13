@@ -314,6 +314,26 @@ defmodule Oneiroi.Seshat.HouseFilesTest do
     end
   end
 
+  describe "the actor" do
+    test "a commit's events carry the writer its author names, the platform for its renders" do
+      witness = Fixtures.account!()
+      resident = Fixtures.resident!(witness)
+      w = Workspace.house(Ecto.UUID.generate(), [], nil, %{})
+      as_witness = Actor.new(:witness, witness.id)
+      as_resident = Actor.new(:resident, resident.id)
+
+      assert HouseCommits.actor(Core.author(w, as_witness)) == as_witness
+      assert HouseCommits.actor(Core.author(w, as_resident)) == as_resident
+      assert HouseCommits.actor(Repos.author(as_witness)) == as_witness
+      assert HouseCommits.actor(Repos.author(as_resident)) == as_resident
+      assert HouseCommits.actor(Core.author(w, Actor.platform())) == Actor.platform()
+      assert HouseCommits.actor(Repos.platform()) == Actor.platform()
+
+      assert HouseCommits.actor(%{name: "x", email: "nobody-here@residents.oneiroi.invalid"}) ==
+               Actor.platform()
+    end
+  end
+
   test "a removed workspace's close drops its rows and keeps its repository" do
     id = Ecto.UUID.generate()
 

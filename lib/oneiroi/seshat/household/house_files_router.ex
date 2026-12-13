@@ -8,11 +8,13 @@ defmodule Oneiroi.Seshat.HouseFilesRouter do
     dispatching: ~w(RecordHouseCommit ImportHouse RemoveHouseSpace),
     # The writer and a page refetching on its notice read the rows the
     # commit made: the dispatch waits on the eventual projection by name
-    # (apsu#41), before `Files.commit/4` announces. The import's and the
-    # removal's callers read the rows next too.
+    # (apsu#41), before `Files.commit/4` announces. The removal's caller
+    # reads the rows next too. The import waits on nothing: a whole
+    # house folded would hold its dispatch past the timeout, and its job
+    # retries a dispatch that failed after its events landed (the second
+    # import refused is the import done).
     awaiting: [
       {"RecordHouseCommit", ["seshat_house_model"]},
-      {"ImportHouse", ["seshat_house_model"]},
       {"RemoveHouseSpace", ["seshat_house_model"]}
     ]
 

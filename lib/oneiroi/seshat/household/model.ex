@@ -92,10 +92,10 @@ defmodule Oneiroi.Seshat.Household.Model do
 
   # ---- the space ----
 
-  @doc "The space a workspace's rows are keyed by: its repository's key."
+  @doc "The space a workspace's rows are keyed by: the house's by its household, a succession's by its workspace (seshat#114), each as its repository is."
   @spec space(Workspace.t()) :: space()
-  def space(%Workspace{repo: {:household, id}}), do: {"household", id}
-  def space(%Workspace{repo: {:workspace, id}}), do: {"workspace", id}
+  def space(%Workspace{kind: :household, id: id}), do: {"household", id}
+  def space(%Workspace{kind: :succession, id: id}), do: {"workspace", id}
 
   # ---- the reads (frozen, C0) ----
 

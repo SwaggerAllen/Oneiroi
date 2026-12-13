@@ -20,20 +20,16 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
   import Oneiroi.StatementBudget
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config.Secret
   alias Oneiroi.Fixtures
-  alias Oneiroi.Repo
-  alias Oneiroi.Scope
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Commands
+  alias Oneiroi.Seshat.HouseFilesRouter
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.FrontMatter
   alias Oneiroi.Seshat.Household.Model
-  alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Store.HouseCommit
-  alias Oneiroi.Seshat.Store.HouseFile
-  alias Oneiroi.Seshat.Store.HousePost
-  alias Oneiroi.Seshat.Store.HouseSpace
+  alias Oneiroi.Seshat.Household.ModelImport
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.SimaQian.Repos.Cache
 
@@ -286,7 +282,7 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
       for {route, {_answer, calls}} <- before,
           do: assert(calls > 0, "#{route} read no Gitea before the import")
 
-      import!(ctx.w, ctx.files)
+      import!(ctx)
 
       for {route, {answer, calls}} <- answers(ctx) do
         assert calls == 0, "#{route} made #{calls} Gitea calls once imported"
@@ -301,7 +297,8 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
         assert statements < 120, "#{route}: #{statements} statements"
       end
 
-      # A document's draft and the head, from the rows.
+      # A document's draft and the head, from the rows. This fake keeps no
+      # history, so the import names its own head as the draft.
       {:ok, view} = Files.view(ctx.w)
       head = Gitea.head(ctx.files)
       assert Files.doc_commit(view, "design/doc-1.md") == head
@@ -317,9 +314,10 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
       new = List.keystore(old, doc, 0, {doc, new_text})
       head = Gitea.head(new)
 
-      Agent.update(ctx.state, &%{&1 | files: new, at: %{pin => old}})
-      import!(ctx.w, old)
-      commit!(ctx.w, 2, head, doc, new_text)
+      Agent.update(ctx.state, &%{&1 | at: %{pin => old}})
+      import!(ctx)
+      Agent.update(ctx.state, &%{&1 | files: new})
+      commit!(ctx.w, head, doc, new_text)
 
       # Unchanged since the pin, a thread and a document: the rows alone.
       cold(ctx.state)
@@ -361,106 +359,37 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
     end
   end
 
-  # The house's files as rows, imported at the commit `files` name, as
-  # the projection folds them (built in slice C2; inserted here).
-  defp import!(w, files) do
+  # The house imported as its job imports it; its events are folded by
+  # the projection's own process, as in production (the import waits on
+  # none).
+  defp import!(ctx) do
+    assert :ok = ModelImport.import_space(ctx.w)
+    assert eventually(fn -> Model.imported?(ctx.w) end)
+  end
+
+  # A later commit writing one file, recorded as the write side records
+  # it (`RecordHouseCommit`, which waits on the projection).
+  defp commit!(w, sha, path, text) do
     {kind, id} = Model.space(w)
-    sha = Gitea.head(files)
-    key = [space_kind: kind, space_id: id]
-    now = DateTime.utc_now()
 
-    Scope.platform(fn ->
-      Repo.insert!(struct(HouseCommit, key ++ [seq: 1, sha: sha, at: now, paths: []]))
-      for {path, text} <- files, do: Repo.insert!(row(key, path, text, 1, sha))
-
-      Repo.insert!(
-        struct(HouseSpace, key ++ [head_sha: sha, head_seq: 1, imported_at: now]),
-        on_conflict: :replace_all,
-        conflict_target: [:space_kind, :space_id]
-      )
-    end)
-  end
-
-  # A later commit, writing one file.
-  defp commit!(w, seq, sha, path, text) do
-    {kind, id} = Model.space(w)
-    key = [space_kind: kind, space_id: id]
-
-    Scope.platform(fn ->
-      Repo.insert!(
-        struct(HouseCommit, key ++ [seq: seq, sha: sha, at: DateTime.utc_now(), paths: [path]])
-      )
-
-      Repo.insert!(row(key, path, text, seq, sha),
-        on_conflict: :replace_all,
-        conflict_target: [:space_kind, :space_id, :path]
-      )
-
-      Repo.insert!(
-        struct(
-          HouseSpace,
-          key ++ [head_sha: sha, head_seq: seq, imported_at: DateTime.utc_now()]
-        ),
-        on_conflict: :replace_all,
-        conflict_target: [:space_kind, :space_id]
-      )
-    end)
-  end
-
-  defp row(key, path, text, seq, sha) do
-    {meta, _body} = FrontMatter.parse(text)
-    blob = Repos.Local.sha(text)
-
-    case Regex.run(~r{\A(threads/[^/]+)/(trunk\.md|replies/.+)\z}, path) do
-      [_, thread, "trunk.md"] ->
-        post(key, path, thread, 0, blob, meta, text, seq)
-
-      [_, thread, _reply] ->
-        post(key, path, thread, String.to_integer(meta["reply"]), blob, meta, text, seq)
-
-      nil ->
-        struct(
-          HouseFile,
-          key ++
-            [
-              path: path,
-              kind: file_kind(path),
-              blob_sha: blob,
-              meta: meta,
-              text: text,
-              title: meta["title"],
-              by_id: meta["by_id"],
-              last_commit: sha,
-              seq: seq
-            ]
-        )
-    end
-  end
-
-  defp post(key, path, thread, number, blob, meta, text, seq),
-    do:
-      struct(
-        HousePost,
-        key ++
-          [
-            path: path,
-            thread: thread,
-            number: number,
-            blob_sha: blob,
-            meta: meta,
-            text: text,
-            by: meta["by"],
-            by_id: meta["by_id"],
-            seq: seq
-          ]
-      )
-
-  defp file_kind(path) do
-    cond do
-      Path.basename(path) == Kinds.descriptor_name() -> "descriptor"
-      Path.basename(path) == "reacts.md" -> "reacts"
-      not String.contains?(path, "/") -> "house"
-      true -> Kinds.kind_of(path).kind
-    end
+    assert {:ok, _} =
+             HouseFilesRouter.dispatch_sited(%Commands.RecordHouseCommit{
+               actor: Actor.platform(),
+               at: Clock.now(),
+               id: "#{kind}-#{id}",
+               space_kind: kind,
+               space_id: id,
+               sha: sha,
+               message: "an edit",
+               paths: [path],
+               changes: [
+                 %{
+                   "op" => "write",
+                   "path" => path,
+                   "text" => text,
+                   "blob_sha" => Repos.Local.sha(text)
+                 }
+               ]
+             })
   end
 end
