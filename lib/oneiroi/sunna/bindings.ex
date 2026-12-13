@@ -173,7 +173,10 @@ defmodule Oneiroi.Sunna.Bindings do
   """
   @spec for_hand_off(String.t(), pos_integer(), String.t(), String.t() | nil) ::
           {:ok, map()} | :none | {:error, Error.t()}
-  def for_hand_off(household_id, task, act, key) do
+  def for_hand_off(household_id, task, act, key),
+    do: household_id |> handing(task, act, key) |> Oneiroi.Sunna.Refusals.shown()
+
+  defp handing(household_id, task, act, key) do
     with %{assignee: assignee} <- activity(household_id, task, act),
          {:ok, %{kind: :coder, id: id}} <- Assignee.parse(assignee) do
       runtime = QueueReads.primary_runtime(id)

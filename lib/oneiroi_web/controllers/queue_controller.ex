@@ -960,6 +960,16 @@ defmodule OneiroiWeb.QueueController do
   defp done(conn, :ok), do: json(conn, %{ok: true})
   defp done(conn, {:error, %{kind: :sunna_queue_not_a_member} = e}), do: error(conn, 404, e)
 
+  # The hand-off's refusals about her coder's conversation (sunna#217,
+  # #219): a conflict with the state of her machine, its word shown.
+  defp done(conn, {:error, %{kind: kind} = e})
+       when kind in [
+              :sunna_handoff_coder_detached,
+              :sunna_handoff_conversation_ambiguous,
+              :sunna_handoff_conversation_unknown
+            ],
+       do: error(conn, 409, e)
+
   # A document that does not exist (sunna#95): its remedy names what was
   # meant, when the house holds it.
   defp done(conn, {:error, %{kind: :brain_queue_document_absent} = e}),

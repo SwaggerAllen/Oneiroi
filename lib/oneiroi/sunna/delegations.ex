@@ -34,6 +34,7 @@ defmodule Oneiroi.Sunna.Delegations do
   alias Oneiroi.Sunna.Coders
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Refusals
   alias Oneiroi.Sunna.Store
 
   @step ~r/\A([1-9][0-9]*)\.[0-9A-Za-z.]+\z/
@@ -43,7 +44,10 @@ defmodule Oneiroi.Sunna.Delegations do
   `worktree`), or the refusal naming the check that fired.
   """
   @spec register(String.t(), map(), Actor.t()) :: {:ok, map()} | {:error, Error.t() | term()}
-  def register(resident_id, attrs, %Actor{} = actor) do
+  def register(resident_id, attrs, %Actor{} = actor),
+    do: resident_id |> checked(attrs, actor) |> Refusals.shown()
+
+  defp checked(resident_id, attrs, actor) do
     step = field(attrs, :step)
     worktree = field(attrs, :worktree)
 

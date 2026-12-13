@@ -1,0 +1,125 @@
+defmodule OneiroiWeb.DelegationRoutesTest do
+  @moduledoc """
+  A secondary's run on the wire (sunna#218): her primary coder's adapter
+  token registers and ends it; any other principal is told she is not
+  there; each refusal is a 409 naming its word. The adapter paths are
+  RequirePrincipal's (contract §9.1).
+  """
+  use OneiroiWeb.ConnCase, async: true
+
+  alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Fixtures
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Sunna
+
+  setup do
+    account = Fixtures.account!()
+    lily = Fixtures.resident!(account)
+    andrew = Actor.new(:witness, account.id)
+    me = Actor.new(:resident, lily.id)
+    {:ok, primary} = AgathosDaimon.register_adapter(lily.id, "coder-claude-code", "brain", andrew)
+    Oneiroi.Apsu.Clock.Fake.advance(60)
+    {:ok, secondary} = AgathosDaimon.register_adapter(lily.id, "coder-codex", "brain", andrew)
+
+    {:ok, key} =
+      Kumbukumbu.open_adapter(lily.id, "coder-claude-code", [account.id], me,
+        label: "lily-code",
+        runtime: "claude-code"
+      )
+
+    h = account.id
+    :ok = Sunna.queue_open_project(h, %{slug: "p", name: "P"}, me)
+
+    {:ok, n} =
+      Sunna.queue_open_task(
+        h,
+        %{
+          project: "p",
+          slug: "t1",
+          title: "T",
+          outcome: "built",
+          layers: [[%{name: "Build", type: "implement", assignee: "coder:#{lily.id}"}]]
+        },
+        me
+      )
+
+    :ok = Sunna.queue_hand_off(h, n, "#{n}.1", "letter", me)
+    :ok = Sunna.queue_take(h, n, "#{n}.1", me)
+    turn = Kumbukumbu.turn_ref()
+    {:ok, %{lease: lease}} = Kumbukumbu.start_turn(lily.id, key, turn, me, %{})
+
+    {:ok,
+     account: account,
+     lily: lily,
+     primary: primary,
+     secondary: secondary,
+     step: "#{n}.1",
+     lease: lease,
+     turn: turn}
+  end
+
+  defp bearer(token), do: put_req_header(build_conn(), "authorization", "Bearer " <> token)
+
+  test "her primary's token registers a run and ends it, once", ctx do
+    path = "/v1/residents/#{ctx.lily.id}/delegations"
+    body = %{step: ctx.step, lease: ctx.lease, worktree: "/home/w/Oneiroi/lily-code/wt-a"}
+
+    assert %{"delegation_id" => id, "runtime" => "codex", "running" => 1, "cap" => 4} =
+             ctx.primary |> bearer() |> post(path, body) |> json_response(201)
+
+    assert %{"error" => %{"details" => %{"refusal" => "worktree_busy", "holder" => ^id}}} =
+             ctx.primary |> bearer() |> post(path, body) |> json_response(409)
+
+    ended = %{outcome: "done", model: "gpt-6.3-astra", brief: "b", final_message: "f"}
+
+    assert %{"outcome" => "done", "letter" => "none", "fallback" => true} =
+             ctx.primary |> bearer() |> post("#{path}/#{id}/end", ended) |> json_response(200)
+
+    assert %{"outcome" => "done"} =
+             ctx.primary
+             |> bearer()
+             |> post("#{path}/#{id}/end", %{outcome: "failed"})
+             |> json_response(200)
+
+    # Her primary's token reads the roles too.
+    assert %{"primary" => "claude-code", "running" => 0} =
+             ctx.primary
+             |> bearer()
+             |> get("/v1/residents/#{ctx.lily.id}/coders")
+             |> json_response(200)
+  end
+
+  test "the secondary's token and her witness are told she is not there", ctx do
+    path = "/v1/residents/#{ctx.lily.id}/delegations"
+    body = %{step: ctx.step, lease: ctx.lease, worktree: "/home/w/Oneiroi/lily-code/wt-a"}
+
+    assert %{"error" => %{"kind" => "agathos_daimon_not_witnessed"}} =
+             ctx.secondary |> bearer() |> post(path, body) |> json_response(404)
+
+    assert %{"error" => %{"kind" => "agathos_daimon_not_witnessed"}} =
+             ctx.account |> login() |> post(path, body) |> json_response(404)
+  end
+
+  test "a stale lease is refused with its word", ctx do
+    :ok =
+      Kumbukumbu.close_turn(
+        ctx.lily.id,
+        key(ctx),
+        ctx.turn,
+        "stop",
+        Actor.new(:resident, ctx.lily.id)
+      )
+
+    path = "/v1/residents/#{ctx.lily.id}/delegations"
+    body = %{step: ctx.step, lease: ctx.lease, worktree: "/home/w/Oneiroi/lily-code/wt-a"}
+
+    assert %{"error" => %{"details" => %{"refusal" => "stale_lease"}}} =
+             ctx.primary |> bearer() |> post(path, body) |> json_response(409)
+  end
+
+  defp key(ctx) do
+    [%{session_key: key}] = Kumbukumbu.open_coder_conversations(ctx.lily.id, "claude-code")
+    key
+  end
+end
