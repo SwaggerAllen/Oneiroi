@@ -17,6 +17,7 @@ import { meKey, unreadKey } from '../state/keys';
 import { useAction } from '../state/useAction';
 import { PostReacts } from './PostReacts';
 import { reactsOn, type PostRef } from './houseReacts';
+import { LoadFailed } from '../ui/parts';
 
 /**
  * The house's Chat (screen:next-house; the witness, 2026-11-16: "more like
@@ -57,7 +58,8 @@ export function Threads({ space = HOUSE_SPACE }: { space?: Space } = {}) {
   // for any thread the list has not loaded yet (the witness, 2026-11-20:
   // "I've got 2 messages in the household that are unread and I can't
   // seem to find them").
-  const unread = useQuery({ queryKey: unreadKey(), queryFn: api.unread, enabled: house }).data?.house?.threads ?? {};
+  const unreadRead = useQuery({ queryKey: unreadKey(), queryFn: api.unread, enabled: house });
+  const unread = unreadRead.data?.house?.threads ?? {};
   // Who is in each thread's rounds (the witness, 2026-11-20: "an indicator
   // of who's still opted in to a thread"); nothing on the sheet.
   const rounds = useQuery({ queryKey: TURNS, queryFn: api.householdTurns, refetchInterval: PUSHED_FALLBACK_MS, enabled: house }).data?.round_threads ?? [];
@@ -78,6 +80,13 @@ export function Threads({ space = HOUSE_SPACE }: { space?: Space } = {}) {
     <div className={tabCss.tab}>
       <div className={chat.column}>
         {house && <MentionsLine />}
+        {/* A read that failed is said, never shown as an empty house or an endless "Reading…"; what was read before stays. */}
+        {shelf.isError && shelf.data && (
+          <LoadFailed what={house ? 'The house' : 'The workspace'} error={shelf.error} onReload={() => shelf.refetch()} stale className={chat.system} buttonClassName={chat.linkButton} />
+        )}
+        {unreadRead.isError && (
+          <LoadFailed what="Unread counts" error={unreadRead.error} onReload={() => unreadRead.refetch()} stale={!!unreadRead.data} className={chat.system} buttonClassName={chat.linkButton} />
+        )}
         <ScrollArea label="Threads" scrollRef={scroll}>
           <div ref={list} className={chat.list}>
             {unloaded > 0 && (
@@ -91,7 +100,9 @@ export function Threads({ space = HOUSE_SPACE }: { space?: Space } = {}) {
               </button>
             )}
             {shelf.isPending && <p className={chat.system}>{house ? 'Reading the house…' : 'Reading the workspace…'}</p>}
-            {shelf.isError && <p className={chat.system}>{house ? 'The house could not be read.' : 'The workspace could not be read.'}</p>}
+            {shelf.isError && !shelf.data && (
+              <LoadFailed what={house ? 'The house' : 'The workspace'} error={shelf.error} onReload={() => shelf.refetch()} className={chat.system} buttonClassName={chat.linkButton} />
+            )}
             {shelf.data && threads.length === 0 && <p className={chat.system}>No threads yet. Start one below.</p>}
             {threads.map((t) => (
               <ThreadCard

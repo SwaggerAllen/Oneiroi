@@ -1,0 +1,59 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api, READ_TIMEOUT_MS, RequestFailed, RequestTimedOut, whyFailed } from './client';
+
+// The house page's reads hung about forty seconds in production, until the
+// phone's browser gave up, and the page said nothing (2026-12-13): a read
+// past its timeout is aborted here and arrives as a failure the page names.
+describe('the read timeout', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** A fetch that never answers, until its signal aborts it. */
+  const hanging = () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    vi.stubGlobal('fetch', (_path: string, init?: RequestInit) => {
+      signals.push(init?.signal ?? undefined);
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      });
+    });
+    return signals;
+  };
+
+  it('turns a hung read of the house into a timed-out failure', async () => {
+    vi.useFakeTimers();
+    const signals = hanging();
+    const read = api.householdShelf(0);
+    const caught = read.catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS - 1);
+    expect(signals[0]?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const error = await caught;
+    expect(error).toBeInstanceOf(RequestTimedOut);
+    expect(signals[0]?.aborted).toBe(true);
+    expect(whyFailed(error)).toBe('the server did not answer within 20 seconds');
+  });
+
+  it('times out the files and the unread counts too', async () => {
+    vi.useFakeTimers();
+    hanging();
+    const files = api.householdFiles().catch((e: unknown) => e);
+    const unread = api.unread().catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS);
+    expect(await files).toBeInstanceOf(RequestTimedOut);
+    expect(await unread).toBeInstanceOf(RequestTimedOut);
+  });
+
+  it("keeps a proxy's 502 a failed request with its status", async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('<html>Bad gateway</html>', { status: 502 })));
+    const error = await api.householdShelf(0).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RequestFailed);
+    expect(whyFailed(error)).toBe('the server answered with an error (502)');
+  });
+
+  it('says an unreachable server plainly', () => {
+    expect(whyFailed(new TypeError('Failed to fetch'))).toBe('the server could not be reached');
+  });
+});
