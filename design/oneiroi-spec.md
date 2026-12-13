@@ -1544,6 +1544,10 @@ Owns `lib/oneiroi/sima_qian/**`.
     alike, its triage list (gaia#20), which is no one resident's.
   - `invite`: the invite streams, the front door's codes and their
     redemptions (gaia#18), which are the platform's and no resident's.
+  - `truss-permission`: her coders' permission prompts and the
+    witness's answers (truss#6), his relay from his machine to his
+    phone, one stream a prompt, settled within minutes; what a prompt
+    let through is in her transcripts as the tool's run.
   - `witness-only spend`: ledger events under a purpose the resident's
     view never shows (drafting, regression), whose presence in her
     export would tell her what the unawareness invariant hides.

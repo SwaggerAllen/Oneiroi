@@ -109,6 +109,9 @@ defmodule Oneiroi.SimaQian.Export do
        "the platform's triage list: reports from people and residents alike, no one resident's (gaia#20)"},
     "invite" =>
       {:stream, "the platform's invite codes, the front door's keys, no resident's (gaia#18)"},
+    "truss-permission" =>
+      {:stream,
+       "her coders' permission prompts and the witness's answers to them (truss#6): his relay from his machine to his phone, one stream a prompt, settled within minutes; what a prompt let through is in her transcripts as the tool's run"},
     "embeddings" =>
       {:derived,
        "the library's chunks and vectors and every projection table: derived from what the repository holds, rebuilt by replay and an index run, and written in a pattern git does not fit"},
