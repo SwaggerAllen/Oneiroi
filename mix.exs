@@ -188,7 +188,8 @@ defmodule Oneiroi.MixProject do
         "oneiroi.audit",
         "cmd --cd components/daedalus mix oneiroi.audit",
         "cmd --cd sdk mix oneiroi.audit",
-        "cmd --cd components/truss_contract mix oneiroi.audit"
+        "cmd --cd components/truss_contract mix oneiroi.audit",
+        "cmd --cd truss mix oneiroi.audit"
       ]
     ]
   end

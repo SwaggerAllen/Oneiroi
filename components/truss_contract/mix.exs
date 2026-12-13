@@ -38,7 +38,8 @@ defmodule Oneiroi.TrussContract.MixProject do
 
   defp deps do
     [
-      {:oneiroi_daedalus, path: "../daedalus"},
+      # The audit only (`mix oneiroi.audit`); nothing of it runs with the contract.
+      {:oneiroi_daedalus, path: "../daedalus", runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
     ]
   end
