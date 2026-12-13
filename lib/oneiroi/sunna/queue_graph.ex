@@ -14,7 +14,10 @@ defmodule Oneiroi.Sunna.QueueGraph do
 
   - "pending": not yet taken; ready or waiting, as its layer is open or not;
   - "active", "done" or "skipped";
-  - "blocked" or "failed", carried in place.
+  - "blocked" or "failed", carried in place;
+  - "listening": her own step waiting for named arrivals (sunna#216),
+    carried in its open layer as an active step is: unfinished, so the
+    layer does not close around it.
 
   A block may name the task it waits on (`waits_on`). Optional fields:
   `artifact` (what it works on), `gated`, `destination`, `action`.
@@ -81,6 +84,7 @@ defmodule Oneiroi.Sunna.QueueGraph do
   def view(act, task, acts) do
     case act.status do
       "pending" -> if layer_of(task, act.id) == open_layer(task, acts), do: :ready, else: :waiting
+      "listening" -> :listening
       other -> String.to_existing_atom(other)
     end
   end

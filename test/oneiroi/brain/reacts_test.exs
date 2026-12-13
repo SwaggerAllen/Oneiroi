@@ -14,6 +14,8 @@ defmodule Oneiroi.Brain.ReactsTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Commands
+  alias Oneiroi.Kumbukumbu.ReactsRouter
   alias Oneiroi.Nisaba.Provider.Fake
 
   setup do
@@ -79,8 +81,8 @@ defmodule Oneiroi.Brain.ReactsTest do
 
     {_ref, request} = told(ctx, "back again")
     assert request =~ "Reacted since you last spoke (seen, never signed off"
-    assert request =~ "⚜️ (warm) on your reply in this conversation"
-    assert request =~ "🔀 (merged) on letter ##{letter}"
+    assert request =~ "⚜️ (between you two: warm) on your reply in this conversation"
+    assert request =~ "🔀 (between you two: merged) on letter ##{letter}"
 
     # Told once: the next turn carries it only as the history it now is,
     # in the transcript where it was told, never told again.
@@ -114,13 +116,13 @@ defmodule Oneiroi.Brain.ReactsTest do
     assert [{"🌱", "growing"}, {"👁", "seen it"}] = Brain.react_vocabulary(ctx.id)
     {:ok, _} = Kumbukumbu.react(ctx.id, target, "🌱", ctx.witness)
     {_ref, request} = told(ctx, "next")
-    assert request =~ "🌱 (growing) on your reply"
+    assert request =~ "🌱 (between you two: growing) on your reply"
 
     # His, through the route's writer.
     :ok = Brain.set_react_vocabulary(ctx.id, [{"🌱", "taking root"}], ctx.witness)
     {:ok, _} = Kumbukumbu.react(ctx.id, target, "🌱", ctx.witness)
     {_ref, request} = told(ctx, "next again")
-    assert request =~ "🌱 (taking root) on your reply"
+    assert request =~ "🌱 (between you two: taking root) on your reply"
   end
 
   test "a react is a party's, on a message or letter that exists, and an emoji", ctx do
@@ -137,8 +139,10 @@ defmodule Oneiroi.Brain.ReactsTest do
     assert {:error, %{site: :kumbukumbu_reacts_no_letter}} =
              Kumbukumbu.react(ctx.id, %{"kind" => "letter", "number" => 999}, "⚜️", ctx.witness)
 
-    assert {:error, %{site: :kumbukumbu_reacts_emoji}} =
-             Kumbukumbu.react(ctx.id, target, "approved", ctx.witness)
+    # An emoji by the one validator (kumbukumbu#167): a word is refused,
+    # naming clause 7.
+    assert {:error, %{kind: :kumbukumbu_react_glyph_emoji}} =
+             Kumbukumbu.react(ctx.id, target, "okay", ctx.witness)
 
     # The plain seed stands until the file exists: no other dyad's words (brain#105).
     assert Brain.react_vocabulary(ctx.id) == [{"👁", "seen"}, {"👍", "agreed"}, {"❤️", "loved"}]
@@ -217,5 +221,89 @@ defmodule Oneiroi.Brain.ReactsTest do
                "⚜️",
                ctx.lily
              )
+  end
+
+  describe "kumbukumbu#167 and brain#189 on the dyad" do
+    test "10. react: #️⃣ #12 reacts on letter 12; react: #12 stays text; react: 🌿 #3 is always letter 3",
+         ctx do
+      for _ <- 1..12,
+          do:
+            {:ok, _} =
+              Kumbukumbu.send_letter(ctx.id, ctx.key, %{to: "house", text: "n"}, ctx.witness)
+
+      Fake.script(fn _ -> {:ok, "Seen.\nreact: #️⃣ #12"} end, for: ctx.id)
+      {:ok, _} = Brain.turn(ctx.id, ctx.key, "the twelfth", ctx.witness)
+
+      assert %{target_kind: "letter", letter: 12, emoji: "#️⃣", by: "resident"} =
+               List.last(Kumbukumbu.reacts(ctx.id, []))
+
+      Fake.script(fn _ -> {:ok, "Noted.\nreact: #12"} end, for: ctx.id)
+      {:ok, %{turn_ref: ref}} = Brain.turn(ctx.id, ctx.key, "and again", ctx.witness)
+      {:ok, _scope, messages} = Kumbukumbu.transcript({:resident, ctx.id}, ctx.key)
+      reply = Enum.find(messages, &(&1.turn_ref == ref and &1.role == "assistant"))
+      assert reply.content == "Noted.\nreact: #12"
+      assert length(Kumbukumbu.reacts(ctx.id, [])) == 1
+
+      # A house wake reads letters too: #3 is letter 3, never reply 3.
+      Fake.script(fn _ -> {:ok, "From the house.\nreact: 🌿 #3"} end, for: ctx.id)
+      {:ok, _} = Brain.turn(ctx.id, ctx.key, "a wake", ctx.witness)
+
+      assert %{target_kind: "letter", letter: 3, emoji: "🌿"} =
+               List.last(Kumbukumbu.reacts(ctx.id, []))
+    end
+
+    test "11. REACTIONS.md is never migrated: a failing line is prose, a keycap line parses and glosses labelled",
+         ctx do
+      content = "# Reactions\n\n- 草 laughing\n- ✓ done\n- 1️⃣ first\n- 🌿 growing\n"
+      :ok = Brain.set_react_vocabulary(ctx.id, [], ctx.witness)
+
+      {:ok, _} =
+        Oneiroi.Seshat.write(ctx.id, Reactions.file_name(), content, ctx.witness)
+
+      assert Brain.react_vocabulary(ctx.id) == [{"1️⃣", "first"}, {"🌿", "growing"}]
+      # Its bytes are as written.
+      {:ok, %{content: kept}} = Oneiroi.Seshat.document(ctx.id, Reactions.file_name())
+      assert kept == content
+
+      {ref, _} = told(ctx, "hello")
+      target = %{"kind" => "message", "session_key" => ctx.key, "turn_ref" => ref}
+      {:ok, _} = Kumbukumbu.react(ctx.id, target, "1️⃣", ctx.witness)
+      {_ref, request} = told(ctx, "next")
+      assert request =~ "1️⃣ (between you two: first) on your reply"
+    end
+
+    test "old rows stay readable and tellable, bare, never revalidated; a newly invalid glyph is refused only as a new write; a repeated dyad react records again",
+         ctx do
+      {ref, _} = told(ctx, "hello")
+      target = %{"kind" => "message", "session_key" => ctx.key, "turn_ref" => ref}
+      :ok = Brain.set_react_vocabulary(ctx.id, [{"🌿", "growing"}], ctx.witness)
+
+      # A react recorded under the old check, whose glyph (✓) the old
+      # check passed and kumbukumbu#167 refuses: on the ledger as it was.
+      {:ok, [%{number: 1}]} =
+        ReactsRouter.dispatch_sited(%Commands.React{
+          actor: ctx.witness,
+          at: Clock.now(),
+          id: ctx.id,
+          target: target,
+          emoji: "✓"
+        })
+
+      assert [%{emoji: "✓", number: 1}] = Kumbukumbu.reacts(ctx.id, [])
+
+      {_ref, request} = told(ctx, "next")
+      assert request =~ "✓ on your reply in this conversation"
+      refute request =~ "✓ (between you two"
+
+      # Sent again, refused by its clause as a new write; the old row stands.
+      assert {:error, %{kind: :kumbukumbu_react_glyph_emoji}} =
+               Kumbukumbu.react(ctx.id, target, "✓", ctx.witness)
+
+      assert [%{emoji: "✓", number: 1}] = Kumbukumbu.reacts(ctx.id, [])
+
+      # A dyad react repeated records again (kumbukumbu#56, #168).
+      assert {:ok, 2} = Kumbukumbu.react(ctx.id, target, "🌿", ctx.witness)
+      assert {:ok, 3} = Kumbukumbu.react(ctx.id, target, "🌿", ctx.witness)
+    end
   end
 end

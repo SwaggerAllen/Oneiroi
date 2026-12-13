@@ -42,7 +42,8 @@ defmodule Oneiroi.Brain.Tools.Plugins do
           note: %{type: "string"}
         },
         [:number, :agree, :note],
-        kind: :write
+        kind: :write,
+        coerce: %{"agree" => :bool_text}
       ),
       spec(
         "plugin_off",

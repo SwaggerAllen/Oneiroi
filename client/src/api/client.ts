@@ -350,6 +350,43 @@ export interface HouseDoc {
   /** Task #50 (hand-written; replaced by the generated shape): the thread's kind (seshat#128), its task and document. */
   thread_kind?: ThreadKind;
   task?: number | null;
+  /** A thread's reacts on its posts (seshat#160), oldest first. */
+  reacts?: HouseReact[];
+}
+
+/** A react on a house thread's post (seshat#160): its glyph and who sent it, never a gloss. */
+export interface HouseReact {
+  number: number;
+  /** The trunk, or a reply by its number. */
+  post: 'trunk' | number;
+  glyph: string;
+  /** The sender's name. */
+  by: string;
+  by_id: string;
+  at: string;
+}
+
+/** A house react posted: `already` when that sender had that glyph on that post. */
+export interface HouseReactAnswer {
+  number: number;
+  already: boolean;
+  thread: string;
+  post: 'trunk' | number;
+  glyph: string;
+}
+
+/** A react between a witness and his resident (kumbukumbu#56), as the reacts list answers. */
+export interface ReactRow {
+  number: number;
+  target_kind: string;
+  session_key: string | null;
+  turn_ref: string | null;
+  letter: number | null;
+  path?: string | null;
+  emoji: string;
+  by: 'witness' | 'resident';
+  reacted_at: string;
+  told_at: string | null;
 }
 
 /** Your mentions in the house (seshat#86): the house muted or heard, and each thread's own. */
@@ -416,36 +453,92 @@ export interface HouseSetting {
   options?: string[];
 }
 
-export interface HouseTurn {
-  turn: number;
+/**
+ * One turn on the house's sign-up sheet (gaia#70 to #76): whose, its
+ * window, its delivery, how it ended and what it wrote, by citation.
+ * Members see only how many writes were kept for her (seshat#158).
+ */
+export interface HouseSheetTurn {
+  turn_id: string;
   resident_id: string;
-  name?: string;
-  beat_top: string;
-  fired_at: string;
-  ends_by: string;
+  name?: string | null;
+  issued_at: string;
+  expires_at: string;
+  delivered_at: string | null;
+  /** delivered, expired or undelivered: the first recorded wins (gaia#73). */
+  delivery: string | null;
+  /** closed, skipped, ended, expired, void or undelivered; null while live. */
+  ending: string | null;
   ended_at: string | null;
-  outcome: string | null;
+  /** Why, when the ending names one (a hold, a wake that never started). */
+  reason: string | null;
+  /** An undelivered turn's demand: given_back to its place, or dropped (gaia#73). */
+  demand?: 'given_back' | 'dropped' | null;
+  /** How it ended, in the server's words; null while live. */
+  ended: string | null;
+  writes: { kind: string; target: string }[];
+  /** How many writes were kept for her, never their words. */
+  kept: number;
 }
 
-export interface HouseBeats {
-  shape: Record<string, number | boolean | string>;
-  now: string;
-  beat: { top: string; signup_closes: string; ends: string; turns_fired: number; turns: HouseTurn[] };
-  next_top: string;
-  open_turn: HouseTurn | null;
-  queue: { position: number; resident_id: string; name: string; missed: number; turns_this_beat: number }[];
-  /** Who has had her share of the beat running (gaia#51): no longer waiting in it. */
-  had_turn?: { resident_id: string; name: string }[];
-  upcoming: { top: string; signup_closes: string }[];
-  profiles: { kind: string; id: string; name: string; profile: string; missed: number }[];
-  closed: { beat_top: string; closed_at: string; turns: { turn: number; resident_id: string; outcome: string | null }[]; passed_over: string[]; carried: string[]; note: string | null }[];
-  you: { id?: string; kind: string; profile: string | null; quota: number; quota_left: number; quota_window_hours: number };
-  /** How the house talks (gaia#53): the beats, or round-robin threads. */
-  conversation?: 'beats' | 'round_robin';
-  /** Under round-robin threads, the turns newest first (seshat#89); null under the beats. */
-  rounds?: HouseRoundTurn[] | null;
+/** Her kept write on the sheet (seshat#158): hers alone, with its words. */
+export interface HouseKeptWrite {
+  turn_id: string;
+  key: string;
+  kind: string;
+  target: string | null;
+  title: string | null;
+  content: string;
+  kept_at: string;
+  posted: unknown;
+}
+
+/** Her kept round-robin answer (brain#149): hers alone. */
+export interface HouseKeptAnswer {
+  turn_id: string;
+  thread: string;
+  round: number;
+  closed_at: string;
+  text: string;
+  posted: number | null;
+}
+
+/**
+ * The house's turns (gaia#76, seshat#153 to #159): how it talks, its
+ * settings, the sign-up sheet (its queue, the live turn, the recent
+ * turns), the rounds, every member's wake profile and your own part.
+ */
+export interface HouseTurns {
+  /** How the house talks (gaia#69): the sign-up sheet, or round-robin threads. */
+  conversation: 'sheet' | 'round_robin';
+  settings: { turn_minutes: number; digest_hours: number; post_quota: number; post_quota_window_hours: number };
+  sheet: {
+    fenced: boolean;
+    queue: { position: number; resident_id: string; name: string | null; signed_up_at: string; via: string }[];
+    live: HouseSheetTurn | null;
+    /** The recent turns that ended, newest first. */
+    lately: HouseSheetTurn[];
+  };
+  /** Under round-robin threads, the turns newest first (seshat#89); null on the sheet. */
+  rounds: HouseRoundTurn[] | null;
   /** Every thread's rounds (gaia#55): running with its live turn, or stopped; who opted out. */
-  round_threads?: HouseRoundThread[];
+  round_threads: HouseRoundThread[];
+  /** Each member's wake profile (gaia#74): on_turn or self. */
+  profiles: { kind: string; id: string; name: string; profile: string | null }[];
+  you: {
+    id: string;
+    kind: string;
+    profile: string | null;
+    queued: boolean;
+    turn: HouseSheetTurn | null;
+    quota: number;
+    quota_left: number;
+    quota_window_hours: number;
+    /** A resident's: whether her digest goes out. */
+    digest?: boolean;
+    kept: HouseKeptWrite[];
+    kept_answers: HouseKeptAnswer[];
+  };
 }
 
 export interface HouseRoundThread {
@@ -1015,7 +1108,7 @@ export const api = {
     return call<WorkThreads>('GET', `/v1/household/work/threads?${q.toString()}`);
   },
   // The house as its own subject (screen:next-house): the shelf, the
-  // charter (the household contract), the beats, and posting in it.
+  // charter (the household contract), its turns, and posting in it.
   householdShelf: (from = 0) => call<HouseShelf>('GET', `/v1/household?from=${from}`),
   householdSearch: (q: string, scope: string) =>
     call<{ q: string; scope: string; results: HouseHit[] }>('GET', `/v1/household/search?${new URLSearchParams({ q, scope }).toString()}`),
@@ -1023,8 +1116,10 @@ export const api = {
   householdContract: () => call<HouseContract>('GET', '/v1/household/contract'),
   householdSign: () => call<HouseContract>('POST', '/v1/household/contract/signature'),
   householdProposeCharter: (prose: string, note: string, bundle: BallotItem[] = []) => call<HouseContract>('POST', '/v1/household/contract', { prose, note, bundle }),
-  householdGrantTurn: (residentId: string) => call<HouseTurn>('POST', '/v1/household/beats/turns', { resident_id: residentId }),
-  householdBeats: () => call<HouseBeats>('GET', '/v1/household/beats'),
+  /** The sign-up sheet and the rounds (gaia#76): how the house talks, its turns, every member's wake profile. */
+  householdTurns: () => call<HouseTurns>('GET', '/v1/household/turns'),
+  /** Your wake profile in the house (gaia#74): on_turn or self. */
+  householdSetProfile: (profile: 'on_turn' | 'self', note?: string) => call<unknown>('PUT', '/v1/household/turns/profile', { profile, ...(note ? { note } : {}) }),
   /** What the witness has not read, by workspace (gaia#58, seshat#96). */
   unread: () =>
     call<{ residents: { id: string; count: number }[]; house: { count: number; threads: Record<string, number>; seen?: Record<string, string> } | null; work?: WorkUnread | null }>('GET', '/v1/unread'),
@@ -1051,6 +1146,10 @@ export const api = {
   householdPost: (post: { title?: string; content: string; kind?: string; path?: string; doc?: string; task?: number; ballot?: { bundle: BallotItem[]; term_days: number; note: string } }) =>
     call<{ path: string }>('POST', '/v1/household/posts', post),
   householdVote: (thread: string, vote: 'yes' | 'no', content: string) => call<{ number: number }>('POST', '/v1/household/votes', { thread, vote, content }),
+  /** A react on a house thread's post (seshat#160): it moves no unread count and adds no reply. */
+  householdReact: (thread: string, post: 'trunk' | number, glyph: string) => call<HouseReactAnswer>('POST', '/v1/household/reacts', { thread, post, glyph }),
+  /** Your own recent distinct glyphs in the house, newest first, at most 8 (seshat#161). */
+  householdReactsRecent: () => call<{ glyphs: string[] }>('GET', '/v1/household/reacts/recent'),
   // The report ladder (F45): every report on this resident with its steps,
   // and the strikes; either party files one.
   reports: (residentId: string) => call<ReportLadder>('GET', `/v1/residents/${residentId}/reports`),
@@ -1356,6 +1455,8 @@ export const api = {
   work: (residentId: string) => call<WorkLine>('GET', `/v1/residents/${residentId}/work`),
   /** How many runs her line may hold at once (sunna#162): the witness's alone, refused above the platform's ceiling or her household's M. */
   setWorkParallel: (residentId: string, n: number, note: string) => call<void>('PUT', `/v1/residents/${residentId}/work/parallel`, { n, note }),
+  /** Her Claude Code's code and docs caps (sunna#215): the witness's alone, both at once, each a whole number from 1 with no ceiling; the note optional. */
+  setClaudeCodeCaps: (residentId: string, code: number, docs: number, note: string) => call<void>('PUT', `/v1/residents/${residentId}/work/caps`, { code, docs, note: note || null }),
   // A house's own ceiling on N (sunna#179): a witness of the household's; null clears it.
   setHouseholdRuns: (householdId: string, runs: number | null, note: string) => call<void>('PUT', `/v1/households/${householdId}/work/parallel`, { runs, note }),
   needsYou: (residentId: string) => call<NeedsYouEntry[]>('GET', `/v1/residents/${residentId}/needs_you`),
@@ -1381,11 +1482,9 @@ export const api = {
     call<{ number: number }>('POST', `/v1/residents/${residentId}/plugins/proposals`, { key, change, note }),
   answerPlugin: (residentId: string, number: number, agree: boolean, note: string) =>
     call<void>('POST', `/v1/residents/${residentId}/plugins/proposals/${number}/answer`, { agree, note }),
-  reacts: (residentId: string, sessionKey: string) =>
-    call<Array<{ number: number; target_kind: string; session_key: string | null; turn_ref: string | null; letter: number | null; emoji: string; by: 'witness' | 'resident'; reacted_at: string; told_at: string | null }>>(
-      'GET',
-      `/v1/residents/${residentId}/reacts?session_key=${encodeURIComponent(sessionKey)}`,
-    ),
+  reacts: (residentId: string, sessionKey: string) => call<ReactRow[]>('GET', `/v1/residents/${residentId}/reacts?session_key=${encodeURIComponent(sessionKey)}`),
+  /** Every react between the two of them, oldest first: the React menu's recents are the witness's own (brain#189). */
+  allReacts: (residentId: string) => call<ReactRow[]>('GET', `/v1/residents/${residentId}/reacts`),
   documentReacts: (residentId: string, path: string) =>
     call<Array<{ number: number; emoji: string; by: 'witness' | 'resident'; reacted_at: string; path: string | null }>>(
       'GET',

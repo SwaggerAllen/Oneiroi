@@ -3,7 +3,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   The house's round-robin threads, run (seshat#89; the record and its
   rules are the rounds stream's, gaia#53; Lily's spec
   `design/round-robin-threads.md` @fac046fe0332). In force when the
-  charter's `conversation` setting is `round_robin`; under `beats` (the
+  charter's `conversation` setting is `round_robin`; under `sheet` (the
   default) nothing here runs.
 
   **Writing.** A resident's reply in a thread whose rounds run spends her
@@ -75,7 +75,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   def on?(household_id) do
     case succession(household_id) do
       %Workspace{} = w -> Workspace.runs?(w, :rounds)
-      nil -> Gaia.household_beat_shape(household_id).conversation == "round_robin"
+      nil -> Gaia.household_shape(household_id).conversation == "round_robin"
     end
   end
 
@@ -156,7 +156,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
         {port().order(household_id, thread, starter), port().window(household_id), "given"}
 
       nil ->
-        {residents(household_id), Gaia.household_beat_shape(household_id).turn * 60, nil}
+        {residents(household_id), Gaia.household_shape(household_id).turn * 60, nil}
     end
   end
 
@@ -307,7 +307,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   @doc """
   The house's rounds as a member reads them (seshat#89): every thread's
   round and its live turn, and the turns lately, newest first, each with
-  who had it, until when and how it was spent. Nil under the beats.
+  who had it, until when and how it was spent. Nil on the sheet.
   """
   def read(household_id, names) do
     if on?(household_id) do

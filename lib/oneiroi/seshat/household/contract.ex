@@ -13,7 +13,9 @@ defmodule Oneiroi.Seshat.Household.Contract do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.SheetTurns
 
+  @flip Actor.new(:job, "household_flip")
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
 
   @doc false
@@ -54,8 +56,11 @@ defmodule Oneiroi.Seshat.Household.Contract do
 
   @doc false
   def close_ballot(household_id, ballot, %Actor{} = actor) do
+    before = Gaia.household_shape(household_id).conversation
+
     with {:ok, outcome} when is_map(outcome) <-
            Gaia.close_household_ballot(household_id, ballot, actor),
+         :ok <- flipped(household_id, before),
          w = Core.house(household_id),
          {:ok, _view} <- Core.provision(w) do
       thread =
@@ -67,6 +72,39 @@ defmodule Oneiroi.Seshat.Household.Contract do
       Files.locked(w, fn view ->
         write_outcome(w, view, thread, ballot, outcome)
       end)
+    end
+  end
+
+  # A ballot that changed how the house talks (gaia#75): the outgoing
+  # arm fenced, its live turn voided and its demands cancelled, each
+  # recorded; the incoming arm opened. Standing choices survive.
+  defp flipped(household_id, before) do
+    case Gaia.household_shape(household_id).conversation do
+      ^before -> :ok
+      "round_robin" -> to_rounds(household_id)
+      _sheet -> to_sheet(household_id)
+    end
+  end
+
+  defp to_rounds(household_id) do
+    case Gaia.sheet_fence(
+           household_id,
+           true,
+           "the house's conversation became round_robin",
+           @flip
+         ) do
+      {:ok, events} -> SheetTurns.followed(household_id, events)
+      _refused -> :ok
+    end
+  end
+
+  defp to_sheet(household_id) do
+    for %{outcome: nil, turn_id: id} <- Gaia.round_turns(household_id),
+        do: Gaia.end_round_turn(household_id, id, "void", @flip)
+
+    case Gaia.sheet_fence(household_id, false, "the house's conversation became sheet", @flip) do
+      {:ok, events} -> SheetTurns.followed(household_id, events)
+      _refused -> :ok
     end
   end
 

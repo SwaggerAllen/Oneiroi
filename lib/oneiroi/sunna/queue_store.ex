@@ -254,6 +254,27 @@ defmodule Oneiroi.Sunna.QueueStore do
     @type t :: %__MODULE__{}
   end
 
+  defmodule Listen do
+    @moduledoc "A listen (sunna#216): her step, what it waits for, when it began and its deadline, and its one end (`cause` arrival, deadline, move or close, `letter` an arrival's); open while `ended_at` is nil."
+    use Ecto.Schema
+    @primary_key false
+    schema "sunna_queue_listen" do
+      field(:household_id, :binary_id, primary_key: true)
+      field(:listen_id, :string, primary_key: true)
+      field(:task, :integer)
+      field(:act_id, :string)
+      field(:resident_id, :binary_id)
+      field(:events, {:array, :map}, default: [])
+      field(:started_at, :utc_datetime_usec)
+      field(:deadline_at, :utc_datetime_usec)
+      field(:ended_at, :utc_datetime_usec)
+      field(:cause, :string)
+      field(:letter, :integer)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
   defmodule Template do
     @moduledoc "A template as data (§7): its title and layers, `%{\"layers\" => [[spec]]}`."
     use Ecto.Schema

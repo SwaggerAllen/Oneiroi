@@ -8,13 +8,15 @@ import { Composer } from './Composer';
 import { useStuckToBottom } from './stuck';
 import { Markdown } from '../chat/Markdown';
 import { ScrollArea } from '../shell/ScrollArea';
-import { BEATS, HOUSE, WORKING, when } from './keys';
+import { HOUSE, TURNS, WORKING, when } from './keys';
 import { HOUSE_SPACE, shelfKey, spaceApi, spaceRoot, threadKeyIn, useWorkspaceLive, type Space } from './space';
 import * as css from './threads.css';
 import { useHouseLive } from './workRoutes';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { meKey, unreadKey } from '../state/keys';
 import { useAction } from '../state/useAction';
+import { PostReacts } from './PostReacts';
+import { reactsOn, type PostRef } from './houseReacts';
 
 /**
  * The house's Chat (screen:next-house; the witness, 2026-11-16: "more like
@@ -57,8 +59,8 @@ export function Threads({ space = HOUSE_SPACE }: { space?: Space } = {}) {
   // seem to find them").
   const unread = useQuery({ queryKey: unreadKey(), queryFn: api.unread, enabled: house }).data?.house?.threads ?? {};
   // Who is in each thread's rounds (the witness, 2026-11-20: "an indicator
-  // of who's still opted in to a thread"); nothing under the beats.
-  const rounds = useQuery({ queryKey: BEATS, queryFn: api.householdBeats, refetchInterval: PUSHED_FALLBACK_MS, enabled: house }).data?.round_threads ?? [];
+  // of who's still opted in to a thread"); nothing on the sheet.
+  const rounds = useQuery({ queryKey: TURNS, queryFn: api.householdTurns, refetchInterval: PUSHED_FALLBACK_MS, enabled: house }).data?.round_threads ?? [];
   const [open, setOpen] = useState<string | null>(null);
   const { scroll, list } = useStuckToBottom();
   // The shelf comes newest first; the conversation reads down to now.
@@ -250,6 +252,16 @@ function Body({ doc, path, accountId, house, work, onJump }: { doc: HouseDoc; pa
   const mine = (p: HousePost) => byKind(p) === 'witness' && p.meta.by_id === accountId;
   // A platform line or a link line is never unread (seshat#130, #131).
   const quiet = (p: HousePost) => byKind(p) === 'platform' || byKind(p) === 'link';
+  // Reacts (seshat#160, #161): a post's show under it; a post with an
+  // author not you, in a house thread (never a task's or a work
+  // document's), takes yours. Whose posts are yours waits on who you are.
+  const reactable = house && doc.thread_kind === 'house' && !!accountId;
+  const canReact = (p: HousePost) => reactable && !quiet(p) && !!p.meta.by_id && p.meta.by_id !== accountId;
+  const reactsUnder = (p: HousePost, post: PostRef) => <PostReacts thread={path} post={post} reacts={reactsOn(doc.reacts, post)} canReact={canReact(p)} />;
+  const replyNumber = (r: HousePost) => {
+    const n = Number(r.meta.reply);
+    return Number.isInteger(n) && n > 0 ? n : null;
+  };
   const replies = doc.replies ?? [];
   // The first unread: the trunk when the whole thread is new, else the
   // first reply by someone else after the mark.
@@ -290,6 +302,7 @@ function Body({ doc, path, accountId, house, work, onJump }: { doc: HouseDoc; pa
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {fresh === 'trunk' && <New at={start} />}
       {doc.trunk && <Words body={doc.trunk.body} />}
+      {doc.trunk && reactsUnder(doc.trunk, 'trunk')}
       {posted && <PostedDoc doc={posted} />}
       {latest && (
         <button
@@ -333,6 +346,7 @@ function Body({ doc, path, accountId, house, work, onJump }: { doc: HouseDoc; pa
               <Words body={r.body} />
             </div>
           )}
+          {byKind(r) !== 'link' && replyNumber(r) !== null && reactsUnder(r, replyNumber(r) as number)}
         </Fragment>
       ))}
       <div ref={end} />

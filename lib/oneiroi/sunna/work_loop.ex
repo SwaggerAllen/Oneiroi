@@ -46,6 +46,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.CodeSlots
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events
@@ -293,6 +294,67 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
+  @doc """
+  Sets her Claude Code's code and docs caps (sunna#215): the witness's,
+  each a whole number from 1 with no ceiling, both at once, with an
+  optional note (a blank one says what was set). Raising either readies
+  the next waiting steps at once: the line checks now, as it does when
+  N changes. Answers her caps as `caps/1` reads them.
+  """
+  def set_caps_by(resident_id, code, docs, note, %Actor{} = actor) do
+    note =
+      case note && String.trim(note) do
+        blank when blank in [nil, ""] -> "code cap #{code}, docs cap #{docs}"
+        given -> given
+      end
+
+    command = %Commands.SetClaudeCodeCaps{
+      actor: actor,
+      at: Clock.now(),
+      id: resident_id,
+      code: code,
+      docs: docs,
+      note: note
+    }
+
+    with {:ok, _} <- WorkRouter.dispatch_sited(command) do
+      worker().enqueue_check(resident_id)
+      {:ok, caps(resident_id)}
+    end
+  end
+
+  @doc """
+  Her Claude Code's read (sunna#215): per class, `code` and `docs`, its
+  cap, its count and the steps counted, and the steps waiting for its
+  slot in order, each named by its act id (a queue other than her
+  household's before it); and `words`, the same in one line, `code: 3
+  of 4 (120.8, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code:
+  125.8`. What her `work_list` and Work, beneath her N, show.
+  """
+  def caps(resident_id) do
+    holdings = QueueReads.claude_code_holdings(resident_id)
+    name = &step_name(resident_id, &1)
+
+    for {class, h} <- holdings, into: %{words: CodeSlots.line(holdings, name)} do
+      {class,
+       %{
+         cap: h.cap,
+         count: h.count,
+         counted: Enum.map(h.counted, name),
+         waiting: Enum.map(h.waiting, name)
+       }}
+    end
+  end
+
+  # A step as her read names it: its act id, in a queue other than her
+  # household's after that queue's space (sunna#163).
+  defp step_name(resident_id, %{queue: key, act: act}) do
+    case space(resident_id, key) do
+      "house" -> act
+      other -> "#{other} #{act}"
+    end
+  end
+
   @doc "Sets her household's M (sunna#162, #179): a witness of the household's, with a note, within its bounds; nil clears it."
   def set_household_runs(household_id, runs, note, %Actor{} = actor),
     do: Queues.set_household_runs(household_id, runs, note, actor)
@@ -391,6 +453,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
       # Each live run apart (sunna#169), and her N and M (sunna#162).
       runs: runs(resident_id),
       parallel: parallel(resident_id),
+      # Her Claude Code's caps and what it holds against each (sunna#215).
+      caps: caps(resident_id),
       # The overrun past the cap, as recorded (sunna#166).
       money: %{overrun_nanos: overrun(budget(resident_id))}
     }
@@ -1437,11 +1501,13 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   # Whether the run's activity has left her hands (sunna#101): finished,
   # decided, blocked, failed, skipped or reassigned. Read off the run
-  # itself, which names its task and queue.
+  # itself, which names its task and queue. A step of hers that listens
+  # (sunna#216) has not left her hands: its run ends, and its count
+  # stands, counted again only by the run its arrival starts.
   defp moved?(resident_id, key) do
     case live_run(resident_id, key) do
       %{household: h, task: task, act: act} when is_binary(h) and is_integer(task) ->
-        not still_hers?(resident_id, h, task, act)
+        not still_hers?(resident_id, h, task, act) and not listening?(resident_id, h, task, act)
 
       _unknown ->
         false
@@ -1455,6 +1521,16 @@ defmodule Oneiroi.Sunna.WorkLoop do
          %{} = a <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do
       (a.assignee == her(resident_id) and a.view in ["ready", "active"] and not settling?(a)) or
         handoff?(resident_id, a)
+    else
+      _gone -> false
+    end
+  end
+
+  # Her own step, listening for its arrivals (sunna#216).
+  defp listening?(resident_id, h, task, act) do
+    with %{layers: layers} <- QueueReads.task(h, task),
+         %{} = a <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do
+      a.assignee == her(resident_id) and a.view == "listening"
     else
       _gone -> false
     end

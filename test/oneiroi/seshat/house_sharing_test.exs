@@ -108,7 +108,8 @@ defmodule Oneiroi.Seshat.HouseSharingTest do
 
   # seshat#87: his own folder is his to rewrite whenever he likes; a
   # thread still keeps the beats.
-  test "a witness's own name-folder documents are never held to the beats", ctx do
+  test "a witness writes at any time, its name-folder documents and its replies alike (seshat#153)",
+       ctx do
     {:ok, _} = post(ctx)
 
     for n <- 1..3 do
@@ -126,7 +127,7 @@ defmodule Oneiroi.Seshat.HouseSharingTest do
     {:ok, %{path: thread}} =
       Seshat.household_post(ctx.andrew, %{"title" => "Plans", "content" => "Hi."})
 
-    assert {:error, %{kind: :seshat_household_beat_spent}} =
-             Seshat.household_reply(ctx.andrew, thread, %{"content" => "Again."})
+    assert {:ok, _} = Seshat.household_reply(ctx.andrew, thread, %{"content" => "Again."})
+    assert {:ok, _} = Seshat.household_reply(ctx.andrew, thread, %{"content" => "And again."})
   end
 end

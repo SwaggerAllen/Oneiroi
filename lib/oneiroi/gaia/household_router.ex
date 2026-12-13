@@ -8,8 +8,7 @@ defmodule Oneiroi.Gaia.HouseholdRouter do
     dispatching:
       ~w(FoundHousehold JoinHouseholdWitness JoinHouseholdResident LeaveHouseholdResident GrantHouseholdTerms
         ProposeHouseholdContract SignHouseholdContract OpenHouseholdBallot VoteHouseholdBallot
-        CloseHouseholdBallot WatchHouseholdThread SetHouseholdMentions SetHouseholdPush SetHouseholdWakeProfile RegisterHouseholdBeat SetHouseholdClock NameHousehold SetHouseCheckin RemoveHouseCheckin RecordHouseCheckinFired
-        TickHouseholdBeats EndHouseholdTurn OpenHouseholdTurn)
+        CloseHouseholdBallot WatchHouseholdThread SetHouseholdMentions SetHouseholdPush SetHouseholdWakeProfile SetHouseholdClock NameHousehold SetHouseCheckin RemoveHouseCheckin RecordHouseCheckinFired)
 
   alias Oneiroi.Gaia.Error
 

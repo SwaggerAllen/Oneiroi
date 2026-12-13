@@ -61,7 +61,8 @@ defmodule Oneiroi.Brain.QueueTools do
         %{task: %{type: "integer"}},
         [:task],
         kind: :read,
-        holds: :house
+        holds: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_templates",
@@ -84,7 +85,10 @@ defmodule Oneiroi.Brain.QueueTools do
         [:name],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        constraints: [
+          %{at_least_one: ~w(from layers)}
+        ]
       ),
       spec(
         "queue_project_open",
@@ -116,7 +120,14 @@ defmodule Oneiroi.Brain.QueueTools do
         [:project, :slug, :title, :outcome],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        constraints: [
+          %{exactly_one: ~w(template layers)},
+          %{when: {"roles", :any}, all: ~w(template)},
+          %{when: {"slots", :any}, all: ~w(template)},
+          %{when: {"source_act", :any}, all: ~w(source_task)}
+        ],
+        coerce: %{"links" => :wrap, "source_task" => :hash, "start_layer" => :hash}
       ),
       spec(
         "queue_task_edit",
@@ -129,11 +140,12 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :layers, :note],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_move",
-        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github:pr/<n> or its address, is attached to the merge review after it that names none, sunna#141, and a decision transfer's fills the task's PR slot, sunna#153; a step's finish waits while a question on it is open, sunna#197; a release is the platform's, never finished by hand, sunna#161), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue_task_wait, never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139), route (act a question you answer, by its citation, whose decision is your witness's, not yours: assignee the witness, witness:<id>, and note saying why it is his decision and what you recommend; he is its answerer then, sunna#178) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide. A question is no activity (sunna#197): any other move naming one, by its citation or an old id, is refused; it is answered with queue_answer, withdrawn with queue_question_withdraw, or superseded with queue_question.",
+        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github:pr/<n> or its address, is attached to the merge review after it that names none, sunna#141, and a decision transfer's fills the task's PR slot, sunna#153; a step's finish waits while a question on it is open, sunna#197; a release is the platform's, never finished by hand, sunna#161), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue_task_wait, never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139), route (act a question you answer, by its citation, whose decision is your witness's, not yours: assignee the witness, witness:<id>, and note saying why it is his decision and what you recommend; he is its answerer then, sunna#178) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached), or listen (your own active step that cannot go on without an answer, sunna#216: events, each research 12, oracle 3, external 4 with a fetch you have asked for outstanding, or reply 57 to your letter 57, and hours to its deadline, 1 to 168, the house's default when none; your run ends with it, it holds no place and counts no runs, the first arrival makes it active again and wakes it, and at the deadline it is blocked saying what never came; any other move on it ends the listen first; a question already settled or answered, an external with no fetch out, or a digest is refused). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide. A question is no activity (sunna#197): any other move naming one, by its citation or an old id, is refused; it is answered with queue_answer, withdrawn with queue_question_withdraw, or superseded with queue_question.",
         Map.merge(act, %{
           move: %{
             type: "string",
@@ -148,8 +160,20 @@ defmodule Oneiroi.Brain.QueueTools do
               "fail",
               "attach_pr",
               "route",
-              "assign"
+              "assign",
+              "listen"
             ]
+          },
+          events: %{
+            type: "array",
+            items: %{type: "string"},
+            description:
+              "listen: what the step waits for, each as research 12, oracle 3, external 4 (a fetch you have asked for) or reply 57 (a reply to your letter 57)"
+          },
+          hours: %{
+            type: "integer",
+            description:
+              "listen: whole hours to its deadline, 1 to 168; none, the house's default"
           },
           note: %{type: "string"},
           reason: %{type: "string"},
@@ -160,7 +184,17 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :act, :move],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        constraints: [
+          %{when: {"move", ~w(skip reopen own_layer hand_off)}, all: ~w(note)},
+          %{when: {"move", ~w(block)}, all: ~w(reason)},
+          %{when: {"move", ~w(fail)}, at_least_one: ~w(reason note)},
+          %{when: {"move", ~w(attach_pr)}, at_least_one: ~w(artifact result)},
+          %{when: {"move", ~w(route)}, all: ~w(assignee note)},
+          %{when: {"move", ~w(assign)}, all: ~w(assignee)},
+          %{when: {"move", ~w(listen)}, all: ~w(events)}
+        ],
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_decide",
@@ -176,7 +210,11 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :act, :outcome],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        constraints: [
+          %{when: {"outcome", ~w(approved changes declined)}, all: ~w(note)}
+        ],
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_question",
@@ -194,7 +232,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :asks, :answerer, :decision, :lean],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_answer",
@@ -203,7 +242,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :question, :answer],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_question_withdraw",
@@ -212,7 +252,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :question, :note],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_task_note",
@@ -221,7 +262,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :note],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_fill_slot",
@@ -230,7 +272,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :slot, :artifact],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_task_document",
@@ -244,7 +287,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :citation],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_drop",
@@ -253,7 +297,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :note],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_task_wait",
@@ -268,7 +313,11 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :on],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        constraints: [
+          %{when: {"clear", :any}, all: ~w(note)}
+        ],
+        coerce: %{"on" => :hash, "task" => :hash}
       ),
       spec(
         "queue_archive",
@@ -277,7 +326,8 @@ defmodule Oneiroi.Brain.QueueTools do
         [:task, :note],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        coerce: %{"task" => :hash}
       )
     ]
   end
@@ -389,6 +439,20 @@ defmodule Oneiroi.Brain.QueueTools do
     with :ok <- checked(h, QueueDocs.of_opening(attrs)),
          {:ok, n} <- Sunna.queue_open_task(h, attrs, actor) do
       "Opened task ##{n}.\n\n" <> page_text(h, n)
+    end
+  end
+
+  # A listen (sunna#216) says what it waits for and until when.
+  defp run("queue_move", %{"move" => "listen"} = args, h, actor, _me) do
+    task = numbered(args["task"])
+    act = to_string(args["act"] || "")
+
+    with {:ok, events} <- listen_events(args["events"], actor),
+         {:ok, l} <-
+           Sunna.queue_listen(h, task, act, %{events: events, hours: args["hours"]}, actor) do
+      "#{act} listens for #{Sunna.queue_listen_words(l.events)} until " <>
+        Calendar.strftime(l.deadline_at, "%Y-%m-%d %H:%M UTC") <>
+        ". Your run on it ends with this move; the first arrival makes it active again and wakes it, and at the deadline it is blocked."
     end
   end
 
@@ -653,8 +717,46 @@ defmodule Oneiroi.Brain.QueueTools do
 
   defp move(other, _args, _where, _actor) do
     not_done() <>
-      "#{inspect(other)} is not a move: take, finish, skip, block, reopen, own_layer, hand_off, fail, attach_pr, route or assign. A question is asked with queue_question and answered with queue_answer."
+      "#{inspect(other)} is not a move: take, finish, skip, block, reopen, own_layer, hand_off, fail, attach_pr, route, assign or listen. A question is asked with queue_question and answered with queue_answer."
   end
+
+  # What a listen names (sunna#216), each with its request as Seshat holds
+  # it, so the listen can be refused when it could never be satisfied.
+  defp listen_events(given, actor) when is_list(given) and given != [] do
+    Enum.reduce_while(given, {:ok, []}, fn e, {:ok, acc} ->
+      case listen_event(e) do
+        {kind, n} ->
+          {:cont, {:ok, acc ++ [%{kind: kind, number: n, request: request(kind, n, actor)}]}}
+
+        nil ->
+          {:halt,
+           not_done() <>
+             "#{inspect(e)} is not an event a listen names: research 12, oracle 3, external 4 or reply 57."}
+      end
+    end)
+  end
+
+  defp listen_events(_none, _actor),
+    do: not_done() <> "listen names its events: research 12, oracle 3, external 4 or reply 57."
+
+  defp listen_event(%{} = e), do: listen_event("#{e["kind"]} #{e["number"]}")
+
+  defp listen_event(text) when is_binary(text) do
+    case Regex.run(
+           ~r/\A\s*(research|oracle|external|reply|digest)\s*[:#\s]\s*#?(\d+)\s*\z/i,
+           text
+         ) do
+      [_, kind, n] -> {String.downcase(kind), String.to_integer(n)}
+      nil -> nil
+    end
+  end
+
+  defp listen_event(_other), do: nil
+
+  defp request("research", n, actor), do: Seshat.research(actor.id, n)
+  defp request("oracle", n, actor), do: Seshat.oracle(actor.id, n)
+  defp request("external", n, actor), do: Seshat.external(actor.id, n)
+  defp request(_kind, _n, _actor), do: nil
 
   defp task_text(%{task: t, layers: layers, history: history} = page, names, docs, h) do
     from =

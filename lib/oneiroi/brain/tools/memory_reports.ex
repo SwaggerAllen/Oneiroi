@@ -36,7 +36,14 @@ defmodule Oneiroi.Brain.Tools.MemoryReports do
           confirm: %{type: "string"}
         },
         [:kind, :reason, :account],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{when: {"kind", ~w(correction)}, all: ~w(subject old new)},
+          %{when: {"kind", ~w(not_found)}, all: ~w(what)},
+          %{when: {"kind", ~w(not_found)}, at_least_one: ~w(looked_cited looked_named)},
+          %{when: {"reason", ~w(other)}, all: ~w(other)},
+          %{when: {"reason", ~w(found_later)}, all: ~w(found)}
+        ]
       ),
       spec(
         "memory_report_list",

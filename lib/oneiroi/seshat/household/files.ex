@@ -116,7 +116,7 @@ defmodule Oneiroi.Seshat.Household.Files do
 
   @doc false
   # The ids of the house's threads (seshat#128): its shelf, unread,
-  # search, mentions and beats read these, never a task's threads.
+  # search, mentions, the sheet and the index read these, never a task's threads.
   def house_thread_ids(view),
     do: Enum.filter(thread_ids(view), &(meta_kind(trunk_meta(view, "threads/" <> &1)) == "house"))
 
@@ -242,18 +242,36 @@ defmodule Oneiroi.Seshat.Household.Files do
   end
 
   @doc false
-  def thread_text(thread, t, ballot, doc) do
+  # `reacts`: the thread's reacts as its `reacts.md` stood at the commit
+  # read (seshat#161), with that commit, each shown after its post in a
+  # block marked as of the commit; none, no block.
+  def thread_text(thread, t, ballot, doc, reacts \\ {[], nil}) do
     head =
       "# #{t.trunk.meta["title"]}\n#{thread}, posted by #{t.trunk.meta["by"]} at #{t.trunk.meta["posted_at"]}" <>
         ballot_line(ballot)
 
-    replies = Enum.map_join(t.replies, "\n\n", &reply_text(&1, doc))
+    replies =
+      Enum.map_join(t.replies, "\n\n", fn r ->
+        reply_text(r, doc) <> reacts_block(reacts, reply_number(r))
+      end)
 
     head <>
       "\n\n" <>
       String.trim(t.trunk.body) <>
+      reacts_block(reacts, "trunk") <>
       doc_text(doc) <>
       if(replies == "", do: "\n\nNo replies yet.", else: "\n\n" <> replies)
+  end
+
+  defp reacts_block({reacts, commit}, post) do
+    case Enum.filter(reacts, &(&1.post == post)) do
+      [] ->
+        ""
+
+      mine ->
+        "\n(reacts, as of #{if commit, do: short(commit), else: "the head"}: " <>
+          Enum.map_join(mine, ", ", &"#{&1.glyph} by #{&1.by}") <> ")"
+    end
   end
 
   defp reply_text(%{meta: %{"draft" => "changed"}} = r, _doc),
@@ -364,9 +382,15 @@ defmodule Oneiroi.Seshat.Household.Files do
   # `threads/<id>`, its trunk's path, a reply's, or the id alone.
   def thread_path(name) when is_binary(name) do
     case String.split(String.trim(name), "/", trim: true) do
-      ["threads", id | _] -> if segment?(id), do: "threads/" <> id
-      [id] -> if segment?(id) and id not in [@contract, "contract", "beats"], do: "threads/" <> id
-      _ -> nil
+      ["threads", id | _] ->
+        if segment?(id), do: "threads/" <> id
+
+      [id] ->
+        if segment?(id) and id not in [@contract, "contract", "beats", "sheet"],
+          do: "threads/" <> id
+
+      _ ->
+        nil
     end
   end
 

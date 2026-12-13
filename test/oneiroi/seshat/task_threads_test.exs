@@ -418,7 +418,8 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
 
     assert all_enqueued(worker: HouseholdTurnWorker) == []
 
-    # The same mention in a house thread wakes her as it always did.
+    # The same mention in a house thread wakes her: on the sheet, a
+    # mention wake (gaia#74).
     {:ok, house} =
       Seshat.household_post(ctx.andrew, %{
         "title" => "Dinner",
@@ -427,7 +428,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
 
     refute Map.has_key?(house, :note)
     assert [job] = all_enqueued(worker: HouseholdTurnWorker)
-    assert job.args["house_wake"] == ctx.scarlett.id
+    assert job.args["sheet_mention"] == ctx.scarlett.id
   end
 
   defp note!(ctx, path),
@@ -495,8 +496,8 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
     [_, posted] = Regex.run(~r/Posted (threads\/[^.\s]+)/, said)
     assert kind_of(ctx, posted) == {"work_doc", n}
 
-    # By hand, from her main chat, in a turn the witness granted her.
-    {:ok, _} = Seshat.household_grant_turn(ctx.andrew, ctx.lily.id)
+    # By hand, from her main chat, in her turn on the house's sheet.
+    {:ok, _} = Seshat.household_register(ctx.lily.actor)
     {:ok, _} = note!(ctx, "design/hand.md")
     common!(ctx, "design/hand.md")
     said = run("household_promote", %{path: "design/hand.md"}, ctx.lily)

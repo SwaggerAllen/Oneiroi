@@ -29,7 +29,7 @@ function mount(path: string, read?: Awaited<ReturnType<typeof api.workspaceRead>
   vi.spyOn(api, 'successionWorkspace').mockResolvedValue({ workspace: { ...workspace, workspace_id: 'ws1' } });
   vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
   const unread = vi.spyOn(api, 'unread');
-  const beats = vi.spyOn(api, 'householdBeats');
+  const turns = vi.spyOn(api, 'householdTurns');
   const houseShelf = vi.spyOn(api, 'householdShelf');
   vi.spyOn(api, 'workspaceShelf').mockResolvedValue(shelf);
   vi.spyOn(api, 'workspaceRead').mockResolvedValue(read ?? {
@@ -48,7 +48,7 @@ function mount(path: string, read?: Awaited<ReturnType<typeof api.workspaceRead>
       </SubjectContext.Provider>
     </QueryClientProvider>,
   );
-  return { unread, beats, houseShelf, post };
+  return { unread, turns, houseShelf, post };
 }
 
 afterEach(() => {
@@ -59,14 +59,14 @@ afterEach(() => {
 
 describe('her succession workspace', () => {
   it("mounts the house's threads over the workspace's own routes, the house's machinery left out", async () => {
-    const { unread, beats, houseShelf, post } = mount('workspace');
+    const { unread, turns, houseShelf, post } = mount('workspace');
     fireEvent.click(await screen.findByRole('button', { name: /On C0/ }));
     expect(await screen.findByText('Her vows read well.')).toBeTruthy();
     expect(api.workspaceShelf).toHaveBeenCalledWith('r1', 0);
     expect(api.workspaceRead).toHaveBeenCalledWith('r1', 'threads/on-c0');
     // Rounds, unread marks and the house's shelf are the house's alone.
     expect(unread).not.toHaveBeenCalled();
-    expect(beats).not.toHaveBeenCalled();
+    expect(turns).not.toHaveBeenCalled();
     expect(houseShelf).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Your reply'), { target: { value: 'Agreed.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reply' }));

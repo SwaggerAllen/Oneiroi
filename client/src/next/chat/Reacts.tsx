@@ -1,18 +1,21 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { api } from '../../api/client';
 import * as css from './reacts.css';
 import { chatKey } from './keys';
 import { soulKey } from '../soul/keys';
 import { useAction } from '../state/useAction';
+import { GlyphPicker } from './GlyphPicker';
+import { gloss, recentsKey, useRecentGlyphs } from './useReacts';
 
 export type React = { turn_ref: string | null; emoji: string; by: 'witness' | 'resident' };
 
 /**
- * The reacts on one message, and on hers the menu to add his: each emoji
- * with its meaning beside it, from the vocabulary the two of them keep
- * (REACTIONS.md). A react wakes nobody.
+ * The reacts on one message, and on hers the menu to add his
+ * (kumbukumbu#56, #167): a free-text field beside his own recent distinct
+ * glyphs, with the vocabulary the two of them keep (REACTIONS.md) as
+ * favourites. A gloss is labelled as theirs ("between you two"); a glyph
+ * the vocabulary lacks shows bare. A react wakes nobody.
  */
 export function Reacts({
   residentId,
@@ -35,36 +38,33 @@ export function Reacts({
   const vocabulary = useQuery({
     queryKey: soulKey(residentId, 'reacts-vocabulary'),
     queryFn: () => api.reactVocabulary(residentId),
-    enabled: canReact,
     staleTime: 10 * 60_000,
   });
-  const add = useAction(chatKey(residentId, 'reacts', sessionKey));
+  const recents = useRecentGlyphs(residentId, canReact);
+  const add = useAction(chatKey(residentId, 'reacts', sessionKey), recentsKey(residentId));
   const meaning = new Map((vocabulary.data ?? []).map((v) => [v.emoji, v.meaning]));
 
   return (
     <div className={css.row}>
-      {reacts.map((r, i) => (
-        <span key={`${r.emoji}-${i}`} className={r.by === 'witness' ? css.mine : css.hers} title={meaning.get(r.emoji)}>
-          {r.emoji} {r.by === 'witness' ? 'you' : residentName}
-          {meaning.get(r.emoji) ? ` · ${meaning.get(r.emoji)}` : ''}
-        </span>
-      ))}
+      {reacts.map((r, i) => {
+        const m = meaning.get(r.emoji);
+        return (
+          <span key={`${r.emoji}-${i}`} className={r.by === 'witness' ? css.mine : css.hers} title={m ? gloss(m) : undefined}>
+            {r.emoji} {r.by === 'witness' ? 'you' : residentName}
+            {m ? ` · ${gloss(m)}` : ''}
+          </span>
+        );
+      })}
       {canReact && (
-        <MenuTrigger>
-          <Button className={css.add} aria-label="React">
-            React
-          </Button>
-          <Popover className={css.popover} placement="top start">
-            <Menu className={css.menu} aria-label="Reacts" onAction={(emoji) => void add.run(() => api.react(residentId, { kind: 'message', session_key: sessionKey, turn_ref: turnRef }, String(emoji)).then(() => undefined))}>
-              {(vocabulary.data ?? []).map((v) => (
-                <MenuItem key={v.emoji} id={v.emoji} className={css.item} textValue={v.meaning}>
-                  <span className={css.emoji}>{v.emoji}</span>
-                  <span>{v.meaning}</span>
-                </MenuItem>
-              ))}
-            </Menu>
-          </Popover>
-        </MenuTrigger>
+        <GlyphPicker
+          label="React"
+          recents={recents}
+          favourites={vocabulary.data ?? []}
+          busy={add.busy}
+          said={add.said}
+          onOpen={add.clear}
+          send={(emoji) => add.run(() => api.react(residentId, { kind: 'message', session_key: sessionKey, turn_ref: turnRef }, emoji).then(() => undefined))}
+        />
       )}
       {extra}
     </div>

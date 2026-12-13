@@ -152,12 +152,13 @@ defmodule Oneiroi.Brain.DevSeed do
     ]
   end
 
-  # A turn opened by the platform's hand around one resident's writes,
-  # then ended as completed; answers what the writes answered.
-  defp in_turn(household, %Actor{id: resident_id}, fun) do
-    {:ok, %{turn: turn}} = Seshat.household_open_turn(household, resident_id, "the dev seed")
+  # A turn on the house's sign-up sheet around one resident's writes:
+  # her signup, issued at once on the idle sheet, then her close; answers
+  # what the writes answered.
+  defp in_turn(_household, %Actor{} = resident, fun) do
+    {:ok, %{turn: %{}}} = Seshat.household_register(resident)
     result = fun.()
-    :ok = Seshat.household_end_turn(household, turn, "the dev seed's writes are in")
+    {:ok, _closed} = Seshat.household_turn_end(resident, false)
     result
   end
 

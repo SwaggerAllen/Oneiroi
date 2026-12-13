@@ -1,6 +1,6 @@
 // The settings pages' logic, apart from their components (screens/next-settings.md).
 import { RequestFailed } from '../../api/client';
-import type { BudgetLine, KindEntry, ProfileEntry, QueueOverview, RegressionCard, RegressionRun, RegressionRunDetail, RouteEntry, RoutesData, WorkLine, WorkLineParallel, WorkQueue } from '../../api/types';
+import type { BudgetLine, ClaudeCodeCaps, KindEntry, ProfileEntry, QueueOverview, RegressionCard, RegressionRun, RegressionRunDetail, RouteEntry, RoutesData, WorkLine, WorkLineParallel, WorkQueue } from '../../api/types';
 import { liveRuns, runLine } from '../house/queueText';
 import { sortCards } from './deck';
 
@@ -173,6 +173,13 @@ export function householdRunsLine(p: HouseholdParallel): string {
     ? `Runs at once across the house: not set, so each resident's line runs on its own, up to the platform's default of ${p.platform_ceiling}; ${live}.`
     : `Runs at once across the house: ${p.m}, the most live across all its residents and each one's ceiling; ${live}.`;
 }
+
+/**
+ * Her Claude Code's caps in words (sunna#215): the server's own line,
+ * each class's count against its cap with the steps counted, then the
+ * steps waiting for a slot.
+ */
+export const capsLine = (c: ClaudeCodeCaps): string => `Her Claude Code at once (code and docs steps): ${c.words}.`;
 
 /** Whether a drafted N may be sent: a whole number from 1. The ceiling and M are the server's to refuse, naming them. */
 export const parallelOk = (draft: string) => /^[1-9][0-9]*$/.test(draft.trim());

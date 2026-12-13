@@ -45,9 +45,9 @@ defmodule OneiroiWeb.QueueJSON do
     %Schema{
       title: "QueueView",
       description:
-        "An activity's view as the screens read it: ready or waiting (pending, by its layer), or its own status.",
+        "An activity's view as the screens read it: ready or waiting (pending, by its layer), or its own status; listening, her own step waiting for named arrivals (sunna#216).",
       type: :string,
-      enum: ~w(ready waiting active blocked failed done skipped)
+      enum: ~w(ready waiting active blocked failed done skipped listening)
     }
   end
 
@@ -76,6 +76,20 @@ defmodule OneiroiWeb.QueueJSON do
   # The fields an activity and its card share, as the row holds them.
   defp step_fields do
     %{
+      slot_wait: %Schema{
+        type: :object,
+        nullable: true,
+        description:
+          "Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step.",
+        additionalProperties: false,
+        required: [:class, :count, :cap, :words],
+        properties: %{
+          class: %Schema{type: :string, enum: ["code", "docs"]},
+          count: %Schema{type: :integer},
+          cap: %Schema{type: :integer},
+          words: %Schema{type: :string}
+        }
+      },
       task: %Schema{type: :integer},
       layer: %Schema{type: :integer},
       position: %Schema{type: :integer},
@@ -241,7 +255,7 @@ defmodule OneiroiWeb.QueueJSON do
           type: :string,
           nullable: true,
           description:
-            "Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed` or `waits on task #4`; null for a step not ready or active."
+            "Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4` or `waiting for a code slot (4 of 4)` (sunna#215); null for a step not ready or active."
         },
         taken_at: %Schema{
           type: :string,
@@ -256,6 +270,30 @@ defmodule OneiroiWeb.QueueJSON do
           nullable: true,
           description:
             "When a question was answered (client#34): its finish, the answer (sunna#157); null for an open question and any other step."
+        },
+        listen: %Schema{
+          type: :object,
+          nullable: true,
+          description:
+            "A listening step's open listen (sunna#216): what it waits for (each event's kind, research, oracle, external or reply, and number), when it began and its deadline; null for every other step.",
+          additionalProperties: false,
+          required: [:id, :events, :started_at, :deadline_at],
+          properties: %{
+            id: %Schema{type: :string},
+            events: %Schema{
+              type: :array,
+              items: %Schema{
+                type: :object,
+                required: [:kind, :number],
+                properties: %{
+                  kind: %Schema{type: :string, enum: ~w(research oracle external reply)},
+                  number: %Schema{type: :integer}
+                }
+              }
+            },
+            started_at: %Schema{type: :string, format: :"date-time"},
+            deadline_at: %Schema{type: :string, format: :"date-time"}
+          }
         },
         task_title: %Schema{type: :string},
         project: %Schema{type: :string},
@@ -279,7 +317,7 @@ defmodule OneiroiWeb.QueueJSON do
       Map.put(card_fields(), :until, %Schema{
         type: :string,
         description:
-          "What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `its pull request merges`, `it is unblocked: <reason>`."
+          "What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `a code slot frees: waiting for a code slot (4 of 4)` (sunna#215), `its pull request merges`, `it is unblocked: <reason>`, `research #12 arrives, or its deadline passes at <instant>` (sunna#216)."
       })
 
     %Schema{

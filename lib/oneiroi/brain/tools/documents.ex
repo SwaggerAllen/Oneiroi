@@ -38,7 +38,8 @@ defmodule Oneiroi.Brain.Tools.Documents do
           }
         },
         [:path, :edits],
-        kind: :write
+        kind: :write,
+        coerce: %{"edits" => :wrap}
       ),
       spec(
         "document_publish",
@@ -164,7 +165,12 @@ defmodule Oneiroi.Brain.Tools.Documents do
           note: %{type: "string"}
         },
         [:day],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{when: {"scene", :any}, all: ~w(note)},
+          %{when: {"corrects", :any}, all: ~w(note from_turn to_turn summary)}
+        ],
+        coerce: %{"rounds_ran_out" => :bool_text}
       )
     ]
   end

@@ -50,8 +50,13 @@ defmodule Oneiroi.Gaia do
       Boots,
       Door,
       PlatformRouter,
-      Beats,
+      HouseSettings,
       Households,
+      Sheet,
+      Sheets,
+      SheetRouter,
+      Coverage,
+      CoverageRouter,
       HouseholdRouter,
       Invites,
       InviteRouter,
@@ -63,14 +68,15 @@ defmodule Oneiroi.Gaia do
     ]
 
   alias Oneiroi.Gaia.Accounts
-  alias Oneiroi.Gaia.Beats
   alias Oneiroi.Gaia.Boots
   alias Oneiroi.Gaia.Door
   alias Oneiroi.Gaia.Feedbacks
   alias Oneiroi.Gaia.Households
+  alias Oneiroi.Gaia.HouseSettings
   alias Oneiroi.Gaia.Invites
   alias Oneiroi.Gaia.Push
   alias Oneiroi.Gaia.RoundRobin
+  alias Oneiroi.Gaia.Sheets
   alias Oneiroi.Gaia.Signup
   alias Oneiroi.Gaia.Workspaces
 
@@ -611,17 +617,13 @@ defmodule Oneiroi.Gaia do
     do: Households.watchers(household_id, thread, at)
   )
 
-  @doc "Every household's id (gaia#33: every household runs on beats)."
+  @doc "Every household's id: the minute's look at every house's sheet (gaia#72)."
   @spec household_ids() :: [String.t()]
   defexport(household_ids(), do: Households.all_ids())
 
-  @doc "The beats' shape in force for a household, every setting defaulted (gaia#33)."
-  @spec household_beat_shape(String.t()) :: map()
-  defexport(household_beat_shape(household_id), do: Households.beat_shape(household_id))
-
-  @doc "The household's beats as its members read them at an instant (gaia#33 to #38)."
-  @spec household_beats(String.t(), DateTime.t()) :: map()
-  defexport(household_beats(household_id, at), do: Households.beats(household_id, at))
+  @doc "The house's settings in force, every setting defaulted (gaia#69): `turn`, `quota`, `window`, `resident_profile`, `witnesses_post`, `conversation`, `digest`."
+  @spec household_shape(String.t()) :: map()
+  defexport(household_shape(household_id), do: Households.settings(household_id))
 
   @doc "The household's clock and its check-ins (gaia#41)."
   @spec house_checkins(String.t()) :: %{
@@ -754,9 +756,9 @@ defmodule Oneiroi.Gaia do
   @spec round_turns(String.t()) :: [map()]
   defexport(round_turns(household_id), do: RoundRobin.turns(household_id))
 
-  @doc "Every beat setting with its meaning, default and what it takes (gaia#49)."
+  @doc "Every house setting with its meaning, default and what it takes (gaia#49, #69)."
   @spec household_settings_catalog() :: [map()]
-  defexport(household_settings_catalog(), do: Beats.catalog())
+  defexport(household_settings_catalog(), do: HouseSettings.catalog())
 
   @doc "A witness sets a house check-in (gaia#41)."
   @spec set_house_checkin(String.t(), String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
@@ -779,7 +781,7 @@ defmodule Oneiroi.Gaia do
     do: Households.house_checkin_fired(household_id, key, day, thread, actor)
   )
 
-  @doc "A member's wake profile, her own or the default (gaia#37)."
+  @doc "A member's wake profile, her own or the default (gaia#37, #74): on_turn or self."
   @spec household_wake_profile(String.t(), String.t(), String.t()) :: String.t()
   defexport(household_wake_profile(household_id, kind, id),
     do: Households.wake_profile(household_id, kind, id)
@@ -792,53 +794,134 @@ defmodule Oneiroi.Gaia do
     do: Households.set_wake_profile(household_id, profile, note, actor)
   )
 
-  @doc "A resident registers for one beat, by its top (gaia#35, #39)."
-  @spec register_household_beat(String.t(), DateTime.t(), Oneiroi.Actor.t()) ::
-          {:ok, map()} | {:error, term()}
-  defexport(register_household_beat(household_id, beat_top, actor),
-    do: Households.register_beat(household_id, beat_top, actor)
-  )
+  # ---- the sign-up sheet (gaia#70 to #76) and her coverage (seshat#154, #155) ----
 
-  @doc "The minute's look at a household's beats (gaia#35, #36, #38); answers the events recorded."
-  @spec tick_household_beats(String.t(), Oneiroi.Actor.t()) ::
+  @doc "Her signup on the house's sheet, naming nothing (gaia#70); `issue` carries the window and the order's inputs."
+  @spec sheet_sign_up(String.t(), String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
           {:ok, [struct()]} | {:error, term()}
-  defexport(tick_household_beats(household_id, actor),
-    do: Households.tick_beats(household_id, actor)
+  defexport(sheet_sign_up(household_id, resident_id, via, issue, actor),
+    do: Sheets.sign_up(household_id, resident_id, via, issue, actor)
   )
 
-  @doc "Ends a household turn with its outcome and a note (gaia#36)."
-  @spec end_household_turn(String.t(), integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+  @doc "Her close of her live sheet turn (gaia#71), `again` signing her up for her next."
+  @spec sheet_close(String.t(), String.t(), String.t(), boolean(), map(), Oneiroi.Actor.t()) ::
           {:ok, [struct()]} | {:error, term()}
-  defexport(end_household_turn(household_id, turn, outcome, note, actor),
-    do: Households.end_turn(household_id, turn, outcome, note, actor)
+  defexport(sheet_close(household_id, turn_id, resident_id, again, issue, actor),
+    do: Sheets.close(household_id, turn_id, resident_id, again, issue, actor)
   )
 
-  @doc "The platform opens a household turn for a resident now (gaia#36): the dev seed's and the suite's."
-  @spec open_household_turn(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
-          {:ok, map()} | {:error, term()}
-  defexport(open_household_turn(household_id, resident_id, note, actor),
-    do: Households.open_turn(household_id, resident_id, note, actor)
+  @doc "The platform's end of a sheet turn: ended, expired or void (gaia#71, #72, #75)."
+  @spec sheet_end_turn(
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t() | nil,
+          map(),
+          Oneiroi.Actor.t()
+        ) ::
+          {:ok, [struct()]} | {:error, term()}
+  defexport(sheet_end_turn(household_id, turn_id, ending, reason, issue, actor),
+    do: Sheets.end_turn(household_id, turn_id, ending, reason, issue, actor)
   )
 
-  @doc "A fired turn as the beats read it."
-  @spec household_turn_of(struct()) :: map()
-  defexport(household_turn_of(event), do: Households.turn_of(event))
-
-  @doc "One household turn by its number, or nil."
-  @spec household_turn(String.t(), integer()) :: map() | nil
-  defexport(household_turn(household_id, number), do: Households.turn(household_id, number))
-
-  @doc "The turn a resident holds at an instant, or nil (gaia#36)."
-  @spec household_open_turn_of(String.t(), String.t(), DateTime.t()) :: map() | nil
-  defexport(household_open_turn_of(household_id, resident_id, at),
-    do: Households.open_turn_of(household_id, resident_id, at)
+  @doc "A sheet turn's delivery outcome, the first to record winning (gaia#73)."
+  @spec sheet_delivery(
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t() | nil,
+          map(),
+          Oneiroi.Actor.t()
+        ) ::
+          {:ok, [struct()]} | {:error, term()}
+  defexport(sheet_delivery(household_id, turn_id, outcome, reason, issue, actor),
+    do: Sheets.delivery(household_id, turn_id, outcome, reason, issue, actor)
   )
 
-  @doc "A resident's latest household turn, before a number when one is given, or nil."
-  @spec household_last_turn(String.t(), String.t(), integer() | nil) :: map() | nil
-  defexport(household_last_turn(household_id, resident_id, before),
-    do: Households.last_turn(household_id, resident_id, before)
+  @doc "A hold on a resident, on the sheet (gaia#74)."
+  @spec sheet_hold(String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          {:ok, [struct()]} | {:error, term()}
+  defexport(sheet_hold(household_id, resident_id, issue, actor),
+    do: Sheets.hold(household_id, resident_id, issue, actor)
   )
+
+  @doc "A write in her live sheet turn, once a target (gaia#71)."
+  @spec sheet_claim(String.t(), String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, [struct()]} | {:error, term()}
+  defexport(sheet_claim(household_id, resident_id, kind, target, actor),
+    do: Sheets.claim(household_id, resident_id, kind, target, actor)
+  )
+
+  @doc "A late write or her closing words kept on her turn (seshat#158, sunna#213)."
+  @spec sheet_keep(String.t(), String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          {:ok, [struct()]} | {:error, term()}
+  defexport(sheet_keep(household_id, turn_id, resident_id, item, actor),
+    do: Sheets.keep(household_id, turn_id, resident_id, item, actor)
+  )
+
+  @doc "A kept item posted by her (seshat#158)."
+  @spec sheet_kept_posted(
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) ::
+          {:ok, [struct()]} | {:error, term()}
+  defexport(sheet_kept_posted(household_id, turn_id, resident_id, key, posted_as, actor),
+    do: Sheets.kept_posted(household_id, turn_id, resident_id, key, posted_as, actor)
+  )
+
+  @doc "The sheet fenced at a flip to round-robin, or opened at a flip back (gaia#75)."
+  @spec sheet_fence(String.t(), boolean(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, [struct()]} | {:error, term()}
+  defexport(sheet_fence(household_id, fenced, note, actor),
+    do: Sheets.fence(household_id, fenced, note, actor)
+  )
+
+  @doc "The house's sheet, read off its stream (gaia#76)."
+  @spec sheet(String.t()) :: struct()
+  defexport(sheet(household_id), do: Sheets.sheet(household_id))
+
+  @doc "A change set snapshotted for her index (seshat#154)."
+  @spec change_set_take(
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t(),
+          [map()],
+          Oneiroi.Actor.t()
+        ) ::
+          {:ok, [struct()]} | {:error, term()}
+  defexport(change_set_take(household_id, resident_id, kind, owner, items, actor),
+    do: Sheets.take_set(household_id, resident_id, kind, owner, items, actor)
+  )
+
+  @doc "A change set closed with its turn, digest or mention wake (seshat#154)."
+  @spec change_set_close(String.t(), String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, [struct()]} | {:error, term()}
+  defexport(change_set_close(household_id, resident_id, set_id, reason, actor),
+    do: Sheets.close_set(household_id, resident_id, set_id, reason, actor)
+  )
+
+  @doc "Items delivered into her running wake or turn, added to her coverage (seshat#155)."
+  @spec coverage_grow(String.t(), String.t(), String.t(), [map()], String.t(), Oneiroi.Actor.t()) ::
+          {:ok, [struct()]} | {:error, term()}
+  defexport(coverage_grow(household_id, resident_id, set_id, items, via, actor),
+    do: Sheets.grow(household_id, resident_id, set_id, items, via, actor)
+  )
+
+  @doc "She opts out of her digest, or back in (seshat#157)."
+  @spec digest_opt(String.t(), String.t(), boolean(), Oneiroi.Actor.t()) ::
+          {:ok, [struct()]} | {:error, term()}
+  defexport(digest_opt(household_id, resident_id, out, actor),
+    do: Sheets.digest_opt(household_id, resident_id, out, actor)
+  )
+
+  @doc "Her coverage and change sets, read off her stream (seshat#155)."
+  @spec coverage(String.t(), String.t()) :: struct()
+  defexport(coverage(household_id, resident_id), do: Sheets.coverage(household_id, resident_id))
 
   @doc "Grants a household its subscription terms (gaia#17): the platform's, on an invite redeemed, or a super admin's."
   @spec grant_household_terms(String.t(), map(), String.t(), Oneiroi.Actor.t()) ::

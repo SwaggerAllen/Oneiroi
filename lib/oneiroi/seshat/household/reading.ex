@@ -1,7 +1,7 @@
 defmodule Oneiroi.Seshat.Household.Reading do
   @moduledoc """
   One path read (seshat#61, #64): a thread, a document, `CONTRACT.md`
-  or `BEATS.md`, by path or by citation, and what a witness may see.
+  or `SHEET.md`, by path or by citation, and what a witness may see.
 
   Its public functions are reached through `Oneiroi.Seshat.Household`,
   which carries their docs.
@@ -11,7 +11,9 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
   alias Oneiroi.Gaia
+  alias Oneiroi.Kumbukumbu.ReactRules
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Edits
   alias Oneiroi.Seshat.Household.Files
@@ -22,7 +24,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
 
   @contract "CONTRACT.md"
   @workspace "WORKSPACE.md"
-  @beats "BEATS.md"
+  @sheet "SHEET.md"
   @cutover "records/work-queue-at-cutover.md"
 
   @doc false
@@ -34,11 +36,20 @@ defmodule Oneiroi.Seshat.Household.Reading do
          {:ok, head} <- Repos.head(now.repo),
          {:ok, view, commit} <- pinned(now, Keyword.get(opts, :at), head),
          {:ok, doc} <- read_in(actor, w, view, name),
+         doc = with_reacts(doc, view, commit),
          {:ok, doc} <- after_point(now, doc, Keyword.get(opts, :since)) do
       # Reading a thread in a house wake is answering it (seshat#90).
       if w.kind == :household and actor.kind == :resident and is_binary(name) and
            Files.thread_path(name),
          do: HouseWorking.reading(w.id, actor.id, Files.thread_path(name))
+
+      # A whole thread or document returned on one page, the house as it
+      # stands, reaches her coverage while a change set of hers is open
+      # (seshat#155); a pinned or partial read does not.
+      _ =
+        if w.kind == :household and actor.kind == :resident and is_nil(Keyword.get(opts, :at)) and
+             is_nil(Keyword.get(opts, :since)),
+           do: Changes.cover_read(w.id, actor.id, view, doc)
 
       {:ok,
        doc
@@ -47,6 +58,27 @@ defmodule Oneiroi.Seshat.Household.Reading do
        |> Map.put(:since, since(actor, w, now, doc, commit, head))}
     end
   end
+
+  # A thread's reacts as its `reacts.md` stood at the commit read
+  # (seshat#161): each after its post, marked as of that commit; a react
+  # recorded after it never shows. A display of the file, never the
+  # ledger, and never counted as a reply.
+  defp with_reacts(%{kind: "thread", path: thread} = doc, view, commit) do
+    reacts = view |> Files.file(Path.join(thread, "reacts.md")) |> ReactRules.shown()
+
+    content =
+      Files.thread_text(
+        thread,
+        %{trunk: doc.trunk, replies: doc.replies},
+        doc.ballot,
+        doc.doc,
+        {reacts, commit}
+      )
+
+    %{doc | content: content} |> Map.put(:reacts, reacts)
+  end
+
+  defp with_reacts(doc, _view, _commit), do: doc
 
   @doc false
   def read_cited(actor, cite, opts \\ [])
@@ -132,7 +164,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   defp after_point(_now, doc, _since), do: {:ok, doc}
 
   # A succession's has WORKSPACE.md in the house's charter's place
-  # (seshat#114), and no contract, beats or cutover.
+  # (seshat#114), and no contract, sheet or cutover.
   defp read_in(actor, %Workspace{kind: :succession} = w, view, name) do
     cond do
       name in [@workspace, "workspace"] -> read_workspace(view)
@@ -144,7 +176,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   defp read_in(actor, w, view, name) do
     cond do
       name in [@contract, "contract"] -> read_contract(view)
-      name in [@beats, "beats"] -> read_beats(view)
+      name in [@sheet, "sheet"] -> read_sheet(view)
       name == @cutover -> read_cutover(view)
       thread = Files.thread_path(name) -> read_thread(actor, w, view, thread)
       true -> read_document(actor, w, view, name)
@@ -234,8 +266,6 @@ defmodule Oneiroi.Seshat.Household.Reading do
          content: Files.file(view, @contract) || ""
        }}
 
-  # The beats' record (seshat#71), at the root as the contract is; before
-  # the first beat event it is not there yet.
   # The old queues' record at the cutover (sunna#84), the platform's
   # rendering at a path the household's id named.
   defp read_cutover(view) do
@@ -251,15 +281,17 @@ defmodule Oneiroi.Seshat.Household.Reading do
     end
   end
 
-  defp read_beats(view) do
-    case Files.file(view, @beats) do
+  # The sheet's record (seshat#159), at the root as the contract is;
+  # before the sheet's first event it is not there yet.
+  defp read_sheet(view) do
+    case Files.file(view, @sheet) do
       text when is_binary(text) ->
-        {:ok, %{path: @beats, kind: "beats", title: "The household's beats", content: text}}
+        {:ok, %{path: @sheet, kind: "sheet", title: "The house's sign-up sheet", content: text}}
 
-      {:error, _} ->
+      _absent ->
         {:error,
-         Error.new(:seshat_household_no_such_document, :seshat_household_beats_absent,
-           path: @beats
+         Error.new(:seshat_household_no_such_document, :seshat_household_sheet_absent,
+           path: @sheet
          )}
     end
   end

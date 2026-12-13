@@ -55,8 +55,8 @@ defmodule OneiroiWeb.ContractTest do
     {:post, "/v1/household/votes", %{anonymous: 401, session: 422, token: 422}},
     {:post, "/v1/household/posts", %{anonymous: 401, session: 422, token: 422}},
     {:post, "/v1/household/replies", %{anonymous: 401, session: 422, token: 422}},
-    {:get, "/v1/household/beats", %{anonymous: 401, session: 200, token: 200}},
-    {:put, "/v1/household/beats/profile", %{anonymous: 401, session: 422, token: 422}},
+    {:get, "/v1/household/turns", %{anonymous: 401, session: 200, token: 200}},
+    {:put, "/v1/household/turns/profile", %{anonymous: 401, session: 422, token: 422}},
     {:delete, "/v1/session", %{anonymous: 204, session: 204, token: 204}},
     # Kvasir's investigator surface (kvasir#37): no principal opens it, the
     # signature alone does, so every principal is answered alike.
