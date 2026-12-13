@@ -114,25 +114,28 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     offers to set it up again, which replaces its token. A third, the
     **Runner** (dioscuri#12, brain#155), the same way: `runner` as the
     runner role, `setup.sh runner …`, then sign in to Claude once in the
-    runner's own configuration and load its job. And the **Coding agent**
-    (dioscuri#15), listed after the writing room, the same way:
-    `coding-agent` as brain, `setup.sh coder …`, then sign in to Claude
-    once in its own configuration, clone the repositories it works on
-    into its folder, and start it. Proposed, not built (dioscuri#16,
-    sunna#218, truss#3): the card becomes **Her coder**, one setup per
-    runtime (Claude Code, Codex), each registering `coder-<runtime>` as
-    brain and giving `setup.sh coder --runtime <name> --role
-    primary|secondary …` (no default runtime; `coding-agent` shown as
-    `coder-claude-code`, its token kept); beneath it, the witness's
-    alone: which runtime is **primary** and which **secondary** (or
-    none), the **automatic fallback** switch (on by default), the **cap
-    on secondary runs at once** (4 until he sets it; a change applies to
-    the next run), a limited secondary's state with its reset time and
-    **Clear** when no reset was given, and the machine's **truss
-    daemon**: registered on which machine, online or offline since
-    when, with **Register** (its token shown once) and **Revoke** on a
-    second tap, a revoke leaving every coder's token working. She reads
-    these and cannot change them;
+    runner's own configuration and load its job. And **Her coder** (dioscuri#15, dioscuri#16,
+    sunna#218), listed after the writing room, the same way: one setup
+    per runtime (Claude Code, Codex), each registering `coder-<runtime>`
+    as brain and giving `setup.sh coder --runtime <name> --role
+    primary|secondary …` (no default runtime; the role from the roles
+    read, else the first set up is primary), then sign in once in its
+    own configuration, clone the repositories it works on into its
+    folder, and start it; an old `coding-agent` is shown as
+    `coder-claude-code`, its token kept. Beneath the setups, the
+    witness's alone (a refused read shows nothing): which runtime is
+    **primary** and which **secondary** (or none), the **automatic
+    fallback** switch (on by default), the **cap on secondary runs at
+    once** (4 until he sets it, 1 to 16; a change applies to the next
+    run), which runtimes are attached and how many delegated runs are
+    going, saved together, and each limited secondary with since when,
+    its reset time or "no reset given", and **Clear**. Not built as
+    written: Clear shows on every limited secondary, not only when no
+    reset was given. Proposed, not built (truss#3): the machine's
+    **truss daemon** under her coder: registered on which machine,
+    online or offline since when, with **Register** (its token shown
+    once) and **Revoke** on a second tap, a revoke leaving every coder's
+    token working. She reads these and cannot change them;
   - **Where her turns run** (brain#154, #158), her witness's alone
     (`runtime`, `setRuntime`; a refused read shows nothing): the
     platform or the runner on your computer, its empty state, with no
