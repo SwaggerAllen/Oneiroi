@@ -173,6 +173,12 @@ defmodule Oneiroi.SimaQian.Repos.Local do
     end
   end
 
+  @impl true
+  # On the disk a read is a process, not a round trip: one after another.
+  def blobs(repo, shas) do
+    {:ok, for(sha <- shas, {:ok, bytes} <- [blob(repo, sha)], into: %{}, do: {sha, bytes})}
+  end
+
   @doc "The repository's directory under the records root, as the backup and the household name it."
   @impl true
   # The directory is the records root (a setting) under a minted id.

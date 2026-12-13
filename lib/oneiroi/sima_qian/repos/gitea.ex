@@ -452,11 +452,35 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
 
   @impl true
   def blob(repo, sha) do
-    with {:ok, {inst, org, name}} <- Gitea.locate(repo) do
-      case get(inst, "/repos/#{org}/#{name}/git/blobs/#{sha}", []) do
-        {:ok, 200, %{"content" => b64}} -> {:ok, Base.decode64!(b64, ignore: :whitespace)}
-        other -> failed(other)
-      end
+    with {:ok, located} <- Gitea.locate(repo), do: located_blob(located, sha)
+  end
+
+  @impl true
+  # Many blobs (sima-qian#90): the repository located once, then
+  # `SIMA_QIAN_BLOB_READS` reads in flight at a time. One read one after
+  # another was a round trip each, and a cold house listing waited on
+  # every one of them (2026-12-13).
+  def blobs(repo, shas) do
+    with {:ok, located} <- Gitea.locate(repo) do
+      {:ok,
+       shas
+       |> Task.async_stream(&{&1, located_blob(located, &1)},
+         max_concurrency: max(Config.fetch!(:sima_qian, :blob_reads), 1),
+         timeout: 30_000,
+         on_timeout: :kill_task,
+         ordered: false
+       )
+       |> Enum.reduce(%{}, fn
+         {:ok, {sha, {:ok, bytes}}}, acc -> Map.put(acc, sha, bytes)
+         _failed, acc -> acc
+       end)}
+    end
+  end
+
+  defp located_blob({inst, org, name}, sha) do
+    case get(inst, "/repos/#{org}/#{name}/git/blobs/#{sha}", []) do
+      {:ok, 200, %{"content" => b64}} -> {:ok, Base.decode64!(b64, ignore: :whitespace)}
+      other -> failed(other)
     end
   end
 

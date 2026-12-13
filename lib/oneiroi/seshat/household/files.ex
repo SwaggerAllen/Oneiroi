@@ -39,6 +39,16 @@ defmodule Oneiroi.Seshat.Household.Files do
   @doc false
   def has?(view, path), do: Map.has_key?(view.files, path)
 
+  @doc false
+  # The files at `paths` read into the blob cache together
+  # (sima-qian#90), so a listing that reads every thread and document
+  # waits on a few batches of reads, not a round trip per file, when the
+  # cache is cold. Its bytes are read through `file/2` as before.
+  def warm(view, paths) do
+    _ = Repos.blobs(view.repo, for(p <- paths, sha = Map.get(view.files, p), sha != nil, do: sha))
+    :ok
+  end
+
   # ---- a document's draft (seshat#83) ----
 
   @doc false
@@ -66,7 +76,11 @@ defmodule Oneiroi.Seshat.Household.Files do
   # ---- files ----
 
   @doc false
+  # Every caller goes on to read the threads, so their files are read
+  # together first (`warm/2`).
   def thread_ids(view) do
+    :ok = warm(view, Repos.under(view.files, "threads"))
+
     for path <- Map.keys(view.files),
         [_, id] <- [Regex.run(~r{\Athreads/([^/]+)/trunk\.md\z}, path)],
         do: id
@@ -154,12 +168,18 @@ defmodule Oneiroi.Seshat.Household.Files do
 
   @doc false
   def documents(view) do
-    for kind <- Kinds.household(),
-        not Kinds.container?(kind),
-        path <- Repos.under(view.files, kind.folder),
-        name = Path.basename(path),
-        in_folder?(kind, path),
-        name != Kinds.descriptor_name() do
+    paths =
+      for kind <- Kinds.household(),
+          not Kinds.container?(kind),
+          path <- Repos.under(view.files, kind.folder),
+          name = Path.basename(path),
+          in_folder?(kind, path),
+          name != Kinds.descriptor_name(),
+          do: {kind, path, name}
+
+    :ok = warm(view, Enum.map(paths, &elem(&1, 1)))
+
+    for {kind, path, name} <- paths do
       {meta, _} = view |> file(path) |> to_string() |> frontmatter()
 
       %{
