@@ -16,7 +16,7 @@ defmodule OneiroiWeb.HouseChannel do
   # Its threads too (seshat#108): a thread written reads the shelf again.
   # Its charter, members and beats (`household`) and its rounds too (the
   # witness, 2026-11-26: pages are pushed to, not polled).
-  @streams ["queue", "threads", "household", "rounds"]
+  @streams ["queue", "threads", "household", "rounds", "sheet"]
 
   @impl Phoenix.Channel
   # `house:mine`, the caller's own household, for a page that does not

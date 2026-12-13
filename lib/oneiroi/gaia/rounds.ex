@@ -207,16 +207,50 @@ defmodule Oneiroi.Gaia.Rounds do
 
   defp end_turn(r, c) do
     cond do
-      c.outcome not in ["empty", "expired"] ->
+      c.outcome not in ["empty", "expired", "void"] ->
         {:error, Error.new(:gaia_rounds_invalid, :gaia_rounds_end_outcome)}
 
       # Spent already, or never issued: nothing (a late job is a no-op).
       not Map.has_key?(r.live, c.turn_id) ->
         []
 
+      # A flip to the sheet (gaia#75): the turn voided and its thread
+      # stopped, issuing nothing; a member's post starts it again.
+      c.outcome == "void" ->
+        r |> void(c, c.turn_id) |> events()
+
       true ->
         r |> spend(c, c.turn_id, c.outcome) |> events()
     end
+  end
+
+  defp void(r, c, turn_id) do
+    live = Map.fetch!(r.live, turn_id)
+
+    r =
+      r
+      |> Map.put(:id, r.id || c.id)
+      |> emit(%Events.RoundTurnSpent{
+        actor: c.actor,
+        at: c.at,
+        id: r.id || c.id,
+        thread: live.thread,
+        turn_id: turn_id,
+        resident_id: live.resident_id,
+        round: live.round,
+        outcome: "void"
+      })
+
+    if Map.get(live, :direct, false),
+      do: r,
+      else:
+        emit(r, %Events.RoundsStopped{
+          actor: c.actor,
+          at: c.at,
+          id: r.id,
+          thread: live.thread,
+          round: live.round
+        })
   end
 
   # A wake that ended after its window closed the turn (brain#149): once

@@ -103,9 +103,10 @@ export function houseKeys(notice: Notice): unknown[][] {
   // A react on a thread's post (seshat#160): its thread reads again, and
   // the shelf and your recents; never the unread counts, the queue or a bell.
   if (notice.stream.startsWith('household-reacts')) return [['household', 'thread'], ['household', 'shelf'], ['household', 'reacts']];
-  // The charter, members and beats; the rounds (2026-11-26).
+  // The charter and members; the rounds (2026-11-26); the sign-up sheet
+  // (gaia#70 to #76). A resident's coverage is sealed and never arrives.
   if (notice.stream.startsWith('household')) return [['household']];
-  if (notice.stream.startsWith('rounds')) return [['household', 'beats'], ['household', 'activity']];
+  if (notice.stream.startsWith('rounds') || notice.stream.startsWith('sheet')) return [['household', 'turns'], ['household', 'activity']];
   return [['household', 'queue'], BELLS];
 }
 

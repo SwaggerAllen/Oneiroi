@@ -381,7 +381,7 @@ describe("the house's Chat (seshat#128)", () => {
     installApi({
       ...queueApi,
       householdShelf: { ...shelf, threads: [...shelf.threads, { ...shelf.threads[0], path: 'threads/work-task-1', title: 'Task #1 · On rivers', thread_kind: 'task', task: 1 }] },
-      householdBeats: { round_threads: [] } as never,
+      householdTurns: { round_threads: [] } as never,
       householdMentions: { house: false, threads: {} },
       householdWorking: { working: [] },
     });

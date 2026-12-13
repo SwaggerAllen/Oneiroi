@@ -51,11 +51,11 @@ defmodule Oneiroi.Seshat.Household do
   - `Household.Reading`: `read/3`, `read_cited/2`, `cited_as/3`.
   - `Household.Posts`: `post/2`.
   - `Household.Replies`: `reply/3`, `answer_refused/3`, `answer_kept/3`.
-  - `Household.Edits`: `shared_from/2`, `sharing_of/1`, `edit/3`.
+  - `Household.Edits`: `shared_from/2`, `sharing_of/1`, `edit/4`.
   - `Household.Housemates`: `read_published/2`,
     `published_by_housemates/2`, `housemate_cite?/1`.
   - `Household.Documents`: document posts and sharing modes, for
-    `post/2` and `edit/3`.
+    `post/2` and `edit/4`.
   - `Household.TaskThreads`: a task's one thread, its platform lines and
     its link lines (seshat#128, #130, #131).
   - `Household.Rounds`: `rounds/3`, `post_kept/4`, `pushes/1`, `set_push/3`,
@@ -65,13 +65,16 @@ defmodule Oneiroi.Seshat.Household do
   - `Household.Contract`: `propose_contract/4`, `sign_contract/1`,
     `contract/1`, `close_ballot/3`.
   - `Household.Wakes`: `open_checkin/4`, `wake_house/3`, `manifest/5`.
-  - `Household.Gate`: `posts/3`, `writes/1`, `write_beats/3`.
+  - `Household.Gate`: `posts/3`, `writes/1` (from `Household.Writes`); the
+    sheet's part of the gate is `Household.SheetTurns`.
+  - `Household.Changes`: `changes/5`, the index and the change sets.
   - `Household.Core`: `post_line/0`, `member_household/1`,
     `provision/1`.
   - `Household.Files`: the repository's files, read and written, for
     everything above.
   """
 
+  alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Contract
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Documents
@@ -141,7 +144,7 @@ defmodule Oneiroi.Seshat.Household do
   @doc """
   The household's repository as the Records view lists it (seshat#76):
   every file a member may read, in the library's shape, folder by kind.
-  The house's own (`CONTRACT.md`, `BEATS.md`) under `house`; each thread
+  The house's own (`CONTRACT.md`, `SHEET.md`) under `house`; each thread
   one entry under `thread`, read whole; each household document under
   its kind. Unpaged: a household's repository is small, and the tree
   wants all of it.
@@ -250,7 +253,7 @@ defmodule Oneiroi.Seshat.Household do
   rewrites its words; `mode` (`owner` or `open`) is the owner's alone to
   change. The path keeps its history; a thread is never edited.
   """
-  defdelegate edit(actor, name, attrs), to: Edits
+  defdelegate edit(actor, name, attrs, opts \\ []), to: Edits
 
   @doc """
   A resident promotes a file of hers to the house (seshat#99): published
@@ -430,12 +433,16 @@ defmodule Oneiroi.Seshat.Household do
   """
   defdelegate close_ballot(household_id, ballot, actor), to: Contract
 
+  @doc """
+  Her household read asked for the changes (seshat#154): the page of a
+  change set of hers from `cursor`, narrowed to a thread or a document,
+  within `budget`; what it returned counts as shown (seshat#155).
+  """
+  defdelegate changes(actor, set_id, cursor, filter, budget), to: Changes, as: :read
+
   @doc false
   defdelegate posts(writes, member_id, since), to: Gate
 
   @doc false
   defdelegate writes(view), to: Gate
-
-  @doc false
-  defdelegate write_beats(household_id, body, message), to: Gate
 end

@@ -50,7 +50,7 @@ defmodule Oneiroi.Gaia.Household.Checkins do
   def execute(%{} = h, %Commands.RecordHouseCheckinFired{} = c) do
     cond do
       not match?(%{kind: k} when k in [:platform, :job], c.actor) ->
-        {:error, Error.new(:gaia_beats_invalid, :gaia_household_checkin_fired_party)}
+        {:error, Error.new(:gaia_checkin_invalid, :gaia_household_checkin_fired_party)}
 
       MapSet.member?(h.fired, {c.key, c.day}) ->
         []

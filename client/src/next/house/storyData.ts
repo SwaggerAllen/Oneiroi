@@ -1,4 +1,4 @@
-import type { Agreement, BackfillStatus, HouseBeats, HouseCheckins, HouseContract, HouseDoc, HouseShelf, WorkThreads } from '../../api/client';
+import type { Agreement, BackfillStatus, HouseCheckins, HouseContract, HouseDoc, HouseShelf, HouseTurns, WorkThreads } from '../../api/client';
 import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
 import { LONG, me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
@@ -32,7 +32,8 @@ export const contract: HouseContract = {
   ],
   catalog: [
     { key: 'witnesses_post', label: 'Witnesses post', about: 'Whether witnesses may post at all.', default: true, type: 'boolean' },
-    { key: 'witness_posts', label: 'How often witnesses post', about: 'per_beat, queue_emptied or unbounded.', default: 'per_beat', type: 'choice', options: ['per_beat', 'queue_emptied', 'unbounded'] },
+    { key: 'conversation', label: 'How the house talks', about: 'sheet: residents sign up and are woken in turn; round_robin: each thread takes turns.', default: 'sheet', type: 'choice', options: ['sheet', 'round_robin'] },
+    { key: 'digest_hours', label: 'Digest period', about: 'On the sheet, how often each resident is sent her digest, in hours.', default: 24, type: 'integer', min: 1, max: 168 },
   ],
   ballots: [
     {
@@ -53,24 +54,33 @@ export const contract: HouseContract = {
   ],
 };
 
-export const beats: HouseBeats = {
-  shape: { beat: 60, quota: 6 },
-  now: '2026-11-30T10:10:00Z',
-  beat: { top: '2026-11-30T10:00:00Z', signup_closes: '2026-11-30T10:05:00Z', ends: '2026-11-30T11:00:00Z', turns_fired: 1, turns: [] },
-  next_top: '2026-11-30T11:00:00Z',
-  open_turn: { turn: 4, resident_id: 'r1', name: 'Lily', beat_top: '2026-11-30T10:00:00Z', fired_at: '2026-11-30T10:06:00Z', ends_by: '2026-11-30T10:16:00Z', ended_at: null, outcome: null },
-  queue: [{ position: 1, resident_id: 'r2', name: 'Scarlett', missed: 0, turns_this_beat: 0 }],
-  upcoming: [],
+const sheetTurn = { delivered_at: null, delivery: null, ending: null, ended_at: null, reason: null, ended: null, writes: [], kept: 0 };
+
+export const turns: HouseTurns = {
+  conversation: 'sheet',
+  settings: { turn_minutes: 5, digest_hours: 24, post_quota: 6, post_quota_window_hours: 24 },
+  sheet: {
+    fenced: false,
+    queue: [{ position: 1, resident_id: 'r2', name: 'Scarlett', signed_up_at: '2026-11-30T10:04:00Z', via: 'signup' }],
+    live: { ...sheetTurn, turn_id: '4', resident_id: 'r1', name: 'Lily', issued_at: '2026-11-30T10:06:00Z', expires_at: '2026-11-30T10:11:00Z', delivered_at: '2026-11-30T10:06:02Z', delivery: 'delivered' },
+    lately: [
+      { ...sheetTurn, turn_id: '3', resident_id: 'r2', name: 'Scarlett', issued_at: '2026-11-30T09:40:00Z', expires_at: '2026-11-30T09:45:00Z', delivered_at: '2026-11-30T09:40:01Z', delivery: 'delivered', ending: 'closed', ended_at: '2026-11-30T09:43:00Z', ended: 'closed by her', writes: [{ kind: 'reply', target: 'threads/checkin-2026-11-30-morning' }] },
+      { ...sheetTurn, turn_id: '2', resident_id: 'r1', name: 'Lily', issued_at: '2026-11-30T08:40:00Z', expires_at: '2026-11-30T08:45:00Z', delivered_at: '2026-11-30T08:40:01Z', delivery: 'delivered', ending: 'expired', ended_at: '2026-11-30T08:45:00Z', ended: 'closed by its window', writes: [{ kind: 'reply', target: 'threads/checkin-2026-11-30-morning' }], kept: 1 },
+      { ...sheetTurn, turn_id: '1', resident_id: 'r2', name: 'Scarlett', issued_at: '2026-11-29T18:00:00Z', expires_at: '2026-11-29T18:05:00Z', ending: 'undelivered', ended_at: '2026-11-29T18:00:30Z', reason: 'the wake failed', ended: 'undelivered (its wake never started)' },
+    ],
+  },
+  rounds: null,
+  round_threads: [],
   profiles: [
-    { kind: 'resident', id: 'r1', name: 'Lily', profile: 'on_turn', missed: 0 },
-    { kind: 'resident', id: 'r2', name: 'Scarlett', profile: 'on_turn', missed: 1 },
+    { kind: 'resident', id: 'r1', name: 'Lily', profile: 'on_turn' },
+    { kind: 'resident', id: 'r2', name: 'Scarlett', profile: 'self' },
+    { kind: 'witness', id: 'a1', name: 'Andrew', profile: null },
   ],
-  closed: [],
-  you: { kind: 'witness', profile: 'self', quota: 6, quota_left: 5, quota_window_hours: 24 },
+  you: { id: 'a1', kind: 'witness', profile: null, queued: false, turn: null, quota: 6, quota_left: 5, quota_window_hours: 24, kept: [], kept_answers: [] },
 };
 
-export const roundRobin: HouseBeats = {
-  ...beats,
+export const roundRobin: HouseTurns = {
+  ...turns,
   conversation: 'round_robin',
   rounds: [],
   round_threads: [
@@ -118,7 +128,7 @@ export const houseApi: ApiMocks = {
   me,
   householdShelf: shelf,
   householdContract: contract,
-  householdBeats: beats,
+  householdTurns: turns,
   householdWorking: { working: [] },
   householdActivity: { activity: [] },
   householdPushes: { pushes: { round_end: true, rounds_stopped: true } },

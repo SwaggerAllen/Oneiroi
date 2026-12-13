@@ -53,7 +53,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
   end
 
   @doc false
-  def edit(%Actor{} = actor, name, attrs) when is_map(attrs) do
+  def edit(%Actor{} = actor, name, attrs, opts \\ []) when is_map(attrs) do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
 
     with {:ok, w} <- Core.workspace(actor),
@@ -62,7 +62,9 @@ defmodule Oneiroi.Seshat.Household.Edits do
          false <- Kinds.container?(Kinds.kind_of(path)),
          :ok <- not_rendered(path),
          {:ok, _view} <- Core.provision(w) do
-      Files.locked(w, fn view -> write_edit(actor, w, view, path, attrs) end)
+      Files.locked(w, fn view ->
+        write_edit(actor, w, view, path, attrs, Keyword.get(opts, :turn_ref))
+      end)
     else
       true -> {:error, Error.new(:seshat_household_invalid, :seshat_household_edit_thread)}
       other -> other
@@ -77,7 +79,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
       else: :ok
   end
 
-  defp write_edit(actor, w, view, path, attrs) do
+  defp write_edit(actor, w, view, path, attrs, ref) do
     with text when is_binary(text) <- Files.file(view, path) || Documents.absent(path),
          {meta, body} = Files.frontmatter(text),
          before = Files.doc_commit(view, path),
@@ -87,7 +89,13 @@ defmodule Oneiroi.Seshat.Household.Edits do
          {:ok, given, source} <- Documents.words_from(actor, attrs),
          words = given || body,
          :ok <- Files.worded(words, false),
-         :ok <- Gate.document_gate(actor, w, view, path),
+         :ok <-
+           Gate.document_gate(actor, w, view, path, %{
+             kind: "edit",
+             words: %{content: words},
+             base: Map.get(view.files, path),
+             ref: ref
+           }),
          by = Core.author(w, actor),
          meta =
            meta

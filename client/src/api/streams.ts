@@ -32,6 +32,7 @@ export const STREAMS = [
   'routes',
   'scenes',
   'schedule',
+  'sheet',
   'subscription',
   'succession',
   'theme',

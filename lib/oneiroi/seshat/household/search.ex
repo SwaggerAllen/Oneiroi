@@ -13,7 +13,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   alias Oneiroi.Seshat.Household.Reading
 
   @contract "CONTRACT.md"
-  @beats "BEATS.md"
+  @sheet "SHEET.md"
 
   @doc false
   # `space:` names the workspace (seshat#114): the house, the default, or
@@ -80,7 +80,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   defp charter(%{kind: :succession}), do: [{"WORKSPACE.md", "The succession's workspace"}]
 
   defp charter(_house),
-    do: [{@contract, "The household contract"}, {@beats, "The household's beats"}]
+    do: [{@contract, "The household contract"}, {@sheet, "The house's sign-up sheet"}]
 
   # Every term somewhere in its title or words; the score counts them.
   defp hit(_item, []), do: nil

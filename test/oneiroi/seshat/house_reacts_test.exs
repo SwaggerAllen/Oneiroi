@@ -94,11 +94,11 @@ defmodule Oneiroi.Seshat.HouseReactsTest do
 
   defp run(name, args, r), do: Tools.run(name, Jason.encode!(args), turn(r))
 
-  defp in_turn(household, r, fun) do
+  defp in_turn(_household, r, fun) do
     Clock.Fake.advance(1)
-    {:ok, %{turn: turn}} = Seshat.household_open_turn(household, r.id, "the suite")
+    {:ok, %{turn: %{}}} = Seshat.household_register(r.actor)
     result = fun.()
-    :ok = Seshat.household_end_turn(household, turn, "the suite's writes are in")
+    {:ok, _} = Seshat.household_turn_end(r.actor, false)
     result
   end
 
@@ -173,7 +173,7 @@ defmodule Oneiroi.Seshat.HouseReactsTest do
     end
 
     test "3. her react needs no turn or token, spends no quota, and wakes nobody", ctx do
-      beat_before = run("household_beat", %{}, ctx.lily)
+      beat_before = run("household_turns", %{}, ctx.lily)
       jobs_before = jobs()
 
       # Outside any turn: a reply is refused, a react is not.
@@ -182,7 +182,7 @@ defmodule Oneiroi.Seshat.HouseReactsTest do
       assert run("household_react", %{thread: ctx.thread, post: "1", glyph: "🌿"}, ctx.lily) ==
                "Reacted 🌿 on reply #1 in #{ctx.thread}, as react #1."
 
-      assert run("household_beat", %{}, ctx.lily) == beat_before
+      assert run("household_turns", %{}, ctx.lily) == beat_before
       assert jobs() == jobs_before
       assert Kumbukumbu.letters(ctx.scarlett.id) == []
     end
