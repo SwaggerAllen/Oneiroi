@@ -182,6 +182,11 @@ defmodule Oneiroi.SandboxCallers do
 
   defp ended?(pids), do: not Enum.any?(pids, &Process.alive?/1)
 
+  defp scope_rolled_back?(%RuntimeError{message: "scoped transaction failed: :rollback"}),
+    do: true
+
+  defp scope_rolled_back?(_error), do: false
+
   @doc """
   Makes this long-lived process work for the test whose pids these are,
   until it adopts another's (a notice's receiver, `Oneiroi.Apsu.PubSub`):
@@ -217,10 +222,15 @@ defmodule Oneiroi.SandboxCallers do
       # raised mid-fold as the connection's error (Oban's insert, its
       # retry off under the suite, `Oneiroi.Apsu.Jobs`), once every pid
       # of the test has exited; while the test lives it is the fold's.
+      # So too `Oneiroi.Scope.run/3`'s raise on a transaction the
+      # owner's exit rolled back (a coder's letter wake reading the
+      # conversation of a letter its test sent, truss#5), once every pid
+      # of the test has exited.
       error ->
-        if ownership_error?(error) or (connection_error?(error) and ended?(pids)),
-          do: :ok,
-          else: reraise(error, __STACKTRACE__)
+        if ownership_error?(error) or
+             ((connection_error?(error) or scope_rolled_back?(error)) and ended?(pids)),
+           do: :ok,
+           else: reraise(error, __STACKTRACE__)
     catch
       # The same, as an exit: a query in flight when the test's owner
       # stopped exits with the connection's error rather than raising it

@@ -159,4 +159,13 @@ defmodule Oneiroi.Kumbukumbu.LimitSettlementTest do
     assert :none = LimitMatcher.match_with([{"limit", nil}], "fine")
     assert :none = LimitMatcher.match_with([{"limit", nil}], nil)
   end
+
+  # The kit settles a secondary's limit locally against its own copy
+  # (dioscuri#17), so the platform and the kit read one fixture.
+  test "the kit's copy of the Codex fixture is the platform's, byte for byte" do
+    root = Path.expand("../../..", __DIR__)
+
+    assert File.read!(Path.join(root, "priv/fixtures/limits/codex.json")) ==
+             File.read!(Path.join(root, "sdk/coder/limits/codex.json"))
+  end
 end

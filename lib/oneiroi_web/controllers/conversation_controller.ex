@@ -901,7 +901,7 @@ defmodule OneiroiWeb.ConversationController do
         nil ->
           start_bare(id, key, actor(conn))
 
-        _adapter ->
+        %{adapter: adapter} ->
           with {:ok, runtime} <- bound_runtime(conn, params["runtime"]),
                do:
                  Oneiroi.Brain.adapter_turn(
@@ -909,7 +909,7 @@ defmodule OneiroiWeb.ConversationController do
                    key,
                    text(params),
                    actor(conn),
-                   opts(params, runtime)
+                   [adapter: adapter] ++ opts(params, runtime)
                  )
       end
 
@@ -1073,6 +1073,9 @@ defmodule OneiroiWeb.ConversationController do
   # The prefix carries the platform's prompt, which a witness under the
   # preview term reads nowhere (brain#41); the witness's route to what a
   # turn is given is the preview, so this one is the runtime's alone.
+  # The token's adapter rides along (brain#191): a writing room runs
+  # Claude Code too, and only a coder adapter's request carries a coder's
+  # identity.
   def context(conn, %{"id" => id} = params) do
     opts = [
       runtime: params["runtime"],
@@ -1081,8 +1084,8 @@ defmodule OneiroiWeb.ConversationController do
       of: integer(params["of"])
     ]
 
-    with %{} <- adapter(conn),
-         {:ok, prefix} <- Oneiroi.Brain.adapter_prefix(id, opts) do
+    with %{adapter: adapter} <- adapter(conn),
+         {:ok, prefix} <- Oneiroi.Brain.adapter_prefix(id, [adapter: adapter] ++ opts) do
       json(conn, prefix)
     else
       nil ->

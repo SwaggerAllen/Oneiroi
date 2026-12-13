@@ -25,6 +25,7 @@ import { meKey, residentKey, residentsKey, unreadKey } from '../state/keys';
 import { useAction } from '../state/useAction';
 import { workHref, workPath } from '../house/workRoutes';
 import { filingOf } from '../records/memory';
+import { CODER_WORDS, CoderNoticeItem, isCoderKind, type CoderEntry } from './CoderNotice';
 import { PermissionEntry, permissionApi, runtimeName, type CoderPermissionAbout, type PermissionDecision, type PermissionOutcome, type TrussEntry, type TrussKind } from './PermissionEntry';
 
 /** The bell, its notifications explainer, Settings and Feedback: sheets over the shell. */
@@ -104,6 +105,8 @@ const WORDS: Record<NeedsYouEntry['kind'], string> = {
   // A correction she made, or a proposal of his she accepted (seshat#139): unread until he opens it.
   memory_notice: 'A correction she made',
   ...TRUSS_WORDS,
+  // Her coder's six (sunna#217 to #219), the queue's.
+  ...CODER_WORDS,
 };
 
 const HERS: Record<string, string> = {
@@ -219,6 +222,8 @@ export function Bell() {
           />
         ) : isTruss(e) ? (
           <TrussItem key={keyOf(e)} entry={e} slug={slug} onOpen={() => setOverlay(null)} />
+        ) : isCoderNotice(e) ? (
+          <CoderNoticeItem key={keyOf(e)} entry={e as CoderEntry} href={e.screen === 'settings' ? inHers('#/settings/connections', slug) : hrefFor(e.screen, slug, e.kind)} onOpen={() => setOverlay(null)} />
         ) : answered.has(keyOf(e)) ? (
           <AnsweredCard key={keyOf(e)} entry={e} answer={(answered.get(keyOf(e)) as { answer: Answered }).answer} />
         ) : isSuccessionNeed(e) ? (
@@ -291,9 +296,9 @@ export function Bell() {
 
 const keyOf = (e: NeedsYouEntry) => `${e.kind}-${e.ref}`;
 
-/** An entry's kind as sent: wider than the generated union until it is regenerated with the truss's and the coder's kinds. */
 const kindOf = (e: NeedsYouEntry): string => e.kind;
 const isTruss = (e: NeedsYouEntry) => kindOf(e) === 'truss_offline' || kindOf(e) === 'truss_wrong_target';
+const isCoderNotice = (e: NeedsYouEntry) => isCoderKind(e.kind);
 
 /** The daemon's state from the bell: offline with letters held, or a wake that found the wrong conversation; each opens Settings. */
 function TrussItem({ entry, slug, onOpen }: { entry: NeedsYouEntry; slug: string; onOpen: () => void }) {

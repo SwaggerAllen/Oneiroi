@@ -36,8 +36,9 @@ defmodule OneiroiWeb.TrussRoutesTest do
     assert [%{"machine" => "andre-pc", "online" => false, "token_hash" => hash}] =
              ctx.token |> as() |> get("/v1/truss/daemons") |> json_response(200)
 
-    # The daemon's token reaches none of the witness's routes.
-    assert daemon_token |> as() |> get("/v1/truss/daemons") |> response(403)
+    # The daemon's token reaches none of the witness's routes: no `/v1`
+    # route at all, refused before any controller (contract §9.1).
+    assert daemon_token |> as() |> get("/v1/truss/daemons") |> response(401)
 
     :ok = PubSub.subscribe(:truss, :daemons)
     assert ctx.token |> as() |> delete("/v1/truss/daemons/#{hash}") |> response(204)
@@ -107,7 +108,7 @@ defmodule OneiroiWeb.TrussRoutesTest do
                %{}
              )
 
-    assert daemon_token |> as() |> get("/v1/truss/daemons") |> response(403)
+    assert daemon_token |> as() |> get("/v1/truss/daemons") |> response(401)
   end
 
   test "a release not built is a 404, and an unknown target too" do

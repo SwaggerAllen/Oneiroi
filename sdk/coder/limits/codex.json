@@ -1,7 +1,7 @@
 {
   "runtime": "codex",
   "recorded_at": null,
-  "source": "none yet: no real limit run has been recorded (contract §12 Q2). With no pattern nothing matches, so a run is never settled limited. The platform's copy is priv/fixtures/limits/codex.json; this is the kit's copy of it, one source, copied at build.",
+  "source": "none yet: no real Codex usage limit has been recorded (kumbukumbu#171, task #123 question Q2). Until one is, this file holds no pattern, so nothing matches and nothing blocks. The kit's ONEIROI_RECORD_FIXTURES records a run's whole hook sequence; a recorded limit's pattern is written here from it. One file in two places, the platform's priv/fixtures/limits/codex.json and the kit's sdk/coder/limits/codex.json, held identical by a test.",
   "patterns": [],
   "sequence": []
 }

@@ -58,7 +58,7 @@ const CODER_WORDS: Record<CoderRuntime, (n: string) => string> = {
 
 const CODER_LAST: Record<CoderRuntime, string> = {
   'claude-code': 'sign in to Claude once in its own configuration, clone the repositories it works on into its folder, then start it',
-  codex: 'sign in to ChatGPT once in its own configuration, clone the repositories it works on into its folder, then start it',
+  codex: "sign in once in each of its two homes (its own and the worker's, with codex login), clone the repositories it works on into its folder, start it, then trust its hooks in Codex's /hooks in both homes: until you do, its conversations never reach Oneiroi",
 };
 
 type Kind = (typeof SETUPS)[number]['kind'] | `coder-${CoderRuntime}`;
@@ -102,8 +102,8 @@ const coderSetup = (runtime: CoderRuntime, role: 'primary' | 'secondary'): Setup
 
 /**
  * The resident's things on the witness's computer. The truss daemon's
- * card (truss#3, contract §1.5) goes under her coder: `daemon` is its
- * slot until the coordinator wires `TrussDaemon` in.
+ * card (truss#3) goes under her coder, in the `daemon` slot: Connections
+ * passes `TrussDaemon` there.
  */
 export function OnYourComputer({ daemon }: { daemon?: ReactNode }) {
   const { id, slug, name } = useSubject();
@@ -200,7 +200,7 @@ export function OnYourComputer({ daemon }: { daemon?: ReactNode }) {
         <p className={css.note}>One setup per runtime, in the same folder; the queue hands her code steps to her primary, and her primary may hand runs to her secondary.</p>
         {CODER_RUNTIMES.map((r) => setup(coderSetup(r, roleOf(r))))}
         {coders.data && <CoderRoles coders={coders.data} />}
-        {/* TRUSS SLOT (contract §1.5): the truss daemon's card, `TrussDaemon` from ./TrussDaemon, goes here; the coordinator wires it on merge. */}
+        {/* The truss daemon's card (`TrussDaemon`), passed in by Connections. */}
         {daemon}
       </section>
       {rest.map(setup)}

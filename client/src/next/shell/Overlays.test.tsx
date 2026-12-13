@@ -372,6 +372,8 @@ describe("the bell's entries from her coder", () => {
     },
     { kind: 'truss_offline', ref: 'studio', since: '2026-12-13T08:00:00Z', screen: 'settings', long: false, counted: true, about: { machine: 'studio', since: '2026-12-13T07:58:00Z', held_letters: 2 } },
     { kind: 'truss_wrong_target', ref: 'w1', since: '2026-12-13T09:30:00Z', screen: 'settings', long: false, counted: true, about: { machine: 'studio', slug: 'mira', runtime: 'codex', session_key: 'codex:abc' } },
+    { kind: 'secondary_limited', ref: 'codex@1', since: '2026-12-13T09:40:00Z', screen: 'settings', long: false, counted: true, about: { runtime: 'codex', step: '123.8', reset: null } },
+    { kind: 'binding_ended', ref: '123.8@1', since: '2026-12-13T09:45:00Z', screen: 'queue', long: false, counted: true, about: { step: '123.8', task: 123, title: 'The build' } },
   ] as unknown as NeedsYouEntry[];
 
   function bell() {
@@ -410,5 +412,15 @@ describe("the bell's entries from her coder", () => {
     const wrong = screen.getByText(/A wake found the wrong conversation · studio/).closest('a') as HTMLAnchorElement;
     expect(wrong.getAttribute('href')).toBe('#/settings/connections');
     expect(wrong.textContent).toContain('Codex · mira');
+  });
+
+  it("lists her coder's notices in words: a limited secondary opens Connections, an ended binding opens Work", async () => {
+    bell();
+    const limited = (await screen.findByRole('link', { name: 'Her coder · secondary limited' })) as HTMLAnchorElement;
+    expect(limited.getAttribute('href')).toBe('#/settings/connections');
+    expect(limited.textContent).toContain('Codex limit reached');
+    const ended = screen.getByRole('link', { name: 'Her coder · conversation ended' }) as HTMLAnchorElement;
+    expect(ended.getAttribute('href')).toBe('#/work');
+    expect(ended.textContent).toContain('123.8: its bound conversation The build ended');
   });
 });

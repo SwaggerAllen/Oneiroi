@@ -10,6 +10,7 @@ defmodule Oneiroi.Brain.CoderLeaseRolesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 
@@ -18,8 +19,12 @@ defmodule Oneiroi.Brain.CoderLeaseRolesTest do
     id = Fixtures.resident!(witness).id
     actor = Actor.new(:witness, witness.id)
     brain = Actor.new(:resident, id)
+    # Codex registered first, so it is her primary (registration order,
+    # never set); the clock moves so the two registrations are ordered.
     {:ok, _token} = AgathosDaimon.register_adapter(id, "coder-codex", "brain", actor)
+    Clock.Fake.advance(60)
     {:ok, _token} = AgathosDaimon.register_adapter(id, "coder-claude-code", "brain", actor)
+    assert AgathosDaimon.coders(id).primary == "codex"
 
     {:ok, key} =
       Kumbukumbu.open_adapter(id, "coder-claude-code", [witness.id], brain,

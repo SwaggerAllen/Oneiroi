@@ -91,6 +91,9 @@ defmodule OneiroiWeb.AdapterTest do
     assert prefix =~ "You are Lily"
     assert prefix =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
     refute prefix =~ "she asked"
+    # The writing room runs Claude Code but is no coder's adapter: its
+    # token's adapter rides the request, so no coder's identity (brain#191).
+    refute prefix =~ "oneiroi:identity"
 
     # The next turn carries the index, assembled against the words.
     assert %{"turn_ref" => next, "text" => turn_text, "drew_on" => drew_on} =
@@ -103,6 +106,7 @@ defmodule OneiroiWeb.AdapterTest do
              |> json_response(201)
 
     assert turn_text =~ "#1 2026-10-26 she asked"
+    refute turn_text =~ "oneiroi:identity"
     assert drew_on > 0
     assert {^key, ^next} = Kumbukumbu.open_turn(id, "claude-code")
     ref = next
