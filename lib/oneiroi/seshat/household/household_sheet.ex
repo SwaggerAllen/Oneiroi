@@ -222,9 +222,12 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
       members = Gaia.household_members(household_id)
       names = Map.new(members, &{&1.id, &1.name})
       s = Gaia.sheet(household_id)
-      posted = SheetTurns.issue(household_id, view).posted
+      # The house's writes read once (from its rows once imported,
+      # seshat#162): "posted" and her quota used both count from them.
+      writes = Household.writes(view)
+      posted = SheetTurns.issue(household_id, writes).posted
       since = DateTime.add(Clock.now(), -shape.window * 3600, :second)
-      used = length(Household.posts(Household.writes(view), actor.id, since))
+      used = length(Household.posts(writes, actor.id, since))
 
       {:ok,
        %{
