@@ -231,7 +231,8 @@ defmodule Oneiroi.Seshat.Household.Core do
   # never written (seshat#165). An imported space's are its rows
   # (seshat#162); a space not provisioned yet reads as it is, and is
   # provisioned by its first write or the renders' handler.
-  def read_view(workspace), do: workspace |> house() |> Files.view()
+  # Its path map is read only when a reader asks for it (seshat#166).
+  def read_view(workspace), do: workspace |> house() |> Files.read_view()
 
   @doc false
   # The space provisioned, for a writer: the house's by its workspace, or

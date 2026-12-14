@@ -30,13 +30,13 @@ defmodule Oneiroi.Seshat.HouseholdReadModelTest do
   @doc_path "design/doc-1.md"
   @doc_thread "threads/2026-12-01-on-doc-1"
   @reacted "threads/2026-12-01-thread-1"
-  # The statements a read runs, the workspace's membership and
-  # provisioning's beside its own: about seventy of them are those, and
-  # the read's own are a few queries however big the house. Read off the
-  # whole view they were 113 for a document (every thread loaded for its
-  # discussion) and 130 at a pin.
-  @head_bound 105
-  @pin_bound 115
+  # The statements a read runs, the workspace's membership beside its
+  # own, in one transaction (seshat#166): at most 16 at the head and 17
+  # at a pin measured. Read off the whole view they were 113 for a
+  # document (every thread loaded for its discussion) and 130 at a pin,
+  # and about a hundred while every read was its own transaction.
+  @head_bound 17
+  @pin_bound 18
 
   defmodule Gitea do
     @moduledoc """

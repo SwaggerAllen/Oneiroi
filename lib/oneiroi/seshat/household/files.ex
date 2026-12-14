@@ -43,6 +43,9 @@ defmodule Oneiroi.Seshat.Household.Files do
   # The texts an imported space's rows hold, by blob, for this process
   # (`warm/2`).
   @texts {__MODULE__, :texts}
+  # A lazy read view's files, `{its ref, files}`, for this process
+  # (`files/1`).
+  @lazy {__MODULE__, :lazy}
 
   # ---- the repository at its head (sima-qian#57) ----
 
@@ -76,8 +79,35 @@ defmodule Oneiroi.Seshat.Household.Files do
   defp modelled?(w), do: imported?(w)
 
   @doc false
-  # The view's `path => blob sha`.
+  # The space's files for a reader (seshat#166): an imported space's
+  # without its `path => blob sha` map, which a read of its rows never
+  # needs, read on the first `files/1` that asks; any other's `view/1`.
+  def read_view(%Workspace{repo: repo} = w) do
+    if modelled?(w) do
+      Process.delete(@texts)
+      {:ok, %{repo: repo, model: w, lazy: make_ref()}}
+    else
+      view(w)
+    end
+  end
+
+  @doc false
+  # The view's `path => blob sha`: a lazy read view's read once, the
+  # first time it is asked for, and held for the process until another
+  # lazy view's is.
   def files(%{files: files}), do: files
+
+  def files(%{model: w, lazy: ref}) do
+    case Process.get(@lazy) do
+      {^ref, files} ->
+        files
+
+      _other ->
+        files = rows_files(w)
+        Process.put(@lazy, {ref, files})
+        files
+    end
+  end
 
   # Every file at the space's head, a post's or any other's, by its blob.
   defp rows_files(w) do
@@ -117,6 +147,38 @@ defmodule Oneiroi.Seshat.Household.Files do
 
   @doc false
   def has?(view, path), do: Map.has_key?(files(view), path)
+
+  @doc false
+  # Which of `paths` the view holds: a lazy read view's asked of its rows
+  # for those paths alone, never its whole map.
+  def present(%{model: w, lazy: _ref} = view, paths) do
+    case Process.get(@lazy) do
+      {ref, files} when ref == view.lazy -> Enum.filter(paths, &Map.has_key?(files, &1))
+      _other -> rows_present(w, paths)
+    end
+  end
+
+  def present(view, paths), do: Enum.filter(paths, &has?(view, &1))
+
+  defp rows_present(w, paths) do
+    {kind, id} = Model.space(w)
+
+    posts =
+      from(p in HousePost,
+        where: p.space_kind == ^kind and p.space_id == ^id and p.path in ^paths,
+        select: p.path
+      )
+
+    held =
+      from(f in HouseFile,
+        where: f.space_kind == ^kind and f.space_id == ^id and f.path in ^paths,
+        select: f.path,
+        union_all: ^posts
+      )
+
+    found = MapSet.new(Scope.platform(fn -> Repo.all(held) end))
+    Enum.filter(paths, &MapSet.member?(found, &1))
+  end
 
   @doc false
   # The files at `paths` read into the blob cache together

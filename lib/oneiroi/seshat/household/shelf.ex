@@ -128,9 +128,11 @@ defmodule Oneiroi.Seshat.Household.Shelf do
     household_id = w.id
 
     with {:ok, view} <- Core.read_view(w) do
+      held = view |> Files.present(Enum.map(own_files(w), &elem(&1, 0))) |> MapSet.new()
+
       own =
         for {path, title} <- own_files(w),
-            Files.has?(view, path),
+            MapSet.member?(held, path),
             do: file_row("house", path, title, nil, nil)
 
       seen? = Reading.visible_to(actor, household_id)
