@@ -577,6 +577,8 @@ export interface HouseTurns {
   rounds: HouseRoundTurn[] | null;
   /** Every thread's rounds (gaia#55): running with its live turn, or stopped; who opted out. */
   round_threads: HouseRoundThread[];
+  /** Residents of the house suspended from rounds for failed wakes (gaia#78, seshat#167). */
+  round_suspended?: HouseRoundSuspension[];
   /** Each member's wake profile (gaia#74): on_turn or self. */
   profiles: { kind: string; id: string; name: string; profile: string | null }[];
   you: {
@@ -604,7 +606,33 @@ export interface HouseRoundThread {
   opted_in?: string[];
   opted_out: string[];
   changed_at: string;
+  /** Why its rounds stopped (gaia#78): silence, or failed wakes; null while running or never begun. */
+  stop_reason?: 'silence' | 'wakes_failed' | null;
+  /** Who of its residents is suspended for failed wakes, by name (seshat#167). */
+  suspended?: string[];
 }
+
+/** A resident suspended from rounds for failed wakes (gaia#78, seshat#167); `clearable` for her witness. */
+export interface HouseRoundSuspension {
+  resident_id: string;
+  name: string | null;
+  since: string;
+  clearable: boolean;
+}
+
+/**
+ * How a turn's wake failed (gaia#78): never delivered, failed after it
+ * started, or declined; its kind and reason are the server's.
+ */
+export interface HouseWakeFailure {
+  stage: 'undelivered' | 'after_start' | 'declined';
+  kind: string;
+  reason: string;
+}
+
+export type HousePushKind = 'round_end' | 'rounds_stopped' | 'wakes_failing';
+/** A witness's pushes from the house; `wakes_failing` absent from an older server reads as on. */
+export type HousePushes = { round_end: boolean; rounds_stopped: boolean; wakes_failing?: boolean };
 
 /** One row of the house's activity (seshat#92): envelopes only, never words. */
 export type HouseActivity =
@@ -620,8 +648,9 @@ export type HouseActivity =
       until: string;
       outcome: string | null;
       spent_at: string | null;
-      closed_under?: 'answer' | 'none' | null;
+      closed_under?: 'answer' | 'none' | 'failed' | null;
       kept_posted?: number | null;
+      failure?: HouseWakeFailure | null;
     }
   | { kind: 'letter'; at: string; resident_id: string; name: string | null; number: number; from: string; to: string; in_reply_to: number | null; read_by: string[] };
 
@@ -641,16 +670,19 @@ export interface HouseRoundTurn {
   name: string | null;
   issued_at: string;
   expires_at: string;
-  outcome: 'posted' | 'skipped' | 'empty' | 'expired' | 'opted_out' | null;
+  outcome: 'posted' | 'skipped' | 'empty' | 'expired' | 'opted_out' | 'wake_failed' | null;
   spent_at: string | null;
   /**
    * A turn its window closed (brain#149): `answer`, her wake ended after
    * it with an answer composed and never posted, kept for her; `none`, it
-   * ended with nothing to post; null, no wake's end recorded. Never her words.
+   * ended with nothing to post; `failed`, its wake failed after the window
+   * closed (gaia#78); null, no wake's end recorded. Never her words.
    */
-  closed_under?: 'answer' | 'none' | null;
+  closed_under?: 'answer' | 'none' | 'failed' | null;
   /** The reply her kept answer became, once she posted it herself. */
   kept_posted?: number | null;
+  /** A `wake_failed` turn's failure, or an expired turn's late one (gaia#78). */
+  failure?: HouseWakeFailure | null;
 }
 
 export interface HouseCheckin {
@@ -1179,10 +1211,12 @@ export const api = {
     read<{ residents: { id: string; count: number }[]; house: { count: number; threads: Record<string, number>; seen?: Record<string, string> } | null; work?: WorkUnread | null }>('/v1/unread'),
   /** Read up to an instant: a resident's chat (her id), or a house thread. */
   markRead: (subject: string, at: string, thread?: string) => call<void>('PUT', '/v1/unread', { subject, at, ...(thread ? { thread } : {}) }),
-  /** This witness's pushes from the house (seshat#95): a round's end, a thread's rounds running out. */
-  householdPushes: () => call<{ pushes: { round_end: boolean; rounds_stopped: boolean } }>('GET', '/v1/household/pushes'),
-  setHouseholdPush: (kind: 'round_end' | 'rounds_stopped', on: boolean) =>
-    call<{ pushes: { round_end: boolean; rounds_stopped: boolean } }>('PUT', '/v1/household/pushes', { kind, on }),
+  /** This witness's pushes from the house (seshat#95, gaia#78): a round's end, a thread's rounds running out, a resident's wakes failing. */
+  householdPushes: () => call<{ pushes: HousePushes }>('GET', '/v1/household/pushes'),
+  setHouseholdPush: (kind: HousePushKind, on: boolean) => call<{ pushes: HousePushes }>('PUT', '/v1/household/pushes', { kind, on }),
+  /** End a resident's suspension from rounds for failed wakes by hand, her witness's (gaia#78, seshat#167). */
+  clearRoundSuspension: (residentId: string) =>
+    call<{ round_suspended: HouseRoundSuspension[] }>('DELETE', `/v1/household/rounds/suspensions/${encodeURIComponent(residentId)}`),
   /** Who in the house is working now, and in which thread (seshat#90). */
   householdWorking: () => call<{ working: HouseWorking[] }>('GET', '/v1/household/working'),
   /** The house's activity, envelopes only (seshat#92); one resident, or all. */

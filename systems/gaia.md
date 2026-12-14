@@ -70,7 +70,9 @@ check-ins (#41) and their table `gaia_house_checkin`; its round-robin
 threads on `rounds-<space id>`, a household's or a succession workspace's, single turns among them (#53, #64, #65: `Oneiroi.Gaia.Rounds`,
 `Oneiroi.Gaia.RoundRobin`) and their tables `gaia_round_thread` and
 `gaia_round_turn` (with the wake's end after a closed window and the
-answer kept, brain#149). The workspace registry on `workspace-<id>` (#61:
+answer kept, brain#149; a failed wake's stage and a thread's stop
+reason, #78), and `gaia_round_failing`, a resident's failed round turns
+counted and her suspension (#78). The workspace registry on `workspace-<id>` (#61:
 `Oneiroi.Gaia.Workspace`, `Oneiroi.Gaia.Workspaces`) and its tables
 `gaia_workspace`, `gaia_workspace_resident` and `gaia_workspace_witness`.
 

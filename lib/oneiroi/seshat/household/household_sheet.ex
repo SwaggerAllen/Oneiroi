@@ -253,6 +253,9 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
              names,
              HouseholdRounds.house_residents(members)
            ),
+         # Suspended for failed wakes (gaia#78), and whether this reader,
+         # her witness, may clear it.
+         round_suspended: HouseholdRounds.suspended(household_id, names, actor),
          profiles:
            for(
              m <- members,

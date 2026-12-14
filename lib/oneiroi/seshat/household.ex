@@ -363,11 +363,14 @@ defmodule Oneiroi.Seshat.Household do
   """
   defdelegate post_kept(actor, thread_name, turn_id, attrs \\ %{}), to: Rounds
 
-  @doc "A witness's pushes from the house (gaia#57, seshat#95): round_end and rounds_stopped, each on or off."
+  @doc "A witness's pushes from the house (gaia#57, #78, seshat#95): round_end, rounds_stopped and wakes_failing, each on or off."
   defdelegate pushes(actor), to: Rounds
 
   @doc "A witness sets a push from the house on or off; answers the pushes after."
   defdelegate set_push(actor, kind, on), to: Rounds
+
+  @doc "Her witness clears a resident's suspension from the house's rounds (gaia#78); answers who is suspended after, each refusal naming its check."
+  defdelegate clear_suspension(actor, resident_id), to: Rounds
 
   @doc """
   A witness's unread in the house (seshat#96, gaia#58): the posts (threads

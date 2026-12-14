@@ -644,7 +644,7 @@ defmodule Oneiroi.Gaia.Households do
 
   # ---- a witness's pushes for the house (gaia#57) ----
 
-  @doc "A witness sets one push for the house on or off: round_end or rounds_stopped."
+  @doc "A witness sets one push for the house on or off: round_end, rounds_stopped or wakes_failing (gaia#78)."
   def set_push(household_id, kind, on, %Actor{} = actor) do
     command = %Commands.SetHouseholdPush{
       actor: actor,
@@ -660,7 +660,7 @@ defmodule Oneiroi.Gaia.Households do
     end
   end
 
-  @doc "A witness's pushes for the house, round_end and rounds_stopped by name: each on unless set off."
+  @doc "A witness's pushes for the house, round_end, rounds_stopped and wakes_failing by name: each on unless set off."
   def pushes(household_id, member_id) do
     set =
       Scope.platform(fn ->
@@ -673,7 +673,7 @@ defmodule Oneiroi.Gaia.Households do
       end)
       |> Map.new()
 
-    Map.merge(%{"round_end" => true, "rounds_stopped" => true}, set)
+    Map.merge(%{"round_end" => true, "rounds_stopped" => true, "wakes_failing" => true}, set)
   end
 
   # ---- mentions (gaia#46) ----

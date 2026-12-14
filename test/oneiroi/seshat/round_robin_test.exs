@@ -124,6 +124,11 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
       Seshat.household_post(ctx.lily.actor, %{"title" => "Tea", "content" => "Kettle's on."})
 
     turn = live(ctx, thread)
+    # A wake that ran and said nothing; one that failed is not this
+    # (gaia#78).
+    :ok = Gaia.store_key(ctx.andrew.id, "sk-or-test", ctx.andrew)
+    Model.reply("   ", for: ctx.scarlett.id)
+    on_exit(fn -> Model.clear(for: ctx.scarlett.id) end)
 
     assert :ok =
              perform_job(HouseholdTurnWorker, %{
@@ -1002,5 +1007,188 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
              Gaia.round_thread(ctx.household, thread)
 
     assert round >= 1 and is_binary(live)
+  end
+
+  # ---- failed wakes (gaia#78, seshat#167) ----
+
+  defp wake_job(ctx, turn),
+    do:
+      perform_job(HouseholdTurnWorker, %{
+        "household_id" => ctx.household,
+        "round_turn" => turn.turn_id,
+        "wake_id" => wake_of(turn)
+      })
+
+  # The wake manifested for the turn (sunna#71), as the job is given it.
+  defp wake_of(turn) do
+    [turn.resident_id]
+    |> Sunna.wakes(50)
+    |> Enum.find(fn w -> Enum.any?(w.causes, &(&1["turn_id"] == turn.turn_id)) end)
+    |> Map.fetch!(:wake_id)
+  end
+
+  test "a failed wake's stage is read off the wake log's read mark, and its reason claims only that",
+       ctx do
+    {:ok, %{path: thread}} =
+      Seshat.household_post(ctx.lily.actor, %{"title" => "Tea", "content" => "Kettle's on."})
+
+    turn = live(ctx, thread)
+    wake_id = wake_of(turn)
+    error = {:error, %{kind: :brain_turn_failed, site: :brain_turn_provider_failed}}
+    t = Map.put(turn, :wake_id, wake_id)
+
+    # Not read: the wake did not start.
+    assert %{"stage" => "undelivered", "reason" => "the wake did not start: brain_turn_failed"} =
+             HouseholdRounds.failure(t, error)
+
+    # Read: delivery was attempted, and no more is said.
+    :ok = Sunna.Wakes.read(ctx.scarlett.id, wake_id)
+
+    assert %{
+             "stage" => "after_start",
+             "reason" => "her wake failed after delivery was attempted: brain_turn_failed"
+           } = HouseholdRounds.failure(t, error)
+
+    # Declined for her quiet hours: a policy, not a fault.
+    quiet =
+      {:error, %{kind: :sunna_household_wake_declined, site: :sunna_household_wake_quiet}}
+
+    assert %{"stage" => "declined", "reason" => "declined for her quiet hours"} =
+             HouseholdRounds.failure(t, quiet)
+  end
+
+  test "failed wakes are never silence: the turn ends wake_failed, the next is told, two in a row suspend her and push the witness",
+       ctx do
+    endpoint = "https://web.push.apple.com/failed-wakes-test"
+    Oneiroi.Gaia.Push.Fake.clear()
+    on_exit(&Oneiroi.Gaia.Push.Fake.clear/0)
+    :ok = Gaia.subscribe_push(ctx.andrew.id, endpoint, ctx.andrew)
+    {:ok, _} = Seshat.set_household_push(ctx.andrew, "round_end", false)
+
+    assert {:ok, %{"wakes_failing" => true, "rounds_stopped" => false}} =
+             Seshat.set_household_push(ctx.andrew, "rounds_stopped", false)
+
+    {:ok, %{path: thread}} =
+      Seshat.household_post(ctx.lily.actor, %{"title" => "Tea", "content" => "Kettle's on."})
+
+    # No key is stored: every wake fails after its read mark.
+    first = live(ctx, thread)
+    assert first.resident_id == ctx.scarlett.id
+    assert :ok = wake_job(ctx, first)
+
+    row = Gaia.round_turn(ctx.household, first.turn_id)
+    assert row.outcome == "wake_failed"
+    assert row.failed_stage == "after_start"
+    assert row.failed_reason =~ "her wake failed after delivery was attempted: "
+    assert Process.sleep(60) == :ok and Oneiroi.Gaia.Push.Fake.sent() == []
+
+    # Round 1 had Lily's post, so round 2 runs, Scarlett first again.
+    second = live(ctx, thread)
+    assert second.resident_id == ctx.scarlett.id
+    assert :ok = wake_job(ctx, second)
+    assert Gaia.round_turn(ctx.household, second.turn_id).outcome == "wake_failed"
+
+    # Two in a row: suspended, and the witness pushed once.
+    assert [^endpoint] =
+             eventually(fn -> Oneiroi.Gaia.Push.Fake.sent() end, &(&1 != []))
+
+    assert [%{resident_id: sid, suspended_at: %DateTime{}}] = Gaia.round_failing(ctx.household)
+    assert sid == ctx.scarlett.id
+
+    # Lily's turn: her note says what failed and who is suspended.
+    third = live(ctx, thread)
+    assert third.resident_id == ctx.lily.id
+    note = HouseholdRounds.note(ctx.household, third)
+    assert note =~ "Scarlett's last wake here failed after delivery was attempted"
+    refute note =~ "never reached her"
+    assert note =~ "Scarlett's turns are suspended because her last wakes failed"
+
+    # Lily's fails too: a round of only failures stops for its wakes.
+    assert :ok = wake_job(ctx, third)
+
+    assert %{stopped: true, stop_reason: "wakes_failed"} =
+             Gaia.round_thread(ctx.household, thread)
+
+    # The reads: the turns, the threads, who is suspended, the activity.
+    {:ok, b} = Seshat.household_turns(ctx.andrew)
+    failed = Enum.find(b.rounds, &(&1.turn_id == first.turn_id))
+    assert %{outcome: "wake_failed", failure: %{stage: "after_start"}} = failed
+
+    assert %{stop_reason: "wakes_failed", suspended: ["Scarlett"]} =
+             Enum.find(b.round_threads, &(&1.thread == thread))
+
+    assert [%{name: "Scarlett", clearable: true}] = b.round_suspended
+
+    {:ok, activity} = Seshat.household_activity(ctx.andrew)
+    token = Enum.find(activity, &(&1.kind == "token" and &1.turn_id == first.turn_id))
+    assert token.failure.stage == "after_start"
+
+    # Her tools say it as a failure, never as silence.
+    text = tool(ctx.lily, "household_turns", %{})
+    assert text =~ "wake failed (after start: "
+    assert text =~ "Suspended from the rounds, wakes failing"
+    assert tool(ctx.lily, "wake_log_read", %{}) =~ "wake failed (after start: "
+
+    # A new thread leaves her out of its order while she is suspended.
+    {:ok, %{path: other}} =
+      Seshat.household_post(ctx.lily.actor, %{"title" => "Bread", "content" => "Rye?"})
+
+    assert %{order: order} = Gaia.round_thread(ctx.household, other)
+    refute ctx.scarlett.id in order
+
+    # A wake of hers on another channel completes: the suspension ends,
+    # and the thread her failures stopped starts again, her turn first.
+    :ok = Gaia.store_key(ctx.andrew.id, "sk-or-test", ctx.andrew)
+    Model.reply("Hello.", for: ctx.scarlett.id)
+    on_exit(fn -> Model.clear(for: ctx.scarlett.id) end)
+    {:ok, key} = Kumbukumbu.main_session(ctx.scarlett.id, ctx.andrew.id, ctx.andrew)
+    assert {:ok, _} = Brain.wake(ctx.scarlett.id, key, "A letter came.", :chat)
+
+    assert Gaia.round_failing(ctx.household) |> Enum.filter(& &1.suspended_at) == []
+    assert %{stopped: false} = Gaia.round_thread(ctx.household, thread)
+    assert live(ctx, thread).resident_id == ctx.scarlett.id
+  end
+
+  test "a declined wake fails the turn without counting or a note line; her witness clears a suspension, no one else",
+       ctx do
+    {:ok, %{path: thread}} =
+      Seshat.household_post(ctx.lily.actor, %{"title" => "Tea", "content" => "Kettle's on."})
+
+    :ok = Sunna.set_quiet_hours(ctx.scarlett.id, "00:00", "23:59", ctx.andrew)
+    first = live(ctx, thread)
+    assert :ok = wake_job(ctx, first)
+
+    assert %{outcome: "wake_failed", failed_stage: "declined"} =
+             Gaia.round_turn(ctx.household, first.turn_id)
+
+    assert Gaia.round_failing(ctx.household) == []
+    # Round 2: Scarlett first, declined again; then Lily's note says nothing of it.
+    second = live(ctx, thread)
+    assert :ok = wake_job(ctx, second)
+    third = live(ctx, thread)
+    assert third.resident_id == ctx.lily.id
+    refute HouseholdRounds.note(ctx.household, third) =~ "Scarlett's last"
+
+    # Two undeclined failures suspend her; only her witness clears it.
+    :ok = Sunna.set_quiet_hours(ctx.scarlett.id, "00:00", "00:00", ctx.andrew)
+    {:ok, _} = Seshat.household_rounds(ctx.lily.actor, thread, :skip)
+
+    for _ <- 1..2 do
+      {:ok, %{path: t}} =
+        Seshat.household_post(ctx.lily.actor, %{"title" => "More", "content" => "Again."})
+
+      assert :ok = wake_job(ctx, live(ctx, t))
+    end
+
+    assert [%{suspended_at: %DateTime{}}] = Gaia.round_failing(ctx.household)
+
+    assert {:error, %{kind: :seshat_rounds_not_her_witness}} =
+             Seshat.household_clear_suspension(ctx.lily.actor, ctx.scarlett.id)
+
+    assert {:ok, []} = Seshat.household_clear_suspension(ctx.andrew, ctx.scarlett.id)
+    assert Gaia.round_failing(ctx.household) == []
+
+    assert {:error, %{kind: :gaia_rounds_not_suspended}} =
+             Seshat.household_clear_suspension(ctx.andrew, ctx.scarlett.id)
   end
 end

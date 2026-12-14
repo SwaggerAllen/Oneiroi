@@ -31,6 +31,8 @@ defmodule OneiroiWeb.Routes.Seshat do
       {:witness, :get, "/household/working", :HouseholdController, :working},
       {:witness, :get, "/household/pushes", :HouseholdController, :pushes},
       {:witness, :put, "/household/pushes", :HouseholdController, :set_push},
+      {:witness, :delete, "/household/rounds/suspensions/:resident_id", :HouseholdController,
+       :clear_suspension},
       {:witness, :get, "/household/activity", :HouseholdController, :activity},
       {:witness, :put, "/household/turns/profile", :HouseholdController, :profile},
       {:witness, :get, "/household/checkins", :HouseholdController, :checkins},
