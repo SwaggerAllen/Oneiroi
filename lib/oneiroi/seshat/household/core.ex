@@ -69,6 +69,26 @@ defmodule Oneiroi.Seshat.Household.Core do
     do: {:error, Error.new(:seshat_household_not_member, :seshat_workspace_space_unknown)}
 
   @doc false
+  def citing_scopes(%Actor{} = actor) do
+    house =
+      case workspace(actor, :house) do
+        {:ok, w} -> [{scope_name("house", w.slug), w.repo}]
+        _none -> []
+      end
+
+    successions =
+      for %{kind: "succession", state: state, id: id} <- Gaia.workspaces_of(actor),
+          state != "removed",
+          {:ok, w} <- [workspace(actor, {:succession, id})],
+          do: {scope_name("succession", w.slug), w.repo}
+
+    house ++ successions
+  end
+
+  defp scope_name(prefix, nil), do: prefix
+  defp scope_name(prefix, slug), do: prefix <> "/" <> slug
+
+  @doc false
   # A member's read of a space as one transaction (seshat#166, apsu#69):
   # the workspace and whether its space is imported read in it, then
   # `fun` on the workspace in it too when the space answers from its

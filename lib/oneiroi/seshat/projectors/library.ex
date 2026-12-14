@@ -20,6 +20,7 @@ defmodule Oneiroi.Seshat.Projectors.Library do
     DocumentMove,
     External,
     Oracle,
+    PathHistory,
     Reference,
     Research
   }
@@ -105,9 +106,9 @@ defmodule Oneiroi.Seshat.Projectors.Library do
     )
   end)
 
-  fold(%Events.DocumentWritten{} = e, _metadata, fn multi ->
-    Multi.insert(
-      multi,
+  fold(%Events.DocumentWritten{} = e, metadata, fn multi ->
+    multi
+    |> Multi.insert(
       :document,
       %Document{
         resident_id: e.id,
@@ -118,19 +119,22 @@ defmodule Oneiroi.Seshat.Projectors.Library do
         versions: 1,
         registered_at: e.at,
         written_at: e.at,
-        written_by_kind: actor_kind(e.actor)
+        written_by_kind: actor_kind(e.actor),
+        lineage: e.lineage
       },
       on_conflict: [
-        set: [
-          bytes: e.bytes,
-          written_at: e.at,
-          written_by_kind: actor_kind(e.actor),
-          missing_at: nil
-        ],
+        set:
+          [
+            bytes: e.bytes,
+            written_at: e.at,
+            written_by_kind: actor_kind(e.actor),
+            missing_at: nil
+          ] ++ if(e.lineage, do: [lineage: e.lineage], else: []),
         inc: [versions: 1]
       ],
       conflict_target: [:resident_id, :path]
     )
+    |> history(e, metadata, if(e.registers == true, do: [opening(e, "written")], else: []))
   end)
 
   # Its classification (seshat#102): the latest wins.
@@ -168,9 +172,12 @@ defmodule Oneiroi.Seshat.Projectors.Library do
     )
   end)
 
-  # Archived (seshat#45): a row for the archived copy, the old row made
-  # the tombstone, the old chunks gone; the index reads neither again.
-  fold(%Events.DocumentArchived{} = e, _metadata, fn multi ->
+  # Archived (seshat#45, as amended by #144): a row for the archived
+  # copy, its lineage the archived document's; the old row, its chunks
+  # and its edges gone, since the tombstone file left at the old path is
+  # no document. The index reads neither again; the path history says
+  # where the lineage went, and a citation of the old path follows it.
+  fold(%Events.DocumentArchived{} = e, metadata, fn multi ->
     multi
     |> Multi.insert(
       :archived,
@@ -183,27 +190,35 @@ defmodule Oneiroi.Seshat.Projectors.Library do
         versions: 1,
         registered_at: e.at,
         written_at: e.at,
-        written_by_kind: actor_kind(e.actor)
+        written_by_kind: actor_kind(e.actor),
+        lineage: e.lineage
       },
       on_conflict: :nothing,
       conflict_target: [:resident_id, :path]
     )
-    |> Multi.update_all(
+    |> Multi.delete_all(
       :tombstone,
-      from(d in Document, where: d.resident_id == ^e.id and d.path == ^e.path),
-      set: [kind: "tombstone", bytes: e.tombstone_bytes, written_at: e.at]
+      from(d in Document, where: d.resident_id == ^e.id and d.path == ^e.path)
     )
     |> Multi.delete_all(
       :chunks,
       from(c in Chunk, where: c.resident_id == ^e.id and c.path == ^e.path)
     )
+    |> Multi.delete_all(
+      :references,
+      from(r in Reference, where: r.resident_id == ^e.id and r.from_path == ^e.path)
+    )
+    |> history(e, metadata, [
+      %{row(e, e.path, "archived", e.to, e.tombstone_hash) | why: e.why},
+      %{row(e, e.to, "archived_in", e.path, e.archived_hash) | why: e.why}
+    ])
   end)
 
   # Moved (seshat#39): the row, its chunks and its edges are re-keyed to
   # the new path, so the move costs no embedding (the bytes are the
   # same); the edges stay only if the new kind mints them. The move
   # itself is a row, which a citation of the old path follows.
-  fold(%Events.DocumentMoved{} = e, _metadata, fn multi ->
+  fold(%Events.DocumentMoved{} = e, metadata, fn multi ->
     cites? = match?(%{cites: true}, Kinds.named(e.id, e.to_kind))
     refs = from(r in Reference, where: r.resident_id == ^e.id and r.from_path == ^e.from)
 
@@ -242,12 +257,17 @@ defmodule Oneiroi.Seshat.Projectors.Library do
       on_conflict: {:replace, [:to_path, :moved_at, :moved_by_kind]},
       conflict_target: [:resident_id, :from_path]
     )
+    |> history(e, metadata, [
+      row(e, e.from, "moved_out", e.to, nil),
+      row(e, e.to, "moved_in", e.from, e.hash)
+    ])
   end)
 
   # Removed (seshat#33): the row, its chunks and the edges it minted go;
   # the stream keeps that it was, by whom.
-  fold(%Events.DocumentRemoved{} = e, _metadata, fn multi ->
+  fold(%Events.DocumentRemoved{} = e, metadata, fn multi ->
     multi
+    |> history(e, metadata, [row(e, e.path, "removed", nil, nil)])
     |> Multi.delete_all(
       :document,
       from(d in Document, where: d.resident_id == ^e.id and d.path == ^e.path)
@@ -262,9 +282,9 @@ defmodule Oneiroi.Seshat.Projectors.Library do
     )
   end)
 
-  fold(%Events.DocumentAdopted{} = e, _metadata, fn multi ->
-    Multi.insert(
-      multi,
+  fold(%Events.DocumentAdopted{} = e, metadata, fn multi ->
+    multi
+    |> Multi.insert(
       :document,
       %Document{
         resident_id: e.id,
@@ -279,11 +299,13 @@ defmodule Oneiroi.Seshat.Projectors.Library do
         source_repo: provenance(e, "source"),
         source_commit: provenance(e, "commit"),
         source_path: provenance(e, "path"),
-        source_blob: provenance(e, "blob")
+        source_blob: provenance(e, "blob"),
+        lineage: e.lineage
       },
       on_conflict: :nothing,
       conflict_target: [:resident_id, :path]
     )
+    |> history(e, metadata, [opening(e, if(e.provenance, do: "imported", else: "adopted"))])
   end)
 
   fold(%Events.PiecePublished{} = e, _metadata, fn multi ->
@@ -592,6 +614,48 @@ defmodule Oneiroi.Seshat.Projectors.Library do
 
   defp actor_kind(%{kind: kind}), do: Atom.to_string(kind)
   defp actor_kind(_other), do: nil
+
+  # ---- the path history (seshat#144) ----
+
+  # An event that carries its lineage records its rows; one from before
+  # this build carries none, and its rows are the identity rebuild's
+  # (`Lineages.derive/2`), whose rows land on the same keys, so neither
+  # writes a row twice. Rows are inserted only, never updated.
+  defp history(multi, %{lineage: nil}, _metadata, _rows), do: multi
+
+  defp history(multi, e, metadata, rows) do
+    # Its version on her library stream: the order the rebuild's
+    # derivation keeps too, and what a fork's copied stream keeps.
+    position = Map.get(metadata, :stream_version, 0)
+
+    Enum.reduce(rows, multi, fn r, m ->
+      Multi.insert(
+        m,
+        {:path_history, r.path},
+        %PathHistory{
+          resident_id: e.id,
+          position: position,
+          path: r.path,
+          lineage: e.lineage,
+          event: r.event,
+          other_path: r.other_path,
+          hash: r.hash,
+          actor_kind: actor_kind(e.actor),
+          why: r.why,
+          at: e.at
+        },
+        on_conflict: :nothing,
+        conflict_target: [:resident_id, :position, :path]
+      )
+    end)
+  end
+
+  defp opening(e, event), do: row(e, e.path, event, nil, e.hash)
+
+  # The rows are `Lineages.step/2`'s, event for event: what it folds for
+  # the aggregate and the rebuild, this records.
+  defp row(_e, path, event, other, hash),
+    do: %{path: path, event: event, other_path: other, hash: hash, why: nil}
 
   # An original's provenance (seshat#28): built with atom keys, read back
   # from the log with string keys; nil on every other adoption.

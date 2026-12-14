@@ -171,6 +171,8 @@
     "book_read",
     "book_unread",
     "library_cited_by",
+    "citation_attach",
+    "citation_migration_answer",
     "writing_get",
     "writing_discuss",
     "document_write",

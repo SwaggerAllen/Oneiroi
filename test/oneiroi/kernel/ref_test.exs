@@ -8,6 +8,7 @@ defmodule Oneiroi.RefTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Ref
+  alias Oneiroi.Ref.Grammar
 
   @grammar "../../fixtures/ref/grammar.json"
            |> Path.expand(__DIR__)
@@ -19,48 +20,90 @@ defmodule Oneiroi.RefTest do
           |> File.read!()
           |> Jason.decode!()
 
-  defp pattern, do: Ref.pattern(Ref.record_kinds() ++ ~w(writing keepsake))
+  defp pattern, do: Ref.pattern(Ref.record_kinds() ++ @grammar["document_kinds"])
 
-  test "the fixture the client reads is the server's grammar" do
+  defp shape(o, server) do
+    canonical =
+      case Grammar.canonical(o, server) do
+        {:ok, c} -> c
+        {:refused, _} -> nil
+      end
+
+    shaped = %{
+      "string" => o.string,
+      "kind" => o.kind,
+      "ref" => o.ref,
+      "scope" => o.scope,
+      "server" => o.server,
+      "identity" => o.identity,
+      "pin" => o.pin,
+      "anchor" => o.anchor,
+      "canonical" => canonical,
+      "count" => o.count
+    }
+
+    if o.malformed, do: Map.put(shaped, "malformed", o.malformed), else: shaped
+  end
+
+  test "the shared table: every parser's reading, the server's held to it (apsu#65)" do
     assert Ref.record_kinds() == @grammar["record_kinds"]
     assert Ref.root_kinds() == @grammar["root_kinds"]
-    slug = @grammar["slug"]
+    assert Grammar.house_kinds() == @grammar["house_kinds"]
+    assert Grammar.code_kinds() == @grammar["code_kinds"]
+    assert Grammar.version() == @grammar["grammar_version"]
 
-    for %{"text" => text, "citations" => cited} <- @grammar["texts"] do
+    for %{"text" => text, "citations" => cited} = entry <- @grammar["texts"] do
       found =
-        for %{slug: ^slug, kind: kind, ref: ref} <- Ref.extract(text, pattern()),
-            do: %{"kind" => kind, "ref" => ref}
+        for o <- Ref.extract(text, pattern(), pulls_repo: @grammar["pulls_repo"]),
+            do: shape(o, @grammar["server"])
 
       assert found == cited, text
+      # A text that yields nothing says why.
+      if cited == [], do: assert(is_binary(entry["why"]), text)
     end
 
     for %{"kind" => kind, "ref" => ref, "path" => path} <- @grammar["document_paths"],
         do: assert(Ref.document_path(kind, ref) == path)
   end
 
-  test "the corpus: shapes from a resident's own documents, read as the server reads them" do
+  test "the corpus: shapes from a resident's own documents, with no known difference left" do
     slug = @corpus["slug"]
 
-    for %{"text" => text, "citations" => cited} <- @corpus["texts"] do
+    for %{"text" => text, "citations" => cited} = entry <- @corpus["texts"] do
+      refute Map.has_key?(entry, "client"), text
+
       found =
-        for %{slug: ^slug, kind: kind, ref: ref} <- Ref.extract(text, pattern()),
-            do: %{"kind" => kind, "ref" => ref}
+        for %{scope: ^slug} = o <-
+              Ref.extract(text, Ref.pattern(Ref.record_kinds() ++ ~w(writing keepsake))),
+            do:
+              if(o.pin,
+                do: %{"kind" => o.kind, "ref" => o.ref, "pin" => o.pin},
+                else: %{"kind" => o.kind, "ref" => o.ref}
+              )
 
       assert found == cited, text
     end
   end
 
-  test "extract: a resident's, a house's and a succession's, in order, each once, numbered" do
+  test "extract: a resident's, a house's and a succession's, in order, each distinct string once with its count" do
     text =
       "lily:bookmark/3 then house/strut:thread/t-1@abcdef1 and succession/lily-2:doc/a/b.md, " <>
         "lily:bookmark/3 again, house/strut:doc/x.md."
 
     assert [
-             %{slug: "lily", kind: "bookmark", ref: "3", target: "lily:bookmark/3", ordinal: 1},
+             %{
+               slug: "lily",
+               kind: "bookmark",
+               ref: "3",
+               target: "lily:bookmark/3",
+               count: 2,
+               ordinal: 1
+             },
              %{
                slug: "house/strut",
                kind: "thread",
-               ref: "t-1@abcdef1",
+               ref: "t-1",
+               pin: "abcdef1",
                target: "house/strut:thread/t-1@abcdef1",
                ordinal: 2
              },
@@ -73,6 +116,41 @@ defmodule Oneiroi.RefTest do
              },
              %{slug: "house/strut", kind: "doc", ref: "x.md", ordinal: 4}
            ] = Ref.extract(text, pattern())
+  end
+
+  test "canonical: the server is needed, and its absence is named, never guessed (apsu#64)" do
+    [own, code] = Ref.extract("lily:design/x and github/o/r:pr/3", pattern())
+    assert Grammar.canonical(own, nil) == {:refused, :server_name_absent}
+    assert Grammar.canonical(code, nil) == {:ok, "github/o/r:pr/3"}
+
+    [legacy] = Ref.extract("github:pr/3", pattern())
+    assert legacy.scope == nil
+    assert Grammar.canonical(legacy, nil) == {:refused, :no_repository}
+
+    assert {:ok, %{kind: "pr", identity: "o/r/3"}} =
+             Grammar.parse(" github:pr/3 ", pattern(), pulls_repo: "o/r")
+
+    assert Grammar.parse("lily:bookmark/1 lily:bookmark/2", pattern()) == :error
+    assert Grammar.server?("home.example")
+    refute Grammar.server?("localhost")
+    refute Grammar.server?("Home.Example")
+  end
+
+  test "a pull request in any spelling is one target, stored in its full form (sunna#212)" do
+    full = {:ok, %{repo: "o/r", number: 7, full: "github/o/r:pr/7"}}
+    assert Ref.pull_request("github/o/r:pr/7", nil) == full
+    assert Ref.pull_request(" https://github.com/o/r/pull/7 ", nil) == full
+    assert Ref.pull_request("github:pr/7", "o/r") == full
+    assert Ref.pull_request("github:pr/7", nil) == :error
+    assert Ref.pull_request("github/o/r:file/a.ex@abcdef0", "o/r") == :error
+    assert Ref.pull_request("lily:design/x.md", "o/r") == :error
+    assert Ref.pull_request(nil, "o/r") == :error
+
+    for spelling <- ["github/o/r:pr/7", "https://github.com/o/r/pull/7", "github:pr/7"],
+        do: assert(Ref.pull_request?(spelling), spelling)
+
+    refute Ref.pull_request?("github:pr/x")
+    refute Ref.pull_request?("see github/o/r:pr/7")
   end
 
   test "the whole forms: a house's, a succession's, a housemate's, and the split" do

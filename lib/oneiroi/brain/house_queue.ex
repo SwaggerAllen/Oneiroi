@@ -16,11 +16,13 @@ defmodule Oneiroi.Brain.HouseQueue do
   """
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
 
   alias Oneiroi.Brain.AutoMergeWorker
   alias Oneiroi.Brain.HouseCopy
   alias Oneiroi.Brain.MergePassWorker
   alias Oneiroi.Brain.MergeWatchWorker
+  alias Oneiroi.Brain.Pulls
   alias Oneiroi.Brain.QueueHeads
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
@@ -37,11 +39,38 @@ defmodule Oneiroi.Brain.HouseQueue do
   `result` carries it to the merge reviews after it that name none
   (sunna#141); a result that is no pull request finishes all the same.
   """
-  def finish(household_id, task, act, attrs, %Actor{} = actor) do
+  def finish(household_id, task, act, attrs, %Actor{} = actor, opts \\ []) do
+    # A note's or a result's citations resolve for its writer, or the
+    # finish is refused (seshat#148); `rewrites: true` answers `{:ok,
+    # rewrites}`, each short form stored canonical (brain#180).
+    with {:ok, attrs, rewrites} <- Seshat.check_citations(actor, attrs, [:note, :result]),
+         :ok <- finish_checked(household_id, task, act, attrs, actor),
+         :ok <-
+           queue_citations(actor, "#{household_id}/#{task}/#{act}/finish", [
+             attrs[:note],
+             attrs[:result]
+           ]),
+         do: rewritten(rewrites, opts)
+  end
+
+  defp rewritten(rewrites, opts),
+    do: if(opts[:rewrites] == true, do: {:ok, rewrites}, else: :ok)
+
+  # A resident's queue note or result holds its citations as a record
+  # nobody edits (seshat#145), in her scope, bound at its writing.
+  defp queue_citations(%Actor{kind: :resident, id: resident_id}, id, words) do
+    text = words |> Enum.filter(&is_binary/1) |> Enum.join("\n")
+    Seshat.record_citations(resident_id, "queue", id, text, Clock.now())
+  end
+
+  defp queue_citations(_actor, _id, _words), do: :ok
+
+  defp finish_checked(household_id, task, act, attrs, actor) do
     head = head(household_id, task, act)
 
     attrs =
       attrs
+      |> stored_result()
       |> Map.put(:head, head)
       |> Map.put_new(:pin, head)
       |> Map.put(:base, built_on(household_id, task, act, head, "resolve-conflicts"))
@@ -57,6 +86,13 @@ defmodule Oneiroi.Brain.HouseQueue do
       carry_pr(household_id, task, act, attrs[:result], actor)
     end
   end
+
+  # A pull request's citation in any spelling is stored in its full form
+  # (sunna#212); any other result as it is.
+  defp stored_result(%{result: result} = attrs) when is_binary(result),
+    do: %{attrs | result: Pulls.stored(String.trim(result))}
+
+  defp stored_result(attrs), do: attrs
 
   # The build's pull request onto the reviews of its merge (sunna#141),
   # and a decision transfer's onto the task's PR slot first (sunna#153), so
@@ -105,7 +141,7 @@ defmodule Oneiroi.Brain.HouseQueue do
   (sunna#161).
   """
   def fill_slot(household_id, task, slot, artifact, %Actor{} = actor) do
-    artifact = if is_binary(artifact), do: String.trim(artifact), else: artifact
+    artifact = if is_binary(artifact), do: Pulls.stored(String.trim(artifact)), else: artifact
     base = if Sunna.queue_pr_citation?(artifact), do: QueueHeads.base(artifact)
     Sunna.queue_fill_slot(household_id, task, slot, artifact, actor, base: base)
   end
@@ -116,7 +152,7 @@ defmodule Oneiroi.Brain.HouseQueue do
   the pull request has merged already (sunna#118).
   """
   def attach_pr(household_id, task, act, artifact, %Actor{} = actor) do
-    artifact = if is_binary(artifact), do: String.trim(artifact), else: artifact
+    artifact = if is_binary(artifact), do: Pulls.stored(String.trim(artifact)), else: artifact
     pr? = Sunna.queue_pr_citation?(artifact)
     head = if pr?, do: QueueHeads.head(household_id, artifact)
     base = if pr?, do: QueueHeads.base(artifact)
@@ -190,8 +226,18 @@ defmodule Oneiroi.Brain.HouseQueue do
   end
 
   @doc "Decides a review on what the reviewer read: `pin` (the head now when not named), the head read now beside it."
+  def decide(household_id, task, act, attrs, %Actor{} = actor, opts \\ []) do
+    # A decision's note cites as any write does (seshat#148).
+    with {:ok, attrs, rewrites} <- Seshat.check_citations(actor, attrs, [:note]),
+         :ok <- decide_checked(household_id, task, act, attrs, actor),
+         at = DateTime.to_unix(Clock.now(), :microsecond),
+         :ok <-
+           queue_citations(actor, "#{household_id}/#{task}/#{act}/decide/#{at}", [attrs[:note]]),
+         do: rewritten(rewrites, opts)
+  end
+
   # A waiver reads no revision: it pins none (sunna#180).
-  def decide(household_id, task, act, %{outcome: "waived"} = attrs, %Actor{} = actor) do
+  defp decide_checked(household_id, task, act, %{outcome: "waived"} = attrs, actor) do
     with :ok <- Sunna.queue_decide(household_id, task, act, attrs, actor) do
       _ = merged_already(household_id, task, act)
       _ = AutoMergeWorker.ask(household_id, task)
@@ -200,7 +246,7 @@ defmodule Oneiroi.Brain.HouseQueue do
     end
   end
 
-  def decide(household_id, task, act, attrs, %Actor{} = actor) do
+  defp decide_checked(household_id, task, act, attrs, actor) do
     head = head(household_id, task, act)
     # A pinned citation names its revision (sunna#99; the witness,
     # 2026-11-24: an approval of task #12's pinned document was refused
