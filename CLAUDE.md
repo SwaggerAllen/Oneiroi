@@ -345,10 +345,11 @@ protection, since it is reset to `main` by force after every release
 and protection would refuse that; checks gate on the task PRs into
 `staging` (CI runs on both bases) and on the release PR into `main`,
 whose protection and required `ci` check stand. Render previews only
-the release PR: `render.yaml`'s `previews` are automatic, and Render
-makes them for pull requests into the branch the Blueprint is linked
-to, which is `main` (set in Render's dashboard, not in the file), so a
-task PR into `staging` gets none. Any number of PRs may be open into
+the release PR: `render.yaml`'s `previews` are `manual`, so only a pull
+request whose title carries `[render preview]` gets one, and the
+release PR the platform opens carries it (brain#170). Left automatic,
+Render previewed every task PR into `staging` too, counting each as
+stacked on the release PR. Never put the marker on a task PR. Any number of PRs may be open into
 `staging` at once, task PRs and unticketed fixes alike, each its own
 branch and its own diff; only one release PR, `staging` into `main`, is
 open at a time (the witness, 2026-12-05).

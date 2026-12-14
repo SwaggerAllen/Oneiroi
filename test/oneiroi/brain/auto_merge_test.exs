@@ -372,8 +372,11 @@ defmodule Oneiroi.Brain.AutoMergeTest do
 
       assert [
                {:create,
-                %{head: "staging", base: "main", title: "Release: staging into main"} = f,
-                "ghp_write"}
+                %{
+                  head: "staging",
+                  base: "main",
+                  title: "Release: staging into main [render preview]"
+                } = f, "ghp_write"}
              ] =
                Pulls.writes()
 

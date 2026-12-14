@@ -29,7 +29,7 @@ defmodule Oneiroi.Brain.AutoMerge do
   @own_pull ~r{\Agithub:pr/(\d+)\z}
   @pull ~r{\Ahttps://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)/?\z}
 
-  @release_title "Release: staging into main"
+  @release_title "Release: staging into main [render preview]"
   @release_body """
   Opened by the platform (brain#170): staging is ahead of main and no release pull request was open.
 
