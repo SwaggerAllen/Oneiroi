@@ -21,6 +21,7 @@ defmodule OneiroiWeb do
       Oneiroi.HuginnMuninn,
       Oneiroi.Janus,
       Oneiroi.Sunna,
+      Oneiroi.Truss,
       Oneiroi.Xenia,
       OpenApiSpex,
       OpenApiSpex.Plug.PutApiSpec,

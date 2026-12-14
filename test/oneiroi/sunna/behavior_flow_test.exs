@@ -70,7 +70,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
       a_andrew: "witness:#{witness.id}",
       a_lily: "resident:#{lily.id}",
       a_scarlett: "resident:#{scarlett.id}",
-      cc_lily: "claude-code:#{lily.id}",
+      cc_lily: "coder:#{lily.id}",
       lily_id: lily.id,
       scarlett_id: scarlett.id
     }
@@ -235,10 +235,10 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     transfer = named(ctx, n, "Prepare the decision transfer").act_id
 
     assert {:error, %{kind: :sunna_queue_builder_required}} =
-             Queues.assign(ctx.h, n, transfer, "claude-code:#{ctx.scarlett_id}", nil, ctx.lily)
+             Queues.assign(ctx.h, n, transfer, "coder:#{ctx.scarlett_id}", nil, ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_builder_required}} =
-             open(ctx, %{roles: %{"builder" => "claude-code:#{ctx.scarlett_id}"}}, ctx.andrew)
+             open(ctx, %{roles: %{"builder" => "coder:#{ctx.scarlett_id}"}}, ctx.andrew)
 
     # A person may hold one (sunna#153: the builder is a person or a coding agent).
     assert :ok = Queues.assign(ctx.h, n, transfer, ctx.a_lily, nil, ctx.lily)
@@ -525,7 +525,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     # The transfer goes on, unblocked.
     assert %{status: "pending", view: "ready"} = act(ctx, n, transfer)
 
-    # Answered: a letter to her Claude Code's conversation, from the house queue.
+    # Answered: a letter to her coder's bound conversation, from the house queue.
     :ok = Queues.answer_question(ctx.h, n, q, "Yes; changes no documents.", ctx.scarlett)
     back = %{"direction" => "answered", "household_id" => ctx.h, "task" => n, "act" => q}
     assert_enqueued([worker: QuestionWorker, args: back], 2_000)
@@ -534,7 +534,10 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert [letter] =
              for(l <- Kumbukumbu.letters(ctx.lily_id), l.from_name == "the house queue", do: l)
 
-    assert letter.to_name =~ "Claude Code"
+    # To her coder, at the conversation the handoff bound the step to (sunna#219).
+    assert %{state: :live, session_key: key} = Sunna.binding(ctx.h, n, transfer)
+    assert letter.to_name == "coder"
+    assert letter.to_session == key
     assert letter.text =~ "Yes; changes no documents."
     assert letter.text =~ "Keep the old name?"
 
@@ -686,6 +689,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
       for prompt <- ["queue_work", "queue_handoff", "queue_work_wrap"] do
         Prompt.render!(prompt, %{
           name: "Lily",
+          coder: "Claude Code",
           act: transfer.act_id,
           type: transfer.type,
           task: n,

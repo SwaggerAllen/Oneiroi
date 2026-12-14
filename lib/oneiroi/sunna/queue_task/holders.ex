@@ -15,7 +15,7 @@ defmodule Oneiroi.Sunna.QueueTask.Holders do
   import Oneiroi.Sunna.QueueTask.Acts,
     only: [
       activity: 3,
-      claude_code_of: 1,
+      coder_of: 1,
       completing: 4,
       me: 1,
       optional_words: 1,
@@ -68,7 +68,7 @@ defmodule Oneiroi.Sunna.QueueTask.Holders do
   def execute(%{} = s, %C.HandOffActivity{} = c) do
     with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- hand_off_ok(s, task, act, c.actor) do
-      %E.ActivityHandedOff{
+      handed = %E.ActivityHandedOff{
         actor: c.actor,
         at: c.at,
         id: c.id,
@@ -76,6 +76,26 @@ defmodule Oneiroi.Sunna.QueueTask.Holders do
         act: c.act,
         note: c.note
       }
+
+      # The handoff binds the step to her primary's conversation
+      # (sunna#219); a handoff the edge gave no runtime binds nothing.
+      if is_binary(c.runtime),
+        do: [
+          handed,
+          %E.StepBound{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            task: c.task,
+            act: c.act,
+            resident_id: c.resident_id,
+            runtime: c.runtime,
+            session_key: c.session_key,
+            title: c.title,
+            letters: c.letters || []
+          }
+        ],
+        else: handed
     end
   end
 
@@ -107,7 +127,7 @@ defmodule Oneiroi.Sunna.QueueTask.Holders do
   # A Claude Code activity is handed off once, while it is ready, by the
   # resident whose Claude Code it is or a witness (sunna#117).
   defp hand_off_ok(s, task, act, actor) do
-    hers = claude_code_of(act.assignee)
+    hers = coder_of(act.assignee)
 
     cond do
       is_nil(hers) ->

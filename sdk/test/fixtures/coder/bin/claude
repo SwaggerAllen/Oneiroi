@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# A fake claude for the coder's test: records its environment, arguments,
+# folder and brief in its configuration (CLAUDE_CONFIG_DIR), then answers
+# from $CLAUDE_CONFIG_DIR/fake.json: `stderr` to stderr, `sleep`, `out`
+# (print mode's JSON) to stdout, `exit`. With no fake.json (the
+# launcher's interactive start) it records and exits 0.
+set -u
+home="${CLAUDE_CONFIG_DIR:?}"
+fake="$home/fake.json"
+mkdir -p "$home"
+env | sort > "$home/env.log"
+printf '%s\n' "$@" > "$home/argv.log"
+pwd > "$home/cwd.log"
+[ -f "$fake" ] || exit 0
+cat > "$home/brief.log"
+jq -j '.stderr // empty' "$fake" >&2
+sleep "$(jq -r '.sleep // 0' "$fake")"
+jq -c '.out // empty' "$fake"
+code="$(jq -r '.exit // 0' "$fake")"
+exit "${code:-0}"

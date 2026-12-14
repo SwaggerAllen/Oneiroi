@@ -16,9 +16,9 @@ defmodule OneiroiWeb.TokenController do
            label: %Schema{type: :string},
            scope: %Schema{
              type: :string,
-             enum: ["ops"],
+             enum: ["ops", "truss"],
              description:
-               "ops: a token that reads GET /v1/ops/* and nothing else (gaia#40, apsu#30), a super admin's to mint; left out, the account's whole reach"
+               "ops: a token that reads GET /v1/ops/* and nothing else (gaia#40, apsu#30), a super admin's to mint; truss: a truss daemon's, which holds the truss socket and opens no route (truss#3; registered through POST /v1/truss/daemons); left out, the account's whole reach"
            }
          }
        }},

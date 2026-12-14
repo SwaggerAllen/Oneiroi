@@ -73,7 +73,8 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
   # gap slot in the one, a gap slot in the other.
   @before %{
     "queue_work" => "b30bf53e6dbffd2e08b2153b0866f7e8bc054d5add0a0d4874682c6669ab2cec",
-    "queue_handoff" => "de3e0e4a0750d7495d6e6478e53d2a68c72c10f3f588b5d071cf830ab73598f5",
+    # Its coder words since sunna#217 (the rule's own text unchanged).
+    "queue_handoff" => "e36acc01cbe343b725b8bb7c8c0dde8a4f1da81b9432746fbf1c46483ac40f60",
     "queue_work_continue" => "4789b08c36da85f75bb5e8c1ba55e52b720eb6079bd09547582362b72389ab5e",
     "queue_work_wrap" => "eaa30bd031e39e262785a16a893b2ed9af7734a850da0110461a6a376605011e"
   }
@@ -646,7 +647,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
         ctx.n,
         [
           [%{id: ctx.act}],
-          [%{name: "Build", type: "implement", assignee: "claude-code:#{ctx.id}"}]
+          [%{name: "Build", type: "implement", assignee: "coder:#{ctx.id}"}]
         ],
         "her Claude Code builds it",
         ctx.andrew
@@ -658,7 +659,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     %{key: key} = run_of(ctx, build)
 
     bare = told!(key)
-    assert bare =~ "held by your Claude Code"
+    assert bare =~ "held by your coder"
     refute bare =~ @told
 
     n = answer!(ctx, key, "oracle", 8)

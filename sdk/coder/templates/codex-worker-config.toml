@@ -1,0 +1,36 @@
+# Codex worker home of @@SLUG@@'s coder, for its runs as the secondary
+# (dioscuri#16, #17), written by Oneiroi's kit, kit @@VERSION@@. No token,
+# no MCP server, no instructions file, no session-start hook; two local
+# hooks (hooks.json beside this file): the attempt recorder and the
+# permission relay. No project is trusted here, so a folder's own
+# .codex/config.toml is never loaded. Setup writes the lines above
+# "Codex's own state" again on every run; what Codex keeps below it
+# (hook trust above all) is carried over.
+approval_policy = "on-request"
+
+# The run's sandbox: the workspace and the network, and never her
+# coders' tokens, the daemon's token or the primary homes (Gate B: Codex
+# denies the read with this profile; nothing does by default). The
+# daemon's socket stays reachable: the hooks, not the sandbox, use it.
+default_permissions = "oneiroi-worker"
+
+# Her memory is not Codex's to keep.
+[features]
+memories = false
+goals = false
+hooks = true
+
+[memories]
+use_memories = false
+generate_memories = false
+
+[permissions.oneiroi-worker]
+extends = ":workspace"
+
+[permissions.oneiroi-worker.network]
+enabled = true
+
+[permissions.oneiroi-worker.filesystem]
+@@DENY@@
+
+# Codex's own state

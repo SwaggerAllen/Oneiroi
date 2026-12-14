@@ -7,7 +7,8 @@
 # screen gives the command with the resident's slug and id:
 #
 #   bash <(curl -fsSL <oneiroi>/setup.sh) writer --slug <slug> --resident <id>
-#   bash <(curl -fsSL <oneiroi>/setup.sh) coder --slug <slug> --resident <id>
+#   bash <(curl -fsSL <oneiroi>/setup.sh) coder --runtime <claude-code|codex> \
+#     [--role primary|secondary] --slug <slug> --resident <id>
 #   bash <(curl -fsSL <oneiroi>/setup.sh) reader --slug <slug> --resident <id> \
 #     [--substack <handle>] [--email <address>]
 #   bash <(curl -fsSL <oneiroi>/setup.sh) runner --slug <slug> --resident <id>
@@ -18,9 +19,12 @@
 #
 #   writer  her writing room, ~/Oneiroi/<slug>-writing, under her own
 #           Claude Code configuration (~/.claude-<slug>): sdk/claude-code/writer.sh
-#   coder   her coding agent, ~/Oneiroi/<slug>-code, with the shell and
-#           the files, under its own configuration (~/.claude-<slug>-code;
-#           dioscuri#15): sdk/claude-code/coder.sh
+#   coder   her coder, ~/Oneiroi/<slug>-code, with the shell and the
+#           files, one runtime at a time, each with a home for when it is
+#           primary and a worker home for when it is secondary, its
+#           launcher, oneiroi-delegate and the truss daemon (dioscuri#15
+#           to #18): sdk/coder/setup-coder.sh. There is no default
+#           runtime: without --runtime it writes nothing and lists them.
 #   reader  her reader, ~/.oneiroi/readers/<slug>, with its own jobs:
 #           sdk/reader/install.sh
 #   runner  her runner, ~/.oneiroi/runners/<slug>, taking her turns on
@@ -49,9 +53,12 @@ die() {
 
 what="${1:-}"
 [ $# -gt 0 ] && shift
-SLUG="" RESIDENT="" SUBSTACK="" EMAIL=""
+SLUG="" RESIDENT="" SUBSTACK="" EMAIL="" RUNTIME="" ROLE=""
+RUNTIMES="claude-code codex"
 while [ $# -gt 0 ]; do
   case "$1" in
+    --runtime) RUNTIME="$2"; shift 2 ;;
+    --role) ROLE="$2"; shift 2 ;;
     --slug) SLUG="$2"; shift 2 ;;
     --resident) RESIDENT="$2"; shift 2 ;;
     --substack) SUBSTACK="$2"; shift 2 ;;
@@ -61,6 +68,14 @@ while [ $# -gt 0 ]; do
 done
 
 case "$what" in writer | coder | reader | runner) ;; *) die "say writer, coder, reader or runner first" ;; esac
+if [ "$what" = coder ]; then
+  # No default runtime (dioscuri#16): name one, and nothing is written until then.
+  case " $RUNTIMES " in
+    *" $RUNTIME "*) [ -n "$RUNTIME" ] || die "coder needs --runtime, one of: $RUNTIMES (nothing was written)" ;;
+    *) die "coder needs --runtime, one of: $RUNTIMES (nothing was written)" ;;
+  esac
+  case "$ROLE" in "" | primary | secondary) ;; *) die "--role is primary or secondary" ;; esac
+fi
 [ -n "$SLUG" ] && [ -n "$RESIDENT" ] || die "--slug and --resident are both needed"
 printf '%s' "$SLUG" | grep -Eq '^[a-z][a-z0-9-]{1,39}$' || die "--slug is the resident's slug"
 
@@ -107,7 +122,20 @@ if [ "$PLATFORM" = wsl ] && { [ "$what" = reader ] || [ "$what" = runner ]; }; t
       die "no systemd user session (systemctl --user show-environment failed): the $what runs as a systemd user unit; put [boot] systemd=true in /etc/wsl.conf, run wsl --shutdown from Windows and open this shell again"
   fi
 fi
-for tool in curl tar jq claude; do
+needed="curl tar jq claude"
+if [ "$what" = coder ]; then
+  # tmux holds the primary for the daemon's wake (dioscuri#16); under
+  # Linux socat is the hooks' way to the daemon's socket, and Claude
+  # Code's sandbox needs it and bubblewrap, or it turns itself off with
+  # only a warning (Gate B).
+  needed="curl tar jq git openssl tmux"
+  case "$RUNTIME" in claude-code) needed="$needed claude" ;; codex) needed="$needed codex" ;; esac
+  if [ "$PLATFORM" = wsl ]; then
+    needed="$needed socat"
+    [ "$RUNTIME" = claude-code ] && needed="$needed bwrap"
+  fi
+fi
+for tool in $needed; do
   command -v "$tool" > /dev/null || die "$tool is needed and is not on PATH"
 done
 
@@ -127,9 +155,9 @@ case "$what" in
     exec bash "$KIT/sdk/claude-code/writer.sh" "$room" "$SLUG" "$RESIDENT" "$URL"
     ;;
   coder)
-    [ -f "$KIT/sdk/claude-code/coder.sh" ] || die "the kit from $URL has no coding agent yet"
-    room="${ONEIROI_ROOMS_DIR:-$HOME/Oneiroi}/$SLUG-code"
-    exec bash "$KIT/sdk/claude-code/coder.sh" "$room" "$SLUG" "$RESIDENT" "$URL"
+    [ -f "$KIT/sdk/coder/setup-coder.sh" ] || die "the kit from $URL has no coder per runtime yet"
+    exec bash "$KIT/sdk/coder/setup-coder.sh" --runtime "$RUNTIME" ${ROLE:+--role "$ROLE"} \
+      --slug "$SLUG" --resident "$RESIDENT" --url "$URL" --platform "$PLATFORM"
     ;;
   reader)
     ONEIROI_PLATFORM="$PLATFORM" exec bash "$KIT/sdk/reader/install.sh" --name "$SLUG" --url "$URL" --resident "$RESIDENT" \

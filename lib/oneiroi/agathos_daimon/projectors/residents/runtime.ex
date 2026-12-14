@@ -12,6 +12,7 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents.Runtime do
   alias Oneiroi.AgathosDaimon.Events
   alias Oneiroi.AgathosDaimon.Projectors.Residents.Rows
   alias Oneiroi.AgathosDaimon.Store.Adapter
+  alias Oneiroi.AgathosDaimon.Store.CoderLimit
   alias Oneiroi.AgathosDaimon.Store.Resident
 
   @doc "The event's rows, added to the projection's multi."
@@ -59,12 +60,84 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents.Runtime do
         adapter: e.adapter,
         role: e.role,
         token_hash: e.token_hash,
-        registered_at: e.at
+        registered_at: e.at,
+        first_registered_at: e.at
       },
       on_conflict: [
         set: [role: e.role, token_hash: e.token_hash, registered_at: e.at, revoked_at: nil]
       ],
       conflict_target: [:resident_id, :adapter]
+    )
+  end
+
+  # The row keeps its token hash and when it was first registered.
+  def fold(multi, %Events.AdapterRenamed{} = e, _metadata) do
+    Multi.update_all(
+      multi,
+      {:adapter_renamed, e.from},
+      from(a in Adapter, where: a.resident_id == ^e.id and a.adapter == ^e.from),
+      set: [adapter: e.to]
+    )
+  end
+
+  def fold(multi, %Events.CodersAssigned{} = e, _metadata),
+    do:
+      Rows.set(multi, e.id,
+        coders_primary: e.primary,
+        coders_secondaries: e.secondaries,
+        coders_fallback: e.fallback,
+        coders_cap: e.cap,
+        coders_set_at: e.at
+      )
+
+  # Limited since the first record after it was last usable; a later one
+  # updates the reset and the run (sunna#218).
+  def fold(multi, %Events.SecondaryLimited{} = e, _metadata) do
+    Multi.insert(
+      multi,
+      {:coder_limit, e.runtime},
+      %CoderLimit{
+        resident_id: e.id,
+        runtime: e.runtime,
+        reset: e.reset,
+        since: e.at,
+        delegation_id: e.delegation_id,
+        household_id: e.household,
+        task: e.task,
+        act: e.act
+      },
+      # Limited since the first record after it was last usable.
+      on_conflict:
+        from(l in CoderLimit,
+          update: [
+            set: [
+              since:
+                fragment(
+                  "CASE WHEN ? IS NULL THEN ? ELSE EXCLUDED.since END",
+                  l.cleared_at,
+                  l.since
+                ),
+              reset: fragment("EXCLUDED.reset"),
+              delegation_id: fragment("EXCLUDED.delegation_id"),
+              household_id: fragment("EXCLUDED.household_id"),
+              task: fragment("EXCLUDED.task"),
+              act: fragment("EXCLUDED.act"),
+              cleared_at: nil,
+              cleared_reason: nil
+            ]
+          ]
+        ),
+      conflict_target: [:resident_id, :runtime]
+    )
+  end
+
+  # Kept once cleared, for the bell's "usable again" (sunna#218).
+  def fold(multi, %Events.SecondaryLimitCleared{} = e, _metadata) do
+    Multi.update_all(
+      multi,
+      {:coder_limit_cleared, e.runtime},
+      from(l in CoderLimit, where: l.resident_id == ^e.id and l.runtime == ^e.runtime),
+      set: [cleared_at: e.at, cleared_reason: e.reason]
     )
   end
 

@@ -101,6 +101,13 @@ defmodule Oneiroi.AgathosDaimon.Errors do
        remedy: "name it as a slug and say which role it holds (spec §8)"},
       {:agathos_daimon_no_such_adapter, "no adapter of that name is registered",
        remedy: "read the adapters"},
+      {:agathos_daimon_coders_invalid,
+       "her coders are a primary runtime, at most one secondary runtime other than it, a fallback switch and a cap of 1 to 16 secondary runs at once, set by her witness (sunna#218)",
+       remedy:
+         "name runtimes the platform knows (claude-code, codex), the secondary different from the primary, fallback true or false and the cap a whole number from 1 to 16"},
+      {:agathos_daimon_coders_not_limited,
+       "the secondary named is not limited, so there is nothing to clear (sunna#218)",
+       remedy: "read her coders; only a limited secondary is cleared"},
       {:agathos_daimon_not_active, "the resident is not active, so it cannot lapse",
        remedy: "a paused or custodied resident has no subscription to lapse"},
       {:agathos_daimon_not_lapsed, "the resident is not lapsed, so there is nothing to resume",

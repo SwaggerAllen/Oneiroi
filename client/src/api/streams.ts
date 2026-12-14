@@ -39,6 +39,7 @@ export const STREAMS = [
   'theme',
   'threads',
   'traversal',
+  'truss-permission',
   'work',
   'workspace',
   'xenia',

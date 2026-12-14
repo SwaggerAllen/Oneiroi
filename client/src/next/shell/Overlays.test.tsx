@@ -8,6 +8,7 @@ import { here, startAt } from '../state/testing';
 import { useShell } from '../state/store';
 import { Bell, SubjectSheet } from './Overlays';
 import { stoppedTwo } from '../house/storyData';
+import { permissionApi } from './PermissionEntry';
 
 describe('the bell', () => {
   // Vitest runs without globals, so testing-library's own cleanup never arms (conventions §9).
@@ -348,5 +349,78 @@ describe('the bell', () => {
     // Choosing her, from her succession, goes back to her chat.
     fireEvent.click(screen.getByText('Mira'));
     expect(here()).toEqual({ at: 'resident', slug: 'mira', tab: 'chat', path: '' });
+  });
+});
+
+// Her coder's entries (truss, screen:next-bell-settings "Her coder").
+describe("the bell's entries from her coder", () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    useShell.setState({ overlay: null });
+  });
+
+  const soon = () => new Date(Date.now() + 4 * 60_000).toISOString();
+  const entries = [
+    {
+      kind: 'coder_permission', ref: 'p1', since: '2026-12-13T10:00:00Z', screen: 'bell', long: false, counted: true,
+      about: { request_id: 'p1', step: '123.8', role: 'primary', runtime: 'codex', tool: 'Bash', summary: 'mix test', delegation_id: null, expires_at: soon() },
+    },
+    {
+      kind: 'coder_permission', ref: 'p2', since: '2026-12-13T10:01:00Z', screen: 'bell', long: false, counted: true,
+      about: { request_id: 'p2', step: '123.8', role: 'secondary', runtime: 'claude-code', tool: 'Edit', summary: 'Edit a file', delegation_id: 'd1', expires_at: soon() },
+    },
+    { kind: 'truss_offline', ref: 'studio', since: '2026-12-13T08:00:00Z', screen: 'settings', long: false, counted: true, about: { machine: 'studio', since: '2026-12-13T07:58:00Z', held_letters: 2 } },
+    { kind: 'truss_wrong_target', ref: 'w1', since: '2026-12-13T09:30:00Z', screen: 'settings', long: false, counted: true, about: { machine: 'studio', slug: 'mira', runtime: 'codex', session_key: 'codex:abc' } },
+    { kind: 'secondary_limited', ref: 'codex@1', since: '2026-12-13T09:40:00Z', screen: 'settings', long: false, counted: true, about: { runtime: 'codex', step: '123.8', reset: null } },
+    { kind: 'binding_ended', ref: '123.8@1', since: '2026-12-13T09:45:00Z', screen: 'queue', long: false, counted: true, about: { step: '123.8', task: 123, title: 'The build' } },
+  ] as unknown as NeedsYouEntry[];
+
+  function bell() {
+    vi.spyOn(api, 'needsYou').mockResolvedValue(entries);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    useShell.setState({ overlay: 'bell' });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it('answers each prompt alone, and keeps what the answer came to', async () => {
+    const answer = vi.spyOn(permissionApi, 'answer').mockResolvedValue('expired');
+    bell();
+    const first = await screen.findByRole('group', { name: 'Permission: Codex wants to run Bash' });
+    const second = screen.getByRole('group', { name: 'Permission: Claude Code wants to run Edit' });
+    expect(within(second).getByText('Claude Code wants to run Edit · 123.8 · secondary')).toBeTruthy();
+    fireEvent.click(within(first).getByRole('button', { name: 'Deny' }));
+    await waitFor(() => expect(answer).toHaveBeenCalledWith('p1', 'deny'));
+    expect(await within(first).findByText('This prompt timed out and was denied.')).toBeTruthy();
+    expect((within(second).getByRole('button', { name: 'Allow' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens Settings for the daemon's state: offline with letters held, and a wake on the wrong conversation", async () => {
+    bell();
+    const off = (await screen.findByText(/Truss daemon offline · studio/)).closest('a') as HTMLAnchorElement;
+    expect(off.getAttribute('href')).toBe('#/settings/connections');
+    expect(off.textContent).toContain('2 letters held');
+    const wrong = screen.getByText(/A wake found the wrong conversation · studio/).closest('a') as HTMLAnchorElement;
+    expect(wrong.getAttribute('href')).toBe('#/settings/connections');
+    expect(wrong.textContent).toContain('Codex · mira');
+  });
+
+  it("lists her coder's notices in words: a limited secondary opens Connections, an ended binding opens Work", async () => {
+    bell();
+    const limited = (await screen.findByRole('link', { name: 'Her coder · secondary limited' })) as HTMLAnchorElement;
+    expect(limited.getAttribute('href')).toBe('#/settings/connections');
+    expect(limited.textContent).toContain('Codex limit reached');
+    const ended = screen.getByRole('link', { name: 'Her coder · conversation ended' }) as HTMLAnchorElement;
+    expect(ended.getAttribute('href')).toBe('#/work');
+    expect(ended.textContent).toContain('123.8: its bound conversation The build ended');
   });
 });

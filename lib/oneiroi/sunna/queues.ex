@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.Queues do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Bindings
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
@@ -372,16 +373,69 @@ defmodule Oneiroi.Sunna.Queues do
   end of her handoff turn, once she has written it what it needs; or a
   witness's. A note says what was handed.
   """
-  def hand_off(household_id, task, act, note, %Actor{} = actor),
-    do:
+  def hand_off(household_id, task, act, note, %Actor{} = actor, opts \\ []) do
+    # The handoff binds the step to one of her primary's conversations
+    # (sunna#219): the one named, else the one open, else pending until
+    # the daemon starts one. Its letters for the step go there.
+    with :ok <- member(household_id, actor),
+         {:ok, bind} <- binding_for(household_id, task, act, opts[:session_key]) do
+      letters =
+        if is_binary(bind[:session_key]),
+          do: Bindings.route(bind.resident_id, household_id, task, act, bind.session_key, actor),
+          else: []
+
       on_task(household_id, actor, %C.HandOffActivity{
         actor: actor,
         at: Clock.now(),
         id: household_id,
         task: task,
         act: act,
-        note: note
+        note: note,
+        resident_id: bind[:resident_id],
+        runtime: bind[:runtime],
+        session_key: bind[:session_key],
+        title: bind[:title],
+        letters: letters
       })
+    end
+  end
+
+  defp binding_for(household_id, task, act, key) do
+    case Bindings.for_hand_off(household_id, task, act, key) do
+      :none -> {:ok, %{}}
+      other -> other
+    end
+  end
+
+  @doc """
+  Blocks a step bound to a conversation whose turn settled on her
+  primary's usage limit (sunna#219): the platform's move, idempotent on
+  the step and the turn; a step no longer live is recorded as refused.
+  """
+  def block_for_limit(household_id, task, act, reason, source) do
+    command = %C.BlockForLimit{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: household_id,
+      task: task,
+      act: act,
+      reason: reason,
+      source: source
+    }
+
+    with :ok <- QueueRestream.ensure(household_id),
+         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+      holders = holders(household_id, events)
+      renew_runs(household_id, events, holders)
+      end_decided_runs(events, holders)
+
+      case events do
+        [] -> {:ok, :already}
+        [%E.LimitBlockRefused{reason: why}] -> {:ok, {:refused, why}}
+        _blocked -> {:ok, :blocked}
+      end
+    end
+  end
 
   @doc """
   Asks a question on the step that asks it (sunna#197): `asks` the
@@ -973,8 +1027,12 @@ defmodule Oneiroi.Sunna.Queues do
   # tasks, `QueueRelease` releases (sunna#125). The household's queue is
   # moved to its task streams first, the first time (sunna#126).
   defp on_task(household_id, actor, command) do
-    with :ok <- member(household_id, actor),
-         :ok <- QueueRestream.ensure(household_id),
+    with :ok <- member(household_id, actor), do: moved(household_id, command)
+  end
+
+  # A task's command and what follows every move on it, whoever moved it.
+  defp moved(household_id, command) do
+    with :ok <- QueueRestream.ensure(household_id),
          {:ok, events} <- TaskRouter.dispatch_sited(command) do
       holders = holders(household_id, events)
       renew_runs(household_id, events, holders)
@@ -1080,7 +1138,7 @@ defmodule Oneiroi.Sunna.Queues do
 
   defp resident_of(assignee) do
     case Assignee.parse(assignee) do
-      {:ok, %Assignee{kind: kind, id: id}} when kind in [:resident, :claude_code] -> id
+      {:ok, %Assignee{kind: kind, id: id}} when kind in [:resident, :coder] -> id
       _other -> nil
     end
   end

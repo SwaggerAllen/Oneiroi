@@ -12,6 +12,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
@@ -39,16 +40,27 @@ defmodule Oneiroi.Sunna.QueueReads do
         kind: m.kind,
         id: m.id,
         name: m.name,
-        builder:
-          to_string(m.kind) == "resident" and Kumbukumbu.runtime_attached?(m.id, "claude-code")
+        builder: to_string(m.kind) == "resident" and coder_attached?(m.id)
       }
     end
   end
 
   @doc """
-  The residents who build (sunna#117): those with a Claude Code attached,
-  a Claude Code conversation of theirs on the platform. Only their Claude
-  Code holds an implement.
+  Whether a resident's primary coder is attached (sunna#217): a
+  conversation of hers opened by that runtime. A secondary alone never
+  makes her a builder. With no coder adapter registered, her primary is
+  Claude Code, as it was before coders had roles.
+  """
+  def coder_attached?(resident_id),
+    do: Kumbukumbu.runtime_attached?(resident_id, primary_runtime(resident_id))
+
+  @doc "Her primary coder's runtime (sunna#218): the roles', else Claude Code's."
+  def primary_runtime(resident_id),
+    do: AgathosDaimon.coders(resident_id).primary || "claude-code"
+
+  @doc """
+  The residents who build (sunna#117, sunna#217): those whose primary
+  coder is attached. Only their coder holds an implement.
   """
   def builders(household_id) do
     for %{builder: true, id: id} <- members(household_id), do: id
@@ -486,13 +498,13 @@ defmodule Oneiroi.Sunna.QueueReads do
     ids =
       for %{view: "ready"} = a <- List.flatten(layers),
           a.handed_off != true,
-          id = claude_code_id(a.assignee),
+          id = coder_id(a.assignee),
           uniq: true,
           do: id
 
     waits =
       for id <- ids,
-          {{^household_id, act}, wait} <- CodeSlots.waits(claude_code_holdings(id)),
+          {{^household_id, act}, wait} <- CodeSlots.waits(coder_holdings(id)),
           into: %{},
           do: {act, wait}
 
@@ -905,13 +917,13 @@ defmodule Oneiroi.Sunna.QueueReads do
     ids =
       for %{view: "ready"} = c <- cards,
           c.handed_off != true,
-          id = claude_code_id(c.assignee),
+          id = coder_id(c.assignee),
           uniq: true,
           do: id
 
     waits =
       Enum.reduce(ids, %{}, fn id, acc ->
-        Map.merge(acc, id |> claude_code_holdings() |> CodeSlots.waits())
+        Map.merge(acc, id |> coder_holdings() |> CodeSlots.waits())
       end)
 
     Enum.map(cards, fn c ->
@@ -922,9 +934,9 @@ defmodule Oneiroi.Sunna.QueueReads do
     end)
   end
 
-  defp claude_code_id(assignee) do
+  defp coder_id(assignee) do
     case Assignee.parse(assignee) do
-      {:ok, %{kind: :claude_code, id: id}} -> id
+      {:ok, %{kind: :coder, id: id}} -> id
       _other -> nil
     end
   end
@@ -939,8 +951,8 @@ defmodule Oneiroi.Sunna.QueueReads do
   scheduled steps before any queue's unscheduled ones. Each step carries
   `queue`, its queue's key.
   """
-  def claude_code_holdings(resident_id) do
-    cc = Assignee.print(Assignee.claude_code(resident_id))
+  def coder_holdings(resident_id) do
+    cc = Assignee.print(Assignee.coder(resident_id))
 
     home =
       case Gaia.resident_household(resident_id) do
@@ -1301,8 +1313,8 @@ defmodule Oneiroi.Sunna.QueueReads do
   """
   def holders(who) do
     case Assignee.parse(who) do
-      {:ok, %{kind: kind, id: id}} when kind in [:resident, :claude_code] ->
-        [Assignee.print(Assignee.resident(id)), Assignee.print(Assignee.claude_code(id))]
+      {:ok, %{kind: kind, id: id}} when kind in [:resident, :coder] ->
+        [Assignee.print(Assignee.resident(id)), Assignee.print(Assignee.coder(id))]
 
       _other ->
         [who]
@@ -1310,7 +1322,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   @doc "The member an assignee's work is (sunna#191): a resident's Claude Code is her."
-  def member_of(assignee), do: Assignee.claude_code_of(assignee) || assignee
+  def member_of(assignee), do: Assignee.coder_of(assignee) || assignee
 
   @doc "A task's next action: the first ready or active activity of its open layer, with whose it is; nil when none."
   def next_action(household_id, %S.Task{} = t) do

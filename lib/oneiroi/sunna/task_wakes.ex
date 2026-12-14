@@ -111,7 +111,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   defp member(assignee) do
     case Assignee.parse(assignee) do
       {:ok, %Assignee{kind: :resident, id: id}} -> "resident:" <> id
-      {:ok, %Assignee{kind: :claude_code, id: id}} -> "resident:" <> id
+      {:ok, %Assignee{kind: :coder, id: id}} -> "resident:" <> id
       {:ok, %Assignee{kind: :witness, id: id}} -> "witness:" <> id
       _nobody -> nil
     end
@@ -163,6 +163,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   end
 
   defp poster_member(%Actor{} = actor), do: Assignee.of_actor(actor)
+  defp poster_member("coder:" <> id), do: "resident:" <> id
   defp poster_member("claude-code:" <> id), do: "resident:" <> id
   defp poster_member(member) when is_binary(member), do: member
   defp poster_member(_none), do: nil

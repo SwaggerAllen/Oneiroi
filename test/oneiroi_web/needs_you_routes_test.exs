@@ -34,6 +34,61 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
   defp read(ctx),
     do: ctx.token |> as() |> get("/v1/residents/#{ctx.id}/needs_you") |> json_response(200)
 
+  # Her coder's six kinds (sunna#217 to #219) and the truss's three
+  # (truss#5, #6) as their sources build them, JSON-encoded as the route
+  # sends them: the schema the client's types come from carries each.
+  test "her coder's and the truss's entries fit the entry's schema" do
+    spec = OneiroiWeb.ApiSpec.spec()
+    at = "2026-12-13T10:00:00Z"
+
+    entries = [
+      {"coder_limit", "queue",
+       %{
+         runtime: "codex",
+         turn_ref: "t1",
+         reset: nil,
+         blocked: ["123.8"],
+         refused: [%{"step" => "123.9", "reason" => "not_bound"}]
+       }},
+      {"secondary_limited", "settings", %{runtime: "codex", step: "123.8", reset: at}},
+      {"secondary_reset", "settings", %{runtime: "codex"}},
+      {"limit_reset_due", "queue", %{step: "123.8", task: 123, runtime: "codex", reset: at}},
+      {"binding_ended", "queue", %{step: "123.8", task: 123, title: "The build"}},
+      {"delegation_orphaned", "queue", %{step: "123.8", delegation_id: "d1", outcome: "ok"}},
+      {"coder_permission", "bell",
+       %{
+         request_id: "p1",
+         step: "123.8",
+         role: "secondary",
+         runtime: "claude-code",
+         tool: "Edit",
+         summary: "Edit a file",
+         delegation_id: "d1",
+         expires_at: at
+       }},
+      {"truss_offline", "settings", %{machine: "studio", since: at, held_letters: 2}},
+      {"truss_wrong_target", "settings",
+       %{machine: nil, slug: "mira", runtime: "codex", session_key: "codex:abc"}}
+    ]
+
+    for {kind, screen, about} <- entries do
+      entry =
+        %{
+          kind: kind,
+          ref: "r",
+          since: at,
+          screen: screen,
+          long: false,
+          counted: true,
+          about: about
+        }
+        |> JSON.encode!()
+        |> JSON.decode!()
+
+      assert_schema(entry, "NeedsYouEntry", spec)
+    end
+  end
+
   test "one list from every system, oldest first, the long ones marked and nothing done", ctx do
     assert [] = read(ctx)
     new = %{platform: "email", account: "lily@example.com", to: "jack@example.com"}

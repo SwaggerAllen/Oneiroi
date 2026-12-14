@@ -98,6 +98,10 @@ defmodule Oneiroi.Kumbukumbu.Errors do
        "no conversation answers to that name, so the letter would never be read",
        remedy:
          "address it by a name from the list: house, Free time, the Oneiroi chat, or a conversation's name exactly as the list gives it"},
+      {:kumbukumbu_letter_step_missing,
+       "a letter to coder cites no step: it goes to the conversation a step is bound to (kumbukumbu#169), and without a step no conversation would ever read it, so no letter was sent",
+       remedy:
+         "name the step it is about, <task>.<act> (\"123.8\"), or address it to a conversation by its name"},
       {:kumbukumbu_letter_run_ended,
        "the work run it is addressed to has ended, and a letter from this chat to an ended run would come back to this chat unread, so no letter was sent (kumbukumbu#145)",
        remedy:
@@ -167,6 +171,42 @@ defmodule Oneiroi.Kumbukumbu.Errors do
       {:kumbukumbu_letters_unread,
        "her memory stream, or the log past the letters projection, could not be read, so her letters were neither verified nor rebuilt; nothing was written (kumbukumbu#130)",
        remedy: "the platform's; read the cause on the log line and run it again"},
+      # A coder's conversation (kumbukumbu#169-#171). Each refusal's
+      # short word rides in `details.refusal`.
+      {:kumbukumbu_runtime_mismatch,
+       "a coder adapter is bound to its runtime at registration, and the request named another (kumbukumbu#169)",
+       remedy:
+         "send the runtime the adapter's token is bound to, or none; a second runtime is its own adapter, registered for it"},
+      {:kumbukumbu_ending_invalid,
+       "a captured coder turn ends stop, interrupted or ended_without_stop (kumbukumbu#169)",
+       remedy: "send one of the three, or none for an ordinary stop"},
+      {:kumbukumbu_close_invalid,
+       "a turn closes by stop, interrupt, next_turn, session_end or sweep (kumbukumbu#171)",
+       remedy: "name one of the five terminals"},
+      {:kumbukumbu_attempt_invalid,
+       "an attempt line names its runtime turn, a sequence number from 1 and a status completed, failed or cancelled; a terminal names its kind and a count from 0 (kumbukumbu#171)",
+       remedy: "send the spool's lines as the recorder wrote them"},
+      {:kumbukumbu_lease_unknown,
+       "no open turn of her primary coder was given that lease: it is missing, garbled, unknown, or minted for another resident (kumbukumbu#170)",
+       remedy:
+         "pass the lease the current turn's context gives, on the line `Delegation lease for this turn:`"},
+      {:kumbukumbu_lease_stale,
+       "the lease's turn has ended, so it registers nothing more (kumbukumbu#170)",
+       remedy:
+         "start the run from the turn now open, with that turn's lease; a run started in the background after its turn ended is refused"},
+      {:kumbukumbu_no_such_delegation,
+       "no delegation with that id was registered for the resident (kumbukumbu#170)",
+       remedy: "end the run under the id its registration gave back"},
+      {:kumbukumbu_outcome_invalid,
+       "a delegation ends done, failed, limited or abandoned (kumbukumbu#170)",
+       remedy: "send one of the four"},
+      {:kumbukumbu_permission_invalid,
+       "a coder's permission prompt is recorded on its conversation as asked, answered or settled (truss#6)",
+       remedy: "record one of the three stages"},
+      {:kumbukumbu_continuation_refused,
+       "no Stop continuation is issued: no letter for this conversation waits (nothing_waiting), or its hour's bound is spent (bound_exceeded) (kumbukumbu#169)",
+       remedy:
+         "let the turn end; the letter is read at the next turn, or the conversation is woken for it"},
       {:kumbukumbu_dispatch_failed,
        "the command did not complete: the event store failed, or a projection did not catch up in time",
        remedy: "the platform's; retry, and read the cause on the log line"}

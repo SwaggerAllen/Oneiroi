@@ -16,6 +16,7 @@ config :oneiroi, :components, [
   Oneiroi.Eunomia,
   Oneiroi.Janus,
   Oneiroi.Sunna,
+  Oneiroi.Truss,
   Oneiroi.Proteus,
   Oneiroi.HuginnMuninn,
   Oneiroi.Seshat,

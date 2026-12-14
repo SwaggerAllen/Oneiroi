@@ -15,7 +15,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
     RecordProposal,
     Revision,
     Tag,
-    Tagging
+    Tagging,
+    Wake
   }
 
   fold(%Events.BookmarkAdded{} = e, _metadata, fn multi ->
@@ -213,6 +214,41 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
 
   fold(%Events.HouseLettersRead{} = e, _metadata, fn multi -> letters_read(multi, e) end)
 
+  # A letter for a step routed to its binding's key (kumbukumbu#169): its
+  # effective key is the latest routing.
+  fold(%Events.LetterRouted{} = e, _metadata, fn multi -> letter_routed(multi, e) end)
+
+  # A wake or continuation issued for a letter, and the turn that
+  # answered it (kumbukumbu#169): by the nonce's hash, never the nonce.
+  fold(%Events.WakeIssued{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :wake,
+      %Wake{
+        resident_id: e.id,
+        wake_id: e.wake_id,
+        session_key: e.session_key,
+        nonce_hash: e.nonce_hash,
+        letter: e.letter,
+        via: e.via,
+        issued_at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :wake_id]
+    )
+  end)
+
+  fold(%Events.WakeAnswered{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :wake_answered,
+      from(w in Wake,
+        where: w.resident_id == ^e.id and w.wake_id == ^e.wake_id and is_nil(w.answered_at)
+      ),
+      set: [answered_turn_ref: e.turn_ref, answered_session_key: e.session_key, answered_at: e.at]
+    )
+  end)
+
   fold(%Events.RevisionDeclined{} = e, _metadata, fn multi ->
     Multi.update_all(
       multi,
@@ -276,6 +312,17 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
 
   # ---- house letters (kumbukumbu#44), the fold's own steps ----
 
+  @doc "A letter's routing (kumbukumbu#169): its effective key and step, for the fold and `LetterRepair` alike."
+  @spec letter_routed(Multi.t(), struct(), term()) :: Multi.t()
+  def letter_routed(multi, %Events.LetterRouted{} = e, key \\ :letter_routed) do
+    Multi.update_all(
+      multi,
+      key,
+      from(l in HouseLetter, where: l.resident_id == ^e.id and l.number == ^e.number),
+      set: [to_session: e.to_session, step: e.step, routed_at: e.at]
+    )
+  end
+
   @doc """
   The row a `HouseLetterSent` folds to, added to `multi` under `key`: the
   fold above, and the operator's re-fold of one resident's letters from
@@ -307,6 +354,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
         meant_for: Map.get(e, :meant_for),
         answer: Map.get(e, :answer),
         notice_of: Map.get(e, :notice_of),
+        step: Map.get(e, :step),
         by_kind: actor_field(e.actor, :kind),
         sent_at: e.at
       },

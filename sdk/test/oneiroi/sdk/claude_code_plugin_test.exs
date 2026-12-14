@@ -57,7 +57,7 @@ defmodule Oneiroi.SDK.ClaudeCodePluginTest do
              Enum.map(1..n, &~s("${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh" #{&1} #{n}))
 
     assert Enum.sort(for [e, _] <- commands, uniq: true, do: e) ==
-             ["SessionStart", "Stop", "UserPromptSubmit"]
+             ~w(PermissionRequest PostToolUse SessionEnd SessionStart Stop UserPromptSubmit)
   end
 
   test "the memory tools' server takes the URL and the token from the options, never a literal" do

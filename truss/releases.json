@@ -1,0 +1,9 @@
+{
+  "version": "0.1.0",
+  "targets": {
+    "darwin-arm64": null,
+    "darwin-x86_64": null,
+    "linux-x86_64": null,
+    "linux-arm64": null
+  }
+}

@@ -124,14 +124,34 @@ defmodule Oneiroi.Kumbukumbu.MemoryCommands do
         # The answer a platform letter is, of the four kinds, and on a
         # notice the late answer it reports (kumbukumbu#140, #141).
         :answer,
-        :notice_of
+        :notice_of,
+        # The step a letter for her coder is for (kumbukumbu#169).
+        :step
       ]
+  end
+
+  # Letters for a step routed to its binding's key (kumbukumbu#169).
+  defmodule RouteLetters do
+    use Oneiroi.Command, fields: [:id, :numbers, :to_session, :step]
+  end
+
+  # A wake or continuation issued, and the turn that answered it
+  # (kumbukumbu#169); `id` is the resident.
+  defmodule IssueWake do
+    use Oneiroi.Command,
+      fields: [:id, :session_key, :wake_id, :nonce_hash, :letter, :via]
+  end
+
+  defmodule AnswerWake do
+    use Oneiroi.Command, fields: [:id, :session_key, :wake_id, :turn_ref]
   end
 
   defmodule ReadHouseLetters do
     # `session`: a work run's key, whose letters are read by key
-    # (kumbukumbu#137); nil for a read by name.
-    use Oneiroi.Command, fields: [:id, :numbers, :by, :session]
+    # (kumbukumbu#137); nil for a read by name. `keyed`: a coder's
+    # conversation (kumbukumbu#169), which reads the letters to `coder`
+    # routed to its key by key and every other by its name.
+    use Oneiroi.Command, fields: [:id, :numbers, :by, :session, :keyed]
   end
 
   defmodule ClearUndeclaredDomains do

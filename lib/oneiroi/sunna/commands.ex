@@ -207,6 +207,11 @@ defmodule Oneiroi.Sunna.Commands do
     use Oneiroi.Command, fields: [:id, :code, :docs], decision: true
   end
 
+  # A bell her coder owes her witness (sunna#218, #219): the platform's.
+  defmodule RecordCoderNotice do
+    use Oneiroi.Command, fields: [:id, :kind, :ref, :about]
+  end
+
   defmodule ResetWorkRuns do
     use Oneiroi.Command, fields: [:id], decision: true
   end

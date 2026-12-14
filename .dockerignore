@@ -8,3 +8,8 @@ sdk/deps
 client/node_modules
 client/storybook-static
 priv/static/client
+truss/_build
+truss/deps
+truss/burrito_out
+components/truss_contract/_build
+components/truss_contract/deps

@@ -316,6 +316,11 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         do: Reacts.lift(messages, key, turn_ref),
         else: {messages, []}
 
+    # A coder's reply cut at the safe word in capitals (kumbukumbu#169,
+    # brain#61): the platform's at capture, never the kit's.
+    {messages, stopped} =
+      if Keyword.get(opts, :coder, false), do: safe_word_cut(messages), else: {messages, nil}
+
     command = %Commands.CaptureTurn{
       actor: actor,
       at: Clock.now(),
@@ -326,11 +331,47 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       started_at: started_at,
       messages: Enum.map(messages, &wire_message/1),
       # The sealed letter's parties, when the turn answers one (kumbukumbu#95).
-      sealed: Keyword.get(opts, :sealed)
+      sealed: Keyword.get(opts, :sealed),
+      runtime_turn_id: Keyword.get(opts, :runtime_turn_id),
+      ending: Keyword.get(opts, :ending),
+      reply_unavailable: Keyword.get(opts, :reply_unavailable),
+      stopped: stopped,
+      # The model the capture reports (kumbukumbu#169): a turn whose start
+      # recorded none takes it; as reported, never verified.
+      model: reported_model(Keyword.get(opts, :model))
     }
 
     with {:ok, _events} <- Router.dispatch_sited(command),
          do: Reacts.record_lifted(resident_id, lifted)
+  end
+
+  defp reported_model(model) when is_binary(model) do
+    case String.trim(model) do
+      "" -> nil
+      m -> String.slice(m, 0, 128)
+    end
+  end
+
+  defp reported_model(_none), do: nil
+
+  @safe_word ~r/\bOUROBOROS\b/
+
+  # Her reply up to and including the safe word, the rest dropped, and
+  # the turn marked `ouroboros`; a reply without it stands whole.
+  defp safe_word_cut(messages) do
+    Enum.map_reduce(messages, nil, fn
+      %{role: :assistant, content: content} = m, stopped when is_binary(content) ->
+        case Regex.run(@safe_word, content, return: :index) do
+          [{start, length}] ->
+            {%{m | content: binary_part(content, 0, start + length)}, "ouroboros"}
+
+          nil ->
+            {m, stopped}
+        end
+
+      m, stopped ->
+        {m, stopped}
+    end)
   end
 
   def record_context(resident_id, key, turn_ref, injections, %Actor{} = actor)

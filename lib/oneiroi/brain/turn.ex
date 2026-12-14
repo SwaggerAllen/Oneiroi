@@ -122,6 +122,9 @@ defmodule Oneiroi.Brain.Turn do
           guarded?: boolean()
         }
 
+  @typedoc "What an adapter's runtime adds to the prefix: its note's prompt name (or nil), and whether the request is a coder's (brain#191)."
+  @type adapter_runtime :: %{note: String.t() | nil, coder: boolean()}
+
   alias Oneiroi.Nisaba.Provider.Result
 
   @doc """
@@ -490,16 +493,18 @@ defmodule Oneiroi.Brain.Turn do
   @doc """
   An adapter's session prefix (spec §8, brain#42): the prompt, the
   identity files and the contract, by the same function the turn's
-  assembly opens with, then the runtime's note when the runtime has one
-  (`runtime` names a prompt file under `priv/prompts/`, or nil). Each
-  entry is a section as the assembly builds it: a label, the system
-  message and the injection a turn records for it. Nothing is read
-  against a session, and nothing is recorded.
+  assembly opens with, then, for a coder's request, her identity lines
+  behind the identity marker (brain#191), then the runtime's note when
+  the runtime has one (`runtime.note` names a prompt file under
+  `priv/prompts/`, or nil). Each entry is a section as the assembly
+  builds it: a label, the system message and the injection a turn
+  records for it. Nothing is read against a session, and nothing is
+  recorded.
   """
-  @spec adapter_prefix(map(), String.t(), String.t() | nil) :: [map()]
+  @spec adapter_prefix(map(), String.t(), adapter_runtime()) :: [map()]
   def adapter_prefix(row, resident_id, runtime) do
     Assembly.prefix_sections(row, %{resident_id: resident_id}) ++
-      Assembly.runtime_section(row, runtime)
+      Assembly.adapter_sections(row, runtime)
   end
 
   @doc """
@@ -524,7 +529,7 @@ defmodule Oneiroi.Brain.Turn do
           String.t(),
           Actor.t(),
           String.t(),
-          String.t() | nil
+          adapter_runtime()
         ) ::
           map()
   def adapter_turn(row, resident_id, session_key, text, %Actor{} = actor, turn_ref, runtime) do
@@ -546,7 +551,7 @@ defmodule Oneiroi.Brain.Turn do
     %{
       turn_ref: turn_ref,
       started_at: turn.started_at,
-      prefix: prefix ++ Assembly.runtime_section(row, runtime),
+      prefix: prefix ++ Assembly.adapter_sections(row, runtime),
       sections: sections,
       near_misses: Plugins.Index.near_misses(index),
       capacity: Assembly.capacity_alarm(prefix),

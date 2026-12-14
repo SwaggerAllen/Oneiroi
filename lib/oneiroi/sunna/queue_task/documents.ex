@@ -13,7 +13,7 @@ defmodule Oneiroi.Sunna.QueueTask.Documents do
   import Kernel, except: [apply: 2]
 
   import Oneiroi.Sunna.QueueTask.Acts,
-    only: [claude_code_of: 1, doc_key: 1, get: 2, me: 1, open_task: 2, put_act: 3]
+    only: [coder_of: 1, doc_key: 1, get: 2, me: 1, open_task: 2, put_act: 3]
 
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
@@ -135,7 +135,7 @@ defmodule Oneiroi.Sunna.QueueTask.Documents do
     actor.kind == :witness or mine == task.owner or
       Enum.any?(
         held,
-        &(s.acts[&1].assignee == mine or claude_code_of(s.acts[&1].assignee) == mine)
+        &(s.acts[&1].assignee == mine or coder_of(s.acts[&1].assignee) == mine)
       )
   end
 

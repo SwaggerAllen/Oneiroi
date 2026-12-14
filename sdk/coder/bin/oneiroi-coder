@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# The coder's launcher (dioscuri#16, truss#5; contract §2.4, §2.5),
+# installed as `~/.local/bin/oneiroi-codex` and
+# `~/.local/bin/oneiroi-claude-code`, each a line calling this with its
+# runtime:
+#
+#   oneiroi-coder <codex|claude-code> <slug> [--detached]
+#
+# Holds the primary in the tmux session `oneiroi-<slug>-<runtime>` in the
+# coding folder, which the truss daemon wakes and the witness can attach
+# to on the machine. With the session already there it attaches (or,
+# detached, leaves it be); otherwise it starts one and attaches, unless
+# `--detached` (how the daemon starts a conversation for a held letter).
+# Inside the session (`--exec`, the session's own command) it:
+# - exports what the runtime and its hooks read: ONEIROI_URL,
+#   ONEIROI_RESIDENT, ONEIROI_SLUG, ONEIROI_RUNTIME and
+#   ONEIROI_CODER_TOKEN (from its 0600 file, never a command line; Codex's
+#   MCP server reads it by `bearer_token_env_var`), and the runtime's
+#   home: CODEX_HOME=~/.codex-<slug>-code with CLAUDE_PLUGIN_ROOT at the
+#   kit's plugin and CLAUDE_PLUGIN_DATA=~/.local/state/oneiroi/<slug>-codex,
+#   or CLAUDE_CONFIG_DIR=~/.claude-<slug>-code;
+# - sweeps what a runtime killed with no hook left open (kumbukumbu#171's
+#   fifth terminal, sdk/claude-code/scripts/sweep.sh);
+# - writes the pid it runs as to `<runtime>.pid`, then becomes the
+#   runtime, so the pane's foreground process is that pid (the daemon's
+#   target check);
+# - runs Claude Code with its permission mode pinned to manual: its
+#   default auto mode approves without asking the PermissionRequest hook
+#   (Gate B), and the relay to the witness's phone is that hook. Codex's
+#   approval policy is on request, in its home's configuration.
+#
+# The truss daemon: started here when it is installed, not running, and
+# no launchd or systemd job of its own starts it (truss#3).
+set -euo pipefail
+
+kit="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+
+die() {
+  echo "oneiroi-${runtime:-coder}: $*" >&2
+  exit 2
+}
+
+exec_mode=""
+if [ "${1:-}" = --exec ]; then
+  exec_mode=1
+  shift
+fi
+runtime="${1:-}"
+slug="${2:-}"
+detached=""
+[ "${3:-}" = --detached ] && detached=1
+case "$runtime" in codex | claude-code) ;; *) die "usage: oneiroi-coder <codex|claude-code> <slug> [--detached]" ;; esac
+printf '%s' "$slug" | grep -Eq '^[a-z][a-z0-9-]{1,39}$' || die "usage: oneiroi-$runtime <slug> [--detached]"
+
+coders="${ONEIROI_CODERS_DIR:-$HOME/.config/oneiroi/coders}/$slug"
+[ -f "$coders/coder.json" ] && [ -r "$coders/$runtime.token" ] ||
+  die "$slug's coder is not set up for $runtime here: run setup.sh coder --runtime $runtime --slug $slug --resident <her id>"
+folder="$(jq -r '.folder' "$coders/coder.json")"
+name="oneiroi-$slug-$runtime"
+
+if [ -z "$exec_mode" ]; then
+  if command -v oneiroi-truss > /dev/null 2>&1 && ! oneiroi-truss status > /dev/null 2>&1; then
+    if [ -f "${ONEIROI_JOB_DIR:-$HOME/.config/systemd/user}/oneiroi-truss.service" ] ||
+      [ -f "$HOME/Library/LaunchAgents/com.oneiroi.truss.plist" ]; then
+      echo "oneiroi-$runtime: the truss daemon is not running; start its job (systemctl --user start oneiroi-truss, or launchctl load ~/Library/LaunchAgents/com.oneiroi.truss.plist)" >&2
+    else
+      mkdir -p "$HOME/.oneiroi/truss"
+      nohup oneiroi-truss >> "$HOME/.oneiroi/truss/truss.log" 2>&1 < /dev/null &
+      sleep 2
+      oneiroi-truss status > /dev/null 2>&1 || echo "oneiroi-$runtime: the truss daemon did not start; ~/.oneiroi/truss/truss.log says why" >&2
+    fi
+  fi
+  command -v tmux > /dev/null 2>&1 || die "tmux is needed and is not on PATH"
+  if ! tmux has-session -t "=$name" 2> /dev/null; then
+    tmux new-session -d -s "$name" -c "$folder" "$(printf '%q ' "$kit/sdk/coder/bin/oneiroi-coder" --exec "$runtime" "$slug")"
+  fi
+  [ -n "$detached" ] && exit 0
+  exec tmux attach-session -t "=$name"
+fi
+
+# Inside the session.
+export ONEIROI_URL ONEIROI_RESIDENT ONEIROI_SLUG ONEIROI_RUNTIME ONEIROI_CODER_TOKEN
+ONEIROI_URL="$(jq -r '.url' "$coders/coder.json")"
+ONEIROI_RESIDENT="$(jq -r '.resident' "$coders/coder.json")"
+ONEIROI_SLUG="$slug"
+ONEIROI_RUNTIME="$runtime"
+ONEIROI_CODER_TOKEN="$(tr -d '\n' < "$coders/$runtime.token")"
+cd "$folder"
+case "$runtime" in
+  codex)
+    export CODEX_HOME="$HOME/.codex-$slug-code"
+    export CLAUDE_PLUGIN_ROOT="$kit/sdk/claude-code"
+    export CLAUDE_PLUGIN_DATA="${XDG_STATE_HOME:-$HOME/.local/state}/oneiroi/$slug-codex"
+    mkdir -p "$CLAUDE_PLUGIN_DATA"
+    bash "$CLAUDE_PLUGIN_ROOT/scripts/sweep.sh" || true
+    printf '%s\n' "$$" > "$coders/codex.pid"
+    exec codex
+    ;;
+  claude-code)
+    export CLAUDE_CONFIG_DIR="$HOME/.claude-$slug-code"
+    CLAUDE_PLUGIN_DATA="$CLAUDE_CONFIG_DIR/plugins/data/oneiroi-oneiroi" \
+      bash "$kit/sdk/claude-code/scripts/sweep.sh" || true
+    printf '%s\n' "$$" > "$coders/claude-code.pid"
+    exec claude --permission-mode manual
+    ;;
+esac

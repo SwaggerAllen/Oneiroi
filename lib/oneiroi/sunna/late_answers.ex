@@ -132,7 +132,7 @@ defmodule Oneiroi.Sunna.LateAnswers do
   defp steps_now(resident_id, %{household: h, task: task}) do
     mine = [
       Assignee.print(Assignee.resident(resident_id)),
-      Assignee.print(Assignee.claude_code(resident_id))
+      Assignee.print(Assignee.coder(resident_id))
     ]
 
     case QueueReads.task(h, task) do
@@ -151,8 +151,8 @@ defmodule Oneiroi.Sunna.LateAnswers do
   defp steps_words([], task), do: "You hold no step on task ##{task} now."
   defp steps_words(steps, _task), do: "Your steps there now: #{Enum.join(steps, ", ")}."
 
-  defp step_words(%{assignee: "claude-code:" <> _, handed_off: true} = a),
-    do: "#{a.view}, handed to your Claude Code"
+  defp step_words(%{assignee: "coder:" <> _, handed_off: true} = a),
+    do: "#{a.view}, handed to your coder"
 
   defp step_words(a), do: a.view
 

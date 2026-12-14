@@ -189,6 +189,14 @@ block is the same on both. Native Windows without WSL is not.
   provenance of each rule; `systems/daedalus.md` says where they resolve.
 - `sdk/` — the adapter SDK, its own mix project, Apache-2.0. Never copy
   core code into it; never add a copyleft dependency under it.
+- `components/truss_contract/` — the truss socket's contract (truss#4):
+  the closed message schema the platform and the daemon both depend on,
+  pure, its own mix project, Apache-2.0, with its own gate line below.
+- `truss/` — the truss daemon (truss#3), an OTP application in a Mix
+  project of its own, Apache-2.0, built per target with ERTS bundled by
+  the `truss` stage of the app's own `Dockerfile`, served by the app and
+  installed by the coder kit; its own gate line below. It shares
+  only the contract library and Daedalus (the audit) with the core.
 - `client/` — the React client; its look is derived at runtime from three
   seeds (`client/src/next/theme`), and `client/src/tokens.json` is that look
   written out, held to it by a test (client#17), with Storybook. `vite build` writes to
@@ -218,12 +226,14 @@ mix test --partitions ${MIX_TEST_PARTITIONS:-1} --slowest-modules 15   # no netw
 cd client && npm ci && npm run lint && npm run typecheck && npm test && npm run build-storybook
 cd components/daedalus && mix deps.get --check-locked && mix hex.audit && mix format --check-formatted && mix credo --strict && mix compile --warnings-as-errors && mix xref graph --format cycles --fail-above 0 && mix xref graph --label compile-connected --fail-above 0 && mix oneiroi.audit && mix test
 cd sdk && mix deps.get --check-locked && mix hex.audit && mix format --check-formatted && mix credo --strict && mix compile --warnings-as-errors && mix xref graph --format cycles --fail-above 0 && mix xref graph --label compile-connected --fail-above 0 && mix oneiroi.audit && mix test
+cd components/truss_contract && mix deps.get --check-locked && mix hex.audit && mix format --check-formatted && mix credo --strict && mix compile --warnings-as-errors && mix xref graph --format cycles --fail-above 0 && mix xref graph --label compile-connected --fail-above 0 && mix oneiroi.audit && mix test
+cd truss && mix deps.get --check-locked && mix hex.audit && mix format --check-formatted && mix credo --strict && mix compile --warnings-as-errors && mix xref graph --format cycles --fail-above 0 && mix xref graph --label compile-connected --fail-above 0 && mix oneiroi.audit && mix test
 ```
 
 Each mix project runs its own `mix oneiroi.audit` inside its own block,
 after its own `deps.get`: the audit's globs are rooted at the working
 directory, and a project whose deps are unresolved exits 1 rather than
-skipping. `mix oneiroi.audit.all` at the root runs all three once each
+skipping. `mix oneiroi.audit.all` at the root runs all five once each
 project's deps are fetched, and is the local shortcut, not a gate line.
 
 The ratchet's number lives only in `pipeline.config.json` and `ci.yml`,
@@ -345,10 +355,11 @@ protection, since it is reset to `main` by force after every release
 and protection would refuse that; checks gate on the task PRs into
 `staging` (CI runs on both bases) and on the release PR into `main`,
 whose protection and required `ci` check stand. Render previews only
-the release PR: `render.yaml`'s `previews` are automatic, and Render
-makes them for pull requests into the branch the Blueprint is linked
-to, which is `main` (set in Render's dashboard, not in the file), so a
-task PR into `staging` gets none. Any number of PRs may be open into
+the release PR: `render.yaml`'s `previews` are `manual`, so only a pull
+request whose title carries `[render preview]` gets one, and the
+release PR the platform opens carries it (brain#170). Left automatic,
+Render previewed every task PR into `staging` too, counting each as
+stacked on the release PR. Never put the marker on a task PR. Any number of PRs may be open into
 `staging` at once, task PRs and unticketed fixes alike, each its own
 branch and its own diff; only one release PR, `staging` into `main`, is
 open at a time (the witness, 2026-12-05).

@@ -1,0 +1,342 @@
+defmodule Oneiroi.Sunna.CoderBindingTest do
+  @moduledoc """
+  Her coder (sunna#217, #219): who is a builder by her primary, the
+  handoff's binding to one of the primary's conversations, its four
+  transitions, letters by the binding's key, a step's words, the
+  primary's limit fanned out to the steps bound to the limited
+  conversation, the bell's kinds, and the old spelling's window.
+  Acceptance examples 14, 15, 17, 20, 23 and 46.
+  """
+  use Oneiroi.DataCase, async: true
+
+  alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Fixtures
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Coders
+  alias Oneiroi.Sunna.QuestionRoutes
+  alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.Queues
+
+  setup do
+    witness = Fixtures.account!()
+    resident = Fixtures.resident!(witness)
+    andrew = Actor.new(:witness, witness.id)
+    me = Actor.new(:resident, resident.id)
+    h = witness.id
+
+    {:ok, _token} = AgathosDaimon.register_adapter(resident.id, "coder-codex", "brain", andrew)
+
+    :ok = Sunna.queue_open_project(h, %{slug: "p", name: "P"}, me)
+
+    %{
+      id: resident.id,
+      h: h,
+      me: me,
+      andrew: andrew,
+      witness_id: witness.id,
+      coder: "coder:#{resident.id}"
+    }
+  end
+
+  defp open_conversation(ctx, runtime \\ "codex") do
+    {:ok, key} =
+      Kumbukumbu.open_adapter(ctx.id, "coder-#{runtime}", [ctx.witness_id], ctx.me,
+        label: "lily-code",
+        runtime: runtime
+      )
+
+    key
+  end
+
+  defp step(ctx) do
+    {:ok, n} =
+      Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: "t#{System.unique_integer([:positive])}",
+          title: "T",
+          outcome: "built",
+          layers: [[%{name: "Build", type: "implement", assignee: ctx.coder}]]
+        },
+        ctx.me
+      )
+
+    {n, "#{n}.1"}
+  end
+
+  defp row(ctx, n, act),
+    do:
+      ctx.h
+      |> QueueReads.task(n)
+      |> Map.fetch!(:layers)
+      |> List.flatten()
+      |> Enum.find(&(&1.act_id == act))
+
+  defp view(ctx, n, act), do: Sunna.queue_binding_view(row(ctx, n, act))
+
+  defp letter_for(ctx, n, act) do
+    {:ok, %{number: number}} =
+      Kumbukumbu.send_letter(
+        ctx.id,
+        nil,
+        %{
+          to: "coder",
+          text: "Build #{act}",
+          step: %{"household" => ctx.h, "task" => n, "act" => act}
+        },
+        Actor.platform()
+      )
+
+    number
+  end
+
+  describe "who is a builder (sunna#217)" do
+    test "14: only codex attached, she is a builder and an implement is hers as coder:<id>",
+         ctx do
+      _key = open_conversation(ctx)
+
+      assert %{builder: true} = Enum.find(QueueReads.members(ctx.h), &(&1.id == ctx.id))
+      assert {n, act} = step(ctx)
+      assert %{assignee: coder} = row(ctx, n, act)
+      assert coder == ctx.coder
+    end
+
+    test "15: her primary detached refuses the hand-off naming it; a secondary alone makes no builder",
+         ctx do
+      _key = open_conversation(ctx)
+
+      :ok =
+        AgathosDaimon.set_coders(
+          ctx.id,
+          %{primary: "claude-code", secondaries: ["codex"], fallback: true, cap: 4},
+          ctx.andrew
+        )
+
+      assert %{builder: false} = Enum.find(QueueReads.members(ctx.h), &(&1.id == ctx.id))
+
+      {n, act} = step_by_witness(ctx)
+
+      assert {:error, %{kind: :sunna_handoff_coder_detached, details: details}} =
+               Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me)
+
+      assert details[:refusal] == "coder_detached"
+      assert details[:runtime] == "claude-code"
+    end
+  end
+
+  # With her primary detached a task naming her coder is refused at
+  # opening, so the step is opened while it is attached, then detached.
+  defp step_by_witness(ctx) do
+    :ok =
+      AgathosDaimon.set_coders(
+        ctx.id,
+        %{primary: "codex", secondaries: [], fallback: true, cap: 4},
+        ctx.andrew
+      )
+
+    s = step(ctx)
+
+    :ok =
+      AgathosDaimon.set_coders(
+        ctx.id,
+        %{primary: "claude-code", secondaries: ["codex"], fallback: true, cap: 4},
+        ctx.andrew
+      )
+
+    s
+  end
+
+  describe "the hand-off's binding (sunna#219)" do
+    test "17: two open, naming neither is refused listing both; bound to the first, an answer reaches it alone",
+         ctx do
+      a = open_conversation(ctx)
+      b = open_conversation(ctx)
+      {n, act} = step(ctx)
+
+      assert {:error, %{kind: :sunna_handoff_conversation_ambiguous, details: details}} =
+               Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me)
+
+      assert details[:refusal] == "several_open"
+      assert details[:open] |> Enum.map(& &1.session_key) |> Enum.sort() == Enum.sort([a, b])
+
+      assert :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me, session_key: a)
+      assert %{state: :live, session_key: ^a, runtime: "codex"} = Sunna.binding(ctx.h, n, act)
+
+      {:ok, q} =
+        Queues.add_question(
+          ctx.h,
+          n,
+          %{asks: act, answerer: "witness:#{ctx.witness_id}", decision: "Keep it?", lean: "Yes."},
+          ctx.me
+        )
+
+      :ok = Queues.answer_question(ctx.h, n, q, "Keep it.", ctx.andrew)
+      assert {:ok, :letter} = QuestionRoutes.answered(ctx.h, n, q)
+
+      # Addressed by the binding's key, never by the shared title (the
+      # inbox reading by key is memory's, kumbukumbu#169).
+      assert [answer] =
+               for(
+                 l <- Kumbukumbu.letters(ctx.id),
+                 l.from_name == "the house queue",
+                 do: l
+               )
+
+      assert answer.to_name == "coder"
+      assert answer.to_session == a
+      refute answer.to_session == b
+    end
+
+    test "a key that is no open conversation of her primary's is refused, listing the open",
+         ctx do
+      a = open_conversation(ctx)
+      {n, act} = step(ctx)
+
+      assert {:error, %{kind: :sunna_handoff_conversation_unknown, details: details}} =
+               Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me, session_key: "nope")
+
+      assert details[:refusal] == "not_open"
+      assert [%{session_key: ^a}] = details[:open]
+    end
+
+    test "23: read in a turn that ends without a take, the step says so and is not active", ctx do
+      a = open_conversation(ctx)
+      {n, act} = step(ctx)
+      letter = letter_for(ctx, n, act)
+
+      assert :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me)
+      assert %{letters: [^letter]} = Sunna.binding(ctx.h, n, act)
+      assert %{words: "handed off; delivered to " <> _} = view(ctx, n, act)
+
+      turn = Kumbukumbu.turn_ref()
+      {:ok, _} = Kumbukumbu.start_turn(ctx.id, a, turn, ctx.me, %{})
+
+      :ok =
+        Kumbukumbu.record_context(
+          ctx.id,
+          a,
+          turn,
+          [%{label: "letters", text: "1 letter", reason: "letters waiting"}],
+          ctx.me
+        )
+
+      :ok = Kumbukumbu.close_turn(ctx.id, a, turn, "stop", ctx.me)
+
+      words = "read in turn #{turn}, not taken"
+      assert %{state: "live", words: ^words} = view(ctx, n, act)
+      refute row(ctx, n, act).status == "active"
+    end
+
+    test "its four transitions: bound, ended, resumed, cleared by a reopen", ctx do
+      a = open_conversation(ctx)
+      {n, act} = step(ctx)
+      :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me)
+
+      assert :ok = Coders.session_ended(ctx.id, a, "exit", Clock.now())
+      assert %{state: "ended", words: "bound conversation ended"} = view(ctx, n, act)
+      assert Enum.any?(Sunna.coder_bells(ctx.id), &(&1.kind == "binding_ended"))
+
+      assert :ok = Coders.session_resumed(a)
+      assert %{state: :live, session_key: ^a} = Sunna.binding(ctx.h, n, act)
+      refute Enum.any?(Sunna.coder_bells(ctx.id), &(&1.kind == "binding_ended"))
+
+      :ok = Sunna.queue_block(ctx.h, n, act, "stuck", nil, ctx.andrew)
+      :ok = Sunna.queue_reopen(ctx.h, n, act, "again", ctx.andrew)
+      assert Sunna.binding(ctx.h, n, act) == nil
+    end
+
+    test "with none open the binding waits, and settles on the conversation that answers a wake",
+         ctx do
+      {n, act} = step_with_none_open(ctx)
+      letter = letter_for(ctx, n, act)
+
+      assert :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me)
+      assert %{state: :pending, session_key: nil} = Sunna.binding(ctx.h, n, act)
+
+      c = open_conversation(ctx)
+      assert :ok = Coders.wake_answered(ctx.id, c, nil)
+      assert %{state: :live, session_key: ^c, letters: [^letter]} = Sunna.binding(ctx.h, n, act)
+      assert %{to_session: ^c} = Kumbukumbu.letter_status(ctx.id, letter)
+    end
+  end
+
+  # Attached once (a conversation opened), every one since ended.
+  defp step_with_none_open(ctx) do
+    a = open_conversation(ctx)
+    s = step(ctx)
+    :ok = Kumbukumbu.end_session(ctx.id, a, "exit", ctx.me)
+    s
+  end
+
+  describe "the primary's limit (sunna#219)" do
+    test "blocks each step bound to the conversation once, naming its source; one bell", ctx do
+      a = open_conversation(ctx)
+      {n, act} = step(ctx)
+      :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me)
+      reset = DateTime.add(Clock.now(), 3600, :second) |> DateTime.truncate(:second)
+
+      e = %{resident_id: ctx.id, session_key: a, turn_ref: "t1", runtime: "codex", reset: reset}
+
+      assert %{blocked: [^act], refused: []} = Coders.limit_reported(e)
+      assert %{blocked: [^act]} = Coders.limit_reported(e)
+
+      blocked = row(ctx, n, act)
+      assert blocked.status == "blocked"
+      assert blocked.reason =~ "Codex usage limit; resets "
+      assert %{"kind" => "limit", "turn_ref" => "t1", "session_key" => ^a} = blocked.block_source
+
+      assert [%{kind: "coder_limit", about: %{blocked: [^act]}}] =
+               Enum.filter(Sunna.coder_bells(ctx.id), &(&1.kind == "coder_limit"))
+
+      # The conversation's end afterwards: the block's words stand.
+      :ok = Coders.session_ended(ctx.id, a, "exit", Clock.now())
+      assert %{state: "ended", words: nil} = view(ctx, n, act)
+      refute Enum.any?(Sunna.coder_bells(ctx.id), &(&1.kind == "binding_ended"))
+    end
+
+    test "20: once its reset passes the bell rings for the step, which stays blocked", ctx do
+      a = open_conversation(ctx)
+      {n, act} = step(ctx)
+      :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me)
+      past = DateTime.add(Clock.now(), -60, :second) |> DateTime.truncate(:second)
+
+      Coders.limit_reported(%{
+        resident_id: ctx.id,
+        session_key: a,
+        turn_ref: "t2",
+        runtime: "codex",
+        reset: past
+      })
+
+      assert [%{about: %{step: ^act}}] =
+               Enum.filter(Sunna.coder_bells(ctx.id), &(&1.kind == "limit_reset_due"))
+
+      assert row(ctx, n, act).status == "blocked"
+    end
+  end
+
+  describe "46: the old spelling's window (sunna#217)" do
+    test "inside it a write is read as coder:<id> with a deprecation line", ctx do
+      old = "claude-code:#{ctx.id}"
+
+      assert {:ok, %{"assignee" => coder}, true} = Sunna.coder_alias(%{"assignee" => old})
+      assert coder == ctx.coder
+      assert {:ok, same, false} = Sunna.coder_alias(%{"assignee" => ctx.coder})
+      assert same == %{"assignee" => ctx.coder}
+      assert Sunna.coder_alias_line() =~ "coder:<id>"
+    end
+
+    test "after it the write is refused, naming coder:<id>", ctx do
+      configure(%{{:sunna, :claude_code_alias_until} => ~D[2026-01-01]})
+
+      assert {:error, %{kind: :sunna_claude_code_alias_retired} = e} =
+               Sunna.coder_alias(%{"assignee" => "claude-code:#{ctx.id}"})
+
+      assert e.remedy =~ "coder:"
+    end
+  end
+end

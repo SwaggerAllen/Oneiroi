@@ -57,7 +57,7 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
       account: witness.id,
       her: "resident:#{lily.id}",
       his: "witness:#{witness.id}",
-      cc: "claude-code:#{lily.id}",
+      cc: "coder:#{lily.id}",
       wren_m: "resident:#{wren.id}"
     }
   end

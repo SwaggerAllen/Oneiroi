@@ -212,9 +212,12 @@ defmodule Oneiroi.Brain.WaitingOnHer do
 
   # His house letters no conversation of hers has read: one to a
   # conversation until that conversation reads it, one to the house
-  # until any does.
+  # until any does, one to her coder until the conversation at its key
+  # does (kumbukumbu#169): memory's one reading of it.
   defp letters(resident_id) do
-    for l <- Kumbukumbu.letters(resident_id), l.by_kind == "witness", unread?(l) do
+    for l <- Kumbukumbu.letters(resident_id),
+        l.by_kind == "witness",
+        Kumbukumbu.unread_by_addressee?(l) do
       %Entry{
         kind: "letter",
         ref: l.number,
@@ -225,9 +228,6 @@ defmodule Oneiroi.Brain.WaitingOnHer do
       }
     end
   end
-
-  defp unread?(%{to_name: "house", read_by: read_by}), do: read_by == []
-  defp unread?(%{to_name: to, read_by: read_by}), do: to not in read_by
 
   # His corrections of what is hers, waiting on her answer (seshat#137):
   # named by the record they correct, never by its words.

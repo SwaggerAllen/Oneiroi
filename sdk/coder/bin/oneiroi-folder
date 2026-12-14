@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# The coding folder's instructions (dioscuri#18): `AGENTS.md` (Codex) and
+# `CLAUDE.md` (Claude Code), the same neutral project text, and nothing
+# of who she is, which rides the session prefix behind its marker
+# (brain#191) where only a coder holding her token gets it.
+#
+# Usage: oneiroi-folder <folder>
+#
+# For each of the two files:
+# - absent: written with the neutral text (sdk/coder/folder/neutral.md);
+# - exactly an earlier kit template (its SHA-256 in
+#   sdk/coder/folder/earlier.sha256): replaced with the neutral text;
+# - carrying the identity marker `oneiroi:identity`: left alone, and
+#   setup stops (exit 3), naming it, before either file is written;
+# - anything else, edited by hand: kept, as before.
+#
+# Identity text pasted by hand without the marker cannot be detected;
+# the README says so.
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+neutral="$here/folder/neutral.md"
+
+die() {
+  echo "oneiroi-folder: $*" >&2
+  exit 2
+}
+
+sha256() {
+  if command -v sha256sum > /dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+
+[ $# -eq 1 ] || die "usage: oneiroi-folder <folder>"
+mkdir -p "$1"
+folder="$(cd "$1" && pwd)"
+
+# The marker first, in both files, so a stop writes nothing.
+for name in AGENTS.md CLAUDE.md; do
+  f="$folder/$name"
+  if [ -f "$f" ] && grep -q 'oneiroi:identity' "$f"; then
+    echo "oneiroi-folder: $f carries the identity marker (oneiroi:identity), so it is left as it is and setup stops here. Her identity now rides the session prefix: take the marked lines out of $f (or remove the file) and run setup again." >&2
+    exit 3
+  fi
+done
+
+for name in AGENTS.md CLAUDE.md; do
+  f="$folder/$name"
+  if [ ! -f "$f" ]; then
+    cp "$neutral" "$f"
+    echo "wrote $f (neutral project text)"
+  elif cmp -s "$f" "$neutral"; then
+    :
+  elif grep -q "^$(sha256 "$f")  " "$here/folder/earlier.sha256"; then
+    cp "$neutral" "$f"
+    echo "replaced $f: it was an earlier kit template, and is now the neutral project text"
+  else
+    echo "kept $f: edited by hand, with no identity marker"
+  fi
+done

@@ -14,6 +14,7 @@ import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workHref, workPath } from './workRoutes';
 import { WorkBack } from './WorkBack';
+import { CoderStep, hasCoderFacts } from './CoderStep';
 import { MergeFacts, RangeDiff, RemovedStep, Resets, ResetTask } from './MergePass';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { settingsKey } from '../settings/keys';
@@ -174,6 +175,18 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
               <MergeWaiting task={task.number} a={a} names={names} />
             </div>
           ))}
+        {/* Each step's coder facts (sunna#218, #219): where its handoff stands, a limit's block by its source turn, and each delegated run. */}
+        {layers
+          .flat()
+          .filter(hasCoderFacts)
+          .map((a) => (
+            <div key={`coder-${a.act_id}`} aria-label={`${actName(a)}: her coder`}>
+              <span className={w.meta}>
+                {a.act_id} · {actName(a)}
+              </span>
+              <CoderStep a={a} />
+            </div>
+          ))}
       </section>
       <details className={css.card} open={layers.flat().some((a) => a.view === 'active')}>
         <summary className={css.heading}>History · {history.length}</summary>
@@ -330,6 +343,8 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
         </p>
         {handoffLine(a, names) && <p className={css.note}>{handoffLine(a, names)}</p>}
         {stepWords(a) && <p className={css.note}>{stepWords(a)}</p>}
+        {/* Its binding to her coder's conversation, a limit's block and its delegated runs (sunna#218, #219). */}
+        <CoderStep a={a} />
         {/* Its close waits on its own open questions (sunna#197): Finish, Skip, Promote and decisions are held, naming each. */}
         {heldByQuestions(held, names) && <p className={css.refused}>{heldByQuestions(held, names)}</p>}
         {a.type === 'review' && a.artifact && !a.artifact.startsWith('slot:') && (

@@ -22,12 +22,34 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
   # The runtime's note (brain#42): how the platform's words read where
   # the runtime is not the platform's own loop, from its prompt file.
-  def runtime_section(_row, nil), do: []
+  #
+  # A coder's prefix (brain#191) also carries her identity lines, fenced
+  # by the kit's identity marker, so they reach only a runtime holding
+  # her coder's token and never the folder a secondary reads; and every
+  # runtime note carries the delegation paragraph, which a turn with a
+  # lease (her primary's) acts on.
+  def adapter_sections(row, %{note: note, coder: coder?}),
+    do: identity_section(row, coder?) ++ runtime_section(row, note)
 
-  def runtime_section(row, runtime) do
+  defp identity_section(row, true),
+    do:
+      section(
+        "coder_identity",
+        Prompt.render!("coder_identity", %{name: row.name}),
+        "her identity as her coder carries it, in the session prefix alone behind the identity marker (brain#191), estimated at four bytes a token"
+      )
+
+  defp identity_section(_row, _false), do: []
+
+  defp runtime_section(_row, nil), do: []
+
+  defp runtime_section(row, note) do
     section(
       "runtime",
-      Prompt.render!(runtime, %{name: row.name}),
+      Prompt.render!(note, %{
+        name: row.name,
+        delegation: Prompt.render!("runtime_delegation")
+      }),
       "how the platform's context reads under this adapter's runtime (spec §8): the tools' names there, and where the per-turn parts arrive"
     )
   end

@@ -208,7 +208,7 @@ defmodule Oneiroi.Sunna.QueueMergeReviewTest do
         opened(%{artifact: "slot:pr", throwback: "12.6"})
         |> Map.update!(:layers, fn [[build], [review]] ->
           [
-            [%{build | assignee: "claude-code:lily"}],
+            [%{build | assignee: "coder:lily"}],
             [review],
             [
               %{

@@ -10,14 +10,18 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
   alias Oneiroi.Kumbukumbu.Store
 
   alias Oneiroi.Kumbukumbu.Store.{
+    Attempt,
     Bookmark,
     CaptureFailure,
     ContextInjection,
+    Delegation,
     Message,
     RetrievalCount,
     RetrievalUse,
     Session,
-    ThreadReply
+    Settlement,
+    ThreadReply,
+    Turn
   }
 
   # Undeclared domains back to the common room (kumbukumbu#106): every
@@ -122,11 +126,174 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
   # The adapter contract's open turn (spec §8): the ref the next tool
   # calls are attributed to, cleared when a turn is captured.
   fold(%Events.TurnStarted{} = e, _metadata, fn multi ->
-    Multi.update_all(
-      multi,
+    multi
+    |> Multi.update_all(
       :open_turn,
       from(s in Session, where: s.resident_id == ^e.resident_id and s.key == ^e.session_key),
       set: [open_turn_ref: e.turn_ref, open_turn_at: instant(e.at, e.at)]
+    )
+    # The turn itself (kumbukumbu#169, #170): what its runtime reported,
+    # who spoke and the lease's hash; a version 1 turn reads none of them.
+    |> Multi.insert(
+      :turn,
+      %Turn{
+        resident_id: e.resident_id,
+        session_key: e.session_key,
+        turn_ref: e.turn_ref,
+        runtime_turn_id: Map.get(e, :runtime_turn_id),
+        model: Map.get(e, :model),
+        speaker: Map.get(e, :speaker),
+        wake_id: Map.get(e, :wake_id),
+        lease_id: Map.get(e, :lease_id),
+        started_at: instant(e.at, e.at)
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :session_key, :turn_ref]
+    )
+  end)
+
+  # How a turn ended (kumbukumbu#170, #171): its lease is stale from here.
+  fold(%Events.TurnClosed{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :turn_closed_how,
+      from(t in Turn,
+        where:
+          t.resident_id == ^e.resident_id and t.session_key == ^e.session_key and
+            t.turn_ref == ^e.turn_ref and is_nil(t.closed_how)
+      ),
+      set: [closed_how: e.how, closed_at: instant(e.at, e.at)]
+    )
+  end)
+
+  fold(%Events.SessionEnded{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :session_ended,
+      from(s in Session, where: s.resident_id == ^e.resident_id and s.key == ^e.session_key),
+      set: [ended_at: instant(e.at, e.at), end_reason: e.reason]
+    )
+  end)
+
+  fold(%Events.SessionResumed{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :session_resumed,
+      from(s in Session, where: s.resident_id == ^e.resident_id and s.key == ^e.session_key),
+      set: [ended_at: nil, end_reason: nil]
+    )
+  end)
+
+  # A secondary run registered and ended (kumbukumbu#170).
+  fold(%Events.DelegationStarted{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :delegation,
+      %Delegation{
+        resident_id: e.resident_id,
+        delegation_id: e.delegation_id,
+        session_key: e.session_key,
+        turn_ref: e.turn_ref,
+        lease_id: e.lease_id,
+        household: e.household,
+        task: e.task,
+        act: e.act,
+        runtime: e.runtime,
+        worktree: e.worktree,
+        started_at: instant(e.at, e.at)
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :delegation_id]
+    )
+  end)
+
+  fold(%Events.Delegated{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :delegated,
+      from(d in Delegation,
+        where:
+          d.resident_id == ^e.resident_id and d.delegation_id == ^e.delegation_id and
+            is_nil(d.outcome)
+      ),
+      set: [
+        recorded_end_at: instant(e.at, e.at),
+        model: e.model,
+        started: instant(e.started, nil),
+        ended: instant(e.ended, nil),
+        outcome: e.outcome,
+        reason: e.reason,
+        reset: instant(e.reset, nil),
+        brief: e.brief,
+        final_message: e.final_message,
+        worker_session_id: e.worker_session_id,
+        worker_turn_id: e.worker_turn_id
+      ]
+    )
+  end)
+
+  # The local attempt record and its settlement (kumbukumbu#171): settled
+  # once the terminal and every line it counts are in, `none` until a
+  # `LimitReported` says `limit`.
+  fold(%Events.AttemptRecorded{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.insert(
+      :attempt,
+      %Attempt{
+        resident_id: e.resident_id,
+        session_key: e.session_key,
+        runtime_turn_id: e.runtime_turn_id,
+        seq: e.seq,
+        status: e.status,
+        error: e.error,
+        agent_id: e.agent_id,
+        at: instant(e.at, e.at)
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :session_key, :runtime_turn_id, :seq]
+    )
+    |> settled(e)
+  end)
+
+  fold(%Events.AttemptsTerminated{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.insert(
+      :settlement,
+      %Settlement{
+        resident_id: e.resident_id,
+        session_key: e.session_key,
+        runtime_turn_id: e.runtime_turn_id,
+        terminal: e.kind,
+        n: e.n
+      },
+      on_conflict: [set: [terminal: e.kind, n: e.n]],
+      conflict_target: [:resident_id, :session_key, :runtime_turn_id]
+    )
+    |> settled(e)
+  end)
+
+  fold(%Events.LimitReported{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :limit,
+      %Settlement{
+        resident_id: e.resident_id,
+        session_key: e.session_key,
+        runtime_turn_id: e.runtime_turn_id,
+        turn_ref: e.turn_ref,
+        verdict: "limit",
+        reset: instant(e.reset, nil),
+        settled_at: instant(e.at, e.at)
+      },
+      on_conflict: [
+        set: [
+          turn_ref: e.turn_ref,
+          verdict: "limit",
+          reset: instant(e.reset, nil),
+          settled_at: instant(e.at, e.at)
+        ]
+      ],
+      conflict_target: [:resident_id, :session_key, :runtime_turn_id]
     )
   end)
 
@@ -208,6 +375,31 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
             s.open_turn_ref == ^e.turn_ref
       ),
       set: [open_turn_ref: nil, open_turn_at: nil]
+    )
+    # A coder's capture (kumbukumbu#169): how its turn ended.
+    |> Multi.update_all(
+      :turn_ending,
+      from(t in Turn,
+        where:
+          t.resident_id == ^e.resident_id and t.session_key == ^e.session_key and
+            t.turn_ref == ^e.turn_ref
+      ),
+      set: [
+        ending: Map.get(e, :ending),
+        reply_unavailable: Map.get(e, :reply_unavailable) == true,
+        stopped: Map.get(e, :stopped)
+      ]
+    )
+    # The model the capture reported (kumbukumbu#169, version 4): taken
+    # by a turn whose start recorded none, never over one it did.
+    |> Multi.update_all(
+      :turn_model,
+      from(t in Turn,
+        where:
+          t.resident_id == ^e.resident_id and t.session_key == ^e.session_key and
+            t.turn_ref == ^e.turn_ref and is_nil(t.model)
+      ),
+      set: [model: Map.get(e, :model)]
     )
   end)
 
@@ -654,6 +846,41 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
 
   # A message restored from the log has string keys; one built in process
   # has atoms. Both are one message.
+  # A settlement whose terminal and every counted line are in is settled
+  # `none`, unless a `LimitReported` already settled it `limit`.
+  defp settled(multi, e) do
+    Multi.run(multi, :settled, fn repo, _changes ->
+      where = [
+        resident_id: e.resident_id,
+        session_key: e.session_key,
+        runtime_turn_id: e.runtime_turn_id
+      ]
+
+      with %Settlement{n: n, settled_at: nil} = row when is_integer(n) <-
+             repo.get_by(Settlement, where),
+           count when count >= n <-
+             repo.aggregate(
+               from(a in Attempt,
+                 where:
+                   a.resident_id == ^e.resident_id and a.session_key == ^e.session_key and
+                     a.runtime_turn_id == ^e.runtime_turn_id and a.seq <= ^n
+               ),
+               :count
+             ) do
+        repo.update_all(
+          from(s in Settlement,
+            where:
+              s.resident_id == ^row.resident_id and s.session_key == ^row.session_key and
+                s.runtime_turn_id == ^row.runtime_turn_id and is_nil(s.settled_at)
+          ),
+          set: [verdict: "none", settled_at: instant(e.at, e.at)]
+        )
+      end
+
+      {:ok, :settled}
+    end)
+  end
+
   defp field(map, key), do: Map.get(map, key) || Map.get(map, Atom.to_string(key))
 
   defp actor_field(map, key) do

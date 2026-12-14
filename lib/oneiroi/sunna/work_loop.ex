@@ -332,7 +332,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   125.8`. What her `work_list` and Work, beneath her N, show.
   """
   def caps(resident_id) do
-    holdings = QueueReads.claude_code_holdings(resident_id)
+    holdings = QueueReads.coder_holdings(resident_id)
     name = &step_name(resident_id, &1)
 
     for {class, h} <- holdings, into: %{words: CodeSlots.line(holdings, name)} do
@@ -1099,7 +1099,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
         # step of a task waiting on another never offered (sunna#144).
         cards =
           QueueReads.activities(h, %{
-            who: [her(resident_id), Assignee.print(Assignee.claude_code(resident_id))],
+            who: [her(resident_id), Assignee.print(Assignee.coder(resident_id))],
             views: ["ready", "active"]
           })
 
@@ -1322,7 +1322,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   defp taken(card, her) do
     case Assignee.parse(card.assignee) do
-      {:ok, %Assignee{kind: :claude_code}} -> :ok
+      {:ok, %Assignee{kind: :coder}} -> :ok
       _other -> Queues.take(card.household, card.task, card.act, her)
     end
   end
@@ -1550,7 +1550,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   defp handoff?(resident_id, a),
     do:
-      a.assignee == Assignee.print(Assignee.claude_code(resident_id)) and a.view == "ready" and
+      a.assignee == Assignee.print(Assignee.coder(resident_id)) and a.view == "ready" and
         Map.get(a, :handed_off) != true
 
   @doc "An activity run's closing turn (sunna#86): she records where it stands with her queue tools; then the run ends and the next check comes. On the planning line, so a wrap never deepens the work line's overrun (sunna#166)."
@@ -1678,6 +1678,9 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
     Prompt.render!(prompt, %{
       name: name(resident_id),
+      # Her primary coder's runtime by name (sunna#217): the handoff binds
+      # the step to one of its conversations (sunna#219).
+      coder: AgathosDaimon.runtime_name(QueueReads.primary_runtime(resident_id)),
       act: act,
       type: a.type,
       task: task,
