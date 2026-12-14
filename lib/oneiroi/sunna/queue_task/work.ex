@@ -17,7 +17,7 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
     only: [
       absent: 2,
       activity: 3,
-      claude_code_of: 1,
+      coder_of: 1,
       close_waits: 2,
       completing: 4,
       doc_key: 1,
@@ -42,6 +42,7 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueGraph, as: G
   alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.QueueTask.Binding
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
@@ -177,8 +178,14 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
   def apply(%{} = s, %E.ActivitySkipped{} = e),
     do: put_act(s, e.act, status: "skipped", waits_on: nil)
 
-  def apply(%{} = s, %E.ActivityBlocked{} = e),
-    do: put_act(s, e.act, status: "blocked", waits_on: e.waits_on)
+  def apply(%{} = s, %E.ActivityBlocked{} = e) do
+    s = put_act(s, e.act, status: "blocked", waits_on: e.waits_on)
+
+    case e.source do
+      %{} = source -> Binding.limit_turn(s, e.act, source["turn_ref"] || source[:turn_ref])
+      _none -> s
+    end
+  end
 
   def apply(%{} = s, %E.ActivityReopened{} = e),
     do:
@@ -455,7 +462,7 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
 
   defp member_may_work?(task, act, mine) do
     mine in [act.assignee, task.owner] or Assignee.unknown?(act.assignee) or
-      (not is_nil(mine) and mine == claude_code_of(act.assignee))
+      (not is_nil(mine) and mine == coder_of(act.assignee))
   end
 
   # The task's owner, a witness (sunna#115, the witness, 2026-11-27: he

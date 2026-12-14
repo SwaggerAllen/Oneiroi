@@ -69,4 +69,30 @@ defmodule Oneiroi.SandboxCallersTest do
 
     stop(pid)
   end
+
+  @noproc {:noproc, {DBConnection.Holder, :checkout, [self(), [pool: DBConnection.Ownership]]}}
+
+  for {name, reason} <- [
+        noproc: Macro.escape(@noproc),
+        owner_shutdown: {:shutdown, "owner #PID<0.1.0> exited"},
+        wrapped: {:shutdown, {:noproc, :x}}
+      ] do
+    test "the pool's #{name} exit once the test has ended mid-fold is passed over (CI 49151245302)" do
+      pid = test_process()
+
+      assert SandboxCallers.run(metadata(pid), fn ->
+               stop(pid)
+               exit(unquote(reason))
+             end) == :ok
+    end
+
+    test "while the test lives, the pool's #{name} exit is the fold's" do
+      pid = test_process()
+
+      assert catch_exit(SandboxCallers.run(metadata(pid), fn -> exit(unquote(reason)) end)) ==
+               unquote(reason)
+
+      stop(pid)
+    end
+  end
 end

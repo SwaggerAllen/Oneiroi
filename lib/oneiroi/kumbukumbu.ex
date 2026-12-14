@@ -64,6 +64,8 @@ defmodule Oneiroi.Kumbukumbu do
       ReactsRouter,
       # The react rules every surface shares (kumbukumbu#167).
       ReactRules,
+      # A coder's limit read from the recorded fixture (kumbukumbu#171).
+      LimitMatcher,
       TraversalRouter,
       Traversal,
       Traversal.Readback,
@@ -90,6 +92,7 @@ defmodule Oneiroi.Kumbukumbu do
     ]
 
   alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Days
   alias Oneiroi.Kumbukumbu.Domains
@@ -629,6 +632,181 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(start_turn(resident_id, key, turn_ref, actor),
     do: Conversations.start_turn(resident_id, key, turn_ref, actor)
   )
+
+  @doc """
+  Starts a coder's turn (kumbukumbu#169, #170): records the runtime's
+  turn id and reported model, closes the session's previous open turn,
+  matches a wake's nonce (`speaker: :platform` on a match, else
+  `:witness`) and mints the turn's lease for her primary's adapter
+  conversation, returned once and recorded only as its SHA-256. `attrs`:
+  `runtime_turn_id`, `model`, `wake_nonce`, each optional.
+  """
+  @spec start_turn(String.t(), String.t(), String.t(), Oneiroi.Actor.t(), map()) ::
+          {:ok, %{lease: String.t() | nil, speaker: :witness | :platform}} | {:error, term()}
+  defexport(start_turn(resident_id, key, turn_ref, actor, attrs),
+    do: Coders.start_turn(resident_id, key, turn_ref, actor, attrs)
+  )
+
+  @doc "Closes a started turn `how`: stop, interrupt, next_turn, session_end or sweep (kumbukumbu#171); once a turn."
+  @spec close_turn(String.t(), String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(close_turn(resident_id, key, turn_ref, how, actor),
+    do: Coders.close_turn(resident_id, key, turn_ref, how, actor)
+  )
+
+  @doc "The open turn a lease names, or `unknown_lease` / `stale_lease` (kumbukumbu#170)."
+  @spec lease_check(String.t(), String.t() | nil) ::
+          {:ok, %{lease_id: String.t(), session_key: String.t(), turn_ref: String.t()}}
+          | {:error, term()}
+  defexport(lease_check(resident_id, lease), do: Coders.lease_check(resident_id, lease))
+
+  @doc "Whether a started turn has not yet ended (kumbukumbu#170)."
+  @spec turn_open?(String.t(), String.t(), String.t()) :: boolean()
+  defexport(turn_open?(resident_id, key, turn_ref),
+    do: Coders.turn_open?(resident_id, key, turn_ref)
+  )
+
+  @doc "A turn's own record (kumbukumbu#169): runtime turn id, reported model, speaker, how it ended; nil if never started."
+  @spec turn_record(String.t(), String.t(), String.t()) :: map() | nil
+  defexport(turn_record(resident_id, key, turn_ref),
+    do: Coders.turn(resident_id, key, turn_ref)
+  )
+
+  @doc "The turn a runtime's own turn id names in a session, or nil (kumbukumbu#169)."
+  @spec turn_ref_of(String.t(), String.t(), String.t() | nil) :: String.t() | nil
+  defexport(turn_ref_of(resident_id, key, runtime_turn_id),
+    do: Coders.turn_ref_of(resident_id, key, runtime_turn_id)
+  )
+
+  @doc "A session's turn records by turn ref, under a scope: runtime turn id, reported model, speaker, how each ended."
+  @spec coder_turns(Oneiroi.Scope.t(), String.t()) :: map()
+  defexport(coder_turns(scope, key), do: Coders.turns(scope, key))
+
+  @doc "Records a coder's conversation ended by its runtime, closing its open turn (kumbukumbu#169, sunna#219)."
+  @spec end_session(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(end_session(resident_id, key, reason, actor),
+    do: Coders.end_session(resident_id, key, reason, actor)
+  )
+
+  @doc "Records an ended conversation resumed under its key; nothing when it had not ended."
+  @spec resume_session(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(resume_session(resident_id, key, actor),
+    do: Coders.resume_session(resident_id, key, actor)
+  )
+
+  @doc "A conversation's runtime, title, whether it ended and its open turn; nil for an unknown key."
+  @spec conversation(String.t(), String.t()) :: map() | nil
+  defexport(conversation(resident_id, key), do: Coders.conversation(resident_id, key))
+
+  @doc "Her open adapter conversations in `runtime`, newest first."
+  @spec open_coder_conversations(String.t(), String.t()) :: [map()]
+  defexport(open_coder_conversations(resident_id, runtime),
+    do: Coders.open_coder_conversations(resident_id, runtime)
+  )
+
+  @doc "Records a secondary run registered against a lease (kumbukumbu#170); `attrs`: session_key, turn_ref, lease_id, household, task, act, runtime, worktree."
+  @spec start_delegation(String.t(), map(), Oneiroi.Actor.t()) ::
+          {:ok, %{delegation_id: String.t()}} | {:error, term()}
+  defexport(start_delegation(resident_id, attrs, actor),
+    do: Coders.start_delegation(resident_id, attrs, actor)
+  )
+
+  @doc "Records a run's end once, keyed by its id; a repeat answers the first (`first: false`)."
+  @spec end_delegation(String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(end_delegation(resident_id, delegation_id, attrs, actor),
+    do: Coders.end_delegation(resident_id, delegation_id, attrs, actor)
+  )
+
+  @doc "Ends each listed run still open `abandoned` (kumbukumbu#170, truss#4)."
+  @spec mark_abandoned(String.t(), [String.t()], Oneiroi.Actor.t()) :: :ok
+  defexport(mark_abandoned(resident_id, ids, actor),
+    do: Coders.mark_abandoned(resident_id, ids, actor)
+  )
+
+  @doc "A delegation's record with its lease's turn; nil for an unknown id."
+  @spec delegation(String.t(), String.t()) :: map() | nil
+  defexport(delegation(resident_id, delegation_id),
+    do: Coders.delegation(resident_id, delegation_id)
+  )
+
+  @doc "Her runs registered and not yet ended, oldest first."
+  @spec open_delegations(String.t()) :: [map()]
+  defexport(open_delegations(resident_id), do: Coders.open_delegations(resident_id))
+
+  @doc "A step's runs, open and ended, oldest first."
+  @spec delegations_for_step(String.t(), String.t(), pos_integer(), String.t()) :: [map()]
+  defexport(delegations_for_step(resident_id, household, task, act),
+    do: Coders.delegations_for_step(resident_id, household, task, act)
+  )
+
+  @doc "Records a runtime turn's attempt lines and terminal (kumbukumbu#171) and answers its settlement: `pending`, or `settled` with `limit` or `none`."
+  @spec record_attempts(
+          String.t(),
+          String.t(),
+          String.t(),
+          [map()],
+          map() | nil,
+          Oneiroi.Actor.t()
+        ) ::
+          {:ok, %{settlement: String.t(), verdict: String.t() | nil}} | {:error, term()}
+  defexport(record_attempts(resident_id, key, runtime_turn_id, lines, terminal, actor),
+    do: Coders.record_attempts(resident_id, key, runtime_turn_id, lines, terminal, actor)
+  )
+
+  @doc """
+  Records a stage of a coder's permission prompt (`asked`, `answered` or
+  `settled`) on the conversation of the turn it belongs to (truss#6):
+  `attrs` carries `session_key`, `request_id`, `record` (its once-key)
+  and the stage's facts. A repeated `record` writes nothing.
+  """
+  @spec record_permission(String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(record_permission(resident_id, stage, attrs, actor),
+    do: Coders.record_permission(resident_id, stage, attrs, actor)
+  )
+
+  @doc "Whether a session holds a settlement not yet settled (sunna#219 waits on it)."
+  @spec settlement_pending?(String.t(), String.t()) :: boolean()
+  defexport(settlement_pending?(resident_id, key),
+    do: Coders.settlement_pending?(resident_id, key)
+  )
+
+  @doc "A runtime turn's attempt lines, in order, subagents' among them."
+  @spec attempts(String.t(), String.t(), String.t()) :: [map()]
+  defexport(attempts(resident_id, key, runtime_turn_id),
+    do: Coders.attempts(resident_id, key, runtime_turn_id)
+  )
+
+  @doc "Issues a wake or a Stop continuation for a letter; the nonce is returned once, recorded as its SHA-256 (kumbukumbu#169)."
+  @spec issue_wake(String.t(), String.t() | nil, pos_integer(), :daemon | :continuation) ::
+          {:ok, %{wake_id: String.t(), nonce: String.t()}} | {:error, term()}
+  defexport(issue_wake(resident_id, key, letter, via),
+    do: Coders.issue_wake(resident_id, key, letter, via)
+  )
+
+  @doc "A Stop continuation for a letter waiting in `key`, or `nothing_waiting` / `bound_exceeded` (kumbukumbu#169)."
+  @spec continuation(String.t(), String.t(), pos_integer()) ::
+          {:ok, %{nonce: String.t(), line: String.t()}} | {:error, term()}
+  defexport(continuation(resident_id, key, letter),
+    do: Coders.continuation(resident_id, key, letter)
+  )
+
+  @doc "Routes every letter for a step to its binding's key (kumbukumbu#169); the numbers routed."
+  @spec route_letters(String.t(), map(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, [pos_integer()]} | {:error, term()}
+  defexport(route_letters(resident_id, step, key, actor),
+    do: Coders.route_letters(resident_id, step, key, actor)
+  )
+
+  @doc "A letter's effective key, the turn that named it and that turn once ended (kumbukumbu#169)."
+  @spec letter_status(String.t(), pos_integer()) :: map()
+  defexport(letter_status(resident_id, number), do: Coders.letter_status(resident_id, number))
+
+  @doc "Her coder's letters routed to `key` and unread there."
+  @spec held_letters(String.t(), String.t()) :: [pos_integer()]
+  defexport(held_letters(resident_id, key), do: Coders.held_letters(resident_id, key))
 
   @doc "Captures a turn's messages, idempotently on (session, started_at, content)."
   @spec capture(String.t(), String.t(), String.t(), DateTime.t(), [map()], Oneiroi.Actor.t()) ::
@@ -1376,6 +1554,10 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "The named-reader sender test (kumbukumbu#44): whether the conversation named `name` sent the letter; its inbox never returns such a letter, and the letter wake's pre-check reads the same test (sunna#211)."
   @spec sent_by?(map(), String.t()) :: boolean()
   defexport(sent_by?(letter, name), do: Memories.sent_by?(letter, name))
+
+  @doc "Whether a letter is unread by whoever it is addressed to: the house's until any conversation reads it, a letter to `coder` by its routed key (kumbukumbu#169), any other by its name."
+  @spec unread_by_addressee?(map()) :: boolean()
+  defexport(unread_by_addressee?(letter), do: Memories.unread_by_addressee?(letter))
 
   @doc "Whether a letter came from a household sibling (kumbukumbu#65)."
   @spec from_sibling?(map()) :: boolean()

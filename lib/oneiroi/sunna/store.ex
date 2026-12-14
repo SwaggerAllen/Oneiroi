@@ -341,6 +341,21 @@ defmodule Oneiroi.Sunna.Store do
     @type t :: %__MODULE__{}
   end
 
+  defmodule CoderNotice do
+    @moduledoc "A bell her coder owes her witness (sunna#218, #219), one a ref: its kind, since when and what it names."
+    use Ecto.Schema
+    @primary_key false
+    schema "sunna_coder_notice" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:kind, :string, primary_key: true)
+      field(:ref, :string, primary_key: true)
+      field(:about, :map, default: %{})
+      field(:since, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
   defmodule Settings do
     @moduledoc "The resident's one schedule row: free time, quiet hours, work in quiet hours, the last free-time run."
     use Ecto.Schema
@@ -475,6 +490,21 @@ defmodule Oneiroi.Sunna.Store do
     _ =
       Repo.query!("SELECT pg_advisory_xact_lock($1)", [
         :erlang.phash2({:sunna_work_household, household_id}, 2_147_483_647)
+      ])
+
+    :ok
+  end
+
+  @doc """
+  Serialises one resident's secondary-run registrations for the rest of
+  the transaction (sunna#218): two registrations never both take her last
+  place or one worktree.
+  """
+  @spec lock_coder_runs(String.t()) :: :ok
+  def lock_coder_runs(resident_id) do
+    _ =
+      Repo.query!("SELECT pg_advisory_xact_lock($1)", [
+        :erlang.phash2({:sunna_coder_runs, resident_id}, 2_147_483_647)
       ])
 
     :ok

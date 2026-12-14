@@ -45,6 +45,7 @@ out.
 | Nisaba | the ledger | Sumerian | NISS-ah-bah | `systems/nisaba.md` |
 | Nanshe | the insurance floor | Sumerian | NAHN-sheh | in `systems/nisaba.md` |
 | Kvasir | custody | Old Norse | KVAH-seer | `systems/kvasir.md` |
+| Truss | the truss server, its first piece the coder daemon (proposed, not built) | English, the witness's name from the strut-and-truss topology | TRUSS | `systems/truss.md` |
 
 Still named for their function, waiting on a name: `client`, the React
 application, and `brain`, the resident's agent loop (spec §5, built in

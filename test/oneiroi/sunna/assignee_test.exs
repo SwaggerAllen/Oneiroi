@@ -11,7 +11,7 @@ defmodule Oneiroi.Sunna.AssigneeTest do
           {"unknown", Assignee.unknown()},
           {"resident:" <> @id, Assignee.resident(@id)},
           {"witness:" <> @id, Assignee.witness(@id)},
-          {"claude-code:" <> @id, Assignee.claude_code(@id)}
+          {"coder:" <> @id, Assignee.coder(@id)}
         ] do
       assert Assignee.print(assignee) == string
       assert to_string(assignee) == string
@@ -24,21 +24,27 @@ defmodule Oneiroi.Sunna.AssigneeTest do
 
   test "valid is a known kind with a UUID, or unknown; a member is a resident or a witness" do
     assert Assignee.valid?("unknown")
-    assert Assignee.valid?("claude-code:" <> @id)
+    assert Assignee.valid?("coder:" <> @id)
     assert Assignee.valid?("witness:" <> @id)
     refute Assignee.valid?("resident:lily")
     refute Assignee.valid?(nil)
 
     assert Assignee.member?("resident:" <> @id)
     assert Assignee.member?("witness:" <> @id)
-    refute Assignee.member?("claude-code:" <> @id)
+    refute Assignee.member?("coder:" <> @id)
     refute Assignee.member?("unknown")
   end
 
-  test "a Claude Code is its resident's, and an actor is its assignee string" do
-    assert Assignee.claude_code_of("claude-code:" <> @id) == "resident:" <> @id
-    assert Assignee.claude_code_of("resident:" <> @id) == nil
-    assert Assignee.resident_id("claude-code:" <> @id) == @id
+  test "the old spelling reads as her coder (sunna#217)" do
+    assert Assignee.parse("claude-code:" <> @id) == {:ok, Assignee.coder(@id)}
+    assert Assignee.print(Assignee.coder(@id)) == "coder:" <> @id
+  end
+
+  test "a coder is its resident's, and an actor is its assignee string" do
+    assert Assignee.coder_of("coder:" <> @id) == "resident:" <> @id
+    assert Assignee.coder_of("claude-code:" <> @id) == "resident:" <> @id
+    assert Assignee.coder_of("resident:" <> @id) == nil
+    assert Assignee.resident_id("coder:" <> @id) == @id
     assert Assignee.resident_id("resident:" <> @id) == @id
     assert Assignee.resident_id("witness:" <> @id) == nil
 

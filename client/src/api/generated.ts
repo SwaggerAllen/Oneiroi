@@ -150,6 +150,49 @@ export interface ClaudeCodeCaps {
   words: string;
 }
 
+/** A secondary held back by its own usage limit (sunna#218): since when, its reset if one was given, and the run that hit it if one did. */
+export interface CoderLimit {
+  delegation_id: string | null;
+  /** When the limit lifts; null when none was given, until her witness clears it. */
+  reset: string | null;
+  runtime: string;
+  since: string;
+}
+
+/** The limited secondary her witness clears before its reset (sunna#218). */
+export interface CoderLimitClear {
+  runtime: string;
+}
+
+/** Her coder's roles (sunna#218): which runtime is primary and which secondary, the automatic fallback switch, the cap on secondary runs at once, whether her witness set them, which runtimes are attached, each limited secondary and how many delegated runs are going. */
+export interface Coders {
+  /** The coder runtimes that have opened a conversation of hers. */
+  attached: string[];
+  /** The most secondary runs at once. */
+  cap: number;
+  /** Whether her primary does the work itself while the secondary is limited. */
+  fallback: boolean;
+  /** Each limited secondary, in runtime order. */
+  limited: CoderLimit[];
+  /** The runtime the queue hands her code steps to; null with no coder attached. */
+  primary: string | null;
+  /** Her delegated runs going now. */
+  running: number;
+  /** The runtime her primary hands runs to, or none: at most one. */
+  secondaries: string[];
+  /** False while the roles are derived from registration order. */
+  set: boolean;
+}
+
+/** The whole record her witness saves (sunna#218): primary, at most one secondary (not the primary), fallback, cap 1 to 16; each bad value refused by name. */
+export interface CodersSet {
+  cap: number;
+  fallback: boolean;
+  primary: string;
+  /** At most one, never the primary. */
+  secondaries: string[];
+}
+
 /** What the resident will see next in a session (brain#41): the next turn's assembly as a dry run, in order, with the server's own words for the rule. */
 export interface ContextPreview {
   compacts_first: boolean;
@@ -173,6 +216,26 @@ export interface CorrespondenceMessage {
   text: string | null;
   thread: string | null;
   verified: boolean;
+}
+
+/** A secondary's run ended (sunna#218), the first end's answer on a repeat: its outcome, her fallback switch and the late letter's fate, `none` while the delegating turn is open, else `sent`, `held` (its binding ended) or `bell` (the step's binding is gone). */
+export interface DelegationEnded {
+  delegation_id: string;
+  fallback: boolean;
+  letter: 'none' | 'sent' | 'held' | 'bell';
+  outcome: 'done' | 'failed' | 'limited';
+}
+
+/** A secondary's run registered (sunna#218): its id, the runtime it runs on, the step, the delegating turn and conversation, and her cap, runs going (this one counted) and fallback switch. */
+export interface DelegationRegistered {
+  cap: number;
+  delegation_id: string;
+  fallback: boolean;
+  running: number;
+  runtime: string;
+  session_key: string;
+  step: string;
+  turn_ref: string;
 }
 
 /** One serving, by reference and digest, never its content (janus#22). */
@@ -786,13 +849,13 @@ export interface ModelCounts {
 /** One entry of what waits on the witness (spec §5 `needs_you`, brain#65): oldest first from the server, a succession's first, each naming the screen it is decided on. It only shows; `long` is a mark past two days, and nothing more. */
 export interface NeedsYouEntry {
   /** What its kind's source says of it; each key on some kinds alone. */
-  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; line?: string; merge_gate?: string | null; note?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; reply?: number; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
+  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; blocked?: string[]; by?: string | null; change?: string; conversation?: string | null; delegation_id?: string | null; dry_run?: boolean; expires_at?: string | null; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; held_letters?: number; household?: string | null; key?: string; kind?: string; line?: string; machine?: string | null; merge_gate?: string | null; note?: string | null; outcome?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; refused?: ({ reason?: string | null; step?: string; })[]; reply?: number; request_id?: string; reset?: string | null; retry?: string; rings?: boolean; role?: string | null; runs?: ({ act: string; task: number | null; title: string; })[]; runtime?: string | null; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; since?: string | null; slug?: string | null; step?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; summary?: string | null; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; tool?: string | null; turn_ref?: string | null; type?: string; what?: string; words?: string; };
   /** Whether it counts toward the bell's badge (brain#174): false for a post's or platform line's notice on a task (sunna#189, #190), which is pushed and listed but never counted. */
   counted: boolean;
-  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice';
+  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice' | 'coder_limit' | 'secondary_limited' | 'secondary_reset' | 'limit_reset_due' | 'binding_ended' | 'delegation_orphaned' | 'coder_permission' | 'truss_offline' | 'truss_wrong_target';
   long: boolean;
   ref: number | string;
-  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work' | 'records';
+  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work' | 'records' | 'bell';
   /** The house queue's backlog section (brain#161), in the queue's own order after the time-sorted entries; null for those. */
   section?: 'backlog' | null;
   since: string;
@@ -982,8 +1045,12 @@ export interface QueueActivity {
   awaiting_merge: boolean;
   /** A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it. */
   awaiting_release: boolean;
+  /** Its binding to one of her coder's conversations (sunna#219): live, ended or pending (handed off with none open), the runtime, the conversation's title and key, and where the handoff stands in words: `handed off; delivered to <conversation>, not yet read`, `read in turn <ref>`, `read in turn <ref>, not taken`, `bound conversation ended`. Null when unbound. */
+  binding: { runtime: string | null; session_key: string | null; state: 'live' | 'ended' | 'pending'; title: string | null; words: string | null; } | null;
   /** The exact decision a question needs (sunna#157); null otherwise. */
   decision: string | null;
+  /** Her secondary's runs for the step, oldest first (sunna#218); on the task page alone, null elsewhere and for a step no coder holds. */
+  delegations: ({ brief?: string | null; delegation_id?: string; ended_at?: string | null; final_message?: string | null; model?: string | null; outcome?: string | null; reason?: string | null; runtime?: string; started_at?: string; turn_ref?: string; worktree?: string | null; })[] | null;
   destination: string | null;
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
@@ -1007,6 +1074,8 @@ export interface QueueActivity {
   slot: string | null;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
   slot_wait: { cap: number; class: 'code' | 'docs'; count: number; words: string; } | null;
+  /** A block's source (sunna#219): for a block by her coder's usage limit, kind `limit`, the conversation's key, the turn, the runtime and its reset; null otherwise. */
+  source: unknown | null;
   status: string;
   task: number;
   throwback: string | null;
@@ -2272,6 +2341,8 @@ export interface Transcript {
   /** the window's: whether earlier messages remain */
   more_before?: boolean;
   session: Session;
+  /** an adapter's conversation's: each shown turn as recorded (kumbukumbu#169), by turn ref: `runtime`, `model` as reported or `model unreported`, `speaker` (witness or platform), `ending`, `reply_unavailable`, `stopped` and `closed` (how the turn ended) */
+  turns?: Record<string, { closed?: string | null; ending?: string | null; model?: string; reply_unavailable?: boolean; runtime?: string | null; speaker?: 'witness' | 'platform'; stopped?: string | null; }>;
 }
 
 /** A cut that bit (kumbukumbu#150, #151): its kind, its hop (0 for the start), how many it held back, and the source for a fan-out. */
@@ -2377,6 +2448,40 @@ export interface TriagedReport {
   status: 'new' | 'in_work' | 'resolved' | 'closed';
   surface: string | null;
   trace_id: string | null;
+}
+
+/** The witness's answer to a coder's permission prompt (truss#6). */
+export interface TrussAnswer {
+  decision: 'allow' | 'deny';
+}
+
+/** What an answer came to (truss#6): sent to the daemon when it was the first, else why it did nothing. */
+export interface TrussAnswered {
+  outcome: 'sent' | 'expired' | 'superseded' | 'answered_at_machine';
+}
+
+/** A truss daemon to register, for one machine. */
+export interface TrussRegister {
+  machine: string;
+}
+
+/** A daemon registered: its token, shown this once, and its registration. */
+export interface TrussRegistered {
+  registration: TrussRegistration;
+  token: string;
+}
+
+/** A truss daemon registered on one of the witness's machines (truss#3): its token's hash, the machine, the daemon id its first hello pinned, online or offline since when, and the version it last reported. */
+export interface TrussRegistration {
+  /** Pinned by its first hello; null until it has connected. */
+  daemon_id: string | null;
+  machine: string;
+  online: boolean;
+  /** Online since, or offline since; null when it has never connected. */
+  since: string | null;
+  /** The SHA-256 of its token: what revoking it names. */
+  token_hash: string;
+  version: string | null;
 }
 
 /** A turn sent and waited for, as captured: its messages and how many things it drew on. Stopped by a budget (402), `stopped` says why and what to do. */

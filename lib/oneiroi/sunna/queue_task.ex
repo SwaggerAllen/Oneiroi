@@ -67,6 +67,10 @@ defmodule Oneiroi.Sunna.QueueTask do
     re-run, its approvals lapsed (sunna#199 to #204);
   - `QueueTask.Reset`: the task reset onto its template, or its
     documents (sunna#205, #206);
+  - `QueueTask.Binding`: a step handed to her coder bound to her
+    primary's conversation, that conversation's end and resumption, a
+    pending binding settled, and her primary's limit blocking it once
+    (sunna#219);
   - `QueueTask.Listening`: her own active step set listening for named
     arrivals, and the listen's one end (sunna#216). Every other move on
     a listening step goes through `Listening.around/4`: it first ends the
@@ -87,6 +91,7 @@ defmodule Oneiroi.Sunna.QueueTask do
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueRules, as: R
   alias Oneiroi.Sunna.QueueTask.Acts
+  alias Oneiroi.Sunna.QueueTask.Binding
   alias Oneiroi.Sunna.QueueTask.Closing
   alias Oneiroi.Sunna.QueueTask.Documents
   alias Oneiroi.Sunna.QueueTask.Holders
@@ -114,7 +119,8 @@ defmodule Oneiroi.Sunna.QueueTask do
     Questions,
     MergePass,
     Reset,
-    Listening
+    Listening,
+    Binding
   ]
 
   @doc "The parts the aggregate's clauses are split into (sunna#136)."

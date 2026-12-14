@@ -194,8 +194,12 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
     # every other letter and on earlier versions, which the upcaster
     # leaves as they are: a letter written before recorded no kind, so it
     # is never a late answer, and no notice was written before.
+    # Version 9 adds `step` (kumbukumbu#169): on a letter for a step bound
+    # to her coder, `%{"household", "task", "act"}`, so the letter goes to
+    # the binding's session key and is routed there at a hand-off
+    # (`LetterRouted`); nil on every other letter and on earlier versions.
     use Oneiroi.Event,
-      version: 8,
+      version: 9,
       fields: [
         :id,
         :number,
@@ -215,7 +219,8 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
         :run,
         :meant_for,
         :answer,
-        :notice_of
+        :notice_of,
+        :step
       ]
   end
 
@@ -305,5 +310,32 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
     # Her answer to his proposal (kumbukumbu#135), with her note: accepted,
     # a `RecordClassified` of hers follows in the same commit.
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :kind, :record_id, :accepted]
+  end
+
+  defmodule LetterRouted do
+    # A letter for a step routed to the conversation the step is bound to
+    # (kumbukumbu#169, sunna#219): `to_session` the binding's key, `step`
+    # `%{"household", "task", "act"}`. A letter's effective key is its
+    # latest routing, else its `to_session`.
+    use Oneiroi.Event, version: 1, fields: [:id, :number, :to_session, :step]
+  end
+
+  defmodule WakeIssued do
+    # A wake or a Stop continuation issued for a letter (kumbukumbu#169,
+    # truss#5): `wake_id`, the conversation's `session_key` (nil when the
+    # binding is pending and the daemon starts the conversation), the
+    # letter's number, `via` `daemon` or `continuation`, and the SHA-256
+    # of its nonce; the nonce itself is never stored. `id` is the resident.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :resident_id, :session_key, :wake_id, :nonce_hash, :letter, :via]
+  end
+
+  defmodule WakeAnswered do
+    # The turn whose turn-start carried a wake's nonce (kumbukumbu#169):
+    # its words are the platform's. Once per wake.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :resident_id, :session_key, :wake_id, :turn_ref]
   end
 end

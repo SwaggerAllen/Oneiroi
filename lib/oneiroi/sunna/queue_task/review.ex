@@ -25,7 +25,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   import Oneiroi.Sunna.QueueTask.Acts,
     only: [
       activity: 3,
-      claude_code_of: 1,
+      coder_of: 1,
       close_waits: 2,
       completing: 4,
       finished_words: 1,
@@ -848,7 +848,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   defp holds_one?(s, task, mine) do
     Enum.any?(List.flatten(task.layers), fn id ->
       held = Map.get(s.acts[id] || %{}, :assignee)
-      held == mine or claude_code_of(held) == mine
+      held == mine or coder_of(held) == mine
     end)
   end
 

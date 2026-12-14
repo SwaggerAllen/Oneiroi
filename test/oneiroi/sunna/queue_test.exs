@@ -82,7 +82,7 @@ defmodule Oneiroi.Sunna.QueueTest do
              [{"review", ctx.a_andrew}],
              [{"promote-to-house", ctx.a_lily}],
              [{"review", ctx.a_scarlett}],
-             [{"implement", "claude-code:#{ctx.lily.id}"}],
+             [{"implement", "coder:#{ctx.lily.id}"}],
              [{"review", ctx.a_andrew}]
            ]
 
@@ -394,10 +394,10 @@ defmodule Oneiroi.Sunna.QueueTest do
     assert {:error, %{kind: :sunna_queue_builder_required}} = task.("w", ctx.a_andrew)
 
     assert {:error, %{kind: :sunna_queue_builder_required}} =
-             task.("s", "claude-code:#{ctx.scarlett.id}")
+             task.("s", "coder:#{ctx.scarlett.id}")
 
     # Hers does, with nothing put in front of it.
-    {:ok, n} = task.("t", "claude-code:#{ctx.lily.id}")
+    {:ok, n} = task.("t", "coder:#{ctx.lily.id}")
 
     assert [["#{n}.1"], ["#{n}.2"]] ==
              Enum.map(QueueReads.task(ctx.h, n).layers, fn l -> Enum.map(l, & &1.act_id) end)
@@ -448,14 +448,14 @@ defmodule Oneiroi.Sunna.QueueTest do
     assert ctx.scarlett.id in QueueReads.builders(ctx.h)
 
     # A Claude Code may hold other work too, once attached.
-    assert :ok = Queues.assign(ctx.h, n, "#{n}.1", "claude-code:#{ctx.lily.id}", nil, ctx.lily)
+    assert :ok = Queues.assign(ctx.h, n, "#{n}.1", "coder:#{ctx.lily.id}", nil, ctx.lily)
     assert Enum.map(QueueReads.members(ctx.h), & &1.builder) |> Enum.count(& &1) == 2
   end
 
   test "a resident's Claude Code is hers: handed off by her, then worked as hers, never another's",
        ctx do
     {:ok, n} = doc_to_pr(ctx)
-    assert act(ctx, n, "#{n}.5").assignee == "claude-code:#{ctx.lily.id}"
+    assert act(ctx, n, "#{n}.5").assignee == "coder:#{ctx.lily.id}"
 
     :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
 
@@ -591,7 +591,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     holders = Enum.map(acts(ctx, n), &{&1.name, &1.assignee})
     assert {"Draft the behavior proposal", ctx.a_lily} in holders
     assert {"Resident behavior review", ctx.a_scarlett} in holders
-    assert {"Implement with maintained docs", "claude-code:#{ctx.lily.id}"} in holders
+    assert {"Implement with maintained docs", "coder:#{ctx.lily.id}"} in holders
     assert {"Final behavior review", ctx.a_andrew} in holders
 
     %{layers: %{"layers" => layers}} = QueueReads.template(ctx.h, "doc-to-pr")
@@ -683,7 +683,7 @@ defmodule Oneiroi.Sunna.QueueTest do
       Queues.define_template(
         ctx.h,
         "b",
-        %{title: "B", layers: [[draft], [%{build | assignee: "claude-code:#{ctx.lily.id}"}]]},
+        %{title: "B", layers: [[draft], [%{build | assignee: "coder:#{ctx.lily.id}"}]]},
         ctx.lily
       )
 

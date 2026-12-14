@@ -8,6 +8,7 @@ import { ADAPTER, day, lines, NAME, ORIGIN, profileLine, settingsKey } from './l
 import { InvestigatorKeys } from './InvestigatorKeys';
 import { OnYourComputer } from './OnYourComputer';
 import { Runtime } from './Runtime';
+import { TrussDaemon } from './TrussDaemon';
 import { CopyButton } from '../CopyButton';
 import * as css from './settings.css';
 import { useAct } from './useAct';
@@ -42,7 +43,8 @@ export function Connections() {
       <GithubToken />
       <OpsTokens />
       <InvestigatorKeys />
-      <OnYourComputer />
+      {/* The daemon list is the signed-in account's own (one registration a machine), so whoever reads it may edit it. */}
+      <OnYourComputer daemon={<TrussDaemon canEdit />} />
       <Runtime />
       <Adapters />
       <Profiles />

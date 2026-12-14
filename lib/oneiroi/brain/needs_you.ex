@@ -55,7 +55,13 @@ defmodule Oneiroi.Brain.NeedsYou do
     # A correction's notice to him (seshat#139), until he opens it.
     Oneiroi.Brain.NeedsYou.MemoryNotices,
     # A succession's parts waiting on him (janus#29), first in the list.
-    Oneiroi.Brain.NeedsYou.Succession
+    Oneiroi.Brain.NeedsYou.Succession,
+    # Her coder's limits, bindings and late delegations (sunna#218,
+    # #219): the queue's source.
+    Oneiroi.Brain.NeedsYou.Coder,
+    # A coder's permission prompt and the truss daemon's state (truss#6):
+    # truss's source.
+    Oneiroi.Brain.NeedsYou.Truss
   ]
 
   # Past this an entry is marked as having waited long. A mark only.

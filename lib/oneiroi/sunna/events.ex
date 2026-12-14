@@ -377,6 +377,16 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :code, :docs]
   end
 
+  defmodule CoderNoticed do
+    # A bell her coder owes her witness, once by its ref (sunna#218,
+    # #219): `coder_limit`, one a settlement of her primary's usage limit,
+    # `about` naming the runtime, the turn, its reset and the steps it
+    # blocked and could not block; `delegation_orphaned`, a run whose
+    # launching turn had ended and whose step's binding was cleared, so
+    # its outcome reached no conversation.
+    use Oneiroi.Event, version: 1, fields: [:id, :kind, :ref, :about]
+  end
+
   defmodule WorkStarted do
     # A run of an item claimed, in its conversation, on the resident's day.
     use Oneiroi.Event, version: 1, fields: [:id, :number, :session_key, :day]

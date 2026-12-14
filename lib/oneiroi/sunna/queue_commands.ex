@@ -193,8 +193,33 @@ defmodule Oneiroi.Sunna.QueueCommands do
 
   # A Claude Code activity handed to it (sunna#117): by the resident whose
   # Claude Code it is, at the end of her handoff turn, or by a witness.
+  # The handoff binds the step to one of her primary's conversations
+  # (sunna#219): `resident_id`, `runtime`, `session_key` (nil: pending,
+  # none open) and its `title`, worked out at the command's edge.
   defmodule HandOffActivity do
-    use Oneiroi.Command, fields: [:id, :task, :act], decision: true
+    use Oneiroi.Command,
+      fields: [:id, :task, :act, :resident_id, :runtime, :session_key, :title, :letters],
+      decision: true
+  end
+
+  # The binding's transitions (sunna#219), each from the conversation's
+  # own event: its end, its resumption, a pending binding settled.
+  defmodule EndBinding do
+    use Oneiroi.Command, fields: [:id, :task, :act, :session_key, :reason]
+  end
+
+  defmodule ResumeBinding do
+    use Oneiroi.Command, fields: [:id, :task, :act, :session_key]
+  end
+
+  defmodule SettleBinding do
+    use Oneiroi.Command, fields: [:id, :task, :act, :session_key, :title, :wake_id, :letters]
+  end
+
+  # Her primary's usage limit blocks a bound step once, idempotent on the
+  # step and the turn (sunna#219): `source` names the turn.
+  defmodule BlockForLimit do
+    use Oneiroi.Command, fields: [:id, :task, :act, :reason, :source]
   end
 
   # The platform saw the pull request a review approved merged (sunna#118):

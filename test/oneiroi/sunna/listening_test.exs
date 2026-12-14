@@ -75,7 +75,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
       witness: witness,
       chat: chat,
       her: "resident:#{lily.id}",
-      cc: "claude-code:#{lily.id}",
+      cc: "coder:#{lily.id}",
       his: "witness:#{witness.id}"
     }
   end
@@ -543,7 +543,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
 
     assert [notice] = notices(ctx, letter)
     assert notice.to_session == ctx.chat
-    assert notice.text =~ "handed to your Claude Code"
+    assert notice.text =~ "handed to your coder"
     refute_enqueued(worker: TaskPostWorker)
     tick!(ctx)
     assert [_wake] = wakes_for(ctx, notice.number)

@@ -43,7 +43,7 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
   import Oneiroi.Sunna.QueueTask.Acts,
     only: [
       asking: 1,
-      claude_code_of: 1,
+      coder_of: 1,
       completing: 4,
       get: 2,
       me: 1,
@@ -469,7 +469,7 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
   defp asker(step, actor) do
     mine = me(actor)
 
-    if not is_nil(mine) and claude_code_of(step.assignee) == mine,
+    if not is_nil(mine) and coder_of(step.assignee) == mine,
       do: step.assignee,
       else: mine
   end
@@ -545,7 +545,7 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
 
     if actor.kind == :witness or
          (not is_nil(mine) and
-            (mine in [task.owner, step.assignee] or mine == claude_code_of(step.assignee))),
+            (mine in [task.owner, step.assignee] or mine == coder_of(step.assignee))),
        do: :ok,
        else:
          {:error,
@@ -690,7 +690,7 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
 
     if actor.kind == :witness or
          (not is_nil(mine) and
-            (mine in [task.owner, q.asker] or mine == claude_code_of(q.asker))),
+            (mine in [task.owner, q.asker] or mine == coder_of(q.asker))),
        do: :ok,
        else: not_closer(task, q, move)
   end

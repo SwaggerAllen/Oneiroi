@@ -15,7 +15,7 @@ defmodule OneiroiWeb.ConversationController do
   # The adapter contract's routes (spec §8): an adapter with the brain
   # role, speaking for this resident, may open its session, start and
   # capture turns and read the context; a witness may do all of it.
-  @adapter_actions ~w(create turn_start capture context)a
+  @adapter_actions ~w(create turn_start capture context end_session resume_session)a
 
   operation(:index,
     summary:
@@ -72,7 +72,8 @@ defmodule OneiroiWeb.ConversationController do
            },
            runtime: %Schema{
              type: :string,
-             description: "an adapter's: the runtime, such as claude-code"
+             description:
+               "an adapter's: the runtime, such as claude-code. A coder adapter's runtime is the one its token is bound to (kumbukumbu#169): another is refused, none records it"
            }
          }
        }},
@@ -89,10 +90,12 @@ defmodule OneiroiWeb.ConversationController do
         # (kumbukumbu#40), and the plugin keeps sending `main` so it
         # still works against a server from before the kind.
         {_kind, %{}} ->
-          Kumbukumbu.open_adapter(id, adapter_name, [party], actor(conn),
-            label: params["label"],
-            runtime: params["runtime"]
-          )
+          with {:ok, runtime} <- bound_runtime(conn, params["runtime"]) do
+            Kumbukumbu.open_adapter(id, adapter_name, [party], actor(conn),
+              label: params["label"],
+              runtime: runtime
+            )
+          end
 
         {"main", nil} ->
           Kumbukumbu.main_session(id, party, actor(conn))
@@ -158,7 +161,8 @@ defmodule OneiroiWeb.ConversationController do
           # Each turn's count for "drew on N things", so a reply read
           # later, or in a conversation the witness did not send in,
           # opens the same inspector a reply just sent does.
-          drew_on: drew_on(p, key, messages)
+          drew_on: drew_on(p, key, messages),
+          turns: turns(p, s, key, messages)
         })
 
       {:error, %Kumbukumbu.Error{} = e} ->
@@ -175,7 +179,8 @@ defmodule OneiroiWeb.ConversationController do
           session: ConversationJSON.session(s),
           messages: messages(p, key, messages),
           more: more,
-          drew_on: drew_on(p, key, messages)
+          drew_on: drew_on(p, key, messages),
+          turns: turns(p, s, key, messages)
         })
 
       {:error, %Kumbukumbu.Error{} = e} ->
@@ -201,7 +206,8 @@ defmodule OneiroiWeb.ConversationController do
           anchor: "#{window.anchor.sequence}:#{window.anchor.position}",
           more_before: window.more_before,
           more_after: window.more_after,
-          drew_on: drew_on(p, key, window.messages)
+          drew_on: drew_on(p, key, window.messages),
+          turns: turns(p, s, key, window.messages)
         })
 
       {:error, %Kumbukumbu.Error{} = e} ->
@@ -221,7 +227,8 @@ defmodule OneiroiWeb.ConversationController do
           session: ConversationJSON.session(s),
           messages: messages(p, key, messages),
           more: more,
-          drew_on: drew_on(p, key, messages)
+          drew_on: drew_on(p, key, messages),
+          turns: turns(p, s, key, messages)
         })
 
       {:error, %Kumbukumbu.Error{} = e} ->
@@ -726,7 +733,27 @@ defmodule OneiroiWeb.ConversationController do
            session_key: %Schema{type: :string},
            turn_ref: %Schema{type: :string},
            started_at: %Schema{type: :string, format: :"date-time"},
-           messages: %Schema{type: :array, items: %Schema{type: :object}}
+           messages: %Schema{type: :array, items: %Schema{type: :object}},
+           runtime_turn_id: %Schema{
+             type: :string,
+             description:
+               "a coder's: the runtime's turn id; names the turn when `turn_ref` is absent (kumbukumbu#169)"
+           },
+           ending: %Schema{
+             type: :string,
+             enum: ["stop", "interrupted", "ended_without_stop"],
+             description: "a coder's: how the turn ended; absent is stop"
+           },
+           reply_unavailable: %Schema{
+             type: :boolean,
+             description:
+               "a coder's: no last assistant message came, his words alone are captured"
+           },
+           model: %Schema{
+             type: :string,
+             description:
+               "a coder's: the model its runtime reported with the turn's end (Claude Code's Stop carries one); a turn whose start recorded none takes it, as reported, never verified (kumbukumbu#169)"
+           }
          }
        }},
     responses: [created: {"the turn ref", "application/json", %Schema{type: :object}}]
@@ -738,11 +765,24 @@ defmodule OneiroiWeb.ConversationController do
           params
       )
       when is_list(messages) do
-    turn_ref = Map.get(params, "turn_ref") || Kumbukumbu.turn_ref()
+    runtime_turn_id = string(params["runtime_turn_id"])
+
+    turn_ref =
+      Map.get(params, "turn_ref") || Kumbukumbu.turn_ref_of(id, key, runtime_turn_id) ||
+        Kumbukumbu.turn_ref()
 
     with {:ok, started_at} <- parse_started(started),
          {:ok, built} <- build_messages(messages, actor(conn)),
-         :ok <- Kumbukumbu.capture(id, key, turn_ref, started_at, built, actor(conn)) do
+         :ok <-
+           Kumbukumbu.capture(
+             id,
+             key,
+             turn_ref,
+             started_at,
+             built,
+             actor(conn),
+             capture_opts(conn, params, runtime_turn_id)
+           ) do
       conn |> put_status(201) |> json(%{turn_ref: turn_ref})
     else
       :started_at_invalid ->
@@ -782,6 +822,27 @@ defmodule OneiroiWeb.ConversationController do
         "session_key, started_at and messages are required"
       )
 
+  # A coder adapter's capture (kumbukumbu#169): how its turn ended, the
+  # model its runtime reported, and the reply cut at the safe word by the
+  # platform.
+  defp capture_opts(conn, params, runtime_turn_id) do
+    coder? =
+      case adapter(conn) do
+        %{adapter: name} -> Oneiroi.AgathosDaimon.adapter_runtime(name) != nil
+        nil -> false
+      end
+
+    if coder?,
+      do: [
+        coder: true,
+        runtime_turn_id: runtime_turn_id,
+        ending: string(params["ending"]),
+        reply_unavailable: params["reply_unavailable"] == true,
+        model: string(params["model"])
+      ],
+      else: []
+  end
+
   # The request's own fields, checked at the edge: a bare atom names the
   # problem/5 the capture answers with, and no component sees it.
   defp parse_started(iso) when is_binary(iso) do
@@ -812,8 +873,28 @@ defmodule OneiroiWeb.ConversationController do
              description:
                "the digest of the prefix the runtime's session holds, as GET context gave it"
            },
-           runtime: %Schema{type: :string, enum: ["claude-code"]},
-           limit: %Schema{type: :integer, description: "the characters the runtime takes at once"}
+           runtime: %Schema{
+             type: :string,
+             enum: ["claude-code", "codex"],
+             description:
+               "the runtime; a coder adapter's must be the one its token is bound to, or absent (kumbukumbu#169)"
+           },
+           limit: %Schema{type: :integer, description: "the characters the runtime takes at once"},
+           runtime_turn_id: %Schema{
+             type: :string,
+             description:
+               "the runtime's own id for the turn (Codex's turn_id); absent under Claude Code"
+           },
+           model: %Schema{
+             type: :string,
+             description:
+               "the model the runtime reported at the turn's start; absent or empty, the turn takes the one its capture reports, else is recorded `model unreported`"
+           },
+           wake_nonce: %Schema{
+             type: :string,
+             description:
+               "the pending wake's or continuation's nonce the turn-start hook found; a match makes the turn's words the platform's"
+           }
          }
        }},
     responses: [
@@ -824,8 +905,19 @@ defmodule OneiroiWeb.ConversationController do
   def turn_start(conn, %{"id" => id, "session_key" => key} = params) do
     result =
       case adapter(conn) do
-        nil -> start_bare(id, key, actor(conn))
-        _adapter -> Oneiroi.Brain.adapter_turn(id, key, text(params), actor(conn), opts(params))
+        nil ->
+          start_bare(id, key, actor(conn))
+
+        %{adapter: adapter} ->
+          with {:ok, runtime} <- bound_runtime(conn, params["runtime"]),
+               do:
+                 Oneiroi.Brain.adapter_turn(
+                   id,
+                   key,
+                   text(params),
+                   actor(conn),
+                   [adapter: adapter] ++ opts(params, runtime)
+                 )
       end
 
     case result do
@@ -862,12 +954,113 @@ defmodule OneiroiWeb.ConversationController do
   defp text(%{"text" => text}) when is_binary(text), do: text
   defp text(_params), do: ""
 
-  defp opts(params),
+  # A coder's turn (kumbukumbu#169, #170): the runtime is the token's,
+  # the runtime's turn id and reported model ride along, and a wake's
+  # nonce, when the turn-start hook found one, says who spoke.
+  defp opts(params, runtime),
     do: [
-      runtime: params["runtime"],
+      runtime: runtime,
       limit: integer(params["limit"]),
-      digest: params["prefix_digest"]
+      digest: params["prefix_digest"],
+      runtime_turn_id: string(params["runtime_turn_id"]),
+      model: string(params["model"]),
+      wake_nonce: string(params["wake_nonce"])
     ]
+
+  defp string(value) when is_binary(value), do: value
+  defp string(_value), do: nil
+
+  # The runtime a coder adapter is bound to at registration (kumbukumbu
+  # #169): the server's word, never the request's. A request naming
+  # another is refused; naming none records the bound one. An adapter
+  # bound to no coder runtime keeps the request's word, as before.
+  defp bound_runtime(conn, asked) do
+    asked = string(asked)
+
+    case adapter(conn) && Oneiroi.AgathosDaimon.adapter_runtime(adapter(conn).adapter) do
+      nil ->
+        {:ok, asked}
+
+      bound when asked in [nil, ""] or asked == bound ->
+        {:ok, bound}
+
+      bound ->
+        {:error,
+         Kumbukumbu.Error.new(
+           :kumbukumbu_runtime_mismatch,
+           :kumbukumbu_web_conversation_runtime_mismatch,
+           refusal: "runtime_mismatch",
+           runtime: bound,
+           asked: asked,
+           shown: %{refusal: "runtime_mismatch", runtime: bound}
+         )}
+    end
+  end
+
+  operation(:end_session,
+    summary:
+      "A coder's conversation ended (kumbukumbu#169, sunna#219): its runtime's session-end hook; closes its open turn",
+    parameters: [id: [in: :path, type: :string], key: [in: :path, type: :string]],
+    request_body:
+      {"the runtime's reason", "application/json",
+       %Schema{type: :object, properties: %{reason: %Schema{type: :string}}}},
+    responses: [ok: {"recorded, once", "application/json", %Schema{type: :object}}]
+  )
+
+  def end_session(conn, %{"id" => id, "key" => key} = params) do
+    with :ok <- coder_only(conn),
+         :ok <- Kumbukumbu.end_session(id, key, string(params["reason"]), actor(conn)) do
+      json(conn, %{session_key: key, ended: true})
+    else
+      {:refused, conn} -> conn
+      {:error, %{kind: :kumbukumbu_no_such_session} = e} -> error(conn, 404, e)
+      {:error, e} -> error(conn, 422, e)
+    end
+  end
+
+  operation(:resume_session,
+    summary:
+      "An ended coder's conversation resumed under its key (sunna#219): recorded only after its end, otherwise nothing",
+    parameters: [id: [in: :path, type: :string], key: [in: :path, type: :string]],
+    responses: [
+      ok: {"recorded, or nothing to record", "application/json", %Schema{type: :object}}
+    ]
+  )
+
+  def resume_session(conn, %{"id" => id, "key" => key}) do
+    with :ok <- coder_only(conn),
+         :ok <- Kumbukumbu.resume_session(id, key, actor(conn)) do
+      json(conn, %{session_key: key, ended: false})
+    else
+      {:refused, conn} -> conn
+      {:error, %{kind: :kumbukumbu_no_such_session} = e} -> error(conn, 404, e)
+      {:error, e} -> error(conn, 422, e)
+    end
+  end
+
+  # A coder adapter's alone (contract §9.1): a token whose adapter stands
+  # for a coder runtime.
+  defp coder_only(conn) do
+    case adapter(conn) do
+      %{adapter: name} ->
+        if Oneiroi.AgathosDaimon.adapter_runtime(name),
+          do: :ok,
+          else: {:refused, coder_refused(conn)}
+
+      nil ->
+        {:refused, coder_refused(conn)}
+    end
+  end
+
+  defp coder_refused(conn),
+    do:
+      problem(
+        conn,
+        404,
+        :coder_only,
+        :web_conversation_coder_only,
+        "a coder adapter's route: its runtime's hooks send it"
+      )
 
   operation(:context,
     summary:
@@ -887,6 +1080,9 @@ defmodule OneiroiWeb.ConversationController do
   # The prefix carries the platform's prompt, which a witness under the
   # preview term reads nowhere (brain#41); the witness's route to what a
   # turn is given is the preview, so this one is the runtime's alone.
+  # The token's adapter rides along (brain#191): a writing room runs
+  # Claude Code too, and only a coder adapter's request carries a coder's
+  # identity.
   def context(conn, %{"id" => id} = params) do
     opts = [
       runtime: params["runtime"],
@@ -895,8 +1091,8 @@ defmodule OneiroiWeb.ConversationController do
       of: integer(params["of"])
     ]
 
-    with %{} <- adapter(conn),
-         {:ok, prefix} <- Oneiroi.Brain.adapter_prefix(id, opts) do
+    with %{adapter: adapter} <- adapter(conn),
+         {:ok, prefix} <- Oneiroi.Brain.adapter_prefix(id, [adapter: adapter] ++ opts) do
       json(conn, prefix)
     else
       nil ->
@@ -1010,6 +1206,33 @@ defmodule OneiroiWeb.ConversationController do
         key,
         messages |> Enum.map(& &1.turn_ref) |> Enum.uniq()
       )
+
+  # A coder's turns as recorded (kumbukumbu#169): the runtime, the model
+  # as reported or `model unreported`, who spoke, how each ended; for an
+  # adapter's conversation alone, by turn ref, for the turns shown. The
+  # turn rows are the resident's (no account column), read under the
+  # resident of the session the account's scope has already shown.
+  defp turns(_p, %{kind: "adapter"} = s, key, messages) do
+    shown = messages |> Enum.map(& &1.turn_ref) |> MapSet.new()
+
+    {:resident, s.resident_id}
+    |> Kumbukumbu.coder_turns(key)
+    |> Enum.filter(fn {ref, _t} -> MapSet.member?(shown, ref) end)
+    |> Map.new(fn {ref, t} ->
+      {ref,
+       %{
+         runtime: s.runtime,
+         model: t.model || "model unreported",
+         speaker: t.speaker || "witness",
+         ending: t.ending,
+         reply_unavailable: t.reply_unavailable,
+         stopped: t.stopped,
+         closed: t.closed_how
+       }}
+    end)
+  end
+
+  defp turns(_p, _session, _key, _messages), do: %{}
 
   defp cursor(text) when is_binary(text) do
     with [s, p] <- String.split(text, ":"),

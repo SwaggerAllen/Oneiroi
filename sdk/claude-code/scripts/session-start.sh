@@ -19,7 +19,24 @@
 #   that changed since rides the first turn, through the digest the
 #   turn-start hook sends back.
 #
-# Reads Claude Code's hook payload on stdin. A claim about that payload
+# Under Codex (the launcher exports ONEIROI_RUNTIME=codex) one handler
+# takes the whole prefix, `session-start.sh 1 1`, with the handler's
+# `additionalContextLimit = 0` so nothing spills to a file and the kit's
+# own cap (common.sh): Codex launches the handlers of one event at once,
+# so parts would not arrive in order (dioscuri#16). It prints on every
+# source, resume too, since nothing says Codex replays injected context.
+#
+# Either runtime: the session is written where the truss daemon reads it
+# (`<runtime>.session`, truss#5), for a coder its launcher started; and
+# a resumed session whose platform conversation had ended is resumed on
+# the platform (kumbukumbu#170, sunna#219: the binding goes back to live).
+# Claude Code's resume keeps its session id (observed 2026-12-13, 2.1.346,
+# print mode: the same id, `source: "resume"`), so its state, and with it
+# the platform's key, is found again.
+#
+# Reads the runtime's hook payload on stdin. Any trailing arguments
+# (`--kit <hash>`, which Codex's hook definitions carry so a changed
+# script asks for trust again) are ignored. A claim about that payload
 # until fixtures are recorded from a real session (conventions §9):
 # `fixtures/` holds the docs' examples and the README says how to record.
 # Does nothing at all until the plugin's options are set.
@@ -35,12 +52,20 @@ main() {
   session="$(printf '%s' "$payload" | jq -r '.session_id // empty' 2>/dev/null)"
   source="$(printf '%s' "$payload" | jq -r '.source // "startup"' 2>/dev/null)"
   [ -n "$session" ] || return 0
-  [ "$source" = resume ] && return 0
   state="$(oneiroi_state "$session")" || return 0
-  [ "$part" = 1 ] && oneiroi_label "$state" "$payload"
+  if [ "$part" = 1 ]; then
+    oneiroi_label "$state" "$payload"
+    oneiroi_session_file "$session" "$(cat "$state/key" 2>/dev/null)" "$source"
+    if [ "$source" = resume ] && [ -s "$state/key" ]; then
+      out="$(mktemp)"
+      oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/sessions/$(cat "$state/key")/resume" "" "$out" > /dev/null
+      rm -f "$out"
+    fi
+  fi
+  [ "$source" = resume ] && [ "$(oneiroi_runtime)" != codex ] && return 0
 
   out="$(mktemp)"
-  status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/context?runtime=claude-code&limit=$ONEIROI_LIMIT&part=$part&of=$parts" "" "$out")"
+  status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/context?runtime=$(oneiroi_runtime)&limit=$(oneiroi_limit)&part=$part&of=$parts" "" "$out")"
 
   if [ "$status" = 200 ]; then
     jq -j '.text' "$out" 2>/dev/null

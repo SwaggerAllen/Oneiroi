@@ -36,6 +36,8 @@ defmodule Oneiroi.Brain do
       Oneiroi.Seshat,
       Oneiroi.SimaQian,
       Oneiroi.Sunna,
+      # The bell's permission and daemon entries (truss#6).
+      Oneiroi.Truss,
       Oneiroi.Xenia,
       Jason,
       # The oracle's worker (brain#49), as every system with a worker has.

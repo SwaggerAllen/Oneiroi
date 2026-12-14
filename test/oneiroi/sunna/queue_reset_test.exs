@@ -44,7 +44,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
       lily: Actor.new(:resident, lily.id),
       a_andrew: "witness:#{witness.id}",
       a_lily: "resident:#{lily.id}",
-      cc_lily: "claude-code:#{lily.id}"
+      cc_lily: "coder:#{lily.id}"
     }
 
     :ok = Queues.define_template(ctx.h, "flow", %{title: "Flow", layers: layers(false)}, andrew)

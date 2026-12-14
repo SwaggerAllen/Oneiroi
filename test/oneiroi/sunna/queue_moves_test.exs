@@ -39,7 +39,7 @@ defmodule Oneiroi.Sunna.QueueMovesTest do
       a_w: "witness:#{witness.id}",
       a_l: "resident:#{lily.id}",
       a_s: "resident:#{scarlett.id}",
-      a_cc: "claude-code:#{lily.id}"
+      a_cc: "coder:#{lily.id}"
     }
   end
 

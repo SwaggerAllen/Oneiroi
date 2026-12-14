@@ -38,6 +38,10 @@ defmodule Oneiroi.Kumbukumbu.Store.Session do
     field(:current_domain, :string)
     field(:current_set, :boolean, default: false)
     field(:current_turn_ref, :string)
+    # A coder's conversation ended by its runtime (kumbukumbu#169,
+    # sunna#219), nil while open or once resumed.
+    field(:ended_at, :utc_datetime_usec)
+    field(:end_reason, :string)
   end
 
   @type t :: %__MODULE__{}
@@ -132,6 +136,122 @@ defmodule Oneiroi.Kumbukumbu.Store.ContextInjection do
     field(:chars, :integer)
     field(:digest, :string)
     field(:at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+# A coder's conversation (kumbukumbu#169-#171): its turns, delegations,
+# attempt lines, settlements and the wakes issued for its letters.
+
+defmodule Oneiroi.Kumbukumbu.Store.Turn do
+  @moduledoc "A started turn (kumbukumbu#169, #170): what its runtime reported, who spoke, the lease's hash, and how it ended."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_turn" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:session_key, :string, primary_key: true)
+    field(:turn_ref, :string, primary_key: true)
+    field(:runtime_turn_id, :string)
+    field(:model, :string)
+    field(:speaker, :string)
+    field(:wake_id, :string)
+    field(:lease_id, :string)
+    field(:started_at, :utc_datetime_usec)
+    field(:closed_how, :string)
+    field(:closed_at, :utc_datetime_usec)
+    field(:ending, :string)
+    field(:reply_unavailable, :boolean, default: false)
+    field(:stopped, :string)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.Delegation do
+  @moduledoc "A secondary run registered against a turn lease (kumbukumbu#170), and its end."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_delegation" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:delegation_id, :string, primary_key: true)
+    field(:session_key, :string)
+    field(:turn_ref, :string)
+    field(:lease_id, :string)
+    field(:household, :string)
+    field(:task, :integer)
+    field(:act, :string)
+    field(:runtime, :string)
+    field(:worktree, :string)
+    field(:started_at, :utc_datetime_usec)
+    field(:recorded_end_at, :utc_datetime_usec)
+    field(:model, :string)
+    field(:started, :utc_datetime_usec)
+    field(:ended, :utc_datetime_usec)
+    field(:outcome, :string)
+    field(:reason, :string)
+    field(:reset, :utc_datetime_usec)
+    field(:brief, :string)
+    field(:final_message, :string)
+    field(:worker_session_id, :string)
+    field(:worker_turn_id, :string)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.Attempt do
+  @moduledoc "One line of a turn's local attempt record (kumbukumbu#171)."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_attempt" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:session_key, :string, primary_key: true)
+    field(:runtime_turn_id, :string, primary_key: true)
+    field(:seq, :integer, primary_key: true)
+    field(:status, :string)
+    field(:error, :string)
+    field(:agent_id, :string)
+    field(:at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.Settlement do
+  @moduledoc "A runtime turn's settlement (kumbukumbu#171): its terminal and count, and the verdict once every counted line arrived."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_settlement" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:session_key, :string, primary_key: true)
+    field(:runtime_turn_id, :string, primary_key: true)
+    field(:turn_ref, :string)
+    field(:terminal, :string)
+    field(:n, :integer)
+    field(:verdict, :string)
+    field(:reset, :utc_datetime_usec)
+    field(:settled_at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.Wake do
+  @moduledoc "A wake or Stop continuation issued for a letter (kumbukumbu#169), by its nonce's hash, and the turn that answered it."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_wake" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:wake_id, :string, primary_key: true)
+    field(:session_key, :string)
+    field(:nonce_hash, :string)
+    field(:letter, :integer)
+    field(:via, :string)
+    field(:issued_at, :utc_datetime_usec)
+    field(:answered_turn_ref, :string)
+    field(:answered_session_key, :string)
+    field(:answered_at, :utc_datetime_usec)
   end
 
   @type t :: %__MODULE__{}

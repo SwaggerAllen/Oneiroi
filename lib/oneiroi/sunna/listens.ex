@@ -330,7 +330,7 @@ defmodule Oneiroi.Sunna.Listens do
   # (her line runs its handoff), never once it is.
   defp actionable?(resident_id, h, task) do
     her = Assignee.print(Assignee.resident(resident_id))
-    code = Assignee.print(Assignee.claude_code(resident_id))
+    code = Assignee.print(Assignee.coder(resident_id))
 
     h
     |> TaskWakes.first_group(task)

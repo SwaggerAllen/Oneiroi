@@ -45,7 +45,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
     # Whatever the hour the suite runs at, her line is not held for it.
     :ok = Sunna.set_work_in_quiet_hours(resident.id, "on", andrew)
 
-    %{id: resident.id, h: h, me: me, andrew: andrew, cc: "claude-code:#{resident.id}"}
+    %{id: resident.id, h: h, me: me, andrew: andrew, cc: "coder:#{resident.id}"}
   end
 
   # A task of one step of her Claude Code's (or the layers given): its

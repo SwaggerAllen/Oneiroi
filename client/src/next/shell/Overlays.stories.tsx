@@ -6,6 +6,7 @@ import type { Overlay } from '../state/store';
 import { Overlays } from './Overlays';
 import { hers, longNeeds, needs, noPush, residents, theme, unread } from './storyData';
 import { stoppedTwo } from '../house/storyData';
+import type { NeedsYouEntry } from '../../api/types';
 
 // The sheets over the shell (the bell, settings, the subject menu,
 // feedback, notifications, theme): `overlay` in the store picks which.
@@ -66,3 +67,23 @@ export const Feedback: Story = { parameters: open('feedback') };
 export const Notifications: Story = { parameters: open('push', { api: { pushConfig: { ...noPush, enabled: true, public_key: 'k', answered: null, answered_at: null } } }) };
 
 export const Theme: Story = { parameters: open('theme') };
+
+// Her coder's entries (truss): two permission prompts, primary and secondary,
+// each answered alone; the daemon offline with letters held; a wake that
+// found the wrong conversation. Cast: the generated kinds do not carry them yet.
+const inFour = () => new Date(Date.now() + 4 * 60_000).toISOString();
+const coderEntries = [
+  {
+    kind: 'coder_permission', ref: 'p1', since: '2026-12-13T10:00:00Z', screen: 'bell', long: false, counted: true,
+    about: { request_id: 'p1', step: '123.8', role: 'primary', runtime: 'claude-code', tool: 'Bash', summary: 'npm run build-storybook', delegation_id: null, expires_at: inFour() },
+  },
+  {
+    kind: 'coder_permission', ref: 'p2', since: '2026-12-13T10:01:00Z', screen: 'bell', long: false, counted: true,
+    about: { request_id: 'p2', step: '123.8', role: 'secondary', runtime: 'codex', tool: 'apply_patch', summary: 'Edit client/src/next/settings/TrussDaemon.tsx', delegation_id: 'd1', expires_at: inFour() },
+  },
+  { kind: 'truss_offline', ref: 'studio', since: '2026-12-13T08:00:00Z', screen: 'settings', long: false, counted: true, about: { machine: 'studio', since: '2026-12-13T07:58:00Z', held_letters: 2 } },
+  { kind: 'truss_wrong_target', ref: 'w1', since: '2026-12-13T09:30:00Z', screen: 'settings', long: false, counted: true, about: { machine: 'studio', slug: 'lily', runtime: 'codex', session_key: 'codex:019b-session' } },
+] as unknown as NeedsYouEntry[];
+
+export const BellHerCoder: Story = { parameters: open('bell', { api: { needsYou: coderEntries } }) };
+export const BellHerCoderNarrow: Story = { parameters: open('bell', { width: 'narrow', api: { needsYou: coderEntries } }) };

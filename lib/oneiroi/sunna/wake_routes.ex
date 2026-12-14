@@ -238,9 +238,12 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   # letter to its own name never counts, since no inbox returns it and
   # nothing would ever mark it read.
   @doc false
+  # A letter to `coder` is never the chat's: it is held at its step's
+  # key and woken by its coder's own watch or the daemon (kumbukumbu#48,
+  # #169), and read by that key, so by name it would wait for ever.
   def letter_waiting?(letter),
     do:
-      wakes?(letter) and letter.to_name not in ["house", "Free time"] and
+      wakes?(letter) and letter.to_name not in ["house", "Free time", "coder"] and
         letter.to_name not in letter.read_by and not Kumbukumbu.sent_to_sibling?(letter) and
         not Kumbukumbu.sent_by?(letter, letter.to_name)
 
