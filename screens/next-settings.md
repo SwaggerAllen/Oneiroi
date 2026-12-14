@@ -136,7 +136,34 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     **truss daemon** under her coder: registered on which machine,
     online or offline since when, with **Register** (its token shown
     once) and **Revoke** on a second tap, a revoke leaving every coder's
-    token working. She reads these and cannot change them;
+    token working. Proposed, not built (sunna#222, dioscuri#19,
+    truss#10, truss#11): one **On your computer** card per coder
+    runtime carries that runtime's settings, the witness's alone and
+    pulled in by the commands, never a file to edit: **Permissions**,
+    Auto or Ask me (Auto by default, one setting for the primary and a
+    secondary); **Model for the primary** and **Model for a secondary**,
+    each the runtime's own default or a model it offers, the secondary's
+    used only when the primary names none; and, on Codex's card alone,
+    **Network in the Codex sandbox**, On or Off (On by default); beside
+    them, that a change applies at the next start. The caps on the steps
+    her coder holds (sunna#215) shown read only with a link to Work,
+    where they are set. "Last read by the launcher at 14:02" (or the
+    delegate); each fallback a start reported, "The launcher started on
+    its cached settings at 13:40 because the platform couldn't be
+    reached; reported at 14:02"; a setting changed since the last read,
+    "Changed since the last read; applies at the next start"; and "A
+    start that couldn't reach Oneiroi says so in its terminal; it shows
+    here after the next start that can." The full start instructions,
+    since the session takes over the terminal: for a Claude Code
+    primary, how to open it from the phone through Remote Control, what
+    the daemon is for (delegation, a secondary's prompts, the Codex
+    wake), the current settings, and what the daemon note and the
+    fallback line mean; for a Codex primary, how the phone reaches it in
+    whichever branch truss#11's observation settled, that it runs in the
+    terminal it was started in with no tmux to attach to, and the same
+    settings and notes; and setup's closing text. Not on the card: the
+    sandbox mode and the daemon's start. She reads these and cannot
+    change them;
   - **Where her turns run** (brain#154, #158), her witness's alone
     (`runtime`, `setRuntime`; a refused read shows nothing): the
     platform or the runner on your computer, its empty state, with no

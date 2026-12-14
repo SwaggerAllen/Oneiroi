@@ -157,6 +157,16 @@ header's bell and gear. Built 2026-11-10.
   why; a blocked step's known reset time; a bound conversation that
   ended; a delegation that ended after a reopen; the daemon offline
   with a letter held; and a wake that found the wrong target.
+  Proposed, not built (truss#10, sunna#221): when a start for a step
+  handed off with no conversation open fails, one entry of its own,
+  never "A wake found the wrong conversation", names the machine and
+  the command that starts the coder ("start your Codex coder:
+  `oneiroi-codex <slug>`", or `oneiroi-claude-code <slug>`), with
+  **Try again**, which sends one more wake; the same entry when her primary has no
+  daemon registered at all. It is never stored: it shows while that start is parked and a
+  step waits on it, and goes by itself the moment a conversation of her
+  primary opens. "Truss daemon offline" also counts, one entry per
+  letter, the letters waiting for a conversation to be started.
   *As built, the truss parts* (task #123): a prompt reads "Her coder
   asks", `· SECONDARY` for a delegated run, with the runtime, the tool,
   the runtime's description as text and the time left, and **Allow** and
