@@ -285,7 +285,8 @@ defmodule Oneiroi.Sunna.Bindings do
        Error.new(:sunna_handoff_conversation_ambiguous, :sunna_bindings_several_open,
          refusal: "several_open",
          runtime: runtime,
-         open: Enum.map(open, &%{session_key: &1.session_key, title: &1.title})
+         open: Enum.map(open, &%{session_key: &1.session_key, title: &1.title}),
+         named: open_words(runtime, open)
        )}
 
   defp choose(id, runtime, key, open) do
@@ -299,10 +300,32 @@ defmodule Oneiroi.Sunna.Bindings do
            refusal: "not_open",
            session_key: key,
            runtime: runtime,
-           open: Enum.map(open, &%{session_key: &1.session_key, title: &1.title})
+           open: Enum.map(open, &%{session_key: &1.session_key, title: &1.title}),
+           named:
+             "#{key} is no open conversation of her #{runtime} primary. " <>
+               open_words(runtime, open)
          )}
     end
   end
+
+  # The refusal lists the open conversations (sunna#219) in the words
+  # her tool shows her, each by its session_key, newest first, with when
+  # it last spoke, so she can name one: the details alone never reach her.
+  defp open_words(runtime, []), do: "Her #{runtime} primary has no open conversation"
+
+  defp open_words(runtime, open) do
+    listed =
+      Enum.map_join(open, "; ", fn c ->
+        "#{inspect(c.title)}, session_key #{c.session_key}#{spoke(c)}"
+      end)
+
+    "Her #{runtime} primary has #{length(open)} open conversations, newest first: #{listed}"
+  end
+
+  defp spoke(%{last_at: %DateTime{} = at}),
+    do: ", last spoke " <> Calendar.strftime(at, "%Y-%m-%d %H:%M UTC")
+
+  defp spoke(_c), do: ""
 
   @doc "Routes the step's letters to the bound key (kumbukumbu#169), answering the numbers there."
   @spec route(String.t(), String.t(), pos_integer(), String.t(), String.t(), Actor.t()) ::
