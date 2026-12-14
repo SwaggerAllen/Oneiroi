@@ -173,6 +173,15 @@ defmodule Oneiroi.SandboxCallers do
 
   defp owner_gone?(_reason), do: false
 
+  # The pool's exit once the connection's owner has stopped, at any depth.
+  defp owner_exit?({:noproc, _}), do: true
+  defp owner_exit?({:shutdown, "owner " <> _}), do: true
+
+  defp owner_exit?(reason) when is_tuple(reason),
+    do: reason |> Tuple.to_list() |> Enum.any?(&owner_exit?/1)
+
+  defp owner_exit?(_reason), do: false
+
   # DBConnection is not on the boundary's list; named, not referenced.
   defp ownership_error?(error),
     do: error.__struct__ == Module.concat([DBConnection, OwnershipError])
@@ -235,8 +244,16 @@ defmodule Oneiroi.SandboxCallers do
       # The same, as an exit: a query in flight when the test's owner
       # stopped exits with the connection's error rather than raising it
       # (an eventual handler still writing after its test ended).
+      #
+      # So too the pool's own exits once the owner is gone: the holder
+      # already stopped (`:noproc` out of `DBConnection.Holder.checkout`)
+      # or the owner's exit as a shutdown string. Passed over only once
+      # every pid of the test has exited; while it lives it is the
+      # fold's to crash on.
       :exit, reason ->
-        if owner_gone?(reason), do: :ok, else: exit(reason)
+        if owner_gone?(reason) or (owner_exit?(reason) and ended?(pids)),
+          do: :ok,
+          else: exit(reason)
     after
       put_or_delete(:oneiroi_sandbox_routed, routed)
       put_or_delete(:"$callers", previous)
