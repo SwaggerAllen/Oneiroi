@@ -73,8 +73,7 @@ defmodule Oneiroi.Sunna.Bindings do
           _unbound -> nil
         end
 
-      {:ok,
-       %{step: %{"household" => household, "task" => task, "act" => act}, to_session: key}}
+      {:ok, %{step: %{"household" => household, "task" => task, "act" => act}, to_session: key}}
     end
   end
 

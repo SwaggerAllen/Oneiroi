@@ -127,6 +127,7 @@ defmodule OneiroiWeb.HouseRoutesTest do
              |> json_response(422)
 
     assert meaning =~ "step goes only with to: coder"
+
     assert [%{"number" => ^n, "to" => "coder", "from" => "witness"}] =
              ctx.conn |> get("/v1/residents/#{ctx.id}/letters") |> json_response(200)
   end
