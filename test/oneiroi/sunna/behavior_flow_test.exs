@@ -717,6 +717,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
       assert text =~ "`recorded by the builder; subject to the decider's correction`"
       assert text =~ "queue_question"
       assert text =~ "source_task #{n}"
+      assert text =~ "never file it as a new task to do later"
       refute text =~ "waits_on"
     end
 
@@ -746,6 +747,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   test "the rendered AGENTS.md carries the builder's rules", ctx do
     {:ok, %{content: content}} = AgathosDaimon.file(ctx.lily_id, "AGENTS.md")
     assert content =~ "Work beside the outcome is a task of its own"
+    assert content =~ "What feedback asks for is done in the task"
     assert content =~ "source_task"
     assert content =~ "block the activity with a reason"
     assert content =~ "post the same question in the thread"
