@@ -70,6 +70,8 @@ import type {
   Resident,
   ResidentRuntime,
   ResidentRuntimeSet,
+  Coders,
+  CodersSet,
   RetrievalCount,
   ScheduleToday,
   Session,
@@ -1456,6 +1458,10 @@ export const api = {
   // What her turns run on (brain#154, #158): the platform, or a runner on the witness's machine; the witness's alone.
   runtime: (residentId: string) => call<ResidentRuntime>('GET', `/v1/residents/${residentId}/runtime`),
   setRuntime: (residentId: string, set: ResidentRuntimeSet) => call<ResidentRuntime>('PUT', `/v1/residents/${residentId}/runtime`, set),
+  // Her coder's roles (sunna#218): read, save the whole record, clear a limited secondary; the witness's alone.
+  coders: (residentId: string) => call<Coders>('GET', `/v1/residents/${residentId}/coders`),
+  setCoders: (residentId: string, set: CodersSet) => call<Coders>('PUT', `/v1/residents/${residentId}/coders`, set),
+  clearCoderLimit: (residentId: string, runtime: string) => call<Coders>('POST', `/v1/residents/${residentId}/coders/clear-limit`, { runtime }),
   reader: (residentId: string) => call<ReaderSites>('GET', `/v1/residents/${residentId}/reader`),
   setReader: (residentId: string, scrape: string[], research: string[]) =>
     call<ReaderSites>('PUT', `/v1/residents/${residentId}/reader`, { scrape, research }),

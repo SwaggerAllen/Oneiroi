@@ -45,6 +45,8 @@ defmodule OneiroiWeb.CoderRoutesTest do
              "limited" => [],
              "running" => 0
            } = body
+
+    assert_schema(body, "Coders", OneiroiWeb.ApiSpec.spec())
   end
 
   test "her witness sets them and clears a limit; bad values are refused", ctx do
@@ -52,7 +54,9 @@ defmodule OneiroiWeb.CoderRoutesTest do
     roles = %{primary: "claude-code", secondaries: ["codex"], fallback: false, cap: 2}
 
     assert %{"primary" => "claude-code", "set" => true, "cap" => 2} =
-             ctx.conn |> put(path, roles) |> json_response(200)
+             saved = ctx.conn |> put(path, roles) |> json_response(200)
+
+    assert_schema(saved, "Coders", OneiroiWeb.ApiSpec.spec())
 
     assert %{"error" => %{"kind" => "agathos_daimon_coders_invalid"}} =
              ctx.conn |> put(path, %{roles | cap: 99}) |> json_response(422)
@@ -65,10 +69,15 @@ defmodule OneiroiWeb.CoderRoutesTest do
       )
 
     assert %{"limited" => [%{"runtime" => "codex", "reset" => nil}]} =
-             ctx.conn |> get(path) |> json_response(200)
+             limited = ctx.conn |> get(path) |> json_response(200)
 
     assert %{"limited" => []} =
+             cleared =
              ctx.conn |> post(path <> "/clear-limit", %{runtime: "codex"}) |> json_response(200)
+
+    # Each answer is what its schema says, a limited secondary included (apsu#49).
+    spec = OneiroiWeb.ApiSpec.spec()
+    for body <- [limited, cleared], do: assert_schema(body, "Coders", spec)
   end
 
   test "a stranger reads and sets nothing", ctx do

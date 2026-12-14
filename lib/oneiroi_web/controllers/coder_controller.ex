@@ -10,35 +10,13 @@ defmodule OneiroiWeb.CoderController do
   alias Oneiroi.AgathosDaimon.AdapterPrincipal
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias OneiroiWeb.CoderJSON
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.Reference
 
   tags(["coders"])
 
-  @roles %Schema{
-    type: :object,
-    properties: %{
-      primary: %Schema{type: :string, nullable: true},
-      secondaries: %Schema{type: :array, items: %Schema{type: :string}},
-      fallback: %Schema{type: :boolean},
-      cap: %Schema{type: :integer},
-      set: %Schema{type: :boolean},
-      attached: %Schema{type: :array, items: %Schema{type: :string}},
-      limited: %Schema{
-        type: :array,
-        items: %Schema{
-          type: :object,
-          properties: %{
-            runtime: %Schema{type: :string},
-            reset: %Schema{type: :string, format: :"date-time", nullable: true},
-            since: %Schema{type: :string, format: :"date-time"},
-            delegation_id: %Schema{type: :string, nullable: true}
-          }
-        }
-      },
-      running: %Schema{type: :integer}
-    },
-    required: [:primary, :secondaries, :fallback, :cap, :set, :attached, :limited, :running]
-  }
+  # Named by a literal reference (apsu#45), never by calling CoderJSON at
+  # compile time, so the controller stays off the compile-connected ratchet.
+  @roles %Reference{"$ref": "#/components/schemas/Coders"}
 
   operation(:show,
     summary:
@@ -66,17 +44,7 @@ defmodule OneiroiWeb.CoderController do
       "Sets her coders' roles (sunna#218), the whole record: primary, at most one secondary (not the primary), fallback, cap 1 to 16; her witness only",
     parameters: [id: [in: :path, type: :string]],
     request_body:
-      {"the roles", "application/json",
-       %Schema{
-         type: :object,
-         properties: %{
-           primary: %Schema{type: :string},
-           secondaries: %Schema{type: :array, items: %Schema{type: :string}},
-           fallback: %Schema{type: :boolean},
-           cap: %Schema{type: :integer}
-         },
-         required: [:primary, :secondaries, :fallback, :cap]
-       }},
+      {"the roles", "application/json", %Reference{"$ref": "#/components/schemas/CodersSet"}},
     responses: [ok: {"the roles", "application/json", @roles}]
   )
 
@@ -111,11 +79,7 @@ defmodule OneiroiWeb.CoderController do
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the runtime", "application/json",
-       %Schema{
-         type: :object,
-         properties: %{runtime: %Schema{type: :string}},
-         required: [:runtime]
-       }},
+       %Reference{"$ref": "#/components/schemas/CoderLimitClear"}},
     responses: [ok: {"the roles", "application/json", @roles}]
   )
 

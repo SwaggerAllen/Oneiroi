@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, RequestFailed } from '../../api/client';
 import { SubjectContext } from '../state/resident';
-import { codersApi, OnYourComputer, type Coders } from './OnYourComputer';
+import type { Coders } from '../../api/types';
+import { OnYourComputer } from './OnYourComputer';
 
 function card(slug: string, id: string) {
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -49,7 +50,7 @@ describe('on your computer (dioscuri#8, dioscuri#13)', () => {
 
   it("makes each runtime of her coder its own token, coder-<runtime> as brain, and gives the coder's command with its runtime and role (dioscuri#16)", async () => {
     vi.spyOn(api, 'adapters').mockResolvedValue([]);
-    vi.spyOn(codersApi, 'read').mockRejectedValue(new RequestFailed(404, null));
+    vi.spyOn(api, 'coders').mockRejectedValue(new RequestFailed(404, null));
     const register = vi.spyOn(api, 'registerAdapter').mockResolvedValue({ adapter: 'coder-codex', role: 'brain', token: 'tok-code' });
     card('wren', 'r9');
     const codex = await screen.findByRole('region', { name: 'Codex' });
@@ -65,7 +66,7 @@ describe('on your computer (dioscuri#8, dioscuri#13)', () => {
 
   it("counts the old coding-agent adapter as Claude Code's, and gives the other runtime the secondary's role", async () => {
     vi.spyOn(api, 'adapters').mockResolvedValue([{ adapter: 'coding-agent', role: 'brain', registered_at: '2026-12-01T10:00:00Z', revoked_at: null }]);
-    vi.spyOn(codersApi, 'read').mockRejectedValue(new RequestFailed(404, null));
+    vi.spyOn(api, 'coders').mockRejectedValue(new RequestFailed(404, null));
     vi.spyOn(api, 'registerAdapter').mockResolvedValue({ adapter: 'coder-codex', role: 'brain', token: 'tok-x' });
     card('wren', 'r9');
     const claude = await screen.findByRole('region', { name: 'Claude Code' });
@@ -113,7 +114,7 @@ describe("her coder's roles (sunna#218)", () => {
 
   const roles = async (read: Coders) => {
     vi.spyOn(api, 'adapters').mockResolvedValue([]);
-    vi.spyOn(codersApi, 'read').mockResolvedValue(read);
+    vi.spyOn(api, 'coders').mockResolvedValue(read);
     card('wren', 'r9');
     return screen.findByRole('group', { name: "Her coder's roles" });
   };
@@ -128,7 +129,7 @@ describe("her coder's roles (sunna#218)", () => {
   });
 
   it('saves the whole record and says what it holds', async () => {
-    const set = vi.spyOn(codersApi, 'set').mockResolvedValue({ ...coders, primary: 'codex', secondaries: [], fallback: false, cap: 6, set: true });
+    const set = vi.spyOn(api, 'setCoders').mockResolvedValue({ ...coders, primary: 'codex', secondaries: [], fallback: false, cap: 6, set: true });
     const box = await roles({ ...coders, set: true, running: 2, attached: ['claude-code', 'codex'] });
     expect(within(box).queryByText(/registration order/)).toBeNull();
     expect(within(box).getByText('Attached: Claude Code, Codex · 2 delegated runs going')).toBeTruthy();
@@ -143,7 +144,7 @@ describe("her coder's roles (sunna#218)", () => {
   });
 
   it('holds a cap outside 1 to 16 back, and shows a refused save in its meaning', async () => {
-    const set = vi.spyOn(codersApi, 'set').mockRejectedValue(new RequestFailed(422, { kind: 'agathos_daimon_coders_invalid', meaning: 'The secondary must differ from the primary.', request_id: 'x' }));
+    const set = vi.spyOn(api, 'setCoders').mockRejectedValue(new RequestFailed(422, { kind: 'agathos_daimon_coders_invalid', meaning: 'The secondary must differ from the primary.', request_id: 'x' }));
     const box = await roles(coders);
     const cap = within(box).getByLabelText(/Secondary runs at once/);
     fireEvent.change(cap, { target: { value: '17' } });
@@ -156,7 +157,7 @@ describe("her coder's roles (sunna#218)", () => {
   });
 
   it('lists each limited secondary with its reset or none given, and clears one', async () => {
-    const clear = vi.spyOn(codersApi, 'clearLimit').mockResolvedValue(coders);
+    const clear = vi.spyOn(api, 'clearCoderLimit').mockResolvedValue(coders);
     const box = await roles({
       ...coders,
       limited: [
@@ -165,7 +166,7 @@ describe("her coder's roles (sunna#218)", () => {
       ],
     });
     // The read after the clear is the server's, as the clear left it.
-    vi.mocked(codersApi.read).mockResolvedValue(coders);
+    vi.mocked(api.coders).mockResolvedValue(coders);
     const codex = within(box).getByLabelText('Codex limited');
     expect(within(codex).getByText(/^Codex is limited since .+; no reset given\.$/)).toBeTruthy();
     expect(within(within(box).getByLabelText('Claude Code limited')).getByText(/; resets .+\.$/)).toBeTruthy();
@@ -176,7 +177,7 @@ describe("her coder's roles (sunna#218)", () => {
 
   it('shows no roles when the read is refused', async () => {
     vi.spyOn(api, 'adapters').mockResolvedValue([]);
-    vi.spyOn(codersApi, 'read').mockRejectedValue(new RequestFailed(404, null));
+    vi.spyOn(api, 'coders').mockRejectedValue(new RequestFailed(404, null));
     card('wren', 'r9');
     await screen.findByRole('region', { name: 'Her coder' });
     await new Promise((r) => setTimeout(r, 10));
@@ -185,15 +186,15 @@ describe("her coder's roles (sunna#218)", () => {
 
   it('reads, saves and clears through the coders routes', async () => {
     const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve(new Response(JSON.stringify(coders), { status: 200 })));
-    await codersApi.read('r9');
-    await codersApi.set('r9', { primary: 'codex', secondaries: ['claude-code'], fallback: true, cap: 2 });
-    await codersApi.clearLimit('r9', 'codex');
+    await api.coders('r9');
+    await api.setCoders('r9', { primary: 'codex', secondaries: ['claude-code'], fallback: true, cap: 2 });
+    await api.clearCoderLimit('r9', 'codex');
     expect(fetched.mock.calls.map(([path, init]) => [path, init?.method, init?.body ?? null])).toEqual([
       ['/v1/residents/r9/coders', 'GET', null],
       ['/v1/residents/r9/coders', 'PUT', JSON.stringify({ primary: 'codex', secondaries: ['claude-code'], fallback: true, cap: 2 })],
       ['/v1/residents/r9/coders/clear-limit', 'POST', JSON.stringify({ runtime: 'codex' })],
     ]);
     fetched.mockResolvedValueOnce(new Response(JSON.stringify({ error: { kind: 'agathos_daimon_coders_invalid', meaning: 'No.', request_id: 'x' } }), { status: 422 }));
-    await expect(codersApi.set('r9', { primary: 'codex', secondaries: ['codex'], fallback: true, cap: 2 })).rejects.toMatchObject({ status: 422, message: 'No.' });
+    await expect(api.setCoders('r9', { primary: 'codex', secondaries: ['codex'], fallback: true, cap: 2 })).rejects.toMatchObject({ status: 422, message: 'No.' });
   });
 });

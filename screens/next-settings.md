@@ -123,7 +123,8 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     own configuration, clone the repositories it works on into its
     folder, and start it; an old `coding-agent` is shown as
     `coder-claude-code`, its token kept. Beneath the setups, the
-    witness's alone (a refused read shows nothing): which runtime is
+    witness's alone (`coders`, `setCoders`, `clearCoderLimit`, typed
+    from the server's schemas; a refused read shows nothing): which runtime is
     **primary** and which **secondary** (or none), the **automatic
     fallback** switch (on by default), the **cap on secondary runs at
     once** (4 until he sets it, 1 to 16; a change applies to the next
