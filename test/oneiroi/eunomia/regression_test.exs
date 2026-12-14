@@ -181,8 +181,11 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     assert [%{ref: ^ref, cards: 0, finished_at: nil, failed_at: nil}] = Eunomia.runs(id)
     assert {:ok, _, [], []} = Eunomia.run_detail(id, ref)
 
+    # The run's own queue: the house's jobs (the household's CONTRACT.md
+    # render its setup's joins queue, seshat#165) are not the run's.
     assert [%Oban.Job{queue: "eunomia_regression", max_attempts: 1, args: args}] =
              Scope.platform(fn -> Repo.all(Oban.Job) end)
+             |> Enum.filter(&(&1.queue == "eunomia_regression"))
 
     assert %{"resident_id" => ^id, "run_ref" => ^ref, "actor" => %{"kind" => "witness"}} = args
 
