@@ -69,7 +69,7 @@ defmodule Oneiroi.Seshat.Household do
     sheet's part of the gate is `Household.SheetTurns`.
   - `Household.Changes`: `changes/5`, the index and the change sets.
   - `Household.Core`: `post_line/0`, `member_household/1`,
-    `provision/1`.
+    `provision/1` (a read: `Core.read_view/1`).
   - `Household.Files`: the repository's files, read and written, for
     everything above.
   """
@@ -114,13 +114,13 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate succession_space(actor, resident \\ nil), to: Core
 
   @doc """
-  The household's repository, made on first use with the thread kind's
-  descriptor in `threads/` and the contract rendered at the root. Every
-  call below starts here, which is how a household founded before this,
-  the live one among them, gets its repository: the first time any
-  member reaches for it.
+  The household's files as they stand, for a reader: never provisioned
+  and never written (seshat#165). The repository is made with the thread
+  kind's descriptor in `threads/` and the contract rendered at the root
+  by its first write, and kept rendered by the handler on Gaia's
+  membership and signature events, never by a read.
   """
-  defdelegate provision(household_id), to: Core
+  defdelegate provision(household_id), to: Core, as: :read_view
 
   @doc """
   The shelf, paged from an offset: the contract, then each thread, the

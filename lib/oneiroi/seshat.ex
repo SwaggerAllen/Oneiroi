@@ -290,6 +290,10 @@ defmodule Oneiroi.Seshat do
       Oneiroi.Seshat.Projectors.HouseReacts,
       # A removed succession workspace's read model rows (seshat#162).
       Oneiroi.Seshat.Handlers.HouseSpaceRemoval,
+      # The house's root renders, CONTRACT.md and WORKSPACE.md, after
+      # their inputs change (seshat#165): eventual, from the log's
+      # current end, never on a read.
+      Oneiroi.Seshat.Handlers.HouseRenders,
       # The house's read model (seshat#162): eventual, from the log's
       # current end; each space's files before it come by its import.
       Oneiroi.Seshat.Projectors.HouseModel,

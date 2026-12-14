@@ -110,7 +110,7 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
 
     # The house as the local adapter made it, then seeded, served whole
     # by the fake.
-    {:ok, _view} = Core.provision(w)
+    {:ok, _view} = Core.provision_for_write(w)
     seed(w.repo, resident)
     {:ok, tree} = Repos.Local.tree(w.repo)
     files = for %{path: p} <- tree, do: {p, File.read!(Path.join(Repos.Local.dir(w.repo), p))}
@@ -278,9 +278,14 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
     test "every route answers as before with no Gitea call", ctx do
       before = answers(ctx)
 
-      # Not imported yet: read from the repository, as until slice F.
+      # Not imported yet: read from the repository, as until slice F; the
+      # contract answers from Gaia alone, its file rendered by the writes
+      # and the handler, never by a read (seshat#165).
       for {route, {_answer, calls}} <- before,
+          route != :contract,
           do: assert(calls > 0, "#{route} read no Gitea before the import")
+
+      assert {_answer, 0} = before[:contract]
 
       import!(ctx)
 
