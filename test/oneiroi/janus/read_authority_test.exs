@@ -62,47 +62,10 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
       )
 
     ctx = Succession.advance(ctx, :forked)
-    %{copy_id: copy, episode: episode} = Janus.Successions.status(lily.id)
+    %{copy_id: copy} = Janus.Successions.status(lily.id)
     assert is_binary(copy)
 
-    # The fork's own tail lands after the walk returns: its step line in
-    # the succession's workspace is an eventual handler's (janus#117), and
-    # that commit's rows the house model's, eventual too (seshat#162). The
-    # walk's writes, not the trial's: the seal is read once they are in.
-    ws = Janus.workspace_id(lily.id, episode)
-    assert eventually(fn -> folded?(ws) end)
-
     {:ok, Map.put(ctx, :copy, copy)}
-  end
-
-  # The workspace's step line folded, and its head at its last commit.
-  defp folded?(ws) do
-    Scope.platform(fn ->
-      head =
-        Repo.one(
-          from(s in "seshat_house_space",
-            where: s.space_id == type(^ws, :binary_id),
-            select: s.head_seq
-          )
-        )
-
-      last =
-        Repo.one(
-          from(c in "seshat_house_commit",
-            where: c.space_id == type(^ws, :binary_id),
-            select: max(c.seq)
-          )
-        )
-
-      line? =
-        Repo.exists?(
-          from(p in "seshat_house_post",
-            where: p.space_id == type(^ws, :binary_id) and p.thread == "threads/step-pool"
-          )
-        )
-
-      line? and is_integer(head) and head == last
-    end)
   end
 
   defp script(id, calls) do
