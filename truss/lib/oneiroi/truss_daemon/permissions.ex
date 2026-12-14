@@ -3,7 +3,8 @@ defmodule Oneiroi.TrussDaemon.Permissions do
   The permission requests whose hooks wait on the local socket
   (truss#6), by request id, in arrival order so the oldest of a
   session's requests for a tool is found first (contract §12 Q3's
-  `tool_done`).
+  `tool_done`), and with the hash of the tool input each was asked for,
+  so a `tool_done` carrying one closes only the request it matches.
   """
 
   defstruct by_id: %{}, seq: 0
@@ -15,6 +16,7 @@ defmodule Oneiroi.TrussDaemon.Permissions do
           required(:slug) => String.t(),
           required(:runtime) => String.t(),
           required(:tool) => String.t(),
+          optional(:input_hash) => String.t() | nil,
           required(:session_key) => String.t() | nil,
           required(:delegation_id) => String.t() | nil,
           required(:conn) => pid(),
@@ -68,13 +70,28 @@ defmodule Oneiroi.TrussDaemon.Permissions do
         do: r.request_id
   end
 
-  @doc "The oldest primary request of `session_key` for `tool`, or nil."
-  @spec oldest_primary(t(), String.t(), String.t()) :: String.t() | nil
-  def oldest_primary(p, session_key, tool) do
-    Enum.find_value(ordered(p), fn r ->
-      if r.role == :primary and r.session_key == session_key and r.tool == tool,
-        do: r.request_id
-    end)
+  @doc """
+  The primary request of `session_key` for `tool` that a `tool_done`
+  closes, or nil. With no `input_hash` (an older hook), the oldest of
+  them. With one, the oldest whose input hash matches it; failing that,
+  the oldest asked with no hash (an older hook again), since it cannot be
+  told apart; never a request whose hash differs.
+  """
+  @spec done_by(t(), String.t(), String.t(), String.t() | nil) :: String.t() | nil
+  def done_by(p, session_key, tool, input_hash) do
+    candidates =
+      for r <- ordered(p),
+          r.role == :primary and r.session_key == session_key and r.tool == tool,
+          do: r
+
+    found =
+      if input_hash,
+        do:
+          Enum.find(candidates, &(Map.get(&1, :input_hash) == input_hash)) ||
+            Enum.find(candidates, &is_nil(Map.get(&1, :input_hash))),
+        else: List.first(candidates)
+
+    found && found.request_id
   end
 
   defp ordered(%__MODULE__{by_id: by_id}), do: by_id |> Map.values() |> Enum.sort_by(& &1.seq)

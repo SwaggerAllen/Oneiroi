@@ -63,7 +63,7 @@ defmodule Oneiroi.Truss do
   def pubsub_topics, do: [:daemons]
 
   @impl Oneiroi.Component
-  def children, do: [Oneiroi.Truss.Sweeper, Oneiroi.Truss.LetterWakes]
+  def children, do: [Oneiroi.Truss.Sweeper, Oneiroi.Truss.LetterWakes, Oneiroi.Truss.TurnRecords]
 
   @doc "Registers a truss daemon for a machine: `{:ok, token, registration}`, the token shown once."
   @spec register_daemon(String.t(), String.t(), Oneiroi.Actor.t()) ::

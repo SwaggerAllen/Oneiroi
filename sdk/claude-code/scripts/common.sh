@@ -416,6 +416,23 @@ oneiroi_uuid() {
   fi
 }
 
+# The SHA-256 of a hook payload's tool input, written canonically (keys
+# sorted, compact, no trailing newline, by jq) so the permission hook's
+# `ask` and the PostToolUse hook's `tool_done` hash one input alike (truss#4):
+# the daemon closes only the request whose hash matches. 64 lowercase hex
+# characters, or nothing when it cannot be made. openssl, which both a
+# Mac and Linux have, rather than sha256sum or shasum. PAYLOAD.
+oneiroi_input_hash() {
+  local hash
+  hash="$(printf '%s' "$1" | jq -jcS '.tool_input // {}' 2>/dev/null \
+    | openssl dgst -sha256 2>/dev/null | awk '{print $NF}')"
+  case "$hash" in
+    *[!0-9a-f]* | "") return 0 ;;
+  esac
+  [ "${#hash}" -eq 64 ] && printf '%s' "$hash"
+  return 0
+}
+
 # The local socket of the truss daemon (truss#4, contract §10.5).
 oneiroi_truss_sock() { printf '%s' "$HOME/.config/oneiroi/truss/sock"; }
 

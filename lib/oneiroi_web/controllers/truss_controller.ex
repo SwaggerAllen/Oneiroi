@@ -10,23 +10,15 @@ defmodule OneiroiWeb.TrussController do
   alias Oneiroi.Gaia.Principal
   alias Oneiroi.Truss
   alias OneiroiWeb.TrussJSON
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["truss"])
 
   plug(:witness when action in [:index, :create, :delete, :answer])
 
-  @registration %Schema{
-    type: :object,
-    properties: %{
-      token_hash: %Schema{type: :string},
-      machine: %Schema{type: :string},
-      daemon_id: %Schema{type: :string, nullable: true},
-      online: %Schema{type: :boolean},
-      since: %Schema{type: :string, format: :"date-time", nullable: true},
-      version: %Schema{type: :string, nullable: true}
-    }
-  }
+  # Named by a literal reference (apsu#45), never by calling TrussJSON at
+  # compile time, so the controller stays off the compile-connected ratchet.
+  @registration %Reference{"$ref": "#/components/schemas/TrussRegistration"}
 
   operation(:index,
     summary:
@@ -43,18 +35,11 @@ defmodule OneiroiWeb.TrussController do
     summary: "Register a truss daemon for a machine; its token is shown once",
     request_body:
       {"the machine", "application/json",
-       %Schema{
-         type: :object,
-         required: [:machine],
-         properties: %{machine: %Schema{type: :string}}
-       }},
+       %Reference{"$ref": "#/components/schemas/TrussRegister"}},
     responses: [
       created:
         {"the token and the registration", "application/json",
-         %Schema{
-           type: :object,
-           properties: %{token: %Schema{type: :string}, registration: @registration}
-         }}
+         %Reference{"$ref": "#/components/schemas/TrussRegistered"}}
     ]
   )
 
@@ -89,24 +74,11 @@ defmodule OneiroiWeb.TrussController do
       "Answer a coder's permission prompt; the first answer wins, a later one is told why it did nothing",
     parameters: [request_id: [in: :path, type: :string]],
     request_body:
-      {"the decision", "application/json",
-       %Schema{
-         type: :object,
-         required: [:decision],
-         properties: %{decision: %Schema{type: :string, enum: ["allow", "deny"]}}
-       }},
+      {"the decision", "application/json", %Reference{"$ref": "#/components/schemas/TrussAnswer"}},
     responses: [
       ok:
         {"the outcome", "application/json",
-         %Schema{
-           type: :object,
-           properties: %{
-             outcome: %Schema{
-               type: :string,
-               enum: ["sent", "expired", "superseded", "answered_at_machine"]
-             }
-           }
-         }}
+         %Reference{"$ref": "#/components/schemas/TrussAnswered"}}
     ]
   )
 

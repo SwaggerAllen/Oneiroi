@@ -7,6 +7,8 @@ defmodule OneiroiWeb.TrussRoutesTest do
   """
   use OneiroiWeb.ConnCase, async: true
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Fixtures
@@ -25,16 +27,23 @@ defmodule OneiroiWeb.TrussRoutesTest do
 
   test "register shows the token once; the list has the machine; revoke takes it away", ctx do
     assert %{"token" => daemon_token, "registration" => %{"machine" => "andre-pc"} = reg} =
+             registered =
              ctx.token
              |> as()
              |> post("/v1/truss/daemons", %{machine: "andre-pc"})
              |> json_response(201)
 
+    # Each answer is what its schema says (apsu#49).
+    spec = OneiroiWeb.ApiSpec.spec()
+    assert_schema(registered, "TrussRegistered", spec)
+
     refute Map.has_key?(reg, "token")
     assert {:ok, _link} = Truss.authenticate(daemon_token)
 
-    assert [%{"machine" => "andre-pc", "online" => false, "token_hash" => hash}] =
+    assert [%{"machine" => "andre-pc", "online" => false, "token_hash" => hash} = listed] =
              ctx.token |> as() |> get("/v1/truss/daemons") |> json_response(200)
+
+    assert_schema(listed, "TrussRegistration", spec)
 
     # The daemon's token reaches none of the witness's routes: no `/v1`
     # route at all, refused before any controller (contract §9.1).
@@ -80,7 +89,9 @@ defmodule OneiroiWeb.TrussRoutesTest do
                      %Message.PermissionAnswer{request_id: ^request_id, decision: "allow"}}, _}
 
     assert %{"outcome" => "superseded"} =
-             ctx.token |> as() |> post(answer, %{decision: "deny"}) |> json_response(200)
+             late = ctx.token |> as() |> post(answer, %{decision: "deny"}) |> json_response(200)
+
+    assert_schema(late, "TrussAnswered", OneiroiWeb.ApiSpec.spec())
 
     refute_receive {:oneiroi, _, {:send, _, %Message.PermissionAnswer{decision: "deny"}}, _}, 50
 

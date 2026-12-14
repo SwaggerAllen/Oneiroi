@@ -672,6 +672,12 @@ defmodule Oneiroi.Sunna do
   @spec binding(String.t(), pos_integer(), String.t()) :: Bindings.t() | nil
   defexport(binding(household_id, task, act), do: Bindings.binding(household_id, task, act))
 
+  @doc "The step her coder holds bound live to a conversation, in play; nil when none (truss#6)."
+  @spec coder_step(String.t(), String.t()) :: map() | nil
+  defexport(coder_step(resident_id, session_key),
+    do: Bindings.step_of(resident_id, session_key)
+  )
+
   @doc "The queue's workspace's members as Gaia names them (sunna#135): a household's for the house, a succession workspace's roster for its own."
   @spec queue_roster(String.t()) :: [map()]
   defexport(queue_roster(key), do: QueueSpace.members(key))

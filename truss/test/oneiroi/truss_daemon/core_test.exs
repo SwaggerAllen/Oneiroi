@@ -1,7 +1,8 @@
 defmodule Oneiroi.TrussDaemon.CoreTest do
   use ExUnit.Case, async: true
 
-  alias Oneiroi.TrussDaemon.{Core, Wake}
+  alias Oneiroi.TrussContract
+  alias Oneiroi.TrussDaemon.{Core, Handled, Paths, Wake}
   alias Oneiroi.TrussDaemon.Test.{FakeProc, FakeTmux, FakeTransport, Fixture, Platform}
 
   @nonce "0123456789abcdef0123456789abcdef"
@@ -33,20 +34,19 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
       sleep: fn _ms -> :ok end
     }
 
-    core =
-      start_supervised!(
-        {Core,
-         config: Fixture.config(base),
-         transport: {FakeTransport, test},
-         wake_env: wake_env,
-         proc: FakeProc,
-         watch_ms: nil,
-         on_revoke: fn -> send(test, :revoked) end}
-      )
+    opts = [
+      config: Fixture.config(base),
+      transport: {FakeTransport, test},
+      wake_env: wake_env,
+      proc: FakeProc,
+      watch_ms: nil,
+      on_revoke: fn -> send(test, :revoked) end
+    ]
 
+    core = start_supervised!({Core, opts})
     send(core, {:truss_link, :up})
     hello = Platform.next()
-    {:ok, base: base, core: core, hello: hello}
+    {:ok, base: base, core: core, hello: hello, opts: opts}
   end
 
   defp wake(overrides \\ %{}) do
@@ -142,6 +142,79 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
     assert ack_id == w["msg_id"]
     assert repeat == first
     refute_received {:tmux, _, _}
+  end
+
+  test "the handled-once record survives a restart: a repeat after it is not handled again",
+       %{core: core, base: base, opts: opts} do
+    w = wake()
+    Platform.deliver(core, w)
+    assert %{"type" => "ack"} = Platform.next()
+    first = Platform.next()
+    assert first["type"] == "wake_result"
+    _ = Platform.drain()
+    flush_tmux()
+
+    answer = %{
+      "type" => "permission_answer",
+      "msg_id" => Platform.id(),
+      "request_id" => Platform.id(),
+      "nonce" => @nonce,
+      "decision" => "allow",
+      "answered_by" => "witness",
+      "reason" => nil
+    }
+
+    Platform.deliver(core, answer)
+    assert [%{"type" => "ack"}, %{"outcome" => "no_such_request"} = no_such] = Platform.drain()
+
+    file = Paths.handled_file(base)
+    assert %File.Stat{mode: mode} = File.stat!(file)
+    assert Bitwise.band(mode, 0o777) == 0o600
+
+    stop_supervised!(Core)
+    core = start_supervised!({Core, opts})
+    send(core, {:truss_link, :up})
+    assert %{"type" => "hello"} = Platform.next()
+    _ = Platform.drain()
+
+    for {message, reply} <- [{w, first}, {answer, no_such}] do
+      Platform.deliver(core, message)
+      assert [%{"type" => "ack", "msg_id" => ack_id, "status" => "ok"}, ^reply] = Platform.drain()
+      assert ack_id == message["msg_id"]
+    end
+
+    refute_received {:tmux, _, _}
+  end
+
+  test "the handled-once record forgets what is older than the replay window, and loads no pending reply",
+       %{base: base} do
+    file = Paths.handled_file(base)
+    now = System.os_time(:second)
+    ttl = TrussContract.replay_ttl_seconds()
+
+    :ok =
+      Handled.save(file, %{
+        "old" => {now - ttl - 1, "{}"},
+        "kept" => {now - ttl + 60, "{\"x\":1}"},
+        "running" => {now, :pending}
+      })
+
+    assert Handled.load(file, now, ttl) == %{
+             "kept" => {now - ttl + 60, "{\"x\":1}"},
+             "running" => {now, nil}
+           }
+
+    File.write!(file, "not json")
+    assert Handled.load(file, now, ttl) == %{}
+  end
+
+  test "the handled-once record keeps at most its bound, newest first" do
+    max = Handled.max_entries()
+    seen = Map.new(1..(max + 5), fn i -> {"id-#{i}", {i, nil}} end)
+    bounded = Handled.bound(seen)
+    assert map_size(bounded) == max
+    refute Map.has_key?(bounded, "id-5")
+    assert Map.has_key?(bounded, "id-6")
   end
 
   test "a frame with no readable msg_id is dropped unanswered", %{core: core} do

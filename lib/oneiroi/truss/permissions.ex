@@ -21,6 +21,7 @@ defmodule Oneiroi.Truss.Permissions do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna
   alias Oneiroi.Truss.Commands
   alias Oneiroi.Truss.Error
   alias Oneiroi.Truss.Router
@@ -155,22 +156,26 @@ defmodule Oneiroi.Truss.Permissions do
   end
 
   # A primary's subject names its conversation and the platform's turn
-  # ref. A secondary's resolves through its run's registration
+  # ref, and its step is its conversation's binding. A secondary's resolves through its run's registration
   # (kumbukumbu#170): the primary turn and step of the lease that
   # registered it, even after that turn ended; a delegation with no
   # registration, or one already ended, is denied by the platform.
-  defp subject(_resident_id, %Subject.Primary{session_key: key, turn_id: turn_ref}),
-    do:
-      {:ok,
-       %{
-         role: "primary",
-         session_key: key,
-         turn_ref: turn_ref,
-         delegation_id: nil,
-         household: nil,
-         task: nil,
-         act: nil
-       }}
+  # A primary's step is the one its conversation is bound to (sunna#219),
+  # or none.
+  defp subject(resident_id, %Subject.Primary{session_key: key, turn_id: turn_ref}) do
+    step = Sunna.coder_step(resident_id, key) || %{}
+
+    {:ok,
+     %{
+       role: "primary",
+       session_key: key,
+       turn_ref: turn_ref,
+       delegation_id: nil,
+       household: step[:household_id],
+       task: step[:task],
+       act: step[:act]
+     }}
+  end
 
   defp subject(resident_id, %Subject.Secondary{delegation_id: id}) do
     case Kumbukumbu.delegation(resident_id, id) do

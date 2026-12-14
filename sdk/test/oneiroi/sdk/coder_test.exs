@@ -663,7 +663,39 @@ defmodule Oneiroi.SDK.CoderTest do
                "turn_id" => "tr-7"
              }
 
+      # The tool input's hash: SHA-256 of it written compact with sorted keys.
+      canonical = ~s({"command":"rm -rf build"})
+      hash = :crypto.hash(:sha256, canonical) |> Base.encode16(case: :lower)
+      assert ask["input_hash"] == hash
       assert File.ls!(Path.join(state, "permission.pending")) == []
+
+      # The PostToolUse hook sends the same hash for the same input, its
+      # keys in another order, when a request for that tool waits.
+      input = ~s({"timeout":5,"command":"ls"})
+      reordered = ~s({"command":"ls","timeout":5})
+      File.mkdir_p!(Path.join(state, "permission.pending"))
+      File.write!(Path.join(state, "permission.pending/1"), "Bash")
+      daemon(ctx, fn _ -> %{type: "ok"} end)
+      stdin = Path.join(ctx.root, "post-tool.json")
+
+      File.write!(
+        stdin,
+        ~s({"session_id":"s-1","tool_name":"Bash","tool_input":#{input},"tool_response":{}})
+      )
+
+      {_, 0} =
+        System.cmd("bash", ["-c", ~s("#{@scripts}/post-tool.sh" --kit abc < "#{stdin}")],
+          env: env(ctx, primary ++ [{"PATH", System.get_env("PATH")}])
+        )
+
+      assert_receive {:asked, done}, 5_000
+
+      assert done == %{
+               "type" => "tool_done",
+               "session_key" => "sk-1",
+               "tool" => "Bash",
+               "input_hash" => :crypto.hash(:sha256, reordered) |> Base.encode16(case: :lower)
+             }
     end
   end
 

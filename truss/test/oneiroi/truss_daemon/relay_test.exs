@@ -301,6 +301,48 @@ defmodule Oneiroi.TrussDaemon.RelayTest do
     assert {:error, :timeout} = :gen_tcp.recv(s2, 0, 100)
   end
 
+  test "tool_done with an input hash closes only the request asked with that hash",
+       %{path: path} do
+    [h1, h2] = [String.duplicate("a1", 32), String.duplicate("b2", 32)]
+    first = primary_ask(%{"input_hash" => h1})
+    s1 = request(path, first)
+    forwarded(first)
+    second = primary_ask(%{"input_hash" => h2})
+    s2 = request(path, second)
+    forwarded(second)
+
+    done = %{"type" => "tool_done", "session_key" => "key-cc", "tool" => "Bash"}
+
+    # A hash no request was asked with closes nothing.
+    assert call(path, Map.put(done, "input_hash", String.duplicate("c3", 32))) ==
+             %{"type" => "ok"}
+
+    assert {:error, :timeout} = :gen_tcp.recv(s1, 0, 100)
+    assert {:error, :timeout} = :gen_tcp.recv(s2, 0, 100)
+
+    # The second's hash closes the second, though the first is older.
+    assert call(path, Map.put(done, "input_hash", h2)) == %{"type" => "ok"}
+    assert %{"decision" => "deny", "reason" => "answered at the machine"} = answer(s2)
+    assert result_of(second["request_id"]) == "answered_at_machine"
+    assert {:error, :timeout} = :gen_tcp.recv(s1, 0, 100)
+  end
+
+  test "tool_done with an input hash closes an older hook's unhashed request", %{path: path} do
+    old = primary_ask()
+    s1 = request(path, old)
+    forwarded(old)
+
+    assert call(path, %{
+             "type" => "tool_done",
+             "session_key" => "key-cc",
+             "tool" => "Bash",
+             "input_hash" => String.duplicate("a1", 32)
+           }) == %{"type" => "ok"}
+
+    assert %{"decision" => "deny", "reason" => "answered at the machine"} = answer(s1)
+    assert result_of(old["request_id"]) == "answered_at_machine"
+  end
+
   test "a primary's hook closing while its session runs: answered_at_machine", %{path: path} do
     ask = primary_ask()
     socket = request(path, ask)

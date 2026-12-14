@@ -2450,6 +2450,40 @@ export interface TriagedReport {
   trace_id: string | null;
 }
 
+/** The witness's answer to a coder's permission prompt (truss#6). */
+export interface TrussAnswer {
+  decision: 'allow' | 'deny';
+}
+
+/** What an answer came to (truss#6): sent to the daemon when it was the first, else why it did nothing. */
+export interface TrussAnswered {
+  outcome: 'sent' | 'expired' | 'superseded' | 'answered_at_machine';
+}
+
+/** A truss daemon to register, for one machine. */
+export interface TrussRegister {
+  machine: string;
+}
+
+/** A daemon registered: its token, shown this once, and its registration. */
+export interface TrussRegistered {
+  registration: TrussRegistration;
+  token: string;
+}
+
+/** A truss daemon registered on one of the witness's machines (truss#3): its token's hash, the machine, the daemon id its first hello pinned, online or offline since when, and the version it last reported. */
+export interface TrussRegistration {
+  /** Pinned by its first hello; null until it has connected. */
+  daemon_id: string | null;
+  machine: string;
+  online: boolean;
+  /** Online since, or offline since; null when it has never connected. */
+  since: string | null;
+  /** The SHA-256 of its token: what revoking it names. */
+  token_hash: string;
+  version: string | null;
+}
+
 /** A turn sent and waited for, as captured: its messages and how many things it drew on. Stopped by a budget (402), `stopped` says why and what to do. */
 export interface Turn {
   drew_on: number;

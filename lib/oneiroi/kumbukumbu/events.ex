@@ -139,6 +139,76 @@ defmodule Oneiroi.Kumbukumbu.Events do
       ]
   end
 
+  defmodule CoderPermissionAsked do
+    # A coder's permission prompt (truss#6) on the conversation of the turn
+    # it belongs to: its request id, that turn and its step (`household`,
+    # `task`, `act`, nil when the conversation is bound to none), the role
+    # that asked, a secondary's delegation, the runtime, the tool and the
+    # runtime's own words for the action. A secondary's turn and step are
+    # its registration's (kumbukumbu#170). `record` keys it once.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :request_id,
+        :record,
+        :turn_ref,
+        :household,
+        :task,
+        :act,
+        :role,
+        :delegation_id,
+        :runtime,
+        :tool,
+        :summary
+      ]
+  end
+
+  defmodule CoderPermissionAnswered do
+    # An answer to a coder's permission prompt (truss#6): the decision, who
+    # gave it (`answered_by`, the witness or the platform, and the event's
+    # actor), and the reason; a late answer's reason says why it acted on
+    # nothing. `turn_ref` and the step repeat the prompt's.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :request_id,
+        :record,
+        :turn_ref,
+        :household,
+        :task,
+        :act,
+        :decision,
+        :answered_by,
+        :reason
+      ]
+  end
+
+  defmodule CoderPermissionSettled do
+    # What came of a coder's permission prompt (truss#6): `applied`,
+    # `expired`, `answered_at_machine`, `abandoned`, … as the truss stream
+    # settled it. `turn_ref` and the step repeat the prompt's.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :request_id,
+        :record,
+        :turn_ref,
+        :household,
+        :task,
+        :act,
+        :outcome
+      ]
+  end
+
   defmodule Delegated do
     # A secondary run's end (kumbukumbu#170), keyed by its id and written
     # once: the model it reported, when it started and ended, its outcome

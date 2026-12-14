@@ -111,6 +111,35 @@ defmodule Oneiroi.Kumbukumbu.Commands do
       ]
   end
 
+  # A coder's permission prompt recorded on the conversation its turn is
+  # in (truss#6, kumbukumbu#170): `stage` is `asked`, `answered` or
+  # `settled`, `record` the key that makes a redelivery record nothing
+  # twice; the rest are the stage's facts as the truss stream holds them.
+  defmodule RecordPermission do
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :request_id,
+        :record,
+        :stage,
+        :turn_ref,
+        :household,
+        :task,
+        :act,
+        :role,
+        :delegation_id,
+        :runtime,
+        :tool,
+        :summary,
+        :decision,
+        :answered_by,
+        :reason,
+        :outcome
+      ]
+  end
+
   # Attempt lines and a terminal from the local record (kumbukumbu#171).
   # `patterns` are the runtime's recorded limit patterns, read at the
   # command edge from its fixture so the aggregate stays pure:

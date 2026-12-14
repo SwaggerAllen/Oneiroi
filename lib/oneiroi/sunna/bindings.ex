@@ -148,6 +148,31 @@ defmodule Oneiroi.Sunna.Bindings do
     end)
   end
 
+  @doc """
+  The step her coder holds bound live to `session_key` and in play
+  (active, or handed off and not yet taken), the latest bound when more
+  than one is: `%{household_id, task, act}`, or nil. What a primary's
+  permission prompt names as its step (truss#6).
+  """
+  @spec step_of(String.t(), String.t()) :: map() | nil
+  def step_of(resident_id, session_key) do
+    coder = Assignee.print(Assignee.coder(resident_id))
+
+    Scope.platform(fn ->
+      Repo.one(
+        from(a in S.Activity,
+          where:
+            a.binding_session_key == ^session_key and a.binding_state == "live" and
+              a.assignee == ^coder and
+              (a.status == "active" or (a.status == "pending" and a.handed_off == true)),
+          order_by: [desc: a.binding_since],
+          limit: 1,
+          select: %{household_id: a.household_id, task: a.task, act: a.act_id}
+        )
+      )
+    end)
+  end
+
   @doc "Her steps bound pending, waiting on the conversation the daemon starts (sunna#219)."
   @spec pending_for(String.t()) :: [map()]
   def pending_for(resident_id) do

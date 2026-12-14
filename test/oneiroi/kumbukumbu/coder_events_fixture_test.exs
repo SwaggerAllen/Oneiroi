@@ -5,7 +5,8 @@ defmodule Oneiroi.Kumbukumbu.CoderEventsFixtureTest do
   a turn started and captured at the versions before a turn carried its
   runtime facts, a letter at the version before a letter carried its
   step, then every event the coder's turns, leases, delegations,
-  attempts, limits, letter routing and wakes write today. Each line
+  attempts, limits, letter routing, wakes and permission prompts write
+  today. Each line
   decodes through the store's serializer and its upcaster into today's
   struct: the older ones with their added fields nil, the instants
   restored.
@@ -77,6 +78,14 @@ defmodule Oneiroi.Kumbukumbu.CoderEventsFixtureTest do
              by[Memory.LetterRouted]
 
     assert %Memory.WakeAnswered{wake_id: "w1"} = by[Memory.WakeAnswered]
+
+    assert %Events.CoderPermissionAsked{turn_ref: "t-new", task: 123, act: "123.8"} =
+             by[Events.CoderPermissionAsked]
+
+    assert %Events.CoderPermissionAnswered{decision: "allow", answered_by: "witness"} =
+             by[Events.CoderPermissionAnswered]
+
+    assert %Events.CoderPermissionSettled{outcome: "applied"} = by[Events.CoderPermissionSettled]
 
     for module <- [
           Events.AttemptRecorded,

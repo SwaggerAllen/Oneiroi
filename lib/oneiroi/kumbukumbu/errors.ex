@@ -196,6 +196,9 @@ defmodule Oneiroi.Kumbukumbu.Errors do
       {:kumbukumbu_outcome_invalid,
        "a delegation ends done, failed, limited or abandoned (kumbukumbu#170)",
        remedy: "send one of the four"},
+      {:kumbukumbu_permission_invalid,
+       "a coder's permission prompt is recorded on its conversation as asked, answered or settled (truss#6)",
+       remedy: "record one of the three stages"},
       {:kumbukumbu_continuation_refused,
        "no Stop continuation is issued: no letter for this conversation waits (nothing_waiting), or its hour's bound is spent (bound_exceeded) (kumbukumbu#169)",
        remedy:
