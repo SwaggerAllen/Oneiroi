@@ -39,6 +39,8 @@ defmodule Oneiroi do
       Commanded,
       Commanded.Commands.Router,
       Commanded.Event.Handler,
+      # The store's adapter, wrapped to cap its forward reads (apsu#68).
+      Commanded.EventStore.Adapters.EventStore,
       Commanded.Middleware,
       Commanded.Middleware.Pipeline,
       Commanded.Projections.Ecto,

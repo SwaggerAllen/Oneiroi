@@ -139,6 +139,15 @@ defmodule Oneiroi.Apsu do
        default: "2",
        tag: :bound,
        usage: "the event store's own connection pool, beside the Repo's"},
+      # How many events a stream read forward decodes at once (apsu#68):
+      # an aggregate's load holds one batch, so its memory is this times
+      # the largest event, never the stream's length. Commanded asks a
+      # thousand; a long conversation's thousand were half a gigabyte.
+      {:event_read_batch, "APSU_EVENT_READ_BATCH",
+       cast: :integer,
+       default: "25",
+       tag: :bound,
+       usage: "the most events one forward read of a stream decodes at once"},
       {:queue_concurrency, "APSU_QUEUE_CONCURRENCY",
        cast: :integer,
        default: "2",
