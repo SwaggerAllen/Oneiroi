@@ -6,9 +6,10 @@ defmodule Oneiroi.Kumbukumbu.LimitSettlementTest do
   the last root attempt failed with an error the recorded fixture
   matches, reported once a turn (examples 25, 27, 31, 32, 35, 36).
 
-  The Codex fixture holds no pattern until a real limit is recorded, so
-  these tests give the session a runtime of their own whose fixture is
-  put in the matcher's cache, never the Codex file.
+  The Codex fixture's patterns are provisional, written from Codex's
+  error as its source describes it until a real limit run records the
+  text, so these tests give the session a runtime of their own whose
+  fixture is put in the matcher's cache, never the Codex file.
   """
   use Oneiroi.DataCase, async: true
 
@@ -142,10 +143,33 @@ defmodule Oneiroi.Kumbukumbu.LimitSettlementTest do
     assert {:error, %{kind: :kumbukumbu_attempt_invalid}} = lines(ctx, [], %{kind: "x", n: 1})
   end
 
-  test "the Codex fixture holds no pattern, so nothing matches" do
-    assert [] = LimitMatcher.patterns("codex")
-    assert :none = LimitMatcher.match("codex", @limit)
-    assert {:ok, %{"runtime" => "codex", "patterns" => []}} = LimitMatcher.fixture("codex")
+  # Provisional until a real run records Codex's limit (kumbukumbu#171):
+  # its message, its error type with or without a reset in Unix seconds,
+  # and nothing else.
+  test "the Codex fixture's provisional patterns read Codex's limit, its reset when given, and nothing else" do
+    assert {:ok, %{"runtime" => "codex", "recorded_at" => nil, "source" => source}} =
+             LimitMatcher.fixture("codex")
+
+    assert source =~ "provisional, unobserved"
+
+    assert {:limit, nil} =
+             LimitMatcher.match(
+               "codex",
+               "You've hit your usage limit. Upgrade to Pro or try again in 2 days 3 hours."
+             )
+
+    assert {:limit, ~U[2025-12-13 20:00:00Z]} =
+             LimitMatcher.match(
+               "codex",
+               ~s({"error":{"type":"usage_limit_reached","message":"x","resets_at":1765656000}})
+             )
+
+    assert {:limit, nil} =
+             LimitMatcher.match("codex", ~s({"error":{"type":"usage_limit_reached"}}))
+
+    assert :none = LimitMatcher.match("codex", "stream disconnected before completion")
+    assert :none = LimitMatcher.match("codex", "rate limit exceeded; retrying")
+    assert :none = LimitMatcher.match("codex", nil)
   end
 
   test "a pattern's reset is an ISO instant or Unix seconds, and none without a capture" do

@@ -151,6 +151,40 @@ defmodule Oneiroi.TrussContractTest do
     end
   end
 
+  # truss#4's closed lists, with the two additions by which the daemon
+  # learns Claude Code's own dialog answered before the phone (truss#6):
+  # the local `tool_done` and the result `answered_at_machine`.
+  test "the closed lists are truss#4's, the dialog's two additions among them" do
+    types = fn direction ->
+      direction |> TrussContract.Messages.for_direction() |> Enum.map(& &1.type()) |> Enum.sort()
+    end
+
+    assert types.(:to_daemon) == ~w(ack permission_answer revoke wake)
+
+    assert types.(:to_platform) ==
+             ~w(ack hello permission_request permission_result state wake_result)
+
+    assert types.(:to_daemon_local) == ~w(ask delegation_close delegation_open tool_done)
+    assert types.(:to_hook) == ~w(decision malformed ok)
+
+    result = %{"type" => "permission_result", "msg_id" => @u1, "request_id" => @u2}
+
+    for outcome <-
+          ~w(applied expired no_such_request nonce_mismatch abandoned answered_at_machine) do
+      assert {:ok, %{outcome: ^outcome}} =
+               TrussContract.decode(
+                 JSON.encode!(Map.put(result, "outcome", outcome)),
+                 :to_platform
+               )
+    end
+
+    assert {:malformed, @u1, _} =
+             TrussContract.decode(
+               JSON.encode!(Map.put(result, "outcome", "allowed_at_machine")),
+               :to_platform
+             )
+  end
+
   test "an unknown field, a missing field and a wrong type are malformed, naming the msg_id" do
     {_, wake} = hd(frames())
 

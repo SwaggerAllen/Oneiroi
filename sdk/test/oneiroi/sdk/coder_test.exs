@@ -389,10 +389,31 @@ defmodule Oneiroi.SDK.CoderTest do
       assert out =~ "fallback=off\n"
       assert out =~ "block step 123.8 with the limit as its reason"
 
-      # The same failure the fixture does not know is a failure, never a limit.
+      # The kit's own Codex fixture reads it by its provisional pattern
+      # (kumbukumbu#171), which carries no reset from this text.
       File.rm!(ctx.log)
       registered(ctx, "codex")
-      {out, 1} = delegate(ctx)
+      {out, 3} = delegate(ctx)
+      assert out =~ "outcome=limited delegation=#{@did} reset=none fallback=on\n"
+
+      # The same failure a fixture does not know is a failure, never a limit.
+      none = Path.join(ctx.root, "limits-none")
+      File.mkdir_p!(none)
+
+      File.write!(
+        Path.join(none, "codex.json"),
+        JSON.encode!(%{
+          runtime: "codex",
+          recorded_at: nil,
+          source: "test",
+          patterns: [],
+          sequence: []
+        })
+      )
+
+      File.rm!(ctx.log)
+      registered(ctx, "codex")
+      {out, 1} = delegate(ctx, [{"ONEIROI_LIMITS_DIR", none}])
       assert out =~ "oneiroi-delegate: outcome=failed delegation=#{@did} reason=exit_1\n"
 
       # A subagent's failure after the root's success is no limit either.

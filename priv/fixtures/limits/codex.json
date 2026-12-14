@@ -1,7 +1,20 @@
 {
   "runtime": "codex",
   "recorded_at": null,
-  "source": "none yet: no real Codex usage limit has been recorded (kumbukumbu#171, task #123 question Q2). Until one is, this file holds no pattern, so nothing matches and nothing blocks. The kit's ONEIROI_RECORD_FIXTURES records a run's whole hook sequence; a recorded limit's pattern is written here from it. One file in two places, the platform's priv/fixtures/limits/codex.json and the kit's sdk/coder/limits/codex.json, held identical by a test.",
-  "patterns": [],
+  "source": "provisional, unobserved: no real Codex usage limit has been recorded (kumbukumbu#171). The patterns are written from Codex's own usage-limit error as its source describes it (the message opening \"You've hit your usage limit\", the error type usage_limit_reached, and resets_at in Unix seconds when the error carries it), never from a recorded run, and stand until a real run records the text: the kit's ONEIROI_RECORD_FIXTURES records a run's whole hook sequence, and a recorded limit's pattern replaces these. One file in two places, the platform's priv/fixtures/limits/codex.json and the kit's sdk/coder/limits/codex.json, held identical by a test.",
+  "patterns": [
+    {
+      "regex": "usage_limit_reached[\\s\\S]*?\"resets_at\"\\s*:\\s*\"?(?<reset>[0-9]{9,})",
+      "reset_capture": "reset"
+    },
+    {
+      "regex": "usage_limit_reached",
+      "reset_capture": null
+    },
+    {
+      "regex": "(?i)you.ve hit your usage limit",
+      "reset_capture": null
+    }
+  ],
   "sequence": []
 }

@@ -481,10 +481,12 @@ information.** …".
 
 ### Still open
 
-- **The usage limit's text.** No limit was hit in the observations, so
-  the kit's limit fixtures (`sdk/coder/limits/<runtime>.json`) hold no
-  pattern yet: until one is recorded, a secondary's failed run settles
-  `failed`, never `limited`. Both runtimes emit a limit event with a
+- **The usage limit's text.** No limit was hit in the observations.
+  Codex's fixture (`sdk/coder/limits/codex.json`) holds provisional
+  patterns, written from Codex's usage-limit error as its source
+  describes it (unobserved), until a real run records the text and
+  replaces them; Claude Code's holds none, so a Claude Code secondary's
+  failed run settles `failed`, never `limited`. Both runtimes emit a limit event with a
   reset time (Codex's `account/rateLimits/updated`, Claude Code's
   `rate_limit_event`).
 - **The hook order when the final model request fails**, and whether

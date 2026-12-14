@@ -11,8 +11,9 @@ defmodule Oneiroi.Kumbukumbu.LimitMatcher do
   A pattern is a regular expression the error must match; its
   `reset_capture`, when given, names the capture group holding the reset,
   an ISO 8601 instant or Unix seconds. A runtime with no file, or a file
-  with no pattern, matches nothing: until a real limit is recorded the
-  Codex file holds none, so nothing blocks. Never the reply's prose, only
+  with no pattern, matches nothing. No real Codex limit has been recorded:
+  its file's patterns are provisional, written from Codex's error as its
+  source describes it, until a real run records the text. Never the reply's prose, only
   an attempt's error. The files are read once and kept; the aggregate is
   handed the patterns at the command edge and applies them with
   `match_with/2`, which is pure.
