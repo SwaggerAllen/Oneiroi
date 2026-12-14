@@ -90,7 +90,7 @@ defmodule Oneiroi.Component.Registries do
       row(:pubsub_topics, "pubsub topic", fields: [topic: :atom]),
       row(:oban_queues, "oban queue",
         fields: [queue: :atom],
-        opts: [cron: :crontab],
+        opts: [cron: :crontab, concurrency: :pos_integer],
         sugar: true,
         spine: {:atom_prefix, :queue}
       ),

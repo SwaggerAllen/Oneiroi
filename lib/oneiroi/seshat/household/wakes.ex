@@ -33,7 +33,7 @@ defmodule Oneiroi.Seshat.Household.Wakes do
   def open_checkin(household_id, key, label, day) do
     w = Core.house(household_id)
 
-    with {:ok, view} <- Core.provision(w) do
+    with {:ok, view} <- Core.provision_for_write(w) do
       thread = "threads/checkin-#{day}-#{key}"
       path = Path.join(thread, @trunk)
 

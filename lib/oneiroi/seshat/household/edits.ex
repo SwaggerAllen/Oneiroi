@@ -61,7 +61,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
          {:ok, path} <- Files.household_path(name),
          false <- Kinds.container?(Kinds.kind_of(path)),
          :ok <- not_rendered(path),
-         {:ok, _view} <- Core.provision(w) do
+         {:ok, _view} <- Core.provision_for_write(w) do
       Files.locked(w, fn view ->
         write_edit(actor, w, view, path, attrs, Keyword.get(opts, :turn_ref))
       end)

@@ -21,7 +21,7 @@ defmodule Oneiroi.Seshat.Household.Records do
     if Enum.all?(files, fn {path, text} -> allowed?(path) and is_binary(text) end) do
       w = Core.house(household_id)
 
-      with {:ok, _view} <- Core.provision(w) do
+      with {:ok, _view} <- Core.provision_for_write(w) do
         Files.locked(w, &commit_changed(&1, w, files, message, actor))
       end
     else

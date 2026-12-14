@@ -6,11 +6,18 @@ defmodule Oneiroi.Seshat.Household.Writes do
   quota from it (seshat#68), the sign-up sheet orders its demands by it
   (gaia#70), and the index reads what changed from it (seshat#154).
 
+  An imported space's (seshat#162) are its read model's rows
+  (`Household.Model`): who, when and what each write targets, read off
+  the rows with no file read whole, two queries however many there are.
+  A space not yet imported is read from its files as before.
+
   Its public functions are reached through `Oneiroi.Seshat.Household`,
   which carries their docs.
   """
 
   alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.Model
+  alias Oneiroi.Seshat.Workspace
 
   @doc false
   # A member's posts since an instant: threads and replies, never a vote.
@@ -28,6 +35,21 @@ defmodule Oneiroi.Seshat.Household.Writes do
   # what it targets (the thread, or the document's path), and a vote.
   # The house's alone: a task's threads are Work's (seshat#128), and
   # count in no house unread, quota, beat or mention.
+  # Given a view, the view's space; given the workspace, its rows when
+  # imported, with no view read (the sheet's issue, which has none).
+  def writes(%Workspace{} = w) do
+    if Model.imported?(w) do
+      Model.writes(w)
+    else
+      case Files.view(w) do
+        {:ok, view} -> writes(view)
+        _none -> []
+      end
+    end
+  end
+
+  def writes(%{model: w}), do: Model.writes(w)
+
   def writes(view) do
     ids = Files.house_thread_ids(view)
     :ok = Files.warm_threads(view, ids)
@@ -80,6 +102,8 @@ defmodule Oneiroi.Seshat.Household.Writes do
   # (seshat#128), which Work's unread counts: each trunk and reply by a
   # member. A platform line and a link line are no member's, so never
   # among them (seshat#130).
+  def work_writes(%{model: w}), do: Model.work_writes(w)
+
   def work_writes(view) do
     ids = Files.work_thread_ids(view)
     :ok = Files.warm_threads(view, ids)

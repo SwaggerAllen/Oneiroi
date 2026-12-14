@@ -102,7 +102,7 @@ Its tables besides those: `agathos_daimon_plugin` and `agathos_daimon_plugin_pro
 
 ## #2 Standing decisions
 
-- **#3 Creation is a name and a slug; the gifts are the files that follow.** The
+- **#3 Creation is a name and a slug; the gifts are the files that follow.** (Amended by seshat#162: a slug is also read back to its resident under the platform scope by name, a house commit's author to its actor.) The
   slug is platform-wide and checked under the platform scope before
   dispatch. The threshold's key is identity's (`gaia` #11) and the gifts
   that write files are #11 below; the trials, days, vows and reach land

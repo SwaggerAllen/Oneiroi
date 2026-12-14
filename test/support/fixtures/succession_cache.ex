@@ -298,9 +298,14 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
     ctx
   end
 
-  # Every subscription on `$all` caught up with the log, so every
-  # eventual handler's rows are in before they are read.
-  defp quiesce(tries \\ 250) do
+  @doc """
+  Waits until every subscription on `$all` has caught up with the log,
+  so every eventual handler's rows are in before they are read, and none
+  lands later in whichever test holds the shared connection next. A
+  handler's own writes (a step line's commit, seshat#162's events of it)
+  move the log on, so the wait covers what they set off too.
+  """
+  def quiesce(tries \\ 250) do
     %{rows: [[behind]]} =
       es!(
         """

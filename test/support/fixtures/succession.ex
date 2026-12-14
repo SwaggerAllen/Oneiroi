@@ -122,9 +122,17 @@ defmodule Oneiroi.Fixtures.Succession do
     j = index(stage)
     assert j >= i, "the succession stands at #{from}; it cannot walk back to #{stage}"
 
-    @stages
-    |> Enum.slice((i + 1)..j//1)
-    |> Enum.reduce(ctx, fn s, acc -> %{step(s, acc) | stage: s} end)
+    ctx =
+      @stages
+      |> Enum.slice((i + 1)..j//1)
+      |> Enum.reduce(ctx, fn s, acc -> %{step(s, acc) | stage: s} end)
+
+    # A sync test's walk has its eventual tail in before it returns (its
+    # step lines and their house rows, janus#117, seshat#162): never read
+    # as the next act's writes, nor landed in the next test on the shared
+    # connection. An async test's subscriptions pass its events over.
+    unless Oneiroi.SandboxCallers.inline?(), do: Cache.quiesce()
+    ctx
   end
 
   defp index(stage), do: Enum.find_index(@stages, &(&1 == stage))

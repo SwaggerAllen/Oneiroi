@@ -123,9 +123,18 @@ defmodule Oneiroi.HouseholdCommunicationTest do
     assert other != household
     on_exit(fn -> File.rm_rf!(SimaQian.Household.dir(other)) end)
 
-    # ---- the repository, provisioned on first use ----
+    # ---- the repository, provisioned by the renders' handler on the
+    # joins (seshat#165), never by a read ----
     assert run("household_read", %{}, lily) =~ "Nothing posted yet."
     dir = SimaQian.Household.dir(household)
+
+    assert eventually(fn ->
+             drain(:seshat_household, with_scheduled: true)
+
+             File.regular?(Path.join(dir, "CONTRACT.md")) and
+               File.read!(Path.join(dir, "CONTRACT.md")) =~ "Iris (resident), joined"
+           end)
+
     assert File.regular?(Path.join(dir, "threads/kind.json"))
 
     assert %{"kind" => "thread", "container" => true} =

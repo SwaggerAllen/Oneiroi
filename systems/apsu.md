@@ -103,7 +103,7 @@ schema, `projection_versions`) and the application role.
 
 The public hour's controller (`HourController`, #29), the served client's build digest (`OneiroiWeb.ClientBuild`, #35), the endpoint's static files (`priv/static/favicon.ico`, `priv/static/robots.txt`), `bin/dev` and `.dockerignore`, the migration that made free text `text` (the `free_text` check reads from it), and `test/test_helper.exs`. The documents' checks and readers under `lib/oneiroi/apsu/docs/` (#37), and `mix oneiroi.spec` with the feature rows' converter (`Oneiroi.Apsu.Docs.Features`, #38).
 
-Its settings besides those its decisions name: `DATABASE_URL` (the Repo's, the migrator's and the event store's connection), `RENDER_EXTERNAL_URL` (the origin the endpoint answers as), `APSU_SECRET_KEY_BASE` (signs the session cookie and the endpoint's tokens), `APSU_POOL_SIZE` and `APSU_EVENT_STORE_POOL_SIZE` (the Repo's and the event store's pools), `APSU_QUEUE_CONCURRENCY` (Oban's per queue) and `APSU_CLOCK` (the injected clock, system or fake).
+Its settings besides those its decisions name: `DATABASE_URL` (the Repo's, the migrator's and the event store's connection), `RENDER_EXTERNAL_URL` (the origin the endpoint answers as), `APSU_SECRET_KEY_BASE` (signs the session cookie and the endpoint's tokens), `APSU_POOL_SIZE` and `APSU_EVENT_STORE_POOL_SIZE` (the Repo's and the event store's pools), `APSU_QUEUE_CONCURRENCY` (Oban's per queue, unless a queue declares its own, daedalus#13) and `APSU_CLOCK` (the injected clock, system or fake).
 
 Its tables besides those: `apsu_span` and `apsu_span_policy` (#26), `apsu_health` (#29), `apsu_operator_item` (#31) and `apsu_ops_action` (#52).
 

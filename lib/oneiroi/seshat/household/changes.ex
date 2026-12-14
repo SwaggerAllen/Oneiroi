@@ -140,9 +140,9 @@ defmodule Oneiroi.Seshat.Household.Changes do
           nil
 
         before ->
-          case Repos.blob(view.repo, before) do
-            {:ok, bytes} -> String.length(now) - String.length(body_of(bytes))
-            _gone -> nil
+          case blob_text(view, d.path, before) do
+            nil -> nil
+            bytes -> String.length(now) - String.length(body_of(bytes))
           end
       end
 
@@ -161,6 +161,32 @@ defmodule Oneiroi.Seshat.Household.Changes do
   end
 
   defp body_of(text), do: text |> Files.frontmatter() |> elem(1)
+
+  # A file's text at a blob (seshat#154, as amended by seshat#162): an
+  # imported space's from its rows, which hold a blob by its sha, the
+  # repository's only for a blob no row holds (a revision since
+  # replaced); a space not yet imported, the repository's by blob.
+  defp blob_text(%{model: _w} = view, path, sha),
+    do: Files.file(%{view | files: %{path => sha}}, path)
+
+  defp blob_text(view, _path, sha) do
+    case Repos.blob(view.repo, sha) do
+      {:ok, bytes} -> bytes
+      _gone -> nil
+    end
+  end
+
+  # Items' texts read together before they are rendered: an imported
+  # space's from its rows in one read, held for the process (`Files.warm/2`,
+  # handed the blobs keyed by themselves, since an item names its blob).
+  defp warm_items(%{model: _w} = view, items) do
+    blobs =
+      for i <- items, is_binary(i["p"]) and is_binary(i["s"]), into: %{}, do: {i["s"], i["s"]}
+
+    Files.warm(%{view | files: blobs}, Map.keys(blobs))
+  end
+
+  defp warm_items(_view, _items), do: :ok
 
   # ---- the index (seshat#154) ----
 
@@ -294,13 +320,16 @@ defmodule Oneiroi.Seshat.Household.Changes do
   @doc "Items' content, each pinned at its blob, as a page shows them."
   def render_items(_view, []), do: ""
 
-  def render_items(view, items), do: Enum.map_join(items, "\n\n", &render_item(view, &1))
+  def render_items(view, items) do
+    :ok = warm_items(view, items)
+    Enum.map_join(items, "\n\n", &render_item(view, &1))
+  end
 
   defp render_item(view, i) do
     body =
-      case Repos.blob(view.repo, i["s"]) do
-        {:ok, bytes} -> body_of(bytes)
-        _gone -> "(not found at its revision)"
+      case blob_text(view, i["p"], i["s"]) do
+        nil -> "(not found at its revision)"
+        bytes -> body_of(bytes)
       end
 
     "### " <> heading(i) <> "\n\n" <> String.trim(body)
@@ -325,10 +354,11 @@ defmodule Oneiroi.Seshat.Household.Changes do
   """
   def read(%Actor{kind: :resident, id: id} = actor, set_id, cursor, filter, budget) do
     with {:ok, w} <- Core.workspace(actor),
-         {:ok, view} <- Core.provision(w),
+         {:ok, view} <- Core.read_view(w),
          {:ok, set} <- open_set(w.id, id, set_id) do
       items = narrowed(set.items, filter)
       from = max(cursor || 0, 0)
+      :ok = warm_items(view, Enum.drop(items, from))
       {page, next} = take_page(view, Enum.drop(items, from), budget || budget(), [])
 
       _ =

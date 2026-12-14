@@ -3,6 +3,15 @@ defmodule Oneiroi.Seshat.Household.Reading do
   One path read (seshat#61, #64): a thread, a document, `CONTRACT.md`
   or `SHEET.md`, by path or by citation, and what a witness may see.
 
+  An imported space (seshat#162) is read from the read model's rows by
+  direct queries (`Household.Model`): the one thread, the one file, the
+  threads on a document, a thread's reacts, never the whole house. At a
+  pin the rows know (seshat#164) a thread is its posts then and a file
+  unchanged since is its row; a file changed since is one read of the
+  repository at the pin, and a commit the rows do not know (from before
+  the import) is the repository's tree at it, its blobs from the rows.
+  A space not yet imported is read from the repository as before.
+
   Its public functions are reached through `Oneiroi.Seshat.Household`,
   which carries their docs.
   """
@@ -17,6 +26,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Edits
   alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.Model
   alias Oneiroi.Seshat.HouseWorking
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
@@ -32,12 +42,12 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # `{:succession, id}`.
   def read(%Actor{} = actor, name, opts \\ []) do
     with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
-         {:ok, now} <- Core.provision(w),
-         {:ok, head} <- Repos.head(now.repo),
-         {:ok, view, commit} <- pinned(now, Keyword.get(opts, :at), head),
-         {:ok, doc} <- read_in(actor, w, view, name),
-         doc = with_reacts(doc, view, commit),
-         {:ok, doc} <- after_point(now, doc, Keyword.get(opts, :since)) do
+         {:ok, now} <- Core.read_view(w),
+         {:ok, current, head} <- source(now),
+         {:ok, src, commit} <- pinned(current, Keyword.get(opts, :at), head),
+         {:ok, doc} <- read_in(actor, w, src, name),
+         doc = with_reacts(doc, src, commit),
+         {:ok, doc} <- after_point(current, doc, Keyword.get(opts, :since)) do
       # Reading a thread in a house wake is answering it (seshat#90).
       if w.kind == :household and actor.kind == :resident and is_binary(name) and
            Files.thread_path(name),
@@ -49,22 +59,98 @@ defmodule Oneiroi.Seshat.Household.Reading do
       _ =
         if w.kind == :household and actor.kind == :resident and is_nil(Keyword.get(opts, :at)) and
              is_nil(Keyword.get(opts, :since)),
-           do: Changes.cover_read(w.id, actor.id, view, doc)
+           do: Changes.cover_read(w.id, actor.id, now, doc)
 
       {:ok,
        doc
        |> Map.put(:commit, commit)
        |> Map.put(:cited_as, cited_as(w, doc, commit))
-       |> Map.put(:since, since(actor, w, now, doc, commit, head))}
+       |> Map.put(:since, since(actor, w, current, doc, commit, head))}
     end
   end
+
+  # ---- where a read reads from (seshat#162, #164) ----
+
+  # An imported space's head view (`Files.view/1` keeps its workspace as
+  # `model`) is read from the rows, `seq` nil at the head; any other
+  # view from the repository, as before.
+  defp source(%{model: w} = now) do
+    {:ok, head} = Model.head(w)
+    {:ok, %{model: w, now: now, seq: nil, pin: nil}, head && head.sha}
+  end
+
+  defp source(view) do
+    with {:ok, head} <- Files.head(view), do: {:ok, %{view: view}, head}
+  end
+
+  # A file's whole text: at the head its row; at a pin the rows know,
+  # its row when no later commit wrote it, else the repository's at the
+  # pin, one read (a file gone since included).
+  defp text(%{view: view}, path), do: Files.file(view, path)
+
+  defp text(%{model: w, seq: nil}, path), do: Model.file(w, path)
+
+  defp text(%{model: w, seq: seq, pin: pin, now: now}, path) do
+    if Model.file_changed_since?(w, path, seq),
+      do: Repos.text_at(now.repo, pin, path),
+      else: Model.file(w, path)
+  end
+
+  # A thread whole, its posts as they stood at the pin: a thread only
+  # grows.
+  defp thread(%{view: view}, thread), do: Files.load_thread(view, thread)
+
+  defp thread(%{model: w, seq: seq}, thread) do
+    case Model.thread(w, thread, at_seq: seq) do
+      {:ok, t} -> {:ok, t}
+      {:error, _absent} -> Files.no_thread(thread)
+    end
+  end
+
+  # A thread's `reacts.md` as it stood at the pin (seshat#161).
+  defp reacts_text(%{model: w, seq: seq}, thread), do: Model.reacts_text(w, thread, seq)
+
+  defp reacts_text(src, thread), do: text(src, Path.join(thread, "reacts.md"))
+
+  # The threads on a document (seshat#83). From the rows, each thread on
+  # it now; at a pin those that stood then, their replies counted then.
+  # At a commit the rows do not know, its tree says which stood and how
+  # many replies each had, with no post read.
+  defp discussed(%{model: w, seq: nil}, path), do: Model.discussed(w, path)
+
+  defp discussed(%{model: w, seq: seq}, path) do
+    for d <- Model.discussed(w, path),
+        {:ok, t} <- [Model.thread(w, d.path, at_seq: seq)],
+        do: %{d | replies: length(t.replies)}
+  end
+
+  defp discussed(%{view: %{model: w} = view}, path) do
+    for d <- Model.discussed(w, path),
+        Files.has?(view, Path.join(d.path, "trunk.md")),
+        do: %{d | replies: length(Repos.under(view.files, Path.join(d.path, "replies")))}
+  end
+
+  defp discussed(%{view: view}, path), do: Files.discussed(view, path)
+
+  # The document a document post is on (seshat#83): `Files.posted_doc/2`,
+  # its words read as the read reads every file and its draft from its
+  # row.
+  defp posted_doc(%{view: view}, t), do: Files.posted_doc(view, t)
+
+  defp posted_doc(%{now: now} = src, %{trunk: %{meta: %{"doc" => path}}}) do
+    text = text(src, path)
+    {_meta, body} = Files.frontmatter(to_string(text))
+    %{path: path, commit: Files.doc_commit(now, path), content: body, present: is_binary(text)}
+  end
+
+  defp posted_doc(_src, _t), do: nil
 
   # A thread's reacts as its `reacts.md` stood at the commit read
   # (seshat#161): each after its post, marked as of that commit; a react
   # recorded after it never shows. A display of the file, never the
   # ledger, and never counted as a reply.
-  defp with_reacts(%{kind: "thread", path: thread} = doc, view, commit) do
-    reacts = view |> Files.file(Path.join(thread, "reacts.md")) |> ReactRules.shown()
+  defp with_reacts(%{kind: "thread", path: thread} = doc, src, commit) do
+    reacts = src |> reacts_text(thread) |> ReactRules.shown()
 
     content =
       Files.thread_text(
@@ -78,7 +164,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
     %{doc | content: content} |> Map.put(:reacts, reacts)
   end
 
-  defp with_reacts(doc, _view, _commit), do: doc
+  defp with_reacts(doc, _src, _commit), do: doc
 
   @doc false
   def read_cited(actor, cite, opts \\ [])
@@ -144,15 +230,15 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # commit, whose last reply then is the point; `new` on the thread read.
   # A thread absent at that commit had no replies then. Anything but a
   # thread is read as it is, and the caller says since is a thread's.
-  defp after_point(_now, doc, nil), do: {:ok, doc}
+  defp after_point(_current, doc, nil), do: {:ok, doc}
 
-  defp after_point(_now, %{kind: "thread"} = doc, {:reply, n}),
+  defp after_point(_current, %{kind: "thread"} = doc, {:reply, n}),
     do: {:ok, Map.put(doc, :new, Files.replies_after(doc, doc.doc, n))}
 
-  defp after_point(now, %{kind: "thread"} = doc, {:commit, at}) do
-    with {:ok, files} <- Repos.snapshot_at(now.repo, at) do
+  defp after_point(current, %{kind: "thread"} = doc, {:commit, at}) do
+    with {:ok, then_src, _commit} <- pinned(current, at, nil) do
       n =
-        case Files.load_thread(%{now | files: files}, doc.path) do
+        case thread(then_src, doc.path) do
           {:ok, then} -> Files.last_reply(then)
           _absent -> 0
         end
@@ -161,44 +247,52 @@ defmodule Oneiroi.Seshat.Household.Reading do
     end
   end
 
-  defp after_point(_now, doc, _since), do: {:ok, doc}
+  defp after_point(_current, doc, _since), do: {:ok, doc}
 
   # A succession's has WORKSPACE.md in the house's charter's place
   # (seshat#114), and no contract, sheet or cutover.
-  defp read_in(actor, %Workspace{kind: :succession} = w, view, name) do
+  defp read_in(actor, %Workspace{kind: :succession} = w, src, name) do
     cond do
-      name in [@workspace, "workspace"] -> read_workspace(view)
-      thread = Files.thread_path(name) -> read_thread(actor, w, view, thread)
-      true -> read_document(actor, w, view, name)
+      name in [@workspace, "workspace"] -> read_workspace(src)
+      thread = Files.thread_path(name) -> read_thread(actor, w, src, thread)
+      true -> read_document(actor, w, src, name)
     end
   end
 
-  defp read_in(actor, w, view, name) do
+  defp read_in(actor, w, src, name) do
     cond do
-      name in [@contract, "contract"] -> read_contract(view)
-      name in [@sheet, "sheet"] -> read_sheet(view)
-      name == @cutover -> read_cutover(view)
-      thread = Files.thread_path(name) -> read_thread(actor, w, view, thread)
-      true -> read_document(actor, w, view, name)
+      name in [@contract, "contract"] -> read_contract(src)
+      name in [@sheet, "sheet"] -> read_sheet(src)
+      name == @cutover -> read_cutover(src)
+      thread = Files.thread_path(name) -> read_thread(actor, w, src, thread)
+      true -> read_document(actor, w, src, name)
     end
   end
 
-  defp read_workspace(view),
+  defp read_workspace(src),
     do:
       {:ok,
        %{
          path: @workspace,
          kind: "workspace",
          title: "The succession's workspace",
-         content: Files.file(view, @workspace) || ""
+         content: text(src, @workspace) || ""
        }}
 
   # The house as it stood at a commit a citation pinned (sima-qian#61),
-  # or as it stands now.
-  defp pinned(now, nil, head), do: {:ok, now, head}
+  # or as it stands now: from the rows at a commit they know (seshat#164),
+  # else the repository's tree at it.
+  defp pinned(src, nil, head), do: {:ok, src, head}
 
-  defp pinned(now, at, _head) do
-    with {:ok, files} <- Repos.snapshot_at(now.repo, at), do: {:ok, %{now | files: files}, at}
+  defp pinned(%{model: w, now: now} = src, at, _head) do
+    case Model.commit_seq(w, at) do
+      {:ok, seq} -> {:ok, %{src | seq: seq, pin: at}, at}
+      :unknown -> with {:ok, view} <- Files.at_commit(now, at), do: {:ok, %{view: view}, at}
+    end
+  end
+
+  defp pinned(%{view: now}, at, _head) do
+    with {:ok, view} <- Files.at_commit(now, at), do: {:ok, %{view: view}, at}
   end
 
   @doc false
@@ -223,19 +317,23 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # only grows (its replies are create-only), so how many replies came
   # since; a document, whether its words are still the ones cited. Nil
   # when read as it stands.
-  defp since(_actor, _w, _now, _doc, _commit, nil), do: nil
+  defp since(_actor, _w, _current, _doc, _commit, nil), do: nil
 
-  defp since(actor, w, now, doc, commit, head) do
+  defp since(actor, w, current, doc, commit, head) do
     cond do
       String.starts_with?(head, commit) -> nil
-      doc.kind == "thread" -> thread_since(actor, w, now, doc)
-      true -> document_since(now, doc)
+      doc.kind == "thread" -> thread_since(actor, w, current, doc)
+      true -> document_since(current, doc)
     end
   end
 
-  defp thread_since(actor, w, now, doc) do
-    case read_thread(actor, w, now, doc.path) do
-      {:ok, current} -> replies_since(length(current.replies) - length(doc.replies))
+  # The thread as it stands, its posts alone: who may see it, and how
+  # many replies it has.
+  defp thread_since(actor, w, current, doc) do
+    with {:ok, t} <- thread(current, doc.path),
+         true <- visible?(actor, w, Files.ids(t)) do
+      replies_since(length(t.replies) - length(doc.replies))
+    else
       _gone -> "the thread is no longer on the shelf"
     end
   end
@@ -246,30 +344,30 @@ defmodule Oneiroi.Seshat.Household.Reading do
 
   defp replies_since(n), do: "#{n} replies since it was cited"
 
-  defp document_since(now, doc) do
-    cond do
-      not Files.has?(now, doc.path) -> "the document is no longer on the shelf"
-      Files.file(now, doc.path) == doc.content -> nil
-      true -> "changed since it was cited; read it without the commit for its words now"
+  defp document_since(current, doc) do
+    case text(current, doc.path) do
+      nil -> "the document is no longer on the shelf"
+      same when same == doc.content -> nil
+      _other -> "changed since it was cited; read it without the commit for its words now"
     end
   end
 
   # The contract's rendering, at the root of a directory the household's
   # id named; no request value reaches the path.
-  defp read_contract(view),
+  defp read_contract(src),
     do:
       {:ok,
        %{
          path: @contract,
          kind: "contract",
          title: "The household contract",
-         content: Files.file(view, @contract) || ""
+         content: text(src, @contract) || ""
        }}
 
   # The old queues' record at the cutover (sunna#84), the platform's
   # rendering at a path the household's id named.
-  defp read_cutover(view) do
-    case Files.file(view, @cutover) do
+  defp read_cutover(src) do
+    case text(src, @cutover) do
       text when is_binary(text) ->
         {:ok, %{path: @cutover, kind: "house", title: "The work queue at cutover", content: text}}
 
@@ -283,8 +381,8 @@ defmodule Oneiroi.Seshat.Household.Reading do
 
   # The sheet's record (seshat#159), at the root as the contract is;
   # before the sheet's first event it is not there yet.
-  defp read_sheet(view) do
-    case Files.file(view, @sheet) do
+  defp read_sheet(src) do
+    case text(src, @sheet) do
       text when is_binary(text) ->
         {:ok, %{path: @sheet, kind: "sheet", title: "The house's sign-up sheet", content: text}}
 
@@ -296,13 +394,13 @@ defmodule Oneiroi.Seshat.Household.Reading do
     end
   end
 
-  defp read_thread(actor, w, view, thread) do
-    with {:ok, t} <- Files.load_thread(view, thread),
+  defp read_thread(actor, w, src, thread) do
+    with {:ok, t} <- thread(src, thread),
          true <- visible?(actor, w, Files.ids(t)) || :hidden do
       ballot =
         if Workspace.runs?(w, :ballots), do: Gaia.household_ballot_for_thread(w.id, thread)
 
-      doc = Files.posted_doc(view, t)
+      doc = posted_doc(src, t)
 
       {:ok,
        %{
@@ -353,9 +451,9 @@ defmodule Oneiroi.Seshat.Household.Reading do
     end
   end
 
-  defp read_document(actor, w, view, name) do
+  defp read_document(actor, w, src, name) do
     with {:ok, path} <- Files.household_path(name),
-         text when is_binary(text) <- Files.file(view, path) || :absent,
+         text when is_binary(text) <- text(src, path) || :absent,
          {meta, _body} = Files.frontmatter(text),
          true <- visible?(actor, w, [meta["by_id"]]) || :absent do
       share = Edits.sharing_of(meta)
@@ -367,7 +465,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
          title: meta["title"] || path,
          content: text,
          sharing: Map.put(share, :owner, owner_name(w, share.owner_id)),
-         discussed: Files.discussed(view, path)
+         discussed: discussed(src, path)
        }}
     else
       {:error, %Error{}} = refused ->
@@ -390,20 +488,31 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # every witness every room; `own`, a witness only what it or a resident
   # it witnesses took part in. A resident always reads whole. The
   # witness reads a succession's workspace whole (seshat#114).
-  def visible?(%Actor{}, %Workspace{kind: :succession}, _ids), do: true
+  def visible?(actor, w, ids), do: visible_to(actor, w).(ids)
 
-  def visible?(actor, %Workspace{id: id}, ids), do: visible?(actor, id, ids)
+  @doc false
+  # `visible?/3` for many rows of one request: who the actor may read
+  # for is resolved once (a witness's `own` reads, the residents it
+  # witnesses: one query), and the function answers each row's posters
+  # without another.
+  def visible_to(%Actor{}, %Workspace{kind: :succession}), do: fn _ids -> true end
 
-  def visible?(%Actor{kind: :witness, id: id}, _household_id, ids) do
+  def visible_to(actor, %Workspace{id: id}), do: visible_to(actor, id)
+
+  def visible_to(%Actor{kind: :witness, id: id}, _household_id) do
     case Config.fetch!(:seshat, :household_witness_reads) do
-      :whole -> true
-      # `ids` may be a function, read only here: its posters can cost a
-      # read of every reply.
-      :own -> Enum.any?(posters(ids), &(&1 in [id | Gaia.witnessed_residents(id)]))
+      :whole ->
+        fn _ids -> true end
+
+      :own ->
+        own = MapSet.new([id | Gaia.witnessed_residents(id)])
+        # `ids` may be a function, read only here: its posters can cost a
+        # read of every reply.
+        fn ids -> Enum.any?(posters(ids), &MapSet.member?(own, &1)) end
     end
   end
 
-  def visible?(%Actor{}, _household_id, _ids), do: true
+  def visible_to(%Actor{}, _household_id), do: fn _ids -> true end
 
   defp posters(ids) when is_function(ids, 0), do: ids.()
   defp posters(ids), do: ids
