@@ -62,11 +62,18 @@ defmodule Oneiroi.Seshat.Household.Files do
     end
   end
 
-  # Only a house's or a succession workspace's repository has a space.
-  defp modelled?(%Workspace{repo: {kind, _id}} = w) when kind in [:household, :workspace],
+  @doc false
+  # Whether the space answers from its rows: as the request's read found
+  # it when it asked (`Core.reading/3`), else asked. Only a house's or a
+  # succession workspace's repository has a space.
+  def imported?(%Workspace{imported: imported}) when is_boolean(imported), do: imported
+
+  def imported?(%Workspace{repo: {kind, _id}} = w) when kind in [:household, :workspace],
     do: Model.imported?(w)
 
-  defp modelled?(_w), do: false
+  def imported?(_w), do: false
+
+  defp modelled?(w), do: imported?(w)
 
   # Every file at the space's head, a post's or any other's, by its blob.
   defp rows_files(w) do

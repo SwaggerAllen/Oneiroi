@@ -388,6 +388,9 @@ Decided in the build:
 - **#165 The house's root renders follow their inputs, and a read never writes.** (Decided by the decision transfer for task #162. Built for task #162.) Amends seshat#58.
   - `CONTRACT.md` is re-rendered when a witness or a resident joins, a resident leaves, or the contract is proposed, signed or amended; a succession's `WORKSPACE.md` when its workspace opens or a member is admitted or leaves. An eventual handler on those Gaia events, from the log's current end, queues one render per space a moment later, by which time Gaia's rows have the change, so a burst of events is one render. The render runs under the house's lock and through the house's commit, so it is recorded as any other (#162), and writes nothing when the file already says what the rows say. A space changed before the handler was deployed is rendered by its next write or its next such event.
   - Provisioning (a kind's descriptor, a first `CONTRACT.md`, `WORKSPACE.md`) happens on a space's first write or by that handler, never on a read, the import included. The contract read answers from Gaia alone.
+- **#166 A member's read of a space is one transaction.** Amends seshat#162.
+  - The shelf, the files list, a read of a thread or document, search, the house's and Work's unread, Work's list and a document's threads, the turns, the contract and the mutes each read the member's workspace and whether its space is imported in one transaction (apsu#69), each tenancy scope set once for each change of scope rather than once a query. An imported space's read runs whole in that transaction, its one Gitea read at a pin included (#164). A space not yet imported is read after the transaction ends, so no read of its repository holds a database connection.
+  - Answers are unchanged: the transaction changes no read's rows and no scope a read is made under.
 
 ## #7 Initial vs target
 

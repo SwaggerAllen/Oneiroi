@@ -40,9 +40,11 @@ defmodule Oneiroi.Seshat.Household.Reading do
   @doc false
   # `space:` names the workspace (seshat#114): the house, the default, or
   # `{:succession, id}`.
-  def read(%Actor{} = actor, name, opts \\ []) do
-    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
-         {:ok, now} <- Core.read_view(w),
+  def read(%Actor{} = actor, name, opts \\ []),
+    do: Core.reading(actor, Keyword.get(opts, :space, :house), &read_at(actor, &1, name, opts))
+
+  defp read_at(actor, w, name, opts) do
+    with {:ok, now} <- Core.read_view(w),
          {:ok, current, head} <- source(now),
          {:ok, src, commit} <- pinned(current, Keyword.get(opts, :at), head),
          {:ok, doc} <- read_in(actor, w, src, name),

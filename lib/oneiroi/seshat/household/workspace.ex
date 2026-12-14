@@ -24,6 +24,9 @@ defmodule Oneiroi.Seshat.Workspace do
     direct turns alone (seshat#121).
   - `resident_id`, `episode`, `dry_run`, `state`: a succession's, whose
     it is, which, whether a dry run, and `open`, `archived` or `removed`.
+  - `imported`: whether its space answers from the read model's rows
+    (seshat#162), as a request's read found it (seshat#166); nil when
+    nobody asked, and it is asked again.
   """
 
   @enforce_keys [:kind, :id, :household_id, :repo]
@@ -39,6 +42,7 @@ defmodule Oneiroi.Seshat.Workspace do
     :episode,
     :dry_run,
     :state,
+    :imported,
     members: [],
     policy: %{}
   ]

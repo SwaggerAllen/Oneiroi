@@ -116,9 +116,10 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   @doc false
   def unread(%Actor{kind: :witness} = actor) do
-    with {:ok, ws} <- Core.workspace(actor),
-         {:ok, view} <- Core.read_view(ws),
-         do: {:ok, counted(actor, "house:" <> ws.id, Gate.writes(view))}
+    Core.reading(actor, :house, fn ws ->
+      with {:ok, view} <- Core.read_view(ws),
+           do: {:ok, counted(actor, "house:" <> ws.id, Gate.writes(view))}
+    end)
   end
 
   def unread(%Actor{}), do: {:ok, @none}
@@ -129,9 +130,9 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   # of its own, `work:<household>`, so the house's and Work's are read
   # apart. The platform's lines and link lines are never unread.
   def work_unread(%Actor{kind: :witness} = actor) do
-    with {:ok, ws} <- Core.workspace(actor),
-         {:ok, view} <- Core.read_view(ws),
-         do: {:ok, work_counted(actor, ws, view)}
+    Core.reading(actor, :house, fn ws ->
+      with {:ok, view} <- Core.read_view(ws), do: {:ok, work_counted(actor, ws, view)}
+    end)
   end
 
   def work_unread(%Actor{}), do: {:ok, @none}
@@ -148,14 +149,15 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   # The house's unread and Work's together (seshat#96, #128), from one
   # read of the house's tree: the unread count reads both on every load.
   def unreads(%Actor{kind: :witness} = actor) do
-    with {:ok, ws} <- Core.workspace(actor),
-         {:ok, view} <- Core.read_view(ws),
-         do:
-           {:ok,
-            %{
-              house: counted(actor, "house:" <> ws.id, Gate.writes(view)),
-              work: work_counted(actor, ws, view)
-            }}
+    Core.reading(actor, :house, fn ws ->
+      with {:ok, view} <- Core.read_view(ws),
+           do:
+             {:ok,
+              %{
+                house: counted(actor, "house:" <> ws.id, Gate.writes(view)),
+                work: work_counted(actor, ws, view)
+              }}
+    end)
   end
 
   def unreads(%Actor{}), do: {:ok, %{house: @none, work: @none}}

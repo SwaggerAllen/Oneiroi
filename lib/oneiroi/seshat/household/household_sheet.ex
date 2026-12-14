@@ -215,11 +215,15 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   every member's wake profile, and her own part (her place, her live
   turn, her quota left, her kept writes and answers, hers alone).
   """
-  def state(%Actor{} = actor) do
-    with {:ok, household_id} <- Core.household(actor),
-         {:ok, view} <- Household.read_view(household_id) do
+  def state(%Actor{} = actor), do: Core.reading(actor, :house, &state_of(actor, &1))
+
+  # The workspace's members are the house's, read once with it.
+  defp state_of(actor, w) do
+    household_id = w.id
+
+    with {:ok, view} <- Household.read_view(w) do
       shape = Gaia.household_shape(household_id)
-      members = Gaia.household_members(household_id)
+      members = w.members
       names = Map.new(members, &{&1.id, &1.name})
       s = Gaia.sheet(household_id)
       # The house's writes read once (from its rows once imported,

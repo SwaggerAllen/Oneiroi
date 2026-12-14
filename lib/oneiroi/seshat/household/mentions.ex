@@ -12,6 +12,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Gaia
+  alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
@@ -208,7 +209,9 @@ defmodule Oneiroi.Seshat.Household.Mentions do
 
   @doc false
   def mutes(%Actor{} = actor) do
-    with {:ok, household_id} <- Core.household(actor), do: {:ok, mutes(household_id, actor)}
+    Scope.batch(fn ->
+      with {:ok, household_id} <- Core.household(actor), do: {:ok, mutes(household_id, actor)}
+    end)
   end
 
   defp mutes(household_id, actor) do
@@ -281,7 +284,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   # rows, a thread whose last post (its last reply, else its trunk) is
   # before `since` holds no post since, so is not read.
   defp house_threads(w, since) do
-    if Model.imported?(w), do: {:ok, row_threads(w, since)}, else: file_threads(w)
+    if Files.imported?(w), do: {:ok, row_threads(w, since)}, else: file_threads(w)
   end
 
   defp row_threads(w, since) do
@@ -328,6 +331,6 @@ defmodule Oneiroi.Seshat.Household.Mentions do
 
   # The thread watched, from an imported space's rows, else its files.
   defp thread_of(w, view, thread) do
-    if Model.imported?(w), do: Model.thread(w, thread), else: Files.load_thread(view, thread)
+    if Files.imported?(w), do: Model.thread(w, thread), else: Files.load_thread(view, thread)
   end
 end

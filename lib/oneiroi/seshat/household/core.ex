@@ -12,6 +12,7 @@ defmodule Oneiroi.Seshat.Household.Core do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
+  alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.HouseholdRounds
@@ -63,6 +64,28 @@ defmodule Oneiroi.Seshat.Household.Core do
 
   def workspace(%Actor{}, _space),
     do: {:error, Error.new(:seshat_household_not_member, :seshat_workspace_space_unknown)}
+
+  @doc false
+  # A member's read of a space as one transaction (seshat#166, apsu#69):
+  # the workspace and whether its space is imported read in it, then
+  # `fun` on the workspace in it too when the space answers from its
+  # rows. A space read from its repository is read after the transaction
+  # ends, so no Gitea call holds a connection.
+  def reading(%Actor{} = actor, space \\ :house, fun) when is_function(fun, 1) do
+    Scope.batch(fn ->
+      with {:ok, w} <- workspace(actor, space), do: rows_or_repository(w, fun)
+    end)
+    |> case do
+      {:rows, result} -> result
+      {:repository, w} -> fun.(w)
+      {:error, _} = refused -> refused
+    end
+  end
+
+  defp rows_or_repository(w, fun) do
+    w = %{w | imported: Files.imported?(w)}
+    if w.imported, do: {:rows, fun.(w)}, else: {:repository, w}
+  end
 
   defp not_on_roster,
     do: Error.new(:seshat_workspace_not_member, :seshat_workspace_not_on_roster)

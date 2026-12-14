@@ -38,7 +38,7 @@ defmodule Oneiroi.Seshat.Household.Writes do
   # Given a view, the view's space; given the workspace, its rows when
   # imported, with no view read (the sheet's issue, which has none).
   def writes(%Workspace{} = w) do
-    if Model.imported?(w) do
+    if Files.imported?(w) do
       Model.writes(w)
     else
       case Files.view(w) do
