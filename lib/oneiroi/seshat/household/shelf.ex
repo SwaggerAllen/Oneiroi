@@ -38,7 +38,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
     with {:ok, view} <- Core.read_view(w) do
       ballots =
         if Workspace.runs?(w, :ballots),
-          do: Map.new(Gaia.household_contract(household_id).ballots, &{&1.thread, &1}),
+          do: Map.new(Gaia.household_ballots(household_id), &{&1.thread, &1}),
           else: %{}
 
       seen? = Reading.visible_to(actor, w)

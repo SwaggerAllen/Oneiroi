@@ -228,7 +228,7 @@ defmodule Oneiroi.Seshat.Household.Reacts do
     else
       case Files.commit(
              view,
-             [{:put, path, body, Map.get(view.files, path)}],
+             [{:put, path, body, Map.get(Files.files(view), path)}],
              "Reacts on #{t.trunk.meta["title"] || thread}",
              by
            ) do

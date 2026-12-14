@@ -242,6 +242,10 @@ defmodule Oneiroi.Gaia.Accounts do
   def seen(account_id, subject),
     do: Scope.account(account_id, fn -> Store.seen(account_id, subject) end)
 
+  @doc "`seen/2` for several subjects at once: `%{subject => %{key => seen_at}}`."
+  def seen_of(account_id, subjects),
+    do: Scope.account(account_id, fn -> Store.seen_of(account_id, subjects) end)
+
   @doc """
   Names the witness (gaia#45): one line, 1 to 60 characters, with a
   letter or digit in it. The household calls the witness by it, and

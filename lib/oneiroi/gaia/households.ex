@@ -194,36 +194,115 @@ defmodule Oneiroi.Gaia.Households do
   the contract version it signed. A resident by its name; a witness as
   whose witness it is, never by its email, since the names travel with
   the household's repository. Read under the platform scope by name:
-  every caller has named the household through a membership first.
+  every caller has named the household through a membership first. The
+  names are the members' alone, read together under the same scope
+  (gaia#77): a query a table, however many members.
   """
-  def members(household_id) do
+  def members(household_id), do: household_id |> roster() |> elem(0)
+
+  @doc """
+  `members/1` and the household's name (its slug, gaia#44, or nil),
+  `{members, slug}`: the membership rows and the name in one read
+  (gaia#77).
+  """
+  def roster(household_id) do
     Scope.platform(fn ->
-      residents =
-        Repo.all(
-          from(m in Store.HouseholdResident,
-            where: m.household_id == ^household_id,
-            order_by: m.joined_at
-          )
-        )
+      rows = Repo.all(roster_rows(household_id))
+      slug = Enum.find_value(rows, &(&1.kind == "household" && &1.slug))
+      residents = joined(rows, "resident")
+      witnesses = joined(rows, "witness")
 
-      witnesses =
-        Repo.all(
-          from(m in Store.HouseholdWitness,
-            where: m.household_id == ^household_id,
-            order_by: m.joined_at
-          )
-        )
+      named = resident_names(Enum.map(residents, & &1.id))
+      witness_named = witness_names(Enum.map(witnesses, & &1.id), named)
 
-      {residents, witnesses}
+      {Enum.map(residents, &member("resident", &1.id, named[&1.id], &1)) ++
+         Enum.map(witnesses, &member("witness", &1.id, witness_named[&1.id], &1)), slug}
     end)
-    |> then(fn {residents, witnesses} ->
-      named = Map.new(residents, &{&1.resident_id, resident_name(&1.resident_id)})
+  end
 
-      Enum.map(residents, &member("resident", &1.resident_id, named[&1.resident_id], &1)) ++
-        Enum.map(
-          witnesses,
-          &member("witness", &1.account_id, witness_name(&1.account_id, named), &1)
+  # The residents' rows, the witnesses' and the household's own, one
+  # shape: each membership row, and the household's name.
+  defp roster_rows(household_id) do
+    witnesses =
+      from(m in Store.HouseholdWitness,
+        where: m.household_id == ^household_id,
+        select: %{
+          kind: "witness",
+          id: m.account_id,
+          joined_at: m.joined_at,
+          signed_version: m.signed_version,
+          signed_at: m.signed_at,
+          slug: type(^nil, :string)
+        }
+      )
+
+    household =
+      from(h in Store.Household,
+        where: h.id == ^household_id,
+        select: %{
+          kind: "household",
+          id: h.id,
+          joined_at: type(^nil, :utc_datetime_usec),
+          signed_version: type(^nil, :integer),
+          signed_at: type(^nil, :utc_datetime_usec),
+          slug: h.slug
+        }
+      )
+
+    from(m in Store.HouseholdResident,
+      where: m.household_id == ^household_id,
+      select: %{
+        kind: "resident",
+        id: m.resident_id,
+        joined_at: m.joined_at,
+        signed_version: m.signed_version,
+        signed_at: m.signed_at,
+        slug: type(^nil, :string)
+      },
+      union_all: ^witnesses,
+      union_all: ^household
+    )
+  end
+
+  # One kind's rows, by when each joined.
+  defp joined(rows, kind),
+    do: rows |> Enum.filter(&(&1.kind == kind)) |> Enum.sort_by(& &1.joined_at, DateTime)
+
+  # `resident_name/1` for each, in one read.
+  defp resident_names(ids) do
+    found = AgathosDaimon.names(ids)
+    Map.new(ids, &{&1, Map.get(found, &1, "a resident")})
+  end
+
+  # `witness_name/2` for each: their accounts read with whom each
+  # witnesses now, in one read; whom an account the read did not find
+  # witnesses, read apart.
+  defp witness_names([], _named), do: %{}
+
+  defp witness_names(ids, named) do
+    rows =
+      Repo.all(
+        from(a in Store.Account,
+          left_join: s in Store.Witnessing,
+          on: s.account_id == a.id and is_nil(s.ended_at),
+          where: a.id in ^ids,
+          order_by: s.started_at,
+          select: {a.id, a.name, s.resident_id, s.started_at}
         )
+      )
+
+    given = Map.new(rows, fn {id, name, _r, _at} -> {id, name} end)
+
+    since =
+      Enum.group_by(rows, &elem(&1, 0), fn {_id, _name, r, at} -> {r, at} end)
+      |> Map.new(fn {id, pairs} -> {id, Enum.reject(pairs, &is_nil(elem(&1, 0)))} end)
+
+    Map.new(ids, fn id ->
+      case Map.fetch(given, id) do
+        {:ok, name} when is_binary(name) -> {id, name}
+        {:ok, nil} -> {id, witnessing(since[id], named)}
+        :error -> {id, witness_name(id, named)}
+      end
     end)
   end
 
@@ -259,9 +338,11 @@ defmodule Oneiroi.Gaia.Households do
   # begun together came back in either order, and a name that changed run
   # to run changed every line carrying it (the golden wakes, janus#75,
   # failed on CI by it).
-  defp witness_of(account_id, named) do
-    case account_id
-         |> Accounts.witnessed_since()
+  defp witness_of(account_id, named),
+    do: account_id |> Accounts.witnessed_since() |> witnessing(named)
+
+  defp witnessing(since, named) do
+    case since
          |> Enum.map(fn {id, at} -> {at, named[id]} end)
          |> Enum.reject(&is_nil(elem(&1, 1)))
          |> Enum.sort_by(fn {at, name} -> {instant(at), name} end)
@@ -299,7 +380,7 @@ defmodule Oneiroi.Gaia.Households do
   first with the ballot that made it, the members with what each signed,
   and the ballots, newest first, each with its votes.
   """
-  def contract(household_id) do
+  def contract(household_id, members \\ nil) do
     {versions, ballots, votes} =
       Scope.platform(fn ->
         {Repo.all(
@@ -322,8 +403,9 @@ defmodule Oneiroi.Gaia.Households do
          )}
       end)
 
-    members = members(household_id)
-    names = Map.new(members, &{{&1.kind, &1.id}, &1.name})
+    # The members the caller read already, as `members/1` reads them.
+    members = members || members(household_id)
+    names = names(members)
     by_ballot = Enum.group_by(votes, & &1.ballot)
 
     %{
@@ -378,9 +460,64 @@ defmodule Oneiroi.Gaia.Households do
         end)
     }
 
+  defp names(members), do: Map.new(members, &{{&1.kind, &1.id}, &1.name})
+
   @doc "The ballot a thread holds, or nil."
   def ballot_for_thread(household_id, thread) do
     Enum.find(contract(household_id).ballots, &(&1.thread == thread))
+  end
+
+  @doc """
+  `ballot_for_thread/2` for a caller that holds the members (as
+  `members/1` reads them): the thread's ballot and its votes, and
+  nothing else of the contract.
+  """
+  def ballot_for_thread(household_id, thread, members) do
+    Scope.platform(fn ->
+      case Repo.one(
+             from(b in Store.HouseholdBallot,
+               where: b.household_id == ^household_id and b.thread == ^thread,
+               order_by: [desc: b.number],
+               limit: 1
+             )
+           ) do
+        nil ->
+          nil
+
+        row ->
+          votes =
+            Repo.all(
+              from(v in Store.HouseholdVote,
+                where: v.household_id == ^household_id and v.ballot == ^row.number,
+                order_by: v.voted_at
+              )
+            )
+
+          ballot(row, votes, names(members))
+      end
+    end)
+  end
+
+  @doc """
+  Each ballot's thread, number, close and outcome, newest first, with no
+  votes: what a listing marks a thread with.
+  """
+  def ballots(household_id) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(b in Store.HouseholdBallot,
+          where: b.household_id == ^household_id,
+          order_by: [desc: b.number],
+          select: %{
+            thread: b.thread,
+            number: b.number,
+            closes_at: b.closes_at,
+            closed_at: b.closed_at,
+            passed: b.passed
+          }
+        )
+      )
+    end)
   end
 
   @doc "The founding witness proposes version 1, prose alone, with a note (gaia#27); proposing is the founder's signature."
@@ -762,6 +899,44 @@ defmodule Oneiroi.Gaia.Households do
       profile: profile,
       note: note
     })
+  end
+
+  @doc """
+  `wake_profile/3` for each of `members` (as `members/1` reads them), by
+  `{kind, id}`: their stored profiles in one read, the house's default
+  read once and only when a resident has none.
+  """
+  def wake_profiles(household_id, members, default \\ nil) do
+    stored =
+      Scope.platform(fn ->
+        Repo.all(
+          from(m in Store.HouseholdBeatMember,
+            where: m.household_id == ^household_id,
+            select: {{m.member_kind, m.member_id}, m.profile}
+          )
+        )
+      end)
+      |> Map.new()
+
+    # The house's default as the caller read it (`settings/1`'s), else read.
+    default = fn -> default || settings(household_id).resident_profile end
+
+    {profiles, _default} =
+      Enum.map_reduce(members, nil, fn m, held ->
+        case {Map.get(stored, {m.kind, m.id}), m.kind} do
+          {p, _kind} when is_binary(p) ->
+            {{{m.kind, m.id}, HouseSettings.profile(p)}, held}
+
+          {_none, "witness"} ->
+            {{{m.kind, m.id}, "self"}, held}
+
+          {_none, _resident} ->
+            held = held || default.()
+            {{{m.kind, m.id}, held}, held}
+        end
+      end)
+
+    Map.new(profiles)
   end
 
   @doc "A member's wake profile (gaia#37, #74): her own, or the default; a stored every_beat reads as on_turn."

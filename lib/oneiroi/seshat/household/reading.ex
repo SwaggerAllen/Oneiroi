@@ -55,13 +55,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
            Files.thread_path(name),
          do: HouseWorking.reading(w.id, actor.id, Files.thread_path(name))
 
-      # A whole thread or document returned on one page, the house as it
-      # stands, reaches her coverage while a change set of hers is open
-      # (seshat#155); a pinned or partial read does not.
-      _ =
-        if w.kind == :household and actor.kind == :resident and is_nil(Keyword.get(opts, :at)) and
-             is_nil(Keyword.get(opts, :since)),
-           do: Changes.cover_read(w.id, actor.id, now, doc)
+      cover(actor, w, now, doc, opts)
 
       {:ok,
        doc
@@ -69,6 +63,18 @@ defmodule Oneiroi.Seshat.Household.Reading do
        |> Map.put(:cited_as, cited_as(w, doc, commit))
        |> Map.put(:since, since(actor, w, current, doc, commit, head))}
     end
+  end
+
+  # A whole thread or document returned on one page, the house as it
+  # stands, reaches her coverage while a change set of hers is open
+  # (seshat#155); a pinned or partial read does not. Written once the
+  # read's transaction ends.
+  defp cover(actor, w, now, doc, opts) do
+    if w.kind == :household and actor.kind == :resident and is_nil(Keyword.get(opts, :at)) and
+         is_nil(Keyword.get(opts, :since)),
+       do: Core.after_reading(fn -> _ = Changes.cover_read(w.id, actor.id, now, doc) end)
+
+    :ok
   end
 
   # ---- where a read reads from (seshat#162, #164) ----
@@ -129,7 +135,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   defp discussed(%{view: %{model: w} = view}, path) do
     for d <- Model.discussed(w, path),
         Files.has?(view, Path.join(d.path, "trunk.md")),
-        do: %{d | replies: length(Repos.under(view.files, Path.join(d.path, "replies")))}
+        do: %{d | replies: length(Repos.under(Files.files(view), Path.join(d.path, "replies")))}
   end
 
   defp discussed(%{view: view}, path), do: Files.discussed(view, path)
@@ -400,7 +406,8 @@ defmodule Oneiroi.Seshat.Household.Reading do
     with {:ok, t} <- thread(src, thread),
          true <- visible?(actor, w, Files.ids(t)) || :hidden do
       ballot =
-        if Workspace.runs?(w, :ballots), do: Gaia.household_ballot_for_thread(w.id, thread)
+        if Workspace.runs?(w, :ballots),
+          do: Gaia.household_ballot_for_thread(w.id, thread, w.members)
 
       doc = posted_doc(src, t)
 
@@ -479,9 +486,8 @@ defmodule Oneiroi.Seshat.Household.Reading do
     end
   end
 
-  defp owner_name(%Workspace{kind: :household, id: id}, owner_id),
-    do: Edits.owner_name(id, owner_id)
-
+  # From the members the workspace was read with: the house's are its
+  # household's.
   defp owner_name(w, owner_id), do: Workspace.name_of(w, owner_id)
 
   @doc false

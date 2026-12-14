@@ -20,6 +20,9 @@ defmodule Oneiroi.Seshat.Household.Core do
   alias Oneiroi.Seshat.Workspace
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
+  # The writes a read in `reading/3` makes, queued until its transaction
+  # ends (`after_reading/1`).
+  @after_reading {__MODULE__, :after_reading}
   @contract "CONTRACT.md"
   @workspace "WORKSPACE.md"
 
@@ -70,16 +73,47 @@ defmodule Oneiroi.Seshat.Household.Core do
   # the workspace and whether its space is imported read in it, then
   # `fun` on the workspace in it too when the space answers from its
   # rows. A space read from its repository is read after the transaction
-  # ends, so no Gitea call holds a connection.
+  # ends, so no Gitea call holds a connection; and what the read writes
+  # (`after_reading/1`) is written after it too.
   def reading(%Actor{} = actor, space \\ :house, fun) when is_function(fun, 1) do
-    Scope.batch(fn ->
-      with {:ok, w} <- workspace(actor, space), do: rows_or_repository(w, fun)
-    end)
-    |> case do
-      {:rows, result} -> result
-      {:repository, w} -> fun.(w)
-      {:error, _} = refused -> refused
+    outer = Process.get(@after_reading)
+    if outer == nil, do: Process.put(@after_reading, [])
+
+    try do
+      result =
+        Scope.batch(fn ->
+          with {:ok, w} <- workspace(actor, space), do: rows_or_repository(w, fun)
+        end)
+        |> case do
+          {:rows, result} -> result
+          {:repository, w} -> fun.(w)
+          {:error, _} = refused -> refused
+        end
+
+      if outer == nil, do: written()
+      result
+    after
+      if outer == nil, do: Process.delete(@after_reading)
     end
+  end
+
+  @doc false
+  # A write a read makes (a witness's first look, her coverage of what
+  # she read): inside `reading/3`, made once the read's transaction has
+  # ended, in order, so no command waits on a handler while the read
+  # holds its connection; anywhere else, now.
+  def after_reading(write) when is_function(write, 0) do
+    case Process.get(@after_reading) do
+      nil -> write.()
+      queued -> Process.put(@after_reading, [write | queued])
+    end
+
+    :ok
+  end
+
+  defp written do
+    for write <- Enum.reverse(Process.put(@after_reading, nil) || []), do: write.()
+    :ok
   end
 
   defp rows_or_repository(w, fun) do
@@ -285,7 +319,7 @@ defmodule Oneiroi.Seshat.Household.Core do
 
     if Files.file(view, @workspace) == body,
       do: [],
-      else: [{:put, @workspace, body, Map.get(view.files, @workspace)}]
+      else: [{:put, @workspace, body, Map.get(Files.files(view), @workspace)}]
   end
 
   defp workspace_text(w) do
@@ -324,7 +358,7 @@ defmodule Oneiroi.Seshat.Household.Core do
 
     if Files.file(view, @contract) == body,
       do: [],
-      else: [{:put, @contract, body, Map.get(view.files, @contract)}]
+      else: [{:put, @contract, body, Map.get(Files.files(view), @contract)}]
   end
 
   defp contract_text(%{in_force: nil} = c) do

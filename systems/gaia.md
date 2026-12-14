@@ -214,6 +214,7 @@ Its tables besides those: `gaia_gate` and `gaia_role` (#16), `gaia_household`, `
   - *Trials.* In a model-choice trial a signup and a close answer as accepted and record nothing.
   - *Round-robin.* These fences are the only change to round-robin's behaviour (#53): it keeps its per-thread grain, its windows, its kept answers (brain#149) and its closing text (sunna#137).
 - **#76 The sheet is readable after a restart and in an export.** The sheet's queue in order, its live turn with whose and until when, and its recent turns with how each ended and what each wrote, by citation, read the same after a restart; a member reads them, and the house's repository carries them as `SHEET.md` (seshat#159).
+- **#77 A house's roster is read with its names in a read a table, however many members.** The members' rows, the residents' names, the witnesses' own names and, for a witness who gave none, whom they witness, are each one read under the platform scope by name, as the rows already were: the names are the members' alone, each named by the household's rows read first, and a name reads as before (a resident's, else "a resident"; a witness's own, else whose witness they are, else "a witness"). Residents' names by id are Agathos-Daimon's export (agathos-daimon#18). (Built in `lib/oneiroi/gaia/households.ex` and `lib/oneiroi/agathos_daimon/residents.ex`. Tested by the house's statement budgets, `test/oneiroi/seshat/household_listing_cost_test.exs`, and the names the house's tests read.)
 
 ## #10 Initial vs target
 

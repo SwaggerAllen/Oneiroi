@@ -72,9 +72,10 @@ defmodule Oneiroi.Seshat.Household.SheetTurns do
 
   def issue(household_id, view), do: issue(household_id, Writes.writes(view))
 
+  @doc false
   # Each member's latest post in the house's conversational threads,
   # unix seconds, from the house's writes.
-  defp posted(writes) do
+  def posted(writes) do
     writes
     |> Enum.filter(&(&1.kind in ["thread", "reply"] and is_nil(&1.vote) and &1.by_id))
     |> Enum.reduce(%{}, fn w, acc ->
@@ -363,7 +364,7 @@ defmodule Oneiroi.Seshat.Household.SheetTurns do
         else:
           Files.commit(
             view,
-            [{:put, @sheet, body, Map.get(view.files, @sheet)}],
+            [{:put, @sheet, body, Map.get(Files.files(view), @sheet)}],
             "Sheet: the record",
             @platform
           )

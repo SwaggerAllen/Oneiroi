@@ -224,12 +224,13 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
     with {:ok, view} <- Household.read_view(w) do
       shape = Gaia.household_shape(household_id)
       members = w.members
+      profiles = Gaia.household_wake_profiles(household_id, members, shape.resident_profile)
       names = Map.new(members, &{&1.id, &1.name})
       s = Gaia.sheet(household_id)
       # The house's writes read once (from its rows once imported,
       # seshat#162): "posted" and her quota used both count from them.
       writes = Household.writes(view)
-      posted = SheetTurns.issue(household_id, writes).posted
+      posted = SheetTurns.posted(writes)
       since = DateTime.add(Clock.now(), -shape.window * 3600, :second)
       used = length(Household.posts(writes, actor.id, since))
 
@@ -243,8 +244,15 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
            post_quota_window_hours: shape.window
          },
          sheet: sheet_view(s, posted, names),
-         rounds: HouseholdRounds.read(household_id, names),
-         round_threads: HouseholdRounds.threads(household_id, names),
+         # A house's (the read is a member's of the house): its rounds
+         # run by its conversation, its residents its members.
+         rounds: HouseholdRounds.read(household_id, names, shape.conversation == "round_robin"),
+         round_threads:
+           HouseholdRounds.threads(
+             household_id,
+             names,
+             HouseholdRounds.house_residents(members)
+           ),
          profiles:
            for(
              m <- members,
@@ -252,10 +260,10 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
                kind: m.kind,
                id: m.id,
                name: m.name,
-               profile: Gaia.household_wake_profile(household_id, m.kind, m.id)
+               profile: Map.fetch!(profiles, {m.kind, m.id})
              }
            ),
-         you: you(household_id, actor, s, shape, used)
+         you: you(household_id, actor, s, shape, used, profiles)
        }}
     end
   end
@@ -310,7 +318,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
       kept: map_size(t.kept)
     }
 
-  defp you(household_id, %Actor{kind: :resident, id: id}, s, shape, used) do
+  defp you(household_id, %Actor{kind: :resident, id: id}, s, shape, used, profiles) do
     queued = Gaia.Sheet.ordered(s.demands, %{}) |> Enum.any?(&(elem(&1, 0) == id))
     live = SheetTurns.live_of(s, id)
     c = Gaia.coverage(household_id, id)
@@ -318,7 +326,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
     %{
       id: id,
       kind: "resident",
-      profile: Gaia.household_wake_profile(household_id, "resident", id),
+      profile: profile(profiles, household_id, "resident", id),
       queued: queued,
       turn: live && turn_view(live),
       quota: shape.quota,
@@ -332,11 +340,11 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
     }
   end
 
-  defp you(household_id, %Actor{} = actor, _s, shape, used),
+  defp you(household_id, %Actor{} = actor, _s, shape, used, profiles),
     do: %{
       id: actor.id,
       kind: Atom.to_string(actor.kind),
-      profile: Gaia.household_wake_profile(household_id, Atom.to_string(actor.kind), actor.id),
+      profile: profile(profiles, household_id, Atom.to_string(actor.kind), actor.id),
       queued: false,
       turn: nil,
       quota: shape.quota,
@@ -345,6 +353,13 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
       kept: [],
       kept_answers: []
     }
+
+  # A member's profile from those read with the members, else read.
+  defp profile(profiles, household_id, kind, id),
+    do:
+      Map.get_lazy(profiles, {kind, id}, fn ->
+        Gaia.household_wake_profile(household_id, kind, id)
+      end)
 
   @doc "Her kept writes on the sheet, newest turn first, with their words (seshat#158): hers alone."
   def kept_writes(s, resident_id) do
@@ -524,7 +539,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   # thread only while no live thread has its title (seshat#158).
   defp still_applies(household_id, %{kind: "edit", base: base}, "edit", target) do
     with {:ok, view} <- Household.read_view(household_id) do
-      if Map.get(view.files, target) == base,
+      if Map.get(Files.files(view), target) == base,
         do: :ok,
         else: {:error, stale("#{target} changed since your edit was kept")}
     end

@@ -33,7 +33,7 @@ defmodule Oneiroi.Seshat.Household.Records do
     changes =
       for {path, text} <- files,
           Files.file(view, path) != text,
-          do: {:put, path, text, Map.get(view.files, path)}
+          do: {:put, path, text, Map.get(Files.files(view), path)}
 
     case changes do
       [] -> {:ok, :nothing}

@@ -20,7 +20,7 @@ defmodule Oneiroi.Seshat.HouseCommitWorker do
   def run(%{"space_kind" => kind, "space_id" => id} = args) do
     case workspace(kind, id) do
       nil -> {:cancel, :no_such_space}
-      w -> Files.locked(w, fn view -> HouseCommits.redispatch(args, view.files) end)
+      w -> Files.locked(w, fn view -> HouseCommits.redispatch(args, Files.files(view)) end)
     end
   end
 

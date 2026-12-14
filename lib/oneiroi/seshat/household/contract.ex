@@ -50,7 +50,7 @@ defmodule Oneiroi.Seshat.Household.Contract do
     do:
       Scope.batch(fn ->
         with {:ok, w} <- Core.workspace(actor),
-             do: {:ok, Gaia.household_contract(w.household_id)}
+             do: {:ok, Gaia.household_contract(w.household_id, w.members)}
       end)
 
   defp rendered(w, message, by) do

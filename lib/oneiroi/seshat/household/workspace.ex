@@ -81,14 +81,10 @@ defmodule Oneiroi.Seshat.Workspace do
   @spec house(String.t() | t()) :: t()
   def house(%__MODULE__{} = w), do: w
 
-  def house(household_id) when is_binary(household_id),
-    do:
-      house(
-        household_id,
-        Oneiroi.Gaia.household_members(household_id),
-        Oneiroi.Gaia.household_slug(household_id),
-        Oneiroi.Kumbukumbu.audience("household", household_id)
-      )
+  def house(household_id) when is_binary(household_id) do
+    {members, slug} = Oneiroi.Gaia.household_roster(household_id)
+    house(household_id, members, slug, Oneiroi.Kumbukumbu.audience("household", household_id))
+  end
 
   @doc "The house's workspace: its household's repository, members, name and audience."
   @spec house(String.t(), [map()], String.t() | nil, map()) :: t()

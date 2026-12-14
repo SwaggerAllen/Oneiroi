@@ -150,20 +150,26 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   # read of the house's tree: the unread count reads both on every load.
   def unreads(%Actor{kind: :witness} = actor) do
     Core.reading(actor, :house, fn ws ->
-      with {:ok, view} <- Core.read_view(ws),
-           do:
-             {:ok,
-              %{
-                house: counted(actor, "house:" <> ws.id, Gate.writes(view)),
-                work: work_counted(actor, ws, view)
-              }}
+      with {:ok, view} <- Core.read_view(ws) do
+        # Both read once: the posts of both, then the marks of both.
+        {writes, work} = Gate.writes_and_work(view)
+        {house_subject, work_subject} = {"house:" <> ws.id, "work:" <> ws.id}
+        marks = Gaia.seen_of(actor.id, [house_subject, work_subject])
+
+        {:ok,
+         %{
+           house: counted(actor, house_subject, writes, marks[house_subject]),
+           work: counted(actor, work_subject, work, marks[work_subject])
+         }}
+      end
     end)
   end
 
   def unreads(%Actor{}), do: {:ok, %{house: @none, work: @none}}
 
-  defp counted(actor, subject, writes) do
-    marks = Gaia.seen(actor.id, subject)
+  # `marks`: the subject's, when the caller read them already.
+  defp counted(actor, subject, writes, marks \\ nil) do
+    marks = marks || Gaia.seen(actor.id, subject)
     baseline = Map.get(marks, "*") || set_baseline(actor, subject)
 
     mark = &later(Map.get(marks, &1), baseline)
@@ -184,9 +190,10 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   end
 
   # A first look: everything before now counts as seen.
+  # Written once the read's transaction ends (`Core.after_reading/1`).
   defp set_baseline(actor, subject) do
     now = Clock.now()
-    _ = Gaia.mark_seen(actor.id, subject, "*", now, actor)
+    :ok = Core.after_reading(fn -> _ = Gaia.mark_seen(actor.id, subject, "*", now, actor) end)
     now
   end
 

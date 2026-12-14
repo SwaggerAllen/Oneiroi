@@ -390,6 +390,8 @@ Decided in the build:
   - Provisioning (a kind's descriptor, a first `CONTRACT.md`, `WORKSPACE.md`) happens on a space's first write or by that handler, never on a read, the import included. The contract read answers from Gaia alone.
 - **#166 A member's read of a space is one transaction.** Amends seshat#162.
   - The shelf, the files list, a read of a thread or document, search, the house's and Work's unread, Work's list and a document's threads, the turns, the contract and the mutes each read the member's workspace and whether its space is imported in one transaction (apsu#69), each tenancy scope set once for each change of scope rather than once a query. An imported space's read runs whole in that transaction, its one Gitea read at a pin included (#164). A space not yet imported is read after the transaction ends, so no read of its repository holds a database connection.
+  - What a read writes (a witness's first look at the unread, a resident's coverage of what she read) is written after its transaction ends, so no command waits on a handler while the read holds its connection.
+  - A read reads what it shares with its layers once and hands it down: the members with their names (gaia#77) are the workspace's, and the contract, a thread's ballot, the turns' wake profiles and an owner's name are answered from them; the shelf reads only its ballots' marks, the turns the house's settings once, and the unread both its counts' posts and marks in one read each.
   - Answers are unchanged: the transaction changes no read's rows and no scope a read is made under.
 
 ## #7 Initial vs target

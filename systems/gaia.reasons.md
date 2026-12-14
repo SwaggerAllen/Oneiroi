@@ -506,3 +506,6 @@ A flip that left the old arm's jobs live would let a delayed job issue a turn un
 
 ## #76
 A life that can be taken elsewhere is a repository, so what the sheet did is read from a file in the house's repository as well as from the platform, and a restart changes nothing anyone reads.
+
+## #77
+A house's roster was read a member at a time, each name under that member's own scope: a resident's row under hers, a witness's account and then whom they witness under the account's. Inside one transaction (apsu#69) each of those is a change of scope, and every house read builds the roster, so a house of five spent more on its names than on its page. The rows that name the members are read under the platform scope already, by the household the reader was found a member of, so reading only those members' names beside them reaches nothing the roster did not; one read a table keeps a page's cost from growing with the house.
