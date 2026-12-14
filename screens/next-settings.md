@@ -138,8 +138,8 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     once) and **Revoke** on a second tap, a revoke leaving every coder's
     token working. Proposed, not built (sunna#222, dioscuri#19,
     truss#10, truss#11): one **On your computer** card per coder
-    runtime carries that runtime's settings, the witness's alone and
-    pulled in by the commands, never a file to edit: **Permissions**,
+    runtime carries that runtime's settings, which apply to it as primary
+    and as secondary, the witness's alone and pulled in by the commands, never a file to edit: **Permissions**,
     Auto or Ask me (Auto by default, one setting for the primary and a
     secondary); **Model for the primary** and **Model for a secondary**,
     each the runtime's own default or a model it offers, the secondary's
