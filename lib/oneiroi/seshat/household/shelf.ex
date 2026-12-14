@@ -12,6 +12,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.Model
   alias Oneiroi.Seshat.Household.Reading
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseWorking
@@ -37,29 +38,8 @@ defmodule Oneiroi.Seshat.Household.Shelf do
           do: Map.new(Gaia.household_contract(household_id).ballots, &{&1.thread, &1}),
           else: %{}
 
-      # The house's threads alone (seshat#128): a task's are Work's.
-      threads =
-        view
-        |> Files.house_thread_ids()
-        |> then(&Files.summaries(view, &1, ballots))
-        |> Enum.filter(&Reading.visible?(actor, w, &1.ids))
-        # Last updated first (the witness, 2026-11-19: "sort by last
-        # updated, not created"): a reply brings its thread up.
-        |> Enum.sort_by(&{&1.last_reply_at || &1.posted_at, &1.path}, :desc)
-
-      # The documents as the tree lists them, read only for the page (or
-      # for a witness's `own` reads, which need each one's poster).
-      documents =
-        view
-        |> Files.document_entries()
-        |> Enum.filter(fn entry ->
-          Reading.visible?(actor, w, fn -> [Files.document(view, entry).by_id] end)
-        end)
-
-      items = threads ++ documents
-      page = items |> Enum.drop(from) |> Enum.take(@page)
-      :ok = Files.warm(view, for({_kind, path, _name} <- page, do: path))
-      page = Enum.map(page, &listed(view, &1))
+      items = shelf_threads(view, actor, w, ballots) ++ shelf_documents(view, actor, w)
+      page = paged(view, Enum.drop(items, from))
 
       {:ok,
        %{
@@ -70,10 +50,67 @@ defmodule Oneiroi.Seshat.Household.Shelf do
          total: length(items),
          from: from,
          next: if(from + @page < length(items), do: from + @page),
-         threads: Enum.filter(page, &(&1.kind == "thread")) |> Enum.map(&Map.delete(&1, :ids)),
+         threads: Enum.filter(page, &(&1.kind == "thread")),
          documents: Enum.filter(page, &(&1.kind != "thread"))
        }}
     end
+  end
+
+  # An imported space's (seshat#162): its threads and documents as rows,
+  # each thread's posters on its row, so no file is read, whatever the
+  # house's size. Ordered as the repository's are below: the rows' own
+  # order breaks a tie the other way.
+  defp shelf_threads(%{model: %Workspace{}}, actor, w, ballots) do
+    for(
+      t <- Model.threads(w, :house),
+      Reading.visible?(actor, w, t.posters),
+      do: t |> Map.drop([:by_id, :last_reply_number, :posters]) |> with_ballot(ballots)
+    )
+    |> by_last_update()
+  end
+
+  # The house's threads alone (seshat#128): a task's are Work's.
+  defp shelf_threads(view, actor, w, ballots) do
+    view
+    |> Files.house_thread_ids()
+    |> then(&Files.summaries(view, &1, ballots))
+    |> Enum.filter(&Reading.visible?(actor, w, &1.ids))
+    |> Enum.map(&Map.delete(&1, :ids))
+    |> by_last_update()
+  end
+
+  # Last updated first (the witness, 2026-11-19: "sort by last updated,
+  # not created"): a reply brings its thread up. The front matter's
+  # instants compared as text, a tie by path, each the later first.
+  defp by_last_update(threads),
+    do: Enum.sort_by(threads, &{&1.last_reply_at || &1.posted_at, &1.path}, :desc)
+
+  defp with_ballot(t, ballots) do
+    ballot = ballots[t.path]
+    Map.put(t, :ballot, ballot && Map.take(ballot, [:number, :closes_at, :closed_at, :passed]))
+  end
+
+  defp shelf_documents(%{model: %Workspace{}}, actor, w),
+    do: Enum.filter(Model.documents(w), &Reading.visible?(actor, w, [&1.by_id]))
+
+  # The documents as the tree lists them, read only for the page (or
+  # for a witness's `own` reads, which need each one's poster).
+  defp shelf_documents(view, actor, w) do
+    view
+    |> Files.document_entries()
+    |> Enum.filter(fn entry ->
+      Reading.visible?(actor, w, fn -> [Files.document(view, entry).by_id] end)
+    end)
+  end
+
+  # The page, its documents read from the repository; an imported
+  # space's are rows already.
+  defp paged(%{model: %Workspace{}}, items), do: Enum.take(items, @page)
+
+  defp paged(view, items) do
+    page = Enum.take(items, @page)
+    :ok = Files.warm(view, for({_kind, path, _name} <- page, do: path))
+    Enum.map(page, &listed(view, &1))
   end
 
   defp listed(view, {_kind, _path, _name} = entry), do: Files.document(view, entry)
@@ -86,35 +123,16 @@ defmodule Oneiroi.Seshat.Household.Shelf do
     with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
          household_id = w.id,
          {:ok, view} <- Core.provision(w) do
-      ballots =
-        if Workspace.runs?(w, :ballots),
-          do: Map.new(Gaia.household_contract(household_id).ballots, &{&1.thread, &1}),
-          else: %{}
-
       own =
         for {path, title} <- own_files(w),
             Files.has?(view, path),
             do: file_row("house", path, title, nil, nil)
 
-      threads =
-        view
-        |> Files.thread_ids()
-        |> then(&Files.summaries(view, &1, ballots))
-        |> Enum.filter(&Reading.visible?(actor, household_id, &1.ids))
-        |> Enum.map(
-          &file_row("thread", &1.path, &1.title, &1.last_reply_at || &1.posted_at, &1.by,
-            created_at: &1.posted_at,
-            versions: &1.replies + 1
-          )
-        )
+      rows =
+        own ++
+          listed_threads(view, actor, household_id) ++
+          listed_documents(view, actor, household_id)
 
-      documents =
-        view
-        |> Files.documents()
-        |> Enum.filter(&Reading.visible?(actor, household_id, [&1.by_id]))
-        |> Enum.map(&file_row(&1.kind, &1.path, &1.title, &1.posted_at, &1.by))
-
-      rows = own ++ threads ++ documents
       present = rows |> Enum.map(& &1.kind) |> MapSet.new()
 
       kinds =
@@ -137,6 +155,41 @@ defmodule Oneiroi.Seshat.Household.Shelf do
        |> with_workspace(w)}
     end
   end
+
+  # Every thread, the house's and a task's, by path (the repository's
+  # came in its tree's hash order, which nothing read), and every
+  # document. An imported space's from its rows, each thread's posters on
+  # its row (seshat#162), so no file is read.
+  defp listed_threads(view, actor, household_id) do
+    view
+    |> thread_summaries()
+    |> Enum.filter(&Reading.visible?(actor, household_id, posters(&1)))
+    |> Enum.sort_by(& &1.path)
+    |> Enum.map(
+      &file_row("thread", &1.path, &1.title, &1.last_reply_at || &1.posted_at, &1.by,
+        created_at: &1.posted_at,
+        versions: &1.replies + 1
+      )
+    )
+  end
+
+  defp thread_summaries(%{model: %Workspace{} = w}), do: Model.threads(w, :all)
+
+  defp thread_summaries(view),
+    do: view |> Files.thread_ids() |> then(&Files.summaries(view, &1, %{}))
+
+  defp posters(%{posters: posters}), do: posters
+  defp posters(%{ids: ids}), do: ids
+
+  defp listed_documents(view, actor, household_id) do
+    view
+    |> documents()
+    |> Enum.filter(&Reading.visible?(actor, household_id, [&1.by_id]))
+    |> Enum.map(&file_row(&1.kind, &1.path, &1.title, &1.posted_at, &1.by))
+  end
+
+  defp documents(%{model: %Workspace{} = w}), do: Model.documents(w)
+  defp documents(view), do: Files.documents(view)
 
   defp own_files(%Workspace{kind: :succession}),
     do: [{"WORKSPACE.md", "The succession's workspace"}]
