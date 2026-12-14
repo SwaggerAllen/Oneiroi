@@ -177,11 +177,6 @@ defmodule Oneiroi.Seshat.Household.Core do
   def read_view(workspace), do: workspace |> house() |> Files.view()
 
   @doc false
-  # The readers' old name, kept for the readers not yet moved to
-  # `read_view/1` (task #162's F renames them): it no longer provisions.
-  def provision(workspace), do: read_view(workspace)
-
-  @doc false
   # The space provisioned, for a writer: the house's by its workspace, or
   # by its household's id (the sheet's). The thread kind's descriptor
   # and a house's `CONTRACT.md`, or a succession's `WORKSPACE.md` in its

@@ -102,7 +102,7 @@ defmodule Oneiroi.Seshat.HouseholdReadModelTest do
     {:ok, w} = Core.workspace(witness)
     on_exit(fn -> File.rm_rf!(Repos.Local.dir(w.repo)) end)
 
-    {:ok, _view} = Core.provision(w)
+    {:ok, _view} = Core.read_view(w)
     seed(w.repo, resident)
     {:ok, tree} = Repos.Local.tree(w.repo)
     files = for %{path: p} <- tree, do: {p, File.read!(Path.join(Repos.Local.dir(w.repo), p))}
@@ -331,8 +331,12 @@ defmodule Oneiroi.Seshat.HouseholdReadModelTest do
     assert eventually(fn -> Model.imported?(ctx.w) end)
   end
 
+  # Written on the head the rows have, as `Files.commit/4` records one:
+  # a commit with no parent is a late record, which never moves the head
+  # (seshat#162).
   defp commit!(w, sha, writes) do
     {kind, id} = Model.space(w)
+    {:ok, parent} = Model.head(w)
 
     assert {:ok, _} =
              HouseFilesRouter.dispatch_sited(%Commands.RecordHouseCommit{
@@ -343,6 +347,7 @@ defmodule Oneiroi.Seshat.HouseholdReadModelTest do
                space_id: id,
                sha: sha,
                message: "since the pin",
+               parent: parent && parent.sha,
                paths: Enum.map(writes, &elem(&1, 0)),
                changes: Enum.map(writes, &change/1)
              })

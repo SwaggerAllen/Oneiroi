@@ -69,7 +69,7 @@ defmodule Oneiroi.Seshat.Household do
     sheet's part of the gate is `Household.SheetTurns`.
   - `Household.Changes`: `changes/5`, the index and the change sets.
   - `Household.Core`: `post_line/0`, `member_household/1`,
-    `provision/1` (a read: `Core.read_view/1`).
+    `read_view/1`.
   - `Household.Files`: the repository's files, read and written, for
     everything above.
   """
@@ -120,7 +120,7 @@ defmodule Oneiroi.Seshat.Household do
   by its first write, and kept rendered by the handler on Gaia's
   membership and signature events, never by a read.
   """
-  defdelegate provision(household_id), to: Core, as: :read_view
+  defdelegate read_view(household_id), to: Core
 
   @doc """
   The shelf, paged from an offset: the contract, then each thread, the

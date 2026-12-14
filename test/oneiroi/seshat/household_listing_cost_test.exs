@@ -195,8 +195,9 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
     assert s.reads <= ctx.blobs, "a file read twice"
 
     # A locate per blob was a scoped read (three statements) per file; a
-    # batch's is one, so the count no longer grows with the files.
-    assert statements < 120, "#{statements} statements for #{s.reads} blob reads"
+    # batch's is one, so the count no longer grows with the files. Under
+    # 120 while a read provisioned; 68 at most since (seshat#165).
+    assert statements <= 72, "#{statements} statements for #{s.reads} blob reads"
     {answer, s}
   end
 
@@ -278,7 +279,7 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
     test "every route answers as before with no Gitea call", ctx do
       before = answers(ctx)
 
-      # Not imported yet: read from the repository, as until slice F; the
+      # Not imported yet: read from the repository, until every space is imported; the
       # contract answers from Gaia alone, its file rendered by the writes
       # and the handler, never by a read (seshat#165).
       for {route, {_answer, calls}} <- before,
@@ -296,10 +297,11 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
       end
 
       # The files read together from the rows, a few queries however many
-      # there are, not one a file.
-      for route <- [:shelf, :files, :unread] do
+      # there are, not one a file, and no provisioning (seshat#165): under
+      # 120 each while a read provisioned, 64, 41 and 53 measured since.
+      for {route, budget} <- [shelf: 68, files: 44, unread: 56] do
         {{:ok, _}, statements} = count_statements(routes(ctx)[route])
-        assert statements < 120, "#{route}: #{statements} statements"
+        assert statements <= budget, "#{route}: #{statements} statements"
       end
 
       # A document's draft and the head, from the rows. This fake keeps no

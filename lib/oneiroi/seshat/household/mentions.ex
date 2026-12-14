@@ -317,7 +317,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   def watch(%Actor{} = actor, thread_name, hours) do
     with {:ok, w} <- Core.workspace(actor),
          household_id = w.id,
-         {:ok, view} <- Core.provision(w),
+         {:ok, view} <- Core.read_view(w),
          thread when is_binary(thread) <-
            Files.thread_path(thread_name) || Files.no_thread(thread_name),
          {:ok, _t} <- thread_of(w, view, thread),

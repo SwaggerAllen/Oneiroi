@@ -52,7 +52,7 @@ defmodule Oneiroi.Seshat.HouseholdShelfModelTest do
     Fixtures.agreed!(resident.id, account.id)
     {:ok, w} = Core.workspace(witness)
     on_exit(fn -> File.rm_rf!(Repos.Local.dir(w.repo)) end)
-    {:ok, _view} = Core.provision(w)
+    {:ok, _view} = Core.read_view(w)
     seed(w.repo, resident.id)
     {:ok, witness: witness, w: w, resident: resident.id}
   end
@@ -213,18 +213,18 @@ defmodule Oneiroi.Seshat.HouseholdShelfModelTest do
     {shelf_count, files_count} = counts.()
 
     # Read file by file from the rows they were 95 and 91 here (about 120
-    # from Gitea cold); what is left is the workspace, the provisioning's
-    # view and render check, the ballots, the threads and the documents,
-    # each in its own scope.
-    assert shelf_count <= 91, "shelf: #{shelf_count} statements"
-    assert files_count <= 68, "files: #{files_count} statements"
+    # from Gitea cold), and 91 and 68 while a read still provisioned; what
+    # is left is the workspace, the view, the ballots, the threads and the
+    # documents, each in its own scope (68 and 45 measured).
+    assert shelf_count <= 72, "shelf: #{shelf_count} statements"
+    assert files_count <= 48, "files: #{files_count} statements"
 
-    # The house's rows asked once a table, and no post's text read: the
-    # one text is the contract's render check.
+    # The house's rows asked once a table, and no text read: a read never
+    # renders the contract (seshat#165).
     {_, read} = statements(shelf)
     house = Enum.filter(read, &(&1 =~ ~r/FROM "seshat_house_/))
-    assert length(house) == 5, Enum.join(house, "\n")
-    assert Enum.count(house, &(&1 =~ ~s("text"))) == 1
+    assert length(house) == 4, Enum.join(house, "\n")
+    refute Enum.any?(house, &(&1 =~ ~s("text")))
 
     # A larger house, the same count.
     for t <- 1..3 do
@@ -261,6 +261,34 @@ defmodule Oneiroi.Seshat.HouseholdShelfModelTest do
 
       import!(ctx.w)
       assert reads(ctx.witness) == before
+    end
+
+    # Who the witness reads for, resolved once a request, not once a row.
+    test "reads in a few statements however many threads", ctx do
+      import!(ctx.w)
+
+      reads = [
+        shelf: fn -> Seshat.household_shelf(ctx.witness, 0) end,
+        files: fn -> Seshat.household_files(ctx.witness) end,
+        search: fn -> Seshat.household_search(ctx.witness, "words", "everything") end,
+        work: fn -> Seshat.household_work_threads(ctx.witness) end
+      ]
+
+      counts = fn -> for {name, read} <- reads, do: {name, elem(count_statements(read), 1)} end
+      # Work's first read takes the witness's first look (its baseline).
+      _first = counts.()
+      was = counts.()
+
+      # Asked once a row they were 328, 309 and 318 here, four statements
+      # more with every thread; once a request, 68, 45 and 58.
+      assert was[:shelf] <= 72 and was[:files] <= 48 and was[:search] <= 62, inspect(was)
+
+      for t <- 1..5 do
+        {:ok, _} =
+          Seshat.household_post(ctx.witness, %{"title" => "More #{t}", "content" => "Words."})
+      end
+
+      assert counts.() == was
     end
   end
 end

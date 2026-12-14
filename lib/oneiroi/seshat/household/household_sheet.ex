@@ -217,7 +217,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   """
   def state(%Actor{} = actor) do
     with {:ok, household_id} <- Core.household(actor),
-         {:ok, view} <- Household.provision(household_id) do
+         {:ok, view} <- Household.read_view(household_id) do
       shape = Gaia.household_shape(household_id)
       members = Gaia.household_members(household_id)
       names = Map.new(members, &{&1.id, &1.name})
@@ -519,7 +519,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   # a kept new document only where no document stands; a kept new
   # thread only while no live thread has its title (seshat#158).
   defp still_applies(household_id, %{kind: "edit", base: base}, "edit", target) do
-    with {:ok, view} <- Household.provision(household_id) do
+    with {:ok, view} <- Household.read_view(household_id) do
       if Map.get(view.files, target) == base,
         do: :ok,
         else: {:error, stale("#{target} changed since your edit was kept")}
@@ -527,7 +527,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   end
 
   defp still_applies(household_id, _k, "new_doc", target) do
-    with {:ok, view} <- Household.provision(household_id) do
+    with {:ok, view} <- Household.read_view(household_id) do
       if Files.has?(view, target),
         do: {:error, stale("a document now stands at #{target}")},
         else: :ok
@@ -536,7 +536,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
 
   defp still_applies(household_id, %{kind: "new_thread", title: title}, "new_thread", _target)
        when is_binary(title) do
-    with {:ok, view} <- Household.provision(household_id) do
+    with {:ok, view} <- Household.read_view(household_id) do
       live =
         Enum.find(Files.house_thread_ids(view), fn id ->
           match?(
@@ -589,7 +589,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   end
 
   defp wake_turn(household_id, t, wake_id) do
-    {:ok, view} = Household.provision(household_id)
+    {:ok, view} = Household.read_view(household_id)
     items = Changes.items(view, household_id, t.resident_id)
 
     {:ok, [%Events.ChangeSetTaken{set_id: set_id}]} =
@@ -818,7 +818,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
     if AgathosDaimon.held?(resident_id) do
       :ok
     else
-      {:ok, view} = Household.provision(household_id)
+      {:ok, view} = Household.read_view(household_id)
       items = Changes.items(view, household_id, resident_id)
       post = Enum.filter(items, &(&1["t"] == thread and &1["n"] == (reply || 0)))
 
@@ -871,7 +871,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   """
   def run_digest(household_id, resident_id) do
     if digest_due?(household_id, resident_id, Clock.now()) do
-      {:ok, view} = Household.provision(household_id)
+      {:ok, view} = Household.read_view(household_id)
       items = Changes.items(view, household_id, resident_id)
       owner = "digest:" <> DateTime.to_iso8601(Clock.now())
 

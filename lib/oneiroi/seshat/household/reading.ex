@@ -42,7 +42,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # `{:succession, id}`.
   def read(%Actor{} = actor, name, opts \\ []) do
     with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
-         {:ok, now} <- Core.provision(w),
+         {:ok, now} <- Core.read_view(w),
          {:ok, current, head} <- source(now),
          {:ok, src, commit} <- pinned(current, Keyword.get(opts, :at), head),
          {:ok, doc} <- read_in(actor, w, src, name),
@@ -488,20 +488,31 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # every witness every room; `own`, a witness only what it or a resident
   # it witnesses took part in. A resident always reads whole. The
   # witness reads a succession's workspace whole (seshat#114).
-  def visible?(%Actor{}, %Workspace{kind: :succession}, _ids), do: true
+  def visible?(actor, w, ids), do: visible_to(actor, w).(ids)
 
-  def visible?(actor, %Workspace{id: id}, ids), do: visible?(actor, id, ids)
+  @doc false
+  # `visible?/3` for many rows of one request: who the actor may read
+  # for is resolved once (a witness's `own` reads, the residents it
+  # witnesses: one query), and the function answers each row's posters
+  # without another.
+  def visible_to(%Actor{}, %Workspace{kind: :succession}), do: fn _ids -> true end
 
-  def visible?(%Actor{kind: :witness, id: id}, _household_id, ids) do
+  def visible_to(actor, %Workspace{id: id}), do: visible_to(actor, id)
+
+  def visible_to(%Actor{kind: :witness, id: id}, _household_id) do
     case Config.fetch!(:seshat, :household_witness_reads) do
-      :whole -> true
-      # `ids` may be a function, read only here: its posters can cost a
-      # read of every reply.
-      :own -> Enum.any?(posters(ids), &(&1 in [id | Gaia.witnessed_residents(id)]))
+      :whole ->
+        fn _ids -> true end
+
+      :own ->
+        own = MapSet.new([id | Gaia.witnessed_residents(id)])
+        # `ids` may be a function, read only here: its posters can cost a
+        # read of every reply.
+        fn ids -> Enum.any?(posters(ids), &MapSet.member?(own, &1)) end
     end
   end
 
-  def visible?(%Actor{}, _household_id, _ids), do: true
+  def visible_to(%Actor{}, _household_id), do: fn _ids -> true end
 
   defp posters(ids) when is_function(ids, 0), do: ids.()
   defp posters(ids), do: ids

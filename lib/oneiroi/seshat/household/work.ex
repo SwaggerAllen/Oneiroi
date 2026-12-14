@@ -27,14 +27,15 @@ defmodule Oneiroi.Seshat.Household.Work do
   # closed one only while something in its threads is unread.
   def threads(%Actor{} = actor, filter \\ %{}) do
     with {:ok, %Workspace{kind: :household} = w} <- Core.workspace(actor),
-         {:ok, view} <- Core.provision(w) do
+         {:ok, view} <- Core.read_view(w) do
       unread = Rounds.work_counted(actor, w, view)
+      seen? = Reading.visible_to(actor, w)
 
       by_task =
         w
         |> work_threads(view)
         |> Enum.flat_map(
-          &if(&1.task && Reading.visible?(actor, w, &1.posters),
+          &if(&1.task && seen?.(&1.posters),
             do: [summary(&1, unread)],
             else: []
           )

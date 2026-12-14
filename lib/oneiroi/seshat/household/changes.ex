@@ -354,7 +354,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   """
   def read(%Actor{kind: :resident, id: id} = actor, set_id, cursor, filter, budget) do
     with {:ok, w} <- Core.workspace(actor),
-         {:ok, view} <- Core.provision(w),
+         {:ok, view} <- Core.read_view(w),
          {:ok, set} <- open_set(w.id, id, set_id) do
       items = narrowed(set.items, filter)
       from = max(cursor || 0, 0)

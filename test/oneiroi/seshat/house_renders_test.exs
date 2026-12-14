@@ -57,7 +57,9 @@ defmodule Oneiroi.Seshat.HouseRendersTest do
         fn -> Seshat.household_shelf(ctx.witness, 0) end,
         fn -> Seshat.household_files(ctx.witness) end,
         fn -> Seshat.household_unreads(ctx.witness) end,
-        fn -> Seshat.household_search(ctx.witness, "words", "everything") end
+        fn -> Seshat.household_search(ctx.witness, "words", "everything") end,
+        fn -> Seshat.household_turns(ctx.witness) end,
+        fn -> Seshat.household_work_threads(ctx.witness) end
       ]
 
       for read <- reads, do: assert({:ok, _} = read.())

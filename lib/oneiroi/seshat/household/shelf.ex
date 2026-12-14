@@ -32,13 +32,14 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   def shelf(%Actor{} = actor, from \\ 0, opts \\ []) do
     with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
          household_id = w.id,
-         {:ok, view} <- Core.provision(w) do
+         {:ok, view} <- Core.read_view(w) do
       ballots =
         if Workspace.runs?(w, :ballots),
           do: Map.new(Gaia.household_contract(household_id).ballots, &{&1.thread, &1}),
           else: %{}
 
-      items = shelf_threads(view, actor, w, ballots) ++ shelf_documents(view, actor, w)
+      seen? = Reading.visible_to(actor, w)
+      items = shelf_threads(view, seen?, w, ballots) ++ shelf_documents(view, seen?, w)
       page = paged(view, Enum.drop(items, from))
 
       {:ok,
@@ -60,21 +61,21 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   # each thread's posters on its row, so no file is read, whatever the
   # house's size. Ordered as the repository's are below: the rows' own
   # order breaks a tie the other way.
-  defp shelf_threads(%{model: %Workspace{}}, actor, w, ballots) do
+  defp shelf_threads(%{model: %Workspace{}}, seen?, w, ballots) do
     for(
       t <- Model.threads(w, :house),
-      Reading.visible?(actor, w, t.posters),
+      seen?.(t.posters),
       do: t |> Map.drop([:by_id, :last_reply_number, :posters]) |> with_ballot(ballots)
     )
     |> by_last_update()
   end
 
   # The house's threads alone (seshat#128): a task's are Work's.
-  defp shelf_threads(view, actor, w, ballots) do
+  defp shelf_threads(view, seen?, _w, ballots) do
     view
     |> Files.house_thread_ids()
     |> then(&Files.summaries(view, &1, ballots))
-    |> Enum.filter(&Reading.visible?(actor, w, &1.ids))
+    |> Enum.filter(&seen?.(&1.ids))
     |> Enum.map(&Map.delete(&1, :ids))
     |> by_last_update()
   end
@@ -90,17 +91,15 @@ defmodule Oneiroi.Seshat.Household.Shelf do
     Map.put(t, :ballot, ballot && Map.take(ballot, [:number, :closes_at, :closed_at, :passed]))
   end
 
-  defp shelf_documents(%{model: %Workspace{}}, actor, w),
-    do: Enum.filter(Model.documents(w), &Reading.visible?(actor, w, [&1.by_id]))
+  defp shelf_documents(%{model: %Workspace{}}, seen?, w),
+    do: Enum.filter(Model.documents(w), &seen?.([&1.by_id]))
 
   # The documents as the tree lists them, read only for the page (or
   # for a witness's `own` reads, which need each one's poster).
-  defp shelf_documents(view, actor, w) do
+  defp shelf_documents(view, seen?, _w) do
     view
     |> Files.document_entries()
-    |> Enum.filter(fn entry ->
-      Reading.visible?(actor, w, fn -> [Files.document(view, entry).by_id] end)
-    end)
+    |> Enum.filter(fn entry -> seen?.(fn -> [Files.document(view, entry).by_id] end) end)
   end
 
   # The page, its documents read from the repository; an imported
@@ -122,16 +121,14 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   def files(%Actor{} = actor, opts \\ []) do
     with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
          household_id = w.id,
-         {:ok, view} <- Core.provision(w) do
+         {:ok, view} <- Core.read_view(w) do
       own =
         for {path, title} <- own_files(w),
             Files.has?(view, path),
             do: file_row("house", path, title, nil, nil)
 
-      rows =
-        own ++
-          listed_threads(view, actor, household_id) ++
-          listed_documents(view, actor, household_id)
+      seen? = Reading.visible_to(actor, household_id)
+      rows = own ++ listed_threads(view, seen?) ++ listed_documents(view, seen?)
 
       present = rows |> Enum.map(& &1.kind) |> MapSet.new()
 
@@ -160,10 +157,10 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   # came in its tree's hash order, which nothing read), and every
   # document. An imported space's from its rows, each thread's posters on
   # its row (seshat#162), so no file is read.
-  defp listed_threads(view, actor, household_id) do
+  defp listed_threads(view, seen?) do
     view
     |> thread_summaries()
-    |> Enum.filter(&Reading.visible?(actor, household_id, posters(&1)))
+    |> Enum.filter(&seen?.(posters(&1)))
     |> Enum.sort_by(& &1.path)
     |> Enum.map(
       &file_row("thread", &1.path, &1.title, &1.last_reply_at || &1.posted_at, &1.by,
@@ -181,10 +178,10 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   defp posters(%{posters: posters}), do: posters
   defp posters(%{ids: ids}), do: ids
 
-  defp listed_documents(view, actor, household_id) do
+  defp listed_documents(view, seen?) do
     view
     |> documents()
-    |> Enum.filter(&Reading.visible?(actor, household_id, [&1.by_id]))
+    |> Enum.filter(&seen?.([&1.by_id]))
     |> Enum.map(&file_row(&1.kind, &1.path, &1.title, &1.posted_at, &1.by))
   end
 

@@ -21,16 +21,18 @@ defmodule Oneiroi.Seshat.Household.Search do
   # `{:succession, id}`, whose charter is WORKSPACE.md.
   # An imported space (seshat#162) is searched over its rows
   # (`Model.search_rows/2`), a few queries however many threads; an
-  # unimported one over its files, until slice F.
+  # unimported one over its files, until every space is imported (seshat#163).
   def search(%Actor{} = actor, q, scope \\ "everything", opts \\ []) do
     terms = q |> to_string() |> String.downcase() |> String.split(~r/\s+/, trim: true)
 
     with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
-         {:ok, view} <- Core.provision(w) do
+         {:ok, view} <- Core.read_view(w) do
+      seen? = Reading.visible_to(actor, w)
+
       hits =
         w
         |> searchable(view, scope)
-        |> Enum.filter(&readable?(actor, w, &1))
+        |> Enum.filter(&readable?(seen?, &1))
         |> Enum.map(&hit(&1, terms))
         |> Enum.reject(&is_nil/1)
         # By path first, so hits that tie are in one order however read.
@@ -45,8 +47,8 @@ defmodule Oneiroi.Seshat.Household.Search do
 
   # Only what this member may read (seshat#64): a thread or a document by
   # who wrote it; the charter is every member's.
-  defp readable?(_actor, _w, %{type: "charter"}), do: true
-  defp readable?(actor, w, item), do: Reading.visible?(actor, w, item.by_ids)
+  defp readable?(_seen?, %{type: "charter"}), do: true
+  defp readable?(seen?, item), do: seen?.(item.by_ids)
 
   defp searchable(w, view, scope) do
     if Model.imported?(w), do: Model.search_rows(w, scope), else: file_rows(w, view, scope)
