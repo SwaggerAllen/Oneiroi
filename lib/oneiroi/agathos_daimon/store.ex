@@ -51,6 +51,12 @@ defmodule Oneiroi.AgathosDaimon.Store do
       field(:runtime, :string, default: "platform")
       field(:runtime_backend, :string, default: "claude-code")
       field(:runtime_offline, :string, default: "dont_accept")
+      # Her coders' roles as her witness set them (sunna#218), nil while derived.
+      field(:coders_primary, :string)
+      field(:coders_secondaries, {:array, :string})
+      field(:coders_fallback, :boolean)
+      field(:coders_cap, :integer)
+      field(:coders_set_at, :utc_datetime_usec)
       field(:contract_version, :integer)
       field(:solo_sessions_private, :boolean, default: false)
       field(:custody_proposed_to, :binary_id)
@@ -141,7 +147,30 @@ defmodule Oneiroi.AgathosDaimon.Store do
       field(:role, :string)
       field(:token_hash, :string)
       field(:registered_at, :utc_datetime_usec)
+      # The first registration's, kept across a rotation: the derived
+      # roles' order (sunna#218).
+      field(:first_registered_at, :utc_datetime_usec)
       field(:revoked_at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule CoderLimit do
+    @moduledoc "A limited secondary coder (sunna#218): since when, its reset if given, and the run that found it."
+    use Ecto.Schema
+    @primary_key false
+    schema "agathos_daimon_coder_limit" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:runtime, :string, primary_key: true)
+      field(:reset, :utc_datetime_usec)
+      field(:since, :utc_datetime_usec)
+      field(:delegation_id, :string)
+      field(:household_id, :binary_id)
+      field(:task, :integer)
+      field(:act, :string)
+      field(:cleared_at, :utc_datetime_usec)
+      field(:cleared_reason, :string)
     end
 
     @type t :: %__MODULE__{}
@@ -331,6 +360,15 @@ defmodule Oneiroi.AgathosDaimon.Store do
   @spec slug_taken?(String.t()) :: boolean()
   def slug_taken?(slug), do: Repo.exists?(from(r in Resident, where: r.slug == ^slug))
 
+  @doc "The id of the resident a slug names, if any; under the platform scope, as `slug_taken?/1`."
+  @spec id_by_slug(String.t()) :: String.t() | nil
+  def id_by_slug(slug), do: Repo.one(from(r in Resident, where: r.slug == ^slug, select: r.id))
+
+  @doc "The names of the residents `ids` names that the caller's scope sees, `%{id => name}`."
+  @spec names([String.t()]) :: %{String.t() => String.t()}
+  def names(ids),
+    do: Map.new(Repo.all(from(r in Resident, where: r.id in ^ids, select: {r.id, r.name})))
+
   @doc "A resident already imported from `source` at `root`, if any."
   @spec imported(String.t(), String.t()) :: Resident.t() | nil
   def imported(source, root),
@@ -411,6 +449,25 @@ defmodule Oneiroi.AgathosDaimon.Store do
   @doc "The resident's adapters, live and revoked."
   @spec adapters() :: [Adapter.t()]
   def adapters, do: Repo.all(from(a in Adapter, order_by: a.adapter))
+
+  @doc "Her limited secondaries (sunna#218)."
+  @spec coder_limits() :: [CoderLimit.t()]
+  def coder_limits, do: Repo.all(from(l in CoderLimit, order_by: l.runtime))
+
+  @doc "Her secondaries limited now (sunna#218): not cleared."
+  @spec coder_limited() :: [CoderLimit.t()]
+  def coder_limited,
+    do: Repo.all(from(l in CoderLimit, where: is_nil(l.cleared_at), order_by: l.runtime))
+
+  @doc "Every limited secondary with a reset time passed, across residents: the platform's sweep reads it by name."
+  @spec coder_limits_due(DateTime.t()) :: [CoderLimit.t()]
+  def coder_limits_due(now),
+    do:
+      Repo.all(
+        from(l in CoderLimit,
+          where: is_nil(l.cleared_at) and not is_nil(l.reset) and l.reset <= ^now
+        )
+      )
 
   @doc "The live adapter presenting a token hash, under the platform scope: the resident is not known until it answers."
   @spec live_adapter(String.t()) :: Adapter.t() | nil

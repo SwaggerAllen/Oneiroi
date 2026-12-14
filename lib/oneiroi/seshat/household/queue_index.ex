@@ -173,15 +173,19 @@ defmodule Oneiroi.Seshat.QueueIndex do
     "- #{Calendar.strftime(h.at, "%Y-%m-%d %H:%M")}Z #{what}#{pin} (#{who})#{note}"
   end
 
-  defp name("claude-code:" <> id = a, names) do
-    case names["resident:" <> id] do
-      nil -> a
-      hers -> "#{hers}'s Claude Code"
-    end
-  end
+  defp name("coder:" <> id = a, names), do: coder_name(id, a, names)
+  defp name("claude-code:" <> id = a, names), do: coder_name(id, a, names)
 
   defp name(a, names), do: Map.get(names, a, a)
   defp short(pin), do: String.slice(pin, 0, 7)
   # One line of the house's front matter, as `Files.render/2` writes it.
   defp yaml(text), do: Files.one_line(to_string(text))
+
+  # Her coder by her name, never a runtime (sunna#217).
+  defp coder_name(id, a, names) do
+    case names["resident:" <> id] do
+      nil -> a
+      hers -> "#{hers}'s coder"
+    end
+  end
 end

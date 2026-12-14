@@ -51,11 +51,11 @@ defmodule Oneiroi.Seshat.Household do
   - `Household.Reading`: `read/3`, `read_cited/2`, `cited_as/3`.
   - `Household.Posts`: `post/2`.
   - `Household.Replies`: `reply/3`, `answer_refused/3`, `answer_kept/3`.
-  - `Household.Edits`: `shared_from/2`, `sharing_of/1`, `edit/3`.
+  - `Household.Edits`: `shared_from/2`, `sharing_of/1`, `edit/4`.
   - `Household.Housemates`: `read_published/2`,
     `published_by_housemates/2`, `housemate_cite?/1`.
   - `Household.Documents`: document posts and sharing modes, for
-    `post/2` and `edit/3`.
+    `post/2` and `edit/4`.
   - `Household.TaskThreads`: a task's one thread, its platform lines and
     its link lines (seshat#128, #130, #131).
   - `Household.Rounds`: `rounds/3`, `post_kept/4`, `pushes/1`, `set_push/3`,
@@ -65,13 +65,16 @@ defmodule Oneiroi.Seshat.Household do
   - `Household.Contract`: `propose_contract/4`, `sign_contract/1`,
     `contract/1`, `close_ballot/3`.
   - `Household.Wakes`: `open_checkin/4`, `wake_house/3`, `manifest/5`.
-  - `Household.Gate`: `posts/3`, `writes/1`, `write_beats/3`.
+  - `Household.Gate`: `posts/3`, `writes/1` (from `Household.Writes`); the
+    sheet's part of the gate is `Household.SheetTurns`.
+  - `Household.Changes`: `changes/5`, the index and the change sets.
   - `Household.Core`: `post_line/0`, `member_household/1`,
-    `provision/1`.
+    `read_view/1`.
   - `Household.Files`: the repository's files, read and written, for
     everything above.
   """
 
+  alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Contract
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Documents
@@ -82,6 +85,7 @@ defmodule Oneiroi.Seshat.Household do
   alias Oneiroi.Seshat.Household.Mentions
   alias Oneiroi.Seshat.Household.Posts
   alias Oneiroi.Seshat.Household.Promotions
+  alias Oneiroi.Seshat.Household.Reacts
   alias Oneiroi.Seshat.Household.Reading
   alias Oneiroi.Seshat.Household.Replies
   alias Oneiroi.Seshat.Household.Rounds
@@ -119,13 +123,13 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate succession_space(actor, resident \\ nil), to: Core
 
   @doc """
-  The household's repository, made on first use with the thread kind's
-  descriptor in `threads/` and the contract rendered at the root. Every
-  call below starts here, which is how a household founded before this,
-  the live one among them, gets its repository: the first time any
-  member reaches for it.
+  The household's files as they stand, for a reader: never provisioned
+  and never written (seshat#165). The repository is made with the thread
+  kind's descriptor in `threads/` and the contract rendered at the root
+  by its first write, and kept rendered by the handler on Gaia's
+  membership and signature events, never by a read.
   """
-  defdelegate provision(household_id), to: Core
+  defdelegate read_view(household_id), to: Core
 
   @doc """
   The shelf, paged from an offset: the contract, then each thread, the
@@ -149,7 +153,7 @@ defmodule Oneiroi.Seshat.Household do
   @doc """
   The household's repository as the Records view lists it (seshat#76):
   every file a member may read, in the library's shape, folder by kind.
-  The house's own (`CONTRACT.md`, `BEATS.md`) under `house`; each thread
+  The house's own (`CONTRACT.md`, `SHEET.md`) under `house`; each thread
   one entry under `thread`, read whole; each household document under
   its kind. Unpaged: a household's repository is small, and the tree
   wants all of it.
@@ -306,6 +310,28 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate reply(actor, thread_name, attrs, opts \\ []), to: Replies
 
   @doc """
+  A member reacts on a house thread's post (seshat#160): the trunk
+  (`"trunk"`) or a reply by its number, with a glyph kumbukumbu#167
+  passes. One step under the house's write lock, the event first and
+  `threads/<id>/reacts.md` rendered after it (seshat#161). Free to give:
+  no token, quota, turn, round or wake. `{:ok, %{number, already}}`, a
+  repeat answering the first's number; each refusal names its rule.
+  """
+  defdelegate react(actor, thread_name, post, glyph, opts \\ []), to: Reacts
+
+  @doc "The member's own recent distinct glyphs in the house, newest first (seshat#160)."
+  defdelegate react_recent(actor), to: Reacts, as: :recent
+
+  @doc "The house's reacts ledger's highest number, 0 before the first, for a trial's answer (brain#190)."
+  defdelegate react_highest(actor), to: Reacts, as: :highest
+
+  @doc "The house's reacts on a resident's posts not yet told her, by thread (brain#189), or nil."
+  defdelegate reacts_untold(resident_id), to: Reacts, as: :untold
+
+  @doc "The house's reacts on an author's posts through `through` were told her on a turn of `session_key` (brain#189)."
+  defdelegate tell_reacts(household_id, author_id, through, session_key), to: Reacts, as: :tell
+
+  @doc """
   Her round-robin turn's answer could not be posted for her (seshat#94,
   Scarlett's report #21): a letter to her chat says so, with why, her
   words, and that the turn is still hers until its window, so nothing she
@@ -395,6 +421,13 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate work_unread(actor), to: Rounds
 
   @doc """
+  The house's unread and Work's in one answer, `{:ok, %{house: unread,
+  work: unread}}`, each in the shape of `unread/1`, from one read of the
+  house (seshat#96, #128).
+  """
+  defdelegate unreads(actor), to: Rounds
+
+  @doc """
   Work's threads (seshat#128, #129): each house queue task with its
   thread and its work document threads, their replies, last post and
   unread; filtered by task, project, member and unread.
@@ -434,12 +467,16 @@ defmodule Oneiroi.Seshat.Household do
   """
   defdelegate close_ballot(household_id, ballot, actor), to: Contract
 
+  @doc """
+  Her household read asked for the changes (seshat#154): the page of a
+  change set of hers from `cursor`, narrowed to a thread or a document,
+  within `budget`; what it returned counts as shown (seshat#155).
+  """
+  defdelegate changes(actor, set_id, cursor, filter, budget), to: Changes, as: :read
+
   @doc false
   defdelegate posts(writes, member_id, since), to: Gate
 
   @doc false
   defdelegate writes(view), to: Gate
-
-  @doc false
-  defdelegate write_beats(household_id, body, message), to: Gate
 end

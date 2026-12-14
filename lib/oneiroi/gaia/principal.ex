@@ -10,7 +10,9 @@ defmodule Oneiroi.Gaia.Principal do
   defstruct [:account_id, :email, :via, :scope]
 
   # `scope` (gaia#40): nil, the account's whole reach; "ops", a token that
-  # reads the operator's ops routes and nothing else (apsu#30).
+  # reads the operator's ops routes and nothing else (apsu#30); "truss", a
+  # truss daemon's token, which holds the truss socket and opens no route,
+  # no client socket and no MCP tool (truss#3).
   @type t :: %__MODULE__{
           account_id: String.t(),
           email: String.t() | nil,

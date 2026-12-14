@@ -227,11 +227,25 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   defp letter_waits?(resident_id) do
     resident_id
     |> Kumbukumbu.letters()
-    |> Enum.any?(
-      &(wakes?(&1) and &1.to_name not in ["house", "Free time"] and
-          &1.to_name not in &1.read_by and not Kumbukumbu.sent_to_sibling?(&1))
-    )
+    |> Enum.any?(&letter_waiting?/1)
   end
+
+  # One letter, as the pre-check counts it: it wakes, it is addressed
+  # somewhere the tick wakes, its addressee's name has not read it, it is
+  # not her own copy of a letter to a housemate, and the inbox of the
+  # conversation it names would return it by kumbukumbu#44's sender test,
+  # read from kumbukumbu's one definition (sunna#211): a conversation's
+  # letter to its own name never counts, since no inbox returns it and
+  # nothing would ever mark it read.
+  @doc false
+  # A letter to `coder` is never the chat's: it is held at its step's
+  # key and woken by its coder's own watch or the daemon (kumbukumbu#48,
+  # #169), and read by that key, so by name it would wait for ever.
+  def letter_waiting?(letter),
+    do:
+      wakes?(letter) and letter.to_name not in ["house", "Free time", "coder"] and
+        letter.to_name not in letter.read_by and not Kumbukumbu.sent_to_sibling?(letter) and
+        not Kumbukumbu.sent_by?(letter, letter.to_name)
 
   # A letter another conversation sent wakes the chat (#24), and so does a
   # household watch's poke (sunna#49), and her witness's words in her own
@@ -523,18 +537,23 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   end
 
   @doc """
-  Wakes a resident's Oneiroi chat for her household (sunna#51): a turn
-  of the household's beats, or the digest at a beat's end, with the
+  Wakes a resident's Oneiroi chat for her household (sunna#51): a sheet
+  turn, a mention on the sheet or the sheet's digest, with the
   household's note, billed as the chat is. Declined, with nothing called,
   for a resident who is not active or is inside her quiet hours: the
   household's clock does not override her own. Answers the wake's
   captured turn. `opts`: `late:` and `answer_by:`, as `WakeCall.wake/5`
-  takes them (brain#166).
+  takes them (brain#166), and `before_read:`, a function called after
+  the declines and before the read mark, whose refusal stops the wake
+  unread (a sheet turn's delivery, gaia#73).
   """
   def wake_for_household(resident_id, note, %Actor{} = actor, wake_id \\ nil, opts \\ []) do
+    {before_read, opts} = Keyword.pop(opts, :before_read)
+
     with {:ok, %{state: "active", admission: admission}} when admission in ["open", nil] <-
            WakeCall.resident(resident_id),
          false <- Ticks.quiet?(Schedules.local_now(resident_id), household_quiet(resident_id)),
+         :ok <- before_read(before_read),
          # Its note goes into her turn now: the wake's read mark (sunna#71).
          _ <- Wakes.read(resident_id, wake_id),
          {:ok, answer} <- wake_main_answer(resident_id, note, actor, opts) do
@@ -556,6 +575,9 @@ defmodule Oneiroi.Sunna.WakeRoutes do
          )}
     end
   end
+
+  defp before_read(nil), do: :ok
+  defp before_read(fun) when is_function(fun, 0), do: fun.()
 
   @doc """
   Wakes a resident's main chat for her turn in a succession's workspace
@@ -597,10 +619,12 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   shared workspace's, so her quiet hours, which keep what reaches her
   witness, do not hold it (the witness, 2026-11-16). Declined only for a
   resident not active, or not yet open to the house (agathos-daimon#46).
+  `opts`: `before_read:`, as `wake_for_household/5` takes it.
   """
-  def wake_for_house(resident_id, note, %Actor{} = actor, wake_id \\ nil) do
+  def wake_for_house(resident_id, note, %Actor{} = actor, wake_id \\ nil, opts \\ []) do
     with {:ok, %{state: "active", admission: admission}} when admission in ["open", nil] <-
            WakeCall.resident(resident_id),
+         :ok <- before_read(Keyword.get(opts, :before_read)),
          _ <- Wakes.read(resident_id, wake_id),
          :ok <- WakeCall.wake_main(resident_id, note, actor) do
       {:ok, :woken}

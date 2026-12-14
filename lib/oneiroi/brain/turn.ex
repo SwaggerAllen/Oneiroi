@@ -93,7 +93,14 @@ defmodule Oneiroi.Brain.Turn do
     # What the turn marks told once it is captured: the letters to her
     # next self it delivers, the reacts and proposals through which, a
     # lapse and an import.
-    told: %{letters: [], reacts: nil, proposals: nil, lapse: false, import: false},
+    told: %{
+      letters: [],
+      reacts: nil,
+      house_reacts: nil,
+      proposals: nil,
+      lapse: false,
+      import: false
+    },
     minted: %{},
     rounds_spent: false,
     notices: [],
@@ -114,6 +121,9 @@ defmodule Oneiroi.Brain.Turn do
           mode: :chat | :housekeeping | :trial | :oracle | :preview,
           guarded?: boolean()
         }
+
+  @typedoc "What an adapter's runtime adds to the prefix: its note's prompt name (or nil), and whether the request is a coder's (brain#191)."
+  @type adapter_runtime :: %{note: String.t() | nil, coder: boolean()}
 
   alias Oneiroi.Nisaba.Provider.Result
 
@@ -334,6 +344,9 @@ defmodule Oneiroi.Brain.Turn do
     # The witness's reacts not yet told her (kumbukumbu#56): one line,
     # once, on whichever turn comes next; marked told when it is captured.
     reacts = Reactions.untold(resident_id, session_key)
+    # The house's reacts on her house posts not yet told her (brain#189):
+    # one bounded line, the household's marker moved at its capture.
+    house_reacts = Reactions.house_untold(resident_id)
     # The witness's proposals not yet told her (brain#110), the same way.
     proposals = WaitingOnHer.untold(resident_id, row.proposals_told_through)
 
@@ -353,6 +366,7 @@ defmodule Oneiroi.Brain.Turn do
           restart: Notices.restart_notice(resident_id, session_key),
           batch: Notices.batch_notice(earlier, Loop.rounds_each()),
           reacts: Notices.reacts_notice(reacts),
+          house_reacts: Notices.reacts_notice(house_reacts),
           proposals: Notices.reacts_notice(proposals)
         ],
         guarded?
@@ -406,6 +420,8 @@ defmodule Oneiroi.Brain.Turn do
       told: %{
         letters: Notices.letters_to_deliver(row, resident_id),
         reacts: Notices.through(reacts, false),
+        # The house's: a guarded resident has no house, so none is told.
+        house_reacts: Notices.through(house_reacts, guarded?),
         # A guarded resident is not told them yet, so nothing is marked told.
         proposals: Notices.through(proposals, guarded?),
         lapse: match?(%{told: false}, lapse) and not guarded?,
@@ -477,16 +493,18 @@ defmodule Oneiroi.Brain.Turn do
   @doc """
   An adapter's session prefix (spec §8, brain#42): the prompt, the
   identity files and the contract, by the same function the turn's
-  assembly opens with, then the runtime's note when the runtime has one
-  (`runtime` names a prompt file under `priv/prompts/`, or nil). Each
-  entry is a section as the assembly builds it: a label, the system
-  message and the injection a turn records for it. Nothing is read
-  against a session, and nothing is recorded.
+  assembly opens with, then, for a coder's request, her identity lines
+  behind the identity marker (brain#191), then the runtime's note when
+  the runtime has one (`runtime.note` names a prompt file under
+  `priv/prompts/`, or nil). Each entry is a section as the assembly
+  builds it: a label, the system message and the injection a turn
+  records for it. Nothing is read against a session, and nothing is
+  recorded.
   """
-  @spec adapter_prefix(map(), String.t(), String.t() | nil) :: [map()]
+  @spec adapter_prefix(map(), String.t(), adapter_runtime()) :: [map()]
   def adapter_prefix(row, resident_id, runtime) do
     Assembly.prefix_sections(row, %{resident_id: resident_id}) ++
-      Assembly.runtime_section(row, runtime)
+      Assembly.adapter_sections(row, runtime)
   end
 
   @doc """
@@ -511,7 +529,7 @@ defmodule Oneiroi.Brain.Turn do
           String.t(),
           Actor.t(),
           String.t(),
-          String.t() | nil
+          adapter_runtime()
         ) ::
           map()
   def adapter_turn(row, resident_id, session_key, text, %Actor{} = actor, turn_ref, runtime) do
@@ -533,7 +551,7 @@ defmodule Oneiroi.Brain.Turn do
     %{
       turn_ref: turn_ref,
       started_at: turn.started_at,
-      prefix: prefix ++ Assembly.runtime_section(row, runtime),
+      prefix: prefix ++ Assembly.adapter_sections(row, runtime),
       sections: sections,
       near_misses: Plugins.Index.near_misses(index),
       capacity: Assembly.capacity_alarm(prefix),

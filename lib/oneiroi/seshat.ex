@@ -65,7 +65,7 @@ defmodule Oneiroi.Seshat do
       IndexWorker,
       Household,
       HouseholdBallotWorker,
-      HouseholdBeats,
+      HouseholdSheet,
       HouseholdBeatWorker,
       HouseholdTurnWorker,
       PieceReviews,
@@ -108,7 +108,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.Household.TaskThreads
-  alias Oneiroi.Seshat.HouseholdBeats
+  alias Oneiroi.Seshat.HouseholdSheet
   alias Oneiroi.Seshat.IdentityRebuild
   alias Oneiroi.Seshat.Index
   alias Oneiroi.Seshat.IndexWorker
@@ -211,6 +211,30 @@ defmodule Oneiroi.Seshat do
        tag: :bound,
        usage:
          "how long the witness's edit lease goes without a renewal before it is takeable (seshat#55): never revoked, taken only by the resident's write waiting on that file, his draft kept; five minutes, a guess at an editor left open, not measured"},
+      # The cap on a member's house reacts (seshat#160): the build's
+      # values, guesses at a member who reacts on everything in a busy
+      # house, not measured; only recorded reacts count.
+      {:house_react_cap, "SESHAT_HOUSE_REACT_CAP",
+       cast: :integer,
+       default: "120",
+       tag: :bound,
+       usage:
+         "how many reacts one member records on the house's threads in any SESHAT_HOUSE_REACT_WINDOW_HOURS (seshat#160); repeats, refusals and a trial's calls never count; past it a react is refused naming when the cap lifts; a guess, not measured"},
+      {:house_react_window_hours, "SESHAT_HOUSE_REACT_WINDOW_HOURS",
+       cast: :integer,
+       default: "24",
+       tag: :bound,
+       usage:
+         "the window SESHAT_HOUSE_REACT_CAP counts over, in hours, rolling (seshat#160); a guess, not measured"},
+      # The house's files as events (seshat#162): one file an event, so
+      # this bounds every event of a house's stream. The transfer's
+      # proposal, 256 KiB, as SESHAT_DOCUMENT_BYTES; not measured.
+      {:house_file_bytes, "SESHAT_HOUSE_FILE_BYTES",
+       cast: :integer,
+       default: "262144",
+       tag: :bound,
+       usage:
+         "the most bytes one file written to a house's or a succession workspace's repository may hold (seshat#162), refused before the commit naming its path: each file is an event every subscription decodes; members' words are capped far under it, so only a platform render reaches it; a bound, not measured"},
       {:figures, "SESHAT_FIGURES",
        cast: &__MODULE__.cast_figures/1,
        default: "huginn_muninn",
@@ -255,7 +279,12 @@ defmodule Oneiroi.Seshat do
       {:seshat_memory_reports, cron: [{"*/5 * * * *", Oneiroi.Seshat.MemoryReportSweepWorker}]},
       # A book's history file and the index run it starts, after the
       # reading's reply (seshat#142).
-      {:seshat_books, []}
+      {:seshat_books, []},
+      # The house's read model's one-time imports (seshat#163), one space
+      # at a time; the sweep queues each space with none, off the boot
+      # path, a new one included.
+      {:seshat_house_model,
+       concurrency: 1, cron: [{"*/5 * * * *", Oneiroi.Seshat.Household.ModelImportWorker}]}
     ]
   end
 
@@ -279,6 +308,17 @@ defmodule Oneiroi.Seshat do
       Oneiroi.Seshat.Projectors.Pieces,
       Oneiroi.Seshat.Projectors.Kinds,
       Oneiroi.Seshat.Projectors.Theme,
+      # The household's reacts ledger (seshat#160).
+      Oneiroi.Seshat.Projectors.HouseReacts,
+      # A removed succession workspace's read model rows (seshat#162).
+      Oneiroi.Seshat.Handlers.HouseSpaceRemoval,
+      # The house's root renders, CONTRACT.md and WORKSPACE.md, after
+      # their inputs change (seshat#165): eventual, from the log's
+      # current end, never on a read.
+      Oneiroi.Seshat.Handlers.HouseRenders,
+      # The house's read model (seshat#162): eventual, from the log's
+      # current end; each space's files before it come by its import.
+      Oneiroi.Seshat.Projectors.HouseModel,
       # The memory door's filings, proposals and notices
       # (seshat#134 to #141): eventual, from the log's current end.
       Oneiroi.Seshat.Projectors.MemoryReports
@@ -463,9 +503,10 @@ defmodule Oneiroi.Seshat do
   )
 
   @doc "A member edits a household document: its owner in owner mode, anyone in open mode (seshat#82)."
-  @spec household_edit(Oneiroi.Actor.t(), String.t(), map()) :: {:ok, map()} | {:error, term()}
-  defexport(household_edit(actor, path, attrs),
-    do: Household.edit(actor, path, attrs, cite: &AtWrite.check/3)
+  @spec household_edit(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(household_edit(actor, path, attrs, opts \\ []),
+    do: Household.edit(actor, path, attrs, Keyword.put(opts, :cite, &AtWrite.check/3))
   )
 
   @doc "A resident promotes a file of hers to the house (seshat#99): published at a commit, mirrored read-only at shared/<slug>/<path>, with its audience and terms."
@@ -562,6 +603,10 @@ defmodule Oneiroi.Seshat do
   @spec household_work_unread(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(household_work_unread(actor), do: Household.work_unread(actor))
 
+  @doc "A witness's unread in the house and under Work together (seshat#96, #128), from one read of the house."
+  @spec household_unreads(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
+  defexport(household_unreads(actor), do: Household.unreads(actor))
+
   @doc "Work's threads (seshat#128, #129): each task with its thread and its work document threads; `filter` by task, project, who, unread."
   @spec household_work_threads(Oneiroi.Actor.t(), map()) :: {:ok, map()} | {:error, term()}
   defexport(household_work_threads(actor, filter \\ %{}),
@@ -611,6 +656,38 @@ defmodule Oneiroi.Seshat do
       )
   )
 
+  @doc "A member reacts on a house thread's trunk or reply (seshat#160): `{:ok, %{number, already, thread, post, glyph}}`, free to give, one step under the house's lock."
+  @spec household_react(
+          Oneiroi.Actor.t(),
+          String.t(),
+          String.t() | integer(),
+          String.t(),
+          keyword()
+        ) ::
+          {:ok, map()} | {:error, term()}
+  defexport(household_react(actor, thread, post, glyph, opts \\ []),
+    do: Household.react(actor, thread, post, glyph, opts)
+  )
+
+  @doc "The member's own recent distinct glyphs in the house, newest first (seshat#160)."
+  @spec household_react_recent(Oneiroi.Actor.t()) :: {:ok, [String.t()]} | {:error, term()}
+  defexport(household_react_recent(actor), do: Household.react_recent(actor))
+
+  @doc "The house's reacts ledger's highest number, 0 before the first: a trial's answer numbers after it (brain#190)."
+  @spec household_react_highest(Oneiroi.Actor.t()) :: {:ok, non_neg_integer()} | {:error, term()}
+  defexport(household_react_highest(actor), do: Household.react_highest(actor))
+
+  @doc "The house's reacts on her posts not yet told her (brain#189): `%{household_id, through, threads}` or nil."
+  @spec house_reacts_untold(String.t()) :: map() | nil
+  defexport(house_reacts_untold(resident_id), do: Household.reacts_untold(resident_id))
+
+  @doc "The house's reacts on her posts through `through` were told on a turn of `session_key` (brain#189): the household's marker for her."
+  @spec tell_house_reacts(String.t(), String.t(), pos_integer(), String.t()) ::
+          :ok | {:error, term()}
+  defexport(tell_house_reacts(household_id, author_id, through, session_key),
+    do: Household.tell_reacts(household_id, author_id, through, session_key)
+  )
+
   # A house write's citations are checked here, at the library's front
   # (seshat#148): the household's own modules never call back into the
   # resolution that reads them.
@@ -648,20 +725,60 @@ defmodule Oneiroi.Seshat do
   @spec household_sign_contract(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(household_sign_contract(actor), do: Household.sign_contract(actor))
 
-  @doc "A resident registers for one beat: by its top (`beat`) or `beats_ahead`, the next by default (gaia#35, #39, brain#84)."
-  @spec household_register(Oneiroi.Actor.t(), map()) :: {:ok, map()} | {:error, term()}
-  defexport(household_register(actor, target), do: HouseholdBeats.register(actor, target))
+  @doc "A resident signs up on the house's sheet, naming nothing (gaia#70, brain#187): her place, or already queued."
+  @spec household_register(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
+  defexport(household_register(actor), do: HouseholdSheet.sign_up(actor))
 
-  @doc "The household's beats as a member reads them, with her own place, profile and quota left (seshat#68, gaia#33 to #38)."
-  @spec household_beat(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
-  defexport(household_beat(actor), do: HouseholdBeats.state(actor))
+  @doc "A resident closes her live sheet turn (gaia#71), `again` signing her up for her next."
+  @spec household_turn_end(Oneiroi.Actor.t(), boolean()) :: {:ok, map()} | {:error, term()}
+  defexport(household_turn_end(actor, again), do: HouseholdSheet.close(actor, again))
 
-  @doc "A member sets her own wake profile, with a note (gaia#37)."
+  @doc "How the house talks as a member reads it (gaia#76): the sheet, the rounds, the profiles, and her own part, her kept writes hers alone."
+  @spec household_turns(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
+  defexport(household_turns(actor), do: HouseholdSheet.state(actor))
+
+  @doc "A member sets her own wake profile, on_turn or self, with a note (gaia#37, #74)."
   @spec household_profile(Oneiroi.Actor.t(), String.t(), String.t() | nil) ::
           {:ok, map()} | {:error, term()}
   defexport(household_profile(actor, profile, note),
-    do: HouseholdBeats.set_profile(actor, profile, note)
+    do: HouseholdSheet.set_profile(actor, profile, note)
   )
+
+  @doc "A resident opts out of her digest, or back in (seshat#157)."
+  @spec household_digest(Oneiroi.Actor.t(), boolean()) :: {:ok, map()} | {:error, term()}
+  defexport(household_digest(actor, out), do: HouseholdSheet.digest(actor, out))
+
+  @doc "Her household read asked for the changes (seshat#154): a change set's page from a cursor, narrowed to a thread or document, within a budget."
+  @spec household_changes(
+          Oneiroi.Actor.t(),
+          String.t(),
+          non_neg_integer() | nil,
+          String.t() | nil,
+          pos_integer() | nil
+        ) :: {:ok, map()} | {:error, term()}
+  defexport(household_changes(actor, set_id, cursor, filter, budget),
+    do: Household.changes(actor, set_id, cursor, filter, budget)
+  )
+
+  @doc "Her kept item posted in her live turn as its one write to its target (seshat#158); `write` makes the write with the kept words."
+  @spec household_post_kept_write(
+          Oneiroi.Actor.t(),
+          String.t(),
+          String.t(),
+          String.t() | nil,
+          (map() -> {:ok, map()} | {:error, term()})
+        ) :: {:ok, map()} | {:error, term()}
+  defexport(household_post_kept_write(actor, turn_id, kind, target, write),
+    do: HouseholdSheet.post_kept(actor, turn_id, kind, target, write)
+  )
+
+  @doc "Whether the resident's or witness's house talks on the sign-up sheet (gaia#69)."
+  @spec household_actor_on_sheet?(Oneiroi.Actor.t()) :: boolean()
+  defexport(household_actor_on_sheet?(actor), do: HouseholdSheet.actor_on?(actor))
+
+  @doc "Whether the house talks on the sign-up sheet (gaia#69)."
+  @spec household_on_sheet?(String.t()) :: boolean()
+  defexport(household_on_sheet?(household_id), do: HouseholdSheet.on?(household_id))
 
   @doc "The caller's household's clock and house check-ins (seshat#75)."
   @spec house_checkins(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
@@ -687,27 +804,9 @@ defmodule Oneiroi.Seshat do
   @spec tick_house_checkins(String.t()) :: :ok
   defexport(tick_house_checkins(household_id), do: HouseCheckins.tick(household_id))
 
-  @doc "The household beats' minute for one household (seshat#70)."
-  @spec tick_household_beats(String.t()) :: :ok | {:error, term()}
-  defexport(tick_household_beats(household_id), do: HouseholdBeats.tick(household_id))
-
-  @doc "A witness gives a resident a turn now, woken as a scheduled one is (gaia#52)."
-  @spec household_grant_turn(Oneiroi.Actor.t(), String.t()) :: {:ok, map()} | {:error, term()}
-  defexport(household_grant_turn(actor, resident_id),
-    do: HouseholdBeats.grant_turn(actor, resident_id)
-  )
-
-  @doc "The platform opens a household turn for a resident now, waking nobody (gaia#36): the dev seed's and the suite's."
-  @spec household_open_turn(String.t(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
-  defexport(household_open_turn(household_id, resident_id, note),
-    do: HouseholdBeats.open_turn(household_id, resident_id, note)
-  )
-
-  @doc "The platform ends a turn it opened by hand, completed (gaia#36)."
-  @spec household_end_turn(String.t(), integer(), String.t()) :: :ok | {:error, term()}
-  defexport(household_end_turn(household_id, turn, note),
-    do: HouseholdBeats.end_turn(household_id, turn, note)
-  )
+  @doc "The sign-up sheet's minute for one house (gaia#72, #74, seshat#157): the suite's and the minute's."
+  @spec tick_household_sheet(String.t()) :: :ok
+  defexport(tick_household_sheet(household_id), do: HouseholdSheet.tick(household_id))
 
   @doc "Closes a household ballot whose term has run (seshat#63); the job's unit."
   @spec close_household_ballot(String.t(), integer(), Oneiroi.Actor.t()) ::

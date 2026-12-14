@@ -60,7 +60,7 @@ defmodule Oneiroi.Brain.MergePassTest do
       scarlett: Actor.new(:resident, scarlett.id),
       a_andrew: "witness:#{witness.id}",
       a_lily: "resident:#{lily.id}",
-      cc_lily: "claude-code:#{lily.id}"
+      cc_lily: "coder:#{lily.id}"
     }
 
     :ok = Queues.define_template(ctx.h, "build", %{title: "Build", layers: layers(true)}, andrew)

@@ -318,6 +318,51 @@ defmodule Oneiroi.AgathosDaimon.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :adapter]
   end
 
+  defmodule CodersAssigned do
+    # Her coders' roles (sunna#218), the whole record each time: the
+    # primary runtime (the one the queue sees), the secondaries (one at
+    # most for now; a list so a third runtime is an entry), the automatic
+    # fallback switch and the cap on secondary runs at once (1..16). Her
+    # witness's alone. Never written, the roles are derived from her coder
+    # adapters in the order first registered.
+    use Oneiroi.Event, version: 1, fields: [:id, :primary, :secondaries, :fallback, :cap]
+  end
+
+  defmodule SecondaryLimited do
+    # A secondary run settled `limited` (sunna#218, dioscuri#17): the
+    # runtime, its reset time if the limit gave one, the run and the step
+    # it was doing and the primary turn whose lease registered it. The
+    # secondary stays limited until the reset passes or, with none given,
+    # until her witness clears it.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :runtime,
+        :reset,
+        :delegation_id,
+        :household,
+        :task,
+        :act,
+        :primary_session_key,
+        :primary_turn_ref
+      ],
+      instants: [:reset]
+  end
+
+  defmodule SecondaryLimitCleared do
+    # A limited secondary usable again (sunna#218): its reset time came
+    # (`reset`, the platform's) or her witness cleared it (`witness`).
+    use Oneiroi.Event, version: 1, fields: [:id, :runtime, :reason]
+  end
+
+  defmodule AdapterRenamed do
+    # An adapter renamed with its token kept (sunna#217): `coding-agent`,
+    # Claude Code's before coders named their runtime, becomes
+    # `coder-claude-code`, and the token it holds keeps working.
+    use Oneiroi.Event, version: 1, fields: [:id, :from, :to]
+  end
+
   defmodule TimezoneSet do
     # The resident's zone (spec §6.7): every check-in, date and day is
     # counted in it.

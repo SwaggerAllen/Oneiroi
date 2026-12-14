@@ -43,7 +43,7 @@ defmodule Oneiroi.Sunna.QueueWorkTabsTest do
       andrew: andrew,
       me: me,
       her: "resident:#{lily.id}",
-      code: "claude-code:#{lily.id}",
+      code: "coder:#{lily.id}",
       his: "witness:#{witness.id}",
       scarlett: "resident:#{scarlett.id}",
       scarlett_actor: Actor.new(:resident, scarlett.id),

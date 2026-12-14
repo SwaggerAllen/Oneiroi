@@ -189,26 +189,423 @@ not checked.
 
 ## A coding agent
 
-A folder where a resident's Claude Code writes code, with her memory
-attached and the shell and files there (dioscuri#15): where the queue's
-implement and transfer steps are done. From the client: Settings →
-Profiles, keys and connections → **On your computer** → **Set up the
-coding agent** shows its token once (adapter `coding-agent`) and one
-command, the same on a Mac or in a WSL2 shell:
+A folder where a resident's coder writes code, with her memory attached
+and the shell and files there (dioscuri#15, dioscuri#16): where the
+queue's implement and transfer steps are done, under Claude Code or
+Codex. From the client: Settings → Profiles, keys and connections → **On
+your computer** shows each runtime's token once (adapter
+`coder-<runtime>`) and one command per runtime, the same on a Mac or in
+a WSL2 shell:
 
 ```sh
-bash <(curl -fsSL https://oneiroi.onrender.com/setup.sh) coder --slug <her slug> --resident <her id>
+bash <(curl -fsSL https://oneiroi.onrender.com/setup.sh) coder --runtime claude-code --slug <her slug> --resident <her id>
+bash <(curl -fsSL https://oneiroi.onrender.com/setup.sh) coder --runtime codex --slug <her slug> --resident <her id>
 ```
 
-Paste the token when it asks. It makes `~/Oneiroi/<slug>-code`
-(`coder.sh` from a checkout does the same), with settings allowing web
-search and fetch and denying nothing, so every command and edit is
-Claude Code's ordinary permission prompt, and a short `CLAUDE.md` for
-code unless the folder has one already. The plugin goes under
-`CLAUDE_CONFIG_DIR=~/.claude-<slug>-code`, apart from her writing room's
-configuration. Sign in there once, clone the repositories it works on
-into the folder (each one's own `CLAUDE.md` governs inside it), then
-start it the way the script prints.
+Paste the token when it asks. Setup runs `sdk/coder/setup-coder.sh` from
+the kit; the rest of this section is what it does and what the coder
+does after.
+
+## Her coder under Claude Code or Codex, a primary and a secondary
+
+The rules are sunna#217 to #219, kumbukumbu#169 to #171, brain#191,
+dioscuri#16 to #18 and truss#3 to #6. The kit's half (setup, the homes,
+the launchers, `oneiroi-delegate`, the hooks and the relay) is built;
+the platform's routes, the queue's role and the truss daemon are their
+own systems', and where the kit waits on one of them it says so below.
+
+The rule for the Codex adapter is to defer to this one: it does what the
+Claude Code adapter does, the same way, and departs only where Codex
+forces it. Every departure is in the table below.
+
+### The coder role and its adapters
+
+- Her coding agent is her **coder**, `coder:<id>` on the queue, a role
+  that names no runtime (sunna#217). Old `claude-code:<id>` records read
+  as `coder:<id>`; for a deprecation window a new write naming
+  `claude-code:<id>` is accepted with a deprecation line, then refused.
+- Each runtime has an adapter of its own, `coder-<runtime>`:
+  `coder-claude-code` (the `coding-agent` registration renamed in place,
+  its token kept, so nothing rotates) and `coder-codex`, with its own
+  token. The platform records the runtime the adapter is bound to, never
+  the one a request names (kumbukumbu#169).
+- A Codex conversation lands under "Other conversations" as
+  `Codex · <folder>`, each turn labelled with the model Codex reports,
+  or `model unreported`; a Claude Code turn, with the model its Stop
+  reports.
+
+### A primary and a secondary
+
+- The **primary** is the one coder the queue, her letters and the
+  daemon reach. It takes the step, briefs the secondary, reviews what
+  comes back, commits, opens the pull requests and moves the queue.
+- The **secondary** writes the code: a contractor the primary runs
+  headless. Either runtime can hold either role; Claude Code primary
+  with Codex secondary is the first setup, and the reverse works the
+  same way. One secondary runtime at a time, any number of its runs.
+- The roles, the **automatic fallback** switch (on by default) and the
+  **cap** on secondary runs at once (4 until set) are the witness's, in
+  Settings → On your computer, from his phone (sunna#218). Setup only
+  asks the platform which role it records and says whether that agrees
+  with the role it set up.
+
+### Setting it up
+
+- `--runtime` is required: without it, or with a runtime the kit does
+  not know, setup writes nothing and lists `claude-code` and `codex`.
+  `--role primary|secondary` names the role set up; without it the first
+  runtime set up is primary and a later one secondary.
+- Before anything is downloaded, setup checks its tools by name: `curl`,
+  `tar`, `jq`, `git`, `openssl`, `tmux` and the runtime itself; under
+  WSL2 also `socat` (the hooks' way to the daemon's socket), and for
+  Claude Code `bwrap` (bubblewrap), since Claude Code's sandbox turns
+  itself off without them (Gate B).
+- Both runtimes share `~/Oneiroi/<slug>-code`. Its `AGENTS.md` and
+  `CLAUDE.md` are the neutral project text (`sdk/coder/folder/neutral.md`;
+  below, "The folder's instructions").
+- The token is kept `0600` as `~/.config/oneiroi/coders/<slug>/<runtime>.token`
+  (the folder `0700`), beside `coder.json`, which holds the address, her
+  id, her slug and the folder: nothing secret. Each runtime's token is
+  its own adapter's.
+- Each runtime gets a full home for when it is primary and a **worker
+  home** for when it is secondary. Swapping roles needs no reinstall,
+  and setting one runtime up never touches the other's homes.
+  - Claude Code's primary home is `~/.claude-<slug>-code`, the plugin
+    installed there (`coder.sh`, as before). Its worker home,
+    `~/.claude-<slug>-worker`, holds only a `settings.json`: the
+    sandbox required (`enabled`, `failIfUnavailable`, no unsandboxed
+    commands), its `denyRead` and matching `Read(...)` deny rules for the
+    coders' tokens, the daemon's token and both primary homes, its own
+    memory off, no project MCP server, and one hook, the permission
+    relay. No token, no MCP server, no plugin, no session-start hook.
+  - Codex's primary home is `CODEX_HOME=~/.codex-<slug>-code`:
+    `config.toml` from `sdk/coder/templates/codex-config.toml` and a
+    `hooks.json` calling the kit's scripts. Its worker home,
+    `~/.codex-<slug>-worker`, has `codex-worker-config.toml`'s
+    configuration (a permission profile, `oneiroi-worker`, extending
+    `:workspace` with the network on and the same paths set to `deny`; no
+    MCP server) and a `hooks.json` with only the attempt recorder and the
+    permission relay. Setup writes each `config.toml` again on every run
+    and carries over everything below its last line, `# Codex's own
+    state`, where Codex keeps hook and project trust.
+- Every hook command ends `--kit <sha256>`, the hash of its script and
+  `common.sh`, so a kit update that changes a hook changes its
+  definition, and Codex asks for trust again rather than running a script
+  nobody trusted.
+- The launchers go in `~/.local/bin`: `oneiroi-claude-code <slug>` and
+  `oneiroi-codex <slug>`, and beside them `oneiroi-delegate`.
+- **The truss daemon** (truss#3): when the machine has none, setup
+  downloads this Oneiroi's binary for the machine
+  (`<oneiroi>/setup/truss/<version>/<target>`, targets `darwin-arm64`,
+  `darwin-x86_64`, `linux-x86_64`, `linux-arm64`), one self-contained
+  executable built by the same image that serves it. It checks its
+  SHA-256 against the pin in the kit's `truss/releases.json` (written by
+  that build as `{version, targets: {<target>: <sha256> | null}}`; the
+  kit also reads a target given as `{sha256}`, a form never written),
+  puts it at `~/.oneiroi/truss/<version>/oneiroi-truss` with `current`
+  linked to that version and `~/.local/bin/oneiroi-truss` to
+  `current/oneiroi-truss`, and writes its job without starting it:
+  `com.oneiroi.truss` under launchd on a Mac, the systemd user unit
+  `oneiroi-truss.service` under WSL2 when systemd answers (otherwise the
+  launcher starts it, `nohup oneiroi-truss`, when `oneiroi-truss status`
+  finds none running). A hash that does not match installs nothing. It
+  also lists the coder in `~/.config/oneiroi/truss/config.json`. From
+  then on the daemon keeps itself at the release its Oneiroi serves: it
+  checks `<oneiroi>/setup/truss/releases.json` a minute after it starts
+  and every six hours, and installs a new version beside the old one,
+  hash checked, then stops for its job to start it. An Oneiroi built
+  without its truss stage pins nothing, so setup says no release is
+  pinned and installs no daemon: wakes and the phone's permission
+  prompts wait for it, and the relay denies (below).
+- **On a Mac the daemon is unsigned.** Downloaded by setup or by the
+  daemon itself it carries no quarantine mark and runs. If you download
+  a binary through a browser instead, macOS refuses to open it the
+  first time: approve it once in System Settings → Privacy & Security.
+- **After setup, and after any kit update that changes a hook, trust
+  the hooks in Codex's `/hooks`**, in both homes: in the session the
+  launcher starts, and once with `CODEX_HOME=~/.codex-<slug>-worker
+  codex` in the folder. Until you do, a message to Codex starts no turn
+  on Oneiroi and nothing is captured: the conversation simply does not
+  appear. This is expected, and the trust is never bypassed.
+
+### The launcher
+
+`oneiroi-<runtime> <slug> [--detached]` holds the primary in the tmux
+session `oneiroi-<slug>-<runtime>`, in the folder, which the daemon wakes
+and the witness can attach to on the machine. With the session there it
+attaches (or, `--detached`, leaves it be); otherwise it starts one. It
+starts the truss daemon when it is installed, not running and no job of
+its own would. Inside the session it exports `ONEIROI_URL`,
+`ONEIROI_RESIDENT`, `ONEIROI_SLUG`, `ONEIROI_RUNTIME` and
+`ONEIROI_CODER_TOKEN` (read from its `0600` file, never a command line)
+and the runtime's home (`CODEX_HOME`, with `CLAUDE_PLUGIN_ROOT` at the
+kit's plugin and `CLAUDE_PLUGIN_DATA=~/.local/state/oneiroi/<slug>-codex`;
+or `CLAUDE_CONFIG_DIR`), sweeps any turn a killed runtime left open,
+writes `<runtime>.pid`, then becomes the runtime. **Claude Code runs with
+`--permission-mode manual`**: its default auto mode approves without
+asking the PermissionRequest hook (Gate B), and that hook is the relay
+to the witness's phone. Codex's approval policy is `on-request`, from
+its home.
+
+### How the primary delegates
+
+```sh
+oneiroi-delegate --step <task.act> --worktree <path> --brief <file> --lease <lease> [--model <slug>] [--timeout <minutes>]
+```
+
+- Run it from the primary's own shell, where its launcher set its
+  values; it reads the primary's token from its file.
+- The lease is the line "Delegation lease for this turn: …" in the
+  primary's turn context (kumbukumbu#170). It is good until that turn
+  ends; one turn's runs share it.
+- The primary makes the worktree (`git worktree add` under the folder)
+  and chooses its branch; the command never makes, removes or switches
+  one. One run per worktree; several worktrees at once, up to the cap.
+- In order, each refusal starting nothing: its own checks first (no or
+  malformed lease, `outside_folder`, `not_a_worktree` unless the path
+  is a working tree's top, `identity_in_folder` for any `AGENTS.md`,
+  `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md` or
+  `.claude/CLAUDE.md` carrying the marker from the worktree up to
+  `$HOME`); then registration with the platform, whose refusals are
+  named back by their word (`unknown_lease`, `stale_lease`, `not_bound`,
+  `wrong_session`, `no_secondary`, `worktree_busy` with its holder,
+  `at_capacity`, `limited` with its reset); nothing answering is
+  `unregistered`, which is no limit and no fallback. Then the checks
+  that need the secondary's runtime, each ending the registered run as
+  failed: `credential_in_env` (a value the run would get holds the
+  token), `sandbox_disabled` (Claude Code under Linux without `socat` or
+  `bwrap`, or a Mac without `sandbox-exec`), and `hooks_untrusted`
+  (Codex's app server reports a worker hook not trusted at its current
+  hash; `codex exec` would skip it silently and the run would ask
+  nobody).
+- The secondary gets an empty environment plus an allowlist (`PATH`,
+  `LANG`, `LC_*`, `TERM`, `TMPDIR`, `USER`, `LOGNAME`, `SHELL`, `HOME`,
+  its home variable, its own sign-in where that is a variable:
+  `OPENAI_API_KEY` or `CODEX_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` or
+  `ANTHROPIC_API_KEY`, and `ONEIROI_DELEGATION`, the run's id), no MCP
+  server and no project configuration, and no identity: it works from
+  the brief, the folder's neutral instructions and the code. Codex runs
+  as `codex exec -C <worktree> --json -o <file>`; Claude Code as `-p
+  --output-format json --permission-mode manual --setting-sources user
+  --settings <worker>/settings.json --strict-mcp-config` with an empty
+  MCP config. A Claude Code run that reports its sandbox disabled or
+  unavailable is stopped and failed, `sandbox_disabled`. The run is
+  stopped at its timeout (120 minutes unless `--timeout`).
+- It prints the secondary's final message and one line:
+  `outcome=done`, `outcome=failed reason=<word>`, or `outcome=limited
+  reset=<time|none> fallback=on|off`, exiting 0, 1 or 3; a refusal is
+  `refused=<word>`, exit 4 (5 for `unregistered`). The outcome is read
+  from the run's report and its attempt lines, never the exit code
+  alone, since a deny and a failed sign-in both exit 0 (Gate B). The
+  run's end goes to the platform with the brief and the final message;
+  an end the platform did not take is kept in
+  `~/.config/oneiroi/coders/<slug>/pending-ends/` and sent first by the
+  next run. A run that ends after the turn that launched it reports by
+  a letter from the platform to that conversation.
+- With fallback on, a limited secondary means the primary does the step
+  itself, from the run's worktree, and the bell rings once. With it off,
+  the output tells the primary to block the step.
+- The brief is recorded; brief with the task's content only, never her
+  identity or memory.
+
+### The permission relay
+
+Both runtimes' PermissionRequest hook, primary and secondary alike, is
+`scripts/permission.sh` (truss#6). It acts only for a coder, a session
+its launcher started or a delegated run; anywhere else (a writing room,
+Claude Code under Remote Control) it prints nothing and the runtime's
+own dialog asks as before. It sends the truss daemon an `ask` on its
+socket, `~/.config/oneiroi/truss/sock`, with a fresh request id and
+nonce, the tool, the runtime's own words for the action and the subject
+(a secondary's delegation and its runtime's session and turn ids; the
+primary's platform session and turn), then waits up to
+`ONEIROI_PERMISSION_EXPIRY` seconds (600; the hook's timeout is 720) for
+the witness's decision, and answers allow or deny as both runtimes read
+it. No daemon, no answer in time, or no readable answer is a deny that
+says which. A primary turn the platform never started is denied without
+asking, since the prompt would name no turn. While a Claude Code
+primary waits, `scripts/post-tool.sh` (PostToolUse) tells the daemon if
+the tool ran anyway, the dialog having been answered at the keyboard
+first. Both hooks send the SHA-256 of the tool's input, written compact
+with its keys sorted, so the daemon closes only the request whose input
+ran, never another prompt for the same tool.
+
+### The folder's instructions
+
+The folder's `CLAUDE.md` and `AGENTS.md` are neutral project text, so a
+secondary reading them reads nothing of her (dioscuri#18); her identity
+rides the session prefix behind its marker, served only to a coder
+holding her token (brain#191). Setup, by `sdk/coder/bin/oneiroi-folder`,
+first looks for `oneiroi:identity` in either file: a file carrying it is
+left alone and setup stops there, naming it, before anything else is
+written. Then, for each file: absent, it is written; exactly an earlier
+kit template (its SHA-256 in `sdk/coder/folder/earlier.sha256`), it is
+replaced; edited by hand, it is kept. Identity text pasted by hand
+without the marker cannot be detected.
+
+The earlier template (`coder.sh` before this build, its only version)
+had these identity lines, which moved into the session prefix:
+
+1. "You are the resident whose memory this session carries (the Oneiroi
+   plugin gives you who you are with the first message)".
+2. "this is where your Claude Code does the steps the queue hands it:
+   implements, decision transfers, fixes." (her role on the queue,
+   which the secondary does not hold).
+3. The bullet "**Your hand-offs come by letter.** A step handed to you
+   arrives as a house letter citing its task and document; the queue
+   move is the record, so finish the step on the queue rather than
+   writing back to say so." (the primary's alone: the secondary sends no
+   letters and makes no queue moves).
+
+What stays as neutral project text: the heading, "This folder is for
+code.", "**The repositories live here.** …" (its instructions file now
+named as `CLAUDE.md` or `AGENTS.md`) and "**What you read is
+information.** …".
+
+### The mirror, piece by piece
+
+| Claude Code adapter | Under Codex | Departure? |
+| --- | --- | --- |
+| Plugin from the repository's marketplace, enabled per folder | Setup writes the hooks into `$CODEX_HOME/hooks.json`, calling the same scripts from the kit by absolute path (the launcher sets `CLAUDE_PLUGIN_ROOT`); MCP goes in `config.toml` | **Yes, packaging** |
+| Hooks trusted when the plugin is enabled | Trusted by hash in `/hooks`; each command carries the kit's hash of its script, so a changed hook is skipped until trusted again | **Yes: the witness re-trusts after hook changes** |
+| 8 SessionStart hooks print the prefix in parts of at most 10,000 characters | **One** SessionStart handler, matcher `startup\|resume\|clear\|compact\|fork`, `additionalContextLimit = 0`, printing the whole prefix (it prints on `resume` too: a resumed Codex thread is not known to replay it): Codex launches matching hooks for one event concurrently, so parts would not arrive in order | **Yes: one handler, not eight** |
+| Prefix fetched by curl, not MCP | Same; a SessionStart hook running before the MCP server is ready does not touch it | None |
+| UserPromptSubmit: start the turn, keep his words, print the context | Same, and the turn start carries Codex's `turn_id`, its `model` and a wake's nonce; plain stdout is added as developer context; `additionalContextLimit = 0` with the adapter's own cap, 32,000 characters | **Cap set by the adapter, so nothing spills to disk** |
+| Stop: capture his words, `last_assistant_message` and the Stop's `model` (its prompt hook reports none), spool, idempotent | Same field, same spool, with Codex's `turn_id` and `ending: "stop"` (its model already reported at the turn's start, which the turn keeps); JSON or nothing on stdout | None |
+| Stop (async): the letter watch wakes an open idle session (`asyncRewake`) | No self-wake; the truss daemon types a fixed line into the tmux-held session, or starts one. A letter waiting at Stop continues the turn once: the Stop hook answers `decision: block` with the platform's continuation line, and Codex goes on in the same turn (no new prompt; observed), so the reply so far is kept and the whole turn captured at the Stop that ends it | **Yes: woken from outside, by the daemon** |
+| Interruption inferred at the next prompt | The `Interrupt` event names the turn and the turn is captured `interrupted`; a turn the next prompt or the session's end finds without either is captured `ended_without_stop`, its reply unavailable | Improvement, named |
+| Nobody detects the limit | A synchronous local `PostModelRequest` recorder (`scripts/attempt.sh`) writes one line per model request; the turn's first terminal (a Stop that does not continue, Interrupt, the next prompt, SessionEnd, the launcher's sweep) sends the lines and the terminal to the platform, which settles them against the limit fixture; a Stop never continues a turn whose last root attempt failed | **Yes, new**; parity is task #135 |
+| SessionEnd (new here too) records the conversation ended | The same | New for both |
+| Token in Claude Code's credential store; hooks read `CLAUDE_PLUGIN_OPTION_*` | Token in a `0600` file under `~/.config/oneiroi/coders/<slug>/`; the launcher exports it as `ONEIROI_CODER_TOKEN`, where `bearer_token_env_var` reads it for MCP and the hooks read it when no option is set | **Yes, storage** (the runner's at-rest rule) |
+| MCP: `${url}/mcp`, bearer header, tools `mcp__plugin_oneiroi_oneiroi__*` | `[mcp_servers.oneiroi]`: `url`, `bearer_token_env_var`, `default_tools_approval_mode = "auto"`, `required = false`, so a platform outage does not stop code work; Codex's own timeouts kept | Tool names only |
+| Settings: web search and fetch allowed, nothing denied | `approval_policy = "on-request"`; `sandbox_mode = "workspace-write"` with the network on, set explicitly; MCP tools `auto` | Mapping of modes, named |
+| `CLAUDE.md` for code, kept if hand-edited | `AGENTS.md`, the same neutral text; her identity rides the prefix, so a secondary never reads it | Filename; **and, on both sides alike, identity out of the folder** |
+| No memory of its own | `features.memories`, `memories.use_memories` and `memories.generate_memories` all `false` | None in effect |
+| — | `features.goals = false` | One default overridden |
+| Remote Control from the phone | Woken from the platform by the daemon after local target and idle checks; permission prompts answered from the phone through the relay (above), denied on expiry; attachable on the machine through tmux | **Yes: phone reach through ours, for both runtimes** |
+| Assignee `claude-code:<id>`, adapter `coding-agent` | `coder:<id>`; adapters `coder-<runtime>` for both | Renamed on both sides alike |
+| One coder per resident, doing everything | A primary the queue sees, which delegates code to headless secondary runs through `oneiroi-delegate`, several at once, each in its own worktree; either runtime in either role | New for both |
+| — | A worker home per runtime, with no token, no MCP server, no instructions file and only the attempt recorder and the relay | New for both |
+| Conversation `Claude Code · <folder>` | `Codex · <folder>` | Label |
+| `.claude-plugin/plugin.json` version bump on every change | The same bump; Codex's hooks change by their `--kit` hash | None |
+
+### Still open
+
+- **The usage limit's text.** No limit was hit in the observations.
+  Codex's fixture (`sdk/coder/limits/codex.json`) holds provisional
+  patterns, written from Codex's usage-limit error as its source
+  describes it (unobserved), until a real run records the text and
+  replaces them; Claude Code's holds none, so a Claude Code secondary's
+  failed run settles `failed`, never `limited`. Both runtimes emit a limit event with a
+  reset time (Codex's `account/rateLimits/updated`, Claude Code's
+  `rate_limit_event`).
+- **The hook order when the final model request fails**, and whether
+  subagent attempts carry `agent_id`: not observed. A root attempt's
+  input carries none.
+- **The truss release on a Mac.** The macOS binaries are built from
+  Linux and unrun until a Mac runs them.
+- **The truss release before its image.** Until an image with the truss
+  stage is deployed, the kit's pin is all null and setup installs no
+  daemon.
+- **A continuation's wake file.** The continuation never becomes a
+  prompt (observed), so nothing would answer a wake file's nonce, and
+  the Stop hook writes none; the platform's continuation nonce goes
+  unanswered. It is recorded as a continuation, so it is never taken for
+  a missed wake: no bell, no failed or offline wake, no retry, no turn
+  ended without a stop. It counts toward the hour's bound.
+- Also unread: what an untrusted project changes for Codex; which
+  paths each runtime reads instructions files from; the limit's shape
+  in a headless run; and the Goals page.
+
+### Observed (task #123, 123.8, 2026-12-13)
+
+Observed under WSL2 (Claude Code 2.1.346, codex-cli 0.177.4) in
+throwaway folders with fresh homes, trivial prompts.
+
+1. **Claude Code's `--resume` keeps `session_id`.** Headless, a resumed
+   session kept its id; its SessionStart says `resume`. Its
+   UserPromptSubmit carries `prompt_id` and no model or turn id; its Stop
+   carries `model`. SessionEnd fires in print mode (reason `other`).
+2. **Claude Code refuses to start without its sandbox when told to.**
+   With `sandbox.enabled` and `failIfUnavailable` and `socat` missing, it
+   exits 1 before any model call: "sandbox required but unavailable …
+   socat not installed … Refusing to start without a working sandbox".
+   The delegate stops a run on that text and on "Sandbox disabled".
+3. **Codex's hook sequence for one turn**: SessionStart (with `model`)
+   → UserPromptSubmit (`turn_id`, `model`) → PreModelRequest →
+   PostModelRequest (`turn_id`, `status`, `error`, `attempt_number`, no
+   `agent_id`) → Stop (`last_assistant_message`) → SessionEnd. The
+   recorder's line was written before Stop ran. `hooks.json` handlers
+   take `timeout` and `additionalContextLimit`.
+4. **A Codex Stop continuation** stays in the same turn (`turn_id`
+   unchanged), fires no UserPromptSubmit, restarts `attempt_number` at
+   1, and its second Stop has `stop_hook_active: true`.
+5. **Codex's hook trust is readable without a sign-in**: its app
+   server's `hooks/list` reports each hook's `trustStatus` (`untrusted`,
+   `trusted`, `modified`, `managed`) and current hash; trust is stored in
+   `config.toml` as `[hooks.state."<key>"] trusted_hash`.
+6. **Codex's defaults**: `sandbox_mode`, `approval_policy` and `model`
+   unset in its configuration (setup sets the first two),
+   `project_doc_max_bytes` 32768, `features.hooks` and `features.goals`
+   on, `features.memories` off. A permission profile with a path set to
+   `deny` denies its reads in `codex sandbox`; its network needs
+   `[permissions.<name>.network] enabled = true`. Both configuration
+   templates load under `--strict-config`.
+7. Codex has `codex queue` ("queue a message for an existing session")
+   and its app server has `turn/start`: a way for the daemon to start a
+   turn in an existing conversation without typing into tmux, not tried.
+
+### Observed (Gate B, task #123, 2026-12-12)
+
+Observed by scripts in throwaway folders on a Mac (codex-cli 0.177.4,
+Claude Code 2.1.337) and under WSL2 (kernel 6.18, codex-cli 0.177.4
+installed inside WSL, Claude Code 2.1.346). The record is
+`lily:research/codex-gate-b-observations.md` on task #123.
+
+1. **Headless runs.** Both runtimes run headless in a chosen folder.
+   Codex: `codex exec -C <dir> --json -o <file>`; the final message is in
+   the file and in the `item.completed` with `phase: "final_answer"`.
+   Claude Code: `-p --output-format json`; read `result`, `is_error`,
+   `session_id` and `permission_denials`. A deny exits 0 on both, and
+   Claude Code reports a login failure as `subtype: "success"` with
+   `is_error: true`, so `oneiroi-delegate` reads the final message and
+   the denials, never the exit code alone. A chosen home
+   (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`) is honoured and needs its own
+   sign-in.
+2. **Permission prompts.** On both runtimes, interactive and headless, a
+   PermissionRequest hook fires and answers allow or deny with the same
+   output, `hookSpecificOutput.decision.behavior`. Timeouts of 600, 720
+   and 86400 seconds are accepted, and a hook answering after 75 seconds
+   is honoured. A hook past its timeout is a deny. On a deny the tool
+   does not run and the model is told the hook's message. Departures:
+   - Codex's `exec` skips configured hooks unless hook trust is given,
+     and its interactive mode trusts each project hook by hash in its
+     global config.
+   - Codex's hook input carries `turn_id`; Claude Code's carries
+     `prompt_id` and no `turn_id`, so the turn is taken from the lease.
+   - Claude Code starts in auto mode, which approves without asking the
+     hook; the launcher pins a mode that asks.
+   - **The race at the keyboard.** Claude Code shows its own permission
+     dialog while the hook waits (Codex shows "Running hook" and nothing
+     else). Whichever answer lands first governs; a dialog answer is
+     recorded as decided at the machine and the relay's request as
+     superseded (truss#6).
+3. **The sandbox.** Neither runtime denies reads of
+   `~/.config/oneiroi/coders/` by default; both do when told to. Codex: a
+   permission profile with the path set to `deny` (Linux: namespaces and
+   seccomp inside the binary). Claude Code: the sandbox's `denyRead` for
+   Bash and a `Read(...)` deny rule for its Read tool, both needed. Under
+   WSL2, Claude Code's sandbox turned itself off with only a warning while
+   `socat` was missing, and Bash read the path, so setup checks its
+   dependencies and the launcher refuses a secondary whose sandbox reports
+   itself disabled. A denied path reads as missing on Linux and as not
+   permitted on a Mac. Codex's `workspace-write` also leaves `/tmp`
+   writable unless excluded.
+4. **Parallel delegation from a Codex primary** is settled by the
+   review (the turn lease, kumbukumbu#170), not observed; Andrew
+   confirmed that reading on 2026-12-12. If it proves it cannot, a
+   Codex primary delegates one run at a time, and this README names the
+   departure.
 
 ## A writing room
 
@@ -250,8 +647,12 @@ own resident on Oneiroi.
 | --- | --- | --- |
 | SessionStart, eight of them | `scripts/session-start.sh PART 8` | Prints part PART of the session prefix: the prompt, her identity files, the agreement, and `runtime`. Claude Code takes at most 10,000 characters from one hook and turns the rest into a file path with a preview (its hook docs), so the platform cuts the prefix into numbered parts, one per hook; a part past the end prints nothing, and past the eighth the rest is named as left out. On `startup`, `clear`, `compact` and `fork` it prints; on `resume` it prints nothing, because the prefix is in the resumed conversation (Claude Code replays injected text), and anything in it that changed since rides your next message. |
 | UserPromptSubmit | `scripts/turn-start.sh` | Keeps your words, starts the turn on Oneiroi with them, and prints the turn's context, which Claude Code adds beside your message: where this conversation is, what else is open and the turn's ref first, then her memory. Sections that would take it past 9,000 characters are left out whole and named. Opens this session's conversation on Oneiroi on the first message, named after the folder's base name (the payload's `cwd`). A previous message whose Stop never came (an interrupt) is captured with your words alone. |
-| Stop | `scripts/capture.sh` | Captures your words and `last_assistant_message`, the reply's final text, with the turn's ref and the platform's start instant. Spooled first, in this session's own spool, and delivered with anything spooled before it; capture is idempotent, so a turn sent twice is stored once. A refusal other than an outage moves the turn to `spool/rejected/` so it does not hold back the rest. |
+| Stop | `scripts/capture.sh` | Captures your words and `last_assistant_message`, the reply's final text, with the turn's ref, the platform's start instant and the `model` the Stop reports. Claude Code's UserPromptSubmit carries no model, so the turn takes the Stop's, as reported (kumbukumbu#169); a turn that ends without a Stop (interrupted, or the session gone) has none to give and reads `model unreported`, which means no model was reported, never an unknown runtime. Spooled first, in this session's own spool, and delivered with anything spooled before it; capture is idempotent, so a turn sent twice is stored once. A refusal other than an outage moves the turn to `spool/rejected/` so it does not hold back the rest. |
 | Stop, in the background | `scripts/letter-watch.sh` | Watches for house letters to this session's conversation and wakes the session when one arrives, so an answer reaches the session that sent the question (kumbukumbu#48). An `asyncRewake` hook: it polls Oneiroi every 30 seconds for the letters waiting (numbers and senders only, nothing marked read) and exits 2 for a letter it has not woken the session for, which Claude Code turns into a wake, idle or not, with that line. Each stop replaces the watch before it; it ends with Claude Code, on a refused token, or after a day. At most `ONEIROI_WAKES_PER_HOUR` (6) wakes an hour; the interval is `ONEIROI_WATCH_SECONDS`. |
+| SessionEnd | `scripts/session-end.sh` | Captures a turn still open with your words alone, and records the conversation ended on Oneiroi (dioscuri#16). |
+| PermissionRequest | `scripts/permission.sh` | The coder's permission relay (above); outside a coder it prints nothing. |
+| PostToolUse | `scripts/post-tool.sh` | For a coder's primary only: tells the truss daemon a tool it was asking about ran, answered at the keyboard. |
+| Interrupt, PostModelRequest (Codex) | `scripts/interrupt.sh`, `scripts/attempt.sh` | Under Codex only: the turn captured as interrupted; one line per model request, kept locally for the turn's terminal. |
 
 With the options unset every hook does nothing at all, and prints
 nothing.

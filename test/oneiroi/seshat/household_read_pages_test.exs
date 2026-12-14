@@ -63,11 +63,14 @@ defmodule Oneiroi.Seshat.HouseholdReadPagesTest do
         %{resident_id: r.id, session_key: r.chat, turn_ref: "t-#{r.slug}", resident: r.actor}
       )
 
-  defp in_turn(household, r, fun) do
+  # On the house's sign-up sheet (gaia#70): her signup, issued at once
+  # on the idle sheet, a second on so the files' instants tell one turn
+  # from the last, then her close.
+  defp in_turn(_household, r, fun) do
     Clock.Fake.advance(1)
-    {:ok, %{turn: turn}} = Seshat.household_open_turn(household, r.id, "the suite")
+    {:ok, %{turn: %{}}} = Seshat.household_register(Oneiroi.Actor.new(:resident, r.id))
     result = fun.()
-    :ok = Seshat.household_end_turn(household, turn, "the suite's writes are in")
+    {:ok, _} = Seshat.household_turn_end(Oneiroi.Actor.new(:resident, r.id), false)
     result
   end
 

@@ -22,3 +22,5 @@ export const LongNarrow: Story = {
   args: { path: 'doc/plans/week.md' },
   parameters: env({ subject: HOUSE, width: 'narrow', api: { ...api, householdRead: { ...weekDoc, content: `# ${LONG}\n\n${LONG}` } } }),
 };
+// The house's files could not be read (2026-12-13): said in the tree's place, with Reload.
+export const FilesFailed: Story = { parameters: env({ subject: HOUSE, api: { ...api, householdFiles: fail(502, 'Bad gateway') } }) };

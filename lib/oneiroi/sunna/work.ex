@@ -196,6 +196,44 @@ defmodule Oneiroi.Sunna.Work do
   def execute(%__MODULE__{}, %Commands.SetWorkParallel{}),
     do: {:error, Error.new(:sunna_work_not_a_party, :sunna_work_parallel_witness_only)}
 
+  # Her Claude Code's caps (sunna#215): the witness's, each a whole number
+  # of steps from 1 with no ceiling, the cap refused named.
+  def execute(%__MODULE__{}, %Commands.SetClaudeCodeCaps{actor: %{kind: :witness}} = c) do
+    case Enum.reject([code: c.code, docs: c.docs], fn {_cap, n} -> is_integer(n) and n >= 1 end) do
+      [] ->
+        %Events.ClaudeCodeCapsSet{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          code: c.code,
+          docs: c.docs,
+          note: c.note
+        }
+
+      [{cap, _n} | _rest] ->
+        {:error, Error.new(:sunna_work_caps_invalid, :sunna_work_caps_invalid, cap: cap)}
+    end
+  end
+
+  def execute(%__MODULE__{}, %Commands.SetClaudeCodeCaps{}),
+    do: {:error, Error.new(:sunna_work_not_a_party, :sunna_work_caps_witness_only)}
+
+  # A bell her coder owes (sunna#218, #219): the platform's, of a kind it
+  # names; the projection keeps one a ref.
+  def execute(%__MODULE__{}, %Commands.RecordCoderNotice{} = c)
+      when c.kind in ~w(coder_limit delegation_orphaned) and is_binary(c.ref),
+      do: %Events.CoderNoticed{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        kind: c.kind,
+        ref: c.ref,
+        about: c.about || %{}
+      }
+
+  def execute(%__MODULE__{}, %Commands.RecordCoderNotice{}),
+    do: {:error, Error.new(:sunna_work_invalid, :sunna_work_coder_notice_invalid)}
+
   # A run's held step found a hold (sunna#175, #186): the run's one hold
   # opens at the first, whichever hold it is; a later one records only a
   # change, a different quiet end or different holds, and an execution
@@ -390,6 +428,10 @@ defmodule Oneiroi.Sunna.Work do
 
   def apply(%__MODULE__{} = s, %Events.ActivityRunTurnEnded{}), do: s
   def apply(%__MODULE__{} = s, %Events.WorkParallelSet{runs: n}), do: %{s | parallel: n}
+  # Read from the projection, never the aggregate (sunna#215).
+  def apply(%__MODULE__{} = s, %Events.ClaudeCodeCapsSet{}), do: s
+  # Read from the projection, never the aggregate (sunna#218).
+  def apply(%__MODULE__{} = s, %Events.CoderNoticed{}), do: s
 
   def apply(%__MODULE__{} = s, %Events.WorkSessionOpened{} = e),
     do: %{s | sessions: Map.put(s.sessions, {e.space, e.task}, e.session_key)}

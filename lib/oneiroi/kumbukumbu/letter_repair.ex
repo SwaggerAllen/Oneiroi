@@ -143,6 +143,8 @@ defmodule Oneiroi.Kumbukumbu.LetterRepair do
 
   defp letters?(%Events.HouseLetterSent{}), do: true
   defp letters?(%Events.HouseLettersRead{}), do: true
+  # A letter's routing to a step's binding (kumbukumbu#169).
+  defp letters?(%Events.LetterRouted{}), do: true
   defp letters?(_other), do: false
 
   # Her rows deleted and the events folded by the projector's own steps,
@@ -162,6 +164,9 @@ defmodule Oneiroi.Kumbukumbu.LetterRepair do
 
         {%{data: %Events.HouseLettersRead{} = e}, i}, m ->
           Projector.letters_read(m, e, {:read, i})
+
+        {%{data: %Events.LetterRouted{} = e}, i}, m ->
+          Projector.letter_routed(m, e, {:routed, i})
       end)
       |> Repo.transaction()
 

@@ -155,7 +155,7 @@ defmodule Oneiroi.Sunna.QueueTemplates do
     roles =
       case Assignee.parse(roles["author"]) do
         {:ok, %Assignee{kind: :resident, id: id}} ->
-          Map.put_new(roles, "builder", Assignee.print(Assignee.claude_code(id)))
+          Map.put_new(roles, "builder", Assignee.print(Assignee.coder(id)))
 
         _other ->
           roles
@@ -255,7 +255,7 @@ defmodule Oneiroi.Sunna.QueueTemplates do
   defp claude_code(owner, builders) do
     case Assignee.parse(owner) do
       {:ok, %Assignee{kind: :resident, id: id}} ->
-        if id in builders, do: Assignee.print(Assignee.claude_code(id)), else: @unknown
+        if id in builders, do: Assignee.print(Assignee.coder(id)), else: @unknown
 
       _other ->
         @unknown

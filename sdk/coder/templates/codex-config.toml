@@ -1,0 +1,35 @@
+# Codex home of @@SLUG@@'s coder, written by Oneiroi's kit (setup.sh coder
+# --runtime codex, dioscuri#16), kit @@VERSION@@. Setup writes the lines
+# above "Codex's own state" again on every run; what Codex keeps below it
+# (hook trust, project trust, its own notices) is carried over.
+#
+# Approval on request and the sandbox, set explicitly whatever Codex's
+# defaults are.
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+network_access = true
+
+# Her memory is the repository she and her witness govern: Codex's own
+# memories off three ways, and its persisted goals and automatic
+# continuation off (dioscuri#16).
+[features]
+memories = false
+goals = false
+hooks = true
+
+[memories]
+use_memories = false
+generate_memories = false
+
+# Her tools, over MCP, with the coder's token from the environment the
+# launcher (`oneiroi-codex @@SLUG@@`) sets; never required, so an outage
+# of the platform never stops code work.
+[mcp_servers.oneiroi]
+url = "@@URL@@/mcp"
+bearer_token_env_var = "ONEIROI_CODER_TOKEN"
+default_tools_approval_mode = "auto"
+required = false
+
+# Codex's own state

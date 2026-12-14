@@ -240,7 +240,7 @@ defmodule Oneiroi.Janus.Steps.Room do
   defp turn_seconds(id) do
     minutes =
       case Gaia.resident_household(id) do
-        %{id: h} -> Gaia.household_beat_shape(h).turn
+        %{id: h} -> Gaia.household_shape(h).turn
         _none -> 5
       end
 

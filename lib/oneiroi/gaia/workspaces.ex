@@ -104,6 +104,23 @@ defmodule Oneiroi.Gaia.Workspaces do
     Scope.platform(fn -> Repo.get(Store.Workspace, workspace_id) end) |> shape()
   end
 
+  @doc """
+  Every succession's workspace not removed, by id, read under the
+  platform scope by name: the house's read model imports each once
+  (seshat#163). A removed one's rows are gone and never come back.
+  """
+  def succession_ids do
+    Scope.platform(fn ->
+      Repo.all(
+        from(w in Store.Workspace,
+          where: w.kind == "succession" and w.state != "removed",
+          order_by: w.opened_at,
+          select: w.id
+        )
+      )
+    end)
+  end
+
   @doc "The workspace's roster, oldest first: each its kind (`resident` or `witness`), id and when it joined."
   def members(workspace_id) when is_binary(workspace_id) do
     {residents, witnesses} =

@@ -48,6 +48,26 @@ defmodule Oneiroi.Sunna.QueueRules do
   """
   def pr_citation?(citation), do: Oneiroi.Ref.pull_request?(citation)
 
+  @listen_kinds %{
+    "research" => "research",
+    "oracle" => "oracle question",
+    "external" => "external source",
+    "reply" => "a reply to letter"
+  }
+
+  @doc """
+  What a listen waits for, in words (sunna#216): `research #12 or a
+  reply to letter #40`. Read off its events as recorded.
+  """
+  def listen_words(events) do
+    events
+    |> List.wrap()
+    |> Enum.map_join(" or ", fn e ->
+      kind = get(e, :kind)
+      "#{Map.get(@listen_kinds, kind, kind)} ##{get(e, :number)}"
+    end)
+  end
+
   # ---- a task's head and layers ----
 
   @doc "Whether a task's slug, title, outcome and owner are well formed."
@@ -247,7 +267,7 @@ defmodule Oneiroi.Sunna.QueueRules do
   """
   def builder_ok?(type, assignee, builders) do
     case Assignee.parse(assignee) do
-      {:ok, %Assignee{kind: :claude_code, id: id}} -> id in List.wrap(builders)
+      {:ok, %Assignee{kind: :coder, id: id}} -> id in List.wrap(builders)
       _other -> type not in @built or is_nil(assignee) or Assignee.unknown?(assignee)
     end
   end

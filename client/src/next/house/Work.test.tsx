@@ -145,6 +145,28 @@ describe("her line's runs (sunna#169)", () => {
     expect(screen.queryByLabelText('Runs at once (N)')).toBeNull();
   });
 
+  it("shows her Claude Code's caps beneath N for anyone; a witness sets both, a resident only reads them (sunna#215)", async () => {
+    const set = vi.spyOn(api, 'setClaudeCodeCaps').mockResolvedValue(undefined);
+    line(twoRuns);
+    expect(await screen.findByText('Her Claude Code at once (code and docs steps): code: 4 of 4 (120.8, 121.9, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8.')).toBeTruthy();
+    const group = screen.getByRole('group', { name: "Her Claude Code's caps" });
+    const button = within(group).getByRole('button', { name: 'Set caps' });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(within(group).getByLabelText('Code steps at once'), { target: { value: '6' } });
+    fireEvent.click(button);
+    await waitFor(() => expect(set).toHaveBeenCalledWith('r1', 6, 4, ''));
+    cleanup();
+    line(twoRuns, false);
+    await screen.findByText(/waiting for code: 125\.8/);
+    expect(screen.queryByLabelText('Code steps at once')).toBeNull();
+  });
+
+  it("reads an older server's line with no caps to show", async () => {
+    line(oldServer);
+    await screen.findByText(/^Lily's line: /);
+    expect(screen.queryByText(/Her Claude Code at once/)).toBeNull();
+  });
+
   it("shows the server's refusal as it says it, naming the limit", async () => {
     vi.spyOn(api, 'setWorkParallel').mockRejectedValue(new RequestFailed(422, { kind: 'sunna_work_parallel_above_household', meaning: "Above her household's limit: M is 3.", request_id: 'x' }));
     line(twoRuns);

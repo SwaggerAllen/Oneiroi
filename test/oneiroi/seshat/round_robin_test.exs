@@ -19,8 +19,6 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Household
-  alias Oneiroi.Seshat.HouseholdBeats
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdTurnWorker
   alias Oneiroi.SimaQian
@@ -61,9 +59,10 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
 
   defp reply(who, thread, text), do: Seshat.household_reply(who, thread, %{"content" => text})
 
-  test "the setting is in force: the beats' minute runs nothing", ctx do
-    assert Gaia.household_beat_shape(ctx.household).conversation == "round_robin"
-    assert :ok = HouseholdBeats.tick(ctx.household)
+  test "the setting is in force: the sheet's minute runs nothing", ctx do
+    assert Gaia.household_shape(ctx.household).conversation == "round_robin"
+    assert :ok = Seshat.tick_household_sheet(ctx.household)
+    assert all_enqueued(worker: HouseholdTurnWorker) == []
   end
 
   test "a post starts the rounds, her own turn counted; the next resident's token is woken",
@@ -151,7 +150,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     assert ctx.scarlett.id in r.optout
 
     # Who is still in, and who is out, by name (the witness, 2026-11-20).
-    {:ok, beats} = Seshat.household_beat(ctx.andrew)
+    {:ok, beats} = Seshat.household_turns(ctx.andrew)
 
     assert [%{opted_in: ["Lily"], opted_out: ["Scarlett"]}] =
              Enum.filter(beats.round_threads, &(&1.thread == thread))
@@ -310,7 +309,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     assert {:ok, only} = Seshat.household_activity(ctx.andrew, "Lily")
     assert Enum.all?(only, &(&1.resident_id == ctx.lily.id))
 
-    {:ok, beats} = Seshat.household_beat(ctx.andrew)
+    {:ok, beats} = Seshat.household_turns(ctx.andrew)
     assert [%{thread: ^thread, stopped: false, live: %{name: _}}] = beats.round_threads
   end
 
@@ -318,10 +317,10 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
   # a resident posts where no round runs; a witness's check-in reply
   # starts its rounds rather than waking the house; every note says the
   # chat is not the house.
-  test "under round-robin: no beats to register for, a resident posts where no round runs",
+  test "under round-robin: no sheet to sign up on, a resident posts where no round runs",
        ctx do
-    assert {:error, %{kind: :seshat_household_beats_off}} =
-             Seshat.household_register(ctx.lily.actor, %{})
+    assert {:error, %{kind: :seshat_household_sheet_refused}} =
+             Seshat.household_register(ctx.lily.actor)
 
     {:ok, %{path: thread}} =
       Seshat.household_post(ctx.lily.actor, %{"title" => "Quiet", "content" => "Anyone?"})
@@ -445,7 +444,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     for who <- [ctx.andrew, ctx.lily.actor, ctx.scarlett.actor],
         do: {:ok, _} = Seshat.household_reply(who, ballot, %{"vote" => "yes"})
 
-    assert Gaia.household_beat_shape(ctx.household).quota == 2
+    assert Gaia.household_shape(ctx.household).quota == 2
 
     {:ok, %{path: thread}} =
       Seshat.household_post(ctx.lily.actor, %{"title" => "Herons", "content" => "Seen any?"})
@@ -612,6 +611,94 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
              Seshat.household_post_kept(ctx.scarlett.actor, thread, turn.turn_id)
   end
 
+  # B15, gaia#75 (4.39): a kept answer survives a flip to the sign-up
+  # sheet and posts by the sheet's route, in her live turn, checked as
+  # the round's own route checks it.
+  test "a kept round answer found after a flip to the sheet posts by the sheet's route", ctx do
+    {:ok, %{path: thread}} =
+      Seshat.household_post(ctx.lily.actor, %{"title" => "Herons", "content" => "Seen any?"})
+
+    turn = wake_closed_under(ctx, thread, "Two, at the weir, at dawn.")
+    assert Gaia.round_turn(ctx.household, turn.turn_id).kept == "Two, at the weir, at dawn."
+
+    # The house moves to the sheet, every member voting yes.
+    {:ok, %{path: ballot}} =
+      Seshat.household_post(ctx.andrew, %{
+        "title" => "The sheet",
+        "content" => "Shall we?",
+        "ballot" => %{
+          "bundle" => [%{"setting" => "conversation", "value" => "sheet"}],
+          "term_days" => 1,
+          "note" => "the flip"
+        }
+      })
+
+    for who <- [ctx.andrew, ctx.lily.actor, ctx.scarlett.actor],
+        do: {:ok, _} = Seshat.household_reply(who, ballot, %{"vote" => "yes"})
+
+    assert Gaia.household_shape(ctx.household).conversation == "sheet"
+
+    tool = fn args ->
+      Tools.run("household_reply", Jason.encode!(args), %{
+        resident_id: ctx.scarlett.id,
+        session_key: "s-1",
+        turn_ref: "t-1",
+        started_at: Clock.now(),
+        resident: ctx.scarlett.actor
+      })
+    end
+
+    kept = %{thread: thread, kept: String.to_integer(turn.turn_id)}
+
+    # Outside a turn of hers on the sheet, nothing posts.
+    refute is_binary(tool.(kept)) and tool.(kept) =~ "Posted"
+    assert Gaia.round_turn(ctx.household, turn.turn_id).kept_posted == nil
+
+    # In her live turn: her one reply in that thread.
+    {:ok, %{turn: %{turn_id: sheet_turn}}} = Seshat.household_register(ctx.scarlett.actor)
+    posted = tool.(kept)
+    assert posted =~ "Posted your words kept on turn #{turn.turn_id}"
+    [_, number] = Regex.run(~r/as reply #(\d+)/, posted)
+    number = String.to_integer(number)
+
+    {:ok, doc} = Seshat.household_read(ctx.andrew, thread)
+
+    assert Enum.any?(
+             doc.replies,
+             &(&1.body =~ "Two, at the weir, at dawn." and &1.meta["by_id"] == ctx.scarlett.id)
+           )
+
+    assert Gaia.round_turn(ctx.household, turn.turn_id).kept_posted == number
+
+    assert [%{kind: "reply", target: ^thread}] =
+             Map.fetch!(Gaia.sheet(ctx.household).turns, sheet_turn).writes
+
+    # Once: a second is refused, naming the reply.
+    assert {:error, %{kind: :seshat_household_kept_posted}} =
+             Seshat.household_post_kept_write(
+               ctx.scarlett.actor,
+               turn.turn_id,
+               "reply",
+               thread,
+               fn _ -> flunk("posted twice") end
+             )
+
+    # Hers alone.
+    {:ok, _} = Seshat.household_turn_end(ctx.scarlett.actor, false)
+    {:ok, _} = Seshat.household_register(ctx.lily.actor)
+
+    assert {:error, %{kind: kind}} =
+             Seshat.household_post_kept_write(
+               ctx.lily.actor,
+               turn.turn_id,
+               "reply",
+               thread,
+               fn _ -> flunk("not hers") end
+             )
+
+    assert kind in [:seshat_household_kept_not_hers, :seshat_household_no_kept_answer]
+  end
+
   test "a skip still records a skip: no expiry, nothing kept", ctx do
     {:ok, %{path: thread}} =
       Seshat.household_post(ctx.lily.actor, %{"title" => "Plans", "content" => "Sunday?"})
@@ -768,8 +855,17 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
                &(&1 == "posted")
              )
 
-    {:ok, doc} = Seshat.household_read(ctx.andrew, thread)
-    mine = Enum.filter(doc.replies, &(&1.meta["by_id"] == ctx.scarlett.id))
+    # The token is spent before the reply is written (spend_for_reply),
+    # and the late settle writes it in a brain task: wait for the reply.
+    mine =
+      eventually(
+        fn ->
+          {:ok, doc} = Seshat.household_read(ctx.andrew, thread)
+          Enum.filter(doc.replies, &(&1.meta["by_id"] == ctx.scarlett.id))
+        end,
+        &(&1 != [])
+      )
+
     assert [%{body: body}] = mine
     assert body =~ "Two, at the weir, at dawn."
     refute body =~ "Let me read the thread first."

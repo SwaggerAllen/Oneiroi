@@ -46,7 +46,7 @@ two words meet.
   would touch every module and test for a vocabulary gain alone, and
   `Oneiroi.System` as a namespace would shadow nothing but would make
   every `alias` of it a hazard beside Elixir's own `System`.
-- **#6 Oneiroi's additions are two config opts and one check.** `usage:`
+- **#6 Oneiroi's additions are two config opts and one check.** (Amended by daedalus#13: and a queue's own concurrency.) `usage:`
   and `tag:` on a declaration (typed by the config layer), and the
   settings check, which judges only the tree that declares
   (conventions §13). Everything else is Catapult's
@@ -79,6 +79,10 @@ two words meet.
   the store, for the test and the processes working for it.
   The store stays write-once; in every other build the overrides are
   compiled out.
+- **#13 A queue may declare its own concurrency.** An Oban queue's
+  registration may carry `concurrency:`, a positive integer, which the
+  host runs the queue at in place of its default per queue; a queue
+  without one runs at the default. Amends daedalus#6.
 
 ## #9 Initial vs target
 

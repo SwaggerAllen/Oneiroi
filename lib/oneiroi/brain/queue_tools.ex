@@ -76,7 +76,7 @@ defmodule Oneiroi.Brain.QueueTools do
       ),
       spec(
         "queue_template_define",
-        "Write a house template (sunna#88): name (lowercase, hyphens; the same name replaces it), title, and layers, an array of layers each an array of activities {name, type, assignee, artifact, destination, action, optional, throwback}. name is what every task made from the template calls the activity, as \"Witness review\" (sunna#90); every activity has one. assignee is who holds it in every task made from the template, whoever opens the task (sunna#93): a member as queue_templates lists them (resident:<id>, witness:<id>), a resident's Claude Code (claude-code:<id>) or unknown. With from (a starter), roles names its holders: {\"author\": \"resident:<id>\", \"witness\": ..., \"peer\": ...}, the author's Claude Code building unless builder is named. artifact is a slot name (design, pr) filled when the task opens. A gated step (send, publish, spend, merge) sits right after a review of the same slot whose destination matches and whose action is that step; a promote-to-house needs no review in front of it, and one that is there governs it (sunna#105); throwback names an earlier activity by position (\"1.1\"). Or from: a starter's name, to copy it.",
+        "Write a house template (sunna#88): name (lowercase, hyphens; the same name replaces it), title, and layers, an array of layers each an array of activities {name, type, assignee, artifact, destination, action, optional, throwback}. name is what every task made from the template calls the activity, as \"Witness review\" (sunna#90); every activity has one. assignee is who holds it in every task made from the template, whoever opens the task (sunna#93): a member as queue_templates lists them (resident:<id>, witness:<id>), a resident's coder (coder:<id>, sunna#217) or unknown. With from (a starter), roles names its holders: {\"author\": \"resident:<id>\", \"witness\": ..., \"peer\": ...}, the author's coder building unless builder is named. artifact is a slot name (design, pr) filled when the task opens. A gated step (send, publish, spend, merge) sits right after a review of the same slot whose destination matches and whose action is that step; a promote-to-house needs no review in front of it, and one that is there governs it (sunna#105); throwback names an earlier activity by position (\"1.1\"). Or from: a starter's name, to copy it.",
         %{
           name: %{type: "string"},
           title: %{type: "string"},
@@ -103,7 +103,7 @@ defmodule Oneiroi.Brain.QueueTools do
       ),
       spec(
         "queue_task_open",
-        "Open a task in a project: slug, title, outcome (what done looks like), and template (a name from queue_templates; roles become members as the task opens: author you unless owner says, witness the household's first, peer a resident other than the author, the one other resident unless roles names another, builder your attached Claude Code) or layers given whole (an array of layers, each an array of {type, assignee, artifact, destination, action, optional, throwback}). slots fills a template's artifact slots, as {\"design\": \"lily:design/x\"}. Work already under way: start_layer (1-based) where it stands, every earlier layer imported done, links its citations; an import carries no approvals, so it cannot start at a gated layer. Work found beside a task's approved outcome is a task of its own (sunna#156): source_task and source_act name the task and activity it was found in; it needs no permission, waits closed in the backlog until a witness opens it, authorizes nothing, and moves nothing in the task it came from. Activity ids are <task>.<k>.",
+        "Open a task in a project: slug, title, outcome (what done looks like), and template (a name from queue_templates; roles become members as the task opens: author you unless owner says, witness the household's first, peer a resident other than the author, the one other resident unless roles names another, builder your coder, while your primary coder is attached) or layers given whole (an array of layers, each an array of {type, assignee, artifact, destination, action, optional, throwback}). slots fills a template's artifact slots, as {\"design\": \"lily:design/x\"}. Work already under way: start_layer (1-based) where it stands, every earlier layer imported done, links its citations; an import carries no approvals, so it cannot start at a gated layer. Never for what a review or other feedback on a task asks, or for work its outcome needs: that is done in the task (sunna#220). An unasked find that would enlarge a task's approved outcome is a task of its own (sunna#156): source_task and source_act name the task and activity it was found in; it needs no permission, waits closed in the backlog until a witness opens it, authorizes nothing, and moves nothing in the task it came from. Activity ids are <task>.<k>.",
         %{
           project: %{type: "string"},
           slug: %{type: "string"},
@@ -147,7 +147,7 @@ defmodule Oneiroi.Brain.QueueTools do
       ),
       spec(
         "queue_move",
-        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>, stored in the first form, is attached to the merge review after it that names none, sunna#141, and a decision transfer's fills the task's PR slot, sunna#153; a step's finish waits while a question on it is open, sunna#197; a release is the platform's, never finished by hand, sunna#161), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue_task_wait, never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>, stored in the first form, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139), route (act a question you answer, by its citation, whose decision is your witness's, not yours: assignee the witness, witness:<id>, and note saying why it is his decision and what you recommend; he is its answerer then, sunna#178) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide. A question is no activity (sunna#197): any other move naming one, by its citation or an old id, is refused; it is answered with queue_answer, withdrawn with queue_question_withdraw, or superseded with queue_question.",
+        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>, stored in the first form, is attached to the merge review after it that names none, sunna#141, and a decision transfer's fills the task's PR slot, sunna#153; a step's finish waits while a question on it is open, sunna#197; a release is the platform's, never finished by hand, sunna#161), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue_task_wait, never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your coder's activity, once you have written it what it needs: a letter to coder with step the activity's id, citing the task and its document; note says what you handed, sunna#117; the step is bound to one of your primary coder's open conversations, the one session_key names, or your only one; with none open it waits for the one the daemon starts, and with several open name one, sunna#219), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>, stored in the first form, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139), route (act a question you answer, by its citation, whose decision is your witness's, not yours: assignee the witness, witness:<id>, and note saying why it is his decision and what you recommend; he is its answerer then, sunna#178) or assign (assignee: a member, a resident's coder as coder:<her id>, or unknown; an implement goes only to the coder of a resident whose primary coder is attached), or listen (your own active step that cannot go on without an answer, sunna#216: events, each research 12, oracle 3, external 4 with a fetch you have asked for outstanding, or reply 57 to your letter 57, and hours to its deadline, 1 to 168, the house's default when none; your run ends with it, it holds no place and counts no runs, the first arrival makes it active again and wakes it, and at the deadline it is blocked saying what never came; any other move on it ends the listen first; a question already settled or answered, an external with no fetch out, or a digest is refused). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide. A question is no activity (sunna#197): any other move naming one, by its citation or an old id, is refused; it is answered with queue_answer, withdrawn with queue_question_withdraw, or superseded with queue_question.",
         Map.merge(act, %{
           move: %{
             type: "string",
@@ -162,14 +162,31 @@ defmodule Oneiroi.Brain.QueueTools do
               "fail",
               "attach_pr",
               "route",
-              "assign"
+              "assign",
+              "listen"
             ]
+          },
+          events: %{
+            type: "array",
+            items: %{type: "string"},
+            description:
+              "listen: what the step waits for, each as research 12, oracle 3, external 4 (a fetch you have asked for) or reply 57 (a reply to your letter 57)"
+          },
+          hours: %{
+            type: "integer",
+            description:
+              "listen: whole hours to its deadline, 1 to 168; none, the house's default"
           },
           note: %{type: "string"},
           reason: %{type: "string"},
           result: %{type: "string"},
           artifact: %{type: "string"},
-          assignee: %{type: "string"}
+          assignee: %{type: "string"},
+          session_key: %{
+            type: "string",
+            description:
+              "hand_off: the key of the conversation of your primary coder to bind the step to (sunna#219); needed only while several are open"
+          }
         }),
         [:task, :act, :move],
         kind: :write,
@@ -181,7 +198,8 @@ defmodule Oneiroi.Brain.QueueTools do
           %{when: {"move", ~w(fail)}, at_least_one: ~w(reason note)},
           %{when: {"move", ~w(attach_pr)}, at_least_one: ~w(artifact result)},
           %{when: {"move", ~w(route)}, all: ~w(assignee note)},
-          %{when: {"move", ~w(assign)}, all: ~w(assignee)}
+          %{when: {"move", ~w(assign)}, all: ~w(assignee)},
+          %{when: {"move", ~w(listen)}, all: ~w(events)}
         ],
         coerce: %{"task" => :hash}
       ),
@@ -207,7 +225,7 @@ defmodule Oneiroi.Brain.QueueTools do
       ),
       spec(
         "queue_question",
-        "Ask a question on the step that asks it (sunna#197): task, asks (the asking step's id, in the task's open layer: the one you hold or your Claude Code holds, or any step of a task you own), answerer (a member, resident:<id> or witness:<id>, as queue_templates lists them), decision (the exact decision needed) and lean (required: what the decision will be if it goes unanswered); optionally subject (a document citation at its pin) and discussion (a thread's citation), and supersedes (an open question beside the same step this one replaces, which then reads superseded). A question is its own object on its step, never an activity: it answers with its citation, <asks>/q<n>, as 54.8/q1. It wakes the answerer (a resident's Oneiroi chat; a witness's bell and a push). The step's work goes on, on the lean, but its finish, skip, promote and every review decision on it wait while the question is open, and so does its layer's close. Only the answerer answers it, with queue_answer. A resident answerer whose question is her witness's decision passes it to him with queue_move route on the question's citation, saying why and what she recommends (sunna#178); he answers it then. The answer comes back to the asking step's holder and onto its record. A reply in a chat or a thread is not an answer and never settles a contested product rule.",
+        "Ask a question on the step that asks it (sunna#197): task, asks (the asking step's id, in the task's open layer: the one you hold or your coder holds, or any step of a task you own), answerer (a member, resident:<id> or witness:<id>, as queue_templates lists them), decision (the exact decision needed) and lean (required: what the decision will be if it goes unanswered); optionally subject (a document citation at its pin) and discussion (a thread's citation), and supersedes (an open question beside the same step this one replaces, which then reads superseded). A question is its own object on its step, never an activity: it answers with its citation, <asks>/q<n>, as 54.8/q1. It wakes the answerer (a resident's Oneiroi chat; a witness's bell and a push). The step's work goes on, on the lean, but its finish, skip, promote and every review decision on it wait while the question is open, and so does its layer's close. Only the answerer answers it, with queue_answer. A resident answerer whose question is her witness's decision passes it to him with queue_move route on the question's citation, saying why and what she recommends (sunna#178); he answers it then. The answer comes back to the asking step's holder and onto its record. A reply in a chat or a thread is not an answer and never settles a contested product rule.",
         %{
           task: %{type: "integer"},
           asks: %{type: "string"},
@@ -332,11 +350,29 @@ defmodule Oneiroi.Brain.QueueTools do
   end
 
   def call(name, args, turn) do
+    # sunna#217's window: claude-code:<id> read as coder:<id>, with a line.
+    case Sunna.coder_alias(args) do
+      {:ok, args, false} ->
+        housed(name, args, turn)
+
+      {:ok, args, true} ->
+        deprecated(housed(name, args, turn))
+
+      {:error, e} ->
+        not_done() <> e.meaning <> " " <> e.remedy
+    end
+  end
+
+  defp housed(name, args, turn) do
     case Gaia.resident_household(turn.resident_id) do
       %{id: h} -> run(name, args, h, turn.resident, "resident:#{turn.resident_id}")
       nil -> not_done() <> "you are in no household, so there is no house queue."
     end
   end
+
+  defp deprecated(text) when is_binary(text), do: text <> "\n\n" <> Sunna.coder_alias_line()
+  defp deprecated({text, turn}) when is_binary(text), do: {deprecated(text), turn}
+  defp deprecated(other), do: other
 
   defp run("queue_list", args, h, _actor, me) do
     who = trimmed(args["who"]) || me
@@ -388,7 +424,7 @@ defmodule Oneiroi.Brain.QueueTools do
 
     members = Enum.map_join(Sunna.queue_members(h), ", ", &"#{&1.name} (#{&1.assignee})")
 
-    "Templates in the house:\n#{templates}\n\nStarters the platform ships:\n#{starters}\n\nMembers: #{members}. A resident's Claude Code is claude-code:<her id>; an implement is held only by the Claude Code of a resident who has one attached, and she hands it to it in a turn of her own when it opens (sunna#117)."
+    "Templates in the house:\n#{templates}\n\nStarters the platform ships:\n#{starters}\n\nMembers: #{members}. A resident's coder is coder:<her id> (sunna#217; claude-code:<her id> is read as it until #{Sunna.coder_alias_until()}); an implement is held only by the coder of a resident whose primary coder is attached, and she hands it to it in a turn of her own when it opens (sunna#117)."
   end
 
   defp run("queue_template_define", args, h, actor, _me) do
@@ -428,6 +464,20 @@ defmodule Oneiroi.Brain.QueueTools do
     with :ok <- checked(h, QueueDocs.of_opening(attrs)),
          {:ok, n} <- Sunna.queue_open_task(h, attrs, actor) do
       "Opened task ##{n}.\n\n" <> page_text(h, n)
+    end
+  end
+
+  # A listen (sunna#216) says what it waits for and until when.
+  defp run("queue_move", %{"move" => "listen"} = args, h, actor, _me) do
+    task = numbered(args["task"])
+    act = to_string(args["act"] || "")
+
+    with {:ok, events} <- listen_events(args["events"], actor),
+         {:ok, l} <-
+           Sunna.queue_listen(h, task, act, %{events: events, hours: args["hours"]}, actor) do
+      "#{act} listens for #{Sunna.queue_listen_words(l.events)} until " <>
+        Calendar.strftime(l.deadline_at, "%Y-%m-%d %H:%M UTC") <>
+        ". Your run on it ends with this move; the first arrival makes it active again and wakes it, and at the deadline it is blocked."
     end
   end
 
@@ -694,7 +744,10 @@ defmodule Oneiroi.Brain.QueueTools do
   end
 
   defp move("hand_off", args, {h, task, act}, actor),
-    do: Sunna.queue_hand_off(h, task, act, trimmed(args["note"]), actor)
+    do:
+      Sunna.queue_hand_off(h, task, act, trimmed(args["note"]), actor,
+        session_key: trimmed(args["session_key"])
+      )
 
   defp move("fail", args, {h, task, act}, actor),
     do: Sunna.queue_fail(h, task, act, args["reason"] || args["note"], actor)
@@ -718,8 +771,46 @@ defmodule Oneiroi.Brain.QueueTools do
 
   defp move(other, _args, _where, _actor) do
     not_done() <>
-      "#{inspect(other)} is not a move: take, finish, skip, block, reopen, own_layer, hand_off, fail, attach_pr, route or assign. A question is asked with queue_question and answered with queue_answer."
+      "#{inspect(other)} is not a move: take, finish, skip, block, reopen, own_layer, hand_off, fail, attach_pr, route, assign or listen. A question is asked with queue_question and answered with queue_answer."
   end
+
+  # What a listen names (sunna#216), each with its request as Seshat holds
+  # it, so the listen can be refused when it could never be satisfied.
+  defp listen_events(given, actor) when is_list(given) and given != [] do
+    Enum.reduce_while(given, {:ok, []}, fn e, {:ok, acc} ->
+      case listen_event(e) do
+        {kind, n} ->
+          {:cont, {:ok, acc ++ [%{kind: kind, number: n, request: request(kind, n, actor)}]}}
+
+        nil ->
+          {:halt,
+           not_done() <>
+             "#{inspect(e)} is not an event a listen names: research 12, oracle 3, external 4 or reply 57."}
+      end
+    end)
+  end
+
+  defp listen_events(_none, _actor),
+    do: not_done() <> "listen names its events: research 12, oracle 3, external 4 or reply 57."
+
+  defp listen_event(%{} = e), do: listen_event("#{e["kind"]} #{e["number"]}")
+
+  defp listen_event(text) when is_binary(text) do
+    case Regex.run(
+           ~r/\A\s*(research|oracle|external|reply|digest)\s*[:#\s]\s*#?(\d+)\s*\z/i,
+           text
+         ) do
+      [_, kind, n] -> {String.downcase(kind), String.to_integer(n)}
+      nil -> nil
+    end
+  end
+
+  defp listen_event(_other), do: nil
+
+  defp request("research", n, actor), do: Seshat.research(actor.id, n)
+  defp request("oracle", n, actor), do: Seshat.oracle(actor.id, n)
+  defp request("external", n, actor), do: Seshat.external(actor.id, n)
+  defp request(_kind, _n, _actor), do: nil
 
   defp task_text(%{task: t, layers: layers, history: history} = page, names, docs, h) do
     from =
@@ -941,13 +1032,9 @@ defmodule Oneiroi.Brain.QueueTools do
 
   defp names(h), do: Map.new(Sunna.queue_members(h), &{&1.assignee, &1.name})
 
-  # A resident's Claude Code by her name (§3).
-  defp name_of("claude-code:" <> id = a, names) do
-    case names["resident:" <> id] do
-      nil -> a
-      hers -> "#{hers}'s Claude Code"
-    end
-  end
+  # A resident's coder by her name (§3).
+  defp name_of("coder:" <> id = a, names), do: coder_name(id, a, names)
+  defp name_of("claude-code:" <> id = a, names), do: coder_name(id, a, names)
 
   defp name_of(a, names), do: Map.get(names, a, a)
 
@@ -979,4 +1066,12 @@ defmodule Oneiroi.Brain.QueueTools do
         required,
         rules
       )
+
+  # Her coder by her name, never a runtime (sunna#217).
+  defp coder_name(id, a, names) do
+    case names["resident:" <> id] do
+      nil -> a
+      hers -> "#{hers}'s coder"
+    end
+  end
 end

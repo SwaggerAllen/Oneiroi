@@ -184,3 +184,5 @@ export const colorCell = style({
   selectors: { '&[aria-pressed="true"]': { outline: `2px solid ${vars.color.text}`, outlineOffset: -2, zIndex: 1 } },
 });
 export const swatchButton = style({ width: 28, height: 28, borderRadius: 8, border: `1px solid ${vars.color.borderStrong}`, padding: 0, cursor: 'pointer' });
+/** A runtime's own description of what it asks to do (a permission prompt): its text as sent, wrapped, never markup. */
+export const summary = style({ margin: 0, padding: '6px 8px', borderRadius: 8, background: vars.color.ground, font: `400 12px ${font.mono}`, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: vars.color.text });

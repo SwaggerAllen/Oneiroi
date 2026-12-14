@@ -11,6 +11,10 @@ defmodule OneiroiWeb.Routes.Sunna do
   @doc "This system's routes, in the order they match."
   def routes do
     [
+      # Her secondary coder's runs (sunna#218): her primary's adapter only.
+      {:witness, :post, "/residents/:id/delegations", :DelegationController, :register},
+      {:witness, :post, "/residents/:id/delegations/:delegation_id/end", :DelegationController,
+       :finish},
       # The house queue (sunna#80).
       {:witness, :get, "/household/queue", :QueueController, :show},
       {:witness, :get, "/household/queue/waiting", :QueueController, :waiting},
@@ -163,6 +167,8 @@ defmodule OneiroiWeb.Routes.Sunna do
       {:witness, :post, "/residents/:id/work/skip-care", :WorkController, :skip_care},
       {:witness, :post, "/residents/:id/work/resume", :WorkController, :resume},
       {:witness, :put, "/residents/:id/work/parallel", :WorkController, :parallel},
+      # Her Claude Code's caps (sunna#215): her witness's.
+      {:witness, :put, "/residents/:id/work/caps", :WorkController, :caps},
       # The household's M (sunna#162, #179): a witness of the household's.
       {:witness, :put, "/households/:id/work/parallel", :HouseParallelController, :update}
     ]

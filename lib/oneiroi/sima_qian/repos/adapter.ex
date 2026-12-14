@@ -16,6 +16,10 @@ defmodule Oneiroi.SimaQian.Repos.Adapter do
               {:ok, [map()]} | {:error, term()}
   @callback history(Repos.repo(), String.t(), pos_integer()) :: {:ok, [map()]} | {:error, term()}
   @callback blob(Repos.repo(), String.t()) :: {:ok, binary()} | {:error, term()}
+  # Many blobs at once (sima-qian#90): those read, by sha; one that failed
+  # is left out, for the caller to read alone or go without.
+  @callback blobs(Repos.repo(), [String.t()]) ::
+              {:ok, %{String.t() => binary()}} | {:error, term()}
   # The commit `main` is at, nil before the first (sima-qian#61).
   @callback head(Repos.repo()) :: {:ok, String.t() | nil} | {:error, term()}
   # The tree as it stood at a commit, full or short: `sima_qian_repos_absent`

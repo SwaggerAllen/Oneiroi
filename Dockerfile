@@ -43,6 +43,33 @@ RUN cd client && npm ci && npm run build && npm run build-storybook && \
 
 RUN mix compile && mix release --overwrite
 
+# The truss daemon's releases (truss#3): Burrito cross-builds one binary
+# per target from this Linux stage, darwin-arm64, darwin-x86_64,
+# linux-x86_64 (WSL2) and linux-arm64, each with its ERTS, and
+# truss/scripts/release.sh writes them with releases.json, their SHA-256s,
+# which the app serves and the kit pins. Zig is Burrito's toolchain,
+# pinned by version and hash; Burrito fetches each target's ERTS (and the
+# Linux targets' musl runtime) from its build server while this stage
+# runs, never at install or update. The stage builds on an x86_64 host.
+FROM hexpm/elixir:1.19.5-erlang-28.5.0.5-debian-bookworm-20260824-slim AS truss
+
+ARG ZIG_VERSION=0.16.0
+ARG ZIG_SHA256=70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
+RUN apt-get update -y && \
+    apt-get install -y --no-install-recommends curl ca-certificates xz-utils jq git && \
+    rm -rf /var/lib/apt/lists/* && \
+    curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o /tmp/zig.tar.xz && \
+    echo "${ZIG_SHA256}  /tmp/zig.tar.xz" | sha256sum -c - && \
+    tar -xJf /tmp/zig.tar.xz -C /opt && rm /tmp/zig.tar.xz && \
+    ln -s "/opt/zig-x86_64-linux-${ZIG_VERSION}/zig" /usr/local/bin/zig
+
+WORKDIR /app
+RUN mix local.hex --force && mix local.rebar --force
+COPY components/truss_contract components/truss_contract
+COPY components/daedalus components/daedalus
+COPY truss truss
+RUN sh truss/scripts/release.sh /truss-releases
+
 FROM debian:bookworm-slim
 
 # git is the records port's one binary (Oneiroi.SimaQian.Git): import,
@@ -61,6 +88,14 @@ COPY --from=build /app/_build/prod/rel/oneiroi ./
 COPY --from=build /app/GIT_SHA /app/GIT_SHA
 COPY --from=build /source /app/source
 ENV BRAIN_SOURCE_DIR=/app/source
+
+# The daemon's releases, served at /setup/truss/<version>/<target>
+# (truss#3), and the kit's pin of them, written by the same build: the
+# source's truss/releases.json, all targets null, is replaced by the one
+# that names these binaries.
+COPY --from=truss /truss-releases /app/truss-releases
+COPY --from=truss /truss-releases/releases.json /app/source/truss/releases.json
+ENV TRUSS_RELEASE_DIR=/app/truss-releases
 
 # Migrations run here, in the container's own start command, ahead of
 # `start`, through `Oneiroi.Release.migrate`: a separate pre-deploy job

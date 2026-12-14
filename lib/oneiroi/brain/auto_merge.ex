@@ -27,7 +27,7 @@ defmodule Oneiroi.Brain.AutoMerge do
   @actor Actor.new(:job, "brain_auto_merge")
   @green ~w(success neutral skipped)
 
-  @release_title "Release: staging into main"
+  @release_title "Release: staging into main [render preview]"
   @release_body """
   Opened by the platform (brain#170): staging is ahead of main and no release pull request was open.
 

@@ -21,6 +21,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains
@@ -937,7 +938,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
          {:ok, from} <- sender(resident_id, session_key, actor, attrs),
          attrs = routed(resident_id, attrs, actor),
          :ok <- not_back_to_sender(session_key, from, attrs),
-         :ok <- addressed(resident_id, attrs[:to]) do
+         :ok <- addressed(resident_id, attrs[:to], attrs[:step]) do
       command = %Commands.SendHouseLetter{
         actor: actor,
         at: Clock.now(),
@@ -955,6 +956,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         meant_for: attrs[:meant_for],
         answer: platform(actor, attrs[:answer]),
         notice_of: platform(actor, attrs[:notice_of]),
+        # The step a letter for her coder is for (kumbukumbu#169).
+        step: Coders.step_map(attrs[:step]),
         # A reply refused because its run had ended comes back quiet
         # (sunna#185): the platform's choice alone, never a sender's.
         quiet: platform(actor, attrs[:quiet])
@@ -1880,10 +1883,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         :ok
 
       reader ->
-        {name, session} =
+        {name, session, keyed} =
           case reader do
-            {:work, key, title} -> {title, key}
-            name -> {name, nil}
+            {:work, key, title} -> {title, key, nil}
+            {:coder, key, title} -> {title, key, true}
+            name -> {name, nil, nil}
           end
 
         command = %Commands.ReadHouseLetters{
@@ -1892,7 +1896,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
           id: resident_id,
           numbers: numbers,
           by: name,
-          session: session
+          session: session,
+          keyed: keyed
         }
 
         with {:ok, _} <- Router.dispatch_sited(command), do: :ok
@@ -1907,6 +1912,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     case Scope.resident(resident_id, fn -> Store.session(session_key) end) do
       nil -> nil
       %{kind: "work"} = s -> {:work, session_key, Conversation.title(s)}
+      # Her coder's conversation reads its step's letters by key
+      # (kumbukumbu#169), every other by its name.
+      %{kind: "adapter"} = s -> {:coder, session_key, Conversation.title(s)}
       s -> Conversation.title(s)
     end
   end
@@ -1933,10 +1941,49 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     end
   end
 
+  defp unread_by?(%{to_name: "coder"} = letter, {:coder, key, _title}),
+    do:
+      letter.to_session == key and letter.from_session != key and
+        key not in (Map.get(letter, :read_sessions) || [])
+
+  defp unread_by?(%{to_name: "coder"}, _reader), do: false
+  defp unread_by?(letter, {:coder, _key, title}), do: unread_by?(letter, title)
+
   defp unread_by?(letter, name),
     do:
-      (letter.to_name == name or letter.to_name == "house") and letter.from_name != name and
+      (letter.to_name == name or letter.to_name == "house") and not sent_by?(letter, name) and
         name not in letter.read_by
+
+  @doc """
+  Whether a letter is still unread by whoever it is addressed to, the
+  one reading every count of unread letters outside an inbox shares
+  with the inbox: one to the house until any conversation reads it; one
+  to `coder` by its key (kumbukumbu#169), unread until the conversation
+  at its routed key reads it, and unread while no binding has routed it
+  yet; any other by its name. A keyed read appends the reader's name,
+  never `coder`, so a by-name test would count a read coder letter
+  unread for ever.
+  """
+  def unread_by_addressee?(%{to_name: "house"} = letter), do: (letter.read_by || []) == []
+
+  def unread_by_addressee?(%{to_name: "coder"} = letter) do
+    case Map.get(letter, :to_session) do
+      key when is_binary(key) -> key not in (Map.get(letter, :read_sessions) || [])
+      _unrouted -> true
+    end
+  end
+
+  def unread_by_addressee?(%{to_name: to} = letter), do: to not in (letter.read_by || [])
+
+  @doc """
+  The named-reader sender test (kumbukumbu#44): whether the conversation
+  named `name` sent `letter`, by name, never by session key. A
+  conversation never reads what it sent, so its inbox leaves such a
+  letter out; the letter wake's pre-check reads the same test, from here,
+  so the two cannot drift apart on it (sunna#211). A work run's reading
+  by key (kumbukumbu#137) is not this test.
+  """
+  def sent_by?(letter, name), do: letter.from_name == name
 
   # The house's letters as the work runs share them: to the house, or to
   # the name `Work` before runs were titled, and from no work run.
@@ -1950,6 +1997,24 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   # hook named its folder was called `Claude Code`, a letter to `Claude
   # Code · Oneiroi` was accepted, and nothing would ever have read it.
   # A malformed `to` is the aggregate's to refuse, as it always was.
+  # `coder` addresses the conversation a step is bound to (kumbukumbu
+  # #169): the letter goes by its key, given or routed at the hand-off.
+  # One that cites no step has no binding to go by, so no conversation
+  # would ever read it: refused, naming the step it lacks, on every path
+  # that sends one (her letter_send, the witness's route, the platform).
+  defp addressed(_resident_id, "coder", step) do
+    if Coders.step_map(step),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:kumbukumbu_letter_step_missing, :kumbukumbu_memories_letter_step_missing,
+           named: "the letter to coder cites no step",
+           to: "coder"
+         )}
+  end
+
+  defp addressed(resident_id, to, _step), do: addressed(resident_id, to)
+
   defp addressed(resident_id, to) when is_binary(to) and to != "" do
     names = addresses(resident_id)
 

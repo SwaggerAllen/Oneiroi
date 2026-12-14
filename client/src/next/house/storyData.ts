@@ -1,4 +1,4 @@
-import type { Agreement, BackfillStatus, HouseBeats, HouseCheckins, HouseContract, HouseDoc, HouseShelf, WorkThreads } from '../../api/client';
+import type { Agreement, BackfillStatus, HouseCheckins, HouseContract, HouseDoc, HouseShelf, HouseTurns, WorkThreads } from '../../api/client';
 import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
 import { LONG, me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
@@ -32,7 +32,8 @@ export const contract: HouseContract = {
   ],
   catalog: [
     { key: 'witnesses_post', label: 'Witnesses post', about: 'Whether witnesses may post at all.', default: true, type: 'boolean' },
-    { key: 'witness_posts', label: 'How often witnesses post', about: 'per_beat, queue_emptied or unbounded.', default: 'per_beat', type: 'choice', options: ['per_beat', 'queue_emptied', 'unbounded'] },
+    { key: 'conversation', label: 'How the house talks', about: 'sheet: residents sign up and are woken in turn; round_robin: each thread takes turns.', default: 'sheet', type: 'choice', options: ['sheet', 'round_robin'] },
+    { key: 'digest_hours', label: 'Digest period', about: 'On the sheet, how often each resident is sent her digest, in hours.', default: 24, type: 'integer', min: 1, max: 168 },
   ],
   ballots: [
     {
@@ -53,24 +54,33 @@ export const contract: HouseContract = {
   ],
 };
 
-export const beats: HouseBeats = {
-  shape: { beat: 60, quota: 6 },
-  now: '2026-11-30T10:10:00Z',
-  beat: { top: '2026-11-30T10:00:00Z', signup_closes: '2026-11-30T10:05:00Z', ends: '2026-11-30T11:00:00Z', turns_fired: 1, turns: [] },
-  next_top: '2026-11-30T11:00:00Z',
-  open_turn: { turn: 4, resident_id: 'r1', name: 'Lily', beat_top: '2026-11-30T10:00:00Z', fired_at: '2026-11-30T10:06:00Z', ends_by: '2026-11-30T10:16:00Z', ended_at: null, outcome: null },
-  queue: [{ position: 1, resident_id: 'r2', name: 'Scarlett', missed: 0, turns_this_beat: 0 }],
-  upcoming: [],
+const sheetTurn = { delivered_at: null, delivery: null, ending: null, ended_at: null, reason: null, ended: null, writes: [], kept: 0 };
+
+export const turns: HouseTurns = {
+  conversation: 'sheet',
+  settings: { turn_minutes: 5, digest_hours: 24, post_quota: 6, post_quota_window_hours: 24 },
+  sheet: {
+    fenced: false,
+    queue: [{ position: 1, resident_id: 'r2', name: 'Scarlett', signed_up_at: '2026-11-30T10:04:00Z', via: 'signup' }],
+    live: { ...sheetTurn, turn_id: '4', resident_id: 'r1', name: 'Lily', issued_at: '2026-11-30T10:06:00Z', expires_at: '2026-11-30T10:11:00Z', delivered_at: '2026-11-30T10:06:02Z', delivery: 'delivered' },
+    lately: [
+      { ...sheetTurn, turn_id: '3', resident_id: 'r2', name: 'Scarlett', issued_at: '2026-11-30T09:40:00Z', expires_at: '2026-11-30T09:45:00Z', delivered_at: '2026-11-30T09:40:01Z', delivery: 'delivered', ending: 'closed', ended_at: '2026-11-30T09:43:00Z', ended: 'closed by her', writes: [{ kind: 'reply', target: 'threads/checkin-2026-11-30-morning' }] },
+      { ...sheetTurn, turn_id: '2', resident_id: 'r1', name: 'Lily', issued_at: '2026-11-30T08:40:00Z', expires_at: '2026-11-30T08:45:00Z', delivered_at: '2026-11-30T08:40:01Z', delivery: 'delivered', ending: 'expired', ended_at: '2026-11-30T08:45:00Z', ended: 'closed by its window', writes: [{ kind: 'reply', target: 'threads/checkin-2026-11-30-morning' }], kept: 1 },
+      { ...sheetTurn, turn_id: '1', resident_id: 'r2', name: 'Scarlett', issued_at: '2026-11-29T18:00:00Z', expires_at: '2026-11-29T18:05:00Z', ending: 'undelivered', ended_at: '2026-11-29T18:00:30Z', reason: 'the wake failed', ended: 'undelivered (its wake never started)' },
+    ],
+  },
+  rounds: null,
+  round_threads: [],
   profiles: [
-    { kind: 'resident', id: 'r1', name: 'Lily', profile: 'on_turn', missed: 0 },
-    { kind: 'resident', id: 'r2', name: 'Scarlett', profile: 'on_turn', missed: 1 },
+    { kind: 'resident', id: 'r1', name: 'Lily', profile: 'on_turn' },
+    { kind: 'resident', id: 'r2', name: 'Scarlett', profile: 'self' },
+    { kind: 'witness', id: 'a1', name: 'Andrew', profile: null },
   ],
-  closed: [],
-  you: { kind: 'witness', profile: 'self', quota: 6, quota_left: 5, quota_window_hours: 24 },
+  you: { id: 'a1', kind: 'witness', profile: null, queued: false, turn: null, quota: 6, quota_left: 5, quota_window_hours: 24, kept: [], kept_answers: [] },
 };
 
-export const roundRobin: HouseBeats = {
-  ...beats,
+export const roundRobin: HouseTurns = {
+  ...turns,
   conversation: 'round_robin',
   rounds: [],
   round_threads: [
@@ -118,7 +128,7 @@ export const houseApi: ApiMocks = {
   me,
   householdShelf: shelf,
   householdContract: contract,
-  householdBeats: beats,
+  householdTurns: turns,
   householdWorking: { working: [] },
   householdActivity: { activity: [] },
   householdPushes: { pushes: { round_end: true, rounds_stopped: true } },
@@ -162,6 +172,8 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
 
 export const card = (taskN: number, title: string, assignee: string, view: QueueCard['view'], layer = 0): QueueCard => ({
   answered_at: null,
+  listen: null,
+  slot_wait: null,
   act: `${taskN}.${layer + 1}`,
   task: taskN,
   layer,
@@ -244,6 +256,7 @@ export const backlog: QueueBacklog = {
 
 export const activity = (layer: number, extra: Partial<QueueActivity> = {}): QueueActivity => ({
   act_id: `1.${layer + 1}`,
+  slot_wait: null,
   task: 1,
   layer,
   position: 0,
@@ -276,6 +289,9 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
   ready_at: '2026-11-29T10:00:00Z',
   updated_at: '2026-11-29T10:00:00Z',
   gated: layer > 0,
+  binding: null,
+  delegations: null,
+  source: null,
   ...extra,
 });
 
@@ -566,6 +582,12 @@ export const twoRuns: WorkLine = {
   held: null,
   runs: [workRun(1, '1.2'), workRun(2, '2.1', { since: '2026-11-29T10:00:00Z', state: 'paused', paused_at: '2026-11-29T10:30:00Z', stale: true, turn: 4 })],
   parallel: { n: 2, ceiling: 3, platform_ceiling: 1, m: 3, household_live: 3 },
+  // Her Claude Code's caps beneath N (sunna#215): code full, one waiting.
+  caps: {
+    code: { cap: 4, count: 4, counted: ['120.8', '121.9', '123.8', '124.8'], waiting: ['125.8'] },
+    docs: { cap: 4, count: 1, counted: ['126.5'], waiting: [] },
+    words: 'code: 4 of 4 (120.8, 121.9, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8',
+  },
   money: { overrun_nanos: 0 },
 };
 
@@ -586,7 +608,7 @@ export const overrun: WorkLine = { ...twoRuns, budget: { cap: 5e9, left: 0, peri
 /** The household's M set by its witness (sunna#179): 3 across its two residents, all three live. */
 export const householdRunsSet: QueueOverview = { ...overview, parallel: { m: 3, platform_ceiling: 1, residents: 2, house_max: 4, household_live: 3 } };
 
-export const oldServer: WorkLine = (({ runs: _r, parallel: _p, money: _m, ...rest }) => rest)(twoRuns);
+export const oldServer: WorkLine = (({ runs: _r, parallel: _p, money: _m, caps: _c, ...rest }) => rest)(twoRuns);
 
 /** Task 1's page with its second step held by Lily's line. */
 export const taskPageRunning: QueueTaskPage = { ...taskPage, layers: [[activity(0)], [activity(1, { assignee: 'resident:r1', view: 'active', gated: false })]] };
@@ -735,4 +757,64 @@ export const prReviewDocContext: DocumentContext = {
   house: null,
   review: { ...card(1, 'Resolve conflicts, the merge pass and the reset buttons', 'witness:a1', 'ready', 2), act: '1.4', name: 'PR review', gated: true, action: 'merge', destination: 'staging', artifact: PR },
   merge: { latest: conflictFact, range_diff: rangeDiffTaskPage.merge?.range_diff ?? null },
+};
+
+// Her coder on a task's steps (sunna#218, #219): a step bound to a live conversation with two delegated runs, one done and one running,
+// and a step her primary's usage limit blocked, its source turn named.
+const coderStep = (layer: number, extra: Partial<QueueActivity>) => activity(layer, { assignee: 'coder:r1', type: 'implement', name: 'Build it', slot: null, gated: false, ...extra });
+
+export const coderRuns: NonNullable<QueueActivity['delegations']> = [
+  {
+    delegation_id: '7d0c2a9e-1f53-4b8e-9a2c-3e4f5a6b7c8d',
+    runtime: 'codex',
+    model: 'gpt-6.3-astra',
+    outcome: 'done',
+    reason: null,
+    started_at: '2026-12-13T09:10:00Z',
+    ended_at: '2026-12-13T09:42:00Z',
+    turn_ref: 't-118',
+    worktree: '~/Oneiroi/lily-code/wt-1-2-client',
+    brief: 'Build the client side of the queue area: the settings card, the bell entries and the task page pieces.',
+    final_message: 'Done: three files, their tests and stories; lint, typecheck and the suite green.',
+  },
+  {
+    delegation_id: '1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9',
+    runtime: 'codex',
+    model: null,
+    outcome: null,
+    reason: null,
+    started_at: '2026-12-13T09:15:00Z',
+    ended_at: null,
+    turn_ref: 't-118',
+    worktree: '~/Oneiroi/lily-code/wt-1-2-docs',
+    brief: 'Bring the screen docs to what the client now shows.',
+    final_message: null,
+  },
+];
+
+export const coderTaskPage: QueueTaskPage = {
+  ...taskPage,
+  layers: [
+    [activity(0)],
+    [
+      coderStep(1, {
+        act_id: '1.2',
+        view: 'active',
+        status: 'active',
+        binding: { state: 'live', runtime: 'claude-code', title: 'On rivers: the client', session_key: 's-coder-1', words: 'read in turn t-118' },
+        delegations: coderRuns,
+      }),
+      coderStep(1, {
+        act_id: '1.3',
+        position: 1,
+        name: 'Docs',
+        view: 'blocked',
+        status: 'blocked',
+        reason: 'Claude Code usage limit; resets 2026-12-13 20:00 UTC',
+        binding: { state: 'live', runtime: 'claude-code', title: 'On rivers: the docs', session_key: 's-coder-2', words: null },
+        source: { kind: 'limit', session_key: 's-coder-2', turn_ref: 't-121', runtime: 'claude-code', reset: '2026-12-13T20:00:00Z' },
+        delegations: [],
+      }),
+    ],
+  ],
 };

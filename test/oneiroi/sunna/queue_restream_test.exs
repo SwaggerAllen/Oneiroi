@@ -15,6 +15,7 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
   import Ecto.Query, only: [from: 2]
 
   alias Commanded.Aggregates.Aggregate
+  alias Commanded.Event.Upcaster
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Repo
@@ -138,8 +139,12 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
     # Each task's aggregate, read from its copies, is what its original
     # events fold to; the household's, what the old stream folds to.
     for n <- numbers(ctx) do
+      # As the log hands them back: upcast (the coder's old spelling, sunna#217).
       originals =
-        for %{data: e} <- old, e.__struct__ in Queue.task_events(), task_of(e) == n, do: e
+        for %{data: e} <- old,
+            e.__struct__ in Queue.task_events(),
+            task_of(e) == n,
+            do: Upcaster.upcast(e, %{})
 
       expected = Enum.reduce(originals, %QueueTask{}, &QueueTask.apply(&2, &1))
 
@@ -149,7 +154,7 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
       assert [%Restream.Copied{} | _] = Enum.map(read("task-#{ctx.h}-#{n}"), & &1.data)
     end
 
-    house = Enum.reduce(old, %Queue{}, &Queue.apply(&2, &1.data))
+    house = Enum.reduce(old, %Queue{}, &Queue.apply(&2, Upcaster.upcast(&1.data, %{})))
 
     assert Aggregate.aggregate_state(Oneiroi.Commanded, Queue, "queue-" <> ctx.h) ==
              %{house | restreamed: true}

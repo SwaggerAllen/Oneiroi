@@ -116,7 +116,17 @@ defmodule Oneiroi.Seshat.SuccessionWorkspaceTest do
 
   test "provisioned with WORKSPACE.md (the roster, the succession, a dry run) in CONTRACT.md's place",
        ctx do
-    assert {:ok, files} = Seshat.household_files(ctx.wren, space: ctx.space)
+    # Rendered by the handler on the roster's events (seshat#165), never
+    # by the read.
+    assert {:ok, files} =
+             eventually(
+               fn ->
+                 drain(:seshat_household, with_scheduled: true)
+                 Seshat.household_files(ctx.wren, space: ctx.space)
+               end,
+               &match?({:ok, %{documents: [_]}}, &1)
+             )
+
     assert files.workspace_id == ctx.id
     assert Enum.map(files.documents, & &1.path) == ["WORKSPACE.md"]
 

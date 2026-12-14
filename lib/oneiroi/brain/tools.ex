@@ -102,9 +102,9 @@ defmodule Oneiroi.Brain.Tools do
     library_read book_read book_unread library_cited_by citation_attach citation_migration_answer writing_get writing_discuss document_write
     document_edit document_publish document_remove document_move document_classify
     classification_list classification_answer household_read household_search household_mute household_edit
-    household_post household_reply household_promote household_unpromote household_watch
-    wake_log_read household_skip household_opt_out household_opt_in household_sign household_beat
-    household_register household_profile source_list source_read source_search pr_meta pr_diffs
+    household_post household_reply household_react household_promote household_unpromote household_watch
+    wake_log_read household_skip household_opt_out household_opt_in household_sign household_turns
+    household_register turn_end household_profile source_list source_read source_search pr_meta pr_diffs
     repo_list repo_read repo_log notify_witness letter_send letter_rest free_time_set
     free_time_once correspondence_list correspondence_read reply_draft correspondent_block
     correspondent_unblock reply_list letter_inbox letter_list custody_answer custody_revoke

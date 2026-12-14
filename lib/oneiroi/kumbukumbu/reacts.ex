@@ -10,21 +10,26 @@ defmodule Oneiroi.Kumbukumbu.Reacts do
   She reacts inline (the witness's call: no tool call, no extra round):
   a reply of hers ending in a line `react: <emoji>` reacts on the
   message of his it answers, and `react: <emoji> #<n>` on letter n. The
-  line is lifted out of the reply as it is captured, in any runtime.
+  line is lifted out of the reply as it is captured, in any runtime. Its
+  glyph is the first token after `react:`, so `react: #️⃣ #12` reacts #️⃣
+  on letter 12 and `react: #12` is no react (kumbukumbu#167 clause 8).
   """
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu.Commands
   alias Oneiroi.Kumbukumbu.Error
+  alias Oneiroi.Kumbukumbu.ReactRules
   alias Oneiroi.Kumbukumbu.ReactsRouter
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Scope
 
   @doc ~s{A party reacts with `emoji` on the other's message (a target of kind "message", with its session_key and turn_ref), on a letter (kind "letter", with its number) or on a document (kind "document", with its path and the hash of its words, kumbukumbu#61).}
   def react(resident_id, target, emoji, %Actor{} = actor) do
+    # The glyph by the one validator every surface shares (kumbukumbu#167),
+    # stored as its NFC form; a repeat records again (kumbukumbu#168).
     with {:ok, target} <- target(resident_id, target, other(actor)),
-         :ok <- emoji(emoji) do
+         {:ok, emoji} <- ReactRules.validate(emoji) do
       %Commands.React{
         actor: actor,
         at: Clock.now(),
@@ -85,18 +90,6 @@ defmodule Oneiroi.Kumbukumbu.Reacts do
       else: {:error, Error.new(:kumbukumbu_react_invalid, :kumbukumbu_reacts_no_letter)}
   end
 
-  # One emoji or a short run of them: no spaces, no words.
-  defp emoji(e) when is_binary(e) do
-    if e != "" and byte_size(e) <= 32 and not String.match?(e, ~r/[\s\p{L}\p{N}]/u),
-      do: :ok,
-      else: {:error, Error.new(:kumbukumbu_react_invalid, :kumbukumbu_reacts_emoji)}
-  end
-
-  defp emoji(_none),
-    do: {:error, Error.new(:kumbukumbu_react_invalid, :kumbukumbu_reacts_emoji_shape)}
-
-  @line ~r/(?:\A|\n)[ \t]*react:[ \t]*([^\s#]+)(?:[ \t]+#(\d+))?[ \t]*\z/u
-
   @doc """
   Lifts her inline reacts out of a turn's messages as it is captured: a
   reply of hers whose last line is `react: <emoji>` (on the message of
@@ -110,9 +103,9 @@ defmodule Oneiroi.Kumbukumbu.Reacts do
     Enum.map_reduce(messages, [], fn m, lifted ->
       with "assistant" <- to_string(m.role),
            text = String.trim_trailing(m.content),
-           [line, emoji | rest] <- Regex.run(@line, text),
-           :ok <- emoji(emoji),
-           %{} = target <- lifted_target(rest, his?, session_key, turn_ref) do
+           {line, emoji, letter} <- ReactRules.inline(text),
+           true <- ReactRules.valid?(emoji),
+           %{} = target <- lifted_target(letter, his?, session_key, turn_ref) do
         {%{m | content: String.trim_trailing(String.replace_suffix(text, line, ""))},
          lifted ++ [{emoji, target}]}
       else
@@ -121,13 +114,13 @@ defmodule Oneiroi.Kumbukumbu.Reacts do
     end)
   end
 
-  defp lifted_target([n], _his?, _key, _ref) when n != "",
-    do: %{"kind" => "letter", "number" => String.to_integer(n)}
+  defp lifted_target(n, _his?, _key, _ref) when is_integer(n),
+    do: %{"kind" => "letter", "number" => n}
 
-  defp lifted_target(_none, true, key, ref),
+  defp lifted_target(nil, true, key, ref),
     do: %{"kind" => "message", "session_key" => key, "turn_ref" => ref}
 
-  defp lifted_target(_none, false, _key, _ref), do: nil
+  defp lifted_target(nil, false, _key, _ref), do: nil
 
   @doc "Records the reacts `lift/3` took, as hers; one that does not hold is dropped, never the turn."
   def record_lifted(resident_id, lifted) do

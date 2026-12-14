@@ -10,6 +10,7 @@ import { CONTRACT, HOUSE, when } from './keys';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { useMyHouseLive } from './workRoutes';
 import { meKey } from '../state/keys';
+import { LoadFailed } from '../ui/parts';
 
 /**
  * The house's charter (screen:next-house), where its soul tab would be: the
@@ -36,7 +37,7 @@ export function Charter() {
   };
   return (
     <HousePage label="Charter" title="Charter" lede="The house's rules and settings: the contract in force, who signed it, and the ballots that change it. Every member has one vote.">
-      {contract.isError && <p className={css.note}>The charter could not be read.</p>}
+      {contract.isError && <LoadFailed what="The charter" error={contract.error} onReload={() => contract.refetch()} stale={!!c} className={css.note} buttonClassName={css.quiet} />}
       {c && !c.in_force && <Found catalog={catalog} />}
       <Name />
       {c?.in_force && <InForce v={c.in_force} />}
@@ -369,7 +370,9 @@ function Name() {
   const [slug, setSlug] = useState('');
   const act = useAct();
   const named = shelf.data?.slug;
-  if (shelf.isPending || shelf.isError) return null;
+  if (shelf.isPending) return null;
+  if (shelf.isError && !shelf.data)
+    return <LoadFailed what="The house's name" error={shelf.error} onReload={() => shelf.refetch()} className={css.note} buttonClassName={css.quiet} />;
   const valid = /^[a-z][a-z0-9-]{1,39}$/.test(slug);
   return (
     <Card title="The house's name" witness={!named}>
