@@ -45,21 +45,30 @@ end
 
 defmodule Oneiroi.TrussDaemon.Test.FakeLauncher do
   @moduledoc """
-  A launcher that starts nothing but writes the new session file the
-  kit's SessionStart hook would, treating `dir` as the base directory.
+  A launcher that starts nothing but writes the session file the kit's
+  SessionStart hook would for the session id it was given, treating
+  `dir` as the base directory. It tells the calling process what it was
+  given and whether the wake file was already there.
   """
   @behaviour Oneiroi.TrussDaemon.Launcher
 
   alias Oneiroi.TrussDaemon.Paths
 
   @impl true
-  def launch(dir, slug, runtime) do
+  def launch(dir, slug, runtime, session_id, letter) do
+    wake_file? = File.exists?(Path.join(Paths.wake_dir(dir, slug, runtime), session_id))
+    send(self(), {:launched, slug, runtime, session_id, letter, wake_file?})
     path = Paths.session_file(dir, slug, runtime)
     File.mkdir_p!(Path.dirname(path))
 
     File.write!(
       path,
-      ~s({"session_id":"sess-new","session_key":null,"source":"startup","at":"x"})
+      JSON.encode!(%{
+        "session_id" => session_id,
+        "session_key" => nil,
+        "source" => "startup",
+        "at" => "x"
+      })
     )
 
     :ok
@@ -71,7 +80,63 @@ defmodule Oneiroi.TrussDaemon.Test.SilentLauncher do
   @behaviour Oneiroi.TrussDaemon.Launcher
 
   @impl true
-  def launch(_dir, _slug, _runtime), do: :ok
+  def launch(_dir, slug, runtime, session_id, letter) do
+    send(self(), {:launched, slug, runtime, session_id, letter, nil})
+    :ok
+  end
+end
+
+defmodule Oneiroi.TrussDaemon.Test.FailingLauncher do
+  @moduledoc "A launcher whose command fails."
+  @behaviour Oneiroi.TrussDaemon.Launcher
+
+  @impl true
+  def launch(_dir, slug, runtime, session_id, letter) do
+    send(self(), {:launched, slug, runtime, session_id, letter, nil})
+    {:error, "oneiroi-#{runtime} exited 1"}
+  end
+end
+
+defmodule Oneiroi.TrussDaemon.Test.FakeAppServer do
+  @moduledoc """
+  A Codex app server that tells the test every call it was given and
+  answers from a script: `opts` is `%{owner: pid, script: (method,
+  params -> {:ok, result} | {:error, reason})}`, with an optional
+  `connect: {:error, reason}` for a socket nothing answers on.
+  """
+  @behaviour Oneiroi.TrussDaemon.AppServer
+
+  @impl true
+  def connect(%{owner: owner} = opts, socket) do
+    send(owner, {:app_server, :connect, socket})
+
+    case Map.get(opts, :connect, :ok) do
+      :ok -> {:ok, opts}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @impl true
+  def request(%{owner: owner, script: script} = client, method, params) do
+    send(owner, {:app_server, method, params})
+
+    case script.(method, params) do
+      {:ok, result} -> {:ok, result, client}
+      {:error, reason} -> {:error, reason, client}
+    end
+  end
+
+  @impl true
+  def notify(%{owner: owner} = client, method, params) do
+    send(owner, {:app_server, method, params})
+    {:ok, client}
+  end
+
+  @impl true
+  def close(%{owner: owner}) do
+    send(owner, {:app_server, :close, nil})
+    :ok
+  end
 end
 
 defmodule Oneiroi.TrussDaemon.Test.Fixture do
@@ -139,6 +204,13 @@ defmodule Oneiroi.TrussDaemon.Test.Fixture do
     path = Paths.pid_file(base, slug, runtime)
     File.mkdir_p!(Path.dirname(path))
     File.write!(path, "#{pid}\n")
+  end
+
+  @doc "Writes the coder's `coder.json` naming `folder`."
+  def coder_folder(base, slug, folder) do
+    path = Paths.coder_file(base, slug)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, JSON.encode!(%{"folder" => folder, "url" => "https://oneiroi.example"}))
   end
 
   @doc "Opens a turn (the marker UserPromptSubmit writes)."

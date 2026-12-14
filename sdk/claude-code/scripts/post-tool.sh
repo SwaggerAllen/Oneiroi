@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Oneiroi coder adapter: Claude Code's PostToolUse hook, for the race at
-# the keyboard (truss#6; contract §12 Q3's lean). Claude Code shows its
-# own permission dialog while the relay (permission.sh) waits, and an
-# answer given there runs the tool. When a tool ran that a relay request
+# Oneiroi coder adapter: the PostToolUse hook, for the race at the
+# keyboard (truss#6; contract §12 Q3's lean). The runtime shows its own
+# permission dialog while the relay (permission.sh) waits, and an answer
+# given there runs the tool. A Claude Code primary sends nothing: the
+# relay stands down for it (truss#11), so there is no request to close. When a tool ran that a relay request
 # of this session is still waiting on, this tells the daemon
 # (`tool_done{session_key, tool, input_hash}` on the local socket), which
 # closes that request as answered at the machine. It carries the tool
@@ -20,6 +21,7 @@ main() {
   local payload session state tool key f hit=""
   payload="$(cat)"
   [ -n "${ONEIROI_SLUG:-}" ] && [ -z "${ONEIROI_DELEGATION:-}" ] || return 0
+  [ "$(oneiroi_runtime)" = claude-code ] && return 0
   oneiroi_env || return 0
   session="$(printf '%s' "$payload" | jq -r '.session_id // empty' 2>/dev/null)"
   [ -n "$session" ] || return 0

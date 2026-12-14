@@ -157,16 +157,23 @@ header's bell and gear. Built 2026-11-10.
   why; a blocked step's known reset time; a bound conversation that
   ended; a delegation that ended after a reopen; the daemon offline
   with a letter held; and a wake that found the wrong target.
-  Proposed, not built (truss#10, sunna#221): when a start for a step
-  handed off with no conversation open fails, one entry of its own,
-  never "A wake found the wrong conversation", names the machine and
-  the command that starts the coder ("start your Codex coder:
-  `oneiroi-codex <slug>`", or `oneiroi-claude-code <slug>`), with
-  **Try again**, which sends one more wake; the same entry when her primary has no
-  daemon registered at all. It is never stored: it shows while that start is parked and a
-  step waits on it, and goes by itself the moment a conversation of her
-  primary opens. "Truss daemon offline" also counts, one entry per
-  letter, the letters waiting for a conversation to be started.
+  Built (truss#10, sunna#221): when a start for a step handed off with
+  no conversation open fails, one entry of its own (`StartNeededEntry`
+  in `PermissionEntry.tsx`), never "A wake found the wrong
+  conversation": "Her coder needs starting", the machine, how many
+  letters are held, and the command that starts the coder ("Start your
+  Codex coder: `oneiroi-codex <slug>`", or Claude Code's
+  `oneiroi-claude-code <slug>`), with **Try again**, which asks for one
+  more wake (`retryStartNeeded`) and shows what it came to for a few
+  seconds ("Sent", "Still parked", no daemon, offline, a start already
+  on its way, nothing waiting any more), a refusal in its words. When
+  her primary has no daemon registered at all the same entry says so
+  and still gives the command. It is the server's, derived and never
+  stored: it shows while that start is parked and a step waits on it,
+  and goes from the pushed list by itself the moment a conversation of
+  her primary opens; Try again reads nothing back. "Truss daemon
+  offline" counts, one entry per letter, the letters waiting for a
+  conversation to be started, as the server counts them.
   *As built, the truss parts* (task #123): a prompt reads "Her coder
   asks", `· SECONDARY` for a delegated run, with the runtime, the tool,
   the runtime's description as text and the time left, and **Allow** and
@@ -178,8 +185,8 @@ header's bell and gear. Built 2026-11-10.
   conversation" names the machine, one per conversation; both open
   Settings' connections, where the witness registers a daemon (its token
   shown once), sees each machine online or offline since when, and
-  revokes it (`TrussDaemon.tsx`). The list does not refresh on its own
-  yet, and her own view of Settings shows no daemons, since only the
+  revokes it (`TrussDaemon.tsx`). The bell's list is pushed to it
+  (`live.ts`), and her own view of Settings shows no daemons, since only the
   witness reads them. The limit, binding and delegation entries are the
   queue's and not built here.
 

@@ -4,27 +4,37 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
   alias Oneiroi.TrussContract
   alias Oneiroi.TrussContract.Message
   alias Oneiroi.TrussDaemon.{Paths, Wake}
-  alias Oneiroi.TrussDaemon.Test.{FakeLauncher, FakeProc, FakeTmux, Fixture, SilentLauncher}
+
+  alias Oneiroi.TrussDaemon.Test.{
+    FailingLauncher,
+    FakeAppServer,
+    FakeLauncher,
+    FakeProc,
+    FakeTmux,
+    Fixture,
+    SilentLauncher
+  }
 
   @now 1_800_000_000
   @wake_id "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
   @nonce "0123456789abcdef0123456789abcdef"
-  @target "=oneiroi-lily-codex:"
+  @target "=oneiroi-lily-claude-code:"
+  @line "Oneiroi: letter #7 waits for this conversation."
 
   setup do
     base = Fixture.base()
-    Fixture.session(base, "lily", "codex", "sess-1", "key-1")
-    Fixture.launcher_pid(base, "lily", "codex", 5000)
+    Fixture.session(base, "lily", "claude-code", "sess-1", "key-1")
+    Fixture.launcher_pid(base, "lily", "claude-code", 5000)
     {:ok, base: base}
   end
 
-  defp wake(session_key \\ "key-1") do
+  defp wake(runtime, session_key) do
     %Message.Wake{
       msg_id: "6f1c3a52-1d2e-4b8a-9c3d-0e1f2a3b4c5d",
       wake_id: @wake_id,
       coder: "coder:0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
       slug: "lily",
-      runtime: "codex",
+      runtime: runtime,
       session_key: session_key,
       letter: 7,
       nonce: @nonce
@@ -49,7 +59,9 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
 
     %Wake.Env{
       base: base,
+      home: base,
       tmux: {FakeTmux, %{owner: owner, script: script}},
+      app_server: {FakeAppServer, %{owner: owner, script: codex()}},
       proc: FakeProc,
       launcher: launcher,
       launcher_dir: base,
@@ -60,94 +72,134 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
     }
   end
 
-  defp tmux_calls do
+  # A Codex app server where `loaded` threads are loaded and idle, every
+  # call succeeds, and `over` answers first when it returns non-nil.
+  defp codex(loaded \\ ["key-1"], over \\ fn _method, _params -> nil end) do
+    fn method, params ->
+      over.(method, params) ||
+        case method do
+          "initialize" ->
+            {:ok, %{"userAgent" => "codex/0.177.4"}}
+
+          "thread/loaded/list" ->
+            {:ok, %{"data" => loaded, "nextCursor" => nil}}
+
+          "thread/read" ->
+            {:ok, %{"thread" => %{"id" => params["threadId"], "status" => %{"type" => "idle"}}}}
+
+          "thread/resume" ->
+            {:ok, %{"thread" => %{"id" => params["threadId"]}}}
+
+          "thread/start" ->
+            {:ok, %{"thread" => %{"id" => "thr-new", "status" => %{"type" => "idle"}}}}
+
+          "turn/start" ->
+            {:ok, %{"turn" => %{"id" => "turn-1", "status" => "inProgress"}}}
+        end
+    end
+  end
+
+  defp with_codex(env, script, extra \\ %{}),
+    do: %{env | app_server: {FakeAppServer, Map.merge(%{owner: self(), script: script}, extra)}}
+
+  defp calls do
     receive do
-      {:tmux, args, stdin} -> [{args, stdin} | tmux_calls()]
-      {:slept, ms} -> [{:slept, ms} | tmux_calls()]
+      {:tmux, args, stdin} -> [{args, stdin} | calls()]
+      {:slept, ms} -> [{:slept, ms} | calls()]
+      {:app_server, method, params} -> [{:app_server, method, params} | calls()]
     after
       0 -> []
     end
   end
 
-  defp wake_file(base), do: Path.join(Paths.wake_dir(base, "lily", "codex"), "sess-1")
+  defp tmux_calls, do: Enum.reject(calls(), &match?({:app_server, _, _}, &1))
 
-  test "all checks pass: writes the wake file, then pastes the line and submits after a pause",
+  defp app_server_methods(calls),
+    do: for({:app_server, method, _} <- calls, is_binary(method), do: method)
+
+  defp wake_file(base, runtime, id), do: Path.join(Paths.wake_dir(base, "lily", runtime), id)
+
+  # -- Claude Code, keyed: typed into its tmux hold -------------------------
+
+  test "Claude Code: all checks pass: writes the wake file, then pastes the line and submits after a pause",
        %{base: base} do
-    assert Wake.run(wake(), env(base)) == "typed"
+    assert Wake.run(wake("claude-code", "key-1"), env(base)) == "typed"
 
-    assert {:ok, body} = File.read(wake_file(base))
+    path = wake_file(base, "claude-code", "sess-1")
+    assert {:ok, body} = File.read(path)
     assert JSON.decode!(body) == %{"wake_id" => @wake_id, "letter" => 7, "nonce" => @nonce}
-    assert File.stat!(wake_file(base)).mode |> Bitwise.band(0o777) == 0o600
+    assert File.stat!(path).mode |> Bitwise.band(0o777) == 0o600
 
     line = TrussContract.wake_line(7)
     buffer = "oneiroi-wake-" <> @wake_id
 
     assert [
-             {["has-session", "-t", "=oneiroi-lily-codex"], nil},
+             {["has-session", "-t", "=oneiroi-lily-claude-code"], nil},
              {["display", "-p", "-t", @target, ~S(#{pane_pid})], nil},
-             {["list-clients", "-t", "=oneiroi-lily-codex", "-F", ~S(#{client_activity})], nil},
+             {["list-clients", "-t", "=oneiroi-lily-claude-code", "-F", ~S(#{client_activity})],
+              nil},
              {["display", "-p", "-t", @target, ~S(#{window_activity})], nil},
              {["load-buffer", "-b", ^buffer, "-"], ^line},
              {["paste-buffer", "-p", "-d", "-b", ^buffer, "-t", @target], nil},
              {:slept, 1_000},
              {["send-keys", "-t", @target, "Enter"], nil}
-           ] = tmux_calls()
+           ] = calls()
 
-    assert line == "Oneiroi: letter #7 waits for this conversation."
+    assert line == @line
   end
 
   test "the default clock is the wall clock in seconds" do
     assert_in_delta %Wake.Env{base: "b"}.now.(), System.os_time(:second), 2
   end
 
-  test "no tmux session: no_session, nothing typed", %{base: base} do
+  test "Claude Code: no tmux session: no_session, nothing typed", %{base: base} do
     env =
       env(base, fn
         ["has-session" | _] -> {"can't find session", 1}
         _ -> nil
       end)
 
-    assert Wake.run(wake(), env) == "no_session"
-    refute File.exists?(wake_file(base))
+    assert Wake.run(wake("claude-code", "key-1"), env) == "no_session"
+    refute File.exists?(wake_file(base, "claude-code", "sess-1"))
     refute Enum.any?(tmux_calls(), &match?({["paste-buffer" | _], _}, &1))
   end
 
-  test "the pane does not run the launched process: wrong_target", %{base: base} do
+  test "Claude Code: the pane does not run the launched process: wrong_target", %{base: base} do
     env =
       env(base, fn
         ["display", _, _, _, ~S(#{pane_pid})] -> {"42\n", 0}
         _ -> nil
       end)
 
-    assert Wake.run(wake(), env) == "wrong_target"
-    refute File.exists?(wake_file(base))
+    assert Wake.run(wake("claude-code", "key-1"), env) == "wrong_target"
+    refute File.exists?(wake_file(base, "claude-code", "sess-1"))
   end
 
-  test "no launcher pid file: wrong_target", %{base: base} do
-    File.rm!(Paths.pid_file(base, "lily", "codex"))
-    assert Wake.run(wake(), env(base)) == "wrong_target"
+  test "Claude Code: no launcher pid file: wrong_target", %{base: base} do
+    File.rm!(Paths.pid_file(base, "lily", "claude-code"))
+    assert Wake.run(wake("claude-code", "key-1"), env(base)) == "wrong_target"
   end
 
-  test "the running session is another: wrong_target", %{base: base} do
-    assert Wake.run(wake("key-other"), env(base)) == "wrong_target"
-    refute File.exists?(wake_file(base))
+  test "Claude Code: the running session is another: wrong_target", %{base: base} do
+    assert Wake.run(wake("claude-code", "key-other"), env(base)) == "wrong_target"
+    refute File.exists?(wake_file(base, "claude-code", "sess-1"))
   end
 
-  test "a turn is open: busy", %{base: base} do
-    Fixture.open_turn(base, "lily", "codex", "sess-1")
-    assert Wake.run(wake(), env(base)) == "busy"
-    refute File.exists?(wake_file(base))
+  test "Claude Code: a turn is open: busy", %{base: base} do
+    Fixture.open_turn(base, "lily", "claude-code", "sess-1")
+    assert Wake.run(wake("claude-code", "key-1"), env(base)) == "busy"
+    refute File.exists?(wake_file(base, "claude-code", "sess-1"))
   end
 
-  test "input in the last 10 seconds: typing", %{base: base} do
+  test "Claude Code: input in the last 10 seconds: typing", %{base: base} do
     env =
       env(base, fn
         ["list-clients" | _] -> {"#{@now - 3}\n", 0}
         _ -> nil
       end)
 
-    assert Wake.run(wake(), env) == "typing"
-    refute File.exists?(wake_file(base))
+    assert Wake.run(wake("claude-code", "key-1"), env) == "typing"
+    refute File.exists?(wake_file(base, "claude-code", "sess-1"))
 
     env =
       env(base, fn
@@ -155,50 +207,265 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
         _ -> nil
       end)
 
-    assert Wake.run(wake(), env) == "typing"
+    assert Wake.run(wake("claude-code", "key-1"), env) == "typing"
   end
 
-  test "the checks answer in order: the target before idle before typing", %{base: base} do
-    Fixture.open_turn(base, "lily", "codex", "sess-1")
+  test "Claude Code: the checks answer in order: the target before idle before typing",
+       %{base: base} do
+    Fixture.open_turn(base, "lily", "claude-code", "sess-1")
 
     typing = fn
       ["list-clients" | _] -> {"#{@now}\n", 0}
       _ -> nil
     end
 
-    assert Wake.run(wake("key-other"), env(base, typing)) == "wrong_target"
-    assert Wake.run(wake(), env(base, typing)) == "busy"
-    Fixture.close_turns(base, "lily", "codex")
-    assert Wake.run(wake(), env(base, typing)) == "typing"
+    assert Wake.run(wake("claude-code", "key-other"), env(base, typing)) == "wrong_target"
+    assert Wake.run(wake("claude-code", "key-1"), env(base, typing)) == "busy"
+    Fixture.close_turns(base, "lily", "claude-code")
+    assert Wake.run(wake("claude-code", "key-1"), env(base, typing)) == "typing"
   end
 
-  test "tmux refusing the paste removes the wake file", %{base: base} do
+  test "Claude Code: tmux refusing the paste removes the wake file", %{base: base} do
     env =
       env(base, fn
         ["paste-buffer" | _] -> {"no", 1}
         _ -> nil
       end)
 
-    assert Wake.run(wake(), env) == "no_session"
-    refute File.exists?(wake_file(base))
+    assert Wake.run(wake("claude-code", "key-1"), env) == "no_session"
+    refute File.exists?(wake_file(base, "claude-code", "sess-1"))
   end
 
-  test "no session key: starts the conversation, writes its wake file and types: started",
+  # -- Codex, keyed: through the app server (truss#9) ------------------------
+
+  test "Codex: the bound thread loaded and idle: wake file, resume, then a turn whose only input is the line: typed",
        %{base: base} do
-    File.rm!(Paths.session_file(base, "lily", "codex"))
-    env = %{env(base) | now: fn -> System.os_time(:second) end}
-    assert Wake.run(wake(nil), env) == "started"
-    assert File.exists?(Path.join(Paths.wake_dir(base, "lily", "codex"), "sess-new"))
-    calls = tmux_calls()
+    test = self()
+    path = wake_file(base, "codex", "key-1")
 
-    assert {["load-buffer", "-b", "oneiroi-wake-" <> @wake_id, "-"], TrussContract.wake_line(7)} in calls
+    script =
+      codex(["other", "key-1"], fn
+        "turn/start", _ -> send(test, {:wake_file_at_turn, File.exists?(path)}) && nil
+        _, _ -> nil
+      end)
 
-    assert {["send-keys", "-t", @target, "Enter"], nil} in calls
+    assert Wake.run(wake("codex", "key-1"), with_codex(env(base), script)) == "typed"
+    assert_received {:wake_file_at_turn, true}
+
+    assert JSON.decode!(File.read!(path)) == %{
+             "wake_id" => @wake_id,
+             "letter" => 7,
+             "nonce" => @nonce
+           }
+
+    assert File.stat!(path).mode |> Bitwise.band(0o777) == 0o600
+
+    calls = calls()
+
+    socket =
+      Path.join([base, ".codex-lily-code", "app-server-control", "app-server-control.sock"])
+
+    assert {:app_server, :connect, ^socket} = hd(calls)
+
+    assert app_server_methods(calls) == [
+             "initialize",
+             "initialized",
+             "thread/loaded/list",
+             "thread/read",
+             "thread/resume",
+             "turn/start"
+           ]
+
+    assert {:app_server, "thread/read", %{"threadId" => "key-1", "includeTurns" => false}} in calls
+
+    assert {:app_server, "turn/start",
+            %{"threadId" => "key-1", "input" => [%{"type" => "text", "text" => @line}]}} in calls
+
+    assert List.last(calls) == {:app_server, :close, nil}
+    refute Enum.any?(calls, &match?({[_ | _], _}, &1)), "Codex runs no tmux command"
   end
 
-  test "no session key and no new session in time: no_session", %{base: base} do
-    env = %{env(base, fn _ -> nil end, SilentLauncher) | now: fn -> System.os_time(:second) end}
-    assert Wake.run(wake(nil), env) == "no_session"
+  test "Codex: the socket unreachable: no_session, no tmux, no wake file", %{base: base} do
+    env = with_codex(env(base), codex(), %{connect: {:error, :enoent}})
+    assert Wake.run(wake("codex", "key-1"), env) == "no_session"
+    refute File.exists?(wake_file(base, "codex", "key-1"))
+    assert [{:app_server, :connect, _}] = calls()
+  end
+
+  test "Codex: nothing loaded: no_session; threads loaded but not the bound one: wrong_target",
+       %{base: base} do
+    assert Wake.run(wake("codex", "key-1"), with_codex(env(base), codex([]))) == "no_session"
+
+    assert Wake.run(wake("codex", "key-1"), with_codex(env(base), codex(["other"]))) ==
+             "wrong_target"
+
+    refute File.exists?(wake_file(base, "codex", "key-1"))
+    refute "turn/start" in app_server_methods(calls())
+  end
+
+  test "Codex: the thread active, or a turn open: busy, no turn started", %{base: base} do
+    active =
+      codex(["key-1"], fn
+        "thread/read", _ ->
+          {:ok, %{"thread" => %{"id" => "key-1", "status" => %{"type" => "active"}}}}
+
+        _, _ ->
+          nil
+      end)
+
+    assert Wake.run(wake("codex", "key-1"), with_codex(env(base), active)) == "busy"
+
+    Fixture.open_turn(base, "lily", "codex", "key-1")
+    assert Wake.run(wake("codex", "key-1"), with_codex(env(base), codex())) == "busy"
+
+    refute File.exists?(wake_file(base, "codex", "key-1"))
+    refute "turn/start" in app_server_methods(calls())
+  end
+
+  test "Codex: an answer the driver does not recognise: no_session, never a guess",
+       %{base: base} do
+    for {method, answer} <- [
+          {"initialize", {:ok, "hello"}},
+          {"thread/loaded/list", {:ok, %{"threads" => ["key-1"]}}},
+          {"thread/read",
+           {:ok, %{"thread" => %{"id" => "key-1", "status" => %{"type" => "systemError"}}}}},
+          {"thread/read", {:error, {:rpc, %{"code" => -32_600}}}},
+          {"thread/loaded/list", {:error, :timeout}}
+        ] do
+      script = codex(["key-1"], fn m, _ -> if m == method, do: answer end)
+      assert Wake.run(wake("codex", "key-1"), with_codex(env(base), script)) == "no_session"
+    end
+
+    refute File.exists?(wake_file(base, "codex", "key-1"))
+    refute "turn/start" in app_server_methods(calls())
+  end
+
+  test "Codex: resume or turn/start failing after the wake file is written removes it",
+       %{base: base} do
+    for {method, answer} <- [
+          {"thread/resume", {:error, {:rpc, %{"code" => -1}}}},
+          {"thread/resume", {:ok, %{"thread" => %{"id" => "other"}}}},
+          {"turn/start", {:error, :closed}},
+          {"turn/start", {:ok, %{"nope" => true}}}
+        ] do
+      script = codex(["key-1"], fn m, _ -> if m == method, do: answer end)
+      assert Wake.run(wake("codex", "key-1"), with_codex(env(base), script)) == "no_session"
+      refute File.exists?(wake_file(base, "codex", "key-1"))
+    end
+  end
+
+  # -- no session key: the started path (truss#10) -------------------------
+
+  test "Claude Code, no key: the wake file first, then the launcher with --session-id and --wake; started when the session file names it",
+       %{base: base} do
+    File.rm!(Paths.session_file(base, "lily", "claude-code"))
+
+    env =
+      env(base, fn
+        ["has-session" | _] -> {"no", 1}
+        _ -> nil
+      end)
+
+    assert Wake.run(wake("claude-code", nil), env) == "started"
+    assert_received {:launched, "lily", "claude-code", session_id, 7, true}
+
+    assert session_id =~
+             ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/
+
+    assert JSON.decode!(File.read!(wake_file(base, "claude-code", session_id))) == %{
+             "wake_id" => @wake_id,
+             "letter" => 7,
+             "nonce" => @nonce
+           }
+
+    calls = calls()
+    assert [{["has-session", "-t", "=oneiroi-lily-claude-code"], nil}] = calls
+  end
+
+  test "Claude Code, no key: its tmux hold running already: busy, nothing started",
+       %{base: base} do
+    assert Wake.run(wake("claude-code", nil), env(base)) == "busy"
+    refute_received {:launched, _, _, _, _, _}
+    refute File.exists?(Paths.wake_dir(base, "lily", "claude-code"))
+  end
+
+  test "Claude Code, no key: no session in time, or the launcher failing: no_session, the wake file removed",
+       %{base: base} do
+    not_running = fn
+      ["has-session" | _] -> {"no", 1}
+      _ -> nil
+    end
+
+    for launcher <- [SilentLauncher, FailingLauncher] do
+      assert Wake.run(wake("claude-code", nil), env(base, not_running, launcher)) == "no_session"
+      assert_received {:launched, "lily", "claude-code", session_id, 7, _}
+      refute File.exists?(wake_file(base, "claude-code", session_id))
+    end
+
     refute Enum.any?(tmux_calls(), &match?({["paste-buffer" | _], _}, &1))
+  end
+
+  test "Codex, no key: nothing loaded: a thread in the coder's folder, its wake file, then the line's turn: started",
+       %{base: base} do
+    folder = Path.join(base, "work")
+    File.mkdir_p!(folder)
+    Fixture.coder_folder(base, "lily", folder)
+    test = self()
+    path = wake_file(base, "codex", "thr-new")
+
+    script =
+      codex([], fn
+        "turn/start", _ -> send(test, {:wake_file_at_turn, File.exists?(path)}) && nil
+        _, _ -> nil
+      end)
+
+    assert Wake.run(wake("codex", nil), with_codex(env(base), script)) == "started"
+    assert_received {:wake_file_at_turn, true}
+    assert File.exists?(path)
+
+    calls = calls()
+
+    assert app_server_methods(calls) == [
+             "initialize",
+             "initialized",
+             "thread/loaded/list",
+             "thread/start",
+             "turn/start"
+           ]
+
+    assert {:app_server, "thread/start", %{"cwd" => folder}} in calls
+
+    assert {:app_server, "turn/start",
+            %{"threadId" => "thr-new", "input" => [%{"type" => "text", "text" => @line}]}} in calls
+
+    refute Enum.any?(calls, &match?({[_ | _], _}, &1)), "Codex runs no tmux command"
+  end
+
+  test "Codex, no key: a thread loaded already: busy, nothing started", %{base: base} do
+    assert Wake.run(wake("codex", nil), with_codex(env(base), codex(["thr-1"]))) == "busy"
+    refute "thread/start" in app_server_methods(calls())
+  end
+
+  test "Codex, no key: unreachable, the start off, no folder, or a failing turn: no_session, never wrong_target",
+       %{base: base} do
+    unreachable = with_codex(env(base), codex([]), %{connect: {:error, :enoent}})
+    assert Wake.run(wake("codex", nil), unreachable) == "no_session"
+
+    off = %{with_codex(env(base), codex([])) | codex_start: false}
+    assert Wake.run(wake("codex", nil), off) == "no_session"
+    refute "thread/start" in app_server_methods(calls())
+
+    assert Wake.run(wake("codex", nil), with_codex(env(base), codex([]))) == "no_session"
+    refute "thread/start" in app_server_methods(calls())
+
+    Fixture.coder_folder(base, "lily", base)
+    failing = codex([], fn m, _ -> if m == "turn/start", do: {:error, :closed} end)
+    assert Wake.run(wake("codex", nil), with_codex(env(base), failing)) == "no_session"
+    refute File.exists?(wake_file(base, "codex", "thr-new"))
+
+    unwritable =
+      codex([], fn m, _ -> if m == "thread/start", do: {:ok, %{"thread" => %{"id" => "../x"}}} end)
+
+    assert Wake.run(wake("codex", nil), with_codex(env(base), unwritable)) == "no_session"
   end
 end

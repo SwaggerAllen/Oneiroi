@@ -136,34 +136,57 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     **truss daemon** under her coder: registered on which machine,
     online or offline since when, with **Register** (its token shown
     once) and **Revoke** on a second tap, a revoke leaving every coder's
-    token working. Proposed, not built (sunna#222, dioscuri#19,
-    truss#10, truss#11): one **On your computer** card per coder
-    runtime carries that runtime's settings, which apply to it as primary
-    and as secondary, the witness's alone and pulled in by the commands, never a file to edit: **Permissions**,
-    Auto or Ask me (Auto by default, one setting for the primary and a
-    secondary); **Model for the primary** and **Model for a secondary**,
-    each the runtime's own default or a model it offers, the secondary's
-    used only when the primary names none; and, on Codex's card alone,
-    **Network in the Codex sandbox**, On or Off (On by default); beside
-    them, that a change applies at the next start. The caps on the steps
-    her coder holds (sunna#215) shown read only with a link to Work,
-    where they are set. "Last read by the launcher at 14:02" (or the
-    delegate); each fallback a start reported, "The launcher started on
-    its cached settings at 13:40 because the platform couldn't be
-    reached; reported at 14:02"; a setting changed since the last read,
-    "Changed since the last read; applies at the next start"; and "A
-    start that couldn't reach Oneiroi says so in its terminal; it shows
-    here after the next start that can." The full start instructions,
-    since the session takes over the terminal: for a Claude Code
-    primary, how to open it from the phone through Remote Control, what
-    the daemon is for (delegation, a secondary's prompts, the Codex
-    wake), the current settings, and what the daemon note and the
-    fallback line mean; for a Codex primary, how the phone reaches it in
-    whichever branch truss#11's observation settled, that it runs in the
-    terminal it was started in with no tmux to attach to, and the same
-    settings and notes; and setup's closing text. Not on the card: the
-    sandbox mode and the daemon's start. She reads these and cannot
-    change them;
+    token working. Built (sunna#222, dioscuri#19,
+    truss#10, truss#11): each coder runtime's setup on **On your
+    computer** carries that runtime's settings (`CoderSettings.tsx`),
+    which apply to it as primary and as secondary, the witness's alone
+    and pulled in by the commands, never a file to edit; they come from
+    the `coders` read, so a refused read shows none of them, and she
+    reads them and cannot change them. **Permissions**, Auto or Ask me
+    (Auto by default, one setting for the primary and a secondary);
+    **Model for the primary** and **Model for a secondary**, each a
+    select of the runtime's own default, its aliases (opus, sonnet and
+    haiku for Claude Code; none for Codex) or "Another model…" typed,
+    a name the server would refuse held back before the save, and a
+    line saying the secondary's is used only when the primary names
+    none; and, on Codex's card alone, **Network in the Codex sandbox**,
+    On or Off (On by default); beside them, that a change applies at the
+    next start. "Save <runtime>'s settings" sends the whole set
+    (`setCoderSettings`, `PUT …/coders/settings/<runtime>`), says what
+    the next start runs on, and shows a refusal in its words. Beneath
+    the roles, the caps on the steps her coder holds (sunna#215), read
+    from the work line, shown read only with a link to Work, where they
+    are set. On each card: "Last read by the launcher at 14:02" (or the
+    delegate; "Not read yet" before any); each fallback a start
+    reported, "The launcher started on its cached settings (Auto) at
+    13:40 because the platform couldn't be reached; reported at 14:02"
+    ("on the defaults"; "because Oneiroi refused the read"; "because
+    Oneiroi's answer couldn't be read"), a time of today as its hour, an
+    older one with its date, a machine clock that is not a time as it
+    came; a setting changed since the last read, "Changed since the last
+    read; applies at the next start"; and always "A start that couldn't
+    reach Oneiroi says so in its terminal; it shows here after the next
+    start that can." Then "Starting <runtime> as her primary", folded:
+    the command (`oneiroi-claude-code <slug>` or `oneiroi-codex
+    <slug>`); for Claude Code, its tmux hold and how to attach to it,
+    and opening it from the phone through Remote Control, in the Claude
+    app's session list, with or without the daemon; for Codex, that it
+    runs in the terminal it was started in with no tmux to attach to,
+    and that the phone reaches it by her letters, the bell and, under
+    Ask me, its approvals, Codex's own remote control not being on
+    (truss#11's second branch); for each, what the daemon is for
+    (delegation, a secondary's prompts, the Codex wake, starting her
+    primary), the settings its next start runs on, and what the
+    terminal's "the truss daemon did not start" and "the card's settings
+    could not be read" lines mean. What each setup prints last, in the
+    card's words, is setup's closing text: the start command and the
+    phone path for its runtime, and that its settings are on this card.
+    Each coder's own words say it runs hands-off in Auto unless Ask me
+    is chosen. Not on
+    the card: the sandbox mode and the daemon's start. A save, and a
+    start's read with the fallbacks it reported, land on her row's
+    stream, whose notice reads Settings again (`notices.ts`), so the
+    card shows them as they land, the roles likewise;
   - **Where her turns run** (brain#154, #158), her witness's alone
     (`runtime`, `setRuntime`; a refused read shows nothing): the
     platform or the runner on your computer, its empty state, with no

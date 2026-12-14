@@ -146,8 +146,10 @@ defmodule Oneiroi.Truss.Link do
         abandon(link, hello)
         Wakes.supersede_unacked(link.account_id, link.token_hash)
         answers = Permissions.unacked(link.account_id, link.token_hash)
-        # Held wakes go out on the topic after the hello's ack.
+        # Held wakes go out on the topic after the hello's ack, and the
+        # wake with no session key is considered once (truss#10).
         send(self(), {:truss_idle, hello.coders})
+        send(self(), {:truss_hello, hello.coders})
         {answers, link, :ok}
     end
   end
@@ -235,6 +237,10 @@ defmodule Oneiroi.Truss.Link do
     Wakes.idle(link.account_id, coders)
     :ok
   end
+
+  @doc "A hello's coders: the wake with no session key considered once for each resident (truss#10)."
+  @spec hello(t(), [map()]) :: :ok
+  def hello(%__MODULE__{} = link, coders), do: Wakes.hello(link.account_id, coders)
 
   defp pin(nil, hello, link) do
     # A truss token minted through the token route has no row yet: its

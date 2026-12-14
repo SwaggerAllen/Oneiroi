@@ -103,6 +103,95 @@ defmodule OneiroiWeb.CoderController do
     end
   end
 
+  operation(:settings,
+    summary:
+      "Sets her coder's settings for one runtime (sunna#222), the whole set: permissions auto or ask, the primary's and a secondary's model or null, and Codex's network; her witness only",
+    parameters: [id: [in: :path, type: :string], runtime: [in: :path, type: :string]],
+    request_body:
+      {"the settings", "application/json",
+       %Reference{"$ref": "#/components/schemas/CoderSettingsSet"}},
+    responses: [ok: {"the roles", "application/json", @roles}]
+  )
+
+  def settings(conn, %{"id" => id, "runtime" => runtime} = p) do
+    with true <- witnesses?(conn, id),
+         :ok <-
+           AgathosDaimon.set_coder_settings(
+             id,
+             runtime,
+             Map.take(p, ~w(permissions primary_model secondary_model network)),
+             actor(conn)
+           ) do
+      json(conn, CoderJSON.show(id))
+    else
+      false ->
+        error(
+          conn,
+          404,
+          ResidentError.new(
+            :agathos_daimon_not_witnessed,
+            :agathos_daimon_web_coder_settings_not_witnessed
+          )
+        )
+
+      {:error, %{kind: _} = e} ->
+        error(conn, 422, e)
+    end
+  end
+
+  operation(:read_settings,
+    summary:
+      "Her coder's command reads its settings (sunna#222): the launcher or the delegate, the runtime it starts and its unreported fallback records; answers every runtime's settings and the ids kept. Her own coder adapter only",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the read", "application/json",
+       %Reference{"$ref": "#/components/schemas/CoderSettingsRead"}},
+    responses: [
+      ok:
+        {"the settings", "application/json",
+         %Reference{"$ref": "#/components/schemas/CoderSettingsReadAnswer"}}
+    ]
+  )
+
+  def read_settings(conn, %{"id" => id} = p) do
+    with true <- coder?(conn, id),
+         {:ok, answer} <-
+           AgathosDaimon.read_coder_settings(
+             id,
+             p["command"],
+             p["runtime"],
+             p["fallbacks"] || [],
+             actor(conn)
+           ) do
+      json(conn, CoderJSON.read(answer))
+    else
+      false ->
+        error(
+          conn,
+          404,
+          ResidentError.new(
+            :agathos_daimon_not_witnessed,
+            :agathos_daimon_web_coder_settings_read_not_coder
+          )
+        )
+
+      {:error, %{kind: _} = e} ->
+        error(conn, 422, e)
+    end
+  end
+
+  # Her own coder adapter (role brain, a coder runtime's name): the
+  # settings are read by the token of the coder they govern (sunna#222).
+  defp coder?(conn, id) do
+    case adapter(conn) do
+      %AdapterPrincipal{resident_id: ^id, role: "brain", adapter: name} ->
+        AgathosDaimon.adapter_runtime(name) != nil
+
+      _other ->
+        false
+    end
+  end
+
   # Her witness, or one of her own coder adapters (kumbukumbu#170's
   # coder adapter: role brain, a coder runtime's name).
   defp reader?(conn, id) do

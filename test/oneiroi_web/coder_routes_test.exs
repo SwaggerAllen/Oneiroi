@@ -3,7 +3,10 @@ defmodule OneiroiWeb.CoderRoutesTest do
   Her coders' roles on the wire (sunna#218): her witness reads, sets and
   clears a limit; a stranger reads nothing; bad values are refused naming
   the check. The task page shows a coder's step's binding (sunna#219), and
-  a write naming the old spelling is read in its window (sunna#217).
+  a write naming the old spelling is read in its window (sunna#217). The
+  card's settings per runtime (sunna#222): the witness's alone to set,
+  read by her coder's token with its fallbacks, which the card shows
+  until each is reported.
   """
   use OneiroiWeb.ConnCase, async: true
 
@@ -19,9 +22,10 @@ defmodule OneiroiWeb.CoderRoutesTest do
     account = Fixtures.account!()
     lily = Fixtures.resident!(account)
     andrew = Actor.new(:witness, account.id)
-    {:ok, _} = AgathosDaimon.register_adapter(lily.id, "coder-codex", "brain", andrew)
+    {:ok, codex} = AgathosDaimon.register_adapter(lily.id, "coder-codex", "brain", andrew)
     Clock.Fake.advance(60)
     {:ok, _} = AgathosDaimon.register_adapter(lily.id, "coder-claude-code", "brain", andrew)
+    {:ok, room} = AgathosDaimon.register_adapter(lily.id, "writing-room", "brain", andrew)
 
     {:ok, key} =
       Kumbukumbu.open_adapter(lily.id, "coder-codex", [account.id], Actor.new(:resident, lily.id),
@@ -29,7 +33,144 @@ defmodule OneiroiWeb.CoderRoutesTest do
         runtime: "codex"
       )
 
-    {:ok, conn: login(account), account: account, lily: lily, key: key}
+    {:ok, conn: login(account), account: account, lily: lily, key: key, codex: codex, room: room}
+  end
+
+  defp bearer(token), do: put_req_header(build_conn(), "authorization", "Bearer " <> token)
+
+  defp setting(body, runtime), do: Enum.find(body["settings"], &(&1["runtime"] == runtime))
+
+  describe "the card's settings (sunna#222)" do
+    test "never set, each runtime reads its defaults: Auto, its own models, Codex's network on",
+         ctx do
+      body = ctx.conn |> get("/v1/residents/#{ctx.lily.id}/coders") |> json_response(200)
+      assert_schema(body, "Coders", OneiroiWeb.ApiSpec.spec())
+
+      assert %{
+               "permissions" => "auto",
+               "primary_model" => nil,
+               "secondary_model" => nil,
+               "network" => true,
+               "set_at" => nil,
+               "last_read" => nil,
+               "changed_since_read" => false,
+               "fallbacks" => []
+             } = setting(body, "codex")
+
+      assert %{"permissions" => "auto", "network" => nil} = setting(body, "claude-code")
+    end
+
+    test "the witness sets one runtime's; a bad value is refused naming its field; a stranger and her coder set nothing",
+         ctx do
+      path = "/v1/residents/#{ctx.lily.id}/coders/settings/claude-code"
+
+      set = %{
+        permissions: "ask",
+        primary_model: "opus",
+        secondary_model: "sonnet",
+        network: nil
+      }
+
+      body = ctx.conn |> put(path, set) |> json_response(200)
+      assert_schema(body, "Coders", OneiroiWeb.ApiSpec.spec())
+
+      assert %{"permissions" => "ask", "primary_model" => "opus", "changed_since_read" => true} =
+               setting(body, "claude-code")
+
+      assert %{"permissions" => "auto"} = setting(body, "codex")
+
+      assert %{"error" => %{"kind" => "agathos_daimon_coder_settings_invalid"} = e} =
+               ctx.conn |> put(path, %{set | permissions: "yolo"}) |> json_response(422)
+
+      assert %{"field" => "permissions", "named" => named} = e["details"]
+      assert named =~ "yolo" or named =~ "auto"
+
+      assert %{"error" => %{"kind" => "agathos_daimon_coder_settings_invalid"}} =
+               ctx.conn
+               |> put(path, %{set | network: false})
+               |> json_response(422)
+
+      assert ctx.conn
+             |> put("/v1/residents/#{ctx.lily.id}/coders/settings/cursor", set)
+             |> json_response(422)
+
+      stranger = login(Fixtures.account!())
+      assert stranger |> put(path, set) |> json_response(404)
+      assert (ctx.codex |> bearer() |> put(path, set)).status in [401, 403, 404]
+    end
+
+    test "her coder's token reads them, its fallbacks reported once and acknowledged; another adapter reads nothing",
+         ctx do
+      assert ctx.conn
+             |> put("/v1/residents/#{ctx.lily.id}/coders/settings/codex", %{
+               permissions: "auto",
+               primary_model: "gpt-5.5-codex",
+               secondary_model: nil,
+               network: false
+             })
+             |> json_response(200)
+
+      path = "/v1/residents/#{ctx.lily.id}/coders/settings/read"
+      id = Ecto.UUID.generate()
+
+      read = %{
+        command: "launcher",
+        runtime: "codex",
+        fallbacks: [
+          %{
+            id: id,
+            at: "2026-12-14T13:40:00Z",
+            command: "launcher",
+            runtime: "codex",
+            used: "cache",
+            reason: "unreachable",
+            mode: "auto"
+          },
+          %{id: "bad", used: "nowhere"}
+        ]
+      }
+
+      answer = ctx.codex |> bearer() |> post(path, read) |> json_response(200)
+      assert_schema(answer, "CoderSettingsReadAnswer", OneiroiWeb.ApiSpec.spec())
+
+      assert %{
+               "settings" => %{
+                 "codex" => %{
+                   "permissions" => "auto",
+                   "primary_model" => "gpt-5.5-codex",
+                   "network" => false
+                 },
+                 "claude-code" => %{"permissions" => "auto"}
+               },
+               "acknowledged" => acknowledged
+             } = answer
+
+      assert Enum.sort(acknowledged) == Enum.sort([id, "bad"])
+
+      # Reported twice (a retry after a lost answer), shown once.
+      _ = ctx.codex |> bearer() |> post(path, read) |> json_response(200)
+
+      body = ctx.conn |> get("/v1/residents/#{ctx.lily.id}/coders") |> json_response(200)
+      assert_schema(body, "Coders", OneiroiWeb.ApiSpec.spec())
+
+      assert %{
+               "last_read" => %{"by" => "launcher"},
+               "changed_since_read" => false,
+               "fallbacks" => [
+                 %{"id" => ^id, "used" => "cache", "reason" => "unreachable", "mode" => "auto"}
+               ]
+             } = setting(body, "codex")
+
+      # Her writing room's token, a stranger, a bad command: nothing read.
+      assert (ctx.room |> bearer() |> post(path, read)).status in [401, 403, 404]
+      assert (login(Fixtures.account!()) |> post(path, read)).status in [403, 404]
+
+      assert %{"error" => %{"kind" => "agathos_daimon_coder_settings_invalid"}} =
+               ctx.codex
+               |> bearer()
+               |> post(path, %{read | command: "shell"})
+               |> json_response(422)
+    end
   end
 
   test "her witness reads the roles, never set: registration order", ctx do

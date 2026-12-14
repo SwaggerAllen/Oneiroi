@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # oneiroi-delegate: the primary coder hands a step's code to a headless
-# run of the secondary's runtime (dioscuri#17, kumbukumbu#170, sunna#218;
-# contract §5). Run from the primary's own shell, where its launcher set
+# run of the secondary's runtime (dioscuri#17, dioscuri#19, kumbukumbu#170,
+# sunna#218, sunna#222; contract §5). Run from the primary's own shell, where its launcher set
 # ONEIROI_URL, ONEIROI_RESIDENT, ONEIROI_SLUG and ONEIROI_RUNTIME:
 #
 #   oneiroi-delegate --step <task.act> --worktree <path> --brief <file> --lease <lease>
@@ -18,6 +18,11 @@
 #    checks (`unknown_lease`, `stale_lease`, `not_bound`, `wrong_session`,
 #    `no_secondary`, `limited`, `worktree_busy`, `at_capacity`). Nothing
 #    answering is `unregistered`, which is no limit and no fallback.
+#    Then the card's settings, read once for the runtime the registration
+#    names as secondary (sdk/coder/lib/settings.sh, sunna#222): its
+#    permission mode, its model for a secondary and Codex's network. A read
+#    that fails uses the last good read, else the defaults (Auto), and
+#    says so in one line; the run goes on either way.
 # 3. With the runtime the platform names as secondary: the environment
 #    the run would get holds no value containing the token
 #    (`credential_in_env`); Claude Code's sandbox has what it needs
@@ -33,11 +38,18 @@
 #    environment plus the allowlist (PATH, LANG, LC_*, TERM, TMPDIR, USER,
 #    LOGNAME, SHELL, HOME, the runtime's home variable, its own sign-in
 #    where that is an environment variable, and ONEIROI_DELEGATION, the
-#    run's id). Codex: `codex exec -C <worktree> --json -o <file>`. Claude
-#    Code: print mode with JSON output, its permission mode pinned to
-#    manual, only the worker home's settings, its sandbox required, and
-#    an empty strict MCP config. A Claude Code run that reports its
-#    sandbox disabled or unavailable is stopped: failed, `sandbox_disabled`.
+#    run's id). The model: `--model` when the primary gives one, which
+#    always wins, else the card's model for a secondary, else the
+#    runtime's own default. Codex: `codex exec -C <worktree> --json -o
+#    <file>`, its worker home's managed block written again from the read
+#    first by setup's own writer (sdk/coder/lib/codex-config.sh): approval
+#    `never` under Auto, `on-request` under Ask me, and the worker
+#    profile's network. Claude Code: print mode with JSON output, no
+#    permission mode under Auto and `manual` under Ask me, only the worker
+#    home's settings, its sandbox required, and an empty strict MCP config.
+#    Under Auto the sandbox is what bounds the run. A Claude Code run that
+#    reports its sandbox disabled or unavailable is stopped: failed,
+#    `sandbox_disabled`.
 # 6. Settled here, by kumbukumbu#171's rule: root attempts only, `limited`
 #    exactly when the last root attempt failed with an error the limit
 #    fixture matches (sdk/coder/limits/<runtime>.json); with no attempt
@@ -60,6 +72,10 @@
 set -uo pipefail
 
 kit="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../lib/settings.sh
+. "$kit/lib/settings.sh"
+# shellcheck source=../lib/codex-config.sh
+. "$kit/lib/codex-config.sh"
 
 usage() {
   echo "oneiroi-delegate: $*" >&2
@@ -253,6 +269,10 @@ case "$runtime" in
   *) refuse_registered no_secondary "Oneiroi named $runtime as the secondary, a runtime this kit has no driver for." ;;
 esac
 
+# The card's settings for the secondary's runtime, read once.
+oneiroi_settings_read delegate "$runtime" "$coders" "$URL" "$RESIDENT" "$token_file" oneiroi-delegate
+[ -n "$model" ] || model="$S_SECONDARY_MODEL"
+
 # The allowlist, by construction: nothing else reaches the run.
 envs=()
 for name in PATH LANG TERM TMPDIR USER LOGNAME SHELL HOME "${signin[@]}" $(env | sed -n 's/^\(LC_[A-Za-z0-9_]*\)=.*/\1/p'); do
@@ -285,6 +305,19 @@ if [ "$runtime" = claude-code ]; then
         refuse_registered sandbox_disabled "sandbox-exec is not on this Mac, so Claude Code's sandbox cannot run."
       ;;
   esac
+fi
+
+# Codex's worker home takes the card's mode and network before the run.
+if [ "$runtime" = codex ] && [ -d "$worker" ]; then
+  oneiroi_codex_config "$kit/templates/codex-worker-config.toml" "$worker/config.toml" "$SLUG" \
+    "$(jq -r '.version' "$kit/../claude-code/.claude-plugin/plugin.json")" "$URL" \
+    "$(oneiroi_codex_deny_lines "${ONEIROI_CODERS_DIR:-$HOME/.config/oneiroi/coders}" "$SLUG")" \
+    "$(oneiroi_codex_approval "$S_PERMISSIONS")" "" "$S_NETWORK" || {
+    outcome=failed reason=worker_config
+    finish
+    echo "oneiroi-delegate: outcome=failed delegation=$did reason=worker_config"
+    exit 1
+  }
 fi
 
 # Codex skips a hook it does not trust, silently (Gate B), so a run whose
@@ -325,8 +358,9 @@ case "$runtime" in
     cmd+=(-)
     ;;
   claude-code)
-    cmd=(claude -p --output-format json --permission-mode manual --setting-sources user
-      --settings "$worker/settings.json" --strict-mcp-config --mcp-config '{"mcpServers":{}}')
+    cmd=(claude -p --output-format json)
+    [ "$S_PERMISSIONS" = ask ] && cmd+=(--permission-mode manual)
+    cmd+=(--setting-sources user --settings "$worker/settings.json" --strict-mcp-config --mcp-config '{"mcpServers":{}}')
     [ -n "$model" ] && cmd+=(--model "$model")
     ;;
 esac

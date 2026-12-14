@@ -105,6 +105,10 @@ defmodule Oneiroi.AgathosDaimon.Errors do
        "her coders are a primary runtime, at most one secondary runtime other than it, a fallback switch and a cap of 1 to 16 secondary runs at once, set by her witness (sunna#218)",
        remedy:
          "name runtimes the platform knows (claude-code, codex), the secondary different from the primary, fallback true or false and the cap a whole number from 1 to 16"},
+      {:agathos_daimon_coder_settings_invalid,
+       "her coder's settings for a runtime are permissions auto or ask, a model for the primary and for a secondary or none, and for Codex the network on or off (sunna#222); the field named is not",
+       remedy:
+         "send permissions auto or ask, each model a model's name or null for the runtime's own default, and network true or false on Codex's"},
       {:agathos_daimon_coders_not_limited,
        "the secondary named is not limited, so there is nothing to clear (sunna#218)",
        remedy: "read her coders; only a limited secondary is cleared"},

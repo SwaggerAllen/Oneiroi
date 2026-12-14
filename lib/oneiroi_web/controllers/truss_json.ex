@@ -15,7 +15,8 @@ defmodule OneiroiWeb.TrussJSON do
       "TrussRegister" => register_schema(),
       "TrussRegistered" => registered_schema(),
       "TrussAnswer" => answer_schema(),
-      "TrussAnswered" => answered_schema()
+      "TrussAnswered" => answered_schema(),
+      "TrussRetried" => retried_schema()
     }
 
   @doc "A registration: machine, pinned daemon id, online or offline since when, version."
@@ -112,6 +113,18 @@ defmodule OneiroiWeb.TrussJSON do
           enum: ["sent", "expired", "superseded", "answered_at_machine"]
         }
       }
+    }
+  end
+
+  defp retried_schema do
+    %Schema{
+      title: "TrussRetried",
+      description:
+        "What Try again on her coder's start came to (truss#10): `sent`, a wake went to the daemon; otherwise why none did (`nothing_pending`, `standing`, `no_daemon`, `offline`, `no_primary`, ...).",
+      type: :object,
+      additionalProperties: false,
+      required: [:result],
+      properties: %{result: %Schema{type: :string}}
     }
   end
 end

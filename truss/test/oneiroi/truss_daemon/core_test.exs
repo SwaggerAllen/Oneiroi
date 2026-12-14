@@ -3,7 +3,15 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
 
   alias Oneiroi.TrussContract
   alias Oneiroi.TrussDaemon.{Core, Handled, Paths, Wake}
-  alias Oneiroi.TrussDaemon.Test.{FakeProc, FakeTmux, FakeTransport, Fixture, Platform}
+
+  alias Oneiroi.TrussDaemon.Test.{
+    FakeAppServer,
+    FakeProc,
+    FakeTmux,
+    FakeTransport,
+    Fixture,
+    Platform
+  }
 
   @nonce "0123456789abcdef0123456789abcdef"
   @coder "coder:0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
@@ -29,7 +37,9 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
 
     wake_env = %Wake.Env{
       base: base,
+      home: base,
       tmux: {FakeTmux, %{owner: test, script: script}},
+      app_server: {FakeAppServer, %{owner: test, script: &codex/2}},
       proc: FakeProc,
       sleep: fn _ms -> :ok end
     }
@@ -66,9 +76,21 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
     )
   end
 
+  # Codex's app server with lily's bound thread `key-1` loaded and idle.
+  defp codex(method, params) do
+    case method do
+      "initialize" -> {:ok, %{}}
+      "thread/loaded/list" -> {:ok, %{"data" => ["key-1"], "nextCursor" => nil}}
+      "thread/read" -> {:ok, %{"thread" => %{"id" => "key-1", "status" => %{"type" => "idle"}}}}
+      "thread/resume" -> {:ok, %{"thread" => %{"id" => params["threadId"]}}}
+      "turn/start" -> {:ok, %{"turn" => %{"id" => "turn-1"}}}
+    end
+  end
+
   defp flush_tmux do
     receive do
       {:tmux, _args, _stdin} -> flush_tmux()
+      {:app_server, _method, _params} -> flush_tmux()
     after
       0 -> :ok
     end
@@ -104,7 +126,7 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
     result = Platform.next()
     assert %{"type" => "wake_result", "outcome" => "typed"} = result
     assert result["wake_id"] == w["wake_id"]
-    assert_received {:tmux, ["send-keys" | _], nil}
+    assert_received {:app_server, "turn/start", _}
 
     # Not acked: after a reconnect it is sent again, after a fresh hello.
     send(core, {:truss_link, :down})
@@ -142,6 +164,7 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
     assert ack_id == w["msg_id"]
     assert repeat == first
     refute_received {:tmux, _, _}
+    refute_received {:app_server, _, _}
   end
 
   test "the handled-once record survives a restart: a repeat after it is not handled again",
@@ -184,6 +207,7 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
     end
 
     refute_received {:tmux, _, _}
+    refute_received {:app_server, _, _}
   end
 
   test "the handled-once record forgets what is older than the replay window, and loads no pending reply",
@@ -252,6 +276,7 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
     assert [%{"type" => "ack", "status" => "malformed"}, result] = Platform.drain()
     assert result["outcome"] == "malformed"
     refute_received {:tmux, _, _}
+    refute_received {:app_server, _, _}
   end
 
   test "an unknown permission answer is no_such_request", %{core: core} do
