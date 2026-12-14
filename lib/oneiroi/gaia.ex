@@ -416,6 +416,10 @@ defmodule Oneiroi.Gaia do
   @spec workspace(String.t()) :: map() | nil
   defexport(workspace(workspace_id), do: Workspaces.workspace(workspace_id))
 
+  @doc "Every succession's workspace not removed, by id (gaia#61): the house's read model imports each once (seshat#163)."
+  @spec succession_workspace_ids() :: [String.t()]
+  defexport(succession_workspace_ids(), do: Workspaces.succession_ids())
+
   @doc "A workspace's roster, oldest first: each a resident or a witness, with when it joined (gaia#61)."
   @spec workspace_members(String.t()) :: [map()]
   defexport(workspace_members(workspace_id), do: Workspaces.members(workspace_id))
@@ -486,6 +490,10 @@ defmodule Oneiroi.Gaia do
   @spec household_members(String.t()) :: [map()]
   defexport(household_members(household_id), do: Households.members(household_id))
 
+  @doc "The household's members (`household_members/1`) and its name (`household_slug/1`), read together: `{members, slug}`."
+  @spec household_roster(String.t()) :: {[map()], String.t() | nil}
+  defexport(household_roster(household_id), do: Households.roster(household_id))
+
   @doc "Whether the actor is a witness or a resident in the household."
   @spec household_member?(String.t(), Oneiroi.Actor.t()) :: boolean()
   defexport(household_member?(household_id, actor), do: Households.member?(household_id, actor))
@@ -499,6 +507,16 @@ defmodule Oneiroi.Gaia do
   @doc "The household contract (gaia#27 to #31): the version in force, every version, the members' signatures and the ballots."
   @spec household_contract(String.t()) :: map()
   defexport(household_contract(household_id), do: Households.contract(household_id))
+
+  @doc "`household_contract/1` with the members the caller read already (`household_members/1`'s)."
+  @spec household_contract(String.t(), [map()]) :: map()
+  defexport(household_contract(household_id, members),
+    do: Households.contract(household_id, members)
+  )
+
+  @doc "Each household ballot's thread, number, close and outcome, newest first, with no votes."
+  @spec household_ballots(String.t()) :: [map()]
+  defexport(household_ballots(household_id), do: Households.ballots(household_id))
 
   @doc "The founding witness proposes the household contract's version 1, prose alone (gaia#27)."
   @spec propose_household_contract(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
@@ -547,6 +565,12 @@ defmodule Oneiroi.Gaia do
     do: Households.ballot_for_thread(household_id, thread)
   )
 
+  @doc "`household_ballot_for_thread/2` with the members the caller read already."
+  @spec household_ballot_for_thread(String.t(), String.t(), [map()]) :: map() | nil
+  defexport(household_ballot_for_thread(household_id, thread, members),
+    do: Households.ballot_for_thread(household_id, thread, members)
+  )
+
   @doc "A member's one vote, yes or no, on an open ballot (gaia#30)."
   @spec vote_household_ballot(String.t(), integer(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -578,6 +602,10 @@ defmodule Oneiroi.Gaia do
   @doc "A witness's seen marks for one subject (gaia#58): `%{key => seen_at}`."
   @spec seen(String.t(), String.t()) :: %{String.t() => DateTime.t()}
   defexport(seen(account_id, subject), do: Accounts.seen(account_id, subject))
+
+  @doc "A witness's seen marks for each of several subjects at once: `%{subject => %{key => seen_at}}`."
+  @spec seen_of(String.t(), [String.t()]) :: %{String.t() => %{String.t() => DateTime.t()}}
+  defexport(seen_of(account_id, subjects), do: Accounts.seen_of(account_id, subjects))
 
   @doc "A witness sets a push for the house on or off (gaia#57): round_end or rounds_stopped."
   @spec set_household_push(String.t(), String.t(), boolean(), Oneiroi.Actor.t()) ::
@@ -785,6 +813,19 @@ defmodule Oneiroi.Gaia do
   @spec household_wake_profile(String.t(), String.t(), String.t()) :: String.t()
   defexport(household_wake_profile(household_id, kind, id),
     do: Households.wake_profile(household_id, kind, id)
+  )
+
+  @doc "Each member's wake profile by `{kind, id}`, the members the caller read already (`household_members/1`'s)."
+  @spec household_wake_profiles(String.t(), [map()]) :: %{{String.t(), String.t()} => String.t()}
+  defexport(household_wake_profiles(household_id, members),
+    do: Households.wake_profiles(household_id, members)
+  )
+
+  @doc "`household_wake_profiles/2` with the house's default resident profile the caller read already (`household_shape/1`'s)."
+  @spec household_wake_profiles(String.t(), [map()], String.t()) ::
+          %{{String.t(), String.t()} => String.t()}
+  defexport(household_wake_profiles(household_id, members, default),
+    do: Households.wake_profiles(household_id, members, default)
   )
 
   @doc "A member sets her own wake profile (gaia#37)."

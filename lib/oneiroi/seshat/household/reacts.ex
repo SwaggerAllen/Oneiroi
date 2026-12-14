@@ -47,7 +47,7 @@ defmodule Oneiroi.Seshat.Household.Reacts do
            Files.thread_path(to_string(thread_name || "")) || Files.no_thread(thread_name),
          {:ok, post} <- post_of(post),
          {:ok, glyph} <- ReactRules.validate(glyph),
-         {:ok, _view} <- Core.provision(w) do
+         {:ok, _view} <- Core.provision_for_write(w) do
       by = Core.author(w, actor)
 
       Files.locked(w, fn view ->
@@ -228,7 +228,7 @@ defmodule Oneiroi.Seshat.Household.Reacts do
     else
       case Files.commit(
              view,
-             [{:put, path, body, Map.get(view.files, path)}],
+             [{:put, path, body, Map.get(Files.files(view), path)}],
              "Reacts on #{t.trunk.meta["title"] || thread}",
              by
            ) do

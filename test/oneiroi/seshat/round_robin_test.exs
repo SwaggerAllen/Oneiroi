@@ -855,8 +855,17 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
                &(&1 == "posted")
              )
 
-    {:ok, doc} = Seshat.household_read(ctx.andrew, thread)
-    mine = Enum.filter(doc.replies, &(&1.meta["by_id"] == ctx.scarlett.id))
+    # The token is spent before the reply is written (spend_for_reply),
+    # and the late settle writes it in a brain task: wait for the reply.
+    mine =
+      eventually(
+        fn ->
+          {:ok, doc} = Seshat.household_read(ctx.andrew, thread)
+          Enum.filter(doc.replies, &(&1.meta["by_id"] == ctx.scarlett.id))
+        end,
+        &(&1 != [])
+      )
+
     assert [%{body: body}] = mine
     assert body =~ "Two, at the weir, at dawn."
     refute body =~ "Let me read the thread first."

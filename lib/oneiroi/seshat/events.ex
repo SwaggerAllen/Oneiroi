@@ -5,6 +5,10 @@ defmodule Oneiroi.Seshat.Events do
   lives in the repository; the event is its provenance: that it was
   written through the flow or adopted from outside it, its hash and its
   size, by whom, never its content.
+
+  The household's own streams are below it: the reacts ledger
+  (seshat#160) and the house's files (seshat#162), whose events carry
+  the files' text, a file an event.
   """
 
   defmodule DocumentWritten do
@@ -336,5 +340,59 @@ defmodule Oneiroi.Seshat.Events do
     # her on a turn of `session_key` (brain#189): the household's marker
     # for that author, which only rises.
     use Oneiroi.Event, version: 1, fields: [:id, :author_id, :through, :session_key]
+  end
+
+  # ---- the house's files (seshat#162, #163) ----
+  #
+  # A house's or a succession workspace's files, on the space's own
+  # stream, `house-files-<space_kind>-<space_id>`: `id` is
+  # `<space_kind>-<space_id>`, `space_kind` `household` or `workspace`.
+  # A commit is one event per file it writes or removes, then its
+  # `HouseCommitRecorded`; an import is one `HouseFileWritten` per file
+  # at the head, then its `HouseImported`. One file an event, its text
+  # under `SESHAT_HOUSE_FILE_BYTES`, so no event is a change set's or a
+  # tree's size: every subscription decodes every event (the 2026-12-12
+  # OOM). `seq` is the commit's or the import's number in the space,
+  # dense from 1, the same on each of its events. Projected into the
+  # read model's rows by `Projectors.HouseModel`.
+
+  defmodule HouseFileWritten do
+    # A file a commit put or created, or the import found at the head:
+    # its whole text as the repository holds it, front matter included,
+    # its blob sha, and the commit that last changed it (a commit's own
+    # sha; at the import, a shelf document's last commit as git has it).
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :space_kind, :space_id, :seq, :sha, :path, :blob_sha, :text, :last_commit]
+  end
+
+  defmodule HouseFileRemoved do
+    # A file a commit deleted.
+    use Oneiroi.Event, version: 1, fields: [:id, :space_kind, :space_id, :seq, :sha, :path]
+  end
+
+  defmodule HouseCommitRecorded do
+    # A commit's close, after its files' events: the paths it changed and
+    # its message, and `parent`, the head it was written on. `head` is the
+    # aggregate's ruling: `true` moves the space's head to it, `false`
+    # (a late record, its parent no longer the head) leaves the head
+    # where it is, so the head never moves back.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :space_kind, :space_id, :seq, :sha, :paths, :message, :parent, :head]
+  end
+
+  defmodule HouseImported do
+    # An import's close (seshat#163), after one `HouseFileWritten` per file
+    # at the head `sha`: `files` counts them. The space's head moves to
+    # it and the space is imported; a row of a lower `seq` the import did
+    # not write is removed. Once per space.
+    use Oneiroi.Event, version: 1, fields: [:id, :space_kind, :space_id, :seq, :sha, :files]
+  end
+
+  defmodule HouseSpaceRemoved do
+    # A removed succession workspace (sima-qian#77): its rows go, and its
+    # repository is kept.
+    use Oneiroi.Event, version: 1, fields: [:id, :space_kind, :space_id]
   end
 end

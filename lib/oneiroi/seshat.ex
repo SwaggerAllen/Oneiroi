@@ -217,6 +217,15 @@ defmodule Oneiroi.Seshat do
        tag: :bound,
        usage:
          "the window SESHAT_HOUSE_REACT_CAP counts over, in hours, rolling (seshat#160); a guess, not measured"},
+      # The house's files as events (seshat#162): one file an event, so
+      # this bounds every event of a house's stream. The transfer's
+      # proposal, 256 KiB, as SESHAT_DOCUMENT_BYTES; not measured.
+      {:house_file_bytes, "SESHAT_HOUSE_FILE_BYTES",
+       cast: :integer,
+       default: "262144",
+       tag: :bound,
+       usage:
+         "the most bytes one file written to a house's or a succession workspace's repository may hold (seshat#162), refused before the commit naming its path: each file is an event every subscription decodes; members' words are capped far under it, so only a platform render reaches it; a bound, not measured"},
       {:figures, "SESHAT_FIGURES",
        cast: &__MODULE__.cast_figures/1,
        default: "huginn_muninn",
@@ -248,7 +257,12 @@ defmodule Oneiroi.Seshat do
       {:seshat_memory_reports, cron: [{"*/5 * * * *", Oneiroi.Seshat.MemoryReportSweepWorker}]},
       # A book's history file and the index run it starts, after the
       # reading's reply (seshat#142).
-      {:seshat_books, []}
+      {:seshat_books, []},
+      # The house's read model's one-time imports (seshat#163), one space
+      # at a time; the sweep queues each space with none, off the boot
+      # path, a new one included.
+      {:seshat_house_model,
+       concurrency: 1, cron: [{"*/5 * * * *", Oneiroi.Seshat.Household.ModelImportWorker}]}
     ]
   end
 
@@ -274,6 +288,15 @@ defmodule Oneiroi.Seshat do
       Oneiroi.Seshat.Projectors.Theme,
       # The household's reacts ledger (seshat#160).
       Oneiroi.Seshat.Projectors.HouseReacts,
+      # A removed succession workspace's read model rows (seshat#162).
+      Oneiroi.Seshat.Handlers.HouseSpaceRemoval,
+      # The house's root renders, CONTRACT.md and WORKSPACE.md, after
+      # their inputs change (seshat#165): eventual, from the log's
+      # current end, never on a read.
+      Oneiroi.Seshat.Handlers.HouseRenders,
+      # The house's read model (seshat#162): eventual, from the log's
+      # current end; each space's files before it come by its import.
+      Oneiroi.Seshat.Projectors.HouseModel,
       # The memory door's filings, proposals and notices
       # (seshat#134 to #141): eventual, from the log's current end.
       Oneiroi.Seshat.Projectors.MemoryReports

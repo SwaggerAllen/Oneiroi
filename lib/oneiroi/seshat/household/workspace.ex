@@ -24,6 +24,9 @@ defmodule Oneiroi.Seshat.Workspace do
     direct turns alone (seshat#121).
   - `resident_id`, `episode`, `dry_run`, `state`: a succession's, whose
     it is, which, whether a dry run, and `open`, `archived` or `removed`.
+  - `imported`: whether its space answers from the read model's rows
+    (seshat#162), as a request's read found it (seshat#166); nil when
+    nobody asked, and it is asked again.
   """
 
   @enforce_keys [:kind, :id, :household_id, :repo]
@@ -39,6 +42,7 @@ defmodule Oneiroi.Seshat.Workspace do
     :episode,
     :dry_run,
     :state,
+    :imported,
     members: [],
     policy: %{}
   ]
@@ -77,14 +81,10 @@ defmodule Oneiroi.Seshat.Workspace do
   @spec house(String.t() | t()) :: t()
   def house(%__MODULE__{} = w), do: w
 
-  def house(household_id) when is_binary(household_id),
-    do:
-      house(
-        household_id,
-        Oneiroi.Gaia.household_members(household_id),
-        Oneiroi.Gaia.household_slug(household_id),
-        Oneiroi.Kumbukumbu.audience("household", household_id)
-      )
+  def house(household_id) when is_binary(household_id) do
+    {members, slug} = Oneiroi.Gaia.household_roster(household_id)
+    house(household_id, members, slug, Oneiroi.Kumbukumbu.audience("household", household_id))
+  end
 
   @doc "The house's workspace: its household's repository, members, name and audience."
   @spec house(String.t(), [map()], String.t() | nil, map()) :: t()

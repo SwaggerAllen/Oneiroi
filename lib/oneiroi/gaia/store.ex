@@ -546,6 +546,20 @@ defmodule Oneiroi.Gaia.Store do
   @spec account(String.t()) :: Account.t() | nil
   def account(id), do: Repo.get(Account, id)
 
+  @doc "A witness's seen marks for each of `subjects` (gaia#58): `%{subject => %{key => seen_at}}`."
+  def seen_of(account_id, subjects) do
+    found =
+      Repo.all(
+        from(s in Seen,
+          where: s.account_id == ^account_id and s.subject in ^subjects,
+          select: {s.subject, s.key, s.seen_at}
+        )
+      )
+      |> Enum.group_by(&elem(&1, 0), &{elem(&1, 1), elem(&1, 2)})
+
+    Map.new(subjects, &{&1, Map.new(Map.get(found, &1, []))})
+  end
+
   @doc "A witness's seen marks for one subject (gaia#58): `%{key => seen_at}`."
   def seen(account_id, subject) do
     Repo.all(

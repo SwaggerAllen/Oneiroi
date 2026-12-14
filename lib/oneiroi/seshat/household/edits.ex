@@ -10,7 +10,6 @@ defmodule Oneiroi.Seshat.Household.Edits do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Gaia
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Documents
@@ -61,7 +60,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
          {:ok, path} <- Files.household_path(name),
          false <- Kinds.container?(Kinds.kind_of(path)),
          :ok <- not_rendered(path),
-         {:ok, _view} <- Core.provision(w) do
+         {:ok, _view} <- Core.provision_for_write(w) do
       Files.locked(w, fn view ->
         write_edit(actor, w, view, path, attrs, Keyword.get(opts, :turn_ref))
       end)
@@ -93,7 +92,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
            Gate.document_gate(actor, w, view, path, %{
              kind: "edit",
              words: %{content: words},
-             base: Map.get(view.files, path),
+             base: Map.get(Files.files(view), path),
              ref: ref
            }),
          by = Core.author(w, actor),
@@ -110,7 +109,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
          {:ok, commit} <-
            Files.commit(
              view,
-             [{:put, path, Files.render(ordered(meta), words), Map.get(view.files, path)}],
+             [{:put, path, Files.render(ordered(meta), words), Map.get(Files.files(view), path)}],
              "Edit: #{path}",
              by
            ) do
@@ -120,12 +119,6 @@ defmodule Oneiroi.Seshat.Household.Edits do
       {:ok, %{path: path, mode: mode, owner_id: meta["owner_id"], commit: commit}}
     end
   end
-
-  @doc false
-  def owner_name(_household_id, nil), do: nil
-
-  def owner_name(household_id, id),
-    do: Enum.find_value(Gaia.household_members(household_id), &(&1.id == id && &1.name))
 
   # A promoted copy changes only by promotion (seshat#99).
   defp may_edit(_actor, %{mode: "mirror"}, path),

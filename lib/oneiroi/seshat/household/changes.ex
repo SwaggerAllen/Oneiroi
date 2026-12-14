@@ -69,7 +69,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
 
     docs =
       for d <- Files.documents(view),
-          sha = Map.get(view.files, d.path),
+          sha = Map.get(Files.files(view), d.path),
           is_binary(sha),
           (d.edited_by_id || d.by_id) != resident_id,
           not Gaia.Coverage.covered?(c, %{"k" => "doc", "p" => d.path, "s" => sha}),
@@ -102,7 +102,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
             |> mark(household_id, me, r.body, muted)
 
     [trunk | Enum.sort_by(replies, & &1["n"])]
-    |> Enum.map(&Map.put(&1, "s", Map.get(view.files, &1["p"])))
+    |> Enum.map(&Map.put(&1, "s", Map.get(Files.files(view), &1["p"])))
     |> Enum.reject(
       &(is_nil(&1["s"]) or (me && &1["i"] == me.id) or Gaia.Coverage.covered?(c, &1))
     )
@@ -140,9 +140,9 @@ defmodule Oneiroi.Seshat.Household.Changes do
           nil
 
         before ->
-          case Repos.blob(view.repo, before) do
-            {:ok, bytes} -> String.length(now) - String.length(body_of(bytes))
-            _gone -> nil
+          case blob_text(view, d.path, before) do
+            nil -> nil
+            bytes -> String.length(now) - String.length(body_of(bytes))
           end
       end
 
@@ -161,6 +161,32 @@ defmodule Oneiroi.Seshat.Household.Changes do
   end
 
   defp body_of(text), do: text |> Files.frontmatter() |> elem(1)
+
+  # A file's text at a blob (seshat#154, as amended by seshat#162): an
+  # imported space's from its rows, which hold a blob by its sha, the
+  # repository's only for a blob no row holds (a revision since
+  # replaced); a space not yet imported, the repository's by blob.
+  defp blob_text(%{model: _w} = view, path, sha),
+    do: Files.file(Map.put(view, :files, %{path => sha}), path)
+
+  defp blob_text(view, _path, sha) do
+    case Repos.blob(view.repo, sha) do
+      {:ok, bytes} -> bytes
+      _gone -> nil
+    end
+  end
+
+  # Items' texts read together before they are rendered: an imported
+  # space's from its rows in one read, held for the process (`Files.warm/2`,
+  # handed the blobs keyed by themselves, since an item names its blob).
+  defp warm_items(%{model: _w} = view, items) do
+    blobs =
+      for i <- items, is_binary(i["p"]) and is_binary(i["s"]), into: %{}, do: {i["s"], i["s"]}
+
+    Files.warm(Map.put(view, :files, blobs), Map.keys(blobs))
+  end
+
+  defp warm_items(_view, _items), do: :ok
 
   # ---- the index (seshat#154) ----
 
@@ -294,13 +320,16 @@ defmodule Oneiroi.Seshat.Household.Changes do
   @doc "Items' content, each pinned at its blob, as a page shows them."
   def render_items(_view, []), do: ""
 
-  def render_items(view, items), do: Enum.map_join(items, "\n\n", &render_item(view, &1))
+  def render_items(view, items) do
+    :ok = warm_items(view, items)
+    Enum.map_join(items, "\n\n", &render_item(view, &1))
+  end
 
   defp render_item(view, i) do
     body =
-      case Repos.blob(view.repo, i["s"]) do
-        {:ok, bytes} -> body_of(bytes)
-        _gone -> "(not found at its revision)"
+      case blob_text(view, i["p"], i["s"]) do
+        nil -> "(not found at its revision)"
+        bytes -> body_of(bytes)
       end
 
     "### " <> heading(i) <> "\n\n" <> String.trim(body)
@@ -325,10 +354,11 @@ defmodule Oneiroi.Seshat.Household.Changes do
   """
   def read(%Actor{kind: :resident, id: id} = actor, set_id, cursor, filter, budget) do
     with {:ok, w} <- Core.workspace(actor),
-         {:ok, view} <- Core.provision(w),
+         {:ok, view} <- Core.read_view(w),
          {:ok, set} <- open_set(w.id, id, set_id) do
       items = narrowed(set.items, filter)
       from = max(cursor || 0, 0)
+      :ok = warm_items(view, Enum.drop(items, from))
       {page, next} = take_page(view, Enum.drop(items, from), budget || budget(), [])
 
       _ =
@@ -459,7 +489,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
 
         for i <- [trunk | replies],
             i["i"] != resident_id,
-            do: Map.put(i, "s", Map.get(view.files, i["p"]))
+            do: Map.put(i, "s", Map.get(Files.files(view), i["p"]))
 
       _none ->
         []
@@ -467,7 +497,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   end
 
   defp read_items(view, _resident_id, %{path: path}) when is_binary(path) do
-    case Map.get(view.files, path) do
+    case Map.get(Files.files(view), path) do
       sha when is_binary(sha) -> [%{"k" => "doc", "p" => path, "s" => sha}]
       _none -> []
     end

@@ -12,9 +12,11 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Gaia
+  alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.Model
   alias Oneiroi.Seshat.Household.SheetTurns
   alias Oneiroi.Seshat.Household.Wakes
   alias Oneiroi.Seshat.HouseholdRounds
@@ -207,7 +209,9 @@ defmodule Oneiroi.Seshat.Household.Mentions do
 
   @doc false
   def mutes(%Actor{} = actor) do
-    with {:ok, household_id} <- Core.household(actor), do: {:ok, mutes(household_id, actor)}
+    Scope.batch(fn ->
+      with {:ok, household_id} <- Core.household(actor), do: {:ok, mutes(household_id, actor)}
+    end)
   end
 
   defp mutes(household_id, actor) do
@@ -254,12 +258,15 @@ defmodule Oneiroi.Seshat.Household.Mentions do
     do: Regex.match?(~r/(?<![\w@])@#{Regex.escape(handle)}(?![\w-])/iu, text)
 
   @doc false
+  # An imported space's posts are read from its rows (seshat#162), and
+  # only in the threads with a post since `since`; an unimported one's
+  # from its files.
   def mentions_of(household_id, member_id, since) do
-    with {:ok, view} <- Files.view(Core.house(household_id)),
-         %{} = member <- Enum.find(Gaia.household_members(household_id), &(&1.id == member_id)) do
-      for id <- Files.house_thread_ids(view),
-          thread = "threads/" <> id,
-          {:ok, t} <- [Files.load_thread(view, thread)],
+    w = Core.house(household_id)
+
+    with %{} = member <- Enum.find(Gaia.household_members(household_id), &(&1.id == member_id)),
+         {:ok, threads} <- house_threads(w, since) do
+      for t <- threads,
           {post, at} <- [
             {t.trunk, t.trunk.meta["posted_at"]} | Enum.map(t.replies, &{&1, &1.meta["at"]})
           ],
@@ -267,10 +274,35 @@ defmodule Oneiroi.Seshat.Household.Mentions do
           later?(at, since),
           Enum.any?(handles(member), &handle?(post.body, &1)) or
             Regex.match?(~r/(?<![\w@])@all(?![\w-])/iu, post.body),
-          do: %{path: thread, title: t.trunk.meta["title"], by: post.meta["by"], at: at}
+          do: %{path: t.path, title: t.trunk.meta["title"], by: post.meta["by"], at: at}
     else
       _none -> []
     end
+  end
+
+  # The house's threads whole, each with its path, by path. From the
+  # rows, a thread whose last post (its last reply, else its trunk) is
+  # before `since` holds no post since, so is not read.
+  defp house_threads(w, since) do
+    if Files.imported?(w), do: {:ok, row_threads(w, since)}, else: file_threads(w)
+  end
+
+  defp row_threads(w, since) do
+    for row <- w |> Model.threads(:house) |> Enum.sort_by(& &1.path),
+        later?(row.last_reply_at || row.posted_at, since),
+        {:ok, t} <- [Model.thread(w, row.path)],
+        do: Map.put(t, :path, row.path)
+  end
+
+  defp file_threads(w) do
+    with {:ok, view} <- Files.view(w), do: {:ok, view_threads(view)}
+  end
+
+  defp view_threads(view) do
+    for id <- view |> Files.house_thread_ids() |> Enum.sort(),
+        thread = "threads/" <> id,
+        {:ok, t} <- [Files.load_thread(view, thread)],
+        do: Map.put(t, :path, thread)
   end
 
   defp later?(nil, _since), do: false
@@ -288,12 +320,17 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   def watch(%Actor{} = actor, thread_name, hours) do
     with {:ok, w} <- Core.workspace(actor),
          household_id = w.id,
-         {:ok, view} <- Core.provision(w),
+         {:ok, view} <- Core.read_view(w),
          thread when is_binary(thread) <-
            Files.thread_path(thread_name) || Files.no_thread(thread_name),
-         {:ok, _t} <- Files.load_thread(view, thread),
+         {:ok, _t} <- thread_of(w, view, thread),
          {:ok, until} <- Gaia.watch_household_thread(household_id, thread, hours, actor) do
       {:ok, %{thread: thread, until: until}}
     end
+  end
+
+  # The thread watched, from an imported space's rows, else its files.
+  defp thread_of(w, view, thread) do
+    if Files.imported?(w), do: Model.thread(w, thread), else: Files.load_thread(view, thread)
   end
 end

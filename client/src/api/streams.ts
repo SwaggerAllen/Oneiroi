@@ -10,6 +10,7 @@ export const STREAMS = [
   'ethos',
   'feedback',
   'governance',
+  'house-files',
   'household',
   'household-reacts',
   'invite',

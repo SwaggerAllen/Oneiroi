@@ -105,4 +105,7 @@ defmodule Oneiroi.Seshat.Household.Gate do
 
   @doc false
   defdelegate work_writes(view), to: Writes
+
+  @doc false
+  defdelegate writes_and_work(view), to: Writes
 end

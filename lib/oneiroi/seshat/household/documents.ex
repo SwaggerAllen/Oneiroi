@@ -18,6 +18,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Gate
+  alias Oneiroi.Seshat.Household.Model
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
@@ -204,14 +205,17 @@ defmodule Oneiroi.Seshat.Household.Documents do
     :ok
   end
 
+  # A succession's lines are written under the house's lock (seshat#162),
+  # so its commit and its events keep the space's order; called from
+  # inside an edit's or a promotion's step, it runs on in theirs.
   def draft_changed(%Workspace{} = w, path, from, to) do
-    {:ok, view} = Files.view(w)
+    _ = Files.locked(w, &draft_lines(&1, path, from, to))
+    :ok
+  end
 
+  defp draft_lines(view, path, from, to) do
     changes =
-      for id <- Files.thread_ids(view),
-          thread = "threads/" <> id,
-          {:ok, t} <- [Files.load_thread(view, thread)],
-          t.trunk.meta["doc"] == path do
+      for thread <- doc_threads(view, path) do
         number = Files.next_reply(view, thread)
 
         meta = [
@@ -227,8 +231,19 @@ defmodule Oneiroi.Seshat.Household.Documents do
          Files.render(meta, "Draft changed: #{Files.short(from || "")} → #{Files.short(to)}.")}
       end
 
-    _ = Files.commit(view, changes, "Draft changed: #{path}", @platform)
-    :ok
+    Files.commit(view, changes, "Draft changed: #{path}", @platform)
+  end
+
+  # The threads on a document (seshat#83): an imported space's from its
+  # rows (seshat#162), one query; else every thread read for its trunk.
+  defp doc_threads(%{model: w}, path), do: Enum.map(Model.discussed(w, path), & &1.path)
+
+  defp doc_threads(view, path) do
+    for id <- Files.thread_ids(view),
+        thread = "threads/" <> id,
+        {:ok, t} <- [Files.load_thread(view, thread)],
+        t.trunk.meta["doc"] == path,
+        do: thread
   end
 
   @doc false

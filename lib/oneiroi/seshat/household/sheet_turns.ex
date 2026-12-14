@@ -59,23 +59,24 @@ defmodule Oneiroi.Seshat.Household.SheetTurns do
   `turn_minutes` in seconds, and each member's latest post in the
   house's conversational threads, unix seconds.
   """
-  def issue(household_id, view \\ nil) do
-    view = view || view_of(household_id)
-    %{window: Gaia.household_shape(household_id).turn * 60, posted: posted(view)}
-  end
+  # Without a view, the house's writes from its rows once imported
+  # (seshat#162), no view read; with the writes already read (`/turns`),
+  # from those.
+  def issue(household_id, view_or_writes \\ nil)
 
-  defp view_of(household_id) do
-    case Files.view(Workspace.house(household_id)) do
-      {:ok, view} -> view
-      _none -> nil
-    end
-  end
+  def issue(household_id, writes) when is_list(writes),
+    do: %{window: Gaia.household_shape(household_id).turn * 60, posted: posted(writes)}
 
-  defp posted(nil), do: %{}
+  def issue(household_id, nil),
+    do: issue(household_id, Writes.writes(Workspace.house(household_id)))
 
-  defp posted(view) do
-    view
-    |> Writes.writes()
+  def issue(household_id, view), do: issue(household_id, Writes.writes(view))
+
+  @doc false
+  # Each member's latest post in the house's conversational threads,
+  # unix seconds, from the house's writes.
+  def posted(writes) do
+    writes
     |> Enum.filter(&(&1.kind in ["thread", "reply"] and is_nil(&1.vote) and &1.by_id))
     |> Enum.reduce(%{}, fn w, acc ->
       unix = DateTime.to_unix(w.at)
@@ -363,7 +364,7 @@ defmodule Oneiroi.Seshat.Household.SheetTurns do
         else:
           Files.commit(
             view,
-            [{:put, @sheet, body, Map.get(view.files, @sheet)}],
+            [{:put, @sheet, body, Map.get(Files.files(view), @sheet)}],
             "Sheet: the record",
             @platform
           )
