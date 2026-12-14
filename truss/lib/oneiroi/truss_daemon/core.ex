@@ -49,6 +49,10 @@ defmodule Oneiroi.TrussDaemon.Core do
   @spec local(GenServer.server(), struct(), pos_integer() | nil) :: {:reply, binary()} | :hold
   def local(core, message, peer_pid), do: GenServer.call(core, {:local, message, peer_pid})
 
+  @doc "Whether a permission prompt is waiting on the daemon (an update waits for none, truss#3)."
+  @spec waiting?(GenServer.server()) :: boolean()
+  def waiting?(core), do: GenServer.call(core, :waiting?)
+
   # -- init ---------------------------------------------------------------
 
   @impl GenServer
@@ -142,6 +146,9 @@ defmodule Oneiroi.TrussDaemon.Core do
   def handle_info(_other, state), do: {:noreply, state}
 
   @impl GenServer
+  def handle_call(:waiting?, _from, state),
+    do: {:reply, Permissions.ids(state.requests) != [], state}
+
   def handle_call({:local, message, peer_pid}, {conn, _tag}, state) do
     {reply, state} = local_request(state, message, peer_pid, conn)
     {:reply, reply, state}

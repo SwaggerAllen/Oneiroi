@@ -504,20 +504,17 @@ defmodule OneiroiWeb.SetupTest do
   test "the truss release is installed only when its SHA-256 is the kit's pin, its job written and not started",
        ctx do
     s = served!(ctx)
-    release = Path.join(ctx.root, "release")
-    File.mkdir_p!(Path.join(release, "oneiroi_truss/bin"))
-    File.write!(Path.join(release, "oneiroi_truss/bin/oneiroi_truss"), "#!/bin/sh\n")
-    File.chmod!(Path.join(release, "oneiroi_truss/bin/oneiroi_truss"), 0o755)
-    tgz = Path.join(ctx.root, "served/setup/truss/darwin-arm64")
-    File.mkdir_p!(Path.dirname(tgz))
-    {_, 0} = System.cmd("tar", ["-czf", tgz, "-C", release, "oneiroi_truss"])
+    version = "0.1.0+0123456789ab"
+    binary = Path.join(ctx.root, "served/setup/truss/#{version}/darwin-arm64")
+    File.mkdir_p!(Path.dirname(binary))
+    File.write!(binary, "#!/bin/sh\n")
     pins = Path.join(ctx.root, "releases.json")
     mac = [{"FAKE_UNAME_S", "Darwin"}, {"FAKE_UNAME_R", "25.6.0"}, {"FAKE_UNAME_M", "arm64"}]
 
     File.write!(
       pins,
       Jason.encode!(%{
-        version: "0.1.0",
+        version: version,
         targets: %{"darwin-arm64" => "0" |> String.duplicate(64)}
       })
     )
@@ -528,18 +525,22 @@ defmodule OneiroiWeb.SetupTest do
 
     File.write!(
       pins,
-      Jason.encode!(%{version: "0.1.0", targets: %{"darwin-arm64" => sha256(File.read!(tgz))}})
+      Jason.encode!(%{version: version, targets: %{"darwin-arm64" => sha256(File.read!(binary))}})
     )
 
     {out, 0} = setup!(s, "coder", [{"ONEIROI_TRUSS_RELEASES", pins} | mac], ~w(--runtime codex))
-    assert out =~ "Installed the truss daemon 0.1.0 for darwin-arm64"
+    assert out =~ "Installed the truss daemon #{version} for darwin-arm64"
     assert out =~ "no token yet"
 
-    assert File.exists?(
-             Path.join(s.home, ".oneiroi/truss/current/oneiroi_truss/bin/oneiroi_truss")
-           )
+    # One binary at a path naming its version, `current` a relative link
+    # to it, so the daemon's own update can move it (truss#3).
+    installed = Path.join(s.home, ".oneiroi/truss/current/oneiroi-truss")
+    assert File.read!(installed) == "#!/bin/sh\n"
+    assert mode(installed) == 0o755
+    assert {:ok, ^version} = File.read_link(Path.join(s.home, ".oneiroi/truss/current"))
 
-    assert File.exists?(Path.join(s.home, "Library/LaunchAgents/com.oneiroi.truss.plist"))
+    plist = File.read!(Path.join(s.home, "Library/LaunchAgents/com.oneiroi.truss.plist"))
+    assert plist =~ "<array><string>#{s.home}/.local/bin/oneiroi-truss</string></array>"
     assert started(ctx) == []
   end
 

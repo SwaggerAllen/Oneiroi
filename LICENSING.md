@@ -9,7 +9,7 @@ Five trees, two licences, and the split is load-bearing (spec §2.1,
 | `components/daedalus/` | Apache-2.0 (`components/daedalus/LICENSE`) | lifted from Catapult under that licence, and consumed by the SDK |
 | `sdk/` | Apache-2.0 | the package other agent platforms embed; copyleft would impose terms on them |
 | `components/truss_contract/` | Apache-2.0 (`components/truss_contract/LICENSE`) | the truss socket's schema, shared by the platform and the daemon, which is conveyed to the witness's machine; allow list `Apache-2.0 MIT BSD-2-Clause BSD-3-Clause ISC` |
-| `truss/` | Apache-2.0 (`truss/LICENSE`) | the truss daemon, conveyed to the witness's machine as a release; allow list `Apache-2.0 MIT BSD-2-Clause BSD-3-Clause ISC` |
+| `truss/` | Apache-2.0 (`truss/LICENSE`) | the truss daemon, conveyed to the witness's machine as one executable per target, which also carries Erlang/OTP (Apache-2.0), Burrito's wrapper and, on Linux, the musl runtime it loads (both MIT); allow list `Apache-2.0 MIT BSD-2-Clause BSD-3-Clause ISC` |
 
 Never copy core code into `components/daedalus/`, `sdk/`,
 `components/truss_contract/` or `truss/`, and never add a copyleft

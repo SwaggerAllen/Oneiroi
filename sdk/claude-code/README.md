@@ -295,22 +295,32 @@ forces it. Every departure is in the table below.
 - The launchers go in `~/.local/bin`: `oneiroi-claude-code <slug>` and
   `oneiroi-codex <slug>`, and beside them `oneiroi-delegate`.
 - **The truss daemon** (truss#3): when the machine has none, setup
-  downloads this Oneiroi's release for the machine
-  (`<oneiroi>/setup/truss/<target>`, targets `darwin-arm64`,
-  `darwin-x86_64`, `linux-x86_64`), checks its SHA-256 against the pin
-  in the kit's `truss/releases.json` (written as
-  `{version, targets: {<target>: <sha256> | null}}`; the kit also reads
-  a target given as `{sha256}`, a form never written), unpacks it under
-  `~/.oneiroi/truss/<version>/` with `current` linked to it and
-  `~/.local/bin/oneiroi-truss` to its start script, and writes its job
-  without starting it: `com.oneiroi.truss` under launchd on a Mac, the
-  systemd user unit `oneiroi-truss.service` under WSL2 when systemd
-  answers (otherwise the launcher starts it). A hash that does not match
-  installs nothing. It also lists the coder in
-  `~/.config/oneiroi/truss/config.json`. Until truss's release lands
-  and the kit pins it, setup says no release is pinned and installs no
-  daemon: wakes and the phone's permission prompts wait for it, and the
-  relay denies (below).
+  downloads this Oneiroi's binary for the machine
+  (`<oneiroi>/setup/truss/<version>/<target>`, targets `darwin-arm64`,
+  `darwin-x86_64`, `linux-x86_64`, `linux-arm64`), one self-contained
+  executable built by the same image that serves it. It checks its
+  SHA-256 against the pin in the kit's `truss/releases.json` (written by
+  that build as `{version, targets: {<target>: <sha256> | null}}`; the
+  kit also reads a target given as `{sha256}`, a form never written),
+  puts it at `~/.oneiroi/truss/<version>/oneiroi-truss` with `current`
+  linked to that version and `~/.local/bin/oneiroi-truss` to
+  `current/oneiroi-truss`, and writes its job without starting it:
+  `com.oneiroi.truss` under launchd on a Mac, the systemd user unit
+  `oneiroi-truss.service` under WSL2 when systemd answers (otherwise the
+  launcher starts it, `nohup oneiroi-truss`, when `oneiroi-truss status`
+  finds none running). A hash that does not match installs nothing. It
+  also lists the coder in `~/.config/oneiroi/truss/config.json`. From
+  then on the daemon keeps itself at the release its Oneiroi serves: it
+  checks `<oneiroi>/setup/truss/releases.json` a minute after it starts
+  and every six hours, and installs a new version beside the old one,
+  hash checked, then stops for its job to start it. An Oneiroi built
+  without its truss stage pins nothing, so setup says no release is
+  pinned and installs no daemon: wakes and the phone's permission
+  prompts wait for it, and the relay denies (below).
+- **On a Mac the daemon is unsigned.** Downloaded by setup or by the
+  daemon itself it carries no quarantine mark and runs. If you download
+  a binary through a browser instead, macOS refuses to open it the
+  first time: approve it once in System Settings → Privacy & Security.
 - **After setup, and after any kit update that changes a hook, trust
   the hooks in Codex's `/hooks`**, in both homes: in the session the
   launcher starts, and once with `CODEX_HOME=~/.codex-<slug>-worker
@@ -492,8 +502,11 @@ information.** …".
 - **The hook order when the final model request fails**, and whether
   subagent attempts carry `agent_id`: not observed. A root attempt's
   input carries none.
-- **The truss release.** Until truss's release is built and pinned in
-  the kit, setup installs no daemon.
+- **The truss release on a Mac.** The macOS binaries are built from
+  Linux and unrun until a Mac runs them.
+- **The truss release before its image.** Until an image with the truss
+  stage is deployed, the kit's pin is all null and setup installs no
+  daemon.
 - **A continuation's wake file.** The continuation never becomes a
   prompt (observed), so nothing would answer a wake file's nonce, and
   the Stop hook writes none; the platform's continuation nonce goes

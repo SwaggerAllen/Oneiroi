@@ -52,7 +52,7 @@ defmodule Oneiroi.Truss do
       {:release_dir, "TRUSS_RELEASE_DIR",
        default: "",
        usage:
-         "the directory the truss daemon's releases are served from to setup, one oneiroi_truss-<target>.tar.gz per target (truss#3); empty serves none, and setup says the release is missing"}
+         "the directory the truss daemon's releases are served from (truss#3): releases.json and <version>/oneiroi-truss-<target>, written by the image's own truss stage, which sets it; empty serves none, and setup says the release is missing"}
     ]
   end
 
@@ -127,7 +127,11 @@ defmodule Oneiroi.Truss do
   @spec wrong_targets(String.t()) :: [{map(), map() | nil}]
   defexport(wrong_targets(resident_id), do: Wakes.wrong_targets(resident_id))
 
-  @doc "The served release file for a target."
-  @spec release(String.t()) :: {:ok, String.t()} | {:error, term()}
-  defexport(release(target), do: Releases.path(target))
+  @doc "The served releases' manifest: version, each target's SHA-256, and its bytes (truss#3)."
+  @spec release_manifest() :: {:ok, map()} | {:error, term()}
+  defexport(release_manifest(), do: Releases.manifest())
+
+  @doc "The served binary for a version and target, with its SHA-256 (truss#3)."
+  @spec release(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(release(version, target), do: Releases.binary(version, target))
 end

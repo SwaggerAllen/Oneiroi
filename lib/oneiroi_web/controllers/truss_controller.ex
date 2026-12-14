@@ -90,23 +90,62 @@ defmodule OneiroiWeb.TrussController do
     end
   end
 
-  operation(:release, false)
+  operation(:release_manifest, false)
 
-  # The daemon's release for setup (contract §12 Q1's lean): served from
-  # TRUSS_RELEASE_DIR; setup checks the pinned hash. The path is never
-  # the caller's: the target must be one of the three named, and the
-  # file name is built from it.
-  # sobelow_skip ["Traversal.SendFile"]
-  def release(conn, %{"target" => target}) do
-    case Truss.release(target) do
-      {:ok, path} ->
+  # The daemon's releases (truss#3), written by the image's own truss
+  # stage: the manifest names this build's version and each binary's
+  # SHA-256, which setup and the daemon's update check read. It changes
+  # with each build, so it is revalidated every time, by its ETag.
+  def release_manifest(conn, _params) do
+    case Truss.release_manifest() do
+      {:ok, %{body: body}} ->
         conn
-        |> put_resp_content_type("application/gzip")
-        |> send_file(200, path)
+        |> put_resp_header("cache-control", "no-cache")
+        |> cached(etag(:crypto.hash(:sha256, body) |> Base.encode16(case: :lower)), fn conn ->
+          conn |> put_resp_content_type("application/json") |> send_resp(200, body)
+        end)
 
       {:error, e} ->
         error(conn, 404, e)
     end
+  end
+
+  operation(:release, false)
+
+  # One target's binary of the manifest's version, at a path that names
+  # that build for good: cached as immutable, its ETag its SHA-256. The
+  # path is never the caller's: only the manifest's version and one of
+  # its targets are served, and the file name is built from them.
+  # sobelow_skip ["Traversal.SendFile"]
+  def release(conn, %{"version" => version, "target" => target}) do
+    case Truss.release(version, target) do
+      {:ok, %{path: path, sha256: sha}} ->
+        conn
+        |> put_resp_header("cache-control", "public, max-age=31536000, immutable")
+        |> cached(etag(sha), fn conn ->
+          conn
+          |> put_resp_content_type("application/octet-stream", nil)
+          |> put_resp_header(
+            "content-disposition",
+            ~s(attachment; filename="oneiroi-truss-#{target}")
+          )
+          |> send_file(200, path)
+        end)
+
+      {:error, e} ->
+        error(conn, 404, e)
+    end
+  end
+
+  defp etag(hex), do: ~s("#{hex}")
+
+  # A request already holding this ETag is answered 304 with no body.
+  defp cached(conn, etag, send) do
+    conn = put_resp_header(conn, "etag", etag)
+
+    if etag in get_req_header(conn, "if-none-match"),
+      do: send_resp(conn, 304, ""),
+      else: send.(conn)
   end
 
   # His own session, or a token with the account's whole reach.

@@ -20,9 +20,10 @@ defmodule Oneiroi.Truss.Errors do
       {:truss_request_invalid,
        "a permission prompt names a coder registered on this machine, a known runtime and a subject this platform can place",
        remedy: "the details name the check; the daemon's configuration or the kit is out of step"},
-      {:truss_release_missing, "no truss release for that target is served here",
+      {:truss_release_missing,
+       "no truss release for that version and target is served here (truss#3)",
        remedy:
-         "the release step copies it into TRUSS_RELEASE_DIR; darwin-arm64, darwin-x86_64 and linux-x86_64 are the targets"},
+         "read releases.json for the version this build serves; darwin-arm64, darwin-x86_64, linux-x86_64 and linux-arm64 are the targets, and an image built without its truss stage serves none"},
       {:truss_sweep_failed,
        "the sweep that expires unreported prompts and forgets old replay records failed",
        remedy: "the cause names the class; the next sweep, half a minute on, tries again"},

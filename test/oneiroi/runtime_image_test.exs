@@ -41,4 +41,28 @@ defmodule Oneiroi.RuntimeImageTest do
 
     assert Git.binary() in installs
   end
+
+  # The truss daemon's releases are built by a stage of this image and
+  # served by the app (truss#3): the runtime stage carries them, points
+  # TRUSS_RELEASE_DIR at them, and puts the same build's manifest where
+  # the kit's pin is read from, so setup checks a download against the
+  # binaries actually served.
+  test "the runtime stage carries the truss stage's releases, serves them and pins them in the kit" do
+    dockerfile = File.read!(Path.join(@root, "Dockerfile"))
+    assert dockerfile =~ ~r/^FROM \S+ AS truss$/m
+    assert dockerfile =~ "RUN sh truss/scripts/release.sh /truss-releases"
+
+    runtime = dockerfile |> String.split(~r/^FROM /m) |> List.last()
+    assert runtime =~ "COPY --from=truss /truss-releases /app/truss-releases"
+
+    assert runtime =~
+             "COPY --from=truss /truss-releases/releases.json /app/source/truss/releases.json"
+
+    assert runtime =~ "ENV TRUSS_RELEASE_DIR=/app/truss-releases"
+    # The pin lands after the source is copied in, or the source's
+    # all-null pin would replace it.
+    {source_at, _} = :binary.match(runtime, "COPY --from=build /source /app/source")
+    {pin_at, _} = :binary.match(runtime, "/app/source/truss/releases.json")
+    assert pin_at > source_at
+  end
 end

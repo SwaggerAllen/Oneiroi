@@ -193,8 +193,9 @@ block is the same on both. Native Windows without WSL is not.
   the closed message schema the platform and the daemon both depend on,
   pure, its own mix project, Apache-2.0, with its own gate line below.
 - `truss/` — the truss daemon (truss#3), an OTP application in a Mix
-  project of its own, Apache-2.0, released per target with ERTS bundled
-  and installed by the coder kit; its own gate line below. It shares
+  project of its own, Apache-2.0, built per target with ERTS bundled by
+  the `truss` stage of the app's own `Dockerfile`, served by the app and
+  installed by the coder kit; its own gate line below. It shares
   only the contract library and Daedalus (the audit) with the core.
 - `client/` — the React client; its look is derived at runtime from three
   seeds (`client/src/next/theme`), and `client/src/tokens.json` is that look

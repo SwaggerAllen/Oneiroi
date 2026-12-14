@@ -12,7 +12,8 @@ defmodule OneiroiWeb.Routes.Truss do
   @doc "This system's routes, in the order they match."
   def routes do
     [
-      {:public, :get, "/setup/truss/:target", :TrussController, :release},
+      {:public, :get, "/setup/truss/releases.json", :TrussController, :release_manifest},
+      {:public, :get, "/setup/truss/:version/:target", :TrussController, :release},
       {:witness, :get, "/truss/daemons", :TrussController, :index},
       {:witness, :post, "/truss/daemons", :TrussController, :create},
       {:witness, :delete, "/truss/daemons/:token_hash", :TrussController, :delete},

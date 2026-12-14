@@ -28,3 +28,6 @@ oneiroi_truss-*.tar
 # Under iCloud the build is _build.nosync, _build a symlink to it (CLAUDE.md).
 /_build
 /_build.nosync/
+
+# Burrito's per-target binaries (scripts/release.sh, truss#3).
+/burrito_out/

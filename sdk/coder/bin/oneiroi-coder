@@ -59,12 +59,15 @@ folder="$(jq -r '.folder' "$coders/coder.json")"
 name="oneiroi-$slug-$runtime"
 
 if [ -z "$exec_mode" ]; then
-  if command -v oneiroi-truss > /dev/null 2>&1 && ! oneiroi-truss pid > /dev/null 2>&1; then
+  if command -v oneiroi-truss > /dev/null 2>&1 && ! oneiroi-truss status > /dev/null 2>&1; then
     if [ -f "${ONEIROI_JOB_DIR:-$HOME/.config/systemd/user}/oneiroi-truss.service" ] ||
       [ -f "$HOME/Library/LaunchAgents/com.oneiroi.truss.plist" ]; then
       echo "oneiroi-$runtime: the truss daemon is not running; start its job (systemctl --user start oneiroi-truss, or launchctl load ~/Library/LaunchAgents/com.oneiroi.truss.plist)" >&2
     else
-      oneiroi-truss daemon || echo "oneiroi-$runtime: the truss daemon did not start" >&2
+      mkdir -p "$HOME/.oneiroi/truss"
+      nohup oneiroi-truss >> "$HOME/.oneiroi/truss/truss.log" 2>&1 < /dev/null &
+      sleep 2
+      oneiroi-truss status > /dev/null 2>&1 || echo "oneiroi-$runtime: the truss daemon did not start; ~/.oneiroi/truss/truss.log says why" >&2
     fi
   fi
   command -v tmux > /dev/null 2>&1 || die "tmux is needed and is not on PATH"

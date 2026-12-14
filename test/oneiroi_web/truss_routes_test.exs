@@ -122,8 +122,67 @@ defmodule OneiroiWeb.TrussRoutesTest do
     assert daemon_token |> as() |> get("/v1/truss/daemons") |> response(401)
   end
 
-  test "a release not built is a 404, and an unknown target too" do
-    assert build_conn() |> get("/setup/truss/linux-x86_64") |> response(404)
-    assert build_conn() |> get("/setup/truss/windows") |> response(404)
+  test "with no releases served, the manifest and every binary are a 404" do
+    configure(%{{:truss, :release_dir} => ""})
+    assert build_conn() |> get("/setup/truss/releases.json") |> response(404)
+    assert build_conn() |> get("/setup/truss/0.1.0/linux-x86_64") |> response(404)
+  end
+
+  # The image's truss stage writes the manifest and the binaries; the app
+  # serves the manifest revalidated by its ETag, and only the manifest's
+  # version and targets, cached for good, their ETag the SHA-256 (truss#3).
+  test "the manifest and this build's binaries are served, cached by ETag; nothing else is" do
+    dir = Path.join(System.tmp_dir!(), "oneiroi-truss-rel-#{System.unique_integer([:positive])}")
+    version = "0.1.0+0123456789ab"
+    File.mkdir_p!(Path.join(dir, version))
+    on_exit(fn -> File.rm_rf!(dir) end)
+    bytes = "the linux binary"
+    File.write!(Path.join([dir, version, "oneiroi-truss-linux-x86_64"]), bytes)
+    sha = :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+
+    manifest =
+      Jason.encode!(%{
+        version: version,
+        targets: %{"linux-x86_64" => sha, "darwin-arm64" => nil}
+      })
+
+    File.write!(Path.join(dir, "releases.json"), manifest)
+    configure(%{{:truss, :release_dir} => dir})
+
+    conn = build_conn() |> get("/setup/truss/releases.json")
+    assert response(conn, 200) == manifest
+    assert get_resp_header(conn, "cache-control") == ["no-cache"]
+    [manifest_etag] = get_resp_header(conn, "etag")
+
+    assert build_conn()
+           |> put_req_header("if-none-match", manifest_etag)
+           |> get("/setup/truss/releases.json")
+           |> response(304) == ""
+
+    path = "/setup/truss/#{version}/linux-x86_64"
+    conn = build_conn() |> get(path)
+    assert response(conn, 200) == bytes
+    assert get_resp_header(conn, "etag") == [~s("#{sha}")]
+    assert get_resp_header(conn, "cache-control") == ["public, max-age=31536000, immutable"]
+    assert get_resp_header(conn, "content-type") == ["application/octet-stream"]
+
+    assert build_conn()
+           |> put_req_header("if-none-match", ~s("#{sha}"))
+           |> get(path)
+           |> response(304) == ""
+
+    # Another version, a target the manifest pins none for, a target not
+    # built, and a path that tries to leave the directory: all 404.
+    for bad <- [
+          "/setup/truss/0.0.9/linux-x86_64",
+          "/setup/truss/#{version}/darwin-arm64",
+          "/setup/truss/#{version}/linux-arm64",
+          "/setup/truss/#{version}/windows",
+          "/setup/truss/..%2F..%2Fetc/passwd"
+        ] do
+      assert %{"error" => %{"kind" => "truss_release_missing"}} =
+               build_conn() |> get(bad) |> json_response(404),
+             bad
+    end
   end
 end

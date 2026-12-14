@@ -228,14 +228,17 @@ else
     Darwin-arm64) target=darwin-arm64 ;;
     Darwin-x86_64) target=darwin-x86_64 ;;
     Linux-x86_64) target=linux-x86_64 ;;
+    Linux-aarch64 | Linux-arm64) target=linux-arm64 ;;
     *) target="" ;;
   esac
   pins="${ONEIROI_TRUSS_RELEASES:-$kit/truss/releases.json}"
   pin=""
   rel_version=""
   if [ -n "$target" ] && [ -f "$pins" ]; then
-    # The pin as {"version", "targets": {<target>: <sha256> | {"sha256"}}},
-    # or the targets at the top: truss's release decides which (truss#3).
+    # The pin, written by the same build that made the binaries this
+    # Oneiroi serves, as {"version", "targets": {<target>: <sha256> | null}}
+    # (truss#3); a target given as {"sha256"} is read too, a form never
+    # written.
     pin="$(jq -r --arg t "$target" '(.targets // .)[$t] | if type == "object" then .sha256 else . end | strings' "$pins" 2> /dev/null || true)"
     rel_version="$(jq -r '.version // "current"' "$pins" 2> /dev/null || echo current)"
   fi
@@ -245,15 +248,17 @@ else
     truss_note="The truss daemon is not installed: this kit pins no release for $target yet, so wakes and the phone's permission prompts wait for it."
   else
     dl="$(mktemp)"
-    if curl -fsSL "$url/setup/truss/$target" -o "$dl" 2> /dev/null && [ "$(sha256 < "$dl")" = "$pin" ]; then
+    # One binary a target, at a path naming its version (truss#3). A
+    # download by curl carries no quarantine mark, so macOS runs it
+    # unsigned without asking; a browser's download asks once.
+    if curl -fsSL "$url/setup/truss/$rel_version/$target" -o "$dl" 2> /dev/null && [ "$(sha256 < "$dl")" = "$pin" ]; then
       dest="$HOME/.oneiroi/truss/$rel_version"
       rm -rf "$dest" && mkdir -p "$dest"
-      tar -xzf "$dl" -C "$dest"
-      start="$(cd "$dest" && find . -path '*/bin/oneiroi_truss' -type f | head -1)"
-      if [ -n "$start" ]; then
-        ln -sfn "$dest" "$HOME/.oneiroi/truss/current"
-        ln -sf "$HOME/.oneiroi/truss/current/${start#./}" "$bindir/oneiroi-truss"
-        truss_note="Installed the truss daemon $rel_version for $target (its hash checked)."
+      mv "$dl" "$dest/oneiroi-truss" && chmod 0755 "$dest/oneiroi-truss"
+      if [ -x "$dest/oneiroi-truss" ]; then
+        ln -sfn "$rel_version" "$HOME/.oneiroi/truss/current"
+        ln -sf "$HOME/.oneiroi/truss/current/oneiroi-truss" "$bindir/oneiroi-truss"
+        truss_note="Installed the truss daemon $rel_version for $target (its hash checked); it keeps itself at the release this Oneiroi serves."
         jobs="${ONEIROI_JOB_DIR:-}"
         if [ "$platform" = mac ]; then
           jobs="${jobs:-$HOME/Library/LaunchAgents}"
@@ -264,7 +269,7 @@ else
 <plist version="1.0">
 <dict>
   <key>Label</key><string>com.oneiroi.truss</string>
-  <key>ProgramArguments</key><array><string>$bindir/oneiroi-truss</string><string>start</string></array>
+  <key>ProgramArguments</key><array><string>$bindir/oneiroi-truss</string></array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>StandardOutPath</key><string>$HOME/.oneiroi/truss/truss.log</string>
@@ -281,7 +286,7 @@ EOF
 Description=Oneiroi's truss daemon (wakes and permission prompts for her coders)
 
 [Service]
-ExecStart=$bindir/oneiroi-truss start
+ExecStart=$bindir/oneiroi-truss
 Restart=always
 RestartSec=30
 StandardOutput=append:$HOME/.oneiroi/truss/truss.log
@@ -295,7 +300,7 @@ EOF
           truss_note="$truss_note systemd is not on here, so the launcher (oneiroi-$runtime) starts it when it is not running."
         fi
       else
-        truss_note="The truss daemon is not installed: the release for $target held no bin/oneiroi_truss."
+        truss_note="The truss daemon is not installed: its binary for $target could not be written under ~/.oneiroi/truss."
       fi
     else
       truss_note="The truss daemon is not installed: the release for $target did not download from $url, or its SHA-256 is not the kit's pin."

@@ -2,13 +2,14 @@ defmodule Oneiroi.TrussDaemon.Supervisor do
   @moduledoc """
   The daemon's processes, found by each other through a registry of
   their own: the core first, then the link to the platform and the
-  local socket, both of which hand everything to the core. `rest_for_one`,
+  local socket, both of which hand everything to the core, and the update
+  check (truss#3) last. `rest_for_one`,
   so a core restart restarts what holds its address.
   """
 
   use Supervisor
 
-  alias Oneiroi.TrussDaemon.{Config, Core, Link, LocalSocket, Paths, Wake}
+  alias Oneiroi.TrussDaemon.{Config, Core, Link, LocalSocket, Paths, Update, Wake}
 
   @registry Oneiroi.TrussDaemon.Registry
 
@@ -36,7 +37,12 @@ defmodule Oneiroi.TrussDaemon.Supervisor do
        wake_env: wake_env,
        expiry_ms: Keyword.get(env, :permission_expiry_ms, 595_000)},
       {Link, name: link, url: config.url, token: config.token, owner: core},
-      {LocalSocket, path: Paths.socket_file(config.base), core: core}
+      {LocalSocket, path: Paths.socket_file(config.base), core: core},
+      {Update,
+       url: config.url,
+       version: to_string(Application.spec(:oneiroi_truss, :vsn) || ""),
+       install_dir: Keyword.get(env, :install_dir),
+       busy?: fn -> Core.waiting?(core) end}
     ]
 
     Supervisor.init(children, strategy: :rest_for_one)
