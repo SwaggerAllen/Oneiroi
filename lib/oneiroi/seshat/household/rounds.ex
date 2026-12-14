@@ -131,10 +131,18 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   def work_unread(%Actor{kind: :witness} = actor) do
     with {:ok, ws} <- Core.workspace(actor),
          {:ok, view} <- Core.provision(ws),
-         do: {:ok, counted(actor, "work:" <> ws.id, Gate.work_writes(view))}
+         do: {:ok, work_counted(actor, ws, view)}
   end
 
   def work_unread(%Actor{}), do: {:ok, @none}
+
+  @doc false
+  # Work's unread over a view the caller already holds (Work's list,
+  # seshat#128), so its threads and its unread are one read of the house.
+  def work_counted(%Actor{kind: :witness} = actor, ws, view),
+    do: counted(actor, "work:" <> ws.id, Gate.work_writes(view))
+
+  def work_counted(%Actor{}, _ws, _view), do: @none
 
   @doc false
   # The house's unread and Work's together (seshat#96, #128), from one
@@ -146,7 +154,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
            {:ok,
             %{
               house: counted(actor, "house:" <> ws.id, Gate.writes(view)),
-              work: counted(actor, "work:" <> ws.id, Gate.work_writes(view))
+              work: work_counted(actor, ws, view)
             }}
   end
 
