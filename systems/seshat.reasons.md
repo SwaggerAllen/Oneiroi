@@ -1089,7 +1089,7 @@ A read that commits is a write nobody asked for, outside the lock and the announ
 ## #166
 Once the house answered from its rows its reads were cheap queries, but each was its own transaction: the imported shelf ran 64 statements on 2026-12-13 for 19 reads, every one a round trip, so the page was slow for want of nothing but bookkeeping. One transaction a request pays the scope once per change, and the rest was the same rows read again by each layer that needed them: the members and their names twice on the shelf (once for the workspace, once inside the contract it read only for its ballots' marks), the house's settings four times for the turns. The repository's reads stay outside it because a Gitea call can take seconds cold, and a connection held through it is one the rest of the platform waits for; the space's import is what moves a house inside, so that waiting ends as the imports do. A read's writes wait for the same reason: a command waits on its handlers, and a handler that needs the connection the read still holds waits for it. The path map was the last read that grew with the house: every path's place, read for a shelf that wants none of them and a files list that wants its own few; reading it only when asked keeps the shelf's count flat however many threads the house has.
 
-## #168
+## #170
 A read filter was never an audience. A house post is addressed to the
 household's members (#58, #60), so `own` hid from a witness what had
 been said to him, and a narrower audience, if one is ever wanted, is a
