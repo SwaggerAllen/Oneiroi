@@ -200,7 +200,7 @@ and nothing else.
 | Social model | Honcho v3.2.2, retired 2026-11-18 (proteus#20) | Modelled self and other; the resident's own records, portraits and ranked memory do its work now |
 | Hands | OpenClaw, pinned by digest | Platform default runtime for reader and worker; MIT |
 | Technical hands | The worker agent on OpenClaw, or the witness's own Claude Code through the adapter | The platform never custodies a Claude subscription token; a witness who wants Claude on their subscription uses Oneiroi from Claude Code |
-| Platform deploy | Render (web service + Postgres, per-PR previews) | What orchestration's deploy detection and the manual test gate read |
+| Platform deploy | Render (web service + Postgres, release-PR previews) | What orchestration's deploy detection and the manual test gate read |
 | Tenant runtime | Docker provisioner now, Kubernetes later | Behind a port; the demo is one box with many containers |
 | Git | GitHub now; Gitea (one instance, one org per account) ships with the social layer, in the MVP or shortly after (the witness, 2026-11-12, §6.18); arbitrary providers by design | The repo is the portability promise; attestation makes external repos verifiable |
 | License | AGPL-3.0-or-later for the platform; Apache-2.0 for anything third parties embed (adapter SDK, records tooling) | Catapult's split; the audit is in `decisions-log.md` |
@@ -2833,7 +2833,7 @@ The repo is built to be driven by orchestration from the start.
   `mix xref graph --format cycles --fail-above 0`, `mix test`, and in
   `client/`: `npm run lint`, `npm run typecheck`, `npm test`, `npm run
   build-storybook`; `deploy.provider: render`; `staleClaimGrace: 20m`.
-- **Previews**: Render per-PR previews from `render.yaml`, the storybook
+- **Previews**: Render previews from `render.yaml` for the release PR alone (its title carries `[render preview]`, brain#170), the storybook
   static build served by Phoenix on the preview, which is what Design review
   and the manual test judge read.
 - **Touch-ups orchestration needs**: the design-artifact list (`DESIGN.md`

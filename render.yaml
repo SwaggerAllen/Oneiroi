@@ -5,9 +5,13 @@
 # what it reads.
 
 previews:
-  # Every PR gets a preview, which is what Design review reads. A day of
-  # inactivity, because a preview costs its lifetime, not its existence.
-  generation: automatic
+  # Only a pull request whose title carries `[render preview]` gets one,
+  # and the release pull request the platform opens carries it
+  # (brain#170): Render counts each task PR into staging as stacked on
+  # the release PR and, left automatic, previewed every one of them. A
+  # day of inactivity, because a preview costs its lifetime, not its
+  # existence.
+  generation: manual
   expireAfterDays: 1
 
 databases:
