@@ -397,7 +397,29 @@ defmodule Oneiroi.Seshat.Household.Model do
   @spec writes(Workspace.t()) :: [write()]
   def writes(w) do
     {kind, id} = space(w)
-    posts = posts_in(kind, id, ["house"])
+    house_writes(kind, id, posts_in(kind, id, ["house"]))
+  end
+
+  @doc """
+  `writes/1` and `work_writes/1` together, `{writes, work_writes}`: the
+  posts of both read at once.
+  """
+  @spec writes_and_work(Workspace.t()) :: {[write()], [write()]}
+  def writes_and_work(w) do
+    {kind, id} = space(w)
+
+    {house, work} =
+      kind
+      |> posts_in(id, ["house" | @work_kinds])
+      |> Enum.split_with(&(&1.thread_kind == "house"))
+
+    {house_writes(kind, id, house),
+     for(p <- work, p.at != nil and p.by_id != nil, do: Map.delete(p, :thread_kind))}
+  end
+
+  # The house's posts as writes, with its documents'.
+  defp house_writes(kind, id, posts) do
+    posts = Enum.map(posts, &Map.delete(&1, :thread_kind))
 
     documents =
       platform(fn ->
@@ -426,7 +448,10 @@ defmodule Oneiroi.Seshat.Household.Model do
   @spec work_writes(Workspace.t()) :: [write()]
   def work_writes(w) do
     {kind, id} = space(w)
-    for p <- posts_in(kind, id, @work_kinds), p.at != nil and p.by_id != nil, do: p
+
+    for p <- posts_in(kind, id, @work_kinds),
+        p.at != nil and p.by_id != nil,
+        do: Map.delete(p, :thread_kind)
   end
 
   # A trunk is its thread's write, a reply its own when a member wrote it
@@ -450,12 +475,13 @@ defmodule Oneiroi.Seshat.Household.Model do
             by_id: p.by_id,
             at: p.at,
             vote: p.vote,
-            reply: fragment("?->>'reply'", p.meta)
+            reply: fragment("?->>'reply'", p.meta),
+            thread_kind: t.thread_kind
           }
         )
       )
     end)
-    |> Enum.map(&post_write/1)
+    |> Enum.map(&Map.put(post_write(&1), :thread_kind, &1.thread_kind))
   end
 
   defp post_write(%{number: 0} = p),

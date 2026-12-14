@@ -20,6 +20,12 @@ defmodule Oneiroi.Scope do
 
   # `Oneiroi.Repo` reads this key by the same literal; see its comment.
   @key :oneiroi_scope
+  # What the connection holds, `{repo, scope}`, kept only while a
+  # transaction this module opened is open in this process, on that
+  # repo (the process's dynamic repo, which Kvasir's pools move): `:unset`
+  # before its first scope, moved by every `set_on_connection/2` on the
+  # Repo, and gone when that transaction ends (apsu#69).
+  @held :oneiroi_scope_held
 
   @type t :: {:resident, String.t()} | {:account, String.t()} | :platform
 
@@ -29,32 +35,36 @@ defmodule Oneiroi.Scope do
   transaction that holds one, on the connection too.
 
   The connection half is the bleed's third cause (kumbukumbu#126). A
-  nested run is a savepoint, and a transaction-local `set_config`
-  outlives a released savepoint: it holds until the outer transaction
-  ends. So a `Scope.platform/1` inside a `Scope.resident/2` (the
-  citation pattern's first build reads every resident's kinds) left
-  the rest of the resident's transaction reading and writing every
-  resident's rows, and a `Scope.resident/2` for one resident inside
-  another's left the rest reading hers.
+  nested run joins the outer transaction, and a transaction-local
+  `set_config` holds until that transaction ends. So a
+  `Scope.platform/1` inside a `Scope.resident/2` (the citation pattern's
+  first build reads every resident's kinds) left the rest of the
+  resident's transaction reading and writing every resident's rows, and
+  a `Scope.resident/2` for one resident inside another's left the rest
+  reading hers.
+
+  Inside a transaction a scope opened (this one or `batch/1`), the
+  process keeps what the connection holds, and a nested run whose scope
+  the connection already holds sets nothing (apsu#69): a request read
+  under one transaction pays the scope's statements once per change of
+  scope, not once per query. Anywhere else (no transaction, or one this
+  module did not open) every run sets its scope, as before.
   """
   @spec run(t(), (-> result), keyword()) :: result when result: term()
   def run(scope, fun, opts \\ []) when is_function(fun, 0) do
+    validate!(scope)
     previous = Process.get(@key)
     put(scope)
 
     try do
       result =
-        Oneiroi.Repo.transaction(
+        opened(
           fn ->
-            {:ok, _} = set_on_connection(Oneiroi.Repo, scope)
+            {:ok, _} = held_or_set(scope)
             fun.()
           end,
           opts
         )
-        |> case do
-          {:ok, result} -> result
-          {:error, reason} -> raise "scoped transaction failed: #{inspect(reason)}"
-        end
 
       if previous != nil and previous != scope and Oneiroi.Repo.in_transaction?(),
         do: {:ok, _} = set_on_connection(Oneiroi.Repo, previous)
@@ -63,6 +73,55 @@ defmodule Oneiroi.Scope do
     after
       restore(previous)
     end
+  end
+
+  @doc """
+  Runs `fun` in one transaction that sets no scope of its own
+  (apsu#69): every `run/3` inside it joins it, and sets the connection
+  only when its scope is not the one the connection already holds. The
+  process scope is left as it was, so a query inside `fun` that no
+  `run/3` scopes is refused as anywhere. Inside a transaction already
+  open, `fun` joins it.
+  """
+  @spec batch((-> result)) :: result when result: term()
+  def batch(fun) when is_function(fun, 0), do: opened(fun, [])
+
+  # `fun` in a transaction: joining the one this module opened on this
+  # repo, or opening (or joining another's) and keeping what the
+  # connection holds until it ends. Tracking from `:unset` on a
+  # transaction opened elsewhere is safe: until a run here sets a scope,
+  # nothing is taken as held.
+  defp opened(fun, opts) do
+    repo = Oneiroi.Repo.get_dynamic_repo()
+    outer = Process.get(@held)
+    joined = match?({^repo, _}, outer)
+
+    try do
+      Oneiroi.Repo.transaction(
+        fn ->
+          unless joined, do: Process.put(@held, {repo, :unset})
+          fun.()
+        end,
+        opts
+      )
+      |> case do
+        {:ok, result} -> result
+        {:error, reason} -> raise "scoped transaction failed: #{inspect(reason)}"
+      end
+    after
+      unless joined, do: put_back(outer)
+    end
+  end
+
+  defp put_back(nil), do: Process.delete(@held)
+  defp put_back(outer), do: Process.put(@held, outer)
+
+  # The scope set on the connection unless the transaction this module
+  # opened already holds it there.
+  defp held_or_set(scope) do
+    if Process.get(@held) == {Oneiroi.Repo.get_dynamic_repo(), scope},
+      do: {:ok, scope},
+      else: set_on_connection(Oneiroi.Repo, scope)
   end
 
   @doc "`run/2` under the resident's scope."
@@ -111,8 +170,18 @@ defmodule Oneiroi.Scope do
       [kind, resident, account]
     )
 
+    held(repo, scope)
     {:ok, scope}
   end
+
+  # What the connection now holds, kept when a transaction this module
+  # opened on the process's repo is open.
+  defp held(Oneiroi.Repo, scope) do
+    repo = Oneiroi.Repo.get_dynamic_repo()
+    if match?({^repo, _}, Process.get(@held)), do: Process.put(@held, {repo, scope})
+  end
+
+  defp held(_repo, _scope), do: nil
 
   defp settings({:resident, id}), do: {"resident", id, ""}
   defp settings({:account, id}), do: {"account", "", id}

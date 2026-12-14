@@ -213,17 +213,20 @@ defmodule Oneiroi.Seshat.HouseholdShelfModelTest do
     {shelf_count, files_count} = counts.()
 
     # Read file by file from the rows they were 95 and 91 here (about 120
-    # from Gitea cold), and 91 and 68 while a read still provisioned; what
-    # is left is the workspace, the view, the ballots, the threads and the
-    # documents, each in its own scope (68 and 45 measured).
-    assert shelf_count <= 72, "shelf: #{shelf_count} statements"
-    assert files_count <= 48, "files: #{files_count} statements"
+    # from Gitea cold), and 91 and 68 while a read still provisioned, then
+    # 68 and 45 with every read in its own scope; one transaction a
+    # request, its roster read once, 12 and 12 (seshat#166).
+    assert shelf_count <= 13, "shelf: #{shelf_count} statements"
+    assert files_count <= 13, "files: #{files_count} statements"
 
     # The house's rows asked once a table, and no text read: a read never
-    # renders the contract (seshat#165).
+    # renders the contract (seshat#165). Whether it is imported, its
+    # threads and its documents; never the whole house's path map
+    # (seshat#166).
     {_, read} = statements(shelf)
     house = Enum.filter(read, &(&1 =~ ~r/FROM "seshat_house_/))
-    assert length(house) == 4, Enum.join(house, "\n")
+    assert length(house) == 3, Enum.join(house, "\n")
+    refute Enum.any?(house, &(&1 =~ ~s("blob_sha")))
     refute Enum.any?(house, &(&1 =~ ~s("text")))
 
     # A larger house, the same count.
@@ -233,6 +236,28 @@ defmodule Oneiroi.Seshat.HouseholdShelfModelTest do
     end
 
     assert counts.() == {shelf_count, files_count}
+  end
+
+  # One transaction for the whole read, each scope set once (apsu#69):
+  # the witness's household under its account, then the roster, the
+  # space, the ballots, the threads and the documents under the platform.
+  test "an imported shelf is twelve statements in all, however many threads", ctx do
+    import!(ctx.w)
+    shelf = fn -> Seshat.household_shelf(ctx.witness, 0) end
+    {{:ok, _}, count} = count_statements(shelf)
+    assert count <= 12, "shelf: #{count} statements"
+
+    {_, read} = statements(shelf)
+    # Besides its eight reads: begin, commit, and the two scopes set.
+    assert length(read) == count - 4, inspect(read)
+
+    for t <- 1..5 do
+      {:ok, _} =
+        Seshat.household_post(ctx.witness, %{"title" => "Also #{t}", "content" => "Words."})
+    end
+
+    {{:ok, more}, ^count} = count_statements(shelf)
+    assert more.total == @threads + @documents + 5
   end
 
   describe "a witness reading own (seshat#64)" do
@@ -280,8 +305,11 @@ defmodule Oneiroi.Seshat.HouseholdShelfModelTest do
       was = counts.()
 
       # Asked once a row they were 328, 309 and 318 here, four statements
-      # more with every thread; once a request, 68, 45 and 58.
-      assert was[:shelf] <= 72 and was[:files] <= 48 and was[:search] <= 62, inspect(was)
+      # more with every thread; once a request, 68, 45 and 58; in one
+      # transaction, 15, 15, 17 and 16 (seshat#166).
+      assert was[:shelf] <= 16 and was[:files] <= 16 and was[:search] <= 18 and
+               was[:work] <= 17,
+             inspect(was)
 
       for t <- 1..5 do
         {:ok, _} =

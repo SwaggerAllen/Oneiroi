@@ -259,11 +259,13 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
         port().order(household_id, "", nil)
 
       nil ->
-        for %{kind: "resident", id: id} <- Gaia.household_members(household_id),
-            not AgathosDaimon.held?(id),
-            do: id
+        house_residents(Gaia.household_members(household_id))
     end
   end
+
+  @doc "The house's residents a turn may go to, from its members (`residents/1`'s for a house)."
+  def house_residents(members),
+    do: for(%{kind: "resident", id: id} <- members, not AgathosDaimon.held?(id), do: id)
 
   defp running?(household_id, thread), do: running?(Gaia.round_thread(household_id, thread))
 
@@ -309,8 +311,11 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   round and its live turn, and the turns lately, newest first, each with
   who had it, until when and how it was spent. Nil on the sheet.
   """
-  def read(household_id, names) do
-    if on?(household_id) do
+  def read(household_id, names), do: read(household_id, names, on?(household_id))
+
+  @doc "`read/2` for a caller that knows whether the space runs its rounds (`on?/1`)."
+  def read(household_id, names, on) do
+    if on do
       for t <- Gaia.round_turns(household_id),
           do: %{
             turn_id: t.turn_id,
@@ -336,9 +341,10 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   out, by name. Read in
   both modes, so a house that switched back still shows what ran.
   """
-  def threads(household_id, names) do
-    residents = residents(household_id)
+  def threads(household_id, names), do: threads(household_id, names, residents(household_id))
 
+  @doc "`threads/2` for a caller that holds the space's residents (`residents/1`)."
+  def threads(household_id, names, residents) do
     for t <- Gaia.round_threads(household_id) do
       %{
         thread: t.thread,

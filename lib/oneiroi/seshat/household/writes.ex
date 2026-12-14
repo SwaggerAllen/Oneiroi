@@ -38,7 +38,7 @@ defmodule Oneiroi.Seshat.Household.Writes do
   # Given a view, the view's space; given the workspace, its rows when
   # imported, with no view read (the sheet's issue, which has none).
   def writes(%Workspace{} = w) do
-    if Model.imported?(w) do
+    if Files.imported?(w) do
       Model.writes(w)
     else
       case Files.view(w) do
@@ -115,6 +115,13 @@ defmodule Oneiroi.Seshat.Household.Writes do
         w.at != nil and w.by_id != nil,
         do: w
   end
+
+  @doc false
+  # `writes/1` and `work_writes/1` of one view, `{writes, work_writes}`:
+  # an imported space's posts read once for both.
+  def writes_and_work(%{model: w}), do: Model.writes_and_work(w)
+
+  def writes_and_work(view), do: {writes(view), work_writes(view)}
 
   defp thread_writes(thread, t) do
     m = t.trunk.meta

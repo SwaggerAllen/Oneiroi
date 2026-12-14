@@ -173,7 +173,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
       {"frozen_at", Files.iso(Clock.now())}
     ]
 
-    change = {:put, c0, Files.render(meta, bundle), Map.get(view.files, c0)}
+    change = {:put, c0, Files.render(meta, bundle), Map.get(Files.files(view), c0)}
 
     with {:ok, _} <- Files.commit(view, [change], "C0 frozen (#{digest})", Core.author(w, actor)),
          do: {:ok, %{path: c0}}
@@ -278,7 +278,9 @@ defmodule Oneiroi.Seshat.Household.Promotions do
       })
 
     before = current && Files.doc_commit(view, s.copy)
-    change = {:put, s.copy, Files.render(Enum.sort(meta), s.words), Map.get(view.files, s.copy)}
+
+    change =
+      {:put, s.copy, Files.render(Enum.sort(meta), s.words), Map.get(Files.files(view), s.copy)}
 
     with {:ok, commit} <- Files.commit(view, [change], "Promote: #{s.copy} (#{s.source})", by) do
       if before && commit != :nothing,
@@ -310,7 +312,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
       {meta, body} = Files.frontmatter(text)
       meta = Map.put(meta, "unpromoted_at", Files.iso(Clock.now()))
       by = Core.author(w, actor)
-      change = {:put, copy, Files.render(Enum.sort(meta), body), Map.get(view.files, copy)}
+      change = {:put, copy, Files.render(Enum.sort(meta), body), Map.get(Files.files(view), copy)}
 
       with {:ok, _} <- Files.commit(view, [change], "Unpromote: #{copy}", by),
            do: {:ok, %{path: copy}}

@@ -29,13 +29,16 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   # `space:` names the workspace (seshat#118): the house, the default, or
   # `{:succession, id}`, whose shelf has no ballots and whose own file is
   # WORKSPACE.md.
-  def shelf(%Actor{} = actor, from \\ 0, opts \\ []) do
-    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
-         household_id = w.id,
-         {:ok, view} <- Core.read_view(w) do
+  def shelf(%Actor{} = actor, from \\ 0, opts \\ []),
+    do: Core.reading(actor, Keyword.get(opts, :space, :house), &shelf_of(actor, &1, from))
+
+  defp shelf_of(actor, w, from) do
+    household_id = w.id
+
+    with {:ok, view} <- Core.read_view(w) do
       ballots =
         if Workspace.runs?(w, :ballots),
-          do: Map.new(Gaia.household_contract(household_id).ballots, &{&1.thread, &1}),
+          do: Map.new(Gaia.household_ballots(household_id), &{&1.thread, &1}),
           else: %{}
 
       seen? = Reading.visible_to(actor, w)
@@ -118,13 +121,18 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   @doc false
   # `space:` names the workspace (seshat#114): the house, the default, or
   # `{:succession, id}`, its own file WORKSPACE.md.
-  def files(%Actor{} = actor, opts \\ []) do
-    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
-         household_id = w.id,
-         {:ok, view} <- Core.read_view(w) do
+  def files(%Actor{} = actor, opts \\ []),
+    do: Core.reading(actor, Keyword.get(opts, :space, :house), &files_of(actor, &1))
+
+  defp files_of(actor, w) do
+    household_id = w.id
+
+    with {:ok, view} <- Core.read_view(w) do
+      held = view |> Files.present(Enum.map(own_files(w), &elem(&1, 0))) |> MapSet.new()
+
       own =
         for {path, title} <- own_files(w),
-            Files.has?(view, path),
+            MapSet.member?(held, path),
             do: file_row("house", path, title, nil, nil)
 
       seen? = Reading.visible_to(actor, household_id)

@@ -13,7 +13,7 @@ defmodule Oneiroi.Seshat.HouseTurnsGateModelTest do
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
-  import Oneiroi.StatementBudget, only: [statements: 1]
+  import Oneiroi.StatementBudget, only: [count_statements: 1, statements: 1]
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -258,6 +258,11 @@ defmodule Oneiroi.Seshat.HouseTurnsGateModelTest do
 
     assert length(writes) == 2, "turns read the writes #{length(writes) / 2} times"
     assert length(house) <= 5, "turns: #{length(house)} reads of the house's rows"
+
+    # The whole read one transaction, the roster read once (seshat#166):
+    # 19 measured, 145 while each read was its own.
+    {{:ok, _}, total} = count_statements(fn -> Seshat.household_turns(ctx.andrew) end)
+    assert total <= 20, "turns: #{total} statements"
   end
 
   test "the gate inside the lock reads the rows: no repository call, a bounded number of statements",

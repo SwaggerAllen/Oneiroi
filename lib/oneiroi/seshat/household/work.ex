@@ -25,8 +25,11 @@ defmodule Oneiroi.Seshat.Household.Work do
   # names one, `resident:<id>` or `witness:<id>`), `unread` (true: only
   # tasks with something unread). With no `task`, the open tasks, and a
   # closed one only while something in its threads is unread.
-  def threads(%Actor{} = actor, filter \\ %{}) do
-    with {:ok, %Workspace{kind: :household} = w} <- Core.workspace(actor),
+  def threads(%Actor{} = actor, filter \\ %{}),
+    do: Core.reading(actor, :house, &threads_of(actor, &1, filter))
+
+  defp threads_of(actor, w, filter) do
+    with %Workspace{kind: :household} <- w,
          {:ok, view} <- Core.read_view(w) do
       unread = Rounds.work_counted(actor, w, view)
       seen? = Reading.visible_to(actor, w)
@@ -51,7 +54,7 @@ defmodule Oneiroi.Seshat.Household.Work do
 
       {:ok, %{tasks: tasks}}
     else
-      {:ok, %Workspace{}} ->
+      %Workspace{} ->
         {:error, Error.new(:seshat_workspace_off, :seshat_workspace_work_list_off)}
 
       other ->
@@ -64,7 +67,7 @@ defmodule Oneiroi.Seshat.Household.Work do
   # (`Model.threads/2`, one query), an unimported one's from its files,
   # their posters a function read only for a witness's `own` reads.
   defp work_threads(w, view) do
-    if Model.imported?(w) do
+    if Files.imported?(w) do
       Model.threads(w, :work)
     else
       view
@@ -165,9 +168,11 @@ defmodule Oneiroi.Seshat.Household.Work do
   # Every thread on a household document (seshat#129), each with its
   # kind and its task: the house document thread and each task's work
   # document thread on it, by path.
-  def doc_threads(%Actor{} = actor, path) do
-    with {:ok, w} <- Core.workspace(actor),
-         {:ok, rows} <- discussed(w, path) do
+  def doc_threads(%Actor{} = actor, path),
+    do: Core.reading(actor, :house, &doc_threads_of(&1, path))
+
+  defp doc_threads_of(w, path) do
+    with {:ok, rows} <- discussed(w, path) do
       {:ok,
        rows
        |> Enum.sort_by(& &1.path)
@@ -178,7 +183,7 @@ defmodule Oneiroi.Seshat.Household.Work do
   # An imported space's from its rows (`Model.discussed/2`), else from
   # its files.
   defp discussed(w, path) do
-    if Model.imported?(w) do
+    if Files.imported?(w) do
       {:ok, Model.discussed(w, path)}
     else
       with {:ok, view} <- Files.view(w), do: {:ok, Files.discussed(view, path)}

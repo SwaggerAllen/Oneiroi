@@ -11,6 +11,7 @@ defmodule Oneiroi.Seshat.Household.Contract do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
+  alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
@@ -45,10 +46,12 @@ defmodule Oneiroi.Seshat.Household.Contract do
   # Answered from Gaia alone: a read never writes, and `CONTRACT.md` is
   # rendered by the writes and the handler that change its inputs
   # (seshat#165), so the read touches no repository.
-  def contract(%Actor{} = actor) do
-    with {:ok, w} <- Core.workspace(actor),
-         do: {:ok, Gaia.household_contract(w.household_id)}
-  end
+  def contract(%Actor{} = actor),
+    do:
+      Scope.batch(fn ->
+        with {:ok, w} <- Core.workspace(actor),
+             do: {:ok, Gaia.household_contract(w.household_id, w.members)}
+      end)
 
   defp rendered(w, message, by) do
     Files.locked(w, fn view ->

@@ -12,6 +12,7 @@ defmodule Oneiroi.Seshat.Household.Core do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
+  alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.HouseholdRounds
@@ -19,6 +20,9 @@ defmodule Oneiroi.Seshat.Household.Core do
   alias Oneiroi.Seshat.Workspace
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
+  # The writes a read in `reading/3` makes, queued until its transaction
+  # ends (`after_reading/1`).
+  @after_reading {__MODULE__, :after_reading}
   @contract "CONTRACT.md"
   @workspace "WORKSPACE.md"
 
@@ -63,6 +67,59 @@ defmodule Oneiroi.Seshat.Household.Core do
 
   def workspace(%Actor{}, _space),
     do: {:error, Error.new(:seshat_household_not_member, :seshat_workspace_space_unknown)}
+
+  @doc false
+  # A member's read of a space as one transaction (seshat#166, apsu#69):
+  # the workspace and whether its space is imported read in it, then
+  # `fun` on the workspace in it too when the space answers from its
+  # rows. A space read from its repository is read after the transaction
+  # ends, so no Gitea call holds a connection; and what the read writes
+  # (`after_reading/1`) is written after it too.
+  def reading(%Actor{} = actor, space \\ :house, fun) when is_function(fun, 1) do
+    outer = Process.get(@after_reading)
+    if outer == nil, do: Process.put(@after_reading, [])
+
+    try do
+      result =
+        Scope.batch(fn ->
+          with {:ok, w} <- workspace(actor, space), do: rows_or_repository(w, fun)
+        end)
+        |> case do
+          {:rows, result} -> result
+          {:repository, w} -> fun.(w)
+          {:error, _} = refused -> refused
+        end
+
+      if outer == nil, do: written()
+      result
+    after
+      if outer == nil, do: Process.delete(@after_reading)
+    end
+  end
+
+  @doc false
+  # A write a read makes (a witness's first look, her coverage of what
+  # she read): inside `reading/3`, made once the read's transaction has
+  # ended, in order, so no command waits on a handler while the read
+  # holds its connection; anywhere else, now.
+  def after_reading(write) when is_function(write, 0) do
+    case Process.get(@after_reading) do
+      nil -> write.()
+      queued -> Process.put(@after_reading, [write | queued])
+    end
+
+    :ok
+  end
+
+  defp written do
+    for write <- Enum.reverse(Process.put(@after_reading, nil) || []), do: write.()
+    :ok
+  end
+
+  defp rows_or_repository(w, fun) do
+    w = %{w | imported: Files.imported?(w)}
+    if w.imported, do: {:rows, fun.(w)}, else: {:repository, w}
+  end
 
   defp not_on_roster,
     do: Error.new(:seshat_workspace_not_member, :seshat_workspace_not_on_roster)
@@ -174,7 +231,8 @@ defmodule Oneiroi.Seshat.Household.Core do
   # never written (seshat#165). An imported space's are its rows
   # (seshat#162); a space not provisioned yet reads as it is, and is
   # provisioned by its first write or the renders' handler.
-  def read_view(workspace), do: workspace |> house() |> Files.view()
+  # Its path map is read only when a reader asks for it (seshat#166).
+  def read_view(workspace), do: workspace |> house() |> Files.read_view()
 
   @doc false
   # The space provisioned, for a writer: the house's by its workspace, or
@@ -262,7 +320,7 @@ defmodule Oneiroi.Seshat.Household.Core do
 
     if Files.file(view, @workspace) == body,
       do: [],
-      else: [{:put, @workspace, body, Map.get(view.files, @workspace)}]
+      else: [{:put, @workspace, body, Map.get(Files.files(view), @workspace)}]
   end
 
   defp workspace_text(w) do
@@ -301,7 +359,7 @@ defmodule Oneiroi.Seshat.Household.Core do
 
     if Files.file(view, @contract) == body,
       do: [],
-      else: [{:put, @contract, body, Map.get(view.files, @contract)}]
+      else: [{:put, @contract, body, Map.get(Files.files(view), @contract)}]
   end
 
   defp contract_text(%{in_force: nil} = c) do

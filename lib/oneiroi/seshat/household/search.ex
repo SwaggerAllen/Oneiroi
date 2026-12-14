@@ -25,8 +25,11 @@ defmodule Oneiroi.Seshat.Household.Search do
   def search(%Actor{} = actor, q, scope \\ "everything", opts \\ []) do
     terms = q |> to_string() |> String.downcase() |> String.split(~r/\s+/, trim: true)
 
-    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
-         {:ok, view} <- Core.read_view(w) do
+    Core.reading(actor, Keyword.get(opts, :space, :house), &search_in(actor, &1, q, scope, terms))
+  end
+
+  defp search_in(actor, w, q, scope, terms) do
+    with {:ok, view} <- Core.read_view(w) do
       seen? = Reading.visible_to(actor, w)
 
       hits =
@@ -51,7 +54,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   defp readable?(seen?, item), do: seen?.(item.by_ids)
 
   defp searchable(w, view, scope) do
-    if Model.imported?(w), do: Model.search_rows(w, scope), else: file_rows(w, view, scope)
+    if Files.imported?(w), do: Model.search_rows(w, scope), else: file_rows(w, view, scope)
   end
 
   # `Model.search_rows/2`'s rows read from the files; a thread's posters

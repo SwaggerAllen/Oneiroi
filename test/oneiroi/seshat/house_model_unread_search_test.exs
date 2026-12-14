@@ -381,8 +381,9 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
     {{:ok, now}, statements} = count_statements(read)
     assert now == was
     # Was 188 at 30 threads from the rows (each thread's files read one
-    # thread at a time); now the scope's own reads and one query a part.
-    assert statements < 100, "#{statements} statements"
+    # thread at a time), then under 100 with one query a part; 14 with the
+    # read one transaction (seshat#166).
+    assert statements <= 15, "#{statements} statements"
 
     # Thirty threads more, written after the import: not one statement more.
     seed!(ctx, 31..60, 5)

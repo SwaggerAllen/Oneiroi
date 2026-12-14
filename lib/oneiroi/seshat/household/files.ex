@@ -43,6 +43,9 @@ defmodule Oneiroi.Seshat.Household.Files do
   # The texts an imported space's rows hold, by blob, for this process
   # (`warm/2`).
   @texts {__MODULE__, :texts}
+  # A lazy read view's files, `{its ref, files}`, for this process
+  # (`files/1`).
+  @lazy {__MODULE__, :lazy}
 
   # ---- the repository at its head (sima-qian#57) ----
 
@@ -62,11 +65,49 @@ defmodule Oneiroi.Seshat.Household.Files do
     end
   end
 
-  # Only a house's or a succession workspace's repository has a space.
-  defp modelled?(%Workspace{repo: {kind, _id}} = w) when kind in [:household, :workspace],
+  @doc false
+  # Whether the space answers from its rows: as the request's read found
+  # it when it asked (`Core.reading/3`), else asked. Only a house's or a
+  # succession workspace's repository has a space.
+  def imported?(%Workspace{imported: imported}) when is_boolean(imported), do: imported
+
+  def imported?(%Workspace{repo: {kind, _id}} = w) when kind in [:household, :workspace],
     do: Model.imported?(w)
 
-  defp modelled?(_w), do: false
+  def imported?(_w), do: false
+
+  defp modelled?(w), do: imported?(w)
+
+  @doc false
+  # The space's files for a reader (seshat#166): an imported space's
+  # without its `path => blob sha` map, which a read of its rows never
+  # needs, read on the first `files/1` that asks; any other's `view/1`.
+  def read_view(%Workspace{repo: repo} = w) do
+    if modelled?(w) do
+      Process.delete(@texts)
+      {:ok, %{repo: repo, model: w, lazy: make_ref()}}
+    else
+      view(w)
+    end
+  end
+
+  @doc false
+  # The view's `path => blob sha`: a lazy read view's read once, the
+  # first time it is asked for, and held for the process until another
+  # lazy view's is.
+  def files(%{files: files}), do: files
+
+  def files(%{model: w, lazy: ref}) do
+    case Process.get(@lazy) do
+      {^ref, files} ->
+        files
+
+      _other ->
+        files = rows_files(w)
+        Process.put(@lazy, {ref, files})
+        files
+    end
+  end
 
   # Every file at the space's head, a post's or any other's, by its blob.
   defp rows_files(w) do
@@ -95,17 +136,49 @@ defmodule Oneiroi.Seshat.Household.Files do
   # blob no row holds; at a pin, a file changed since is read as it stood
   # (`at_commit/2`).
   def file(%{model: w} = view, path) do
-    case Map.get(view.files, path) do
+    case Map.get(files(view), path) do
       nil -> nil
       :changed -> pinned_file(view, w, path)
-      sha -> row_text(w, sha) || Repos.at(view.repo, view.files, path)
+      sha -> row_text(w, sha) || Repos.at(view.repo, files(view), path)
     end
   end
 
-  def file(view, path), do: Repos.at(view.repo, view.files, path)
+  def file(view, path), do: Repos.at(view.repo, files(view), path)
 
   @doc false
-  def has?(view, path), do: Map.has_key?(view.files, path)
+  def has?(view, path), do: Map.has_key?(files(view), path)
+
+  @doc false
+  # Which of `paths` the view holds: a lazy read view's asked of its rows
+  # for those paths alone, never its whole map.
+  def present(%{model: w, lazy: _ref} = view, paths) do
+    case Process.get(@lazy) do
+      {ref, files} when ref == view.lazy -> Enum.filter(paths, &Map.has_key?(files, &1))
+      _other -> rows_present(w, paths)
+    end
+  end
+
+  def present(view, paths), do: Enum.filter(paths, &has?(view, &1))
+
+  defp rows_present(w, paths) do
+    {kind, id} = Model.space(w)
+
+    posts =
+      from(p in HousePost,
+        where: p.space_kind == ^kind and p.space_id == ^id and p.path in ^paths,
+        select: p.path
+      )
+
+    held =
+      from(f in HouseFile,
+        where: f.space_kind == ^kind and f.space_id == ^id and f.path in ^paths,
+        select: f.path,
+        union_all: ^posts
+      )
+
+    found = MapSet.new(Scope.platform(fn -> Repo.all(held) end))
+    Enum.filter(paths, &MapSet.member?(found, &1))
+  end
 
   @doc false
   # The files at `paths` read into the blob cache together
@@ -119,7 +192,7 @@ defmodule Oneiroi.Seshat.Household.Files do
 
     shas =
       for p <- paths,
-          sha = Map.get(view.files, p),
+          sha = Map.get(files(view), p),
           is_binary(sha),
           not Map.has_key?(held, sha),
           uniq: true,
@@ -130,7 +203,9 @@ defmodule Oneiroi.Seshat.Household.Files do
   end
 
   def warm(view, paths) do
-    _ = Repos.blobs(view.repo, for(p <- paths, sha = Map.get(view.files, p), sha != nil, do: sha))
+    _ =
+      Repos.blobs(view.repo, for(p <- paths, sha = Map.get(files(view), p), sha != nil, do: sha))
+
     :ok
   end
 
@@ -295,7 +370,7 @@ defmodule Oneiroi.Seshat.Household.Files do
 
   @doc false
   def thread_ids(view) do
-    for path <- Map.keys(view.files),
+    for path <- Map.keys(files(view)),
         [_, id] <- [Regex.run(~r{\Athreads/([^/]+)/trunk\.md\z}, path)],
         do: id
   end
@@ -368,7 +443,7 @@ defmodule Oneiroi.Seshat.Household.Files do
   # The threads' files, trunks and replies, read together (`warm/2`),
   # for a caller about to read them all.
   def warm_threads(view, ids),
-    do: warm(view, Enum.flat_map(ids, &Repos.under(view.files, "threads/" <> &1)))
+    do: warm(view, Enum.flat_map(ids, &Repos.under(files(view), "threads/" <> &1)))
 
   @doc false
   # The threads' listing summaries, their trunks and last replies read
@@ -382,7 +457,7 @@ defmodule Oneiroi.Seshat.Household.Files do
 
           [
             Path.join(thread, @trunk)
-            | Enum.take(Repos.under(view.files, thread <> "/replies"), -1)
+            | Enum.take(Repos.under(files(view), thread <> "/replies"), -1)
           ]
         end)
       )
@@ -398,7 +473,7 @@ defmodule Oneiroi.Seshat.Household.Files do
   # since it reads every reply.
   def thread_summary(view, id, ballots) do
     thread = "threads/" <> id
-    replies = Repos.under(view.files, Path.join(thread, "replies"))
+    replies = Repos.under(files(view), Path.join(thread, "replies"))
     :ok = warm(view, [Path.join(thread, @trunk) | Enum.take(replies, -1)])
     meta = trunk_meta(view, thread)
 
@@ -444,7 +519,7 @@ defmodule Oneiroi.Seshat.Household.Files do
   def document_entries(view) do
     for kind <- Kinds.household(),
         not Kinds.container?(kind),
-        path <- Repos.under(view.files, kind.folder),
+        path <- Repos.under(files(view), kind.folder),
         name = Path.basename(path),
         in_folder?(kind, path),
         name != Kinds.descriptor_name(),
@@ -490,7 +565,7 @@ defmodule Oneiroi.Seshat.Household.Files do
     trunk = Path.join(thread, @trunk)
 
     if has?(view, trunk) do
-      :ok = warm(view, Repos.under(view.files, thread))
+      :ok = warm(view, Repos.under(files(view), thread))
       replies = replies(view, thread)
       {meta, body} = view |> file(trunk) |> to_string() |> frontmatter()
 
@@ -502,7 +577,7 @@ defmodule Oneiroi.Seshat.Household.Files do
   end
 
   defp replies(view, thread) do
-    for path <- Repos.under(view.files, Path.join(thread, "replies")) do
+    for path <- Repos.under(files(view), Path.join(thread, "replies")) do
       {meta, body} = view |> file(path) |> to_string() |> frontmatter()
       %{path: path, meta: meta, body: body}
     end
@@ -633,7 +708,7 @@ defmodule Oneiroi.Seshat.Household.Files do
 
   @doc false
   def next_reply(view, thread) do
-    view.files
+    files(view)
     |> Repos.under(Path.join(thread, "replies"))
     |> Enum.map(
       &(&1
@@ -709,7 +784,7 @@ defmodule Oneiroi.Seshat.Household.Files do
       1 -> base
       n -> "#{base}-#{n}"
     end)
-    |> Enum.find(&(Repos.under(view.files, "threads/" <> &1) == []))
+    |> Enum.find(&(Repos.under(files(view), "threads/" <> &1) == []))
   end
 
   defp slug(text) do

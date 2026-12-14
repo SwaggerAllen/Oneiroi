@@ -69,7 +69,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
 
     docs =
       for d <- Files.documents(view),
-          sha = Map.get(view.files, d.path),
+          sha = Map.get(Files.files(view), d.path),
           is_binary(sha),
           (d.edited_by_id || d.by_id) != resident_id,
           not Gaia.Coverage.covered?(c, %{"k" => "doc", "p" => d.path, "s" => sha}),
@@ -102,7 +102,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
             |> mark(household_id, me, r.body, muted)
 
     [trunk | Enum.sort_by(replies, & &1["n"])]
-    |> Enum.map(&Map.put(&1, "s", Map.get(view.files, &1["p"])))
+    |> Enum.map(&Map.put(&1, "s", Map.get(Files.files(view), &1["p"])))
     |> Enum.reject(
       &(is_nil(&1["s"]) or (me && &1["i"] == me.id) or Gaia.Coverage.covered?(c, &1))
     )
@@ -167,7 +167,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   # repository's only for a blob no row holds (a revision since
   # replaced); a space not yet imported, the repository's by blob.
   defp blob_text(%{model: _w} = view, path, sha),
-    do: Files.file(%{view | files: %{path => sha}}, path)
+    do: Files.file(Map.put(view, :files, %{path => sha}), path)
 
   defp blob_text(view, _path, sha) do
     case Repos.blob(view.repo, sha) do
@@ -183,7 +183,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
     blobs =
       for i <- items, is_binary(i["p"]) and is_binary(i["s"]), into: %{}, do: {i["s"], i["s"]}
 
-    Files.warm(%{view | files: blobs}, Map.keys(blobs))
+    Files.warm(Map.put(view, :files, blobs), Map.keys(blobs))
   end
 
   defp warm_items(_view, _items), do: :ok
@@ -489,7 +489,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
 
         for i <- [trunk | replies],
             i["i"] != resident_id,
-            do: Map.put(i, "s", Map.get(view.files, i["p"]))
+            do: Map.put(i, "s", Map.get(Files.files(view), i["p"]))
 
       _none ->
         []
@@ -497,7 +497,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   end
 
   defp read_items(view, _resident_id, %{path: path}) when is_binary(path) do
-    case Map.get(view.files, path) do
+    case Map.get(Files.files(view), path) do
       sha when is_binary(sha) -> [%{"k" => "doc", "p" => path, "s" => sha}]
       _none -> []
     end

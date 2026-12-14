@@ -196,8 +196,9 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
 
     # A locate per blob was a scoped read (three statements) per file; a
     # batch's is one, so the count no longer grows with the files. Under
-    # 120 while a read provisioned; 68 at most since (seshat#165).
-    assert statements <= 72, "#{statements} statements for #{s.reads} blob reads"
+    # 120 while a read provisioned; 68 at most since (seshat#165); 29 with
+    # the workspace read in one transaction (seshat#166).
+    assert statements <= 32, "#{statements} statements for #{s.reads} blob reads"
     {answer, s}
   end
 
@@ -298,8 +299,9 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
 
       # The files read together from the rows, a few queries however many
       # there are, not one a file, and no provisioning (seshat#165): under
-      # 120 each while a read provisioned, 64, 41 and 53 measured since.
-      for {route, budget} <- [shelf: 68, files: 44, unread: 56] do
+      # 120 each while a read provisioned, 64, 41 and 53 measured since;
+      # each one transaction, 12, 12 and 13 (seshat#166).
+      for {route, budget} <- [shelf: 13, files: 13, unread: 14] do
         {{:ok, _}, statements} = count_statements(routes(ctx)[route])
         assert statements <= budget, "#{route}: #{statements} statements"
       end

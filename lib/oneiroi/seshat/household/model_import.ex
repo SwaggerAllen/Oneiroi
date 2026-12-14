@@ -98,7 +98,7 @@ defmodule Oneiroi.Seshat.Household.ModelImport do
   defp found(_w, nil, _view), do: {:ok, []}
 
   defp found(w, _head, view) do
-    entries = Enum.sort(view.files)
+    entries = Enum.sort(Files.files(view))
 
     bytes =
       entries
