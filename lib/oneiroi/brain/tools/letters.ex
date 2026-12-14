@@ -447,11 +447,13 @@ defmodule Oneiroi.Brain.Tools.Letters do
     end
   end
 
+  # The step's reading and its route are the queue's one reading
+  # (`Sunna.coder_letter_route/2`), the witness's letter route's too.
   defp stepped_letter(args, turn) do
     keepsake = blank(args["keepsake"])
 
-    with {:ok, task, act} <- step(args["step"]),
-         {:ok, household} <- household(turn.resident_id),
+    with {:route, {:ok, %{step: step, to_session: key}}} <-
+           {:route, Oneiroi.Sunna.coder_letter_route(turn.resident_id, args["step"])},
          :ok <- given_keepsake(turn.resident_id, keepsake),
          {:ok, %{number: n, from: from}} <-
            Kumbukumbu.send_letter(
@@ -460,8 +462,8 @@ defmodule Oneiroi.Brain.Tools.Letters do
              Map.merge(
                %{
                  to: "coder",
-                 step: %{"household" => household, "task" => task, "act" => act},
-                 to_session: bound_key(Oneiroi.Sunna.binding(household, task, act)),
+                 step: step,
+                 to_session: key,
                  text: to_string(args["text"] || ""),
                  in_reply_to: integer(args["in_reply_to"]),
                  keepsake: keepsake
@@ -470,31 +472,12 @@ defmodule Oneiroi.Brain.Tools.Letters do
              ),
              turn.resident
            ) do
-      "Sent letter ##{n} from #{from} to your coder, for #{act}."
-    end
-  end
-
-  defp step(step) do
-    with s when is_binary(s) <- blank(step),
-         [_whole, task] <- Regex.run(~r/\A(\d+)\.\d+\z/, String.trim(s)),
-         task when is_integer(task) and task > 0 <- integer(task) do
-      {:ok, task, String.trim(s)}
+      "Sent letter ##{n} from #{from} to your coder, for #{step["act"]}."
     else
-      _none ->
-        not_done() <>
-          "a letter to coder names the step it is about as step, <task>.<act> (\"123.8\"), so it reaches the conversation that step is bound to."
+      {:route, refused} -> text(refused)
+      other -> other
     end
   end
-
-  defp household(resident_id) do
-    case Oneiroi.Gaia.resident_household(resident_id) do
-      %{id: id} -> {:ok, id}
-      nil -> not_done() <> "you are in no household, so no step is bound to your coder."
-    end
-  end
-
-  defp bound_key(%{state: state, session_key: key}) when state in [:live, :ended], do: key
-  defp bound_key(_unbound), do: nil
 
   defp seal_words(%{"open" => true}), do: "open to the whole house"
 

@@ -97,4 +97,37 @@ defmodule OneiroiWeb.HouseRoutesTest do
     assert meaning =~ "cites no step"
     assert [] = ctx.conn |> get("/v1/residents/#{ctx.id}/letters") |> json_response(200)
   end
+
+  # With its step, the witness's letter to coder is read and routed as
+  # her own letter_send reads it (the queue's one reading): the step
+  # unbound, it is sent with no session key for the hand-off to route; a
+  # step not `<task>.<act>` is refused by its check's own kind, and a step
+  # on any other address is refused here, naming it.
+  test "a letter to coder with its step is sent by the step's binding; a bad or stray step is refused",
+       ctx do
+    assert %{"number" => n} =
+             ctx.conn
+             |> post("/v1/residents/#{ctx.id}/letters", %{
+               to: "coder",
+               step: "123.8",
+               text: "Pick it up."
+             })
+             |> json_response(201)
+
+    assert %{to_session: nil} = Kumbukumbu.letter_status(ctx.id, n)
+
+    assert %{"error" => %{"kind" => "sunna_letter_step_invalid"}} =
+             ctx.conn
+             |> post("/v1/residents/#{ctx.id}/letters", %{to: "coder", step: "123", text: "x"})
+             |> json_response(422)
+
+    assert %{"error" => %{"kind" => "step_elsewhere", "meaning" => meaning}} =
+             ctx.conn
+             |> post("/v1/residents/#{ctx.id}/letters", %{to: "house", step: "123.8", text: "x"})
+             |> json_response(422)
+
+    assert meaning =~ "step goes only with to: coder"
+    assert [%{"number" => ^n, "to" => "coder", "from" => "witness"}] =
+             ctx.conn |> get("/v1/residents/#{ctx.id}/letters") |> json_response(200)
+  end
 end

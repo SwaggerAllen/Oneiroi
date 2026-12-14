@@ -52,6 +52,59 @@ defmodule Oneiroi.Sunna.Bindings do
     |> of_row()
   end
 
+  @doc """
+  Where a letter to her coder about `step` goes (kumbukumbu#169): the
+  step as letters carry it and the session key of its live or ended
+  binding, or nil while it is unbound, so the hand-off routes it. `step`
+  is written `<task>.<act>` ("123.8"). One reading for every path that
+  sends such a letter, her letter_send and the witness's route alike,
+  each refusal naming its check: a step not in that form
+  (`sunna_letter_step_invalid`), or a resident in no household, whose
+  coder no step is bound to (`sunna_letter_no_household`).
+  """
+  @spec coder_letter_route(String.t(), term()) ::
+          {:ok, %{step: map(), to_session: String.t() | nil}} | {:error, term()}
+  def coder_letter_route(resident_id, step) do
+    with {:ok, task, act} <- parse_step(step),
+         {:ok, household} <- household_of(resident_id) do
+      key =
+        case binding(household, task, act) do
+          %{state: state, session_key: key} when state in [:live, :ended] -> key
+          _unbound -> nil
+        end
+
+      {:ok,
+       %{step: %{"household" => household, "task" => task, "act" => act}, to_session: key}}
+    end
+  end
+
+  defp parse_step(step) when is_binary(step) do
+    s = String.trim(step)
+
+    with [_whole, digits] <- Regex.run(~r/\A(\d+)\.\d+\z/, s),
+         {task, ""} when task > 0 <- Integer.parse(digits) do
+      {:ok, task, s}
+    else
+      _malformed -> step_invalid(step)
+    end
+  end
+
+  defp parse_step(step), do: step_invalid(step)
+
+  defp step_invalid(step),
+    do:
+      {:error,
+       Error.new(:sunna_letter_step_invalid, :sunna_bindings_letter_step_invalid,
+         named: "the step #{inspect(step)} is not <task>.<act>"
+       )}
+
+  defp household_of(resident_id) do
+    case Oneiroi.Gaia.resident_household(resident_id) do
+      %{id: id} -> {:ok, id}
+      nil -> {:error, Error.new(:sunna_letter_no_household, :sunna_bindings_letter_no_household)}
+    end
+  end
+
   @doc "The binding an activity row holds, or nil."
   @spec of_row(map() | nil) :: t() | nil
   def of_row(%{binding_state: state} = a) when state in ~w(live ended pending) do
