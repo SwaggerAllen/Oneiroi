@@ -31,6 +31,25 @@ defmodule Oneiroi.Apsu do
   @impl Oneiroi.Component
   def config do
     [
+      # The memory watch (apsu#67).
+      {:memory_watch_ms, "APSU_MEMORY_WATCH_MS",
+       cast: :integer,
+       default: "2000",
+       tag: :bound,
+       usage:
+         "how often the memory watch reads the node's total memory, in milliseconds (apsu#67); a spike on 2026-12-13 went from 0.7 GB to the 2 GiB kill in fourteen seconds"},
+      {:memory_watch_bytes, "APSU_MEMORY_WATCH_BYTES",
+       cast: :integer,
+       default: "1200000000",
+       tag: :bound,
+       usage:
+         "the total memory past which the memory watch logs what holds it (apsu#67); under the 2 GiB the instance is killed at, with room to log before it"},
+      {:memory_watch_quiet_ms, "APSU_MEMORY_WATCH_QUIET_MS",
+       cast: :integer,
+       default: "10000",
+       tag: :bound,
+       usage:
+         "the least time between two memory watch reports, in milliseconds (apsu#67), so a spike is named and never floods the log"},
       # Metrics (apsu#25): the scrape's credential, and Grafana for the
       # dashboards PromEx uploads; all three unset in a build that ships
       # no metrics, and /metrics then answers 404.
@@ -120,6 +139,15 @@ defmodule Oneiroi.Apsu do
        default: "2",
        tag: :bound,
        usage: "the event store's own connection pool, beside the Repo's"},
+      # How many events a stream read forward decodes at once (apsu#68):
+      # an aggregate's load holds one batch, so its memory is this times
+      # the largest event, never the stream's length. Commanded asks a
+      # thousand; a long conversation's thousand were half a gigabyte.
+      {:event_read_batch, "APSU_EVENT_READ_BATCH",
+       cast: :integer,
+       default: "25",
+       tag: :bound,
+       usage: "the most events one forward read of a stream decodes at once"},
       {:queue_concurrency, "APSU_QUEUE_CONCURRENCY",
        cast: :integer,
        default: "2",
@@ -262,7 +290,13 @@ defmodule Oneiroi.Apsu do
 
   @impl Oneiroi.Component
   def processes do
-    [{:apsu_pubsub, :local}, {:apsu_ops, :local}, {:apsu_spans, :local}, {:apsu_health, :local}]
+    [
+      {:apsu_pubsub, :local},
+      {:apsu_ops, :local},
+      {:apsu_spans, :local},
+      {:apsu_health, :local},
+      {:apsu_memory_watch, :local}
+    ]
   end
 
   # Change notices (apsu#24): `{resident_id, notice}` after a projection
@@ -330,6 +364,8 @@ defmodule Oneiroi.Apsu do
       Oneiroi.Apsu.Spans,
       # The public hour's buckets (apsu#29).
       Oneiroi.Apsu.Health,
+      # What holds the memory, logged past its bound (apsu#67).
+      Oneiroi.Apsu.MemoryWatch,
       Oneiroi.Repo,
       Oneiroi.Commanded,
       {Oban, oban_config()}

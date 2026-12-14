@@ -123,6 +123,23 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @spec sessions() :: [Session.t()]
   def sessions, do: Repo.all(from(s in Session, order_by: [desc: s.opened_at]))
 
+  @doc """
+  A resident's first main conversation the scope sees, the earliest
+  opened (its key breaking a tie), or nil: the one row, read in the
+  database, never every session to pick it from.
+  """
+  @spec first_main(String.t()) :: Session.t() | nil
+  def first_main(resident_id),
+    do:
+      Repo.one(
+        from(s in Session,
+          where: s.resident_id == ^resident_id and s.kind == "main",
+          # Bytewise, as Elixir compares the keys.
+          order_by: [asc: s.opened_at, asc: fragment("? COLLATE \"C\"", s.key)],
+          limit: 1
+        )
+      )
+
   @doc "The messages of a session in order."
   @spec messages(String.t()) :: [Message.t()]
   def messages(key) do

@@ -96,7 +96,7 @@ and `kumbukumbu_citation_edge_3`, #129) and `kumbukumbu_vector`
 `Projectors.EdgeFold`, its tables by generation `EdgeTables`)
 (their schemas a file an aggregate under `store/`: `conversation.ex`,
 `memory.ex`, `reacts.ex`, `retrieval.ex`; the queries in `store.ex`);
-the tree port and the records port (`Oneiroi.Kumbukumbu.Records`, #127);
+the conversation's snapshot (`Oneiroi.Kumbukumbu.ConversationSnapshot`, #172); the tree port and the records port (`Oneiroi.Kumbukumbu.Records`, #127);
 the re-fold of one resident's house letters from her memory stream
 (`Oneiroi.Kumbukumbu.LetterRepair`, #130); a coder's turns, leases,
 delegations, settlements, wakes and step letters
@@ -523,6 +523,8 @@ Carried from spec §6.3; the reason for each is there.
   - *Unverified, to be observed.* The limit's error text and whether it carries a reset time; the hook order when the final request fails, and which terminal runs then; whether the recorder's line is written before Stop or an interruption starts; and whether subagent attempts carry a subagent id. The build records the fixture from a real limit run, the whole hook sequence and not only the error text. If the recorder is observed to finish after Stop starts, the settlement still never settles short of its count, but the count can be one short, and this rule comes back for revision before it is built.
   - *Not this rule's.* Detecting Claude Code's limit as primary (task #135). The secondary's limit, which is settled on the machine by the delegating command (dioscuri#17).
 
+- **#172 A conversation and the traversal log load from a snapshot, and a conversation's state holds no words.** The conversation aggregate and the traversal log are snapshotted every 50 events, so a cold load reads the last snapshot and the events after it. A stream with no snapshot yet is read whole once, at its first load, bounded in memory by apsu#68, and is snapshotted by the first command after. The conversation's state is what its commands decide on and nothing more: the refs of the turns started, claimed and captured, each capture's content key (#14), the open capture failures and the compaction mark; never a message, a context's text or any other payload, so neither the state nor its snapshot grows with what was said. The traversal log's is the next run's number. The turn's context and messages stay on the conversation's stream, as they are written now: the aggregate reads them only past its last snapshot.
+  - (Built: `snapshotting` in `config/config.exs`, the state's JSON in `lib/oneiroi/kumbukumbu/conversation_snapshot.ex`. Tested by `test/oneiroi/kumbukumbu/conversation_load_test.exs`: a long conversation loads cold within a heap bound into a state holding none of its text, snapshots, and a restarted aggregate starts from its snapshot; every field of the state, and the traversal log's, round-trips the serializer.)
 ## #8 Initial vs target
 
 Initial (P1, slice 2): #1, with the brain's turns and an adapter's

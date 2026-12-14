@@ -156,6 +156,18 @@ defmodule Oneiroi.SimaQian do
        tag: :bound,
        usage:
          "the most files one backup commit changes (sima-qian#82); a class's changes past it go in further commits"},
+      {:blob_cache_bytes, "SIMA_QIAN_BLOB_CACHE_BYTES",
+       cast: :integer,
+       default: "268435456",
+       tag: :bound,
+       usage:
+         "the most bytes the blob cache holds before it sheds a tenth of its entries, and sixteen times the largest single entry it keeps (sima-qian#90); bounded by entries alone it held whole transcripts and the instance ran out of memory (2026-12-13)"},
+      {:blob_reads, "SIMA_QIAN_BLOB_READS",
+       cast: :integer,
+       default: "16",
+       tag: :bound,
+       usage:
+         "how many blobs one listing reads from Gitea at once when the cache does not hold them (sima-qian#90); read one at a time, a cold house shelf waited a round trip per file"},
       {:write_wait_ms, "SIMA_QIAN_WRITE_WAIT_MS",
        cast: :integer,
        default: "30000",

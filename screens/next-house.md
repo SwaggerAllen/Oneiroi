@@ -48,6 +48,38 @@ moves the workspace's own queue over its routes and hears it on
 template editor read the same context; the document screen and a
 resident's work line stay the house's.
 
+## When a read fails
+
+Built 2026-12-13. The house's reads of its threads (`GET
+/v1/household`), its files (`GET /v1/household/files`) and the unread
+counts (`GET /v1/unread`) wait 20 seconds at most
+(`READ_TIMEOUT_MS`, `client/src/api/client.ts`); past it the read is
+aborted and is a failure like a 5xx or an unreachable server, never an
+endless "Reading the house…". A read that timed out is not tried again
+on its own, so the failure shows at 20 seconds; any other failed read is
+tried once more first. Each failure is said where its content would be
+(`LoadFailed`, `client/src/next/ui/parts.tsx`): what could not be read
+and why in plain words ("The house could not be read: the server did
+not answer within 20 seconds.", "… the server answered with an error
+(502).", "… the server could not be reached."), and **Reload**, which
+reads that again, not the whole page. What was read before stays shown,
+with "What is shown is from before."
+
+- **Chat:** the threads' failure in the list's place, or, over threads
+  already shown, above the list; an unread counts failure above the
+  list, so a card's missing "N new" never reads as nothing unread.
+- **Records:** the tree's failure in its place (the residents' tree
+  does the same, screen:next-records).
+- **Charter:** the charter's failure, and the house's name card's.
+- The subject menu's unread counts (screen:next-shell).
+
+Tested by `client/src/api/client.test.ts` (a hung read times out; a 502
+stays a failure with its status) and `client/src/next/house/House.test.tsx`
+("the house's reads, when they fail"); stories `House/Threads` Error,
+TimedOut and UnreadFailed, and `House/Records` FilesFailed. Not built:
+the timeout on the house's other reads (the charter, turns, activity)
+and on any resident's screen.
+
 ## The tabs
 
 - **Chat: the threads, as the conversation** (the witness, 2026-11-16:

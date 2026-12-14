@@ -31,7 +31,8 @@ config :oneiroi, :components, [
 # has no compile-time dependency on the store (`Oneiroi.Commanded`).
 config :oneiroi, Oneiroi.Commanded,
   event_store: [
-    adapter: Commanded.EventStore.Adapters.EventStore,
+    # Commanded's own adapter with its forward reads capped (apsu#68).
+    adapter: Oneiroi.EventStore.Adapter,
     event_store: Oneiroi.EventStore
   ],
   # Aggregates that load from a snapshot and the events after it rather
@@ -40,7 +41,9 @@ config :oneiroi, Oneiroi.Commanded,
   # (sunna#124), and each task; and a resident's ledger, which grows by
   # every model call she makes (nisaba#28); and the resident aggregate,
   # whose one stream holds every file write, id minted and record of her
-  # life, and whose fork's copy timed out folding it whole (agathos-daimon#68).
+  # life, and whose fork's copy timed out folding it whole (agathos-daimon#68);
+  # and a conversation, whose stream carries every turn's context and
+  # messages, and the traversal log, every run's record (kumbukumbu#172).
   # `snapshot_version` is the state's shape: a change to it is a bump,
   # and a snapshot of another shape is ignored and the stream read whole.
   # The cadence is a guess, not measured.
@@ -48,7 +51,9 @@ config :oneiroi, Oneiroi.Commanded,
     Oneiroi.Sunna.Queue => [snapshot_every: 50, snapshot_version: 4],
     Oneiroi.Sunna.QueueTask => [snapshot_every: 50, snapshot_version: 3],
     Oneiroi.Nisaba.Ledger => [snapshot_every: 200, snapshot_version: 1],
-    Oneiroi.AgathosDaimon.Resident => [snapshot_every: 100, snapshot_version: 1]
+    Oneiroi.AgathosDaimon.Resident => [snapshot_every: 100, snapshot_version: 1],
+    Oneiroi.Kumbukumbu.Conversation => [snapshot_every: 50, snapshot_version: 1],
+    Oneiroi.Kumbukumbu.TraversalLog => [snapshot_every: 50, snapshot_version: 1]
   }
 
 # The migrator is what `mix ecto.*` acts on; the application's Repo

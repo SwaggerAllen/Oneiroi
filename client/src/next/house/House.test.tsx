@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, type HouseContract, type HouseTurns, type HouseShelf } from '../../api/client';
+import { api, READ_TIMEOUT_MS, RequestFailed, RequestTimedOut, type HouseContract, type HouseTurns, type HouseShelf } from '../../api/client';
+import type { LibraryIndex } from '../../api/types';
 import { HOUSE_SUBJECT, SubjectContext } from '../state/resident';
 import { Charter } from './Charter';
 import { TabBar } from '../shell/TabBar';
@@ -495,6 +496,83 @@ describe('the house as a subject (2026-11-16)', () => {
     expect((await screen.findAllByRole('button', { name: /The house/ })).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: /Threads/ }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /folder settings/ })).toBeNull();
+    vi.unstubAllGlobals();
+  });
+});
+
+// The witness, 2026-12-13: the house page's reads hung or failed and the
+// page stayed empty or loading, saying nothing. A failed read is said in
+// place, with Reload, and what was read before stays.
+describe("the house's reads, when they fail", () => {
+  const down = () => new RequestFailed(502, null);
+  beforeEach(() => {
+    vi.spyOn(api, 'householdTurns').mockResolvedValue(turns);
+    vi.spyOn(api, 'householdWorking').mockResolvedValue({ working: [] });
+    vi.spyOn(api, 'householdMentions').mockResolvedValue({ house: false, threads: {} });
+    vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
+    vi.spyOn(api, 'unread').mockResolvedValue({ residents: [], house: { count: 0, threads: {}, seen: {} } });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('says the threads could not be read, and Reload reads them again', async () => {
+    const read = vi.spyOn(api, 'householdShelf').mockRejectedValueOnce(down()).mockResolvedValue(shelf);
+    mount(<Threads />);
+    const failed = await screen.findByRole('alert');
+    expect(failed.textContent).toContain('The house could not be read: the server answered with an error (502).');
+    // Never an empty house: no "No threads yet".
+    expect(screen.queryByText(/No threads yet/)).toBeNull();
+    fireEvent.click(within(failed).getByRole('button', { name: 'Reload' }));
+    expect(await screen.findByRole('button', { name: /Morning, 2026-11-16/ })).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('turns a read that timed out into the same failure', async () => {
+    vi.spyOn(api, 'householdShelf').mockRejectedValue(new RequestTimedOut(READ_TIMEOUT_MS));
+    mount(<Threads />);
+    expect((await screen.findByRole('alert')).textContent).toContain('The house could not be read: the server did not answer within 20 seconds.');
+    expect(screen.queryByText('Reading the house…')).toBeNull();
+  });
+
+  it('keeps the threads already shown when a later read fails, and says so', async () => {
+    vi.spyOn(api, 'householdShelf').mockResolvedValueOnce(shelf).mockRejectedValue(down());
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    mount(<Threads />, queries);
+    expect(await screen.findByRole('button', { name: /Morning, 2026-11-16/ })).toBeTruthy();
+    await queries.refetchQueries();
+    const failed = await screen.findByRole('alert');
+    expect(failed.textContent).toContain('What is shown is from before.');
+    expect(screen.getByRole('button', { name: /Morning, 2026-11-16/ })).toBeTruthy();
+  });
+
+  it('says unread counts are unknown rather than showing none', async () => {
+    vi.spyOn(api, 'householdShelf').mockResolvedValue(shelf);
+    const unread = vi.spyOn(api, 'unread').mockRejectedValueOnce(new RequestTimedOut(READ_TIMEOUT_MS)).mockResolvedValue({ residents: [], house: { count: 2, threads: { 'threads/checkin-2026-11-16-morning': 2 }, seen: {} } });
+    mount(<Threads />);
+    const failed = await screen.findByRole('alert');
+    expect(failed.textContent).toContain('Unread counts could not be read: the server did not answer within 20 seconds.');
+    fireEvent.click(within(failed).getByRole('button', { name: 'Reload' }));
+    expect(await screen.findByText('2 new')).toBeTruthy();
+    expect(unread).toHaveBeenCalledTimes(2);
+  });
+
+  it("says the records could not be read, and Reload reads the house's files again", async () => {
+    const files = vi
+      .spyOn(api, 'householdFiles')
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue({ kinds: [{ kind: 'thread', label: 'Threads', position: 1 }], documents: [], unadopted: [] } as unknown as LibraryIndex);
+    vi.spyOn(api, 'householdShelf').mockResolvedValue(shelf);
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    mount(<HouseRecords path="" />);
+    // On a phone the tree is both the column and the page: each says it.
+    const [failed] = await screen.findAllByRole('alert');
+    expect(failed.textContent).toContain('The records could not be read: the server could not be reached.');
+    fireEvent.click(within(failed).getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(files).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
   });
 });

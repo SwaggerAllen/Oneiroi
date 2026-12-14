@@ -397,9 +397,14 @@ defmodule Oneiroi.Seshat.Household.Reading do
   def visible?(%Actor{kind: :witness, id: id}, _household_id, ids) do
     case Config.fetch!(:seshat, :household_witness_reads) do
       :whole -> true
-      :own -> Enum.any?(ids, &(&1 in [id | Gaia.witnessed_residents(id)]))
+      # `ids` may be a function, read only here: its posters can cost a
+      # read of every reply.
+      :own -> Enum.any?(posters(ids), &(&1 in [id | Gaia.witnessed_residents(id)]))
     end
   end
 
   def visible?(%Actor{}, _household_id, _ids), do: true
+
+  defp posters(ids) when is_function(ids, 0), do: ids.()
+  defp posters(ids), do: ids
 end
