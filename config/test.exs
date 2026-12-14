@@ -132,13 +132,15 @@ config :oneiroi_daedalus, config_overrides: true
 config :phoenix, :plug_init_mode, :runtime
 
 # Snapshots every few events under the suite (sunna#123, agathos-daimon#68),
-# so every queue and resident test writes them and an aggregate restarted mid-test loads through one.
+# so every queue, resident and conversation test writes them and an aggregate restarted mid-test loads through one.
 config :oneiroi, Oneiroi.Commanded,
   snapshotting: %{
     Oneiroi.Sunna.Queue => [snapshot_every: 3, snapshot_version: 4],
     Oneiroi.Sunna.QueueTask => [snapshot_every: 3, snapshot_version: 2],
     Oneiroi.Nisaba.Ledger => [snapshot_every: 3, snapshot_version: 1],
-    Oneiroi.AgathosDaimon.Resident => [snapshot_every: 3, snapshot_version: 1]
+    Oneiroi.AgathosDaimon.Resident => [snapshot_every: 3, snapshot_version: 1],
+    Oneiroi.Kumbukumbu.Conversation => [snapshot_every: 3, snapshot_version: 1],
+    Oneiroi.Kumbukumbu.TraversalLog => [snapshot_every: 3, snapshot_version: 1]
   }
 
 # Every event carries its dispatching test's pids, an async test's
