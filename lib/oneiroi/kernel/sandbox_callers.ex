@@ -173,6 +173,9 @@ defmodule Oneiroi.SandboxCallers do
 
   defp owner_gone?(_reason), do: false
 
+  defp passed_over_exit?(reason, pids),
+    do: owner_gone?(reason) or (owner_exit?(reason) and ended?(pids))
+
   # The pool's exit once the connection's owner has stopped, at any depth.
   defp owner_exit?({:noproc, _}), do: true
   defp owner_exit?({:shutdown, "owner " <> _}), do: true
@@ -251,9 +254,7 @@ defmodule Oneiroi.SandboxCallers do
       # every pid of the test has exited; while it lives it is the
       # fold's to crash on.
       :exit, reason ->
-        if owner_gone?(reason) or (owner_exit?(reason) and ended?(pids)),
-          do: :ok,
-          else: exit(reason)
+        if passed_over_exit?(reason, pids), do: :ok, else: exit(reason)
     after
       put_or_delete(:oneiroi_sandbox_routed, routed)
       put_or_delete(:"$callers", previous)
