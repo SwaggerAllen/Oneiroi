@@ -416,6 +416,10 @@ defmodule Oneiroi.Gaia do
   @spec workspace(String.t()) :: map() | nil
   defexport(workspace(workspace_id), do: Workspaces.workspace(workspace_id))
 
+  @doc "Every succession's workspace not removed, by id (gaia#61): the house's read model imports each once (seshat#163)."
+  @spec succession_workspace_ids() :: [String.t()]
+  defexport(succession_workspace_ids(), do: Workspaces.succession_ids())
+
   @doc "A workspace's roster, oldest first: each a resident or a witness, with when it joined (gaia#61)."
   @spec workspace_members(String.t()) :: [map()]
   defexport(workspace_members(workspace_id), do: Workspaces.members(workspace_id))

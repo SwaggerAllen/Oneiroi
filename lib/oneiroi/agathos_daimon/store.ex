@@ -360,6 +360,10 @@ defmodule Oneiroi.AgathosDaimon.Store do
   @spec slug_taken?(String.t()) :: boolean()
   def slug_taken?(slug), do: Repo.exists?(from(r in Resident, where: r.slug == ^slug))
 
+  @doc "The id of the resident a slug names, if any; under the platform scope, as `slug_taken?/1`."
+  @spec id_by_slug(String.t()) :: String.t() | nil
+  def id_by_slug(slug), do: Repo.one(from(r in Resident, where: r.slug == ^slug, select: r.id))
+
   @doc "A resident already imported from `source` at `root`, if any."
   @spec imported(String.t(), String.t()) :: Resident.t() | nil
   def imported(source, root),

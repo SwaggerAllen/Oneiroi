@@ -51,7 +51,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
          :ok <- if(to, do: HouseholdRounds.direct_check(w, thread, to), else: :ok),
          :ok <- step_thread(w, thread),
          :ok <- task_thread(w, thread),
-         {:ok, view} <- Core.provision(w),
+         {:ok, view} <- Core.provision_for_write(w),
          {:ok, t} <- Files.load_thread(view, thread),
          :ok <- cast(w, thread, vote, actor),
          by = Core.author(w, actor),

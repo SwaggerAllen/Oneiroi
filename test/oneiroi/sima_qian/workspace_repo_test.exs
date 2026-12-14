@@ -183,7 +183,23 @@ defmodule Oneiroi.SimaQian.WorkspaceRepoTest do
     assert name in Fake.state().archived
   end
 
-  test "on disk, a dry run's close removes its repository and a real one's archives it (sima-qian#77)",
+  test "on Gitea, a dry run's close takes every roster witness's read back and keeps the repository",
+       ctx do
+    on(ctx.values)
+    repo = {:workspace, ctx.id}
+    name = "#{Gitea.org(ctx.household)}/s-#{ctx.slug}-3"
+    :ok = Gitea.ensure(repo)
+    assert {name, Gitea.login(ctx.judge_witness.id)} in Fake.state().grants
+
+    args = %{"workspace_id" => ctx.id, "outcome" => "remove"}
+    assert :ok = perform_job(WorkspaceCloseWorker, args)
+    refute Enum.any?(Fake.state().grants, fn {r, _login} -> r == name end)
+    refute name in Map.get(Fake.state(), :deleted, [])
+    refute name in Map.get(Fake.state(), :archived, [])
+    assert name in Fake.state().repos
+  end
+
+  test "on disk, a dry run's close keeps its repository (sima-qian#77 as seshat#162 amends it)",
        ctx do
     repo = {:workspace, ctx.id}
     dir = Repos.Local.dir(repo)
@@ -194,7 +210,8 @@ defmodule Oneiroi.SimaQian.WorkspaceRepoTest do
     args = %{"workspace_id" => ctx.id, "outcome" => "remove"}
     assert_enqueued([worker: WorkspaceCloseWorker, args: args], 2_000)
     assert :ok = perform_job(WorkspaceCloseWorker, args)
-    refute File.exists?(dir)
+    assert File.dir?(dir)
+    assert Repos.text(repo, "a.md") == "a"
   end
 
   test "with Gitea not set up, leaving queues nothing", ctx do

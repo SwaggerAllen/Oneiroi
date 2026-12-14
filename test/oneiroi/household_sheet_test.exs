@@ -404,7 +404,7 @@ defmodule Oneiroi.HouseholdSheetTest do
     t = seed_thread(ctx, "Winter rota")
     for i <- 1..6, do: {:ok, _} = reply(ctx.andrew, t, String.duplicate("Reply #{i}. ", 30))
 
-    {:ok, view} = Household.provision(ctx.household)
+    {:ok, view} = Household.read_view(ctx.household)
     items = Changes.items(view, ctx.household, ctx.mira.id)
     assert length(items) == 7
 
@@ -429,7 +429,7 @@ defmodule Oneiroi.HouseholdSheetTest do
     assert Gaia.coverage(ctx.household, ctx.mira.id).threads == before
 
     # 30: what the pages returned is covered; the late reply stays unread.
-    {:ok, view} = Household.provision(ctx.household)
+    {:ok, view} = Household.read_view(ctx.household)
     left = Changes.items(view, ctx.household, ctx.mira.id)
     assert length(left) == 7 - p1.shown - p2.shown + 1
   end
@@ -565,7 +565,7 @@ defmodule Oneiroi.HouseholdSheetTest do
     c = Gaia.coverage(ctx.household, ctx.mira.id)
     assert [%{kind: "mention", closed: "declined"}] = Map.values(c.sets)
     the_post = &(&1["t"] == t and &1["n"] == r.number)
-    {:ok, view} = Household.provision(ctx.household)
+    {:ok, view} = Household.read_view(ctx.household)
     assert Enum.any?(Changes.items(view, ctx.household, ctx.mira.id), the_post)
 
     # Her quiet hours over, her next turn's index names it and carries it.

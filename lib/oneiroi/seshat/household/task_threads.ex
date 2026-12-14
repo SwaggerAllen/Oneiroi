@@ -54,7 +54,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   @spec open(String.t(), pos_integer()) :: {:ok, String.t()} | :none | {:error, term()}
   def open(household_id, n) do
     with {:ok, w, task} <- house_task(household_id, n),
-         {:ok, _view} <- Core.provision(w) do
+         {:ok, _view} <- Core.provision_for_write(w) do
       Files.locked(w, &opened(&1, n, task))
     end
   end
@@ -137,7 +137,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
 
   defp append(household_id, n, key, meta, text) do
     with {:ok, w, task} <- house_task(household_id, n),
-         {:ok, _view} <- Core.provision(w) do
+         {:ok, _view} <- Core.provision_for_write(w) do
       Files.locked(w, &appended(&1, {n, task}, key, meta, text))
     end
   end

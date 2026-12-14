@@ -35,7 +35,7 @@ defmodule Oneiroi.Seshat.Household.Posts do
     with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
          :ok <- Core.may_post(actor, w),
          :ok <- no_ballot(w, attrs["ballot"]),
-         {:ok, view} <- Core.provision(w) do
+         {:ok, view} <- Core.provision_for_write(w) do
       case {attrs["kind"] || "thread", attrs["doc"]} do
         # A document has one thread in the house (seshat#109): a post on
         # one that has it is a reply there, or, with no words, the thread.

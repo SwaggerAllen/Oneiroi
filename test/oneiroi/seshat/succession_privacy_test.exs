@@ -82,7 +82,7 @@ defmodule Oneiroi.Seshat.SuccessionPrivacyTest do
 
   test "a write naming anything sealed is refused, and nothing of it lands", ctx do
     {:ok, w} = Core.workspace(ctx.wren, {:succession, ctx.id})
-    {:ok, view} = Core.provision(w)
+    {:ok, view} = Core.provision_for_write(w)
 
     for path <- @sealed do
       assert {:error, %{kind: :seshat_workspace_sealed}} =
