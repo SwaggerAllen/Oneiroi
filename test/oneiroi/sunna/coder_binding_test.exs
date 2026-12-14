@@ -12,6 +12,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Tools.Common
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
@@ -163,6 +164,14 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
       assert details[:refusal] == "several_open"
       assert details[:open] |> Enum.map(& &1.session_key) |> Enum.sort() == Enum.sort([a, b])
 
+      # Her tool's text names both by key, so she can hand off naming one.
+      text =
+        Common.text(Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me))
+
+      assert text =~ "2 open conversations"
+      assert text =~ "session_key #{a}"
+      assert text =~ "session_key #{b}"
+
       assert :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me, session_key: a)
       assert %{state: :live, session_key: ^a, runtime: "codex"} = Sunna.binding(ctx.h, n, act)
 
@@ -201,6 +210,8 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
 
       assert details[:refusal] == "not_open"
       assert [%{session_key: ^a}] = details[:open]
+      assert details[:named] =~ "nope is no open conversation"
+      assert details[:named] =~ "session_key #{a}"
     end
 
     test "23: read in a turn that ends without a take, the step says so and is not active", ctx do

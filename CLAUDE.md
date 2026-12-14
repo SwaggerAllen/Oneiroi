@@ -54,9 +54,14 @@ proposed-settings block with the decision that proposes it, and the
 build takes the entry off as it declares the setting (apsu#62). While
 building:
 
-- **Adjacent work** found along the way is filed at once as a linked task
-  carrying where it was found; it needs no permission and authorizes
-  nothing, and the approved work goes on (sunna#156). Stop only when a
+- **What feedback asks for is done in the task.** A review's change
+  request, an answer, or the witness's or a resident's word on the task
+  that asks for something, and work the outcome needs to be done, is
+  built in that task, never filed as a new task for later (sunna#220).
+- **Adjacent work** nobody asked for that would enlarge the outcome is
+  filed at once as a linked task carrying where it was found; it needs
+  no permission and authorizes nothing, and the approved work goes on
+  (sunna#156). Stop only when a
   defect or ambiguity keeps the approved outcome from being completed
   safely or coherently.
 - **A blocking question** names its answerer, the exact decision needed
@@ -465,8 +470,10 @@ pull request like anything else.
   working in its own worktree and database as above, so the tasks go in
   parallel. One task's work never shares a subagent with another's. The
   session that spawns them briefs each one, reviews what comes back, and
-  is the one that reports and moves the queue; a subagent that finds work
-  beside its task files it (sunna#156) rather than taking it on. A task
+  is the one that reports and moves the queue; a subagent that finds
+  unasked work beside its task that would enlarge it reports it to be
+  filed (sunna#156) rather than taking it on; what feedback on the task
+  asks for it builds (sunna#220). A task
   may take more than one: a feature with both a server and a client side
   splits, contract first, then a subagent per side.
 - **CI runs the suite in four partitions,** a job and a Postgres each
