@@ -1088,3 +1088,23 @@ A read that commits is a write nobody asked for, outside the lock and the announ
 
 ## #166
 Once the house answered from its rows its reads were cheap queries, but each was its own transaction: the imported shelf ran 64 statements on 2026-12-13 for 19 reads, every one a round trip, so the page was slow for want of nothing but bookkeeping. One transaction a request pays the scope once per change, and the rest was the same rows read again by each layer that needed them: the members and their names twice on the shelf (once for the workspace, once inside the contract it read only for its ballots' marks), the house's settings four times for the turns. The repository's reads stay outside it because a Gitea call can take seconds cold, and a connection held through it is one the rest of the platform waits for; the space's import is what moves a house inside, so that waiting ends as the imports do. A read's writes wait for the same reason: a command waits on its handlers, and a handler that needs the connection the read still holds waits for it. The path map was the last read that grew with the house: every path's place, read for a shelf that wants none of them and a files list that wants its own few; reading it only when asked keeps the shelf's count flat however many threads the house has.
+
+## #168
+A read filter was never an audience. A house post is addressed to the
+household's members (#58, #60), so `own` hid from a witness what had
+been said to him, and a narrower audience, if one is ever wanted, is a
+choice made when writing, not a filter when reading. The filter cost
+one query per row until the house read from its rows, and the rows
+still carry each thread's posters chiefly for it. It misrouted once:
+the succession's files list handed it an id where the workspace
+belonged, so a witness on the roster was filtered there against #114;
+with no filter there is nothing left to misroute. No deployment is
+known to have run `own`, so the widening is expected to record nothing;
+the check stays because that is a belief, not a reading of every
+deployment's environment, and a record on the household's own stream
+is a marker that replays with it and needs no table of its own. The
+variable is read in one place, raw, so a stale environment is named
+aloud rather than obeyed or ignored in silence. Reading alone, because
+whether a witness may write is a household's choice about voice, not
+visibility (#69), and whether reading, writing and voting become
+settings of their own is a larger question than retiring a filter.
