@@ -373,10 +373,13 @@ defmodule Oneiroi.Seshat.Events do
 
   defmodule HouseCommitRecorded do
     # A commit's close, after its files' events: the paths it changed and
-    # its message. The space's head moves to it.
+    # its message, and `parent`, the head it was written on. `head` is the
+    # aggregate's ruling: `true` moves the space's head to it, `false`
+    # (a late record, its parent no longer the head) leaves the head
+    # where it is, so the head never moves back.
     use Oneiroi.Event,
       version: 1,
-      fields: [:id, :space_kind, :space_id, :seq, :sha, :paths, :message]
+      fields: [:id, :space_kind, :space_id, :seq, :sha, :paths, :message, :parent, :head]
   end
 
   defmodule HouseImported do

@@ -741,12 +741,15 @@ defmodule Oneiroi.Seshat.Household.Files do
   # house's or a workspace's commit is then recorded as events
   # (seshat#162), still under the house's lock, and only then announced:
   # the page that refetches on the notice reads the rows it made. A file
-  # over the events' bound is refused before anything is written.
+  # over the events' bound is refused before anything is written. The
+  # head it is written on is read first, so a late record of it never
+  # moves the space's head back.
   def commit(view, changes, message, by) do
     with :ok <- unsealed(view.repo, changes),
          :ok <- HouseCommits.bounded(view.repo, changes),
+         parent = HouseCommits.parent(view.repo),
          {:ok, sha} = written <- Repos.write(view.repo, changes, message, by) do
-      :ok = HouseCommits.record(view.repo, changes, sha, message, by)
+      :ok = HouseCommits.record(view.repo, changes, sha, message, by, parent)
       announce(view.repo, changes)
       written
     end

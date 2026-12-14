@@ -11,7 +11,9 @@ defmodule Oneiroi.Seshat.Projectors.HouseModel do
     reads it. A post's thread row is folded again from its post rows.
   - `HouseFileRemoved`: its row goes (a `reacts.md` leaves an empty
     revision), and its thread is folded again.
-  - `HouseCommitRecorded`: the commit's row, and the space's head.
+  - `HouseCommitRecorded`: the commit's row, and the space's head when
+    the aggregate ruled it moves (`head: true`); a late record's
+    (`head: false`) leaves the head where it is, so it never moves back.
   - `HouseImported`: every row of the space a lower `seq` wrote goes
     (the import wrote each file it found again, so what is left below it
     was gone before it, and the commits before it are no longer the
@@ -86,9 +88,11 @@ defmodule Oneiroi.Seshat.Projectors.HouseModel do
   end)
 
   fold(%Events.HouseCommitRecorded{} = e, _metadata, fn multi ->
-    multi
-    |> Multi.insert(:commit, commit_row(e, e.paths || []), commit_upsert())
-    |> Multi.insert(:space, space_row(e, nil), head_upsert(e))
+    multi = Multi.insert(multi, :commit, commit_row(e, e.paths || []), commit_upsert())
+
+    if e.head == true,
+      do: Multi.insert(multi, :space, space_row(e, nil), head_upsert(e)),
+      else: multi
   end)
 
   fold(%Events.HouseImported{} = e, _metadata, fn multi ->
@@ -286,8 +290,9 @@ defmodule Oneiroi.Seshat.Projectors.HouseModel do
     }
   end
 
-  # The space's head is its latest commit: the space's events are folded
-  # in its commits' order (one stream, written under the house's lock).
+  # The space's head is the commit the aggregate last moved it to: a
+  # late record's `seq` is the stream's order, not the repository's, so
+  # the aggregate rules (`head`) and only a moving commit is upserted.
   defp head_upsert(_e),
     do: [
       on_conflict: {:replace, [:head_sha, :head_seq]},
