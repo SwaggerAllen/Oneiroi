@@ -1,0 +1,65 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api } from '../../api/client';
+import type { CitationFollow } from '../../api/types';
+import { Peek } from './Peek';
+
+// jsdom has no matchMedia (useWide): a wide screen, so the peek is the panel.
+window.matchMedia ??= (query: string) =>
+  ({ matches: true, media: query, onchange: null, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false }) as MediaQueryList;
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function Frame({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
+}
+
+const followed = (over: Partial<CitationFollow>): CitationFollow => ({
+  citation: '',
+  resolved: true,
+  label: null,
+  notices: [],
+  opens: null,
+  content: null,
+  reason: null,
+  words: null,
+  ...over,
+});
+
+const peek = (citation: { slug: string; kind: string; ref: string; pin?: string }) =>
+  render(<Peek residentId="r1" citation={citation} onClose={vi.fn()} onOpenFully={vi.fn()} onCite={vi.fn()} />, { wrapper: Frame });
+
+// client#38: following a chip shows the server's resolution with its
+// notices, and an unresolved one its reason, in the server's words.
+describe('following a chip', () => {
+  it("follows the pinned citation, opens the document where it is now and says the server's notices", async () => {
+    const follow = vi.spyOn(api, 'citationFollow').mockResolvedValue(
+      followed({
+        opens: { scope: 'lily', kind: 'writing', path: 'writing/new.md', commit: null, session: null, turn: null, key: null, ref: null },
+        notices: [
+          { reason: 'followed_from', words: 'followed from writing/old.md', to: null },
+          { reason: 'changed_since', words: 'cited at abc1234; changed since; @abc1234 reads the cited version', to: null },
+        ],
+      }),
+    );
+    const read = vi.spyOn(api, 'document').mockResolvedValue({ content: 'Now.' } as Awaited<ReturnType<typeof api.document>>);
+    peek({ slug: 'lily', kind: 'writing', ref: 'old', pin: 'abc1234' });
+    expect(await screen.findByText('followed from writing/old.md')).toBeTruthy();
+    expect(screen.getByText('cited at abc1234; changed since; @abc1234 reads the cited version')).toBeTruthy();
+    expect(follow).toHaveBeenCalledWith('r1', 'lily:writing/old@abc1234');
+    await screen.findByText('Now.');
+    expect(read).toHaveBeenLastCalledWith('r1', 'writing/new.md');
+  });
+
+  it("shows one that does not resolve with the server's reason", async () => {
+    vi.spyOn(api, 'citationFollow').mockResolvedValue(followed({ resolved: false, reason: 'no_such_document', words: 'no such document' }));
+    vi.spyOn(api, 'document').mockRejectedValue(new Error('404'));
+    peek({ slug: 'lily', kind: 'writing', ref: 'gone' });
+    expect((await screen.findByRole('status')).textContent).toBe("Doesn't resolve: no such document");
+  });
+});

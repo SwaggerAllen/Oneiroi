@@ -479,6 +479,12 @@ defmodule Oneiroi.Brain.TrialTest do
     {"mail_forward", %{text: "The plan is Sunday."}},
     # Her answer to his proposal (seshat#103): answered as it would be.
     {"classification_answer", %{path: "design/note.md", accept: false}},
+    # Her answer to the citation migration (seshat#150): answered as it
+    # would be, nothing recorded.
+    {"citation_migration_answer", %{consent: "no", note: "keep mine"}},
+    # Her attaching a citation to a record (brain#180): answered as it
+    # would be, nothing attached.
+    {"citation_attach", %{kind: "bookmark", id: "1", citation: "x:writing/y", note: "ahead"}},
     # Her classification (seshat#102): answered as it would be, nothing kept.
     {"document_classify", %{path: "design/note.md", domain: "none"}},
     # Her recategorizing (kumbukumbu#110): answered as it would be.
@@ -533,6 +539,10 @@ defmodule Oneiroi.Brain.TrialTest do
 
     assert ref =~ ~r/^[A-Za-z0-9_-]{12}\.$/
     assert {_, "Accepted as #4."} = List.keyfind(answered, "bookmark_accept", 0)
+
+    assert {_, "Your no is recorded" <> _} =
+             List.keyfind(answered, "citation_migration_answer", 0)
+
     assert {_, "Adopted writing/stray.md."} = List.keyfind(answered, "document_adopt", 0)
 
     assert {_, "Moved wiki/lily/pocket-andrew.md to pocket-andrew.md (root)."} =

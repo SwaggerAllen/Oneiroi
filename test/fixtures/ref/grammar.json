@@ -1,6 +1,9 @@
 {
-  "note": "The reference grammar and the record kinds both sides read (Oneiroi.Ref, Oneiroi.Ref.Kinds, cite.ts, soul.ts): test/oneiroi/kernel/ref_test.exs holds the server to it, client/src/next/chat/cite.test.ts the client.",
+  "note": "The citation grammar and the record kinds every parser reads (apsu#63, #65): Oneiroi.Ref.Grammar and Oneiroi.Ref.Kinds on the server, and each client parser (client#38). test/oneiroi/kernel/ref_test.exs holds the server to it; client/src/next/chat/cite.test.ts and the other parsers' tests hold the client. Each text lists every occurrence it yields, in order of first appearance, each distinct string once: kind, ref, scope (null for a legacy pull request whose repository is unnamed), server (null in a short form), identity (the target's identity as the grammar computes it without the database: a document's path with its extension, a record's id, a session and its turn or sequence, a thread's id, a repository and number, a repository and path), pin, anchor, canonical (the string a write stores, with `server` as this server's name; null for a malformed pin and for the ledger's sequence, which only resolution maps to its turn), count, and malformed (the reason) where the pin is malformed. A text that yields nothing says why. Outcomes that need the database (an unknown scope, an ambiguous commit, a turn not found) are resolution's and held by the server's tests.",
+  "grammar_version": 1,
   "slug": "lily",
+  "server": "home.example",
+  "pulls_repo": "owner/repo",
   "record_kinds": [
     "bookmark",
     "position",
@@ -14,6 +17,19 @@
     "commitment",
     "web",
     "doc"
+  ],
+  "document_kinds": [
+    "writing",
+    "keepsake",
+    "design"
+  ],
+  "house_kinds": [
+    "thread",
+    "doc"
+  ],
+  "code_kinds": [
+    "pr",
+    "file"
   ],
   "root_kinds": [
     "keepsake",
@@ -40,51 +56,480 @@
   ],
   "texts": [
     {
-      "text": "Written in a round — lily:writing/oneiric, and lily:bookmark/360.",
       "citations": [
         {
+          "anchor": null,
+          "canonical": "lily@home.example:writing/oneiric.md",
+          "count": 1,
+          "identity": "writing/oneiric.md",
           "kind": "writing",
-          "ref": "oneiric"
+          "pin": null,
+          "ref": "oneiric",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:writing/oneiric"
         },
         {
+          "anchor": null,
+          "canonical": "lily@home.example:bookmark/360",
+          "count": 1,
+          "identity": "360",
           "kind": "bookmark",
-          "ref": "360"
+          "pin": null,
+          "ref": "360",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:bookmark/360"
         }
-      ]
+      ],
+      "text": "Written in a round — lily:writing/oneiric, and lily:bookmark/360."
     },
     {
-      "text": "The turn (lily:transcript/-k3y_/t-1_) and lily:writing/the-bake-off#2.",
       "citations": [
         {
+          "anchor": null,
+          "canonical": "lily@home.example:transcript/-k3y_/t-1_",
+          "count": 1,
+          "identity": "-k3y_/t-1_",
           "kind": "transcript",
-          "ref": "-k3y_/t-1_"
+          "pin": null,
+          "ref": "-k3y_/t-1_",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:transcript/-k3y_/t-1_"
         },
         {
+          "anchor": "2",
+          "canonical": "lily@home.example:writing/the-bake-off.md#2",
+          "count": 1,
+          "identity": "writing/the-bake-off.md",
           "kind": "writing",
-          "ref": "the-bake-off#2"
+          "pin": null,
+          "ref": "the-bake-off",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:writing/the-bake-off#2"
         }
-      ]
+      ],
+      "text": "The turn (lily:transcript/-k3y_/t-1_) and lily:writing/the-bake-off#2."
     },
     {
-      "text": "Not mine: scarlett:bookmark/8, nor note:see/this, nor https://example.com/doc/1.",
-      "citations": []
-    },
-    {
-      "text": "A sentence ending on lily:keepsake/pocket-andrew. Then lily:soul/3; lily:web/7:anchor.",
       "citations": [
         {
-          "kind": "keepsake",
-          "ref": "pocket-andrew"
-        },
-        {
-          "kind": "soul",
-          "ref": "3"
-        },
-        {
-          "kind": "web",
-          "ref": "7:anchor"
+          "anchor": null,
+          "canonical": "scarlett@home.example:bookmark/8",
+          "count": 1,
+          "identity": "8",
+          "kind": "bookmark",
+          "pin": null,
+          "ref": "8",
+          "scope": "scarlett",
+          "server": null,
+          "string": "scarlett:bookmark/8"
         }
-      ]
+      ],
+      "text": "Not mine: scarlett:bookmark/8, nor note:see/this, nor https://example.com/doc/1."
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:keepsake/pocket-andrew.md",
+          "count": 1,
+          "identity": "pocket-andrew.md",
+          "kind": "keepsake",
+          "pin": null,
+          "ref": "pocket-andrew",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:keepsake/pocket-andrew"
+        },
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:soul/3",
+          "count": 1,
+          "identity": "3",
+          "kind": "soul",
+          "pin": null,
+          "ref": "3",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:soul/3"
+        },
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:web/7:anchor",
+          "count": 1,
+          "identity": "7:anchor",
+          "kind": "web",
+          "pin": null,
+          "ref": "7:anchor",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:web/7:anchor"
+        }
+      ],
+      "text": "A sentence ending on lily:keepsake/pocket-andrew. Then lily:soul/3; lily:web/7:anchor."
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:design/x.md@abc1234",
+          "count": 1,
+          "identity": "design/x.md",
+          "kind": "design",
+          "pin": "abc1234",
+          "ref": "x.md",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:design/x.md@abc1234"
+        },
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:design/x.md@def5678",
+          "count": 1,
+          "identity": "design/x.md",
+          "kind": "design",
+          "pin": "def5678",
+          "ref": "x.md",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:design/x.md@def5678"
+        },
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:design/x.md",
+          "count": 2,
+          "identity": "design/x.md",
+          "kind": "design",
+          "pin": null,
+          "ref": "x",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:design/x"
+        },
+        {
+          "anchor": "Intro",
+          "canonical": "lily@home.example:design/x.md#Intro",
+          "count": 1,
+          "identity": "design/x.md",
+          "kind": "design",
+          "pin": null,
+          "ref": "x.md",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:design/x.md#Intro"
+        }
+      ],
+      "text": "Four strings, four occurrences: lily:design/x.md@abc1234, lily:design/x.md@def5678, lily:design/x and lily:design/x.md#Intro; lily:design/x again."
+    },
+    {
+      "citations": [
+        {
+          "anchor": "Goals",
+          "canonical": "house/strut@home.example:doc/plans/a.md@abcdef1#Goals",
+          "count": 1,
+          "identity": "plans/a.md",
+          "kind": "doc",
+          "pin": "abcdef1",
+          "ref": "plans/a.md",
+          "scope": "house/strut",
+          "server": "home.example",
+          "string": "house/strut@home.example:doc/plans/a.md@abcdef1#Goals"
+        },
+        {
+          "anchor": null,
+          "canonical": "succession/lily-1@home.example:thread/t-9",
+          "count": 1,
+          "identity": "t-9",
+          "kind": "thread",
+          "pin": null,
+          "ref": "t-9",
+          "scope": "succession/lily-1",
+          "server": null,
+          "string": "succession/lily-1:thread/t-9"
+        },
+        {
+          "anchor": null,
+          "canonical": "house/strut@home.example:doc/plans/a.md",
+          "count": 1,
+          "identity": "plans/a.md",
+          "kind": "doc",
+          "pin": null,
+          "ref": "plans/a",
+          "scope": "house/strut",
+          "server": null,
+          "string": "house/strut:doc/plans/a"
+        },
+        {
+          "anchor": null,
+          "canonical": "scarlett@home.example:writing/b.md",
+          "count": 1,
+          "identity": "writing/b.md",
+          "kind": "writing",
+          "pin": null,
+          "ref": "b.md",
+          "scope": "scarlett",
+          "server": "home.example",
+          "string": "scarlett@home.example:writing/b.md"
+        }
+      ],
+      "text": "Scopes: house/strut@home.example:doc/plans/a.md@abcdef1#Goals, succession/lily-1:thread/t-9, house/strut:doc/plans/a and scarlett@home.example:writing/b.md."
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": "github/owner/repo:pr/12",
+          "count": 1,
+          "identity": "owner/repo/12",
+          "kind": "pr",
+          "pin": null,
+          "ref": "12",
+          "scope": "github/owner/repo",
+          "server": null,
+          "string": "github/owner/repo:pr/12"
+        },
+        {
+          "anchor": null,
+          "canonical": "github/owner/repo:pr/12",
+          "count": 1,
+          "identity": "owner/repo/12",
+          "kind": "pr",
+          "pin": null,
+          "ref": "12",
+          "scope": "github/owner/repo",
+          "server": null,
+          "string": "https://github.com/owner/repo/pull/12"
+        },
+        {
+          "anchor": null,
+          "canonical": "github/owner/repo:pr/12",
+          "count": 1,
+          "identity": "owner/repo/12",
+          "kind": "pr",
+          "pin": null,
+          "ref": "12",
+          "scope": "github/owner/repo",
+          "server": null,
+          "string": "github:pr/12"
+        },
+        {
+          "anchor": "L3-L9",
+          "canonical": "github/owner/repo:file/lib/a.ex@abcdef0#L3-L9",
+          "count": 1,
+          "identity": "owner/repo/lib/a.ex",
+          "kind": "file",
+          "pin": "abcdef0",
+          "ref": "lib/a.ex",
+          "scope": "github/owner/repo",
+          "server": null,
+          "string": "github/owner/repo:file/lib/a.ex@abcdef0#L3-L9"
+        },
+        {
+          "anchor": "L3",
+          "canonical": "github/owner/repo:file/lib/a.ex@abcdef0#L3",
+          "count": 1,
+          "identity": "owner/repo/lib/a.ex",
+          "kind": "file",
+          "pin": "abcdef0",
+          "ref": "lib/a.ex",
+          "scope": "github/owner/repo",
+          "server": null,
+          "string": "https://github.com/owner/repo/blob/abcdef0/lib/a.ex#L3"
+        }
+      ],
+      "text": "Code: github/owner/repo:pr/12, https://github.com/owner/repo/pull/12, github:pr/12, github/owner/repo:file/lib/a.ex@abcdef0#L3-L9 and https://github.com/owner/repo/blob/abcdef0/lib/a.ex#L3."
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:transcript/Qk3-_x9/t-12_",
+          "count": 1,
+          "identity": "Qk3-_x9/t-12_",
+          "kind": "transcript",
+          "pin": null,
+          "ref": "Qk3-_x9/t-12_",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:transcript/Qk3-_x9/t-12_"
+        },
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:transcript/Qk3-_x9/t-12_",
+          "count": 1,
+          "identity": "Qk3-_x9/t-12_",
+          "kind": "transcript",
+          "pin": null,
+          "ref": "Qk3-_x9",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:transcript/Qk3-_x9#t-12_"
+        },
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "Qk3-_x9/44",
+          "kind": "transcript",
+          "pin": null,
+          "ref": "Qk3-_x9/44",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:transcript/Qk3-_x9/44"
+        },
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:transcript/Qk3-_x9",
+          "count": 1,
+          "identity": "Qk3-_x9",
+          "kind": "transcript",
+          "pin": null,
+          "ref": "Qk3-_x9",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:transcript/Qk3-_x9"
+        }
+      ],
+      "text": "Turns: lily:transcript/Qk3-_x9/t-12_, lily:transcript/Qk3-_x9#t-12_, lily:transcript/Qk3-_x9/44 and the whole lily:transcript/Qk3-_x9."
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "design/x.md",
+          "kind": "design",
+          "malformed": "malformed pin",
+          "pin": null,
+          "ref": "x",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:design/x@"
+        },
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "design/y.md",
+          "kind": "design",
+          "malformed": "malformed pin",
+          "pin": null,
+          "ref": "y",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:design/y@xyz"
+        },
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "design/z.md",
+          "kind": "design",
+          "malformed": "malformed pin",
+          "pin": null,
+          "ref": "z",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:design/z@12"
+        },
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "3",
+          "kind": "bookmark",
+          "malformed": "malformed pin",
+          "pin": null,
+          "ref": "3",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:bookmark/3@abcdef0"
+        },
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "Qk3",
+          "kind": "transcript",
+          "malformed": "malformed pin",
+          "pin": null,
+          "ref": "Qk3",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:transcript/Qk3@abcdef0"
+        }
+      ],
+      "text": "Malformed pins: lily:design/x@, lily:design/y@xyz, lily:design/z@12, lily:bookmark/3@abcdef0 and lily:transcript/Qk3@abcdef0."
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:bookmark/4",
+          "count": 1,
+          "identity": "4",
+          "kind": "bookmark",
+          "pin": null,
+          "ref": "4",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:bookmark/4"
+        },
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:design/z.md",
+          "count": 1,
+          "identity": "design/z.md",
+          "kind": "design",
+          "pin": null,
+          "ref": "z.md",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:design/z.md"
+        },
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:soul/2",
+          "count": 1,
+          "identity": "2",
+          "kind": "soul",
+          "pin": null,
+          "ref": "2",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:soul/2"
+        }
+      ],
+      "text": "Closing punctuation stays prose (lily:bookmark/4). Then lily:design/z.md, and lily:soul/2."
+    },
+    {
+      "citations": [],
+      "text": "No scope form: foo/bar:doc/x and Foo:bookmark/1.",
+      "why": "no scope form"
+    },
+    {
+      "citations": [],
+      "text": "An unknown kind: lily:see/this and lily:recipes/bread.",
+      "why": "an unknown kind"
+    },
+    {
+      "citations": [],
+      "text": "Inside code: `lily:bookmark/1` and `https://github.com/owner/repo/pull/3` and\n```\nlily:bookmark/2\n```\n",
+      "why": "inside code"
+    },
+    {
+      "citations": [],
+      "text": "Inside an address: https://example.com/lily:bookmark/2 and mailto:lily:bookmark/3",
+      "why": "inside an address"
+    },
+    {
+      "citations": [],
+      "text": "Code takes no server: github/owner/repo@home.example:pr/1.",
+      "why": "code takes no server"
     }
   ],
   "document_paths": [

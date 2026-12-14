@@ -59,6 +59,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
       C.DecideReview,
       C.SettleMerge,
       C.AttachPr,
+      C.RespellArtifacts,
       C.SettleRelease,
       C.SettleAutoMerge,
       C.HoldAutoMerge,
@@ -75,6 +76,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
       E.MergeAwaited,
       E.MergeSettled,
       E.PrAttached,
+      E.ArtifactsRespelled,
       E.ReleaseAwaited,
       E.ReleaseSettled,
       E.ReviewWaived,
@@ -127,6 +129,31 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   # 2026-12-04: 12.7 named the design, was approved, and waited on a
   # merge that could never come). Approved and waiting already, the
   # review stands for the pull request's head as read now.
+  # The citation migration's respelling (sunna#212, seshat#150): only
+  # the platform's, and only what still holds the string it read.
+  def execute(%{} = s, %C.RespellArtifacts{actor: %{kind: :platform}} = c) do
+    changes =
+      for %{"act" => act, "field" => field, "from" => from, "to" => _to} = change <-
+            List.wrap(c.changes),
+          field in ["artifact", "result"],
+          %{} = a <- [Map.get(s.acts, act)],
+          Map.get(a, String.to_existing_atom(field)) == from,
+          do: change
+
+    if changes == [],
+      do: [],
+      else: %E.ArtifactsRespelled{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: c.task,
+        changes: changes
+      }
+  end
+
+  def execute(_s, %C.RespellArtifacts{}),
+    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_respell_platform)}
+
   def execute(%{} = s, %C.AttachPr{} = c) do
     artifact = R.blank_nil(c.artifact)
 
@@ -480,6 +507,18 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     do: put_act(s, e.act, status: "done", awaiting_merge: false, merge_gate: nil)
 
   def apply(%{} = s, %E.AutoMergeHeld{} = e), do: put_act(s, e.act, merge_gate: e.line)
+
+  def apply(%{} = s, %E.ArtifactsRespelled{} = e) do
+    e.changes
+    |> List.wrap()
+    # Stored and read back, each change's keys come back as atoms.
+    |> Enum.map(&Map.new(&1, fn {k, v} -> {to_string(k), v} end))
+    |> Enum.reduce(s, fn %{"act" => act, "field" => field, "to" => to}, s ->
+      if Map.has_key?(s.acts, act),
+        do: put_act(s, act, [{String.to_existing_atom(field), to}]),
+        else: s
+    end)
+  end
 
   def apply(%{} = s, %E.PrAttached{} = e) do
     s = Enum.reduce(List.wrap(e.acts), s, &put_act(&2, &1, artifact: e.to))

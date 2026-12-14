@@ -29,6 +29,7 @@ defmodule Oneiroi.Brain.Pulls.Fake do
   @rerun_refused {__MODULE__, :rerun_refused}
   @contents {__MODULE__, :contents}
   @content_reads {__MODULE__, :content_reads}
+  @served {__MODULE__, :served}
 
   @doc "Sets pull request `number`: its row, its files (with patches) and its check runs."
   def put(number, pull, files, checks \\ []),
@@ -48,6 +49,11 @@ defmodule Oneiroi.Brain.Pulls.Fake do
   """
   def content(ref, path, words_or_failure),
     do: put_in_term(@contents, {ref, path}, words_or_failure)
+
+  @doc "Makes the repository serve commit `sha` (seshat#147): unset, GitHub has no such commit (a 422)."
+  def serve(sha),
+    do:
+      :persistent_term.put(@served, MapSet.put(:persistent_term.get(@served, MapSet.new()), sha))
 
   @doc "The file reads made (brain#181), in order: `{path, ref}`."
   def content_reads, do: :persistent_term.get(@content_reads, [])
@@ -164,6 +170,7 @@ defmodule Oneiroi.Brain.Pulls.Fake do
     :persistent_term.erase(@rerun_refused)
     :persistent_term.erase(@contents)
     :persistent_term.erase(@content_reads)
+    :persistent_term.erase(@served)
     :persistent_term.erase(@key)
     :persistent_term.erase(@tokens)
     :persistent_term.erase(@contained)
@@ -328,6 +335,19 @@ defmodule Oneiroi.Brain.Pulls.Fake do
         :timeout -> {:error, GitHub.unanswered(%Req.TransportError{reason: :timeout})}
         answer -> {:error, GitHub.refusal(answer, token)}
       end
+    end
+  end
+
+  @impl true
+  def commit(_repo, sha, token) do
+    seen(token)
+
+    with :ok <- refused(token) do
+      served = :persistent_term.get(@served, MapSet.new())
+
+      if Enum.any?(served, &(String.starts_with?(&1, sha) or String.starts_with?(sha, &1))),
+        do: {:ok, %{"sha" => sha}},
+        else: {:error, GitHub.refusal(%{status: 422}, token)}
     end
   end
 

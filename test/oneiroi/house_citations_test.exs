@@ -86,12 +86,30 @@ defmodule Oneiroi.HouseCitationsTest do
     [_, cite] = Regex.run(~r/Cite as (house\/\S+?)\.(?:\s|$)/, read)
     assert cite =~ ~r|\Ahouse/#{ctx.house}:thread/[a-z0-9-]+@[0-9a-f]{12}\z|
 
+    # Unchanged since its pin, her read of it says nothing of the pin
+    # (brain#180).
+    unchanged = run("household_read", %{path: cite}, ctx.wren)
+    assert unchanged =~ "For the week."
+    refute unchanged =~ "changed since"
+    refute unchanged =~ "pinned: true"
+
     # A witness writes a thread once a beat: the next beat, he replies.
     Clock.Fake.advance(86_400)
     {:ok, _} = Seshat.household_reply(ctx.andrew, posted.path, %{"content" => "Yes, Sunday."})
 
-    # The citation opens the thread as it stood: no reply yet, and one since.
-    then = run("household_read", %{path: cite}, ctx.wren)
+    # Her citation opens the thread as it stands now, saying what came
+    # since its pin (brain#180, seshat#146) ...
+    followed = run("household_read", %{path: cite}, ctx.wren)
+    assert followed =~ "Yes, Sunday."
+    assert followed =~ "changed since: 1 reply"
+    [_, pin] = String.split(cite, "@")
+
+    assert followed =~
+             "It was pinned at #{pin} and has changed since; household_read with path: #{inspect(cite)} and pinned: true reads the version that was cited."
+
+    # ... and the pinned read, asked for, is the thread as it stood: no
+    # reply yet, and one since.
+    then = run("household_read", %{path: cite, pinned: true}, ctx.wren)
     refute then =~ "Yes, Sunday."
     assert then =~ "1 reply since it was cited"
 
@@ -132,18 +150,17 @@ defmodule Oneiroi.HouseCitationsTest do
 
     resident = %{id: ctx.wren.id, slug: ctx.wren.slug}
     [house_cite | _] = cites
+    # Followed, it opens the house as it stands (seshat#146); nothing
+    # changed since the pin, so nothing is said of it.
     assert {:ok, label} = Citations.resolve(resident, house_cite)
-    assert label =~ "Plans" and label =~ "house #{ctx.house}, thread, at "
+    assert label == "Plans (house #{ctx.house}, thread)"
 
+    # In seshat#152's words.
     unknown = Enum.find(cites, &(&1.slug == "house/nowhere-at-all"))
+    assert {:unresolved, "no house"} = Citations.resolve(resident, unknown)
 
-    assert {:unresolved, "no house is named nowhere-at-all"} =
-             Citations.resolve(resident, unknown)
-
-    never = Enum.find(cites, &String.ends_with?(&1.ref, "@deadbeefdead"))
-
-    assert Citations.resolve(resident, never) ==
-             {:unresolved, "house #{ctx.house} never had that commit"}
+    never = Enum.find(cites, &(&1.pin == "deadbeefdead"))
+    assert Citations.resolve(resident, never) == {:unresolved, "no such commit"}
 
     # A house that is not hers: named, and not where she lives.
     other = Fixtures.account!()
@@ -161,7 +178,7 @@ defmodule Oneiroi.HouseCitationsTest do
                ref: "CONTRACT.md"
              })
 
-    assert why =~ "is not yours"
+    assert why == "not yours"
   end
 
   test "an unnamed house reads as before and says it cannot be cited yet", ctx do

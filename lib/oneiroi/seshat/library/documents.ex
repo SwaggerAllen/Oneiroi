@@ -21,11 +21,16 @@ defmodule Oneiroi.Seshat.Documents do
   alias Oneiroi.Config
   alias Oneiroi.Gaia
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.AtWrite
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Index
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Occurrences
+  alias Oneiroi.Seshat.PathHistory
+  alias Oneiroi.Seshat.Reasons
+  alias Oneiroi.Seshat.Resolution
   alias Oneiroi.Seshat.Router
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Seshat.UserKinds
@@ -46,6 +51,10 @@ defmodule Oneiroi.Seshat.Documents do
          :ok <- size_ok(content),
          {:ok, files} <- Repos.snapshot(repo(resident_id)),
          current = Repos.at(repo(resident_id), files, path),
+         # Each citation new in the write resolves for its writer, or
+         # nothing is written; a short form is stored canonical (seshat#148).
+         {:ok, %{text: content, rewrites: rewrites}} <-
+           AtWrite.check(actor, content, previous: current),
          :ok <- name_folder(kind, path, current, actor, Keyword.get(opts, :kept_draft, false)),
          :ok <- not_kept(kind, path, current, content, resident_id),
          {:ok, events} <-
@@ -66,8 +75,9 @@ defmodule Oneiroi.Seshat.Documents do
            }) do
       # The record first, as the aggregate may refuse; then the file,
       # through the repositories' port (sima-qian#57).
-      with {:ok, _} <- put(resident_id, path, content, current, Map.get(files, path), actor) do
-        written(resident_id, path, kind, events, actor)
+      with {:ok, _} <- put(resident_id, path, content, current, Map.get(files, path), actor),
+           {:ok, answer} <- written(resident_id, path, kind, events, actor) do
+        {:ok, Map.put(answer, :rewrites, rewrites)}
       end
     end
   end
@@ -267,13 +277,16 @@ defmodule Oneiroi.Seshat.Documents do
   def unadopted(resident_id) do
     with {:ok, files} <- Repos.snapshot(repo(resident_id)) do
       registered = resident_id |> list() |> MapSet.new(& &1.path)
+      tombstones = resident_id |> PathHistory.tombstones() |> MapSet.new()
 
       resident_id
       |> Kinds.all()
       |> Enum.reject(&(&1.adoption == :originals or is_nil(&1.folder)))
       |> Enum.flat_map(fn kind -> Repos.under(files, kind.folder) end)
       |> Enum.concat(keepsakes_at(files))
-      |> Enum.reject(&MapSet.member?(registered, &1))
+      # Registered, or an archive's tombstone file, which is no document
+      # to adopt (seshat#45 as amended by #144).
+      |> Enum.reject(&(MapSet.member?(registered, &1) or MapSet.member?(tombstones, &1)))
       |> Enum.sort()
     end
   end
@@ -315,17 +328,67 @@ defmodule Oneiroi.Seshat.Documents do
   registry's segments cannot contain, so the anchor is never part of a
   path), or a citation of the resident's own slug
   (`<slug>:writing/<slug>`, resolved to its file as citations resolve).
-  A citation of another resident's slug is refused by name.
+  A citation of another resident's slug is refused by name. A pinned
+  citation of her own document is the explicit read at the pin
+  (seshat#146, amending #27): the lineage's bytes at that commit, from
+  the path it had then, its row the lineage's now, and `pinned` the
+  commit; a pin that binds nothing is refused in seshat#152's words.
   """
   def read(resident_id, name) when is_binary(name) do
-    with {:ok, path} <- path_named(resident_id, String.trim(name)), do: fetch(resident_id, path)
+    name = String.trim(name)
+
+    case pinned_citation(resident_id, name) do
+      {:ok, occ} -> read_pinned(resident_id, occ)
+      :none -> with {:ok, path} <- path_named(resident_id, name), do: fetch(resident_id, path)
+    end
   end
 
   def read(resident_id, _name), do: fetch(resident_id, nil)
 
+  defp pinned_citation(resident_id, name) do
+    with [%{target: ^name, pin: pin, form: :resident} = occ] when is_binary(pin) <-
+           Citations.extract(name),
+         {:ok, %{slug: own}} <- AgathosDaimon.fetch(resident_id),
+         true <- occ.slug == own and is_nil(occ[:server]),
+         true <- Occurrences.document?(occ) and occ.kind not in ["web", "doc"] do
+      {:ok, occ}
+    else
+      _not_pinned -> :none
+    end
+  end
+
+  defp read_pinned(resident_id, occ) do
+    {:ok, r} = AgathosDaimon.fetch(resident_id)
+
+    case Resolution.follow(%{id: resident_id, slug: r.slug}, occ, pinned: true) do
+      {:ok, %{content: content, opens: opens}} when is_binary(content) ->
+        row =
+          Scope.resident(resident_id, fn -> Store.document(opens.path) end) ||
+            %Store.Document{path: opens.path, kind: opens.kind}
+
+        {:ok, %{document: row, content: content, discussions: [], pinned: occ.pin}}
+
+      {:ok, _no_bytes} ->
+        {:error,
+         Error.new(:seshat_pin_unread, :seshat_documents_read_pinned_empty,
+           path: occ.target,
+           why: Reasons.words(:no_such_revision, path: occ.ref, pin: occ.pin)
+         )}
+
+      {:unresolved, %{words: words}} ->
+        {:error,
+         Error.new(:seshat_pin_unread, :seshat_documents_read_pinned,
+           path: occ.target,
+           why: words
+         )}
+    end
+  end
+
   defp path_named(resident_id, name) do
     case Citations.extract(name) do
-      [%{target: ^name, slug: slug, kind: kind, ref: ref}] ->
+      [%{target: ^name, slug: slug, kind: kind} = c] ->
+        ref = Oneiroi.Ref.anchored(c)
+
         {:ok, %{slug: own}} = AgathosDaimon.fetch(resident_id)
 
         cond do
@@ -843,7 +906,8 @@ defmodule Oneiroi.Seshat.Documents do
   # A root file put there by hand and not yet adopted (seshat#44) is not
   # written over: it is adopted first, so nothing it was is lost
   # unrecorded. Once registered, it is free to write until registered as
-  # a keepsake.
+  # a keepsake. An archive's tombstone file is no such file: its words
+  # are a note, and a write replaces it (seshat#45 as amended by #144).
   defp not_kept(%{kind: "root"}, path, current, content, resident_id) do
     case current do
       nil ->
@@ -853,10 +917,12 @@ defmodule Oneiroi.Seshat.Documents do
         :ok
 
       _other ->
-        if Enum.any?(list(resident_id), &(&1.path == path)),
-          do: :ok,
-          else:
-            {:error, Error.new(:seshat_not_adopted, :seshat_documents_root_unadopted, path: path)}
+        if Enum.any?(list(resident_id), &(&1.path == path)) or
+             PathHistory.archived(resident_id, path) != nil,
+           do: :ok,
+           else:
+             {:error,
+              Error.new(:seshat_not_adopted, :seshat_documents_root_unadopted, path: path)}
     end
   end
 
@@ -880,11 +946,24 @@ defmodule Oneiroi.Seshat.Documents do
   defp registered(resident_id, path, current) do
     case Scope.resident(resident_id, fn -> Store.document(path) end) do
       nil ->
-        if is_binary(current),
-          do: {:error, Error.new(:seshat_not_adopted, :seshat_documents_not_adopted, path: path)},
-          else:
+        cond do
+          # The tombstone an archive left is no document (seshat#45 as
+          # amended by #144): the read says where the words went.
+          archive = PathHistory.archived(resident_id, path) ->
+            {:error,
+             Error.new(:seshat_document_archived, :seshat_documents_archived,
+               path: path,
+               to: archive.other_path,
+               why: archive.why
+             )}
+
+          is_binary(current) ->
+            {:error, Error.new(:seshat_not_adopted, :seshat_documents_not_adopted, path: path)}
+
+          true ->
             {:error,
              Error.new(:seshat_no_such_document, :seshat_documents_not_registered, path: path)}
+        end
 
       row ->
         {:ok, row}
