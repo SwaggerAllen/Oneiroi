@@ -340,7 +340,7 @@ defmodule Oneiroi.Seshat.HouseFilesTest do
       {:ok, view} = Files.view(ctx.w)
       refute Map.has_key?(view.files, descriptor)
 
-      assert {:ok, view} = Core.provision(ctx.w)
+      assert {:ok, view} = Core.provision_for_write(ctx.w)
       assert blob = view.files[descriptor]
 
       assert Enum.any?(
@@ -350,7 +350,7 @@ defmodule Oneiroi.Seshat.HouseFilesTest do
 
       # Provisioned, it writes nothing more.
       before = stream(ctx.h)
-      assert {:ok, _view} = Core.provision(ctx.w)
+      assert {:ok, _view} = Core.provision_for_write(ctx.w)
       assert stream(ctx.h) == before
     end
 

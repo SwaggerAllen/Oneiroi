@@ -825,7 +825,13 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
 
       for {route, {answer, _calls}} <- from_rows do
         {was, calls} = from_repository[route]
-        assert calls != [], "#{route} read no repository unimported"
+
+        # The contract answers from Gaia alone, read or not imported
+        # (seshat#165).
+        if route == :contract,
+          do: assert(calls == [], "the contract read the repository"),
+          else: assert(calls != [], "#{route} read no repository unimported")
+
         assert answer == was, "#{route} answered otherwise from the rows"
       end
     end

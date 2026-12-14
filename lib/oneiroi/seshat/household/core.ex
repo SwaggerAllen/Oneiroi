@@ -1,9 +1,9 @@
 defmodule Oneiroi.Seshat.Household.Core do
   @moduledoc """
   The member and the household, and provisioning (sima-qian#51,
-  seshat#59): who is a member, who may post, a commit's author, and the
-  repository made on first use with the thread kind's descriptor and
-  `CONTRACT.md`.
+  seshat#59, seshat#165): who is a member, who may post, a commit's
+  author, and the repository made on its first write with the thread
+  kind's descriptor and `CONTRACT.md`. A read never provisions.
 
   Its public functions are reached through `Oneiroi.Seshat.Household`,
   which carries their docs.
@@ -167,13 +167,29 @@ defmodule Oneiroi.Seshat.Household.Core do
 
   def author(%Workspace{}, %Actor{}), do: @platform
 
-  # ---- provisioning (sima-qian#51, seshat#59) ----
+  # ---- provisioning (sima-qian#51, seshat#59, seshat#165) ----
 
   @doc false
-  # The house's by its workspace, or by its household's id (the sheet's).
-  # A succession's carries WORKSPACE.md in CONTRACT.md's place
-  # (seshat#114), and once archived is read as it stands, never written.
-  def provision(workspace) do
+  # The space's files as they stand, for a reader: never provisioned and
+  # never written (seshat#165). An imported space's are its rows
+  # (seshat#162); a space not provisioned yet reads as it is, and is
+  # provisioned by its first write or the renders' handler.
+  def read_view(workspace), do: workspace |> house() |> Files.view()
+
+  @doc false
+  # The readers' old name, kept for the readers not yet moved to
+  # `read_view/1` (task #162's F renames them): it no longer provisions.
+  def provision(workspace), do: read_view(workspace)
+
+  @doc false
+  # The space provisioned, for a writer: the house's by its workspace, or
+  # by its household's id (the sheet's). The thread kind's descriptor
+  # and a house's `CONTRACT.md`, or a succession's `WORKSPACE.md` in its
+  # place (seshat#114), written when missing or changed; once archived a
+  # succession's is read as it stands, never written. Then its files.
+  # The write path and the renders' handler call it, never a read
+  # (seshat#165).
+  def provision_for_write(workspace) do
     w = house(workspace)
 
     with {:ok, view} <- Files.view(w) do

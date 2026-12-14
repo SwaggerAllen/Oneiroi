@@ -1,7 +1,8 @@
 defmodule Oneiroi.Seshat.Household.Contract do
   @moduledoc """
   The contract (gaia#27, #28; seshat#63): proposed, signed and read,
-  and a ballot's close, each rendering `CONTRACT.md`.
+  and a ballot's close, each write rendering `CONTRACT.md`; the read
+  renders nothing (seshat#165).
 
   Its public functions are reached through `Oneiroi.Seshat.Household`,
   which carries their docs.
@@ -41,9 +42,11 @@ defmodule Oneiroi.Seshat.Household.Contract do
   end
 
   @doc false
+  # Answered from Gaia alone: a read never writes, and `CONTRACT.md` is
+  # rendered by the writes and the handler that change its inputs
+  # (seshat#165), so the read touches no repository.
   def contract(%Actor{} = actor) do
     with {:ok, w} <- Core.workspace(actor),
-         {:ok, _dir} <- Core.provision(w),
          do: {:ok, Gaia.household_contract(w.household_id)}
   end
 
@@ -62,7 +65,7 @@ defmodule Oneiroi.Seshat.Household.Contract do
            Gaia.close_household_ballot(household_id, ballot, actor),
          :ok <- flipped(household_id, before),
          w = Core.house(household_id),
-         {:ok, _view} <- Core.provision(w) do
+         {:ok, _view} <- Core.provision_for_write(w) do
       thread =
         Enum.find_value(
           Gaia.household_contract(household_id).ballots,

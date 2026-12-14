@@ -65,7 +65,7 @@ defmodule Oneiroi.Seshat.Household.StepThreads do
   def write(workspace_id, step, entry) do
     with :ok <- step_ok(step),
          {:ok, w} <- open_workspace(workspace_id),
-         {:ok, _view} <- Core.provision(w) do
+         {:ok, _view} <- Core.provision_for_write(w) do
       Files.locked(w, fn view -> append(view, w, step, entry) end)
     end
   end
@@ -79,7 +79,7 @@ defmodule Oneiroi.Seshat.Household.StepThreads do
   def open(workspace_id, step) do
     with :ok <- step_ok(step),
          {:ok, w} <- open_workspace(workspace_id),
-         {:ok, _view} <- Core.provision(w) do
+         {:ok, _view} <- Core.provision_for_write(w) do
       Files.locked(w, &opened(&1, path(step), step))
     end
   end
