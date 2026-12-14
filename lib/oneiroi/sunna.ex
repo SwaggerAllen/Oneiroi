@@ -678,6 +678,13 @@ defmodule Oneiroi.Sunna do
     do: Bindings.step_of(resident_id, session_key)
   )
 
+  @doc "Where a letter to her coder about a step (`<task>.<act>`) goes (kumbukumbu#169): the step as letters carry it and its binding's session key, nil while unbound; refused, naming the check, for a step not in that form or a resident in no household."
+  @spec coder_letter_route(String.t(), term()) ::
+          {:ok, %{step: map(), to_session: String.t() | nil}} | {:error, term()}
+  defexport(coder_letter_route(resident_id, step),
+    do: Bindings.coder_letter_route(resident_id, step)
+  )
+
   @doc "The queue's workspace's members as Gaia names them (sunna#135): a household's for the house, a succession workspace's roster for its own."
   @spec queue_roster(String.t()) :: [map()]
   defexport(queue_roster(key), do: QueueSpace.members(key))

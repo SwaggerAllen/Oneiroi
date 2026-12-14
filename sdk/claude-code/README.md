@@ -231,7 +231,8 @@ forces it. Every departure is in the table below.
   the one a request names (kumbukumbu#169).
 - A Codex conversation lands under "Other conversations" as
   `Codex · <folder>`, each turn labelled with the model Codex reports,
-  or `model unreported`.
+  or `model unreported`; a Claude Code turn, with the model its Stop
+  reports.
 
 ### A primary and a secondary
 
@@ -460,7 +461,7 @@ information.** …".
 | 8 SessionStart hooks print the prefix in parts of at most 10,000 characters | **One** SessionStart handler, matcher `startup\|resume\|clear\|compact\|fork`, `additionalContextLimit = 0`, printing the whole prefix (it prints on `resume` too: a resumed Codex thread is not known to replay it): Codex launches matching hooks for one event concurrently, so parts would not arrive in order | **Yes: one handler, not eight** |
 | Prefix fetched by curl, not MCP | Same; a SessionStart hook running before the MCP server is ready does not touch it | None |
 | UserPromptSubmit: start the turn, keep his words, print the context | Same, and the turn start carries Codex's `turn_id`, its `model` and a wake's nonce; plain stdout is added as developer context; `additionalContextLimit = 0` with the adapter's own cap, 32,000 characters | **Cap set by the adapter, so nothing spills to disk** |
-| Stop: capture his words and `last_assistant_message`, spool, idempotent | Same field, same spool, with Codex's `turn_id` and `ending: "stop"`; JSON or nothing on stdout | None |
+| Stop: capture his words, `last_assistant_message` and the Stop's `model` (its prompt hook reports none), spool, idempotent | Same field, same spool, with Codex's `turn_id` and `ending: "stop"` (its model already reported at the turn's start, which the turn keeps); JSON or nothing on stdout | None |
 | Stop (async): the letter watch wakes an open idle session (`asyncRewake`) | No self-wake; the truss daemon types a fixed line into the tmux-held session, or starts one. A letter waiting at Stop continues the turn once: the Stop hook answers `decision: block` with the platform's continuation line, and Codex goes on in the same turn (no new prompt; observed), so the reply so far is kept and the whole turn captured at the Stop that ends it | **Yes: woken from outside, by the daemon** |
 | Interruption inferred at the next prompt | The `Interrupt` event names the turn and the turn is captured `interrupted`; a turn the next prompt or the session's end finds without either is captured `ended_without_stop`, its reply unavailable | Improvement, named |
 | Nobody detects the limit | A synchronous local `PostModelRequest` recorder (`scripts/attempt.sh`) writes one line per model request; the turn's first terminal (a Stop that does not continue, Interrupt, the next prompt, SessionEnd, the launcher's sweep) sends the lines and the terminal to the platform, which settles them against the limit fixture; a Stop never continues a turn whose last root attempt failed | **Yes, new**; parity is task #135 |
@@ -497,10 +498,6 @@ information.** …".
   unanswered. It is recorded as a continuation, so it is never taken for
   a missed wake: no bell, no failed or offline wake, no retry, no turn
   ended without a stop. It counts toward the hour's bound.
-- **Claude Code's model per turn.** Its UserPromptSubmit carries no
-  model; the Stop payload does (`model`), and the capture body has no
-  field for it, so its turns read `model unreported`. That means no
-  model was reported, never an unknown runtime.
 - Also unread: what an untrusted project changes for Codex; which
   paths each runtime reads instructions files from; the limit's shape
   in a headless run; and the Goals page.
@@ -635,7 +632,7 @@ own resident on Oneiroi.
 | --- | --- | --- |
 | SessionStart, eight of them | `scripts/session-start.sh PART 8` | Prints part PART of the session prefix: the prompt, her identity files, the agreement, and `runtime`. Claude Code takes at most 10,000 characters from one hook and turns the rest into a file path with a preview (its hook docs), so the platform cuts the prefix into numbered parts, one per hook; a part past the end prints nothing, and past the eighth the rest is named as left out. On `startup`, `clear`, `compact` and `fork` it prints; on `resume` it prints nothing, because the prefix is in the resumed conversation (Claude Code replays injected text), and anything in it that changed since rides your next message. |
 | UserPromptSubmit | `scripts/turn-start.sh` | Keeps your words, starts the turn on Oneiroi with them, and prints the turn's context, which Claude Code adds beside your message: where this conversation is, what else is open and the turn's ref first, then her memory. Sections that would take it past 9,000 characters are left out whole and named. Opens this session's conversation on Oneiroi on the first message, named after the folder's base name (the payload's `cwd`). A previous message whose Stop never came (an interrupt) is captured with your words alone. |
-| Stop | `scripts/capture.sh` | Captures your words and `last_assistant_message`, the reply's final text, with the turn's ref and the platform's start instant. Spooled first, in this session's own spool, and delivered with anything spooled before it; capture is idempotent, so a turn sent twice is stored once. A refusal other than an outage moves the turn to `spool/rejected/` so it does not hold back the rest. |
+| Stop | `scripts/capture.sh` | Captures your words and `last_assistant_message`, the reply's final text, with the turn's ref, the platform's start instant and the `model` the Stop reports. Claude Code's UserPromptSubmit carries no model, so the turn takes the Stop's, as reported (kumbukumbu#169); a turn that ends without a Stop (interrupted, or the session gone) has none to give and reads `model unreported`, which means no model was reported, never an unknown runtime. Spooled first, in this session's own spool, and delivered with anything spooled before it; capture is idempotent, so a turn sent twice is stored once. A refusal other than an outage moves the turn to `spool/rejected/` so it does not hold back the rest. |
 | Stop, in the background | `scripts/letter-watch.sh` | Watches for house letters to this session's conversation and wakes the session when one arrives, so an answer reaches the session that sent the question (kumbukumbu#48). An `asyncRewake` hook: it polls Oneiroi every 30 seconds for the letters waiting (numbers and senders only, nothing marked read) and exits 2 for a letter it has not woken the session for, which Claude Code turns into a wake, idle or not, with that line. Each stop replaces the watch before it; it ends with Claude Code, on a refused token, or after a day. At most `ONEIROI_WAKES_PER_HOUR` (6) wakes an hour; the interval is `ONEIROI_WATCH_SECONDS`. |
 | SessionEnd | `scripts/session-end.sh` | Captures a turn still open with your words alone, and records the conversation ended on Oneiroi (dioscuri#16). |
 | PermissionRequest | `scripts/permission.sh` | The coder's permission relay (above); outside a coder it prints nothing. |

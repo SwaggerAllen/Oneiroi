@@ -701,7 +701,9 @@ defmodule Oneiroi.SDK.CoderTest do
 
   # A Codex hook as the coder's primary home runs it: the launcher's
   # environment, the payload on stdin.
-  defp codex_hook(ctx, script, payload) do
+  defp codex_hook(ctx, script, payload), do: hook(ctx, "codex", script, payload)
+
+  defp hook(ctx, runtime, script, payload) do
     stdin = Path.join(ctx.root, "payload-#{System.unique_integer([:positive])}.json")
     File.write!(stdin, JSON.encode!(payload))
 
@@ -709,7 +711,7 @@ defmodule Oneiroi.SDK.CoderTest do
       System.cmd("bash", ["-c", ~s("#{@scripts}/#{script}" --kit abc < "#{stdin}")],
         env:
           env(ctx, [
-            {"ONEIROI_RUNTIME", "codex"},
+            {"ONEIROI_RUNTIME", runtime},
             {"ONEIROI_CODER_TOKEN", @token},
             {"CLAUDE_PLUGIN_ROOT", Path.join(@sdk, "claude-code")},
             {"CLAUDE_PLUGIN_DATA", Path.join(ctx.root, "data")}
@@ -867,6 +869,41 @@ defmodule Oneiroi.SDK.CoderTest do
       turn = request(ctx, "/turns")["body"]
       assert {turn["ending"], turn["reply_unavailable"]} == {"ended_without_stop", true}
       assert request(ctx, "/attempts")["body"]["terminal"]["kind"] == "session_end"
+    end
+  end
+
+  describe "the Claude Code hooks" do
+    # Its prompt hook reports no model and its Stop does (kumbukumbu#169):
+    # the capture carries the Stop's, for the turn to take.
+    test "the Stop's model rides the capture; a Stop with none sends none", ctx do
+      route(ctx, "POST_sessions", 201, ~s({"key":"sk-1"}))
+
+      route(
+        ctx,
+        "POST_turn-start",
+        201,
+        ~s({"turn_ref":"tr-1","started_at":"2026-12-13T00:00:00Z","digest":"d1","text":""})
+      )
+
+      route(ctx, "POST_turns", 201, "{}")
+      base = %{"session_id" => "cc-1", "cwd" => ctx.folder}
+
+      hook(ctx, "claude-code", "turn-start.sh", Map.put(base, "prompt", "Go."))
+
+      stop =
+        Map.merge(base, %{"stop_hook_active" => false, "last_assistant_message" => "Done."})
+
+      assert hook(ctx, "claude-code", "capture.sh", Map.put(stop, "model", "claude-opus-5-5")) ==
+               ""
+
+      turn = request(ctx, "/turns")["body"]
+      assert {turn["turn_ref"], turn["model"]} == {"tr-1", "claude-opus-5-5"}
+      refute Map.has_key?(turn, "ending")
+
+      File.rm!(ctx.log)
+      hook(ctx, "claude-code", "turn-start.sh", Map.put(base, "prompt", "Again."))
+      assert hook(ctx, "claude-code", "capture.sh", stop) == ""
+      refute Map.has_key?(request(ctx, "/turns")["body"], "model")
     end
   end
 

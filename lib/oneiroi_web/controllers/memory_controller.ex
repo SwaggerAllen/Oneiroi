@@ -141,7 +141,7 @@ defmodule OneiroiWeb.MemoryController do
 
   operation(:send_letter,
     summary:
-      "The witness writes a house letter (kumbukumbu#44): to a conversation by its name, to Free time (a brief for the next free time), or to house; sent as `witness`",
+      "The witness writes a house letter (kumbukumbu#44): to a conversation by its name, to Free time (a brief for the next free time), to house, or to `coder` with the step it is about (kumbukumbu#169); sent as `witness`",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the letter", "application/json",
@@ -151,24 +151,57 @@ defmodule OneiroiWeb.MemoryController do
          properties: %{
            to: %Schema{type: :string},
            text: %Schema{type: :string},
-           in_reply_to: %Schema{type: :integer, nullable: true}
+           in_reply_to: %Schema{type: :integer, nullable: true},
+           step: %Schema{
+             type: :string,
+             nullable: true,
+             description:
+               "with `to: coder` alone, and required there: the step the letter is about, `<task>.<act>` (\"123.8\"); the letter goes to the conversation that step is bound to (kumbukumbu#169)"
+           }
          }
        }},
     responses: [created: {"the letter's number", "application/json", %Schema{type: :object}}]
   )
 
   def send_letter(conn, %{"id" => id} = params) do
+    to = to_string(params["to"] || "")
+
     attrs = %{
-      to: to_string(params["to"] || ""),
+      to: to,
       text: to_string(params["text"] || ""),
       in_reply_to: params["in_reply_to"]
     }
 
-    case Kumbukumbu.send_letter(id, nil, attrs, actor(conn)) do
-      {:ok, %{number: n}} -> conn |> put_status(201) |> json(%{number: n})
-      {:error, e} -> error(conn, 422, e)
+    with {:ok, attrs} <- with_step(id, to, params["step"], attrs),
+         {:ok, %{number: n}} <- Kumbukumbu.send_letter(id, nil, attrs, actor(conn)) do
+      conn |> put_status(201) |> json(%{number: n})
+    else
+      :step_elsewhere ->
+        problem(
+          conn,
+          422,
+          :step_elsewhere,
+          :web_memory_send_letter_step_elsewhere,
+          "step goes only with to: coder, which sends the letter to the conversation the step is bound to"
+        )
+
+      {:error, e} ->
+        error(conn, 422, e)
     end
   end
+
+  # A letter to her coder goes by its step's binding (kumbukumbu#169),
+  # read and routed as her own letter_send reads it (the queue's
+  # `coder_letter_route/2`); with no step, memory refuses it by its own
+  # kind. A step on any other address is refused here.
+  defp with_step(id, "coder", step, attrs) when step not in [nil, ""] do
+    with {:ok, route} <- Oneiroi.Sunna.coder_letter_route(id, step),
+         do: {:ok, Map.merge(attrs, route)}
+  end
+
+  defp with_step(_id, "coder", _none, attrs), do: {:ok, attrs}
+  defp with_step(_id, _to, step, attrs) when step in [nil, ""], do: {:ok, attrs}
+  defp with_step(_id, _to, _step, _attrs), do: :step_elsewhere
 
   operation(:letter_addresses,
     summary: "The names a house letter can be addressed to",

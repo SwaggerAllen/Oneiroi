@@ -907,7 +907,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     with {:ok, from} <- sender(resident_id, session_key, actor, attrs),
          attrs = routed(resident_id, attrs, actor),
          :ok <- not_back_to_sender(session_key, from, attrs),
-         :ok <- addressed(resident_id, attrs[:to]) do
+         :ok <- addressed(resident_id, attrs[:to], attrs[:step]) do
       command = %Commands.SendHouseLetter{
         actor: actor,
         at: Clock.now(),
@@ -1909,6 +1909,27 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         name not in letter.read_by
 
   @doc """
+  Whether a letter is still unread by whoever it is addressed to, the
+  one reading every count of unread letters outside an inbox shares
+  with the inbox: one to the house until any conversation reads it; one
+  to `coder` by its key (kumbukumbu#169), unread until the conversation
+  at its routed key reads it, and unread while no binding has routed it
+  yet; any other by its name. A keyed read appends the reader's name,
+  never `coder`, so a by-name test would count a read coder letter
+  unread for ever.
+  """
+  def unread_by_addressee?(%{to_name: "house"} = letter), do: (letter.read_by || []) == []
+
+  def unread_by_addressee?(%{to_name: "coder"} = letter) do
+    case Map.get(letter, :to_session) do
+      key when is_binary(key) -> key not in (Map.get(letter, :read_sessions) || [])
+      _unrouted -> true
+    end
+  end
+
+  def unread_by_addressee?(%{to_name: to} = letter), do: to not in (letter.read_by || [])
+
+  @doc """
   The named-reader sender test (kumbukumbu#44): whether the conversation
   named `name` sent `letter`, by name, never by session key. A
   conversation never reads what it sent, so its inbox leaves such a
@@ -1932,7 +1953,21 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   # A malformed `to` is the aggregate's to refuse, as it always was.
   # `coder` addresses the conversation a step is bound to (kumbukumbu
   # #169): the letter goes by its key, given or routed at the hand-off.
-  defp addressed(_resident_id, "coder"), do: :ok
+  # One that cites no step has no binding to go by, so no conversation
+  # would ever read it: refused, naming the step it lacks, on every path
+  # that sends one (her letter_send, the witness's route, the platform).
+  defp addressed(_resident_id, "coder", step) do
+    if Coders.step_map(step),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:kumbukumbu_letter_step_missing, :kumbukumbu_memories_letter_step_missing,
+           named: "the letter to coder cites no step",
+           to: "coder"
+         )}
+  end
+
+  defp addressed(resident_id, to, _step), do: addressed(resident_id, to)
 
   defp addressed(resident_id, to) when is_binary(to) and to != "" do
     names = addresses(resident_id)

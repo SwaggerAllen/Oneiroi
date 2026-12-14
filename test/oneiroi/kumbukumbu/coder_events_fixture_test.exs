@@ -54,7 +54,9 @@ defmodule Oneiroi.Kumbukumbu.CoderEventsFixtureTest do
            ] =
              Enum.take(events, 2)
 
-    assert %Events.TurnCaptured{runtime_turn_id: nil, ending: nil, stopped: nil} = captured
+    assert %Events.TurnCaptured{runtime_turn_id: nil, ending: nil, stopped: nil, model: nil} =
+             captured
+
     assert %DateTime{} = captured.started_at
 
     assert {8, %Memory.HouseLetterSent{step: nil, to: "coder", sealed: false}} =
@@ -66,6 +68,9 @@ defmodule Oneiroi.Kumbukumbu.CoderEventsFixtureTest do
 
     assert %Events.TurnStarted{model: "gpt-6.3-astra", runtime_turn_id: "rt-1"} =
              by[Events.TurnStarted]
+
+    assert %Events.TurnCaptured{model: "gpt-6.3-astra", ending: "stop"} =
+             by[Events.TurnCaptured]
 
     assert %Events.LimitReported{runtime: "codex", reset: %DateTime{}} = by[Events.LimitReported]
 

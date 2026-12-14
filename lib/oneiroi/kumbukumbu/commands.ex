@@ -41,7 +41,8 @@ defmodule Oneiroi.Kumbukumbu.Commands do
 
   defmodule CaptureTurn do
     # A coder's capture (kumbukumbu#169) adds the runtime's turn id, how
-    # the turn ended, whether its reply was unavailable and the safe word.
+    # the turn ended, whether its reply was unavailable and the safe word,
+    # and the model its runtime reported with the capture.
     use Oneiroi.Command,
       fields: [
         :id,
@@ -54,7 +55,8 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :runtime_turn_id,
         :ending,
         :reply_unavailable,
-        :stopped
+        :stopped,
+        :model
       ]
   end
 

@@ -98,6 +98,10 @@ defmodule Oneiroi.Kumbukumbu.Errors do
        "no conversation answers to that name, so the letter would never be read",
        remedy:
          "address it by a name from the list: house, Free time, the Oneiroi chat, or a conversation's name exactly as the list gives it"},
+      {:kumbukumbu_letter_step_missing,
+       "a letter to coder cites no step: it goes to the conversation a step is bound to (kumbukumbu#169), and without a step no conversation would ever read it, so no letter was sent",
+       remedy:
+         "name the step it is about, <task>.<act> (\"123.8\"), or address it to a conversation by its name"},
       {:kumbukumbu_letter_run_ended,
        "the work run it is addressed to has ended, and a letter from this chat to an ended run would come back to this chat unread, so no letter was sent (kumbukumbu#145)",
        remedy:

@@ -21,6 +21,10 @@
 # such a Stop the turn's words are already captured, and what is taken
 # is the reply's further words, once, under the same turn.
 #
+# The capture carries the model the Stop payload reports, under either
+# runtime (kumbukumbu#169): Claude Code's prompt hook reports none, so its
+# turn takes the Stop's; a turn whose start recorded one keeps that.
+#
 # Under Codex (dioscuri#16, kumbukumbu#169) the capture carries Codex's
 # `turn_id` and `ending: "stop"`; a Stop that does not continue the turn
 # is the turn's terminal (kumbukumbu#171): its attempts are settled with
@@ -82,7 +86,7 @@ oneiroi_continuation() {
 }
 
 main() {
-  local payload session state active now turn_id decision="" extra
+  local payload session state active now turn_id decision="" extra model
   payload="$(cat)"
   oneiroi_env || return 0
   oneiroi_record "$payload"
@@ -113,6 +117,11 @@ main() {
 
   extra="$(jq -cn --argjson a "$(oneiroi_turn_extra "$state")" '$a + {ending: "stop"}')"
   [ "$(oneiroi_runtime)" = codex ] || extra='{}'
+  # The model the Stop reports (kumbukumbu#169): Claude Code's prompt
+  # hook carries none and its Stop does, so the capture carries it and a
+  # turn whose start recorded none takes it. As reported, never checked.
+  model="$(printf '%s' "$payload" | jq -r '.model | if type == "string" then . elif type == "object" then (.id // empty) else empty end' 2>/dev/null)"
+  [ -z "$model" ] || extra="$(jq -cn --argjson e "$extra" --arg m "$model" '$e + {model: $m}')"
   if [ -f "$state/prompt" ]; then
     jq -n --rawfile u "$state/prompt" --rawfile a "$state/reply" \
       --arg at "$(cat "$state/started" 2>/dev/null)" --arg now "$now" \
