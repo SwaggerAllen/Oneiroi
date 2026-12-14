@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { RequestFailed } from '../../api/client';
-import type { ApiError } from '../../api/generated';
+import type { ApiError, TrussAnswer, TrussAnswered } from '../../api/generated';
 import { saidOf } from '../settings/logic';
 import * as css from './overlays.css';
 
@@ -35,8 +35,9 @@ export interface TrussEntry<A = Record<string, unknown>> {
   about: A;
 }
 
-export type PermissionDecision = 'allow' | 'deny';
-export type PermissionOutcome = 'sent' | 'expired' | 'superseded' | 'answered_at_machine';
+/** The answer route's body and outcome, from the server's named schemas (truss#6). */
+export type PermissionDecision = TrussAnswer['decision'];
+export type PermissionOutcome = TrussAnswered['outcome'];
 
 /**
  * The truss's routes (`/v1/truss/...`), called the way `api/client` calls
@@ -62,10 +63,10 @@ export async function trussCall<T>(method: string, path: string, body?: unknown)
   return json as T;
 }
 
-/** The answer route, hand-typed; a mutable object so tests and stories can stand in for it. */
+/** The answer route, typed by the generated shapes; a mutable object so tests and stories can stand in for it. */
 export const permissionApi = {
   answer: (requestId: string, decision: PermissionDecision) =>
-    trussCall<{ outcome: PermissionOutcome }>('POST', `/v1/truss/permissions/${encodeURIComponent(requestId)}/answer`, { decision }).then((r) => r.outcome),
+    trussCall<TrussAnswered>('POST', `/v1/truss/permissions/${encodeURIComponent(requestId)}/answer`, { decision }).then((r) => r.outcome),
 };
 
 const RUNTIMES: Record<string, string> = { 'claude-code': 'Claude Code', codex: 'Codex', openclaw: 'OpenClaw' };

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import type { TrussRegistered, TrussRegistration } from '../../api/types';
 import { CopyButton } from '../CopyButton';
 import { trussCall } from '../shell/PermissionEntry';
 import { meKey } from '../state/keys';
@@ -7,24 +8,10 @@ import { useAction } from '../state/useAction';
 import { Confirm, Field, Said } from './common';
 import * as css from './settings.css';
 
-/** One machine's truss daemon registration, as `GET /v1/truss/daemons` lists it. Hand-typed until `generated.ts` carries it. */
-export interface TrussRegistration {
-  token_hash: string;
-  machine: string;
-  daemon_id: string | null;
-  online: boolean;
-  /** Online since, or offline since; null when it has never connected. */
-  since: string | null;
-  version: string | null;
-}
+/** One machine's truss daemon registration, and the token shown once at registering: the server's named schemas (truss#3). */
+export type { TrussRegistration, TrussRegistered };
 
-/** `POST /v1/truss/daemons`'s answer: the token, shown this once. */
-export interface TrussRegistered {
-  token: string;
-  registration: TrussRegistration;
-}
-
-/** The daemon routes, hand-typed; a mutable object so tests and stories can stand in for it. */
+/** The daemon routes, typed by the generated shapes; a mutable object so tests and stories can stand in for it. */
 export const trussDaemonApi = {
   list: () => trussCall<TrussRegistration[]>('GET', '/v1/truss/daemons'),
   register: (machine: string) => trussCall<TrussRegistered>('POST', '/v1/truss/daemons', { machine }),
