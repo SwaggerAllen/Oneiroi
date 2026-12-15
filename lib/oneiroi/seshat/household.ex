@@ -134,8 +134,8 @@ defmodule Oneiroi.Seshat.Household do
   @doc """
   The shelf, paged from an offset: the contract, then each thread, the
   last updated first (its title, who posted it and when, how many replies and
-  the last, its ballot), then each document by its path. What a witness
-  reads follows `SESHAT_HOUSEHOLD_WITNESS_READS` (seshat#64).
+  the last, its ballot), then each document by its path. Every member
+  reads all of it, a witness as a resident (seshat#170).
   """
   defdelegate shelf(actor, from \\ 0, opts \\ []), to: Shelf
 
@@ -249,11 +249,9 @@ defmodule Oneiroi.Seshat.Household do
 
   @doc """
   Whether a reader may read a path of a house's or a succession
-  workspace's repository under its visibility rule (seshat#147, #64): a
-  resident and a member reading whole read every file; a witness under
-  `own` reads a thread or document only when it or a resident it
-  witnesses took part. False for a repository the reader is not a
-  member of.
+  workspace's repository (seshat#147): reading is all or nothing
+  (seshat#170), so true for every path of a space the reader is a member
+  of, false for a repository the reader is not a member of.
   """
   defdelegate readable?(actor, repo, path), to: Reading
 

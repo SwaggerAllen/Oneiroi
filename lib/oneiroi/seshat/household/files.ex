@@ -469,9 +469,7 @@ defmodule Oneiroi.Seshat.Household.Files do
   @doc false
   # A thread as a listing shows it, from its trunk and its last reply
   # alone, the replies counted off the tree: a shelf or a files list
-  # never reads every reply. `ids`, its posters for a witness's `own`
-  # reads (seshat#64), is a function, called only where it is needed,
-  # since it reads every reply.
+  # never reads every reply.
   def thread_summary(view, id, ballots) do
     thread = "threads/" <> id
     replies = Repos.under(files(view), Path.join(thread, "replies"))
@@ -496,11 +494,7 @@ defmodule Oneiroi.Seshat.Household.Files do
       ballot: ballot && Map.take(ballot, [:number, :closes_at, :closed_at, :passed]),
       thread_kind: thread_kind(meta),
       task: thread_task(meta),
-      doc: meta["doc"],
-      ids: fn ->
-        {:ok, t} = load_thread(view, thread)
-        ids(t)
-      end
+      doc: meta["doc"]
     }
   end
 

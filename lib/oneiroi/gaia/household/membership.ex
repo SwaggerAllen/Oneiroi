@@ -4,11 +4,12 @@ defmodule Oneiroi.Gaia.Household.Membership do
   household aggregate (`Oneiroi.Gaia.Household`, gaia#63): witnesses and
   residents joining, idempotently and signing the version in force with
   the join; a resident leaving with a note; the subscription terms
-  granted; and the house's name for citations, a witness's, once
-  (gaia#44).
+  granted; the house's name for citations, a witness's, once
+  (gaia#44); and, once, the widening of its witnesses' reads when the
+  retired `own` setting is found at a start (seshat#170).
 
-  Writes `witnesses`, `residents`, `signatures` (with a join), `terms`
-  and `slug`.
+  Writes `witnesses`, `residents`, `signatures` (with a join), `terms`,
+  `slug` and `reads_widened`.
   """
 
   alias Oneiroi.Gaia.Commands
@@ -27,7 +28,8 @@ defmodule Oneiroi.Gaia.Household.Membership do
       Commands.JoinHouseholdResident,
       Commands.LeaveHouseholdResident,
       Commands.GrantHouseholdTerms,
-      Commands.NameHousehold
+      Commands.NameHousehold,
+      Commands.WidenHouseholdWitnessReads
     ]
 
   @doc "The events this part folds."
@@ -38,7 +40,8 @@ defmodule Oneiroi.Gaia.Household.Membership do
       Events.HouseholdResidentJoined,
       Events.HouseholdResidentLeft,
       Events.HouseholdTermsGranted,
-      Events.HouseholdNamed
+      Events.HouseholdNamed,
+      Events.HouseholdWitnessReadsWidened
     ]
 
   # ---- execute ----
@@ -115,6 +118,24 @@ defmodule Oneiroi.Gaia.Household.Membership do
     end
   end
 
+  # ---- the retired `own` reads (seshat#170): the platform's, once ----
+
+  def execute(%{}, %Commands.WidenHouseholdWitnessReads{actor: %{kind: k}})
+      when k != :platform,
+      do: {:error, Error.new(:gaia_household_invalid, :gaia_household_widen_not_platform)}
+
+  def execute(%{reads_widened: true}, %Commands.WidenHouseholdWitnessReads{}), do: []
+
+  def execute(%{}, %Commands.WidenHouseholdWitnessReads{} = c),
+    do: %Events.HouseholdWitnessReadsWidened{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      from: "own",
+      to: "whole",
+      decision: "seshat#170"
+    }
+
   # ---- apply ----
 
   def apply(%{} = h, %Events.HouseholdWitnessJoined{} = e),
@@ -140,6 +161,8 @@ defmodule Oneiroi.Gaia.Household.Membership do
     do: %{h | terms: {e.plan, e.price_nanos, e.terms_until}}
 
   def apply(%{} = h, %Events.HouseholdNamed{} = e), do: %{h | slug: e.slug}
+
+  def apply(%{} = h, %Events.HouseholdWitnessReadsWidened{}), do: %{h | reads_widened: true}
 
   defp terms_ok?(c) do
     is_binary(c.plan) and String.trim(c.plan) != "" and String.length(c.plan) <= @plan_limit and

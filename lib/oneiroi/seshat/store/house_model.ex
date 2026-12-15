@@ -60,7 +60,7 @@ defmodule Oneiroi.Seshat.Store.HouseThread do
     field(:replies, :integer, default: 0)
     field(:last_reply_at, :string)
     field(:last_reply_number, :integer)
-    # Every poster's `by_id`, the trunk's first (seshat#64's `own` reads).
+    # Every poster's `by_id`, the trunk's first.
     field(:posters, {:array, :string}, default: [])
     field(:sort_at, :utc_datetime_usec)
     field(:seq, :integer)

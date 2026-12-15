@@ -1,7 +1,7 @@
 defmodule OneiroiWeb.HouseholdController do
   @moduledoc """
   The household's shelf as a witness reads it (seshat#61): every member
-  reads the shared repository whole (seshat#64, the resident's lean),
+  reads the shared repository whole (seshat#170),
   the contract with its versions, signatures and ballots (gaia#27 to
   #31), the founding witness's proposal of version 1, a signature, and a
   witness's one vote on a ballot, which is a reply (seshat#60). The

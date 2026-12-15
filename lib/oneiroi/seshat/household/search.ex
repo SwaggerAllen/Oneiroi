@@ -11,7 +11,6 @@ defmodule Oneiroi.Seshat.Household.Search do
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Model
-  alias Oneiroi.Seshat.Household.Reading
 
   @contract "CONTRACT.md"
   @sheet "SHEET.md"
@@ -25,17 +24,14 @@ defmodule Oneiroi.Seshat.Household.Search do
   def search(%Actor{} = actor, q, scope \\ "everything", opts \\ []) do
     terms = q |> to_string() |> String.downcase() |> String.split(~r/\s+/, trim: true)
 
-    Core.reading(actor, Keyword.get(opts, :space, :house), &search_in(actor, &1, q, scope, terms))
+    Core.reading(actor, Keyword.get(opts, :space, :house), &search_in(&1, q, scope, terms))
   end
 
-  defp search_in(actor, w, q, scope, terms) do
+  defp search_in(w, q, scope, terms) do
     with {:ok, view} <- Core.read_view(w) do
-      seen? = Reading.visible_to(actor, w)
-
       hits =
         w
         |> searchable(view, scope)
-        |> Enum.filter(&readable?(seen?, &1))
         |> Enum.map(&hit(&1, terms))
         |> Enum.reject(&is_nil/1)
         # By path first, so hits that tie are in one order however read.
@@ -48,17 +44,11 @@ defmodule Oneiroi.Seshat.Household.Search do
     end
   end
 
-  # Only what this member may read (seshat#64): a thread or a document by
-  # who wrote it; the charter is every member's.
-  defp readable?(_seen?, %{type: "charter"}), do: true
-  defp readable?(seen?, item), do: seen?.(item.by_ids)
-
   defp searchable(w, view, scope) do
     if Files.imported?(w), do: Model.search_rows(w, scope), else: file_rows(w, view, scope)
   end
 
-  # `Model.search_rows/2`'s rows read from the files; a thread's posters
-  # a function, read only where a witness reads her own (seshat#64).
+  # `Model.search_rows/2`'s rows read from the files.
   defp file_rows(w, view, scope) do
     threads =
       if scope in ["everything", "threads"] do
