@@ -666,6 +666,15 @@ defmodule Oneiroi.Seshat.Store do
             (r.identity == ^session or like(r.identity, ^(session <> "/%")))
       )
 
+  defp where_identity(q, {:task, slug, task}),
+    do:
+      from(r in q,
+        where:
+          r.slug == ^slug and
+            ((r.kind == "task" and r.identity == ^task) or
+               (r.kind in ["step", "question"] and like(r.identity, ^(task <> ".%"))))
+      )
+
   defp where_identity(q, {:identity, slug, kind, identity}),
     do: from(r in q, where: r.slug == ^slug and r.kind == ^kind and r.identity == ^identity)
 

@@ -206,6 +206,35 @@ defmodule Oneiroi.Seshat.Household.Reading do
     end
   end
 
+  @doc false
+  # The queue a house's or a succession's citation names (sunna#223), for
+  # a reader who may read it: the house's own workspace's id, or a
+  # succession's on her roster; refused as `read_cited/3` refuses.
+  def cited_space(%Actor{} = actor, {:succession, name}) do
+    with {:ok, {:succession, id}} <- cited_succession(actor, name), do: {:ok, id}
+  end
+
+  def cited_space(%Actor{} = actor, {:house, house}) do
+    with {:ok, %Workspace{id: mine}} <- Core.workspace(actor) do
+      case Gaia.household_by_slug(house) do
+        ^mine ->
+          {:ok, mine}
+
+        nil ->
+          {:error,
+           Error.new(:seshat_household_no_such_document, :seshat_household_cited_house_unknown,
+             house: house
+           )}
+
+        _another ->
+          {:error,
+           Error.new(:seshat_household_not_member, :seshat_household_cited_house_not_mine,
+             house: house
+           )}
+      end
+    end
+  end
+
   defp cited_succession(actor, name) do
     found =
       Enum.find(Gaia.workspaces_of(actor), fn w ->

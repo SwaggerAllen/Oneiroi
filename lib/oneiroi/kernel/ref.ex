@@ -277,4 +277,8 @@ defmodule Oneiroi.Ref do
   """
   @spec document_path(String.t(), String.t() | Date.t()) :: String.t()
   defdelegate document_path(kind, ref), to: Grammar
+
+  @doc "The decision documents a short form may name, `{dir, name}`, at the grammar's version (apsu#70)."
+  @spec decision_documents() :: [{String.t(), String.t()}]
+  defdelegate decision_documents, to: Grammar
 end

@@ -1344,6 +1344,16 @@ defmodule Oneiroi.Sunna do
   @spec queue_task(String.t(), pos_integer()) :: map() | nil
   defexport(queue_task(household_id, number), do: QueueReads.task(household_id, number))
 
+  @doc """
+  The layer edit that removed a task's activity (sunna#85), read from the
+  task's own stream: `%{at, actor}`, or nil when no edit removed it (a
+  citation's follow says who and when, sunna#223).
+  """
+  @spec queue_removed_by_edit(String.t(), pos_integer(), String.t()) :: map() | nil
+  defexport(queue_removed_by_edit(household_id, task, act_id),
+    do: QueueReads.removed_by_edit(household_id, task, act_id)
+  )
+
   @doc "Activities by filter: who, views, project, type, task; each with its task and its blocker named."
   @spec queue_activities(String.t(), map()) :: [map()]
   defexport(queue_activities(household_id, filter \\ %{}),

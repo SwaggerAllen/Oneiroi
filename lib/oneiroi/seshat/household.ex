@@ -48,7 +48,7 @@ defmodule Oneiroi.Seshat.Household do
   - `Household.Shelf`: `shelf/2`, `files/1`, `working/1`,
     `activity/2`, `name/2`.
   - `Household.Search`: `search/3`.
-  - `Household.Reading`: `read/3`, `read_cited/2`, `cited_as/3`.
+  - `Household.Reading`: `read/3`, `read_cited/2`, `cited_space/2`, `cited_as/3`.
   - `Household.Posts`: `post/2`.
   - `Household.Replies`: `reply/3`, `answer_refused/3`, `answer_kept/3`.
   - `Household.Edits`: `shared_from/2`, `sharing_of/1`, `edit/4`.
@@ -203,6 +203,7 @@ defmodule Oneiroi.Seshat.Household do
   leaving, which is not built yet.
   """
   defdelegate read_cited(actor, cite, opts \\ []), to: Reading
+  defdelegate cited_space(actor, space), to: Reading
 
   @doc """
   How a citation names what was read (gaia#44, sima-qian#61): the

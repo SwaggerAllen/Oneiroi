@@ -20,6 +20,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.CodeSlots
+  alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueGraph
   alias Oneiroi.Sunna.QueueRules
@@ -528,6 +529,31 @@ defmodule Oneiroi.Sunna.QueueReads do
           do: {act, wait}
 
     Map.put(page, :slot_waits, waits)
+  end
+
+  @doc """
+  The layer edit that removed an activity (sunna#85): its instant and
+  actor, from the newest `LayersEdited` of the task's own stream that
+  names it among its removed; nil for none. A follow's read (sunna#223),
+  never on a page's.
+  """
+  def removed_by_edit(household_id, task, act_id) do
+    case Oneiroi.EventStore.stream_forward("task-#{household_id}-#{task}") do
+      {:error, _none} ->
+        nil
+
+      stream ->
+        stream
+        |> Enum.filter(fn
+          %{data: %E.LayersEdited{removed: removed}} -> act_id in List.wrap(removed)
+          _other -> false
+        end)
+        |> List.last()
+        |> case do
+          nil -> nil
+          %{data: e} -> %{at: e.at, actor: e.actor}
+        end
+    end
   end
 
   @doc "A task's resets (sunna#205, #206), oldest first, each its inventory."

@@ -17,6 +17,7 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Ref
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.Canonical
   alias Oneiroi.Seshat.CitationTable
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household
@@ -44,7 +45,8 @@ defmodule Oneiroi.Seshat.Citations do
   the target as written.
   """
   @spec extract(String.t()) :: [map()]
-  def extract(text) when is_binary(text), do: Ref.extract(text, citation())
+  def extract(text) when is_binary(text),
+    do: Ref.extract(text, citation(), pulls_repo: Canonical.pulls_repo())
 
   @doc """
   A house citation's parts (gaia#44, sima-qian#61):
@@ -458,7 +460,7 @@ defmodule Oneiroi.Seshat.Citations do
   # a row the grammar no longer reads keeps its own parts.
   defp stored(r) do
     occ =
-      case Ref.extract(r.target, citation()) do
+      case extract(r.target) do
         [%{target: target} = occ] when target == r.target -> occ
         _other -> %{slug: r.slug, kind: r.kind, ref: r.ref}
       end
@@ -496,6 +498,8 @@ defmodule Oneiroi.Seshat.Citations do
       identity: Map.get(r, :identity),
       binding: Map.get(r, :binding),
       turn: Occurrences.turn(r),
+      # The step or question a task's citer names (seshat#168).
+      part: Occurrences.part(r),
       # A record nobody edits citing it (seshat#145, #148): its kind and
       # id, and for one attached, who attached it, when and why.
       record: Map.get(r, :record)

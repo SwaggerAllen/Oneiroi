@@ -19,7 +19,6 @@ defmodule Oneiroi.Seshat.RecordCiters do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Binding
   alias Oneiroi.Seshat.BindingScopes
@@ -164,7 +163,7 @@ defmodule Oneiroi.Seshat.RecordCiters do
   # ---- inside ----
 
   defp rows(resident_id, record_kind, record_id, text, at) do
-    for occ <- Ref.extract(text || "", CitationTable.table()) do
+    for occ <- CitationTable.extract(text || "") do
       occ
       |> Occurrences.fields()
       |> Map.merge(%{

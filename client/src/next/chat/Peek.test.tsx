@@ -40,7 +40,7 @@ describe('following a chip', () => {
   it("follows the pinned citation, opens the document where it is now and says the server's notices", async () => {
     const follow = vi.spyOn(api, 'citationFollow').mockResolvedValue(
       followed({
-        opens: { scope: 'lily', kind: 'writing', path: 'writing/new.md', commit: null, session: null, turn: null, key: null, ref: null },
+        opens: { scope: 'lily', kind: 'writing', path: 'writing/new.md', commit: null, session: null, turn: null, key: null, ref: null, number: null, act: null, question: null, respell: null },
         notices: [
           { reason: 'followed_from', words: 'followed from writing/old.md', to: null },
           { reason: 'changed_since', words: 'cited at abc1234; changed since; @abc1234 reads the cited version', to: null },
@@ -54,6 +54,22 @@ describe('following a chip', () => {
     expect(follow).toHaveBeenCalledWith('r1', 'lily:writing/old@abc1234');
     await screen.findByText('Now.');
     expect(read).toHaveBeenLastCalledWith('r1', 'writing/new.md');
+  });
+
+  // apsu#70: a letter opens no document, so the follow's read is shown.
+  it('shows a letter as the follow reads it', async () => {
+    vi.spyOn(api, 'citationFollow').mockResolvedValue(
+      followed({
+        label: 'letter #12 (lily) from Andrew, to Lily, 2026-12-01 10:00 UTC',
+        opens: { scope: 'lily', kind: 'letter', path: null, commit: null, session: null, turn: null, key: null, ref: null, number: 12, act: null, question: null, respell: null },
+        content: '#12 from Andrew, to Lily, 2026-12-01 10:00 UTC:\nThe words.',
+      }),
+    );
+    const read = vi.spyOn(api, 'document');
+    peek({ slug: 'lily', kind: 'letter', ref: '12' });
+    expect(await screen.findByText(/The words\./)).toBeTruthy();
+    expect(screen.queryByText('This kind of record opens in Records.')).toBeNull();
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("shows one that does not resolve with the server's reason", async () => {
