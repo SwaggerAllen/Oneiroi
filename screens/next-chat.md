@@ -33,6 +33,14 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     pages back, keeping the reader's place.
   - Her replies render as markdown (no raw HTML), with her citations
     (`<slug>:<kind>/<ref>`) as chips; the witness's words stay plain.
+    (Proposed, client#39, not built: every citation the shared grammar
+    extracts is a chip, as client#38 built, and each links for her
+    screen by its parsed scope and kind: a house task, step or question
+    to its Work address, a question by its asking step; a house document
+    or thread to the house's Records; a resident's document to her
+    Records; code to its host; anything else unlinked. Her own document
+    chips carry their address and still open the peek on a plain click
+    or Enter; every other chip follows its link and opens no peek.)
     The conversation never grows wider than the screen: a long word
     wraps, and a wide code block or table scrolls sideways inside its
     message. A letter wake's note shows as the mail threads it carried,
@@ -147,6 +155,11 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     pinned citation opens the current version, saying when it changed
     since the pin, with the cited version a tap away; a citation in a
     turn that doesn't resolve shows as unresolved, with its reason.)
+  - (Proposed, client#39, not built: only her own citations open the
+    peek, never a house document or a queue target; "Open in Records"
+    on her document goes to `citationHref`'s address, here and in her
+    Records, and no other open-action label is added. A chip in the
+    peek's markdown links by her screen as in the conversation.)
 - **Sessions:**
   - Running now: the main thread while she works, and any other
     session active in the last ten minutes. Free time is marked "words
