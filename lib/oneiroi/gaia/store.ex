@@ -290,6 +290,22 @@ defmodule Oneiroi.Gaia.Store do
       field(:optout, {:array, :binary_id})
       field(:live_turn, :string)
       field(:changed_at, :utc_datetime_usec)
+      # Why its rounds stopped (gaia#78): `wakes_failed`, or nil for
+      # silence.
+      field(:stop_reason, :string)
+    end
+  end
+
+  defmodule RoundFailing do
+    @moduledoc "A resident's consecutive failed round turns in a space, and her suspension from its rounds (gaia#78)."
+    use Ecto.Schema
+    @primary_key false
+    schema "gaia_round_failing" do
+      field(:household_id, :binary_id)
+      field(:resident_id, :binary_id)
+      field(:failures, :integer)
+      field(:suspended_at, :utc_datetime_usec)
+      field(:changed_at, :utc_datetime_usec)
     end
   end
 
@@ -318,6 +334,11 @@ defmodule Oneiroi.Gaia.Store do
       field(:kept_posted_at, :utc_datetime_usec)
       # A single turn, outside the thread's rounds (gaia#65).
       field(:direct, :boolean, default: false)
+      # Its wake's failure (gaia#78): on a `wake_failed` turn, or an
+      # expired one whose wake failed late.
+      field(:failed_stage, :string)
+      field(:failed_kind, :string)
+      field(:failed_reason, :string)
     end
   end
 
@@ -511,6 +532,15 @@ defmodule Oneiroi.Gaia.Store do
       field(:candidate_note, :string)
       field(:candidate_by, :string)
       field(:candidate_at, :utc_datetime_usec)
+      # A memory report's description (gaia#67), nil on the others: the
+      # filing it was made by, correction or not-found, its reason and an
+      # other's text, the record's kind and the day it was filed.
+      field(:memory_key, :string)
+      field(:memory_kind, :string)
+      field(:memory_reason, :string)
+      field(:memory_other, :string)
+      field(:memory_record_kind, :string)
+      field(:memory_day, :string)
     end
   end
 
@@ -536,6 +566,20 @@ defmodule Oneiroi.Gaia.Store do
   @doc "The account by id, or nil."
   @spec account(String.t()) :: Account.t() | nil
   def account(id), do: Repo.get(Account, id)
+
+  @doc "A witness's seen marks for each of `subjects` (gaia#58): `%{subject => %{key => seen_at}}`."
+  def seen_of(account_id, subjects) do
+    found =
+      Repo.all(
+        from(s in Seen,
+          where: s.account_id == ^account_id and s.subject in ^subjects,
+          select: {s.subject, s.key, s.seen_at}
+        )
+      )
+      |> Enum.group_by(&elem(&1, 0), &{elem(&1, 1), elem(&1, 2)})
+
+    Map.new(subjects, &{&1, Map.new(Map.get(found, &1, []))})
+  end
 
   @doc "A witness's seen marks for one subject (gaia#58): `%{key => seen_at}`."
   def seen(account_id, subject) do

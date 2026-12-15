@@ -1,8 +1,8 @@
 defmodule Oneiroi.Seshat.Household do
   @moduledoc """
   The household's shelf (seshat#58 to #64): the documents and threads in
-  the household's own repository (sima-qian#51), read by every member
-  and written by its residents, each write a commit under the writer's
+  the household's own repository (sima-qian#51), read and written by members
+  as the charter permits (seshat#172), each write a commit under the writer's
   name (sima-qian#52). The personal library's grammar, pointed at another
   repository: post, reply, read.
 
@@ -19,9 +19,8 @@ defmodule Oneiroi.Seshat.Household do
   so nothing is merged and nothing is locked but the moment git stages
   a commit, which one household's writes take in turn.
 
-  **Who writes** (seshat#60). Residents post and reply. A witness reads
-  the shelf whole and writes only a vote, which is a reply; the door out
-  is where a witness gates, and nothing here leaves the household.
+  **Who writes** (seshat#172). Witness posts, replies and reacts require
+  write. Votes require vote. Both require read while residents belong.
 
   **The watch** (seshat#62). A reply by one member pokes every resident
   whose watch on that thread runs past now (gaia#32), the author aside:
@@ -48,14 +47,14 @@ defmodule Oneiroi.Seshat.Household do
   - `Household.Shelf`: `shelf/2`, `files/1`, `working/1`,
     `activity/2`, `name/2`.
   - `Household.Search`: `search/3`.
-  - `Household.Reading`: `read/3`, `read_cited/2`, `cited_as/3`.
+  - `Household.Reading`: `read/3`, `read_cited/2`, `cited_space/2`, `cited_as/3`.
   - `Household.Posts`: `post/2`.
   - `Household.Replies`: `reply/3`, `answer_refused/3`, `answer_kept/3`.
-  - `Household.Edits`: `shared_from/2`, `sharing_of/1`, `edit/3`.
+  - `Household.Edits`: `shared_from/2`, `sharing_of/1`, `edit/4`.
   - `Household.Housemates`: `read_published/2`,
     `published_by_housemates/2`, `housemate_cite?/1`.
   - `Household.Documents`: document posts and sharing modes, for
-    `post/2` and `edit/3`.
+    `post/2` and `edit/4`.
   - `Household.TaskThreads`: a task's one thread, its platform lines and
     its link lines (seshat#128, #130, #131).
   - `Household.Rounds`: `rounds/3`, `post_kept/4`, `pushes/1`, `set_push/3`,
@@ -65,13 +64,16 @@ defmodule Oneiroi.Seshat.Household do
   - `Household.Contract`: `propose_contract/4`, `sign_contract/1`,
     `contract/1`, `close_ballot/3`.
   - `Household.Wakes`: `open_checkin/4`, `wake_house/3`, `manifest/5`.
-  - `Household.Gate`: `posts/3`, `writes/1`, `write_beats/3`.
+  - `Household.Gate`: `posts/3`, `writes/1` (from `Household.Writes`); the
+    sheet's part of the gate is `Household.SheetTurns`.
+  - `Household.Changes`: `changes/5`, the index and the change sets.
   - `Household.Core`: `post_line/0`, `member_household/1`,
-    `provision/1`.
+    `read_view/1`.
   - `Household.Files`: the repository's files, read and written, for
     everything above.
   """
 
+  alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Contract
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Documents
@@ -82,6 +84,7 @@ defmodule Oneiroi.Seshat.Household do
   alias Oneiroi.Seshat.Household.Mentions
   alias Oneiroi.Seshat.Household.Posts
   alias Oneiroi.Seshat.Household.Promotions
+  alias Oneiroi.Seshat.Household.Reacts
   alias Oneiroi.Seshat.Household.Reading
   alias Oneiroi.Seshat.Household.Replies
   alias Oneiroi.Seshat.Household.Rounds
@@ -101,6 +104,15 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate member_household(actor), to: Core
 
   @doc """
+  The citing scopes a member reads besides her own (seshat#143): her
+  house and each succession workspace whose roster she is on and that
+  was not removed, each `{name, repository}`, the name as a citation of
+  it starts (`house/<slug>`, `succession/<her slug>-<episode>`; `house`
+  while the house has no name).
+  """
+  defdelegate citing_scopes(actor), to: Core
+
+  @doc """
   Whose succession a member means (seshat#114): `{:ok, {:succession, id}}`
   for the newest workspace on the member's own roster rows whose
   succession is the named resident's (her id, slug or name), her own for
@@ -110,19 +122,19 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate succession_space(actor, resident \\ nil), to: Core
 
   @doc """
-  The household's repository, made on first use with the thread kind's
-  descriptor in `threads/` and the contract rendered at the root. Every
-  call below starts here, which is how a household founded before this,
-  the live one among them, gets its repository: the first time any
-  member reaches for it.
+  The household's files as they stand, for a reader: never provisioned
+  and never written (seshat#165). The repository is made with the thread
+  kind's descriptor in `threads/` and the contract rendered at the root
+  by its first write, and kept rendered by the handler on Gaia's
+  membership and signature events, never by a read.
   """
-  defdelegate provision(household_id), to: Core
+  defdelegate read_view(household_id), to: Core
 
   @doc """
   The shelf, paged from an offset: the contract, then each thread, the
   last updated first (its title, who posted it and when, how many replies and
-  the last, its ballot), then each document by its path. What a witness
-  reads follows `SESHAT_HOUSEHOLD_WITNESS_READS` (seshat#64).
+  the last, its ballot), then each document by its path. With witness reads
+  closed the first page gives only the contract and a notice (seshat#172).
   """
   defdelegate shelf(actor, from \\ 0, opts \\ []), to: Shelf
 
@@ -140,7 +152,7 @@ defmodule Oneiroi.Seshat.Household do
   @doc """
   The household's repository as the Records view lists it (seshat#76):
   every file a member may read, in the library's shape, folder by kind.
-  The house's own (`CONTRACT.md`, `BEATS.md`) under `house`; each thread
+  The house's own (`CONTRACT.md`, `SHEET.md`) under `house`; each thread
   one entry under `thread`, read whole; each household document under
   its kind. Unpaged: a household's repository is small, and the tree
   wants all of it.
@@ -157,7 +169,7 @@ defmodule Oneiroi.Seshat.Household do
 
   @doc "A household document's one thread (seshat#109), or nil, for a member."
   def doc_thread(%{} = actor, path) do
-    with {:ok, w} <- Core.workspace(actor),
+    with {:ok, w} <- Core.participate(actor),
          {:ok, view} <- Files.view(w),
          do: {:ok, Documents.doc_thread(view, path)}
   end
@@ -190,6 +202,7 @@ defmodule Oneiroi.Seshat.Household do
   leaving, which is not built yet.
   """
   defdelegate read_cited(actor, cite, opts \\ []), to: Reading
+  defdelegate cited_space(actor, space), to: Reading
 
   @doc """
   How a citation names what was read (gaia#44, sima-qian#61): the
@@ -225,6 +238,21 @@ defmodule Oneiroi.Seshat.Household do
   """
   defdelegate published_by_housemates(actor, path), to: Housemates
 
+  @doc """
+  The housemate a slug names for a reader in the same house (seshat#147):
+  `{:ok, %{id, name, slug}}`, a resident of the reader's own house other
+  than the reader; `:none` for anyone else, whether or not the slug
+  names a resident, so the answer never says who exists outside it.
+  """
+  defdelegate housemate(actor, slug), to: Housemates
+
+  @doc """
+  Whether a reader may read a path of a house's or a succession
+  workspace's repository (seshat#147): reading is all or nothing
+  (seshat#170), with the contract exception in seshat#172.
+  """
+  defdelegate readable?(actor, repo, path), to: Reading
+
   @doc "Whether a path reads as a housemate's citation, `<slug>:<path>`."
   defdelegate housemate_cite?(cite), to: Housemates
 
@@ -249,7 +277,7 @@ defmodule Oneiroi.Seshat.Household do
   rewrites its words; `mode` (`owner` or `open`) is the owner's alone to
   change. The path keeps its history; a thread is never edited.
   """
-  defdelegate edit(actor, name, attrs), to: Edits
+  defdelegate edit(actor, name, attrs, opts \\ []), to: Edits
 
   @doc """
   A resident promotes a file of hers to the house (seshat#99): published
@@ -271,12 +299,33 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate write_c0(actor, space, bundle, digest), to: Promotions
 
   @doc """
-  A member appends to a thread: a resident with words, a vote, or both;
-  a witness only with a vote. A vote is recorded on the household's
+  A member appends words or a vote as permitted by seshat#172. A vote is recorded on the household's
   stream first (gaia#30), so a refused one writes nothing. Each reply is
   a new file; the trunk is never touched. Watchers are poked after.
   """
   defdelegate reply(actor, thread_name, attrs, opts \\ []), to: Replies
+
+  @doc """
+  A member reacts on a house thread's post (seshat#160): the trunk
+  (`"trunk"`) or a reply by its number, with a glyph kumbukumbu#167
+  passes. One step under the house's write lock, the event first and
+  `threads/<id>/reacts.md` rendered after it (seshat#161). Free to give:
+  no token, quota, turn, round or wake. `{:ok, %{number, already}}`, a
+  repeat answering the first's number; each refusal names its rule.
+  """
+  defdelegate react(actor, thread_name, post, glyph, opts \\ []), to: Reacts
+
+  @doc "The member's own recent distinct glyphs in the house, newest first (seshat#160)."
+  defdelegate react_recent(actor), to: Reacts, as: :recent
+
+  @doc "The house's reacts ledger's highest number, 0 before the first, for a trial's answer (brain#190)."
+  defdelegate react_highest(actor), to: Reacts, as: :highest
+
+  @doc "The house's reacts on a resident's posts not yet told her, by thread (brain#189), or nil."
+  defdelegate reacts_untold(resident_id), to: Reacts, as: :untold
+
+  @doc "The house's reacts on an author's posts through `through` were told her on a turn of `session_key` (brain#189)."
+  defdelegate tell_reacts(household_id, author_id, through, session_key), to: Reacts, as: :tell
 
   @doc """
   Her round-robin turn's answer could not be posted for her (seshat#94,
@@ -337,11 +386,14 @@ defmodule Oneiroi.Seshat.Household do
   """
   defdelegate post_kept(actor, thread_name, turn_id, attrs \\ %{}), to: Rounds
 
-  @doc "A witness's pushes from the house (gaia#57, seshat#95): round_end and rounds_stopped, each on or off."
+  @doc "A witness's pushes from the house (gaia#57, #78, seshat#95): round_end, rounds_stopped and wakes_failing, each on or off."
   defdelegate pushes(actor), to: Rounds
 
   @doc "A witness sets a push from the house on or off; answers the pushes after."
   defdelegate set_push(actor, kind, on), to: Rounds
+
+  @doc "Her witness clears a resident's suspension from the house's rounds (gaia#78); answers who is suspended after, each refusal naming its check."
+  defdelegate clear_suspension(actor, resident_id), to: Rounds
 
   @doc """
   A witness's unread in the house (seshat#96, gaia#58): the posts (threads
@@ -366,6 +418,13 @@ defmodule Oneiroi.Seshat.Household do
   the shape of `unread/1`; never a platform line or a link line.
   """
   defdelegate work_unread(actor), to: Rounds
+
+  @doc """
+  The house's unread and Work's in one answer, `{:ok, %{house: unread,
+  work: unread}}`, each in the shape of `unread/1`, from one read of the
+  house (seshat#96, #128).
+  """
+  defdelegate unreads(actor), to: Rounds
 
   @doc """
   Work's threads (seshat#128, #129): each house queue task with its
@@ -407,12 +466,16 @@ defmodule Oneiroi.Seshat.Household do
   """
   defdelegate close_ballot(household_id, ballot, actor), to: Contract
 
+  @doc """
+  Her household read asked for the changes (seshat#154): the page of a
+  change set of hers from `cursor`, narrowed to a thread or a document,
+  within `budget`; what it returned counts as shown (seshat#155).
+  """
+  defdelegate changes(actor, set_id, cursor, filter, budget), to: Changes, as: :read
+
   @doc false
   defdelegate posts(writes, member_id, since), to: Gate
 
   @doc false
   defdelegate writes(view), to: Gate
-
-  @doc false
-  defdelegate write_beats(household_id, body, message), to: Gate
 end

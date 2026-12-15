@@ -22,6 +22,7 @@ defmodule Oneiroi.Brain.Pulls do
 
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.Pulls.Diff
   alias Oneiroi.Config
   alias Oneiroi.Config.Secret
 
@@ -33,6 +34,14 @@ defmodule Oneiroi.Brain.Pulls do
               {:ok, [map()]} | {:error, term()}
   @callback checks(repo :: String.t(), sha :: String.t(), token :: term()) ::
               {:ok, [map()]} | {:error, term()}
+  # A file's words at a commit (brain#181), for a diff GitHub sent none of.
+  @callback contents(repo :: String.t(), path :: String.t(), ref :: String.t(), token :: term()) ::
+              {:ok, binary()} | {:error, term()}
+  # Whether the repository serves a commit (seshat#147's code
+  # citation): GitHub's commit by its sha, refused when it has none.
+  @callback commit(repo :: String.t(), sha :: String.t(), token :: term()) ::
+              {:ok, map()} | {:error, term()}
+
   # Whether `base` contains `head` (brain#164): GitHub's comparison of the
   # two, its `status` "behind" or "identical" when it does.
   @callback compare(repo :: String.t(), base :: String.t(), head :: String.t(), token :: term()) ::
@@ -391,7 +400,12 @@ defmodule Oneiroi.Brain.Pulls do
   def open_pull(head, base, title, body, token),
     do: call(:create, [repo(), %{head: head, base: base, title: title, body: body}, token])
 
-  @doc "The diffs of the files named in a pull request, exactly those, each cut at `BRAIN_PULLS_DIFF_CHARS` from `from` with the way on said."
+  @doc """
+  The diffs of the files named in a pull request, exactly those, each
+  cut at `BRAIN_PULLS_DIFF_CHARS` from `from` with the way on said. A
+  changed file GitHub sends no patch for has its diff built here from
+  its words at the merge base and the head (brain#181), and says so.
+  """
   @spec diffs(term(), term(), term(), term()) :: {:ok, String.t()} | {:error, Error.t()}
   def diffs(number, names, from \\ 0, token \\ nil) do
     with {:ok, n} <- number(number),
@@ -400,14 +414,177 @@ defmodule Oneiroi.Brain.Pulls do
       by_name = Map.new(files, &{&1["filename"], &1})
       from = if is_integer(from) and from > 0, do: from, else: 0
 
-      {:ok,
-       Enum.map_join(names, "\n\n", &diff_text(n, &1, by_name[&1], from, length(names))) <>
-         notice(who)}
+      {texts, {who, _commits}} =
+        Enum.map_reduce(names, {who, nil}, fn name, {who, commits} ->
+          {patch, who, commits} = patch(n, by_name[name], who, commits)
+          {diff_text(n, name, by_name[name], patch, from, length(names)), {who, commits}}
+        end)
+
+      {:ok, Enum.join(texts, "\n\n") <> notice(who)}
     else
       {{:error, _} = failed, _who} -> failed
       {:error, _} = failed -> failed
     end
   end
+
+  # ---- a diff GitHub sent none of (brain#181) ----
+
+  @most_bytes 1_000_000
+  @built_statuses ~w(modified added removed renamed)
+
+  # A file's patch: GitHub's; built here when GitHub sent none for a
+  # file it counts changed lines in; else none. Returns it with whose
+  # token the call's later reads carry and the pull request's commits,
+  # read once a call.
+  defp patch(_n, %{"patch" => patch}, who, commits) when is_binary(patch) and patch != "",
+    do: {{:github, patch}, who, commits}
+
+  defp patch(n, %{"status" => status} = f, who, commits) when status in @built_statuses do
+    if changes(f) > 0, do: build(n, f, who, commits), else: {:none, who, commits}
+  end
+
+  defp patch(_n, _f, who, commits), do: {:none, who, commits}
+
+  defp changes(f) do
+    case f["changes"] do
+      n when is_integer(n) -> n
+      _ -> (f["additions"] || 0) + (f["deletions"] || 0)
+    end
+  end
+
+  defp build(n, f, who, commits) do
+    case commits(n, who, commits) do
+      {{:ok, {base, head} = both}, who} ->
+        {old, who} = side(f, :base, base, who)
+        {new, who} = side(f, :head, head, who)
+        {built(f, old, new, base, head), who, both}
+
+      {{:unbuilt, _words} = unbuilt, who} ->
+        {unbuilt, who, commits}
+    end
+  end
+
+  # The merge base and the head: GitHub's file list is the head against
+  # the merge base of the two branches, not against the base branch's
+  # tip, so the diff built is too.
+  defp commits(_n, who, {_base, _head} = both), do: {{:ok, both}, who}
+
+  defp commits(n, who, nil) do
+    with {{:ok, pr}, who} <- read(:pull, [repo(), n], who),
+         {base, head} when is_binary(base) and is_binary(head) <-
+           {get_in(pr, ["base", "sha"]), get_in(pr, ["head", "sha"])},
+         {{:ok, c}, who} <- read(:compare, [repo(), base, head], who),
+         merge_base when is_binary(merge_base) <- get_in(c, ["merge_base_commit", "sha"]) do
+      {{:ok, {merge_base, head}}, who}
+    else
+      {{:error, e}, who} ->
+        {{:unbuilt, "reading the pull request's merge base and head failed: " <> refused(e)}, who}
+
+      _none ->
+        {{:unbuilt, "GitHub named no merge base or head commit for the pull request."}, who}
+    end
+  end
+
+  # One side's words: none for an added file's base or a removed file's
+  # head; a renamed file read under its old name at the base.
+  defp side(%{"status" => "added"}, :base, _sha, who), do: {{:ok, ""}, who}
+  defp side(%{"status" => "removed"}, :head, _sha, who), do: {{:ok, ""}, who}
+
+  defp side(f, which, sha, who) do
+    path =
+      if which == :base and f["status"] == "renamed",
+        do: f["previous_filename"] || f["filename"],
+        else: f["filename"]
+
+    case read(:contents, [repo(), path, sha], who) do
+      {{:ok, words}, who} when is_binary(words) ->
+        {{:ok, words}, who}
+
+      {{:error, %Error{kind: :brain_pulls_absent}}, who} ->
+        absent =
+          Error.new(:brain_pulls_content_absent, :brain_pulls_content_not_found,
+            named: "GitHub has no #{path} at #{short(sha)} (status 404)"
+          )
+
+        {{:error, {which, path, sha, absent}}, who}
+
+      {{:error, e}, who} ->
+        {{:error, {which, path, sha, e}}, who}
+    end
+  end
+
+  defp built(_f, {:error, {which, path, sha, e}}, _new, _base, _head),
+    do:
+      {:unbuilt, "reading #{path} at #{side_name(which)} (#{short(sha)}) failed: " <> refused(e)}
+
+  defp built(_f, _old, {:error, {which, path, sha, e}}, _base, _head),
+    do:
+      {:unbuilt, "reading #{path} at #{side_name(which)} (#{short(sha)}) failed: " <> refused(e)}
+
+  defp built(f, {:ok, old}, {:ok, new}, base, head) do
+    cond do
+      byte_size(old) > @most_bytes or byte_size(new) > @most_bytes ->
+        {:unbuilt,
+         refused(
+           Error.new(:brain_pulls_diff_too_large, :brain_pulls_diff_bytes,
+             named: "a side of it is past #{@most_bytes} bytes"
+           )
+         )}
+
+      not text?(old) or not text?(new) ->
+        {:unbuilt, refused(Error.new(:brain_pulls_diff_binary, :brain_pulls_diff_not_text))}
+
+      true ->
+        diffed(f, Diff.unified(old, new, changes(f)), base, head)
+    end
+  end
+
+  defp diffed(f, :too_large, _base, _head),
+    do:
+      {:unbuilt,
+       refused(
+         Error.new(:brain_pulls_diff_too_large, :brain_pulls_diff_lines,
+           named:
+             "the lines between its first and last change, times the #{changes(f)} lines GitHub counts changed, are past #{Diff.most_work()}"
+         )
+       )}
+
+  defp diffed(f, {:ok, patch, {adds, dels}}, base, head) do
+    counted =
+      if {adds, dels} == {f["additions"], f["deletions"]},
+        do: "",
+        else:
+          " GitHub counts +#{f["additions"]} −#{f["deletions"]}; this diff counts +#{adds} −#{dels}."
+
+    said =
+      "(Built here: GitHub sent no diff for this file, as it does when one is too large to show, so this one was built from the file's words at the merge base #{short(base)} and the head #{short(head)}.#{counted})"
+
+    {:built, patch, said}
+  end
+
+  # Text: valid UTF-8 with no NUL byte (git's own test for binary is the
+  # NUL; a line diff of invalid UTF-8 could not be shown either).
+  defp text?(words), do: String.valid?(words) and not String.contains?(words, <<0>>)
+
+  defp side_name(:base), do: "the merge base"
+  defp side_name(:head), do: "the head"
+
+  defp short(sha), do: String.slice(sha, 0, 7)
+
+  # A refusal in words, as a tool's refusal reads: what failed, the
+  # rule, the remedy.
+  defp refused(%Error{} = e) do
+    [Keyword.get(e.details, :named), e.meaning, e.remedy]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.map_join(" ", &sentence/1)
+  end
+
+  defp sentence(<<first::utf8, rest::binary>>) do
+    text = String.upcase(<<first::utf8>>) <> rest
+    if String.ends_with?(text, [".", "?", "!"]), do: text, else: text <> "."
+  end
+
+  defp sentence(text), do: text
 
   defp meta_text(n, pr, files, checks) do
     state =
@@ -446,13 +623,29 @@ defmodule Oneiroi.Brain.Pulls do
     end)
   end
 
-  defp diff_text(n, name, nil, _from, _files),
+  defp diff_text(n, name, nil, _patch, _from, _files),
     do:
       "## #{name}\n\nPull request ##{n} does not change #{name}; pr_meta lists the files it does."
 
+  defp diff_text(n, name, f, {:github, patch}, from, files),
+    do: page(n, name, f, patch, "", from, files)
+
+  defp diff_text(n, name, f, {:built, patch, said}, from, files),
+    do: page(n, name, f, patch, said <> "\n", from, files)
+
+  defp diff_text(_n, name, f, {:unbuilt, words}, _from, _files),
+    do:
+      "## #{name} (#{f["status"]}, +#{f["additions"]} −#{f["deletions"]})\n\nNot built: GitHub sent no diff for this file, as it does when one is too large to show, and none could be built here from its words: " <>
+        words
+
+  defp diff_text(_n, name, f, :none, _from, _files),
+    do:
+      "## #{name} (#{f["status"]})\n\nGitHub gives no diff for this file: binary, or too large to show."
+
   # Each file's share of the bound on one answer (brain#139), so the
   # files read together keep to it and none is cut where it was read.
-  defp diff_text(n, name, %{"patch" => patch} = f, from, files) when is_binary(patch) do
+  # A built diff says so on every page of it (brain#181).
+  defp page(n, name, f, patch, said, from, files) do
     bound = Page.size(Config.fetch!(:brain, :pulls_diff_chars) * files) |> div(files) |> max(1)
     total = String.length(patch)
     page = String.slice(patch, from, bound)
@@ -472,13 +665,9 @@ defmodule Oneiroi.Brain.Pulls do
       }
 
       "## #{name} (#{f["status"]}, +#{f["additions"]} −#{f["deletions"]})\n" <>
-        Page.header(paged) <> "\n\n```diff\n#{page}\n```" <> Page.cut(paged)
+        said <> Page.header(paged) <> "\n\n```diff\n#{page}\n```" <> Page.cut(paged)
     end
   end
-
-  defp diff_text(_n, name, f, _from, _files),
-    do:
-      "## #{name} (#{f["status"]})\n\nGitHub gives no diff for this file: binary, or too large to show."
 
   defp number(n) when is_integer(n) and n > 0, do: {:ok, n}
 
@@ -500,9 +689,83 @@ defmodule Oneiroi.Brain.Pulls do
 
   defp names(_other), do: {:error, Error.new(:brain_pulls_invalid, :brain_pulls_files_invalid)}
 
+  @doc """
+  A file's words at a commit in the platform's own repository, or on its
+  default branch when `ref` is nil (seshat#146, #147's code citation),
+  read through the port with the token given, as every read here is:
+  `{:ok, words}`, `:absent` when the repository serves the commit and
+  no file is at that path, `:unreachable_commit` when it does not serve
+  the commit, `:unreachable_repository` for any other repository or a
+  read that failed. Nothing is cloned or mirrored.
+  """
+  @spec file_at(String.t(), String.t(), String.t() | nil, term()) ::
+          {:ok, binary()} | :absent | :unreachable_commit | :unreachable_repository
+  def file_at(repo, path, ref, token \\ nil) do
+    cond do
+      String.downcase(repo) != String.downcase(repo()) -> :unreachable_repository
+      is_binary(ref) and not served?(repo, ref, token) -> :unreachable_commit
+      true -> contents_at(repo, path, ref, token)
+    end
+  end
+
+  @doc """
+  The head commit of the platform's own repository's default branch
+  (seshat#171): `{:ok, sha}`, `:unreachable_repository` for any other
+  repository or a read that failed.
+  """
+  @spec default_head(String.t(), term()) :: {:ok, String.t()} | :unreachable_repository
+  def default_head(repo, token \\ nil) do
+    with true <- String.downcase(repo) == String.downcase(repo()),
+         {:ok, %{"sha" => sha}} when is_binary(sha) <- fetch(:commit, [repo, "HEAD"], token) do
+      {:ok, sha}
+    else
+      _unreachable -> :unreachable_repository
+    end
+  end
+
+  defp served?(repo, ref, token), do: match?({:ok, _}, fetch(:commit, [repo, ref], token))
+
+  defp contents_at(repo, path, ref, token) do
+    case fetch(:contents, [repo, path, ref], token) do
+      {:ok, words} -> {:ok, words}
+      {:error, %Error{kind: :brain_pulls_absent}} -> :absent
+      _failed -> :unreachable_repository
+    end
+  end
+
   @doc "The platform's own repository, `owner/name` (`BRAIN_PULLS_REPO`): what `github:pr/<n>` names a pull request of (sunna#139)."
   @spec own_repo() :: String.t()
   def own_repo, do: repo()
+
+  @doc """
+  A pull request's citation in any spelling, through the grammar
+  (sunna#212, apsu#63): `{:ok, %{repo, number, full}}`, the legacy
+  `github:pr/<n>` naming `BRAIN_PULLS_REPO`'s repository; `:error` for
+  anything else.
+  """
+  @spec pull_request(term()) ::
+          {:ok, %{repo: String.t(), number: pos_integer(), full: String.t()}} | :error
+  def pull_request(citation), do: Oneiroi.Ref.pull_request(citation, repo())
+
+  @doc "A pull request's citation in the form it is stored in, `github/<owner>/<repo>:pr/<n>` (sunna#212); anything else as it is."
+  @spec stored(term()) :: term()
+  def stored(citation) do
+    case pull_request(citation) do
+      {:ok, %{full: full}} -> full
+      :error -> citation
+    end
+  end
+
+  @doc "A pull request's number when it is one of the platform's own repository's, else `:other_repo`."
+  @spec own_number(term()) :: {:ok, pos_integer()} | :other_repo
+  def own_number(citation) do
+    with {:ok, %{repo: r, number: n}} <- pull_request(citation),
+         true <- String.downcase(r) == String.downcase(repo()) do
+      {:ok, n}
+    else
+      _other -> :other_repo
+    end
+  end
 
   defp repo, do: Config.fetch!(:brain, :pulls_repo)
 

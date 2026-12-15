@@ -124,6 +124,20 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task, :account, :ref, :kind, :about]
   end
 
+  # Her own active step set listening for named arrivals (sunna#216):
+  # `events` checked by the caller, `listen` a fresh id, `deadline_at`
+  # within an hour to a week of `at`.
+  defmodule ListenActivity do
+    use Oneiroi.Command, fields: [:id, :task, :act, :listen, :events, :deadline_at]
+  end
+
+  # A listen's end by the platform (sunna#216): `cause` arrival (with
+  # `letter`) or deadline (with the block's `reason`). Nothing when the
+  # listen has already ended.
+  defmodule EndListen do
+    use Oneiroi.Command, fields: [:id, :task, :act, :listen, :cause, :letter, :reason]
+  end
+
   defmodule TakeActivity do
     use Oneiroi.Command, fields: [:id, :task, :act, :head]
   end
@@ -179,8 +193,33 @@ defmodule Oneiroi.Sunna.QueueCommands do
 
   # A Claude Code activity handed to it (sunna#117): by the resident whose
   # Claude Code it is, at the end of her handoff turn, or by a witness.
+  # The handoff binds the step to one of her primary's conversations
+  # (sunna#219): `resident_id`, `runtime`, `session_key` (nil: pending,
+  # none open) and its `title`, worked out at the command's edge.
   defmodule HandOffActivity do
-    use Oneiroi.Command, fields: [:id, :task, :act], decision: true
+    use Oneiroi.Command,
+      fields: [:id, :task, :act, :resident_id, :runtime, :session_key, :title, :letters],
+      decision: true
+  end
+
+  # The binding's transitions (sunna#219), each from the conversation's
+  # own event: its end, its resumption, a pending binding settled.
+  defmodule EndBinding do
+    use Oneiroi.Command, fields: [:id, :task, :act, :session_key, :reason]
+  end
+
+  defmodule ResumeBinding do
+    use Oneiroi.Command, fields: [:id, :task, :act, :session_key]
+  end
+
+  defmodule SettleBinding do
+    use Oneiroi.Command, fields: [:id, :task, :act, :session_key, :title, :wake_id, :letters]
+  end
+
+  # Her primary's usage limit blocks a bound step once, idempotent on the
+  # step and the turn (sunna#219): `source` names the turn.
+  defmodule BlockForLimit do
+    use Oneiroi.Command, fields: [:id, :task, :act, :reason, :source]
   end
 
   # The platform saw the pull request a review approved merged (sunna#118):
@@ -316,6 +355,14 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command,
       fields: [:id, :task, :act, :artifact, :head, :base],
       bounds: [artifact: 300]
+  end
+
+  # The citation migration's respelling of a task's legacy pull request
+  # citations (sunna#212, seshat#150): `changes`, each
+  # `%{"act", "field", "from", "to"}`, `field` artifact or result. The
+  # platform's alone; a value no longer `from` is left as it is.
+  defmodule RespellArtifacts do
+    use Oneiroi.Command, fields: [:id, :task, :changes]
   end
 
   # A task's layers edited after it is open (the witness, 2026-11-22):

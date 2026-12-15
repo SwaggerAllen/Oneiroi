@@ -1,0 +1,5 @@
+# Earlier kit templates of the coding folder's CLAUDE.md (dioscuri#18):
+# a folder file whose SHA-256 is listed here is exactly one the kit
+# wrote, and setup replaces it with neutral.md. One line per template,
+# the hash, two spaces, where it came from. Never remove a line.
+ae9221e00e5c3d822d6ab3791f9d9fb0408fe870590a1e515311fdc3530ae870  sdk/claude-code/coder.sh, dioscuri#15 (PR #225, 2026-12-08), the only version before task #123

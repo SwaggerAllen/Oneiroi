@@ -1,5 +1,6 @@
 import type { Category, StepNoThread, StepThreadAnswer, ThreadRead, JudgingAnswer, JudgingUnit, ModelCounts, NeedsYouEntry, SuccessionArchive, Party, Preparation, Room, RoomJudgment, ScreeningCounts, Succession, SuccessionState } from '../../api/types';
 import { documentPath, RECORD_KINDS } from '../chat/cite';
+import { parse, STORED } from '../shell/citation';
 import { placeHref, type Location } from '../state/routes';
 
 // What the succession's screens work out (screen:next-succession): whose
@@ -355,27 +356,30 @@ export const overviewPath = (s: Succession | null | undefined): string => {
  * a document at the root of her records (`lily:SOUL.md`).
  */
 export function placeOf(citation: string, slug: string): { to: Location; house?: true } | { reason: string } {
+  // Read through the grammar (apsu#63, client#38): a C0 item's citation is
+  // the server's, so any kind word that is no record kind is a document's.
+  const o = parse(citation, STORED);
+  if (!o) {
+    // `<slug>:<path>`, a document at the root of her records (`lily:SOUL.md`):
+    // C0's own form (janus#9), which no kind names.
+    const root = /^([a-z][a-z0-9-]*):([A-Za-z0-9_.-]+\.[A-Za-z0-9]+)$/.exec(citation.trim());
+    if (root && root[1] === slug) return { to: { tab: 'records', path: `doc/${root[2]}` } };
+    if (root) return { reason: "Not one of her records: it doesn't open here." };
+    return { reason: citation.trim().startsWith('house/') ? 'Not a house citation the app can follow.' : 'Not a citation the app can follow.' };
+  }
+  if (o.malformed) return { reason: `Not a citation the app can follow: ${o.malformed}.` };
+  // Following never crosses servers (apsu#64), and the app doesn't know this one's name.
+  if (o.server) return { reason: `It names its server, ${o.server}, and the app can't tell whether that is this one.` };
   // A shared memory of the house (janus#43) opens in the house's records:
   // every judge is a member of it (the witness, 2026-11-27).
-  const house = /^house\/[a-z][a-z0-9-]{1,39}:(thread|doc)\/([^@\s]+)(?:@[0-9a-f]+)?$/.exec(citation.trim());
-  if (house) return { to: { tab: 'records', path: `doc/${house[1] === 'thread' ? 'threads/' : ''}${house[2]}` }, house: true };
-  if (citation.trim().startsWith('house/')) return { reason: 'Not a house citation the app can follow.' };
-  const at = citation.trim().indexOf(':');
-  if (at < 0) return { reason: 'Not a citation the app can follow.' };
-  const own = citation.trim().slice(0, at);
-  const rest = citation.trim().slice(at + 1);
-  if (own !== slug) return { reason: "Not one of her records: it doesn't open here." };
-  const slash = rest.indexOf('/');
-  if (slash < 0) {
-    const path = documentPath({ kind: 'root', ref: rest });
-    return path ? { to: { tab: 'records', path: `doc/${path}` } } : { reason: 'Not a citation the app can follow.' };
-  }
-  const kind = rest.slice(0, slash);
-  const ref = rest.slice(slash + 1);
+  if (o.form === 'house') return { to: { tab: 'records', path: `doc/${o.kind === 'thread' ? 'threads/' : ''}${o.ref}` }, house: true };
+  if (o.form !== 'resident') return { reason: 'Not a citation the app can follow.' };
+  if (o.scope !== slug) return { reason: "Not one of her records: it doesn't open here." };
+  const { kind, ref } = o;
   switch (kind) {
     case 'transcript': {
-      // `<session>/<turn>`: the conversation, at that turn (as search opens it).
-      const [session, ...turn] = ref.split('/');
+      // `<session>/<turn>` (or `#<turn>`): the conversation, at that turn (as search opens it).
+      const [session, ...turn] = (o.identity ?? ref).split('/');
       return session && turn.length ? { to: { tab: 'chat', path: `turn/${session}/${turn.join('/')}` } } : { reason: 'A whole conversation has no single place to open.' };
     }
     case 'bookmark':

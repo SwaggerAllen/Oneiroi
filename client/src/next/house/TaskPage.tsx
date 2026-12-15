@@ -6,7 +6,7 @@ import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueQues
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { actName, historyLine, mergeGate, removedBy, showsRangeDiff, waivedLine, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, stepWords, rearranged, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names, askerWords, decisionWords, heldByQuestions, historyOfQuestion, isQuestionCitation, leanWords, mayCloseQuestion, openQuestionsOn, questionBy, questionsBeside, questionsByStep, workLayers } from './queueText';
+import { actName, historyLine, mergeGate, removedBy, showsRangeDiff, waivedLine, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, PR_SPELLINGS, prStored, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, stepWords, rearranged, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names, askerWords, decisionWords, heldByQuestions, historyOfQuestion, isQuestionCitation, leanWords, mayCloseQuestion, openQuestionsOn, questionBy, questionsBeside, questionsByStep, workLayers } from './queueText';
 import { OwnLayerMove, ReopenFinished } from './OwnLayer';
 import { AttachPr, MergeWaiting } from './AttachPr';
 import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside, WithdrawQuestion } from './Questions';
@@ -14,6 +14,7 @@ import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workHref, workPath } from './workRoutes';
 import { WorkBack } from './WorkBack';
+import { CoderStep, hasCoderFacts } from './CoderStep';
 import { MergeFacts, RangeDiff, RemovedStep, Resets, ResetTask } from './MergePass';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { settingsKey } from '../settings/keys';
@@ -174,6 +175,18 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
               <MergeWaiting task={task.number} a={a} names={names} />
             </div>
           ))}
+        {/* Each step's coder facts (sunna#218, #219): where its handoff stands, a limit's block by its source turn, and each delegated run. */}
+        {layers
+          .flat()
+          .filter(hasCoderFacts)
+          .map((a) => (
+            <div key={`coder-${a.act_id}`} aria-label={`${actName(a)}: her coder`}>
+              <span className={w.meta}>
+                {a.act_id} · {actName(a)}
+              </span>
+              <CoderStep a={a} />
+            </div>
+          ))}
       </section>
       <details className={css.card} open={layers.flat().some((a) => a.view === 'active')}>
         <summary className={css.heading}>History · {history.length}</summary>
@@ -330,6 +343,8 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
         </p>
         {handoffLine(a, names) && <p className={css.note}>{handoffLine(a, names)}</p>}
         {stepWords(a) && <p className={css.note}>{stepWords(a)}</p>}
+        {/* Its binding to her coder's conversation, a limit's block and its delegated runs (sunna#218, #219). */}
+        <CoderStep a={a} />
         {/* Its close waits on its own open questions (sunna#197): Finish, Skip, Promote and decisions are held, naming each. */}
         {heldByQuestions(held, names) && <p className={css.refused}>{heldByQuestions(held, names)}</p>}
         {a.type === 'review' && a.artifact && !a.artifact.startsWith('slot:') && (
@@ -805,6 +820,8 @@ function TaskWaits({ task, waitsOn, overview, mayWait }: { task: number; waitsOn
 function handoffLine(a: QueueActivity, names: Names): string | null {
   if (!a.assignee.startsWith('claude-code:') || a.view !== 'ready') return null;
   const hers = nameOf(names, `resident:${a.assignee.slice('claude-code:'.length)}`);
+  // Past its class's cap it waits for a slot: no handoff until one frees (sunna#215).
+  if (a.slot_wait) return `${a.slot_wait.words[0].toUpperCase()}${a.slot_wait.words.slice(1)}: ${hers}'s line hands it over once a ${a.slot_wait.class} slot frees.`;
   return a.handed_off ? `${hers} has handed it over; it waits on her Claude Code to take it.` : `Waiting on ${hers} to hand it to her Claude Code, in a run of her work line.`;
 }
 
@@ -876,12 +893,12 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen, held = f
           <TextArea label="Note, or the reason" value={note} onChange={(e) => setNote(e.target.value)} />
           {live && a.type !== 'review' && carriesTo.length > 0 && (
             <div className={css.column}>
-              <Field label={`Its pull request, for ${carriesTo.join(', ')} (github:pr/<n> or its address)`} value={result} onChange={(e) => setResult(e.target.value)} placeholder="github:pr/179" />
+              <Field label={`Its pull request, for ${carriesTo.join(', ')} (${PR_SPELLINGS})`} value={result} onChange={(e) => setResult(e.target.value)} placeholder="github/owner/repo:pr/179" />
               <span className={css.meta}>
                 {result.trim() === ''
                   ? `${carriesTo.join(', ')} reviews the merge and names no pull request yet: give it here, or attach it there later.`
                   : isPrCitation(result.trim())
-                    ? `Finishing attaches ${result.trim()} to ${carriesTo.join(', ')}.`
+                    ? `Finishing attaches ${result.trim()} to ${carriesTo.join(', ')}${prStored(result) && prStored(result) !== result.trim() ? `, stored as ${prStored(result)}` : ''}.`
                     : `That is not a pull request: it finishes all the same, and ${carriesTo.join(', ')} will ask for the PR.`}
               </span>
             </div>

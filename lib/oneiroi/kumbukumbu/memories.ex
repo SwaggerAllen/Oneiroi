@@ -21,6 +21,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains
@@ -33,6 +34,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.MemoryRouter, as: Router
   alias Oneiroi.Kumbukumbu.Ranking
   alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.Traversal
+  alias Oneiroi.Kumbukumbu.Traversal.Graph
+  alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds
   alias Oneiroi.Scope
 
@@ -44,6 +48,19 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   # (kumbukumbu#140): an allowlist, each recorded by its sender at write.
   @answer_kinds ~w(research oracle external digest)
 
+  # Who answered, by the kind the answer records (kumbukumbu#165); every
+  # other letter the platform writes from no conversation of its own is
+  # from the platform. Distinct from every sender a read matches on (the
+  # household's, her threads') and lowercase with the article, so no
+  # conversation's title reads as one by accident.
+  @answer_senders %{
+    "oracle" => "the oracle",
+    "research" => "the research reader",
+    "external" => "the external reader",
+    "digest" => "the digest"
+  }
+  @platform_sender "the platform"
+
   # ---- bookmarks ----
 
   @doc """
@@ -51,11 +68,17 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   `anchor_ref` (the turn it was in), `line`, `summary`, `turns_back`
   (default 1) and, for a witness's proposal accepted, `proposal_ref`.
   `anchor_at` may be given for a turn still in flight; otherwise it is
-  the captured turn's first instant. Returns the bookmark's number.
+  the captured turn's first instant. Returns the bookmark's number, or
+  with `rewrites: true` `%{number, rewrites}`: each short form the line
+  and summary stored canonical (brain#180).
   """
-  @spec add_bookmark(String.t(), map(), Actor.t()) :: {:ok, pos_integer()} | {:error, term()}
-  def add_bookmark(resident_id, attrs, %Actor{} = actor) when is_map(attrs) do
+  @spec add_bookmark(String.t(), map(), Actor.t(), keyword()) ::
+          {:ok, pos_integer() | map()} | {:error, term()}
+  def add_bookmark(resident_id, attrs, %Actor{} = actor, opts \\ []) when is_map(attrs) do
+    # Each citation new in the line or summary resolves for its writer,
+    # or nothing is written (seshat#148, through the records port).
     with :ok <- resident_only(actor),
+         {:ok, attrs, rewrites} <- citations(actor, attrs, [:line, :summary]),
          {:ok, anchor_at} <- anchor_at(resident_id, attrs),
          {:ok, number} <- Oneiroi.AgathosDaimon.mint_id(resident_id, "bookmark", actor) do
       command = %Commands.AddBookmark{
@@ -73,9 +96,31 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         register: attrs[:register]
       }
 
-      with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, number}
+      with {:ok, _} <- Router.dispatch_sited(command) do
+        # The bookmark holds its citations as a record nobody edits
+        # (seshat#145), bound at its writing.
+        :ok =
+          records().record_citations(
+            resident_id,
+            "bookmark",
+            to_string(number),
+            Enum.join(Enum.filter([attrs[:line], attrs[:summary]], &is_binary/1), "\n"),
+            command.at
+          )
+
+        added(number, rewrites, opts)
+      end
     end
   end
+
+  # The answer: the number, or with `rewrites: true` the number and each
+  # short form stored canonical (brain#180).
+  defp added(number, rewrites, opts),
+    do:
+      if(opts[:rewrites] == true,
+        do: {:ok, %{number: number, rewrites: rewrites}},
+        else: {:ok, number}
+      )
 
   def extend_bookmark(resident_id, number, turns_back, %Actor{} = actor) do
     with :ok <- resident_only(actor) do
@@ -180,7 +225,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   # ---- revisions (F13) ----
 
-  @doc "Revises a memory: a fact by either party applies, a stance by the resident applies, a stance by the witness is proposed; returns the number and whether it holds."
+  @doc "Revises a memory: a fact by either party applies, a stance by the resident applies; a stance by the witness, or his fact on her bookmark (kumbukumbu#147), is proposed; returns the number and whether it holds."
   def revise(resident_id, attrs, %Actor{} = actor) when is_map(attrs) do
     command = %Commands.Revise{
       actor: actor,
@@ -545,7 +590,14 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     do:
       resident_id
       |> index(session_key)
-      |> Map.merge(%{seeds: [], explored: [], considered: nil, exploration: "", scores: %{}})
+      |> Map.merge(%{
+        seeds: [],
+        explored: [],
+        considered: nil,
+        exploration: "",
+        scores: %{},
+        paths: %{}
+      })
 
   def ranked_index(resident_id, session_key, vector) do
     unpinned = resident_id |> with_domains() |> Enum.reject(& &1.pinned_at)
@@ -556,7 +608,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     lines = Config.fetch!(:kumbukumbu, :index_lines)
     explore = Config.fetch!(:kumbukumbu, :explore_lines)
 
-    {candidates, approached, {edges, citations}} =
+    {candidates, approached, seeds} =
       Scope.resident(resident_id, fn ->
         nearest = Store.nearest_vectors(vector, "bookmark", considered * 3)
 
@@ -579,16 +631,24 @@ defmodule Oneiroi.Kumbukumbu.Memories do
           |> Enum.take(Config.fetch!(:kumbukumbu, :index_seeds))
           |> Enum.map(& &1.bookmark.number)
 
-        {near, approached, {Store.edges_from(seeds), Store.citation_edges_from(seeds)}}
+        {near, approached, seeds}
       end)
+
+    # The edge pull out of the seeds, run as a traversal and recorded with
+    # the turn's context (kumbukumbu#154): `<seeds> | {citation=all,
+    # memory=all} [<candidates>]`, uncapped. The index reads today's
+    # arithmetic off what the hop gathered, and nothing else of it.
+    run =
+      Traversal.default_context(resident_id, seeds, Enum.map(candidates, & &1.bookmark.number))
+
+    pull = if run, do: Ranking.pull(run.gathered, seeds, run.slug), else: %{}
 
     # The exploration's draw, at the command edge and fresh each call;
     # what it returned is recorded on the turn, so nothing replays it.
     draw = Enum.shuffle(in_room)
 
     ranking =
-      Ranking.rank(candidates, edges,
-        citations: citations,
+      Ranking.rank(candidates, pull,
         lambda: Config.fetch!(:kumbukumbu, :edge_lambda_percent) / 100,
         lines: lines,
         explore: explore,
@@ -602,6 +662,44 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     ranking
     |> ranked_index_built(length(in_room), Local.zone(resident_id))
     |> with_doors(doors(resident_id, current, approached))
+    |> Map.put(:traversal, run && Map.take(run, [:expression, :record]))
+    |> Map.put(:paths, return_paths(run, seeds, ranking.ranked))
+  end
+
+  # The path each ranked return came along (kumbukumbu#159): every
+  # connection default context's hop followed into it out of a seed, a
+  # one-hop path each, with its kind and identity, in citation form
+  # without the slug. A return none brought came by similarity: its path
+  # is empty and it is not named.
+  defp return_paths(nil, _seeds, _ranked), do: %{}
+
+  defp return_paths(run, seeds, ranked) do
+    seeds = MapSet.new(seeds, &Graph.bookmark(run.slug, &1))
+    prefix = run.slug <> ":"
+
+    by_target =
+      run.gathered
+      |> Enum.filter(&(MapSet.member?(seeds, &1.from) and &1.from != &1.to))
+      |> Enum.group_by(& &1.to)
+
+    for r <- ranked,
+        conns = Map.get(by_target, Graph.bookmark(run.slug, r.bookmark.number), []),
+        conns != [],
+        into: %{} do
+      {Ref.target("bookmark", r.bookmark.number),
+       conns
+       |> Enum.sort_by(&{&1.from, &1.type, &1.label, &1.via || ""})
+       |> Enum.map(fn c ->
+         [
+           %{
+             "from" => String.replace_prefix(c.from, prefix, ""),
+             "to" => String.replace_prefix(c.to, prefix, ""),
+             "type" => c.type,
+             "label" => c.label
+           }
+         ]
+       end)}
+    end
   end
 
   defp ranked_index_built(ranking, in_room, zone) do
@@ -879,10 +977,15 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   carry `to`, `text`, and optionally `in_reply_to` and `keepsake`.
   """
   def send_letter(resident_id, session_key, attrs, %Actor{} = actor) when is_map(attrs) do
-    with {:ok, from} <- sender(resident_id, session_key, actor),
+    attrs = recorded(attrs, actor)
+
+    # A letter's citations resolve for its writer, or it is not sent
+    # (seshat#148); the platform's own letters pass.
+    with {:ok, attrs, rewrites} <- citations(actor, attrs, [:text]),
+         {:ok, from} <- sender(resident_id, session_key, actor, attrs),
          attrs = routed(resident_id, attrs, actor),
          :ok <- not_back_to_sender(session_key, from, attrs),
-         :ok <- addressed(resident_id, attrs[:to]) do
+         :ok <- addressed(resident_id, attrs[:to], attrs[:step]) do
       command = %Commands.SendHouseLetter{
         actor: actor,
         at: Clock.now(),
@@ -900,22 +1003,52 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         meant_for: attrs[:meant_for],
         answer: platform(actor, attrs[:answer]),
         notice_of: platform(actor, attrs[:notice_of]),
+        # The step a letter for her coder is for (kumbukumbu#169).
+        step: Coders.step_map(attrs[:step]),
         # A reply refused because its run had ended comes back quiet
         # (sunna#185): the platform's choice alone, never a sender's.
         quiet: platform(actor, attrs[:quiet])
       }
 
+      # What was recorded rides back with the number (kumbukumbu#164): the
+      # address the letter was written to and, when #138 redirected it,
+      # the run it was meant for, from the event itself, never read back.
       case Router.dispatch_sited(command) do
-        {:ok, [%Events.HouseLetterSent{number: n, from: from}]} -> {:ok, %{number: n, from: from}}
-        other -> other
+        {:ok, [%Events.HouseLetterSent{number: n, from: from} = sent]} ->
+          :ok = letter_citations(resident_id, n, attrs[:text], command.at, actor)
+
+          {:ok,
+           %{number: n, from: from, to: sent.to, meant_for: sent.meant_for, rewrites: rewrites}}
+
+        other ->
+          other
       end
     end
   end
+
+  defp citations(actor, attrs, keys), do: records().check_citations(actor, attrs, keys)
+
+  defp records, do: Config.fetch!(:kumbukumbu, :records)
+
+  # A writer's letter holds its citations as a record nobody edits
+  # (seshat#145); the platform's own letters cite for nobody.
+  defp letter_citations(resident_id, n, text, at, %Actor{kind: kind})
+       when kind in [:resident, :witness],
+       do: records().record_citations(resident_id, "letter", to_string(n), text, at)
+
+  defp letter_citations(_resident_id, _n, _text, _at, _actor), do: :ok
 
   # What only the platform records on a letter: the answer it is and the
   # late answer a notice reports (kumbukumbu#140, #141).
   defp platform(%Actor{kind: :platform}, value), do: value
   defp platform(_actor, _value), do: nil
+
+  # The answer a platform letter records, in the one shape #140 stores,
+  # whichever door wrote it: a conversation's answer through
+  # `letter_to_session/5` or the check-in's digest sent straight to Free
+  # time (kumbukumbu#165, seshat#73).
+  defp recorded(attrs, %Actor{kind: :platform}), do: Map.update(attrs, :answer, nil, &answer/1)
+  defp recorded(attrs, _actor), do: attrs
 
   # ---- work runs' letters (kumbukumbu#136, #137, #138) ----
 
@@ -954,7 +1087,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
        when is_binary(session_key) and is_binary(from) and from == to do
     {:error,
      Error.new(:kumbukumbu_letter_run_ended, :kumbukumbu_memories_letter_run_ended,
-       named: "“#{m["title"]}”#{run_of(m)} has ended",
+       named: run_named(m) <> " has ended",
        title: m["title"],
        task: m["task"],
        act: m["act"]
@@ -963,13 +1096,20 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   defp not_back_to_sender(_session_key, _from, _attrs), do: :ok
 
-  defp run_of(m) do
-    case Enum.reject(
-           [m["task"] && "task ##{m["task"]}", m["act"] && "activity #{m["act"]}"],
-           &is_nil/1
-         ) do
-      [] -> ""
-      what -> " (" <> Enum.join(what, ", ") <> ")"
+  @doc """
+  The run a letter was meant for (kumbukumbu#138), worded as #145's
+  refusal, the letter's `meant for` line and #164's receipt all word it:
+  `“Work · #27” (task #27, activity 27.1)`, a task or an activity the
+  record lacks left out, the title always kept.
+  """
+  def run_named(%{} = m) do
+    title = m["title"] || m[:title]
+    task = m["task"] || m[:task]
+    act = m["act"] || m[:act]
+
+    case Enum.reject([task && "task ##{task}", act && "activity #{act}"], &is_nil/1) do
+      [] -> "“#{title}”"
+      what -> "“#{title}” (" <> Enum.join(what, ", ") <> ")"
     end
   end
 
@@ -1213,7 +1353,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   The letter as `viewer` may have it: whole, or its envelope, every
   word-carrying field and its read state gone (from, to, when, its
   number and thread kept), and no notice number either, whatever its
-  letter's notice (kumbukumbu#144).
+  letter's notice (kumbukumbu#144), nor what a redirected letter was
+  meant for, neither the map the redirect recorded nor anything derived
+  from it (kumbukumbu#166).
   """
   def letter_for(letter, viewer) do
     case letter_view(letter, viewer) do
@@ -1229,7 +1371,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
             turn_ref: nil,
             read_by: [],
             read_at: nil,
-            noticed_as: nil
+            noticed_as: nil,
+            meant_for: nil
         }
     end
   end
@@ -1315,18 +1458,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   `meant for “Work · #27” (task #27, activity 27.1), which had ended`;
   nil for a letter addressed where it went.
   """
-  def meant_for(%{meant_for: %{} = m}) do
-    title = m["title"] || m[:title]
-    task = m["task"] || m[:task]
-    act = m["act"] || m[:act]
-
-    what =
-      [task && "task ##{task}", act && "activity #{act}"]
-      |> Enum.reject(&is_nil/1)
-      |> Enum.join(", ")
-
-    "meant for “#{title}”" <> if(what == "", do: "", else: " (#{what})") <> ", which had ended"
-  end
+  def meant_for(%{meant_for: %{} = m}), do: "meant for " <> run_named(m) <> ", which had ended"
 
   def meant_for(_letter), do: nil
 
@@ -1349,7 +1481,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   @doc "The sender of a letter saying her witness wrote in her own threads (seshat#108), which the tick wakes the chat for."
   def threads_sender, do: "your threads"
 
-  @doc "A house letter from the oracle to the conversation `session_key` (brain#49); nothing when that conversation has no name."
+  @doc "A house letter from the platform to the conversation `session_key`, recording no answer, so from `the platform` (kumbukumbu#165); nothing when that conversation has no name."
   def letter_to_session(resident_id, session_key, text, %Actor{kind: :platform} = actor),
     do: letter_to_session(resident_id, session_key, text, actor, %{})
 
@@ -1369,10 +1501,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         %Actor{kind: :platform} = actor,
         provenance
       ) do
-    provenance =
-      provenance
-      |> Map.take([:turn_ref, :labels, :answer, :notice_of, :quiet])
-      |> Map.update(:answer, nil, &answer/1)
+    provenance = Map.take(provenance, [:turn_ref, :labels, :answer, :notice_of, :quiet])
 
     case name_of(resident_id, session_key) do
       nil ->
@@ -1730,7 +1859,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         {:error, Error.new(:kumbukumbu_no_learning, :kumbukumbu_learning_absent, turn: turn_ref)}
 
       row ->
-        with :ok <- turn_visible(scope, row.session_key), do: {:ok, learning(row)}
+        with :ok <- turn_visible(scope, row.session_key),
+             do: {:ok, learning(row, Scope.resident(resident_id, fn -> cited(row) end))}
     end
   end
 
@@ -1740,7 +1870,16 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   defp turn_visible(_scope, _key), do: :ok
 
-  defp learning(row) do
+  # What the turn cited as used (kumbukumbu#157): nothing until it has a
+  # citable identity.
+  defp cited(%{identity: "transcript/" <> rest}) do
+    [ref | session] = rest |> String.split("/") |> Enum.reverse()
+    Store.use_citations(session |> Enum.reverse() |> Enum.join("/"), ref)
+  end
+
+  defp cited(_row), do: []
+
+  defp learning(row, cited) do
     list = MapSet.new(row.list_used)
     text = MapSet.new(row.text_used)
 
@@ -1759,10 +1898,13 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     %{
       turn_ref: row.turn_ref,
       session_key: row.session_key,
+      identity: row.identity,
+      cited: cited,
       reading: row.reading || "none",
       provenance: row.provenance,
       used: used,
       returned: row.returned,
+      paths: row.paths,
       refused: row.refused,
       changes: row.changes,
       missing: row.missing,
@@ -1776,7 +1918,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   one resident: the turns it replayed by provenance, the turns with no
   feedback counted as not given, the duplicate feedback skipped, the
   turns whose used records wait on a citable turn, the returns with
-  their path missing, and the named loss: every learned weight of the
+  their path missing, the use-citations and turn connections written,
+  and the named loss: every learned weight of the
   generation set aside that the refold did not reconstruct, with its
   old weight.
   """
@@ -1795,6 +1938,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         outputs_only: Enum.count(given, &is_nil(&1.reading)),
         not_given: length(rows) - length(given),
         duplicates_skipped: rows |> Enum.map(& &1.duplicates) |> Enum.sum(),
+        use_citations: Store.count_generation_4(:use_citation),
+        turn_connections: Store.count_generation_4(:turn_edge),
         unresolved_identity:
           Enum.count(rows, fn r ->
             Enum.any?(r.missing, &(&1["kind"] == "turn_identity_unresolved"))
@@ -1903,10 +2048,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         :ok
 
       reader ->
-        {name, session} =
+        {name, session, keyed} =
           case reader do
-            {:work, key, title} -> {title, key}
-            name -> {name, nil}
+            {:work, key, title} -> {title, key, nil}
+            {:coder, key, title} -> {title, key, true}
+            name -> {name, nil, nil}
           end
 
         command = %Commands.ReadHouseLetters{
@@ -1915,7 +2061,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
           id: resident_id,
           numbers: numbers,
           by: name,
-          session: session
+          session: session,
+          keyed: keyed
         }
 
         with {:ok, _} <- Router.dispatch_sited(command), do: :ok
@@ -1930,6 +2077,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     case Scope.resident(resident_id, fn -> Store.session(session_key) end) do
       nil -> nil
       %{kind: "work"} = s -> {:work, session_key, Conversation.title(s)}
+      # Her coder's conversation reads its step's letters by key
+      # (kumbukumbu#169), every other by its name.
+      %{kind: "adapter"} = s -> {:coder, session_key, Conversation.title(s)}
       s -> Conversation.title(s)
     end
   end
@@ -1956,10 +2106,49 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     end
   end
 
+  defp unread_by?(%{to_name: "coder"} = letter, {:coder, key, _title}),
+    do:
+      letter.to_session == key and letter.from_session != key and
+        key not in (Map.get(letter, :read_sessions) || [])
+
+  defp unread_by?(%{to_name: "coder"}, _reader), do: false
+  defp unread_by?(letter, {:coder, _key, title}), do: unread_by?(letter, title)
+
   defp unread_by?(letter, name),
     do:
-      (letter.to_name == name or letter.to_name == "house") and letter.from_name != name and
+      (letter.to_name == name or letter.to_name == "house") and not sent_by?(letter, name) and
         name not in letter.read_by
+
+  @doc """
+  Whether a letter is still unread by whoever it is addressed to, the
+  one reading every count of unread letters outside an inbox shares
+  with the inbox: one to the house until any conversation reads it; one
+  to `coder` by its key (kumbukumbu#169), unread until the conversation
+  at its routed key reads it, and unread while no binding has routed it
+  yet; any other by its name. A keyed read appends the reader's name,
+  never `coder`, so a by-name test would count a read coder letter
+  unread for ever.
+  """
+  def unread_by_addressee?(%{to_name: "house"} = letter), do: (letter.read_by || []) == []
+
+  def unread_by_addressee?(%{to_name: "coder"} = letter) do
+    case Map.get(letter, :to_session) do
+      key when is_binary(key) -> key not in (Map.get(letter, :read_sessions) || [])
+      _unrouted -> true
+    end
+  end
+
+  def unread_by_addressee?(%{to_name: to} = letter), do: to not in (letter.read_by || [])
+
+  @doc """
+  The named-reader sender test (kumbukumbu#44): whether the conversation
+  named `name` sent `letter`, by name, never by session key. A
+  conversation never reads what it sent, so its inbox leaves such a
+  letter out; the letter wake's pre-check reads the same test, from here,
+  so the two cannot drift apart on it (sunna#211). A work run's reading
+  by key (kumbukumbu#137) is not this test.
+  """
+  def sent_by?(letter, name), do: letter.from_name == name
 
   # The house's letters as the work runs share them: to the house, or to
   # the name `Work` before runs were titled, and from no work run.
@@ -1973,6 +2162,24 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   # hook named its folder was called `Claude Code`, a letter to `Claude
   # Code · Oneiroi` was accepted, and nothing would ever have read it.
   # A malformed `to` is the aggregate's to refuse, as it always was.
+  # `coder` addresses the conversation a step is bound to (kumbukumbu
+  # #169): the letter goes by its key, given or routed at the hand-off.
+  # One that cites no step has no binding to go by, so no conversation
+  # would ever read it: refused, naming the step it lacks, on every path
+  # that sends one (her letter_send, the witness's route, the platform).
+  defp addressed(_resident_id, "coder", step) do
+    if Coders.step_map(step),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:kumbukumbu_letter_step_missing, :kumbukumbu_memories_letter_step_missing,
+           named: "the letter to coder cites no step",
+           to: "coder"
+         )}
+  end
+
+  defp addressed(resident_id, to, _step), do: addressed(resident_id, to)
+
   defp addressed(resident_id, to) when is_binary(to) and to != "" do
     names = addresses(resident_id)
 
@@ -1988,10 +2195,24 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   defp addressed(_resident_id, _to), do: :ok
 
+  # The platform, writing for no conversation of its own (kumbukumbu#165):
+  # named as the letter is written by the answer it records, already in
+  # #140's shape, or as the platform. A late answer's notice (#141) is the
+  # platform reporting an answer, never the answer. No writer passes a name.
+  defp sender(_resident_id, nil, %Actor{kind: :platform}, attrs),
+    do: {:ok, platform_sender(attrs)}
+
+  defp sender(resident_id, session_key, actor, _attrs),
+    do: sender(resident_id, session_key, actor)
+
+  defp platform_sender(%{notice_of: n}) when is_integer(n), do: @platform_sender
+
+  defp platform_sender(%{answer: %{"kind" => kind}}),
+    do: Map.get(@answer_senders, kind, @platform_sender)
+
+  defp platform_sender(_attrs), do: @platform_sender
+
   defp sender(_resident_id, nil, %Actor{kind: :witness}), do: {:ok, "witness"}
-  # The oracle's landing notice (brain#49): the platform, writing for no
-  # conversation of its own.
-  defp sender(_resident_id, nil, %Actor{kind: :platform}), do: {:ok, "the oracle"}
   # A platform report for the triage resident (gaia#20).
   defp sender(_resident_id, nil, %Actor{kind: :job, id: "platform_reports"}),
     do: {:ok, "a platform report"}
@@ -2009,6 +2230,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   # A round-robin turn whose answer could not be posted for her (seshat#94):
   # the house tells her so, and the tick wakes the chat for it.
   defp sender(_resident_id, nil, %Actor{kind: :job, id: "household_rounds"}),
+    do: {:ok, household_sender()}
+
+  # The retired witness-reads setting found `own` at a start
+  # (seshat#170): the house tells her its witnesses now read it whole.
+  defp sender(_resident_id, nil, %Actor{kind: :job, id: "household_reads"}),
     do: {:ok, household_sender()}
 
   # Her witness wrote in her own threads (seshat#108): the poke names the

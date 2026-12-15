@@ -32,6 +32,13 @@ defmodule OneiroiWeb.Endpoint do
   # the principal comes from a `token` param (`OneiroiWeb.UserSocket`).
   socket "/socket", OneiroiWeb.UserSocket, websocket: true, longpoll: false
 
+  # The truss daemon's socket (truss#3, #4): a bare transport, its token
+  # in the `x-oneiroi-truss-token` header, frames bounded by the contract.
+  # A daemon sends no Origin, so the origin check has nothing to refuse.
+  socket "/truss", OneiroiWeb.TrussSocket,
+    websocket: [connect_info: [:x_headers, :peer_data], max_frame_size: 65_536],
+    longpoll: false
+
   plug Plug.Static,
     at: "/",
     from: :oneiroi,

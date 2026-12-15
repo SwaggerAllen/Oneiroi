@@ -15,6 +15,7 @@ defmodule Oneiroi.SimaQian.Repos.Local do
   alias Oneiroi.Config
   alias Oneiroi.SimaQian.Error
   alias Oneiroi.SimaQian.Git
+  alias Oneiroi.SimaQian.Repos.Adapter
 
   @archived "oneiroi-archived"
 
@@ -96,6 +97,20 @@ defmodule Oneiroi.SimaQian.Repos.Local do
   end
 
   @impl true
+  # Every commit the repository has, then the one the prefix names
+  # (sima-qian#89): git's own lookup folds a commit's prefix together
+  # with any blob's or tree's that shares it, so only commits are matched.
+  def resolve(repo, sha) do
+    dir = dir(repo)
+
+    if made?(dir) do
+      with {:ok, commits} <- Git.commits(dir), do: Adapter.one_commit(sha, commits)
+    else
+      Adapter.one_commit(sha, [])
+    end
+  end
+
+  @impl true
   # sobelow_skip ["Traversal.FileModule"]
   def write(repo, changes, message, author) do
     dir = dir(repo)
@@ -156,6 +171,12 @@ defmodule Oneiroi.SimaQian.Repos.Local do
       _none ->
         {:error, Error.new(:sima_qian_repos_absent, :sima_qian_repos_local_blob_absent, sha: sha)}
     end
+  end
+
+  @impl true
+  # On the disk a read is a process, not a round trip: one after another.
+  def blobs(repo, shas) do
+    {:ok, for(sha <- shas, {:ok, bytes} <- [blob(repo, sha)], into: %{}, do: {sha, bytes})}
   end
 
   @doc "The repository's directory under the records root, as the backup and the household name it."

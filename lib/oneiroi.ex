@@ -39,6 +39,8 @@ defmodule Oneiroi do
       Commanded,
       Commanded.Commands.Router,
       Commanded.Event.Handler,
+      # The store's adapter, wrapped to cap its forward reads (apsu#68).
+      Commanded.EventStore.Adapters.EventStore,
       Commanded.Middleware,
       Commanded.Middleware.Pipeline,
       Commanded.Projections.Ecto,
@@ -81,6 +83,8 @@ defmodule Oneiroi do
       Apsu.Docs.Features,
       # The decision graph's reader, for `mix oneiroi.decision` (apsu#56).
       Apsu.Docs.Graph,
+      # The one section reader, for a section citation (apsu#71, seshat#171).
+      Apsu.Docs.Tree,
       Apsu.HealthPlug,
       Apsu.Jobs,
       Apsu.Notices,

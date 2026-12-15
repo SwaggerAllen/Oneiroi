@@ -61,10 +61,38 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
         pinned_at: nil
       }
 
+    # The edges and citations out of the seed as default context's hop
+    # gathers them (kumbukumbu#154): the learned weight as stored,
+    # the citations' contributions as they stand.
     defp rank(candidates, edges, draw, opts \\ []) do
+      seeds =
+        candidates |> Enum.take(Keyword.get(opts, :seeds, 1)) |> Enum.map(& &1.bookmark.number)
+
+      gathered =
+        Enum.map(
+          edges,
+          &%{
+            from: "t:bookmark/#{&1.from_number}",
+            to: "t:bookmark/#{&1.to_number}",
+            type: "memory",
+            label: "learned",
+            score: &1.w
+          }
+        ) ++
+          Enum.map(
+            Keyword.get(opts, :citations, []),
+            &%{
+              from: "t:bookmark/#{&1.from_number}",
+              to: "t:bookmark/#{&1.to_number}",
+              type: "citation",
+              label: "cites",
+              score: &1.w
+            }
+          )
+
       Ranking.rank(
         candidates,
-        edges,
+        Ranking.pull(gathered, seeds, "t"),
         Keyword.merge(
           [
             lambda: 0.3,

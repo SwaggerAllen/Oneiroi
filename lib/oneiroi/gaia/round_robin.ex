@@ -52,19 +52,20 @@ defmodule Oneiroi.Gaia.RoundRobin do
         how: how
       })
 
-  @doc "Ends a turn the platform's way: `empty` (the wake said nothing) or `expired`."
-  def end_turn(household_id, turn_id, outcome, %Actor{} = actor),
+  @doc "Ends a turn the platform's way: `empty` (the wake said nothing), `expired`, or `wake_failed` with `failed` its stage, kind and reason (gaia#78)."
+  def end_turn(household_id, turn_id, outcome, %Actor{} = actor, failed \\ nil),
     do:
       RoundsRouter.dispatch_sited(%Commands.EndRoundTurn{
         actor: actor,
         at: Clock.now(),
         id: household_id,
         turn_id: turn_id,
-        outcome: outcome
+        outcome: outcome,
+        failed: failed
       })
 
-  @doc "Her turn's wake ended after the window closed it (brain#149): what it composed, kept, or nil."
-  def wake_late(household_id, turn_id, kept, ref, %Actor{} = actor),
+  @doc "Her turn's wake ended after the window closed it (brain#149): what it composed, kept, or nil; or its failure (gaia#78), nothing kept."
+  def wake_late(household_id, turn_id, kept, ref, %Actor{} = actor, failed \\ nil),
     do:
       RoundsRouter.dispatch_sited(%Commands.EndRoundWakeLate{
         actor: actor,
@@ -72,7 +73,19 @@ defmodule Oneiroi.Gaia.RoundRobin do
         id: household_id,
         turn_id: turn_id,
         kept: kept,
-        ref: ref
+        ref: ref,
+        failed: failed
+      })
+
+  @doc "Her failed round turns in the space stop counting and her suspension ends (gaia#78): `how`, `completed` or `cleared`."
+  def reset_failures(household_id, resident_id, how, %Actor{} = actor),
+    do:
+      RoundsRouter.dispatch_sited(%Commands.ResetRoundFailures{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        resident_id: resident_id,
+        how: how
       })
 
   @doc "Her kept answer posted by her as reply `number` (brain#149)."
@@ -194,6 +207,38 @@ defmodule Oneiroi.Gaia.RoundRobin do
           select: %{household_id: t.household_id, turn_id: t.turn_id}
         )
       )
+    end)
+  end
+
+  @doc "A thread's turns, newest first, at most `limit` (gaia#78): what a turn's note reads of the failures before it."
+  def thread_turns(household_id, thread, limit \\ 20) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(t in Store.RoundTurn,
+          where: t.household_id == ^household_id and t.thread == ^thread,
+          order_by: [desc: t.issued_at, desc: t.turn_id],
+          limit: ^limit
+        )
+      )
+    end)
+  end
+
+  @doc "The space's residents with failed round turns counted, the suspended among them (gaia#78)."
+  def failing(household_id) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(f in Store.RoundFailing,
+          where: f.household_id == ^household_id,
+          order_by: [asc: f.changed_at]
+        )
+      )
+    end)
+  end
+
+  @doc "Every space where a resident has failed round turns counted (gaia#78): what a completed wake of hers resets."
+  def failing_of(resident_id) do
+    Scope.platform(fn ->
+      Repo.all(from(f in Store.RoundFailing, where: f.resident_id == ^resident_id))
     end)
   end
 

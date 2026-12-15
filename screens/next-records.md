@@ -13,6 +13,9 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   - Each folder says whether it is hers, how many documents it holds, and
     WAITS when a gate proposal of hers is open on it.
   - The gear opens the folder's settings.
+  - A tree whose read failed says so in its place, "The records could
+    not be read: <why>.", with **Reload**; what was shown before stays
+    (2026-12-13, screen:next-house).
   - **Sort** (the witness, 2026-11-11): Recently updated by default,
     then Least recently updated, Newest added and Name. Files order
     within their folder, and under a date order the folders follow
@@ -64,6 +67,17 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   - a record kind (bookmark, position, …) names a record;
   - any other kind names the document `<kind>/<ref>` (`.md` added when
     there is no extension; keepsakes, root files and goals at the root).
+
+  Built (apsu#63, apsu#65, client#38): the server's whole grammar,
+  held to the shared table (`client/src/next/shell/citation.ts`), so
+  house, succession, housemate, server-qualified and code citations
+  are chips too (in-app where a route exists, the code host's address
+  for code, unlinked otherwise); a kind the grammar doesn't know, and
+  anything in code, is plain text; pins and anchors are kept.
+  (Proposed, seshat#146 and seshat#152, not built: following shows the
+  server's notices (changed since the pin, followed from, archived or
+  removed, anchor not found), and an unresolved citation shows its
+  reason in the server's words.)
 
   The same rule drives Chat's chips and peek. A record kind opens as a
   peek over the tree (`cite/<kind>/<ref>`). A bookmark's peek
@@ -123,6 +137,44 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   and no classification, since the records do not carry one to the
   client. None of the three is a record in this tab: a journal day file
   here is a document, classified as one.
+- **Corrections and memory reports** (seshat#134 to #141,
+  gaia#67, #68, kumbukumbu#147). The viewer shows a corrected
+  document's Corrections line, and History keeps the words each
+  correction replaced. On a document or record of hers, **Propose a
+  correction** takes the exact words from the version shown, the new
+  words, a reason from the closed list (seshat#138) and his account, and
+  shows the platform report exactly as it will be sent before it goes; it
+  waits on her answer, and a refusal (the record moved, not a fact, not
+  hers to correct) is the server's line by its check. On his own
+  `human/` document, **Correct** lands in place the same way, with no
+  proposal. A record of a moment (a journal row, a scene, a bookmark, a
+  message, a letter she sent) shows its annotations beside its words. A
+  save from the editor to a document of hers tells her (seshat#137).
+  Her filings are listed and each reads whole: both parts, the platform
+  report as sent, its status and, for a correction, whether its notice
+  has been read.
+  *As built* (2026-12-11): **Memory reports** at the top of the tree
+  opens `reports`: the filings, hers and his, newest first, each with
+  its notice's read state and opening `reports/<n>`; his corrections of
+  hers with where each stands and her answer's note; the notices both
+  ways, unread first, his own unread one with **Mark opened**. No
+  consent is listed or given here: a report goes with its account
+  whatever the domain (gaia#68), and a domain owner's consent to such a
+  report is a separate decision, not made here.
+  Listing
+  marks nothing read; reading a filing whose notice is his opens it,
+  and the bell is read again. **Correct** shows on a `human/` document
+  and **Propose a correction** on every other document and on a
+  bookmark's peek (not a private session's); the server refuses what is
+  not correctable, by its check. It binds to the version the record's
+  annotations read answers with the record shown, and with none offers
+  no form. Preview sends nothing; its text is shown as the server gives
+  it, and the confirm sends the same body; any edit drops the preview.
+  A record moved past the version shown (409) is read again. The
+  viewer and a bookmark's peek list the record's annotations; a journal
+  day or scenes day document carries them in its own text, from the
+  server. Not built: annotations beside a message or a letter she sent,
+  which live in Chat and Mail rather than this tab.
 - **Add a document of yours** (`new`, top of the tree): a name and its
   words, written in your folder, human/<your name>/ (seshat#81), which
   she reads and never edits. The first time, it asks the name you go by

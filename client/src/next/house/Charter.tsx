@@ -10,12 +10,13 @@ import { CONTRACT, HOUSE, when } from './keys';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { useMyHouseLive } from './workRoutes';
 import { meKey } from '../state/keys';
+import { LoadFailed } from '../ui/parts';
 
 /**
  * The house's charter (screen:next-house), where its soul tab would be: the
  * household contract in force, its prose, rules and settings (gaia#27);
  * the members and what each signed (gaia#28); the ballots, open first,
- * each member one vote (gaia#29 to #31); every version with the ballot
+ * each eligible member one vote (gaia#29 to #31); every version with the ballot
  * that made it; and a change proposed as a ballot.
  */
 export function Charter() {
@@ -35,8 +36,8 @@ export function Charter() {
     setTimeout(() => form.current?.scrollIntoView?.({ block: 'start' }), 0);
   };
   return (
-    <HousePage label="Charter" title="Charter" lede="The house's rules and settings: the contract in force, who signed it, and the ballots that change it. Every member has one vote.">
-      {contract.isError && <p className={css.note}>The charter could not be read.</p>}
+    <HousePage label="Charter" title="Charter" lede="The house's rules and settings: the contract in force, who signed it, and the ballots that change it. Each eligible member has one vote.">
+      {contract.isError && <LoadFailed what="The charter" error={contract.error} onReload={() => contract.refetch()} stale={!!c} className={css.note} buttonClassName={css.quiet} />}
       {c && !c.in_force && <Found catalog={catalog} />}
       <Name />
       {c?.in_force && <InForce v={c.in_force} />}
@@ -94,7 +95,7 @@ function Settings({ v, catalog, drafted, onPropose }: { v: HouseVersion; catalog
   const inBallot = (key: string) => drafted.some((d) => d.kind === 'setting' && d.setting === key);
   return (
     <Card title="Settings">
-      <p className={css.note}>What the house runs on. Changes go by ballot, as many as you like in one: every member votes once on the whole, and a majority carries it.</p>
+      <p className={css.note}>What the house runs on. Changes go by ballot, as many as you like in one: every eligible member votes once on the whole, and a majority carries it.</p>
       <ul className={css.list} aria-label="Settings">
         {catalog.map((k) => {
           const changed = k.key in set;
@@ -187,7 +188,7 @@ function Ballot({ b }: { b: HouseBallot }) {
       <p className={css.text}>
         Ballot #{b.number}, open until {when(b.closes_at)} · {b.yes} yes, {b.no} no of {b.members}
       </p>
-      <p className={css.meta}>If every member votes yes, it carries at once.</p>
+      <p className={css.meta}>If every eligible member votes yes, it carries at once.</p>
       <ol className={css.list}>
         {b.bundle.map((item, i) => (
           <li key={i} className={css.text}>
@@ -306,7 +307,7 @@ function Remove({ onClick, what }: { onClick: () => void; what: string }) {
 
 /**
  * Changes, proposed as one ballot on a new thread: any number of rules
- * and settings, its bundle fixed once it opens. A ballot every member
+ * and settings, its bundle fixed once it opens. A ballot every eligible member
  * carries closes at once (gaia#54).
  */
 function Propose({ catalog, items, setItems, current }: { catalog: HouseSetting[]; items: Draft[]; setItems: (d: Draft[]) => void; current: Record<string, unknown> }) {
@@ -322,7 +323,7 @@ function Propose({ catalog, items, setItems, current }: { catalog: HouseSetting[
   return (
     <Card title="Propose changes">
       <p className={css.text}>
-        One ballot, on its own thread, holds every change you add here, rules and settings together. What it holds is fixed once it opens; a majority of the members carries the whole of it at the end of its term, and if every member votes yes it carries at once, the rest of the term waived.
+        One ballot, on its own thread, holds every change you add here, rules and settings together. What it holds is fixed once it opens; a majority of eligible members carries the whole of it at the end of its term, and if every eligible member votes yes it carries at once, the rest of the term waived.
       </p>
       <form
         aria-label="Propose a change"
@@ -369,7 +370,9 @@ function Name() {
   const [slug, setSlug] = useState('');
   const act = useAct();
   const named = shelf.data?.slug;
-  if (shelf.isPending || shelf.isError) return null;
+  if (shelf.isPending || (shelf.data && 'notice' in shelf.data)) return null;
+  if (shelf.isError && !shelf.data)
+    return <LoadFailed what="The house's name" error={shelf.error} onReload={() => shelf.refetch()} className={css.note} buttonClassName={css.quiet} />;
   const valid = /^[a-z][a-z0-9-]{1,39}$/.test(slug);
   return (
     <Card title="The house's name" witness={!named}>

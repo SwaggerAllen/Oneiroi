@@ -16,18 +16,47 @@ defmodule Oneiroi.Brain.HouseQueue do
   """
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
 
   alias Oneiroi.Brain.AutoMergeWorker
+  alias Oneiroi.Brain.HouseCopy
   alias Oneiroi.Brain.MergePassWorker
   alias Oneiroi.Brain.MergeWatchWorker
+  alias Oneiroi.Brain.Pulls
   alias Oneiroi.Brain.QueueHeads
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
+  alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
 
   @doc "Takes an activity, its artifact's head read now."
-  def take(household_id, task, act, %Actor{} = actor),
-    do: Sunna.queue_take(household_id, task, act, actor, head: head(household_id, task, act))
+  def take(household_id, task, act, %Actor{} = actor) do
+    with :ok <- review_access(household_id, task, act, actor),
+         do: Sunna.queue_take(household_id, task, act, actor, head: head(household_id, task, act))
+  end
+
+  # A review can outlive permission to read its artifact. Check again
+  # at decision, even for a pinned copy that needs no head lookup.
+  defp review_access(h, task, act, %Actor{kind: :witness} = actor) do
+    with :house <- space(h),
+         %{layers: layers} <- Sunna.queue_task(h, task),
+         %{type: "review", artifact: cite} when is_binary(cite) <-
+           Enum.find(List.flatten(layers), &(&1.act_id == act)),
+         true <- shelf_artifact?(h, cite) do
+      with {:ok, _} <- Seshat.household_participation(actor), do: :ok
+    else
+      _other -> :ok
+    end
+  end
+
+  defp review_access(_h, _task, _act, _actor), do: :ok
+
+  defp shelf_artifact?(h, cite) do
+    case Seshat.house_citation(cite) do
+      {:ok, %{path: path}} -> path != "CONTRACT.md"
+      :error -> QueueHeads.place(h, cite) == :resident
+    end
+  end
 
   @doc """
   Finishes an activity, its artifact's head read now; `pin` defaults to
@@ -35,11 +64,38 @@ defmodule Oneiroi.Brain.HouseQueue do
   `result` carries it to the merge reviews after it that name none
   (sunna#141); a result that is no pull request finishes all the same.
   """
-  def finish(household_id, task, act, attrs, %Actor{} = actor) do
+  def finish(household_id, task, act, attrs, %Actor{} = actor, opts \\ []) do
+    # A note's or a result's citations resolve for its writer, or the
+    # finish is refused (seshat#148); `rewrites: true` answers `{:ok,
+    # rewrites}`, each short form stored canonical (brain#180).
+    with {:ok, attrs, rewrites} <- Seshat.check_citations(actor, attrs, [:note, :result]),
+         :ok <- finish_checked(household_id, task, act, attrs, actor),
+         :ok <-
+           queue_citations(actor, "#{household_id}/#{task}/#{act}/finish", [
+             attrs[:note],
+             attrs[:result]
+           ]),
+         do: rewritten(rewrites, opts)
+  end
+
+  defp rewritten(rewrites, opts),
+    do: if(opts[:rewrites] == true, do: {:ok, rewrites}, else: :ok)
+
+  # A resident's queue note or result holds its citations as a record
+  # nobody edits (seshat#145), in her scope, bound at its writing.
+  defp queue_citations(%Actor{kind: :resident, id: resident_id}, id, words) do
+    text = words |> Enum.filter(&is_binary/1) |> Enum.join("\n")
+    Seshat.record_citations(resident_id, "queue", id, text, Clock.now())
+  end
+
+  defp queue_citations(_actor, _id, _words), do: :ok
+
+  defp finish_checked(household_id, task, act, attrs, actor) do
     head = head(household_id, task, act)
 
     attrs =
       attrs
+      |> stored_result()
       |> Map.put(:head, head)
       |> Map.put_new(:pin, head)
       |> Map.put(:base, built_on(household_id, task, act, head, "resolve-conflicts"))
@@ -55,6 +111,13 @@ defmodule Oneiroi.Brain.HouseQueue do
       carry_pr(household_id, task, act, attrs[:result], actor)
     end
   end
+
+  # A pull request's citation in any spelling is stored in its full form
+  # (sunna#212); any other result as it is.
+  defp stored_result(%{result: result} = attrs) when is_binary(result),
+    do: %{attrs | result: Pulls.stored(String.trim(result))}
+
+  defp stored_result(attrs), do: attrs
 
   # The build's pull request onto the reviews of its merge (sunna#141),
   # and a decision transfer's onto the task's PR slot first (sunna#153), so
@@ -103,7 +166,7 @@ defmodule Oneiroi.Brain.HouseQueue do
   (sunna#161).
   """
   def fill_slot(household_id, task, slot, artifact, %Actor{} = actor) do
-    artifact = if is_binary(artifact), do: String.trim(artifact), else: artifact
+    artifact = if is_binary(artifact), do: Pulls.stored(String.trim(artifact)), else: artifact
     base = if Sunna.queue_pr_citation?(artifact), do: QueueHeads.base(artifact)
     Sunna.queue_fill_slot(household_id, task, slot, artifact, actor, base: base)
   end
@@ -114,7 +177,7 @@ defmodule Oneiroi.Brain.HouseQueue do
   the pull request has merged already (sunna#118).
   """
   def attach_pr(household_id, task, act, artifact, %Actor{} = actor) do
-    artifact = if is_binary(artifact), do: String.trim(artifact), else: artifact
+    artifact = if is_binary(artifact), do: Pulls.stored(String.trim(artifact)), else: artifact
     pr? = Sunna.queue_pr_citation?(artifact)
     head = if pr?, do: QueueHeads.head(household_id, artifact)
     base = if pr?, do: QueueHeads.base(artifact)
@@ -188,8 +251,19 @@ defmodule Oneiroi.Brain.HouseQueue do
   end
 
   @doc "Decides a review on what the reviewer read: `pin` (the head now when not named), the head read now beside it."
+  def decide(household_id, task, act, attrs, %Actor{} = actor, opts \\ []) do
+    # A decision's note cites as any write does (seshat#148).
+    with :ok <- review_access(household_id, task, act, actor),
+         {:ok, attrs, rewrites} <- Seshat.check_citations(actor, attrs, [:note]),
+         :ok <- decide_checked(household_id, task, act, attrs, actor),
+         at = DateTime.to_unix(Clock.now(), :microsecond),
+         :ok <-
+           queue_citations(actor, "#{household_id}/#{task}/#{act}/decide/#{at}", [attrs[:note]]),
+         do: rewritten(rewrites, opts)
+  end
+
   # A waiver reads no revision: it pins none (sunna#180).
-  def decide(household_id, task, act, %{outcome: "waived"} = attrs, %Actor{} = actor) do
+  defp decide_checked(household_id, task, act, %{outcome: "waived"} = attrs, actor) do
     with :ok <- Sunna.queue_decide(household_id, task, act, attrs, actor) do
       _ = merged_already(household_id, task, act)
       _ = AutoMergeWorker.ask(household_id, task)
@@ -198,7 +272,7 @@ defmodule Oneiroi.Brain.HouseQueue do
     end
   end
 
-  def decide(household_id, task, act, attrs, %Actor{} = actor) do
+  defp decide_checked(household_id, task, act, attrs, actor) do
     head = head(household_id, task, act)
     # A pinned citation names its revision (sunna#99; the witness,
     # 2026-11-24: an approval of task #12's pinned document was refused
@@ -508,6 +582,138 @@ defmodule Oneiroi.Brain.HouseQueue do
       {:error, _} = refused -> refused
     end
   end
+
+  @doc """
+  The refresh sunna#214 decided (`HouseCopy.decide/5`): her file
+  promoted at the draft head, the commit named, through the platform's
+  promotion and its checks, as hers; done only when the copy's claimed
+  source, read again afterwards, matches that head, the finish pinned at
+  it and the later activities repointed onto the copy (sunna#133). A
+  promotion that lands on another revision blocks, naming both; one the
+  library refuses is `{:error, refused}`, for the caller to block with
+  sunna#107's reason. In a succession workspace's queue the copy takes no
+  commit (seshat#117): it is done too when the commit its source names
+  holds her file exactly as the draft head does.
+  """
+  @spec refresh_copy(String.t(), String.t(), pos_integer(), String.t(), map()) ::
+          :ok | {:block, String.t()} | {:error, term()}
+  def refresh_copy(resident_id, household_id, task, act, %{} = r) do
+    her = Actor.new(:resident, resident_id)
+    space = space(household_id)
+    before = copy_commit(household_id, r.copy)
+    published? = space == :house and published_head?(resident_id, r.path, r.head)
+
+    attrs = %{
+      "commit" => r.head,
+      "note" => "Refreshed by the house queue: #{act}, at her draft head.",
+      "task" => task
+    }
+
+    with {:ok, _p} <- promote_into(space, her, r.path, attrs) do
+      claimed = claimed_after(her, household_id, r.copy)
+      fresh? = copy_commit(household_id, r.copy) != before
+
+      cond do
+        HouseCopy.matches?(claimed, r.head) ->
+          finish_refreshed(
+            household_id,
+            task,
+            act,
+            claimed,
+            r,
+            refreshed_note(fresh?, published?),
+            her
+          )
+
+        space != :house and same_file?(resident_id, r.path, claimed, r.head) ->
+          finish_refreshed(
+            household_id,
+            task,
+            act,
+            claimed,
+            r,
+            "refreshed: the copy's source names her repository's head #{claimed}, where her file is exactly her file at the draft head #{short(r.head)}",
+            her
+          )
+
+        true ->
+          {:block,
+           "the copy was refreshed but does not hold her draft head: its source now names #{claimed || "no commit"}, and the draft head is #{short(r.head)}; fix it and reopen it"}
+      end
+    end
+  end
+
+  defp refreshed_note(true, false),
+    do: "refreshed: the copy now holds her draft head"
+
+  defp refreshed_note(true, true),
+    do:
+      "refreshed: her draft head was already published, so the promotion took it as published; the copy now holds it"
+
+  defp refreshed_note(false, _published?),
+    do: "refreshed: the copy already held that commit; there is no new house commit"
+
+  defp finish_refreshed(household_id, task, act, claimed, r, note, her) do
+    finish = fn ->
+      Sunna.queue_finish(
+        household_id,
+        task,
+        act,
+        %{
+          pin: claimed,
+          head: head(household_id, task, act),
+          promoted: r.copy,
+          cited: house_cited(household_id, r.copy),
+          note: "#{note} (#{short(r.head)})."
+        },
+        her
+      )
+    end
+
+    unblocked(household_id, task, act, her, finish)
+  end
+
+  # The house's last commit to the copy, to tell a refresh that wrote
+  # nothing new (sunna#214 (ii)).
+  defp copy_commit(household_id, copy) do
+    log =
+      case space(household_id) do
+        :house -> SimaQian.household_log(household_id, copy, 1)
+        {:succession, id} -> SimaQian.workspace_log(id, copy, 1)
+      end
+
+    case log do
+      {:ok, [%{sha: sha} | _]} -> sha
+      _none -> nil
+    end
+  end
+
+  defp published_head?(resident_id, path, head) do
+    case Seshat.published_latest(resident_id, path) do
+      sha when is_binary(sha) -> HouseCopy.matches?(sha, head)
+      _none -> false
+    end
+  end
+
+  # The copy's claimed sha, read again after the promotion.
+  defp claimed_after(her, household_id, copy) do
+    with {:ok, %{content: text}} <- Seshat.household_read(her, copy, space_opts(household_id)),
+         source when is_binary(source) <- HouseCopy.front(text)["source"],
+         [_cited, sha] <- String.split(source, "@", parts: 2) do
+      HouseCopy.normalized(sha)
+    else
+      _none -> nil
+    end
+  end
+
+  defp same_file?(_resident_id, _path, nil, _head), do: false
+
+  defp same_file?(resident_id, path, claimed, head) do
+    at_claim = SimaQian.repository_text_at(resident_id, path, claimed)
+    is_binary(at_claim) and at_claim == SimaQian.repository_text_at(resident_id, path, head)
+  end
+
+  defp short(sha), do: String.slice(to_string(sha), 0, 12)
 
   # Every refusal names what failed (sunna#130): the task, the activity,
   # the word and the documents, never the queue's whole rulebook.

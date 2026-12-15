@@ -87,6 +87,15 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:name, :string)
       field(:slot, :string)
       field(:assignee, :string)
+      # Its binding to her primary coder's conversation (sunna#219).
+      field(:binding_state, :string)
+      field(:binding_session_key, :string)
+      field(:binding_runtime, :string)
+      field(:binding_title, :string)
+      field(:binding_since, :utc_datetime_usec)
+      field(:binding_letters, {:array, :integer}, default: [])
+      # A limit block's source turn (sunna#219), nil for any other block.
+      field(:block_source, :map)
       field(:status, :string)
       field(:view, :string)
       field(:artifact, :string)
@@ -249,6 +258,27 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:kind, :string)
       field(:about, :map, default: %{})
       field(:at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule Listen do
+    @moduledoc "A listen (sunna#216): her step, what it waits for, when it began and its deadline, and its one end (`cause` arrival, deadline, move or close, `letter` an arrival's); open while `ended_at` is nil."
+    use Ecto.Schema
+    @primary_key false
+    schema "sunna_queue_listen" do
+      field(:household_id, :binary_id, primary_key: true)
+      field(:listen_id, :string, primary_key: true)
+      field(:task, :integer)
+      field(:act_id, :string)
+      field(:resident_id, :binary_id)
+      field(:events, {:array, :map}, default: [])
+      field(:started_at, :utc_datetime_usec)
+      field(:deadline_at, :utc_datetime_usec)
+      field(:ended_at, :utc_datetime_usec)
+      field(:cause, :string)
+      field(:letter, :integer)
     end
 
     @type t :: %__MODULE__{}

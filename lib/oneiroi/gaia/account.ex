@@ -73,8 +73,10 @@ defmodule Oneiroi.Gaia.Account do
       else: {:error, Error.new(:gaia_not_a_principal, :gaia_account_close_session_absent)}
   end
 
+  # "truss" (truss#3): a daemon's token, which holds the truss socket
+  # and opens nothing else.
   def execute(%__MODULE__{}, %Commands.IssueToken{scope: scope})
-      when scope not in [nil, "ops"],
+      when scope not in [nil, "ops", "truss"],
       do: {:error, Error.new(:gaia_token_scope_invalid, :gaia_account_issue_token_scope_invalid)}
 
   def execute(%__MODULE__{}, %Commands.IssueToken{} = c) do

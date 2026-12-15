@@ -320,6 +320,17 @@ defmodule Oneiroi.SimaQian.Git do
     end
   end
 
+  @doc "Every commit reachable from any ref of `dir`, as full shas (sima-qian#89); none before the first."
+  @spec commits(Path.t()) :: {:ok, [String.t()]} | {:error, Error.t()}
+  def commits(dir) do
+    if head?(dir) do
+      with {:ok, out} <- git(dir, ["rev-list", "--all"]),
+           do: {:ok, String.split(out, "\n", trim: true)}
+    else
+      {:ok, []}
+    end
+  end
+
   @doc "Every entry of `commit`'s tree, recursively: `%{mode, type, blob, path}`, the path from the root."
   @spec tree(Path.t(), String.t()) :: {:ok, [map()]} | {:error, Error.t()}
   def tree(dir, commit) do

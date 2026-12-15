@@ -126,14 +126,27 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   only at the bottom, and the count never re-read it). "↓ n new" jumps to
   the first reply not yet seen, or to the bottom.
 - **Reacts (kumbukumbu#56):** his reacts show on her replies, hers on
-  his messages. The React menu lists each emoji with its meaning, from
-  the reacts vocabulary.
+  his messages (kumbukumbu#167, brain#189). The React menu is a
+  free-text field beside the sender's own recent distinct glyphs, drawn
+  from the sender's own reacts, with the dyad's vocabulary shown as
+  favourites; nothing else is offered as a picker. Any emoji may be
+  typed there, whether the vocabulary has it or not; a glyph the
+  validator refuses shows the server's refusal, naming its clause. A
+  gloss is labelled as the vocabulary between the two of them, and a
+  glyph the vocabulary lacks shows bare. Tested by
+  `client/src/next/chat/Reacts.test.tsx`.
 - **Peek:**
   - A citation chip opens a sheet over the chat on a phone, or a side
     panel at desktop width. The panel stays open while the witness
     keeps talking (decided 2026-11-10).
-  - Documents and bookmarks render in the peek; other kinds offer
-    "Open in Records".
+  - Documents and bookmarks render in the peek; a letter, a letter to
+    her next self, a queue's task, step or question and a platform
+    decision show the server's read of them (apsu#70, built in PR
+    #306); other kinds offer "Open in Records".
+  - (Proposed, seshat#146, seshat#148 and client#38, not built: a
+    pinned citation opens the current version, saying when it changed
+    since the pin, with the cited version a tap away; a citation in a
+    turn that doesn't resolve shows as unresolved, with its reason.)
 - **Sessions:**
   - Running now: the main thread while she works, and any other
     session active in the last ten minutes. Free time is marked "words
@@ -177,6 +190,20 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   next named one, to a declared domain picked from a dropdown or the
   common room (`POST .../turns/:turn_ref/domain`); the same picker sits on
   a bookmark's peek and under search's transcript hits (kumbukumbu#99).
+  The index part (kumbukumbu#155, brain#178) carries its traversal run,
+  why each line came, and each traversal she ran in the turn reads back
+  there under the witness's read rights (kumbukumbu#152), a record he
+  could not open by hand absent with every route through it.
+  *As built.* Opening "What she was given" also reads the turn's
+  traversal runs, once and never polled (`GET
+  .../turns/:turn_ref/traversals`). The index part carries its run under
+  "Why each line came": each line's rating (none for a start), its first
+  route, the route count and the other routes shown, a private bookmark
+  marked without its words. Each traversal she ran in the turn reads
+  back below the parts with its hops, cuts, documents, tallies, notices
+  or refusal; with no index part, the index's run reads among hers. All
+  of it is rendered as the server projected it, never filtered or
+  recounted. Tested by `client/src/next/chat/Traversals.test.tsx`.
 - **Mail**, the third view beside Conversation and Sessions: letters,
   outside mail and blocks (`screens/next-mail.md`).
 

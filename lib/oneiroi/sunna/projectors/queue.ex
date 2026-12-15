@@ -17,7 +17,18 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueGraph
+  alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.QueueStore, as: S
+
+  # A handoff cleared clears its binding with it (sunna#219).
+  @unbound [
+    binding_state: nil,
+    binding_session_key: nil,
+    binding_runtime: nil,
+    binding_title: nil,
+    binding_since: nil,
+    binding_letters: []
+  ]
 
   fold(%E.ProjectOpened{} = e, _metadata, fn multi ->
     Multi.insert(
@@ -216,8 +227,56 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   fold(%E.ActivityBlocked{} = e, _metadata, fn multi ->
     on_activity(multi, e, fn multi ->
       multi
-      |> act(e, status: "blocked", waits_on: e.waits_on, reason: e.reason)
+      |> act(e, status: "blocked", waits_on: e.waits_on, reason: e.reason, block_source: e.source)
       |> history(e, e.act, "blocked", nil, nil, e.reason)
+      |> refresh(e.id, e.task, e.at)
+    end)
+  end)
+
+  # Her step set listening (sunna#216): its status, one row for the
+  # listen, and a line in its history naming what it waits for and until
+  # when.
+  fold(%E.ActivityListening{} = e, _metadata, fn multi ->
+    events = Enum.map(List.wrap(e.events), &stringify_spec/1)
+
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e, status: "listening")
+      |> Multi.insert(
+        :listen,
+        %S.Listen{
+          household_id: e.id,
+          listen_id: e.listen,
+          task: e.task,
+          act_id: e.act,
+          resident_id: e.resident,
+          events: events,
+          started_at: e.at,
+          deadline_at: e.deadline_at
+        },
+        on_conflict: :nothing,
+        conflict_target: [:household_id, :listen_id]
+      )
+      |> history(e, e.act, "listening", nil, nil, listening_note(events, e.deadline_at))
+      |> refresh(e.id, e.task, e.at)
+    end)
+  end)
+
+  # A listen's one end (sunna#216): the step active again, the row
+  # closed with its cause. A deadline's block is its own event after it.
+  fold(%E.ListenEnded{} = e, _metadata, fn multi ->
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e, status: "active")
+      |> Multi.update_all(
+        :listen_ended,
+        # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+        from(l in S.Listen,
+          where: l.household_id == ^e.id and l.listen_id == ^e.listen and is_nil(l.ended_at)
+        ),
+        set: [ended_at: e.at, cause: e.cause, letter: e.letter]
+      )
+      |> history(e, e.act, "listen ended", e.cause, nil, ended_note(e))
       |> refresh(e.id, e.task, e.at)
     end)
   end)
@@ -349,6 +408,37 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     |> refresh(e.id, e.task, e.at)
   end)
 
+  fold(%E.ArtifactsRespelled{} = e, _metadata, fn multi ->
+    # Stored and read back, each change's keys come back as atoms.
+    changes =
+      e.changes |> List.wrap() |> Enum.map(&Map.new(&1, fn {k, v} -> {to_string(k), v} end))
+
+    multi =
+      changes
+      |> Enum.with_index()
+      |> Enum.reduce(multi, fn {change, i}, multi ->
+        %{"act" => act, "field" => field, "from" => from, "to" => to} = change
+        field = String.to_existing_atom(field)
+
+        Multi.update_all(
+          multi,
+          {:respelled, i},
+          # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+          from(a in S.Activity,
+            where: a.household_id == ^e.id and a.act_id == ^act and field(a, ^field) == ^from
+          ),
+          set: [{field, to}, {:updated_at, e.at}]
+        )
+      end)
+
+    changes
+    |> Enum.group_by(& &1["act"])
+    |> Enum.reduce(multi, fn {act, mine}, multi ->
+      note = Enum.map_join(mine, "; ", &"#{&1["to"]}, in place of #{&1["from"]}")
+      history(multi, e, act, "respelled", nil, nil, note)
+    end)
+  end)
+
   fold(%E.ActivityFailed{} = e, _metadata, fn multi ->
     on_activity(multi, e, fn multi ->
       multi
@@ -372,6 +462,63 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       |> act(e, handed_off: true, note: e.note)
       |> history(e, e.act, "handed off", nil, nil, e.note)
       |> refresh(e.id, e.task, e.at)
+    end)
+  end)
+
+  # The binding's transitions (sunna#219), each a line in the step's
+  # history and its row's binding.
+  fold(%E.StepBound{} = e, _metadata, fn multi ->
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e,
+        binding_state: if(is_nil(e.session_key), do: "pending", else: "live"),
+        binding_session_key: e.session_key,
+        binding_runtime: e.runtime,
+        binding_title: e.title,
+        binding_since: e.at,
+        binding_letters: e.letters || []
+      )
+      |> history(e, e.act, "bound", e.runtime, nil, bound_note(e.session_key, e.title))
+      |> refresh(e.id, e.task, e.at)
+    end)
+  end)
+
+  fold(%E.BindingSettled{} = e, _metadata, fn multi ->
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e,
+        binding_state: "live",
+        binding_session_key: e.session_key,
+        binding_title: e.title,
+        binding_since: e.at,
+        binding_letters: e.letters || []
+      )
+      |> history(e, e.act, "bound", nil, nil, bound_note(e.session_key, e.title))
+      |> refresh(e.id, e.task, e.at)
+    end)
+  end)
+
+  fold(%E.BindingEnded{} = e, _metadata, fn multi ->
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e, binding_state: "ended", binding_since: e.at)
+      |> history(e, e.act, "bound conversation ended", nil, nil, e.reason)
+      |> refresh(e.id, e.task, e.at)
+    end)
+  end)
+
+  fold(%E.BindingResumed{} = e, _metadata, fn multi ->
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e, binding_state: "live", binding_since: e.at)
+      |> history(e, e.act, "bound conversation resumed", nil, nil, nil)
+      |> refresh(e.id, e.task, e.at)
+    end)
+  end)
+
+  fold(%E.LimitBlockRefused{} = e, _metadata, fn multi ->
+    on_activity(multi, e, fn multi ->
+      history(multi, e, e.act, "limit block refused", nil, nil, e.reason)
     end)
   end)
 
@@ -480,18 +627,19 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       :returned,
       # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
       from(a in S.Activity, where: a.household_id == ^e.id and a.act_id in ^returned),
-      set: [
-        status: "pending",
-        waits_on: nil,
-        reason: nil,
-        approved_pin: nil,
-        handed_off: false,
-        awaiting_merge: false,
-        waived_by: nil,
-        waived_from: nil,
-        note: e.note,
-        updated_at: e.at
-      ]
+      set:
+        [
+          status: "pending",
+          waits_on: nil,
+          reason: nil,
+          approved_pin: nil,
+          handed_off: false,
+          awaiting_merge: false,
+          waived_by: nil,
+          waived_from: nil,
+          note: e.note,
+          updated_at: e.at
+        ] ++ @unbound
     )
     |> returned_questions(e, returned)
     |> refresh(e.id, e.task, e.at)
@@ -1038,16 +1186,17 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       :pr_returned,
       # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
       from(a in S.Activity, where: a.household_id == ^e.id and a.act_id in ^returned),
-      set: [
-        status: "pending",
-        waits_on: nil,
-        reason: nil,
-        handed_off: false,
-        awaiting_merge: false,
-        awaiting_release: false,
-        note: e.words,
-        updated_at: e.at
-      ]
+      set:
+        [
+          status: "pending",
+          waits_on: nil,
+          reason: nil,
+          handed_off: false,
+          awaiting_merge: false,
+          awaiting_release: false,
+          note: e.words,
+          updated_at: e.at
+        ] ++ @unbound
     )
     |> Multi.update_all(
       :pr_cleared,
@@ -1370,7 +1519,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
 
     set =
       case repo.get_by(S.Activity, household_id: e.id, act_id: id) do
-        %{assignee: old} when old != assignee -> set ++ [handed_off: false]
+        %{assignee: old} when old != assignee -> set ++ [handed_off: false] ++ @unbound
         _same_or_new -> set
       end
 
@@ -1385,15 +1534,29 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     )
   end
 
-  defp act(multi, e, set),
+  defp listening_note(events, deadline_at),
     do:
-      Multi.update_all(
-        multi,
-        {:act, e.act},
-        # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
-        from(a in S.Activity, where: a.household_id == ^e.id and a.act_id == ^e.act),
-        set: set ++ [updated_at: e.at]
-      )
+      "listening for #{QueueRules.listen_words(events)} until " <>
+        Calendar.strftime(deadline_at, "%Y-%m-%d %H:%M UTC")
+
+  defp ended_note(%{cause: "arrival", letter: n}) when is_integer(n), do: "letter ##{n} arrived"
+  defp ended_note(%{cause: cause}), do: "ended by #{cause}"
+
+  defp bound_note(nil, _title), do: "pending: no conversation open"
+  defp bound_note(key, nil), do: key
+  defp bound_note(key, title), do: "#{title} (#{key})"
+
+  defp act(multi, e, set) do
+    set = if set[:handed_off] == false, do: set ++ @unbound, else: set
+
+    Multi.update_all(
+      multi,
+      {:act, e.act},
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(a in S.Activity, where: a.household_id == ^e.id and a.act_id == ^e.act),
+      set: set ++ [updated_at: e.at]
+    )
+  end
 
   defp history(multi, e, act_id, what, outcome, pin, note) do
     Multi.insert(multi, {:history, what, act_id}, %S.History{

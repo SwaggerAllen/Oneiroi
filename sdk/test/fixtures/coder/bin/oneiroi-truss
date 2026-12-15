@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# A fake truss daemon for the launcher's test: `status` answers by
+# $FAKE_TRUSS_UP (1: running); run bare it exits at once, a start that
+# fails.
+[ "${1:-}" = status ] && [ "${FAKE_TRUSS_UP:-}" = 1 ]

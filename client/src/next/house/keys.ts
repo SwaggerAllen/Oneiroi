@@ -2,7 +2,8 @@
 export const HOUSE = ['household'] as const;
 export const SHELF = [...HOUSE, 'shelf'];
 export const CONTRACT = [...HOUSE, 'contract'];
-export const BEATS = [...HOUSE, 'beats'];
+/** The sign-up sheet and the rounds (`/v1/household/turns`). */
+export const TURNS = [...HOUSE, 'turns'];
 export const CHECKINS = [...HOUSE, 'checkins'];
 export const WORKING = [...HOUSE, 'working'];
 export const ACTIVITY = [...HOUSE, 'activity'];

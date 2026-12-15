@@ -50,8 +50,9 @@ defmodule Oneiroi.Brain.Uses do
         "index" ->
           explored = inj |> field(:explored) |> List.wrap()
           seeds = inj |> field(:seeds) |> List.wrap()
+          paths = field(inj, :paths)
 
-          Enum.flat_map(refs -- explored, &both(Ref.target("bookmark", &1), "index")) ++
+          Enum.flat_map(refs -- explored, &index_return(Ref.target("bookmark", &1), paths)) ++
             Enum.map(explored, &use(Ref.target("bookmark", &1), "returned", "explored")) ++
             Enum.map(seeds, &use(Ref.target("bookmark", &1), "seed", "index"))
 
@@ -138,6 +139,19 @@ defmodule Oneiroi.Brain.Uses do
     |> Enum.flat_map(&both(&1, "transcript_search"))
   end
 
+  # A traversal's answer (kumbukumbu#153, brain#178): every record it
+  # listed (`[k] <citation>`) and every document it delivered (`===
+  # <citation> ===`) is returned through it, once; never considered, and
+  # never used. Under her own slug alone.
+  def from_call("memory_traverse", _args, output, slug) when is_binary(slug) do
+    ~r/^(?:\[\d+\] |=== )([^\s:]+):((?:bookmark|transcript)\/\S+?)(?: ===)?(?: |$)/m
+    |> Regex.scan(output, capture: :all_but_first)
+    |> Enum.filter(fn [owner, _target] -> owner == slug end)
+    |> Enum.map(fn [_owner, target] -> target end)
+    |> Enum.uniq()
+    |> Enum.map(&use(&1, "returned", "memory_traverse"))
+  end
+
   # What a document written through the flow cites is used by writing it.
   def from_call("document_write", args, _output, slug),
     do: cited(to_string(args["content"] || ""), slug, "document_write")
@@ -173,7 +187,7 @@ defmodule Oneiroi.Brain.Uses do
     text
     |> Citations.extract()
     |> Enum.filter(&(&1.slug == slug))
-    |> Enum.map(&use(target(&1.kind, &1.ref), "used", via))
+    |> Enum.map(&use(target(&1.kind, Ref.anchored(&1)), "used", via))
     |> Enum.uniq()
   end
 
@@ -190,7 +204,7 @@ defmodule Oneiroi.Brain.Uses do
 
   defp cited_target(name, slug) do
     case Citations.extract(to_string(name || "")) do
-      [%{slug: ^slug, kind: kind, ref: ref}] -> target(kind, ref)
+      [%{slug: ^slug, kind: kind} = c] -> target(kind, Ref.anchored(c))
       _other -> nil
     end
   end
@@ -216,6 +230,18 @@ defmodule Oneiroi.Brain.Uses do
   end
 
   defp both(target, via), do: [use(target, "considered", via), use(target, "returned", via)]
+
+  # An index return, carrying the paths it came along when the index
+  # recorded them (kumbukumbu#159): `[]` when it came by similarity, and
+  # no `paths` at all from an index that recorded none, so the learner
+  # reads it as reached with its path missing.
+  defp index_return(target, nil), do: both(target, "index")
+
+  defp index_return(target, paths) do
+    [considered, returned] = both(target, "index")
+    [considered, Map.put(returned, :paths, field(paths, target) || [])]
+  end
+
   defp use(target, stage, via), do: %{target: target, stage: stage, via: via}
 
   defp field(map, key), do: Map.get(map, key) || Map.get(map, to_string(key))

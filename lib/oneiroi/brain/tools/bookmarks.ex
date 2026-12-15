@@ -52,7 +52,10 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
           status: %{type: "string"}
         },
         [:number],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{at_least_one: ~w(importance status)}
+        ]
       ),
       spec(
         "bookmark_open",
@@ -87,7 +90,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
           across_domains: %{type: "boolean"}
         },
         [],
-        kind: :read
+        kind: :read,
+        coerce: %{"across_domains" => :bool_text, "pinned" => :bool_text}
       ),
       spec(
         "bookmark_accept",
@@ -147,7 +151,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         },
         [],
         kind: :write,
-        switch: "memory_learning"
+        switch: "memory_learning",
+        coerce: %{"used" => :wrap, "used[]" => :hash}
       )
     ]
   end
@@ -165,10 +170,11 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         turns_back: integer(args["turns_back"]) || 1,
         register: args["register"]
       },
-      turn.resident
+      turn.resident,
+      rewrites: true
     )
     |> case do
-      {:ok, number} -> "Bookmarked as ##{number}."
+      {:ok, %{number: number} = added} -> "Bookmarked as ##{number}." <> stored(added)
       other -> other
     end
   end
@@ -206,6 +212,16 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
           Kumbukumbu.note_read(turn.resident_id, Map.get(turn, :turn_ref), [
             Kumbukumbu.bookmark_input(turn.resident_id, b)
           ])
+
+        # Its words as shown, whole, for the memory door (brain#177).
+        :ok =
+          Kumbukumbu.note_shown(
+            turn.resident_id,
+            Map.get(turn, :turn_ref),
+            "bookmark/#{b.number}",
+            Enum.join(Enum.reject([b.line, b.summary], &(&1 in [nil, ""])), "\n"),
+            0
+          )
 
         lines = Enum.map(messages, &"#{&1.role}: #{&1.content}")
 
@@ -330,10 +346,11 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
             turns_back: 1,
             proposal_ref: proposal.ref
           },
-          turn.resident
+          turn.resident,
+          rewrites: true
         )
         |> case do
-          {:ok, number} -> "Accepted as ##{number}."
+          {:ok, %{number: number} = added} -> "Accepted as ##{number}." <> stored(added)
           other -> other
         end
     end
@@ -412,6 +429,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
       [
         "Turn #{r.turn_ref}: #{reading(r.reading, r.provenance)}.",
         "Used: #{used_text(r.used)}.",
+        "Cited: #{used_text(r.cited)}.",
         "Learned: #{changes_text(r.changes)}."
       ] ++
         refused_lines(r.refused) ++
@@ -434,13 +452,17 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   defp changes_text(changes),
     do:
       Enum.map_join(changes, "; ", fn c ->
-        "##{c["from"]} → ##{c["to"]} #{c["step"]} #{weight(c["before"])} → #{weight(c["after"])}"
+        "#{end_text(c["from"])} → #{end_text(c["to"])} #{c["step"]} #{weight(c["before"])} → #{weight(c["after"])}"
       end)
 
   defp refused_lines([]), do: []
 
   defp refused_lines(refused),
     do: ["Refused: " <> Enum.map_join(refused, "; ", &"#{&1["name"]} (#{&1["reason"]})") <> "."]
+
+  # A bookmark by its number, a turn by its citation.
+  defp end_text(n) when is_integer(n), do: "##{n}"
+  defp end_text(turn), do: turn
 
   defp weight(nil), do: "none"
   defp weight(w), do: :erlang.float_to_binary(w * 1.0, decimals: 3)

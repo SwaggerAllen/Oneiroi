@@ -22,7 +22,7 @@ import { queueApi, queueKey, QueueSpaceContext, useQueueSpace } from './queueSpa
 import { HOUSE_SPACE, useWorkspaceLive, type Space } from './space';
 import { parseWorkPath, useHouseLive, useWorkNav, workPath } from './workRoutes';
 import { settingsKey } from '../settings/keys';
-import { householdRunsFloor, householdRunsLine, householdRunsOk, overrunLine, parallelLine, parallelOk, type HouseholdParallel } from '../settings/logic';
+import { capsLine, householdRunsFloor, householdRunsLine, householdRunsOk, overrunLine, parallelLine, parallelOk, type HouseholdParallel } from '../settings/logic';
 import { useAction } from '../state/useAction';
 import { usePagePath } from '../state/nav';
 
@@ -291,6 +291,7 @@ export function LineStatus({ residentId, name, witness }: { residentId: string; 
       <p className={css.note}>{q.work_in_quiet_hours === 'on' ? 'Work in quiet hours: on.' : 'Work in quiet hours: held.'}</p>
       {over && <p className={css.note}>{over}</p>}
       {q.parallel && <Parallel key={`${q.parallel.n}/${q.parallel.ceiling}`} residentId={residentId} parallel={q.parallel} witness={witness} />}
+      {q.caps && <Caps key={`${q.caps.code.cap}/${q.caps.docs.cap}`} residentId={residentId} caps={q.caps} witness={witness} />}
       {witness && waiting && (
         <div className={w.segmented} role="group" aria-label="Work ahead of free time">
           <input className={w.select} aria-label="Why work goes ahead (she reads it)" placeholder="Why work goes ahead (she reads it)" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -345,6 +346,47 @@ function Parallel({ residentId, parallel, witness }: { residentId: string; paral
             }
           >
             Set
+          </button>
+          <Said said={act.said} />
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * Her Claude Code's two caps beneath N (sunna#215): for anyone who reads
+ * her N, each class's count against its cap with the steps counted and
+ * the steps waiting for a slot; a witness sets both, each a whole number
+ * from 1 with no maximum, with an optional note. A refusal is shown in
+ * the server's words.
+ */
+function Caps({ residentId, caps, witness }: { residentId: string; caps: NonNullable<WorkLine['caps']>; witness: boolean }) {
+  const [code, setCode] = useState(String(caps.code.cap));
+  const [docs, setDocs] = useState(String(caps.docs.cap));
+  const [note, setNote] = useDraft(draftKey(residentId, 'work-caps'));
+  const act = useAct();
+  const unchanged = Number(code) === caps.code.cap && Number(docs) === caps.docs.cap;
+  return (
+    <>
+      <p className={css.note}>{capsLine(caps)}</p>
+      {witness && (
+        <div className={w.segmented} role="group" aria-label="Her Claude Code's caps">
+          <input className={w.select} type="number" min={1} inputMode="numeric" aria-label="Code steps at once" value={code} onChange={(e) => setCode(e.target.value)} />
+          <input className={w.select} type="number" min={1} inputMode="numeric" aria-label="Docs steps at once" value={docs} onChange={(e) => setDocs(e.target.value)} />
+          <input className={w.select} aria-label="Why (a note) for the caps" placeholder="Why (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <button
+            type="button"
+            className={css.secondary}
+            disabled={act.busy || !parallelOk(code) || !parallelOk(docs) || unchanged}
+            onClick={() =>
+              void act.run(
+                () => api.setClaudeCodeCaps(residentId, Number(code), Number(docs), note.trim()).then(() => (setNote(''), `Her Claude Code may hold ${code} code and ${docs} docs steps at once.`)),
+                settingsKey(residentId, 'work'),
+              )
+            }
+          >
+            Set caps
           </button>
           <Said said={act.said} />
         </div>

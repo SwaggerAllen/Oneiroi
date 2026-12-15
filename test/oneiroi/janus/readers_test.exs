@@ -151,6 +151,39 @@ defmodule Oneiroi.Janus.ReadersTest do
            }) =~ "direct_turns_off"
   end
 
+  test "a suspended judge is told in a succession's turn without a witness clear, which only a house has",
+       ctx do
+    assert tool(ctx.scarlett, "household_reply", %{
+             space: "succession",
+             resident: "Lily",
+             thread: "step-questions",
+             content: "Q1 reads two ways."
+           }) =~ "Replied in threads/step-questions"
+
+    ws = Janus.workspace_id(ctx.id, 1)
+    t = Gaia.round_thread(ws, "threads/step-questions")
+    turn = Gaia.round_turn(ws, t.live_turn)
+    now = Clock.now()
+
+    # Her judge's wakes failed twice there: suspended in this workspace.
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.insert_all("gaia_round_failing", [
+        %{
+          household_id: Ecto.UUID.dump!(ws),
+          resident_id: Ecto.UUID.dump!(ctx.scarlett.id),
+          failures: 2,
+          suspended_at: now,
+          changed_at: now
+        }
+      ])
+    end)
+
+    note = HouseholdRounds.note(ws, turn)
+    assert note =~ "Scarlett's turns are suspended because her last wakes failed"
+    assert note =~ "left out of the rounds until a wake of hers completes."
+    refute note =~ "her witness clears it"
+  end
+
   test "her sealed packet thread opens on who reads it, and her draft's answer says it", ctx do
     assert Enum.any?(
              wakes(ctx.id),

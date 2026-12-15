@@ -23,12 +23,17 @@ defmodule OneiroiWeb.NeedsYouJSON do
                       provider_credits turn_failed contract_to_answer remote_public activity
                       work_stopped succession_envelope succession_backup succession_ready
                       succession_judge succession_results succession_room succession_question
-                      succession_goodbye succession_screening_failed runner task_post)
-  @needs_you_screens ~w(inbox agreement kinds theme settings chat queue succession work)
+                      succession_goodbye succession_screening_failed runner task_post
+                      memory_notice coder_limit secondary_limited secondary_reset
+                      limit_reset_due binding_ended delegation_orphaned work_check_disagreed coder_permission
+                      truss_offline truss_wrong_target truss_start_needed)
+  @needs_you_screens ~w(inbox agreement kinds theme settings chat queue succession work
+                        records bell)
 
   @waiting_kinds ~w(contract_proposal soul_edit bookmark_proposal revision plugin_proposal
-                    classification_proposal letter lease_wait)
-  @waiting_screens ~w(agreement soul memory chat library)
+                    classification_proposal letter lease_wait memory_proposal
+                    memory_notice)
+  @waiting_screens ~w(agreement soul memory chat library records)
 
   defp string, do: %Schema{type: :string}
   defp nullable_string, do: %Schema{type: :string, nullable: true}
@@ -186,6 +191,101 @@ defmodule OneiroiWeb.NeedsYouJSON do
                 type: :boolean,
                 description:
                   "A backlog step's: whether it rings this resident's bell (brain#112, #161); the house's section is on every bell, a step rings on one."
+              },
+              runtime: %Schema{
+                type: :string,
+                nullable: true,
+                description:
+                  "Her coder's and the truss's entries: the runtime it concerns (`claude-code`, `codex`)."
+              },
+              step: %Schema{
+                type: :string,
+                nullable: true,
+                description: "Her coder's and the truss's entries: the step it concerns."
+              },
+              turn_ref: %Schema{
+                type: :string,
+                nullable: true,
+                description: "A coder limit's: the turn that reported it (sunna#219)."
+              },
+              reset: %Schema{
+                type: :string,
+                nullable: true,
+                description: "A coder limit's: its reset time as reported, if one was given."
+              },
+              blocked: %Schema{
+                type: :array,
+                items: %Schema{type: :string},
+                description: "A coder limit's: the steps it blocked (sunna#219)."
+              },
+              refused: %Schema{
+                type: :array,
+                description: "A coder limit's: the steps it did not block, each with why.",
+                items: %Schema{
+                  type: :object,
+                  properties: %{step: string(), reason: nullable_string()}
+                }
+              },
+              delegation_id: %Schema{
+                type: :string,
+                nullable: true,
+                description: "A delegated run's (sunna#218, truss#6)."
+              },
+              outcome: %Schema{
+                type: :string,
+                nullable: true,
+                description: "An orphaned delegation's: how its run ended."
+              },
+              request_id: %Schema{
+                type: :string,
+                description: "A permission prompt's (truss#6): its id, answered by it."
+              },
+              role: %Schema{
+                type: :string,
+                nullable: true,
+                description: "A permission prompt's: primary or secondary."
+              },
+              tool: %Schema{
+                type: :string,
+                nullable: true,
+                description: "A permission prompt's: the tool asking."
+              },
+              summary: %Schema{
+                type: :string,
+                nullable: true,
+                description: "A permission prompt's: what the tool would do."
+              },
+              expires_at: %Schema{
+                type: :string,
+                format: :"date-time",
+                nullable: true,
+                description: "A permission prompt's: when it is settled expired and denied."
+              },
+              machine: %Schema{
+                type: :string,
+                nullable: true,
+                description: "The truss daemon's entries: the machine it is registered on."
+              },
+              since: %Schema{
+                type: :string,
+                format: :"date-time",
+                nullable: true,
+                description: "An offline daemon's: offline since when."
+              },
+              held_letters: %Schema{
+                type: :integer,
+                description:
+                  "An offline daemon's, and a start needed's: the letters held for her coder."
+              },
+              slug: %Schema{
+                type: :string,
+                nullable: true,
+                description: "A wrong-target wake's, and a start needed's: the coder's slug."
+              },
+              command: %Schema{
+                type: :string,
+                description:
+                  "A start needed's (truss#10): the command that starts her primary coder on the machine."
               }
             },
             "What its kind's source says of it; each key on some kinds alone."

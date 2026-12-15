@@ -25,10 +25,14 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   alias Oneiroi.SimaQian.Git
   alias Oneiroi.SimaQian.Gitea
   alias Oneiroi.SimaQian.GiteaQueue
+  alias Oneiroi.SimaQian.Repos.Adapter
+  alias Oneiroi.SimaQian.Repos.Cache
   alias Oneiroi.SimaQian.Repos.WriteLock
 
   @branch "main"
   @tree_page 1000
+  # Gitea's default ceiling on a page of commits.
+  @commit_page 50
 
   @impl true
   def read(repo, path) do
@@ -56,9 +60,33 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   end
 
   @impl true
+  # The tree at the branch's head commit, kept by that commit
+  # (sima-qian#90): a commit's tree never changes, so while nothing new is
+  # written a listing asks for the head alone, never the tree's pages
+  # again. With no head to name (an empty or missing repository), the
+  # branch's tree as before.
   def tree(repo) do
-    with {:ok, {inst, org, name}} <- Gitea.locate(repo),
-         do: tree_pages(inst, org, name, @branch, 1, [])
+    with {:ok, {inst, org, name} = located} <- Gitea.locate(repo) do
+      case branch_head(inst, org, name) do
+        {:ok, commit} when is_binary(commit) -> cached_tree(located, commit)
+        _none -> tree_pages(inst, org, name, @branch, 1, [])
+      end
+    end
+  end
+
+  defp cached_tree({inst, org, name}, commit) do
+    key = {:tree, inst, org, name, commit}
+
+    case Cache.get(key) do
+      nil ->
+        with {:ok, files} <- tree_pages(inst, org, name, commit, 1, []) do
+          Cache.put(key, files)
+          {:ok, files}
+        end
+
+      files ->
+        {:ok, files}
+    end
   end
 
   @impl true
@@ -71,6 +99,72 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
         {:error, %{kind: :sima_qian_gitea_failed}} -> absent_commit(commit)
         other -> other
       end
+    end
+  end
+
+  @impl true
+  # The one commit a short sha names (sima-qian#89). Gitea's own lookup
+  # of a commit answers one it can name; it answers an ambiguous prefix
+  # as it answers a missing one, so on anything but a commit beginning
+  # with the sha, the branch's commits are walked and matched here, and
+  # the two refusals told apart.
+  def resolve(repo, sha) do
+    with {:ok, {inst, org, name}} <- Gitea.locate(repo) do
+      case get(inst, "/repos/#{org}/#{name}/git/commits/#{sha}",
+             stat: false,
+             files: false,
+             verification: false
+           ) do
+        {:ok, 200, %{"sha" => full}} when is_binary(full) ->
+          named(inst, org, name, sha, full)
+
+        {:ok, status, _} when status in [400, 404, 409, 422, 500] ->
+          walked(inst, org, name, sha)
+
+        other ->
+          failed(other)
+      end
+    end
+  end
+
+  # A commit Gitea named by more than the sha (a ref of that name, say)
+  # is not the one the sha begins: walked instead.
+  defp named(inst, org, name, sha, full) do
+    if String.starts_with?(full, sha),
+      do: {:ok, full},
+      else: walked(inst, org, name, sha)
+  end
+
+  defp walked(inst, org, name, sha) do
+    with {:ok, commits} <- commit_pages(inst, org, name, 1, []),
+         do: Adapter.one_commit(sha, commits)
+  end
+
+  defp commit_pages(inst, org, name, page, acc) do
+    case get(inst, "/repos/#{org}/#{name}/commits",
+           sha: @branch,
+           limit: @commit_page,
+           page: page,
+           stat: false,
+           files: false,
+           verification: false
+         ) do
+      {:ok, 200, [_ | _] = commits} ->
+        acc = acc ++ for(%{"sha" => s} <- commits, do: s)
+
+        if length(commits) < @commit_page,
+          do: {:ok, acc},
+          else: commit_pages(inst, org, name, page + 1, acc)
+
+      {:ok, 200, []} ->
+        {:ok, acc}
+
+      # An empty repository, or one not made yet: no commits.
+      {:ok, status, _} when status in [404, 409] ->
+        {:ok, acc}
+
+      other ->
+        failed(other)
     end
   end
 
@@ -97,13 +191,15 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
 
   @impl true
   def head(repo) do
-    with {:ok, {inst, org, name}} <- Gitea.locate(repo) do
-      case get(inst, "/repos/#{org}/#{name}/branches/#{@branch}", []) do
-        {:ok, 200, %{"commit" => %{"id" => id}}} -> {:ok, id}
-        # No commit yet, or no repository yet: nothing to pin.
-        {:ok, 404, _} -> {:ok, nil}
-        other -> failed(other)
-      end
+    with {:ok, {inst, org, name}} <- Gitea.locate(repo), do: branch_head(inst, org, name)
+  end
+
+  defp branch_head(inst, org, name) do
+    case get(inst, "/repos/#{org}/#{name}/branches/#{@branch}", []) do
+      {:ok, 200, %{"commit" => %{"id" => id}}} -> {:ok, id}
+      # No commit yet, or no repository yet: nothing to pin.
+      {:ok, 404, _} -> {:ok, nil}
+      other -> failed(other)
     end
   end
 
@@ -383,11 +479,35 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
 
   @impl true
   def blob(repo, sha) do
-    with {:ok, {inst, org, name}} <- Gitea.locate(repo) do
-      case get(inst, "/repos/#{org}/#{name}/git/blobs/#{sha}", []) do
-        {:ok, 200, %{"content" => b64}} -> {:ok, Base.decode64!(b64, ignore: :whitespace)}
-        other -> failed(other)
-      end
+    with {:ok, located} <- Gitea.locate(repo), do: located_blob(located, sha)
+  end
+
+  @impl true
+  # Many blobs (sima-qian#90): the repository located once, then
+  # `SIMA_QIAN_BLOB_READS` reads in flight at a time. One read one after
+  # another was a round trip each, and a cold house listing waited on
+  # every one of them (2026-12-13).
+  def blobs(repo, shas) do
+    with {:ok, located} <- Gitea.locate(repo) do
+      {:ok,
+       shas
+       |> Task.async_stream(&{&1, located_blob(located, &1)},
+         max_concurrency: max(Config.fetch!(:sima_qian, :blob_reads), 1),
+         timeout: 30_000,
+         on_timeout: :kill_task,
+         ordered: false
+       )
+       |> Enum.reduce(%{}, fn
+         {:ok, {sha, {:ok, bytes}}}, acc -> Map.put(acc, sha, bytes)
+         _failed, acc -> acc
+       end)}
+    end
+  end
+
+  defp located_blob({inst, org, name}, sha) do
+    case get(inst, "/repos/#{org}/#{name}/git/blobs/#{sha}", []) do
+      {:ok, 200, %{"content" => b64}} -> {:ok, Base.decode64!(b64, ignore: :whitespace)}
+      other -> failed(other)
     end
   end
 

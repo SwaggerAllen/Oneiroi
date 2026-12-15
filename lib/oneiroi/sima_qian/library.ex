@@ -40,4 +40,14 @@ defmodule Oneiroi.SimaQian.Library do
 
   @doc "Why the library cannot hold a path, in words the resident is told, or nil when it can (sima-qian#22)."
   @callback refusal(path :: String.t()) :: String.t() | nil
+
+  @doc "Her citations' identity as her export carries it (sima-qian#88): her name, kinds, path history, bindings and rewrite maps, a JSON-ready map."
+  @callback citation_identity(resident_id :: String.t()) :: map()
+
+  @doc "Of the lineage ids an import carries, those a scope here already holds (sima-qian#88): the import is refused on any."
+  @callback lineages_taken(ids :: [String.t()]) :: [String.t()]
+
+  @doc "After an import's replay and adoption: her bindings made from her carried history, then her own-scope citations rewritten when her name changed (sima-qian#88)."
+  @callback citation_identity_imported(resident_id :: String.t(), carried :: map()) ::
+              {:ok, map()} | {:error, term()}
 end

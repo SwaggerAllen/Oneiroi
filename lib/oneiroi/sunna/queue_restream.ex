@@ -36,6 +36,7 @@ defmodule Oneiroi.Sunna.QueueRestream do
   (systems/sunna.md, #126).
   """
 
+  alias Commanded.Event.Upcaster
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Repo
@@ -275,7 +276,9 @@ defmodule Oneiroi.Sunna.QueueRestream do
         Enum.all?(Enum.zip(copies, events), fn {c, o} -> copy_of?(c.data, o) end)
 
   defp copy_of?(%Restream.Copied{position: position} = copied, original),
-    do: position == original.stream_version and Restream.original(copied) == original.data
+    do:
+      position == original.stream_version and
+        Restream.original(copied) == Upcaster.upcast(original.data, %{})
 
   defp copy_of?(_other, _original), do: false
 

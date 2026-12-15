@@ -101,6 +101,21 @@ defmodule Oneiroi.AgathosDaimon.Errors do
        remedy: "name it as a slug and say which role it holds (spec §8)"},
       {:agathos_daimon_no_such_adapter, "no adapter of that name is registered",
        remedy: "read the adapters"},
+      {:agathos_daimon_coders_invalid,
+       "her coders are a primary runtime, at most one secondary runtime other than it, a fallback switch and a cap of 1 to 16 secondary runs at once, set by her witness (sunna#218)",
+       remedy:
+         "name runtimes the platform knows (claude-code, codex), the secondary different from the primary, fallback true or false and the cap a whole number from 1 to 16"},
+      {:agathos_daimon_coder_settings_invalid,
+       "her coder's settings for a runtime are permissions auto or ask, a model for the primary and for a secondary or none, and for Codex the network on or off (sunna#222); the field named is not",
+       remedy:
+         "send permissions auto or ask, each model a model's name or null for the runtime's own default, and network true or false on Codex's"},
+      {:agathos_daimon_coder_settings_not_her_coder,
+       "her coder's settings are read only with the token of one of her own coder adapters (sunna#222)",
+       remedy:
+         "read them with her coder's token from its 0600 file in the coder's directory, as the launcher and the delegate do; her witness reads them on her coders"},
+      {:agathos_daimon_coders_not_limited,
+       "the secondary named is not limited, so there is nothing to clear (sunna#218)",
+       remedy: "read her coders; only a limited secondary is cleared"},
       {:agathos_daimon_not_active, "the resident is not active, so it cannot lapse",
        remedy: "a paused or custodied resident has no subscription to lapse"},
       {:agathos_daimon_not_lapsed, "the resident is not lapsed, so there is nothing to resume",

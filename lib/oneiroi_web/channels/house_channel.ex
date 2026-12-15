@@ -16,7 +16,7 @@ defmodule OneiroiWeb.HouseChannel do
   # Its threads too (seshat#108): a thread written reads the shelf again.
   # Its charter, members and beats (`household`) and its rounds too (the
   # witness, 2026-11-26: pages are pushed to, not polled).
-  @streams ["queue", "threads", "household", "rounds"]
+  @streams ["queue", "threads", "household", "rounds", "sheet"]
 
   @impl Phoenix.Channel
   # `house:mine`, the caller's own household, for a page that does not
@@ -50,12 +50,24 @@ defmodule OneiroiWeb.HouseChannel do
 
     case PubSub.receive(envelope) do
       {^household_id, %{stream: stream} = notice} when stream in @streams ->
-        push(socket, "notice", notice)
+        if visible?(notice, socket.assigns), do: push(socket, "notice", notice)
 
       _other ->
         :ok
     end
 
     {:noreply, socket}
+  end
+
+  # A socket can stay joined across a ballot. The queue and charter
+  # must still refresh, including when participation reopens.
+  defp visible?(%{stream: "queue"}, _), do: true
+
+  defp visible?(%{stream: "household", kind: kind}, _)
+       when kind in ~w(HouseholdContractProposed HouseholdContractSigned HouseholdContractAmended HouseholdBallotOpened HouseholdBallotVoted HouseholdBallotClosed HouseholdResidentJoined HouseholdResidentLeft HouseholdWitnessJoined),
+       do: true
+
+  defp visible?(_, %{principal: principal, household_id: id}) do
+    Oneiroi.Seshat.household_participation(Actor.new(:witness, principal.account_id)) == {:ok, id}
   end
 end

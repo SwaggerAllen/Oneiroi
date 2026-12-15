@@ -188,13 +188,20 @@ defmodule Oneiroi.Seshat.Digests do
   # The check-in's own ask (a job's, seshat#73; Lily's design, the
   # witness's word 2026-11-14): its letter waits in her free time's inbox
   # for the day's first slot, so her reading it is a choice she makes
-  # there, never a passage pressed on the chat the check-in woke.
-  defp tell(resident_id, %{asked_by: "job"} = row, what, _path) do
+  # there, never a passage pressed on the chat the check-in woke. It
+  # records its kind as a conversation's digest answer does, and so is
+  # from the digest (kumbukumbu#165); with no session it is never a
+  # waiting or late answer, and its address and wake are as before.
+  defp tell(resident_id, %{asked_by: "job"} = row, what, path) do
     _ =
       Kumbukumbu.send_letter(
         resident_id,
         nil,
-        %{to: "Free time", text: "The reader, on digest ##{row.number}: #{what}"},
+        %{
+          to: "Free time",
+          text: "The reader, on digest ##{row.number}: #{what}",
+          answer: %{kind: "digest", number: row.number, path: path}
+        },
         Actor.platform()
       )
 

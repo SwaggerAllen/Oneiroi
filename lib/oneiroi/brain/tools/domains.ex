@@ -60,7 +60,10 @@ defmodule Oneiroi.Brain.Tools.Domains do
           ask: %{type: "string"}
         },
         [:audience, :ask],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{when: {"audience", ~w(person workspace correspondent)}, all: ~w(to)}
+        ]
       ),
       spec(
         "domain_review",
@@ -115,7 +118,10 @@ defmodule Oneiroi.Brain.Tools.Domains do
           to: %{type: "string"}
         },
         [:text, :audience],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{when: {"audience", ~w(person workspace correspondent processor)}, all: ~w(to)}
+        ]
       )
     ]
   end

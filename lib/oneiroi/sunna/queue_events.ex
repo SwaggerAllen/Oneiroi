@@ -76,7 +76,14 @@ defmodule Oneiroi.Sunna.Events.Queue do
   end
 
   defmodule ActivityBlocked do
-    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :reason, :waits_on]
+    # Version 2 adds `source` (sunna#219): for a block her primary coder's
+    # usage limit made, `%{"kind" => "limit", "session_key", "turn_ref",
+    # "runtime", "reset"}`, the turn the task page names; nil for every
+    # other block and on an older event.
+    use Oneiroi.Event,
+      version: 2,
+      added: [:source],
+      fields: [:id, :task, :act, :reason, :waits_on, :source]
   end
 
   defmodule ActivityReopened do
@@ -293,6 +300,13 @@ defmodule Oneiroi.Sunna.Events.Queue do
     # head as read when it was attached, the revision its merge settles
     # at (nil otherwise).
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :from, :to, :acts, :pin]
+  end
+
+  defmodule ArtifactsRespelled do
+    # A task's legacy pull request citations respelled to their full form
+    # by the citation migration (sunna#212, seshat#150): `changes`, each
+    # `%{"act", "field", "from", "to"}`.
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :changes]
   end
 
   defmodule DocumentAttached do
@@ -537,6 +551,65 @@ defmodule Oneiroi.Sunna.Events.Queue do
 
   # The household's queue moved to a stream per task (sunna#126): the
   # tasks whose events before the split are copied to their own streams.
+  defmodule ActivityListening do
+    # Her own active step set listening (sunna#216): `listen` the listen's
+    # id, `resident` her id, `events` what it waits for (each
+    # `%{"kind", "number"}`, a reply's with its thread's `root` and the
+    # `watermark`, the highest letter number in her store as it began; an
+    # external's with the outstanding fetch's `asked_at`), `deadline_at`
+    # when it blocks if nothing has come.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :listen, :resident, :events, :deadline_at],
+      instants: [:deadline_at]
+  end
+
+  defmodule ListenEnded do
+    # A listen's one end (sunna#216): `cause` arrival, deadline, move or
+    # close; `letter` the arriving letter's number, on an arrival. The
+    # step is active again; a deadline's block follows as its own event.
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :listen, :resident, :cause, :letter]
+  end
+
+  # A step handed to her coder bound to one of her primary's
+  # conversations (sunna#219): its session key, the runtime and the
+  # conversation's title then; `session_key` nil for a pending binding,
+  # handed off with no conversation open, settled when the conversation
+  # the daemon starts answers its wake. `letters`: the step's letters
+  # routed to the key then, the handoff's among them, whose reading the
+  # step's words follow.
+  defmodule StepBound do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :resident_id, :runtime, :session_key, :title, :letters]
+  end
+
+  # A pending binding settled on the conversation whose first turn
+  # answered the wake (sunna#219).
+  defmodule BindingSettled do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :session_key, :title, :wake_id, :letters]
+  end
+
+  # The bound conversation ended (sunna#219): the step is neither moved,
+  # blocked nor failed, and reads `bound conversation ended`.
+  defmodule BindingEnded do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :session_key, :reason]
+  end
+
+  # The same session resumed after its end (sunna#219): live again.
+  defmodule BindingResumed do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :session_key]
+  end
+
+  # Her primary's usage limit could not block this step (its task closed
+  # meanwhile, or the step no longer live; sunna#219): recorded on the
+  # settlement, the step left as it is.
+  defmodule LimitBlockRefused do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :turn_ref, :reason]
+  end
+
   # Once on the household's stream, nothing that does not know it can
   # write there again.
   defmodule QueueRestreamed do
@@ -598,4 +671,161 @@ defmodule Oneiroi.Sunna.Events.Restream do
 
   defp key(k) when is_atom(k), do: k
   defp key(k) when is_binary(k), do: String.to_existing_atom(k)
+end
+
+defmodule Oneiroi.Sunna.CoderAlias do
+  @moduledoc """
+  The coder's old spelling (sunna#217): `claude-code:<id>` named a
+  resident's coding agent before the role stopped naming a runtime, and
+  every stored queue event reads it as `coder:<id>`, so history replays
+  with its meaning unchanged. An upcaster, not a version: the shape is the
+  same and only a value changes.
+
+  `upcast/1` walks an event's values (nested layers, activities, roles and
+  the like) and rewrites each string that is exactly the old spelling
+  with a UUID; nothing else is touched.
+  """
+
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Config
+  alias Oneiroi.Sunna.Error
+
+  @old ~r/\Aclaude-code:([0-9a-fA-F-]{36})\z/
+
+  @doc "The value with every old coder spelling rewritten; a struct keeps its type."
+  @spec upcast(term()) :: term()
+  def upcast(%{__struct__: module} = struct) when module not in [DateTime, NaiveDateTime, Date] do
+    struct
+    |> Map.from_struct()
+    |> upcast()
+    |> then(&struct(module, &1))
+  end
+
+  def upcast(%{__struct__: _} = other), do: other
+  def upcast(map) when is_map(map), do: Map.new(map, fn {k, v} -> {k, upcast(v)} end)
+  def upcast(list) when is_list(list), do: Enum.map(list, &upcast/1)
+
+  def upcast(string) when is_binary(string) do
+    case Regex.run(@old, string) do
+      [_, id] -> "coder:" <> id
+      nil -> string
+    end
+  end
+
+  def upcast(other), do: other
+
+  @doc """
+  A write's fields at the edge (the queue's routes and tools): in the
+  window, `{:ok, upcast, deprecated?}`; after its last day, a write
+  naming the old spelling is refused, naming the new one.
+  """
+  @spec at_edge(term()) :: {:ok, term(), boolean()} | {:error, term()}
+  def at_edge(fields) do
+    upcast = upcast(fields)
+
+    cond do
+      upcast == fields ->
+        {:ok, fields, false}
+
+      Date.compare(
+        DateTime.to_date(Clock.now()),
+        Config.fetch!(:sunna, :claude_code_alias_until)
+      ) != :gt ->
+        {:ok, upcast, true}
+
+      true ->
+        {:error,
+         Error.new(
+           :sunna_claude_code_alias_retired,
+           :sunna_coder_alias_retired,
+           until: Date.to_iso8601(Config.fetch!(:sunna, :claude_code_alias_until))
+         )}
+    end
+  end
+
+  @doc "The line a write in the window is answered with beside its result."
+  @spec deprecation_line() :: String.t()
+  def deprecation_line,
+    do:
+      "claude-code:<id> is read as coder:<id> until #{Date.to_iso8601(Config.fetch!(:sunna, :claude_code_alias_until))}; name her coder coder:<id> (sunna#217)"
+
+  @doc "The queue's events, every one of which may carry a coder in its values."
+  @spec events() :: [module()]
+  def events do
+    alias Oneiroi.Sunna.Events.Queue, as: E
+
+    [
+      E.ProjectOpened,
+      E.ProjectClosed,
+      E.TemplateDefined,
+      E.TaskNumbered,
+      E.TaskOpened,
+      E.ActivityTaken,
+      E.ActivityDone,
+      E.ActivitySkipped,
+      E.ActivityBlocked,
+      E.ActivityReopened,
+      E.ActivityHandedOff,
+      E.MergeAwaited,
+      E.MergeSettled,
+      E.ReviewWaived,
+      E.WaiverStood,
+      E.WaiverWithdrawn,
+      E.MergedByPlatform,
+      E.AutoMergeHeld,
+      E.QuestionAdded,
+      E.QuestionAsked,
+      E.QuestionAnswered,
+      E.QuestionWithdrawn,
+      E.QuestionRouted,
+      E.ReleaseAwaited,
+      E.ReleaseSettled,
+      E.TaskNoted,
+      E.ActivityFailed,
+      E.ActivityAssigned,
+      E.ReviewDecided,
+      E.ApprovalLapsed,
+      E.SlotFilled,
+      E.PrAttached,
+      E.DocumentAttached,
+      E.DocumentDetached,
+      E.LayersEdited,
+      E.ActivityLayerMoved,
+      E.ActivitiesReturned,
+      E.ArtifactRepointed,
+      E.WitnessNoticed,
+      E.PrReturned,
+      E.MergePassHeld,
+      E.ChecksRerun,
+      E.ApprovalsLapsed,
+      E.StepCancelled,
+      E.TaskReset,
+      E.TaskCompleted,
+      E.TaskDropped,
+      E.TaskArchived,
+      E.TaskWaitSet,
+      E.TaskWaitCleared,
+      E.CutOver,
+      E.CutBack,
+      E.QueuePaused,
+      E.QueueResumed,
+      E.HouseholdRunsSet,
+      E.BatchMade,
+      E.BacklogArranged,
+      E.ActivityListening,
+      E.ListenEnded,
+      E.StepBound,
+      E.BindingSettled,
+      E.BindingEnded,
+      E.BindingResumed,
+      E.LimitBlockRefused,
+      E.QueueRestreamed
+    ]
+  end
+end
+
+for module <- Oneiroi.Sunna.CoderAlias.events() do
+  defimpl Commanded.Event.Upcaster, for: module do
+    def upcast(event, _metadata), do: Oneiroi.Sunna.CoderAlias.upcast(event)
+  end
 end

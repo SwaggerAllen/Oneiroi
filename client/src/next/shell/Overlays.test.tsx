@@ -8,6 +8,7 @@ import { here, startAt } from '../state/testing';
 import { useShell } from '../state/store';
 import { Bell, SubjectSheet } from './Overlays';
 import { stoppedTwo } from '../house/storyData';
+import { permissionApi } from './PermissionEntry';
 
 describe('the bell', () => {
   // Vitest runs without globals, so testing-library's own cleanup never arms (conventions §9).
@@ -49,6 +50,42 @@ describe('the bell', () => {
     fireEvent.change(await screen.findByLabelText('Your note to Mira'), { target: { value: 'Agreed, cut it.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Agree' }));
     await waitFor(() => expect(answer).toHaveBeenCalledWith('r1', 1, true, 'Agreed, cut it.'));
+  });
+
+  // seshat#139: a correction's notice opens the correction read whole; what waits on her lists his proposals and notices.
+  it("links a correction's notice to the correction, and lists his correction and notice waiting on her", async () => {
+    const notice: NeedsYouEntry = {
+      kind: 'memory_notice',
+      ref: 'filing:3',
+      since: '2026-12-11T10:00:00Z',
+      screen: 'records',
+      long: false,
+      counted: true,
+      about: { subject: 'notes/the-lake.md', reason: 'date' },
+    };
+    vi.spyOn(api, 'needsYou').mockResolvedValue([notice]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([
+      { kind: 'memory_proposal', ref: 7, since: '2026-12-11T11:00:00Z', screen: 'records', long: false, title: 'A correction to bookmark/12', about: {} },
+      { kind: 'memory_notice', ref: 'write:2', since: '2026-12-10T08:00:00Z', screen: 'records', long: false, title: 'Your witness wrote to essays/on-attention.md', about: { path: 'essays/on-attention.md' } },
+    ]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    useShell.setState({ overlay: 'bell' });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    const item = (await screen.findByText('Correction 3 · notes/the-lake.md · date')).closest('a') as HTMLAnchorElement;
+    expect(item.getAttribute('href')).toBe('#/r/mira/records/reports/3');
+    expect(item.textContent).toContain('A correction she made');
+    expect(screen.getByText('WAITING ON YOU · 1')).toBeTruthy();
+    const proposal = screen.getByText('A correction to bookmark/12').closest('a') as HTMLAnchorElement;
+    expect(proposal.textContent).toContain('Your correction');
+    expect(proposal.getAttribute('href')).toBe('#/r/mira/records/reports');
+    expect(screen.getByText('Your witness wrote to essays/on-attention.md')).toBeTruthy();
   });
 
   // sunna#109 (the witness, 2026-11-26: a stopped line stalled with nothing to say so).
@@ -312,5 +349,132 @@ describe('the bell', () => {
     // Choosing her, from her succession, goes back to her chat.
     fireEvent.click(screen.getByText('Mira'));
     expect(here()).toEqual({ at: 'resident', slug: 'mira', tab: 'chat', path: '' });
+  });
+});
+
+// Her coder's entries (truss, screen:next-bell-settings "Her coder").
+describe("the bell's entries from her coder", () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    useShell.setState({ overlay: null });
+  });
+
+  const soon = () => new Date(Date.now() + 4 * 60_000).toISOString();
+  const entries = [
+    {
+      kind: 'coder_permission', ref: 'p1', since: '2026-12-13T10:00:00Z', screen: 'bell', long: false, counted: true,
+      about: { request_id: 'p1', step: '123.8', role: 'primary', runtime: 'codex', tool: 'Bash', summary: 'mix test', delegation_id: null, expires_at: soon() },
+    },
+    {
+      kind: 'coder_permission', ref: 'p2', since: '2026-12-13T10:01:00Z', screen: 'bell', long: false, counted: true,
+      about: { request_id: 'p2', step: '123.8', role: 'secondary', runtime: 'claude-code', tool: 'Edit', summary: 'Edit a file', delegation_id: 'd1', expires_at: soon() },
+    },
+    { kind: 'truss_offline', ref: 'studio', since: '2026-12-13T08:00:00Z', screen: 'settings', long: false, counted: true, about: { machine: 'studio', since: '2026-12-13T07:58:00Z', held_letters: 2 } },
+    { kind: 'truss_wrong_target', ref: 'w1', since: '2026-12-13T09:30:00Z', screen: 'settings', long: false, counted: true, about: { machine: 'studio', slug: 'mira', runtime: 'codex', session_key: 'codex:abc' } },
+    { kind: 'secondary_limited', ref: 'codex@1', since: '2026-12-13T09:40:00Z', screen: 'settings', long: false, counted: true, about: { runtime: 'codex', step: '123.8', reset: null } },
+    { kind: 'binding_ended', ref: '123.8@1', since: '2026-12-13T09:45:00Z', screen: 'queue', long: false, counted: true, about: { step: '123.8', task: 123, title: 'The build' } },
+    {
+      kind: 'truss_start_needed', ref: 'start-needed:r1', since: '2026-12-13T09:50:00Z', screen: 'settings', long: false, counted: true,
+      about: { resident_id: 'r1', machine: 'studio', slug: 'mira', runtime: 'codex', command: 'oneiroi-codex mira', reason: 'parked', held_letters: 2 },
+    },
+  ] as unknown as NeedsYouEntry[];
+
+  function bell() {
+    vi.spyOn(api, 'needsYou').mockResolvedValue(entries);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    useShell.setState({ overlay: 'bell' });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it('answers each prompt alone, and keeps what the answer came to', async () => {
+    const answer = vi.spyOn(permissionApi, 'answer').mockResolvedValue('expired');
+    bell();
+    const first = await screen.findByRole('group', { name: 'Permission: Codex wants to run Bash' });
+    const second = screen.getByRole('group', { name: 'Permission: Claude Code wants to run Edit' });
+    expect(within(second).getByText('Claude Code wants to run Edit · 123.8 · secondary')).toBeTruthy();
+    fireEvent.click(within(first).getByRole('button', { name: 'Deny' }));
+    await waitFor(() => expect(answer).toHaveBeenCalledWith('p1', 'deny'));
+    expect(await within(first).findByText('This prompt timed out and was denied.')).toBeTruthy();
+    expect((within(second).getByRole('button', { name: 'Allow' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens Settings for the daemon's state: offline with letters held, and a wake on the wrong conversation", async () => {
+    bell();
+    const off = (await screen.findByText(/Truss daemon offline · studio/)).closest('a') as HTMLAnchorElement;
+    expect(off.getAttribute('href')).toBe('#/settings/connections');
+    expect(off.textContent).toContain('2 letters held');
+    const wrong = screen.getByText(/A wake found the wrong conversation · studio/).closest('a') as HTMLAnchorElement;
+    expect(wrong.getAttribute('href')).toBe('#/settings/connections');
+    expect(wrong.textContent).toContain('Codex · mira');
+  });
+
+  it('a start needed (truss#10) is an entry of its own: the machine and the command, and Try again sends one retry and says what it came to', async () => {
+    const retry = vi.spyOn(api, 'retryStartNeeded').mockResolvedValue({ result: 'parked' });
+    bell();
+    const entry = await screen.findByRole('group', { name: 'Start her coder: Codex' });
+    expect(within(entry).getByText(/Her coder needs starting · studio/)).toBeTruthy();
+    expect(within(entry).getByText('oneiroi-codex mira').tagName).toBe('CODE');
+    expect(entry.textContent).toContain('Start your Codex coder: oneiroi-codex mira');
+    expect(entry.textContent).toContain('2 letters held');
+    // Never the wrong target's words: the one wrong-target entry in the list is the keyed wake's.
+    expect(entry.textContent).not.toMatch(/wrong conversation/);
+    expect(screen.getAllByText(/A wake found the wrong conversation/)).toHaveLength(1);
+    fireEvent.click(within(entry).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(retry).toHaveBeenCalledWith('r1'));
+    expect(await within(entry).findByText('Still parked: the start failed again.')).toBeTruthy();
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('a start needed with no daemon registered says so and still gives the command', async () => {
+    vi.spyOn(api, 'needsYou').mockResolvedValue([
+      {
+        kind: 'truss_start_needed', ref: 'start-needed:r1', since: '2026-12-13T09:50:00Z', screen: 'settings', long: false, counted: true,
+        about: { resident_id: 'r1', machine: null, slug: 'mira', runtime: 'claude-code', command: 'oneiroi-claude-code mira', reason: 'no_daemon', held_letters: 1 },
+      },
+    ] as unknown as NeedsYouEntry[]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    const retry = vi.spyOn(api, 'retryStartNeeded').mockResolvedValue({ result: 'sent' });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    const entry = await screen.findByRole('group', { name: 'Start her coder: Claude Code' });
+    expect(entry.textContent).toContain('No truss daemon is registered for her primary');
+    expect(entry.textContent).toContain('Start your Claude Code coder: oneiroi-claude-code mira');
+    expect(entry.textContent).toContain('1 letter held');
+    fireEvent.click(within(entry).getByRole('button', { name: 'Try again' }));
+    expect(await within(entry).findByText('Sent: the daemon was asked to start it.')).toBeTruthy();
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('posts Try again to the start-needed retry route', async () => {
+    const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ result: 'sent' }), { status: 200 }));
+    await expect(api.retryStartNeeded('r1')).resolves.toEqual({ result: 'sent' });
+    expect(fetched.mock.calls.map(([path, init]) => [path, init?.method])).toEqual([['/v1/residents/r1/truss/start-needed/retry', 'POST']]);
+  });
+
+  it("lists her coder's notices in words: a limited secondary opens Connections, an ended binding opens Work", async () => {
+    bell();
+    const limited = (await screen.findByRole('link', { name: 'Her coder · secondary limited' })) as HTMLAnchorElement;
+    expect(limited.getAttribute('href')).toBe('#/settings/connections');
+    expect(limited.textContent).toContain('Codex limit reached');
+    const ended = screen.getByRole('link', { name: 'Her coder · conversation ended' }) as HTMLAnchorElement;
+    expect(ended.getAttribute('href')).toBe('#/work');
+    expect(ended.textContent).toContain('123.8: its bound conversation The build ended');
   });
 });

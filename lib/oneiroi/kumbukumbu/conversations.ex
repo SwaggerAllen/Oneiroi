@@ -21,6 +21,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Kumbukumbu.Reacts
   alias Oneiroi.Kumbukumbu.Router
   alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Scope
 
   @doc "Opens a session of `kind` for the resident with the accounts party to it (`private: true` under a contract that keeps solo sessions private; `work:` a work run's `%{task, act, space, space_name}`, kumbukumbu#136); returns its key. A `domain:` is refused: domains are per message (P23-R1, kumbukumbu#72)."
@@ -269,11 +270,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   """
   def main_session(resident_id, account_id, %Actor{} = actor) do
     existing =
-      Scope.account(account_id, fn ->
-        Store.sessions()
-        |> Enum.filter(&(&1.resident_id == resident_id and &1.kind == "main"))
-        |> Enum.min_by(&{DateTime.to_unix(&1.opened_at, :microsecond), &1.key}, fn -> nil end)
-      end)
+      Scope.account(account_id, fn -> Store.first_main(resident_id) end)
 
     case existing do
       %{key: key} -> {:ok, key}
@@ -319,6 +316,11 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         do: Reacts.lift(messages, key, turn_ref),
         else: {messages, []}
 
+    # A coder's reply cut at the safe word in capitals (kumbukumbu#169,
+    # brain#61): the platform's at capture, never the kit's.
+    {messages, stopped} =
+      if Keyword.get(opts, :coder, false), do: safe_word_cut(messages), else: {messages, nil}
+
     command = %Commands.CaptureTurn{
       actor: actor,
       at: Clock.now(),
@@ -329,11 +331,47 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       started_at: started_at,
       messages: Enum.map(messages, &wire_message/1),
       # The sealed letter's parties, when the turn answers one (kumbukumbu#95).
-      sealed: Keyword.get(opts, :sealed)
+      sealed: Keyword.get(opts, :sealed),
+      runtime_turn_id: Keyword.get(opts, :runtime_turn_id),
+      ending: Keyword.get(opts, :ending),
+      reply_unavailable: Keyword.get(opts, :reply_unavailable),
+      stopped: stopped,
+      # The model the capture reports (kumbukumbu#169): a turn whose start
+      # recorded none takes it; as reported, never verified.
+      model: reported_model(Keyword.get(opts, :model))
     }
 
     with {:ok, _events} <- Router.dispatch_sited(command),
          do: Reacts.record_lifted(resident_id, lifted)
+  end
+
+  defp reported_model(model) when is_binary(model) do
+    case String.trim(model) do
+      "" -> nil
+      m -> String.slice(m, 0, 128)
+    end
+  end
+
+  defp reported_model(_none), do: nil
+
+  @safe_word ~r/\bOUROBOROS\b/
+
+  # Her reply up to and including the safe word, the rest dropped, and
+  # the turn marked `ouroboros`; a reply without it stands whole.
+  defp safe_word_cut(messages) do
+    Enum.map_reduce(messages, nil, fn
+      %{role: :assistant, content: content} = m, stopped when is_binary(content) ->
+        case Regex.run(@safe_word, content, return: :index) do
+          [{start, length}] ->
+            {%{m | content: binary_part(content, 0, start + length)}, "ouroboros"}
+
+          nil ->
+            {m, stopped}
+        end
+
+      m, stopped ->
+        {m, stopped}
+    end)
   end
 
   def record_context(resident_id, key, turn_ref, injections, %Actor{} = actor)
@@ -352,7 +390,18 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         )
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command),
+         do: record_default_run(resident_id, key, turn_ref, injections, actor)
+  end
+
+  # Default context's run, recorded on the turn beside the index's
+  # injection (kumbukumbu#154, #155; brain#178): the index's text, reason
+  # and uses are as before, and the run is its own record.
+  defp record_default_run(resident_id, key, turn_ref, injections, actor) do
+    case Enum.find(injections, &(Map.get(&1, :label) == "index" and Map.get(&1, :traversal))) do
+      nil -> :ok
+      %{traversal: run} -> Traversal.record_default(resident_id, key, turn_ref, run, actor)
+    end
   end
 
   @doc "Records the disclosure judge's verdict on a held-back delivery (kumbukumbu#82): a decision on the turn's stream, never the restricted words."
@@ -394,7 +443,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       uses: Enum.map(uses, &Map.take(&1, [:target, :stage, :via])),
       embedding_model: ranked_with(uses),
       outputs: outputs(uses),
-      feedback: Keyword.get(opts, :feedback)
+      feedback: Keyword.get(opts, :feedback),
+      paths: paths(uses)
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
@@ -410,6 +460,23 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         via in @output_vias,
         uniq: true,
         do: target
+  end
+
+  # The paths of the index's returns (kumbukumbu#159): a recording that
+  # carries the index's returns names each one some connection brought,
+  # with the paths it came along, and each whose paths its caller did not
+  # know as `"missing"`, path missing; one it does not name came by similarity,
+  # its path empty. Nil on a recording with no index returns.
+  defp paths(uses) do
+    index = for %{stage: "returned", via: "index"} = u <- uses, do: u
+
+    if index == [] do
+      nil
+    else
+      for u <- index, path = Map.get(u, :paths, :missing), path != [], into: %{} do
+        {u.target, if(path == :missing, do: "missing", else: path)}
+      end
+    end
   end
 
   # A recording whose index was ranked carries its seed; it is stamped
@@ -586,6 +653,16 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   def turn_place(scope, key, turn_ref) do
     with {:ok, _session, _} <- visible(scope, key),
          do: Scope.run(scope, fn -> Store.turn_place(key, turn_ref) end)
+  end
+
+  @doc "Whether a turn of hers is sealed to a letter's parties (kumbukumbu#95), read under her own scope."
+  def turn_sealed?(resident_id, key, turn_ref),
+    do: Scope.resident(resident_id, fn -> Store.turn_sealed?(key, turn_ref) end)
+
+  @doc "The turn that holds a ledger's sequence (kumbukumbu#163): its ref, or nil; refused as `transcript/2` refuses."
+  def turn_of_sequence(scope, key, sequence) when is_integer(sequence) do
+    with {:ok, _session, _} <- visible(scope, key),
+         do: Scope.run(scope, fn -> Store.turn_of_sequence(key, sequence) end)
   end
 
   @doc "A page of a session's transcript under a scope: the session, the last `limit` messages before the `{sequence, position}` cursor (nil for the newest), and whether earlier ones remain."
@@ -937,9 +1014,18 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   def fingerprints(scope, turn_ref), do: Scope.run(scope, fn -> Store.fingerprints(turn_ref) end)
 
   defp censored?(_scope, [], _turn_ref), do: false
+  defp censored?(scope, [row | _], turn_ref), do: turn_withheld?(scope, row.session_key, turn_ref)
 
-  defp censored?(scope, [row | _], turn_ref) do
-    not match?({:ok, _, _}, visible(scope, row.session_key)) or
+  @doc """
+  Whether a turn is closed to a scope's read rights (kumbukumbu#95): a
+  turn of a session it cannot open (another's, or a private one not
+  shared) or a sealed turn. A turn with no session named is closed.
+  """
+  @spec turn_withheld?(Scope.t(), String.t() | nil, String.t()) :: boolean()
+  def turn_withheld?(_scope, nil, _turn_ref), do: true
+
+  def turn_withheld?(scope, key, turn_ref) do
+    not match?({:ok, _, _}, visible(scope, key)) or
       Scope.run(scope, fn -> Store.turn_sealed?(turn_ref) end)
   end
 

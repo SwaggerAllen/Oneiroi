@@ -12,9 +12,12 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Gaia
+  alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.Model
+  alias Oneiroi.Seshat.Household.SheetTurns
   alias Oneiroi.Seshat.Household.Wakes
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.Workspace
@@ -28,10 +31,12 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   # A post or a reply naming a member, `@<name>` (a resident's name or
   # slug, a witness's name or name-folder) or `@all`, is a post and a
   # request to wake them: a resident's chat woken with a note saying
-  # where, never the words (the house wakes' own job); a witness's
+  # where, never the words (the house wakes' own job), or on the sign-up
+  # sheet with the post inline and her index (seshat#156); a witness's
   # devices pushed, content-free. A member who muted the house or the
-  # thread is not woken; the mention waits in her next turn's or digest's
-  # note. A wake is a request, never an obligation.
+  # thread is not woken, and one kept from the house neither (gaia#74):
+  # the mention waits in her next index. A wake is a request, never an
+  # obligation, and never a turn.
   def mentioned({:ok, posted} = ok, workspace, %Actor{} = actor, attrs, reply) do
     w = Core.house(workspace)
 
@@ -59,6 +64,12 @@ defmodule Oneiroi.Seshat.Household.Mentions do
         Gaia.household_muted?(household_id, m.id, posted.path) ->
           bank_mention(household_id, m, posted, reply, by)
 
+        # A `self` resident is never woken by the house's conversation on
+        # the sheet (gaia#74): her mention banks.
+        m.kind == "resident" and SheetTurns.on?(household_id) and
+            Gaia.household_wake_profile(household_id, "resident", m.id) == "self" ->
+          bank_mention(household_id, m, posted, reply, by)
+
         m.id in turns ->
           :her_turn_wakes_her
 
@@ -75,7 +86,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   # so is one opted out whose granted turn is live (gaia#60). One opted out
   # with no turn still hears the mention.
   defp taking_turns(household_id, thread) do
-    with "round_robin" <- Gaia.household_beat_shape(household_id).conversation,
+    with "round_robin" <- Gaia.household_shape(household_id).conversation,
          %{} = t <- Gaia.round_thread(household_id, thread),
          true <- HouseholdRounds.running?(t) do
       live = t.live_turn && Gaia.round_turn(household_id, t.live_turn)
@@ -138,18 +149,30 @@ defmodule Oneiroi.Seshat.Household.Mentions do
     if not AgathosDaimon.held?(id) do
       wake_id = Wakes.manifest(id, "mention", [mention_cause(posted, reply, by)], household_id)
 
-      Jobs.enqueue(@house_wake_worker, %{
-        "household_id" => household_id,
-        "house_wake" => id,
-        "note" => note,
-        "thread" => posted.path,
-        "wake_id" => wake_id
-      })
+      # On the sign-up sheet (seshat#156) the wake carries the post's
+      # words and her index; it is no turn.
+      if SheetTurns.on?(household_id),
+        do:
+          Jobs.enqueue(@house_wake_worker, %{
+            "household_id" => household_id,
+            "sheet_mention" => id,
+            "thread" => posted.path,
+            "reply" => reply,
+            "wake_id" => wake_id
+          }),
+        else:
+          Jobs.enqueue(@house_wake_worker, %{
+            "household_id" => household_id,
+            "house_wake" => id,
+            "note" => note,
+            "thread" => posted.path,
+            "wake_id" => wake_id
+          })
     end
   end
 
-  defp wake_mentioned(_household_id, %{kind: "witness", id: id}, _note, _posted),
-    do: Gaia.notify(id)
+  defp wake_mentioned(household_id, %{kind: "witness", id: id}, _note, _posted),
+    do: if(Core.deliver?(household_id, id), do: Gaia.notify(id))
 
   # A muted mention wakes nobody and is banked (seshat#86): its manifest
   # says so, delivered false, so the log shows a choice, not an absence.
@@ -174,7 +197,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
 
   @doc false
   def mute(%Actor{} = actor, thread_name, muted) when is_boolean(muted) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, household_id} <- Core.member_household(actor),
          {:ok, thread} <- mute_target(thread_name),
          :ok <- Gaia.set_household_mentions(household_id, thread, muted, actor) do
       {:ok, mutes(household_id, actor)}
@@ -186,7 +209,10 @@ defmodule Oneiroi.Seshat.Household.Mentions do
 
   @doc false
   def mutes(%Actor{} = actor) do
-    with {:ok, household_id} <- Core.household(actor), do: {:ok, mutes(household_id, actor)}
+    Scope.batch(fn ->
+      with {:ok, household_id} <- Core.member_household(actor),
+           do: {:ok, mutes(household_id, actor)}
+    end)
   end
 
   defp mutes(household_id, actor) do
@@ -233,12 +259,16 @@ defmodule Oneiroi.Seshat.Household.Mentions do
     do: Regex.match?(~r/(?<![\w@])@#{Regex.escape(handle)}(?![\w-])/iu, text)
 
   @doc false
+  # An imported space's posts are read from its rows (seshat#162), and
+  # only in the threads with a post since `since`; an unimported one's
+  # from its files.
   def mentions_of(household_id, member_id, since) do
-    with {:ok, view} <- Files.view(Core.house(household_id)),
-         %{} = member <- Enum.find(Gaia.household_members(household_id), &(&1.id == member_id)) do
-      for id <- Files.house_thread_ids(view),
-          thread = "threads/" <> id,
-          {:ok, t} <- [Files.load_thread(view, thread)],
+    w = Core.house(household_id)
+
+    with %{} = member <- Enum.find(Gaia.household_members(household_id), &(&1.id == member_id)),
+         true <- member.kind != "witness" or Core.deliver?(household_id, member_id),
+         {:ok, threads} <- house_threads(w, since) do
+      for t <- threads,
           {post, at} <- [
             {t.trunk, t.trunk.meta["posted_at"]} | Enum.map(t.replies, &{&1, &1.meta["at"]})
           ],
@@ -246,10 +276,35 @@ defmodule Oneiroi.Seshat.Household.Mentions do
           later?(at, since),
           Enum.any?(handles(member), &handle?(post.body, &1)) or
             Regex.match?(~r/(?<![\w@])@all(?![\w-])/iu, post.body),
-          do: %{path: thread, title: t.trunk.meta["title"], by: post.meta["by"], at: at}
+          do: %{path: t.path, title: t.trunk.meta["title"], by: post.meta["by"], at: at}
     else
       _none -> []
     end
+  end
+
+  # The house's threads whole, each with its path, by path. From the
+  # rows, a thread whose last post (its last reply, else its trunk) is
+  # before `since` holds no post since, so is not read.
+  defp house_threads(w, since) do
+    if Files.imported?(w), do: {:ok, row_threads(w, since)}, else: file_threads(w)
+  end
+
+  defp row_threads(w, since) do
+    for row <- w |> Model.threads(:house) |> Enum.sort_by(& &1.path),
+        later?(row.last_reply_at || row.posted_at, since),
+        {:ok, t} <- [Model.thread(w, row.path)],
+        do: Map.put(t, :path, row.path)
+  end
+
+  defp file_threads(w) do
+    with {:ok, view} <- Files.view(w), do: {:ok, view_threads(view)}
+  end
+
+  defp view_threads(view) do
+    for id <- view |> Files.house_thread_ids() |> Enum.sort(),
+        thread = "threads/" <> id,
+        {:ok, t} <- [Files.load_thread(view, thread)],
+        do: Map.put(t, :path, thread)
   end
 
   defp later?(nil, _since), do: false
@@ -265,14 +320,19 @@ defmodule Oneiroi.Seshat.Household.Mentions do
 
   @doc false
   def watch(%Actor{} = actor, thread_name, hours) do
-    with {:ok, w} <- Core.workspace(actor),
+    with {:ok, w} <- Core.participate(actor),
          household_id = w.id,
-         {:ok, view} <- Core.provision(w),
+         {:ok, view} <- Core.read_view(w),
          thread when is_binary(thread) <-
            Files.thread_path(thread_name) || Files.no_thread(thread_name),
-         {:ok, _t} <- Files.load_thread(view, thread),
+         {:ok, _t} <- thread_of(w, view, thread),
          {:ok, until} <- Gaia.watch_household_thread(household_id, thread, hours, actor) do
       {:ok, %{thread: thread, until: until}}
     end
+  end
+
+  # The thread watched, from an imported space's rows, else its files.
+  defp thread_of(w, view, thread) do
+    if Files.imported?(w), do: Model.thread(w, thread), else: Files.load_thread(view, thread)
   end
 end

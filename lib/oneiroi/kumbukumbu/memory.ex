@@ -38,7 +38,10 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     # `{kind, record_id}` (kumbukumbu#135).
     record_proposals: %{},
     # The library's bookmark citations by source (kumbukumbu#53).
-    citations: %{}
+    citations: %{},
+    # Wakes and Stop continuations issued, by id, true once answered
+    # (kumbukumbu#169).
+    wakes: %{}
   ]
 
   # A house letter's bounds (kumbukumbu#44): a name is a conversation's
@@ -405,7 +408,8 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   # ---- revisions (F13) ----
 
   # A fact is corrected by either party and a stance by the resident;
-  # the witness's revision of a stance is a proposal (spec §6.3).
+  # the witness's revision of a stance is a proposal (spec §6.3), and so
+  # is his revision of a fact on her bookmark (kumbukumbu#147).
   def execute(%__MODULE__{} = m, %Commands.Revise{} = c) do
     cond do
       c.kind not in @revision_kinds ->
@@ -434,7 +438,9 @@ defmodule Oneiroi.Kumbukumbu.Memory do
            id: c.target_id
          )}
 
-      c.kind == "stance" and c.actor.kind == :witness ->
+      # A fact the witness revises on her bookmark is proposed too, and
+      # lands on her acceptance (kumbukumbu#147, seshat#137).
+      proposed?(c) ->
         revision_event(Events.RevisionProposed, c, m.revision_count + 1)
 
       true ->
@@ -449,6 +455,107 @@ defmodule Oneiroi.Kumbukumbu.Memory do
       do: if(MapSet.member?(noticed, n), do: [], else: letter_sent(m, c))
 
   def execute(%__MODULE__{} = m, %Commands.SendHouseLetter{} = c), do: letter_sent(m, c)
+
+  # Letters for a step routed to its binding's key (kumbukumbu#169): each
+  # whose effective key is not already that key, once.
+  def execute(%__MODULE__{} = m, %Commands.RouteLetters{} = c) do
+    c.numbers
+    |> List.wrap()
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.filter(fn n ->
+      case Map.get(m.letters, n) do
+        %{} = l -> l.to_session != c.to_session
+        nil -> false
+      end
+    end)
+    |> Enum.map(fn n ->
+      %Events.LetterRouted{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        number: n,
+        to_session: c.to_session,
+        step: c.step
+      }
+    end)
+  end
+
+  def execute(%__MODULE__{wakes: wakes} = m, %Commands.IssueWake{} = c) do
+    cond do
+      Map.has_key?(wakes, c.wake_id) ->
+        []
+
+      not Map.has_key?(m.letters, c.letter) ->
+        {:error,
+         Error.new(:kumbukumbu_no_such_letter, :kumbukumbu_memory_wake_letter_absent,
+           number: c.letter
+         )}
+
+      true ->
+        %Events.WakeIssued{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          resident_id: c.id,
+          session_key: c.session_key,
+          wake_id: c.wake_id,
+          nonce_hash: c.nonce_hash,
+          letter: c.letter,
+          via: c.via
+        }
+    end
+  end
+
+  # A wake is answered once, by the first turn that carried its nonce.
+  def execute(%__MODULE__{wakes: wakes}, %Commands.AnswerWake{} = c) do
+    if Map.get(wakes, c.wake_id) == false,
+      do: %Events.WakeAnswered{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        resident_id: c.id,
+        session_key: c.session_key,
+        wake_id: c.wake_id,
+        turn_ref: c.turn_ref
+      },
+      else: []
+  end
+
+  # Her coder's conversation (kumbukumbu#169): the letters to `coder`
+  # whose effective key is its own, read by that key; every other letter
+  # by its name, as #44 reads them.
+  def execute(%__MODULE__{} = m, %Commands.ReadHouseLetters{session: key, keyed: true} = c)
+      when is_binary(key) do
+    wanted = c.numbers |> List.wrap() |> Enum.uniq() |> Enum.sort()
+
+    keyed =
+      unread(m, wanted, key, {:session, key}, &(&1.to == "coder" and &1.to_session == key))
+
+    named =
+      Enum.reject(wanted, fn n -> match?(%{to: "coder"}, Map.get(m.letters, n)) end)
+
+    by_name =
+      case execute(m, %{c | session: nil, keyed: nil, numbers: named}) do
+        %Events.HouseLettersRead{} = e -> [e]
+        _none -> []
+      end
+
+    if keyed == [],
+      do: by_name,
+      else:
+        by_name ++
+          [
+            %Events.HouseLettersRead{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              numbers: keyed,
+              by: c.by,
+              session: key
+            }
+          ]
+  end
 
   # A work run reads by its key (kumbukumbu#137): the letters addressed
   # to its key, marked read for that key alone, and the house's (and any
@@ -759,7 +866,8 @@ defmodule Oneiroi.Kumbukumbu.Memory do
           run: c.run,
           meant_for: c.meant_for,
           answer: c.answer,
-          notice_of: c.notice_of
+          notice_of: c.notice_of,
+          step: c.step
         }
     end
   end
@@ -828,6 +936,24 @@ defmodule Oneiroi.Kumbukumbu.Memory do
             _none -> m.noticed
           end
     }
+
+  def apply(%__MODULE__{} = m, %Events.LetterRouted{} = e),
+    do: %{
+      m
+      | letters:
+          Map.update(
+            m.letters,
+            e.number,
+            %{to_session: e.to_session},
+            &%{&1 | to_session: e.to_session}
+          )
+    }
+
+  def apply(%__MODULE__{} = m, %Events.WakeIssued{} = e),
+    do: %{m | id: e.id, wakes: Map.put(m.wakes, e.wake_id, false)}
+
+  def apply(%__MODULE__{} = m, %Events.WakeAnswered{} = e),
+    do: %{m | wakes: Map.put(m.wakes, e.wake_id, true)}
 
   def apply(%__MODULE__{} = m, %Events.HouseLettersRead{} = e),
     do: %{
@@ -926,6 +1052,11 @@ defmodule Oneiroi.Kumbukumbu.Memory do
 
   # A bookmark target arrives as the number or its string: the wire
   # carries strings and the aggregate keys on integers.
+  # His stance, and his fact on her bookmark, wait on her (kumbukumbu#147).
+  defp proposed?(%{actor: %{kind: :witness}, kind: "stance"}), do: true
+  defp proposed?(%{actor: %{kind: :witness}, target_kind: "bookmark"}), do: true
+  defp proposed?(_revision), do: false
+
   defp revision_event(module, c, number) do
     struct!(module, %{
       actor: c.actor,

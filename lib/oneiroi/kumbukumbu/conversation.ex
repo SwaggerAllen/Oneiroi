@@ -14,6 +14,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events
   alias Oneiroi.Kumbukumbu.Kinds
+  alias Oneiroi.Kumbukumbu.LimitMatcher
 
   defstruct [
     :id,
@@ -27,7 +28,24 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
     # Submitted refs (kumbukumbu#47): claimed, ref => instant, until
     # captured; captured refs are held so a late retry stays a duplicate.
     claims: %{},
-    captured: MapSet.new()
+    captured: MapSet.new(),
+    # A coder's conversation (kumbukumbu#169-#171): its runtime, the turn
+    # started and not yet closed, the closed turns, whether its runtime
+    # ended it, the runtime's turn ids by turn ref, the attempt lines and
+    # terminals by runtime turn, the runtime turns already reported as a
+    # limit, and the delegations registered on it (true once ended).
+    runtime: nil,
+    open_turn: nil,
+    closed: MapSet.new(),
+    ended: false,
+    runtime_turns: %{},
+    attempts: %{},
+    terminals: %{},
+    limited: MapSet.new(),
+    delegations: %{},
+    # The permission records already written, by their `record` key
+    # (truss#6), so a redelivery writes none twice.
+    permissions: MapSet.new()
   ]
 
   # `encounter`: a succession's encounter, each side's own thread
@@ -49,6 +67,11 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   # an account or a resident, by id.
   @domain ~r/\A[a-z][a-z0-9-]{1,31}\z/
   @person ~r/\A(account|resident):[0-9a-fA-F-]{36}\z/
+  # How a coder's turn ended (kumbukumbu#169, #171).
+  @endings ~w(stop interrupted ended_without_stop)
+  @closes ~w(stop interrupt next_turn session_end sweep)
+  @outcomes ~w(done failed limited abandoned)
+  @statuses ~w(completed failed cancelled)
 
   @doc "The session kinds a conversation may be; regression sessions are never captured (spec §6.4)."
   @spec kinds() :: [String.t()]
@@ -68,7 +91,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
   # What a runtime is called where a person reads it; a runtime not
   # named here is called by its adapter's name.
-  @runtime_names %{"claude-code" => "Claude Code", "openclaw" => "OpenClaw"}
+  @runtime_names %{"claude-code" => "Claude Code", "codex" => "Codex", "openclaw" => "OpenClaw"}
 
   @doc "What a runtime is called where it is read: `Claude Code` for `claude-code`, else the adapter's own name."
   @spec runtime_name(String.t() | nil, String.t() | nil) :: String.t() | nil
@@ -157,20 +180,29 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
          key: Map.get(command, :session_key)
        )}
 
-  def execute(%__MODULE__{started: started}, %Commands.StartTurn{} = c) do
+  def execute(%__MODULE__{started: started} = s, %Commands.StartTurn{} = c) do
     if MapSet.member?(started, c.turn_ref),
       do: [],
-      else: %Events.TurnStarted{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        resident_id: c.resident_id,
-        session_key: c.session_key,
-        turn_ref: c.turn_ref
-      }
+      else:
+        closed_by(s, s.open_turn, "next_turn", c) ++
+          [
+            %Events.TurnStarted{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              resident_id: c.resident_id,
+              session_key: c.session_key,
+              turn_ref: c.turn_ref,
+              runtime_turn_id: c.runtime_turn_id,
+              model: c.model,
+              speaker: c.speaker,
+              wake_id: c.wake_id,
+              lease_id: c.lease_id
+            }
+          ]
   end
 
-  def execute(%__MODULE__{turns: turns}, %Commands.CaptureTurn{} = c) do
+  def execute(%__MODULE__{turns: turns} = s, %Commands.CaptureTurn{} = c) do
     cond do
       c.messages == [] ->
         {:error,
@@ -178,11 +210,18 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
            turn_ref: c.turn_ref
          )}
 
+      c.ending not in [nil | @endings] ->
+        {:error,
+         Error.new(:kumbukumbu_ending_invalid, :kumbukumbu_conversation_capture_ending_invalid,
+           ending: c.ending,
+           endings: @endings
+         )}
+
       MapSet.member?(turns, turn_key(c.started_at, c.messages)) ->
         []
 
       true ->
-        %Events.TurnCaptured{
+        captured = %Events.TurnCaptured{
           actor: c.actor,
           at: c.at,
           id: c.id,
@@ -191,8 +230,143 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
           turn_ref: c.turn_ref,
           started_at: c.started_at,
           messages: c.messages,
-          sealed: c.sealed
+          sealed: c.sealed,
+          runtime_turn_id: c.runtime_turn_id,
+          ending: c.ending,
+          reply_unavailable: c.reply_unavailable,
+          stopped: c.stopped,
+          model: c.model
         }
+
+        # A capture at Stop or an interruption ends a coder's turn
+        # (kumbukumbu#170); one ended without either waits for its
+        # terminal (#171).
+        case closed_by(s, c.turn_ref, capture_close(c.ending), c) do
+          [] -> captured
+          closed -> [captured | closed]
+        end
+    end
+  end
+
+  def execute(%__MODULE__{} = s, %Commands.CloseTurn{} = c) do
+    if c.how in @closes,
+      do: closed_by(s, c.turn_ref, c.how, c),
+      else:
+        {:error,
+         Error.new(:kumbukumbu_close_invalid, :kumbukumbu_conversation_close_how_invalid,
+           how: c.how,
+           closes: @closes
+         )}
+  end
+
+  def execute(%__MODULE__{ended: true}, %Commands.EndSession{}), do: []
+
+  def execute(%__MODULE__{} = s, %Commands.EndSession{} = c) do
+    [
+      %Events.SessionEnded{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        resident_id: c.resident_id,
+        session_key: c.session_key,
+        reason: c.reason
+      }
+      | closed_by(s, s.open_turn, "session_end", c)
+    ]
+  end
+
+  # A resume is recorded only after the conversation ended (sunna#219).
+  def execute(%__MODULE__{ended: false}, %Commands.ResumeSession{}), do: []
+
+  def execute(%__MODULE__{}, %Commands.ResumeSession{} = c),
+    do: %Events.SessionResumed{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      resident_id: c.resident_id,
+      session_key: c.session_key
+    }
+
+  def execute(%__MODULE__{permissions: p} = s, %Commands.RecordPermission{} = c) do
+    cond do
+      MapSet.member?(p, c.record) ->
+        []
+
+      c.stage not in ~w(asked answered settled) ->
+        {:error,
+         Error.new(:kumbukumbu_permission_invalid, :kumbukumbu_conversation_permission_stage,
+           stage: c.stage
+         )}
+
+      true ->
+        permission_event(s, c)
+    end
+  end
+
+  def execute(%__MODULE__{delegations: d}, %Commands.StartDelegation{} = c) do
+    if Map.has_key?(d, c.delegation_id),
+      do: [],
+      else: %Events.DelegationStarted{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        resident_id: c.resident_id,
+        session_key: c.session_key,
+        delegation_id: c.delegation_id,
+        turn_ref: c.turn_ref,
+        lease_id: c.lease_id,
+        household: c.household,
+        task: c.task,
+        act: c.act,
+        runtime: c.runtime,
+        worktree: c.worktree
+      }
+  end
+
+  def execute(%__MODULE__{delegations: d}, %Commands.EndDelegation{} = c) do
+    cond do
+      not Map.has_key?(d, c.delegation_id) ->
+        {:error,
+         Error.new(:kumbukumbu_no_such_delegation, :kumbukumbu_conversation_delegation_absent,
+           delegation_id: c.delegation_id
+         )}
+
+      # Keyed by its id and written once (kumbukumbu#170).
+      d[c.delegation_id] ->
+        []
+
+      c.outcome not in @outcomes ->
+        {:error,
+         Error.new(:kumbukumbu_outcome_invalid, :kumbukumbu_conversation_delegation_outcome,
+           outcome: c.outcome,
+           outcomes: @outcomes
+         )}
+
+      true ->
+        %Events.Delegated{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          resident_id: c.resident_id,
+          session_key: c.session_key,
+          delegation_id: c.delegation_id,
+          model: c.model,
+          started: c.started,
+          ended: c.ended,
+          outcome: c.outcome,
+          reason: c.reason,
+          reset: c.reset,
+          brief: c.brief,
+          final_message: c.final_message,
+          worker_session_id: c.worker_session_id,
+          worker_turn_id: c.worker_turn_id
+        }
+    end
+  end
+
+  def execute(%__MODULE__{} = s, %Commands.RecordAttempts{} = c) do
+    with :ok <- attempts_ok(c) do
+      settle(s, c)
     end
   end
 
@@ -256,7 +430,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
   def execute(%__MODULE__{}, %Commands.RecordRetrieval{uses: []}), do: []
 
-  def execute(%__MODULE__{}, %Commands.RecordRetrieval{} = c) do
+  def execute(%__MODULE__{} = s, %Commands.RecordRetrieval{} = c) do
     %Events.RetrievalRecorded{
       actor: c.actor,
       at: c.at,
@@ -268,7 +442,9 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       uses: c.uses,
       embedding_model: c.embedding_model,
       outputs: c.outputs || [],
-      feedback: c.feedback
+      feedback: c.feedback,
+      paths: c.paths,
+      turn: turn_citation(s, c.session_key, c.turn_ref)
     }
   end
 
@@ -439,10 +615,68 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   # ---- apply ----
 
   def apply(%__MODULE__{} = s, %Events.SessionOpened{} = e),
-    do: %{s | id: e.id, session_key: e.session_key, kind: e.kind, state: :open}
+    do: %{
+      s
+      | id: e.id,
+        session_key: e.session_key,
+        kind: e.kind,
+        runtime: Map.get(e, :runtime),
+        state: :open
+    }
 
-  def apply(%__MODULE__{} = s, %Events.TurnStarted{} = e),
-    do: %{s | started: MapSet.put(s.started, e.turn_ref)}
+  def apply(%__MODULE__{} = s, %Events.TurnStarted{} = e) do
+    %{
+      s
+      | started: MapSet.put(s.started, e.turn_ref),
+        open_turn: e.turn_ref,
+        runtime_turns:
+          case Map.get(e, :runtime_turn_id) do
+            id when is_binary(id) -> Map.put(s.runtime_turns, id, e.turn_ref)
+            _none -> s.runtime_turns
+          end
+    }
+  end
+
+  def apply(%__MODULE__{} = s, %Events.TurnClosed{} = e),
+    do: %{
+      s
+      | closed: MapSet.put(s.closed, e.turn_ref),
+        open_turn: if(s.open_turn == e.turn_ref, do: nil, else: s.open_turn)
+    }
+
+  def apply(%__MODULE__{} = s, %Events.SessionEnded{}), do: %{s | ended: true}
+  def apply(%__MODULE__{} = s, %Events.SessionResumed{}), do: %{s | ended: false}
+
+  def apply(%__MODULE__{} = s, %Events.DelegationStarted{} = e),
+    do: %{s | delegations: Map.put(s.delegations, e.delegation_id, false)}
+
+  def apply(%__MODULE__{} = s, %Events.Delegated{} = e),
+    do: %{s | delegations: Map.put(s.delegations, e.delegation_id, true)}
+
+  def apply(%__MODULE__{} = s, %Events.CoderPermissionAsked{record: r}),
+    do: %{s | permissions: MapSet.put(s.permissions, r)}
+
+  def apply(%__MODULE__{} = s, %Events.CoderPermissionAnswered{record: r}),
+    do: %{s | permissions: MapSet.put(s.permissions, r)}
+
+  def apply(%__MODULE__{} = s, %Events.CoderPermissionSettled{record: r}),
+    do: %{s | permissions: MapSet.put(s.permissions, r)}
+
+  def apply(%__MODULE__{} = s, %Events.AttemptRecorded{} = e) do
+    line = %{status: e.status, error: e.error, agent_id: e.agent_id}
+
+    %{
+      s
+      | attempts:
+          Map.update(s.attempts, e.runtime_turn_id, %{e.seq => line}, &Map.put(&1, e.seq, line))
+    }
+  end
+
+  def apply(%__MODULE__{} = s, %Events.AttemptsTerminated{} = e),
+    do: %{s | terminals: Map.put(s.terminals, e.runtime_turn_id, %{kind: e.kind, n: e.n})}
+
+  def apply(%__MODULE__{} = s, %Events.LimitReported{} = e),
+    do: %{s | limited: MapSet.put(s.limited, e.runtime_turn_id)}
 
   def apply(%__MODULE__{} = s, %Events.TurnClaimed{} = e),
     do: %{s | claims: Map.put(s.claims, e.turn_ref, e.at)}
@@ -475,6 +709,193 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   def apply(%__MODULE__{} = s, %Events.MessageThreaded{}), do: s
   def apply(%__MODULE__{} = s, %Events.SessionMadePrivate{}), do: s
 
+  # ---- a coder's turns (kumbukumbu#169-#171) ----
+
+  # The turn `turn_ref`, closed `how`, when it is an adapter's turn that
+  # started and is still open: once a turn, so every closer may ask.
+  defp closed_by(%__MODULE__{kind: @adapter} = s, turn_ref, how, c)
+       when is_binary(turn_ref) and is_binary(how) do
+    if MapSet.member?(s.started, turn_ref) and not MapSet.member?(s.closed, turn_ref),
+      do: [
+        %Events.TurnClosed{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          resident_id: c.resident_id,
+          session_key: c.session_key,
+          turn_ref: turn_ref,
+          how: how
+        }
+      ],
+      else: []
+  end
+
+  defp closed_by(_s, _turn_ref, _how, _c), do: []
+
+  defp capture_close(nil), do: "stop"
+  defp capture_close("stop"), do: "stop"
+  defp capture_close("interrupted"), do: "interrupt"
+  defp capture_close(_ended_without_stop), do: nil
+
+  defp attempts_ok(%Commands.RecordAttempts{} = c) do
+    cond do
+      not (is_binary(c.runtime_turn_id) and c.runtime_turn_id != "") ->
+        {:error,
+         Error.new(:kumbukumbu_attempt_invalid, :kumbukumbu_conversation_attempts_turn_absent)}
+
+      not (is_list(c.lines) and Enum.all?(c.lines, &line_ok?/1)) ->
+        {:error,
+         Error.new(:kumbukumbu_attempt_invalid, :kumbukumbu_conversation_attempts_line_invalid,
+           statuses: @statuses
+         )}
+
+      not terminal_ok?(c.terminal) ->
+        {:error,
+         Error.new(
+           :kumbukumbu_attempt_invalid,
+           :kumbukumbu_conversation_attempts_terminal_invalid,
+           kinds: @closes
+         )}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp line_ok?(%{seq: seq, status: status}),
+    do: is_integer(seq) and seq > 0 and status in @statuses
+
+  defp line_ok?(_line), do: false
+
+  defp terminal_ok?(nil), do: true
+
+  defp terminal_ok?(%{kind: kind, n: n}),
+    do: kind in @closes and is_integer(n) and n >= 0
+
+  defp terminal_ok?(_other), do: false
+
+  # The lines and the terminal not yet held, each once; the settlement
+  # evaluated when this command completes it (every line the terminal
+  # counts arrived), so any order of arrival and any duplicate give one
+  # verdict; the limit reported at most once a runtime turn, and the
+  # terminal closes the turn it names.
+  defp settle(s, c) do
+    rt = c.runtime_turn_id
+    held = Map.get(s.attempts, rt, %{})
+
+    new_lines =
+      c.lines
+      |> Enum.uniq_by(& &1.seq)
+      |> Enum.reject(&Map.has_key?(held, &1.seq))
+      |> Enum.sort_by(& &1.seq)
+
+    new_terminal =
+      if c.terminal != nil and not Map.has_key?(s.terminals, rt), do: c.terminal
+
+    after_lines = Enum.reduce(new_lines, held, &Map.put(&2, &1.seq, attempt(&1)))
+    terminal = Map.get(s.terminals, rt) || new_terminal
+    turn_ref = Map.get(s.runtime_turns, rt)
+
+    limit =
+      if not complete?(held, Map.get(s.terminals, rt)) and complete?(after_lines, terminal) and
+           not MapSet.member?(s.limited, rt),
+         do: limit_of(after_lines, terminal.n, c.patterns),
+         else: :none
+
+    closed = if new_terminal, do: closed_by(s, turn_ref, new_terminal.kind, c), else: []
+
+    Enum.map(new_lines, &attempt_recorded(c, &1)) ++
+      terminated(c, new_terminal) ++ reported(s, c, turn_ref, limit) ++ closed
+  end
+
+  defp attempt(l),
+    do: %{status: l.status, error: Map.get(l, :error), agent_id: Map.get(l, :agent_id)}
+
+  defp attempt_recorded(c, l) do
+    %Events.AttemptRecorded{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      resident_id: c.resident_id,
+      session_key: c.session_key,
+      runtime_turn_id: c.runtime_turn_id,
+      seq: l.seq,
+      status: l.status,
+      error: Map.get(l, :error),
+      agent_id: Map.get(l, :agent_id)
+    }
+  end
+
+  defp terminated(_c, nil), do: []
+
+  defp terminated(c, terminal) do
+    [
+      %Events.AttemptsTerminated{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        resident_id: c.resident_id,
+        session_key: c.session_key,
+        runtime_turn_id: c.runtime_turn_id,
+        kind: terminal.kind,
+        n: terminal.n
+      }
+    ]
+  end
+
+  defp reported(s, c, turn_ref, {:limit, reset, error}) do
+    [
+      %Events.LimitReported{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        resident_id: c.resident_id,
+        session_key: c.session_key,
+        turn_ref: turn_ref,
+        runtime_turn_id: c.runtime_turn_id,
+        runtime: s.runtime,
+        reset: reset,
+        error: error
+      }
+    ]
+  end
+
+  defp reported(_s, _c, _turn_ref, :none), do: []
+
+  @doc "Whether a runtime turn's settlement is complete: its terminal arrived and every line it counts (kumbukumbu#171)."
+  @spec complete?(map(), map() | nil) :: boolean()
+  def complete?(_lines, nil), do: false
+  def complete?(lines, %{n: n}), do: Enum.all?(1..n//1, &Map.has_key?(lines, &1))
+
+  # Root attempts only, among the lines the terminal counted: the turn
+  # is a limit exactly when the last of them failed with an error the
+  # recorded patterns match (kumbukumbu#171).
+  defp limit_of(lines, n, patterns) do
+    last =
+      1..n//1
+      |> Enum.map(&Map.fetch!(lines, &1))
+      |> Enum.filter(&is_nil(&1.agent_id))
+      |> List.last()
+
+    with %{status: "failed", error: error} when is_binary(error) <- last,
+         {:limit, reset} <- LimitMatcher.match_with(patterns || [], error) do
+      {:limit, reset, error}
+    else
+      _other -> :none
+    end
+  end
+
+  # A turn this conversation knows, started, claimed or captured, has a
+  # citable identity (kumbukumbu#163); any other ref has none, and none is
+  # guessed.
+  defp turn_citation(s, key, ref) when is_binary(key) and is_binary(ref) do
+    if MapSet.member?(s.started, ref) or MapSet.member?(s.captured, ref) or
+         Map.has_key?(s.claims, ref),
+       do: "transcript/#{key}/#{ref}"
+  end
+
+  defp turn_citation(_s, _key, _ref), do: nil
+
   @doc "The idempotency key of a turn: when it started and the hash of its messages' hashes, in order."
   @spec turn_key(DateTime.t(), [map()]) :: {String.t(), String.t()}
   def turn_key(%DateTime{} = started_at, messages) do
@@ -482,5 +903,39 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
     {DateTime.to_iso8601(started_at),
      :crypto.hash(:sha256, joined) |> Base.encode16(case: :lower)}
+  end
+
+  # The stage's event, its common facts from the command (truss#6).
+  defp permission_event(_s, %Commands.RecordPermission{} = c) do
+    common = %{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      resident_id: c.resident_id,
+      session_key: c.session_key,
+      request_id: c.request_id,
+      record: c.record,
+      turn_ref: c.turn_ref,
+      household: c.household,
+      task: c.task,
+      act: c.act
+    }
+
+    case c.stage do
+      "asked" ->
+        struct(
+          Events.CoderPermissionAsked,
+          Map.merge(common, Map.take(c, ~w(role delegation_id runtime tool summary)a))
+        )
+
+      "answered" ->
+        struct(
+          Events.CoderPermissionAnswered,
+          Map.merge(common, Map.take(c, ~w(decision answered_by reason)a))
+        )
+
+      "settled" ->
+        struct(Events.CoderPermissionSettled, Map.put(common, :outcome, c.outcome))
+    end
   end
 end

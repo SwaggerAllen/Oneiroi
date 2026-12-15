@@ -156,6 +156,18 @@ defmodule Oneiroi.SimaQian do
        tag: :bound,
        usage:
          "the most files one backup commit changes (sima-qian#82); a class's changes past it go in further commits"},
+      {:blob_cache_bytes, "SIMA_QIAN_BLOB_CACHE_BYTES",
+       cast: :integer,
+       default: "268435456",
+       tag: :bound,
+       usage:
+         "the most bytes the blob cache holds before it sheds a tenth of its entries, and sixteen times the largest single entry it keeps (sima-qian#90); bounded by entries alone it held whole transcripts and the instance ran out of memory (2026-12-13)"},
+      {:blob_reads, "SIMA_QIAN_BLOB_READS",
+       cast: :integer,
+       default: "16",
+       tag: :bound,
+       usage:
+         "how many blobs one listing reads from Gitea at once when the cache does not hold them (sima-qian#90); read one at a time, a cold house shelf waited a round trip per file"},
       {:write_wait_ms, "SIMA_QIAN_WRITE_WAIT_MS",
        cast: :integer,
        default: "30000",
@@ -499,6 +511,18 @@ defmodule Oneiroi.SimaQian do
   @doc "One blob's bytes from the resident's repository, by the sha `repository_history/3` named."
   @spec repository_blob(String.t(), String.t()) :: {:ok, binary()} | {:error, term()}
   defexport(repository_blob(resident_id, blob), do: Repos.blob({:resident, resident_id}, blob))
+
+  @doc "The one commit of the resident's repository a short sha names (sima-qian#89): `{:ok, full_sha}`, or refused as absent or as ambiguous."
+  @spec repository_resolve(String.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
+  defexport(repository_resolve(resident_id, sha),
+    do: Repos.resolve({:resident, resident_id}, sha)
+  )
+
+  @doc "A file of the resident's repository as it stood at a commit, full or short (sima-qian#61): its bytes, or nil."
+  @spec repository_text_at(String.t(), String.t(), String.t()) :: binary() | nil
+  defexport(repository_text_at(resident_id, path, commit),
+    do: Repos.text_at({:resident, resident_id}, commit, path)
+  )
 
   @doc """
   A push Gitea reports (sima-qian#59), its signature checked over the

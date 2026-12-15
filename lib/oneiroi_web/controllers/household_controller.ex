@@ -1,7 +1,7 @@
 defmodule OneiroiWeb.HouseholdController do
   @moduledoc """
-  The household's shelf as a witness reads it (seshat#61): every member
-  reads the shared repository whole (seshat#64, the resident's lean),
+  The household's shelf as a witness reads it (seshat#61): the shared
+  repository while reading is on (seshat#170, #172),
   the contract with its versions, signatures and ballots (gaia#27 to
   #31), the founding witness's proposal of version 1, a signature, and a
   witness's one vote on a ballot, which is a reply (seshat#60). The
@@ -30,7 +30,7 @@ defmodule OneiroiWeb.HouseholdController do
 
   operation(:files,
     summary:
-      "The household's repository as the Records view lists it (seshat#76): CONTRACT.md and BEATS.md, each thread, each household document, in the library's shape",
+      "The household's repository as the Records view lists it (seshat#76): CONTRACT.md and SHEET.md, each thread, each household document, in the library's shape",
     responses: [
       ok:
         {"the files", "application/json",
@@ -161,7 +161,7 @@ defmodule OneiroiWeb.HouseholdController do
 
   operation(:pushes,
     summary:
-      "This witness's pushes from the house (seshat#95): the end of a round-robin round, and a thread's rounds running out, each on unless set off",
+      "This witness's pushes from the house (seshat#95): the end of a round-robin round, a thread's rounds running out, and a resident's rounds suspended for failed wakes (seshat#167), each on unless set off",
     responses: [ok: {"the pushes", "application/json", %Schema{type: :object}}]
   )
 
@@ -174,7 +174,7 @@ defmodule OneiroiWeb.HouseholdController do
 
   operation(:set_push,
     summary:
-      "Set one of this witness's pushes from the house on or off: kind round_end or rounds_stopped",
+      "Set one of this witness's pushes from the house on or off: kind round_end, rounds_stopped or wakes_failing",
     request_body:
       {"the push", "application/json",
        %Schema{
@@ -193,6 +193,21 @@ defmodule OneiroiWeb.HouseholdController do
     end
   end
 
+  operation(:clear_suspension,
+    summary:
+      "Her witness clears a resident's suspension from the house's rounds for failed wakes (gaia#78, seshat#167): she is back in every thread's order from its next round, and threads stopped by her failed wakes start again with her turn first. Answers who is suspended after",
+    parameters: [resident_id: [in: :path, type: :string, required: true]],
+    responses: [ok: {"who is suspended after", "application/json", %Schema{type: :object}}]
+  )
+
+  def clear_suspension(conn, %{"resident_id" => resident_id}) do
+    case Seshat.household_clear_suspension(actor(conn), resident_id) do
+      {:ok, s} -> json(conn, %{round_suspended: s})
+      {:error, %{kind: :seshat_household_not_member} = e} -> error(conn, 404, e)
+      {:error, e} -> error(conn, 422, e)
+    end
+  end
+
   operation(:working,
     summary:
       "Who in the house is working now (seshat#90): each resident in a house wake, by name, with the thread she is in (or null) and since when",
@@ -206,14 +221,14 @@ defmodule OneiroiWeb.HouseholdController do
     end
   end
 
-  operation(:beats,
+  operation(:turns,
     summary:
-      "The household's beats (gaia#33 to #38): the shape in force with its phase, the beat now and the next, the turn open, the queue in firing order, every member's wake profile, the beats closed lately, and this witness's own part: its profile (self: a witness is never woken) and its post quota left",
-    responses: [ok: {"the beats", "application/json", %Schema{type: :object}}]
+      "How the house talks (gaia#69, #76): the conversation (sheet or round_robin) and the settings; the sign-up sheet's queue in issue order, its live turn with whose and until when, and its recent turns with how each ended and what each wrote; the round-robin turns and threads; every member's wake profile; and this witness's own part: its profile (self: a witness is never woken or queued) and its post quota left",
+    responses: [ok: {"how the house talks", "application/json", %Schema{type: :object}}]
   )
 
-  def beats(conn, _params) do
-    case Seshat.household_beat(actor(conn)) do
+  def turns(conn, _params) do
+    case Seshat.household_turns(actor(conn)) do
       {:ok, b} -> json(conn, b)
       {:error, e} -> error(conn, 404, e)
     end
@@ -297,39 +312,9 @@ defmodule OneiroiWeb.HouseholdController do
   defp house(conn, {:error, %{kind: :seshat_household_not_member} = e}), do: error(conn, 404, e)
   defp house(conn, {:error, e}), do: error(conn, 422, e)
 
-  operation(:grant_turn,
-    summary:
-      "Give a resident a turn now (gaia#52): out of the queue, in the beat running, her chat woken with the turn's note; refused while another turn is open",
-    request_body:
-      {"whose", "application/json",
-       %Schema{
-         type: :object,
-         required: [:resident_id],
-         properties: %{resident_id: %Schema{type: :string}}
-       }},
-    responses: [created: {"the turn", "application/json", %Schema{type: :object}}]
-  )
-
-  def grant_turn(conn, %{"resident_id" => resident_id}) do
-    case Seshat.household_grant_turn(actor(conn), resident_id) do
-      {:ok, turn} -> conn |> put_status(201) |> json(turn)
-      {:error, e} -> error(conn, 422, e)
-    end
-  end
-
-  def grant_turn(conn, _params),
-    do:
-      problem(
-        conn,
-        422,
-        :resident_required,
-        :web_household_turn_resident,
-        "resident_id is required"
-      )
-
   operation(:profile,
     summary:
-      "Set this witness's own wake profile in the household's beats, with a note: a witness is never woken, so self is the one it takes (gaia#37)",
+      "Set this witness's own wake profile in the house, with a note: a witness is never woken or queued, so self is the one it takes (gaia#37, #74)",
     request_body:
       {"the profile", "application/json",
        %Schema{
@@ -349,7 +334,7 @@ defmodule OneiroiWeb.HouseholdController do
 
   operation(:post,
     summary:
-      "Post a thread, a ballot or a household document as this witness, unless the household's contract bars witnesses (witnesses_post false, seshat#69): within the post quota, at most once in a thread a beat, never a turn",
+      "Post a thread, a ballot or a household document as this witness, unless the household's contract bars witnesses (witnesses_post false, seshat#69): within the post quota, at any time, never a turn (seshat#153)",
     request_body:
       {"the thread", "application/json",
        %Schema{
@@ -478,6 +463,54 @@ defmodule OneiroiWeb.HouseholdController do
     case Seshat.household_reply(actor(conn), to_string(params["thread"] || ""), attrs) do
       {:ok, reply} -> conn |> put_status(201) |> json(reply)
       {:error, e} -> error(conn, 422, e)
+    end
+  end
+
+  operation(:react,
+    summary:
+      "React on a house thread's post as this witness (seshat#160): its trunk or a reply by number, with an emoji kumbukumbu#167 passes. Free to give: no quota, turn or wake; never on your own post, a task's thread or a work document thread; a repeat answers the first's number with already true",
+    request_body:
+      {"the react", "application/json",
+       %Schema{
+         type: :object,
+         required: [:thread, :post, :glyph],
+         properties: %{
+           thread: %Schema{type: :string},
+           post: %Schema{
+             oneOf: [%Schema{type: :string}, %Schema{type: :integer}],
+             description: "trunk, or a reply's number"
+           },
+           glyph: %Schema{type: :string}
+         }
+       }},
+    responses: [
+      created:
+        {"its number, and whether it already stood", "application/json", %Schema{type: :object}}
+    ]
+  )
+
+  def react(conn, params) do
+    case Seshat.household_react(
+           actor(conn),
+           to_string(params["thread"] || ""),
+           params["post"],
+           params["glyph"]
+         ) do
+      {:ok, r} -> conn |> put_status(201) |> json(r)
+      {:error, e} -> error(conn, 422, e)
+    end
+  end
+
+  operation(:react_recent,
+    summary:
+      "This witness's own recent distinct glyphs in the house, newest first, at most eight (seshat#160): the react control's recents",
+    responses: [ok: {"the glyphs", "application/json", %Schema{type: :object}}]
+  )
+
+  def react_recent(conn, _params) do
+    case Seshat.household_react_recent(actor(conn)) do
+      {:ok, glyphs} -> json(conn, %{glyphs: glyphs})
+      {:error, e} -> error(conn, 404, e)
     end
   end
 

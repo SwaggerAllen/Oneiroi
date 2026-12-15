@@ -23,10 +23,21 @@ defmodule Oneiroi.Sunna.Work do
   # key, task, activity and state (`:running` or `:paused`, sunna#165),
   # and its one hold (sunna#186): its start, the holds that apply now and
   # quiet hours' end while they do (`held_since`, `holds`, `held_until`);
+  # and the step a pause held for its resume to carry (`held`, sunna#165);
   # `parallel`: her N (sunna#162); `run_day` and `day_runs`: the day's
   # runs, counted at each claim (sunna#163); `sessions`: her open task
   # sessions, each `{space, task}` to its conversation's key (sunna#188).
-  defstruct rested: nil, runs: %{}, parallel: 1, run_day: nil, day_runs: 0, seq: 0, sessions: %{}
+  # `disagreed`: the day's `work_check_disagreed` refs already recorded,
+  # `{day, refs}`, only her latest day's kept (sunna#224: once a step a
+  # day, so a check resting every minute records one notice, not one a tick).
+  defstruct rested: nil,
+            runs: %{},
+            parallel: 1,
+            run_day: nil,
+            day_runs: 0,
+            seq: 0,
+            sessions: %{},
+            disagreed: {nil, MapSet.new()}
 
   # A run's claim (sunna#162, #163): one command, refused by name when a
   # live run of hers holds the activity or its task, when her N places
@@ -140,14 +151,41 @@ defmodule Oneiroi.Sunna.Work do
     end
   end
 
-  # The turn a paused run waits to take (sunna#165).
+  # A live run's turn ended, and why (sunna#210): running or paused, since
+  # a stop pauses a run while its turn is in flight.
+  def execute(%__MODULE__{runs: runs}, %Commands.EndActivityRunTurn{run_id: id} = c) do
+    case runs do
+      %{^id => %{}} ->
+        %Events.ActivityRunTurnEnded{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          run_id: id,
+          turn: c.turn,
+          cause: c.cause
+        }
+
+      _gone ->
+        []
+    end
+  end
+
+  # A step's pause check is its hold (sunna#165), and its answer decides:
+  # recorded while the run is paused, and the resume carries the step;
+  # nothing while it runs, and the caller carries it; refused by name once
+  # it has ended, and nothing does. Her stream takes one command at a
+  # time, so the hold and the resume are ordered and each step has one
+  # carrier, whichever lands first.
   def execute(%__MODULE__{runs: runs}, %Commands.HoldActivityRun{run_id: id} = c) do
     case runs do
       %{^id => %{state: :paused}} ->
         %Events.ActivityRunHeld{actor: c.actor, at: c.at, id: c.id, run_id: id, turn: c.turn}
 
-      _not_paused ->
+      %{^id => _running} ->
         []
+
+      _ended ->
+        {:error, Error.new(:sunna_work_run_ended, :sunna_work_hold_run_ended)}
     end
   end
 
@@ -167,6 +205,45 @@ defmodule Oneiroi.Sunna.Work do
 
   def execute(%__MODULE__{}, %Commands.SetWorkParallel{}),
     do: {:error, Error.new(:sunna_work_not_a_party, :sunna_work_parallel_witness_only)}
+
+  # Her Claude Code's caps (sunna#215): the witness's, each a whole number
+  # of steps from 1 with no ceiling, the cap refused named.
+  def execute(%__MODULE__{}, %Commands.SetClaudeCodeCaps{actor: %{kind: :witness}} = c) do
+    case Enum.reject([code: c.code, docs: c.docs], fn {_cap, n} -> is_integer(n) and n >= 1 end) do
+      [] ->
+        %Events.ClaudeCodeCapsSet{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          code: c.code,
+          docs: c.docs,
+          note: c.note
+        }
+
+      [{cap, _n} | _rest] ->
+        {:error, Error.new(:sunna_work_caps_invalid, :sunna_work_caps_invalid, cap: cap)}
+    end
+  end
+
+  def execute(%__MODULE__{}, %Commands.SetClaudeCodeCaps{}),
+    do: {:error, Error.new(:sunna_work_not_a_party, :sunna_work_caps_witness_only)}
+
+  # A bell her coder owes (sunna#218, #219, #224): the platform's, of a kind it
+  # names; the projection keeps one a ref. A `work_check_disagreed` already
+  # recorded on its day records nothing (sunna#224): the minute tick
+  # rechecks a resting line, and a lasting fault would otherwise write an
+  # event a tick for a bell that rings once.
+  def execute(%__MODULE__{} = s, %Commands.RecordCoderNotice{kind: "work_check_disagreed"} = c)
+      when is_binary(c.ref) do
+    if disagreed?(s, c.ref), do: [], else: notice(c)
+  end
+
+  def execute(%__MODULE__{}, %Commands.RecordCoderNotice{} = c)
+      when c.kind in ~w(coder_limit delegation_orphaned) and is_binary(c.ref),
+      do: notice(c)
+
+  def execute(%__MODULE__{}, %Commands.RecordCoderNotice{}),
+    do: {:error, Error.new(:sunna_work_invalid, :sunna_work_coder_notice_invalid)}
 
   # A run's held step found a hold (sunna#175, #186): the run's one hold
   # opens at the first, whichever hold it is; a later one records only a
@@ -253,15 +330,22 @@ defmodule Oneiroi.Sunna.Work do
   # (`WorkRest.stopped?/1`, sunna#111): a line a stop rested under
   # earlier words was refused nothing and resumed nothing.
   # Every run the stop paused is taken up with it (sunna#165): there is no
-  # resume of one run alone.
+  # resume of one run alone. Each carries the step its hold recorded, if
+  # any, and spends it.
   def execute(%__MODULE__{rested: rested} = s, %Commands.ResumeWork{actor: %{kind: kind}} = c)
       when kind in [:witness, :resident] do
     if WorkRest.stopped?(rested),
       do: [
         %Events.WorkResumed{actor: c.actor, at: c.at, id: c.id, note: c.note}
         | for(
-            {run_id, %{state: :paused}} <- oldest(s.runs),
-            do: %Events.ActivityRunResumed{actor: c.actor, at: c.at, id: c.id, run_id: run_id}
+            {run_id, %{state: :paused} = run} <- oldest(s.runs),
+            do: %Events.ActivityRunResumed{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              run_id: run_id,
+              held_turn: Map.get(run, :held)
+            }
           )
       ],
       else: []
@@ -308,7 +392,8 @@ defmodule Oneiroi.Sunna.Work do
       n: s.seq + 1,
       held_since: nil,
       held_until: nil,
-      holds: []
+      holds: [],
+      held: nil
     }
 
     %{
@@ -342,13 +427,36 @@ defmodule Oneiroi.Sunna.Work do
 
   def apply(%__MODULE__{} = s, %Events.ActivityRunPaused{run_id: id}), do: state(s, id, :paused)
   # The resume's fresh hold baseline (sunna#186): a hold open at the pause
-  # goes on from the resume's instant.
+  # goes on from the resume's instant. The held step is spent here, once
+  # (sunna#165), whether or not this event carried it.
   def apply(%__MODULE__{} = s, %Events.ActivityRunResumed{run_id: id} = e),
-    do: s |> state(id, :running) |> rebase(id, e.at)
+    do: s |> state(id, :running) |> rebase(id, e.at) |> held(id, nil)
 
   def apply(%__MODULE__{} = s, %Events.ActivityRunTurned{}), do: s
-  def apply(%__MODULE__{} = s, %Events.ActivityRunHeld{}), do: s
+
+  def apply(%__MODULE__{} = s, %Events.ActivityRunHeld{run_id: id, turn: turn}),
+    do: held(s, id, turn)
+
+  def apply(%__MODULE__{} = s, %Events.ActivityRunTurnEnded{}), do: s
   def apply(%__MODULE__{} = s, %Events.WorkParallelSet{runs: n}), do: %{s | parallel: n}
+  # Read from the projection, never the aggregate (sunna#215).
+  def apply(%__MODULE__{} = s, %Events.ClaudeCodeCapsSet{}), do: s
+  # Its `work_check_disagreed` refs alone are kept, the latest day's
+  # (sunna#224), so a repeat records nothing.
+  def apply(%__MODULE__{} = s, %Events.CoderNoticed{kind: "work_check_disagreed", ref: ref}) do
+    day = ref_day(ref)
+
+    refs =
+      case s.disagreed do
+        {^day, refs} -> refs
+        _other -> MapSet.new()
+      end
+
+    %{s | disagreed: {day, MapSet.put(refs, ref)}}
+  end
+
+  # The rest are read from the projection, never the aggregate (sunna#218).
+  def apply(%__MODULE__{} = s, %Events.CoderNoticed{}), do: s
 
   def apply(%__MODULE__{} = s, %Events.WorkSessionOpened{} = e),
     do: %{s | sessions: Map.put(s.sessions, {e.space, e.task}, e.session_key)}
@@ -486,6 +594,14 @@ defmodule Oneiroi.Sunna.Work do
   # Runs in the order they were claimed.
   defp oldest(runs), do: Enum.sort_by(runs, fn {_id, r} -> r.n end)
 
+  # A run's held step (sunna#165): set by its hold, spent by its resume.
+  defp held(%__MODULE__{runs: runs} = s, id, turn) do
+    case runs do
+      %{^id => run} -> %{s | runs: Map.put(runs, id, Map.put(run, :held, turn))}
+      _gone -> s
+    end
+  end
+
   defp hold(s, act, set) do
     case live(s, %{act: act}) do
       {id, run} -> %{s | runs: Map.put(s.runs, id, Map.merge(run, Map.new(set)))}
@@ -525,4 +641,21 @@ defmodule Oneiroi.Sunna.Work do
 
   defp words?(text, max),
     do: is_binary(text) and String.trim(text) != "" and String.length(text) <= max
+
+  # The notice a RecordCoderNotice records (sunna#218, #219, #224).
+  defp notice(c),
+    do: %Events.CoderNoticed{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      kind: c.kind,
+      ref: c.ref,
+      about: c.about || %{}
+    }
+
+  defp disagreed?(%__MODULE__{disagreed: {day, refs}}, ref),
+    do: day == ref_day(ref) and MapSet.member?(refs, ref)
+
+  # The day a `work_check_disagreed` ref names: `<household>:<step>@<day>`.
+  defp ref_day(ref), do: ref |> String.split("@") |> List.last()
 end

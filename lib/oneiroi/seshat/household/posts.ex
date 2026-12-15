@@ -1,7 +1,7 @@
 defmodule Oneiroi.Seshat.Household.Posts do
   @moduledoc """
   A post (seshat#59, #60): a thread, a thread on a document, or a
-  household document, through the beats' gate, with its mentions and
+  household document, through the gate (seshat#153), with its mentions and
   the round after.
 
   Its public functions are reached through `Oneiroi.Seshat.Household`,
@@ -32,10 +32,10 @@ defmodule Oneiroi.Seshat.Household.Posts do
   def post(%Actor{} = actor, attrs, opts \\ []) when is_map(attrs) do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
 
-    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
+    with {:ok, w} <- Core.participate(actor, Keyword.get(opts, :space, :house)),
          :ok <- Core.may_post(actor, w),
          :ok <- no_ballot(w, attrs["ballot"]),
-         {:ok, view} <- Core.provision(w) do
+         {:ok, view} <- Core.provision_for_write(w) do
       case {attrs["kind"] || "thread", attrs["doc"]} do
         # A document has one thread in the house (seshat#109): a post on
         # one that has it is a reply there, or, with no words, the thread.
@@ -43,12 +43,12 @@ defmodule Oneiroi.Seshat.Household.Posts do
           on_doc(actor, w, view, {doc, attrs}, opts)
 
         {"thread", _none} ->
-          post_thread(actor, w, view, attrs)
+          post_thread(actor, w, view, attrs, Keyword.get(opts, :turn_ref))
           |> Replies.rounds_after(w, actor, attrs, opts)
           |> Mentions.mentioned(w, actor, attrs, nil)
 
         _document ->
-          Documents.post_document(actor, w, view, attrs)
+          Documents.post_document(actor, w, view, attrs, Keyword.get(opts, :turn_ref))
       end
     end
   end
@@ -67,7 +67,7 @@ defmodule Oneiroi.Seshat.Household.Posts do
   # its task's thread for the words posted (seshat#130), and who it wakes
   # is sunna#189's.
   defp doc_post(actor, w, view, %{"task" => nil} = attrs, nil, opts) do
-    Documents.post_doc_thread(actor, w, view, attrs)
+    Documents.post_doc_thread(actor, w, view, attrs, Keyword.get(opts, :turn_ref))
     |> Replies.rounds_after(w, actor, attrs, opts)
     |> Mentions.mentioned(w, actor, attrs, nil)
   end
@@ -155,7 +155,7 @@ defmodule Oneiroi.Seshat.Household.Posts do
     end
   end
 
-  defp post_thread(actor, w, _view, attrs) do
+  defp post_thread(actor, w, _view, attrs, ref) do
     title = Files.one_line(attrs["title"])
     text = to_string(attrs["content"] || "")
     ballot = attrs["ballot"]
@@ -163,16 +163,21 @@ defmodule Oneiroi.Seshat.Household.Posts do
     with :ok <- Files.titled(title),
          :ok <- Files.worded(text, ballot != nil) do
       Files.locked(w, fn view ->
-        write_thread(actor, w, view, {title, text, ballot})
+        write_thread(actor, w, view, {title, text, ballot}, ref)
       end)
     end
   end
 
-  defp write_thread(actor, w, view, {title, text, ballot}) do
+  defp write_thread(actor, w, view, {title, text, ballot}, ref) do
     thread = "threads/" <> Files.fresh_id(view, title)
     by = Core.author(w, actor)
 
-    with :ok <- Gate.gate(actor, w, view, thread, :post),
+    with :ok <-
+           Gate.gate(actor, w, view, thread, :post, %{
+             kind: "new_thread",
+             words: %{title: title, content: text},
+             ref: ref
+           }),
          {:ok, opened} <- Documents.open_ballot(w.id, thread, ballot, actor),
          meta = Documents.thread_meta(title, by, actor) ++ Documents.ballot_meta(opened),
          path = Path.join(thread, @trunk),

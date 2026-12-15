@@ -176,7 +176,12 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
 
   @doc "The state with one activity's fields set."
   @spec put_act(map(), String.t(), keyword()) :: map()
-  def put_act(s, id, kv), do: %{s | acts: Map.update!(s.acts, id, &Enum.into(kv, &1))}
+  # A handoff cleared (a reassignment, a reopen, a send-back) clears its
+  # binding with it (sunna#219): the next handoff binds afresh.
+  def put_act(s, id, kv) do
+    kv = if kv[:handed_off] == false, do: Keyword.put(kv, :binding, nil), else: kv
+    %{s | acts: Map.update!(s.acts, id, &Enum.into(kv, &1))}
+  end
 
   @doc """
   One past the highest activity number in these layers: an id is never
@@ -384,8 +389,8 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
   def me(actor), do: Assignee.of_actor(actor)
 
   @doc "The resident whose Claude Code an assignee is, or nil."
-  @spec claude_code_of(term()) :: String.t() | nil
-  def claude_code_of(a), do: Assignee.claude_code_of(a)
+  @spec coder_of(term()) :: String.t() | nil
+  def coder_of(a), do: Assignee.coder_of(a)
 
   @doc "The key a citation is attached under."
   @spec doc_key(String.t()) :: String.t()

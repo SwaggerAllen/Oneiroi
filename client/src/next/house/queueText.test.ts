@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { QueueActivity, QueueCard, QueueDocument } from '../../api/types';
-import { actName, blockedLine, blockerLine, holderChoices, holdersOf, holderWords, lineNow, liveRuns, outOfRuns, pausedRuns, runLine, runNowLine, runsHolding, replacedDocument, stepStatus, documentRows, drawLayers, forkNote, fromLine, nameOf, placeOf, pinOf, postKind, rearranged, roleChoices, sentence, since, slugify, backlogFor, standingOf, templateProblems, unpinned, withMd } from './queueText';
+import { actName, blockedLine, listenWords, blockerLine, holderChoices, holdersOf, holderWords, lineNow, liveRuns, outOfRuns, pausedRuns, runLine, runNowLine, runsHolding, replacedDocument, stepStatus, documentRows, drawLayers, forkNote, fromLine, nameOf, placeOf, pinOf, postKind, rearranged, roleChoices, sentence, since, slugify, backlogFor, standingOf, templateProblems, unpinned, withMd } from './queueText';
 
 const names = { 'resident:l': 'Lily', 'witness:a': 'Andrew' };
 
 const card = (over: Partial<QueueCard> = {}): QueueCard => ({
   answered_at: null,
+  listen: null,
+  slot_wait: null,
   act: '3.2',
   task: 3,
   layer: 1,
@@ -210,6 +212,19 @@ describe("a task's documents (sunna#91)", () => {
     expect(withMd('design/x')).toBe('design/x.md');
     expect(withMd('design/x.md')).toBe('design/x.md');
   });
+
+  it('reads a citation through the grammar (client#38): servers, anchors, malformed pins, root kinds, no document', () => {
+    expect(placeOf('house/strut@home.example:doc/plans/a.md@abcdef1#Goals')).toEqual({ house: true, slug: 'strut', path: 'plans/a.md', server: 'home.example' });
+    expect(pinOf('house/strut@home.example:doc/plans/a.md@abcdef1#Goals')).toBe('abcdef1');
+    expect(unpinned('house/strut@home.example:doc/plans/a.md@abcdef1#Goals')).toBe('house/strut@home.example:doc/plans/a.md#Goals');
+    expect(placeOf('lily:keepsake/pocket-andrew')).toEqual({ house: false, slug: 'lily', path: 'pocket-andrew' });
+    expect(pinOf('lily:design/x@xyz')).toBeNull();
+    expect(unpinned('lily:design/x@xyz')).toBe('lily:design/x@xyz');
+    expect(placeOf('lily:bookmark/3')).toBeNull();
+    expect(placeOf('github:pr/179')).toBeNull();
+    expect(placeOf('succession/lily-1:doc/a.md')).toBeNull();
+    expect(placeOf('`lily:design/x.md`')).toBeNull();
+  });
 });
 
 describe('forking a template (sunna#90)', () => {
@@ -242,6 +257,10 @@ describe("a Claude Code's step and a PR review's merge (sunna#117, #118)", () =>
     expect(stepStatus({ ...base, assignee: 'claude-code:l' }, now)).toBe('ready 1h ago · waiting on her handoff');
     expect(stepStatus({ ...base, assignee: 'claude-code:l', handed_off: true }, now)).toBe('handed over 30m ago; waiting on her Claude Code');
   });
+  it('says a step past its class cap waits for a slot, neither ready nor blocked (sunna#215)', () => {
+    const slot_wait = { class: 'code' as const, count: 4, cap: 4, words: 'waiting for a code slot (4 of 4)' };
+    expect(stepStatus({ ...base, assignee: 'claude-code:l', slot_wait }, now)).toBe('waiting for a code slot (4 of 4)');
+  });
   it('says an approved PR review waits on the merge', () => {
     expect(stepStatus({ ...base, view: 'active', type: 'review', awaiting_merge: true }, now)).toBe('awaiting merge 30m ago');
   });
@@ -261,7 +280,7 @@ describe("a task's document changed for another (2026-11-23)", () => {
   it('moves every pending activity on it, and leaves started work as it was', () => {
     const layers = [
       [{ act_id: '12.1', artifact: 'lily:design/x.md', status: 'done' }],
-      [{ act_id: '12.2', artifact: 'lily:design/x.md@abc', status: 'pending' }],
+      [{ act_id: '12.2', artifact: 'lily:design/x.md@abc1234', status: 'pending' }],
       [{ act_id: '12.3', artifact: 'slot:pr', status: 'pending' }],
     ];
     const { arrangement, changed } = replacedDocument(layers, 'lily:design/x.md', 'house/strut:doc/design/x.md');
@@ -284,6 +303,12 @@ describe("a card's step, where it stands (2026-11-23)", () => {
     expect(stepStatus({ ...base, view: 'active', line: { state: 'running', since: '2026-11-23T17:48:00Z' } }, now)).toBe('running since 12m ago');
     expect(stepStatus({ ...base, view: 'blocked', reason: 'waits on #12' }, now)).toBe('blocked: waits on #12');
     expect(stepStatus({ ...base, view: 'failed', reason: 'the build broke' }, now)).toBe('failed: the build broke');
+  });
+
+  it('says what a listening step listens for and its deadline (sunna#216)', () => {
+    const listen = { id: 'l1', started_at: '2026-10-26T12:00:00Z', deadline_at: '2026-10-27T12:00:00Z', events: [{ kind: 'research' as const, number: 12 }, { kind: 'reply' as const, number: 40 }] };
+    expect(listenWords(listen)).toBe('research #12 or a reply to letter #40 until 2026-10-27 12:00 UTC');
+    expect(stepStatus({ ...base, view: 'listening', listen }, now)).toBe('listening for research #12 or a reply to letter #40 until 2026-10-27 12:00 UTC');
   });
 });
 

@@ -62,6 +62,13 @@ defmodule Oneiroi.Kumbukumbu do
       DisclosureJudge,
       MemoryRouter,
       ReactsRouter,
+      # The react rules every surface shares (kumbukumbu#167).
+      ReactRules,
+      # A coder's limit read from the recorded fixture (kumbukumbu#171).
+      LimitMatcher,
+      TraversalRouter,
+      Traversal,
+      Traversal.Readback,
       Index,
       MemoryCommands.AddBookmark,
       MemoryCommands.ExtendBookmark,
@@ -85,6 +92,7 @@ defmodule Oneiroi.Kumbukumbu do
     ]
 
   alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Days
   alias Oneiroi.Kumbukumbu.Domains
@@ -159,16 +167,39 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "λ in hundredths: how far the learned edges from the seed move a candidate's score beside its similarity; a guess"},
-      # The number co-use reads (kumbukumbu#160), in thousandths: its value
-      # is the witness's to set; the default is the lean the acceptance
-      # examples are written in. A, B, E and r are declared with the steps
-      # that read them (systems/README.md's proposed settings).
+      # The numbers learning from use reads (kumbukumbu#160), in
+      # thousandths: the witness's starting values, the ones the acceptance
+      # examples are written in; settings, so retuning is a config change.
+      {:edge_turn_permille, "KUMBUKUMBU_EDGE_TURN_PERMILLE",
+       cast: :integer,
+       default: "200",
+       tag: :bound,
+       usage:
+         "A in thousandths: the weight each of a used record's two turn connections is created at (kumbukumbu#158, #160); the witness's starting value"},
+      {:edge_paid_permille, "KUMBUKUMBU_EDGE_PAID_PERMILLE",
+       cast: :integer,
+       default: "100",
+       tag: :bound,
+       usage:
+         "B in thousandths: the step up on each walked learned connection through which something used was reached (kumbukumbu#160); the witness's starting value"},
       {:edge_couse_permille, "KUMBUKUMBU_EDGE_COUSE_PERMILLE",
        cast: :integer,
        default: "100",
        tag: :bound,
        usage:
-         "D in thousandths: the step up on the learned connection of each ordered pair of records used in one turn, created if none exists (kumbukumbu#160); the lean pending the witness's numbers"},
+         "D in thousandths: the step up on the learned connection of each ordered pair of records used in one turn, created if none exists (kumbukumbu#160); the witness's starting value"},
+      {:edge_charged_permille, "KUMBUKUMBU_EDGE_CHARGED_PERMILLE",
+       cast: :integer,
+       default: "50",
+       tag: :bound,
+       usage:
+         "E in thousandths: the step down on each walked learned connection through which nothing used and something returned and unused was reached, never under the flag or with no feedback call (kumbukumbu#160); the witness's starting value"},
+      {:edge_tick_permille, "KUMBUKUMBU_EDGE_TICK_PERMILLE",
+       cast: :integer,
+       default: "900",
+       tag: :bound,
+       usage:
+         "r in thousandths: the factor every learned connection on a recorded return path is multiplied by once a turn, before its outcome, positive and negative alike (kumbukumbu#160); the witness's starting value"},
       {:edge_citation_permille, "KUMBUKUMBU_EDGE_CITATION_PERMILLE",
        cast: :integer,
        default: "100",
@@ -183,6 +214,28 @@ defmodule Oneiroi.Kumbukumbu do
          "ε in thousandths: a learned connection nearer neutral than this after a turn's learning is deleted, its citations untouched (kumbukumbu#160); a guess"},
       # The edges' deliberate rebuild (kumbukumbu#129): off until the
       # operator starts it, on an evening the witness chooses.
+      # One traversal language (kumbukumbu#148 to #155): the caps a run
+      # she writes keeps, each cut named and continued; default context's
+      # run is uncapped (#154). The five-hop limit is a decision, not one
+      # of these.
+      {:traversal_fanout, "KUMBUKUMBU_TRAVERSAL_FANOUT",
+       cast: :integer,
+       default: "10",
+       tag: :bound,
+       usage:
+         "F: how many matched records one source keeps a hop in a traversal she writes, by its own pair score; the rest held back, named and continued (kumbukumbu#150); a guess"},
+      {:traversal_total, "KUMBUKUMBU_TRAVERSAL_TOTAL",
+       cast: :integer,
+       default: "100",
+       tag: :bound,
+       usage:
+         "T: how many records one traversal run keeps across its start and every hop; the rest held back, named and continued (kumbukumbu#150); a guess"},
+      {:traversal_routes, "KUMBUKUMBU_TRAVERSAL_ROUTES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "P: how many of a returned record's other routes a traversal's answer shows beside its first, the rest counted (kumbukumbu#151); a guess"},
       {:edges_rebuild, "KUMBUKUMBU_EDGES_REBUILD",
        cast: &__MODULE__.cast_edges_rebuild/1,
        default: "off",
@@ -216,7 +269,7 @@ defmodule Oneiroi.Kumbukumbu do
        cast: &__MODULE__.cast_records/1,
        default: "seshat",
        usage:
-         "which records port implementation says whether a row a tag or a revision targets exists, for the taggable kinds memory does not own (`Oneiroi.Kumbukumbu.Records`, kumbukumbu#127): seshat, the library, in every build so far"},
+         "which records port implementation says whether a row a tag or a revision targets exists, for the taggable kinds memory does not own, and checks a bookmark's or a letter's citations at write (`Oneiroi.Kumbukumbu.Records`, kumbukumbu#127, seshat#148): seshat, the library, in every build so far"},
       {:work_runs, "KUMBUKUMBU_WORK_RUNS",
        cast: &__MODULE__.cast_work_runs/1,
        default: "sunna",
@@ -360,7 +413,8 @@ defmodule Oneiroi.Kumbukumbu do
         Oneiroi.Kumbukumbu.Projectors.Conversations,
         Oneiroi.Kumbukumbu.Projectors.Memory,
         Oneiroi.Kumbukumbu.Projectors.Edges,
-        Oneiroi.Kumbukumbu.Projectors.Reacts
+        Oneiroi.Kumbukumbu.Projectors.Reacts,
+        Oneiroi.Kumbukumbu.Projectors.Traversal
       ] ++ rebuild() ++ refold()
 
   # The edges' rebuild (kumbukumbu#129) subscribes only when the operator
@@ -426,6 +480,17 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(assemble_for(resident_id, session_key, turn_ref, audience, names, rows),
     do: Ledger.assemble(resident_id, session_key, turn_ref, audience, names, rows)
   )
+
+  @doc "A page of a record a turn was shown (brain#177): its ref and version, the exact words and where they start; what the memory door's read check reads."
+  @spec note_shown(String.t(), String.t() | nil, String.t(), String.t(), non_neg_integer()) ::
+          :ok
+  defexport(note_shown(resident_id, turn_ref, ref, text, from),
+    do: TurnReads.shown(resident_id, turn_ref, ref, text, from)
+  )
+
+  @doc "What a turn was shown (brain#177): `[{ref, text, from}]`."
+  @spec turn_shown(String.t(), String.t() | nil) :: [{String.t(), String.t(), non_neg_integer()}]
+  defexport(turn_shown(resident_id, turn_ref), do: TurnReads.shown_of(resident_id, turn_ref))
 
   @doc "A turn read these inputs deliberately (kumbukumbu#80): its ledger counts them."
   @spec note_read(String.t(), String.t() | nil, [map()]) :: :ok
@@ -595,6 +660,185 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.start_turn(resident_id, key, turn_ref, actor)
   )
 
+  @doc """
+  Starts a coder's turn (kumbukumbu#169, #170): records the runtime's
+  turn id and reported model, closes the session's previous open turn,
+  matches a wake's nonce (`speaker: :platform` on a match, else
+  `:witness`) and mints the turn's lease for her primary's adapter
+  conversation, returned once and recorded only as its SHA-256. `attrs`:
+  `runtime_turn_id`, `model`, `wake_nonce`, each optional.
+  """
+  @spec start_turn(String.t(), String.t(), String.t(), Oneiroi.Actor.t(), map()) ::
+          {:ok, %{lease: String.t() | nil, speaker: :witness | :platform}} | {:error, term()}
+  defexport(start_turn(resident_id, key, turn_ref, actor, attrs),
+    do: Coders.start_turn(resident_id, key, turn_ref, actor, attrs)
+  )
+
+  @doc "Closes a started turn `how`: stop, interrupt, next_turn, session_end or sweep (kumbukumbu#171); once a turn."
+  @spec close_turn(String.t(), String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(close_turn(resident_id, key, turn_ref, how, actor),
+    do: Coders.close_turn(resident_id, key, turn_ref, how, actor)
+  )
+
+  @doc "The open turn a lease names, or `unknown_lease` / `stale_lease` (kumbukumbu#170)."
+  @spec lease_check(String.t(), String.t() | nil) ::
+          {:ok, %{lease_id: String.t(), session_key: String.t(), turn_ref: String.t()}}
+          | {:error, term()}
+  defexport(lease_check(resident_id, lease), do: Coders.lease_check(resident_id, lease))
+
+  @doc "Whether a started turn has not yet ended (kumbukumbu#170)."
+  @spec turn_open?(String.t(), String.t(), String.t()) :: boolean()
+  defexport(turn_open?(resident_id, key, turn_ref),
+    do: Coders.turn_open?(resident_id, key, turn_ref)
+  )
+
+  @doc "A turn's own record (kumbukumbu#169): runtime turn id, reported model, speaker, how it ended; nil if never started."
+  @spec turn_record(String.t(), String.t(), String.t()) :: map() | nil
+  defexport(turn_record(resident_id, key, turn_ref),
+    do: Coders.turn(resident_id, key, turn_ref)
+  )
+
+  @doc "The turn a runtime's own turn id names in a session, or nil (kumbukumbu#169)."
+  @spec turn_ref_of(String.t(), String.t(), String.t() | nil) :: String.t() | nil
+  defexport(turn_ref_of(resident_id, key, runtime_turn_id),
+    do: Coders.turn_ref_of(resident_id, key, runtime_turn_id)
+  )
+
+  @doc "A session's turn records by turn ref, under a scope: runtime turn id, reported model, speaker, how each ended."
+  @spec coder_turns(Oneiroi.Scope.t(), String.t()) :: map()
+  defexport(coder_turns(scope, key), do: Coders.turns(scope, key))
+
+  @doc "Records a coder's conversation ended by its runtime, closing its open turn (kumbukumbu#169, sunna#219)."
+  @spec end_session(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(end_session(resident_id, key, reason, actor),
+    do: Coders.end_session(resident_id, key, reason, actor)
+  )
+
+  @doc "Records an ended conversation resumed under its key; nothing when it had not ended."
+  @spec resume_session(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(resume_session(resident_id, key, actor),
+    do: Coders.resume_session(resident_id, key, actor)
+  )
+
+  @doc "A conversation's runtime, title, whether it ended and its open turn; nil for an unknown key."
+  @spec conversation(String.t(), String.t()) :: map() | nil
+  defexport(conversation(resident_id, key), do: Coders.conversation(resident_id, key))
+
+  @doc "Her open adapter conversations in `runtime`, newest first."
+  @spec open_coder_conversations(String.t(), String.t()) :: [map()]
+  defexport(open_coder_conversations(resident_id, runtime),
+    do: Coders.open_coder_conversations(resident_id, runtime)
+  )
+
+  @doc "Records a secondary run registered against a lease (kumbukumbu#170); `attrs`: session_key, turn_ref, lease_id, household, task, act, runtime, worktree."
+  @spec start_delegation(String.t(), map(), Oneiroi.Actor.t()) ::
+          {:ok, %{delegation_id: String.t()}} | {:error, term()}
+  defexport(start_delegation(resident_id, attrs, actor),
+    do: Coders.start_delegation(resident_id, attrs, actor)
+  )
+
+  @doc "Records a run's end once, keyed by its id; a repeat answers the first (`first: false`)."
+  @spec end_delegation(String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(end_delegation(resident_id, delegation_id, attrs, actor),
+    do: Coders.end_delegation(resident_id, delegation_id, attrs, actor)
+  )
+
+  @doc "Ends each listed run still open `abandoned` (kumbukumbu#170, truss#4)."
+  @spec mark_abandoned(String.t(), [String.t()], Oneiroi.Actor.t()) :: :ok
+  defexport(mark_abandoned(resident_id, ids, actor),
+    do: Coders.mark_abandoned(resident_id, ids, actor)
+  )
+
+  @doc "A delegation's record with its lease's turn; nil for an unknown id."
+  @spec delegation(String.t(), String.t()) :: map() | nil
+  defexport(delegation(resident_id, delegation_id),
+    do: Coders.delegation(resident_id, delegation_id)
+  )
+
+  @doc "Her runs registered and not yet ended, oldest first."
+  @spec open_delegations(String.t()) :: [map()]
+  defexport(open_delegations(resident_id), do: Coders.open_delegations(resident_id))
+
+  @doc "A step's runs, open and ended, oldest first."
+  @spec delegations_for_step(String.t(), String.t(), pos_integer(), String.t()) :: [map()]
+  defexport(delegations_for_step(resident_id, household, task, act),
+    do: Coders.delegations_for_step(resident_id, household, task, act)
+  )
+
+  @doc "Records a runtime turn's attempt lines and terminal (kumbukumbu#171) and answers its settlement: `pending`, or `settled` with `limit` or `none`."
+  @spec record_attempts(
+          String.t(),
+          String.t(),
+          String.t(),
+          [map()],
+          map() | nil,
+          Oneiroi.Actor.t()
+        ) ::
+          {:ok, %{settlement: String.t(), verdict: String.t() | nil}} | {:error, term()}
+  defexport(record_attempts(resident_id, key, runtime_turn_id, lines, terminal, actor),
+    do: Coders.record_attempts(resident_id, key, runtime_turn_id, lines, terminal, actor)
+  )
+
+  @doc """
+  Records a stage of a coder's permission prompt (`asked`, `answered` or
+  `settled`) on the conversation of the turn it belongs to (truss#6):
+  `attrs` carries `session_key`, `request_id`, `record` (its once-key)
+  and the stage's facts. A repeated `record` writes nothing.
+  """
+  @spec record_permission(String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(record_permission(resident_id, stage, attrs, actor),
+    do: Coders.record_permission(resident_id, stage, attrs, actor)
+  )
+
+  @doc "Whether a session holds a settlement not yet settled (sunna#219 waits on it)."
+  @spec settlement_pending?(String.t(), String.t()) :: boolean()
+  defexport(settlement_pending?(resident_id, key),
+    do: Coders.settlement_pending?(resident_id, key)
+  )
+
+  @doc "A runtime turn's attempt lines, in order, subagents' among them."
+  @spec attempts(String.t(), String.t(), String.t()) :: [map()]
+  defexport(attempts(resident_id, key, runtime_turn_id),
+    do: Coders.attempts(resident_id, key, runtime_turn_id)
+  )
+
+  @doc "Issues a wake or a Stop continuation for a letter; the nonce is returned once, recorded as its SHA-256 (kumbukumbu#169)."
+  @spec issue_wake(String.t(), String.t() | nil, pos_integer(), :daemon | :continuation) ::
+          {:ok, %{wake_id: String.t(), nonce: String.t()}} | {:error, term()}
+  defexport(issue_wake(resident_id, key, letter, via),
+    do: Coders.issue_wake(resident_id, key, letter, via)
+  )
+
+  @doc "A Stop continuation for a letter waiting in `key`, or `nothing_waiting` / `bound_exceeded` (kumbukumbu#169)."
+  @spec continuation(String.t(), String.t(), pos_integer()) ::
+          {:ok, %{nonce: String.t(), line: String.t()}} | {:error, term()}
+  defexport(continuation(resident_id, key, letter),
+    do: Coders.continuation(resident_id, key, letter)
+  )
+
+  @doc "Routes every letter for a step to its binding's key (kumbukumbu#169); the numbers routed."
+  @spec route_letters(String.t(), map(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, [pos_integer()]} | {:error, term()}
+  defexport(route_letters(resident_id, step, key, actor),
+    do: Coders.route_letters(resident_id, step, key, actor)
+  )
+
+  @doc "A letter's effective key, the turn that named it and that turn once ended (kumbukumbu#169)."
+  @spec letter_status(String.t(), pos_integer()) :: map()
+  defexport(letter_status(resident_id, number), do: Coders.letter_status(resident_id, number))
+
+  @doc "Her coder's letters routed to `key` and unread there."
+  @spec held_letters(String.t(), String.t()) :: [pos_integer()]
+  defexport(held_letters(resident_id, key), do: Coders.held_letters(resident_id, key))
+
+  @doc "Her coder's letters held with no key for the steps given (`%{household_id, task, act}`), oldest first: a pending binding's (truss#10)."
+  @spec pending_letters(String.t(), [map()]) :: [pos_integer()]
+  defexport(pending_letters(resident_id, steps), do: Coders.pending_letters(resident_id, steps))
+
   @doc "Captures a turn's messages, idempotently on (session, started_at, content)."
   @spec capture(String.t(), String.t(), String.t(), DateTime.t(), [map()], Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -763,6 +1007,17 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "Where a turn sits in its session (kumbukumbu#94): `{offset, count}`, or nil."
   defexport(turn_place(scope, key, turn_ref),
     do: Conversations.turn_place(scope, key, turn_ref)
+  )
+
+  @doc "Whether a turn of hers is sealed to a letter's parties (kumbukumbu#95): a witness reads it as having been said, never what."
+  @spec turn_sealed?(String.t(), String.t(), String.t()) :: boolean()
+  defexport(turn_sealed?(resident_id, key, turn_ref),
+    do: Conversations.turn_sealed?(resident_id, key, turn_ref)
+  )
+
+  @doc "The turn that holds a ledger's sequence in a session (kumbukumbu#163): its ref, or nil."
+  defexport(turn_of_sequence(scope, key, sequence),
+    do: Conversations.turn_of_sequence(scope, key, sequence)
   )
 
   @doc "A page of a session's transcript: the last `limit` messages before a `{sequence, position}` cursor (nil for the newest), and whether earlier ones remain."
@@ -999,11 +1254,11 @@ defmodule Oneiroi.Kumbukumbu do
 
   # ---- bookmarks, tags, taggings (spec §6.3) ----
 
-  @doc "The resident bookmarks a moment; returns its number. Attrs: session_key, anchor_ref, line, summary, turns_back, proposal_ref, anchor_at."
-  @spec add_bookmark(String.t(), map(), Oneiroi.Actor.t()) ::
-          {:ok, pos_integer()} | {:error, term()}
-  defexport(add_bookmark(resident_id, attrs, actor),
-    do: Memories.add_bookmark(resident_id, attrs, actor)
+  @doc "The resident bookmarks a moment; returns its number (with `rewrites: true`, `%{number, rewrites}`, each short form stored canonical, brain#180). Attrs: session_key, anchor_ref, line, summary, turns_back, proposal_ref, anchor_at."
+  @spec add_bookmark(String.t(), map(), Oneiroi.Actor.t(), keyword()) ::
+          {:ok, pos_integer() | map()} | {:error, term()}
+  defexport(add_bookmark(resident_id, attrs, actor, opts \\ []),
+    do: Memories.add_bookmark(resident_id, attrs, actor, opts)
   )
 
   @doc "Grows a bookmark's span to `turns_back` turns."
@@ -1345,6 +1600,14 @@ defmodule Oneiroi.Kumbukumbu do
   @spec letter_labels(String.t(), map()) :: [map()] | nil
   defexport(letter_labels(resident_id, letter), do: Memories.letter_labels(resident_id, letter))
 
+  @doc "The named-reader sender test (kumbukumbu#44): whether the conversation named `name` sent the letter; its inbox never returns such a letter, and the letter wake's pre-check reads the same test (sunna#211)."
+  @spec sent_by?(map(), String.t()) :: boolean()
+  defexport(sent_by?(letter, name), do: Memories.sent_by?(letter, name))
+
+  @doc "Whether a letter is unread by whoever it is addressed to: the house's until any conversation reads it, a letter to `coder` by its routed key (kumbukumbu#169), any other by its name."
+  @spec unread_by_addressee?(map()) :: boolean()
+  defexport(unread_by_addressee?(letter), do: Memories.unread_by_addressee?(letter))
+
   @doc "Whether a letter came from a household sibling (kumbukumbu#65)."
   @spec from_sibling?(map()) :: boolean()
   defexport(from_sibling?(letter), do: Memories.from_sibling?(letter))
@@ -1357,7 +1620,7 @@ defmodule Oneiroi.Kumbukumbu do
   @spec threads_sender() :: String.t()
   defexport(threads_sender(), do: Memories.threads_sender())
 
-  @doc "A house letter from the oracle to the conversation `session_key` (brain#49), sent by the platform."
+  @doc "A house letter from the platform to the conversation `session_key`, recording no answer, so from `the platform` (kumbukumbu#165)."
   @spec letter_to_session(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, term()} | {:error, term()}
   defexport(letter_to_session(resident_id, session_key, text, actor),
@@ -1423,6 +1686,10 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "What a letter delivered to her chat was meant for, said plainly (kumbukumbu#138): the ended work run's title, task and activity; nil for any other letter."
   @spec letter_meant_for(map()) :: String.t() | nil
   defexport(letter_meant_for(letter), do: Memories.meant_for(letter))
+
+  @doc "The run a redirected letter was meant for, worded as kumbukumbu#145's refusal and its `meant for` line word it (kumbukumbu#164): `“<title>” (task #<t>, activity <a>)`, what the record lacks left out."
+  @spec letter_run_named(map()) :: String.t()
+  defexport(letter_run_named(meant_for), do: Memories.run_named(meant_for))
 
   @doc "Every house letter, oldest first, with the conversations that read each."
   @spec letters(String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
@@ -1611,7 +1878,7 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.name_of(resident_id, session_key)
   )
 
-  @doc "Revises a memory: attrs target_kind, target_id, kind (fact or stance), text, note; a fact by either party or a stance by the resident applies, a stance by the witness is proposed."
+  @doc "Revises a memory: attrs target_kind, target_id, kind (fact or stance), text, note; a fact by either party or a stance by the resident applies; a stance by the witness, or his fact on her bookmark (kumbukumbu#147), is proposed."
   @spec revise(String.t(), map(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(revise(resident_id, attrs, actor), do: Memories.revise(resident_id, attrs, actor))
 

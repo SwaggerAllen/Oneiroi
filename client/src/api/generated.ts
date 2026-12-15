@@ -140,6 +140,148 @@ export interface CheckinPart {
   label: string;
 }
 
+/** One citation followed for the signed-in reader (seshat#146, #147): resolved, its label, its notices and where it opens now (`opens`: the scope as cited, the kind, the path and, for code or the pinned read, the commit; a transcript's session and turn; a source's key; a record's or pull request's ref; a letter's, task's or decision's number, a step's id, a question's citation and the question an old alias names, apsu#70); `content` the bytes at the pin when the pinned read was asked, or the record a letter, queue or decision target reads as; unresolved, the reason by name and its words (seshat#152), a hidden target reading exactly as an absent one. `reason` is null for the few words the closed list does not name. */
+export interface CitationFollow {
+  citation: string;
+  content: string | null;
+  label: string | null;
+  notices: CitationNotice[];
+  opens: { act: string | null; commit: string | null; key: string | null; kind: string; number: number | null; path: string | null; question: string | null; ref: string | null; reply: number | null; respell: string | null; scope: string | null; section: string | null; session: string | null; turn: string | null; } | null;
+  reason: 'no_such_document' | 'no_document_holds' | 'unbound' | 'ambiguous' | 'removed' | 'archived' | 'no_such_revision' | 'no_such_commit' | 'ambiguous_commit' | 'malformed_pin' | 'anchor_not_found' | 'changed_since' | 'followed_from' | 'refetched' | 'turn_not_found' | 'private_to_her' | 'unreachable_record' | 'not_published' | 'not_yours' | 'witnesses_read_off' | 'no_house' | 'workspace_removed' | 'unknown_scope' | 'unreachable_server' | 'unreachable_scope' | 'unreachable_repository' | 'unreachable_commit' | 'code_needs_pin' | 'commissioned_no_copy' | 'no_copy_at' | 'malformed_ref' | 'no_such_task' | 'no_such_step' | 'no_such_question' | 'step_removed_by_edit' | 'step_removed_by_reset' | 'no_before_record' | 'asking_step_removed' | 'question_withdrawn' | 'task_archived' | 'task_dropped' | 'no_such_decision' | 'decision_superseded' | 'decision_retired' | 'decision_proposed' | 'decision_changed_since' | 'no_such_section' | 'no_section_now' | 'section_renamed' | 'section_ambiguous' | 'section_was_ambiguous' | 'no_such_reply' | 'no_such_reply_at_pin' | 'no_such_message' | 'no_such_reply_draft' | null;
+  resolved: boolean;
+  words: string | null;
+}
+
+/** A notice on a citation that still resolves (seshat#146, #151, #152): changed since its pin, followed from a path (`to` where it is now), archived or removed, anchor not found, refetched since; `words` as the reader reads them. */
+export interface CitationNotice {
+  reason: 'no_such_document' | 'no_document_holds' | 'unbound' | 'ambiguous' | 'removed' | 'archived' | 'no_such_revision' | 'no_such_commit' | 'ambiguous_commit' | 'malformed_pin' | 'anchor_not_found' | 'changed_since' | 'followed_from' | 'refetched' | 'turn_not_found' | 'private_to_her' | 'unreachable_record' | 'not_published' | 'not_yours' | 'witnesses_read_off' | 'no_house' | 'workspace_removed' | 'unknown_scope' | 'unreachable_server' | 'unreachable_scope' | 'unreachable_repository' | 'unreachable_commit' | 'code_needs_pin' | 'commissioned_no_copy' | 'no_copy_at' | 'malformed_ref' | 'no_such_task' | 'no_such_step' | 'no_such_question' | 'step_removed_by_edit' | 'step_removed_by_reset' | 'no_before_record' | 'asking_step_removed' | 'question_withdrawn' | 'task_archived' | 'task_dropped' | 'no_such_decision' | 'decision_superseded' | 'decision_retired' | 'decision_proposed' | 'decision_changed_since' | 'no_such_section' | 'no_section_now' | 'section_renamed' | 'section_ambiguous' | 'section_was_ambiguous' | 'no_such_reply' | 'no_such_reply_at_pin' | 'no_such_message' | 'no_such_reply_draft';
+  to: string | null;
+  words: string;
+}
+
+/** Her Claude Code's code and docs caps and what it holds against each (sunna#215): a step past its class's cap waits for a slot. */
+export interface ClaudeCodeCaps {
+  /** implement, resolve-conflicts and any other type */
+  code: { cap: number; count: number; counted: string[]; waiting: string[]; };
+  /** decision-transfer */
+  docs: { cap: number; count: number; counted: string[]; waiting: string[]; };
+  /** The same in one line: `code: 3 of 4 (120.8, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8`. */
+  words: string;
+}
+
+/** A start that could not read the platform and ran on the cache or the defaults, as the next good read reported it (sunna#222). */
+export interface CoderFallback {
+  /** When it happened, the machine's clock. */
+  at: string;
+  command: 'launcher' | 'delegate';
+  id: string;
+  mode: 'auto' | 'ask' | '' | null;
+  reason: 'unreachable' | 'refused' | 'malformed';
+  reported_at: string;
+  used: 'cache' | 'defaults';
+}
+
+/** A fallback the kit kept, as a read carries it (sunna#222). */
+export interface CoderFallbackRecord {
+  at: string;
+  command: 'launcher' | 'delegate';
+  id: string;
+  mode?: string | null;
+  reason: 'unreachable' | 'refused' | 'malformed';
+  runtime: string;
+  used: 'cache' | 'defaults';
+}
+
+/** A secondary held back by its own usage limit (sunna#218): since when, its reset if one was given, and the run that hit it if one did. */
+export interface CoderLimit {
+  delegation_id: string | null;
+  /** When the limit lifts; null when none was given, until her witness clears it. */
+  reset: string | null;
+  runtime: string;
+  since: string;
+}
+
+/** The limited secondary her witness clears before its reset (sunna#218). */
+export interface CoderLimitClear {
+  runtime: string;
+}
+
+/** Her coder's settings for one runtime (sunna#222), the defaults filled in, with when her witness set them, the last good read by her coder's commands, whether a setting changed since, and the fallbacks reported. */
+export interface CoderSettings {
+  /** Set since the last good read: it applies at the next start. */
+  changed_since_read: boolean;
+  /** The fallbacks the starts reported, newest first, at most ten. */
+  fallbacks: CoderFallback[];
+  last_read: { at: string; by: 'launcher' | 'delegate'; } | null;
+  /** Network in the sandbox: Codex's alone, null for any other runtime. */
+  network: boolean | null;
+  /** Auto: nothing asks; Ask me: the runtime's own approvals ask (sunna#222). */
+  permissions: 'auto' | 'ask';
+  /** The primary's model; null for the runtime's own default. */
+  primary_model: string | null;
+  runtime: string;
+  /** A secondary's model when the primary names none; null for the runtime's own default. */
+  secondary_model: string | null;
+  set_at: string | null;
+}
+
+/** A read by her coder's launcher or delegate (sunna#222): which command, the runtime it starts, and the fallback records not yet reported. */
+export interface CoderSettingsRead {
+  command: 'launcher' | 'delegate';
+  fallbacks?: CoderFallbackRecord[];
+  runtime: string;
+}
+
+/** Every runtime's settings, the defaults filled in, the fallback ids now kept (the kit deletes those), and when. */
+export interface CoderSettingsReadAnswer {
+  acknowledged: string[];
+  read_at: string;
+  settings: Record<string, { network: boolean | null; permissions: 'auto' | 'ask'; primary_model: string | null; secondary_model: string | null; }>;
+}
+
+/** One runtime's settings her witness saves (sunna#222), the whole set; each bad value refused by name. */
+export interface CoderSettingsSet {
+  /** Network in the sandbox: Codex's alone, null for any other runtime. */
+  network?: boolean | null;
+  /** Auto: nothing asks; Ask me: the runtime's own approvals ask (sunna#222). */
+  permissions: 'auto' | 'ask';
+  /** Null for the runtime's own default. */
+  primary_model: string | null;
+  /** Null for the runtime's own default. */
+  secondary_model: string | null;
+}
+
+/** Her coder's roles (sunna#218): which runtime is primary and which secondary, the automatic fallback switch, the cap on secondary runs at once, whether her witness set them, which runtimes are attached, each limited secondary and how many delegated runs are going. */
+export interface Coders {
+  /** The coder runtimes that have opened a conversation of hers. */
+  attached: string[];
+  /** The most secondary runs at once. */
+  cap: number;
+  /** Whether her primary does the work itself while the secondary is limited. */
+  fallback: boolean;
+  /** Each limited secondary, in runtime order. */
+  limited: CoderLimit[];
+  /** The runtime the queue hands her code steps to; null with no coder attached. */
+  primary: string | null;
+  /** Her delegated runs going now. */
+  running: number;
+  /** The runtime her primary hands runs to, or none: at most one. */
+  secondaries: string[];
+  /** False while the roles are derived from registration order. */
+  set: boolean;
+  /** Her coder's settings, one entry a coder runtime, in runtime order (sunna#222). */
+  settings: CoderSettings[];
+}
+
+/** The whole record her witness saves (sunna#218): primary, at most one secondary (not the primary), fallback, cap 1 to 16; each bad value refused by name. */
+export interface CodersSet {
+  cap: number;
+  fallback: boolean;
+  primary: string;
+  /** At most one, never the primary. */
+  secondaries: string[];
+}
+
 /** What the resident will see next in a session (brain#41): the next turn's assembly as a dry run, in order, with the server's own words for the rule. */
 export interface ContextPreview {
   compacts_first: boolean;
@@ -163,6 +305,26 @@ export interface CorrespondenceMessage {
   text: string | null;
   thread: string | null;
   verified: boolean;
+}
+
+/** A secondary's run ended (sunna#218), the first end's answer on a repeat: its outcome, her fallback switch and the late letter's fate, `none` while the delegating turn is open, else `sent`, `held` (its binding ended) or `bell` (the step's binding is gone). */
+export interface DelegationEnded {
+  delegation_id: string;
+  fallback: boolean;
+  letter: 'none' | 'sent' | 'held' | 'bell';
+  outcome: 'done' | 'failed' | 'limited';
+}
+
+/** A secondary's run registered (sunna#218): its id, the runtime it runs on, the step, the delegating turn and conversation, and her cap, runs going (this one counted) and fallback switch. */
+export interface DelegationRegistered {
+  cap: number;
+  delegation_id: string;
+  fallback: boolean;
+  running: number;
+  runtime: string;
+  session_key: string;
+  step: string;
+  turn_ref: string;
 }
 
 /** One serving, by reference and digest, never its content (janus#22). */
@@ -225,14 +387,16 @@ export interface EvidenceCitation {
   snippet: string;
 }
 
-/** A platform report (gaia#20): a bug or a feature request, who filed it, and where the operator has moved it. */
+/** A platform report (gaia#20): a bug, a feature request or a memory report (gaia#67), who filed it, and where the operator has moved it. */
 export interface FeedbackReport {
   account_id: string;
   author_id: string | null;
   author_kind: string;
+  /** the reporter's words; a memory report's account */
   body: string;
   filed_at: string;
-  kind: 'bug' | 'feature_request';
+  kind: 'bug' | 'feature_request' | 'memory_report';
+  memory: MemoryReportDescription | null;
   moved_at: string | null;
   moved_by: string | null;
   /** the operator's note on its last move, which the reporter reads */
@@ -282,11 +446,13 @@ export interface HerConsent {
   yes: boolean;
 }
 
-/** A house letter (kumbukumbu#44): the work log between Lily's conversations, addressed by name; `read_by` names the conversations that read it; `noticed_as` is the number of the notice that reported it as a late answer to an ended run (kumbukumbu#144). */
+/** A house letter (kumbukumbu#44): the work log between the resident's conversations, addressed by name; `read_by` names the conversations that read it; `noticed_as` is the number of the notice that reported it as a late answer to an ended run (kumbukumbu#144); `meant_for` is what a letter the redirect delivered to her chat was meant for, in her letter list's words (kumbukumbu#166). */
 export interface HouseLetter {
   from: string;
   in_reply_to: number | null;
   keepsake: string | null;
+  /** What a letter delivered to her Oneiroi chat because the work run it was addressed to had ended was meant for, rendered by the server in her letter list's words: `meant for “<title>” (task #<task>, activity <act>), which had ended`. Derived on each read from what the redirect recorded at send; never the run's session key; null for every letter the redirect did not touch, for one written before it recorded this, and on a sealed letter's envelope (kumbukumbu#166). */
+  meant_for: string | null;
   /** The number of the notice that reported this late answer to an ended run, derived on each read from the notices; null before the notice, for every other letter and on a sealed letter's envelope (kumbukumbu#144). */
   noticed_as: number | null;
   number: number;
@@ -588,6 +754,157 @@ export interface LibraryIndex {
   workspace_id?: string;
 }
 
+/** The corrections beside one record (seshat#136, #141), oldest first: each shown beside the record's own words, which stay as they are; and the version a correction of it binds to now. */
+export interface MemoryAnnotations {
+  annotations: MemoryFiling[];
+  subject: string;
+  /** the version a correction of it binds to now (seshat#135), sent back as version; null when it is not correctable */
+  version: string | null;
+}
+
+/** His correction (seshat#135, #137): the subject, the version he was shown (`MemoryAnnotations.version`), the exact old words and the new, a closed reason with other's text, his account for the platform report, and the preview's confirm code to file it. */
+export interface MemoryCorrection {
+  /** his account for the platform report */
+  account: string;
+  /** the preview's code */
+  confirm?: string;
+  new: string;
+  /** the exact words, as shown */
+  old: string;
+  other?: string;
+  reason: string;
+  /** a library path, or a record: bookmark/<n>, letter/<n>, transcript/<key>#<turn>, journal/<day>#<n>, scenes/<day>#<n> */
+  subject: string;
+  /** the version he was shown */
+  version: string;
+}
+
+/** One filing (seshat#134): its private part (a correction's subject, old and new words; a not-found's what, where she looked and where it turned up) and the platform report as it was sent. */
+export interface MemoryFiling {
+  account: string;
+  /** the version it corrected */
+  base: string | null;
+  filed_at: string;
+  /** resident or witness */
+  filed_by: string;
+  found: string | null;
+  /** a correction's: in place, beside the record, or a bookmark's fact revision */
+  how: 'in_place' | 'annotation' | 'revision' | '' | null;
+  kind: 'correction' | 'not_found';
+  looked: MemoryLooked[];
+  new: string | null;
+  notice_to: 'witness' | 'resident' | '' | null;
+  number: number;
+  old: string | null;
+  other: string | null;
+  /** the proposal it landed from */
+  proposal: number | null;
+  reason: string;
+  record_kind: string | null;
+  report: MemoryReportSent;
+  /** the record corrected (a library path or a record's form: bookmark/12, letter/4, transcript/<key>#<turn>, journal/<day>#<n>, scenes/<day>#<n>); a not-found's, where it turned up */
+  subject: string | null;
+  /** the version it made */
+  version: string | null;
+  what: string | null;
+}
+
+/** A correction's answer (gaia#67, seshat#137): state preview (nothing filed; send confirm back to file it exactly as shown), filed (it landed: the readback), or proposed (his correction of hers, waiting on her answer). */
+export interface MemoryFilingAnswer {
+  filing: MemoryReadback | null;
+  how: 'in_place' | 'annotation' | 'revision' | 'proposal' | '' | null;
+  preview: { confirm: string; report: MemoryReportSent; text: string; } | null;
+  proposal: number | null;
+  state: 'preview' | 'filed' | 'proposed';
+}
+
+/** One place a not-found looked (seshat#140): a citation, or a search named by hand; the private part's alone. */
+export interface MemoryLooked {
+  /** a citation */
+  cited: string | null;
+  /** a search named by hand */
+  named: string | null;
+}
+
+/** A durable notice (seshat#139): `filing:<n>` for a correction, to the other party; `write:<n>` for a write of his to a document of hers (seshat#137), to her. Unread (read_at null) until its recipient opens it or the filing it names. */
+export interface MemoryNotice {
+  at: string;
+  filing: number | null;
+  hash: string | null;
+  id: string;
+  kind: 'correction' | 'write';
+  path: string | null;
+  read_at: string | null;
+  reason: string | null;
+  record_kind: string | null;
+  subject: string | null;
+  to: 'witness' | 'resident';
+}
+
+/** His correction of what is hers (seshat#137): open until she accepts (it lands, filing names it) or declines with her note. */
+export interface MemoryProposal {
+  account: string;
+  answer_note: string | null;
+  answered_at: string | null;
+  base: string;
+  filing: number | null;
+  how: string;
+  new: string;
+  number: number;
+  old: string;
+  other: string | null;
+  proposed_at: string;
+  proposed_by: string;
+  reason: string;
+  record_kind: string;
+  state: 'open' | 'accepted' | 'declined';
+  subject: string;
+}
+
+/** One filing whole (seshat#141): both parts, the report exactly as sent, its number and status as the platform moved it, and its notice with its read state. */
+export interface MemoryReadback {
+  filing: MemoryFiling;
+  notice: MemoryNotice | null;
+  report_note: string | null;
+  report_number: number | null;
+  /** new, in_work, resolved, closed, or "not sent yet" */
+  report_status: string;
+  /** the report as the platform reads it */
+  report_text: string;
+}
+
+/** A memory report's description (gaia#67): correction or not-found, its reason and an other's text, the kind of record, the day it was filed, and the whole report as the platform reads it. Never the private part's words, a path, a citation or a traversal. */
+export interface MemoryReportDescription {
+  /** YYYY-MM-DD */
+  day: string;
+  kind: 'correction' | 'not_found';
+  other: string | null;
+  reason: string;
+  record_kind: string;
+  /** the report exactly as the platform reads it */
+  text: string;
+}
+
+/** The platform report a filing sends (gaia#67, #68): her account always, screened before it goes, and never the private part's words, a path, a citation or a traversal; no domain caps it. */
+export interface MemoryReportSent {
+  /** the filer's account */
+  body: string;
+  /** YYYY-MM-DD */
+  day: string;
+  memory_kind: 'correction' | 'not_found';
+  other: string | null;
+  reason: string;
+  record_kind: string;
+}
+
+/** The memory door for the dyad (seshat#141): the filings newest first, his proposals, the notices (both directions, unread first) and the closed reasons (seshat#138). */
+export interface MemoryReports {
+  filings: MemoryFiling[];
+  notices: MemoryNotice[];
+  proposals: MemoryProposal[];
+  reasons: { correction: string[]; not_found: string[]; };
+}
+
 /** One message of a session's record, as a transcript or a bookmark's span reads it. */
 export interface Message {
   actor: Actor;
@@ -621,13 +938,13 @@ export interface ModelCounts {
 /** One entry of what waits on the witness (spec §5 `needs_you`, brain#65): oldest first from the server, a succession's first, each naming the screen it is decided on. It only shows; `long` is a mark past two days, and nothing more. */
 export interface NeedsYouEntry {
   /** What its kind's source says of it; each key on some kinds alone. */
-  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; line?: string; merge_gate?: string | null; note?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; reply?: number; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
+  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; blocked?: string[]; by?: string | null; change?: string; command?: string; conversation?: string | null; delegation_id?: string | null; dry_run?: boolean; expires_at?: string | null; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; held_letters?: number; household?: string | null; key?: string; kind?: string; line?: string; machine?: string | null; merge_gate?: string | null; note?: string | null; outcome?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; refused?: ({ reason?: string | null; step?: string; })[]; reply?: number; request_id?: string; reset?: string | null; retry?: string; rings?: boolean; role?: string | null; runs?: ({ act: string; task: number | null; title: string; })[]; runtime?: string | null; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; since?: string | null; slug?: string | null; step?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; summary?: string | null; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; tool?: string | null; turn_ref?: string | null; type?: string; what?: string; words?: string; };
   /** Whether it counts toward the bell's badge (brain#174): false for a post's or platform line's notice on a task (sunna#189, #190), which is pushed and listed but never counted. */
   counted: boolean;
-  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post';
+  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice' | 'coder_limit' | 'secondary_limited' | 'secondary_reset' | 'limit_reset_due' | 'binding_ended' | 'delegation_orphaned' | 'work_check_disagreed' | 'coder_permission' | 'truss_offline' | 'truss_wrong_target' | 'truss_start_needed';
   long: boolean;
   ref: number | string;
-  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work';
+  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work' | 'records' | 'bell';
   /** The house queue's backlog section (brain#161), in the queue's own order after the time-sorted entries; null for those. */
   section?: 'backlog' | null;
   since: string;
@@ -817,8 +1134,12 @@ export interface QueueActivity {
   awaiting_merge: boolean;
   /** A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it. */
   awaiting_release: boolean;
+  /** Its binding to one of her coder's conversations (sunna#219): live, ended or pending (handed off with none open), the runtime, the conversation's title and key, and where the handoff stands in words: `handed off; delivered to <conversation>, not yet read`, `read in turn <ref>`, `read in turn <ref>, not taken`, `bound conversation ended`. Null when unbound. */
+  binding: { runtime: string | null; session_key: string | null; state: 'live' | 'ended' | 'pending'; title: string | null; words: string | null; } | null;
   /** The exact decision a question needs (sunna#157); null otherwise. */
   decision: string | null;
+  /** Her secondary's runs for the step, oldest first (sunna#218); on the task page alone, null elsewhere and for a step no coder holds. */
+  delegations: ({ brief?: string | null; delegation_id?: string; ended_at?: string | null; final_message?: string | null; model?: string | null; outcome?: string | null; reason?: string | null; runtime?: string; started_at?: string; turn_ref?: string; worktree?: string | null; })[] | null;
   destination: string | null;
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
@@ -840,6 +1161,10 @@ export interface QueueActivity {
   routed: { at: string; from: string; note: string | null; } | null;
   /** The template slot it works on (design, pr), or null. */
   slot: string | null;
+  /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
+  slot_wait: { cap: number; class: 'code' | 'docs'; count: number; words: string; } | null;
+  /** A block's source (sunna#219): for a block by her coder's usage limit, kind `limit`, the conversation's key, the turn, the runtime and its reset; null otherwise. */
+  source: unknown | null;
   status: string;
   task: number;
   throwback: string | null;
@@ -876,7 +1201,7 @@ export interface QueueCard {
   /** The exact decision a question needs (sunna#157); null otherwise. */
   decision: string | null;
   destination: string | null;
-  /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed` or `waits on task #4`; null for a step not ready or active. */
+  /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4` or `waiting for a code slot (4 of 4)` (sunna#215); null for a step not ready or active. */
   explanation: string | null;
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
@@ -884,6 +1209,8 @@ export interface QueueCard {
   layer: number;
   /** The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's. */
   line: QueueLine | null;
+  /** A listening step's open listen (sunna#216): what it waits for (each event's kind, research, oracle, external or reply, and number), when it began and its deadline; null for every other step. */
+  listen: { deadline_at: string; events: ({ kind: 'research' | 'oracle' | 'external' | 'reply'; number: number; })[]; id: string; started_at: string; } | null;
   /** On a merge's review into staging, why the platform has not merged its pull request yet (sunna#182, brain#169), in words; null when nothing is held. */
   merge_gate: string | null;
   /** Its name, from the template or the task's fork (sunna#90); null on a task opened before names. */
@@ -900,6 +1227,8 @@ export interface QueueCard {
   reason: string | null;
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
+  /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
+  slot_wait: { cap: number; class: 'code' | 'docs'; count: number; words: string; } | null;
   status: string;
   /** When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active. */
   taken_at: string | null;
@@ -943,7 +1272,7 @@ export interface QueueLaterCard {
   /** The exact decision a question needs (sunna#157); null otherwise. */
   decision: string | null;
   destination: string | null;
-  /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed` or `waits on task #4`; null for a step not ready or active. */
+  /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4` or `waiting for a code slot (4 of 4)` (sunna#215); null for a step not ready or active. */
   explanation: string | null;
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
@@ -951,6 +1280,8 @@ export interface QueueLaterCard {
   layer: number;
   /** The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's. */
   line: QueueLine | null;
+  /** A listening step's open listen (sunna#216): what it waits for (each event's kind, research, oracle, external or reply, and number), when it began and its deadline; null for every other step. */
+  listen: { deadline_at: string; events: ({ kind: 'research' | 'oracle' | 'external' | 'reply'; number: number; })[]; id: string; started_at: string; } | null;
   /** On a merge's review into staging, why the platform has not merged its pull request yet (sunna#182, brain#169), in words; null when nothing is held. */
   merge_gate: string | null;
   /** Its name, from the template or the task's fork (sunna#90); null on a task opened before names. */
@@ -967,6 +1298,8 @@ export interface QueueLaterCard {
   reason: string | null;
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
+  /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
+  slot_wait: { cap: number; class: 'code' | 'docs'; count: number; words: string; } | null;
   status: string;
   /** When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active. */
   taken_at: string | null;
@@ -976,7 +1309,7 @@ export interface QueueLaterCard {
   task_waits: ({ number: number; title: string; })[];
   throwback: string | null;
   type: string;
-  /** What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `its pull request merges`, `it is unblocked: <reason>`. */
+  /** What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `a code slot frees: waiting for a code slot (4 of 4)` (sunna#215), `its pull request merges`, `it is unblocked: <reason>`, `research #12 arrives, or its deadline passes at <instant>` (sunna#216). */
   until: string;
   updated_at: string;
   view: QueueView;
@@ -1275,8 +1608,8 @@ export interface QueueTaskWait {
   title: string;
 }
 
-/** An activity's view as the screens read it: ready or waiting (pending, by its layer), or its own status. */
-export type QueueView = 'ready' | 'waiting' | 'active' | 'blocked' | 'failed' | 'done' | 'skipped';
+/** An activity's view as the screens read it: ready or waiting (pending, by its layer), or its own status; listening, her own step waiting for named arrivals (sunna#216). */
+export type QueueView = 'ready' | 'waiting' | 'active' | 'blocked' | 'failed' | 'done' | 'skipped' | 'listening';
 
 /** Waiting on me (§2.2): who's ready and active activities in the one order (sunna#143); those ready in a closed backlog entry, not scheduled; the later ones, those of a task waiting on another (sunna#144) and the blocked ones; and the tasks who owns with their next action. */
 export interface QueueWaiting {
@@ -2097,6 +2430,74 @@ export interface Transcript {
   /** the window's: whether earlier messages remain */
   more_before?: boolean;
   session: Session;
+  /** an adapter's conversation's: each shown turn as recorded (kumbukumbu#169), by turn ref: `runtime`, `model` as reported or `model unreported`, `speaker` (witness or platform), `ending`, `reply_unavailable`, `stopped` and `closed` (how the turn ended) */
+  turns?: Record<string, { closed?: string | null; ending?: string | null; model?: string; reply_unavailable?: boolean; runtime?: string | null; speaker?: 'witness' | 'platform'; stopped?: string | null; }>;
+}
+
+/** A cut that bit (kumbukumbu#150, #151): its kind, its hop (0 for the start), how many it held back, and the source for a fan-out. */
+export interface TraversalCut {
+  held_back: number;
+  hop: number;
+  kind: 'fanout' | 'results' | 'total';
+  source: string | null;
+}
+
+/** One hop's working set, in its total order; the last hop's is the result. */
+export interface TraversalHop {
+  hop: number;
+  items: TraversalItem[];
+  term: string;
+}
+
+/** A record a hop kept: its rating (the unclamped sum, kumbukumbu#150), its first route, how many routes reach it (the first included) and up to KUMBUKUMBU_TRAVERSAL_ROUTES others; a bookmark's line as the witness reads it, null and private for one made in a private session (kumbukumbu#62). */
+export interface TraversalItem {
+  citation: string;
+  kind: 'bookmark' | 'turn';
+  line: string | null;
+  private: boolean;
+  rating: number | null;
+  route: TraversalRoute;
+  route_count: number;
+  routes: TraversalRoute[];
+}
+
+/** A route: its start and every connection crossed. */
+export interface TraversalRoute {
+  start: string;
+  steps: TraversalStep[];
+}
+
+/** One run as the witness reads it: every hop's working set, the documents its ( ) terms delivered, the cuts that bit, and the tallies, each recomputed over what he can open. */
+export interface TraversalRun {
+  at: string;
+  continues: string | null;
+  cuts: TraversalCut[];
+  documents: string[];
+  expression: string;
+  filtered: number;
+  hops: TraversalHop[];
+  id: string;
+  notices: string[];
+  origin: 'default_context' | 'tool';
+  reached: number;
+  refused: string | null;
+  revisits: number;
+  turn_ref: string | null;
+}
+
+/** Every traversal run recorded on a turn, oldest first (kumbukumbu#155): default context's for the index and each one she wrote, refusals included; projected for the witness under his read rights (kumbukumbu#152). */
+export interface TraversalRuns {
+  runs: TraversalRun[];
+}
+
+/** One connection crossed (kumbukumbu#149): its type, its label, the citing document for a co-citation, and its score. */
+export interface TraversalStep {
+  from: string;
+  label: 'cites' | 'cited by' | 'co-cited by' | 'spans' | 'learned' | 'learned (in)';
+  score: number;
+  to: string;
+  type: 'citation' | 'memory';
+  via: string | null;
 }
 
 /** A report converted into a triage candidate (gaia#66): its source is the report's own number; one disposition, with the one thing it names; a note; who converted it and when. It carries none of the report's words, opens no task and moves no status. */
@@ -2121,10 +2522,12 @@ export interface TriagedReport {
   account_id: string;
   author_id: string | null;
   author_kind: string;
+  /** the reporter's words; a memory report's account */
   body: string;
   candidate: TriageCandidate | null;
   filed_at: string;
-  kind: 'bug' | 'feature_request';
+  kind: 'bug' | 'feature_request' | 'memory_report';
+  memory: MemoryReportDescription | null;
   moved_at: string | null;
   moved_by: string | null;
   /** the operator's note on its last move, which the reporter reads */
@@ -2134,6 +2537,45 @@ export interface TriagedReport {
   status: 'new' | 'in_work' | 'resolved' | 'closed';
   surface: string | null;
   trace_id: string | null;
+}
+
+/** The witness's answer to a coder's permission prompt (truss#6). */
+export interface TrussAnswer {
+  decision: 'allow' | 'deny';
+}
+
+/** What an answer came to (truss#6): sent to the daemon when it was the first, else why it did nothing. */
+export interface TrussAnswered {
+  outcome: 'sent' | 'expired' | 'superseded' | 'answered_at_machine';
+}
+
+/** A truss daemon to register, for one machine. */
+export interface TrussRegister {
+  machine: string;
+}
+
+/** A daemon registered: its token, shown this once, and its registration. */
+export interface TrussRegistered {
+  registration: TrussRegistration;
+  token: string;
+}
+
+/** A truss daemon registered on one of the witness's machines (truss#3): its token's hash, the machine, the daemon id its first hello pinned, online or offline since when, and the version it last reported. */
+export interface TrussRegistration {
+  /** Pinned by its first hello; null until it has connected. */
+  daemon_id: string | null;
+  machine: string;
+  online: boolean;
+  /** Online since, or offline since; null when it has never connected. */
+  since: string | null;
+  /** The SHA-256 of its token: what revoking it names. */
+  token_hash: string;
+  version: string | null;
+}
+
+/** What Try again on her coder's start came to (truss#10): `sent`, a wake went to the daemon; otherwise why none did (`nothing_pending`, `standing`, `no_daemon`, `offline`, `no_primary`, ...). */
+export interface TrussRetried {
+  result: string;
 }
 
 /** A turn sent and waited for, as captured: its messages and how many things it drew on. Stopped by a budget (402), `stopped` says why and what to do. */
@@ -2153,10 +2595,10 @@ export type Uncertainty = 'low' | 'medium' | 'high';
 export interface WaitingOnHerEntry {
   /** What its kind says of it; each key on some kinds alone. */
   about: { anchor_ref?: string; change?: string; domain?: string | null; file?: string; key?: string; note?: string | null; path?: string; person?: string | null; revision?: string; session_key?: string; takeable?: boolean; takeable_at?: string; target_id?: string; target_kind?: string; to?: string; };
-  kind: 'contract_proposal' | 'soul_edit' | 'bookmark_proposal' | 'revision' | 'plugin_proposal' | 'classification_proposal' | 'letter' | 'lease_wait';
+  kind: 'contract_proposal' | 'soul_edit' | 'bookmark_proposal' | 'revision' | 'plugin_proposal' | 'classification_proposal' | 'letter' | 'lease_wait' | 'memory_proposal' | 'memory_notice';
   long: boolean;
   ref: number | string;
-  screen: 'agreement' | 'soul' | 'memory' | 'chat' | 'library';
+  screen: 'agreement' | 'soul' | 'memory' | 'chat' | 'library' | 'records';
   since: string;
   title: string;
 }
@@ -2181,6 +2623,7 @@ export interface WorkQueue {
   activity_runs: ({ act: string; runs: number; })[];
   /** The work purpose's budget, in nanos, when it has a cap. */
   budget: { cap: number; left: number; period: string; spent: number; } | null;
+  caps: ClaudeCodeCaps;
   /** The last run the platform ended rather than she (sunna#100). */
   cut: { act: string; at: string | null; key: string | null; since: string | null; } | null;
   /** While a step of a live run is held (sunna#175): every hold that applies, named as a rest names them. */

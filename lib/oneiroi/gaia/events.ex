@@ -345,6 +345,35 @@ defmodule Oneiroi.Gaia.Events do
       ]
   end
 
+  # A memory report (gaia#67), on the same stream and numbered with the
+  # rest: filed only by the memory door (seshat#134), keyed by its filing
+  # so one filing is one report. It describes what happened and never
+  # carries the words: correction or not-found, its reason (with an
+  # other's text), the kind of record its subject is, the day it was
+  # filed, and the filer's account as `body`, screened before it goes
+  # and capped by no domain (gaia#68). The reporter is
+  # recorded as on every report. Not a `FeedbackFiled`, so no letter goes
+  # to the triage resident.
+  defmodule MemoryReportFiled do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :number,
+        :key,
+        :memory_kind,
+        :reason,
+        :other,
+        :record_kind,
+        :day,
+        :body,
+        :author_kind,
+        :author_id,
+        :account_id,
+        :resident_id
+      ]
+  end
+
   defmodule FeedbackMoved do
     use Oneiroi.Event, version: 1, fields: [:id, :number, :status], decision: true
   end
@@ -368,6 +397,15 @@ defmodule Oneiroi.Gaia.Events do
     # documents names it by (`house/<slug>:thread/<id>`), set once and
     # never changed, so no citation of it ever stops resolving.
     use Oneiroi.Event, version: 1, fields: [:id, :slug]
+  end
+
+  defmodule HouseholdWitnessReadsWidened do
+    # The household's witnesses read the whole house from here
+    # (seshat#170): the retired witness-reads setting read
+    # `own` at a start, so their reads widened from `from` to `to`, by
+    # `decision`. Recorded by the platform once: the event is its own
+    # marker, so a later start records nothing.
+    use Oneiroi.Event, version: 1, fields: [:id, :from, :to, :decision]
   end
 
   defmodule HouseholdClockSet do
@@ -430,12 +468,16 @@ defmodule Oneiroi.Gaia.Events do
   end
 
   # A token spent: posted, skipped, empty (the wake said nothing),
-  # expired (its window closed: a loss, never a decision; brain#149), or
-  # opted_out.
+  # expired (its window closed: a loss, never a decision; brain#149),
+  # opted_out, or wake_failed (gaia#78; version 2): its wake answered
+  # with an error other than outlasting the wait, `failed` its stage,
+  # the error's kind and the reason (string keys), nil on every other
+  # outcome.
   defmodule RoundTurnSpent do
     use Oneiroi.Event,
-      version: 1,
-      fields: [:id, :thread, :turn_id, :resident_id, :round, :outcome]
+      version: 2,
+      fields: [:id, :thread, :turn_id, :resident_id, :round, :outcome, :failed],
+      added: [:failed]
   end
 
   # A turn's wake ended after its window had closed it `expired`
@@ -443,10 +485,14 @@ defmodule Oneiroi.Gaia.Events do
   # posted, kept on the turn for her to post deliberately; nil when the
   # wake ended with nothing to post (a none the window closed under).
   # `ref`, the wake's turn, whose assembly a later post is checked against.
+  # `failed` (gaia#78; version 2): the wake answered with an error other
+  # than outlasting the wait after the window closed the turn, its stage,
+  # kind and reason (string keys); nothing is kept then.
   defmodule RoundWakeEndedLate do
     use Oneiroi.Event,
-      version: 1,
-      fields: [:id, :thread, :turn_id, :resident_id, :round, :kept, :ref]
+      version: 2,
+      fields: [:id, :thread, :turn_id, :resident_id, :round, :kept, :ref, :failed],
+      added: [:failed]
   end
 
   # A kept answer posted by her, deliberately (brain#149): `number`, the
@@ -458,9 +504,31 @@ defmodule Oneiroi.Gaia.Events do
   end
 
   # A round with no output from anyone: the thread stops, waking nobody
-  # until a member posts to it.
+  # until a member posts to it. `reason` (gaia#78; version 2):
+  # `wakes_failed` when no turn of the round was silent and its wakes
+  # failed; nil for silence (and for every stop recorded before).
   defmodule RoundsStopped do
-    use Oneiroi.Event, version: 1, fields: [:id, :thread, :round]
+    use Oneiroi.Event, version: 2, fields: [:id, :thread, :round, :reason], added: [:reason]
+  end
+
+  # A failed round turn of hers counted toward her suspension (gaia#78):
+  # `failures`, her consecutive failed round turns in the space now.
+  defmodule RoundWakeFailureCounted do
+    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :turn_id, :failures]
+  end
+
+  # The platform suspends her from every round's order in the space
+  # (gaia#78): her failed round turns reached the bound. The platform's
+  # act, never hers: her opt-outs stand as they were.
+  defmodule RoundsResidentSuspended do
+    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :failures]
+  end
+
+  # Her failed round turns no longer count, and any suspension ends
+  # (gaia#78): `how`, `completed` (a wake of hers completed, on any
+  # channel) or `cleared` (her witness, by hand).
+  defmodule RoundFailuresReset do
+    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :how, :suspended]
   end
 
   defmodule RoundsOptedOut do
@@ -498,5 +566,121 @@ defmodule Oneiroi.Gaia.Events do
   # its events stay either way.
   defmodule WorkspaceClosed do
     use Oneiroi.Event, version: 1, fields: [:id, :outcome], decision: true
+  end
+
+  # ---- the sign-up sheet (gaia#70 to #76), on `sheet-<household id>` ----
+
+  # A resident's demand on the sheet: her signup (`signup`), the again of
+  # her close (`again`), or her finished work's post-back (`work`).
+  defmodule SheetDemandQueued do
+    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :demand_id, :via]
+  end
+
+  # A queued demand taken off the sheet, with why: `held` (gaia#74),
+  # `flip` (gaia#75): the audit record of each.
+  defmodule SheetDemandCancelled do
+    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :demand_id, :reason]
+  end
+
+  # A demand issued as a turn (gaia#71): its own id, and its window's end
+  # counted from now (gaia#72); `redelivered` how often the demand was
+  # given back before (gaia#73).
+  defmodule SheetTurnIssued do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :turn_id, :resident_id, :demand_id, :expires_at, :redelivered],
+      instants: [:expires_at]
+  end
+
+  # The turn's delivery outcome `delivered` (gaia#73): its wake's note
+  # went into her turn.
+  defmodule SheetTurnDelivered do
+    use Oneiroi.Event, version: 1, fields: [:id, :turn_id]
+  end
+
+  # The turn's delivery outcome `undelivered` (gaia#73): its wake failed
+  # or was declined before its note went in; the turn is void.
+  defmodule SheetTurnUndelivered do
+    use Oneiroi.Event, version: 1, fields: [:id, :turn_id, :reason]
+  end
+
+  # An undelivered turn's demand given back to its place, once (gaia#73):
+  # keyed by the demand and the failed turn; `count` the redeliveries.
+  defmodule SheetDemandRedelivered do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :demand_id, :turn_id, :resident_id, :count]
+  end
+
+  # A demand given back once that failed again, dropped (gaia#73).
+  defmodule SheetDemandDropped do
+    use Oneiroi.Event, version: 1, fields: [:id, :demand_id, :turn_id, :resident_id, :reason]
+  end
+
+  # A write the live turn authorized (gaia#71): `kind` reply, edit,
+  # new_doc or new_thread, and its target.
+  defmodule SheetTurnWrote do
+    use Oneiroi.Event, version: 1, fields: [:id, :turn_id, :kind, :target]
+  end
+
+  # A turn's end (gaia#71, #73, #74, #75): `closed` (her close, a write
+  # in it), `skipped` (her close, nothing written), `ended` (her wake
+  # ended), `expired` (its window; before delivery, its delivery outcome
+  # too), `held` (a hold) or `void` (a flip).
+  defmodule SheetTurnEnded do
+    use Oneiroi.Event, version: 1, fields: [:id, :turn_id, :ending, :reason]
+  end
+
+  # A delivery outcome that lost to one recorded first (gaia#73): nothing
+  # done, naming the winner.
+  defmodule SheetNothingDone do
+    use Oneiroi.Event, version: 1, fields: [:id, :turn_id, :attempted, :winner]
+  end
+
+  # A write the window closed under, kept for her by target (seshat#158):
+  # `key` the target's key, the words as she wrote them, and `ref` the
+  # turn of hers that composed them (kumbukumbu#81).
+  defmodule SheetWriteKept do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :turn_id, :resident_id, :key, :kind, :target, :title, :content, :ref, :base]
+  end
+
+  # A kept item posted by her (seshat#158): what it became.
+  defmodule SheetKeptPosted do
+    use Oneiroi.Event, version: 1, fields: [:id, :turn_id, :resident_id, :key, :posted_as]
+  end
+
+  # The sheet fenced off by a flip to round-robin, or open again (gaia#75).
+  defmodule SheetFenced do
+    use Oneiroi.Event, version: 1, fields: [:id, :fenced, :note]
+  end
+
+  # ---- her coverage of the house (seshat#154, #155, #157), on
+  # `coverage-<household id>-<resident id>` ----
+
+  # A change set snapshotted (seshat#154): `kind` turn, digest or mention,
+  # `owner` the turn's or wake's id, and its items in their fixed order.
+  defmodule ChangeSetTaken do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :household_id, :resident_id, :set_id, :kind, :owner, :items]
+  end
+
+  # A change set's end, with why: `ended` (its turn or wake ended),
+  # `delivered` (a digest read), `failed`, or `empty`.
+  defmodule ChangeSetClosed do
+    use Oneiroi.Event, version: 1, fields: [:id, :set_id, :reason]
+  end
+
+  # Items delivered into a running wake or turn (seshat#155): `via`
+  # inline (a manifest read) or page (a read's page). Only new ones.
+  defmodule CoverageGrown do
+    use Oneiroi.Event, version: 1, fields: [:id, :set_id, :items, :via]
+  end
+
+  # Her digest opted out of, or back into (seshat#157).
+  defmodule DigestOptSet do
+    use Oneiroi.Event, version: 1, fields: [:id, :out]
   end
 end

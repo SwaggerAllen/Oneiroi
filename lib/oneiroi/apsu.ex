@@ -20,10 +20,12 @@ defmodule Oneiroi.Apsu do
   alias Oneiroi.Apsu.Notices
   alias Oneiroi.Apsu.OpsActions
   alias Oneiroi.Apsu.Queue
+  alias Oneiroi.Apsu.ServerKey
   alias Oneiroi.Apsu.SpanReads
   alias Oneiroi.Apsu.Spans
   alias Oneiroi.Apsu.SubscriptionLag
   alias Oneiroi.Apsu.Vault
+  alias Oneiroi.Ref.Grammar
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -31,6 +33,25 @@ defmodule Oneiroi.Apsu do
   @impl Oneiroi.Component
   def config do
     [
+      # The memory watch (apsu#67).
+      {:memory_watch_ms, "APSU_MEMORY_WATCH_MS",
+       cast: :integer,
+       default: "2000",
+       tag: :bound,
+       usage:
+         "how often the memory watch reads the node's total memory, in milliseconds (apsu#67); a spike on 2026-12-13 went from 0.7 GB to the 2 GiB kill in fourteen seconds"},
+      {:memory_watch_bytes, "APSU_MEMORY_WATCH_BYTES",
+       cast: :integer,
+       default: "1200000000",
+       tag: :bound,
+       usage:
+         "the total memory past which the memory watch logs what holds it (apsu#67); under the 2 GiB the instance is killed at, with room to log before it"},
+      {:memory_watch_quiet_ms, "APSU_MEMORY_WATCH_QUIET_MS",
+       cast: :integer,
+       default: "10000",
+       tag: :bound,
+       usage:
+         "the least time between two memory watch reports, in milliseconds (apsu#67), so a spike is named and never floods the log"},
       # Metrics (apsu#25): the scrape's credential, and Grafana for the
       # dashboards PromEx uploads; all three unset in a build that ships
       # no metrics, and /metrics then answers 404.
@@ -96,6 +117,16 @@ defmodule Oneiroi.Apsu do
        external: true,
        usage:
          "the origin the endpoint answers as (its url: at boot), which every browser mutation's Origin is checked against"},
+      # The server's name in a citation (apsu#64): how a scope's server is
+      # spelled, `<scope>@<name>:…`. No value is decided here, and there is
+      # no default: unset, a citation's canonical form cannot be written
+      # (Oneiroi.Ref.Grammar.canonical/2 names the absence) and a citation
+      # naming any server is never followed.
+      {:server_name, "APSU_SERVER_NAME",
+       cast: &__MODULE__.cast_server_name/1,
+       required: false,
+       usage:
+         "this server's name in a citation (apsu#64): a domain its operator controls, lowercase labels joined by dots; unset, no canonical citation is written and a server-qualified citation resolves as unreachable server"},
       {:secret_key_base, "APSU_SECRET_KEY_BASE",
        cast: &__MODULE__.cast_secret_key_base/1,
        secret: true,
@@ -120,6 +151,15 @@ defmodule Oneiroi.Apsu do
        default: "2",
        tag: :bound,
        usage: "the event store's own connection pool, beside the Repo's"},
+      # How many events a stream read forward decodes at once (apsu#68):
+      # an aggregate's load holds one batch, so its memory is this times
+      # the largest event, never the stream's length. Commanded asks a
+      # thousand; a long conversation's thousand were half a gigabyte.
+      {:event_read_batch, "APSU_EVENT_READ_BATCH",
+       cast: :integer,
+       default: "25",
+       tag: :bound,
+       usage: "the most events one forward read of a stream decodes at once"},
       {:queue_concurrency, "APSU_QUEUE_CONCURRENCY",
        cast: :integer,
        default: "2",
@@ -175,6 +215,17 @@ defmodule Oneiroi.Apsu do
         {:error,
          "must be at least 64 bytes (Plug.Session.Cookie's minimum), or base64 of at least 32, " <>
            "is #{byte_size(raw)} bytes"}
+    end
+  end
+
+  @doc "A server's name (apsu#64): the grammar's domain shape, or refused."
+  @spec cast_server_name(String.t()) :: {:ok, String.t()} | {:error, String.t()}
+  def cast_server_name(raw) do
+    if Grammar.server?(raw) do
+      {:ok, raw}
+    else
+      # oneiroi:allow error_site: Oneiroi.Config's cast contract, a bare {:error, text} report line
+      {:error, "is not a server's name: lowercase labels of letters, digits and -, at least two"}
     end
   end
 
@@ -262,7 +313,13 @@ defmodule Oneiroi.Apsu do
 
   @impl Oneiroi.Component
   def processes do
-    [{:apsu_pubsub, :local}, {:apsu_ops, :local}, {:apsu_spans, :local}, {:apsu_health, :local}]
+    [
+      {:apsu_pubsub, :local},
+      {:apsu_ops, :local},
+      {:apsu_spans, :local},
+      {:apsu_health, :local},
+      {:apsu_memory_watch, :local}
+    ]
   end
 
   # Change notices (apsu#24): `{resident_id, notice}` after a projection
@@ -330,6 +387,8 @@ defmodule Oneiroi.Apsu do
       Oneiroi.Apsu.Spans,
       # The public hour's buckets (apsu#29).
       Oneiroi.Apsu.Health,
+      # What holds the memory, logged past its bound (apsu#67).
+      Oneiroi.Apsu.MemoryWatch,
       Oneiroi.Repo,
       Oneiroi.Commanded,
       {Oban, oban_config()}
@@ -350,7 +409,8 @@ defmodule Oneiroi.Apsu do
 
   @doc """
   Oban's configuration, composed from every system's `oban_queues/0`:
-  the queues at the declared concurrency and the crontab from the
+  the queues at the declared concurrency (a queue's own `concurrency:`,
+  else `APSU_QUEUE_CONCURRENCY`) and the crontab from the
   queues' `cron:` entries, and Lifeline's rescue of orphaned jobs. A
   root artifact composed from declarations, never edited (conventions
   §4). In test Oban runs in manual mode and starts no queue and no
@@ -360,7 +420,11 @@ defmodule Oneiroi.Apsu do
   def oban_config do
     inventory = Composer.inventory(Oneiroi.Boot.components())
     concurrency = Oneiroi.Config.fetch!(:apsu, :queue_concurrency)
-    queues = for entry <- inventory.oban_queues, do: {entry.queue, concurrency}
+    # A queue may declare its own (`concurrency:`), as one whose jobs must
+    # run one at a time does.
+    queues =
+      for entry <- inventory.oban_queues,
+          do: {entry.queue, Keyword.get(entry.opts, :concurrency, concurrency)}
 
     crontab =
       for entry <- inventory.oban_queues,
@@ -443,6 +507,14 @@ defmodule Oneiroi.Apsu do
   defexport(record_ops_action(action, subject, facts, by),
     do: OpsActions.record(action, subject, facts, by)
   )
+
+  @doc "The server's identifier (apsu#64): its key's fingerprint, or nil while it has no key."
+  @spec server_fingerprint() :: String.t() | nil
+  defexport(server_fingerprint(), do: ServerKey.fingerprint())
+
+  @doc "The server's key, generated now if it has none (apsu#64, at the identity rebuild, seshat#149): `{:ok, fingerprint}`."
+  @spec ensure_server_key() :: {:ok, String.t()}
+  defexport(ensure_server_key(), do: ServerKey.ensure())
 
   @doc "The last acts recorded on `subject`, newest first (apsu#52)."
   @spec ops_actions(String.t()) :: [map()]

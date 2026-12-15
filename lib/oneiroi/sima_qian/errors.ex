@@ -37,6 +37,10 @@ defmodule Oneiroi.SimaQian.Errors do
       {:sima_qian_stream_refused, "a line of the records names a stream the export never carries",
        remedy:
          "the records were not written by Oneiroi's export, or were edited; the stream is named, and the import wrote nothing"},
+      {:sima_qian_lineage_collision,
+       "the records carry a document lineage id a scope here already holds, and lineages are never merged (sima-qian#88)",
+       remedy:
+         "the lineages are named; the records were imported here already, or copied from a resident here, and the import wrote nothing"},
       {:sima_qian_name_required,
        "a repository without records is a new resident and needs a name and a slug",
        remedy: "give both; a repository with records names itself"},
@@ -90,6 +94,9 @@ defmodule Oneiroi.SimaQian.Errors do
        remedy: "an operator sets SIMA_QIAN_GITEA_URL and SIMA_QIAN_GITEA_TOKEN"},
       {:sima_qian_repos_absent, "no file at that path in the repository",
        remedy: "read the tree for what is there"},
+      {:sima_qian_repos_ambiguous,
+       "the short sha names more than one commit of the repository (sima-qian#89)",
+       remedy: "name the commit by more of its sha"},
       {:sima_qian_repos_archived,
        "the repository is archived: a succession's workspace, kept as it was at its end",
        remedy: "read it; nothing more is written to it"},

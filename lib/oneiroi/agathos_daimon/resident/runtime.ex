@@ -5,11 +5,13 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
   pin and its telling, the adapters registered for her (spec §8), her
   timezone, and her runtime (brain#154).
 
-  Writes `chat_model`, `model_told`, `model_chosen`, `adapters` and
+  Writes `chat_model`, `model_told`, `model_chosen`, `adapters`,
   `timezone`; reads the state, formation and the contract for the
   adapter's guard.
   """
 
+  alias Oneiroi.AgathosDaimon.CoderNames
+  alias Oneiroi.AgathosDaimon.CoderSettings
   alias Oneiroi.AgathosDaimon.Commands
   alias Oneiroi.AgathosDaimon.Error
   alias Oneiroi.AgathosDaimon.Events
@@ -30,6 +32,12 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
       Commands.RecordModelTold,
       Commands.RegisterAdapter,
       Commands.RevokeAdapter,
+      Commands.AssignCoders,
+      Commands.RecordSecondaryLimited,
+      Commands.ClearSecondaryLimited,
+      Commands.SetCoderSettings,
+      Commands.RecordCoderSettingsRead,
+      Commands.RenameAdapter,
       Commands.SetTimezone,
       Commands.SetRuntime
     ]
@@ -42,6 +50,12 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
       Events.ModelChangeTold,
       Events.AdapterRegistered,
       Events.AdapterRevoked,
+      Events.CodersAssigned,
+      Events.SecondaryLimited,
+      Events.SecondaryLimitCleared,
+      Events.CoderSettingsSet,
+      Events.CoderSettingsRead,
+      Events.AdapterRenamed,
       Events.TimezoneSet,
       Events.RuntimeSet
     ]
@@ -147,6 +161,150 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
          )}
   end
 
+  # Her coders' roles (sunna#218): her witness's alone, the whole record
+  # each time.
+  def execute(%{}, %Commands.AssignCoders{} = c) do
+    record = %{
+      primary: c.primary,
+      secondaries: c.secondaries,
+      fallback: c.fallback,
+      cap: c.cap
+    }
+
+    cond do
+      c.actor.kind != :witness ->
+        {:error,
+         Error.new(:agathos_daimon_not_witnessed, :agathos_daimon_resident_coders_not_witness)}
+
+      (problem = coders_problem(record)) != nil ->
+        {:error,
+         Error.new(:agathos_daimon_coders_invalid, :agathos_daimon_resident_coders_invalid,
+           problem: problem
+         )}
+
+      true ->
+        %Events.CodersAssigned{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          primary: c.primary,
+          secondaries: c.secondaries,
+          fallback: c.fallback,
+          cap: c.cap
+        }
+    end
+  end
+
+  # A limited secondary is recorded each time a run settles limited; the
+  # first since it was last usable is what rings (sunna#218).
+  def execute(%{}, %Commands.RecordSecondaryLimited{} = c) do
+    if c.runtime in CoderNames.runtimes(),
+      do: %Events.SecondaryLimited{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        runtime: c.runtime,
+        reset: c.reset,
+        delegation_id: c.delegation_id,
+        household: c.household,
+        task: c.task,
+        act: c.act,
+        primary_session_key: c.primary_session_key,
+        primary_turn_ref: c.primary_turn_ref
+      },
+      else:
+        {:error,
+         Error.new(:agathos_daimon_coders_invalid, :agathos_daimon_resident_limited_runtime,
+           runtime: c.runtime
+         )}
+  end
+
+  # Whether it is limited is read from the projection by the service
+  # (`Coders.clear_limited/4`); the stream keeps no copy.
+  def execute(%{}, %Commands.ClearSecondaryLimited{} = c) do
+    if c.reason not in ["reset", "witness"] or
+         (c.reason == "witness" and c.actor.kind != :witness),
+       do:
+         {:error,
+          Error.new(
+            :agathos_daimon_not_witnessed,
+            :agathos_daimon_resident_clear_limit_not_witness
+          )},
+       else: %Events.SecondaryLimitCleared{
+         actor: c.actor,
+         at: c.at,
+         id: c.id,
+         runtime: c.runtime,
+         reason: c.reason
+       }
+  end
+
+  # Her coder's settings for one runtime (sunna#222): her witness's
+  # alone, the whole set each time, each bad value refused by name.
+  def execute(%{}, %Commands.SetCoderSettings{actor: %{kind: kind}}) when kind != :witness,
+    do:
+      {:error,
+       Error.new(
+         :agathos_daimon_not_witnessed,
+         :agathos_daimon_resident_coder_settings_not_witness
+       )}
+
+  def execute(%{}, %Commands.SetCoderSettings{} = c) do
+    case CoderSettings.check(c.runtime, Map.from_struct(c)) do
+      {:ok, s} ->
+        %Events.CoderSettingsSet{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          runtime: c.runtime,
+          permissions: s.permissions,
+          primary_model: s.primary_model,
+          secondary_model: s.secondary_model,
+          network: s.network
+        }
+
+      {:error, field, words} ->
+        {:error,
+         Error.new(
+           :agathos_daimon_coder_settings_invalid,
+           :agathos_daimon_resident_coder_settings_invalid,
+           invalid(field, words)
+         )}
+    end
+  end
+
+  # A good read by her coder's launcher or delegate (sunna#222), with the
+  # fallbacks it carries; who may read is the edge's (her coder's token).
+  def execute(%{}, %Commands.RecordCoderSettingsRead{} = c) do
+    with :ok <- CoderSettings.check_read(c.command, c.runtime),
+         {:ok, fallbacks} <- CoderSettings.check_fallbacks(c.fallbacks) do
+      %Events.CoderSettingsRead{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        command: c.command,
+        runtime: c.runtime,
+        fallbacks: fallbacks
+      }
+    else
+      {:error, field, words} ->
+        {:error,
+         Error.new(
+           :agathos_daimon_coder_settings_invalid,
+           :agathos_daimon_resident_coder_settings_read_invalid,
+           invalid(field, words)
+         )}
+    end
+  end
+
+  # The rename keeps the token (sunna#217): once, and only while the old
+  # name is hers and the new one is free.
+  def execute(%{adapters: adapters}, %Commands.RenameAdapter{} = c) do
+    if Map.has_key?(adapters, c.from) and not Map.has_key?(adapters, c.to),
+      do: %Events.AdapterRenamed{actor: c.actor, at: c.at, id: c.id, from: c.from, to: c.to},
+      else: []
+  end
+
   # The zone is checked against the database at the command edge, where
   # the shift is tried; here only the no-change case is decided.
   def execute(%{timezone: tz}, %Commands.SetTimezone{timezone: tz}), do: []
@@ -185,7 +343,61 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
   def apply(%{} = r, %Events.AdapterRevoked{} = e),
     do: %{r | adapters: Map.delete(r.adapters, e.adapter)}
 
+  def apply(%{} = r, %Events.CodersAssigned{}), do: r
+
+  def apply(%{} = r, %Events.SecondaryLimited{}), do: r
+
+  def apply(%{} = r, %Events.SecondaryLimitCleared{}), do: r
+
+  def apply(%{} = r, %Events.CoderSettingsSet{}), do: r
+
+  def apply(%{} = r, %Events.CoderSettingsRead{}), do: r
+
+  def apply(%{} = r, %Events.AdapterRenamed{} = e) do
+    {role, adapters} = Map.pop(r.adapters, e.from)
+    %{r | adapters: Map.put(adapters, e.to, role)}
+  end
+
   def apply(%{} = r, %Events.TimezoneSet{} = e), do: %{r | timezone: e.timezone}
 
   def apply(%{} = r, %Events.RuntimeSet{}), do: r
+
+  # A refused setting's details: the field and the words naming its
+  # check, shown to the reader (apsu#57).
+  defp invalid(field, words),
+    do: [field: field, named: words, shown: %{field: to_string(field), named: words}]
+
+  @doc "What is wrong with a coders record (sunna#218), in words, or nil."
+  @spec coders_problem(map()) :: String.t() | nil
+  def coders_problem(%{primary: primary, secondaries: secondaries, fallback: fallback, cap: cap}) do
+    runtimes_problem(primary, secondaries, CoderNames.runtimes()) ||
+      settings_problem(fallback, cap)
+  end
+
+  def coders_problem(_record), do: "her coders name a primary, secondaries, fallback and cap"
+
+  defp runtimes_problem(primary, secondaries, runtimes) do
+    cond do
+      primary not in runtimes ->
+        "the primary is not a runtime the platform knows"
+
+      not is_list(secondaries) or length(secondaries) > 1 ->
+        "there is at most one secondary"
+
+      Enum.any?(secondaries, &(&1 not in runtimes)) ->
+        "the secondary is not a runtime the platform knows"
+
+      primary in secondaries ->
+        "the secondary is the primary"
+
+      true ->
+        nil
+    end
+  end
+
+  defp settings_problem(fallback, _cap) when not is_boolean(fallback),
+    do: "fallback is true or false"
+
+  defp settings_problem(_fallback, cap) when is_integer(cap) and cap in 1..16, do: nil
+  defp settings_problem(_fallback, _cap), do: "the cap is a whole number from 1 to 16"
 end

@@ -18,6 +18,8 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   alias Oneiroi.Seshat.Household.Replies
   alias Oneiroi.Seshat.HouseholdRounds
 
+  @none %{count: 0, threads: %{}, seen: %{}}
+
   @doc false
   # `space:` as a reply's (seshat#114): a succession workspace's threads
   # run the house's rounds too (seshat#122), her pass there the house's
@@ -26,7 +28,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   def rounds(%Actor{kind: :resident} = actor, thread_name, what, opts)
       when what in [:skip, :out, :in] do
-    with {:ok, %{id: household_id}} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
+    with {:ok, %{id: household_id}} <- Core.participate(actor, Keyword.get(opts, :space, :house)),
          :ok <- rounds_on(household_id),
          thread when is_binary(thread) <-
            Files.thread_path(thread_name) || Files.no_thread(thread_name),
@@ -42,7 +44,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   # Whom a message in the thread may be sent to (seshat#124): a member's
   # read; [] where the space runs no single turns, or it is no member's.
   def recipients(%Actor{} = actor, thread_name, opts \\ []) do
-    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
+    with {:ok, w} <- Core.participate(actor, Keyword.get(opts, :space, :house)),
          thread when is_binary(thread) <- Files.thread_path(thread_name) do
       HouseholdRounds.recipients(w, thread)
     else
@@ -59,7 +61,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   def post_kept(%Actor{kind: :resident} = actor, thread_name, turn_id, attrs) do
     with :ok <- kept_alone(attrs),
-         {:ok, household_id} <- Core.household(actor),
+         {:ok, household_id} <- Core.member_household(actor),
          :ok <- rounds_on(household_id),
          thread when is_binary(thread) <-
            Files.thread_path(thread_name) || Files.no_thread(thread_name) do
@@ -95,7 +97,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   @doc false
   def pushes(%Actor{kind: :witness} = actor) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, household_id} <- Core.member_household(actor),
          do: {:ok, Gaia.household_pushes(household_id, actor.id)}
   end
 
@@ -104,7 +106,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   @doc false
   def set_push(%Actor{kind: :witness} = actor, kind, on) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, household_id} <- Core.member_household(actor),
          :ok <- Gaia.set_household_push(household_id, to_string(kind || ""), on, actor),
          do: {:ok, Gaia.household_pushes(household_id, actor.id)}
   end
@@ -113,13 +115,23 @@ defmodule Oneiroi.Seshat.Household.Rounds do
     do: {:error, Error.new(:seshat_household_residents_write, :seshat_household_set_push_witness)}
 
   @doc false
-  def unread(%Actor{kind: :witness} = actor) do
-    with {:ok, ws} <- Core.workspace(actor),
-         {:ok, view} <- Core.provision(ws),
-         do: {:ok, counted(actor, "house:" <> ws.id, Gate.writes(view))}
+  def clear_suspension(%Actor{kind: :witness} = actor, resident_id) do
+    with {:ok, household_id} <- Core.member_household(actor),
+         do: HouseholdRounds.clear(actor, household_id, to_string(resident_id || ""))
   end
 
-  def unread(%Actor{}), do: {:ok, %{count: 0, threads: %{}, seen: %{}}}
+  def clear_suspension(%Actor{}, _resident_id),
+    do: {:error, Error.new(:seshat_rounds_not_her_witness, :seshat_rounds_clear_resident)}
+
+  @doc false
+  def unread(%Actor{kind: :witness} = actor) do
+    Core.reading(actor, :house, fn ws ->
+      with {:ok, view} <- Core.read_view(ws),
+           do: {:ok, counted(actor, "house:" <> ws.id, Gate.writes(view))}
+    end)
+  end
+
+  def unread(%Actor{}), do: {:ok, @none}
 
   @doc false
   # Work's unread (seshat#128): the members' posts in the task's threads
@@ -127,15 +139,46 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   # of its own, `work:<household>`, so the house's and Work's are read
   # apart. The platform's lines and link lines are never unread.
   def work_unread(%Actor{kind: :witness} = actor) do
-    with {:ok, ws} <- Core.workspace(actor),
-         {:ok, view} <- Core.provision(ws),
-         do: {:ok, counted(actor, "work:" <> ws.id, Gate.work_writes(view))}
+    Core.reading(actor, :house, fn ws ->
+      with {:ok, view} <- Core.read_view(ws), do: {:ok, work_counted(actor, ws, view)}
+    end)
   end
 
-  def work_unread(%Actor{}), do: {:ok, %{count: 0, threads: %{}, seen: %{}}}
+  def work_unread(%Actor{}), do: {:ok, @none}
 
-  defp counted(actor, subject, writes) do
-    marks = Gaia.seen(actor.id, subject)
+  @doc false
+  # Work's unread over a view the caller already holds (Work's list,
+  # seshat#128), so its threads and its unread are one read of the house.
+  def work_counted(%Actor{kind: :witness} = actor, ws, view),
+    do: counted(actor, "work:" <> ws.id, Gate.work_writes(view))
+
+  def work_counted(%Actor{}, _ws, _view), do: @none
+
+  @doc false
+  # The house's unread and Work's together (seshat#96, #128), from one
+  # read of the house's tree: the unread count reads both on every load.
+  def unreads(%Actor{kind: :witness} = actor) do
+    Core.reading(actor, :house, fn ws ->
+      with {:ok, view} <- Core.read_view(ws) do
+        # Both read once: the posts of both, then the marks of both.
+        {writes, work} = Gate.writes_and_work(view)
+        {house_subject, work_subject} = {"house:" <> ws.id, "work:" <> ws.id}
+        marks = Gaia.seen_of(actor.id, [house_subject, work_subject])
+
+        {:ok,
+         %{
+           house: counted(actor, house_subject, writes, marks[house_subject]),
+           work: counted(actor, work_subject, work, marks[work_subject])
+         }}
+      end
+    end)
+  end
+
+  def unreads(%Actor{}), do: {:ok, %{house: @none, work: @none}}
+
+  # `marks`: the subject's, when the caller read them already.
+  defp counted(actor, subject, writes, marks \\ nil) do
+    marks = marks || Gaia.seen(actor.id, subject)
     baseline = Map.get(marks, "*") || set_baseline(actor, subject)
 
     mark = &later(Map.get(marks, &1), baseline)
@@ -156,9 +199,10 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   end
 
   # A first look: everything before now counts as seen.
+  # Written once the read's transaction ends (`Core.after_reading/1`).
   defp set_baseline(actor, subject) do
     now = Clock.now()
-    _ = Gaia.mark_seen(actor.id, subject, "*", now, actor)
+    :ok = Core.after_reading(fn -> _ = Gaia.mark_seen(actor.id, subject, "*", now, actor) end)
     now
   end
 
@@ -175,12 +219,12 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   def mark_seen(actor, thread, at, of \\ :house)
 
   def mark_seen(%Actor{kind: :witness} = actor, nil, %DateTime{} = at, of) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, household_id} <- Core.member_household(actor),
          do: Gaia.mark_seen(actor.id, "#{of}:" <> household_id, "*", at, actor)
   end
 
   def mark_seen(%Actor{kind: :witness} = actor, thread, %DateTime{} = at, of) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, household_id} <- Core.member_household(actor),
          path when is_binary(path) <- Files.thread_path(thread) || Files.no_thread(thread),
          do: Gaia.mark_seen(actor.id, "#{of}:" <> household_id, path, at, actor)
   end

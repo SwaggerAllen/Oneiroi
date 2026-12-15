@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { api, type HouseDoc, type HouseShelf } from '../../api/client';
+import { api, type HouseDoc, type ShelfPage } from '../../api/client';
 import type { LibraryIndex } from '../../api/types';
 import { useLive } from '../live/context';
 import { HOUSE } from './keys';
@@ -25,7 +25,7 @@ export const threadKeyIn = (space: Space, path: string) => [...spaceRoot(space),
 
 /** The space's reads and writes, over the house's routes or the succession's. */
 export function spaceApi(space: Space): {
-  shelf: (from: number) => Promise<HouseShelf>;
+  shelf: (from: number) => Promise<ShelfPage>;
   files: () => Promise<LibraryIndex>;
   read: (path: string) => Promise<HouseDoc>;
   post: (post: { title?: string; content: string; doc?: string }) => Promise<{ path: string }>;

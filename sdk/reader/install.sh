@@ -148,8 +148,12 @@ if command -v npm > /dev/null; then
     echo "presence: playwright-core did not install; presence sends wait until it does"
 fi
 
-# launchd runs with a bare PATH: give it the one claude, node and jq are on.
-PATHS="$(dirname "$(command -v claude)"):$(dirname "$(command -v jq)"):/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+# launchd and systemd run with a bare PATH: give them the one claude, node,
+# npx and jq are on. node and npx were missing, so a node from a version
+# manager (mise, nvm) was invisible to the jobs and the scrape's browser
+# (npx @playwright/mcp) never started.
+dir_of() { command -v "$1" > /dev/null && printf '%s:' "$(dirname "$(command -v "$1")")"; }
+PATHS="$(dir_of claude)$(dir_of node)$(dir_of npx)$(dir_of jq)/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 plist() {
   local label="$1" mode="$2" when="$3"

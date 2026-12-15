@@ -5,6 +5,10 @@ defmodule Oneiroi.Seshat.Events do
   lives in the repository; the event is its provenance: that it was
   written through the flow or adopted from outside it, its hash and its
   size, by whom, never its content.
+
+  The household's own streams are below it: the reacts ledger
+  (seshat#160) and the house's files (seshat#162), whose events carry
+  the files' text, a file an event.
   """
 
   defmodule DocumentWritten do
@@ -17,9 +21,12 @@ defmodule Oneiroi.Seshat.Events do
     # ref, turn and labels, never their words; nil on every earlier
     # write and on a write no turn made, which leaves its words unproven;
     # `composed_for`, the audience a composition was made for (an
-    # oracle's answer, kumbukumbu#87), or nil.
+    # oracle's answer, kumbukumbu#87), or nil. Version 4 adds the
+    # document's lineage (seshat#144) and `registers`, true when this
+    # write gave the path a new lineage; nil on every earlier write,
+    # whose lineage `Oneiroi.Seshat.Lineages` mints from the stream.
     use Oneiroi.Event,
-      version: 3,
+      version: 4,
       fields: [
         :id,
         :path,
@@ -30,9 +37,11 @@ defmodule Oneiroi.Seshat.Events do
         :session_key,
         :turn_ref,
         :ledger,
-        :composed_for
+        :composed_for,
+        :lineage,
+        :registers
       ],
-      added: [:note, :session_key, :turn_ref, :ledger, :composed_for]
+      added: [:note, :session_key, :turn_ref, :ledger, :composed_for, :lineage, :registers]
   end
 
   defmodule DocumentAdopted do
@@ -41,25 +50,31 @@ defmodule Oneiroi.Seshat.Events do
     # #28): `%{source, commit, path, blob}`, the source repository's URL
     # without userinfo, the pinned commit, the path there and the git
     # blob sha the copy was verified against; nil for every other
-    # adoption, which is what a version 1 event upcasts to.
+    # adoption, which is what a version 1 event upcasts to. Version 3
+    # adds the lineage it registers (seshat#144), nil before.
     use Oneiroi.Event,
-      version: 2,
-      fields: [:id, :path, :kind, :hash, :bytes, :provenance],
-      added: [:provenance]
+      version: 3,
+      fields: [:id, :path, :kind, :hash, :bytes, :provenance, :lineage],
+      added: [:provenance, :lineage]
   end
 
   defmodule DocumentRemoved do
     # A document of a removable kind (scratch, human) taken out of the
     # library (seshat#33), by whom: the file leaves the repository and
-    # the event is what stays of it, never its content.
-    use Oneiroi.Event, version: 1, fields: [:id, :path, :kind]
+    # the event is what stays of it, never its content. Version 2 adds
+    # the lineage it ends (seshat#144), nil before.
+    use Oneiroi.Event, version: 2, fields: [:id, :path, :kind, :lineage], added: [:lineage]
   end
 
   defmodule DocumentMoved do
     # A document moved from one path, and so one kind, to another
     # (seshat#39), by whom, its bytes unchanged: the move is the record
     # of where it was, and a citation of the old path follows it.
-    use Oneiroi.Event, version: 1, fields: [:id, :from, :to, :from_kind, :to_kind, :hash]
+    # Version 2 adds the lineage moved (seshat#144), nil before.
+    use Oneiroi.Event,
+      version: 2,
+      fields: [:id, :from, :to, :from_kind, :to_kind, :hash, :lineage],
+      added: [:lineage]
   end
 
   defmodule DocumentPublished do
@@ -99,9 +114,10 @@ defmodule Oneiroi.Seshat.Events do
   defmodule DocumentArchived do
     # A document archived (seshat#45): its words moved whole to `to`
     # under frontmatter (who, when, why), and a tombstone left at the old
-    # path naming where it went and why, so a citation still resolves.
+    # path naming where it went and why. Version 2 adds the lineage
+    # archived (seshat#144), nil before; the tombstone is no lineage.
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
       fields: [
         :id,
         :path,
@@ -110,8 +126,10 @@ defmodule Oneiroi.Seshat.Events do
         :archived_hash,
         :archived_bytes,
         :tombstone_hash,
-        :tombstone_bytes
-      ]
+        :tombstone_bytes,
+        :lineage
+      ],
+      added: [:lineage]
   end
 
   defmodule KeepsakeRegistered do
@@ -305,5 +323,90 @@ defmodule Oneiroi.Seshat.Events do
     # The witness's answer to her theme proposal (seshat#56), with a
     # note; accepted, THEME.md is written with the proposal's seeds.
     use Oneiroi.Event, version: 1, fields: [:id, :number, :agree], decision: true
+  end
+
+  defmodule HouseReacted do
+    # A member's react on a house thread's post (seshat#160), on the
+    # household's own ledger, `household-reacts-<household_id>`, outside
+    # every resident's stream. `post` is "trunk" or a reply's number as
+    # text; `post_by_id` the post's author, whose told-line it rides
+    # (brain#189); `glyph` its NFC form, passed by kumbukumbu#167;
+    # `thread_title` the trunk's title, fixed at its posting, for that
+    # line. Numbered dense and increasing by the ledger.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :number,
+        :thread,
+        :thread_title,
+        :post,
+        :post_by_id,
+        :glyph,
+        :by_id,
+        :by_kind,
+        :by_name
+      ]
+  end
+
+  defmodule HouseReactsTold do
+    # The house's reacts on an author's posts through `through` were told
+    # her on a turn of `session_key` (brain#189): the household's marker
+    # for that author, which only rises.
+    use Oneiroi.Event, version: 1, fields: [:id, :author_id, :through, :session_key]
+  end
+
+  # ---- the house's files (seshat#162, #163) ----
+  #
+  # A house's or a succession workspace's files, on the space's own
+  # stream, `house-files-<space_kind>-<space_id>`: `id` is
+  # `<space_kind>-<space_id>`, `space_kind` `household` or `workspace`.
+  # A commit is one event per file it writes or removes, then its
+  # `HouseCommitRecorded`; an import is one `HouseFileWritten` per file
+  # at the head, then its `HouseImported`. One file an event, its text
+  # under `SESHAT_HOUSE_FILE_BYTES`, so no event is a change set's or a
+  # tree's size: every subscription decodes every event (the 2026-12-12
+  # OOM). `seq` is the commit's or the import's number in the space,
+  # dense from 1, the same on each of its events. Projected into the
+  # read model's rows by `Projectors.HouseModel`.
+
+  defmodule HouseFileWritten do
+    # A file a commit put or created, or the import found at the head:
+    # its whole text as the repository holds it, front matter included,
+    # its blob sha, and the commit that last changed it (a commit's own
+    # sha; at the import, a shelf document's last commit as git has it).
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :space_kind, :space_id, :seq, :sha, :path, :blob_sha, :text, :last_commit]
+  end
+
+  defmodule HouseFileRemoved do
+    # A file a commit deleted.
+    use Oneiroi.Event, version: 1, fields: [:id, :space_kind, :space_id, :seq, :sha, :path]
+  end
+
+  defmodule HouseCommitRecorded do
+    # A commit's close, after its files' events: the paths it changed and
+    # its message, and `parent`, the head it was written on. `head` is the
+    # aggregate's ruling: `true` moves the space's head to it, `false`
+    # (a late record, its parent no longer the head) leaves the head
+    # where it is, so the head never moves back.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :space_kind, :space_id, :seq, :sha, :paths, :message, :parent, :head]
+  end
+
+  defmodule HouseImported do
+    # An import's close (seshat#163), after one `HouseFileWritten` per file
+    # at the head `sha`: `files` counts them. The space's head moves to
+    # it and the space is imported; a row of a lower `seq` the import did
+    # not write is removed. Once per space.
+    use Oneiroi.Event, version: 1, fields: [:id, :space_kind, :space_id, :seq, :sha, :files]
+  end
+
+  defmodule HouseSpaceRemoved do
+    # A removed succession workspace (sima-qian#77): its rows go, and its
+    # repository is kept.
+    use Oneiroi.Event, version: 1, fields: [:id, :space_kind, :space_id]
   end
 end

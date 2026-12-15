@@ -26,6 +26,8 @@ defmodule Oneiroi.Kumbukumbu.EdgeTables do
   @type t :: %{
           optional(:source) => String.t(),
           optional(:citation) => String.t(),
+          optional(:turn_edge) => String.t(),
+          optional(:use_citation) => String.t(),
           edge: String.t(),
           turn: String.t()
         }
@@ -45,7 +47,9 @@ defmodule Oneiroi.Kumbukumbu.EdgeTables do
     },
     4 => %{
       edge: "kumbukumbu_edge_4",
-      turn: "kumbukumbu_edge_turn_4"
+      turn: "kumbukumbu_edge_turn_4",
+      turn_edge: "kumbukumbu_turn_edge_4",
+      use_citation: "kumbukumbu_use_citation_4"
     }
   }
 

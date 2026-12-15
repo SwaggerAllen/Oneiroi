@@ -25,16 +25,84 @@ ONEIROI_LIMIT=9000
 # which Claude Code exports to every hook as CLAUDE_PLUGIN_OPTION_<KEY>
 # (its plugin manifest reference); the token is a sensitive option, kept
 # in Claude Code's secure credential store rather than settings.json.
-# Nothing else is read: no env file, which would put the token on disk
-# in plain text beside the scripts. Unset, every hook does nothing at
-# all, so a plugin installed but not configured is silent.
+# Under Codex, which has no plugin options, the coder's launcher
+# (`oneiroi-codex`, sdk/coder) exports the same three as ONEIROI_URL,
+# ONEIROI_RESIDENT and ONEIROI_CODER_TOKEN, the token read from its 0600
+# file (dioscuri#16): the options are read first and these are the
+# fallback. Nothing else is read: no env file beside the scripts. Unset,
+# every hook does nothing at all, so a plugin installed but not
+# configured is silent.
 oneiroi_env() {
-  ONEIROI_URL="${CLAUDE_PLUGIN_OPTION_URL:-}"
+  ONEIROI_URL="${CLAUDE_PLUGIN_OPTION_URL:-${ONEIROI_URL:-}}"
   ONEIROI_URL="${ONEIROI_URL%/}"
-  ONEIROI_RESIDENT="${CLAUDE_PLUGIN_OPTION_RESIDENT:-}"
-  ONEIROI_TOKEN="${CLAUDE_PLUGIN_OPTION_TOKEN:-}"
+  ONEIROI_RESIDENT="${CLAUDE_PLUGIN_OPTION_RESIDENT:-${ONEIROI_RESIDENT:-}}"
+  ONEIROI_TOKEN="${CLAUDE_PLUGIN_OPTION_TOKEN:-${ONEIROI_CODER_TOKEN:-}}"
   [ -n "$ONEIROI_URL" ] && [ -n "$ONEIROI_RESIDENT" ] && [ -n "$ONEIROI_TOKEN" ]
 }
+
+# The runtime these hooks run under: the launcher says (ONEIROI_RUNTIME);
+# a Claude Code session started any other way is Claude Code's. The
+# platform records the runtime its adapter is bound to whatever is sent
+# (kumbukumbu#169); the name sent is the one it would refuse if wrong.
+oneiroi_runtime() { printf '%s' "${ONEIROI_RUNTIME:-claude-code}"; }
+
+# Codex takes a hook's whole output as context (`additionalContextLimit =
+# 0` on the handler, so nothing spills to a file), so its cap is ours:
+# the kit's own constant, sized for Codex's context window rather than
+# Claude Code's 10,000-character hook limit (README, "The mirror").
+ONEIROI_CODEX_LIMIT=32000
+
+# The characters asked for, by runtime.
+oneiroi_limit() {
+  case "$(oneiroi_runtime)" in
+    codex) printf '%s' "$ONEIROI_CODEX_LIMIT" ;;
+    *) printf '%s' "$ONEIROI_LIMIT" ;;
+  esac
+}
+
+# The coder's own folder on this machine (sdk/coder, contract §2.4),
+# where the launcher keeps the pid it started and the hooks keep what
+# the truss daemon reads: the running session, the open-turn markers and
+# the wake files. Only a coder the launcher started has a slug; any
+# other session (a writing room, a Claude Code session started by hand)
+# writes none of it.
+oneiroi_coder_dir() {
+  [ -n "${ONEIROI_SLUG:-}" ] || return 1
+  printf '%s' "${ONEIROI_CODERS_DIR:-$HOME/.config/oneiroi/coders}/$ONEIROI_SLUG"
+}
+
+# The open-turn marker the daemon reads as "busy" (truss#5): written at
+# turn start, cleared by a Stop that does not continue, an interruption
+# or the session's end. SESSION_ID.
+oneiroi_open_mark() {
+  local dir
+  dir="$(oneiroi_coder_dir)" || return 0
+  mkdir -p "$dir/$(oneiroi_runtime)/open" 2>/dev/null && : > "$dir/$(oneiroi_runtime)/open/$(oneiroi_safe "$1")"
+}
+
+oneiroi_open_clear() {
+  local dir
+  dir="$(oneiroi_coder_dir)" || return 0
+  rm -f "$dir/$(oneiroi_runtime)/open/$(oneiroi_safe "$1")"
+}
+
+# The running session, for the daemon's target check (truss#5):
+# `<runtime>.session`, 0600, {session_id, session_key, source, at}.
+# SESSION_ID SESSION_KEY(or "") SOURCE (or "": the one already there).
+oneiroi_session_file() {
+  local dir file src="$3"
+  dir="$(oneiroi_coder_dir)" || return 0
+  mkdir -p "$dir" 2>/dev/null || return 0
+  file="$dir/$(oneiroi_runtime).session"
+  [ -n "$src" ] || src="$(jq -r --arg s "$1" 'select(.session_id == $s) | .source // empty' "$file" 2>/dev/null)"
+  [ -n "$src" ] || src=startup
+  jq -n --arg s "$1" --arg k "$2" --arg src "$src" --arg at "$(oneiroi_now)" \
+    '{session_id: $s, session_key: (if $k == "" then null else $k end), source: $src, at: $at}' \
+    > "$file.tmp" 2>/dev/null && mv "$file.tmp" "$file"
+}
+
+# A Claude Code or Codex session id, made safe to name a file.
+oneiroi_safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9_-' '_'; }
 
 # With the plugin's `record_fixtures` option set to a folder (or
 # ONEIROI_RECORD_FIXTURES in the environment Claude Code was started
@@ -62,7 +130,7 @@ oneiroi_state_root() { printf '%s' "${CLAUDE_PLUGIN_DATA:-${XDG_STATE_HOME:-$HOM
 
 oneiroi_state() {
   local id
-  id="$(printf '%s' "$1" | tr -c 'A-Za-z0-9_-' '_')"
+  id="$(oneiroi_safe "$1")"
   mkdir -p "$(oneiroi_state_root)/$id" && chmod 700 "$(oneiroi_state_root)" 2>/dev/null
   printf '%s' "$(oneiroi_state_root)/$id"
 }
@@ -120,7 +188,8 @@ oneiroi_session_key() {
   # the whole expression there, so the session opened with no name: the
   # variable is `$name` and the key is quoted.
   jq -n --arg name "$(cat "$state/label" 2>/dev/null)" \
-    '{kind: "main", runtime: "claude-code"} + (if $name == "" then {} else {"label": $name} end)' \
+    --arg runtime "$(oneiroi_runtime)" \
+    '{kind: "main", runtime: $runtime} + (if $name == "" then {} else {"label": $name} end)' \
     > "$out.body"
   status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/sessions" "$out.body" "$out")"
   if [ "$status" = 201 ] && jq -ej '.key' "$out" > "$state/key.new" 2>/dev/null; then
@@ -138,9 +207,12 @@ oneiroi_session_key() {
 # it belongs to so a body spooled before the platform session could be
 # opened gets its key at delivery. One spool a session, so two sessions
 # stopping at once never deliver, open a conversation for, or reject
-# each other's turns. STATE MESSAGES_FILE (a JSON array).
+# each other's turns. STATE MESSAGES_FILE (a JSON array) [EXTRA], EXTRA a
+# JSON object merged into the body: the runtime's turn id and how the
+# turn ended (kumbukumbu#169: `ending`, `reply_unavailable`).
 oneiroi_spool() {
-  local state="$1" messages="$2" spool session name ref
+  local state="$1" messages="$2" extra="${3:-}" spool session name ref
+  [ -n "$extra" ] || extra='{}'
   ref="$(cat "$state/turn" 2>/dev/null)"
   spool="$state/spool"
   session="$(basename "$state")"
@@ -158,9 +230,10 @@ oneiroi_spool() {
     --arg ref "$ref" \
     --arg started "$(cat "$state/started" 2>/dev/null || oneiroi_now)" \
     --slurpfile messages "$messages" \
+    --argjson extra "$extra" \
     '{claude_session: $session,
       body: ({session_key: $key, started_at: $started, messages: $messages[0]}
-             + (if $ref == "" then {} else {turn_ref: $ref} end))}' \
+             + (if $ref == "" then {} else {turn_ref: $ref} end) + $extra)}' \
     > "$name.tmp" && mv "$name.tmp" "$name"
 }
 
@@ -237,4 +310,146 @@ oneiroi_deliver_spool() {
   rm -f "$out" "$out.body"
   rmdir "$lock" 2>/dev/null
   return "$rc"
+}
+
+# How a turn ended without the reply in hand, by runtime: Codex reports
+# an interruption itself (its Interrupt hook), so a turn closed any other
+# way without a Stop ended without one, its reply unavailable; Claude
+# Code has no such event, and a turn its next prompt finds unclosed was
+# interrupted, by inference (README, "The mirror").
+oneiroi_unclosed_ending() {
+  case "$(oneiroi_runtime)" in
+    codex) printf '%s' '{"ending": "ended_without_stop", "reply_unavailable": true}' ;;
+    *) printf '%s' '{"ending": "interrupted"}' ;;
+  esac
+}
+
+# The runtime's own turn id for the turn in flight, as a JSON fragment
+# for a capture body ({} when the runtime gives none, as Claude Code).
+oneiroi_turn_extra() {
+  local id
+  id="$(cat "$1/turn_id" 2>/dev/null)"
+  if [ -n "$id" ]; then jq -cn --arg t "$id" '{runtime_turn_id: $t}'; else printf '{}'; fi
+}
+
+# Spools the words of a turn that is over without its reply: the
+# previous turn when the next prompt comes, or the open one at the
+# session's end. STATE [ENDING_JSON].
+oneiroi_spool_unclosed() {
+  local state="$1" ending="${2:-}"
+  [ -f "$state/prompt" ] || return 0
+  [ -n "$ending" ] || ending="$(oneiroi_unclosed_ending)"
+  jq -n --rawfile u "$state/prompt" --arg at "$(cat "$state/started" 2>/dev/null)" \
+    '[{role: "user", content: $u, sent_at: $at}]' > "$state/messages.json" &&
+    oneiroi_spool "$state" "$state/messages.json" \
+      "$(jq -cn --argjson a "$(oneiroi_turn_extra "$state")" --argjson b "$ending" '$a + $b')"
+  rm -f "$state/prompt" "$state/messages.json" "$state/replied"
+}
+
+# The attempt record (kumbukumbu#171, contract §6.5): the synchronous
+# PostModelRequest recorder appends one line per model request to
+# `$STATE/attempts/<turn_id>.jsonl`; a terminal (Stop that does not
+# continue, Interrupt, the next prompt, SessionEnd, the launcher's
+# sweep) writes `<turn_id>.terminal` with its kind and N, the lines at
+# that moment, and the spool sends both. STATE TURN_ID KIND.
+oneiroi_attempts_terminal() {
+  local dir="$1/attempts" turn="$2" kind="$3" n f done
+  [ -n "$turn" ] || return 0
+  mkdir -p "$dir"
+  f="$dir/$(oneiroi_safe "$turn")"
+  # One terminal a turn: a later one (a next prompt after a Stop) is none.
+  for done in "$f" "$dir/sent/${f##*/}" "$dir/rejected/${f##*/}"; do
+    [ -f "$done.terminal" ] && return 0
+  done
+  n=0
+  [ -f "$f.jsonl" ] && n="$(wc -l < "$f.jsonl" | tr -d ' ')"
+  jq -cn --arg t "$turn" --arg k "$kind" --argjson n "${n:-0}" \
+    '{runtime_turn_id: $t, kind: $k, n: $n}' > "$f.terminal.tmp" && mv "$f.terminal.tmp" "$f.terminal"
+}
+
+# Whether the last root attempt of a turn failed (a line with no
+# agent_id is the root's): a Stop never continues such a turn. STATE TURN_ID.
+oneiroi_last_root_failed() {
+  local f="$1/attempts/$(oneiroi_safe "$2").jsonl"
+  [ -s "$f" ] || return 1
+  jq -s -e '[.[] | select(.agent_id == null)] | last | .status == "failed"' "$f" > /dev/null 2>&1
+}
+
+# Sends every turn that has reached its terminal, its lines and its
+# terminal together (each idempotent on the platform), and keeps a
+# turn not yet answered for the next delivery. STATE.
+oneiroi_deliver_attempts() {
+  local state="$1" dir="$1/attempts" t base key out status
+  [ -d "$dir" ] || return 0
+  key="$(cat "$state/key" 2>/dev/null)"
+  [ -n "$key" ] || return 0
+  out="$(mktemp)"
+  for t in "$dir"/*.terminal; do
+    [ -e "$t" ] || continue
+    base="${t%.terminal}"
+    jq -n --arg k "$key" --slurpfile term "$t" --rawfile lines "$( [ -f "$base.jsonl" ] && printf '%s' "$base.jsonl" || printf '/dev/null')" \
+      '{session_key: $k, runtime_turn_id: $term[0].runtime_turn_id,
+        lines: ($lines | split("\n") | map(select(length > 0) | fromjson)),
+        terminal: {kind: $term[0].kind, n: $term[0].n}}' > "$out.body" 2>/dev/null || continue
+    status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/attempts" "$out.body" "$out")"
+    case "$status" in
+      2??) mkdir -p "$dir/sent" && mv "$t" "$dir/sent/" && { [ -f "$base.jsonl" ] && mv "$base.jsonl" "$dir/sent/" || true; } ;;
+      000 | 5?? | 401 | 408 | 429) break ;;
+      *)
+        mkdir -p "$dir/rejected" && mv "$t" "$dir/rejected/" && { [ -f "$base.jsonl" ] && mv "$base.jsonl" "$dir/rejected/" || true; }
+        echo "oneiroi: the platform refused a turn's attempts ($status); kept in $dir/rejected" >&2
+        ;;
+    esac
+  done
+  rm -f "$out" "$out.body"
+}
+
+# A fresh UUID v4, lowercase: uuidgen where there is one (a Mac), the
+# kernel's under Linux, else from openssl's random bytes.
+oneiroi_uuid() {
+  if command -v uuidgen > /dev/null 2>&1; then
+    uuidgen | tr 'A-Z' 'a-z'
+  elif [ -r /proc/sys/kernel/random/uuid ]; then
+    cat /proc/sys/kernel/random/uuid
+  else
+    openssl rand -hex 16 | sed -E 's/^(.{8})(.{4}).(.{3})(.)(.{3})(.{12})$/\1-\2-4\3-a\5-\6/'
+  fi
+}
+
+# The SHA-256 of a hook payload's tool input, written canonically (keys
+# sorted, compact, no trailing newline, by jq) so the permission hook's
+# `ask` and the PostToolUse hook's `tool_done` hash one input alike (truss#4):
+# the daemon closes only the request whose hash matches. 64 lowercase hex
+# characters, or nothing when it cannot be made. openssl, which both a
+# Mac and Linux have, rather than sha256sum or shasum. PAYLOAD.
+oneiroi_input_hash() {
+  local hash
+  hash="$(printf '%s' "$1" | jq -jcS '.tool_input // {}' 2>/dev/null \
+    | openssl dgst -sha256 2>/dev/null | awk '{print $NF}')"
+  case "$hash" in
+    *[!0-9a-f]* | "") return 0 ;;
+  esac
+  [ "${#hash}" -eq 64 ] && printf '%s' "$hash"
+  return 0
+}
+
+# The local socket of the truss daemon (truss#4, contract §10.5).
+oneiroi_truss_sock() { printf '%s' "$HOME/.config/oneiroi/truss/sock"; }
+
+# One request on the local socket, one connection: LINE on stdin of the
+# connection, the daemon's reply on stdout, waiting up to WAIT seconds.
+# socat where it is (Claude Code's Linux sandbox needs it, so setup
+# checks it there), else nc -U (a Mac has it). Nothing listening is a
+# status of 1 and no output. LINE WAIT.
+oneiroi_local() {
+  local sock
+  sock="$(oneiroi_truss_sock)"
+  [ -S "$sock" ] || return 1
+  if command -v socat > /dev/null 2>&1; then
+    printf '%s\n' "$1" | socat -t "$2" -T "$2" - "UNIX-CONNECT:$sock" 2>/dev/null
+  elif command -v nc > /dev/null 2>&1; then
+    printf '%s\n' "$1" | nc -U -w "$2" "$sock" 2>/dev/null
+  else
+    return 1
+  fi
 }

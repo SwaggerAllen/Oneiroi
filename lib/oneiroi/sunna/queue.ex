@@ -325,8 +325,8 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "Whether an assignee is one the queue knows (`Assignee.valid?/1`)."
   def assignee?(a), do: Assignee.valid?(a)
 
-  @doc "The resident a Claude Code assignee belongs to (`Assignee.claude_code_of/1`), or nil."
-  def claude_code_of(a), do: Assignee.claude_code_of(a)
+  @doc "The resident a Claude Code assignee belongs to (`Assignee.coder_of/1`), or nil."
+  def coder_of(a), do: Assignee.coder_of(a)
 
   @doc "The assignee string an actor is (`Assignee.of_actor/1`)."
   def me(actor), do: Assignee.of_actor(actor)

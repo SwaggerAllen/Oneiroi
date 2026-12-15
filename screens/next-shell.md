@@ -217,6 +217,12 @@ is opened. A workspace with unread has **Mark read** beside its row (the
 witness, 2026-11-20: "a mark-all read button for each workspace", in the
 menu by his choice): the house as a whole, or a resident's chat, read up
 to now.
+When the unread counts cannot be read (a 5xx, the network, or the
+20-second read timeout), the menu says so above the household,
+"Unread counts could not be read: <why>.", with **Reload**, rather than
+showing no counts as nothing unread (2026-12-13, screen:next-house). The
+app's query client tries a failed read once more, except one that timed
+out (`client/src/next/state/queries.ts`).
 Choosing another fades the house out to the ground, swaps her theme,
 records and connection, waits under the ground until the new view's
 reads have settled (nothing fetching for three frames, at most four

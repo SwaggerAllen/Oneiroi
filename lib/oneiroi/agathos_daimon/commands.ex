@@ -187,6 +187,45 @@ defmodule Oneiroi.AgathosDaimon.Commands do
     use Oneiroi.Command, fields: [:id, :adapter]
   end
 
+  defmodule AssignCoders do
+    # Her coders' roles (sunna#218): her witness's alone.
+    use Oneiroi.Command, fields: [:id, :primary, :secondaries, :fallback, :cap]
+  end
+
+  defmodule RecordSecondaryLimited do
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :runtime,
+        :reset,
+        :delegation_id,
+        :household,
+        :task,
+        :act,
+        :primary_session_key,
+        :primary_turn_ref
+      ]
+  end
+
+  defmodule ClearSecondaryLimited do
+    use Oneiroi.Command, fields: [:id, :runtime, :reason]
+  end
+
+  defmodule SetCoderSettings do
+    # Her coder's settings for one runtime (sunna#222): her witness's alone.
+    use Oneiroi.Command,
+      fields: [:id, :runtime, :permissions, :primary_model, :secondary_model, :network]
+  end
+
+  defmodule RecordCoderSettingsRead do
+    # A good read by her coder's launcher or delegate (sunna#222).
+    use Oneiroi.Command, fields: [:id, :command, :runtime, :fallbacks]
+  end
+
+  defmodule RenameAdapter do
+    use Oneiroi.Command, fields: [:id, :from, :to]
+  end
+
   defmodule SetTimezone do
     use Oneiroi.Command, fields: [:id, :timezone]
   end

@@ -4,8 +4,9 @@ defmodule OneiroiWeb.LibraryJSON do
   library index and its documents and shelf kinds, as
   `OneiroiWeb.LibraryController` renders a resident's and
   `Oneiroi.Seshat.household_files/2` the house's or a succession
-  workspace's (seshat#76, #114) in the same shape; a search hit; and
-  the writing gate's pieces (seshat#42). The library, household and
+  workspace's (seshat#76, #114) in the same shape; a search hit; the
+  writing gate's pieces (seshat#42); and a citation followed for its
+  reader (seshat#146, #147, #152). The library, household and
   pieces tests hold each answer to its schema, and the client's types
   are generated from these.
   """
@@ -20,7 +21,9 @@ defmodule OneiroiWeb.LibraryJSON do
       "ShelfKind" => shelf_kind_schema(),
       "LibraryIndex" => index_schema(),
       "LibraryHit" => hit_schema(),
-      "Pieces" => pieces_schema()
+      "Pieces" => pieces_schema(),
+      "CitationFollow" => follow_schema(),
+      "CitationNotice" => notice_schema()
     }
   end
 
@@ -197,6 +200,106 @@ defmodule OneiroiWeb.LibraryJSON do
       title: "LibraryHit",
       description:
         "A passage the library's search found nearest a query (seshat): the document it is in and the words."
+    )
+  end
+
+  # Every reason and notice by name (seshat#152): the closed list.
+  defp reason_schema(nullable),
+    do: %Schema{
+      type: :string,
+      enum: Enum.map(Oneiroi.Seshat.citation_reasons(), &Atom.to_string/1),
+      nullable: nullable
+    }
+
+  defp notice_schema do
+    object(
+      [:reason, :words, :to],
+      %{reason: reason_schema(false), words: string(), to: nullable_string()},
+      title: "CitationNotice",
+      description:
+        "A notice on a citation that still resolves (seshat#146, #151, #152): changed since its pin, followed from a path (`to` where it is now), archived or removed, anchor not found, refetched since; `words` as the reader reads them."
+    )
+  end
+
+  defp follow_schema do
+    opens =
+      object(
+        [
+          :scope,
+          :kind,
+          :path,
+          :commit,
+          :session,
+          :turn,
+          :key,
+          :ref,
+          :number,
+          :act,
+          :question,
+          :respell,
+          :section,
+          :reply
+        ],
+        %{
+          scope: nullable_string(),
+          kind: string(),
+          path: nullable_string(),
+          commit: nullable_string(),
+          session: nullable_string(),
+          turn: nullable_string(),
+          key: nullable_string(),
+          ref: nullable_string(),
+          number: %Schema{
+            type: :integer,
+            nullable: true,
+            description:
+              "A letter's, a letter to her next self's, a task's or a decision's number (apsu#70); a message's or a drafted reply's (xenia#25)."
+          },
+          act: %Schema{
+            type: :string,
+            nullable: true,
+            description: "A step's id, `<task>.<k>` (sunna#223)."
+          },
+          question: %Schema{
+            type: :string,
+            nullable: true,
+            description: "A question's citation, `<step>/q<n>` (sunna#223)."
+          },
+          respell: %Schema{
+            type: :string,
+            nullable: true,
+            description:
+              "The question an old alias cited as a step names, which a write stores in its place (sunna#223)."
+          },
+          section: %Schema{
+            type: :string,
+            nullable: true,
+            description: "A section's number as its heading carries it, `6.3` (seshat#171)."
+          },
+          reply: %Schema{
+            type: :integer,
+            nullable: true,
+            description: "A thread's reply's number, counted from 1 (seshat#171)."
+          }
+        },
+        nullable: true
+      )
+
+    object(
+      [:citation, :resolved, :label, :notices, :opens, :content, :reason, :words],
+      %{
+        citation: string(),
+        resolved: boolean(),
+        label: nullable_string(),
+        notices: %Schema{type: :array, items: ref("CitationNotice")},
+        opens: opens,
+        content: nullable_string(),
+        reason: reason_schema(true),
+        words: nullable_string()
+      },
+      title: "CitationFollow",
+      description:
+        "One citation followed for the signed-in reader (seshat#146, #147): resolved, its label, its notices and where it opens now (`opens`: the scope as cited, the kind, the path and, for code or the pinned read, the commit; a transcript's session and turn; a source's key; a record's or pull request's ref; a letter's, task's or decision's number, a step's id, a question's citation and the question an old alias names, apsu#70); `content` the bytes at the pin when the pinned read was asked, or the record a letter, queue or decision target reads as; unresolved, the reason by name and its words (seshat#152), a hidden target reading exactly as an absent one. `reason` is null for the few words the closed list does not name."
     )
   end
 

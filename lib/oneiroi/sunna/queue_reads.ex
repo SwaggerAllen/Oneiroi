@@ -12,14 +12,18 @@ defmodule Oneiroi.Sunna.QueueReads do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.CodeSlots
+  alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueGraph
+  alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.QueueSpace
   alias Oneiroi.Sunna.QueueState
   alias Oneiroi.Sunna.QueueStore, as: S
@@ -37,16 +41,27 @@ defmodule Oneiroi.Sunna.QueueReads do
         kind: m.kind,
         id: m.id,
         name: m.name,
-        builder:
-          to_string(m.kind) == "resident" and Kumbukumbu.runtime_attached?(m.id, "claude-code")
+        builder: to_string(m.kind) == "resident" and coder_attached?(m.id)
       }
     end
   end
 
   @doc """
-  The residents who build (sunna#117): those with a Claude Code attached,
-  a Claude Code conversation of theirs on the platform. Only their Claude
-  Code holds an implement.
+  Whether a resident's primary coder is attached (sunna#217): a
+  conversation of hers opened by that runtime. A secondary alone never
+  makes her a builder. With no coder adapter registered, her primary is
+  Claude Code, as it was before coders had roles.
+  """
+  def coder_attached?(resident_id),
+    do: Kumbukumbu.runtime_attached?(resident_id, primary_runtime(resident_id))
+
+  @doc "Her primary coder's runtime (sunna#218): the roles', else Claude Code's."
+  def primary_runtime(resident_id),
+    do: AgathosDaimon.coders(resident_id).primary || "claude-code"
+
+  @doc """
+  The residents who build (sunna#117, sunna#217): those whose primary
+  coder is attached. Only their coder holds an implement.
   """
   def builders(household_id) do
     for %{builder: true, id: id} <- members(household_id), do: id
@@ -320,6 +335,25 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   @doc """
+  Every activity of the household's tasks, archived ones too, that holds
+  an artifact or a result: `%{task, act, artifact, result}`, for the
+  citation migration's respelling (sunna#212, seshat#150).
+  """
+  def artifacts(household_id),
+    do:
+      Scope.platform(fn ->
+        Repo.all(
+          from(a in S.Activity,
+            where:
+              a.household_id == ^household_id and
+                (not is_nil(a.artifact) or not is_nil(a.result)),
+            order_by: [a.task, a.act_id],
+            select: %{task: a.task, act: a.act_id, artifact: a.artifact, result: a.result}
+          )
+        )
+      end)
+
+  @doc """
   The backlog (sunna#103): the open tasks' entries in priority order,
   each a batch (its number, name and tasks in order) or a task in no
   batch, and whether it is open, the top always open; and what finished,
@@ -473,6 +507,53 @@ defmodule Oneiroi.Sunna.QueueReads do
           }
       end
     end)
+    |> slot_waits(household_id)
+  end
+
+  # Each of its steps waiting for a slot of her Claude Code's (sunna#148,
+  # #215), by act id, read outside the page's own transaction.
+  defp slot_waits(nil, _household_id), do: nil
+
+  defp slot_waits(%{layers: layers} = page, household_id) do
+    ids =
+      for %{view: "ready"} = a <- List.flatten(layers),
+          a.handed_off != true,
+          id = coder_id(a.assignee),
+          uniq: true,
+          do: id
+
+    waits =
+      for id <- ids,
+          {{^household_id, act}, wait} <- CodeSlots.waits(coder_holdings(id)),
+          into: %{},
+          do: {act, wait}
+
+    Map.put(page, :slot_waits, waits)
+  end
+
+  @doc """
+  The layer edit that removed an activity (sunna#85): its instant and
+  actor, from the newest `LayersEdited` of the task's own stream that
+  names it among its removed; nil for none. A follow's read (sunna#223),
+  never on a page's.
+  """
+  def removed_by_edit(household_id, task, act_id) do
+    case Oneiroi.EventStore.stream_forward("task-#{household_id}-#{task}") do
+      {:error, _none} ->
+        nil
+
+      stream ->
+        stream
+        |> Enum.filter(fn
+          %{data: %E.LayersEdited{removed: removed}} -> act_id in List.wrap(removed)
+          _other -> false
+        end)
+        |> List.last()
+        |> case do
+          nil -> nil
+          %{data: e} -> %{at: e.at, actor: e.actor}
+        end
+    end
   end
 
   @doc "A task's resets (sunna#205, #206), oldest first, each its inventory."
@@ -819,9 +900,14 @@ defmodule Oneiroi.Sunna.QueueReads do
   a list of questions alone, oldest ready first (client#34); each
   carrying its place in the one order and the words for it (sunna#143),
   what its task waits on (sunna#144), when it was taken (sunna#148), when
-  a question was answered and its holder's line.
+  a question was answered, its holder's line and, for her Claude Code's
+  step past its class's cap, its slot wait (sunna#215).
   """
-  def activities(household_id, filter \\ %{}) do
+  def activities(household_id, filter \\ %{}),
+    do: household_id |> cards(filter) |> slotted(household_id)
+
+  # The cards before any slot wait (sunna#215): what the holdings read.
+  defp cards(household_id, filter) do
     Scope.platform(fn ->
       query =
         from(a in S.Activity,
@@ -847,12 +933,14 @@ defmodule Oneiroi.Sunna.QueueReads do
       waits = if tasks == [], do: %{}, else: task_waits(household_id, tasks)
       taken = taken_at(household_id, tasks)
       answered = answered_at(household_id, rows)
+      listens = open_listens(household_id, rows)
 
       rows
       |> Enum.map(fn {a, t} ->
         a
         |> card(t, Map.get(waits, a.task, []), taken[a.act_id])
         |> Map.put(:answered_at, answered[a.act_id])
+        |> Map.put(:listen, listens[a.act_id])
         |> Map.put(:line, line_of(a, lines))
         |> placed(places)
       end)
@@ -864,6 +952,92 @@ defmodule Oneiroi.Sunna.QueueReads do
   # leads; one never ready, last.
   defp oldest_first(cards, "question"), do: Enum.sort_by(cards, &{ready_key(&1.ready_at), &1.act})
   defp oldest_first(cards, _type), do: cards
+
+  # ---- her Claude Code's slots (sunna#215) ----
+
+  # Each card's slot wait: nil, or for a step of a resident's Claude
+  # Code past its class's cap, the class, count, cap and words; its place
+  # in the order said in those words, since no line offers it.
+  defp slotted(cards, household_id) do
+    ids =
+      for %{view: "ready"} = c <- cards,
+          c.handed_off != true,
+          id = coder_id(c.assignee),
+          uniq: true,
+          do: id
+
+    waits =
+      Enum.reduce(ids, %{}, fn id, acc ->
+        Map.merge(acc, id |> coder_holdings() |> CodeSlots.waits())
+      end)
+
+    Enum.map(cards, fn c ->
+      case Map.get(waits, {household_id, c.act}) do
+        nil -> Map.put(c, :slot_wait, nil)
+        wait -> Map.merge(c, %{slot_wait: wait, explanation: wait.words})
+      end
+    end)
+  end
+
+  defp coder_id(assignee) do
+    case Assignee.parse(assignee) do
+      {:ok, %{kind: :coder, id: id}} -> id
+      _other -> nil
+    end
+  end
+
+  @doc """
+  What a resident's Claude Code holds against each cap (sunna#215), in
+  every queue it works in: per class (`:code`, `:docs`) its cap, its
+  count and the steps counted (handed off and still in progress, read
+  from their statuses), and the steps competing for its slots split into
+  those ready and those waiting, in the one order (sunna#143), her
+  household's queue first, then any other by its key, each queue's
+  scheduled steps before any queue's unscheduled ones. Each step carries
+  `queue`, its queue's key.
+  """
+  def coder_holdings(resident_id) do
+    cc = Assignee.print(Assignee.coder(resident_id))
+
+    home =
+      case Gaia.resident_household(resident_id) do
+        %{id: h} -> h
+        _none -> nil
+      end
+
+    {keys, line} =
+      Scope.platform(fn ->
+        {Repo.all(
+           from(a in S.Activity,
+             join: t in S.Task,
+             on: t.household_id == a.household_id and t.number == a.task,
+             where: a.assignee == ^cc and a.view in ["ready", "active"] and t.status == "open",
+             distinct: true,
+             select: a.household_id
+           )
+         ),
+         Repo.one(from(q in Oneiroi.Sunna.Store.WorkLine, where: q.resident_id == ^resident_id))}
+      end)
+
+    orders =
+      for key <- Enum.sort_by(keys, &{&1 != home, &1}) do
+        key
+        |> cards(%{who: cc, views: ["ready", "active"]})
+        |> Enum.map(&Map.put(&1, :queue, key))
+        |> queue_order()
+      end
+
+    held = Enum.flat_map(orders, &(&1.scheduled ++ &1.not_scheduled ++ &1.waiting))
+
+    candidates =
+      Enum.flat_map(orders, & &1.scheduled) ++ Enum.flat_map(orders, & &1.not_scheduled)
+
+    CodeSlots.allocate(
+      held,
+      Enum.filter(candidates, &CodeSlots.candidate?/1),
+      CodeSlots.caps(line)
+    )
+  end
 
   # When each answered question was answered (client#34): its latest
   # finish, the answer (sunna#157). Nil for any other card.
@@ -883,6 +1057,79 @@ defmodule Oneiroi.Sunna.QueueReads do
       |> Map.new()
     end
   end
+
+  # Each listening step's open listen (sunna#216): what it waits for, when
+  # it began and its deadline. Nil for every other card.
+  defp open_listens(household_id, rows) do
+    listening = for {%{status: "listening"} = a, _t} <- rows, do: a.act_id
+
+    if listening == [] do
+      %{}
+    else
+      Repo.all(
+        from(l in S.Listen,
+          where: l.household_id == ^household_id and l.act_id in ^listening and is_nil(l.ended_at)
+        )
+      )
+      |> Map.new(&{&1.act_id, listen_view(&1)})
+    end
+  end
+
+  @doc "A listen as a card carries it (sunna#216): its id, events, start and deadline."
+  def listen_view(%S.Listen{} = l),
+    do: %{
+      id: l.listen_id,
+      events: l.events,
+      started_at: l.started_at,
+      deadline_at: l.deadline_at
+    }
+
+  @doc """
+  The open listens (sunna#216): a resident's (`resident:`), or those past
+  their deadline at `due:` an instant, oldest first; under the platform
+  scope, as the queue's rows are.
+  """
+  def listens(opts) do
+    Scope.platform(fn ->
+      query = from(l in S.Listen, where: is_nil(l.ended_at), order_by: [l.started_at])
+
+      query =
+        case Keyword.get(opts, :resident) do
+          nil -> query
+          id -> from(l in query, where: l.resident_id == ^id)
+        end
+
+      query =
+        case Keyword.get(opts, :due) do
+          nil -> query
+          %DateTime{} = at -> from(l in query, where: l.deadline_at <= ^at)
+        end
+
+      Repo.all(query)
+    end)
+  end
+
+  @doc "Whether letter `number` of hers ended a listen as its arrival (sunna#216)."
+  def arrived?(resident_id, number),
+    do:
+      Scope.platform(fn ->
+        Repo.exists?(
+          from(l in S.Listen,
+            where: l.resident_id == ^resident_id and l.cause == "arrival" and l.letter == ^number
+          )
+        )
+      end)
+
+  @doc "One listen by its household and id, open or ended; nil when none."
+  def listen(household_id, listen_id),
+    do:
+      Scope.platform(fn ->
+        Repo.one(
+          from(l in S.Listen,
+            where: l.household_id == ^household_id and l.listen_id == ^listen_id
+          )
+        )
+      end)
 
   defp by_who(query, nil), do: query
   defp by_who(query, "anyone"), do: query
@@ -912,13 +1159,14 @@ defmodule Oneiroi.Sunna.QueueReads do
   activity id, an active one whose entry is closed after every open entry
   by the same keys (it drains); the ready ones whose entry is closed,
   `not_scheduled`, after; and the ready ones whose task waits on another
-  (sunna#144), `waiting`, offered to nobody. Cards in no other view are
-  left out. The filters that choose the cards are the caller's; the order
-  is this alone.
+  (sunna#144) or whose Claude Code's class has no free slot (sunna#215),
+  `waiting`, offered to nobody. Cards in no other view are left out. The
+  filters that choose the cards are the caller's; the order is this
+  alone.
   """
   def queue_order(cards) when is_list(cards) do
     live = Enum.filter(cards, &(&1.view in ["ready", "active"]))
-    {waiting, live} = Enum.split_with(live, &(&1.view == "ready" and &1.task_waits != []))
+    {waiting, live} = Enum.split_with(live, &(&1.view == "ready" and not offered?(&1)))
     {scheduled, not_scheduled} = Enum.split_with(live, &(&1.order.open or &1.view == "active"))
 
     %{
@@ -927,6 +1175,10 @@ defmodule Oneiroi.Sunna.QueueReads do
       waiting: Enum.sort_by(waiting, &order_key/1)
     }
   end
+
+  # A ready step no line is offered: its task waits on another
+  # (sunna#144), or its Claude Code's class has no free slot (sunna#215).
+  defp offered?(c), do: c.task_waits == [] and is_nil(Map.get(c, :slot_wait))
 
   @doc "`queue_order/1` of the activities a filter gives (`activities/2`)."
   def queue_order(household_id, filter), do: queue_order(activities(household_id, filter))
@@ -1066,7 +1318,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   """
   def waiting_later(household_id, who) do
     for c <- activities(household_id, %{who: holders(who)}),
-        c.view in ["ready", "active", "waiting", "blocked", "failed"],
+        c.view in ["ready", "active", "waiting", "blocked", "failed", "listening"],
         not now?(c),
         do: Map.put(c, :until, until(c))
   end
@@ -1075,7 +1327,13 @@ defmodule Oneiroi.Sunna.QueueReads do
   def now?(%{awaiting_merge: true}), do: false
   def now?(%{awaiting_release: true}), do: false
   def now?(%{view: "ready", task_waits: [_ | _]}), do: false
+  def now?(%{view: "ready", slot_wait: %{}}), do: false
   def now?(%{view: view}), do: view in ["ready", "active"]
+
+  # Her Claude Code's step waits for a slot (sunna#215): its words, the
+  # count and the cap.
+  defp until(%{view: "ready", task_waits: [], slot_wait: %{class: class, words: words}}),
+    do: "a #{class} slot frees: #{words}"
 
   defp until(%{task_waits: [_ | _] = on, view: view}) when view in ["ready", "waiting"],
     do: Enum.map_join(on, " and ", &"task ##{&1.number} is complete") <> " (sunna#144)"
@@ -1084,6 +1342,13 @@ defmodule Oneiroi.Sunna.QueueReads do
   defp until(%{awaiting_merge: true}), do: "its pull request merges"
   defp until(%{awaiting_release: true}), do: "its release reaches main"
   defp until(%{view: "blocked", reason: r}), do: "it is unblocked: #{r || "blocked"}"
+
+  # What it listens for and its deadline (sunna#191, #216).
+  defp until(%{view: "listening", listen: %{events: events, deadline_at: at}}),
+    do:
+      "#{QueueRules.listen_words(events)} arrives, or its deadline passes at " <>
+        Calendar.strftime(at, "%Y-%m-%d %H:%M UTC")
+
   defp until(%{view: "failed", reason: r}), do: "it is reopened after failing: #{r || "failed"}"
   defp until(%{view: view}), do: view
 
@@ -1093,8 +1358,8 @@ defmodule Oneiroi.Sunna.QueueReads do
   """
   def holders(who) do
     case Assignee.parse(who) do
-      {:ok, %{kind: kind, id: id}} when kind in [:resident, :claude_code] ->
-        [Assignee.print(Assignee.resident(id)), Assignee.print(Assignee.claude_code(id))]
+      {:ok, %{kind: kind, id: id}} when kind in [:resident, :coder] ->
+        [Assignee.print(Assignee.resident(id)), Assignee.print(Assignee.coder(id))]
 
       _other ->
         [who]
@@ -1102,7 +1367,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   @doc "The member an assignee's work is (sunna#191): a resident's Claude Code is her."
-  def member_of(assignee), do: Assignee.claude_code_of(assignee) || assignee
+  def member_of(assignee), do: Assignee.coder_of(assignee) || assignee
 
   @doc "A task's next action: the first ready or active activity of its open layer, with whose it is; nil when none."
   def next_action(household_id, %S.Task{} = t) do
@@ -1111,7 +1376,7 @@ defmodule Oneiroi.Sunna.QueueReads do
         from(a in S.Activity,
           where:
             a.household_id == ^household_id and a.task == ^t.number and
-              a.view in ["ready", "active", "blocked", "failed"],
+              a.view in ["ready", "active", "blocked", "failed", "listening"],
           order_by: [a.layer, a.position],
           limit: 1
         )

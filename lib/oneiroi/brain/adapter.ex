@@ -37,6 +37,7 @@ defmodule Oneiroi.Brain.Adapter do
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Error
+  alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
@@ -44,7 +45,7 @@ defmodule Oneiroi.Brain.Adapter do
 
   # The runtimes with a note of their own, a closed map so a request
   # names a runtime and never a file.
-  @runtimes %{"claude-code" => "runtime_claude_code"}
+  @runtimes %{"claude-code" => "runtime_claude_code", "codex" => "runtime_codex"}
 
   # Below this a part holds too little to be worth a hook; a bound.
   @min_limit 2_000
@@ -52,13 +53,25 @@ defmodule Oneiroi.Brain.Adapter do
   # above what either prompt file renders to.
   @reserve 400
 
-  @typedoc "What the adapter passes: the runtime's name, its size limit, which part and of how many, and the digest it holds."
+  @typedoc """
+  What the adapter passes: the runtime's name, its size limit, which
+  part and of how many, and the digest it holds; and, for a turn, the
+  runtime's own turn id, the model its hook reported and the wake's
+  nonce when the turn answers one (kumbukumbu#169, #170). `adapter` is
+  the token's adapter name, when the caller has it: a request is a
+  coder's (brain#191) when its runtime is a coder runtime, and, with
+  `adapter` given, only when that adapter is a coder's.
+  """
   @type opts :: [
           runtime: String.t() | nil,
+          adapter: String.t() | nil,
           limit: pos_integer() | nil,
           part: pos_integer() | nil,
           of: pos_integer() | nil,
-          digest: String.t() | nil
+          digest: String.t() | nil,
+          runtime_turn_id: String.t() | nil,
+          model: String.t() | nil,
+          wake_nonce: String.t() | nil
         ]
 
   @doc "The session prefix, part `part` of the parts the runtime's `of` hooks print (spec §8, brain#42); records nothing."
@@ -98,6 +111,13 @@ defmodule Oneiroi.Brain.Adapter do
   of the prefix the session now holds, and how many things the turn drew
   on. `ContextAssembled` records exactly what the text carries, with the
   unchanged prefix the session already holds.
+
+  A turn of her primary coder is minted a delegation lease by memory
+  (kumbukumbu#170); its one line opens the text, is never cut by the
+  limit, and is recorded as an injection labelled `delegation_lease`
+  without its words, so the lease itself is stored nowhere (brain#191).
+  `speaker` says whose words opened the turn: the witness's, or the
+  platform's when they answered a wake (kumbukumbu#169).
   """
   @spec turn(String.t(), String.t(), String.t(), Actor.t(), opts()) ::
           {:ok,
@@ -106,14 +126,16 @@ defmodule Oneiroi.Brain.Adapter do
              started_at: DateTime.t(),
              text: String.t(),
              digest: String.t(),
-             drew_on: non_neg_integer()
+             drew_on: non_neg_integer(),
+             speaker: :witness | :platform
            }}
           | {:error, term()}
   def turn(resident_id, session_key, text, %Actor{} = actor, opts) do
     turn_ref = Kumbukumbu.turn_ref()
 
     with {:ok, row} <- fetch(resident_id),
-         :ok <- Kumbukumbu.start_turn(resident_id, session_key, turn_ref, actor) do
+         {:ok, %{lease: lease, speaker: speaker}} <-
+           Kumbukumbu.start_turn(resident_id, session_key, turn_ref, actor, started(opts)) do
       t = Turn.adapter_turn(row, resident_id, session_key, text, actor, turn_ref, runtime(opts))
       held = parse(Keyword.get(opts, :digest))
       changed = Enum.reject(t.prefix, &(Map.get(held, &1.label) == hash(&1)))
@@ -127,12 +149,18 @@ defmodule Oneiroi.Brain.Adapter do
 
       notice_items = Enum.map(t.notices, &%{label: "notice", kind: :notice, text: &1.text})
       turn_items = Enum.map(t.sections, &item(&1, :turn))
-      {kept, left_out} = fit(notice_items ++ changed_items ++ turn_items, limit(opts))
+      {lease_items, lease_injections} = lease(lease)
+
+      {kept, left_out} =
+        fit(notice_items ++ changed_items ++ turn_items, room(limit(opts), lease_items))
+
+      kept = lease_items ++ kept
       given = MapSet.new(kept, & &1.label)
       prefix_given = Enum.filter(t.prefix, &(&1 not in changed or &1.label in given))
 
       injections =
-        Enum.map(prefix_given, &injection/1) ++
+        lease_injections ++
+          Enum.map(prefix_given, &injection/1) ++
           (t.sections |> Enum.filter(&(&1.label in given)) |> Enum.map(&injection/1)) ++
           if("index" in given, do: t.near_misses, else: []) ++
           t.capacity ++
@@ -155,7 +183,8 @@ defmodule Oneiroi.Brain.Adapter do
            started_at: t.started_at,
            text: render_items(kept, left_out),
            digest: held_digest(t.prefix, held, changed, given),
-           drew_on: length(injections)
+           drew_on: length(injections),
+           speaker: speaker
          }}
       end
     end
@@ -179,7 +208,58 @@ defmodule Oneiroi.Brain.Adapter do
   defp told(resident_id, true, actor), do: Oneiroi.AgathosDaimon.import_told(resident_id, actor)
   defp told(_resident_id, false, _actor), do: :ok
 
-  defp runtime(opts), do: Map.get(@runtimes, Keyword.get(opts, :runtime))
+  # The runtime's note and whether the request is a coder's (brain#191):
+  # its runtime one of the coder runtimes and, when the token's adapter
+  # is named, that adapter a coder's (a writing room runs Claude Code
+  # too, and carries no coder's identity).
+  defp runtime(opts) do
+    name = Keyword.get(opts, :runtime)
+
+    coder? =
+      name in Oneiroi.AgathosDaimon.coder_runtimes() and
+        case Keyword.fetch(opts, :adapter) do
+          {:ok, adapter} when is_binary(adapter) ->
+            Oneiroi.AgathosDaimon.adapter_runtime(adapter) != nil
+
+          _unnamed ->
+            true
+        end
+
+    %{note: Map.get(@runtimes, name), coder: coder?}
+  end
+
+  defp started(opts),
+    do: %{
+      runtime_turn_id: Keyword.get(opts, :runtime_turn_id),
+      model: Keyword.get(opts, :model),
+      wake_nonce: Keyword.get(opts, :wake_nonce)
+    }
+
+  # The lease's line, first in the turn's part (kumbukumbu#170), and its
+  # injection with no words: the lease is never stored, only its hash
+  # by memory.
+  defp lease(nil), do: {[], []}
+
+  defp lease(lease) do
+    text = Prompt.render!("adapter_lease", %{lease: lease}) |> String.trim_trailing()
+
+    {[%{label: "delegation_lease", kind: :lease, text: text}],
+     [
+       %{
+         label: "delegation_lease",
+         tokens: Plugin.tokens(text),
+         reason:
+           "this turn's delegation lease, which her primary coder's delegations register under (kumbukumbu#170); its words are not kept"
+       }
+     ]}
+  end
+
+  # What the lease line leaves of the limit for the rest: it is never
+  # cut, so the sections fit in what is left after it.
+  defp room(:infinity, _lease_items), do: :infinity
+
+  defp room(limit, lease_items),
+    do: limit - Enum.sum(Enum.map(lease_items, &(String.length(&1.text) + 2)))
 
   defp limit(opts) do
     case Keyword.get(opts, :limit) do

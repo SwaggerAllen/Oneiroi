@@ -42,15 +42,31 @@ defmodule Oneiroi.Sunna.QueueRules do
 
   @doc """
   Whether a citation names a pull request, in a form the merge watch reads
-  (sunna#139): `https://github.com/<owner>/<repo>/pull/<n>`, or
-  `github:pr/<n>` for one of the platform's own repository.
+  (sunna#139, #212): `github/<owner>/<repo>:pr/<n>`, the pull request's
+  address, or the legacy `github:pr/<n>`, read through the grammar
+  (apsu#63).
   """
-  def pr_citation?(citation) when is_binary(citation),
-    do:
-      Regex.match?(~r{\Ahttps://github\.com/[^/\s]+/[^/\s]+/pull/\d+/?\z}, citation) or
-        Regex.match?(~r{\Agithub:pr/\d+\z}, citation)
+  def pr_citation?(citation), do: Oneiroi.Ref.pull_request?(citation)
 
-  def pr_citation?(_none), do: false
+  @listen_kinds %{
+    "research" => "research",
+    "oracle" => "oracle question",
+    "external" => "external source",
+    "reply" => "a reply to letter"
+  }
+
+  @doc """
+  What a listen waits for, in words (sunna#216): `research #12 or a
+  reply to letter #40`. Read off its events as recorded.
+  """
+  def listen_words(events) do
+    events
+    |> List.wrap()
+    |> Enum.map_join(" or ", fn e ->
+      kind = get(e, :kind)
+      "#{Map.get(@listen_kinds, kind, kind)} ##{get(e, :number)}"
+    end)
+  end
 
   # ---- a task's head and layers ----
 
@@ -251,7 +267,7 @@ defmodule Oneiroi.Sunna.QueueRules do
   """
   def builder_ok?(type, assignee, builders) do
     case Assignee.parse(assignee) do
-      {:ok, %Assignee{kind: :claude_code, id: id}} -> id in List.wrap(builders)
+      {:ok, %Assignee{kind: :coder, id: id}} -> id in List.wrap(builders)
       _other -> type not in @built or is_nil(assignee) or Assignee.unknown?(assignee)
     end
   end

@@ -1,13 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { WorkLine } from '../../api/types';
 import { Routed } from '../state/Routed';
 import { queueKey, QueueSpaceContext } from './queueSpace';
 import { HOUSE_SPACE, type Space } from './space';
-import { activity, oldServer, pausedHere, twoRuns } from './storyData';
-import { RunNow } from './TaskPage';
+import { activity, coderTaskPage, oldServer, overview, pausedHere, twoRuns } from './storyData';
+import { ActivityPage, RunNow, TaskPage } from './TaskPage';
 
 afterEach(() => {
   cleanup();
@@ -53,5 +54,52 @@ describe('the runs holding a step (sunna#169)', () => {
     runNow(twoRuns, { kind: 'succession', residentId: 'r1', workspaceId: 'w1' });
     await new Promise((r) => setTimeout(r, 10));
     expect(screen.queryByText(/^Now:/)).toBeNull();
+  });
+});
+
+function page(node: ReactNode) {
+  vi.spyOn(api, 'queueTask').mockResolvedValue(coderTaskPage);
+  render(
+    <Routed>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <QueueSpaceContext.Provider value={{ space: HOUSE_SPACE, api, key: queueKey(HOUSE_SPACE), nav: () => {} }}>{node}</QueueSpaceContext.Provider>
+      </QueryClientProvider>
+    </Routed>,
+  );
+}
+
+const names = { 'witness:a1': 'you', 'resident:r1': 'Lily', 'coder:r1': "Lily's coder" };
+
+// Her coder on a step (sunna#218, #219): its binding, a limit's source, and each delegated run.
+describe("her coder's steps (sunna#218, #219)", () => {
+  it("says where a bound step's handoff stands, with the conversation's title and runtime", async () => {
+    page(<ActivityPage number={1} actId="1.2" names={names} overview={overview} />);
+    expect(await screen.findByText('read in turn t-118 (On rivers: the client · Claude Code)')).toBeTruthy();
+  });
+
+  it("falls back to the binding's state when the server gives no words, and names a limit's source turn and reset", async () => {
+    page(<ActivityPage number={1} actId="1.3" names={names} overview={overview} />);
+    expect(await screen.findByText('bound to a live conversation (On rivers: the docs · Claude Code)')).toBeTruthy();
+    expect(screen.getByText(/^Blocked by Claude Code's usage limit in turn t-121; resets /)).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Delegated runs' })).toBeNull();
+  });
+
+  it('lists each delegated run: runtime, model, outcome or running, times, worktree, and its brief and final message folded', async () => {
+    page(<ActivityPage number={1} actId="1.2" names={names} overview={overview} />);
+    const runs = await screen.findByRole('list', { name: 'Delegated runs' });
+    const [done, running] = within(runs).getAllByRole('listitem');
+    expect(within(done).getByText(/^Codex · gpt-6\.3-astra · done · started .*, ended /)).toBeTruthy();
+    expect(within(done).getByText('from turn t-118 · worktree ~/Oneiroi/lily-code/wt-1-2-client')).toBeTruthy();
+    fireEvent.click(within(done).getByText('Final message'));
+    expect(within(done).getByText(/^Done: three files/)).toBeTruthy();
+    expect(within(running).getByText(/^Codex · model not reported · running · started /)).toBeTruthy();
+    expect(within(running).queryByText('Final message')).toBeNull();
+  });
+
+  it("shows each step's coder facts on the task's page", async () => {
+    page(<TaskPage number={1} names={names} overview={overview} />);
+    const built = await screen.findByLabelText('Build it: her coder');
+    expect(within(built).getByRole('list', { name: 'Delegated runs' })).toBeTruthy();
+    expect(within(screen.getByLabelText('Docs: her coder')).getByText(/usage limit in turn t-121/)).toBeTruthy();
   });
 });

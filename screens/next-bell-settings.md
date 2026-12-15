@@ -127,9 +127,77 @@ header's bell and gear. Built 2026-11-10.
   THEME.md with an optional note, or kept on this device only (a local
   override, never sent). Saving is refused while any check fails.
   Her proposals show in the bell with "Try it on".
+- **A correction's notice** (seshat#139): an
+  entry on the bell for each correction she makes and each proposal of
+  his she accepts, pushed once as any new entry is; it stays unread until he opens it or
+  the correction it names, never by being listed, counted or pushed.
+  What waits on her lists his correction proposals and the notices of
+  his own corrections and writes to her documents. Each notice shows
+  its read state to its two parties alone.
+  *As built* (2026-12-11): the bell's entry reads "A correction she
+  made" with the correction's number, its record and its reason, and
+  opens that correction read whole in Records, which opens it. What
+  waits on her lists "Your correction" (a proposal) and "Your notice,
+  unread" with the server's title, each opening Records' memory
+  reports; the read states are on that page.
 - **Feedback:** "Something's off" or "An idea", Lily's placeholder
   (C9), filed to the platform's triage list (gaia#20) with the tab it
   came from as its surface.
+
+- **Her coder** (proposed, not built: sunna#218, sunna#219, truss#5,
+  truss#6). A permission prompt from her coder, primary or secondary,
+  is an entry of its own with **Allow** and **Deny**, naming the step,
+  the runtime, the tool and the runtime's description of the action, and
+  `secondary` for a delegated run; two prompts are two entries, each
+  answered alone; the first answer wins, a late one reads that the
+  prompt timed out and was denied. One entry each, rung once: the
+  secondary limited ("Codex limit reached; Claude Code is doing 123.8
+  itself; resets <time>", or no reset given) and its reset; a settled
+  primary limit listing every step it blocked and any it could not, and
+  why; a blocked step's known reset time; a bound conversation that
+  ended; a delegation that ended after a reopen; the daemon offline
+  with a letter held; and a wake that found the wrong target.
+  Built (truss#10, sunna#221): when a start for a step handed off with
+  no conversation open fails, one entry of its own (`StartNeededEntry`
+  in `PermissionEntry.tsx`), never "A wake found the wrong
+  conversation": "Her coder needs starting", the machine, how many
+  letters are held, and the command that starts the coder ("Start your
+  Codex coder: `oneiroi-codex <slug>`", or Claude Code's
+  `oneiroi-claude-code <slug>`), with **Try again**, which asks for one
+  more wake (`retryStartNeeded`) and shows what it came to for a few
+  seconds ("Sent", "Still parked", no daemon, offline, a start already
+  on its way, nothing waiting any more), a refusal in its words. When
+  her primary has no daemon registered at all the same entry says so
+  and still gives the command. It is the server's, derived and never
+  stored: it shows while that start is parked and a step waits on it,
+  and goes from the pushed list by itself the moment a conversation of
+  her primary opens; Try again reads nothing back. "Truss daemon
+  offline" counts, one entry per letter, the letters waiting for a
+  conversation to be started, as the server counts them.
+  *As built, the truss parts* (task #123): a prompt reads "Her coder
+  asks", `· SECONDARY` for a delegated run, with the runtime, the tool,
+  the runtime's description as text and the time left, and **Allow** and
+  **Deny** (`PermissionEntry.tsx`); after an answer the entry stays in
+  place with its outcome: sent, superseded by an earlier answer, answered
+  at the machine, or timed out and denied. A primary's prompt names no
+  step yet (truss#6's *As built*). "Truss daemon offline" names the
+  machine, one entry per held letter; "A wake found the wrong
+  conversation" names the machine, one per conversation; both open
+  Settings' connections, where the witness registers a daemon (its token
+  shown once), sees each machine online or offline since when, and
+  revokes it (`TrussDaemon.tsx`). The bell's list is pushed to it
+  (`live.ts`), and her own view of Settings shows no daemons, since only the
+  witness reads them. The limit, binding and delegation entries are the
+  queue's and not built here.
+
+- **Her line passed over a waiting step** (sunna#224, built in task
+  #181). When her line's check rests while the house shows a ready
+  step of her coder's as waiting on her, the witness gets one entry,
+  "Her line · passed over a step", naming the step, saying her line
+  passed over a step the house shows as waiting on her and what it
+  rested on; once per step per day in her zone, a second the same day
+  adding nothing. It opens the queue, as her coder's other entries do
+  (`CoderNotice.tsx`), and stands for the day.
 
 Not built:
 - "Report this" on failures;

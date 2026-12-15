@@ -1,9 +1,9 @@
 defmodule Oneiroi.Seshat.Household.Core do
   @moduledoc """
   The member and the household, and provisioning (sima-qian#51,
-  seshat#59): who is a member, who may post, a commit's author, and the
-  repository made on first use with the thread kind's descriptor and
-  `CONTRACT.md`.
+  seshat#59, seshat#165): who is a member, who may post, a commit's
+  author, and the repository made on its first write with the thread
+  kind's descriptor and `CONTRACT.md`. A read never provisions.
 
   Its public functions are reached through `Oneiroi.Seshat.Household`,
   which carries their docs.
@@ -12,14 +12,16 @@ defmodule Oneiroi.Seshat.Household.Core do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
+  alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.SimaQian.Repos
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
+  # The writes a read in `reading/3` makes, queued until its transaction
+  # ends (`after_reading/1`).
+  @after_reading {__MODULE__, :after_reading}
   @contract "CONTRACT.md"
   @workspace "WORKSPACE.md"
 
@@ -64,6 +66,106 @@ defmodule Oneiroi.Seshat.Household.Core do
 
   def workspace(%Actor{}, _space),
     do: {:error, Error.new(:seshat_household_not_member, :seshat_workspace_space_unknown)}
+
+  @doc """
+  Participation in a workspace (seshat#172). Only the charter paths use
+  membership alone. Check the particular house again before delivery.
+  """
+  def participate(actor, space \\ :house) do
+    with {:ok, w} <- workspace(actor, space) do
+      if space == :house and actor.kind == :witness and
+           not Gaia.household_shape(w.id).witnesses_read,
+         do:
+           {:error,
+            Error.new(:seshat_household_witness_reads_off, :seshat_household_witnesses_read)},
+         else: {:ok, w}
+    end
+  end
+
+  @doc false
+  def deliver?(household_id, account_id) do
+    match?({:ok, %{id: ^household_id}}, participate(Actor.new(:witness, account_id)))
+  end
+
+  @doc false
+  def citing_scopes(%Actor{} = actor) do
+    house =
+      case participate(actor, :house) do
+        {:ok, w} -> [{scope_name("house", w.slug), w.repo}]
+        _none -> []
+      end
+
+    successions =
+      for %{kind: "succession", state: state, id: id} <- Gaia.workspaces_of(actor),
+          state != "removed",
+          {:ok, w} <- [workspace(actor, {:succession, id})],
+          do: {scope_name("succession", w.slug), w.repo}
+
+    house ++ successions
+  end
+
+  defp scope_name(prefix, nil), do: prefix
+  defp scope_name(prefix, slug), do: prefix <> "/" <> slug
+
+  @doc false
+  # A member's read of a space as one transaction (seshat#166, apsu#69):
+  # the workspace and whether its space is imported read in it, then
+  # `fun` on the workspace in it too when the space answers from its
+  # rows. A space read from its repository is read after the transaction
+  # ends, so no Gitea call holds a connection; and what the read writes
+  # (`after_reading/1`) is written after it too.
+  def reading(%Actor{} = actor, space \\ :house, fun) when is_function(fun, 1) do
+    reading_in(fn -> participate(actor, space) end, fun)
+  end
+
+  @doc false
+  def reading_contract(actor, fun), do: reading_in(fn -> workspace(actor) end, fun)
+
+  defp reading_in(enter, fun) do
+    outer = Process.get(@after_reading)
+    if outer == nil, do: Process.put(@after_reading, [])
+
+    try do
+      result =
+        Scope.batch(fn ->
+          with {:ok, w} <- enter.(), do: rows_or_repository(w, fun)
+        end)
+        |> case do
+          {:rows, result} -> result
+          {:repository, w} -> fun.(w)
+          {:error, _} = refused -> refused
+        end
+
+      if outer == nil, do: written()
+      result
+    after
+      if outer == nil, do: Process.delete(@after_reading)
+    end
+  end
+
+  @doc false
+  # A write a read makes (a witness's first look, her coverage of what
+  # she read): inside `reading/3`, made once the read's transaction has
+  # ended, in order, so no command waits on a handler while the read
+  # holds its connection; anywhere else, now.
+  def after_reading(write) when is_function(write, 0) do
+    case Process.get(@after_reading) do
+      nil -> write.()
+      queued -> Process.put(@after_reading, [write | queued])
+    end
+
+    :ok
+  end
+
+  defp written do
+    for write <- Enum.reverse(Process.put(@after_reading, nil) || []), do: write.()
+    :ok
+  end
+
+  defp rows_or_repository(w, fun) do
+    w = %{w | imported: Files.imported?(w)}
+    if w.imported, do: {:rows, fun.(w)}, else: {:repository, w}
+  end
 
   defp not_on_roster,
     do: Error.new(:seshat_workspace_not_member, :seshat_workspace_not_on_roster)
@@ -120,22 +222,24 @@ defmodule Oneiroi.Seshat.Household.Core do
     with {:ok, w} <- workspace(actor), do: {:ok, w.id}
   end
 
-  @doc false
-  def post_line, do: HouseholdRounds.post_line()
+  @doc "The line every house wake's note ends with (seshat#93): an answer in the chat stays in the chat."
+  def post_line,
+    do:
+      "What you answer in this chat stays in this chat; nobody in the house reads it. If you have something to say to the house, post it: household_reply in the thread, or household_post for a new one."
 
   @doc false
-  # The household the actor is a member of, for the beats' own calls.
-  def member_household(%Actor{} = actor), do: household(actor)
+  def member_household(%Actor{} = actor) do
+    with {:ok, w} <- participate(actor), do: {:ok, w.id}
+  end
 
   @doc false
-  # Every member posts: a witness takes part alongside the residents in
-  # every way (the witness, 2026-11-11), unless a ballot has carried
-  # `witnesses_post` false to bar the household's witnesses (seshat#69).
+  # Posts, replies and reacts require effective write (seshat#172).
+  # Voting has its own switch (seshat#69).
   def may_post(%Actor{kind: :resident}, %Workspace{}), do: :ok
 
   def may_post(%Actor{kind: :witness}, %Workspace{} = w) do
     if not Workspace.runs?(w, :ballots) or
-         Gaia.household_beat_shape(w.household_id).witnesses_post,
+         Gaia.household_shape(w.household_id).witnesses_post,
        do: :ok,
        else:
          {:error, Error.new(:seshat_household_residents_write, :seshat_household_witness_writes)}
@@ -168,13 +272,25 @@ defmodule Oneiroi.Seshat.Household.Core do
 
   def author(%Workspace{}, %Actor{}), do: @platform
 
-  # ---- provisioning (sima-qian#51, seshat#59) ----
+  # ---- provisioning (sima-qian#51, seshat#59, seshat#165) ----
 
   @doc false
-  # The house's by its workspace, or by its household's id (the beats').
-  # A succession's carries WORKSPACE.md in CONTRACT.md's place
-  # (seshat#114), and once archived is read as it stands, never written.
-  def provision(workspace) do
+  # The space's files as they stand, for a reader: never provisioned and
+  # never written (seshat#165). An imported space's are its rows
+  # (seshat#162); a space not provisioned yet reads as it is, and is
+  # provisioned by its first write or the renders' handler.
+  # Its path map is read only when a reader asks for it (seshat#166).
+  def read_view(workspace), do: workspace |> house() |> Files.read_view()
+
+  @doc false
+  # The space provisioned, for a writer: the house's by its workspace, or
+  # by its household's id (the sheet's). The thread kind's descriptor
+  # and a house's `CONTRACT.md`, or a succession's `WORKSPACE.md` in its
+  # place (seshat#114), written when missing or changed; once archived a
+  # succession's is read as it stands, never written. Then its files.
+  # The write path and the renders' handler call it, never a read
+  # (seshat#165).
+  def provision_for_write(workspace) do
     w = house(workspace)
 
     with {:ok, view} <- Files.view(w) do
@@ -182,19 +298,24 @@ defmodule Oneiroi.Seshat.Household.Core do
         [] ->
           {:ok, view}
 
-        changes ->
-          # Two first readers may both write the descriptor; the second
-          # finds it there, and reads the house again.
-          _ = provide(view.repo, changes, w)
+        _changes ->
+          _ = provide(w)
           Files.view(w)
       end
     end
   end
 
-  # Held to the workspace's seal like every write to it (seshat#115).
-  defp provide(repo, changes, w) do
-    with :ok <- Files.unsealed(repo, changes),
-         do: Repos.write(repo, changes, commit_message(w), @platform)
+  # Under the house's lock and through `Files.commit/4`, as every write
+  # (seshat#162): held to the workspace's seal (seshat#115), recorded as
+  # events and announced. What to write is read again inside the lock, so
+  # of two first readers the second finds the descriptor there.
+  defp provide(w) do
+    Files.locked(w, fn view ->
+      case provisions(view, w) do
+        [] -> {:ok, :nothing}
+        changes -> Files.commit(view, changes, commit_message(w), @platform)
+      end
+    end)
   end
 
   defp provisions(_view, %Workspace{kind: :succession, state: state}) when state != "open",
@@ -236,7 +357,7 @@ defmodule Oneiroi.Seshat.Household.Core do
   defp written_by(%{repo: {:workspace, _id}}),
     do: "the roster's members, each under their own name; every member on it reads"
 
-  defp written_by(_view), do: "residents, each under their own name; every member reads"
+  defp written_by(_view), do: "members under their own names, as the household charter permits"
 
   @doc false
   # A succession's WORKSPACE.md (seshat#114), in CONTRACT.md's place: whose
@@ -247,7 +368,7 @@ defmodule Oneiroi.Seshat.Household.Core do
 
     if Files.file(view, @workspace) == body,
       do: [],
-      else: [{:put, @workspace, body, Map.get(view.files, @workspace)}]
+      else: [{:put, @workspace, body, Map.get(Files.files(view), @workspace)}]
   end
 
   defp workspace_text(w) do
@@ -286,7 +407,7 @@ defmodule Oneiroi.Seshat.Household.Core do
 
     if Files.file(view, @contract) == body,
       do: [],
-      else: [{:put, @contract, body, Map.get(view.files, @contract)}]
+      else: [{:put, @contract, body, Map.get(Files.files(view), @contract)}]
   end
 
   defp contract_text(%{in_force: nil} = c) do

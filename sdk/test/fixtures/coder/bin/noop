@@ -1,0 +1,3 @@
+#!/bin/sh
+# Present, and doing nothing: the coder test's socat and bubblewrap.
+exit 0

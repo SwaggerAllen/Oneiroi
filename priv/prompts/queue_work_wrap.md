@@ -1,4 +1,4 @@
-This run of activity {{act}} (task #{{task}}) has ended. Record where it stands now, while you still know:
+This run of activity {{act}} (task #{{task}}) has ended.{{gap}} Record where it stands now, while you still know:
 
 - **decided** (a review): nothing more; the decision was the whole move, and a review sent back waits for the revision without a finish or a block;
 - **finished**: queue_move with move `finish` and a note (a result citation if it made one);

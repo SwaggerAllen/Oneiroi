@@ -1,4 +1,5 @@
 import type { WorkThreads } from '../../api/client';
+import { canonical, exactRef, parse, ROOT_KINDS, STORED, withExtension } from '../shell/citation';
 import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueResetSeen, QueueTask, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
@@ -423,24 +424,34 @@ export function blockedLine(c: QueueCard): string {
   return `Blocked: ${c.reason ?? ''}`;
 }
 
-/** A citation's pin, if it has one: `lily:design/x.md@4e1c9a2` is pinned at 4e1c9a2. */
-export const pinOf = (citation: string) => (citation.includes('@') ? citation.slice(citation.lastIndexOf('@') + 1) : null);
-export const unpinned = (citation: string) => (citation.includes('@') ? citation.slice(0, citation.lastIndexOf('@')) : citation);
+// A queue's citations are the server's, stored: read through the grammar
+// (apsu#63, client#38) with any kind word a document's, never by
+// patterns of their own.
 
-/** Where a citation's words are read: the house's repository, or a resident's library by her slug. */
-export type Place = { house: true; slug: string; path: string } | { house: false; slug: string; path: string };
+/** A citation's pin, if it has one: `lily:design/x.md@4e1c9a2` is pinned at 4e1c9a2. A malformed pin is none. */
+export const pinOf = (citation: string) => parse(citation, STORED)?.pin ?? null;
 
+/** A citation as written without its pin; anything the grammar doesn't read, as it is. */
+export const unpinned = (citation: string) => {
+  const o = parse(citation, STORED);
+  return o && !o.malformed ? o.bare : citation;
+};
+
+/** Where a citation's words are read: the house's repository, or a resident's library by her slug; `server` when it names one. */
+export type Place = { house: true; slug: string; path: string; server?: string } | { house: false; slug: string; path: string; server?: string };
+
+/** A house's document or thread, or a resident's document; null for a record, a succession's, code, or no citation. */
 export function placeOf(citation: string): Place | null {
-  const bare = unpinned(citation.trim());
-  const house = /^house\/([a-z][a-z0-9-]*):(doc|thread)\/(.+)$/.exec(bare);
-  if (house) return { house: true, slug: house[1], path: house[2] === 'thread' ? `threads/${house[3]}` : house[3] };
-  const at = bare.indexOf(':');
-  if (at <= 0 || bare.startsWith('slot:')) return null;
-  return { house: false, slug: bare.slice(0, at), path: bare.slice(at + 1) };
+  const o = parse(citation, STORED);
+  if (!o || !o.scope || o.malformed) return null;
+  const server = o.server ? { server: o.server } : {};
+  if (o.form === 'house') return { house: true, slug: o.scope.slice('house/'.length), path: o.kind === 'thread' ? `threads/${o.ref}` : o.ref, ...server };
+  if (o.form !== 'resident' || STORED.records.has(o.kind)) return null;
+  return { house: false, slug: o.scope, path: ROOT_KINDS.includes(o.kind) ? o.ref : `${o.kind}/${o.ref}`, ...server };
 }
 
 /** A resident's file is cited with or without its `.md`; the library reads it with. */
-export const withMd = (path: string) => (/\.[a-z0-9]+$/i.test(path.split('/').pop() ?? '') ? path : `${path}.md`);
+export const withMd = (path: string) => withExtension(path);
 
 /** A task's documents as its page lists them: each with its role, an unfilled slot saying "not yet". */
 export function documentRows(docs: QueueDocument[]): { key: string; role: string; citation: string | null; shown: string; attached: boolean }[] {
@@ -512,7 +523,7 @@ export function rearranged(layers: { act_id: string }[][], change: { id: string 
  */
 export function replacedDocument(layers: { act_id: string; artifact: string | null; status: string }[][], oldKey: string, citation: string): { arrangement: QueueEditEntry[][]; changed: number } {
   let changed = 0;
-  const key = (c: string | null) => (c ?? '').split('@')[0].trim();
+  const key = (c: string | null) => unpinned((c ?? '').trim());
   const arrangement = layers.map((l) =>
     l.map((a) => {
       if (a.status === 'pending' && a.artifact && key(a.artifact) === oldKey) {
@@ -525,12 +536,20 @@ export function replacedDocument(layers: { act_id: string; artifact: string | nu
   return { arrangement, changed };
 }
 
+const LISTEN_KINDS: Record<string, string> = { research: 'research', oracle: 'oracle question', external: 'external source', reply: 'a reply to letter' };
+
+/** What a listening step waits for and until when (sunna#216), in the server's words: `research #12 or a reply to letter #40 until 2026-10-27 12:00 UTC`. */
+export function listenWords(l: NonNullable<QueueCard['listen']>): string {
+  const what = l.events.map((e) => `${LISTEN_KINDS[e.kind] ?? e.kind} #${e.number}`).join(' or ');
+  return `${what} until ${l.deadline_at.slice(0, 10)} ${l.deadline_at.slice(11, 16)} UTC`;
+}
+
 /**
  * Where a card's step stands (the witness, 2026-11-23: "task cards should
  * show the current status of the current activity"): its view in words,
  * since when, and for a resident's step what her line is doing about it.
  */
-export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | 'updated_at' | 'line' | 'type'> & Partial<Pick<QueueCard, 'awaiting_merge' | 'awaiting_release' | 'handed_off' | 'assignee' | 'task_waits' | 'taken_at'>>, now = Date.now()): string {
+export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | 'updated_at' | 'line' | 'type'> & Partial<Pick<QueueCard, 'awaiting_merge' | 'awaiting_release' | 'handed_off' | 'assignee' | 'task_waits' | 'taken_at' | 'slot_wait' | 'listen'>>, now = Date.now()): string {
   const ago = (iso: string | null | undefined) => (iso ? ` ${since(iso, now)} ago` : '');
   // An approved PR review waits on its merge (sunna#118, #148).
   if (c.awaiting_merge) return `awaiting merge${ago(c.updated_at)}`;
@@ -538,6 +557,8 @@ export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | '
   if (c.awaiting_release) return `waits on the release into main${ago(c.updated_at)}`;
   // Its task waits on another (sunna#144): information, never a lock.
   if (c.view === 'ready' && c.task_waits && c.task_waits.length > 0) return `waits on ${c.task_waits.map((t) => `task #${t.number}`).join(', ')}`;
+  // Past its class's cap, her Claude Code's step waits for a slot, neither ready nor blocked (sunna#215).
+  if (c.view === 'ready' && c.slot_wait) return c.slot_wait.words;
   // A Claude Code's step waits on its resident's handoff, then on it (sunna#117).
   if (c.view === 'ready' && c.assignee?.startsWith('claude-code:')) return c.handed_off ? `handed over${ago(c.updated_at)}; waiting on her Claude Code` : `ready${ago(c.ready_at)} · waiting on her handoff`;
   switch (c.view) {
@@ -547,6 +568,9 @@ export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | '
       return `failed${c.reason ? `: ${c.reason}` : ''}`;
     case 'waiting':
       return 'waiting on an earlier layer';
+    // Her own step, waiting for named arrivals (sunna#216): no run, no place.
+    case 'listening':
+      return c.listen ? `listening for ${listenWords(c.listen)}` : 'listening';
     case 'active': {
       // Tenure from its latest take, liveness from the line alone (sunna#148).
       if (c.line?.state === 'running') return `running since${ago(c.line.since)}`;
@@ -635,8 +659,26 @@ export function laterWorkWords(layers: Placed[][], id: string): string {
 
 // ---- a merge's review and its pull request (sunna#139–#142) ----
 
-/** Whether a citation names a pull request the merge watch reads, as the server's `pr_citation?/1`: its address, or `github:pr/<n>`. */
-export const isPrCitation = (c: string | null | undefined): boolean => !!c && (/^https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/\d+\/?$/.test(c) || /^github:pr\/\d+$/.test(c));
+/**
+ * Whether a citation names a pull request (sunna#212): the code scope's
+ * `github/<owner>/<repo>:pr/<n>`, its address, or the legacy
+ * `github:pr/<n>`, read through the grammar, unpinned and unanchored.
+ */
+export const isPrCitation = (c: string | null | undefined): boolean => {
+  const o = parse(c, STORED);
+  return !!o && o.form === 'code' && o.kind === 'pr' && !o.pin && !o.anchor && !o.malformed;
+};
+
+/** The spellings a pull request's field takes (sunna#212), as its label names them. */
+export const PR_SPELLINGS = 'github/<owner>/<repo>:pr/<n>, its address, or github:pr/<n>';
+
+/** The full form a pull request's citation is stored as, `github/<owner>/<repo>:pr/<n>`; null when it is none, or the legacy form whose repository only the server knows. */
+export function prStored(c: string | null | undefined): string | null {
+  const o = parse(c, STORED);
+  if (!o || !isPrCitation(c)) return null;
+  const full = canonical(o, null);
+  return 'ok' in full ? full.ok : null;
+}
 
 type Reviewish = { type: string; action: string | null; status: string; artifact: string | null; awaiting_merge?: boolean };
 
@@ -743,8 +785,8 @@ export function questionBy(questions: QueueQuestion[], id: string): QueueQuestio
   return questions.find((q) => q.citation === id) ?? questions.find((q) => q.alias === id);
 }
 
-/** Whether an id reads as a question's citation (`50.8/q1`). */
-export const isQuestionCitation = (id: string) => /\/q\d+$/.test(id);
+/** Whether an id reads as a question's citation (`50.8/q1`): the grammar's exact question ref, never a pattern of its own (client#38, apsu#70). */
+export const isQuestionCitation = (id: string) => exactRef('question', id);
 
 /** A question's decision, or that a migrated one recorded none: never written in. */
 export const decisionWords = (q: Pick<QueueQuestion, 'decision'>) => q.decision ?? 'decision not recorded';

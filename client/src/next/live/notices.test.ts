@@ -34,6 +34,12 @@ describe('notices', () => {
     ]);
   });
 
+  // seshat#134 to #141: the stream is named whole, never read as `memory`'s.
+  it('reads memory reports and what waits on her again for a memory-reports notice', () => {
+    expect(keysFor('r1', n('memory-reports'))).toEqual([residentKey('r1', 'memory-reports'), residentKey('r1', 'bell', 'hers')]);
+    expect(keysFor('r1', n('memory'))).toEqual([residentKey('r1', 'memory'), chatKey('r1'), residentKey('r1', 'bell', 'hers')]);
+  });
+
   it('invalidates the whole resident for a stream it does not know', () => {
     expect(keysFor('r1', n('something-new'))).toEqual([residentKey('r1')]);
   });
@@ -63,12 +69,30 @@ describe('notices', () => {
     expect(keysFor('r1', n('succession'))).toEqual([residentKey('r1', 'succession')]);
   });
 
-  it('reads the house again for its charter, and its beats and activity for a round', () => {
+  it('reads the house again for its charter, and its turns and activity for a round or the sheet', () => {
     expect(houseKeys(n('household'))).toEqual([['household']]);
-    expect(houseKeys(n('rounds'))).toEqual([
-      ['household', 'beats'],
-      ['household', 'activity'],
-    ]);
+    for (const stream of ['rounds', 'sheet']) {
+      expect(houseKeys(n(stream))).toEqual([
+        ['household', 'turns'],
+        ['household', 'activity'],
+      ]);
+    }
+  });
+
+  // A react on a house thread's post (seshat#160): its thread's reads
+  // alone, never the unread counts, the queue or a bell, and never the
+  // charter's generic household branch.
+  it("reads the house's thread reads alone for a react on a thread's post", () => {
+    const covers = (keys: unknown[][], key: unknown[]) => keys.some((k) => k.every((x, i) => x === key[i]));
+    const keys = houseKeys(n('household-reacts-h1'));
+    expect(keys).toEqual([['household', 'thread'], ['household', 'shelf'], ['household', 'reacts']]);
+    expect(covers(keys, ['household', 'thread', 'threads/quiet-mornings'])).toBe(true);
+    expect(covers(keys, ['household', 'shelf'])).toBe(true);
+    expect(covers(keys, unreadKey())).toBe(false);
+    expect(covers(keys, ['household', 'queue', 'task', 1])).toBe(false);
+    expect(covers(keys, BELLS)).toBe(false);
+    expect(covers(keys, ['household', 'contract'])).toBe(false);
+    expect(houseKeys(n('household-reacts'))).toEqual(keys);
   });
 
   // Work's tabs (client#33 to #36): pushed, never polled.

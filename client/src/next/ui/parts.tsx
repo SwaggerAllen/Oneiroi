@@ -1,4 +1,5 @@
 import { useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { whyFailed } from '../../api/client';
 import type { Said as SaidValue } from '../state/useAction';
 
 // The small parts every card-shaped page draws (client#15): one of each,
@@ -56,5 +57,44 @@ export function Confirm({ label, confirm, onConfirm, disabled, className }: { la
     >
       {asking ? confirm : label}
     </button>
+  );
+}
+
+/**
+ * A read that failed (a 5xx, the network, or the read timeout), said in
+ * place of what it would have shown: what could not be read, why, and
+ * Reload, which reads it again. `stale` says that what is still shown is
+ * from before; a read that never answered shows nothing to keep.
+ */
+export function LoadFailed({
+  what,
+  error,
+  onReload,
+  stale = false,
+  className,
+  buttonClassName,
+}: {
+  what: string;
+  error: unknown;
+  /** Reads again; while what it returns is pending, the button says so. */
+  onReload: () => unknown;
+  stale?: boolean;
+  className: string;
+  buttonClassName: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  const reload = () => {
+    setBusy(true);
+    void Promise.resolve(onReload()).finally(() => setBusy(false));
+  };
+  return (
+    <div role="alert" className={className}>
+      <span>
+        {what} could not be read: {whyFailed(error)}.{stale ? ' What is shown is from before.' : ''}
+      </span>{' '}
+      <button type="button" className={buttonClassName} onClick={reload} disabled={busy}>
+        {busy ? 'Reloading…' : 'Reload'}
+      </button>
+    </div>
   );
 }

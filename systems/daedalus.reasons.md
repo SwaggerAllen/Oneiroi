@@ -35,3 +35,6 @@ An error that leaves a boundary without its site is a bare 500 that only a times
 
 ## #12
 A test that changed a setting rewrote the one store every process reads, so it could not run beside another test, and 24 files ran serially for it alone. Keyed by the test and read through `$callers`, a change reaches the test's own tasks, jobs and folds and no one else's; compiled out of every build but the host's suite, the write-once store stays what production reads.
+
+## #13
+Some jobs must run one at a time whatever the host's default is: the house's read model imports one space at a time (seshat#163) so the imports never re-create the fan-out of Gitea reads behind the 2026-12-13 outage. The registry is where a queue is declared, so its concurrency is declared there with it.

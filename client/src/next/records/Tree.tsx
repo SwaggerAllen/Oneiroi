@@ -7,6 +7,7 @@ import { leaf, nest, type Nest } from './nest';
 import { folderKey, ORDERS, saveOrder, savedOrder, shownDate, sortDocs, type RecordsOrder } from './sort';
 import * as css from './records.css';
 import { recordsKey } from './keys';
+import { LoadFailed } from '../ui/parts';
 
 /**
  * The folder tree (ui-structures.md D): each top-level folder is a kind,
@@ -24,6 +25,7 @@ export function Tree({
   onAdd,
   onPaste,
   onBook,
+  onReports,
   source,
 }: {
   residentId: string;
@@ -33,6 +35,8 @@ export function Tree({
   onAdd?: () => void;
   onPaste?: () => void;
   onBook?: () => void;
+  /** Memory reports (seshat#134): the filings, his corrections of hers, the notices. */
+  onReports?: () => void;
   source?: { key: readonly unknown[]; load: () => Promise<LibraryIndex> };
 }) {
   const library = useQuery({ queryKey: source?.key ?? recordsKey(residentId, 'library'), queryFn: source?.load ?? (() => api.library(residentId)) });
@@ -97,7 +101,15 @@ export function Tree({
             <span className={css.folderName}>+ Import a book</span>
           </button>
         )}
+        {onReports && (
+          <button type="button" className={css.folder} onClick={onReports}>
+            <span className={css.folderName}>Memory reports</span>
+          </button>
+        )}
         {library.isPending && <p className={css.note}>Reading the shelves…</p>}
+        {library.isError && (
+          <LoadFailed what="The records" error={library.error} onReload={() => library.refetch()} stale={!!library.data} className={css.note} buttonClassName={css.quiet} />
+        )}
         {shelf.map((k) => {
           const docs = sortDocs(byKind.get(k.kind) ?? [], order);
           const entry = entries.get(k.kind);

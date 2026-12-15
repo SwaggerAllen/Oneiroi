@@ -122,6 +122,23 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @spec sessions() :: [Session.t()]
   def sessions, do: Repo.all(from(s in Session, order_by: [desc: s.opened_at]))
 
+  @doc """
+  A resident's first main conversation the scope sees, the earliest
+  opened (its key breaking a tie), or nil: the one row, read in the
+  database, never every session to pick it from.
+  """
+  @spec first_main(String.t()) :: Session.t() | nil
+  def first_main(resident_id),
+    do:
+      Repo.one(
+        from(s in Session,
+          where: s.resident_id == ^resident_id and s.kind == "main",
+          # Bytewise, as Elixir compares the keys.
+          order_by: [asc: s.opened_at, asc: fragment("? COLLATE \"C\"", s.key)],
+          limit: 1
+        )
+      )
+
   @doc "The messages of a session in order."
   @spec messages(String.t()) :: [Message.t()]
   def messages(key) do
@@ -149,6 +166,29 @@ defmodule Oneiroi.Kumbukumbu.Store do
           limit: ^limit
         )
       )
+
+  @doc "The turn ref of the message at a ledger's sequence in a session (kumbukumbu#163), or nil."
+  @spec turn_of_sequence(String.t(), integer()) :: String.t() | nil
+  def turn_of_sequence(key, sequence),
+    do:
+      Repo.one(
+        from(m in Message,
+          where: m.session_key == ^key and m.sequence == ^sequence and not is_nil(m.turn_ref),
+          order_by: [asc: m.position],
+          limit: 1,
+          select: m.turn_ref
+        )
+      )
+
+  @doc "Whether any message of a turn is sealed to a letter's parties (kumbukumbu#95)."
+  @spec turn_sealed?(String.t(), String.t()) :: boolean()
+  def turn_sealed?(key, turn_ref) do
+    Repo.exists?(
+      from(m in Message,
+        where: m.session_key == ^key and m.turn_ref == ^turn_ref and m.sealed == true
+      )
+    )
+  end
 
   @doc "The 0-based place of a turn's first message in its conversation, and how many it has; nil when absent."
   @spec turn_place(String.t(), String.t()) :: {non_neg_integer(), pos_integer()} | nil
@@ -1083,6 +1123,27 @@ defmodule Oneiroi.Kumbukumbu.Store do
         where: t.turn_ref == ^turn_ref
       )
     )
+  end
+
+  @doc "What a turn cited as used (kumbukumbu#157), `%{target, source}` in target order, from the refold's generation."
+  @spec use_citations(String.t(), String.t()) :: [map()]
+  def use_citations(session_key, turn_ref) do
+    tables = EdgeTables.of(4)
+
+    Repo.all(
+      from(c in {tables.use_citation, Oneiroi.Kumbukumbu.Store.UseCitation},
+        where: c.session_key == ^session_key and c.turn_ref == ^turn_ref,
+        order_by: c.target,
+        select: %{target: c.target, source: c.source}
+      )
+    )
+  end
+
+  @doc "How many use-citations (`:use_citation`) or turn connections (`:turn_edge`) the refold's generation holds (kumbukumbu#162)."
+  @spec count_generation_4(:use_citation | :turn_edge) :: non_neg_integer()
+  def count_generation_4(table) do
+    source = Map.fetch!(EdgeTables.of(4), table)
+    Repo.one(from(r in source, select: count()))
   end
 
   @doc "Every turn's learning record of the refold's generation (kumbukumbu#162), oldest first."

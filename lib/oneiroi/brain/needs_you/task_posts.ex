@@ -30,7 +30,9 @@ defmodule Oneiroi.Brain.NeedsYou.TaskPosts do
   def entries(resident_id) do
     with {:ok, %{account_id: account_id}} when is_binary(account_id) <-
            AgathosDaimon.fetch(resident_id),
-         %{id: household_id, members: members} <- Gaia.resident_household(resident_id) do
+         %{id: household_id, members: members} <- Gaia.resident_household(resident_id),
+         {:ok, ^household_id} <-
+           Oneiroi.Seshat.household_participation(Oneiroi.Actor.new(:witness, account_id)) do
       residents = for m <- members, m.kind == "resident", do: "resident:#{m.id}"
       me = "resident:#{resident_id}"
       first? = List.first(residents) == me

@@ -131,6 +131,32 @@ defmodule Oneiroi.SimaQian.Repos do
     end
   end
 
+  @doc """
+  Many blobs' bytes by sha, `%{sha => bytes}` (sima-qian#90): the cache's
+  first, the rest read together through the adapter and kept. A blob
+  that could not be read is left out.
+  """
+  def blobs(repo, shas) do
+    {hits, misses} =
+      shas
+      |> Enum.uniq()
+      |> Enum.reduce({%{}, []}, fn sha, {hits, misses} ->
+        case Cache.get(sha) do
+          nil -> {hits, [sha | misses]}
+          bytes -> {Map.put(hits, sha, bytes), misses}
+        end
+      end)
+
+    read =
+      case misses != [] && client().blobs(repo, misses) do
+        {:ok, read} -> read
+        _none -> %{}
+      end
+
+    Enum.each(read, fn {sha, bytes} -> Cache.put(sha, bytes) end)
+    Map.merge(hits, read)
+  end
+
   @doc "The repository at its head, `%{path => sha}`: one call, then `at/3` reads from it."
   def snapshot(repo) do
     with {:ok, files} <- tree(repo), do: {:ok, Map.new(files, &{&1.path, &1.sha})}
@@ -152,6 +178,30 @@ defmodule Oneiroi.SimaQian.Repos do
           do: {:ok, Map.new(files, &{&1.path, &1.sha})}
         ),
       else: {:error, Error.new(:sima_qian_repos_absent, :sima_qian_repos_commit_invalid)}
+  end
+
+  @doc """
+  The one commit a short sha names (sima-qian#89): `{:ok, full_sha}` for
+  a sha of 7 to 40 hex characters, or refused, naming it, as absent
+  (`sima_qian_repos_absent`) when no commit of the repository begins
+  with it and as ambiguous (`sima_qian_repos_ambiguous`) when more than
+  one does, two refusals and never one for both. Anything not 7 to 40
+  lower-case hex characters is absent. `snapshot_at/2` is unchanged.
+  """
+  def resolve(repo, sha) do
+    if is_binary(sha) and Regex.match?(~r/\A[0-9a-f]{7,40}\z/, sha),
+      do: client().resolve(repo, sha),
+      else:
+        {:error,
+         Error.new(:sima_qian_repos_absent, :sima_qian_repos_resolve_invalid, sha: inspect(sha))}
+  end
+
+  @doc "A file's bytes as they stood at `commit`, full or short; nil when the commit or the file is absent."
+  def text_at(repo, commit, path) do
+    case snapshot_at(repo, commit) do
+      {:ok, files} -> at(repo, files, path)
+      _absent -> nil
+    end
   end
 
   @doc "A file's bytes in a snapshot, through the cache; nil when the snapshot has no such file."

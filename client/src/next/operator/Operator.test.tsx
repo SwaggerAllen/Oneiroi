@@ -76,6 +76,7 @@ const report: TriagedReport = {
   moved_at: null,
   moved_by: null,
   candidate: null,
+  memory: null,
 };
 
 function mount() {
@@ -240,6 +241,25 @@ describe('next Operator', () => {
     fireEvent.change(within(open).getByLabelText('A note the reporter reads (required)'), { target: { value: 'looking' } });
     fireEvent.click(mark);
     await waitFor(() => expect(move).toHaveBeenCalledWith(7, 'in_work', 'looking'));
+  });
+
+  // gaia#67, #68: a memory report is a third kind on the same list, never the private words.
+  it('lists a memory report by its entry and opens it with the text the platform got', async () => {
+    const memory = { kind: 'correction' as const, reason: 'date', other: null, record_kind: 'journal_row', day: '2026-12-11', text: 'Memory report: a correction, reason date, about a journal row, filed 2026-12-11. Account: A date was wrong.' };
+    const filed = { ...report, number: 9, kind: 'memory_report' as const, body: 'A date was wrong.', surface: null, trace_id: null, memory };
+    vi.mocked(api.allFeedback).mockResolvedValue([filed]);
+    vi.spyOn(api, 'feedbackReport').mockResolvedValue({ ...filed, failures: [] });
+    mount();
+    tab('Triage');
+    const row = await screen.findByRole('button', { name: /#9 memory report/ });
+    expect(screen.getByText('correction · date · journal_row · 2026-12-11')).toBeTruthy();
+    fireEvent.click(row);
+    const open = await screen.findByLabelText('Report 9');
+    expect(within(open).getByLabelText('Memory report').textContent).toContain('correction · date · journal_row');
+    expect(open.textContent).toContain('Memory report: a correction, reason date, about a journal row, filed 2026-12-11. Account: A date was wrong.');
+    // It moves and converts as every report does.
+    expect(within(open).getByRole('button', { name: 'Mark in work' })).toBeTruthy();
+    expect(within(open).getByRole('form', { name: 'Triage candidate for report 9' })).toBeTruthy();
   });
 
   // gaia#66: a report converts into a triage candidate, shown where the report is read.

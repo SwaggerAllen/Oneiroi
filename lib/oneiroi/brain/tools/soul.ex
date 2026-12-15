@@ -6,8 +6,10 @@ defmodule Oneiroi.Brain.Tools.Soul do
   """
 
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Ethos
+  alias Oneiroi.Seshat
 
   import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
@@ -36,7 +38,8 @@ defmodule Oneiroi.Brain.Tools.Soul do
           note: %{type: "string"}
         },
         [:number],
-        kind: :write
+        kind: :write,
+        coerce: %{"domains" => :wrap}
       ),
       spec(
         "identity_file_retire",
@@ -61,7 +64,14 @@ defmodule Oneiroi.Brain.Tools.Soul do
           cites: %{type: "array", items: %{type: "integer"}}
         },
         [:file],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{when: {"file", ["SOUL.md"]}, all: ~w(op)},
+          %{when: {"op", ~w(add)}, all: ~w(text)},
+          %{when: {"op", ~w(reword)}, all: ~w(number text)},
+          %{when: {"op", ~w(retire)}, all: ~w(number)},
+          %{when: {"file", ["IDENTITY.md", "GOALS.md", "LINKS.md"]}, all: ~w(content)}
+        ]
       ),
       spec(
         "wash_list",
@@ -129,16 +139,35 @@ defmodule Oneiroi.Brain.Tools.Soul do
   def call("soul_annotate", args, turn) do
     domains = soul_domains(args["domains"], turn.resident_id)
 
-    case AgathosDaimon.annotate_soul_line(
-           turn.resident_id,
-           integer(args["number"]),
-           domains,
-           args["private"] == true,
-           args["note"],
-           turn.resident
-         ) do
-      :ok -> annotated_words(args)
-      other -> other
+    # Her note's citations resolve for her, or the annotation is refused
+    # (seshat#148).
+    with {:ok, %{"note" => note}, rewrites} <-
+           Seshat.check_citations(
+             turn.resident,
+             Map.take(args, ["note"]) |> Map.put_new("note", nil),
+             ["note"]
+           ),
+         :ok <-
+           AgathosDaimon.annotate_soul_line(
+             turn.resident_id,
+             integer(args["number"]),
+             domains,
+             args["private"] == true,
+             note,
+             turn.resident
+           ) do
+      # The annotation holds its citations as a record nobody edits
+      # (seshat#145), bound at its writing.
+      :ok =
+        Seshat.record_citations(
+          turn.resident_id,
+          "soul",
+          to_string(integer(args["number"])),
+          note,
+          Clock.now()
+        )
+
+      annotated_words(args) <> stored(rewrites)
     end
   end
 

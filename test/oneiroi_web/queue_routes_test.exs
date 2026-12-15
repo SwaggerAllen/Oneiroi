@@ -229,7 +229,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
 
     # The build is her Claude Code's, handed off by her first.
     build = named.("Build it")
-    assert build.assignee == "claude-code:#{ctx.lily.id}"
+    assert build.assignee == "coder:#{ctx.lily.id}"
     assert %{"ok" => true} = move.(build.act_id, "hand_off", %{note: "letter #1"})
     assert %{handed_off: true} = named.("Build it")
 
@@ -793,7 +793,19 @@ defmodule OneiroiWeb.QueueRoutesTest do
              move.(review, "attach_pr", %{artifact: "lily:design/other.md"})
 
     assert {200, _} = move.(review, "attach_pr", %{artifact: "github:pr/77"})
-    assert %{artifact: "github:pr/77"} = named.("PR review")
+    # The legacy spelling is stored in its full form (sunna#212).
+    assert %{artifact: "github/SwaggerAllen/Oneiroi:pr/77"} = named.("PR review")
+
+    # The same pull request in its other spellings is one target: nothing new.
+    before = Oneiroi.Sunna.queue_task(h, n)
+
+    for again <- [
+          "github/SwaggerAllen/Oneiroi:pr/77",
+          "https://github.com/SwaggerAllen/Oneiroi/pull/77"
+        ],
+        do: assert({200, _} = move.(review, "attach_pr", %{artifact: again}))
+
+    assert Oneiroi.Sunna.queue_task(h, n) == before
 
     assert {200, _} =
              move.(review, "decide", %{outcome: "approved", note: "ship", pin: "aaaa1111bbbb"})
@@ -804,7 +816,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     # The right PR, merged already, attached to the waiting review: done.
     assert {200, _} = move.(review, "attach_pr", %{artifact: "github:pr/78"})
 
-    assert %{status: "done", awaiting_merge: false, artifact: "github:pr/78"} =
+    assert %{status: "done", awaiting_merge: false, artifact: "github/SwaggerAllen/Oneiroi:pr/78"} =
              named.("PR review")
 
     assert %{task: %{status: "complete"}} = Oneiroi.Sunna.queue_task(h, n)
@@ -815,9 +827,10 @@ defmodule OneiroiWeb.QueueRoutesTest do
   test "an implement finished with its pull request fills the merge review's slot", ctx do
     {n, move, named} = to_the_build(ctx, "carry")
     pr = "https://github.com/SwaggerAllen/Oneiroi/pull/90"
+    stored = "github/SwaggerAllen/Oneiroi:pr/90"
     assert {200, _} = move.(named.("Build it").act_id, "finish", %{result: pr})
-    assert %{artifact: ^pr, view: "ready"} = named.("PR review")
-    assert %{status: "done", result: ^pr} = named.("Build it")
+    assert %{artifact: ^stored, view: "ready"} = named.("PR review")
+    assert %{status: "done", result: ^stored} = named.("Build it")
     _ = n
 
     {_n, move, named} = to_the_build(ctx, "nocarry")
@@ -973,6 +986,59 @@ defmodule OneiroiWeb.QueueRoutesTest do
 
     assert %{"counts" => %{"open_questions" => 0}} =
              get_json.("/v1/household/queue/tasks/#{n}", %{})
+  end
+
+  # sunna#215: her Claude Code's step past its class's cap reads its slot
+  # wait on the task page, among the cards and in her later group.
+  test "a step waiting for a slot of her Claude Code's reads so in the queue's schemas", ctx do
+    h = ctx.account.id
+    spec = OneiroiWeb.ApiSpec.spec()
+    cc = "coder:#{ctx.lily.id}"
+    get_json = fn path, params -> ctx.conn |> get(path, params) |> json_response(200) end
+    :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "c", name: "C"}, ctx.lily_actor)
+
+    {:ok, _caps} =
+      Oneiroi.Sunna.work_set_caps(ctx.lily.id, 1, 4, "one build", Actor.new(:witness, h))
+
+    [held, n] =
+      for slug <- ["held", "waits"] do
+        {:ok, n} =
+          Oneiroi.Sunna.queue_open_task(
+            h,
+            %{
+              project: "c",
+              slug: slug,
+              title: slug,
+              outcome: "built",
+              layers: [[%{type: "implement", assignee: cc}]]
+            },
+            ctx.lily_actor
+          )
+
+        n
+      end
+
+    :ok = Oneiroi.Sunna.queue_hand_off(h, held, "#{held}.1", "letter", ctx.lily_actor)
+    words = "waiting for a code slot (1 of 1)"
+
+    page = get_json.("/v1/household/queue/tasks/#{n}", %{})
+    assert_schema(page, "QueueTaskPage", spec)
+
+    assert %{"layers" => [[%{"slot_wait" => %{"class" => "code", "words" => ^words}}]]} = page
+
+    assert %{"layers" => [[%{"slot_wait" => nil}]]} =
+             get_json.("/v1/household/queue/tasks/#{held}", %{})
+
+    cards = get_json.("/v1/household/queue/activities", %{task: n})
+    Enum.each(cards, &assert_schema(&1, "QueueCard", spec))
+    assert [%{"slot_wait" => %{"count" => 1, "cap" => 1}, "explanation" => ^words}] = cards
+
+    waiting = get_json.("/v1/household/queue/waiting", %{who: "resident:#{ctx.lily.id}"})
+    assert_schema(waiting, "QueueWaiting", spec)
+    refute Enum.any?(waiting["now"], &(&1["act"] == "#{n}.1"))
+
+    assert %{"until" => "a code slot frees: " <> ^words} =
+             Enum.find(waiting["later"], &(&1["act"] == "#{n}.1"))
   end
 
   test "the template reset's route takes the template to reset onto (sunna#205): a task with none put on one, a malformed name and an unknown one refused by name",

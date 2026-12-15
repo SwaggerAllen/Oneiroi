@@ -55,8 +55,8 @@ defmodule OneiroiWeb.ContractTest do
     {:post, "/v1/household/votes", %{anonymous: 401, session: 422, token: 422}},
     {:post, "/v1/household/posts", %{anonymous: 401, session: 422, token: 422}},
     {:post, "/v1/household/replies", %{anonymous: 401, session: 422, token: 422}},
-    {:get, "/v1/household/beats", %{anonymous: 401, session: 200, token: 200}},
-    {:put, "/v1/household/beats/profile", %{anonymous: 401, session: 422, token: 422}},
+    {:get, "/v1/household/turns", %{anonymous: 401, session: 200, token: 200}},
+    {:put, "/v1/household/turns/profile", %{anonymous: 401, session: 422, token: 422}},
     {:delete, "/v1/session", %{anonymous: 204, session: 204, token: 204}},
     # Kvasir's investigator surface (kvasir#37): no principal opens it, the
     # signature alone does, so every principal is answered alike.
@@ -231,7 +231,26 @@ defmodule OneiroiWeb.ContractTest do
     {"POST", "/v1/residents/:id/runner/turns/:ref/start"},
     {"POST", "/v1/residents/:id/runner/turns/:ref/status"},
     {"POST", "/v1/residents/:id/runner/turns/:ref/complete"},
-    {"POST", "/v1/residents/:id/runner/turns/:ref/failed"}
+    {"POST", "/v1/residents/:id/runner/turns/:ref/failed"},
+    # A coder's (kumbukumbu#169-#171): held to a coder adapter.
+    {"POST", "/v1/residents/:id/attempts"},
+    {"POST", "/v1/residents/:id/sessions/:key/end"},
+    {"POST", "/v1/residents/:id/sessions/:key/resume"},
+    {"POST", "/v1/residents/:id/continuations"},
+    # The queue's (sunna#218), held to her primary coder adapter.
+    {"POST", "/v1/residents/:id/delegations"},
+    {"POST", "/v1/residents/:id/delegations/:delegation_id/end"},
+    {"GET", "/v1/residents/:id/coders"},
+    # The card's settings, read by her coder at each start (sunna#222).
+    {"POST", "/v1/residents/:id/coders/settings/read"}
+  ]
+
+  # The queue's three are routed by the queue's own branch of task #123;
+  # on a tree where they are not routed yet, they are not expected open.
+  @queue_routes [
+    {"POST", "/v1/residents/:id/delegations"},
+    {"POST", "/v1/residents/:id/delegations/:delegation_id/end"},
+    {"GET", "/v1/residents/:id/coders"}
   ]
 
   test "an adapter's token opens exactly the adapter contract's routes" do
@@ -243,7 +262,31 @@ defmodule OneiroiWeb.ContractTest do
           RequirePrincipal.adapter_path?(method, segments),
           do: {method, path}
 
-    assert Enum.sort(opened) == Enum.sort(@adapter_routes)
+    routed =
+      for %{verb: verb, path: path} <- OneiroiWeb.Router.__routes__(),
+          do: {verb |> Atom.to_string() |> String.upcase(), path}
+
+    expected = Enum.filter(@adapter_routes, &(&1 not in @queue_routes or &1 in routed))
+    assert Enum.sort(opened) == Enum.sort(expected)
+  end
+
+  # A truss daemon's token opens its socket alone (contract §9.1, §9.3):
+  # every `/v1` route refuses it before any controller reads it, the
+  # adapter contract's and the ops routes included.
+  test "a truss-scoped principal opens no /v1 route" do
+    for {method, path} <- [
+          {"POST", ["v1", "residents", "x", "turns"]},
+          {"POST", ["v1", "residents", "x", "letters"]},
+          {"GET", ["v1", "ops", "health"]},
+          {"POST", ["v1", "mcp"]}
+        ] do
+      conn =
+        Plug.Test.conn(method, "/" <> Enum.join(path, "/"))
+        |> Plug.Conn.assign(:principal, %{scope: "truss", account_id: "a"})
+        |> RequirePrincipal.call([])
+
+      assert conn.halted and conn.status == 401
+    end
   end
 
   test "the context is the adapter's: its token reads the prefix and gets the turn's context, a witness gets neither",

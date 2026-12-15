@@ -244,6 +244,10 @@ defmodule Oneiroi.Sunna.Store do
       field(:stopped_by, :string)
       # Her N (sunna#162): how many of her activities run at once.
       field(:parallel, :integer, default: 1)
+      # Her Claude Code's caps (sunna#215): nil until her witness sets
+      # them, each then the rule's default, 4.
+      field(:code_cap, :integer)
+      field(:docs_cap, :integer)
       # The stops resting her line, each its run's id, key, activity,
       # task, queue, who and when, oldest first (sunna#165, brain#167).
       field(:stops, {:array, :map}, default: [])
@@ -332,6 +336,21 @@ defmodule Oneiroi.Sunna.Store do
       field(:runs, :integer, default: 0)
       field(:failures, :integer, default: 0)
       field(:last_failure, :string)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule CoderNotice do
+    @moduledoc "A bell her coder owes her witness (sunna#218, #219), one a ref: its kind, since when and what it names."
+    use Ecto.Schema
+    @primary_key false
+    schema "sunna_coder_notice" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:kind, :string, primary_key: true)
+      field(:ref, :string, primary_key: true)
+      field(:about, :map, default: %{})
+      field(:since, :utc_datetime_usec)
     end
 
     @type t :: %__MODULE__{}
@@ -471,6 +490,21 @@ defmodule Oneiroi.Sunna.Store do
     _ =
       Repo.query!("SELECT pg_advisory_xact_lock($1)", [
         :erlang.phash2({:sunna_work_household, household_id}, 2_147_483_647)
+      ])
+
+    :ok
+  end
+
+  @doc """
+  Serialises one resident's secondary-run registrations for the rest of
+  the transaction (sunna#218): two registrations never both take her last
+  place or one worktree.
+  """
+  @spec lock_coder_runs(String.t()) :: :ok
+  def lock_coder_runs(resident_id) do
+    _ =
+      Repo.query!("SELECT pg_advisory_xact_lock($1)", [
+        :erlang.phash2({:sunna_coder_runs, resident_id}, 2_147_483_647)
       ])
 
     :ok

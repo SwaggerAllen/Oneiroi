@@ -12,12 +12,16 @@ export interface Notice {
   position: number;
 }
 
-export type Area = 'chat' | 'sessions' | 'memory' | 'records' | 'time' | 'soul' | 'bell' | 'settings' | 'threads' | 'succession' | 'capture-failures';
+export type Area = 'chat' | 'sessions' | 'memory' | 'memory-reports' | 'records' | 'time' | 'soul' | 'bell' | 'settings' | 'threads' | 'succession' | 'capture-failures';
 
 export const BY_PREFIX: Record<string, Area[]> = {
   conversation: ['chat', 'sessions', 'capture-failures'],
   reacts: ['chat'],
   memory: ['memory', 'chat', 'bell'],
+  // Memory reports (seshat#134 to #141): the list, an open readback and
+  // the annotations, and what waits on her (his proposals, her notices).
+  // Named whole: its first word is another stream's.
+  'memory-reports': ['memory-reports', 'bell'],
   library: ['records', 'bell'],
   kinds: ['records', 'bell', 'settings'],
   routes: ['records', 'settings'],
@@ -26,7 +30,8 @@ export const BY_PREFIX: Record<string, Area[]> = {
   audits: ['records'],
   journal: ['time'],
   schedule: ['time', 'sessions'],
-  resident: ['soul', 'bell'],
+  // Her row's stream carries her coder's roles and settings and each start's read of them (sunna#218, sunna#222): Settings reads again.
+  resident: ['soul', 'bell', 'settings'],
   governance: ['soul', 'bell'],
   ledger: ['settings'],
   subscription: ['settings'],
@@ -58,7 +63,9 @@ export const DOC_CONTEXT = ['household', 'queue', 'context'];
  * again for a notice: the bell area invalidates only what waits on her.
  */
 export function keysFor(residentId: string, notice: Notice): unknown[][] {
-  const prefix = notice.stream.split('-')[0];
+  // A stream whose name has a dash (`memory-reports`) is matched whole
+  // before its first word is read as a prefix (`conversation-<key>`).
+  const prefix = Object.hasOwn(BY_PREFIX, notice.stream) ? notice.stream : notice.stream.split('-')[0];
   const areas = BY_PREFIX[prefix];
   if (!areas) return [residentKey(residentId)];
   const keys = areas.map((area) => (area === 'bell' ? residentKey(residentId, 'bell', 'hers') : residentKey(residentId, area)));
@@ -83,7 +90,8 @@ export const isBell = (queryKey: readonly unknown[]) => queryKey[0] === 'residen
  * What a household notice reads again (sunna#80, seshat#109): a queue
  * change, the queue's queries (the document screens' contexts among
  * them) and the bell, which lists what of the queue waits on him; a
- * thread written, the house's reads and the unread counts.
+ * thread written, the house's reads and the unread counts; a react on a
+ * thread's post, its thread's reads alone.
  *
  * Work's tabs (client#33 to #36) sit under these roots: its Chat's
  * threads under the house's (`['household', 'work', 'threads']`), read
@@ -93,9 +101,13 @@ export const isBell = (queryKey: readonly unknown[]) => queryKey[0] === 'residen
  */
 export function houseKeys(notice: Notice): unknown[][] {
   if (notice.stream.startsWith('threads')) return [['household'], unreadKey()];
-  // The charter, members and beats; the rounds (2026-11-26).
+  // A react on a thread's post (seshat#160): its thread reads again, and
+  // the shelf and your recents; never the unread counts, the queue or a bell.
+  if (notice.stream.startsWith('household-reacts')) return [['household', 'thread'], ['household', 'shelf'], ['household', 'reacts']];
+  // The charter and members; the rounds (2026-11-26); the sign-up sheet
+  // (gaia#70 to #76). A resident's coverage is sealed and never arrives.
   if (notice.stream.startsWith('household')) return [['household']];
-  if (notice.stream.startsWith('rounds')) return [['household', 'beats'], ['household', 'activity']];
+  if (notice.stream.startsWith('rounds') || notice.stream.startsWith('sheet')) return [['household', 'turns'], ['household', 'activity']];
   return [['household', 'queue'], BELLS];
 }
 

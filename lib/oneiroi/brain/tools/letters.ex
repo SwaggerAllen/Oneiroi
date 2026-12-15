@@ -5,6 +5,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
   """
 
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -39,7 +40,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
       ),
       spec(
         "letter_send",
-        "Send a house letter (the work log between your conversations). To answer a letter, give its number as in_reply_to, so the answer sits in its thread rather than starting a new one. Send it to the Oneiroi chat, to another conversation by its name (Claude Code · <folder>), or to house for any of them; to Free time, a brief waits for your next free time. Use it to pass an ask, and to leave a summary of finished work before anyone has to ask for one. in_reply_to links the letter it answers; keepsake gives a keepsake at your root to the conversation you write to. You are named as the sender by the conversation you write from. To write to another resident of your household, send it to their name: it lands in their Oneiroi chat and wakes it (in_reply_to works with the number the letter has in your own letters). A letter to a housemate is sealed to the two of you: every other member, witnesses included, sees only from, to and when. open: true sends it open instead, readable by every member of the house, fixed at send (kumbukumbu#93); open means the whole house, never one witness. A name no conversation or household resident answers to is refused, with the names there are.",
+        "Send a house letter (the work log between your conversations). To answer a letter, give its number as in_reply_to, so the answer sits in its thread rather than starting a new one. Send it to the Oneiroi chat, to another conversation by its name (Claude Code · <folder>), or to house for any of them; to Free time, a brief waits for your next free time. Use it to pass an ask, and to leave a summary of finished work before anyone has to ask for one. in_reply_to links the letter it answers; keepsake gives a keepsake at your root to the conversation you write to. You are named as the sender by the conversation you write from. To write to another resident of your household, send it to their name: it lands in their Oneiroi chat and wakes it (in_reply_to works with the number the letter has in your own letters). A letter to a housemate is sealed to the two of you: every other member, witnesses included, sees only from, to and when. open: true sends it open instead, readable by every member of the house, fixed at send (kumbukumbu#93); open means the whole house, never one witness. To write to your coder about a step it holds, send it to coder with step (\"123.8\"): it goes to the conversation the step is bound to, never to whichever is newest, and waits for that conversation if the binding has ended. A name no conversation or household resident answers to is refused, with the names there are.",
         %{
           to: %{type: "string"},
           text: %{type: "string"},
@@ -50,7 +51,12 @@ defmodule Oneiroi.Brain.Tools.Letters do
               "The number of the letter this answers; its thread. Leave it out only to start a new thread."
           },
           keepsake: %{type: "string"},
-          open: %{type: "boolean"}
+          open: %{type: "boolean"},
+          step: %{
+            type: "string",
+            description:
+              "With to: coder, the step the letter is about, as <task>.<act> (\"123.8\"); required there, and nowhere else."
+          }
         },
         [:to, :text],
         kind: :write,
@@ -116,9 +122,21 @@ defmodule Oneiroi.Brain.Tools.Letters do
   end
 
   def call("letter_send", args, turn) do
-    case sibling(turn.resident_id, to_string(args["to"] || "")) do
-      nil -> own_letter(args, turn)
-      {sibling, me} -> sibling_letter(sibling, me, args, turn)
+    to = to_string(args["to"] || "")
+
+    cond do
+      coder?(to) ->
+        coder_letter(args, turn)
+
+      blank(args["step"]) != nil ->
+        not_done() <>
+          "step goes only with to: coder, which sends the letter to the conversation the step is bound to. Send it to coder, or without step."
+
+      true ->
+        case sibling(turn.resident_id, to) do
+          nil -> own_letter(args, turn)
+          {sibling, me} -> sibling_letter(sibling, me, args, turn)
+        end
     end
   end
 
@@ -160,7 +178,15 @@ defmodule Oneiroi.Brain.Tools.Letters do
         # Read whole, so noted into the turn's ledger as the inbox notes
         # it (kumbukumbu#134), by her own dyad's labels (kumbukumbu#133).
         read_letters(turn, [letter])
-        letter_whole(letter)
+
+        letter_whole(letter) <>
+          case Oneiroi.Seshat.memory_annotations(turn.resident_id, "letter/#{letter.number}") do
+            [] ->
+              ""
+
+            lines ->
+              "\n\nAnnotated beside its words, which stand as sent:\n" <> Enum.join(lines, "\n")
+          end
     end
   end
 
@@ -238,6 +264,17 @@ defmodule Oneiroi.Brain.Tools.Letters do
       turn.resident_id
       |> Kumbukumbu.with_derived("letter", letters, & &1.number)
       |> Enum.map(&Map.put(&1, :labels, Kumbukumbu.letter_labels(turn.resident_id, &1)))
+
+    # Each letter as shown, whole, for the memory door (brain#177).
+    for l <- letters,
+        do:
+          Kumbukumbu.note_shown(
+            turn.resident_id,
+            Map.get(turn, :turn_ref),
+            "letter/#{l.number}",
+            to_string(l.text),
+            0
+          )
 
     for l <- letters,
         do:
@@ -324,11 +361,22 @@ defmodule Oneiroi.Brain.Tools.Letters do
       else: not_done() <> "#{path} is not a keepsake at your root; keepsake_list names them."
   end
 
+  # A letter #138 redirected to her chat says so, and why, in the words
+  # of what was recorded on it (kumbukumbu#164); every other receipt is
+  # today's, byte for byte.
+  defp receipt(n, from, asked, %{to: to, meant_for: %{} = meant_for}),
+    do:
+      "Sent letter ##{n} from #{from} to #{to}, not to #{String.trim(asked)}: " <>
+        Kumbukumbu.letter_run_named(meant_for) <>
+        " had ended, so the letter went to your Oneiroi chat instead."
+
+  defp receipt(n, from, asked, _sent), do: "Sent letter ##{n} from #{from} to #{asked}."
+
   defp own_letter(args, turn) do
     keepsake = blank(args["keepsake"])
 
     with :ok <- given_keepsake(turn.resident_id, keepsake),
-         {:ok, %{number: n, from: from}} <-
+         {:ok, %{number: n, from: from} = sent} <-
            Kumbukumbu.send_letter(
              turn.resident_id,
              turn.session_key,
@@ -346,7 +394,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
          # A work run's letter to her chat is held as it is sent
          # (sunna#168); any other is no hold.
          :ok <- Oneiroi.Sunna.hold_work_letter(turn.resident_id, n) do
-      "Sent letter ##{n} from #{from} to #{args["to"]}."
+      receipt(n, from, args["to"], sent) <> stored(sent)
     else
       # The names travel with the refusal: the remedy says to pick one,
       # and the error's text alone does not say which there are.
@@ -355,6 +403,79 @@ defmodule Oneiroi.Brain.Tools.Letters do
 
       other ->
         other
+    end
+  end
+
+  # Her coder (kumbukumbu#169, sunna#217): `coder`, and `claude-code`
+  # read as `coder` through the last day of the old name's window, the
+  # queue's setting; past it `claude-code` is a name like any other.
+  defp coder?(to) do
+    case String.downcase(String.trim(to)) do
+      "coder" -> true
+      "claude-code" -> alias_open?()
+      _other -> false
+    end
+  end
+
+  defp alias_open? do
+    until = Oneiroi.Config.fetch!(:sunna, :claude_code_alias_until)
+    Date.compare(DateTime.to_date(Clock.now()), until) != :gt
+  end
+
+  # A letter for a step her coder holds goes by the step's binding
+  # (sunna#219): to the live or ended binding's session key, held there
+  # while it is ended, and with no key while the step is unbound, so the
+  # hand-off routes it (kumbukumbu#169).
+  # One citing no step is memory's to refuse, by its own kind
+  # (`kumbukumbu_letter_step_missing`), as the witness's route is refused:
+  # one check, named the same on every path.
+  defp coder_letter(args, turn) do
+    if blank(args["step"]) == nil,
+      do: stepless_letter(args, turn),
+      else: stepped_letter(args, turn)
+  end
+
+  defp stepless_letter(args, turn) do
+    case Kumbukumbu.send_letter(
+           turn.resident_id,
+           turn.session_key,
+           %{to: "coder", text: to_string(args["text"] || "")},
+           turn.resident
+         ) do
+      {:error, _} = refused -> text(refused)
+      {:ok, %{number: n, from: from}} -> "Sent letter ##{n} from #{from} to your coder."
+    end
+  end
+
+  # The step's reading and its route are the queue's one reading
+  # (`Sunna.coder_letter_route/2`), the witness's letter route's too.
+  defp stepped_letter(args, turn) do
+    keepsake = blank(args["keepsake"])
+
+    with {:route, {:ok, %{step: step, to_session: key}}} <-
+           {:route, Oneiroi.Sunna.coder_letter_route(turn.resident_id, args["step"])},
+         :ok <- given_keepsake(turn.resident_id, keepsake),
+         {:ok, %{number: n, from: from}} <-
+           Kumbukumbu.send_letter(
+             turn.resident_id,
+             turn.session_key,
+             Map.merge(
+               %{
+                 to: "coder",
+                 step: step,
+                 to_session: key,
+                 text: to_string(args["text"] || ""),
+                 in_reply_to: integer(args["in_reply_to"]),
+                 keepsake: keepsake
+               },
+               letter_labels(turn, args["text"])
+             ),
+             turn.resident
+           ) do
+      "Sent letter ##{n} from #{from} to your coder, for #{step["act"]}."
+    else
+      {:route, refused} -> text(refused)
+      other -> other
     end
   end
 

@@ -436,7 +436,10 @@ defmodule OneiroiWeb.ClaudeCodeHooksTest do
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
-        params: %{name: "bookmark_add", arguments: %{line: "the tests", turn: ref.(s1)}}
+        params: %{
+          name: "bookmark_add",
+          arguments: %{line: "the tests", summary: "s", turn: ref.(s1)}
+        }
       })
       |> json_response(200)
 
@@ -592,6 +595,28 @@ defmodule OneiroiWeb.ClaudeCodeHooksTest do
              hook(ctx, "SessionStart", fixture("session_start", %{"session_id" => session}), [])
 
     assert [""] = hook(ctx, "Stop", fixture("stop", %{"session_id" => session}), [])
+
+    # The hooks the coder added (dioscuri#16): nothing either, and the
+    # permission relay prints no decision, so Claude Code's own dialog
+    # asks, as it does in the writing room, which has no coder's slug.
+    end_payload = %{
+      "session_id" => session,
+      "hook_event_name" => "SessionEnd",
+      "reason" => "other"
+    }
+
+    assert [""] = hook(ctx, "SessionEnd", end_payload, [])
+
+    ask = %{
+      "session_id" => session,
+      "hook_event_name" => "PermissionRequest",
+      "tool_name" => "Bash",
+      "tool_input" => %{"command" => "ls"}
+    }
+
+    assert [""] = hook(ctx, "PermissionRequest", ask, [])
+    assert [""] = hook(ctx, "PermissionRequest", ask)
+    assert [""] = hook(ctx, "PostToolUse", Map.put(ask, "hook_event_name", "PostToolUse"))
     assert files_under(ctx.data) == []
     assert files_under(ctx.recorded) == []
   end

@@ -2,13 +2,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { api } from '../../api/client';
+import type { CitationFollow } from '../../api/types';
 import { useWide } from '../shell/useWide';
 import { useTabHref } from '../state/nav';
-import { documentPath, type Citation } from './cite';
+import { citationString, documentPath, type Citation } from './cite';
 import { Markdown } from './Markdown';
 import * as css from './peek.css';
 import { Retag } from './TurnTools';
 import { memoryKey, recordsKey } from '../records/keys';
+import { Annotations, Correct } from '../records/MemoryReports';
 import { residentKey } from '../state/keys';
 
 export interface PeekProps {
@@ -48,7 +50,14 @@ export function Peek(props: PeekProps) {
 
 function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekProps & { citation: Citation }) {
   const linkTo = useTabHref();
-  const path = documentPath(citation);
+  // The server's reading of the chip (client#38, seshat#146): a document
+  // opens where its lineage is now, with the follow's notices.
+  const followed = useQuery({
+    queryKey: recordsKey(residentId, 'follow', citationString(citation)),
+    queryFn: () => api.citationFollow(residentId, citationString(citation)),
+  });
+  const cited = documentPath(citation);
+  const path = cited && followed.data?.resolved && followed.data.opens?.path ? followed.data.opens.path : cited;
   const doc = useQuery({
     queryKey: recordsKey(residentId, 'doc', path),
     queryFn: () => api.document(residentId, path as string),
@@ -80,6 +89,7 @@ function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekPr
         {path ? (path.split('/').pop() ?? path).replace(/\.md$/, '') : `${citation.kind} ${citation.ref}`}
       </Heading>
       <div className={css.body}>
+        <Followed follow={followed.data} />
         {path !== null &&
           (doc.isPending ? (
             <p className={css.note}>Reading…</p>
@@ -99,11 +109,17 @@ function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekPr
                 {new Date(bookmark.data.anchor_at).toLocaleString()} · {bookmark.data.tags.join(' · ')}
               </p>
               {!bookmark.data.private && <TurnDomain residentId={residentId} sessionKey={bookmark.data.session_key} turnRef={bookmark.data.anchor_ref} domain={bookmark.data.domain} />}
+              {/* A record of a moment: its annotations beside its words, and his correction proposed to her (seshat#135, #136). */}
+              <Annotations residentId={residentId} subject={`bookmark/${citation.ref}`} />
+              {!bookmark.data.private && <Correct residentId={residentId} subject={`bookmark/${citation.ref}`} />}
             </>
           ) : (
             <p className={css.note}>This bookmark couldn't be read here.</p>
           ))}
-        {path === null && citation.kind !== 'bookmark' && (
+        {/* A letter, a queue's task, step or question, or a decision (apsu#70):
+            no document to open, so the follow's own read is shown. */}
+        {path === null && citation.kind !== 'bookmark' && followed.data?.content && <p className={css.line} style={{ whiteSpace: 'pre-wrap' }}>{followed.data.content}</p>}
+        {path === null && citation.kind !== 'bookmark' && !followed.data?.content && (
           <p className={css.note}>This kind of record opens in Records.</p>
         )}
       </div>
@@ -124,6 +140,31 @@ function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekPr
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * What following the chip said (client#38): each notice in the server's
+ * words (changed since, followed from, archived or removed, anchor not
+ * found), or, for one that does not resolve, its reason in the server's
+ * words (seshat#152). Nothing while it is being followed.
+ */
+export function Followed({ follow }: { follow: CitationFollow | undefined }) {
+  if (!follow) return null;
+  if (!follow.resolved) {
+    return (
+      <p className={css.note} role="status">
+        Doesn't resolve: {follow.words}
+      </p>
+    );
+  }
+  if (follow.notices.length === 0) return null;
+  return (
+    <ul className={css.note} aria-label="As followed">
+      {follow.notices.map((n) => (
+        <li key={`${n.reason}-${n.words}`}>{n.to ? `${n.words}, moved to ${n.to}` : n.words}</li>
+      ))}
+    </ul>
   );
 }
 

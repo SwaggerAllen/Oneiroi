@@ -144,6 +144,7 @@ export const letter = (n: number, reply: number | null, origin: HouseLetter['ori
   read_by: [],
   read_at: null,
   noticed_as: null,
+  meant_for: null,
   origin,
   origin_words: origin === 'own' ? 'your own conversation “Oneiroi chat”' : 'your housemate Scarlett',
   ...extra,
@@ -161,6 +162,10 @@ export const chatApi = (over: ApiMocks = {}): ApiMocks => ({
   transcriptPage: { session, messages, drew_on: {}, more: false },
   captureFailures: [],
   reacts: [{ number: 1, target_kind: 'message', session_key: session.key, turn_ref: 't-2', letter: null, emoji: '🌿', by: 'witness', reacted_at: at(0, '09:20'), told_at: null }],
+  allReacts: [
+    { number: 1, target_kind: 'message', session_key: session.key, turn_ref: 't-2', letter: null, emoji: '🌿', by: 'witness', reacted_at: at(0, '09:20'), told_at: null },
+    { number: 2, target_kind: 'message', session_key: session.key, turn_ref: 't-2', letter: null, emoji: '🦉', by: 'witness', reacted_at: at(0, '09:22'), told_at: null },
+  ],
   reactVocabulary: [
     { emoji: '🌿', meaning: 'this settled something' },
     { emoji: '🔥', meaning: 'yes, more of this' },

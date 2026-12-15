@@ -38,7 +38,8 @@ defmodule Oneiroi.Brain.Tools.Documents do
           }
         },
         [:path, :edits],
-        kind: :write
+        kind: :write,
+        coerce: %{"edits" => :wrap}
       ),
       spec(
         "document_publish",
@@ -164,7 +165,12 @@ defmodule Oneiroi.Brain.Tools.Documents do
           note: %{type: "string"}
         },
         [:day],
-        kind: :write
+        kind: :write,
+        constraints: [
+          %{when: {"scene", :any}, all: ~w(note)},
+          %{when: {"corrects", :any}, all: ~w(note from_turn to_turn summary)}
+        ],
+        coerce: %{"rounds_ran_out" => :bool_text}
       )
     ]
   end
@@ -307,8 +313,11 @@ defmodule Oneiroi.Brain.Tools.Documents do
            turn.resident,
            labelled(turn, args["text"])
          ) do
-      {:ok, %{day: day, number: n, kind: kind}} -> "Added #{kind} #{n} to #{day}."
-      other -> other
+      {:ok, %{day: day, number: n, kind: kind} = added} ->
+        "Added #{kind} #{n} to #{day}." <> stored(added)
+
+      other ->
+        other
     end
   end
 
@@ -325,7 +334,7 @@ defmodule Oneiroi.Brain.Tools.Documents do
       %{entries: entries, delta: delta} = d ->
         read_journal(turn, d.day, entries)
 
-        Seshat.Journals.render(d.day, entries) <>
+        Seshat.journal_render(turn.resident_id, d.day, entries) <>
           "\nDelta: #{delta.plan} planned, #{delta.done} of #{delta.todo} todos done, #{delta.wrap} wrap " <>
           if(delta.unwrapped, do: "(planned and not wrapped).", else: "lines.")
     end
@@ -415,6 +424,17 @@ defmodule Oneiroi.Brain.Tools.Documents do
   def answered(_name, _args, turn), do: {text(:ok), turn}
 
   defp read_journal(turn, day, entries) do
+    # Each row as shown, whole, for the memory door's read check (brain#177).
+    for e <- entries,
+        do:
+          Kumbukumbu.note_shown(
+            turn.resident_id,
+            Map.get(turn, :turn_ref),
+            "journal/#{day}##{e.number}",
+            to_string(e.text),
+            0
+          )
+
     for e <- entries,
         do:
           Kumbukumbu.note_read_labelled(
@@ -435,16 +455,16 @@ defmodule Oneiroi.Brain.Tools.Documents do
       if(lease.kept_at,
         do: "; his unsaved draft is kept at #{lease.kept_at}, never lost.",
         else: "; he had no unsaved draft to keep."
-      ) <> if(written.indexed, do: " Indexed.", else: "")
+      ) <> if(written.indexed, do: " Indexed.", else: "") <> stored(written)
   end
 
-  defp written({:ok, %{path: path, changed: changed, indexed: indexed}}, _turn) do
+  defp written({:ok, %{path: path, changed: changed, indexed: indexed} = written}, _turn) do
     "Written #{path}" <>
       if(changed, do: "", else: " (unchanged)") <>
       if(indexed,
         do: " and indexed.",
         else: "; the index did not run clean, it will again tonight."
-      )
+      ) <> stored(written)
   end
 
   defp written(other, _turn), do: other
@@ -480,9 +500,10 @@ defmodule Oneiroi.Brain.Tools.Documents do
           "Closed #{day}."
       end
 
-    if done.complete,
+    if(done.complete,
       do: what <> " The day is finished.",
       else: what <> " The day reads as not finished until a call carries final: true."
+    ) <> stored(done)
   end
 
   defp keepsake_line(r) do

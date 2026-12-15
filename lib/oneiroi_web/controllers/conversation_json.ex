@@ -171,6 +171,23 @@ defmodule OneiroiWeb.ConversationJSON do
           description:
             "each turn's count for \"drew on N things\", by turn ref, for the turns shown (kumbukumbu#122)"
         },
+        turns: %Schema{
+          type: :object,
+          description:
+            "an adapter's conversation's: each shown turn as recorded (kumbukumbu#169), by turn ref: `runtime`, `model` as reported or `model unreported`, `speaker` (witness or platform), `ending`, `reply_unavailable`, `stopped` and `closed` (how the turn ended)",
+          additionalProperties: %Schema{
+            type: :object,
+            properties: %{
+              runtime: %Schema{type: :string, nullable: true},
+              model: %Schema{type: :string},
+              speaker: %Schema{type: :string, enum: ["witness", "platform"]},
+              ending: %Schema{type: :string, nullable: true},
+              reply_unavailable: %Schema{type: :boolean},
+              stopped: %Schema{type: :string, nullable: true},
+              closed: %Schema{type: :string, nullable: true}
+            }
+          }
+        },
         more: %Schema{
           type: :boolean,
           description: "a page's: whether earlier (`before`) or later (`after`) messages remain"

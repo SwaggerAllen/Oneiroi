@@ -48,6 +48,38 @@ moves the workspace's own queue over its routes and hears it on
 template editor read the same context; the document screen and a
 resident's work line stay the house's.
 
+## When a read fails
+
+Built 2026-12-13. The house's reads of its threads (`GET
+/v1/household`), its files (`GET /v1/household/files`) and the unread
+counts (`GET /v1/unread`) wait 20 seconds at most
+(`READ_TIMEOUT_MS`, `client/src/api/client.ts`); past it the read is
+aborted and is a failure like a 5xx or an unreachable server, never an
+endless "Reading the house…". A read that timed out is not tried again
+on its own, so the failure shows at 20 seconds; any other failed read is
+tried once more first. Each failure is said where its content would be
+(`LoadFailed`, `client/src/next/ui/parts.tsx`): what could not be read
+and why in plain words ("The house could not be read: the server did
+not answer within 20 seconds.", "… the server answered with an error
+(502).", "… the server could not be reached."), and **Reload**, which
+reads that again, not the whole page. What was read before stays shown,
+with "What is shown is from before."
+
+- **Chat:** the threads' failure in the list's place, or, over threads
+  already shown, above the list; an unread counts failure above the
+  list, so a card's missing "N new" never reads as nothing unread.
+- **Records:** the tree's failure in its place (the residents' tree
+  does the same, screen:next-records).
+- **Charter:** the charter's failure, and the house's name card's.
+- The subject menu's unread counts (screen:next-shell).
+
+Tested by `client/src/api/client.test.ts` (a hung read times out; a 502
+stays a failure with its status) and `client/src/next/house/House.test.tsx`
+("the house's reads, when they fail"); stories `House/Threads` Error,
+TimedOut and UnreadFailed, and `House/Records` FilesFailed. Not built:
+the timeout on the house's other reads (the charter, turns, activity)
+and on any resident's screen.
+
 ## The tabs
 
 - **Chat: the threads, as the conversation** (the witness, 2026-11-16:
@@ -63,7 +95,10 @@ resident's work line stay the house's.
     indicator that says which threads have unread messages"), its replies, its ballot
     (open, carried or failed), and under round-robin who is in its rounds
     and who opted out ("in: Lily", "out: Scarlett", and "rounds stopped"
-    when they have; seshat#92), and
+    when they have; seshat#92; seshat#167: who is suspended beside them,
+    "suspended: Lily (wakes failing)", and a thread whose rounds stopped
+    for failed wakes reading "stopped: wakes failing", apart from a stop
+    for silence), and
     opens in place: its trunk, then each reply as a message (yours in
     your own bubble, the rest with their writer and time), a ballot's
     tally and, while it is open, **Yes / No**. Opened, a thread scrolls
@@ -101,6 +136,24 @@ resident's work line stay the house's.
     document being edited, the queue's notes and a new task's fields.
   - Your posts keep the household's rules (seshat#68, #69): a refusal
     shows above the composer.
+  - **Reacts on a thread's posts** (seshat#160, seshat#161, brain#189).
+    An open house thread shows each post's reacts
+    under it, each by its glyph and its sender, with no gloss. A post
+    not your own, in a house thread (never a task's thread or a work
+    document thread), carries a react control: a free-text field beside
+    your own recent distinct glyphs, drawn from your own reacts, and
+    nothing else as a picker. A refusal shows in the server's words
+    (your own post, a hold, the glyph's clause, the cap with when it
+    lifts). A react moves no unread count, adds no reply and never
+    brings its thread down the list. A new react shows on an open
+    thread without a reload, from the thread notice the react's commit
+    sends; the house's reacts also send a notice of their own stream,
+    `household-reacts`, which the client's house table maps to the open
+    thread, the shelf and your recents (`live/notices.ts`'s `houseKeys`;
+    the stream is on the server's list, apsu#46), so it never reads as an
+    unknown stream that refetches everything. Tested by
+    `client/src/next/house/PostReacts.test.tsx` and
+    `client/src/next/live/notices.test.ts`.
   - Chat never lists a task's thread or a work document thread, and no
     filter or setting shows one; its list, unread counts and "N new" line
     hold house threads and house document threads alone (seshat#128,
@@ -119,27 +172,45 @@ resident's work line stay the house's.
     confirmed once in place, as a resident's own check-in is; **Add a
     check-in** (label and time). What each resident's note carries, your
     words for her and her parts, is on her Rhythm (screen:next-time).
-  - **The beat now**: began, sign-up closed, ends, turns so far; the turn
-    open and whose; the queue, who still waits (gaia#51), or "Nobody is
-    waiting in this beat", and "Had their turn this beat: …"; **Give
-    <her> a turn now** for each resident (gaia#52), disabled while a turn
-    is open; your posts left; the next beats.
   - **How the house talks**, always (Lily's design/wake-mail-visibility.md
-    §2 Gap 5): "In round-robin threads … The beats are off", or "In
-    beats …", naming the charter setting that switches it.
+    §2 Gap 5), branching on `sheet` or `round_robin` alone (gaia#69), a
+    house read as `beats` shown as the sheet: "On the sign-up sheet:
+    residents sign up when they have something to say and are woken in
+    turn, least-recent poster first, one turn answering everything that
+    changed. You write at any time …", or "In round-robin threads … The
+    sign-up sheet is off …", each naming the charter setting that
+    switches it.
+  - **The sheet** (gaia#70, #71, #73 and #76), when the house talks on
+    the sheet: "The sheet is closed" while it is fenced (gaia#75); the
+    turn live, whose and until when, "not woken yet" before its wake
+    starts, or "No turn is live"; the queue in order, each with when she
+    signed up, or "Nobody is waiting"; **Lately**, the recent turns with
+    how each ended (closed by her, a skip, her wake ended, the window
+    closed, held, given back undelivered, dropped, voided at a change of
+    mode) and what each wrote, each named by its thread's or document's
+    path, a write the window closed under said as kept for her and never
+    as a pass (seshat#158), never her words; your posts left.
   - **Your pushes** (seshat#95), under round-robin, for a witness: "Push
     me when a round ends" and "Push me when a thread's rounds run out",
-    each a switch, on unless set off.
+    each a switch, on unless set off; and a third (gaia#78, seshat#167),
+    "Push me when a resident's wakes are failing" (`wakes_failing`), on
+    unless set off.
   - **Threads** (gaia#55), when any thread has had rounds: each with its
     round, whose turn it is and until when, "stopped: a post there
-    starts it again" or "between turns", and who opted out.
+    starts it again" or "between turns", and who opted out; "stopped:
+    wakes failing" for a thread stopped by failed wakes, and who in it is
+    suspended (gaia#78, seshat#167). Below them each resident suspended
+    for failed wakes, "<name>: suspended, wakes failing since <when>",
+    and, for her witness, a **Clear** beside her that ends her suspension
+    by hand. Not built: a Clear for a succession workspace's suspension,
+    which only a completed wake of hers ends.
   - **Activity** (seshat#92): every wake, token and letter, newest
     first, envelopes only: who was woken, for what (a turn, a mention,
     a check-in, letters, free time, a digest, a night pass, a work turn) and "read <when>" or
     "not read"; a mention banked unwoken because muted; letters whose wake the hourly bound held, "woken at a later tick" (sunna#72); a token and how
     it was spent; a letter, from and to, and who read it. "Everyone" or
     one resident, from a list. Not built: paging past the newest sixty.
-  - **Turns now**, in place of the beat now and the beats closed, when
+  - **Turns now**, in place of the sheet, when
     the house talks in round-robin threads (gaia#53, seshat#89): a line
     saying how round-robin works and that you write at any time; each
     turn open, whose, which thread and round, and until when, or "No
@@ -148,12 +219,17 @@ resident's work line stay the house's.
     closed with nothing posted, said as a loss and never as a pass,
     brain#149: "window closed before her answer was posted; kept for
     her", with "posted later as reply #n" once she posts it, or "window
-    closed; her wake then ended with nothing to post"); the activity's
+    closed; her wake then ended with nothing to post"; gaia#78 and
+    seshat#167: "wake failed (<stage>: <kind>)" for a turn whose wake
+    failed, its stage undelivered, after start or declined, and "expired
+    (wake failed late: <stage>)" for a turn its window ended before its
+    wake failed); the activity's
     token lines say the same, never her words;
     your posts left. Not built: a thread's own round state on the
     thread page itself (the Threads section shows it).
-  - **Who is in the house**: each member with its wake profile.
-  - **Beats closed lately** (under the beats).
+  - **Who is in the house**: each member with its wake profile, woken
+    on her turn (`on_turn`) or waking herself (`self`), a stored
+    `every_beat` shown as `on_turn` (gaia#74); a witness, never woken.
   - **The house's time zone**: chosen from every zone the browser knows,
     with "Use <device zone>" when the device is elsewhere, as Rhythm's.
 - **Records: the residents' tree, over the house's repository** (the
@@ -177,7 +253,7 @@ resident's work line stay the house's.
   them**;
   an opened thread has **Mute mentions in this thread** or **Hear
   mentions in this thread**, its own setting outranking the house's: "The
-  house" holds `CONTRACT.md` and `BEATS.md`, "Threads" each thread,
+  house" holds `CONTRACT.md` and `SHEET.md` (seshat#159), "Threads" each thread,
   then any household document by kind. A record opens beside the tree
   on a wide screen and over it on a phone, its front matter left off;
   a thread reads whole.
@@ -186,7 +262,10 @@ resident's work line stay the house's.
   Everything, Threads, Records and Charter; each hit names its kind,
   title and day with the words around the match, and opens in Records.
 - **Charter: the household contract** (gaia#27 to #31).
-  - **The house's name** (gaia#44): unnamed, a field (lowercase letters,
+  - When witness reading is closed, Threads shows the closure notice
+    instead of the list and composer. The charter, ballot records and
+    signing remain available (seshat#172).
+  - **The house's name** (gaia#44), while reading is open: unnamed, a field (lowercase letters,
     digits and hyphens) and **Name the house**, which is set once and
     never changes; named, how its threads are cited,
     `house/<name>:thread/…`, and nothing to change.
@@ -194,15 +273,24 @@ resident's work line stay the house's.
     and the ballot that made it.
   - **Settings** (gaia#49): every setting a ballot can change, each with
     its name, what it does, and its value in force ("by ballot") or its
-    default ("the default"), and **Add to the ballot**, which adds that
+    default ("the default"): "How the house talks", `sheet`, the
+    default, or `round_robin`, the turn length, the digest's period,
+    daily by default, the post quota and its window, the residents'
+    default wake (gaia#49, #69, seshat#157), **Witnesses read**,
+    **Witnesses post** and **Witnesses vote**. Posting (including reacts)
+    and voting require reading. All three stay open without a resident
+    (gaia#79, seshat#172). Each setting has its description
+    and **Add to the ballot**, which adds that
     setting to the one ballot being drafted below, beside whatever is
     already there ("In the ballot" once it is); the witness, 2026-11-18:
     "a ballot could contain any number of settings changes and rules".
   - Members: each with when they joined and the version signed; **Sign
     version N** for you when you have not signed the one in force.
-  - Ballots: open ones first, each with its bundle, note, tally and who
-    voted, "If every member votes yes, it carries at once" (gaia#54),
-    and **Yes / No**; then closed ones with how they went.
+  - Ballots: open ones first, each with its fixed bundle (only changes,
+    including any added when reading turns off, gaia#29), note, tally and who
+    voted, "If every eligible member votes yes, it carries at once" (gaia#54),
+    and **Yes / No**; then closed ones with how they went. A ballot another
+    carry invalidates appears here as failed (gaia#31).
   - **Propose changes**: one ballot holding any number of rules and
     settings, each with **Remove**; a title (suggested from the settings
     in it, "Change: <names>"), why, the days it stays open and a note;
@@ -219,7 +307,7 @@ resident's work line stay the house's.
 
 - Live updates for who is working: the threads, an open thread and their
   unread counts read again on the household's channel when a thread is
-  written (seshat#109), and the charter, the beats and the house's
+  written (seshat#109), and the charter, the sheet and the house's
   activity when its own stream or a round changes (apsu#34, 2026-11-26),
   each with a five-minute read as the fallback for a dropped socket; who
   is mid-turn is process state, not an event, and still reads every five
@@ -369,8 +457,11 @@ it, straight to the list, unless the step back is already the list.
   A merge's review that names no pull request yet says it cannot be
   approved until one is attached. Under **More moves** a merge's review,
   until it is done or skipped, has **Attach the PR** (sunna#139): a
-  field taking `github:pr/<n>` or the pull request's address (the button
-  stays off for anything else, saying so), **Replace the PR** when it
+  field taking `github/<owner>/<repo>:pr/<n>`, the pull request's
+  address or `github:pr/<n>` (the button stays off for anything else,
+  saying so; sunna#212: the full form is shown as what is stored when
+  the client can compute it, and the stored artifact after the attach
+  otherwise), **Replace the PR** when it
   names one; attached to a waiting review, a PR that has merged settles
   it at once. An implement followed by a merge's review that names no
   PR asks, above **Finish**, for "Its pull request, for <the review>",
@@ -652,7 +743,17 @@ it, straight to the list, unless the step back is already the list.
     (acceptance 3: at layer 1 his 50.4, 50.7, 50.10 and 50.11 later,
     nothing now, none counted, under Work's four tabs; acceptance 4: 50.4
     ready moving up to now, counted once and gone from later; a member's
-    groups named by her name).
+    groups named by her name). Built (sunna#215): a step
+    of her Claude Code's waiting for a code or docs slot is listed under
+    *Will come to me later* with its waiting words and the count and cap
+    (`after a code slot frees: waiting for a code slot (4 of 4)`), never
+    counted, and moves up to *now* only when it becomes ready.
+    A listening step (sunna#216) is listed
+    under *Will come to me later*, never counted, its row saying what it
+    listens for and its deadline (*after research #12 arrives, or its
+    deadline passes at 2026-12-02 09:00 UTC*, the server's `until`), and
+    moves up to *now* when an arrival returns it to active; tested there
+    too.
 
 ## The document screen
 
@@ -735,7 +836,7 @@ detaching a slot's document; the deeper "…" back navigation.
 - **Work's tabs keep their places** (the witness, 2026-12-11: "on all of the workspaces, navigating between tabs retains your state on the previous tabs, but in work we appear to lose state"), by the shell's one rule for every bottom bar (screen:next-shell): a tab tapped opens where it was left, its filters (in the query) and scroll with it. A task's page and an activity's page (and a new activity, a new task, a template) sit under **Backlog**: Backlog stays lit on them, and leaving for Chat, Questions or Records and tapping Backlog returns to the task or activity you were on. Backlog's own filters, whose work and the project, are in the query (`?who=`, `?project=`) as the other tabs' are, so they come back too. A document sits under no tab. This replaces each tab opening its root.
 - **The queue's one switch** (sunna#94): Work says whether the queue is running or paused (and since when); a witness pauses or resumes it for every resident, with an optional note. There is no per-resident arming on the house queue; a resident's old work page says her line runs with it.
 - **Runs at once across the house** (sunna#162, #179): beneath the switch, on the house's Work (never a succession workspace's), everyone reads the household's M, the most work runs live at once across all its residents, or that it is not set and each resident's line runs on its own up to the platform's default, with the runs live now. A witness of the household sets M (the field from the larger of the platform's default and the resident count up to the platform's bound, a value outside them said beside it) or clears it, a note required for either; a refusal is shown in the server's words, naming the bound.
-- **A template's holders are members** (sunna#93): "Held by" lists each member, the Claude Code of each resident who has one attached, and not known yet; an implement lists only those Claude Codes and not known yet (sunna#117), on a template, a task's activity and Assign to alike, its present holder kept in the list. A step still held by an old role says so until one is chosen. The deliver pairing (Assign both) is gone with the deliver step.
+- **A template's holders are members** (sunna#93): "Held by" lists each member, the Claude Code of each resident who has one attached, and not known yet; an implement lists only those Claude Codes and not known yet (sunna#117), on a template, a task's activity and Assign to alike, its present holder kept in the list. A step still held by an old role says so until one is chosen. The deliver pairing (Assign both) is gone with the deliver step. The holder is each resident's coder, `coder:<id>` (sunna#217), listed when her primary coder of any runtime is attached and named without a runtime; an old `claude-code:<id>` holder reads as her coder.
 - **A task's document can be changed** (sunna#95): Change on a document row takes the citation it should be; pending activities move to it, started work keeps what it worked on. A citation that names no file is refused, naming the house's copy when there is one.
-- **A resident's line** (sunna#96): her view of the queue says what her line runs, or why it rests (her free time, nothing ready, paused); while it waits on her free time a witness has "Start work now" with a note she reads (sunna#76), here since her Work queue page is retired (sunna#106). Her line shows each live run apart (sunna#169), by its title, activity and since when, paused ones marked so and whether stale, never two as one; it shows how many runs her line may hold at once (N, 1 until a witness sets it, sunna#162), the ceiling in force (the household's M when set, else the platform's default, sunna#179) and the household's limit (M, or that none is set) beside it, and a witness sets N there with a note, the field's maximum the ceiling in force, an N above the ceiling refused in the server's words, naming the limit; the line's view shows an overrun of the work line as recorded (sunna#166). Her line's read shows her *work in quiet hours* setting, on or held, in the Schedule screen's words (sunna#173); while a hold applies it names every hold, at rest or on a held run (on each run's line when one runs, beneath the list when several do), quiet hours with their end and her free time (`waiting: quiet hours, until 13:30; and her free time`; sunna#174, #175); "Start work now" lifts her free time alone, never a quiet hold, so it is offered only while her free time alone rests the line.
-- **Each card says where its step stands** (2026-11-23; sunna#148): under each in-progress step, its state in words and since when (ready, ready for review, `running since` only from its holder's line, `taken` from its latest take, `active since` when nothing took it, `resting: <reason>` while her line rests, `awaiting merge`, blocked or failed with the reason, waiting on an earlier layer, `waits on task #n` while its task waits, sunna#144); for a resident's step, what her line is doing about it: starting it, after another step, or resting and why (her free time, paused). Under it, its place in the one order in the order's own words (`backlog #2 · batch place 1 · layer 2`, sunna#143). The activity read carries each card's `line`, `explanation`, `order`, `task_waits` and `taken_at`. Finished rows carry the closed line (sunna#147).
+- **A resident's line** (sunna#96): her view of the queue says what her line runs, or why it rests (her free time, nothing ready, paused); while it waits on her free time a witness has "Start work now" with a note she reads (sunna#76), here since her Work queue page is retired (sunna#106). Her line shows each live run apart (sunna#169), by its title, activity and since when, paused ones marked so and whether stale, never two as one; it shows how many runs her line may hold at once (N, 1 until a witness sets it, sunna#162), the ceiling in force (the household's M when set, else the platform's default, sunna#179) and the household's limit (M, or that none is set) beside it, and a witness sets N there with a note, the field's maximum the ceiling in force, an N above the ceiling refused in the server's words, naming the limit; the line's view shows an overrun of the work line as recorded (sunna#166). Built (sunna#215): beneath N, her Claude Code's two caps, code and docs, each its count against the cap with the steps counted and the steps waiting for its slot in order (`code: 3 of 4 (120.8, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8`), each cap 4 until set, read as `Her Claude Code at once (code and docs steps): …`; a witness sets both there with one *Set caps*, each a whole number from 1 with no maximum, with an optional note, a refusal shown in the server's words; a resident reads them and sets nothing, and a server from before them shows none (`Work.test.tsx`). The task page says a waiting step's words in place of the handoff line, with who hands it over once a slot frees. Her line's read shows her *work in quiet hours* setting, on or held, in the Schedule screen's words (sunna#173); while a hold applies it names every hold, at rest or on a held run (on each run's line when one runs, beneath the list when several do), quiet hours with their end and her free time (`waiting: quiet hours, until 13:30; and her free time`; sunna#174, #175); "Start work now" lifts her free time alone, never a quiet hold, so it is offered only while her free time alone rests the line. Built in task #181 (sunna#94's amendment): while a step of hers or her coder's is ready and held back, the rest shows the first such step and why, in the server's words (`waiting for a docs slot (4 of 4): 163.5`, `163.5 is ready but its backlog entry is closed`, `163.5 waits on task #66`, `163.5's task has a run going`, the rest counted after it), and `nothing of yours is ready` only when nothing is. A line with a run going says it runs, so the last of those is never shown today.
+- **Each card says where its step stands** (2026-11-23; sunna#148): under each in-progress step, its state in words and since when (ready, ready for review, `running since` only from its holder's line, `taken` from its latest take, `active since` when nothing took it, `resting: <reason>` while her line rests, `awaiting merge`, blocked or failed with the reason, waiting on an earlier layer, `waits on task #n` while its task waits, sunna#144; `waiting for a code slot (4 of 4)`, or a docs slot, while a step of her Claude Code's waits past its class's cap, never shown as ready or blocked, sunna#215; `listening for research #12 or a reply to letter #40 until 2026-10-27 12:00 UTC`, naming the events it listens for and its deadline from the card's `listen`, sunna#216); for a resident's step, what her line is doing about it: starting it, after another step, or resting and why (her free time, paused). Under it, its place in the one order in the order's own words (`backlog #2 · batch place 1 · layer 2`, sunna#143). The activity read carries each card's `line`, `explanation`, `order`, `task_waits` and `taken_at`. Finished rows carry the closed line (sunna#147). A step handed to her coder (sunna#218, sunna#219) says `handed off; waiting for her coder's conversation` until one binds, then `handed off; delivered to <conversation or runtime>, not yet read`, `read in turn <ref>` and `read in turn <ref>, not taken`, or `bound conversation ended`, with the conversation's title and runtime beside it; a step her primary's limit blocked names the runtime, the block's source turn and its reset or that none was given; and the step page and the task page's layers list each delegated run on the step, with its runtime, reported model, outcome, start and end, source turn, worktree, and its brief and final message folded, several at once when the primary ran them so. Not built as written: the delivered words name the conversation's title, not `<runtime> · <folder>`, since the binding carries no folder.

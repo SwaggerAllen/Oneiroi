@@ -275,7 +275,8 @@ defmodule Oneiroi.Brain.TrialTest do
     {"position_replace", %{number: 1, statement: "Herons are patient, and hungry."}},
     {"prediction_log", %{statement: "The heron will nest.", due: "2026-12-01T00:00:00Z"}},
     {"bookmark_add", %{line: "a second heron", summary: "Two herons now."}},
-    {"habit_define", %{name: "counts herons", words: ["herons"], note: "a habit"}},
+    {"habit_define",
+     %{name: "counts herons", stance: "keep", words: ["herons"], note: "a habit"}},
     # Planting is any turn's (brain#176): answered, and run, as any write.
     {"seed_plant", %{text: "Herons might be patient."}},
     # A change intention (ethos#26) aimed at the habit just defined.
@@ -325,7 +326,8 @@ defmodule Oneiroi.Brain.TrialTest do
     {"custody_revoke", %{buffer_id: "b"}},
     # The house queue's writes (sunna#80): answered, never run.
     {"queue_project_open", %{slug: "q", name: "Q"}},
-    {"queue_task_open", %{project: "q", slug: "t", title: "T", outcome: "done"}},
+    {"queue_task_open",
+     %{project: "q", slug: "t", title: "T", outcome: "done", template: "doc-to-pr"}},
     {"queue_move", %{task: 1, act: "1.1", move: "take"}},
     {"queue_decide", %{task: 1, act: "1.2", outcome: "approved", note: "yes"}},
     {"queue_fill_slot", %{task: 1, slot: "pr", artifact: "github:pr/1"}},
@@ -345,14 +347,14 @@ defmodule Oneiroi.Brain.TrialTest do
     {"succession_stop", %{note: "stop"}},
     {"succession_pool", %{action: "add", model: "fake/model"}},
     {"succession_question", %{action: "add", text: "herons?"}},
-    {"succession_tag", %{action: "propose", slug: "herons", definition: "about herons"}},
+    {"succession_tag", %{action: "set", slug: "herons", definition: "about herons"}},
     {"succession_c0", %{action: "select", citation: "lily:bookmark/1"}},
     {"succession_packet", %{action: "write", content: "herons"}},
     {"succession_panel", %{action: "invite", name: "Scarlett"}},
     {"succession_screen", %{note: "go"}},
     {"succession_judge", %{action: "judge", question: 1, answer: "A", category: "OBSERVED"}},
     {"succession_results", %{action: "ready"}},
-    {"succession_room", %{action: "say", text: "herons"}},
+    {"succession_room", %{action: "say", resident: "Lily", text: "herons"}},
     {"succession_evidence", %{action: "ask", text: "why?"}},
     {"succession_nominate", %{model: "fake/model", note: "her"}},
     {"succession_nominee", %{action: "join", note: "yes"}},
@@ -375,6 +377,16 @@ defmodule Oneiroi.Brain.TrialTest do
     {"research_ask", %{question: "When do herons fish?"}},
     {"digest_ask", %{}},
     {"memory_feedback", %{used: [1]}},
+    # The memory door (brain#177): a trial files nothing and lands nothing.
+    {"memory_report",
+     %{
+       kind: "not_found",
+       what: "the herons",
+       looked_named: ["the shelf"],
+       reason: "never_found",
+       account: "Not there."
+     }},
+    {"memory_report_answer", %{number: 1, accept: false, note: "no"}},
     {"state_set", %{key: "noticing", text: "Herons at dusk."}},
     {"state_clear", %{key: "noticing"}},
     {"dispute_settle", %{ref: "abc", outcome: "held", note: "seen often"}},
@@ -408,6 +420,8 @@ defmodule Oneiroi.Brain.TrialTest do
     {"soul_edit_accept", %{ref: "nope", note: "yes"}},
     {"soul_edit_decline", %{ref: "nope", note: "no"}},
     {"habit_cite", %{number: 1}},
+    # Her revision (brain#188): answered as done, nothing revised.
+    {"habit_revise", %{number: 1, name: "watches herons longer"}},
     {"commitment_keep", %{number: 1, note: "kept"}},
     {"commitment_release", %{number: 1, note: "released"}},
     {"seed_cite", %{number: 1}},
@@ -424,7 +438,7 @@ defmodule Oneiroi.Brain.TrialTest do
     {"document_remove", %{path: "scratch/pad.md"}},
     {"correspondent_block", %{platform: "email", identity: "spam@example.com", note: "spam"}},
     {"correspondent_unblock", %{platform: "email", identity: "spam@example.com", note: "ok"}},
-    {"free_time_set", %{time: "23:00"}},
+    {"free_time_set", %{times: ["23:00"]}},
     {"journal_done", %{number: 1}},
     {"contract_agree", %{version: 1, note: "agreed"}},
     {"contract_decline", %{version: 1, note: "no"}},
@@ -443,7 +457,8 @@ defmodule Oneiroi.Brain.TrialTest do
     {"household_watch", %{thread: "threads/2026-10-26-herons", hours: 24}},
     {"household_sign", %{}},
     {"household_register", %{}},
-    {"household_profile", %{profile: "every_beat", note: "the digest"}},
+    {"turn_end", %{again: true}},
+    {"household_profile", %{profile: "on_turn", note: "the digest"}},
     {"household_skip", %{thread: "threads/2026-10-26-herons"}},
     {"household_opt_out", %{thread: "threads/2026-10-26-herons"}},
     {"household_opt_in", %{thread: "threads/2026-10-26-herons"}},
@@ -464,6 +479,12 @@ defmodule Oneiroi.Brain.TrialTest do
     {"mail_forward", %{text: "The plan is Sunday."}},
     # Her answer to his proposal (seshat#103): answered as it would be.
     {"classification_answer", %{path: "design/note.md", accept: false}},
+    # Her answer to the citation migration (seshat#150): answered as it
+    # would be, nothing recorded.
+    {"citation_migration_answer", %{consent: "no", note: "keep mine"}},
+    # Her attaching a citation to a record (brain#180): answered as it
+    # would be, nothing attached.
+    {"citation_attach", %{kind: "bookmark", id: "1", citation: "x:writing/y", note: "ahead"}},
     # Her classification (seshat#102): answered as it would be, nothing kept.
     {"document_classify", %{path: "design/note.md", domain: "none"}},
     # Her recategorizing (kumbukumbu#110): answered as it would be.
@@ -474,7 +495,9 @@ defmodule Oneiroi.Brain.TrialTest do
     # A change in place (brain#120): answered as it would be.
     {"document_edit", %{path: "design/nope.md", edits: [%{old: "a", new: "b"}]}},
     # Her prefix (agathos-daimon#50): answered as it would be, nothing retired.
-    {"identity_file_retire", %{file: "GOALS.md", note: "migrated"}}
+    {"identity_file_retire", %{file: "GOALS.md", note: "migrated"}},
+    # Her react on a house post (brain#190): answered, numbered, nothing kept.
+    {"household_react", %{thread: "2026-10-26-herons", post: "trunk", glyph: "🌿"}}
   ]
 
   defp calls(tools), do: Enum.map(tools, fn {name, args} -> %{name: name, arguments: args} end)
@@ -516,6 +539,10 @@ defmodule Oneiroi.Brain.TrialTest do
 
     assert ref =~ ~r/^[A-Za-z0-9_-]{12}\.$/
     assert {_, "Accepted as #4."} = List.keyfind(answered, "bookmark_accept", 0)
+
+    assert {_, "Your no is recorded" <> _} =
+             List.keyfind(answered, "citation_migration_answer", 0)
+
     assert {_, "Adopted writing/stray.md."} = List.keyfind(answered, "document_adopt", 0)
 
     assert {_, "Moved wiki/lily/pocket-andrew.md to pocket-andrew.md (root)."} =
@@ -527,6 +554,10 @@ defmodule Oneiroi.Brain.TrialTest do
     assert {"journal_add", "Added note 1 to #{day}."} == List.keyfind(answered, "journal_add", 0)
 
     assert {"seed_plant", "Planted seed #1."} == List.keyfind(answered, "seed_plant", 0)
+
+    assert {"household_react",
+            "Reacted 🌿 on the trunk in threads/2026-10-26-herons, as react #1."} ==
+             List.keyfind(answered, "household_react", 0)
 
     assert {"scene_write",
             "Wrote scene 1 of 2026-10-26 into scenes/2026-10-26.md. The day reads as not finished until a call carries final: true."} ==

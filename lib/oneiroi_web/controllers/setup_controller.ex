@@ -3,7 +3,9 @@ defmodule OneiroiWeb.SetupController do
   Setting a resident up on a Mac or under WSL2 on Windows (dioscuri#8,
   dioscuri#13): the bootstrap script, the same on both, with
   this platform's own address in it, and the kit it downloads (the Claude
-  Code plugin with its marketplace, the reader, the script), taken from
+  Code plugin with its marketplace, the reader, the script, and the coder
+  per runtime with its homes' templates, launchers and `oneiroi-delegate`:
+  dioscuri#16 to dioscuri#18), taken from
   the platform's own source (`BRAIN_SOURCE_DIR`, which the image fills).
   Public, because neither holds anything of anyone's: the SDK is
   Apache-2.0 and the token is asked for on the witness's machine, never
@@ -16,9 +18,13 @@ defmodule OneiroiWeb.SetupController do
   tags(["setup"])
 
   # What the kit carries, relative to the source root: the plugin, its
-  # marketplace listing, the reader and the bootstrap itself.
+  # marketplace listing, the reader, the coder per runtime (dioscuri#16),
+  # the truss release pins its setup checks a download against (absent
+  # until truss's release lands) and the bootstrap itself.
   @kit [
     "sdk/claude-code",
+    "sdk/coder",
+    "truss/releases.json",
     "sdk/reader",
     "sdk/runner",
     "sdk/setup.sh",
@@ -28,7 +34,7 @@ defmodule OneiroiWeb.SetupController do
 
   operation(:script,
     summary:
-      "The bootstrap for a resident on a Mac or under WSL2 on Windows, the same command on both (dioscuri#8, dioscuri#13): `bash <(curl -fsSL <here>/setup.sh) writer|reader|runner --slug <slug> --resident <id>`, with this platform's address filled in",
+      "The bootstrap for a resident on a Mac or under WSL2 on Windows, the same command on both (dioscuri#8, dioscuri#13): `bash <(curl -fsSL <here>/setup.sh) writer|reader|runner|coder --slug <slug> --resident <id>` (coder adds `--runtime claude-code|codex`, dioscuri#16), with this platform's address filled in",
     responses: [ok: {"the script", "text/x-shellscript", %Schema{type: :string}}]
   )
 
@@ -49,7 +55,7 @@ defmodule OneiroiWeb.SetupController do
 
   operation(:kit,
     summary:
-      "The kit the bootstrap downloads (dioscuri#8): the Claude Code plugin and its marketplace, the reader, and the bootstrap, as a gzipped tar",
+      "The kit the bootstrap downloads (dioscuri#8, dioscuri#16): the Claude Code plugin and its marketplace, the reader, the coder per runtime, and the bootstrap, as a gzipped tar",
     responses: [ok: {"the kit", "application/gzip", %Schema{type: :string, format: :binary}}]
   )
 

@@ -87,6 +87,12 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents do
   fold(%Events.RuntimeSet{} = e, m, &Runtime.fold(&1, e, m))
   fold(%Events.AdapterRegistered{} = e, m, &Runtime.fold(&1, e, m))
   fold(%Events.AdapterRevoked{} = e, m, &Runtime.fold(&1, e, m))
+  fold(%Events.AdapterRenamed{} = e, m, &Runtime.fold(&1, e, m))
+  fold(%Events.CodersAssigned{} = e, m, &Runtime.fold(&1, e, m))
+  fold(%Events.SecondaryLimited{} = e, m, &Runtime.fold(&1, e, m))
+  fold(%Events.CoderSettingsSet{} = e, m, &Runtime.fold(&1, e, m))
+  fold(%Events.CoderSettingsRead{} = e, m, &Runtime.fold(&1, e, m))
+  fold(%Events.SecondaryLimitCleared{} = e, m, &Runtime.fold(&1, e, m))
 
   # ---- the identity files ----
 

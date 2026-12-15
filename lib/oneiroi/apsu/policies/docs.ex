@@ -29,8 +29,12 @@ defmodule Oneiroi.Apsu.Policies.Docs do
       entry is reported at its line when some `config/0` declares its
       name (the build takes it off), when the name is listed retired
       too, when no setting doc names it outside the two blocks, or when
-      it begins with no system's spine. Its citation is the Citations
-      rule's, as a retired entry's is. A missing block is an empty list.
+      it begins with no system's spine. A name two or more well-formed
+      entries list is reported at each repeat's line, naming the first
+      entry's line; the first stays the entry, and those reports read it
+      alone (apsu#66). Its citation is the Citations rule's, as a
+      retired entry's is, a repeat's included. A missing block is an
+      empty list.
     * **Tables.** Every projection a migration makes and none drops is
       named in its system's doc.
     * **Dependencies.** A system doc's "Depends on" carries the line
@@ -64,13 +68,13 @@ defmodule Oneiroi.Apsu.Policies.Docs do
 
   alias Oneiroi.Apsu.Docs.Glob
   alias Oneiroi.Apsu.Docs.Tree
+  alias Oneiroi.Ref.Grammar
 
   @readme "systems/README.md"
   @spec_path "design/oneiroi-spec.md"
   @text ~w(.md .ex .exs .ts .tsx .js .cjs .sh .py .yml .yaml .heex .eex)
   @setting_docs ["CLAUDE.md", "SETUP.md", @spec_path]
   @citation ~r/(?<![\w\/.:-])(?:(system|screen):)?([a-z][a-z0-9-]*[a-z0-9])#(\d+)\b/
-  @spec_citation ~r/\bspec\s+§\s?(\d+(?:\.\d+)*)/
   @setting ~r/(?<![A-Za-z0-9_])[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?![A-Za-z0-9_])/
   @deps_line ~r/^Boundary deps, as `[^`]+` declares them: (.*)\.$/m
 
@@ -324,7 +328,8 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   defp cited_kinds(kind, name, ids), do: if(Map.has_key?(ids[kind], name), do: [kind], else: [])
 
   defp spec_citations(line, sections) do
-    for [cited, number] <- Regex.scan(@spec_citation, line),
+    # The extractor's own pattern (apsu#71): one pattern, held by the grammar.
+    for [cited, number] <- Regex.scan(Grammar.spec_section_pattern(), line),
         not MapSet.member?(sections, number) do
       "#{cited} names no section of #{@spec_path}"
     end
@@ -393,9 +398,12 @@ defmodule Oneiroi.Apsu.Policies.Docs do
      end}
   end
 
-  # The proposed list (apsu#62): each well-formed entry as `name => line`,
-  # and a problem for every entry that is not one setting name and one
-  # decision citation. A malformed entry exempts nothing.
+  # The proposed list (apsu#62): each name's first well-formed entry as
+  # `name => line`, and a problem for every entry that is not one setting
+  # name and one decision citation. A malformed entry exempts nothing and
+  # is never an entry. A later well-formed entry for a name already listed
+  # is a repeat, reported at its own line naming the first's (apsu#66);
+  # the first stays the entry, so the per-entry reports read it alone.
   defp proposed(nil), do: {%{}, []}
 
   defp proposed(text) do
@@ -403,10 +411,25 @@ defmodule Oneiroi.Apsu.Policies.Docs do
 
     Enum.reduce(entries, {%{}, []}, fn {entry, n}, {names, problems} ->
       case proposed_name(entry) do
-        {:ok, name} -> {Map.put_new(names, name, n), problems}
+        {:ok, name} -> listed_proposed(names, problems, name, n)
         :malformed -> {names, problems ++ [malformed(entry, n)]}
       end
     end)
+  end
+
+  defp listed_proposed(names, problems, name, n) do
+    case Map.fetch(names, name) do
+      {:ok, first} -> {names, problems ++ [repeated(name, first, n)]}
+      :error -> {Map.put(names, name, n), problems}
+    end
+  end
+
+  defp repeated(name, first, n) do
+    problem(
+      @readme,
+      n,
+      "#{name} is listed proposed again (lines #{first} and #{n}); keep one entry"
+    )
   end
 
   # Exactly two tokens: one whole setting name, one whole decision citation.

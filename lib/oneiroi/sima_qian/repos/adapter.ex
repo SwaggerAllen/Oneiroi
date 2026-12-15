@@ -5,6 +5,7 @@ defmodule Oneiroi.SimaQian.Repos.Adapter do
   on the contract and never on the port that chooses it.
   """
 
+  alias Oneiroi.SimaQian.Error
   alias Oneiroi.SimaQian.Repos
 
   @callback read(Repos.repo(), String.t()) :: {:ok, binary(), String.t()} | {:error, term()}
@@ -15,12 +16,21 @@ defmodule Oneiroi.SimaQian.Repos.Adapter do
               {:ok, [map()]} | {:error, term()}
   @callback history(Repos.repo(), String.t(), pos_integer()) :: {:ok, [map()]} | {:error, term()}
   @callback blob(Repos.repo(), String.t()) :: {:ok, binary()} | {:error, term()}
+  # Many blobs at once (sima-qian#90): those read, by sha; one that failed
+  # is left out, for the caller to read alone or go without.
+  @callback blobs(Repos.repo(), [String.t()]) ::
+              {:ok, %{String.t() => binary()}} | {:error, term()}
   # The commit `main` is at, nil before the first (sima-qian#61).
   @callback head(Repos.repo()) :: {:ok, String.t() | nil} | {:error, term()}
   # The tree as it stood at a commit, full or short: `sima_qian_repos_absent`
   # for one the repository never had.
   @callback tree_at(Repos.repo(), String.t()) ::
               {:ok, [%{path: String.t(), sha: String.t()}]} | {:error, term()}
+
+  # The one commit a sha of 7 to 40 lower-case hex characters names
+  # (sima-qian#89): its full sha; `sima_qian_repos_absent` when no commit
+  # begins with it, `sima_qian_repos_ambiguous` when more than one does.
+  @callback resolve(Repos.repo(), String.t()) :: {:ok, String.t()} | {:error, term()}
 
   # The repository gone (sima-qian#70): only a succession's discarded fork
   # copy is ever deleted, and `Repos.delete/1` refuses anything else.
@@ -33,4 +43,27 @@ defmodule Oneiroi.SimaQian.Repos.Adapter do
   @callback copy(Repos.repo(), Repos.repo()) :: {:ok, String.t() | nil} | {:error, term()}
   @callback graft(Repos.repo(), Repos.repo(), String.t(), Repos.author()) ::
               {:ok, String.t() | nil} | {:error, term()}
+
+  @doc """
+  The one commit of `commits` that `sha` begins (sima-qian#89), as both
+  adapters answer it: `{:ok, full}`, or refused, naming the sha, as
+  absent when none does and as ambiguous when more than one does.
+  """
+  @spec one_commit(String.t(), [String.t()]) :: {:ok, String.t()} | {:error, Error.t()}
+  def one_commit(sha, commits) do
+    case commits |> Enum.uniq() |> Enum.filter(&String.starts_with?(&1, sha)) do
+      [full] ->
+        {:ok, full}
+
+      [] ->
+        {:error, Error.new(:sima_qian_repos_absent, :sima_qian_repos_resolve_absent, sha: sha)}
+
+      many ->
+        {:error,
+         Error.new(:sima_qian_repos_ambiguous, :sima_qian_repos_resolve_ambiguous,
+           sha: sha,
+           commits: length(many)
+         )}
+    end
+  end
 end

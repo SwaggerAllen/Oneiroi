@@ -36,6 +36,8 @@ defmodule Oneiroi.Brain do
       Oneiroi.Seshat,
       Oneiroi.SimaQian,
       Oneiroi.Sunna,
+      # The bell's permission and daemon entries (truss#6).
+      Oneiroi.Truss,
       Oneiroi.Xenia,
       Jason,
       # The oracle's worker (brain#49), as every system with a worker has.
@@ -51,6 +53,7 @@ defmodule Oneiroi.Brain do
   alias Oneiroi.Brain.Drafting
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.FreeTime
+  alias Oneiroi.Brain.HouseCopy
   alias Oneiroi.Brain.HouseQueue
   alias Oneiroi.Brain.LabelPropagation
   alias Oneiroi.Brain.NeedsYou
@@ -70,6 +73,10 @@ defmodule Oneiroi.Brain do
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.WaitingOnHer
   alias Oneiroi.Kumbukumbu
+
+  # The code port (seshat#147): a code citation's file read through the
+  # pull requests' port, this system's own repository access.
+  @behaviour Oneiroi.Seshat.Code
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -615,6 +622,18 @@ defmodule Oneiroi.Brain do
   )
 
   @impl Oneiroi.Sunna.Wake
+  @doc "The one decision on a promote-to-house step on a house copy (sunna#214): skip, refresh or block, as its holder."
+  defexport(promote_decision(resident_id, household_id, task, act),
+    do: HouseCopy.decide(resident_id, household_id, task, act)
+  )
+
+  @impl Oneiroi.Sunna.Wake
+  @doc "The refresh sunna#214 decided: her file promoted at the draft head, done only when the copy then holds it."
+  defexport(promote_refresh(resident_id, household_id, task, act, refresh),
+    do: HouseQueue.refresh_copy(resident_id, household_id, task, act, refresh)
+  )
+
+  @impl Oneiroi.Sunna.Wake
   @doc "One part of a check-in's note (sunna#28), read from records now; nil for a key the brain does not read."
   defexport(checkin_part(resident_id, key), do: Checkin.part(resident_id, key, Tools.writes()))
 
@@ -828,4 +847,36 @@ defmodule Oneiroi.Brain do
   defexport(set_react_vocabulary(resident_id, pairs, actor),
     do: Reactions.set_vocabulary(resident_id, pairs, actor)
   )
+
+  @doc """
+  A code citation's file (seshat#146, #147, `Oneiroi.Seshat.Code`): its
+  words at a commit of the platform's own repository, or on its default
+  branch when `ref` is nil, read through the pull requests' port with
+  the witness's GitHub read token (gaia#24) when he has one.
+  """
+  @impl Oneiroi.Seshat.Code
+  @spec code_file(String.t() | nil, String.t(), String.t(), String.t() | nil) ::
+          {:ok, binary()} | :absent | :unreachable_commit | :unreachable_repository
+  defexport(code_file(account_id, repo, path, ref),
+    do: Pulls.file_at(repo, path, ref, account_id && Oneiroi.Gaia.github_token_for(account_id))
+  )
+
+  @doc "The head commit of the platform repository's default branch (seshat#171, `Oneiroi.Seshat.Code`)."
+  @impl Oneiroi.Seshat.Code
+  @spec code_head(String.t() | nil, String.t()) :: {:ok, String.t()} | :unreachable_repository
+  defexport(code_head(account_id, repo),
+    do: Pulls.default_head(repo, account_id && Oneiroi.Gaia.github_token_for(account_id))
+  )
+
+  @doc "Whether a repository is the one the pull requests' port reads (`BRAIN_PULLS_REPO`, seshat#147)."
+  @impl Oneiroi.Seshat.Code
+  @spec code_repo?(String.t()) :: boolean()
+  defexport(code_repo?(repo),
+    do: String.downcase(to_string(repo)) == String.downcase(Pulls.own_repo())
+  )
+
+  @doc "The repository the legacy `github:pr/<n>` names (`BRAIN_PULLS_REPO`): the code port's, for the citations' canonical form (sunna#212, seshat#148)."
+  @impl Oneiroi.Seshat.Code
+  @spec pulls_repo() :: String.t() | nil
+  defexport(pulls_repo(), do: Pulls.own_repo())
 end

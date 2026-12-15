@@ -1,0 +1,1 @@
+Citations in your reply, as they stand: {{lines}}. Your words stay as you said them: nothing was refused, stripped or changed. library_read and library_cited_by take any of them; citation_attach attaches one to a record once its target exists.

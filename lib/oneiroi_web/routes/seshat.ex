@@ -24,14 +24,17 @@ defmodule OneiroiWeb.Routes.Seshat do
       {:witness, :get, "/household/mentions", :HouseholdController, :mentions},
       {:witness, :put, "/household/mentions", :HouseholdController, :mute},
       {:witness, :post, "/household/replies", :HouseholdController, :reply},
+      {:witness, :post, "/household/reacts", :HouseholdController, :react},
+      {:witness, :get, "/household/reacts/recent", :HouseholdController, :react_recent},
       {:witness, :get, "/household/work/threads", :HouseholdController, :work_threads},
-      {:witness, :get, "/household/beats", :HouseholdController, :beats},
+      {:witness, :get, "/household/turns", :HouseholdController, :turns},
       {:witness, :get, "/household/working", :HouseholdController, :working},
       {:witness, :get, "/household/pushes", :HouseholdController, :pushes},
       {:witness, :put, "/household/pushes", :HouseholdController, :set_push},
+      {:witness, :delete, "/household/rounds/suspensions/:resident_id", :HouseholdController,
+       :clear_suspension},
       {:witness, :get, "/household/activity", :HouseholdController, :activity},
-      {:witness, :put, "/household/beats/profile", :HouseholdController, :profile},
-      {:witness, :post, "/household/beats/turns", :HouseholdController, :grant_turn},
+      {:witness, :put, "/household/turns/profile", :HouseholdController, :profile},
       {:witness, :get, "/household/checkins", :HouseholdController, :checkins},
       {:witness, :put, "/household/clock", :HouseholdController, :clock},
       {:witness, :put, "/household/name", :HouseholdController, :name},
@@ -61,6 +64,7 @@ defmodule OneiroiWeb.Routes.Seshat do
       {:witness, :get, "/residents/:id/books", :BookController, :index},
       {:witness, :post, "/residents/:id/books", :BookController, :import},
       {:witness, :get, "/residents/:id/library/cited-by", :LibraryController, :cited_by},
+      {:witness, :get, "/residents/:id/library/follow", :LibraryController, :follow},
       {:witness, :post, "/residents/:id/library/adopt", :LibraryController, :adopt},
       {:witness, :post, "/residents/:id/library/publish", :LibraryController, :publish},
       {:witness, :post, "/residents/:id/library/discussions", :LibraryController, :discuss},
@@ -102,7 +106,16 @@ defmodule OneiroiWeb.Routes.Seshat do
       {:witness, :get, "/residents/:id/kinds", :KindController, :index},
       {:witness, :post, "/residents/:id/kinds", :KindController, :define},
       {:witness, :post, "/residents/:id/kinds/gates/:number/answer", :KindController, :answer},
-      {:witness, :post, "/residents/:id/kinds/:kind/gate", :KindController, :gate}
+      {:witness, :post, "/residents/:id/kinds/:kind/gate", :KindController, :gate},
+      # The memory door (seshat#134 to #141), the witness's side.
+      {:witness, :get, "/residents/:id/memory-reports", :MemoryReportController, :index},
+      {:witness, :get, "/residents/:id/memory-reports/annotations", :MemoryReportController,
+       :annotations},
+      {:witness, :post, "/residents/:id/memory-reports/corrections", :MemoryReportController,
+       :correct},
+      {:witness, :post, "/residents/:id/memory-reports/notices/open", :MemoryReportController,
+       :open_notice},
+      {:witness, :get, "/residents/:id/memory-reports/:number", :MemoryReportController, :show}
     ]
   end
 end

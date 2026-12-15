@@ -20,7 +20,10 @@ defmodule Oneiroi.Seshat.Scenes do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.AtWrite
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.MemoryAnnotations
+  alias Oneiroi.Seshat.RecordCiters
   alias Oneiroi.Seshat.RowsFiles
   alias Oneiroi.Seshat.Scene
   alias Oneiroi.Seshat.SceneCommands, as: Commands
@@ -29,6 +32,8 @@ defmodule Oneiroi.Seshat.Scenes do
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna
 
+  # The scene's own words, where a citation may stand.
+  @cited ~w(title summary mood note)
   @writing ~w(title from_turn to_turn from_time to_time summary mood rounds_ran_out register people)
 
   @doc """
@@ -47,6 +52,26 @@ defmodule Oneiroi.Seshat.Scenes do
   """
   @spec write(String.t(), map(), Actor.t()) :: {:ok, map()} | {:error, Error.t()}
   def write(resident_id, args, %Actor{} = actor) when is_map(args) do
+    # Each citation new in the scene's words resolves for its writer, or
+    # nothing is written; a short form is stored canonical (seshat#148).
+    with {:ok, args, rewrites} <- AtWrite.check_fields(actor, args, @cited),
+         {:ok, done} <- write_checked(resident_id, args, actor) do
+      :ok = record_citations(resident_id, done, args)
+      {:ok, Map.put(done, :rewrites, rewrites)}
+    end
+  end
+
+  # A scene holds its citations as a record nobody edits (seshat#145),
+  # bound at its writing.
+  defp record_citations(resident_id, %{done: "written", day: day, number: n}, args)
+       when is_integer(n) do
+    words = @cited |> Enum.map(&args[&1]) |> Enum.filter(&is_binary/1) |> Enum.join("\n")
+    RecordCiters.record(resident_id, "scene", "#{day}/#{n}", words, Clock.now())
+  end
+
+  defp record_citations(_resident_id, _done, _args), do: :ok
+
+  defp write_checked(resident_id, args, actor) do
     day = text(args["day"])
     final? = args["final"] == true
     zone = Local.zone(resident_id)
@@ -317,7 +342,8 @@ defmodule Oneiroi.Seshat.Scenes do
       Enum.map_join(scenes, "", fn s ->
         "\n" <>
           scene_text(s, zone) <>
-          Enum.map_join(Map.get(corrections, s.number, []), "", &correction_text/1)
+          Enum.map_join(Map.get(corrections, s.number, []), "", &correction_text/1) <>
+          annotated(s)
       end)
 
     head <> body
@@ -358,6 +384,13 @@ defmodule Oneiroi.Seshat.Scenes do
     "mood: #{s.mood} (a correction, #{Calendar.strftime(s.mood_corrected_at, "%Y-%m-%d")}#{first})"
   end
 
+  # A scene corrected through the memory door (seshat#52, #136): its
+  # words unchanged, each correction annotated after it.
+  defp annotated(%{annotations: [_ | _] = notes}),
+    do: "\n" <> Enum.map_join(notes, "", &"_Annotated: #{MemoryAnnotations.line(&1)}_\n")
+
+  defp annotated(_s), do: ""
+
   defp correction_text(c),
     do:
       "\n### Correction to scene #{c.corrects} (row #{c.number}, turns `#{c.from_turn}` to `#{c.to_turn}`)\n\n#{c.summary}\n"
@@ -377,6 +410,16 @@ defmodule Oneiroi.Seshat.Scenes do
         {Store.scenes(day), match?(%{complete: true}, Store.scene_day(day))}
       end)
 
+    notes = MemoryAnnotations.under(resident_id, "scenes/#{day}#")
+
+    rows =
+      Enum.map(rows, fn r ->
+        case Map.get(notes, "scenes/#{day}##{r.number}") do
+          nil -> r
+          found -> r |> Map.delete(:__struct__) |> Map.put(:annotations, found)
+        end
+      end)
+
     if rows == [] and not complete do
       :ok
     else
@@ -389,6 +432,10 @@ defmodule Oneiroi.Seshat.Scenes do
       )
     end
   end
+
+  @doc "Renders a day's scenes again from its rows and their annotations (seshat#52, #136)."
+  @spec rerender(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
+  def rerender(resident_id, day, %Actor{} = actor), do: render_day(resident_id, day, actor)
 
   @doc "Where a day's scenes are read: `scenes/<day>.md`."
   @spec path(String.t()) :: String.t()

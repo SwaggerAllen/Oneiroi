@@ -3,7 +3,8 @@ defmodule Oneiroi.Janus.ToolUse do
   Tool calls on Oneiroi by model (janus#11): each night, the day before's
   calls across every resident, counted by the model that made them and
   how many the brain could not run (arguments that were not a JSON
-  object, a tool that does not exist), kept a day to a row so the totals
+  object, a tool that does not exist, a call it refused for its
+  structure, brain#185), kept a day to a row so the totals
   run on. Independent of anyone's judgment of her: what the catalog and
   the pool show beside a model's price.
 
@@ -23,7 +24,8 @@ defmodule Oneiroi.Janus.ToolUse do
   # (`Oneiroi.Brain.Tools`); a test holds these to the brain's words.
   @failures [
     "Not done: the arguments were not a JSON object",
-    "Not done: there is no tool named"
+    "Not done: there is no tool named",
+    "Not done: the tool was not run, because the call does not fit its definition"
   ]
 
   @doc "The answers that mark a call the brain could not run."

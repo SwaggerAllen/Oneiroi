@@ -48,7 +48,7 @@ function Letters({ name, letters, pending }: { name: string; letters: HouseLette
   // Grouped as threads (the witness, 2026-11-19): a thread is open while
   // its newest letter still asks something of someone.
   const threads = mailThreads(letters);
-  const open = threads.filter((t) => isOpen(letterState(t.letters[t.letters.length - 1], letters)));
+  const open = threads.filter((t) => isOpen(letterState(t.letters[t.letters.length - 1], letters, name)));
   const shown = all ? threads : open;
   return (
     <section className={css.page} style={{ padding: 0, gap: 10 }} aria-label="Letters">
@@ -82,7 +82,7 @@ export function MailThreadCard({ thread, all, open: startOpen = false, classify 
   const subject = useSubject();
   const proposes = classify && isResident(subject);
   const last = thread.letters[thread.letters.length - 1];
-  const state = letterState(last, all);
+  const state = letterState(last, all, subject.name);
   const others = [...new Set(thread.letters.filter((l) => l.origin !== 'own').map(fromLine))];
   return (
     <article className={css.card} aria-label={`Mail thread #${thread.root}`}>
@@ -99,7 +99,8 @@ export function MailThreadCard({ thread, all, open: startOpen = false, classify 
           {thread.letters.map((l) => (
             <div key={l.number} className={l.origin === 'own' ? css.hers : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <p className={css.meta}>
-                #{l.number} · {l.origin === 'own' ? 'Hers, ' : ''}from {fromLine(l)} → {l.to} · {when(l.sent_at)}
+                #{l.number} · {l.origin === 'own' ? 'Hers, ' : ''}from {fromLine(l)} → {l.to}
+                {l.meant_for !== null ? ` (${l.meant_for})` : ''} · {when(l.sent_at)}
                 {l.noticed_as !== null ? ` · ${noticedLine(l.noticed_as)}` : ''}
               </p>
               {l.text === null ? <p className={css.note}>Sealed between them: you see that it was sent, never its words.</p> : <p className={css.text}>{l.text}</p>}

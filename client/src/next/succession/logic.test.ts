@@ -347,6 +347,12 @@ describe('a shared memory in C0 (janus#43)', () => {
     expect(placeOf('house/rook:thread/abc@1234567890ab', 'lily')).toEqual({ to: { tab: 'records', path: 'doc/threads/abc' }, house: true });
     expect(placeOf('house/rook:doc/plans/week.md', 'lily')).toEqual({ to: { tab: 'records', path: 'doc/plans/week.md' }, house: true });
     expect(placeOf('house/rook:elsewhere', 'lily')).toEqual({ reason: 'Not a house citation the app can follow.' });
+    // Through the grammar (client#38): a pin and an anchor kept apart from the path, the turn's other spelling, a malformed pin, a server.
+    expect(placeOf('house/rook:doc/plans/week.md@abcdef1#Goals', 'lily')).toEqual({ to: { tab: 'records', path: 'doc/plans/week.md' }, house: true });
+    expect(placeOf('lily:transcript/abc-_9#t42', 'lily')).toEqual({ to: { tab: 'chat', path: 'turn/abc-_9/t42' } });
+    expect(placeOf('lily:writing/the-bake-off#2', 'lily')).toEqual({ to: { tab: 'records', path: 'doc/writing/the-bake-off.md' } });
+    expect('reason' in placeOf('lily:design/x@xyz', 'lily')).toBe(true);
+    expect('reason' in placeOf('lily@home.example:design/x.md', 'lily')).toBe(true);
   });
 });
 

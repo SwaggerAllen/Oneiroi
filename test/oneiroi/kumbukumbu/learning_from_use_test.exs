@@ -3,14 +3,15 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
   Learning from use (kumbukumbu#156, #160, #161) and the cutover refold
   (kumbukumbu#162), against the acceptance examples of the frozen
   proposal (house/strut:doc/shared/lily/design/retrieval-tuning-behavior.md@364920c,
-  §9), numbers as written, at the lean defaults: D = 0.10, ε = 0.01.
+  §9), numbers as written, at the witness's starting values: r = 0.9,
+  B = 0.10, D = 0.10, E = 0.05, A = 0.20, ε = 0.01.
 
-  Each test names its example. An example whose dependency is not built
-  is tested only in the part that stands without it, and says so: the
-  tick, the bonus and the charge wait on the per-hop path record
-  (kumbukumbu#159), and the use-citations and turn connections on a
-  citable turn (kumbukumbu#157, #158). Nothing here fakes a path or a
-  turn identity: every reached return in these tests is path missing.
+  Each test names its example. A return is recorded as the index records
+  it (kumbukumbu#159): `along/2` with the paths it came along, `near/1`
+  by similarity with an empty path, and `reached/1` with no paths known,
+  path missing. A turn has a citable identity (kumbukumbu#163) only once
+  her conversation knows it (`spoken/2`); a turn it does not know is
+  never given one.
 
   The refold is fed as its subscription would feed it: every event since
   the test's start, upcast, through `EdgesRefold.handle/2`. In every
@@ -32,6 +33,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
   alias Oneiroi.Kumbukumbu.Events
   alias Oneiroi.Kumbukumbu.Projectors.EdgesRefold
   alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
@@ -100,6 +102,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
     ctx = %{
       id: resident.id,
       key: key,
+      actor: actor,
       brain: brain,
       head: head,
       slug: resident.slug,
@@ -118,6 +121,46 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
   defp random(n), do: [use(b(n), "returned", "explored")]
   defp similar(n), do: [use(b(n), "returned", "madeleine")]
   defp use(target, stage, via), do: %{target: target, stage: stage, via: via}
+
+  # A return the index brought along recorded paths (kumbukumbu#159):
+  # each path a list of hops `{from, to}`, a learned connection followed
+  # out, an end a bookmark's number or a turn's citation.
+  defp along(n, paths),
+    do: [
+      use(b(n), "considered", "index"),
+      Map.put(
+        use(b(n), "returned", "index"),
+        :paths,
+        Enum.map(paths, &Enum.map(&1, fn h -> hop(h) end))
+      )
+    ]
+
+  # A return no connection brought: similar, its path empty.
+  defp near(n),
+    do: [use(b(n), "considered", "index"), Map.put(use(b(n), "returned", "index"), :paths, [])]
+
+  defp hop({from, to}),
+    do: %{"from" => hop_end(from), "to" => hop_end(to), "type" => "memory", "label" => "learned"}
+
+  defp hop_end(n) when is_integer(n), do: b(n)
+  defp hop_end(turn) when is_binary(turn), do: turn
+
+  # A turn her conversation knows: captured, so it is citable.
+  defp spoken(ctx, turn) do
+    at = Clock.now()
+
+    :ok =
+      Kumbukumbu.capture(
+        ctx.id,
+        ctx.key,
+        turn,
+        at,
+        [%{role: :user, content: "turn #{turn}", sent_at: at, actor: ctx.actor}],
+        ctx.brain
+      )
+
+    "transcript/#{ctx.key}/#{turn}"
+  end
 
   defp returned(ctx, turn, uses),
     do: :ok = Kumbukumbu.record_retrieval(ctx.id, ctx.key, turn, uses, ctx.brain)
@@ -243,6 +286,46 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
 
   defp assert_w(ctx, from, to, expected),
     do: assert_in_delta(w(ctx, from, to), expected, 1.0e-9)
+
+  # The turn connections (kumbukumbu#158): `{number, ref, toward} => w`.
+  defp turn_edges(ctx) do
+    Scope.platform(fn ->
+      from(e in {EdgeTables.of(4).turn_edge, Store.TurnEdge},
+        where: e.resident_id == ^ctx.id,
+        select: {{e.number, e.turn_ref, e.toward}, e.w}
+      )
+      |> Repo.all()
+      |> Map.new()
+    end)
+  end
+
+  # The use-citations (kumbukumbu#157): `{ref, target, source}`, sorted.
+  defp cited(ctx) do
+    Scope.platform(fn ->
+      from(c in {EdgeTables.of(4).use_citation, Store.UseCitation},
+        where: c.resident_id == ^ctx.id,
+        order_by: [c.turn_ref, c.target],
+        select: {c.turn_ref, c.target, c.source}
+      )
+      |> Repo.all()
+    end)
+  end
+
+  defp put_turn(ctx, n, turn, toward, w) do
+    Scope.platform(fn ->
+      Repo.insert_all({EdgeTables.of(4).turn_edge, Store.TurnEdge}, [
+        %{
+          resident_id: ctx.id,
+          number: n,
+          session_key: ctx.key,
+          turn_ref: turn,
+          toward: toward,
+          w: w,
+          touched_at: Clock.now()
+        }
+      ])
+    end)
+  end
 
   # ---- examples ----
 
@@ -648,6 +731,430 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
     end
   end
 
+  describe "walked paths: the tick, the bonus and the charge (kumbukumbu#159, #160)" do
+    test "example 1: tick before bonus", ctx do
+      put(ctx, @s, @u, 0.50)
+      returned(ctx, "t", seed(@s) ++ along(@u, [[{@s, @u}]]))
+      listed(ctx, "t", [@u])
+      replay(ctx)
+
+      # Tick 0.45, then B: 0.45 + 0.1·0.55. Bonus first would be 0.495.
+      assert_w(ctx, @s, @u, 0.505)
+
+      assert ["tick", "bonus"] ==
+               for(c <- record(ctx, "t").changes, c["from"] == @s, c["to"] == @u, do: c["step"])
+
+      citations_untouched(ctx)
+    end
+
+    test "example 2: tick before E", ctx do
+      put(ctx, @s, @x, 0.50)
+      returned(ctx, "t", seed(@s) ++ along(@x, [[{@s, @x}]]))
+      listed(ctx, "t", [@u])
+      replay(ctx)
+
+      assert_w(ctx, @s, @x, 0.3775)
+      citations_untouched(ctx)
+    end
+
+    test "examples 3, 4 and 5: an empty list, the flag and no call, three readings and three weights",
+         ctx do
+      for {turn, from} <- [{"t-empty", @s}, {"t-flag", @x}, {"t-none", @y}] do
+        put(ctx, from, @z, 0.50)
+        returned(ctx, turn, seed(from) ++ along(@z, [[{from, @z}]]))
+      end
+
+      listed(ctx, "t-empty", [])
+      flagged(ctx, "t-flag")
+      replay(ctx)
+
+      assert_w(ctx, @s, @z, 0.3775)
+      # The flag suppresses E only: ticked, never charged; no use-citation
+      # and no turn connection.
+      assert_w(ctx, @x, @z, 0.45)
+      # No call: nothing ticked or charged.
+      assert_w(ctx, @y, @z, 0.50)
+      assert record(ctx, "t-none").changes == []
+      assert cited(ctx) == [] and turn_edges(ctx) == %{}
+      citations_untouched(ctx)
+    end
+
+    test "example 7: what the search read and did not return along is not walked", ctx do
+      put(ctx, @v, @y, 0.40)
+      put(ctx, @s, @y, 0.30)
+      returned(ctx, "t", seed(@s) ++ along(@y, [[{@s, @y}]]))
+      listed(ctx, "t", [@u])
+      replay(ctx)
+
+      assert_w(ctx, @v, @y, 0.40)
+      citations_untouched(ctx)
+    end
+
+    test "example 8: a negative edge on a walked path decays toward zero", ctx do
+      variants = [
+        {"t-used", @s, &listed(ctx, &1, [@x])},
+        {"t-unused", @u, &listed(ctx, &1, [@m])},
+        {"t-flag", @c, &flagged(ctx, &1)}
+      ]
+
+      for {turn, from, give} <- variants do
+        put(ctx, from, @x, -0.40)
+        returned(ctx, turn, seed(from) ++ along(@x, [[{from, @x}]]))
+        give.(turn)
+      end
+
+      replay(ctx)
+      assert_w(ctx, @s, @x, -0.224)
+      assert_w(ctx, @u, @x, -0.392)
+      assert_w(ctx, @c, @x, -0.36)
+      citations_untouched(ctx)
+    end
+
+    test "example 15: walking through a turn is co-use, and it decays; paid when what it reached is used",
+         ctx do
+      earlier = spoken(ctx, "t-1")
+      returned(ctx, "t-1", reached(@u) ++ reached(@y))
+      listed(ctx, "t-1", [@u, @y])
+
+      for {turn, list} <- [{"t-2", [@u]}, {"t-3", [@u, @y]}] do
+        returned(ctx, turn, seed(@u) ++ along(@y, [[{@u, earlier}, {earlier, @y}]]))
+        listed(ctx, turn, list)
+      end
+
+      replay(ctx)
+
+      # A at 0.20; t-2 ticks both to 0.18 and charges both (nothing used was
+      # reached through them): 0.18 − 0.05·1.18 = 0.121; t-3 ticks to
+      # 0.1089 and pays: 0.1089 + 0.1·0.8911 = 0.19801.
+      e = turn_edges(ctx)
+      assert_in_delta e[{@u, "t-1", "turn"}], 0.19801, 1.0e-9
+      assert_in_delta e[{@y, "t-1", "record"}], 0.19801, 1.0e-9
+      # The turn's use-citation of Y is unchanged.
+      assert {"t-1", b(@y), "list"} in cited(ctx)
+      citations_untouched(ctx)
+    end
+
+    test "example 18: one tick per edge per turn, however many paths cross it", ctx do
+      put(ctx, @s, @u, 0.50)
+      put(ctx, @u, @v, 0.30)
+
+      returned(
+        ctx,
+        "t",
+        seed(@s) ++ along(@u, [[{@s, @u}]]) ++ along(@v, [[{@s, @u}, {@u, @v}]])
+      )
+
+      listed(ctx, "t", [@u, @v])
+      replay(ctx)
+
+      assert_w(ctx, @s, @u, 0.505)
+
+      assert ["tick", "bonus"] ==
+               for(c <- record(ctx, "t").changes, c["from"] == @s, c["to"] == @u, do: c["step"])
+
+      citations_untouched(ctx)
+    end
+
+    test "example 20: paid through an unused middle", ctx do
+      put(ctx, @s, @x, 0.50)
+      put(ctx, @x, @y, 0.30)
+      t = spoken(ctx, "t")
+
+      returned(
+        ctx,
+        "t",
+        seed(@s) ++ along(@x, [[{@s, @x}]]) ++ along(@y, [[{@s, @x}, {@x, @y}]])
+      )
+
+      listed(ctx, "t", [@y])
+      replay(ctx)
+
+      assert_w(ctx, @s, @x, 0.505)
+      assert_w(ctx, @x, @y, 0.343)
+      # X gets no turn connection and no citation.
+      refute Map.has_key?(turn_edges(ctx), {@x, "t", "turn"})
+      assert cited(ctx) == [{"t", b(@y), "list"}]
+      assert t =~ "/t"
+      citations_untouched(ctx)
+    end
+
+    test "example 21: mixed, walked and unwalked in one turn", ctx do
+      put(ctx, @s, @u, 0.50)
+      put(ctx, @u, @v, 0.30)
+      put(ctx, @v, @u, 0.30)
+      put(ctx, @s, @y, 0.20)
+      spoken(ctx, "t")
+      returned(ctx, "t", seed(@s) ++ along(@u, [[{@s, @u}]]) ++ near(@v))
+      listed(ctx, "t", [@u, @v])
+      replay(ctx)
+
+      assert_w(ctx, @s, @u, 0.505)
+      assert_w(ctx, @u, @v, 0.37)
+      assert_w(ctx, @v, @u, 0.37)
+      assert_w(ctx, @s, @y, 0.20)
+
+      assert turn_edges(ctx) == %{
+               {@u, "t", "turn"} => 0.2,
+               {@u, "t", "record"} => 0.2,
+               {@v, "t", "turn"} => 0.2,
+               {@v, "t", "record"} => 0.2
+             }
+
+      assert record(ctx, "t").returned[b(@v)] == "similar"
+      citations_untouched(ctx)
+    end
+
+    test "example 22: branched, the shared prefix ticked and paid once, each branch judged by what it reached",
+         ctx do
+      put(ctx, @s, @x, 0.50)
+      put(ctx, @x, @y, 0.30)
+      put(ctx, @x, @z, 0.30)
+
+      returned(
+        ctx,
+        "t",
+        seed(@s) ++
+          along(@x, [[{@s, @x}]]) ++
+          along(@y, [[{@s, @x}, {@x, @y}]]) ++
+          along(@z, [[{@s, @x}, {@x, @z}], [{@s, @x}, {@x, @z}]])
+      )
+
+      listed(ctx, "t", [@y])
+      replay(ctx)
+
+      assert_w(ctx, @s, @x, 0.505)
+      assert_w(ctx, @x, @y, 0.343)
+      assert_w(ctx, @x, @z, 0.2065)
+      citations_untouched(ctx)
+    end
+
+    test "example 23: no correction exemption, with the walked route's numbers", ctx do
+      for {turn, from} <- [{"t-a", @s}, {"t-b", @x}, {"t-f", @y}] do
+        put(ctx, from, @c, 0.40)
+        returned(ctx, turn, seed(from) ++ along(@c, [[{from, @c}]]))
+      end
+
+      listed(ctx, "t-a", [@c, @u])
+      listed(ctx, "t-b", [@u])
+      flagged(ctx, "t-f")
+      replay(ctx)
+
+      assert_w(ctx, @s, @c, 0.424)
+      assert_w(ctx, @x, @c, 0.292)
+      assert_w(ctx, @y, @c, 0.36)
+      citations_untouched(ctx)
+    end
+
+    test "example 24: used to correct it is use, cited, with its turn connections", ctx do
+      put(ctx, @s, @m, 0.50)
+      spoken(ctx, "t")
+      returned(ctx, "t", seed(@s) ++ along(@m, [[{@s, @m}]]) ++ near(@u))
+      listed(ctx, "t", [@m, @u])
+      replay(ctx)
+
+      assert_w(ctx, @s, @m, 0.505)
+      assert_w(ctx, @m, @u, 0.10)
+      assert {"t", b(@m), "list"} in cited(ctx)
+      assert turn_edges(ctx)[{@m, "t", "turn"}] == 0.2
+      assert turn_edges(ctx)[{@m, "t", "record"}] == 0.2
+      citations_untouched(ctx)
+    end
+
+    test "example 25: a text citation is cited and taught; with no call, B and the tick on its path alone",
+         ctx do
+      put(ctx, @s, @x, 0.50)
+      put(ctx, @s, @y, 0.50)
+      spoken(ctx, "t")
+      returned(ctx, "t", seed(@s) ++ near(@u))
+      listed(ctx, "t", [@u])
+      replied(ctx, "t", [@cited])
+
+      # No call: her reply cites X, which came along S→X; Y came along S→Y
+      # and is not cited.
+      spoken(ctx, "t-2")
+      returned(ctx, "t-2", seed(@s) ++ along(@x, [[{@s, @x}]]) ++ along(@y, [[{@s, @y}]]))
+      replied(ctx, "t-2", [@x, @cited])
+      replay(ctx)
+
+      assert {"t", b(@cited), "text"} in cited(ctx)
+      assert {"t", b(@u), "list"} in cited(ctx)
+      assert turn_edges(ctx)[{@cited, "t", "turn"}] == 0.2
+      # The supported path ticks and pays; no other route ticks; nothing
+      # is charged.
+      assert_w(ctx, @s, @x, 0.505)
+      assert_w(ctx, @s, @y, 0.50)
+      assert {"t-2", b(@x), "text"} in cited(ctx)
+      refute Enum.any?(record(ctx, "t-2").changes, &(&1["step"] == "charge"))
+      citations_untouched(ctx)
+    end
+
+    test "example 27: path missing and an empty path are named apart", ctx do
+      put(ctx, @s, @x, 0.50)
+      returned(ctx, "t", seed(@s) ++ reached(@x) ++ near(@y))
+      listed(ctx, "t", [@u])
+      replay(ctx)
+
+      assert_w(ctx, @s, @x, 0.50)
+      r = record(ctx, "t")
+      assert r.returned[b(@x)] == "reached" and r.returned[b(@y)] == "similar"
+      assert %{"kind" => "path_missing", "target" => b(@x)} in r.missing
+      refute Enum.any?(r.missing, &(&1["target"] == b(@y)))
+      citations_untouched(ctx)
+    end
+
+    test "a later recording of the turn folds it again in the decision's order", ctx do
+      # The list first, co-use D on U↔V at once; the index after, which
+      # walked U→V: tick, then B, then D, from where the turn began.
+      put(ctx, @u, @v, 0.30)
+      listed(ctx, "t", [@u, @v])
+      returned(ctx, "t", seed(@u) ++ along(@v, [[{@u, @v}]]))
+      replay(ctx)
+
+      # 0.30 → 0.27 → 0.27 + 0.1·0.73 = 0.343 → 0.343 + 0.1·0.657 = 0.4087.
+      assert_w(ctx, @u, @v, 0.4087)
+
+      assert ["tick", "bonus", "co-use"] ==
+               for(c <- record(ctx, "t").changes, c["from"] == @u, c["to"] == @v, do: c["step"])
+    end
+  end
+
+  describe "use is citation (kumbukumbu#157, #158)" do
+    test "example 11: random co-use creates an association and the turn connections, never a route",
+         ctx do
+      spoken(ctx, "t")
+      returned(ctx, "t", seed(@s) ++ near(@u) ++ random(@r))
+      listed(ctx, "t", [@u, @r])
+      replay(ctx)
+
+      assert_w(ctx, @u, @r, 0.10)
+      assert_w(ctx, @r, @u, 0.10)
+
+      assert turn_edges(ctx) == %{
+               {@u, "t", "turn"} => 0.2,
+               {@u, "t", "record"} => 0.2,
+               {@r, "t", "turn"} => 0.2,
+               {@r, "t", "record"} => 0.2
+             }
+
+      r = record(ctx, "t")
+      assert r.returned[b(@r)] == "random"
+      refute Map.has_key?(r.paths, b(@r))
+      refute Enum.any?(r.missing, &(&1["kind"] == "turn_identity_unresolved"))
+      citations_untouched(ctx)
+    end
+
+    test "example 12: use is citation, and survives its weight", ctx do
+      t = spoken(ctx, "t")
+      returned(ctx, "t", near(@u) ++ near(@r))
+      listed(ctx, "t", [@u, @r])
+
+      # Later walks charge T→R until the floor deletes it.
+      for i <- 1..40 do
+        turn = "later-#{i}"
+        returned(ctx, turn, seed(@u) ++ along(@r, [[{t, @r}]]))
+        listed(ctx, turn, [@m])
+      end
+
+      replay(ctx)
+      refute Map.has_key?(turn_edges(ctx), {@r, "t", "record"})
+      assert {"t", b(@r), "list"} in cited(ctx)
+
+      {:ok, %{view: view}} =
+        Traversal.run(
+          ctx.id,
+          "#{ctx.slug}:#{t} | {citation=all, memory=off} #{ctx.slug}:bookmark/*",
+          %{session_key: nil, turn_ref: nil, actor: ctx.brain, record: false}
+        )
+
+      items = view.hops |> List.last() |> Map.fetch!(:items) |> Enum.map(& &1.citation)
+      assert items == ["#{ctx.slug}:bookmark/#{@u}", "#{ctx.slug}:bookmark/#{@r}"]
+    end
+
+    test "example 13: a stretch of turns traces what each used, and nothing unused", ctx do
+      spoken(ctx, "t-1")
+      spoken(ctx, "t-2")
+      returned(ctx, "t-1", near(@u) ++ near(@x))
+      listed(ctx, "t-1", [@u])
+      returned(ctx, "t-2", near(@v) ++ near(@y))
+      listed(ctx, "t-2", [@v])
+      replay(ctx)
+
+      {:ok, %{view: view}} =
+        Traversal.run(
+          ctx.id,
+          "#{ctx.slug}:transcript/#{ctx.key}/* | {citation=all, memory=off} #{ctx.slug}:bookmark/*",
+          %{session_key: nil, turn_ref: nil, actor: ctx.brain, record: false}
+        )
+
+      items = view.hops |> List.last() |> Map.fetch!(:items) |> Enum.map(& &1.citation)
+
+      assert Enum.sort(items) ==
+               Enum.sort(["#{ctx.slug}:bookmark/#{@u}", "#{ctx.slug}:bookmark/#{@v}"])
+    end
+
+    test "example 19: used without being returned is cited, with its turn connections and co-use",
+         ctx do
+      spoken(ctx, "t")
+      returned(ctx, "t", seed(@s) ++ near(@x))
+      listed(ctx, "t", [@u, @x])
+      replay(ctx)
+
+      assert {"t", b(@u), "list"} in cited(ctx)
+      assert turn_edges(ctx)[{@u, "t", "turn"}] == 0.2
+      assert_w(ctx, @u, @x, 0.10)
+      citations_untouched(ctx)
+    end
+
+    test "a pin is cited and learns nothing", ctx do
+      spoken(ctx, "t")
+      returned(ctx, "t", near(@u))
+      listed(ctx, "t", [@u, @pin])
+      replay(ctx)
+
+      assert {"t", b(@pin), "list"} in cited(ctx)
+      refute Map.has_key?(turn_edges(ctx), {@pin, "t", "turn"})
+      assert edges(ctx) == %{}
+    end
+
+    test "a turn her conversation does not know gets no citation and no turn connection, and says so",
+         ctx do
+      returned(ctx, "never-spoken", near(@u))
+      listed(ctx, "never-spoken", [@u])
+      replay(ctx)
+
+      assert cited(ctx) == [] and turn_edges(ctx) == %{}
+
+      assert Enum.any?(
+               record(ctx, "never-spoken").missing,
+               &(&1["kind"] == "turn_identity_unresolved")
+             )
+    end
+
+    test "her readback names what the turn cited", ctx do
+      spoken(ctx, "t")
+      returned(ctx, "t", near(@u))
+      listed(ctx, "t", [@u])
+      replay(ctx)
+
+      assert {:ok, %{cited: [%{target: target, source: "list"}]}} =
+               Kumbukumbu.turn_learning({:resident, ctx.id}, ctx.id, "t")
+
+      assert target == b(@u)
+
+      text =
+        Tools.run("memory_use", Jason.encode!(%{turn: "t"}), %{
+          resident_id: ctx.id,
+          session_key: ctx.key,
+          turn_ref: "t-read",
+          started_at: Clock.now(),
+          resident: ctx.brain
+        })
+
+      assert text =~ "Cited: bookmark/#{@u} (list)."
+      assert text =~ "##{@u} → transcript/#{ctx.key}/t turn none → 0.200"
+    end
+  end
+
   describe "the cutover refold (kumbukumbu#162)" do
     defp historical(ctx, turn, uses, number) do
       e = %Events.RetrievalRecorded{
@@ -696,6 +1203,27 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
       citations_untouched(ctx)
     end
 
+    test "example 28: a historical turn her transcript holds is cited and gets its turn connections",
+         ctx do
+      n = base(ctx)
+      spoken(ctx, "old-spoken")
+      historical(ctx, "old-spoken", reached(@x) ++ reached(@y), n)
+
+      historical(
+        ctx,
+        "old-spoken",
+        [use(b(@x), "used", "feedback"), use(b(@y), "used", "feedback")],
+        n + 1
+      )
+
+      assert_w(ctx, @x, @y, 0.10)
+      assert {"old-spoken", b(@x), "list"} in cited(ctx)
+      assert turn_edges(ctx)[{@y, "old-spoken", "record"}] == 0.2
+      r = record(ctx, "old-spoken")
+      assert r.identity == "transcript/#{ctx.key}/old-spoken"
+      refute Enum.any?(r.missing, &(&1["kind"] == "turn_identity_unresolved"))
+    end
+
     test "a historical recording's outputs are never read for citations", ctx do
       n = base(ctx)
       historical(ctx, "old", [use(b(@u), "used", "reply"), use(b(@x), "used", "reply")], n)
@@ -705,7 +1233,9 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
 
     test "example 29: run twice, the refold gives identical weights and records; a duplicate is skipped",
          ctx do
-      returned(ctx, "t", seed(@s) ++ reached(@u) ++ random(@r))
+      put(ctx, @s, @u, 0.50)
+      spoken(ctx, "t")
+      returned(ctx, "t", seed(@s) ++ along(@u, [[{@s, @u}]]) ++ random(@r))
       listed(ctx, "t", [@u, @r])
       # A second feedback for the same turn: recorded and skipped.
       listed(ctx, "t", [@u, @x])
@@ -713,7 +1243,8 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
       replied(ctx, "t-2", [@x, @y])
       replay(ctx)
 
-      first = {edges(ctx), snapshot(ctx)}
+      first = {edges(ctx), snapshot(ctx), turn_edges(ctx), cited(ctx)}
+      assert turn_edges(ctx) != %{} and cited(ctx) != []
       assert record(ctx, "t").duplicates == 1
       refute Map.has_key?(edges(ctx), {@u, @x})
 
@@ -721,11 +1252,20 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
         t = EdgeTables.of(4)
         Repo.delete_all(from(x in t.edge, where: x.resident_id == type(^ctx.id, :binary_id)))
         Repo.delete_all(from(x in t.turn, where: x.resident_id == type(^ctx.id, :binary_id)))
+
+        Repo.delete_all(from(x in t.turn_edge, where: x.resident_id == type(^ctx.id, :binary_id)))
+
+        Repo.delete_all(
+          from(x in t.use_citation, where: x.resident_id == type(^ctx.id, :binary_id))
+        )
+
         Repo.delete_all(from(p in "projection_versions", where: p.projection_name == @name))
       end)
 
+      # The learned weight the turn began from, as it stood.
+      put(ctx, @s, @u, 0.50)
       replay(ctx)
-      assert {edges(ctx), snapshot(ctx)} == first
+      assert {edges(ctx), snapshot(ctx), turn_edges(ctx), cited(ctx)} == first
       citations_untouched(ctx)
     end
 

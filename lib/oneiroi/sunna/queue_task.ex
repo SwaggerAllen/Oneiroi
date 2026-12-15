@@ -66,7 +66,16 @@ defmodule Oneiroi.Sunna.QueueTask do
   - `QueueTask.MergePass`: a pull request returned, held, its checks
     re-run, its approvals lapsed (sunna#199 to #204);
   - `QueueTask.Reset`: the task reset onto its template, or its
-    documents (sunna#205, #206).
+    documents (sunna#205, #206);
+  - `QueueTask.Binding`: a step handed to her coder bound to her
+    primary's conversation, that conversation's end and resumption, a
+    pending binding settled, and her primary's limit blocking it once
+    (sunna#219);
+  - `QueueTask.Listening`: her own active step set listening for named
+    arrivals, and the listen's one end (sunna#216). Every other move on
+    a listening step goes through `Listening.around/4`: it first ends the
+    listen (cause move, or close when the task closes), then applies as it
+    would to an active step.
 
   Each part names what it handles (`handles/0`, `folds/0`), and
   `QueueTask.Acts` and `QueueTask.Guards` are what they share. The parts
@@ -82,10 +91,12 @@ defmodule Oneiroi.Sunna.QueueTask do
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueRules, as: R
   alias Oneiroi.Sunna.QueueTask.Acts
+  alias Oneiroi.Sunna.QueueTask.Binding
   alias Oneiroi.Sunna.QueueTask.Closing
   alias Oneiroi.Sunna.QueueTask.Documents
   alias Oneiroi.Sunna.QueueTask.Holders
   alias Oneiroi.Sunna.QueueTask.Layers
+  alias Oneiroi.Sunna.QueueTask.Listening
   alias Oneiroi.Sunna.QueueTask.MergePass
   alias Oneiroi.Sunna.QueueTask.Questions
   alias Oneiroi.Sunna.QueueTask.Reset
@@ -97,7 +108,20 @@ defmodule Oneiroi.Sunna.QueueTask do
 
   # The parts, in no order that matters: each command and each event
   # belongs to exactly one (`test/oneiroi/sunna/queue_task_parts_test.exs`).
-  @parts [Work, Holders, Review, Layers, Documents, Closing, Waits, Questions, MergePass, Reset]
+  @parts [
+    Work,
+    Holders,
+    Review,
+    Layers,
+    Documents,
+    Closing,
+    Waits,
+    Questions,
+    MergePass,
+    Reset,
+    Listening,
+    Binding
+  ]
 
   @doc "The parts the aggregate's clauses are split into (sunna#136)."
   @spec parts() :: [module()]
@@ -138,9 +162,17 @@ defmodule Oneiroi.Sunna.QueueTask do
 
   # ---- execute: the parts ----
 
-  # A move naming a question is refused by name first (sunna#197).
+  # A move naming a question is refused by name first (sunna#197). A
+  # listen's own commands are its part's; every other move on a listening
+  # step ends the listen first (sunna#216).
   def execute(%__MODULE__{} = s, %command{} = c) do
-    with :ok <- Questions.refuse_move(s, c), do: part!(command, :handles).execute(s, c)
+    with :ok <- Questions.refuse_move(s, c) do
+      part = part!(command, :handles)
+
+      if part == Listening,
+        do: part.execute(s, c),
+        else: Listening.around(s, c, &part.execute/2, &apply/2)
+    end
   end
 
   # ---- apply ----
