@@ -349,6 +349,26 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
     end)
   end
 
+  test "a question's subject takes citations as any write: one naming no task refuses it",
+       ctx do
+    n = open(ctx, [[step(ctx, "Draft")]])
+
+    on_enforced(fn ->
+      out =
+        run(ctx.lily, "queue_question", %{
+          task: n,
+          asks: "#{n}.1",
+          answerer: "witness:#{ctx.witness.id}",
+          decision: "Which?",
+          lean: "(a)",
+          subject: "#{q(ctx)}:task/99999"
+        })
+
+      assert out =~ "no such task"
+      assert QueueReads.task(ctx.h, n).questions == []
+    end)
+  end
+
   # ---- decisions (seshat#169) ----
 
   @doc_text """
