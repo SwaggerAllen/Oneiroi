@@ -137,3 +137,6 @@ The run's half of the same collision: a run that starts a browser on a profile a
 
 ## #24
 The runs named no model, so they ran on the account's default, which moved under them with no file changing: the reader ran on a costlier model for a week, unseen, until its transcripts were read. A model named in the script is one a reader of the kit can see and the witness can change on purpose.
+
+## #25
+Her outside messages and her drafts are cited in her notes and in her talk with her witness, and a declined draft's note is worth pointing back to, but nothing followed them. A citation is never a credential, so each reader's follow is the read that reader already has, and nothing about who may read changes. The blocked number and the never-given one share an answer because her read already gives them one, and a citation that told them apart would say what the block exists to keep from her. Her witness's read already lists blocked messages as rows without their words, so his follow shows that row rather than inventing a second answer for him. The sender's words are an outsider's, so nothing in them is allowed to mint an edge into her memory.
