@@ -1029,8 +1029,10 @@ defmodule Oneiroi.Sunna.QueueReads do
 
     held = Enum.flat_map(orders, &(&1.scheduled ++ &1.not_scheduled ++ &1.waiting))
 
-    candidates =
-      Enum.flat_map(orders, & &1.scheduled) ++ Enum.flat_map(orders, & &1.not_scheduled)
+    # Only what a line can be offered competes for a slot: a step whose
+    # backlog entry is closed is not scheduled, and says so, never a
+    # slot wait with the slots free.
+    candidates = Enum.flat_map(orders, & &1.scheduled)
 
     CodeSlots.allocate(
       held,

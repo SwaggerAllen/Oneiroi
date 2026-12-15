@@ -32,7 +32,7 @@ defmodule Oneiroi.Seshat.Household.Posts do
   def post(%Actor{} = actor, attrs, opts \\ []) when is_map(attrs) do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
 
-    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
+    with {:ok, w} <- Core.participate(actor, Keyword.get(opts, :space, :house)),
          :ok <- Core.may_post(actor, w),
          :ok <- no_ballot(w, attrs["ballot"]),
          {:ok, view} <- Core.provision_for_write(w) do

@@ -10,6 +10,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   alias Oneiroi.Actor
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Seshat.Household.Contract
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Model
@@ -28,8 +29,18 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   # `space:` names the workspace (seshat#118): the house, the default, or
   # `{:succession, id}`, whose shelf has no ballots and whose own file is
   # WORKSPACE.md.
-  def shelf(%Actor{} = actor, from \\ 0, opts \\ []),
-    do: Core.reading(actor, Keyword.get(opts, :space, :house), &shelf_of(&1, from))
+  def shelf(%Actor{} = actor, from \\ 0, opts \\ []) do
+    case Core.reading(actor, Keyword.get(opts, :space, :house), &shelf_of(&1, from)) do
+      {:error, %{kind: :seshat_household_witness_reads_off}} when from == 0 ->
+        with {:ok, contract} <- Contract.contract(actor) do
+          {:ok,
+           %{contract: contract, notice: "Threads and documents are closed by witnesses_read."}}
+        end
+
+      result ->
+        result
+    end
+  end
 
   defp shelf_of(w, from) do
     household_id = w.id
@@ -40,7 +51,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
           do: Map.new(Gaia.household_ballots(household_id), &{&1.thread, &1}),
           else: %{}
 
-      # Every member reads all of it (seshat#170).
+      # Every participating member reads all of it (seshat#170).
       items = shelf_threads(view, w, ballots) ++ shelf_documents(view, w)
       page = paged(view, Enum.drop(items, from))
 
@@ -122,7 +133,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
             MapSet.member?(held, path),
             do: file_row("house", path, title, nil, nil)
 
-      # Every member reads all of it, a succession's roster as a
+      # Every participating member reads all of it, a succession's roster as a
       # house's members (seshat#170, seshat#114).
       rows = own ++ listed_threads(view) ++ listed_documents(view)
 
@@ -222,7 +233,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def working(%Actor{} = actor) do
-    with {:ok, %{id: household_id, members: members}} <- Core.workspace(actor) do
+    with {:ok, %{id: household_id, members: members}} <- Core.participate(actor) do
       names = Map.new(members, &{&1.id, &1.name})
 
       {:ok,
@@ -235,7 +246,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def activity(%Actor{} = actor, resident_id \\ nil) do
-    with {:ok, %{id: household_id, members: members}} <- Core.workspace(actor) do
+    with {:ok, %{id: household_id, members: members}} <- Core.participate(actor) do
       names = Map.new(members, &{&1.id, &1.name})
       residents = for %{kind: "resident", id: id} <- members, do: id
       ids = filtered(members, residents, resident_id)
@@ -343,7 +354,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def name(%Actor{} = actor, slug) do
-    with {:ok, %{household_id: household_id}} <- Core.workspace(actor),
+    with {:ok, %{household_id: household_id}} <- Core.participate(actor),
          :ok <- Gaia.name_household(household_id, to_string(slug || ""), actor),
          do: shelf(actor)
   end

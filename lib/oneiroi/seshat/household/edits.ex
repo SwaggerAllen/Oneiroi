@@ -22,7 +22,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
 
   @doc false
   def shared_from(%Actor{kind: :resident, id: id} = actor, path) do
-    with {:ok, w} <- Core.workspace(actor),
+    with {:ok, w} <- Core.participate(actor),
          {:ok, r} <- AgathosDaimon.fetch(id),
          {:ok, view} <- Files.view(w) do
       prefix = "#{r.slug}:#{path}@"
@@ -59,7 +59,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
     cite = Keyword.get(opts, :cite, &uncited/3)
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
 
-    with {:ok, w} <- Core.workspace(actor),
+    with {:ok, w} <- Core.participate(actor),
          :ok <- Core.may_post(actor, w),
          {:ok, path} <- Files.household_path(name),
          false <- Kinds.container?(Kinds.kind_of(path)),

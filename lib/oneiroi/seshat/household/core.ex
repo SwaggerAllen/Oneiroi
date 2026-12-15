@@ -15,7 +15,6 @@ defmodule Oneiroi.Seshat.Household.Core do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
 
@@ -68,10 +67,30 @@ defmodule Oneiroi.Seshat.Household.Core do
   def workspace(%Actor{}, _space),
     do: {:error, Error.new(:seshat_household_not_member, :seshat_workspace_space_unknown)}
 
+  @doc """
+  Participation in a workspace (seshat#172). Only the charter paths use
+  membership alone. Check the particular house again before delivery.
+  """
+  def participate(actor, space \\ :house) do
+    with {:ok, w} <- workspace(actor, space) do
+      if space == :house and actor.kind == :witness and
+           not Gaia.household_shape(w.id).witnesses_read,
+         do:
+           {:error,
+            Error.new(:seshat_household_witness_reads_off, :seshat_household_witnesses_read)},
+         else: {:ok, w}
+    end
+  end
+
+  @doc false
+  def deliver?(household_id, account_id) do
+    match?({:ok, %{id: ^household_id}}, participate(Actor.new(:witness, account_id)))
+  end
+
   @doc false
   def citing_scopes(%Actor{} = actor) do
     house =
-      case workspace(actor, :house) do
+      case participate(actor, :house) do
         {:ok, w} -> [{scope_name("house", w.slug), w.repo}]
         _none -> []
       end
@@ -96,13 +115,20 @@ defmodule Oneiroi.Seshat.Household.Core do
   # ends, so no Gitea call holds a connection; and what the read writes
   # (`after_reading/1`) is written after it too.
   def reading(%Actor{} = actor, space \\ :house, fun) when is_function(fun, 1) do
+    reading_in(fn -> participate(actor, space) end, fun)
+  end
+
+  @doc false
+  def reading_contract(actor, fun), do: reading_in(fn -> workspace(actor) end, fun)
+
+  defp reading_in(enter, fun) do
     outer = Process.get(@after_reading)
     if outer == nil, do: Process.put(@after_reading, [])
 
     try do
       result =
         Scope.batch(fn ->
-          with {:ok, w} <- workspace(actor, space), do: rows_or_repository(w, fun)
+          with {:ok, w} <- enter.(), do: rows_or_repository(w, fun)
         end)
         |> case do
           {:rows, result} -> result
@@ -196,17 +222,19 @@ defmodule Oneiroi.Seshat.Household.Core do
     with {:ok, w} <- workspace(actor), do: {:ok, w.id}
   end
 
-  @doc false
-  def post_line, do: HouseholdRounds.post_line()
+  @doc "The line every house wake's note ends with (seshat#93): an answer in the chat stays in the chat."
+  def post_line,
+    do:
+      "What you answer in this chat stays in this chat; nobody in the house reads it. If you have something to say to the house, post it: household_reply in the thread, or household_post for a new one."
 
   @doc false
-  # The household the actor is a member of, for the sheet's own calls.
-  def member_household(%Actor{} = actor), do: household(actor)
+  def member_household(%Actor{} = actor) do
+    with {:ok, w} <- participate(actor), do: {:ok, w.id}
+  end
 
   @doc false
-  # Every member posts: a witness takes part alongside the residents in
-  # every way (the witness, 2026-11-11), unless a ballot has carried
-  # `witnesses_post` false to bar the household's witnesses (seshat#69).
+  # Posts, replies and reacts require effective write (seshat#172).
+  # Voting has its own switch (seshat#69).
   def may_post(%Actor{kind: :resident}, %Workspace{}), do: :ok
 
   def may_post(%Actor{kind: :witness}, %Workspace{} = w) do
@@ -329,7 +357,7 @@ defmodule Oneiroi.Seshat.Household.Core do
   defp written_by(%{repo: {:workspace, _id}}),
     do: "the roster's members, each under their own name; every member on it reads"
 
-  defp written_by(_view), do: "residents, each under their own name; every member reads"
+  defp written_by(_view), do: "members under their own names, as the household charter permits"
 
   @doc false
   # A succession's WORKSPACE.md (seshat#114), in CONTRACT.md's place: whose

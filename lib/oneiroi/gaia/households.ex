@@ -607,7 +607,7 @@ defmodule Oneiroi.Gaia.Households do
 
   @doc """
   Closes a ballot whose term has run (gaia#30, #31): the tally over the
-  members at the close, and a carried bundle recorded as the contract's
+  eligible members at the close, and a carried bundle recorded as the contract's
   next version. Answers the outcome; a ballot closed already answers
   `{:ok, :closed}`.
   """
@@ -760,20 +760,15 @@ defmodule Oneiroi.Gaia.Households do
   end
 
   @doc "The house's settings in force: its contract's over the defaults (gaia#69)."
-  def settings(household_id) do
-    settings =
-      Scope.platform(fn ->
-        Repo.one(
-          from(c in Store.HouseholdContract,
-            where: c.household_id == ^household_id,
-            order_by: [desc: c.version],
-            limit: 1,
-            select: c.settings
-          )
-        )
-      end)
+  def settings(household_id), do: HouseSettings.shape(state(household_id))
 
-    HouseSettings.shape(settings)
+  # The floor and the settings must come from the same household state.
+  defp state(household_id) do
+    Commanded.aggregate_state(
+      Oneiroi.Commanded,
+      :"Elixir.Oneiroi.Gaia.Household",
+      "household-" <> household_id
+    )
   end
 
   @doc "The Gitea instance the household's repositories are on (gaia#43), or nil for the primary."

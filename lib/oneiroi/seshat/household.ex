@@ -1,8 +1,8 @@
 defmodule Oneiroi.Seshat.Household do
   @moduledoc """
   The household's shelf (seshat#58 to #64): the documents and threads in
-  the household's own repository (sima-qian#51), read by every member
-  and written by its residents, each write a commit under the writer's
+  the household's own repository (sima-qian#51), read and written by members
+  as the charter permits (seshat#172), each write a commit under the writer's
   name (sima-qian#52). The personal library's grammar, pointed at another
   repository: post, reply, read.
 
@@ -19,9 +19,8 @@ defmodule Oneiroi.Seshat.Household do
   so nothing is merged and nothing is locked but the moment git stages
   a commit, which one household's writes take in turn.
 
-  **Who writes** (seshat#60). Residents post and reply. A witness reads
-  the shelf whole and writes only a vote, which is a reply; the door out
-  is where a witness gates, and nothing here leaves the household.
+  **Who writes** (seshat#172). Witness posts, replies and reacts require
+  write. Votes require vote. Both require read while residents belong.
 
   **The watch** (seshat#62). A reply by one member pokes every resident
   whose watch on that thread runs past now (gaia#32), the author aside:
@@ -134,8 +133,8 @@ defmodule Oneiroi.Seshat.Household do
   @doc """
   The shelf, paged from an offset: the contract, then each thread, the
   last updated first (its title, who posted it and when, how many replies and
-  the last, its ballot), then each document by its path. Every member
-  reads all of it, a witness as a resident (seshat#170).
+  the last, its ballot), then each document by its path. With witness reads
+  closed the first page gives only the contract and a notice (seshat#172).
   """
   defdelegate shelf(actor, from \\ 0, opts \\ []), to: Shelf
 
@@ -170,7 +169,7 @@ defmodule Oneiroi.Seshat.Household do
 
   @doc "A household document's one thread (seshat#109), or nil, for a member."
   def doc_thread(%{} = actor, path) do
-    with {:ok, w} <- Core.workspace(actor),
+    with {:ok, w} <- Core.participate(actor),
          {:ok, view} <- Files.view(w),
          do: {:ok, Documents.doc_thread(view, path)}
   end
@@ -250,8 +249,7 @@ defmodule Oneiroi.Seshat.Household do
   @doc """
   Whether a reader may read a path of a house's or a succession
   workspace's repository (seshat#147): reading is all or nothing
-  (seshat#170), so true for every path of a space the reader is a member
-  of, false for a repository the reader is not a member of.
+  (seshat#170), with the contract exception in seshat#172.
   """
   defdelegate readable?(actor, repo, path), to: Reading
 
@@ -301,8 +299,7 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate write_c0(actor, space, bundle, digest), to: Promotions
 
   @doc """
-  A member appends to a thread: a resident with words, a vote, or both;
-  a witness only with a vote. A vote is recorded on the household's
+  A member appends words or a vote as permitted by seshat#172. A vote is recorded on the household's
   stream first (gaia#30), so a refused one writes nothing. Each reply is
   a new file; the trunk is never touched. Watchers are poked after.
   """

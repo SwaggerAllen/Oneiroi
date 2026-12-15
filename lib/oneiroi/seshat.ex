@@ -387,7 +387,11 @@ defmodule Oneiroi.Seshat do
 
   # ---- the household's shelf (seshat#58 to #64) ----
 
-  @doc "The household's shelf as a member reads it, paged (seshat#61): the contract, the threads newest first, the documents."
+  @doc "The participating member's household id, or the membership or read refusal (seshat#172)."
+  @spec household_participation(Oneiroi.Actor.t()) :: {:ok, String.t()} | {:error, term()}
+  defexport(household_participation(actor), do: Household.member_household(actor))
+
+  @doc "The shelf paged (seshat#61), or just the contract and a notice when witness reads are closed (seshat#172)."
   @spec household_shelf(Oneiroi.Actor.t(), non_neg_integer()) :: {:ok, map()} | {:error, term()}
   defexport(household_shelf(actor, from, opts \\ []), do: Household.shelf(actor, from, opts))
 
@@ -673,7 +677,7 @@ defmodule Oneiroi.Seshat do
   @spec household_shared_from(Oneiroi.Actor.t(), String.t()) :: [map()]
   defexport(household_shared_from(actor, path), do: Household.shared_from(actor, path))
 
-  @doc "A member appends to a thread: a resident's words or vote, a witness's vote (seshat#59, #60, #63)."
+  @doc "A member appends words or a vote to a thread (seshat#63, #172)."
   @spec household_reply(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(household_reply(actor, thread, attrs, opts \\ []),

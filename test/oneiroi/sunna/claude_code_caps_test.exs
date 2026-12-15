@@ -95,6 +95,17 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
     :ok = Sunna.queue_arrange(ctx.h, entries, ctx.andrew)
   end
 
+  # Every entry open, so each step competes for its class's slot: only
+  # what a line can be offered does (sunna#215, amended 2026-12-15).
+  defp open_every(ctx) do
+    entries =
+      for e <- QueueReads.backlog(ctx.h).entries,
+          e.kind == "task",
+          do: %{"task" => e.number, "open" => true}
+
+    :ok = Sunna.queue_arrange(ctx.h, entries, ctx.andrew)
+  end
+
   describe "sunna#215's examples" do
     test "1: code holds 2 of 4 and an implement opens: it is ready, her line hands it off, and the read says code: 3 of 4",
          ctx do
@@ -223,6 +234,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
          ctx do
       held = for _ <- 1..6, do: handed(ctx)
       w = step(ctx)
+      open_every(ctx)
       assert words(ctx) =~ "code: 6 of 4"
       assert waits(ctx, w) == "waiting for a code slot (6 of 4)"
 
@@ -255,6 +267,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       a = step(ctx)
       b = step(ctx)
       c = step(ctx)
+      open_every(ctx)
       assert ready?(ctx, a)
 
       # Both read a free slot: one by her line, one by hand as it raced
@@ -281,6 +294,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       {n4, a4} = handed(ctx)
       :ok = Sunna.queue_take(ctx.h, n4, a4, ctx.me)
       w = step(ctx)
+      open_every(ctx)
       assert waits(ctx, w) == "waiting for a code slot (4 of 4)"
 
       {:ok, _q} =
@@ -334,6 +348,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       for _ <- 1..2, do: handed(ctx)
       a = step(ctx)
       b = step(ctx)
+      open_every(ctx)
       assert ready?(ctx, a) and ready?(ctx, b)
 
       {:ok, _} = Sunna.work_set_caps(ctx.id, 3, 4, "slower", ctx.andrew)
@@ -382,6 +397,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       {_, d} = handed(ctx, "decision-transfer")
       {:ok, _} = Sunna.work_set_caps(ctx.id, 1, 4, "one build at a time", ctx.andrew)
       {_, w} = step(ctx)
+      open_every(ctx)
 
       assert %{caps: %{words: words, code: %{counted: [^a], waiting: [^w]}}} =
                Sunna.work_line(ctx.id)
