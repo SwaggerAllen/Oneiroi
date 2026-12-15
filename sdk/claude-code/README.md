@@ -625,6 +625,25 @@ the version the app-server driver (truss#9) was observed on.
   fixed line for the daemon's start comes last, as the positional
   prompt. Not observed in this build: a session reached from the phone,
   which needs the witness's paired phone.
+- **Gate S, server mode for the primary (dioscuri#19).** Claude Code
+  2.1.347, against the coder's own logged-in Claude Code home with the
+  plugin enabled, started with no terminal attached (`setsid`, stdin
+  from `/dev/null`) in a scratch folder:
+  `claude remote-control --spawn session --session-id <uuid>` exits 1
+  with `Error: --session-id and --continue cannot be used with --spawn,
+  --capacity, or --create-session-in-dir.` and starts no session (the
+  coder's `claude-code.session` unchanged). `claude remote-control
+  --help` gives `--session-id` as reattach-only, and no option gives a
+  spawned session an id the daemon chose. S2 fails, so the gate fails
+  and the tmux hold stays: the nonce that makes a woken turn the
+  platform's is keyed to that id. The checks after S2 were not run: S2
+  decides the gate, and S3 and S4 would overwrite the running
+  primary's session file. Read from the help only, not observed: no
+  first-prompt option (S3), `--spawn=session` exits when its session
+  ends (S7a), and `--permission-mode` takes `acceptEdits`, `auto`,
+  `bypassPermissions`, `default`, `dontAsk` and `plan` (S6: Auto is
+  accepted, and `default` asks). A later version is re-run against the
+  same checks before the hold can retire.
 - **U9, Codex's phone path.** Branch B is what ships: a Codex primary is
   reached by letters, the bell and, under Ask me, the relay. Branch A,
   Codex's own remote control carrying the conversation and its
