@@ -1019,7 +1019,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
         f.resident_id != turn.resident_id,
         f.resident_id not in out,
         do:
-          "#{name_of(f.resident_id)}'s turns are suspended because her last wakes failed; she is left out of the rounds until a wake of hers completes."
+          "#{name_of(f.resident_id)}'s turns are suspended because her last wakes failed; she is left out of the rounds until a wake of hers completes or her witness clears it."
   end
 
   # A turn she holds while opted out was granted by a mention (gaia#60):

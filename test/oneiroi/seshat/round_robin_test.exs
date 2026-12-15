@@ -1102,6 +1102,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     assert note =~ "Scarlett's last wake here failed after delivery was attempted"
     refute note =~ "never reached her"
     assert note =~ "Scarlett's turns are suspended because her last wakes failed"
+    assert note =~ "until a wake of hers completes or her witness clears it."
 
     # Lily's fails too: a round of only failures stops for its wakes.
     assert :ok = wake_job(ctx, third)
