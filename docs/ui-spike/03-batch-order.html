@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI spike 03 · Batch ordering</title>
+<style>
+ :root{--ink:#1d1d1f;--mute:#6b6b70;--line:#d8d8dc;--bg:#f6f6f7;--card:#fff;--accent:#3b5bdb;--warn:#b54708;--bad:#b42318}
+ *{box-sizing:border-box} body{margin:0;font:16px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+ .note{background:#fffbe6;border-bottom:1px solid #f0d878;padding:.5rem .9rem;font-size:.85rem}
+ main{padding:.8rem;max-width:44rem;margin:0 auto} section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.8rem;margin-bottom:.9rem}
+ h1{font-size:1.05rem;margin:.2rem 0} h2{font-size:.95rem;margin:0 0 .4rem} .meta{font-size:.8rem;color:var(--mute)}
+ ol{padding-left:1.4rem;margin:.4rem 0} li{padding:.25rem 0;border-bottom:1px dashed var(--line)}
+ .mv{font-size:.75rem;color:var(--accent);margin-left:.3rem} .same{color:var(--mute)}
+ .cols{display:grid;grid-template-columns:1fr 1fr;gap:.6rem} @media(max-width:520px){.cols{grid-template-columns:1fr}}
+ .btn{font:inherit;font-size:.9rem;padding:.5rem .8rem;border-radius:8px;border:1px solid var(--line);background:var(--card);min-height:44px}
+ .primary{background:var(--accent);color:#fff;border-color:var(--accent)} .btn:disabled{opacity:.45}
+ .bar{display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap;margin-top:.6rem}
+ .err{border-left:4px solid var(--bad);background:#fff1f0;padding:.5rem .6rem;font-size:.85rem}
+ code.rule{display:block;background:var(--bg);padding:.5rem;border-radius:6px;font-size:.85rem;white-space:pre-wrap}
+ .btn:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+  body { overflow-wrap:anywhere; }
+  a { display:inline-flex; align-items:center; max-width:100%; vertical-align:middle; }
+  a, button { min-height:44px; min-width:44px; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  @media(max-width:520px) { .cols > :last-child { grid-row:1; } }
+</style></head><body>
+<div class="note">Static mock · UI spike #193 · screen 03. Layout only; the map is in the same document.</div>
+<main>
+ <h1>Batch 11 · tools · order</h1>
+ <p class="meta">Stored order, set 2026-12-13 by Lily. Auto-sort proposes an order; nothing changes until you apply it.</p>
+
+ <section aria-labelledby="pv">
+  <h2 id="pv">Proposed by dependencies</h2>
+  <p class="meta">Tie-break: keep current relative order. 2 moves.</p>
+  <div class="cols">
+   <div><div class="meta">Now</div><ol>
+    <li>#145</li><li>#146</li><li>#147</li><li>#148</li><li>#149</li><li>#151</li><li>#150</li><li>#152</li><li>#153</li><li>#154</li></ol></div>
+   <div><div class="meta">Proposed</div><ol>
+    <li class="same">#145</li><li class="same">#146</li><li class="same">#147</li><li class="same">#148</li><li class="same">#149</li>
+    <li>#150 <span class="mv">↑1 · #151 waits on it</span></li><li>#151 <span class="mv">↓1</span></li>
+    <li class="same">#152</li><li class="same">#153</li><li class="same">#154</li></ol></div>
+  </div>
+  <div class="bar"><button class="btn">Cancel</button><button class="btn primary">Apply this order</button></div>
+ </section>
+
+ <section aria-labelledby="cy">
+  <h2 id="cy">If there's a cycle</h2>
+  <div class="err" role="alert" id="cycle"><b>Can't sort: a cycle.</b> #160 waits on #161, #161 waits on #162, #162 waits on #160. Nothing was changed. Remove one of these waits to sort. <a href="#">open #160</a> · <a href="#">#161</a> · <a href="#">#162</a></div>
+  <div class="bar"><button class="btn" disabled aria-describedby="cycle">Apply this order</button></div>
+ </section>
+
+ <section aria-labelledby="rb">
+  <h2 id="rb">Rule batch (#146)</h2>
+  <code class="rule">label = bug AND project = tools</code>
+  <p class="meta">Saved by Andrew 2026-12-14 · 4 tasks match now · membership is computed, never edited</p>
+  <div class="bar"><button class="btn">Edit rule…</button><button class="btn">Preview matches</button></div>
+ </section>
+</main></body></html>

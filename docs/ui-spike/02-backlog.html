@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI spike 02 · Backlog</title>
+<style>
+ :root{--ink:#1d1d1f;--mute:#6b6b70;--line:#d8d8dc;--bg:#f6f6f7;--card:#fff;--accent:#3b5bdb;--warn:#b54708;--bad:#b42318;--ok:#067647}
+ *{box-sizing:border-box} body{margin:0;font:16px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+ .note{background:#fffbe6;border-bottom:1px solid #f0d878;padding:.5rem .9rem;font-size:.85rem}
+ header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);padding:.6rem .9rem;z-index:2}
+ h1{font-size:1.05rem;margin:0} .tabs,.chips{display:flex;gap:.3rem;overflow-x:auto;margin-top:.5rem}
+ .tabs a,.chip{padding:.3rem .65rem;border-radius:999px;border:1px solid var(--line);white-space:nowrap;font-size:.85rem;text-decoration:none;color:var(--ink);background:var(--card)}
+ .tabs a[aria-current],.chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+ main{padding:.8rem;max-width:44rem;margin:0 auto} h2.batch{font-size:.9rem;color:var(--mute);margin:1rem 0 .4rem}
+ .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.7rem .8rem;margin-bottom:.6rem}
+ .card h3{font-size:.98rem;margin:0 0 .2rem} .meta{font-size:.8rem;color:var(--mute)}
+ .lbl{font-size:.7rem;padding:.02rem .4rem;border-radius:4px;background:#eef;margin-right:.2rem}
+ .block{margin-top:.45rem;padding:.4rem .55rem;border-left:4px solid var(--bad);background:#fff1f0;font-size:.82rem}
+ .q{border-left-color:var(--warn);background:#fff7e6}
+ .row{display:flex;gap:.4rem;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:.45rem}
+ .btn{font:inherit;font-size:.88rem;padding:.45rem .7rem;border-radius:8px;border:1px solid var(--line);background:var(--card);min-height:44px;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
+ .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+ a:focus-visible,.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+  body { overflow-wrap:anywhere; }
+  a { display:inline-flex; align-items:center; max-width:100%; vertical-align:middle; }
+  a, button { min-height:44px; min-width:44px; }
+  .tabs a, .links a, .chip { flex:none; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  :is(.tabs,.links,.chips,.kinds) :focus-visible { outline-offset:-4px; outline-color:var(--accent); }
+  :is(.tabs,.links,.chips,.kinds) :is([aria-current],[aria-pressed=true]):focus-visible { outline-color:white; }
+</style></head><body>
+<div class="note">Static mock · UI spike #193 · screen 02. Layout only; the map is in the same document.</div>
+<header>
+ <h1>Work</h1>
+ <nav class="tabs" aria-label="Backlog views"><a href="#" aria-current="page">Queue</a><a href="#">Spin-offs · 3</a><a href="#">History</a><a href="#">Templates</a></nav>
+ <div class="chips" role="group" aria-label="Filters (views only; never change order or state)">
+  <button class="chip" aria-pressed="true">Waiting on me · 2</button>
+  <button class="chip" aria-pressed="false">Blocked · 3</button>
+  <button class="chip" aria-pressed="false">Questionable · 1</button>
+  <button class="chip" aria-pressed="false">label: bug</button>
+  <button class="chip" aria-pressed="false">status: review ▾</button>
+ </div>
+</header>
+<main>
+ <h2 class="batch">Batch 12 · ui · 2 of 13 shown (filtered) <a href="#">clear filters</a></h2>
+
+ <article class="card" aria-labelledby="t193">
+  <h3 id="t193"><a href="#">#193 UI spike: mocks and interaction maps</a></h3>
+  <div class="meta"><span class="lbl">feature</span> Layer 4 of 4 · 193.4 review · <b>yours</b></div>
+  <div class="row">
+   <span class="meta">Reviewing <code>design/ui-spike-index.md</code> @ 9f31c2a</span>
+   <a class="btn primary" href="#">Review →</a>
+  </div>
+ </article>
+
+ <article class="card" aria-labelledby="t200" aria-describedby="b200">
+  <h3 id="t200"><a href="#">#200 Blockers always visible on backlog cards</a></h3>
+  <div class="block" id="b200" role="note"><b>Blocked by #193</b> (UI spike, layer 4 of 4). Unstarted steps wait. <a href="#">why</a></div>
+  <div class="meta"><span class="lbl">bug</span> Layer 3 · 200.3 review · Scarlett</div>
+ </article>
+
+ <h2 class="batch">Batch 11 · tools</h2>
+ <article class="card" aria-labelledby="t151" aria-describedby="b151">
+  <h3 id="t151"><a href="#">#151 Dynamic activity types</a></h3>
+  <div class="block" id="b151" role="note"><b>Blocked by #150</b>, added 2026-12-15 while 151.1 was running. 151.1 keeps going. It cannot close into downstream progress while #150 blocks it. Nothing was cancelled.</div>
+  <div class="meta"><span class="lbl">feature</span> Layer 1 · 151.1 draft · Lily · <b>active</b></div>
+ </article>
+
+ <article class="card" aria-labelledby="t149" aria-describedby="b149">
+  <h3 id="t149"><a href="#">#149 Scheduled and recurring workflows</a></h3>
+  <div class="block q" id="b149" role="note"><b>Questionable</b>, marked by Scarlett: “Does a check-in skipped by a 502 count as its occurrence?” Can't be worked until answered. <a href="#">Answer</a></div>
+  <div class="meta"><span class="lbl">feature</span><span class="lbl">future-work</span> Layer 1 · 149.1 draft · Lily</div>
+ </article>
+</main></body></html>

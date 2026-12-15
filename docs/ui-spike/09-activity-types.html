@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI spike 09 · New activity type</title>
+<style>
+ :root{--ink:#1d1d1f;--mute:#6b6b70;--line:#d8d8dc;--bg:#f6f6f7;--card:#fff;--accent:#3b5bdb;--warn:#b54708}
+ *{box-sizing:border-box} body{margin:0;font:16px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+ .note{background:#fffbe6;border-bottom:1px solid #f0d878;padding:.5rem .9rem;font-size:.85rem}
+ main{padding:.8rem;max-width:40rem;margin:0 auto} h1{font-size:1.05rem}
+ form{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.8rem}
+ label{display:block;font-size:.82rem;margin:.55rem 0 .15rem} input,select,textarea{width:100%;font:inherit;padding:.45rem;border:1px solid var(--line);border-radius:8px;min-height:44px}
+ fieldset{border:1px solid var(--line);border-radius:8px;margin-top:.7rem} legend{font-size:.82rem;padding:0 .3rem}
+ .opt{display:flex;gap:.5rem;align-items:flex-start;font-size:.88rem;padding:.3rem 0} .opt input{width:auto;min-height:auto;margin-top:.3rem}
+ .meta{font-size:.78rem;color:var(--mute)} .sug{font-size:.82rem;background:#fff7e6;border-left:4px solid var(--warn);padding:.45rem .6rem;margin-top:.6rem}
+ .bar{display:flex;gap:.5rem;justify-content:flex-end;margin-top:.8rem;flex-wrap:wrap}
+ .btn{font:inherit;font-size:.88rem;padding:.45rem .75rem;border-radius:8px;border:1px solid var(--line);background:var(--card);min-height:44px}
+ .primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+ input:focus-visible,select:focus-visible,.btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+  body { overflow-wrap:anywhere; }
+  a { display:inline-flex; align-items:center; max-width:100%; vertical-align:middle; }
+  a, button, input:not([type=radio]), select, .opt label { min-height:44px; min-width:44px; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .opt label { display:flex; align-items:center; flex:1; } .opt { align-items:center; } fieldset,select { min-inline-size:0; max-width:100%; }
+</style></head><body>
+<div class="note">Static mock · UI spike #193 · screen 09. Layout only; the map is in the same document.</div>
+<main>
+ <h1>New activity type</h1>
+ <form>
+  <label for="n">Verb (how it reads in a layer)</label><input id="n" value="generate-mocks">
+  <label for="d">What it's for</label><input id="d" value="Produce static mocks and interaction maps for a spec">
+  <label for="p">Built on plugin</label><select id="p" aria-describedby="suggestion"><option>document-producing (draft-like)</option><option>review-like (decides)</option><option>influencer mode</option></select>
+  <fieldset><legend>Artifact</legend>
+   <div class="opt"><input type="radio" name="a" id="a1" checked><label for="a1" style="margin:0">Works on a document slot</label></div>
+   <div class="opt"><input type="radio" name="a" id="a2"><label for="a2" style="margin:0">Works on a PR slot</label></div>
+  </fieldset>
+  <div class="sug" id="suggestion">This plugin suggests a review after it. A type never adds or drops a gate. Add a review layer to a template or task as its own act. <a href="#">how</a></div>
+  <p class="meta">Saving creates the type as a recorded act by you. Existing tasks are unchanged.</p>
+  <div class="bar"><button type="button" class="btn">Cancel</button><button type="button" class="btn primary">Create type</button></div>
+ </form>
+</main></body></html>

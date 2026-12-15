@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI spike 01 · Spin-off triage (#153)</title>
+<style>
+  :root { --ink:#1d1d1f; --mute:#6b6b70; --line:#d8d8dc; --bg:#f6f6f7; --card:#fff; --accent:#3b5bdb; --warn:#b54708; --ok:#067647; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; color:var(--ink); background:var(--bg); }
+  .note { background:#fffbe6; border-bottom:1px solid #f0d878; padding:.5rem .9rem; font-size:.85rem; }
+  header { position:sticky; top:0; background:var(--card); border-bottom:1px solid var(--line); padding:.6rem .9rem; z-index:2; }
+  header h1 { font-size:1.05rem; margin:0; }
+  .crumbs { font-size:.8rem; color:var(--mute); }
+  nav.tabs { display:flex; gap:.25rem; margin-top:.5rem; overflow-x:auto; }
+  nav.tabs a { padding:.35rem .7rem; border-radius:999px; text-decoration:none; color:var(--ink); border:1px solid var(--line); white-space:nowrap; font-size:.9rem; }
+  nav.tabs a[aria-current] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  main { padding:.8rem; max-width:44rem; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:.8rem; margin-bottom:.9rem; }
+  .card h2 { font-size:1rem; margin:.1rem 0 .3rem; }
+  .meta { font-size:.82rem; color:var(--mute); }
+  .prov { margin:.5rem 0; padding:.5rem .6rem; background:var(--bg); border-radius:8px; font-size:.85rem; }
+  .prov a { color:var(--accent); }
+  .badge { display:inline-block; font-size:.72rem; padding:.05rem .45rem; border-radius:999px; border:1px solid currentColor; }
+  .b-open { color:var(--ok); } .b-closed { color:var(--mute); } .b-warn { color:var(--warn); }
+  .actions { display:grid; grid-template-columns:repeat(3,1fr); gap:.4rem; margin-top:.6rem; }
+  button { font:inherit; padding:.55rem .4rem; border-radius:8px; border:1px solid var(--line); background:var(--card); min-height:44px; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.45; }
+  button:focus-visible, a:focus-visible, textarea:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .why { font-size:.78rem; color:var(--warn); margin-top:.3rem; }
+  textarea { width:100%; font:inherit; padding:.45rem; border:1px solid var(--line); border-radius:8px; min-height:3.2rem; }
+  label { font-size:.85rem; display:block; margin:.6rem 0 .2rem; }
+  .copy { font-size:.75rem; border:none; background:none; color:var(--accent); padding:0 .2rem; }
+  .row { display:flex; justify-content:space-between; align-items:baseline; gap:.5rem; flex-wrap:wrap; }
+  @media (max-width:360px) { .actions { grid-template-columns:1fr; } }
+
+  body { overflow-wrap:anywhere; }
+  a { display:inline-flex; align-items:center; max-width:100%; vertical-align:middle; }
+  a, button, textarea { min-height:44px; min-width:44px; }
+  .tabs a, .links a, .chip { flex:none; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  :is(.tabs,.links,.chips,.kinds) :focus-visible { outline-offset:-4px; outline-color:var(--accent); }
+  :is(.tabs,.links,.chips,.kinds) :is([aria-current],[aria-pressed=true]):focus-visible { outline-color:white; }
+</style>
+</head>
+<body>
+<div class="note">Static mock · UI spike #193 · screen 01 · for #153. Layout only; the map is in the same document.</div>
+<header>
+  <div class="crumbs">Work › Backlog</div>
+  <h1>Spin-offs to triage <span class="badge b-warn">3 undecided</span></h1>
+  <nav class="tabs" aria-label="Backlog views">
+    <a href="#">Queue</a>
+    <a href="#" aria-current="page">Spin-offs · 3</a>
+    <a href="#">History</a>
+    <a href="#">Templates</a>
+  </nav>
+</header>
+<main>
+  <p class="meta">Oldest first. A spin-off waits closed until it has a decision. Each decision records who, when and why, on the spin-off and on its source task.</p>
+
+  <article class="card" aria-labelledby="s1">
+    <div class="row">
+      <h2 id="s1">#207 Copy-citation on household reactions</h2>
+      <button class="copy" aria-label="Copy citation for task 207">copy citation</button>
+    </div>
+    <div class="meta">Filed by Lily · 2026-12-15 · waits closed · authorizes nothing</div>
+    <p>Reactions are citeable records, but the copy-citation map only covers posts and replies.</p>
+    <div class="prov">
+      Spun off from <a href="#">#196 A copy-citation button…</a> · activity <a href="#">196.1 draft</a>
+      <span class="badge b-open">source open · layer 1</span><br>
+      <span class="meta">Fold back adds this outcome to 196.1 as feedback, to be done in that task.</span>
+    </div>
+    <div class="actions" role="group" aria-label="Decide spin-off 207">
+      <button class="primary">Accept</button>
+      <button>Fold back into #196</button>
+      <button aria-describedby="w1" disabled>Drop…</button>
+    </div>
+    <label for="r1">Reason (required to drop; optional otherwise)</label>
+    <textarea id="r1" placeholder="Why drop it, or a note for accept / fold back"></textarea>
+    <div class="why" id="w1">Drop needs a reason first.</div>
+  </article>
+
+  <article class="card" aria-labelledby="s2">
+    <div class="row">
+      <h2 id="s2">#188 Refusal wording names the check that fired</h2>
+      <button class="copy" aria-label="Copy citation for task 188">copy citation</button>
+    </div>
+    <div class="meta">Filed by Lily · 2026-12-02 · waits closed · authorizes nothing</div>
+    <div class="prov">
+      Spun off from <a href="#">#21 One order of the house queue</a> · activity <a href="#">21.2 promote</a>
+      <span class="badge b-closed">source done 2026-12-09</span>
+    </div>
+    <div class="actions" role="group" aria-label="Decide spin-off 188">
+      <button class="primary">Accept</button>
+      <button disabled aria-describedby="w2">Fold back</button>
+      <button disabled aria-describedby="w2b">Drop…</button>
+    </div>
+    <div class="why" id="w2">Can't fold back: #21 is done. Folding back would reopen it, which is its own decision. Accept, or drop with a reason.</div>
+    <label for="r2">Reason</label>
+    <textarea id="r2"></textarea>
+    <div class="why" id="w2b">Drop needs a reason first.</div>
+  </article>
+
+  <article class="card" aria-labelledby="s3">
+    <div class="row">
+      <h2 id="s3">#205 Thread filter remembers last layer</h2>
+      <button class="copy" aria-label="Copy citation for task 205">copy citation</button>
+    </div>
+    <div class="meta">Filed by Scarlett · 2026-12-14 · waits closed</div>
+    <div class="prov">
+      Spun off from <a href="#">#206 Filter the task thread by layer</a> · activity <a href="#">206.1 draft</a>
+      <span class="badge b-open">source open · layer 1</span>
+    </div>
+    <div class="actions" role="group" aria-label="Decide spin-off 205 (read only)">
+      <button disabled aria-describedby="w3">Accept</button>
+      <button disabled aria-describedby="w3">Fold back</button>
+      <button disabled aria-describedby="w3">Drop…</button>
+    </div>
+    <div class="why" id="w3">Andrew's decision (seen as a resident). <a href="#">Ask in the source thread</a></div>
+  </article>
+
+  <h3 class="meta">Decided, last 7 days · <a href="#">show all</a></h3>
+  <article class="card">
+    <h2>#190 Digest dedup across sources</h2>
+    <div class="meta">Dropped by Andrew · 2026-12-14 · “Covered by #84's digest rework.” · <a href="#">reopen…</a></div>
+  </article>
+</main>
+</body>
+</html>

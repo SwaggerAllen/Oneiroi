@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI spike 05 · Task page</title>
+<style>
+ :root{--ink:#1d1d1f;--mute:#6b6b70;--line:#d8d8dc;--bg:#f6f6f7;--card:#fff;--accent:#3b5bdb;--warn:#b54708;--bad:#b42318;--ok:#067647}
+ *{box-sizing:border-box} body{margin:0;font:16px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+ .note{background:#fffbe6;border-bottom:1px solid #f0d878;padding:.5rem .9rem;font-size:.85rem}
+ header{background:var(--card);border-bottom:1px solid var(--line);padding:.3rem .9rem}
+ h1{font-size:1.02rem;margin:.1rem 0} .meta{font-size:.8rem;color:var(--mute)}
+ nav.links{display:flex;gap:.3rem;margin-top:.45rem;overflow-x:auto}
+ nav.links a{padding:.3rem .65rem;border:1px solid var(--line);border-radius:999px;font-size:.85rem;text-decoration:none;color:var(--ink);white-space:nowrap}
+ main{padding:.45rem .8rem;max-width:44rem;margin:0 auto}
+ .block{padding:.45rem .6rem;border-left:4px solid var(--bad);background:#fff1f0;font-size:.85rem;margin-bottom:.6rem}
+ .now{background:var(--card);border:2px solid var(--accent);border-radius:10px;padding:.75rem;margin-bottom:.4rem}
+ .now h2{font-size:.95rem;margin:0 0 .3rem}
+ .acts{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem}
+ .btn{font:inherit;font-size:.88rem;padding:.45rem .75rem;border-radius:8px;border:1px solid var(--line);background:var(--card);min-height:44px}
+ .primary{background:var(--accent);color:#fff;border-color:var(--accent)} .btn[aria-disabled=true]{opacity:.45}
+ .why{font-size:.78rem;color:var(--warn);margin-top:.3rem}
+ .layers{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.2rem .75rem}
+ .layer{padding:.3rem 0;border-bottom:1px solid var(--line)} .layer:last-child{border-bottom:none}
+ .layer.open{font-weight:600} .act{display:flex;justify-content:space-between;gap:.4rem;font-size:.88rem;flex-wrap:wrap}
+ .st{font-size:.72rem;padding:.02rem .4rem;border-radius:999px;border:1px solid currentColor;font-weight:400}
+ .s-done{color:var(--ok)} .s-act{color:var(--accent)} .s-wait{color:var(--mute)}
+ .gate{font-size:.72rem;color:var(--mute);font-weight:400}
+ .fold{text-align:center;font-size:.75rem;color:var(--mute);border-top:2px dashed var(--line);margin:1rem 0 .4rem;padding-top:.3rem}
+ a:focus-visible,.btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+  body { overflow-wrap:anywhere; }
+  a { display:inline-flex; align-items:center; max-width:100%; vertical-align:middle; }
+  a, button { min-height:44px; min-width:44px; }
+  .tabs a, .links a, .chip { flex:none; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  :is(.tabs,.links,.chips,.kinds) :focus-visible { outline-offset:-4px; outline-color:var(--accent); }
+  :is(.tabs,.links,.chips,.kinds) :is([aria-current],[aria-pressed=true]):focus-visible { outline-color:white; }
+  @media(max-width:359px) { .now button { width:100%; } }
+</style></head><body>
+<div class="note">Static mock · UI spike #193 · screen 05</div>
+<header>
+ <div class="meta">Work › tools › batch 11</div>
+ <h1>#151 Dynamic activity types, created in the app</h1>
+ <div class="meta">Owner Lily · <span>feature</span> · <button class="btn" style="padding:0 .3rem;border:none;color:var(--accent)">copy citation</button></div>
+ <nav class="links" aria-label="Task links"><a href="#">Thread · 4 new</a><a href="#">Chat</a><a href="#">Records</a><a href="#">Questions · 1 open</a><a href="#">Documents</a></nav>
+</header>
+<main>
+ <div class="block" role="note"><b>Blocked by #150</b> (added 2026-12-15 by Andrew, while 151.1 was running). 151.1 keeps going. It cannot close into downstream progress while #150 blocks it. Nothing was cancelled. <a href="#">Remove block…</a> · <a href="#">Reopen or cancel 151.1…</a></div>
+
+ <section class="now" aria-labelledby="now">
+  <h2 id="now">Now: 151.1 Draft the behaviour proposal · Lily · active</h2>
+  <div class="meta">On <code>design/queue-dynamic-activity-types.md</code> @ 1b8e0aa</div>
+  <div class="acts" role="group" aria-label="Your actions on 151.1">
+   <button class="btn">Open document</button>
+   <button class="btn">Ask a question…</button>
+   <button class="btn">Block…</button>
+   <button class="btn primary" aria-disabled="true" aria-describedby="w1">Finish 151.1…</button>
+  </div>
+  <div class="why" id="w1">#150 prevents 151.1 from closing and advancing the task. Question 151.1/q1 is also open.</div>
+ </section>
+
+ <h2 class="meta" style="margin:.2rem 0 .3rem">Layers</h2>
+ <div class="layers">
+  <div class="layer open"><div class="act"><span>1 · 151.1 draft · Lily</span><span class="st s-act">active · blocked by #150</span></div></div>
+  <div class="layer"><div class="act"><span>2 · 151.2 promote-to-house · Lily</span><span class="st s-wait">waiting</span></div></div>
+  <div class="layer"><div class="act"><span>3 · 151.3 review · Scarlett <span class="gate">gate</span></span><span class="st s-wait">waiting</span></div></div>
+  <div class="layer"><div class="act"><span>4 · 151.4 review · Andrew <span class="gate">gate</span></span><span class="st s-wait">waiting</span></div></div>
+  <div class="layer"><div class="act"><span>5–10 · transfer, implement, PR, release</span><a href="#">show 8</a></div></div>
+ </div>
+ <div class="acts"><button class="btn">Change gates…</button><button class="btn">Edit task…</button></div>
+
+ <div class="fold">fold on a 390×844 phone · thread (screen 06) below</div>
+</main></body></html>
