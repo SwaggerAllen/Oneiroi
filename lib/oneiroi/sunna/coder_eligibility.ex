@@ -75,9 +75,9 @@ defmodule Oneiroi.Sunna.CoderEligibility do
   end
 
   @impl Commanded.Event.Handler
-  def handle(%mod{id: household_id, task: task}, _metadata)
+  def handle(%mod{id: household_id, task: task} = event, _metadata)
       when mod in @task_moves and is_binary(household_id) and is_integer(task) do
-    household_id |> coders_on(task) |> ask()
+    (coders_on(household_id, task) ++ named(event)) |> Enum.uniq() |> ask()
   end
 
   def handle(_event, _metadata), do: :ok
@@ -96,13 +96,30 @@ defmodule Oneiroi.Sunna.CoderEligibility do
         )
       )
     end)
-    |> Enum.flat_map(fn assignee ->
-      case Assignee.parse(assignee) do
-        {:ok, %{kind: :coder, id: id}} -> [id]
-        _other -> []
-      end
-    end)
+    |> coders()
     |> Enum.uniq()
+  end
+
+  # The coders the move itself names: an assignment's new holder, or the
+  # steps of an edit's layers. The projection's rows may not have folded
+  # the move yet when this handler reads them, and a step new to a coder
+  # is found only there.
+  defp named(%E.ActivityAssigned{assignee: assignee}), do: coders([assignee])
+
+  defp named(%mod{layers: layers}) when mod in [E.LayersEdited, E.ActivityLayerMoved],
+    do: layers |> List.wrap() |> List.flatten() |> Enum.map(&assignee/1) |> coders()
+
+  defp named(_event), do: []
+
+  defp assignee(%{"assignee" => a}), do: a
+  defp assignee(%{assignee: a}), do: a
+  defp assignee(_activity), do: nil
+
+  defp coders(assignees) do
+    for a <- assignees,
+        is_binary(a),
+        {:ok, %{kind: :coder, id: id}} <- [Assignee.parse(a)],
+        do: id
   end
 
   defp ask(ids) do
