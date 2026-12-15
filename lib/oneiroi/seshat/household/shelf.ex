@@ -330,7 +330,9 @@ defmodule Oneiroi.Seshat.Household.Shelf do
           # A turn the window closed (brain#149): how her wake ended
           # after it, never her words.
           closed_under: HouseholdRounds.closed_under(t),
-          kept_posted: t.kept_posted
+          kept_posted: t.kept_posted,
+          # A failed wake's stage, kind and reason (gaia#78), never words.
+          failure: HouseholdRounds.failure_of(t)
         }
   end
 

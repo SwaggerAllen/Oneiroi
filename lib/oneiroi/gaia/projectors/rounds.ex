@@ -6,10 +6,16 @@ defmodule Oneiroi.Gaia.Projectors.Rounds do
 
   alias Ecto.Multi
   alias Oneiroi.Gaia.Events
-  alias Oneiroi.Gaia.Store.{RoundThread, RoundTurn}
+  alias Oneiroi.Gaia.Store.{RoundFailing, RoundThread, RoundTurn}
 
   fold(%Events.RoundStarted{} = e, _metadata, fn multi ->
-    thread(multi, e, round: e.round, order: e.order, stopped: false, live_turn: nil)
+    thread(multi, e,
+      round: e.round,
+      order: e.order,
+      stopped: false,
+      live_turn: nil,
+      stop_reason: nil
+    )
   end)
 
   fold(%Events.RoundTurnIssued{} = e, _metadata, fn multi ->
@@ -58,7 +64,7 @@ defmodule Oneiroi.Gaia.Projectors.Rounds do
       :spent,
       # oneiroi:allow projector_scope: the household's id is unique across the store, and a thread or turn is within it
       from(t in RoundTurn, where: t.household_id == ^e.id and t.turn_id == ^e.turn_id),
-      set: [outcome: e.outcome, spent_at: e.at]
+      set: [outcome: e.outcome, spent_at: e.at] ++ failed(e.failed)
     )
     |> Multi.update_all(
       :unlive,
@@ -78,7 +84,25 @@ defmodule Oneiroi.Gaia.Projectors.Rounds do
       :late,
       # oneiroi:allow projector_scope: the household's id is unique across the store, and a thread or turn is within it
       from(t in RoundTurn, where: t.household_id == ^e.id and t.turn_id == ^e.turn_id),
-      set: [wake_ended_at: e.at, kept: e.kept, kept_ref: e.ref]
+      set: [wake_ended_at: e.at, kept: e.kept, kept_ref: e.ref] ++ failed(e.failed)
+    )
+  end)
+
+  # A failed round turn of hers counted, and her suspension (gaia#78):
+  # a row a resident of the space while anything counts.
+  fold(%Events.RoundWakeFailureCounted{} = e, _metadata, fn multi ->
+    failing(multi, e, failures: e.failures)
+  end)
+
+  fold(%Events.RoundsResidentSuspended{} = e, _metadata, fn multi ->
+    failing(multi, e, failures: e.failures, suspended_at: e.at)
+  end)
+
+  fold(%Events.RoundFailuresReset{} = e, _metadata, fn multi ->
+    Multi.delete_all(
+      multi,
+      :reset,
+      from(f in RoundFailing, where: f.household_id == ^e.id and f.resident_id == ^e.resident_id)
     )
   end)
 
@@ -93,7 +117,7 @@ defmodule Oneiroi.Gaia.Projectors.Rounds do
   end)
 
   fold(%Events.RoundsStopped{} = e, _metadata, fn multi ->
-    thread(multi, e, stopped: true, live_turn: nil)
+    thread(multi, e, stopped: true, live_turn: nil, stop_reason: e.reason)
   end)
 
   fold(%Events.RoundsOptedOut{} = e, _metadata, fn multi ->
@@ -130,6 +154,29 @@ defmodule Oneiroi.Gaia.Projectors.Rounds do
       []
     )
   end)
+
+  # A wake's failure on its turn's row (gaia#78): stage, kind, reason.
+  defp failed(%{} = f),
+    do: [
+      failed_stage: f["stage"] || f[:stage],
+      failed_kind: f["kind"] || f[:kind],
+      failed_reason: f["reason"] || f[:reason]
+    ]
+
+  defp failed(_none), do: []
+
+  defp failing(multi, e, set) do
+    Multi.insert(
+      multi,
+      :failing,
+      struct(
+        RoundFailing,
+        [household_id: e.id, resident_id: e.resident_id, changed_at: e.at] ++ set
+      ),
+      on_conflict: [set: Keyword.put(set, :changed_at, e.at)],
+      conflict_target: [:household_id, :resident_id]
+    )
+  end
 
   # The thread's row, made on its first event, the given fields set.
   defp thread(multi, e, set) do
