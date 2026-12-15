@@ -109,7 +109,8 @@ defmodule OneiroiWeb.Plugs.RequirePrincipal do
 
   # A coder's (kumbukumbu#169-#171, sunna#218): its attempt record, its
   # conversation's end and resume, a Stop continuation's nonce; and the
-  # queue's delegation registration and end and the coders read. Each
+  # queue's delegation registration and end, the coders read and the
+  # card's settings read at a start (sunna#222). Each
   # controller holds them to a coder adapter of that resident.
   def adapter_path?("POST", ["v1", "residents", _id, "attempts"]), do: true
   def adapter_path?("POST", ["v1", "residents", _id, "sessions", _key, "end"]), do: true
@@ -118,6 +119,9 @@ defmodule OneiroiWeb.Plugs.RequirePrincipal do
   def adapter_path?("POST", ["v1", "residents", _id, "delegations"]), do: true
   def adapter_path?("POST", ["v1", "residents", _id, "delegations", _d, "end"]), do: true
   def adapter_path?("GET", ["v1", "residents", _id, "coders"]), do: true
+
+  def adapter_path?("POST", ["v1", "residents", _id, "coders", "settings", "read"]),
+    do: true
 
   def adapter_path?(_method, _path), do: false
 

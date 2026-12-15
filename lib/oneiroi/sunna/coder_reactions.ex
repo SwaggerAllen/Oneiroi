@@ -5,9 +5,11 @@ defmodule Oneiroi.Sunna.CoderReactions do
   usage limit blocks its bound steps; a conversation's end, after any
   settlement it holds (a job, so it can wait), ends its bindings; a
   resumption makes them live again; a wake answered settles her pending
-  bindings; a turn of a bound conversation ending rests its step on an
-  open question of its own, and a letter citing the step lifts the rest
-  (sunna#225).
+  bindings, and so does a conversation of her primary opening, whether
+  the wake with no session key started it or the witness did by hand
+  (sunna#221); a turn of a bound conversation ending rests its step on
+  an open question of its own, and a letter citing the step lifts the
+  rest (sunna#225).
 
   Eventual, from the log's current end (conventions §16, apsu#39): new to
   a long-lived log, it holds no dispatch and replays nothing; every move
@@ -24,6 +26,7 @@ defmodule Oneiroi.Sunna.CoderReactions do
   alias Oneiroi.Kumbukumbu.Events.Memory.HouseLetterSent
   alias Oneiroi.Kumbukumbu.Events.Memory.WakeAnswered
   alias Oneiroi.Kumbukumbu.Events.SessionEnded
+  alias Oneiroi.Kumbukumbu.Events.SessionOpened
   alias Oneiroi.Kumbukumbu.Events.SessionResumed
   alias Oneiroi.Kumbukumbu.Events.TurnClosed
   alias Oneiroi.Sunna.Coders
@@ -59,6 +62,9 @@ defmodule Oneiroi.Sunna.CoderReactions do
   end
 
   def handle(%SessionResumed{} = e, _metadata), do: Coders.session_resumed(e.session_key)
+
+  def handle(%SessionOpened{} = e, _metadata),
+    do: Coders.session_opened(e.resident_id, e.session_key, e.adapter)
 
   def handle(%WakeAnswered{} = e, _metadata),
     do: Coders.wake_answered(e.resident_id, e.session_key, e.wake_id)

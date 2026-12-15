@@ -235,7 +235,12 @@ defmodule Oneiroi.Sunna.Bindings do
         from(a in S.Activity,
           where: a.assignee == ^coder and a.binding_state == "pending",
           order_by: [a.binding_since],
-          select: %{household_id: a.household_id, task: a.task, act: a.act_id}
+          select: %{
+            household_id: a.household_id,
+            task: a.task,
+            act: a.act_id,
+            since: a.binding_since
+          }
         )
       )
     end)

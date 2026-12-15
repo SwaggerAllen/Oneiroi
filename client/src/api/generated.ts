@@ -169,6 +169,29 @@ export interface ClaudeCodeCaps {
   words: string;
 }
 
+/** A start that could not read the platform and ran on the cache or the defaults, as the next good read reported it (sunna#222). */
+export interface CoderFallback {
+  /** When it happened, the machine's clock. */
+  at: string;
+  command: 'launcher' | 'delegate';
+  id: string;
+  mode: 'auto' | 'ask' | '' | null;
+  reason: 'unreachable' | 'refused' | 'malformed';
+  reported_at: string;
+  used: 'cache' | 'defaults';
+}
+
+/** A fallback the kit kept, as a read carries it (sunna#222). */
+export interface CoderFallbackRecord {
+  at: string;
+  command: 'launcher' | 'delegate';
+  id: string;
+  mode?: string | null;
+  reason: 'unreachable' | 'refused' | 'malformed';
+  runtime: string;
+  used: 'cache' | 'defaults';
+}
+
 /** A secondary held back by its own usage limit (sunna#218): since when, its reset if one was given, and the run that hit it if one did. */
 export interface CoderLimit {
   delegation_id: string | null;
@@ -181,6 +204,51 @@ export interface CoderLimit {
 /** The limited secondary her witness clears before its reset (sunna#218). */
 export interface CoderLimitClear {
   runtime: string;
+}
+
+/** Her coder's settings for one runtime (sunna#222), the defaults filled in, with when her witness set them, the last good read by her coder's commands, whether a setting changed since, and the fallbacks reported. */
+export interface CoderSettings {
+  /** Set since the last good read: it applies at the next start. */
+  changed_since_read: boolean;
+  /** The fallbacks the starts reported, newest first, at most ten. */
+  fallbacks: CoderFallback[];
+  last_read: { at: string; by: 'launcher' | 'delegate'; } | null;
+  /** Network in the sandbox: Codex's alone, null for any other runtime. */
+  network: boolean | null;
+  /** Auto: nothing asks; Ask me: the runtime's own approvals ask (sunna#222). */
+  permissions: 'auto' | 'ask';
+  /** The primary's model; null for the runtime's own default. */
+  primary_model: string | null;
+  runtime: string;
+  /** A secondary's model when the primary names none; null for the runtime's own default. */
+  secondary_model: string | null;
+  set_at: string | null;
+}
+
+/** A read by her coder's launcher or delegate (sunna#222): which command, the runtime it starts, and the fallback records not yet reported. */
+export interface CoderSettingsRead {
+  command: 'launcher' | 'delegate';
+  fallbacks?: CoderFallbackRecord[];
+  runtime: string;
+}
+
+/** Every runtime's settings, the defaults filled in, the fallback ids now kept (the kit deletes those), and when. */
+export interface CoderSettingsReadAnswer {
+  acknowledged: string[];
+  read_at: string;
+  settings: Record<string, { network: boolean | null; permissions: 'auto' | 'ask'; primary_model: string | null; secondary_model: string | null; }>;
+}
+
+/** One runtime's settings her witness saves (sunna#222), the whole set; each bad value refused by name. */
+export interface CoderSettingsSet {
+  /** Network in the sandbox: Codex's alone, null for any other runtime. */
+  network?: boolean | null;
+  /** Auto: nothing asks; Ask me: the runtime's own approvals ask (sunna#222). */
+  permissions: 'auto' | 'ask';
+  /** Null for the runtime's own default. */
+  primary_model: string | null;
+  /** Null for the runtime's own default. */
+  secondary_model: string | null;
 }
 
 /** Her coder's roles (sunna#218): which runtime is primary and which secondary, the automatic fallback switch, the cap on secondary runs at once, whether her witness set them, which runtimes are attached, each limited secondary and how many delegated runs are going. */
@@ -201,6 +269,8 @@ export interface Coders {
   secondaries: string[];
   /** False while the roles are derived from registration order. */
   set: boolean;
+  /** Her coder's settings, one entry a coder runtime, in runtime order (sunna#222). */
+  settings: CoderSettings[];
 }
 
 /** The whole record her witness saves (sunna#218): primary, at most one secondary (not the primary), fallback, cap 1 to 16; each bad value refused by name. */
@@ -868,10 +938,10 @@ export interface ModelCounts {
 /** One entry of what waits on the witness (spec §5 `needs_you`, brain#65): oldest first from the server, a succession's first, each naming the screen it is decided on. It only shows; `long` is a mark past two days, and nothing more. */
 export interface NeedsYouEntry {
   /** What its kind's source says of it; each key on some kinds alone. */
-  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; blocked?: string[]; by?: string | null; change?: string; conversation?: string | null; delegation_id?: string | null; dry_run?: boolean; expires_at?: string | null; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; held_letters?: number; household?: string | null; key?: string; kind?: string; line?: string; machine?: string | null; merge_gate?: string | null; note?: string | null; outcome?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; refused?: ({ reason?: string | null; step?: string; })[]; reply?: number; request_id?: string; reset?: string | null; retry?: string; rings?: boolean; role?: string | null; runs?: ({ act: string; task: number | null; title: string; })[]; runtime?: string | null; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; since?: string | null; slug?: string | null; step?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; summary?: string | null; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; tool?: string | null; turn_ref?: string | null; type?: string; what?: string; words?: string; };
+  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; blocked?: string[]; by?: string | null; change?: string; command?: string; conversation?: string | null; delegation_id?: string | null; dry_run?: boolean; expires_at?: string | null; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; held_letters?: number; household?: string | null; key?: string; kind?: string; line?: string; machine?: string | null; merge_gate?: string | null; note?: string | null; outcome?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; refused?: ({ reason?: string | null; step?: string; })[]; reply?: number; request_id?: string; reset?: string | null; retry?: string; rings?: boolean; role?: string | null; runs?: ({ act: string; task: number | null; title: string; })[]; runtime?: string | null; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; since?: string | null; slug?: string | null; step?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; summary?: string | null; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; tool?: string | null; turn_ref?: string | null; type?: string; what?: string; words?: string; };
   /** Whether it counts toward the bell's badge (brain#174): false for a post's or platform line's notice on a task (sunna#189, #190), which is pushed and listed but never counted. */
   counted: boolean;
-  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice' | 'coder_limit' | 'secondary_limited' | 'secondary_reset' | 'limit_reset_due' | 'binding_ended' | 'delegation_orphaned' | 'coder_permission' | 'truss_offline' | 'truss_wrong_target';
+  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice' | 'coder_limit' | 'secondary_limited' | 'secondary_reset' | 'limit_reset_due' | 'binding_ended' | 'delegation_orphaned' | 'coder_permission' | 'truss_offline' | 'truss_wrong_target' | 'truss_start_needed';
   long: boolean;
   ref: number | string;
   screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work' | 'records' | 'bell';
@@ -2505,6 +2575,11 @@ export interface TrussRegistration {
   /** The SHA-256 of its token: what revoking it names. */
   token_hash: string;
   version: string | null;
+}
+
+/** What Try again on her coder's start came to (truss#10): `sent`, a wake went to the daemon; otherwise why none did (`nothing_pending`, `standing`, `no_daemon`, `offline`, `no_primary`, ...). */
+export interface TrussRetried {
+  result: string;
 }
 
 /** A turn sent and waited for, as captured: its messages and how many things it drew on. Stopped by a budget (402), `stopped` says why and what to do. */

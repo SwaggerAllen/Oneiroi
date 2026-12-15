@@ -17,7 +17,8 @@ defmodule OneiroiWeb.Routes.Truss do
       {:witness, :get, "/truss/daemons", :TrussController, :index},
       {:witness, :post, "/truss/daemons", :TrussController, :create},
       {:witness, :delete, "/truss/daemons/:token_hash", :TrussController, :delete},
-      {:witness, :post, "/truss/permissions/:request_id/answer", :TrussController, :answer}
+      {:witness, :post, "/truss/permissions/:request_id/answer", :TrussController, :answer},
+      {:witness, :post, "/residents/:id/truss/start-needed/retry", :TrussController, :retry_start}
     ]
   end
 end

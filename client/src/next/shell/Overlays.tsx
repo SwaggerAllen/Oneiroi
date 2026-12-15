@@ -27,7 +27,18 @@ import { useAction } from '../state/useAction';
 import { workHref, workPath } from '../house/workRoutes';
 import { filingOf } from '../records/memory';
 import { CODER_WORDS, CoderNoticeItem, isCoderKind, type CoderEntry } from './CoderNotice';
-import { PermissionEntry, permissionApi, runtimeName, type CoderPermissionAbout, type PermissionDecision, type PermissionOutcome, type TrussEntry, type TrussKind } from './PermissionEntry';
+import {
+  PermissionEntry,
+  permissionApi,
+  runtimeName,
+  StartNeededEntry,
+  type CoderPermissionAbout,
+  type PermissionDecision,
+  type PermissionOutcome,
+  type StartNeededAbout,
+  type TrussEntry,
+  type TrussKind,
+} from './PermissionEntry';
 
 /** The bell, its notifications explainer, Settings and Feedback: sheets over the shell. */
 export function Overlays() {
@@ -72,6 +83,8 @@ const TRUSS_WORDS: Record<TrussKind, string> = {
   coder_permission: 'Her coder asks',
   truss_offline: 'Truss daemon offline',
   truss_wrong_target: 'A wake found the wrong conversation',
+  // A start for a step with no conversation open failed, or her primary has no daemon (truss#10): never the wrong target's.
+  truss_start_needed: 'Her coder needs starting',
 };
 
 const WORDS: Record<NeedsYouEntry['kind'], string> = {
@@ -221,6 +234,8 @@ export function Bell() {
             onAnswer={answerPermission(e)}
             outcome={permissions.get(keyOf(e))}
           />
+        ) : kindOf(e) === 'truss_start_needed' ? (
+          <StartNeededEntry key={keyOf(e)} entry={e as unknown as TrussEntry<StartNeededAbout>} onRetry={() => api.retryStartNeeded(id).then((r) => r.result)} />
         ) : isTruss(e) ? (
           <TrussItem key={keyOf(e)} entry={e} slug={slug} onOpen={() => setOverlay(null)} />
         ) : isCoderNotice(e) ? (
