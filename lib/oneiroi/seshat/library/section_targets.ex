@@ -238,7 +238,7 @@ defmodule Oneiroi.Seshat.SectionTargets do
     do: "§#{t.number}, ambiguous: #{length(hs)} headings (#{t.path}, #{t.repo})"
 
   defp opens(t, more),
-    do: Followed.opens(t.c.slug, "section", t.path, [number: t.number] ++ more)
+    do: Followed.opens(t.c.slug, "section", t.path, [section: t.number] ++ more)
 
   defp short(pin), do: String.slice(pin, 0, 12)
 end

@@ -608,7 +608,9 @@ defmodule OneiroiWeb.LibraryController do
         number: nil,
         act: nil,
         question: nil,
-        respell: nil
+        respell: nil,
+        section: nil,
+        reply: nil
       },
       # The targets apsu#70 added: a letter's or a task's number, a step's
       # id, a question's citation and the question an old alias names.
@@ -624,7 +626,9 @@ defmodule OneiroiWeb.LibraryController do
         :number,
         :act,
         :question,
-        :respell
+        :respell,
+        :section,
+        :reply
       ])
     )
   end

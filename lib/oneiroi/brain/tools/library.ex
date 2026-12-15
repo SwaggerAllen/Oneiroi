@@ -1228,7 +1228,7 @@ defmodule Oneiroi.Brain.Tools.Library do
     do:
       note(
         turn,
-        "#{scope}:section/#{Path.rootname(path)}/#{o.number}" <>
+        "#{scope}:section/#{Path.rootname(path)}/#{o.section}" <>
           if(o[:commit], do: "@#{o.commit}", else: ""),
         content
       )

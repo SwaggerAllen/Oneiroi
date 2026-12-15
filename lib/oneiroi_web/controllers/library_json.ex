@@ -236,7 +236,9 @@ defmodule OneiroiWeb.LibraryJSON do
           :number,
           :act,
           :question,
-          :respell
+          :respell,
+          :section,
+          :reply
         ],
         %{
           scope: nullable_string(),
@@ -251,7 +253,7 @@ defmodule OneiroiWeb.LibraryJSON do
             type: :integer,
             nullable: true,
             description:
-              "A letter's, a letter to her next self's, a task's or a decision's number (apsu#70)."
+              "A letter's, a letter to her next self's, a task's or a decision's number (apsu#70); a message's or a drafted reply's (xenia#25)."
           },
           act: %Schema{
             type: :string,
@@ -268,6 +270,16 @@ defmodule OneiroiWeb.LibraryJSON do
             nullable: true,
             description:
               "The question an old alias cited as a step names, which a write stores in its place (sunna#223)."
+          },
+          section: %Schema{
+            type: :string,
+            nullable: true,
+            description: "A section's number as its heading carries it, `6.3` (seshat#171)."
+          },
+          reply: %Schema{
+            type: :integer,
+            nullable: true,
+            description: "A thread's reply's number, counted from 1 (seshat#171)."
           }
         },
         nullable: true
