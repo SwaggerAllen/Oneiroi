@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CODE_KINDS, GRAMMAR_VERSION, HOUSE_KINDS, RECORD_KINDS, ROOT_KINDS, canonical, codeAddress, documentPath, isServer, occurrences, parse, STORED, table } from './citation';
+import { CODE_KINDS, DECISION_DOCUMENTS, GRAMMAR_VERSION, HOUSE_KINDS, QUEUE_KINDS, RECORD_KINDS, ROOT_KINDS, canonical, codeAddress, documentPath, exactRef, isServer, occurrences, parse, STORED, table } from './citation';
 
 interface Expected {
   string: string;
@@ -24,6 +24,9 @@ interface Grammar {
   document_kinds: string[];
   house_kinds: string[];
   code_kinds: string[];
+  queue_kinds: string[];
+  decision_documents: string[];
+  refs: { kind: string; ref: string; exact: boolean }[];
   root_kinds: string[];
   texts: { text: string; citations: Expected[]; why?: string }[];
   document_paths: { kind: string; ref: string; path: string }[];
@@ -48,6 +51,12 @@ describe('the citation grammar (apsu#63, client#38)', () => {
     expect([...HOUSE_KINDS]).toEqual(GRAMMAR.house_kinds);
     expect([...CODE_KINDS]).toEqual(GRAMMAR.code_kinds);
     expect([...ROOT_KINDS]).toEqual(GRAMMAR.root_kinds);
+    expect([...QUEUE_KINDS]).toEqual(GRAMMAR.queue_kinds);
+    expect([...DECISION_DOCUMENTS]).toEqual(GRAMMAR.decision_documents);
+  });
+
+  it('holds every exact ref the table names (apsu#70)', () => {
+    for (const { kind, ref, exact } of GRAMMAR.refs) expect([kind, ref, exactRef(kind, ref)]).toEqual([kind, ref, exact]);
   });
 
   it('reads every text of the shared table as the server does', () => {

@@ -75,8 +75,9 @@ defmodule Oneiroi.Ref.Kinds do
     {"commitment", :number, :ethos, nil, :row, [:citable]},
     {"web", :key, :seshat, nil, :row, [:citable]},
     {"doc", :key, :seshat, nil, :row, [:citable]},
-    {"letter", :number, :kumbukumbu, :row, :record, [:classifiable, :raw]},
-    {"self_letter", :number, :kumbukumbu, :row, :record, [:classifiable]},
+    # Citable by apsu#70: a copy's number in her letters (kumbukumbu#173).
+    {"letter", :number, :kumbukumbu, :row, :record, [:classifiable, :citable, :raw]},
+    {"self_letter", :number, :kumbukumbu, :row, :record, [:classifiable, :citable]},
     # C0's alone (kumbukumbu#128).
     {"scene", :day, :seshat, nil, :file, [:raw]},
     {"thread", :key, :seshat, nil, nil, [:raw]},

@@ -10,6 +10,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Citations
 
   import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
@@ -304,27 +305,9 @@ defmodule Oneiroi.Brain.Tools.Library do
   def call("library_read", args, turn) do
     asked = to_string(args["path"] || "")
 
-    with {:ok, from} <- offset(args["from"]),
-         {:ok, name, notices} <- followed(turn, asked, args["pinned"] == true),
-         {:ok, %{document: row, content: raw} = read} <- Seshat.read(turn.resident_id, name) do
-      content = read_file(turn, row.path, raw)
-      shown(turn, row.path, raw, content, from)
-
-      library_page(row, content, from, name) <>
-        annotated(turn, row) <>
-        pinned_line(read[:pinned]) <>
-        follow_line(asked, notices) <>
-        peeked(turn, row) <>
-        leased(Seshat.lease(turn.resident_id, row.path)) <>
-        shared_line(Seshat.household_shared_from(turn.resident, row.path)) <>
-        housemates_line(Seshat.household_published_by_housemates(turn.resident, row.path), true)
-    else
-      {:error, %Seshat.Error{} = e} ->
-        unreadable(e) <>
-          housemates_line(Seshat.household_published_by_housemates(turn.resident, asked), false)
-
-      other ->
-        other
+    case target(asked) do
+      nil -> document_read(asked, args, turn)
+      _kind -> target_read(asked, args, turn)
     end
   end
 
@@ -381,17 +364,14 @@ defmodule Oneiroi.Brain.Tools.Library do
         "Nothing cites that."
 
       refs ->
-        {turns, citers} = Enum.split_with(refs, &is_binary(&1[:turn]))
+        {turns, rest} = Enum.split_with(refs, &is_binary(&1[:turn]))
+        # A task's steps and questions apart from its own citers (seshat#168).
+        {parts, citers} = Enum.split_with(rest, &is_binary(&1[:part]))
         lines = Enum.map_join(citers, "\n", &citer_line(&1, turn))
 
-        case turns do
-          [] ->
-            lines
-
-          _cited ->
-            lines <>
-              "\n\nIts turns, cited:\n" <> Enum.map_join(turns, "\n", &citer_line(&1, turn))
-        end
+        lines <>
+          apart("Its turns, cited:", turns, turn) <>
+          apart("Its steps and questions, cited:", parts, turn)
     end
   end
 
@@ -747,12 +727,18 @@ defmodule Oneiroi.Brain.Tools.Library do
         end) <>
         ". household_read reads the feedback; household_edit with from: this path copies this draft over as its next."
 
+  defp apart(_head, [], _turn), do: ""
+
+  defp apart(head, rows, turn),
+    do: "\n\n#{head}\n" <> Enum.map_join(rows, "\n", &citer_line(&1, turn))
+
   defp citer_line(r, turn) do
     where = if r[:scope], do: "#{r.scope}: #{r.from_path}", else: r.from_path
 
     facts =
       [
         r[:turn] && "turn #{r.turn}",
+        r[:part] && r.part,
         r[:pin] && "pinned at #{r.pin}",
         r[:anchor] && "anchor #{r.anchor}",
         attached(r[:record], turn),
@@ -1138,4 +1124,99 @@ defmodule Oneiroi.Brain.Tools.Library do
 
   defp spec(name, description, params, required, rules),
     do: Spec.new(name, description, params, required, rules)
+
+  # ---- the targets apsu#70 added ----
+
+  # A letter, a letter to her next self, a queue's task, step or
+  # question, or a platform decision: no file to page, so its follow is
+  # its read (kumbukumbu#173, sunna#223, seshat#169).
+  @targets ~w(letter self_letter task step question decision)
+
+  defp target(asked) do
+    trimmed = String.trim(asked)
+
+    case Citations.extract(trimmed) do
+      [%{kind: kind, target: ^trimmed}] when kind in @targets -> kind
+      _other -> nil
+    end
+  end
+
+  defp target_read(asked, args, turn) do
+    opts = [pinned: args["pinned"] == true, session_key: Map.get(turn, :session_key)]
+
+    case Seshat.follow(turn.resident, String.trim(asked), opts) do
+      {:ok, f} ->
+        ledger(turn, f.opens, f.content)
+
+        "#{f.label}\n\n#{f.content}" <>
+          case f.notices do
+            [] ->
+              ""
+
+            notices ->
+              "\n\n(Followed #{asked}: #{Enum.map_join(notices, "; ", &notice_words/1)}.)"
+          end <>
+          respelled_line(f.opens)
+
+      {:unresolved, u} ->
+        not_done() <> "#{asked} does not resolve: #{u.words}."
+    end
+  end
+
+  # Following her own letter is reading it (kumbukumbu#173): noted into
+  # the turn's ledger as reading it by its number notes it (#134).
+  defp ledger(%{mode: :trial}, _opens, _content), do: :ok
+
+  defp ledger(turn, %{kind: "letter", number: n, scope: scope}, content) do
+    if scope == (Map.get(turn, :slug) || own_slug(turn)) do
+      labels =
+        case Kumbukumbu.letter(turn.resident_id, n) do
+          nil -> nil
+          l -> Map.get(l, :labels)
+        end
+
+      Kumbukumbu.note_read_labelled(
+        turn.resident_id,
+        Map.get(turn, :turn_ref),
+        "letter/#{n}",
+        "letter/#{n}",
+        labels,
+        to_string(content)
+      )
+    end
+
+    :ok
+  end
+
+  defp ledger(_turn, _opens, _content), do: :ok
+
+  defp respelled_line(%{respell: q}) when is_binary(q),
+    do: "\n\n(An old question alias: the question is #{q}; a write stores it as that question.)"
+
+  defp respelled_line(_opens), do: ""
+
+  defp document_read(asked, args, turn) do
+    with {:ok, from} <- offset(args["from"]),
+         {:ok, name, notices} <- followed(turn, asked, args["pinned"] == true),
+         {:ok, %{document: row, content: raw} = read} <- Seshat.read(turn.resident_id, name) do
+      content = read_file(turn, row.path, raw)
+      shown(turn, row.path, raw, content, from)
+
+      library_page(row, content, from, name) <>
+        annotated(turn, row) <>
+        pinned_line(read[:pinned]) <>
+        follow_line(asked, notices) <>
+        peeked(turn, row) <>
+        leased(Seshat.lease(turn.resident_id, row.path)) <>
+        shared_line(Seshat.household_shared_from(turn.resident, row.path)) <>
+        housemates_line(Seshat.household_published_by_housemates(turn.resident, row.path), true)
+    else
+      {:error, %Seshat.Error{} = e} ->
+        unreadable(e) <>
+          housemates_line(Seshat.household_published_by_housemates(turn.resident, asked), false)
+
+      other ->
+        other
+    end
+  end
 end

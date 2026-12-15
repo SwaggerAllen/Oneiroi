@@ -10,7 +10,9 @@ defmodule Oneiroi.Seshat.AtWrite do
   citation with its reason (seshat#152), and nothing is written. What
   the writer may not know is said as the reader is told it (#147). A
   short form she typed is stored canonical, and the answer lists each
-  rewrite (`rewrites`).
+  rewrite (`rewrites`); an old question alias cited as a step is stored
+  as its question's citation (sunna#223). A decision's short form
+  (`sunna#151`) is never refused and is kept as written (seshat#169).
 
   Carried strings are untouched (#149): an occurrence already in the
   version before keeps its string, binding and state, and is never the
@@ -204,13 +206,27 @@ defmodule Oneiroi.Seshat.AtWrite do
   defp carried(previous) when is_binary(previous),
     do: previous |> Canonical.occurrences() |> MapSet.new(& &1.string)
 
-  # Followed for the writer; resolved, its canonical string.
+  # Followed for the writer; resolved, its canonical string. A
+  # decision's short form is never the write's refusal and is stored as
+  # written (seshat#169, apsu#70): the house's prose wrote it long before
+  # it was a citation, and whether it resolves is the reader's to see.
+  defp resolve(_writer, %{spelling: :short_decision} = occ), do: {:ok, occ.string}
+
   defp resolve(writer, occ) do
     case Resolution.follow(writer, occ, write: true) do
+      {:ok, %{opens: %{respell: question}}} when is_binary(question) -> respell(occ, question)
       {:ok, followed} -> canonical(occ, followed)
       {:unresolved, why} -> {:refused, failure(occ, why)}
     end
   end
+
+  # An old question alias written as a step is stored as its question's
+  # own citation, and the rewrite is listed (sunna#223).
+  defp respell(occ, question),
+    do:
+      occ
+      |> Map.merge(%{kind: "question", ref: question, identity: question})
+      |> canonical(nil)
 
   defp canonical(occ, followed) do
     case Canonical.form(occ) do

@@ -1,5 +1,5 @@
 import type { WorkThreads } from '../../api/client';
-import { canonical, parse, ROOT_KINDS, STORED, withExtension } from '../shell/citation';
+import { canonical, exactRef, parse, ROOT_KINDS, STORED, withExtension } from '../shell/citation';
 import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueResetSeen, QueueTask, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
@@ -785,8 +785,8 @@ export function questionBy(questions: QueueQuestion[], id: string): QueueQuestio
   return questions.find((q) => q.citation === id) ?? questions.find((q) => q.alias === id);
 }
 
-/** Whether an id reads as a question's citation (`50.8/q1`). */
-export const isQuestionCitation = (id: string) => /\/q\d+$/.test(id);
+/** Whether an id reads as a question's citation (`50.8/q1`): the grammar's exact question ref, never a pattern of its own (client#38, apsu#70). */
+export const isQuestionCitation = (id: string) => exactRef('question', id);
 
 /** A question's decision, or that a migrated one recorded none: never written in. */
 export const decisionWords = (q: Pick<QueueQuestion, 'decision'>) => q.decision ?? 'decision not recorded';

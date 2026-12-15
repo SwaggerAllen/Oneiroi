@@ -8,16 +8,34 @@
 // citation links) reads it here and keeps no pattern of its own.
 
 /** The grammar's version: a kind added in code changes it. */
-export const GRAMMAR_VERSION = 1;
+export const GRAMMAR_VERSION = 2;
 
 /** The record kinds (rows, not documents) a resident's citation names: the server's `Oneiroi.Ref.Kinds.citable/0`. */
-export const RECORD_KINDS: readonly string[] = ['bookmark', 'position', 'prediction', 'date', 'figure', 'transcript', 'habit', 'seed', 'soul', 'commitment', 'web', 'doc'];
+export const RECORD_KINDS: readonly string[] = ['bookmark', 'position', 'prediction', 'date', 'figure', 'transcript', 'habit', 'seed', 'soul', 'commitment', 'web', 'doc', 'letter', 'self_letter'];
 
-/** The kinds a house's or a succession's citation takes. */
-export const HOUSE_KINDS: readonly string[] = ['thread', 'doc'];
+/** A queue's targets after `house/` or `succession/` (sunna#223). */
+export const QUEUE_KINDS: readonly string[] = ['task', 'step', 'question'];
+
+/** The kinds a house's or a succession's citation takes: its shelf's, then its queue's. */
+export const HOUSE_KINDS: readonly string[] = ['thread', 'doc', ...QUEUE_KINDS];
 
 /** The kinds a code repository's citation takes. */
-export const CODE_KINDS: readonly string[] = ['pr', 'file'];
+export const CODE_KINDS: readonly string[] = ['pr', 'file', 'decision'];
+
+// A record whose ref is one number (apsu#70).
+const NUMBERED_RECORDS = ['letter', 'self_letter'];
+
+const EXACT: Record<string, RegExp> = {
+  letter: /^[1-9][0-9]*$/,
+  self_letter: /^[1-9][0-9]*$/,
+  task: /^[1-9][0-9]*$/,
+  step: /^[1-9][0-9]*\.[1-9][0-9]*$/,
+  question: /^[1-9][0-9]*\.[1-9][0-9]*\/q[1-9][0-9]*$/,
+  decision: /^[a-z0-9][a-z0-9_-]*(?:\/[a-z0-9][a-z0-9_.-]*)*\/[1-9][0-9]*$/,
+};
+
+/** Whether `ref` is an exact ref of `kind` (apsu#70): a malformed one is never read as its nearest valid ref. A kind with no rule takes any. */
+export const exactRef = (kind: string, ref: string): boolean => (EXACT[kind] ? EXACT[kind].test(ref) : true);
 
 /** The document kinds whose file sits at the repository's root. */
 export const ROOT_KINDS: readonly string[] = ['keepsake', 'root', 'goals'];
@@ -25,6 +43,13 @@ export const ROOT_KINDS: readonly string[] = ['keepsake', 'root', 'goals'];
 // Outside sources take a pin (seshat#151); every other record kind is a
 // record, and a pin on it is malformed (apsu#63).
 const PINNABLE_RECORDS = ['web', 'doc'];
+
+/**
+ * The decision documents a short form names (apsu#70): the server's
+ * `Oneiroi.Ref.Grammar.decision_documents/0`, the build's table of
+ * `systems/` and `screens/` documents, held to the shared table.
+ */
+export const DECISION_DOCUMENTS: readonly string[] = ['screens/audits', 'screens/chat', 'screens/creation-flow', 'screens/inbox', 'screens/judgement', 'screens/kinds', 'screens/ledger', 'screens/library', 'screens/memory', 'screens/more', 'screens/next-bell-settings', 'screens/next-chat', 'screens/next-hour', 'screens/next-house', 'screens/next-mail', 'screens/next-onboarding', 'screens/next-operator', 'screens/next-records', 'screens/next-settings', 'screens/next-shell', 'screens/next-soul', 'screens/next-succession', 'screens/next-time', 'screens/predictions', 'screens/project-reviews', 'screens/regression', 'screens/revisions', 'screens/schedule', 'screens/settings-agreement', 'screens/settings-identity', 'screens/status', 'screens/subscriptions', 'screens/tags', 'screens/transcripts', 'systems/agathos-daimon', 'systems/apsu', 'systems/brain', 'systems/client', 'systems/daedalus', 'systems/dioscuri', 'systems/enki', 'systems/ethos', 'systems/eunomia', 'systems/gaia', 'systems/glitnir', 'systems/huginn-muninn', 'systems/janus', 'systems/kumbukumbu', 'systems/kvasir', 'systems/nisaba', 'systems/proteus', 'systems/seshat', 'systems/sima-qian', 'systems/sunna', 'systems/truss', 'systems/xenia'];
 
 /**
  * The kinds the grammar knows for a slug: the record kinds, and the
@@ -49,7 +74,7 @@ export function table(records: Iterable<string>, documents: Iterable<string> | '
 export const STORED: Table = table(RECORD_KINDS, 'any');
 
 export type Form = 'resident' | 'house' | 'succession' | 'code';
-export type Spelling = 'short' | 'canonical' | 'turn_anchor' | 'sequence' | 'legacy' | 'full' | 'address';
+export type Spelling = 'short' | 'canonical' | 'turn_anchor' | 'sequence' | 'legacy' | 'full' | 'address' | 'short_decision';
 
 /** One occurrence: a distinct as-written string, with its parts and its count. */
 export interface Occurrence {
@@ -93,6 +118,8 @@ const ADDRESS = /(?<![A-Za-z0-9])(?:[a-zA-Z][a-zA-Z0-9+.-]*:\/\/|mailto:)\S+/g;
 const PULL_ADDRESS = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d+)\/?/;
 const BLOB_ADDRESS = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/blob\/([0-9a-f]{7,40})\/([A-Za-z0-9_./-]*[A-Za-z0-9_-])(?:#(L\d+(?:-L\d+)?))?/;
 const COMMIT = /^[0-9a-f]{7,40}$/;
+// A decision's short form, `<name>#<n>` (apsu#70), with `system:` or `screen:` before a name that is both.
+const SHORT = /(?<![A-Za-z0-9_/.:#&@-])(?:(system|screen):)?([a-z][a-z0-9-]*[a-z0-9])#([1-9][0-9]*)(?![A-Za-z0-9_])/g;
 const DIGITS = /^\d+$/;
 const SERVER_SHAPE = new RegExp(`^${SERVER}$`);
 const SPAN = /(`+)(?:(?!\1).|\n)+?\1/gs;
@@ -108,8 +135,10 @@ type Found = Omit<Occurrence, 'string' | 'count' | 'at' | 'bare'>;
 function scan(text: string, t: Table, opts: Options): Omit<Occurrence, 'count'>[] {
   const excluded = exclusions(text);
   const out: Omit<Occurrence, 'count'>[] = [];
+  const taken: [number, number][] = [...excluded];
   for (const m of text.matchAll(CITATION)) {
     const at = m.index ?? 0;
+    taken.push([at, at + m[0].length]);
     if (inside(at, excluded)) continue;
     const g = m.groups ?? {};
     const parts: Parts = { scope: g.scope, server: g.server || null, kind: g.kind, ref: g.ref, pin: g.pin || null, anchor: g.anchor || null };
@@ -118,7 +147,49 @@ function scan(text: string, t: Table, opts: Options): Omit<Occurrence, 'count'>[
     const bare = `${parts.scope}${parts.server ? `@${parts.server}` : ''}:${parts.kind}/${parts.ref}${parts.anchor ? `#${parts.anchor}` : ''}`;
     out.push({ ...found, string: m[0], at, bare });
   }
-  return [...out, ...addresses(text, codeRanges(text))].sort((a, b) => a.at - b.at);
+  return [...out, ...addresses(text, codeRanges(text)), ...shorts(text, taken, opts)].sort((a, b) => a.at - b.at);
+}
+
+// ---- a decision's short form (apsu#70) ----
+
+// `<name>#<n>` where the name is a decision document's, outside code,
+// addresses and the citations already read: the platform's repository
+// (`pullsRepo`), stored as written.
+function shorts(text: string, taken: [number, number][], opts: Options): Omit<Occurrence, 'count'>[] {
+  const repo = opts.pullsRepo || null;
+  const out: Omit<Occurrence, 'count'>[] = [];
+  for (const m of text.matchAll(SHORT)) {
+    const at = m.index ?? 0;
+    if (inside(at, taken)) continue;
+    const dir = shortDir(m[1] ?? '', m[2]);
+    if (!dir) continue;
+    const ref = `${dir}/${m[2]}/${m[3]}`;
+    out.push({
+      string: m[0],
+      bare: m[0],
+      at,
+      form: 'code',
+      scope: repo && `github/${repo}`,
+      server: null,
+      kind: 'decision',
+      ref,
+      pin: null,
+      anchor: null,
+      identity: repo && `${repo}/${ref}`,
+      spelling: 'short_decision',
+      malformed: null,
+    });
+  }
+  return out;
+}
+
+// Which document a short form names: its prefix's, or the one directory
+// holding the name; a name both hold, unprefixed, is plain text.
+function shortDir(prefix: string, name: string): string | null {
+  if (prefix === 'system') return DECISION_DOCUMENTS.includes(`systems/${name}`) ? 'systems' : null;
+  if (prefix === 'screen') return DECISION_DOCUMENTS.includes(`screens/${name}`) ? 'screens' : null;
+  const dirs = DECISION_DOCUMENTS.filter((d) => d.endsWith(`/${name}`) && d.split('/').length === 2).map((d) => d.split('/')[0]);
+  return dirs.length === 1 ? dirs[0] : null;
 }
 
 /**
@@ -163,7 +234,8 @@ function read(form: Form, p: Parts, t: Table, opts: Options): Found | null {
     // Code names its host and takes no server.
     if (p.server !== null || !CODE_KINDS.includes(p.kind)) return null;
     if (p.kind === 'pr' && !DIGITS.test(p.ref)) return null;
-    const [pin, malformed] = pinOf(p.pin);
+    const [pin, malformedPin] = pinOf(p.pin);
+    const malformed = p.kind === 'decision' && !exactRef('decision', p.ref) ? 'malformed ref' : malformedPin;
     return { ...base('code', p, pin, malformed, 'full'), identity: `${p.scope.slice('github/'.length)}/${p.ref}` };
   }
   // The legacy `github:pr/<n>` (sunna#139): the platform's own repository.
@@ -171,6 +243,11 @@ function read(form: Form, p: Parts, t: Table, opts: Options): Found | null {
     if (!DIGITS.test(p.ref) || p.pin !== null || p.anchor !== null) return null;
     const repo = opts.pullsRepo || null;
     return { ...base('code', p, null, null, 'legacy'), scope: repo && `github/${repo}`, identity: repo && `${repo}/${p.ref}` };
+  }
+  if ((form === 'house' || form === 'succession') && QUEUE_KINDS.includes(p.kind)) {
+    // A queue's task, step or question (sunna#223): a record, its ref exact, a pin malformed.
+    const malformed = !exactRef(p.kind, p.ref) ? 'malformed ref' : p.pin !== null ? 'malformed pin' : null;
+    return { ...base(form, p, null, malformed, serverSpelling(p)), identity: p.ref };
   }
   if (form === 'house' || form === 'succession') {
     if (!HOUSE_KINDS.includes(p.kind)) return null;
@@ -187,7 +264,8 @@ function read(form: Form, p: Parts, t: Table, opts: Options): Found | null {
 function record(p: Parts): Found {
   let pin: string | null = null;
   let malformed: string | null = null;
-  if (p.pin !== null) [pin, malformed] = PINNABLE_RECORDS.includes(p.kind) ? pinOf(p.pin) : [null, 'malformed pin'];
+  if (NUMBERED_RECORDS.includes(p.kind) && !exactRef(p.kind, p.ref)) malformed = 'malformed ref';
+  else if (p.pin !== null) [pin, malformed] = PINNABLE_RECORDS.includes(p.kind) ? pinOf(p.pin) : [null, 'malformed pin'];
   return { ...base('resident', p, pin, malformed, serverSpelling(p)), identity: p.ref };
 }
 
@@ -318,6 +396,8 @@ export type CanonicalError = 'malformed' | 'no_repository' | 'sequence' | 'serve
  */
 export function canonical(o: Occurrence, server: string | null): { ok: string } | { error: CanonicalError } {
   if (o.malformed) return { error: 'malformed' };
+  // A decision's short form is stored exactly as written (seshat#169).
+  if (o.spelling === 'short_decision') return { ok: o.string };
   if (o.form === 'code') return o.scope === null ? { error: 'no_repository' } : { ok: `${o.scope}:${o.kind}/${o.ref}${pinPart(o.pin)}${anchorPart(o.anchor)}` };
   if (o.spelling === 'sequence') return { error: 'sequence' };
   const at = o.server ?? server;

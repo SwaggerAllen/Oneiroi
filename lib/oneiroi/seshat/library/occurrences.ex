@@ -72,7 +72,8 @@ defmodule Oneiroi.Seshat.Occurrences do
   What cited-by matches a target's occurrences by: `{:document, slug,
   path, lineage}` (bound to the lineage, or not yet bound and naming its
   path), `{:session, slug, session}` (the session whole and each of its
-  turns), `{:identity, slug, kind, identity}`; nil when the target has no
+  turns), `{:task, slug, number}` (the task and each of its steps and
+  questions, seshat#168), `{:identity, slug, kind, identity}`; nil when the target has no
   identity to match (the caller falls back to its string). `lineage` is
   the lineage the caller found at the path, or nil.
   """
@@ -88,12 +89,17 @@ defmodule Oneiroi.Seshat.Occurrences do
         {:session, occ.slug, identity}
 
       is_binary(identity) ->
-        {:identity, occ.slug, occ.kind, identity}
+        by_identity(occ, identity)
 
       true ->
         nil
     end
   end
+
+  # A task: its own citers, and each cited step and question of it
+  # apart, as a session's turns (seshat#168).
+  defp by_identity(%{kind: "task"} = occ, identity), do: {:task, occ.slug, identity}
+  defp by_identity(occ, identity), do: {:identity, occ.slug, occ.kind, identity}
 
   @doc "A session's turn an occurrence names (`<session>/<turn>`'s turn), or nil for the session whole or any other target."
   @spec turn(map()) :: String.t() | nil
@@ -105,4 +111,12 @@ defmodule Oneiroi.Seshat.Occurrences do
   end
 
   def turn(_row), do: nil
+
+  @doc "The step or question of a task an occurrence names, for a task's cited-by (seshat#168), or nil for the task itself or any other target."
+  @spec part(map()) :: String.t() | nil
+  def part(%{kind: kind, identity: identity})
+      when kind in ["step", "question"] and is_binary(identity),
+      do: "#{kind}/#{identity}"
+
+  def part(_row), do: nil
 end

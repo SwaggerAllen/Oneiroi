@@ -139,8 +139,10 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   - A citation chip opens a sheet over the chat on a phone, or a side
     panel at desktop width. The panel stays open while the witness
     keeps talking (decided 2026-11-10).
-  - Documents and bookmarks render in the peek; other kinds offer
-    "Open in Records".
+  - Documents and bookmarks render in the peek; a letter, a letter to
+    her next self, a queue's task, step or question and a platform
+    decision show the server's read of them (apsu#70, built in PR
+    #306); other kinds offer "Open in Records".
   - (Proposed, seshat#146, seshat#148 and client#38, not built: a
     pinned citation opens the current version, saying when it changed
     since the pin, with the cited version a tap away; a citation in a
