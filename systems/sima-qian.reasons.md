@@ -566,3 +566,6 @@ On 2026-12-13, just after a deploy, the house page's shelf, files list and unrea
 
 ## #91
 States where the household's per-request reads went once its files became events and their projection, so the port's decisions stay true: the port is still every read and write of the repository, and these repositories are now read per request only where the read model cannot answer.
+
+## #92
+Once a turn's record carries citations and digests instead of its words, the event lines alone no longer hold what the turn saw, so an export of the lines alone would carry digests nothing resolves and break the round trip the export exists for. One file per digest keeps a repeated text a single file, as the store keeps it a single row. The incremental nights write only what is new and remove owned paths the run did not write, so a text first cited on an earlier night would be deleted by the next unless it is kept as an owned path. A fork re-appends her events under a new id and the store is keyed by the resident, so without its rows the fork's every turn would read `missing`.

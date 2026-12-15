@@ -184,7 +184,10 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
 
 - **On her replies:** "What she was given" lists that turn's context,
   part by part, with its size and why it was there (and its words where
-  the server shows them); "Suggest a bookmark" proposes a line and why,
+  the server shows them; proposed and not built, kumbukumbu#176 and
+  #177: every part's words from the first turn recorded by citation,
+  and a part whose words are missing or no longer match says so in the
+  server's words in their place); "Suggest a bookmark" proposes a line and why,
   which she accepts, rewrites or declines in her own words; "Domain:
   <domain>" moves the turn, and every untagged turn after it up to the
   next named one, to a declared domain picked from a dropdown or the
