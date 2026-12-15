@@ -1013,14 +1013,20 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
   defp suspended_lines(household_id, turn, t) do
     out = t.optout || []
+    until = suspended_until(succession(household_id))
 
     for f <- Gaia.round_failing(household_id),
         f.suspended_at,
         f.resident_id != turn.resident_id,
         f.resident_id not in out,
         do:
-          "#{name_of(f.resident_id)}'s turns are suspended because her last wakes failed; she is left out of the rounds until a wake of hers completes or her witness clears it."
+          "#{name_of(f.resident_id)}'s turns are suspended because her last wakes failed; she is left out of the rounds until #{until}."
   end
+
+  # Her witness's clear is the house's alone (gaia#78): a succession
+  # workspace's line names only her own completed wake.
+  defp suspended_until(%Workspace{}), do: "a wake of hers completes"
+  defp suspended_until(nil), do: "a wake of hers completes or her witness clears it"
 
   # A turn she holds while opted out was granted by a mention (gaia#60):
   # said, with the choice it carries.
