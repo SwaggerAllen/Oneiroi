@@ -206,14 +206,20 @@ function ThreadCard({
   );
 }
 
-/** Who takes turns in a thread's rounds, and who opted out of them. */
+/**
+ * Who takes turns in a thread's rounds, who opted out of them, and who is
+ * suspended for failed wakes; a stop for failed wakes reads apart from
+ * one for silence (gaia#78, seshat#167).
+ */
 function InRounds({ rounds }: { rounds: HouseRoundThread }) {
   const inside = rounds.opted_in ?? [];
+  const suspended = rounds.suspended ?? [];
   return (
     <span className={chat.meta} aria-label="Who is in this thread's rounds">
       <span>{inside.length > 0 ? `in: ${inside.join(', ')}` : 'nobody in its rounds'}</span>
       {rounds.opted_out.length > 0 && <span>out: {rounds.opted_out.join(', ')}</span>}
-      {rounds.stopped && <span>rounds stopped</span>}
+      {suspended.length > 0 && <span>suspended: {suspended.join(', ')} (wakes failing)</span>}
+      {rounds.stopped && <span>{rounds.stop_reason === 'wakes_failed' ? 'stopped: wakes failing' : 'rounds stopped'}</span>}
     </span>
   );
 }

@@ -108,6 +108,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.Household.TaskThreads
+  alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdSheet
   alias Oneiroi.Seshat.IdentityRebuild
   alias Oneiroi.Seshat.Index
@@ -587,6 +588,17 @@ defmodule Oneiroi.Seshat do
   @spec set_household_push(Oneiroi.Actor.t(), String.t(), boolean()) ::
           {:ok, map()} | {:error, term()}
   defexport(set_household_push(actor, kind, on), do: Household.set_push(actor, kind, on))
+
+  @doc "Her witness clears a resident's suspension from the house's rounds (gaia#78, seshat#167); answers who is suspended after."
+  @spec household_clear_suspension(Oneiroi.Actor.t(), String.t()) ::
+          {:ok, [map()]} | {:error, term()}
+  defexport(household_clear_suspension(actor, resident_id),
+    do: Household.clear_suspension(actor, resident_id)
+  )
+
+  @doc "A completed wake of hers, on any channel, ends her failed round turns' count and any suspension in every space (gaia#78)."
+  @spec rounds_wake_completed(String.t()) :: :ok
+  defexport(rounds_wake_completed(resident_id), do: HouseholdRounds.completed(resident_id))
 
   @doc "A witness's unread in the house, in all and by thread (seshat#96)."
   @spec household_unread(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}

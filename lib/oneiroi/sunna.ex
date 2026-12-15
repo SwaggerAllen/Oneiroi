@@ -1552,6 +1552,10 @@ defmodule Oneiroi.Sunna do
     do: Wakes.manifest(resident_id, channel, causes, opts)
   )
 
+  @doc "Whether a wake was marked read (sunna#71): its note went into her turn; the stage a failed round turn's wake reads (gaia#78)."
+  @spec wake_read?(String.t(), String.t() | nil) :: boolean()
+  defexport(wake_read?(resident_id, wake_id), do: Wakes.read?(resident_id, wake_id))
+
   @doc "The wake log of these residents (sunna#71), newest first: channel, causes, when manifested and read."
   @spec wakes([String.t()], pos_integer()) :: [map()]
   defexport(wakes(resident_ids, limit \\ 100), do: Wakes.list(resident_ids, limit))
