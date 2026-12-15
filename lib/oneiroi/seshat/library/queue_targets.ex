@@ -47,7 +47,7 @@ defmodule Oneiroi.Seshat.QueueTargets do
   # The house's refusals, as the shelf's (seshat#147): an unknown house
   # "no house", another "not yours"; a succession not on the reader's
   # roster a scope she may not learn, a removed one "removed".
-  defp refused(%{site: :seshat_household_cited_house_unknown}, _form),
+  defp refused(%{site: :seshat_household_queue_house_unknown}, _form),
     do: Followed.reason(:no_house)
 
   defp refused(%{kind: :seshat_household_not_member}, :house), do: Followed.reason(:not_yours)

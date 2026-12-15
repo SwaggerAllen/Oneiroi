@@ -222,13 +222,13 @@ defmodule Oneiroi.Seshat.Household.Reading do
 
         nil ->
           {:error,
-           Error.new(:seshat_household_no_such_document, :seshat_household_cited_house_unknown,
+           Error.new(:seshat_household_no_such_document, :seshat_household_queue_house_unknown,
              house: house
            )}
 
         _another ->
           {:error,
-           Error.new(:seshat_household_not_member, :seshat_household_cited_house_not_mine,
+           Error.new(:seshat_household_not_member, :seshat_household_queue_house_not_mine,
              house: house
            )}
       end
