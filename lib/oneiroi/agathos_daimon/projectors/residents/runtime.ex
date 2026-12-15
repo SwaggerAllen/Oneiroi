@@ -9,10 +9,13 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents.Runtime do
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
+  alias Oneiroi.AgathosDaimon.CoderSettings
   alias Oneiroi.AgathosDaimon.Events
   alias Oneiroi.AgathosDaimon.Projectors.Residents.Rows
   alias Oneiroi.AgathosDaimon.Store.Adapter
+  alias Oneiroi.AgathosDaimon.Store.CoderFallback
   alias Oneiroi.AgathosDaimon.Store.CoderLimit
+  alias Oneiroi.AgathosDaimon.Store.CoderSetting
   alias Oneiroi.AgathosDaimon.Store.Resident
 
   @doc "The event's rows, added to the projection's multi."
@@ -141,6 +144,70 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents.Runtime do
     )
   end
 
+  # Her coder's settings for a runtime (sunna#222): the set replaces the
+  # last, its read kept.
+  def fold(multi, %Events.CoderSettingsSet{} = e, _metadata) do
+    Multi.insert(
+      multi,
+      {:coder_setting, e.runtime},
+      %CoderSetting{
+        resident_id: e.id,
+        runtime: e.runtime,
+        permissions: e.permissions,
+        primary_model: e.primary_model,
+        secondary_model: e.secondary_model,
+        network: e.network,
+        set_at: e.at
+      },
+      on_conflict:
+        {:replace, [:permissions, :primary_model, :secondary_model, :network, :set_at]},
+      conflict_target: [:resident_id, :runtime]
+    )
+  end
+
+  # A good read (sunna#222): the runtime's last read, by which command
+  # and when, a never-set runtime's row made with its defaults; each
+  # fallback it carried kept once, reported at this read.
+  def fold(multi, %Events.CoderSettingsRead{} = e, _metadata) do
+    d = CoderSettings.defaults(e.runtime)
+
+    multi =
+      Multi.insert(
+        multi,
+        {:coder_setting_read, e.runtime},
+        %CoderSetting{
+          resident_id: e.id,
+          runtime: e.runtime,
+          permissions: d.permissions,
+          network: d.network,
+          last_read_at: e.at,
+          last_read_by: e.command
+        },
+        on_conflict: {:replace, [:last_read_at, :last_read_by]},
+        conflict_target: [:resident_id, :runtime]
+      )
+
+    Enum.reduce(e.fallbacks || [], multi, fn f, acc ->
+      Multi.insert(
+        acc,
+        {:coder_fallback, key(f, :id)},
+        %CoderFallback{
+          resident_id: e.id,
+          fallback_id: key(f, :id),
+          runtime: key(f, :runtime),
+          at: key(f, :at),
+          command: key(f, :command),
+          used: key(f, :used),
+          reason: key(f, :reason),
+          mode: key(f, :mode),
+          reported_at: e.at
+        },
+        on_conflict: :nothing,
+        conflict_target: [:resident_id, :fallback_id]
+      )
+    end)
+  end
+
   def fold(multi, %Events.AdapterRevoked{} = e, _metadata) do
     Multi.update_all(
       multi,
@@ -149,4 +216,8 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents.Runtime do
       set: [revoked_at: e.at]
     )
   end
+
+  # A fallback record's field, its keys strings as written or atoms as
+  # the event store reads them back.
+  defp key(f, k), do: Map.get(f, Atom.to_string(k), Map.get(f, k))
 end

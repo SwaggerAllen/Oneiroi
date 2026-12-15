@@ -292,10 +292,11 @@ defmodule Oneiroi.Kumbukumbu.Coders do
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
-  @doc "A conversation's runtime, title, whether it ended and its open turn; nil for an unknown key."
+  @doc "A conversation's runtime, the adapter that opened it, title, whether it ended and its open turn; nil for an unknown key."
   @spec conversation(String.t(), String.t()) ::
           %{
             runtime: String.t() | nil,
+            adapter: String.t() | nil,
             title: String.t(),
             ended: boolean(),
             open_turn: String.t() | nil
@@ -309,6 +310,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
       s ->
         %{
           runtime: s.runtime,
+          adapter: s.adapter,
           title: Conversation.title(s),
           ended: not is_nil(s.ended_at),
           open_turn: open_turn_of(resident_id, key)
@@ -830,6 +832,39 @@ defmodule Oneiroi.Kumbukumbu.Coders do
         )
       )
     end)
+  end
+
+  @doc """
+  Her coder's letters held with no key for the steps given, by number:
+  the letters of steps bound pending (sunna#219), which wait for the
+  conversation the wake with no session key starts (truss#10).
+  """
+  @spec pending_letters(String.t(), [map()]) :: [pos_integer()]
+  def pending_letters(_resident_id, []), do: []
+
+  def pending_letters(resident_id, steps) do
+    wanted =
+      MapSet.new(steps, fn s ->
+        step_map(%{
+          "household" => s[:household_id] || s["household_id"] || s[:household] || s["household"],
+          "task" => s[:task] || s["task"],
+          "act" => s[:act] || s["act"]
+        })
+      end)
+
+    Scope.resident(resident_id, fn ->
+      Repo.all(
+        from(l in HouseLetter,
+          where:
+            l.resident_id == ^resident_id and is_nil(l.to_session) and l.to_name == "coder" and
+              not is_nil(l.step),
+          order_by: [asc: l.number],
+          select: {l.number, l.step}
+        )
+      )
+    end)
+    |> Enum.filter(fn {_n, step} -> MapSet.member?(wanted, step_map(step)) end)
+    |> Enum.map(&elem(&1, 0))
   end
 
   @doc ~s(A step as letters and routing carry it: `%{"household", "task", "act"}`, or nil.)

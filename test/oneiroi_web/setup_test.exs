@@ -35,6 +35,7 @@ defmodule OneiroiWeb.SetupTest do
     names = kit!(ctx.root)
 
     for f <- ~w(sdk/claude-code/install.sh sdk/claude-code/writer.sh sdk/claude-code/coder.sh
+               sdk/coder/lib/settings.sh sdk/coder/lib/codex-config.sh
                sdk/coder/setup-coder.sh sdk/coder/bin/oneiroi-delegate sdk/coder/bin/oneiroi-coder
                sdk/coder/bin/oneiroi-folder sdk/coder/folder/neutral.md
                sdk/coder/templates/codex-config.toml sdk/coder/limits/codex.json
@@ -364,13 +365,20 @@ defmodule OneiroiWeb.SetupTest do
     refute out =~ @token
     assert out =~ "as primary"
     assert out =~ "/hooks"
+    assert out =~ "# runs in this terminal; no tmux"
+    assert out =~ "Codex's own remote control is not turned on"
+    refute out =~ "held in tmux"
     assert out =~ ~s(CODEX_HOME="#{s.home}/.codex-wren-worker" codex login)
 
     primary = Path.join(s.home, ".codex-wren-code")
     config = File.read!(Path.join(primary, "config.toml"))
     assert config =~ ~s(url = "file://)
     assert config =~ ~s(bearer_token_env_var = "ONEIROI_CODER_TOKEN")
-    assert config =~ ~s(approval_policy = "on-request")
+    # No card read at setup: the defaults until the launcher's first read
+    # (sunna#222), Auto and Codex's network on, the runtime's own model.
+    assert config =~ ~s(approval_policy = "never")
+    assert config =~ "network_access = true"
+    refute config =~ "\nmodel ="
     refute config =~ @token
 
     scripts = Path.join(s.home, ".oneiroi/kit/sdk/claude-code/scripts")
@@ -485,18 +493,19 @@ defmodule OneiroiWeb.SetupTest do
 
   test "the coder's tools are checked by name before anything is downloaded", ctx do
     s = served!(ctx)
-    # A PATH holding only the shims and what the check passes before tmux.
+    # A PATH holding only the shims and what the check passes before
+    # tmux, which only a Claude Code coder needs (dioscuri#19).
     bin = Path.join(ctx.root, "narrow")
     File.mkdir_p!(bin)
 
     for tool <- ~w(grep curl tar jq git openssl),
         do: File.ln_s!(System.find_executable(tool), Path.join(bin, tool))
 
-    for tool <- ~w(codex uname),
+    for tool <- ~w(claude uname),
         do: File.ln_s!(Path.join(ctx.root, "bin/#{tool}"), Path.join(bin, tool))
 
     env = [{"ONEIROI_PLATFORM", "mac"}, {"PATH", bin}]
-    {out, 2} = setup!(s, "coder", env, ~w(--runtime codex))
+    {out, 2} = setup!(s, "coder", env, ~w(--runtime claude-code))
     assert out =~ "tmux is needed and is not on PATH"
     assert File.ls!(s.home) == []
   end

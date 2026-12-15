@@ -12,10 +12,11 @@
 # sdk/coder/setup-coder.sh for `setup.sh coder --runtime claude-code`.
 # Writes the folder's settings: web
 # search and fetch allowed, so research needs no prompt, and nothing
-# denied. The shell, the files and every tool of hers are there, each
-# asked for by Claude Code's own permission prompts, which the witness
-# answers: unlike the writing room (writer.sh), this folder is where her
-# implement and transfer steps are done.
+# denied. The shell, the files and every tool of hers are there, under
+# the permission mode the card sets (Auto unless the witness chose Ask
+# me, whose prompts Claude Code's own dialog asks through Remote Control;
+# dioscuri#19): unlike the writing room (writer.sh), this folder is where
+# her implement and transfer steps are done.
 #
 # Then installs the plugin in the folder under a Claude Code
 # configuration of its own (CLAUDE_CONFIG_DIR=~/.claude-<slug>-code): a

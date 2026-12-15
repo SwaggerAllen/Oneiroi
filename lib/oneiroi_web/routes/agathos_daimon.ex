@@ -43,6 +43,10 @@ defmodule OneiroiWeb.Routes.AgathosDaimon do
       {:witness, :get, "/residents/:id/coders", :CoderController, :show},
       {:witness, :put, "/residents/:id/coders", :CoderController, :update},
       {:witness, :post, "/residents/:id/coders/clear-limit", :CoderController, :clear_limit},
+      # Her coder's settings per runtime (sunna#222): her witness sets
+      # them; her coder's commands read them, one read a start.
+      {:witness, :put, "/residents/:id/coders/settings/:runtime", :CoderController, :settings},
+      {:witness, :post, "/residents/:id/coders/settings/read", :CoderController, :read_settings},
       {:witness, :get, "/me/custody-proposals", :AgreementController, :proposals},
       {:witness, :get, "/residents/:id/plugins", :PluginController, :index},
       {:witness, :post, "/residents/:id/plugins/proposals", :PluginController, :propose},

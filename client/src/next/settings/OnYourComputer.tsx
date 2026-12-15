@@ -6,6 +6,7 @@ import { CopyButton } from '../CopyButton';
 import { resetWords, runtimeName } from '../shell/CoderNotice';
 import { useSubject } from '../state/resident';
 import { Card, Field, Said, Select } from './common';
+import { CoderCaps, CoderSettingsCard } from './CoderSettings';
 import { day, plural, settingsKey, setupCommand } from './logic';
 import * as css from './settings.css';
 import { useAct } from './useAct';
@@ -52,22 +53,26 @@ type CoderRuntime = (typeof CODER_RUNTIMES)[number];
 
 const CODER_WORDS: Record<CoderRuntime, (n: string) => string> = {
   'claude-code': (n) =>
-    `Claude Code with ${n}'s memory and the shell and files of its own folder, where her coder does the code steps the queue hands it. Claude Code asks you before each command or edit, as it always does.`,
-  codex: (n) => `Codex with ${n}'s memory in the same folder, as her coder's primary or as the secondary her primary hands runs to. Codex asks you before each command or edit through its own approvals.`,
+    `Claude Code with ${n}'s memory and the shell and files of its own folder, where her coder does the code steps the queue hands it. It runs hands-off in Auto unless you choose Ask me below, and as her primary you reach it from your phone through Remote Control.`,
+  codex: (n) =>
+    `Codex with ${n}'s memory in the same folder, as her coder's primary or as the secondary her primary hands runs to. It runs hands-off in Auto, bounded by its sandbox, unless you choose Ask me below.`,
 };
 
-const CODER_LAST: Record<CoderRuntime, string> = {
-  'claude-code': 'sign in to Claude once in its own configuration, clone the repositories it works on into its folder, then start it',
-  codex: "sign in once in each of its two homes (its own and the worker's, with codex login), clone the repositories it works on into its folder, start it, then trust its hooks in Codex's /hooks in both homes: until you do, its conversations never reach Oneiroi",
+// Setup's closing text in words (dioscuri#19): the phone path for each runtime, and the card for its settings.
+const CODER_LAST: Record<CoderRuntime, (slug: string) => string> = {
+  'claude-code': (slug) =>
+    `sign in to Claude once in each of its two homes (its own and the worker's), clone the repositories it works on into its folder, then start it with oneiroi-claude-code ${slug}: it is held in tmux and runs with Remote Control on, so it is in the Claude app's session list on your phone. Its permissions and models are set on this card, read at each start`,
+  codex: (slug) =>
+    `sign in once in each of its two homes (its own and the worker's, with codex login), clone the repositories it works on into its folder, start it with oneiroi-codex ${slug}, which runs in that terminal with no tmux, then trust its hooks in Codex's /hooks in both homes: until you do, its conversations never reach Oneiroi. Your phone reaches it by her letters, the bell and, under Ask me, its approvals; its permissions, models and network are set on this card, read at each start`,
 };
 
 type Kind = (typeof SETUPS)[number]['kind'] | `coder-${CoderRuntime}`;
 
 // What each installer prints last, in words.
-const LAST: Record<Kind, (name: string) => string> = {
+const LAST: Record<Kind, (name: string, slug: string) => string> = {
   writer: () => 'sign in to Claude once, then start the room',
-  'coder-claude-code': () => CODER_LAST['claude-code'],
-  'coder-codex': () => CODER_LAST.codex,
+  'coder-claude-code': (_name, slug) => CODER_LAST['claude-code'](slug),
+  'coder-codex': (_name, slug) => CODER_LAST.codex(slug),
   reader: (name) => `sign in to Substack as ${name} once, then load its two jobs`,
   runner: () => 'sign in to Claude once in its own configuration, with the subscription her turns will use, then load its job',
 };
@@ -122,6 +127,14 @@ export function OnYourComputer({ daemon }: { daemon?: ReactNode }) {
     return another && !live(CODER_HELD[runtime]) ? 'secondary' : 'primary';
   };
 
+  // The caps on the steps her coder holds (sunna#215), read only here; Work sets them.
+  const work = useQuery({ queryKey: settingsKey(id, 'work'), queryFn: () => api.work(id), enabled: !!coders.data, retry: false });
+  const coderSettings = (kind: Kind) => {
+    const runtime = kind.startsWith('coder-') ? kind.slice('coder-'.length) : null;
+    const settings = runtime ? (coders.data?.settings ?? []).find((x) => x.runtime === runtime) : undefined;
+    return settings ? <CoderSettingsCard settings={settings} slug={slug} /> : null;
+  };
+
   const setup = (s: Setup) => {
     const held = live(s.held ?? [s.adapter]);
     const open = issued?.kind === s.kind;
@@ -162,7 +175,7 @@ export function OnYourComputer({ daemon }: { daemon?: ReactNode }) {
                 Done
               </button>
             </div>
-            <p className={css.note}>3. Then do what the command prints last: {LAST[s.kind](name)}.</p>
+            <p className={css.note}>3. Then do what the command prints last: {LAST[s.kind](name, slug)}.</p>
           </>
         ) : (
           <div>
@@ -182,6 +195,8 @@ export function OnYourComputer({ daemon }: { daemon?: ReactNode }) {
             </button>
           </div>
         )}
+        {/* Its settings (sunna#222), the witness's alone: shown only from a read he may make. */}
+        {coderSettings(s.kind)}
       </section>
     );
   };
@@ -200,6 +215,7 @@ export function OnYourComputer({ daemon }: { daemon?: ReactNode }) {
         <p className={css.note}>One setup per runtime, in the same folder; the queue hands her code steps to her primary, and her primary may hand runs to her secondary.</p>
         {CODER_RUNTIMES.map((r) => setup(coderSetup(r, roleOf(r))))}
         {coders.data && <CoderRoles coders={coders.data} />}
+        {coders.data && work.data?.caps && <CoderCaps caps={work.data.caps} />}
         {/* The truss daemon's card (`TrussDaemon`), passed in by Connections. */}
         {daemon}
       </section>

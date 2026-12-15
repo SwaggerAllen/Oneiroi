@@ -1,19 +1,22 @@
 defmodule Oneiroi.TrussDaemon.ProcTree do
   @moduledoc """
   The OS's process tree, as the daemon asks it: whether a process
-  descends from (or is) another, and whether a process is still alive.
-  A behaviour so the wake's and the relay's checks are tested without
+  descends from (or is) another, whether a process is still alive, and
+  the command it runs. A behaviour so the wake's and the relay's checks are tested without
   arranging real process trees.
   """
 
   @callback descends?(pid :: pos_integer(), ancestor :: pos_integer()) :: boolean()
   @callback alive?(pid :: pos_integer()) :: boolean()
+  @callback command(pid :: pos_integer()) :: String.t() | nil
 end
 
 defmodule Oneiroi.TrussDaemon.ProcTree.OS do
   @moduledoc """
   The real process tree. Linux reads each parent from `/proc/<pid>/stat`;
-  macOS asks `ps -o ppid= -p <pid>`. A walk stops at pid 1, at a process
+  macOS asks `ps -o ppid= -p <pid>`. The command is `/proc/<pid>/comm`
+  on Linux and `ps -o comm= -p <pid>` elsewhere, as the kit's launcher
+  reads it. A walk stops at pid 1, at a process
   that is gone, or after 128 hops.
   """
 
@@ -30,6 +33,28 @@ defmodule Oneiroi.TrussDaemon.ProcTree.OS do
     case :os.type() do
       {:unix, :linux} -> File.exists?("/proc/#{pid}")
       _other -> match?({_out, 0}, ps(["-o", "pid=", "-p", Integer.to_string(pid)]))
+    end
+  end
+
+  @impl true
+  def command(pid) when is_integer(pid) and pid > 0 do
+    case :os.type() do
+      {:unix, :linux} -> linux_command(pid)
+      _other -> ps_command(pid)
+    end
+  end
+
+  defp linux_command(pid) do
+    case File.read("/proc/#{pid}/comm") do
+      {:ok, comm} -> String.trim(comm)
+      {:error, _} -> nil
+    end
+  end
+
+  defp ps_command(pid) do
+    case ps(["-o", "comm=", "-p", Integer.to_string(pid)]) do
+      {out, 0} -> String.trim(out)
+      _ -> nil
     end
   end
 

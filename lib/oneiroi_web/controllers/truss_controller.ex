@@ -14,7 +14,7 @@ defmodule OneiroiWeb.TrussController do
 
   tags(["truss"])
 
-  plug(:witness when action in [:index, :create, :delete, :answer])
+  plug(:witness when action in [:index, :create, :delete, :answer, :retry_start])
 
   # Named by a literal reference (apsu#45), never by calling TrussJSON at
   # compile time, so the controller stays off the compile-connected ratchet.
@@ -87,6 +87,24 @@ defmodule OneiroiWeb.TrussController do
       {:ok, outcome} -> json(conn, %{outcome: outcome})
       {:error, %{kind: :truss_no_such_request} = e} -> error(conn, 404, e)
       {:error, e} -> error(conn, 422, e)
+    end
+  end
+
+  operation(:retry_start,
+    summary:
+      "Try again on her coder's start (truss#10): the wake with no session key considered once, past a parked start; answers what it did",
+    parameters: [id: [in: :path, type: :string]],
+    responses: [
+      ok:
+        {"what it did", "application/json",
+         %Reference{"$ref": "#/components/schemas/TrussRetried"}}
+    ]
+  )
+
+  def retry_start(%{assigns: %{principal: p}} = conn, %{"id" => id}) do
+    case Truss.retry_start(p.account_id, id) do
+      {:ok, result} -> json(conn, %{result: result})
+      {:error, e} -> error(conn, 404, e)
     end
   end
 

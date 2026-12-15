@@ -518,6 +518,24 @@ defmodule Oneiroi.AgathosDaimon do
     do: Coders.clear_limited(id, runtime, reason, actor)
   )
 
+  @doc "Her coder's settings per runtime, the defaults filled in, with the last read and the reported fallbacks (sunna#222)."
+  @spec coder_settings(String.t()) :: [map()]
+  defexport(coder_settings(id), do: Coders.settings(id))
+
+  @doc "Her witness sets one runtime's coder settings, the whole set (sunna#222)."
+  @spec set_coder_settings(String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(set_coder_settings(id, runtime, attrs, actor),
+    do: Coders.set_settings(id, runtime, attrs, actor)
+  )
+
+  @doc "Her coder's command reads its settings, carrying its fallback records (sunna#222)."
+  @spec read_coder_settings(String.t(), String.t(), String.t(), term(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(read_coder_settings(id, command, runtime, fallbacks, actor),
+    do: Coders.read_settings(id, command, runtime, fallbacks, actor)
+  )
+
   @doc "What a coder runtime is called where it is read: `Codex`, `Claude Code`."
   @spec runtime_name(String.t() | nil) :: String.t()
   defexport(runtime_name(runtime), do: CoderNames.runtime_name(runtime))

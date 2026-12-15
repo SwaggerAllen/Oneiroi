@@ -12,8 +12,9 @@ defmodule Oneiroi.Sunna.Coders do
   - the conversation's end: its live bindings ended, after any limit
     settlement it holds (the settlement applies first);
   - its resumption: its ended bindings live again;
-  - a wake answered by a conversation the daemon started: her pending
-    bindings settled on it;
+  - a wake answered by a conversation the daemon started, or a
+    conversation of her primary opened by hand: her pending bindings
+    settled on it (sunna#221);
   - a limited secondary whose reset time came, cleared, and the old
     `coding-agent` adapter renamed, both at boot and on the sweep.
   """
@@ -115,23 +116,47 @@ defmodule Oneiroi.Sunna.Coders do
   @doc """
   A wake answered (kumbukumbu#169): when the conversation is her
   primary's, her pending bindings settle on it, with their letters
-  (sunna#219, contract decision 23).
+  (sunna#219, #221).
   """
   @spec wake_answered(String.t(), String.t(), String.t() | nil) :: :ok
   def wake_answered(resident_id, key, wake_id) do
-    primary = AgathosDaimon.coders(resident_id).primary || "claude-code"
-
     case Kumbukumbu.conversation(resident_id, key) do
-      %{runtime: ^primary} ->
-        for s <- Bindings.pending_for(resident_id),
-            do: Bindings.settle(resident_id, s, key, wake_id)
-
-        :ok
-
-      _other ->
-        :ok
+      %{adapter: adapter} -> settle_on(resident_id, key, adapter, wake_id)
+      nil -> :ok
     end
   end
+
+  @doc """
+  A conversation opened (sunna#221): when it is her primary's, every
+  pending binding of hers settles on it, as a wake's answer does with no
+  wake named, however it was started. Idempotent: settling moves only
+  pending bindings.
+  """
+  @spec session_opened(String.t(), String.t(), String.t() | nil) :: :ok
+  def session_opened(resident_id, key, adapter)
+      when is_binary(resident_id) and is_binary(key),
+      do: settle_on(resident_id, key, adapter, nil)
+
+  def session_opened(_resident_id, _key, _adapter), do: :ok
+
+  # Her primary's conversation is one opened with her primary runtime's
+  # coder adapter's token, read against her roles as they are now; the
+  # session's runtime alone never decides it (sunna#221): an adapter
+  # bound to no runtime records whichever runtime its request names.
+  defp settle_on(resident_id, key, adapter, wake_id) do
+    primary = AgathosDaimon.coders(resident_id).primary
+
+    if is_binary(primary) and is_binary(adapter) and
+         AgathosDaimon.adapter_runtime(adapter) == primary do
+      for s <- Bindings.pending_for(resident_id),
+          do: settled(Bindings.settle(resident_id, s, key, wake_id))
+    end
+
+    :ok
+  end
+
+  defp settled(:ok), do: :ok
+  defp settled({:error, error}), do: log(error)
 
   # ---- the sweep ----
 

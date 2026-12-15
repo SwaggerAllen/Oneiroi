@@ -211,6 +211,17 @@ defmodule Oneiroi.AgathosDaimon.Commands do
     use Oneiroi.Command, fields: [:id, :runtime, :reason]
   end
 
+  defmodule SetCoderSettings do
+    # Her coder's settings for one runtime (sunna#222): her witness's alone.
+    use Oneiroi.Command,
+      fields: [:id, :runtime, :permissions, :primary_model, :secondary_model, :network]
+  end
+
+  defmodule RecordCoderSettingsRead do
+    # A good read by her coder's launcher or delegate (sunna#222).
+    use Oneiroi.Command, fields: [:id, :command, :runtime, :fallbacks]
+  end
+
   defmodule RenameAdapter do
     use Oneiroi.Command, fields: [:id, :from, :to]
   end

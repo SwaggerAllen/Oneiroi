@@ -30,7 +30,8 @@ export const BY_PREFIX: Record<string, Area[]> = {
   audits: ['records'],
   journal: ['time'],
   schedule: ['time', 'sessions'],
-  resident: ['soul', 'bell'],
+  // Her row's stream carries her coder's roles and settings and each start's read of them (sunna#218, sunna#222): Settings reads again.
+  resident: ['soul', 'bell', 'settings'],
   governance: ['soul', 'bell'],
   ledger: ['settings'],
   subscription: ['settings'],

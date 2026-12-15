@@ -17,6 +17,8 @@ defmodule Oneiroi.TrussDaemon.RelayTest do
     def descends?(_pid, _ancestor), do: false
     @impl true
     def alive?(_pid), do: false
+    @impl true
+    def command(_pid), do: nil
   end
 
   defmodule AliveProc do
@@ -26,6 +28,8 @@ defmodule Oneiroi.TrussDaemon.RelayTest do
     def descends?(_pid, _ancestor), do: false
     @impl true
     def alive?(_pid), do: true
+    @impl true
+    def command(_pid), do: nil
   end
 
   setup context do
