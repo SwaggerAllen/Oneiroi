@@ -1324,6 +1324,16 @@ defmodule Oneiroi.SDK.CoderTest do
 
       assert JSON.decode!(File.read!(cache))["settings"]["claude-code"]["permissions"] == "ask"
       assert claude_argv(ctx) =~ "--permission-mode\nmanual\n"
+
+      # A cache holding nothing this kit can apply is never authority:
+      # the defaults, and the line says the cache was there and unusable.
+      File.write!(cache, ~s({"settings":{"claude-code":{"permissions":"always"}}}))
+      route(ctx, "POST_read", "000", "")
+      {out, 0} = launch(ctx, ~w(claude-code lily))
+      assert claude_argv(ctx) == "--remote-control\noneiroi-lily\n"
+
+      assert out =~
+               "oneiroi-claude-code: the card's settings could not be read (unreachable: Oneiroi did not answer) and the last good read here holds none for claude-code that this kit can apply; using the defaults, permissions Auto.\n"
     end
 
     test "the daemon: started when it is installed and not running; when it does not start, one line names what will not work",

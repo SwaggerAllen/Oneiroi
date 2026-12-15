@@ -640,15 +640,18 @@ the version the app-server driver (truss#9) was observed on.
   there), and a terminal attaching to that thread afterwards. An idle
   thread with no client attached unloads by itself within about five
   minutes; a thread stays loaded while a turn runs.
-- **The Codex wake as the daemon drives it.** Over that socket, in the
-  coder's home `~/.codex-<slug>-code`: `initialize`, then
-  `thread/loaded/list`; for a keyed wake `thread/read` (idle goes on,
-  active is `busy`, anything else `no_session`), the open-turn marker,
-  the nonce file, `thread/resume` and `turn/start` with the line as the
-  only input, answering `typed`; a list without the bound thread is
+- **The Codex wake as the daemon drives it.** For a keyed wake, over
+  that socket, in the coder's home `~/.codex-<slug>-code`: `initialize`,
+  then `thread/loaded/list`, `thread/read` (idle goes on, active is
+  `busy`, anything else `no_session`), the open-turn marker, the nonce
+  file, `thread/resume` and `turn/start` with the line as the only
+  input, answering `typed`; a list without the bound thread is
   `wrong_target`, an empty one or no socket `no_session`. With no key,
-  any loaded thread is `busy`, otherwise `thread/start` in the coder's
-  folder and the line's turn, answering `started`. An error answer, a
+  `busy` only when `codex.pid` names a live `codex` process (the same
+  record `oneiroi-codex` reads to refuse a second start); a thread still
+  loaded with no such process, one left idle after its conversation
+  ended, counts for nothing. Otherwise `initialize`, `thread/start` in
+  the coder's folder and the line's turn, answering `started`. An error answer, a
   timeout or a shape the daemon does not know is `no_session`, never a
   guess and never tmux. Codex's terminal runs on that shared app server
   unless started with `--no-daemon`, which the launcher never passes;

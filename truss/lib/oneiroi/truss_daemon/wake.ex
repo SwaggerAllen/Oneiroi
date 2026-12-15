@@ -44,10 +44,14 @@ defmodule Oneiroi.TrussDaemon.Wake do
     the line as its first prompt; nothing is typed). `started` once
     `claude-code.session` names that id (60 s at most); else the wake
     file is removed and the answer is `no_session`.
-  - Codex: through the app server. A thread loaded answers `busy`.
-    With nothing loaded, `thread/start` in the coder's folder, the wake
-    file for the new thread, and `turn/start` with the line: `started`;
-    only while `Env`'s `codex_start` is on (see `Env`).
+  - Codex: `busy` only when `codex.pid` names a live process running
+    `codex`, the record the kit's launcher reads to refuse a second
+    `oneiroi-codex`; that conversation's own opening settles the
+    bindings. A thread loaded in the app server with no such process (one
+    lingering idle after its conversation ended) is nothing running.
+    Otherwise, through the app server, `thread/start` in the coder's
+    folder, the wake file for the new thread, and `turn/start` with the
+    line: `started`; only while `Env`'s `codex_start` is on (see `Env`).
 
   Every wake file written is removed again when the wake then fails.
   """
@@ -311,10 +315,14 @@ defmodule Oneiroi.TrussDaemon.Wake do
   end
 
   defp codex_start(wake, env) do
+    with :ok <- codex_not_running(env, wake) do
+      start_codex_thread(wake, env)
+    end
+  end
+
+  defp start_codex_thread(wake, env) do
     app_server(env, wake, fn client ->
-      with {:ok, loaded, client} <- loaded_threads(env, client),
-           {:ok, _, client} <- nothing_loaded(loaded, client),
-           {:ok, _, client} <- codex_start_on(env, client),
+      with {:ok, _, client} <- codex_start_on(env, client),
            {:ok, folder, client} <- local(coder_folder(env, wake), client),
            {:ok, thread_id, client} <- start_thread(env, client, folder),
            {:ok, _, client} <- local(write_wake_file(env, wake, thread_id), client),
@@ -395,10 +403,19 @@ defmodule Oneiroi.TrussDaemon.Wake do
     end
   end
 
-  defp nothing_loaded([], client), do: {:ok, nil, client}
+  # A Codex conversation runs only where the launcher's pid file names a
+  # live `codex` process (the kit's own check); a thread the app server
+  # still holds loaded counts for nothing without one.
+  defp codex_not_running(env, wake) do
+    pid = Coders.launcher_pid(env.base, wake.slug, "codex")
 
-  defp nothing_loaded(_loaded, client),
-    do: {:fail, "busy", "a conversation is loaded already", client}
+    if is_integer(pid) and env.proc.alive?(pid) and codex_command?(env.proc.command(pid)),
+      do: {:fail, "busy", "codex.pid names a live codex, pid #{pid}"},
+      else: :ok
+  end
+
+  defp codex_command?(command) when is_binary(command), do: String.contains?(command, "codex")
+  defp codex_command?(_command), do: false
 
   defp codex_start_on(%Env{codex_start: true}, client), do: {:ok, nil, client}
 

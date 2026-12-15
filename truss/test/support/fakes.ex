@@ -32,7 +32,8 @@ end
 defmodule Oneiroi.TrussDaemon.Test.FakeProc do
   @moduledoc """
   A process tree where a pid descends from `ancestor` when it is
-  `ancestor` or up to 99 above it, and every pid is alive.
+  `ancestor` or up to 99 above it, every pid is alive, and every pid
+  runs `codex`.
   """
   @behaviour Oneiroi.TrussDaemon.ProcTree
 
@@ -41,6 +42,37 @@ defmodule Oneiroi.TrussDaemon.Test.FakeProc do
 
   @impl true
   def alive?(_pid), do: true
+
+  @impl true
+  def command(_pid), do: "codex"
+end
+
+defmodule Oneiroi.TrussDaemon.Test.GoneProc do
+  @moduledoc "A process tree where every pid is gone."
+  @behaviour Oneiroi.TrussDaemon.ProcTree
+
+  @impl true
+  def descends?(_pid, _ancestor), do: false
+
+  @impl true
+  def alive?(_pid), do: false
+
+  @impl true
+  def command(_pid), do: nil
+end
+
+defmodule Oneiroi.TrussDaemon.Test.OtherProc do
+  @moduledoc "A process tree where every pid is alive and runs something other than Codex."
+  @behaviour Oneiroi.TrussDaemon.ProcTree
+
+  @impl true
+  def descends?(_pid, _ancestor), do: false
+
+  @impl true
+  def alive?(_pid), do: true
+
+  @impl true
+  def command(_pid), do: "bash"
 end
 
 defmodule Oneiroi.TrussDaemon.Test.FakeLauncher do

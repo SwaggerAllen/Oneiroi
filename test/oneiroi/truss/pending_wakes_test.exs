@@ -8,7 +8,8 @@ defmodule Oneiroi.Truss.PendingWakesTest do
   hand settles every pending binding, once; the offline bell and the
   no-daemon case read the pending letters. Acceptance examples 25 (its
   platform half), 26, 27, 30, 31, 32 and 33 of the proposal behind
-  truss#10 and sunna#221.
+  truss#10 and sunna#221, and a genuine busy (truss#10's *Already
+  running*).
   """
   use Oneiroi.DataCase, async: true
 
@@ -19,11 +20,13 @@ defmodule Oneiroi.Truss.PendingWakesTest do
   alias Oneiroi.Brain.NeedsYou.Truss, as: Bell
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Coders
   alias Oneiroi.Sunna.Events.Queue.StepBound
   alias Oneiroi.Truss
   alias Oneiroi.Truss.LetterWakes
+  alias Oneiroi.Truss.Store
   alias Oneiroi.Truss.Wakes
   alias Oneiroi.TrussContract.Message
 
@@ -309,6 +312,38 @@ defmodule Oneiroi.Truss.PendingWakesTest do
       no_wake(link)
       assert :nothing_pending = Wakes.consider_pending(ctx.id)
       assert [] = kinds(ctx, "truss_start_needed")
+    end
+
+    test "a genuine busy (a Codex running, its conversation not yet opened): recorded, no park, no bell, nothing sent; its opening settles",
+         ctx do
+      link = daemon(ctx)
+      a = hand_off(ctx)
+      handed(ctx, a)
+      wake = wake_sent(link)
+      :ok = answer(ctx, link, wake, "busy")
+
+      # Recorded and no longer standing; not parked, so no start-needed
+      # entry and no wrong target; the answer considers nothing again.
+      assert %{outcome: "busy", parked_steps: []} =
+               Scope.account(ctx.account_id, fn -> Store.wake(wake.wake_id) end)
+
+      assert [] = Scope.account(ctx.account_id, fn -> Store.standing_null_wakes(ctx.id) end)
+
+      no_wake(link)
+      assert [] = kinds(ctx, "truss_start_needed")
+      assert Truss.start_needed(ctx.id) == nil
+      assert [] = kinds(ctx, "truss_wrong_target")
+
+      # The binding stays pending and the letter held with no key.
+      assert %{state: :pending, session_key: nil} = Sunna.binding(ctx.h, a.n, a.act)
+      assert %{to_session: nil} = Kumbukumbu.letter_status(ctx.id, a.letter)
+
+      # The running conversation's own opening settles the binding.
+      key = open_by_hand(ctx)
+      settled(ctx, a, key)
+      assert %{to_session: ^key} = Kumbukumbu.letter_status(ctx.id, a.letter)
+      assert :nothing_pending = Wakes.consider_pending(ctx.id)
+      no_wake(link)
     end
 
     test "33: no daemon at all: no wake, the consideration says so, start-needed shows; a hand start settles it",

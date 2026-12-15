@@ -90,6 +90,12 @@ defmodule OneiroiWeb.CoderRoutesTest do
                |> put(path, %{set | network: false})
                |> json_response(422)
 
+      # The whole set: a save without the mode is refused, never taken as Auto.
+      assert %{"error" => %{"details" => %{"field" => "permissions", "named" => missing}}} =
+               ctx.conn |> put(path, Map.delete(set, :permissions)) |> json_response(422)
+
+      assert missing =~ "missing"
+
       assert ctx.conn
              |> put("/v1/residents/#{ctx.lily.id}/coders/settings/cursor", set)
              |> json_response(422)
@@ -161,9 +167,13 @@ defmodule OneiroiWeb.CoderRoutesTest do
                ]
              } = setting(body, "codex")
 
-      # Her writing room's token, a stranger, a bad command: nothing read.
+      # Her writing room's token, a stranger, her witness: nothing read,
+      # the refusal naming the check.
       assert (ctx.room |> bearer() |> post(path, read)).status in [401, 403, 404]
       assert (login(Fixtures.account!()) |> post(path, read)).status in [403, 404]
+
+      assert %{"error" => %{"kind" => "agathos_daimon_coder_settings_not_her_coder"}} =
+               ctx.conn |> post(path, read) |> json_response(404)
 
       assert %{"error" => %{"kind" => "agathos_daimon_coder_settings_invalid"}} =
                ctx.codex

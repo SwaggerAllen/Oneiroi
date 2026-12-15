@@ -170,7 +170,7 @@ defmodule OneiroiWeb.CoderController do
           conn,
           404,
           ResidentError.new(
-            :agathos_daimon_not_witnessed,
+            :agathos_daimon_coder_settings_not_her_coder,
             :agathos_daimon_web_coder_settings_read_not_coder
           )
         )

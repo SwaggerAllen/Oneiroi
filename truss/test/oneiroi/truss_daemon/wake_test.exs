@@ -12,6 +12,8 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
     FakeProc,
     FakeTmux,
     Fixture,
+    GoneProc,
+    OtherProc,
     SilentLauncher
   }
 
@@ -405,7 +407,7 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
     refute Enum.any?(tmux_calls(), &match?({["paste-buffer" | _], _}, &1))
   end
 
-  test "Codex, no key: nothing loaded: a thread in the coder's folder, its wake file, then the line's turn: started",
+  test "Codex, no key: no live codex: a thread in the coder's folder, its wake file, then the line's turn: started",
        %{base: base} do
     folder = Path.join(base, "work")
     File.mkdir_p!(folder)
@@ -428,7 +430,6 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
     assert app_server_methods(calls) == [
              "initialize",
              "initialized",
-             "thread/loaded/list",
              "thread/start",
              "turn/start"
            ]
@@ -441,9 +442,37 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
     refute Enum.any?(calls, &match?({[_ | _], _}, &1)), "Codex runs no tmux command"
   end
 
-  test "Codex, no key: a thread loaded already: busy, nothing started", %{base: base} do
+  test "Codex, no key: codex.pid names a live codex: busy, nothing started, the app server untouched",
+       %{base: base} do
+    Fixture.coder_folder(base, "lily", base)
+    Fixture.launcher_pid(base, "lily", "codex", 6000)
     assert Wake.run(wake("codex", nil), with_codex(env(base), codex(["thr-1"]))) == "busy"
-    refute "thread/start" in app_server_methods(calls())
+    assert app_server_methods(calls()) == []
+    refute File.exists?(wake_file(base, "codex", "thr-new"))
+  end
+
+  test "Codex, no key: a lingering idle thread loaded with no live codex.pid: started, a new thread",
+       %{base: base} do
+    Fixture.coder_folder(base, "lily", base)
+
+    # No pid file at all: the conversation that left the thread loaded
+    # ended, and its launcher's record went with it.
+    assert Wake.run(wake("codex", nil), with_codex(env(base), codex(["thr-old"]))) == "started"
+    assert "thread/start" in app_server_methods(calls())
+    assert File.exists?(wake_file(base, "codex", "thr-new"))
+    File.rm!(wake_file(base, "codex", "thr-new"))
+
+    # A pid file left behind, its process gone.
+    Fixture.launcher_pid(base, "lily", "codex", 6000)
+    gone = %{with_codex(env(base), codex(["thr-old"])) | proc: GoneProc}
+    assert Wake.run(wake("codex", nil), gone) == "started"
+    assert "thread/start" in app_server_methods(calls())
+    File.rm!(wake_file(base, "codex", "thr-new"))
+
+    # Its pid reused by a process that is not Codex.
+    other = %{with_codex(env(base), codex(["thr-old"])) | proc: OtherProc}
+    assert Wake.run(wake("codex", nil), other) == "started"
+    assert "thread/start" in app_server_methods(calls())
   end
 
   test "Codex, no key: unreachable, the start off, no folder, or a failing turn: no_session, never wrong_target",

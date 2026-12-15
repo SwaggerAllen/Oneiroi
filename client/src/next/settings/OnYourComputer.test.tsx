@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, RequestFailed } from '../../api/client';
 import { SubjectContext } from '../state/resident';
 import type { Coders, CoderSettings, WorkLine } from '../../api/types';
+import { settingsKey } from './logic';
 import { OnYourComputer } from './OnYourComputer';
 
 function card(slug: string, id: string) {
@@ -320,7 +321,7 @@ describe("her coder's settings (sunna#222)", () => {
       expect(within(claude).getByText('Changed since the last read; applies at the next start.')).toBeTruthy();
       const lines = within(within(claude).getByRole('list', { name: "Claude Code's fallbacks" })).getAllByRole('listitem').map((li) => li.textContent);
       expect(lines).toEqual([
-        `The launcher started on its cached settings (Auto) at ${hm(at(13, 40))} because the platform couldn't be reached; reported at ${hm(at(14, 2))}.`,
+        `The launcher started on its cached settings (Auto) at ${hm(at(13, 40))} because Oneiroi couldn't be reached; reported at ${hm(at(14, 2))}.`,
         `The delegate started on the defaults at ${hm(at(12, 5))} because Oneiroi refused the read; reported at ${hm(at(12, 30))}.`,
         `The launcher started on the defaults (Ask me) at not-a-clock because Oneiroi's answer couldn't be read; reported at ${hm(at(12, 31))}.`,
       ]);
@@ -356,6 +357,36 @@ describe("her coder's settings (sunna#222)", () => {
     expect(within(box).getByRole('link', { name: 'Work' }).getAttribute('href')).toMatch(/^#\/work/);
     expect(within(box).queryByRole('button')).toBeNull();
     expect(within(box).queryByRole('spinbutton')).toBeNull();
+  });
+
+  it("keeps an unsaved draft through a start's read, and takes a save's values", async () => {
+    vi.spyOn(api, 'adapters').mockResolvedValue([]);
+    vi.spyOn(api, 'coders').mockResolvedValue(coders);
+    vi.spyOn(api, 'work').mockRejectedValue(new RequestFailed(404, null));
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r9', slug: 'wren', name: 'Wren' }}>
+          <OnYourComputer />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    const codex = await screen.findByRole('group', { name: "Codex's settings" });
+    const ask = () => (within(screen.getByRole('group', { name: "Codex's settings" })).getByRole('radio', { name: 'Ask me' }) as HTMLInputElement).checked;
+    fireEvent.click(within(codex).getByRole('radio', { name: 'Ask me' }));
+    expect(ask()).toBe(true);
+
+    // A start's read: only the last read changes. The draft stays.
+    const read: CoderSettings = { ...defaults[1], last_read: { by: 'launcher', at: new Date().toISOString() } };
+    act(() => queries.setQueryData(settingsKey('r9', 'coders'), { ...coders, settings: [defaults[0], read] }));
+    expect(await screen.findByText(/Last read by the launcher/)).toBeTruthy();
+    expect(ask()).toBe(true);
+
+    // Another tab's save: the draft takes what was saved.
+    const saved: CoderSettings = { ...read, set_at: new Date().toISOString(), network: false };
+    act(() => queries.setQueryData(settingsKey('r9', 'coders'), { ...coders, settings: [defaults[0], saved] }));
+    await waitFor(() => expect(ask()).toBe(false));
+    expect((within(screen.getByRole('group', { name: "Codex's settings" })).getByLabelText('Network in the Codex sandbox') as HTMLSelectElement).value).toBe('off');
   });
 
   it("puts each runtime's settings through its own route", async () => {

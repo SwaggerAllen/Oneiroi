@@ -137,8 +137,13 @@ defmodule Oneiroi.AgathosDaimon.CoderSettings do
          "the runtime is one the platform knows: #{Enum.join(CoderNames.runtimes(), ", ")}"}
   end
 
+  # A set is the whole set: a missing mode is refused, never taken as
+  # Auto, so a save that dropped it cannot turn Ask me off.
   defp permissions(p) when p in @permissions, do: {:ok, p}
-  defp permissions(nil), do: {:ok, "auto"}
+
+  defp permissions(nil),
+    do: {:error, :permissions, "permissions is missing: a set names auto or ask"}
+
   defp permissions(_p), do: {:error, :permissions, "permissions is auto or ask"}
 
   defp model(_name, nil), do: {:ok, nil}

@@ -22,7 +22,8 @@
 # A good read is cached in CODERS/settings.cache.json (0600), written
 # whole, so a hand edit there is overwritten by the next good read and is
 # never more than what a failed read falls back to. A failed read
-# (nothing answering: unreachable; any status but 200: refused; a 200
+# (nothing answering, or nothing asked for want of a token, an address or
+# a resident: unreachable; any status but 200: refused; a 200
 # whose body has no valid settings for RUNTIME: malformed) uses the cache,
 # else the defaults (Auto, the runtime's own models, the network on),
 # prints one line saying which and why, and keeps a record (0600) for the
@@ -77,8 +78,16 @@ oneiroi_settings_read() {
     jq -n --arg c "$command" --arg r "$runtime" '{command: $c, runtime: $r, fallbacks: []}' > "$tmp/body.json"
   fi
 
+  # Nothing is asked without a token, an address and a resident; the
+  # line then names which was missing (the record's reason stays
+  # unreachable: the platform was not reached).
+  local unasked=""
   status=000
-  if [ -r "$token_file" ] && [ -n "$url" ] && [ -n "$resident" ]; then
+  if [ ! -r "$token_file" ]; then
+    unasked="no readable token at $token_file"
+  elif [ -z "$url" ] || [ -z "$resident" ]; then
+    unasked="no Oneiroi address or resident is known here"
+  else
     status="$(printf 'header = "Authorization: Bearer %s"\n' "$(tr -d '\n' < "$token_file")" |
       curl -sS -K - -X POST --max-time 15 -H 'Content-Type: application/json' -H 'Accept: application/json' \
         --data-binary "@$tmp/body.json" -o "$tmp/out" -w '%{http_code}' \
@@ -105,10 +114,12 @@ oneiroi_settings_read() {
     *) reason=refused ;;
   esac
 
+  local cache_bad=""
   if [ -z "$S_SOURCE" ]; then
     if [ -f "$cache" ] && entry="$(oneiroi_settings_entry "$cache" "$runtime" '.settings')"; then
       S_SOURCE=cache
     else
+      [ -f "$cache" ] && cache_bad=1
       entry='{"permissions":"auto","primary_model":null,"secondary_model":null,"network":null}'
       S_SOURCE=defaults
     fi
@@ -132,13 +143,15 @@ oneiroi_settings_read() {
     ) || true
     local why mode
     case "$reason" in
-      unreachable) why="Oneiroi did not answer" ;;
+      unreachable) why="${unasked:-Oneiroi did not answer}" ;;
       refused) why="Oneiroi refused the read (status $status)" ;;
       *) why="Oneiroi's answer held no settings for $runtime" ;;
     esac
     if [ "$S_PERMISSIONS" = ask ]; then mode="Ask me"; else mode="Auto"; fi
     if [ "$used" = cache ]; then
       echo "$label: the card's settings could not be read ($reason: $why); using the last good read, of $(jq -r '.read_at // "an unknown time"' "$cache" 2> /dev/null), permissions $mode." >&2
+    elif [ -n "$cache_bad" ]; then
+      echo "$label: the card's settings could not be read ($reason: $why) and the last good read here holds none for $runtime that this kit can apply; using the defaults, permissions Auto." >&2
     else
       echo "$label: the card's settings could not be read ($reason: $why) and none was ever read here; using the defaults, permissions Auto." >&2
     fi

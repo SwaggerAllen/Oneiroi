@@ -48,6 +48,9 @@ const draftOf = (s: CoderSettings): Draft => {
   };
 };
 
+/** What was saved, as a key: when it was set and its values, never the last read or the fallbacks. */
+const savedKey = (s: CoderSettings): string => JSON.stringify([s.set_at, s.permissions, s.primary_model, s.secondary_model, s.network]);
+
 const modelOf = (m: string): string | null => (m.trim() === '' ? null : m.trim());
 
 /** The whole set a save sends (contract §1): network null on a runtime without one. */
@@ -64,7 +67,7 @@ export function when(at: string): string {
 const commandWord = (c: 'launcher' | 'delegate') => (c === 'launcher' ? 'The launcher' : 'The delegate');
 
 const REASONS: Record<CoderFallback['reason'], string> = {
-  unreachable: "because the platform couldn't be reached",
+  unreachable: "because Oneiroi couldn't be reached",
   refused: 'because Oneiroi refused the read',
   malformed: "because Oneiroi's answer couldn't be read",
 };
@@ -137,10 +140,12 @@ export function CoderSettingsCard({ settings, slug }: { settings: CoderSettings;
   const queries = useQueryClient();
   const act = useAct();
   const [draft, setDraft] = useState<Draft>(() => draftOf(settings));
-  const [seen, setSeen] = useState(settings);
-  // A new read (another tab's save, a start's read) resets the draft to it.
-  if (seen !== settings) {
-    setSeen(settings);
+  const [seen, setSeen] = useState(() => savedKey(settings));
+  // A save (this card's or another tab's) resets the draft to what was
+  // saved; a start's read, which changes only the last read and the
+  // fallbacks, leaves an unsaved draft alone.
+  if (seen !== savedKey(settings)) {
+    setSeen(savedKey(settings));
     setDraft(draftOf(settings));
   }
   const runtime = settings.runtime;
