@@ -273,7 +273,10 @@ and on any resident's screen.
     default ("the default"): "How the house talks", `sheet`, the
     default, or `round_robin`, the turn length, the digest's period,
     daily by default, the post quota and its window, the residents'
-    default wake and whether witnesses post (gaia#49, #69, seshat#157),
+    default wake and whether witnesses post (gaia#49, #69, seshat#157);
+    whether witnesses read and whether they vote join it, each with what
+    it does and that write and vote need read on (gaia#79, seshat#172;
+    proposed, not built),
     and **Add to the ballot**, which adds that
     setting to the one ballot being drafted below, beside whatever is
     already there ("In the ballot" once it is); the witness, 2026-11-18:
