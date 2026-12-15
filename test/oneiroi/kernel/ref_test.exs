@@ -248,12 +248,13 @@ defmodule Oneiroi.RefTest do
 
     assert Kinds.classifiable() == ~w(journal letter self_letter)
 
-    # A letter and a letter to her next self are citable by apsu#70.
+    # A letter and a letter to her next self are citable by apsu#70; an
+    # outside message and a drafted reply by apsu#71.
     assert Kinds.citable() ==
-             ~w(bookmark position prediction date figure transcript habit seed soul commitment web doc letter self_letter)
+             ~w(bookmark position prediction date figure transcript habit seed soul commitment web doc letter self_letter message reply_draft)
 
     assert Kinds.unlabelled() ==
-             ~w(position prediction date figure habit soul commitment web doc)
+             ~w(position prediction date figure habit soul commitment web doc message reply_draft)
 
     assert Kinds.taggable() == @grammar["taggable_kinds"]
     assert Kinds.classifiable() == @grammar["classifiable_kinds"]
@@ -261,7 +262,7 @@ defmodule Oneiroi.RefTest do
     assert %{owner: :eunomia, id: :number, taggable: true} = Kinds.row("position")
     assert Kinds.row("nothing") == nil
     assert Kinds.owned_by(:ethos) == ~w(habit seed commitment)
-    assert length(Kinds.all()) == 21
+    assert length(Kinds.all()) == 23
 
     # C0's columns (kumbukumbu#128, janus#123).
     assert Kinds.raw() == ~w(bookmark journal transcript letter scene thread)

@@ -20,8 +20,19 @@ defmodule Oneiroi.Ref.Grammar do
     and a task's ref is one positive number with no leading zero; a
     step's exactly two, `<task>.<k>`; a question's a step's, then
     `/q<n>`; a decision's its document's path without `.md`, then
-    `/<n>`. Any other ref of those kinds is a malformed ref, never the
-    nearest valid one.
+    `/<n>`. A section's (apsu#71) its document's path without `.md`,
+    then its number, decimal components joined by `.`, each with no
+    leading zero (`0` included). A message's and a reply draft's one
+    positive number. A thread's, its id alone or its id, `/` and a
+    reply's positive number; a third component or a trailing `/` is
+    malformed. Any other ref of those kinds is a malformed ref, never
+    the nearest valid one.
+  - **A spec section's short form** (apsu#71). `spec §<n>`, with or
+    without a space after the `§`, is a section of the platform's own
+    repository's `design/oneiroi-spec.md`, read by the one pattern the
+    `docs` check reads spec citations with (`spec_section_pattern/0`),
+    stored exactly as written, never refused and never pinned. A bare
+    `§<n>`, `conventions §<n>` and `spec section <n>` are prose.
   - **A decision's short form** (apsu#70). `<name>#<n>`, with `system:`
     or `screen:` before a name that is both, is a decision of the
     platform's own repository wherever `<name>` is in the build's table
@@ -49,21 +60,29 @@ defmodule Oneiroi.Ref.Grammar do
   A leaf, like `Oneiroi.Ref`: it names no module outside itself.
   """
 
-  @version 2
+  @version 3
 
   # A house's and a succession's shelf (thread, doc) and its queue's
   # targets (sunna#223).
   @queue_kinds ~w(task step question)
   @house_kinds ~w(thread doc) ++ @queue_kinds
-  @code_kinds ~w(pr file decision)
-  # A record whose ref is one number (apsu#70): a letter and a letter to
-  # her next self.
-  @numbered_records ~w(letter self_letter)
+  @code_kinds ~w(pr file decision section)
+  # A record whose ref is one number (apsu#70, #71): a letter, a letter
+  # to her next self, an outside message and a drafted reply.
+  @numbered_records ~w(letter self_letter message reply_draft)
 
   @one ~r/\A[1-9][0-9]*\z/
   @step ~r/\A[1-9][0-9]*\.[1-9][0-9]*\z/
   @question ~r/\A[1-9][0-9]*\.[1-9][0-9]*\/q[1-9][0-9]*\z/
   @decision_ref ~r/\A[a-z0-9][a-z0-9_-]*(?:\/[a-z0-9][a-z0-9_.-]*)*\/[1-9][0-9]*\z/
+  # A section (apsu#71): a document's path, then a heading's number.
+  @section_ref ~r/\A[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_.-]+)*\/(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*))*\z/
+  # A thread whole, or one reply of it (apsu#71): an id holds no `/`.
+  @thread_ref ~r/\A[A-Za-z0-9_.:-]+(?:\/[1-9][0-9]*)?\z/
+  # The spec's section short form (apsu#71): the one pattern the `docs`
+  # check reads spec citations with (apsu#37), held here.
+  @spec_section ~r/\bspec\s+§\s?(\d+(?:\.\d+)*)/
+  @spec_document "design/oneiroi-spec"
 
   # The decision documents (apsu#70): every `systems/` and `screens/`
   # document but a README and a reasons sibling, read from the tree at
@@ -172,13 +191,28 @@ defmodule Oneiroi.Ref.Grammar do
 
   @doc "Whether `ref` is an exact ref of `kind` (apsu#70); a kind with no rule of its own takes any."
   @spec exact_ref?(String.t(), String.t()) :: boolean()
-  def exact_ref?(kind, ref) when kind in ["letter", "self_letter", "task"],
-    do: Regex.match?(@one, ref)
+  def exact_ref?(kind, ref)
+      when kind in ["letter", "self_letter", "task", "message", "reply_draft"],
+      do: Regex.match?(@one, ref)
 
   def exact_ref?("step", ref), do: Regex.match?(@step, ref)
   def exact_ref?("question", ref), do: Regex.match?(@question, ref)
   def exact_ref?("decision", ref), do: Regex.match?(@decision_ref, ref)
+  def exact_ref?("section", ref), do: Regex.match?(@section_ref, ref)
+  def exact_ref?("thread", ref), do: Regex.match?(@thread_ref, ref)
   def exact_ref?(_kind, _ref), do: true
+
+  @doc """
+  The spec's section short form, `spec §<n>` (apsu#71): the one pattern
+  both the `docs` check (apsu#37) and the extractor read it with, its
+  one group the number.
+  """
+  @spec spec_section_pattern() :: Regex.t()
+  def spec_section_pattern, do: @spec_section
+
+  @doc "The document `spec §<n>` names, its path without `.md` (apsu#71)."
+  @spec spec_document() :: String.t()
+  def spec_document, do: @spec_document
 
   @doc "Whether `text` is a server's spelling: lowercase labels of letters, digits and `-`, at least two, joined by `.` (apsu#64)."
   @spec server?(term()) :: boolean()
@@ -216,11 +250,14 @@ defmodule Oneiroi.Ref.Grammar do
       for [{at, len} | _] = match <- matched,
           not inside?(at, excluded),
           occ <- List.wrap(occurrence(text, match, table, opts)),
-          do: Map.merge(occ, %{string: binary_part(text, at, len), at: at})
+          do: trailing(occ, text, at, len)
 
     taken = excluded ++ for([{at, len} | _] <- matched, do: {at, at + len})
 
-    Enum.sort_by(cited ++ addresses(text, code) ++ shorts(text, taken, opts), & &1.at)
+    Enum.sort_by(
+      cited ++ addresses(text, code) ++ shorts(text, taken, opts) ++ sections(text, taken, opts),
+      & &1.at
+    )
   end
 
   @doc """
@@ -240,6 +277,23 @@ defmodule Oneiroi.Ref.Grammar do
   end
 
   def parse(_text, _table, _opts), do: :error
+
+  # A thread's ref followed by `/` (apsu#71): a reply ref with a trailing
+  # `/` is malformed, never the thread or the reply before it.
+  defp trailing(%{kind: "thread"} = occ, text, at, len)
+       when byte_size(text) > at + len and binary_part(text, at + len, 1) == "/" do
+    Map.merge(occ, %{
+      string: binary_part(text, at, len + 1),
+      at: at,
+      ref: occ.ref <> "/",
+      identity: occ.ref <> "/",
+      pin: nil,
+      malformed: "malformed ref"
+    })
+  end
+
+  defp trailing(occ, text, at, len),
+    do: Map.merge(occ, %{string: binary_part(text, at, len), at: at})
 
   # ---- one match ----
 
@@ -268,11 +322,11 @@ defmodule Oneiroi.Ref.Grammar do
   # Code names its host and takes no server.
   defp read(:code, %{server: server}, _table, _opts) when not is_nil(server), do: nil
 
-  defp read(:code, %{kind: "decision"} = p, _table, _opts) do
+  defp read(:code, %{kind: kind} = p, _table, _opts) when kind in ["decision", "section"] do
     "github/" <> repo = p.scope
 
     with {:ok, pin, malformed} <- pin(p.pin) do
-      malformed = if exact_ref?("decision", p.ref), do: malformed, else: "malformed ref"
+      malformed = if exact_ref?(kind, p.ref), do: malformed, else: "malformed ref"
       base(:code, p, pin, malformed, :full) |> Map.put(:identity, "#{repo}/#{p.ref}")
     end
   end
@@ -316,15 +370,39 @@ defmodule Oneiroi.Ref.Grammar do
     %{base(form, p, nil, malformed, server_spelling(p)) | identity: p.ref}
   end
 
+  # A reply of a succession's thread has no form (apsu#71): its thread
+  # ref stays seshat#116's, so a ref past the id is a malformed one.
   defp read(form, %{kind: kind} = p, _table, _opts)
        when form in [:house, :succession] and kind in @house_kinds do
     with {:ok, pin, malformed} <- pin(p.pin) do
       identity = if kind == "doc", do: with_extension(p.ref), else: p.ref
+      malformed = if thread_exact?(form, kind, p.ref), do: malformed, else: "malformed ref"
       %{base(form, p, pin, malformed, spelling(p, kind, form)) | identity: identity}
     end
   end
 
-  defp read(:resident, %{kind: kind} = p, table, _opts) do
+  # Her own thread's reply (apsu#71): a record of her scope, unpinned as
+  # her thread is; her thread whole stays the document it was.
+  defp read(:resident, %{kind: "thread", ref: ref} = p, table, _opts) do
+    if String.contains?(ref, "/") do
+      malformed =
+        cond do
+          not exact_ref?("thread", ref) -> "malformed ref"
+          is_binary(p.pin) -> "malformed pin"
+          true -> nil
+        end
+
+      %{base(:resident, p, nil, malformed, server_spelling(p)) | identity: ref}
+    else
+      read_resident(p, table)
+    end
+  end
+
+  defp read(:resident, p, table, _opts), do: read_resident(p, table)
+
+  defp read(_form, _parts, _table, _opts), do: nil
+
+  defp read_resident(%{kind: kind} = p, table) do
     cond do
       kind == "transcript" -> transcript(p)
       kind in table.records -> record(p)
@@ -333,7 +411,9 @@ defmodule Oneiroi.Ref.Grammar do
     end
   end
 
-  defp read(_form, _parts, _table, _opts), do: nil
+  defp thread_exact?(:house, "thread", ref), do: exact_ref?("thread", ref)
+  defp thread_exact?(:succession, "thread", ref), do: not String.contains?(ref, "/")
+  defp thread_exact?(_form, _kind, _ref), do: true
 
   defp record(%{kind: kind} = p) do
     {pin, malformed} =
@@ -443,6 +523,35 @@ defmodule Oneiroi.Ref.Grammar do
         anchor: nil,
         identity: repo && "#{repo}/#{ref}",
         spelling: :short_decision,
+        malformed: nil
+      }
+    end
+  end
+
+  # ---- a spec section's short form (apsu#71) ----
+
+  # `spec §<n>`, by the `docs` check's own pattern, outside code,
+  # addresses and the citations already read: a section of the
+  # platform's repository's spec, stored as written, never malformed.
+  defp sections(text, taken, opts) do
+    repo = opts[:pulls_repo]
+
+    for [{at, len}, n] <- Regex.scan(@spec_section, text, return: :index),
+        not inside?(at, taken) do
+      ref = "#{@spec_document}/#{group(text, n)}"
+
+      %{
+        string: binary_part(text, at, len),
+        at: at,
+        form: :code,
+        scope: repo && "github/" <> repo,
+        server: nil,
+        kind: "section",
+        ref: ref,
+        pin: nil,
+        anchor: nil,
+        identity: repo && "#{repo}/#{ref}",
+        spelling: :short_section,
         malformed: nil
       }
     end
@@ -566,6 +675,8 @@ defmodule Oneiroi.Ref.Grammar do
   def canonical(%{malformed: why}, _server) when is_binary(why), do: {:refused, :malformed}
   # A decision's short form is stored exactly as written (seshat#169).
   def canonical(%{spelling: :short_decision, string: string}, _server), do: {:ok, string}
+  # A spec section's short form too (seshat#171).
+  def canonical(%{spelling: :short_section, string: string}, _server), do: {:ok, string}
   def canonical(%{form: :code, scope: nil}, _server), do: {:refused, :no_repository}
 
   def canonical(%{form: :code} = o, _server),

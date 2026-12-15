@@ -658,6 +658,18 @@ defmodule Oneiroi.Seshat.Store do
                (is_nil(r.identity) and r.path == ^path))
       )
 
+  # Her own thread whole: the document as above, and each of its
+  # replies, a record of her scope (seshat#171).
+  defp where_identity(q, {:document_thread, slug, path, lineage, thread}),
+    do:
+      from(r in q,
+        where:
+          r.slug == ^slug and
+            ((not is_nil(r.identity) and r.identity == ^(lineage || "")) or
+               (is_nil(r.identity) and r.path == ^path) or
+               (r.kind == "thread" and like(r.identity, ^(thread <> "/%"))))
+      )
+
   defp where_identity(q, {:session, slug, session}),
     do:
       from(r in q,
@@ -673,6 +685,14 @@ defmodule Oneiroi.Seshat.Store do
           r.slug == ^slug and
             ((r.kind == "task" and r.identity == ^task) or
                (r.kind in ["step", "question"] and like(r.identity, ^(task <> ".%"))))
+      )
+
+  defp where_identity(q, {:thread, slug, thread}),
+    do:
+      from(r in q,
+        where:
+          r.slug == ^slug and r.kind == "thread" and
+            (r.identity == ^thread or like(r.identity, ^(thread <> "/%")))
       )
 
   defp where_identity(q, {:identity, slug, kind, identity}),

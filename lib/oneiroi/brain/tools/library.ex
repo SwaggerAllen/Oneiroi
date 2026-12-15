@@ -367,11 +367,14 @@ defmodule Oneiroi.Brain.Tools.Library do
         {turns, rest} = Enum.split_with(refs, &is_binary(&1[:turn]))
         # A task's steps and questions apart from its own citers (seshat#168).
         {parts, citers} = Enum.split_with(rest, &is_binary(&1[:part]))
+        # A thread's replies apart from its own citers (seshat#171).
+        {replies, parts} = Enum.split_with(parts, &String.starts_with?(&1.part, "reply "))
         lines = Enum.map_join(citers, "\n", &citer_line(&1, turn))
 
         lines <>
           apart("Its turns, cited:", turns, turn) <>
-          apart("Its steps and questions, cited:", parts, turn)
+          apart("Its steps and questions, cited:", parts, turn) <>
+          apart("Its replies, cited:", replies, turn)
     end
   end
 
@@ -1130,38 +1133,83 @@ defmodule Oneiroi.Brain.Tools.Library do
   # A letter, a letter to her next self, a queue's task, step or
   # question, or a platform decision: no file to page, so its follow is
   # its read (kumbukumbu#173, sunna#223, seshat#169).
-  @targets ~w(letter self_letter task step question decision)
+  # An outside message, a drafted reply, a spec section and a thread's
+  # reply are read so too (apsu#71, xenia#25, seshat#171).
+  @targets ~w(letter self_letter task step question decision message reply_draft section)
 
   defp target(asked) do
     trimmed = String.trim(asked)
 
     case Citations.extract(trimmed) do
-      [%{kind: kind, target: ^trimmed}] when kind in @targets -> kind
-      _other -> nil
+      [%{kind: kind, target: ^trimmed}] when kind in @targets ->
+        kind
+
+      [%{kind: "thread", ref: ref, target: ^trimmed}] ->
+        if String.contains?(ref, "/"), do: "reply"
+
+      _other ->
+        nil
     end
   end
 
   defp target_read(asked, args, turn) do
     opts = [pinned: args["pinned"] == true, session_key: Map.get(turn, :session_key)]
 
-    case Seshat.follow(turn.resident, String.trim(asked), opts) do
-      {:ok, f} ->
-        ledger(turn, f.opens, f.content)
-
-        "#{f.label}\n\n#{f.content}" <>
-          case f.notices do
-            [] ->
-              ""
-
-            notices ->
-              "\n\n(Followed #{asked}: #{Enum.map_join(notices, "; ", &notice_words/1)}.)"
-          end <>
-          respelled_line(f.opens)
-
-      {:unresolved, u} ->
-        not_done() <> "#{asked} does not resolve: #{u.words}."
+    with {:ok, from} <- offset(args["from"]),
+         {:ok, f} <- follow_target(turn, asked, opts),
+         {:ok, text, read} <- followed_text(f, asked, args, from) do
+      ledger(turn, f.opens, read)
+      mark_read(turn, f.opens)
+      text <> followed_notices(asked, f.notices) <> respelled_line(f.opens)
+    else
+      {:past_end, refused} -> refused
+      {:unresolved, words} when is_binary(words) -> words
+      refused -> refused
     end
   end
+
+  defp follow_target(turn, asked, opts) do
+    case Seshat.follow(turn.resident, String.trim(asked), opts) do
+      {:ok, f} -> {:ok, f}
+      {:unresolved, u} -> {:unresolved, not_done() <> "#{asked} does not resolve: #{u.words}."}
+    end
+  end
+
+  # A section's follow is paged by the read contract (brain#135,
+  # seshat#171), its next call naming the citation as asked; every
+  # other target's follow is its read whole.
+  defp followed_text(%{opens: %{kind: "section"}} = f, asked, args, from) do
+    content = to_string(f.content)
+    total = String.length(content)
+
+    if Page.past_end?(from, total) do
+      {:past_end, Page.past_end(from, String.trim(asked), total)}
+    else
+      {chunk, size} = page_cut(content, from, total)
+      words = String.slice(chunk, 0, size)
+
+      page = %{
+        tool: "library_read",
+        path: String.trim(asked),
+        from: from,
+        next: Page.next_from(from, size, total),
+        total: total,
+        call:
+          [{"path", String.trim(asked)}] ++
+            if(args["pinned"] == true, do: [{"pinned", true}], else: [])
+      }
+
+      {:ok, Page.header(page) <> "\n" <> f.label <> "\n\n" <> words <> Page.cut(page), words}
+    end
+  end
+
+  defp followed_text(f, _asked, _args, _from),
+    do: {:ok, "#{f.label}\n\n#{f.content}", f.content}
+
+  defp followed_notices(_asked, []), do: ""
+
+  defp followed_notices(asked, notices),
+    do: "\n\n(Followed #{asked}: #{Enum.map_join(notices, "; ", &notice_words/1)}.)"
 
   # Following her own letter is reading it (kumbukumbu#173): noted into
   # the turn's ledger as reading it by its number notes it (#134).
@@ -1188,7 +1236,60 @@ defmodule Oneiroi.Brain.Tools.Library do
     :ok
   end
 
+  # Her message, her drafted reply and her own thread's reply line up
+  # with their citations in her scope; a house reply and a section are
+  # named by their full citation (seshat#171).
+  defp ledger(turn, %{kind: kind, number: n, scope: scope}, content)
+       when kind in ["message", "reply_draft"] do
+    if scope == (Map.get(turn, :slug) || own_slug(turn)),
+      do: note(turn, "#{kind}/#{n}", content)
+
+    :ok
+  end
+
+  defp ledger(
+         turn,
+         %{kind: "thread", reply: n, scope: scope, path: "threads/" <> id} = o,
+         content
+       ) do
+    ref =
+      if String.starts_with?(scope, "house/"),
+        do: "#{scope}:thread/#{id}/#{n}" <> if(o[:commit], do: "@#{o.commit}", else: ""),
+        else: "thread/#{id}/#{n}"
+
+    note(turn, ref, content)
+  end
+
+  defp ledger(turn, %{kind: "section", scope: "github/" <> _ = scope, path: path} = o, content),
+    do:
+      note(
+        turn,
+        "#{scope}:section/#{Path.rootname(path)}/#{o.section}" <>
+          if(o[:commit], do: "@#{o.commit}", else: ""),
+        content
+      )
+
   defp ledger(_turn, _opens, _content), do: :ok
+
+  defp note(turn, ref, content) do
+    Kumbukumbu.note_read_labelled(
+      turn.resident_id,
+      Map.get(turn, :turn_ref),
+      ref,
+      ref,
+      nil,
+      to_string(content)
+    )
+  end
+
+  # Following her own message is reading it (xenia#25): marked read for
+  # her alone, never in a trial; her witness's follow marks nothing.
+  defp mark_read(%{mode: :trial}, _opens), do: :ok
+
+  defp mark_read(turn, %{kind: "message", number: n, read: true}),
+    do: Oneiroi.Xenia.mark(turn.resident_id, [n], turn.resident)
+
+  defp mark_read(_turn, _opens), do: :ok
 
   defp respelled_line(%{respell: q}) when is_binary(q),
     do: "\n\n(An old question alias: the question is #{q}; a write stores it as that question.)"

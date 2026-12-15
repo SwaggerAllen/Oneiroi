@@ -8,10 +8,10 @@
 // citation links) reads it here and keeps no pattern of its own.
 
 /** The grammar's version: a kind added in code changes it. */
-export const GRAMMAR_VERSION = 2;
+export const GRAMMAR_VERSION = 3;
 
 /** The record kinds (rows, not documents) a resident's citation names: the server's `Oneiroi.Ref.Kinds.citable/0`. */
-export const RECORD_KINDS: readonly string[] = ['bookmark', 'position', 'prediction', 'date', 'figure', 'transcript', 'habit', 'seed', 'soul', 'commitment', 'web', 'doc', 'letter', 'self_letter'];
+export const RECORD_KINDS: readonly string[] = ['bookmark', 'position', 'prediction', 'date', 'figure', 'transcript', 'habit', 'seed', 'soul', 'commitment', 'web', 'doc', 'letter', 'self_letter', 'message', 'reply_draft'];
 
 /** A queue's targets after `house/` or `succession/` (sunna#223). */
 export const QUEUE_KINDS: readonly string[] = ['task', 'step', 'question'];
@@ -20,10 +20,10 @@ export const QUEUE_KINDS: readonly string[] = ['task', 'step', 'question'];
 export const HOUSE_KINDS: readonly string[] = ['thread', 'doc', ...QUEUE_KINDS];
 
 /** The kinds a code repository's citation takes. */
-export const CODE_KINDS: readonly string[] = ['pr', 'file', 'decision'];
+export const CODE_KINDS: readonly string[] = ['pr', 'file', 'decision', 'section'];
 
-// A record whose ref is one number (apsu#70).
-const NUMBERED_RECORDS = ['letter', 'self_letter'];
+// A record whose ref is one number (apsu#70, #71).
+const NUMBERED_RECORDS = ['letter', 'self_letter', 'message', 'reply_draft'];
 
 const EXACT: Record<string, RegExp> = {
   letter: /^[1-9][0-9]*$/,
@@ -32,6 +32,12 @@ const EXACT: Record<string, RegExp> = {
   step: /^[1-9][0-9]*\.[1-9][0-9]*$/,
   question: /^[1-9][0-9]*\.[1-9][0-9]*\/q[1-9][0-9]*$/,
   decision: /^[a-z0-9][a-z0-9_-]*(?:\/[a-z0-9][a-z0-9_.-]*)*\/[1-9][0-9]*$/,
+  message: /^[1-9][0-9]*$/,
+  reply_draft: /^[1-9][0-9]*$/,
+  // A section (apsu#71): a document's path, then a heading's number.
+  section: /^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_.-]+)*\/(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*))*$/,
+  // A thread whole, or one reply of it (apsu#71): an id holds no `/`.
+  thread: /^[A-Za-z0-9_.:-]+(?:\/[1-9][0-9]*)?$/,
 };
 
 /** Whether `ref` is an exact ref of `kind` (apsu#70): a malformed one is never read as its nearest valid ref. A kind with no rule takes any. */
@@ -74,7 +80,7 @@ export function table(records: Iterable<string>, documents: Iterable<string> | '
 export const STORED: Table = table(RECORD_KINDS, 'any');
 
 export type Form = 'resident' | 'house' | 'succession' | 'code';
-export type Spelling = 'short' | 'canonical' | 'turn_anchor' | 'sequence' | 'legacy' | 'full' | 'address' | 'short_decision';
+export type Spelling = 'short' | 'canonical' | 'turn_anchor' | 'sequence' | 'legacy' | 'full' | 'address' | 'short_decision' | 'short_section';
 
 /** One occurrence: a distinct as-written string, with its parts and its count. */
 export interface Occurrence {
@@ -120,6 +126,9 @@ const BLOB_ADDRESS = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]
 const COMMIT = /^[0-9a-f]{7,40}$/;
 // A decision's short form, `<name>#<n>` (apsu#70), with `system:` or `screen:` before a name that is both.
 const SHORT = /(?<![A-Za-z0-9_/.:#&@-])(?:(system|screen):)?([a-z][a-z0-9-]*[a-z0-9])#([1-9][0-9]*)(?![A-Za-z0-9_])/g;
+// The spec's section short form, `spec §<n>` (apsu#71): the docs check's own pattern.
+const SPEC_SECTION = /\bspec\s+§\s?(\d+(?:\.\d+)*)/g;
+const SPEC_DOCUMENT = 'design/oneiroi-spec';
 const DIGITS = /^\d+$/;
 const SERVER_SHAPE = new RegExp(`^${SERVER}$`);
 const SPAN = /(`+)(?:(?!\1).|\n)+?\1/gs;
@@ -145,9 +154,45 @@ function scan(text: string, t: Table, opts: Options): Omit<Occurrence, 'count'>[
     const found = read(formOf(parts.scope), parts, t, opts);
     if (!found) continue;
     const bare = `${parts.scope}${parts.server ? `@${parts.server}` : ''}:${parts.kind}/${parts.ref}${parts.anchor ? `#${parts.anchor}` : ''}`;
+    // A thread's ref followed by `/` (apsu#71): a malformed reply ref, never the thread.
+    if (found.kind === 'thread' && text[at + m[0].length] === '/') {
+      const string = `${m[0]}/`;
+      out.push({ ...found, ref: `${found.ref}/`, identity: `${found.ref}/`, pin: null, malformed: 'malformed ref', string, at, bare: string });
+      continue;
+    }
     out.push({ ...found, string: m[0], at, bare });
   }
-  return [...out, ...addresses(text, codeRanges(text)), ...shorts(text, taken, opts)].sort((a, b) => a.at - b.at);
+  return [...out, ...addresses(text, codeRanges(text)), ...shorts(text, taken, opts), ...sections(text, taken, opts)].sort((a, b) => a.at - b.at);
+}
+
+// ---- the spec's section short form (apsu#71) ----
+
+// `spec §<n>` outside code, addresses and the citations already read: a
+// section of the platform repository's spec, stored as written.
+function sections(text: string, taken: [number, number][], opts: Options): Omit<Occurrence, 'count'>[] {
+  const repo = opts.pullsRepo || null;
+  const out: Omit<Occurrence, 'count'>[] = [];
+  for (const m of text.matchAll(SPEC_SECTION)) {
+    const at = m.index ?? 0;
+    if (inside(at, taken)) continue;
+    const ref = `${SPEC_DOCUMENT}/${m[1]}`;
+    out.push({
+      string: m[0],
+      bare: m[0],
+      at,
+      form: 'code',
+      scope: repo && `github/${repo}`,
+      server: null,
+      kind: 'section',
+      ref,
+      pin: null,
+      anchor: null,
+      identity: repo && `${repo}/${ref}`,
+      spelling: 'short_section',
+      malformed: null,
+    });
+  }
+  return out;
 }
 
 // ---- a decision's short form (apsu#70) ----
@@ -235,7 +280,7 @@ function read(form: Form, p: Parts, t: Table, opts: Options): Found | null {
     if (p.server !== null || !CODE_KINDS.includes(p.kind)) return null;
     if (p.kind === 'pr' && !DIGITS.test(p.ref)) return null;
     const [pin, malformedPin] = pinOf(p.pin);
-    const malformed = p.kind === 'decision' && !exactRef('decision', p.ref) ? 'malformed ref' : malformedPin;
+    const malformed = (p.kind === 'decision' || p.kind === 'section') && !exactRef(p.kind, p.ref) ? 'malformed ref' : malformedPin;
     return { ...base('code', p, pin, malformed, 'full'), identity: `${p.scope.slice('github/'.length)}/${p.ref}` };
   }
   // The legacy `github:pr/<n>` (sunna#139): the platform's own repository.
@@ -251,11 +296,19 @@ function read(form: Form, p: Parts, t: Table, opts: Options): Found | null {
   }
   if (form === 'house' || form === 'succession') {
     if (!HOUSE_KINDS.includes(p.kind)) return null;
-    const [pin, malformed] = pinOf(p.pin);
+    const [pin, malformedPin] = pinOf(p.pin);
+    // A succession's reply has no form (apsu#71): its thread ref stays whole.
+    const threadOk = p.kind !== 'thread' || (form === 'house' ? exactRef('thread', p.ref) : !p.ref.includes('/'));
+    const malformed = threadOk ? malformedPin : 'malformed ref';
     const spelling: Spelling = p.kind === 'doc' ? (p.server && extname(p.ref) !== '' ? 'canonical' : 'short') : serverSpelling(p);
     return { ...base(form, p, pin, malformed, spelling), identity: p.kind === 'doc' ? withExtension(p.ref) : p.ref };
   }
   if (p.kind === 'transcript') return transcript(p);
+  // Her own thread's reply (apsu#71): a record of her scope, unpinned.
+  if (p.kind === 'thread' && p.ref.includes('/')) {
+    const malformed = !exactRef('thread', p.ref) ? 'malformed ref' : p.pin !== null ? 'malformed pin' : null;
+    return { ...base('resident', p, null, malformed, serverSpelling(p)), identity: p.ref };
+  }
   if (t.records.has(p.kind)) return record(p);
   if (t.documents === 'any' || t.documents.has(p.kind)) return document(p);
   return null;
@@ -397,7 +450,7 @@ export type CanonicalError = 'malformed' | 'no_repository' | 'sequence' | 'serve
 export function canonical(o: Occurrence, server: string | null): { ok: string } | { error: CanonicalError } {
   if (o.malformed) return { error: 'malformed' };
   // A decision's short form is stored exactly as written (seshat#169).
-  if (o.spelling === 'short_decision') return { ok: o.string };
+  if (o.spelling === 'short_decision' || o.spelling === 'short_section') return { ok: o.string };
   if (o.form === 'code') return o.scope === null ? { error: 'no_repository' } : { ok: `${o.scope}:${o.kind}/${o.ref}${pinPart(o.pin)}${anchorPart(o.anchor)}` };
   if (o.spelling === 'sequence') return { error: 'sequence' };
   const at = o.server ?? server;

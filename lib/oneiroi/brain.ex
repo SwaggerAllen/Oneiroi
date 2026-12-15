@@ -861,6 +861,13 @@ defmodule Oneiroi.Brain do
     do: Pulls.file_at(repo, path, ref, account_id && Oneiroi.Gaia.github_token_for(account_id))
   )
 
+  @doc "The head commit of the platform repository's default branch (seshat#171, `Oneiroi.Seshat.Code`)."
+  @impl Oneiroi.Seshat.Code
+  @spec code_head(String.t() | nil, String.t()) :: {:ok, String.t()} | :unreachable_repository
+  defexport(code_head(account_id, repo),
+    do: Pulls.default_head(repo, account_id && Oneiroi.Gaia.github_token_for(account_id))
+  )
+
   @doc "Whether a repository is the one the pull requests' port reads (`BRAIN_PULLS_REPO`, seshat#147)."
   @impl Oneiroi.Seshat.Code
   @spec code_repo?(String.t()) :: boolean()

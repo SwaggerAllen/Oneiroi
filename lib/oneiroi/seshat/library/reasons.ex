@@ -72,7 +72,20 @@ defmodule Oneiroi.Seshat.Reasons do
     :decision_superseded,
     :decision_retired,
     :decision_proposed,
-    :decision_changed_since
+    :decision_changed_since,
+    # A spec section (seshat#171).
+    :no_such_section,
+    :no_section_now,
+    :section_renamed,
+    :section_ambiguous,
+    :section_was_ambiguous,
+    # A thread's reply (seshat#171).
+    :no_such_reply,
+    :no_such_reply_at_pin,
+    # An outside message and a drafted reply (xenia#25): a blocked
+    # sender's number and a number never given read alike.
+    :no_such_message,
+    :no_such_reply_draft
   ]
 
   # The five answers the list keeps by their words and no reason's name
@@ -200,6 +213,36 @@ defmodule Oneiroi.Seshat.Reasons do
 
   def words(:decision_changed_since, f),
     do: "cited at #{f[:pin]}; amended since; @#{f[:pin]} reads the cited version"
+
+  def words(:no_such_section, f),
+    do: "no such section: no heading carries §#{f[:number]}" <> at_pin(f[:pin])
+
+  def words(:no_section_now, f),
+    do: "no section #{f[:number]} on the default branch; at #{f[:pin]} it was #{f[:held]}"
+
+  def words(:section_renamed, f),
+    do:
+      "cited at #{f[:pin]} under “#{f[:then]}”; its heading now reads “#{f[:now]}”; @#{f[:pin]} reads the cited version"
+
+  def words(:section_ambiguous, f) do
+    "§#{f[:number]} is ambiguous at #{f[:at]}: #{length(f[:headings])} headings carry it, " <>
+      headings(f[:headings]) <> if(f[:held], do: "; #{f[:held]}", else: "")
+  end
+
+  def words(:section_was_ambiguous, f),
+    do:
+      "cited at #{f[:pin]}, where §#{f[:number]} was ambiguous: #{length(f[:headings])} headings carried it, " <>
+        headings(f[:headings])
+
+  def words(:no_such_reply, _), do: "no such reply"
+  def words(:no_such_reply_at_pin, f), do: "no such reply at #{f[:pin]}"
+  def words(:no_such_message, _), do: "no message you can read has that number"
+  def words(:no_such_reply_draft, _), do: "no such drafted reply"
+
+  defp at_pin(nil), do: " on the default branch"
+  defp at_pin(pin), do: " at #{pin}"
+
+  defp headings(hs), do: Enum.map_join(hs, ", ", &"“#{&1.words}” (line #{&1.line})")
 
   # By whom: a party's kind ("the witness"), or a house's author by name.
   defp whom(f), do: if(f[:who], do: f[:who], else: "the #{f[:by]}")
