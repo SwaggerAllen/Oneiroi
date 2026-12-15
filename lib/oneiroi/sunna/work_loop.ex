@@ -828,7 +828,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
           touched: touched?(resident_id, run),
           failure: "its turn ended without finishing the run (a restart or a crash)"
         })
-        |> tap(&rest_on_question(resident_id, run, &1))
       end
 
     case Enum.find(ended, &(not match?({:ok, _}, &1))) do
@@ -1563,11 +1562,11 @@ defmodule Oneiroi.Sunna.WorkLoop do
         Map.get(a, :handed_off) != true
 
   @doc "An activity run's closing turn (sunna#86): she records where it stands with her queue tools; then the run ends and the next check comes. On the planning line, so a wrap never deepens the work line's overrun (sunna#166)."
-  def activity_wrap(resident_id, id, _h, task, act) do
+  def activity_wrap(resident_id, id, h, task, act) do
     case live_run_at(resident_id, id) do
       %{act: ^act, run_id: run_id, key: key} ->
         case hold(resident_id, run_id, "wrap") do
-          :not_held -> wrap(resident_id, {run_id, key}, task, act)
+          :not_held -> wrap(resident_id, {run_id, key}, {h, task, act})
           held_or_failed -> held_or_failed
         end
 
@@ -1576,11 +1575,17 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  defp wrap(resident_id, {run_id, key}, task, act) do
+  defp wrap(resident_id, {run_id, key}, {h, task, act}) do
     case hold_wait(resident_id, run_id, act) do
       nil ->
         _ = turned(resident_id, run_id, "wrap")
         _ = Wakes.run(resident_id, "work", [%{kind: "activity_wrap", act: act, task: task}])
+        facts = WorkGap.wrap(resident_id, run_id, act)
+        # Hers alone to end (sunna#225): a run rests its step only when
+        # its last turn ended as she ended it, never cut by its rounds,
+        # the turn cap or the platform's wait.
+        hers? = facts.cause == "other"
+        open = if hers?, do: open_questions(resident_id, h, task, act), else: []
 
         result =
           case wake(
@@ -1589,9 +1594,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
                  Prompt.render!("queue_work_wrap", %{
                    act: act,
                    task: task,
-                   gap: WorkGap.gap_words(WorkGap.wrap(resident_id, run_id, act).gaps),
+                   gap: WorkGap.gap_words(facts.gaps),
                    asking: QueueGuidance.asking(task, act),
-                   waiting: WaitingAnswers.paragraph(resident_id, key)
+                   waiting: WaitingAnswers.paragraph(resident_id, key),
+                   resting: resting_words(act, open)
                  }),
                  :planning
                ) do
@@ -1599,15 +1605,50 @@ defmodule Oneiroi.Sunna.WorkLoop do
             other -> other
           end
 
-        activity_close(resident_id, run_id, act, result)
+        activity_close(resident_id, run_id, act, result, hers? and not waits?(result))
 
       wait ->
         {:snooze, wait}
     end
   end
 
+  # The step's own open questions as the wrap begins (sunna#225): a
+  # house task's, on her household's queue; none elsewhere.
+  defp open_questions(resident_id, h, task, act) when is_binary(h) and is_integer(task) do
+    if h == home(resident_id),
+      do:
+        h
+        |> QueueReads.questions(%{task: task, status: ["open"]})
+        |> Enum.filter(&(&1.asks == act))
+        |> Enum.map(& &1.citation),
+      else: []
+  end
+
+  defp open_questions(_resident_id, _h, _task, _act), do: []
+
+  # The wrap's words on the rest to come (sunna#225), or "".
+  defp resting_words(_act, []), do: ""
+
+  defp resting_words(act, [one]),
+    do:
+      "\n\n" <>
+        Prompt.render!("queue_resting", %{questions: one, verb: "is", act: act, them: "it is"})
+
+  defp resting_words(act, many),
+    do:
+      "\n\n" <>
+        Prompt.render!("queue_resting", %{
+          questions: Enum.join(many, " and "),
+          verb: "are",
+          act: act,
+          them: "they are"
+        })
+
   # The run's end, by its run id (sunna#163): once; a second is nothing.
-  defp activity_close(resident_id, key, act, result) do
+  # Only an end she made herself, her last turn ended and then her wrap,
+  # rests its step on an open question (sunna#225); a crash, a cut, an
+  # error or the turn cap never does.
+  defp activity_close(resident_id, key, act, result, rest? \\ false) do
     run = live_run(resident_id, key)
 
     ended =
@@ -1622,7 +1663,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
         failure: failure_words(result)
       })
 
-    _ = rest_on_question(resident_id, run, ended)
+    _ = if rest?, do: rest_on_question(resident_id, run, ended)
 
     if waits?(result),
       do: worker().enqueue_check(resident_id, Config.fetch!(:sunna, :work_retry_seconds)),
@@ -1673,7 +1714,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
           touched: touched?(resident_id, run),
           failure: words
         })
-        |> then(&rest_on_question(resident_id, run, &1))
 
       worker().enqueue_check(resident_id, Config.fetch!(:sunna, :work_retry_seconds))
     end

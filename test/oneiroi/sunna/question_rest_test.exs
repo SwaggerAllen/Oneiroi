@@ -24,6 +24,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.CoderReactions
+  alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Coders
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.QuestionRoutes
@@ -32,6 +33,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.TaskWakes
   alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.WorkRouter
 
   @lean "(a), keep the current wording"
 
@@ -92,16 +94,32 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
   end
 
   # A run of her step that asks with `asking` while it is live, then
-  # wraps and ends: the run's own end, as her line ends it.
-  defp run_asking(ctx, n, act, asking) do
+  # wraps and ends: the run's own end, as her line ends it, her last turn
+  # ended as she ended it (`cause`, the turn's recorded end, else
+  # `"other"`) before the wrap.
+  defp run_asking(ctx, n, act, asking, cause \\ "other") do
     clear_jobs()
     assert {:started, ^act} = WorkLoop.check(ctx.id)
     [%{"run_id" => run_id}] = jobs(ctx.id)
     result = asking.()
+    turn_ended!(ctx, run_id, 1, cause)
     Fake.script(fn _request -> {:ok, "Done."} end, for: ctx.id)
     assert :ok = WorkLoop.activity_wrap(ctx.id, run_id, ctx.h, n, act)
     clear_jobs()
     result
+  end
+
+  # A turn of the run ended, and why (sunna#210), as the line records it.
+  defp turn_ended!(ctx, run_id, turn, cause) do
+    assert {:ok, _} =
+             WorkRouter.dispatch_sited(%Commands.EndActivityRunTurn{
+               actor: Actor.platform(),
+               at: Clock.now(),
+               id: ctx.id,
+               run_id: run_id,
+               turn: turn,
+               cause: cause
+             })
   end
 
   defp card(ctx, act) do
@@ -189,6 +207,62 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
 
       # Its status is unchanged: no block, no new status.
       assert %{status: "active"} = card(ctx, act)
+    end
+
+    test "a run that crashed with its question open is not rested: offered again after the retry wait",
+         ctx do
+      {n, act} = open_draft(ctx)
+      clear_jobs()
+      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      [%{"run_id" => run_id}] = jobs(ctx.id)
+      {:ok, _} = ask(ctx, n, act, ctx.me)
+
+      assert :ok = WorkLoop.turn_crashed(ctx.id, run_id, act, "boom")
+      assert %{rest: nil} = card(ctx, act)
+      refute Enum.any?(history(ctx, n), &(&1.what == "rests"))
+
+      # The retry wait passed, the step is hers to run again.
+      clear_jobs()
+      now = Clock.now()
+      on_exit(fn -> Clock.Fake.put(now) end)
+      Clock.Fake.put(DateTime.add(now, Oneiroi.Config.fetch!(:sunna, :work_retry_seconds) + 1))
+      assert {:started, ^act} = WorkLoop.check(ctx.id)
+    end
+
+    test "a run wrapped at the turn cap with its question open is not rested: offered again",
+         ctx do
+      {n, act} = open_draft(ctx)
+      run_asking(ctx, n, act, fn -> ask(ctx, n, act, ctx.me) end, "rounds_spent")
+
+      assert %{rest: nil} = card(ctx, act)
+      refute Enum.any?(history(ctx, n), &(&1.what == "rests"))
+      assert {:started, ^act} = WorkLoop.check(ctx.id)
+    end
+
+    test "a run she ended early with its question open rests, and the wrap names the rest",
+         ctx do
+      {n, act} = open_draft(ctx)
+      clear_jobs()
+      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      [%{"run_id" => run_id}] = jobs(ctx.id)
+      {:ok, _} = ask(ctx, n, act, ctx.me)
+      turn_ended!(ctx, run_id, 1, "other")
+      test = self()
+
+      Fake.script(
+        fn request ->
+          send(test, {:wrap, List.last(request.messages)[:content] || ""})
+          {:ok, "Done."}
+        end,
+        for: ctx.id
+      )
+
+      assert :ok = WorkLoop.activity_wrap(ctx.id, run_id, ctx.h, n, act)
+      assert_received {:wrap, words}
+      assert words =~ "This step rests once this turn ends"
+      assert words =~ "#{act}/q1 is open"
+      assert words =~ "If work on the lean remains, say so in your record now"
+      assert_resting(ctx, act, ["#{act}/q1"])
     end
 
     test "a run that ends with no question open leaves the step offered", ctx do
