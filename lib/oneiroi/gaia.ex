@@ -660,10 +660,6 @@ defmodule Oneiroi.Gaia do
   @spec household_shape(String.t()) :: map()
   defexport(household_shape(household_id), do: Households.settings(household_id))
 
-  @doc "The household's witness ids and their effective read from the same state (gaia#79)."
-  @spec household_witness_access(String.t()) :: {MapSet.t(String.t()), boolean()}
-  defexport(household_witness_access(household_id), do: Households.witness_access(household_id))
-
   @doc "The household's clock and its check-ins (gaia#41)."
   @spec house_checkins(String.t()) :: %{
           zone: String.t(),

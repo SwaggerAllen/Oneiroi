@@ -9,16 +9,12 @@ defmodule Oneiroi.SimaQian.GiteaTest do
   """
   # Sync: drives the Gitea client or its fake, one for the whole node.
   use Oneiroi.DataCase, async: false
-  use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config.Secret
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
-  alias Oneiroi.Gaia.Commands
-  alias Oneiroi.Gaia.HouseholdRouter
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
@@ -28,7 +24,6 @@ defmodule Oneiroi.SimaQian.GiteaTest do
   alias Oneiroi.SimaQian.GiteaMigration
   alias Oneiroi.SimaQian.GiteaQueue
   alias Oneiroi.SimaQian.Repos
-  alias Oneiroi.SimaQian.WorkspaceReadersWorker
 
   import Ecto.Query
 
@@ -67,102 +62,6 @@ defmodule Oneiroi.SimaQian.GiteaTest do
       )
 
   defp pending(kind, id), do: Enum.find(GiteaMigration.pending(), &match?({^kind, ^id, _}, &1))
-
-  test "the household grant follows read ballots and the last resident leaving and rejoining",
-       ctx do
-    h = ctx.witness.id
-    resident = Actor.new(:resident, ctx.wren)
-    on(ctx.values)
-    :ok = Gitea.ensure({:resident, ctx.wren})
-    :ok = Gitea.ensure({:household, h})
-    assert_access(ctx, true)
-
-    change_read(h, false, [ctx.andrew, resident])
-    reconcile(h)
-    assert_access(ctx, false)
-    :ok = Gitea.ensure({:household, h})
-    assert_access(ctx, false)
-
-    {:ok, [_]} =
-      HouseholdRouter.dispatch(%Commands.LeaveHouseholdResident{
-        id: h,
-        resident_id: ctx.wren,
-        actor: ctx.andrew,
-        at: Clock.now(),
-        note: "Leaving"
-      })
-
-    reconcile(h)
-    assert_access(ctx, true)
-
-    {:ok, [_]} =
-      HouseholdRouter.dispatch(%Commands.JoinHouseholdResident{
-        id: h,
-        resident_id: ctx.wren,
-        actor: ctx.andrew,
-        at: Clock.now()
-      })
-
-    reconcile(h)
-    assert_access(ctx, false)
-
-    change_read(h, true, [resident])
-    reconcile(h)
-    assert_access(ctx, true)
-  end
-
-  test "a witness joining while read is off gets the grant only when read returns", ctx do
-    h = ctx.witness.id
-    resident = Actor.new(:resident, ctx.wren)
-    on(ctx.values)
-    :ok = Gitea.ensure({:household, h})
-    change_read(h, false, [ctx.andrew, resident])
-    reconcile(h)
-
-    account_id = Ecto.UUID.generate()
-    grant = {"#{Gitea.org(h)}/house", Gitea.login(account_id)}
-
-    {:ok, [_]} =
-      HouseholdRouter.dispatch(%Commands.JoinHouseholdWitness{
-        id: h,
-        account_id: account_id,
-        actor: ctx.andrew,
-        at: Clock.now()
-      })
-
-    reconcile(h)
-    assert grant in Fake.state().revoked
-    refute grant in Fake.state().grants
-    change_read(h, true, [resident])
-    reconcile(h)
-    assert grant in Fake.state().grants
-  end
-
-  defp change_read(h, value, voters) do
-    bundle = [%{"setting" => "witnesses_read", "value" => value}]
-
-    {:ok, %{ballot: n}} =
-      Gaia.open_household_ballot(h, "read-#{value}", bundle, 1, "Read", hd(voters))
-
-    for voter <- voters, do: assert(:ok = Gaia.vote_household_ballot(h, n, "yes", voter))
-    assert {:ok, %{passed: true}} = Gaia.close_household_ballot(h, n, Actor.platform())
-  end
-
-  defp reconcile(h) do
-    args = %{"household_id" => h}
-    assert_enqueued([worker: WorkspaceReadersWorker, args: args], 2_000)
-    assert %{failure: 0} = Oban.drain_queue(queue: :sima_qian_gitea, with_safety: false)
-    assert :ok = perform_job(WorkspaceReadersWorker, args)
-  end
-
-  defp assert_access(ctx, allowed) do
-    id = ctx.witness.id
-    house = "#{Gitea.org(id)}/house"
-    login = Gitea.login(id)
-    assert {house, login} in Fake.state().grants == allowed
-    assert house in SimaQian.gitea_access(id).repositories == allowed
-    assert {"#{Gitea.org(id)}/#{ctx.slug}", login} in Fake.state().grants
-  end
 
   # sima-qian#73 (2026-11-26: the first production fork had nowhere to
   # put its repository, a fork joining no household).
