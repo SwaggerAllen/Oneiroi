@@ -75,6 +75,49 @@ defmodule Oneiroi.Brain.Tools.Common do
     end
   end
 
+  @doc """
+  Each short form a write stored canonical (brain#180, seshat#148), and
+  each citation that resolved with a notice (a section number several
+  headings carry, seshat#171): a line after the write's answer for
+  each, or nothing when there is neither. Takes the write's answer (its
+  `rewrites`) or the rewrites themselves.
+  """
+  def stored(%{rewrites: rewrites}), do: stored(rewrites)
+
+  def stored(entries) when is_list(entries) do
+    {notices, rewrites} = Enum.split_with(entries, &is_binary(Map.get(&1, :notice)))
+    canonical_line(rewrites) <> notices_line(notices)
+  end
+
+  def stored(_none), do: ""
+
+  defp canonical_line([]), do: ""
+
+  defp canonical_line(rewrites),
+    do: " Stored canonical: " <> Enum.map_join(rewrites, "; ", &"#{&1.from} as #{&1.to}") <> "."
+
+  defp notices_line([]), do: ""
+
+  defp notices_line(notices),
+    do:
+      " Resolved with a notice: " <>
+        Enum.map_join(notices, "; ", &"#{&1.to}: #{&1.notice}") <> "."
+
+  @doc """
+  When a pinned citation was opened as it stands and changed since its pin
+  (brain#180): a sentence naming the pin and `pinned: true` as the way to
+  the version that was cited. Nothing when it has not changed.
+  """
+  def pinned_since(notices, tool, asked) do
+    case Enum.find(notices, &(&1.reason == :changed_since)) do
+      %{pin: pin} when is_binary(pin) ->
+        " It was pinned at #{pin} and has changed since; #{tool} with path: #{inspect(asked)} and pinned: true reads the version that was cited."
+
+      _unchanged ->
+        ""
+    end
+  end
+
   def text(:ok), do: "Done."
 
   def text(text) when is_binary(text), do: text

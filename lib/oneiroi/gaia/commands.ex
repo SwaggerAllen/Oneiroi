@@ -239,6 +239,13 @@ defmodule Oneiroi.Gaia.Commands do
     use Oneiroi.Command, fields: [:id, :slug]
   end
 
+  defmodule WidenHouseholdWitnessReads do
+    # The retired witness-reads setting read `own` at a start
+    # (seshat#170): the household's witnesses' reads widen to whole. The
+    # platform's alone.
+    use Oneiroi.Command, fields: [:id]
+  end
+
   defmodule SetHouseholdClock do
     use Oneiroi.Command, fields: [:id, :zone]
   end
@@ -273,16 +280,25 @@ defmodule Oneiroi.Gaia.Commands do
     use Oneiroi.Command, fields: [:id, :thread, :resident_id, :how], bounds: [thread: 255]
   end
 
-  # The platform ends a turn: its wake answered nothing (`empty`), or its
-  # window passed (`expired`). Nothing when the token is already spent.
+  # The platform ends a turn: its wake answered nothing (`empty`), its
+  # window passed (`expired`), or its wake failed (`wake_failed`, gaia#78,
+  # `failed` its stage, kind and reason). Nothing when the token is
+  # already spent.
   defmodule EndRoundTurn do
-    use Oneiroi.Command, fields: [:id, :turn_id, :outcome]
+    use Oneiroi.Command, fields: [:id, :turn_id, :outcome, :failed]
   end
 
   # Her turn's wake ended after the window closed the turn (brain#149):
-  # `kept` the answer it composed, or nil; `ref` the wake's turn.
+  # `kept` the answer it composed, or nil; `ref` the wake's turn;
+  # `failed`, the wake's failure (gaia#78), nothing kept then.
   defmodule EndRoundWakeLate do
-    use Oneiroi.Command, fields: [:id, :turn_id, :kept, :ref]
+    use Oneiroi.Command, fields: [:id, :turn_id, :kept, :ref, :failed]
+  end
+
+  # Her failed round turns stop counting and any suspension ends
+  # (gaia#78): `how`, `completed` or `cleared`.
+  defmodule ResetRoundFailures do
+    use Oneiroi.Command, fields: [:id, :resident_id, :how]
   end
 
   # A kept answer of hers posted as reply `number` (brain#149).

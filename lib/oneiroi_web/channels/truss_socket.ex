@@ -69,6 +69,13 @@ defmodule OneiroiWeb.TrussSocket do
     {:ok, link}
   end
 
+  # After a hello is acknowledged, the wake with no session key is
+  # considered once for each resident whose coder it lists (truss#10).
+  def handle_info({:truss_hello, coders}, link) do
+    Truss.hello(link, coders)
+    {:ok, link}
+  end
+
   def handle_info({:oneiroi, _topic, _payload, _trace} = envelope, link) do
     case PubSub.receive(envelope) do
       {:send, hash, message} when hash == link.token_hash ->

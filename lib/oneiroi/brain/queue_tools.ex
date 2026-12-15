@@ -14,7 +14,9 @@ defmodule Oneiroi.Brain.QueueTools do
   """
 
   alias Oneiroi.Brain.HouseQueue
+  alias Oneiroi.Brain.Pulls
   alias Oneiroi.Brain.QueueDocs
+  alias Oneiroi.Brain.Tools.Common
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
@@ -145,7 +147,7 @@ defmodule Oneiroi.Brain.QueueTools do
       ),
       spec(
         "queue_move",
-        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github:pr/<n> or its address, is attached to the merge review after it that names none, sunna#141, and a decision transfer's fills the task's PR slot, sunna#153; a step's finish waits while a question on it is open, sunna#197; a release is the platform's, never finished by hand, sunna#161), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue_task_wait, never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your coder's activity, once you have written it what it needs: a letter to coder with step the activity's id, citing the task and its document; note says what you handed, sunna#117; the step is bound to one of your primary coder's open conversations, the one session_key names, or your only one; with none open it waits for the one the daemon starts, and with several open name one, sunna#219), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139), route (act a question you answer, by its citation, whose decision is your witness's, not yours: assignee the witness, witness:<id>, and note saying why it is his decision and what you recommend; he is its answerer then, sunna#178) or assign (assignee: a member, a resident's coder as coder:<her id>, or unknown; an implement goes only to the coder of a resident whose primary coder is attached), or listen (your own active step that cannot go on without an answer, sunna#216: events, each research 12, oracle 3, external 4 with a fetch you have asked for outstanding, or reply 57 to your letter 57, and hours to its deadline, 1 to 168, the house's default when none; your run ends with it, it holds no place and counts no runs, the first arrival makes it active again and wakes it, and at the deadline it is blocked saying what never came; any other move on it ends the listen first; a question already settled or answered, an external with no fetch out, or a digest is refused). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide. A question is no activity (sunna#197): any other move naming one, by its citation or an old id, is refused; it is answered with queue_answer, withdrawn with queue_question_withdraw, or superseded with queue_question.",
+        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>, stored in the first form, is attached to the merge review after it that names none, sunna#141, and a decision transfer's fills the task's PR slot, sunna#153; a step's finish waits while a question on it is open, sunna#197; a release is the platform's, never finished by hand, sunna#161), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue_task_wait, never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your coder's activity, once you have written it what it needs: a letter to coder with step the activity's id, citing the task and its document; note says what you handed, sunna#117; the step is bound to one of your primary coder's open conversations, the one session_key names, or your only one; with none open it waits for the one the daemon starts, and with several open name one, sunna#219), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>, stored in the first form, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139), route (act a question you answer, by its citation, whose decision is your witness's, not yours: assignee the witness, witness:<id>, and note saying why it is his decision and what you recommend; he is its answerer then, sunna#178) or assign (assignee: a member, a resident's coder as coder:<her id>, or unknown; an implement goes only to the coder of a resident whose primary coder is attached), or listen (your own active step that cannot go on without an answer, sunna#216: events, each research 12, oracle 3, external 4 with a fetch you have asked for outstanding, or reply 57 to your letter 57, and hours to its deadline, 1 to 168, the house's default when none; your run ends with it, it holds no place and counts no runs, the first arrival makes it active again and wakes it, and at the deadline it is blocked saying what never came; any other move on it ends the listen first; a question already settled or answered, an external with no fetch out, or a digest is refused). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide. A question is no activity (sunna#197): any other move naming one, by its citation or an old id, is refused; it is answered with queue_answer, withdrawn with queue_question_withdraw, or superseded with queue_question.",
         Map.merge(act, %{
           move: %{
             type: "string",
@@ -484,7 +486,17 @@ defmodule Oneiroi.Brain.QueueTools do
     act = to_string(args["act"] || "")
 
     result = move(args["move"], args, {h, task, act}, actor)
-    with :ok <- result, do: "#{act}: #{args["move"]} recorded.#{next_line(h, task)}"
+
+    case result do
+      :ok ->
+        "#{act}: #{args["move"]} recorded.#{stored_line(args)}#{next_line(h, task)}"
+
+      {:ok, rewrites} when is_list(rewrites) ->
+        "#{act}: #{args["move"]} recorded.#{stored_line(args)}#{canonical(result)}#{next_line(h, task)}"
+
+      other ->
+        other
+    end
   end
 
   defp run("queue_decide", args, h, actor, _me) do
@@ -500,9 +512,9 @@ defmodule Oneiroi.Brain.QueueTools do
       waive_rest: args["waive_rest"] == true
     }
 
-    with :ok <- HouseQueue.decide(h, task, act, attrs, actor),
+    with {:ok, rewrites} <- HouseQueue.decide(h, task, act, attrs, actor, rewrites: true),
          do:
-           "#{act}: #{args["outcome"]}. #{decided_words(act, args["outcome"])}#{next_line(h, task)}"
+           "#{act}: #{args["outcome"]}. #{decided_words(act, args["outcome"])}#{canonical({:ok, rewrites})}#{next_line(h, task)}"
   end
 
   defp run("queue_task_document", %{"detach" => true} = args, h, actor, _me) do
@@ -535,7 +547,7 @@ defmodule Oneiroi.Brain.QueueTools do
     with :ok <- checked(h, [args["artifact"]]),
          :ok <-
            HouseQueue.fill_slot(h, numbered(args["task"]), args["slot"], args["artifact"], actor),
-         do: "slot:#{args["slot"]} is #{args["artifact"]} now."
+         do: "slot:#{args["slot"]} is #{Pulls.stored(trimmed(args["artifact"]))} now."
   end
 
   defp run("queue_task_edit", args, h, actor, _me) do
@@ -580,7 +592,12 @@ defmodule Oneiroi.Brain.QueueTools do
       supersedes: trimmed(args["supersedes"])
     }
 
-    with {:ok, q} <- Sunna.queue_add_question(h, task, attrs, actor) do
+    # Its subject and discussion take citations as any write does
+    # (sunna#223, seshat#148): each resolves for its asker, stored
+    # canonical, or the question is refused naming it.
+    with {:ok, attrs, _rewrites} <-
+           Seshat.check_citations(actor, attrs, [:subject, :discussion]),
+         {:ok, q} <- Sunna.queue_add_question(h, task, attrs, actor) do
       replaced = if attrs.supersedes, do: " It supersedes #{attrs.supersedes}.", else: ""
 
       "Asked as #{q}, on #{attrs.asks}: #{attrs.answerer} is woken.#{replaced} #{attrs.asks}'s work goes on, on the lean; its close waits for the answer, which comes back to its holder and onto its record."
@@ -657,6 +674,17 @@ defmodule Oneiroi.Brain.QueueTools do
     |> Enum.join("\n\n")
   end
 
+  # A pull request given in another spelling is stored in its full form,
+  # and the answer says so (sunna#212).
+  defp stored_line(args) do
+    given = trimmed(args["artifact"] || args["result"])
+
+    case Pulls.pull_request(given) do
+      {:ok, %{full: full}} when full != given -> " The pull request is stored as #{full}."
+      _same_or_none -> ""
+    end
+  end
+
   defp section(title, [], _line), do: "#{title}: nothing."
   defp section(title, rows, line), do: "#{title}:\n" <> Enum.map_join(rows, "\n", line)
 
@@ -684,6 +712,10 @@ defmodule Oneiroi.Brain.QueueTools do
   defp next_text(nil, _names), do: "nothing open"
   defp next_text(a, names), do: "#{a.type} (#{a.act_id}), #{name_of(a.assignee, names)}"
 
+  # Each short form a move's note or result stored canonical (brain#180).
+  defp canonical({:ok, rewrites}), do: Common.stored(rewrites)
+  defp canonical(_ok), do: ""
+
   defp move("take", _args, {h, task, act}, actor), do: HouseQueue.take(h, task, act, actor)
 
   defp move("finish", args, {h, task, act}, actor) do
@@ -692,7 +724,8 @@ defmodule Oneiroi.Brain.QueueTools do
       task,
       act,
       %{note: trimmed(args["note"]), result: trimmed(args["result"])},
-      actor
+      actor,
+      rewrites: true
     )
   end
 

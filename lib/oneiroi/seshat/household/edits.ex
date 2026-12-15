@@ -52,7 +52,11 @@ defmodule Oneiroi.Seshat.Household.Edits do
   end
 
   @doc false
+  # `cite:` checks the edit's citations against the version before
+  # (seshat#148, #149), given by the library's front so the household
+  # never calls back into what reads it; with none, the words pass.
   def edit(%Actor{} = actor, name, attrs, opts \\ []) when is_map(attrs) do
+    cite = Keyword.get(opts, :cite, &uncited/3)
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
 
     with {:ok, w} <- Core.workspace(actor),
@@ -62,7 +66,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
          :ok <- not_rendered(path),
          {:ok, _view} <- Core.provision_for_write(w) do
       Files.locked(w, fn view ->
-        write_edit(actor, w, view, path, attrs, Keyword.get(opts, :turn_ref))
+        write_edit(actor, w, view, path, {attrs, cite}, Keyword.get(opts, :turn_ref))
       end)
     else
       true -> {:error, Error.new(:seshat_household_invalid, :seshat_household_edit_thread)}
@@ -78,7 +82,9 @@ defmodule Oneiroi.Seshat.Household.Edits do
       else: :ok
   end
 
-  defp write_edit(actor, w, view, path, attrs, ref) do
+  defp uncited(_actor, words, _opts), do: {:ok, %{text: words, rewrites: []}}
+
+  defp write_edit(actor, w, view, path, {attrs, cite}, ref) do
     with text when is_binary(text) <- Files.file(view, path) || Documents.absent(path),
          {meta, body} = Files.frontmatter(text),
          before = Files.doc_commit(view, path),
@@ -87,6 +93,9 @@ defmodule Oneiroi.Seshat.Household.Edits do
          {:ok, mode} <- new_mode(actor, share, attrs["mode"]),
          {:ok, given, source} <- Documents.words_from(actor, attrs),
          words = given || body,
+         # A citation new in the edit resolves for its writer; the ones
+         # the version before holds are carried (seshat#148, #149).
+         {:ok, %{text: words, rewrites: rewrites}} <- cite.(actor, words, previous: body),
          :ok <- Files.worded(words, false),
          :ok <-
            Gate.document_gate(actor, w, view, path, %{
@@ -116,7 +125,14 @@ defmodule Oneiroi.Seshat.Household.Edits do
       if commit != :nothing and given != nil,
         do: Documents.draft_changed(w, path, before, commit)
 
-      {:ok, %{path: path, mode: mode, owner_id: meta["owner_id"], commit: commit}}
+      {:ok,
+       %{
+         path: path,
+         mode: mode,
+         owner_id: meta["owner_id"],
+         commit: commit,
+         rewrites: rewrites
+       }}
     end
   end
 

@@ -54,12 +54,14 @@ defmodule Oneiroi.Seshat do
     exports: [
       Error,
       SuccessionPort,
+      Correspondence,
       Kinds,
       Library,
       Documents,
       Citations,
       Index,
       Figures,
+      Code,
       Router,
       IndexWorker,
       Household,
@@ -95,7 +97,10 @@ defmodule Oneiroi.Seshat do
     ]
 
   alias Oneiroi.Apsu.Jobs
+  alias Oneiroi.Seshat.AtWrite
   alias Oneiroi.Seshat.Books
+  alias Oneiroi.Seshat.CitationIdentity
+  alias Oneiroi.Seshat.CitationMigration
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Digests
   alias Oneiroi.Seshat.Documents
@@ -104,7 +109,9 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.Household.TaskThreads
+  alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdSheet
+  alias Oneiroi.Seshat.IdentityRebuild
   alias Oneiroi.Seshat.Index
   alias Oneiroi.Seshat.IndexWorker
   alias Oneiroi.Seshat.Journals
@@ -119,8 +126,13 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.PluginFiles
   alias Oneiroi.Seshat.Provenance
   alias Oneiroi.Seshat.Published
+  alias Oneiroi.Seshat.Reasons
+  alias Oneiroi.Seshat.RebuildMark
+  alias Oneiroi.Seshat.RecordCiters
   alias Oneiroi.Seshat.RecordTargets
   alias Oneiroi.Seshat.Researches
+  alias Oneiroi.Seshat.RetiredWitnessReads
+  alias Oneiroi.Seshat.RewriteMaps
   alias Oneiroi.Seshat.Scenes
   alias Oneiroi.Seshat.Search
   alias Oneiroi.Seshat.Store.Book
@@ -136,11 +148,6 @@ defmodule Oneiroi.Seshat do
   @impl Oneiroi.Component
   def config do
     [
-      {:household_witness_reads, "SESHAT_HOUSEHOLD_WITNESS_READS",
-       cast: &__MODULE__.cast_witness_reads/1,
-       default: "whole",
-       usage:
-         "what a witness reads of a household's shelf (seshat#64): whole, every thread and document, the resident's lean on design household-communication §8, his word awaited; own, only what the witness or a resident it witnesses took part in"},
       {:succession_port, "SESHAT_SUCCESSION_PORT",
        cast: &__MODULE__.cast_succession_port/1,
        default: "janus",
@@ -230,7 +237,17 @@ defmodule Oneiroi.Seshat do
        cast: &__MODULE__.cast_figures/1,
        default: "huginn_muninn",
        usage:
-         "which figures port implementation resolves a `figure/<key>` citation (`Oneiroi.Seshat.Figures`): huginn_muninn, the audits, in every build so far"}
+         "which figures port implementation resolves a `figure/<key>` citation (`Oneiroi.Seshat.Figures`): huginn_muninn, the audits, in every build so far"},
+      {:correspondence, "SESHAT_CORRESPONDENCE",
+       cast: &__MODULE__.cast_correspondence/1,
+       default: "xenia",
+       usage:
+         "which correspondence port reads a cited outside message or drafted reply (`Oneiroi.Seshat.Correspondence`, xenia#25, seshat#171): xenia, the only one; named as an atom because Xenia depends on this system"},
+      {:code, "SESHAT_CODE",
+       cast: &__MODULE__.cast_code/1,
+       default: "brain",
+       usage:
+         "which code port implementation reads a code citation's file (`Oneiroi.Seshat.Code`, seshat#147): brain, the pull requests' port (brain#71), the only repository access the house has"}
     ]
   end
 
@@ -242,6 +259,22 @@ defmodule Oneiroi.Seshat do
 
   # oneiroi:allow error_site: Oneiroi.Config's cast contract, a bare {:error, text} report line
   def cast_figures(other), do: {:error, "is #{inspect(other)}, expected \"huginn_muninn\""}
+
+  # Xenia reads this system, so its module is named as an atom here, as
+  # the code port's is.
+  @doc false
+  def cast_correspondence("xenia"), do: {:ok, :"Elixir.Oneiroi.Xenia"}
+
+  # oneiroi:allow error_site: Oneiroi.Config's cast contract, a bare {:error, text} report line
+  def cast_correspondence(other), do: {:error, "is #{inspect(other)}, expected \"xenia\""}
+
+  # The brain reads this system, so its module is named as an atom here
+  # too, as the figures port's is.
+  @doc false
+  def cast_code("brain"), do: {:ok, :"Elixir.Oneiroi.Brain"}
+
+  # oneiroi:allow error_site: Oneiroi.Config's cast contract, a bare {:error, text} report line
+  def cast_code(other), do: {:error, "is #{inspect(other)}, expected \"brain\""}
 
   @impl Oneiroi.Component
   def oban_queues do
@@ -299,7 +332,14 @@ defmodule Oneiroi.Seshat do
       Oneiroi.Seshat.Projectors.HouseModel,
       # The memory door's filings, proposals and notices
       # (seshat#134 to #141): eventual, from the log's current end.
-      Oneiroi.Seshat.Projectors.MemoryReports
+      Oneiroi.Seshat.Projectors.MemoryReports,
+      # The retired witness-reads setting's check (seshat#170): once at
+      # start, after the event store is up; a task that ends, never
+      # restarted.
+      Supervisor.child_spec({Task, &RetiredWitnessReads.boot/0},
+        id: RetiredWitnessReads,
+        restart: :temporary
+      )
     ]
 
   # ---- the registry ----
@@ -470,13 +510,21 @@ defmodule Oneiroi.Seshat do
 
   @doc "A resident posts a thread, a ballot's thread, or a document of a household kind (seshat#59, #63)."
   @spec household_post(Oneiroi.Actor.t(), map(), keyword()) :: {:ok, map()} | {:error, term()}
-  defexport(household_post(actor, attrs, opts \\ []), do: Household.post(actor, attrs, opts))
+  defexport(household_post(actor, attrs, opts \\ []),
+    do:
+      with(
+        {:ok, attrs, rewrites} <-
+          AtWrite.check_fields(actor, stringed(attrs), ["content", "title"]),
+        {:ok, answer} <- Household.post(actor, attrs, opts),
+        do: {:ok, with_rewrites(answer, rewrites)}
+      )
+  )
 
   @doc "A member edits a household document: its owner in owner mode, anyone in open mode (seshat#82)."
   @spec household_edit(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(household_edit(actor, path, attrs, opts \\ []),
-    do: Household.edit(actor, path, attrs, opts)
+    do: Household.edit(actor, path, attrs, Keyword.put(opts, :cite, &AtWrite.check/3))
   )
 
   @doc "A resident promotes a file of hers to the house (seshat#99): published at a commit, mirrored read-only at shared/<slug>/<path>, with its audience and terms."
@@ -558,6 +606,17 @@ defmodule Oneiroi.Seshat do
           {:ok, map()} | {:error, term()}
   defexport(set_household_push(actor, kind, on), do: Household.set_push(actor, kind, on))
 
+  @doc "Her witness clears a resident's suspension from the house's rounds (gaia#78, seshat#167); answers who is suspended after."
+  @spec household_clear_suspension(Oneiroi.Actor.t(), String.t()) ::
+          {:ok, [map()]} | {:error, term()}
+  defexport(household_clear_suspension(actor, resident_id),
+    do: Household.clear_suspension(actor, resident_id)
+  )
+
+  @doc "A completed wake of hers, on any channel, ends her failed round turns' count and any suspension in every space (gaia#78)."
+  @spec rounds_wake_completed(String.t()) :: :ok
+  defexport(rounds_wake_completed(resident_id), do: HouseholdRounds.completed(resident_id))
+
   @doc "A witness's unread in the house, in all and by thread (seshat#96)."
   @spec household_unread(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(household_unread(actor), do: Household.unread(actor))
@@ -618,7 +677,12 @@ defmodule Oneiroi.Seshat do
   @spec household_reply(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(household_reply(actor, thread, attrs, opts \\ []),
-    do: Household.reply(actor, thread, attrs, opts)
+    do:
+      with(
+        {:ok, attrs, rewrites} <- AtWrite.check_fields(actor, stringed(attrs), ["content"]),
+        {:ok, answer} <- Household.reply(actor, thread, attrs, opts),
+        do: {:ok, with_rewrites(answer, rewrites)}
+      )
   )
 
   @doc "A member reacts on a house thread's trunk or reply (seshat#160): `{:ok, %{number, already, thread, post, glyph}}`, free to give, one step under the house's lock."
@@ -652,6 +716,16 @@ defmodule Oneiroi.Seshat do
   defexport(tell_house_reacts(household_id, author_id, through, session_key),
     do: Household.tell_reacts(household_id, author_id, through, session_key)
   )
+
+  # A house write's citations are checked here, at the library's front
+  # (seshat#148): the household's own modules never call back into the
+  # resolution that reads them.
+  defp stringed(attrs), do: Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
+
+  defp with_rewrites(answer, rewrites) when is_map(answer),
+    do: Map.put(answer, :rewrites, rewrites)
+
+  defp with_rewrites(answer, _rewrites), do: answer
 
   @doc "A resident watches a household thread for the hours it states (seshat#62)."
   @spec household_watch(Oneiroi.Actor.t(), String.t(), integer()) ::
@@ -776,15 +850,6 @@ defmodule Oneiroi.Seshat do
   def cast_succession_port(other) do
     # oneiroi:allow error_site: Oneiroi.Config's cast contract, a report line at boot
     {:error, "is #{inspect(other)}, expected janus"}
-  end
-
-  @doc false
-  def cast_witness_reads("whole"), do: {:ok, :whole}
-  def cast_witness_reads("own"), do: {:ok, :own}
-
-  def cast_witness_reads(other) do
-    # oneiroi:allow error_site: Oneiroi.Config's cast contract, a report line at boot
-    {:error, "is #{inspect(other)}, expected whole or own"}
   end
 
   @doc "The theme: the three seeds from THEME.md or the default, their checks, and her proposals."
@@ -1198,6 +1263,23 @@ defmodule Oneiroi.Seshat do
   @spec adopt(String.t(), String.t(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(adopt(resident_id, path, actor), do: Documents.adopt(resident_id, path, actor))
 
+  @doc "Her citations' identity as her export carries it (sima-qian#88)."
+  @impl Oneiroi.SimaQian.Library
+  @spec citation_identity(String.t()) :: map()
+  defexport(citation_identity(resident_id), do: CitationIdentity.export(resident_id))
+
+  @doc "The carried lineage ids a scope here already holds (sima-qian#88)."
+  @impl Oneiroi.SimaQian.Library
+  @spec lineages_taken([String.t()]) :: [String.t()]
+  defexport(lineages_taken(ids), do: CitationIdentity.taken(ids))
+
+  @doc "An import's bindings from her carried history, then her rename (sima-qian#88)."
+  @impl Oneiroi.SimaQian.Library
+  @spec citation_identity_imported(String.t(), map()) :: {:ok, map()} | {:error, term()}
+  defexport(citation_identity_imported(resident_id, carried),
+    do: CitationIdentity.imported(resident_id, carried)
+  )
+
   @doc "Adopts every unadopted file under the kinds' folders and runs the index once; the records system's library port, so an import lands its files here (sima-qian#15)."
   @impl Oneiroi.SimaQian.Library
   @spec adopt_all(String.t(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
@@ -1375,6 +1457,54 @@ defmodule Oneiroi.Seshat do
   @spec index_runs(String.t(), pos_integer()) :: [Oneiroi.Seshat.Store.IndexRun.t()]
   defexport(index_runs(resident_id, limit), do: Index.runs(resident_id, limit))
 
+  # ---- the identity rebuild (seshat#149) ----
+
+  @doc "The identity rebuild, every scope, then the platform's mark (seshat#149): an operator's, once, before the migration; `rebind: true` binds every occurrence again from its history."
+  @spec identity_rebuild(keyword()) :: {:ok, map()} | {:error, map()}
+  defexport(identity_rebuild(opts), do: IdentityRebuild.run_all(opts))
+
+  @doc "Whether the identity rebuild has bound a scope (`{:resident, id}`, `{:household, id}` or a succession workspace's repository), or with `:platform` every scope: what the migration and the refusal at write check first (seshat#149)."
+  @spec identity_rebuilt?(tuple() | :platform) :: boolean()
+  defexport(identity_rebuilt?(scope), do: RebuildMark.done?(scope))
+
+  @doc "The occurrences the identity rebuild could not bind in a scope, for its owner (seshat#149): unbound, ambiguous, or a pin that binds nothing."
+  @spec identity_report(tuple()) :: [map()]
+  defexport(identity_report(scope), do: IdentityRebuild.report(scope))
+
+  @doc "Records a rewrite's map in a scope's repository (seshat#149): each `%{old, new, file, line}` at the rewrite's commit, its act (`migration`, `import`, `rename`) and by whom."
+  @spec record_rewrite_map(tuple(), String.t(), [map()], String.t(), String.t()) ::
+          non_neg_integer()
+  defexport(record_rewrite_map(scope, commit, entries, act, by),
+    do: RewriteMaps.record(scope, commit, entries, act, by)
+  )
+
+  @doc "The citation migration over every scope, in seshat#149's order (seshat#150): an operator's; `{:ok, %{scopes, done}}`."
+  @spec citation_migration() :: {:ok, map()}
+  defexport(citation_migration(), do: CitationMigration.run_all())
+
+  @doc "Her answer to the citation migration's ask, once (seshat#150): `yes` or `no`, with a note."
+  @spec citation_migration_answer(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(citation_migration_answer(resident_id, consent, note, actor),
+    do: CitationMigration.answer(resident_id, consent, note, actor)
+  )
+
+  @doc "What she reads of her own citation migration (seshat#150): its state, the strings asked about, the report and her map."
+  @spec citation_migration_report(String.t()) :: map()
+  defexport(citation_migration_report(resident_id), do: CitationMigration.report(resident_id))
+
+  @doc "Every platform write whose citation would not have resolved for its resident (seshat#148's exemption): the operator's report."
+  @spec citation_platform_findings() :: [map()]
+  defexport(citation_platform_findings(), do: CitationMigration.platform_findings())
+
+  @doc "A server's rename in a scope's repository (apsu#64), through the migration's machinery: an operator's, never run here."
+  @spec citation_rename(tuple(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(citation_rename(scope, from, to), do: CitationMigration.rename(scope, from, to))
+
+  @doc "A scope's rewrite maps, every line oldest first (seshat#149): what a resident reads of her own and an export carries."
+  @spec rewrite_map(tuple()) :: [map()]
+  defexport(rewrite_map(scope), do: RewriteMaps.all(scope))
+
   @doc "Searches the index: the nearest chunks to the query, with their documents; an empty library calls no model."
   @spec search(String.t(), String.t(), Oneiroi.Actor.t()) :: {:ok, [map()]} | {:error, term()}
   defexport(search(resident_id, query, actor), do: Index.search(resident_id, query, actor))
@@ -1398,6 +1528,29 @@ defmodule Oneiroi.Seshat do
   @doc "What a document cites, each reference resolved now and the row marked (spec §6.5: resolution when read)."
   @spec references(String.t(), String.t()) :: [map()]
   defexport(references(resident_id, path), do: Citations.references(resident_id, path))
+
+  @doc "The same, with `reader:` (an actor, her witness) resolving each for that reader under seshat#147's rules and marking nothing."
+  @spec references(String.t(), String.t(), keyword()) :: [map()]
+  defexport(references(resident_id, path, opts),
+    do: Citations.references(resident_id, path, opts)
+  )
+
+  @doc """
+  Follows one citation for a reader (seshat#146, #147, #151, #152): its
+  label, its notices (each `%{reason, words}`), where it opens now, and
+  with `pinned: true` the bytes at its pin; or the reason it does not
+  resolve, in `Oneiroi.Seshat.Reasons`' words. `from: {resident_id,
+  path}` names the citing document whose stored occurrence (its binding
+  and moment) the follow reads by. The reader is a resident (`%{id,
+  slug}`, her actor) or a witness's actor.
+  """
+  @spec follow(map() | Oneiroi.Actor.t(), String.t(), keyword()) ::
+          {:ok, map()} | {:unresolved, map()}
+  defexport(follow(reader, citation, opts), do: Citations.follow(reader, citation, opts))
+
+  @doc "Every reason a citation may not resolve, and every notice on one that does, by name (seshat#152)."
+  @spec citation_reasons() :: [atom()]
+  defexport(citation_reasons(), do: Reasons.all())
 
   @doc "The documents citing a target, the other way round."
   @spec cited_by(String.t(), String.t()) :: [map()]
@@ -1496,6 +1649,54 @@ defmodule Oneiroi.Seshat do
   @spec exists(String.t(), String.t(), String.t()) :: :ok | :absent
   @impl Oneiroi.Kumbukumbu.Records
   defexport(exists(resident_id, kind, id), do: RecordTargets.exists(resident_id, kind, id))
+
+  @doc "Memory's records port: a bookmark's or a letter's citations checked for their writer (seshat#148)."
+  @spec check_citations(term(), map(), [term()]) :: {:ok, map(), [map()]} | {:error, Error.t()}
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(check_citations(writer, fields, keys),
+    do: AtWrite.check_fields(writer, fields, keys)
+  )
+
+  @doc "Memory's records port, and the brain's: a record's citations kept as it is written, bound at the event's instant (seshat#145)."
+  @spec record_citations(String.t(), String.t(), String.t(), String.t() | nil, DateTime.t()) ::
+          :ok
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(record_citations(resident_id, kind, id, text, at),
+    do: RecordCiters.record(resident_id, kind, id, text, at)
+  )
+
+  @doc """
+  Attaches a citation to her record nobody edits (seshat#148, citing
+  ahead): `kind` one of `RecordCiters.attachable/0`, `id` the record's,
+  `note` why. It must resolve for `actor` now; the record's words are
+  untouched. `{:ok, row}` or `{:error, %Error{kind: :seshat_attach_refused}}`.
+  """
+  @spec attach_citation(
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t(),
+          String.t()
+        ) ::
+          {:ok, map()} | {:error, Error.t()}
+  defexport(attach_citation(resident_id, kind, id, citation, actor, note),
+    do: RecordCiters.attach(resident_id, kind, id, citation, actor, note)
+  )
+
+  @doc "Her chat turn's citations shown back to her (seshat#148's speech surface, brain#180): each that does not resolve with its reason, each short form with its full form; never a refusal."
+  @spec spoken_citations(Oneiroi.Actor.t() | map(), String.t() | nil) :: [map()]
+  defexport(spoken_citations(speaker, text), do: AtWrite.spoken(speaker, text))
+
+  @doc "The record kinds a citation may be attached to (seshat#148)."
+  @spec attachable_records() :: [String.t()]
+  defexport(attachable_records(), do: RecordCiters.attachable())
+
+  @doc "One record's citations, its words' and each attached with who attached it and why (seshat#148)."
+  @spec record_citations_of(String.t(), String.t(), String.t()) :: [map()]
+  defexport(record_citations_of(resident_id, kind, id),
+    do: RecordCiters.of_record(resident_id, kind, id)
+  )
 
   @doc """
   The one search's scope run for the witness (kumbukumbu#59, spec F66;

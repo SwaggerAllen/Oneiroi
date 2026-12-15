@@ -21,11 +21,15 @@ defmodule Oneiroi.Brain.Tools.Household do
     [
       spec(
         "household_read",
-        "Read your household's shelf, the repository every member of your household shares (its witnesses and its residents, each of whom reads it whole). With no path: the contract, then the threads, the last updated first, and the documents, paged by from (an item offset). With a path: one thread whole, its trunk and every reply in order (threads/<id>), a document, or CONTRACT.md, the household contract; a long one comes in pages, from being a character offset. Every page opens with one header line, [household_read · path · at (the commit it was read at) · from · next_from (or end) · total], and a page that stops short ends with the exact next call, path, at and from: each page of a read is read at the first page's commit, so it never drifts. A path given is always read, never the shelf; a path or offset that does not read is refused, named. since (a thread's reply number, 5 or #5, or a commit) reads only the replies after it, with how many and the commit now current, or says there are none. Each read says how to cite it, house/<the house's name>:thread/<id>@<commit> (or :doc/<path>@<commit>), pinned to the commit it was read at. A citation is a path too: it opens what was cited as it stood then, and says what changed since. at names a commit for a plain path. Your own memory stays in your own repository; the household holds what its members make together. With space: mine it reads your own threads instead, the ones you and your witness keep in your own records: no path lists them, the last active first; a path (threads/<id>) reads one whole, with the document it is on, paged the same way (no commit; since takes a reply number). With changes (a change set's id, as your turn's, digest's or mention's index names it) it reads what that index names, in its order, a page at a time from cursor (0 the first; each page names the next), narrowed to one thread or document by path; every page you are shown counts as seen, and a change set whose turn, digest or mention wake has ended is refused. With space: succession it reads a succession's workspace instead, the one her roster shares (her, her panel and their witnesses), resident naming whose: no path lists its files, WORKSPACE.md names the roster; a path reads one as on the shelf, and each read cites it as succession/<her slug>-<episode>:thread/<id>@<commit>.",
+        "Read your household's shelf, the repository every member of your household shares (its witnesses and its residents, each of whom reads it whole). With no path: the contract, then the threads, the last updated first, and the documents, paged by from (an item offset). With a path: one thread whole, its trunk and every reply in order (threads/<id>), a document, or CONTRACT.md, the household contract; a long one comes in pages, from being a character offset. Every page opens with one header line, [household_read · path · at (the commit it was read at) · from · next_from (or end) · total], and a page that stops short ends with the exact next call, path, at and from: each page of a read is read at the first page's commit, so it never drifts. A path given is always read, never the shelf; a path or offset that does not read is refused, named. since (a thread's reply number, 5 or #5, or a commit) reads only the replies after it, with how many and the commit now current, or says there are none. Each read says how to cite it, house/<the house's name>:thread/<id>@<commit> (or :doc/<path>@<commit>), pinned to the commit it was read at. A citation is a path too: it opens what was cited as it stands now, saying how it changed since its pin; pinned: true with a pinned citation reads it as it stood at the pin instead. at names a commit for a plain path. Your own memory stays in your own repository; the household holds what its members make together. With space: mine it reads your own threads instead, the ones you and your witness keep in your own records: no path lists them, the last active first; a path (threads/<id>) reads one whole, with the document it is on, paged the same way (no commit; since takes a reply number). With changes (a change set's id, as your turn's, digest's or mention's index names it) it reads what that index names, in its order, a page at a time from cursor (0 the first; each page names the next), narrowed to one thread or document by path; every page you are shown counts as seen, and a change set whose turn, digest or mention wake has ended is refused. With space: succession it reads a succession's workspace instead, the one her roster shares (her, her panel and their witnesses), resident naming whose: no path lists its files, WORKSPACE.md names the roster; a path reads one as on the shelf, and each read cites it as succession/<her slug>-<episode>:thread/<id>@<commit>.",
         %{
           path: %{type: "string"},
           from: %{type: "integer", minimum: 0},
           at: %{type: "string"},
+          pinned: %{
+            type: "boolean",
+            description: "With a pinned citation as the path: read it as it stood at the pin."
+          },
           since: %{
             type: "string",
             description:
@@ -445,14 +449,15 @@ defmodule Oneiroi.Brain.Tools.Household do
   # The household's shelf (seshat#58 to #64), by the read contract
   # (brain#135, seshat#112): a path given is read, never the shelf.
   def call("household_read", args, turn) do
-    path = blank(args["path"])
+    asked = blank(args["path"])
     at = blank(args["at"])
+    {path, notices} = current_of(turn, asked, args["pinned"] == true)
 
     with {:ok, from} <- offset(args["from"]),
          {:ok, since} <- since_point(args["since"]),
          :ok <- path_given(args, from, since, at) do
       if path,
-        do: household_page(turn, path, at, from, since),
+        do: household_page(turn, path, at, from, since) |> followed_line(asked, notices),
         else: household_shelf(turn, from)
     end
   end
@@ -479,10 +484,11 @@ defmodule Oneiroi.Brain.Tools.Household do
 
     case Seshat.household_post(turn.resident, attrs, written_by(turn)) do
       {:ok, %{ballot: %{ballot: n, closes_at: at}} = posted} ->
-        "Posted #{posted.path}, ballot ##{n}: the bundle is fixed, and votes are open until #{at}."
+        "Posted #{posted.path}, ballot ##{n}: the bundle is fixed, and votes are open until #{at}." <>
+          stored(posted)
 
       {:ok, posted} ->
-        "Posted #{posted.path}." <> note(posted)
+        "Posted #{posted.path}." <> note(posted) <> stored(posted)
 
       other ->
         other
@@ -530,8 +536,11 @@ defmodule Oneiroi.Brain.Tools.Household do
            attrs,
            written_by(turn)
          ) do
-      {:ok, e} -> "Edited #{e.path} (#{e.mode} mode) at #{String.slice(e.commit, 0, 12)}."
-      other -> other
+      {:ok, e} ->
+        "Edited #{e.path} (#{e.mode} mode) at #{String.slice(e.commit, 0, 12)}." <> stored(e)
+
+      other ->
+        other
     end
   end
 
@@ -556,10 +565,10 @@ defmodule Oneiroi.Brain.Tools.Household do
            written_by(turn)
          ) do
       {:ok, %{vote: vote} = r} when is_binary(vote) ->
-        "Replied in #{r.thread} as reply ##{r.number}, voting #{vote}."
+        "Replied in #{r.thread} as reply ##{r.number}, voting #{vote}." <> stored(r)
 
       {:ok, r} ->
-        "Replied in #{r.thread} as reply ##{r.number}." <> note(r)
+        "Replied in #{r.thread} as reply ##{r.number}." <> note(r) <> stored(r)
 
       other ->
         other
@@ -854,6 +863,10 @@ defmodule Oneiroi.Brain.Tools.Household do
       "none" ->
         "expired: the window closed, and her wake then ended with nothing to post"
 
+      # Her wake failed after the window closed the turn (gaia#78).
+      "failed" ->
+        "expired: the window closed, and her wake then failed late (#{stage_words(t)})"
+
       nil ->
         "expired: the window closed with nothing posted"
     end
@@ -861,7 +874,31 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   defp outcome_words(%{outcome: "skipped"}), do: "skipped (a pass)"
   defp outcome_words(%{outcome: "empty"}), do: "empty (her wake ended saying nothing)"
+
+  # A failed wake is never her silence (gaia#78): its stage and the
+  # error's kind, apart from a skip, an empty and an expiry.
+  defp outcome_words(%{outcome: "wake_failed"} = t),
+    do: "wake failed (#{stage_words(t)}), not her silence"
+
   defp outcome_words(%{outcome: outcome}), do: outcome
+
+  defp stage_words(t) do
+    case Map.get(t, :failure) do
+      %{stage: "undelivered", kind: kind} -> "undelivered: #{kind}"
+      %{stage: "after_start", kind: kind} -> "after start: #{kind}"
+      %{stage: "declined"} -> "declined for her quiet hours"
+      _unknown -> "stage unknown"
+    end
+  end
+
+  # Suspended for failed wakes (gaia#78): left out of every round's
+  # order until a wake of hers completes or her witness clears it.
+  defp suspended_lines([]), do: ""
+
+  defp suspended_lines(suspended),
+    do:
+      "\nSuspended from the rounds, wakes failing (left out of every thread's order until a wake of hers completes or her witness clears it): " <>
+        Enum.map_join(suspended, ", ", &(&1.name || "a resident")) <> "\n"
 
   defp kept_lines([]), do: []
 
@@ -896,7 +933,7 @@ defmodule Oneiroi.Brain.Tools.Household do
 
     Turns lately:
     #{lines_or(lately, "None yet.")}
-    #{Enum.join(kept_lines(Map.get(b.you, :kept_answers, [])), "\n")}#{sheet_kept_lines(Map.get(b.you, :kept, []))}
+    #{suspended_lines(Map.get(b, :round_suspended, []))}#{Enum.join(kept_lines(Map.get(b.you, :kept_answers, [])), "\n")}#{sheet_kept_lines(Map.get(b.you, :kept, []))}
     """
   end
 
@@ -1185,6 +1222,38 @@ defmodule Oneiroi.Brain.Tools.Household do
   # its header the path, the commit, from, next_from and the total, a cut
   # ending in the whole next call; with since, a thread's replies after
   # that point alone.
+  # A pinned house or workspace citation opens as it stands now, with the
+  # follow's notices (brain#180, seshat#146); `pinned: true` is the read
+  # as it stood, the citation read at its pin as it always was.
+  defp current_of(_turn, nil, _pinned), do: {nil, []}
+  defp current_of(_turn, path, true), do: {path, []}
+
+  defp current_of(turn, path, _current) do
+    with {:ok, %{at: at}} when is_binary(at) <- cited(path),
+         {:ok, %{notices: notices}} <- Seshat.follow(turn.resident, path, []) do
+      {String.replace_suffix(path, "@" <> at, ""), notices}
+    else
+      _not_pinned -> {path, []}
+    end
+  end
+
+  defp cited(path) do
+    case Seshat.succession_citation(path) do
+      {:ok, cite} -> {:ok, cite}
+      :error -> Seshat.house_citation(path)
+    end
+  end
+
+  defp followed_line(page, _asked, []), do: page
+
+  defp followed_line(page, asked, notices) when is_binary(page),
+    do:
+      page <>
+        "\n\n(Followed #{asked}: #{Enum.map_join(notices, "; ", & &1.words)}." <>
+        pinned_since(notices, "household_read", asked) <> ")"
+
+  defp followed_line(other, _asked, _notices), do: other
+
   defp household_page(turn, path, at, from, since, within \\ nil)
 
   # In a succession's workspace (seshat#114): read there, its next page's

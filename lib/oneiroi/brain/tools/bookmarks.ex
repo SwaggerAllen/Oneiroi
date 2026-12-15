@@ -166,10 +166,11 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         turns_back: integer(args["turns_back"]) || 1,
         register: args["register"]
       },
-      turn.resident
+      turn.resident,
+      rewrites: true
     )
     |> case do
-      {:ok, number} -> "Bookmarked as ##{number}."
+      {:ok, %{number: number} = added} -> "Bookmarked as ##{number}." <> stored(added)
       other -> other
     end
   end
@@ -327,10 +328,11 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
             turns_back: 1,
             proposal_ref: proposal.ref
           },
-          turn.resident
+          turn.resident,
+          rewrites: true
         )
         |> case do
-          {:ok, number} -> "Accepted as ##{number}."
+          {:ok, %{number: number} = added} -> "Accepted as ##{number}." <> stored(added)
           other -> other
         end
     end

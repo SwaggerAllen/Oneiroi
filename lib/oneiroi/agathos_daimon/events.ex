@@ -356,6 +356,28 @@ defmodule Oneiroi.AgathosDaimon.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :runtime, :reason]
   end
 
+  defmodule CoderSettingsSet do
+    # Her coder's settings for one runtime (sunna#222), the whole set each
+    # time, her witness's alone: `permissions` `auto` or `ask`; the models
+    # for the primary and for a secondary, nil for the runtime's own
+    # default; `network` in the sandbox, Codex's alone (nil for any other
+    # runtime). Read by her coder's commands at each start.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :runtime, :permissions, :primary_model, :secondary_model, :network]
+  end
+
+  defmodule CoderSettingsRead do
+    # A good read of her coder's settings by one of its commands
+    # (sunna#222): `command` `launcher` or `delegate`, the `runtime` it
+    # starts, and the fallbacks that coder's commands kept while the
+    # platform could not be read, each a map of `id`, `at` (ISO 8601, the
+    # machine's clock), `command`, `runtime`, `used` (`cache` or
+    # `defaults`), `reason` (`unreachable`, `refused` or `malformed`) and
+    # `mode`, reported by this read and acknowledged in its answer.
+    use Oneiroi.Event, version: 1, fields: [:id, :command, :runtime, :fallbacks]
+  end
+
   defmodule AdapterRenamed do
     # An adapter renamed with its token kept (sunna#217): `coding-agent`,
     # Claude Code's before coders named their runtime, becomes

@@ -80,7 +80,14 @@ defmodule Oneiroi.SDK.CoderTest do
 
     File.ln_s!(Path.join(@fixtures, "runner/bin/curl"), Path.join(bin, "curl"))
 
-    for {name, target} <- [codex: "codex", claude: "claude", socat: "noop", bwrap: "noop"],
+    for {name, target} <- [
+          codex: "codex",
+          claude: "claude",
+          socat: "noop",
+          bwrap: "noop",
+          tmux: "tmux",
+          "oneiroi-truss": "oneiroi-truss"
+        ],
         do: File.ln_s!(Path.join(@fixtures, "coder/bin/#{target}"), Path.join(bin, "#{name}"))
 
     brief = Path.join(root, "brief.md")
@@ -167,7 +174,11 @@ defmodule Oneiroi.SDK.CoderTest do
       {"ANTHROPIC_API_KEY", nil},
       {"CLAUDE_CODE_OAUTH_TOKEN", nil},
       {"FAKE_ROUTES", ctx.routes},
-      {"FAKE_LOG", ctx.log}
+      {"FAKE_LOG", ctx.log},
+      {"FAKE_TMUX_LOG", Path.join(ctx.root, "tmux.log")},
+      {"FAKE_TMUX_HAS", nil},
+      {"FAKE_TRUSS_UP", "1"},
+      {"ONEIROI_TRUSS_WAIT", "0"}
     ] ++ extra
   end
 
@@ -468,9 +479,10 @@ defmodule Oneiroi.SDK.CoderTest do
       refute File.exists?(kept)
     end
 
-    test "a Claude Code run: print mode, manual permissions, the worker home's settings alone, no MCP server",
+    test "a Claude Code run: print mode, the card's mode, the worker home's settings alone, no MCP server",
          ctx do
       registered(ctx, "claude-code")
+      settings(ctx, %{"claude-code" => %{permissions: "ask"}})
 
       fake(ctx.claude_worker, %{
         out: %{
@@ -487,10 +499,76 @@ defmodule Oneiroi.SDK.CoderTest do
       assert run["CLAUDE_CONFIG_DIR"] == ctx.claude_worker
       assert run["ONEIROI_DELEGATION"] == @did
       argv = File.read!(Path.join(ctx.claude_worker, "argv.log"))
-      assert argv =~ "-p\n--output-format\njson\n--permission-mode\nmanual\n"
+      assert argv =~ "-p\n--output-format\njson\n--permission-mode\nmanual\n--setting-sources\n"
       assert argv =~ "--settings\n#{ctx.claude_worker}/settings.json\n--strict-mcp-config\n"
+      refute argv =~ "--model"
       ended = request(ctx, "/delegations/#{@did}/end")["body"]
       assert {ended["worker_session_id"], ended["model"]} == {"cs-1", "claude-test"}
+
+      # The read was the delegate's, for the secondary's runtime.
+      assert request(ctx, "/coders/settings/read")["body"] == %{
+               "command" => "delegate",
+               "runtime" => "claude-code",
+               "fallbacks" => []
+             }
+    end
+
+    test "a Claude Code secondary under Auto runs with no permission mode; the primary's --model wins over the card's",
+         ctx do
+      fake(ctx.claude_worker, %{out: %{result: "Done.", session_id: "cs-1", is_error: false}})
+      registered(ctx, "claude-code")
+      settings(ctx, %{"claude-code" => %{secondary_model: "claude-sec"}})
+      {_, 0} = delegate(ctx, [{"ONEIROI_RUNTIME", "codex"}])
+      argv = File.read!(Path.join(ctx.claude_worker, "argv.log"))
+      assert argv =~ "-p\n--output-format\njson\n--setting-sources\n"
+      refute argv =~ "--permission-mode"
+      assert argv =~ "--model\nclaude-sec\n"
+
+      args = ["--step", "123.8", "--worktree", ctx.repo, "--brief", ctx.brief, "--lease", @lease]
+      {_, 0} = delegate(ctx, [{"ONEIROI_RUNTIME", "codex"}], args ++ ["--model", "claude-mine"])
+      argv = File.read!(Path.join(ctx.claude_worker, "argv.log"))
+      assert argv =~ "--model\nclaude-mine\n"
+      refute argv =~ "claude-sec"
+
+      # Nothing set on the card and none given: no --model at all.
+      settings(ctx, %{})
+      {_, 0} = delegate(ctx, [{"ONEIROI_RUNTIME", "codex"}])
+      refute File.read!(Path.join(ctx.claude_worker, "argv.log")) =~ "--model"
+    end
+
+    test "a Codex secondary: its worker home's block written from the card, its model the card's unless the primary names one",
+         ctx do
+      fake(ctx.codex_worker, %{final: "Done.", attempts: [%{status: "completed"}]})
+      config = Path.join(ctx.codex_worker, "config.toml")
+
+      File.write!(
+        config,
+        "stale\n# Codex's own state\n[hooks.state]\ntrusted_hash = \"sha256:abc\"\n"
+      )
+
+      registered(ctx, "codex")
+
+      settings(ctx, %{
+        "codex" => %{permissions: "ask", secondary_model: "gpt-sec", network: false}
+      })
+
+      {_, 0} = delegate(ctx)
+      written = File.read!(config)
+      assert written =~ ~s(\napproval_policy = "on-request"\n)
+      assert written =~ "[permissions.oneiroi-worker.network]\nenabled = false\n"
+      assert written =~ ~s("#{ctx.home}/.config/oneiroi/coders" = "deny")
+      refute written =~ "model ="
+      refute written =~ "stale"
+      assert written =~ ~s(trusted_hash = "sha256:abc")
+      assert File.read!(Path.join(ctx.codex_worker, "argv.log")) =~ "-m\ngpt-sec\n-\n"
+
+      settings(ctx, %{})
+      args = ["--step", "123.8", "--worktree", ctx.repo, "--brief", ctx.brief, "--lease", @lease]
+      {_, 0} = delegate(ctx, [], args ++ ["--model", "gpt-mine"])
+      written = File.read!(config)
+      assert written =~ ~s(\napproval_policy = "never"\n)
+      assert written =~ "enabled = true\n"
+      assert File.read!(Path.join(ctx.codex_worker, "argv.log")) =~ "-m\ngpt-mine\n-\n"
     end
 
     test "a Claude Code run whose sandbox reports itself off is stopped and failed", ctx do
@@ -597,6 +675,46 @@ defmodule Oneiroi.SDK.CoderTest do
   }
 
   describe "the permission relay" do
+    test "a Claude Code primary: the relay stands down, printing nothing, and its tool_done is not sent",
+         ctx do
+      data = Path.join(ctx.root, "data")
+      state = Path.join(data, "s-1")
+      File.mkdir_p!(Path.join(state, "permission.pending"))
+      File.write!(Path.join(state, "key"), "sk-1")
+      File.write!(Path.join(state, "turn"), "tr-7")
+      File.write!(Path.join(state, "permission.pending/1"), "Bash")
+      daemon(ctx, &%{type: "decision", request_id: &1["request_id"], decision: "allow"})
+      stdin = Path.join(ctx.root, "ask.json")
+      File.write!(stdin, JSON.encode!(Map.put(@ask, "session_id", "s-1")))
+
+      primary =
+        env(ctx, [
+          {"ONEIROI_SLUG", "lily"},
+          {"ONEIROI_RUNTIME", "claude-code"},
+          {"ONEIROI_CODER_TOKEN", @token},
+          {"CLAUDE_PLUGIN_DATA", data},
+          {"PATH", System.get_env("PATH")}
+        ])
+
+      for script <- ~w(permission.sh post-tool.sh) do
+        assert {"", 0} ==
+                 System.cmd("bash", ["-c", ~s("#{@scripts}/#{script}" --kit abc < "#{stdin}")],
+                   env: primary
+                 )
+      end
+
+      refute_receive {:asked, _}, 500
+
+      # The daemon was there to ask all along: a probe reaches it.
+      sock = Path.join(ctx.home, ".config/oneiroi/truss/sock")
+
+      {:ok, conn} =
+        :gen_tcp.connect({:local, String.to_charlist(sock)}, 0, [:binary, active: false])
+
+      :ok = :gen_tcp.send(conn, ~s({"type":"probe"}\n))
+      assert_receive {:asked, %{"type" => "probe"}}, 5_000
+    end
+
     test "a secondary's ask names its delegation and the run's own ids, and the witness's answer is the decision",
          ctx do
       daemon(
@@ -690,10 +808,10 @@ defmodule Oneiroi.SDK.CoderTest do
       assert ask["input_hash"] == hash
       assert File.ls!(Path.join(state, "permission.pending")) == []
 
-      # The PostToolUse hook sends the same hash for the same input, its
-      # keys in another order, when a request for that tool waits.
-      input = ~s({"timeout":5,"command":"ls"})
-      reordered = ~s({"command":"ls","timeout":5})
+      # Codex sends no tool_done: it has no dialog to race (it waits on
+      # the hook), its homes register no PostToolUse hook, and the
+      # script run under Codex anyway sends nothing, even with a request
+      # for the tool waiting.
       File.mkdir_p!(Path.join(state, "permission.pending"))
       File.write!(Path.join(state, "permission.pending/1"), "Bash")
       daemon(ctx, fn _ -> %{type: "ok"} end)
@@ -701,22 +819,19 @@ defmodule Oneiroi.SDK.CoderTest do
 
       File.write!(
         stdin,
-        ~s({"session_id":"s-1","tool_name":"Bash","tool_input":#{input},"tool_response":{}})
+        ~s({"session_id":"s-1","tool_name":"Bash","tool_input":{"command":"ls"},"tool_response":{}})
       )
 
-      {_, 0} =
-        System.cmd("bash", ["-c", ~s("#{@scripts}/post-tool.sh" --kit abc < "#{stdin}")],
-          env: env(ctx, primary ++ [{"PATH", System.get_env("PATH")}])
-        )
+      assert {"", 0} =
+               System.cmd("bash", ["-c", ~s("#{@scripts}/post-tool.sh" --kit abc < "#{stdin}")],
+                 env:
+                   env(
+                     ctx,
+                     primary ++ [{"ONEIROI_RUNTIME", "codex"}, {"PATH", System.get_env("PATH")}]
+                   )
+               )
 
-      assert_receive {:asked, done}, 5_000
-
-      assert done == %{
-               "type" => "tool_done",
-               "session_key" => "sk-1",
-               "tool" => "Bash",
-               "input_hash" => :crypto.hash(:sha256, reordered) |> Base.encode16(case: :lower)
-             }
+      refute_receive {:asked, %{"type" => "tool_done"}}, 500
     end
   end
 
@@ -928,35 +1043,310 @@ defmodule Oneiroi.SDK.CoderTest do
     end
   end
 
+  # The card's settings as the platform answers a read (contract §1):
+  # each runtime's entry merged over the defaults.
+  defp settings(ctx, overrides, ack \\ []) do
+    base = %{
+      "claude-code" => %{
+        permissions: "auto",
+        primary_model: nil,
+        secondary_model: nil,
+        network: nil
+      },
+      "codex" => %{permissions: "auto", primary_model: nil, secondary_model: nil, network: true}
+    }
+
+    entries = Map.new(base, fn {rt, e} -> {rt, Map.merge(e, Map.get(overrides, rt, %{}))} end)
+
+    route(
+      ctx,
+      "POST_read",
+      200,
+      JSON.encode!(%{settings: entries, acknowledged: ack, read_at: "2026-12-14T10:00:00Z"})
+    )
+  end
+
+  defp launch(ctx, args, extra \\ []) do
+    System.cmd("bash", [@launcher | args],
+      env:
+        env(ctx, [{"ONEIROI_SLUG", nil}, {"ONEIROI_RUNTIME", nil}, {"ONEIROI_URL", nil}] ++ extra),
+      stderr_to_stdout: true
+    )
+  end
+
+  defp tmux_log(ctx) do
+    case File.read(Path.join(ctx.root, "tmux.log")) do
+      {:ok, text} -> text
+      {:error, :enoent} -> ""
+    end
+  end
+
+  defp claude_argv(ctx),
+    do: File.read!(Path.join(ctx.home, ".claude-lily-code/argv.log"))
+
+  defp records(ctx) do
+    dir = Path.join(ctx.coders, "settings-fallbacks")
+
+    case File.ls(dir) do
+      {:ok, names} -> Enum.map(names, &JSON.decode!(File.read!(Path.join(dir, &1))))
+      {:error, :enoent} -> []
+    end
+  end
+
+  defp mode(path), do: File.stat!(path).mode |> Bitwise.band(0o777)
+
+  # A PATH with what the launcher and its sweep use, and no tmux.
+  defp narrow_path(ctx) do
+    narrow = Path.join(ctx.root, "narrow")
+    File.mkdir_p!(narrow)
+
+    for tool <-
+          ~w(bash env tr grep date mktemp rm jq dirname basename cp mkdir chmod cat sleep uname
+             sed head tail ls sort mv rmdir awk cmp ps find wc cut uuidgen openssl sha256sum
+             shasum nohup touch),
+        path = System.find_executable(tool),
+        do: File.ln_s!(path, Path.join(narrow, tool))
+
+    for tool <- ~w(curl codex oneiroi-truss),
+        do: File.ln_s!(Path.join(ctx.bin, tool), Path.join(narrow, tool))
+
+    narrow
+  end
+
   describe "the launcher" do
-    test "inside its tmux session it gives the runtime her values, the token from its file, and pins Claude Code to manual",
+    test "a Claude Code primary under Auto: held in tmux, Remote Control on, no permission mode, her values and the token from its file",
          ctx do
-      launch = fn runtime ->
-        System.cmd("bash", [@launcher, "--exec", runtime, "lily"],
-          env: env(ctx, [{"ONEIROI_SLUG", nil}, {"ONEIROI_RUNTIME", nil}, {"ONEIROI_URL", nil}]),
-          stderr_to_stdout: true
-        )
+      settings(ctx, %{})
+      {out, 0} = launch(ctx, ~w(claude-code lily))
+      refute out =~ @token
+      assert claude_argv(ctx) == "--remote-control\noneiroi-lily\n"
+
+      claude = Path.join(ctx.home, ".claude-lily-code")
+      run = env_log(claude)
+      assert run["CLAUDE_CONFIG_DIR"] == claude
+      assert run["ONEIROI_CODER_TOKEN"] == @token
+      assert {run["ONEIROI_SLUG"], run["ONEIROI_RUNTIME"]} == {"lily", "claude-code"}
+      assert File.read!(Path.join(claude, "cwd.log")) =~ "Oneiroi/lily-code"
+      assert File.read!(Path.join(ctx.coders, "claude-code.pid")) =~ ~r/^\d+\n$/
+
+      log = tmux_log(ctx)
+      assert log =~ "new-session -d -s oneiroi-lily-claude-code -c #{ctx.folder} "
+      assert log =~ "attach-session -t =oneiroi-lily-claude-code"
+      refute log =~ @token
+
+      assert request(ctx, "/coders/settings/read")["body"] == %{
+               "command" => "launcher",
+               "runtime" => "claude-code",
+               "fallbacks" => []
+             }
+
+      cache = Path.join(ctx.coders, "settings.cache.json")
+      assert mode(cache) == 0o600
+      assert JSON.decode!(File.read!(cache))["read_at"] == "2026-12-14T10:00:00Z"
+
+      # Already running: it attaches, starting and reading nothing.
+      File.rm!(ctx.log)
+      File.rm!(Path.join(ctx.root, "tmux.log"))
+      {_, 0} = launch(ctx, ~w(claude-code lily), [{"FAKE_TMUX_HAS", "1"}])
+      refute tmux_log(ctx) =~ "new-session"
+      assert requests(ctx) == []
+    end
+
+    test "a Claude Code primary under Ask me runs with --permission-mode manual, and --model only when the card sets one",
+         ctx do
+      settings(ctx, %{"claude-code" => %{permissions: "ask", primary_model: "claude-opus-5-5"}})
+      {_, 0} = launch(ctx, ~w(claude-code lily))
+
+      assert claude_argv(ctx) ==
+               "--remote-control\noneiroi-lily\n--permission-mode\nmanual\n--model\nclaude-opus-5-5\n"
+
+      settings(ctx, %{"claude-code" => %{permissions: "ask"}})
+      {_, 0} = launch(ctx, ~w(claude-code lily))
+      assert claude_argv(ctx) == "--remote-control\noneiroi-lily\n--permission-mode\nmanual\n"
+    end
+
+    test "the daemon's start: detached, the session id given, the fixed line its first prompt and nothing else",
+         ctx do
+      settings(ctx, %{})
+      uuid = "6f1c2d3e-4a5b-4c6d-8e7f-0123456789ab"
+      {_, 0} = launch(ctx, ~w(claude-code lily --detached --session-id #{uuid} --wake 7))
+
+      assert claude_argv(ctx) ==
+               "--remote-control\noneiroi-lily\n--session-id\n#{uuid}\nOneiroi: letter #7 waits for this conversation.\n"
+
+      refute tmux_log(ctx) =~ "attach-session"
+
+      # Refused, starting nothing: a bad id, a bad letter, the pair split,
+      # or a session already there.
+      File.rm!(Path.join(ctx.root, "tmux.log"))
+
+      for args <- [
+            ~w(--detached --session-id nope --wake 7),
+            ~w(--detached --session-id #{uuid} --wake 0),
+            ["--detached", "--session-id", uuid, "--wake", "7; rm -rf /"],
+            ~w(--detached --wake 7),
+            ~w(--session-id #{uuid} --wake 7)
+          ] do
+        {out, 2} = launch(ctx, ["claude-code", "lily" | args])
+        assert out =~ "oneiroi-claude-code: ", out
       end
 
-      {_, 0} = launch.("codex")
+      {out, 2} =
+        launch(ctx, ~w(claude-code lily --detached --session-id #{uuid} --wake 7), [
+          {"FAKE_TMUX_HAS", "1"}
+        ])
+
+      assert out =~ "already running, so nothing was started for letter #7"
+      refute tmux_log(ctx) =~ "new-session"
+    end
+
+    test "Codex runs in the foreground with no tmux, its managed block written from the read first",
+         ctx do
       primary = Path.join(ctx.home, ".codex-lily-code")
+      File.mkdir_p!(primary)
+      config = Path.join(primary, "config.toml")
+      File.write!(config, "old\n# Codex's own state\n[projects.x]\ntrust_level = \"trusted\"\n")
+
+      settings(ctx, %{
+        "codex" => %{permissions: "ask", primary_model: "gpt-5.5-codex", network: false}
+      })
+
+      path = narrow_path(ctx)
+      {out, 0} = launch(ctx, ~w(codex lily), [{"PATH", path}])
+      refute out =~ "tmux"
+      assert tmux_log(ctx) == ""
+
+      written = File.read!(config)
+      assert written =~ ~s(\napproval_policy = "on-request"\nmodel = "gpt-5.5-codex"\n)
+      assert written =~ ~s(sandbox_mode = "workspace-write")
+      assert written =~ "[sandbox_workspace_write]\nnetwork_access = false\n"
+      assert written =~ ~s(trust_level = "trusted")
+      refute written =~ "old\n"
+
       run = env_log(primary)
       assert run["ONEIROI_CODER_TOKEN"] == @token
       assert run["ONEIROI_URL"] == "https://oneiroi.test"
       assert {run["ONEIROI_SLUG"], run["ONEIROI_RUNTIME"]} == {"lily", "codex"}
+      assert run["CODEX_HOME"] == primary
       assert run["CLAUDE_PLUGIN_ROOT"] == Path.join(@sdk, "claude-code")
       assert File.read!(Path.join(primary, "cwd.log")) =~ "Oneiroi/lily-code"
       assert File.read!(Path.join(primary, "argv.log")) == "\n"
       assert File.read!(Path.join(ctx.coders, "codex.pid")) =~ ~r/^\d+\n$/
+      assert request(ctx, "/coders/settings/read")["body"]["runtime"] == "codex"
 
-      {_, 0} = launch.("claude-code")
-      claude = Path.join(ctx.home, ".claude-lily-code")
-      assert File.read!(Path.join(claude, "argv.log")) == "--permission-mode\nmanual\n"
-      assert env_log(claude)["CLAUDE_CONFIG_DIR"] == claude
+      settings(ctx, %{})
+      {_, 0} = launch(ctx, ~w(codex lily), [{"PATH", path}])
+      written = File.read!(config)
+      assert written =~ ~s(\napproval_policy = "never"\nsandbox_mode = "workspace-write"\n)
+      assert written =~ "network_access = true\n"
+      refute written =~ "model ="
 
+      # Codex has no detached start; an unset coder is named.
+      {out, 2} = launch(ctx, ~w(codex lily --detached))
+      assert out =~ "no detached start"
       File.rm!(Path.join(ctx.coders, "coder.json"))
-      {out, 2} = launch.("codex")
+      {out, 2} = launch(ctx, ~w(codex lily))
       assert out =~ "run setup.sh coder --runtime codex --slug lily"
+    end
+
+    test "a failed read uses the cache, else the defaults, says so in one line and keeps a record; the next good read carries it and drops it",
+         ctx do
+      cache = Path.join(ctx.coders, "settings.cache.json")
+
+      # Never read, and Oneiroi refuses: the defaults.
+      route(ctx, "POST_read", 401, "{}")
+      {out, 0} = launch(ctx, ~w(claude-code lily))
+      assert claude_argv(ctx) == "--remote-control\noneiroi-lily\n"
+
+      assert [line] = out |> String.split("\n", trim: true) |> Enum.filter(&(&1 =~ "settings"))
+
+      assert line ==
+               "oneiroi-claude-code: the card's settings could not be read (refused: Oneiroi refused the read (status 401)) and none was ever read here; using the defaults, permissions Auto."
+
+      assert [first] = records(ctx)
+
+      assert Map.drop(first, ~w(id at)) == %{
+               "command" => "launcher",
+               "runtime" => "claude-code",
+               "used" => "defaults",
+               "reason" => "refused",
+               "mode" => "auto"
+             }
+
+      dir = Path.join(ctx.coders, "settings-fallbacks")
+      assert mode(dir) == 0o700
+      assert mode(Path.join(dir, first["id"] <> ".json")) == 0o600
+      refute File.exists?(cache)
+
+      # A good read, under Ask me, carries the record and drops it on acknowledgement.
+      File.rm!(ctx.log)
+      settings(ctx, %{"claude-code" => %{permissions: "ask"}}, [first["id"]])
+      {out, 0} = launch(ctx, ~w(claude-code lily))
+      refute out =~ "settings"
+      assert request(ctx, "/coders/settings/read")["body"]["fallbacks"] == [first]
+      assert records(ctx) == []
+
+      # Nothing answers: the cache, Ask me kept, never dropped into Auto.
+      File.rm!(ctx.log)
+      route(ctx, "POST_read", "000", "")
+      {out, 0} = launch(ctx, ~w(claude-code lily))
+      assert claude_argv(ctx) == "--remote-control\noneiroi-lily\n--permission-mode\nmanual\n"
+
+      assert out =~
+               "oneiroi-claude-code: the card's settings could not be read (unreachable: Oneiroi did not answer); using the last good read, of 2026-12-14T10:00:00Z, permissions Ask me.\n"
+
+      assert [%{"used" => "cache", "reason" => "unreachable", "mode" => "ask"}] = records(ctx)
+
+      # A 200 that is no settings read is malformed.
+      route(ctx, "POST_read", 200, ~s({"settings":{"claude-code":{"permissions":"always"}}}))
+      {out, 0} = launch(ctx, ~w(claude-code lily))
+      assert out =~ "(malformed: "
+      assert length(records(ctx)) == 2
+
+      # A hand edit of the cache is what a failed read falls back to, and
+      # the next good read overwrites it; that read carries both records.
+      edited =
+        File.read!(cache)
+        |> JSON.decode!()
+        |> put_in(["settings", "claude-code", "permissions"], "auto")
+
+      File.write!(cache, JSON.encode!(edited))
+      File.rm!(ctx.log)
+      ids = Enum.map(records(ctx), & &1["id"])
+      settings(ctx, %{"claude-code" => %{permissions: "ask"}}, ids)
+      {_, 0} = launch(ctx, ~w(claude-code lily))
+      assert length(request(ctx, "/coders/settings/read")["body"]["fallbacks"]) == 2
+      assert records(ctx) == []
+
+      assert JSON.decode!(File.read!(cache))["settings"]["claude-code"]["permissions"] == "ask"
+      assert claude_argv(ctx) =~ "--permission-mode\nmanual\n"
+
+      # A cache holding nothing this kit can apply is never authority:
+      # the defaults, and the line says the cache was there and unusable.
+      File.write!(cache, ~s({"settings":{"claude-code":{"permissions":"always"}}}))
+      route(ctx, "POST_read", "000", "")
+      {out, 0} = launch(ctx, ~w(claude-code lily))
+      assert claude_argv(ctx) == "--remote-control\noneiroi-lily\n"
+
+      assert out =~
+               "oneiroi-claude-code: the card's settings could not be read (unreachable: Oneiroi did not answer) and the last good read here holds none for claude-code that this kit can apply; using the defaults, permissions Auto.\n"
+    end
+
+    test "the daemon: started when it is installed and not running; when it does not start, one line names what will not work",
+         ctx do
+      settings(ctx, %{})
+      {out, 0} = launch(ctx, ~w(claude-code lily), [{"FAKE_TRUSS_UP", nil}])
+
+      assert out =~
+               "oneiroi-claude-code: the truss daemon did not start (~/.oneiroi/truss/truss.log says why); delegation, a secondary's permission prompts and the wake for her letters will not work until it runs; Remote Control still reaches this conversation.\n"
+
+      assert claude_argv(ctx) == "--remote-control\noneiroi-lily\n"
+
+      {out, 0} = launch(ctx, ~w(codex lily), [{"FAKE_TRUSS_UP", nil}])
+      assert out =~ "and the Codex wake will not work until it runs.\n"
+
+      {out, 0} = launch(ctx, ~w(codex lily))
+      refute out =~ "truss daemon"
     end
   end
 end

@@ -68,7 +68,16 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
        }},
       {"truss_offline", "settings", %{machine: "studio", since: at, held_letters: 2}},
       {"truss_wrong_target", "settings",
-       %{machine: nil, slug: "mira", runtime: "codex", session_key: "codex:abc"}}
+       %{machine: nil, slug: "mira", runtime: "codex", session_key: "codex:abc"}},
+      {"truss_start_needed", "settings",
+       %{
+         machine: "studio",
+         slug: "mira",
+         runtime: "codex",
+         command: "oneiroi-codex mira",
+         reason: "parked",
+         held_letters: 2
+       }}
     ]
 
     for {kind, screen, about} <- entries do

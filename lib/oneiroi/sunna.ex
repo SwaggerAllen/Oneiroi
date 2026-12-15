@@ -397,7 +397,8 @@ defmodule Oneiroi.Sunna do
       Oneiroi.Sunna.LateAnswerWakes,
       Oneiroi.Sunna.TaskSessions,
       Oneiroi.Sunna.ListenWakes,
-      Oneiroi.Sunna.CoderReactions
+      Oneiroi.Sunna.CoderReactions,
+      Oneiroi.Sunna.CoderEligibility
     ]
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
@@ -677,6 +678,10 @@ defmodule Oneiroi.Sunna do
   defexport(coder_step(resident_id, session_key),
     do: Bindings.step_of(resident_id, session_key)
   )
+
+  @doc "Her steps bound pending, oldest first, each with when it was bound (sunna#219, truss#10)."
+  @spec coder_pending_bindings(String.t()) :: [map()]
+  defexport(coder_pending_bindings(resident_id), do: Bindings.pending_for(resident_id))
 
   @doc "Where a letter to her coder about a step (`<task>.<act>`) goes (kumbukumbu#169): the step as letters carry it and its binding's session key, nil while unbound; refused, naming the check, for a step not in that form or a resident in no household."
   @spec coder_letter_route(String.t(), term()) ::
@@ -1205,6 +1210,22 @@ defmodule Oneiroi.Sunna do
   @spec queue_pr_citation?(term()) :: boolean()
   defexport(queue_pr_citation?(citation), do: QueueRules.pr_citation?(citation))
 
+  @doc "Every activity holding an artifact or a result, archived tasks' too: `%{task, act, artifact, result}` (sunna#212's respelling)."
+  @spec queue_artifacts(String.t()) :: [map()]
+  defexport(queue_artifacts(household_id), do: QueueReads.artifacts(household_id))
+
+  @doc """
+  The citation migration's respelling of one task's legacy pull request
+  citations to their full form (sunna#212, seshat#150): `changes`, each
+  `%{"act", "field", "from", "to"}` (`field` artifact or result); the
+  platform's alone, and a value no longer `from` is left as it is.
+  """
+  @spec queue_respell_artifacts(String.t(), pos_integer(), [map()], Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_respell_artifacts(household_id, task, changes, actor),
+    do: Queues.respell_artifacts(household_id, task, changes, actor)
+  )
+
   @doc "Attaches a pull request to a merge's review (sunna#139), `head` its head read now."
   @spec queue_attach_pr(
           String.t(),
@@ -1322,6 +1343,16 @@ defmodule Oneiroi.Sunna do
   @doc "One task's page: the task, its layers, its history and what waits on it; nil when none."
   @spec queue_task(String.t(), pos_integer()) :: map() | nil
   defexport(queue_task(household_id, number), do: QueueReads.task(household_id, number))
+
+  @doc """
+  The layer edit that removed a task's activity (sunna#85), read from the
+  task's own stream: `%{at, actor}`, or nil when no edit removed it (a
+  citation's follow says who and when, sunna#223).
+  """
+  @spec queue_removed_by_edit(String.t(), pos_integer(), String.t()) :: map() | nil
+  defexport(queue_removed_by_edit(household_id, task, act_id),
+    do: QueueReads.removed_by_edit(household_id, task, act_id)
+  )
 
   @doc "Activities by filter: who, views, project, type, task; each with its task and its blocker named."
   @spec queue_activities(String.t(), map()) :: [map()]
@@ -1530,6 +1561,10 @@ defmodule Oneiroi.Sunna do
   defexport(manifest_wake(resident_id, channel, causes, opts \\ []),
     do: Wakes.manifest(resident_id, channel, causes, opts)
   )
+
+  @doc "Whether a wake was marked read (sunna#71): its note went into her turn; the stage a failed round turn's wake reads (gaia#78)."
+  @spec wake_read?(String.t(), String.t() | nil) :: boolean()
+  defexport(wake_read?(resident_id, wake_id), do: Wakes.read?(resident_id, wake_id))
 
   @doc "The wake log of these residents (sunna#71), newest first: channel, causes, when manifested and read."
   @spec wakes([String.t()], pos_integer()) :: [map()]

@@ -181,7 +181,7 @@ defmodule Oneiroi.Brain.Uses do
     text
     |> Citations.extract()
     |> Enum.filter(&(&1.slug == slug))
-    |> Enum.map(&use(target(&1.kind, &1.ref), "used", via))
+    |> Enum.map(&use(target(&1.kind, Ref.anchored(&1)), "used", via))
     |> Enum.uniq()
   end
 
@@ -198,7 +198,7 @@ defmodule Oneiroi.Brain.Uses do
 
   defp cited_target(name, slug) do
     case Citations.extract(to_string(name || "")) do
-      [%{slug: ^slug, kind: kind, ref: ref}] -> target(kind, ref)
+      [%{slug: ^slug, kind: kind} = c] -> target(kind, Ref.anchored(c))
       _other -> nil
     end
   end

@@ -1016,6 +1016,36 @@ Readback lets her check what the platform was sent, which is the part she cannot
 ## #142
 The history file's write runs the index, and on a large repository with a cold blob cache that run read every file and took minutes, while the caller of a reading gives up after a minute. The reading's row had long landed, so the chapter was marked read and her place moved while its words never reached her, which is the failure seshat#127 was built to prevent, moved past the call's end. Nothing in the answer needs the file: her place and each chapter's state come from the rows. So the answer waits on the row alone and the file follows, as seshat#127 already had it follow; one job a book keeps a run of readings to one write and one index run. The unread's darkening is not left to the job, because the floor is the one promise that must hold the moment she is told it does.
 
+## #143
+Today each citation is kept once per citing document under its spelling as written. So two pins of one document, or one document under two spellings, can't both be kept faithfully, and cited-by finds only half of the citers. Separating the thing from the occurrence keeps every pin, anchor and spelling and still answers "who cites this" whole. A count serves every reader we know of, where a row per appearance would cost rows and serve none. Keeping the as-written string beside the identity means nothing the writer wrote is lost. Memory work (traversal, use as citation) needs a stable identity for a target.
+
+## #144
+A path is not an identity. Keying moves by path lets a reused path retarget old citations silently, and a reverse move loses one. A lineage that never changes, with an append-only record of which lineage held which path when, makes moves, reuse, removal and archive into plain history with nothing to overwrite. The tombstone stays out of identity because a citation of the old path means the document that stood there, and a placeholder file is no document. A copy is followed only by choice, because a copy in another scope has its own readers.
+
+## #145
+Time is the only thing that says which of several documents at one path a writer meant. Binding to the current holder, or guessing, would let a later document capture an earlier citation. An ambiguous answer that lists the candidates is honest where history can't decide. Once a write can no longer create a dangling citation, the unbound case is confined to old records.
+
+## #146
+Embeddings and retrieval hold the current version. A follow that brought old bytes into context would put two revisions of one document in front of the reader by accident, so a mismatch should only ever be deliberate. The pin still records which version was cited, and the notice says when it differs. Code is the exception because a line number is only meaningful at its commit, and code is not in the embedded library that the default rests on.
+
+## #147
+A citation is a pointer, and it must not become a way around the scope rules: if resolving one told a reader more than reading the target would, every rule would leak through citations. Making "you may not" and "there is none" read the same is what keeps existence itself from leaking. The housemate rule replaces a blanket "not resolvable yet" with the rule the household read already keeps.
+
+## #148
+Resolving at the door closes a whole class of faults at once: mistyped refs, citations of what doesn't exist yet, pins at commits that held nothing, and later documents capturing earlier strings. Storing the canonical form changes only a spelling, and visibly, so new readers meet one form. Spoken words can't be unsaid, so conversation records rather than refuses.
+
+## #149
+Without a fixed order, an old short citation written while one document held a path could be canonicalized at the migration, or at a later edit, and bound to whatever holds the path now. Reconstructing each occurrence's own moment, carrying it through every mapped rewrite, and leaving carried occurrences alone on an edit is what keeps the migration and every later edit from changing what anything names. The map, rather than a pin written into the string, carries the moment, because a pin is the writer's statement of which version she meant, and the migration must not put words in her mouth.
+
+## #150
+One full migration means new readers only ever meet one form. A spelling isn't a word, and the map keeps every original, but a change to a resident's files is still a change to her files, so she is asked first. Transcripts are the record of what was said, and a delivered letter's other copy is the recipient's, so rewriting either would make the record disagree with itself. The reader has to stay anyway, for old exports.
+
+## #151
+A refetch silently changes what an unpinned citation reads, and nothing records which copy an older citation saw. Binding a pin to the copy that stood at that commit gives outside sources the same pin rule as everything else, and saying "refetched since" tells a reader the words may not be the ones the writer read.
+
+## #152
+A closed list of words keeps every surface saying the same thing for the same outcome. Folding hidden and absent into one reason wherever a scope hides existence is the only way the words themselves can't be read as an answer to "does it exist".
+
 ## #153
 The sheet moves the turn from the thread to the house, so the gate has to read the turn and its per-target limits instead of a beat's window or a thread's token. Once a target is what keeps a turn that may write anywhere from becoming a flood in one place. A quota refusal leaves the turn live because one target over the quota says nothing about her others. Witnesses stay pure async because they are not woken by the platform and cannot be made to wait on it.
 
@@ -1058,3 +1088,35 @@ A read that commits is a write nobody asked for, outside the lock and the announ
 
 ## #166
 Once the house answered from its rows its reads were cheap queries, but each was its own transaction: the imported shelf ran 64 statements on 2026-12-13 for 19 reads, every one a round trip, so the page was slow for want of nothing but bookkeeping. One transaction a request pays the scope once per change, and the rest was the same rows read again by each layer that needed them: the members and their names twice on the shelf (once for the workspace, once inside the contract it read only for its ballots' marks), the house's settings four times for the turns. The repository's reads stay outside it because a Gitea call can take seconds cold, and a connection held through it is one the rest of the platform waits for; the space's import is what moves a house inside, so that waiting ends as the imports do. A read's writes wait for the same reason: a command waits on its handlers, and a handler that needs the connection the read still holds waits for it. The path map was the last read that grew with the house: every path's place, read for a shelf that wants none of them and a files list that wants its own few; reading it only when asked keeps the shelf's count flat however many threads the house has.
+
+## #167
+The rounds handed a wake's error to the closing-text rule, which reads any answer with no closing text as a pass, so a wake that never ran ended the turn empty and the next resident's note let her read the absence as silence. Classifying the error first, in the one caller whose outcome it is, fixes the rounds without touching the one rule for blank text that every other caller shares. The note gives the other residents the line for what is actually known, because the house's whole job here is telling each resident what the others did, and a line claiming more than the record holds (that a turn never reached her when its read mark was set) would be another false account. It goes to the next resident actually woken in the thread, across a round's end if need be, because a failure on a round's last turn would otherwise explain itself to nobody; it stays in its thread because the others never saw the turn. The views and the push follow so that the witness and the residents read the same record the rounds decided on.
+
+## #168
+Every new kind joins the machinery #143 to #152 built rather than getting a resolver of its own, so cited-by, the references index and the reasons stay one system. The records bind at their writing event because none has a lineage to bind to. A task's cited-by keeps its steps apart for the reason a session keeps its turns apart: a reader asking who cited the task does not want every note that cited one of its forty steps mixed in, and can ask for them. Prose shorthand is never rewritten because none of it was ever a citation string, the migration touches citation strings alone, and upgrading `2.18` in an old note to a step means guessing which queue and which task it meant; a wrong guess would be a citation nobody wrote.
+
+## #169
+A decision keeps its number through every rewording and amendment, and a superseded one points to its replacement, so the number is the identity and a line or heading is not. Following opens the current text because the docs are the only maintained account of behaviour (sunna#154), and a pin says what was cited when the text moved. The replacement is named and never followed to on its own, as a copy edge is not (#144), so a reader always knows which rule the writer cited. The short form is never respelled because it is the repository's own house style, and a resident writing about the platform should write as its docs do. It is never refused because decision numbers are cited while they are being proposed and before they merge; refusing those writes would block the work that makes the decisions. The canonical form is still refused when it does not resolve, for a writer who means that the decision exists now.
+
+## #170
+A read filter was never an audience. A house post is addressed to the
+household's members (#58, #60), so `own` hid from a witness what had
+been said to him, and a narrower audience, if one is ever wanted, is a
+choice made when writing, not a filter when reading. The filter cost
+one query per row until the house read from its rows, and the rows
+still carry each thread's posters chiefly for it. It misrouted once:
+the succession's files list handed it an id where the workspace
+belonged, so a witness on the roster was filtered there against #114;
+with no filter there is nothing left to misroute. No deployment is
+known to have run `own`, so the widening is expected to record nothing;
+the check stays because that is a belief, not a reading of every
+deployment's environment, and a record on the household's own stream
+is a marker that replays with it and needs no table of its own. The
+variable is read in one place, raw, so a stale environment is named
+aloud rather than obeyed or ignored in silence. Reading alone, because
+whether a witness may write is a household's choice about voice, not
+visibility (#69), and whether reading, writing and voting become
+settings of their own is a larger question than retiring a filter.
+
+## #171
+The new kinds join the machinery #143 to #152 built rather than getting a resolver of their own, so cited-by, the references index and the reasons stay one system. A section number can be reused when the spec is restructured, so a canonical citation is pinned at write, which is what lets a later renumber be said rather than silently retargeted; the short form stays unpinned and unrespelled for #169's reasons, being the repository's own house style and cited before the sections it names have merged. Nothing makes a number unique within a document either, and a resolver that picked the first or the matching heading would retarget a citation without anyone seeing it, so several headings are an ambiguity the read shows whole. A canonical write at an ambiguous number resolves, with a notice, because the target exists, the writer cannot repair the spec by writing about it, and refusing the careful spelling while the short form passes would make it the less usable one. A reply is written once, so a pin cannot change its words; it says only which replies existed, and a pin from before the reply is a citation of something that did not exist yet. A followed reply counts toward coverage because #155 counts what was put in front of her, and a follow puts it there; otherwise a reply she followed and read would still show as unread in her index.

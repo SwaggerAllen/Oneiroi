@@ -246,7 +246,7 @@ defmodule Oneiroi.Kumbukumbu do
        cast: &__MODULE__.cast_records/1,
        default: "seshat",
        usage:
-         "which records port implementation says whether a row a tag or a revision targets exists, for the taggable kinds memory does not own (`Oneiroi.Kumbukumbu.Records`, kumbukumbu#127): seshat, the library, in every build so far"},
+         "which records port implementation says whether a row a tag or a revision targets exists, for the taggable kinds memory does not own, and checks a bookmark's or a letter's citations at write (`Oneiroi.Kumbukumbu.Records`, kumbukumbu#127, seshat#148): seshat, the library, in every build so far"},
       {:work_runs, "KUMBUKUMBU_WORK_RUNS",
        cast: &__MODULE__.cast_work_runs/1,
        default: "sunna",
@@ -808,6 +808,10 @@ defmodule Oneiroi.Kumbukumbu do
   @spec held_letters(String.t(), String.t()) :: [pos_integer()]
   defexport(held_letters(resident_id, key), do: Coders.held_letters(resident_id, key))
 
+  @doc "Her coder's letters held with no key for the steps given (`%{household_id, task, act}`), oldest first: a pending binding's (truss#10)."
+  @spec pending_letters(String.t(), [map()]) :: [pos_integer()]
+  defexport(pending_letters(resident_id, steps), do: Coders.pending_letters(resident_id, steps))
+
   @doc "Captures a turn's messages, idempotently on (session, started_at, content)."
   @spec capture(String.t(), String.t(), String.t(), DateTime.t(), [map()], Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -969,6 +973,17 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "Where a turn sits in its session (kumbukumbu#94): `{offset, count}`, or nil."
   defexport(turn_place(scope, key, turn_ref),
     do: Conversations.turn_place(scope, key, turn_ref)
+  )
+
+  @doc "Whether a turn of hers is sealed to a letter's parties (kumbukumbu#95): a witness reads it as having been said, never what."
+  @spec turn_sealed?(String.t(), String.t(), String.t()) :: boolean()
+  defexport(turn_sealed?(resident_id, key, turn_ref),
+    do: Conversations.turn_sealed?(resident_id, key, turn_ref)
+  )
+
+  @doc "The turn that holds a ledger's sequence in a session (kumbukumbu#163): its ref, or nil."
+  defexport(turn_of_sequence(scope, key, sequence),
+    do: Conversations.turn_of_sequence(scope, key, sequence)
   )
 
   @doc "A page of a session's transcript: the last `limit` messages before a `{sequence, position}` cursor (nil for the newest), and whether earlier ones remain."
@@ -1205,11 +1220,11 @@ defmodule Oneiroi.Kumbukumbu do
 
   # ---- bookmarks, tags, taggings (spec §6.3) ----
 
-  @doc "The resident bookmarks a moment; returns its number. Attrs: session_key, anchor_ref, line, summary, turns_back, proposal_ref, anchor_at."
-  @spec add_bookmark(String.t(), map(), Oneiroi.Actor.t()) ::
-          {:ok, pos_integer()} | {:error, term()}
-  defexport(add_bookmark(resident_id, attrs, actor),
-    do: Memories.add_bookmark(resident_id, attrs, actor)
+  @doc "The resident bookmarks a moment; returns its number (with `rewrites: true`, `%{number, rewrites}`, each short form stored canonical, brain#180). Attrs: session_key, anchor_ref, line, summary, turns_back, proposal_ref, anchor_at."
+  @spec add_bookmark(String.t(), map(), Oneiroi.Actor.t(), keyword()) ::
+          {:ok, pos_integer() | map()} | {:error, term()}
+  defexport(add_bookmark(resident_id, attrs, actor, opts \\ []),
+    do: Memories.add_bookmark(resident_id, attrs, actor, opts)
   )
 
   @doc "Grows a bookmark's span to `turns_back` turns."

@@ -149,7 +149,8 @@ defmodule Oneiroi.Sunna.BacklogTest do
         ctx.andrew
       )
 
-    assert {:rested, "running, holding: nothing of yours is ready in what is open"} =
+    # The rest names the step held back and why (sunna#94).
+    assert {:rested, "running, holding: #{b}.1 is ready but its backlog entry is closed"} ==
              WorkLoop.check(ctx.id)
 
     :ok =

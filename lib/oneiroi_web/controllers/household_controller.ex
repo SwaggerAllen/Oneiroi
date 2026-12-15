@@ -1,7 +1,7 @@
 defmodule OneiroiWeb.HouseholdController do
   @moduledoc """
   The household's shelf as a witness reads it (seshat#61): every member
-  reads the shared repository whole (seshat#64, the resident's lean),
+  reads the shared repository whole (seshat#170),
   the contract with its versions, signatures and ballots (gaia#27 to
   #31), the founding witness's proposal of version 1, a signature, and a
   witness's one vote on a ballot, which is a reply (seshat#60). The
@@ -161,7 +161,7 @@ defmodule OneiroiWeb.HouseholdController do
 
   operation(:pushes,
     summary:
-      "This witness's pushes from the house (seshat#95): the end of a round-robin round, and a thread's rounds running out, each on unless set off",
+      "This witness's pushes from the house (seshat#95): the end of a round-robin round, a thread's rounds running out, and a resident's rounds suspended for failed wakes (seshat#167), each on unless set off",
     responses: [ok: {"the pushes", "application/json", %Schema{type: :object}}]
   )
 
@@ -174,7 +174,7 @@ defmodule OneiroiWeb.HouseholdController do
 
   operation(:set_push,
     summary:
-      "Set one of this witness's pushes from the house on or off: kind round_end or rounds_stopped",
+      "Set one of this witness's pushes from the house on or off: kind round_end, rounds_stopped or wakes_failing",
     request_body:
       {"the push", "application/json",
        %Schema{
@@ -188,6 +188,21 @@ defmodule OneiroiWeb.HouseholdController do
   def set_push(conn, params) do
     case Seshat.set_household_push(actor(conn), params["kind"], params["on"]) do
       {:ok, p} -> json(conn, %{pushes: p})
+      {:error, %{kind: :seshat_household_not_member} = e} -> error(conn, 404, e)
+      {:error, e} -> error(conn, 422, e)
+    end
+  end
+
+  operation(:clear_suspension,
+    summary:
+      "Her witness clears a resident's suspension from the house's rounds for failed wakes (gaia#78, seshat#167): she is back in every thread's order from its next round, and threads stopped by her failed wakes start again with her turn first. Answers who is suspended after",
+    parameters: [resident_id: [in: :path, type: :string, required: true]],
+    responses: [ok: {"who is suspended after", "application/json", %Schema{type: :object}}]
+  )
+
+  def clear_suspension(conn, %{"resident_id" => resident_id}) do
+    case Seshat.household_clear_suspension(actor(conn), resident_id) do
+      {:ok, s} -> json(conn, %{round_suspended: s})
       {:error, %{kind: :seshat_household_not_member} = e} -> error(conn, 404, e)
       {:error, e} -> error(conn, 422, e)
     end

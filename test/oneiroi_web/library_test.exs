@@ -18,7 +18,7 @@ defmodule OneiroiWeb.LibraryTest do
     conn =
       login(account)
 
-    {:ok, conn: conn, id: resident.id, slug: resident.slug, key: key, dir: dir}
+    {:ok, conn: conn, id: resident.id, slug: resident.slug, key: key, dir: dir, actor: actor}
   end
 
   test "the library's routes", %{conn: conn, id: id, slug: slug, key: key, dir: dir} do
@@ -130,5 +130,82 @@ defmodule OneiroiWeb.LibraryTest do
     assert type =~ "application/octet-stream"
 
     assert conn |> get("#{base}/download/design/none.md") |> response(404)
+  end
+
+  test "a citation followed for the signed-in reader: its label, notices and where it opens, or its reason (seshat#146, #147, #152)",
+       %{conn: conn, id: id, slug: slug, actor: actor} do
+    base = "/v1/residents/#{id}/library"
+    spec = OneiroiWeb.ApiSpec.spec()
+
+    conn
+    |> put("#{base}/documents/scratch/a.md", %{content: "# A\n\nWords."})
+    |> json_response(200)
+
+    assert %{
+             "citation" => cite,
+             "resolved" => true,
+             "label" => "A",
+             "notices" => [%{"reason" => "anchor_not_found", "words" => "anchor not found"}],
+             "opens" => %{"scope" => ^slug, "kind" => "scratch", "path" => "scratch/a.md"},
+             "content" => nil,
+             "reason" => nil
+           } =
+             followed =
+             conn
+             |> get("#{base}/follow", %{citation: "#{slug}:scratch/a.md#cellar"})
+             |> json_response(200)
+
+    assert cite == "#{slug}:scratch/a.md#cellar"
+    assert_schema(followed, "CitationFollow", spec)
+
+    assert %{
+             "resolved" => false,
+             "reason" => "unknown_scope",
+             "words" => "unknown scope",
+             "opens" => nil
+           } =
+             unresolved =
+             conn
+             |> get("#{base}/follow", %{citation: "nobody-at-all:writing/x.md"})
+             |> json_response(200)
+
+    assert_schema(unresolved, "CitationFollow", spec)
+
+    # A blocked sender's message, followed by the witness (xenia#25): his
+    # blocked row, its number in `opens`, nothing marked.
+    :ok = Oneiroi.Xenia.block(id, "email", "spam@example.com", nil, "no", actor)
+
+    {:ok, [{:ok, n}]} =
+      Oneiroi.Xenia.receive_messages(
+        id,
+        [
+          %{
+            platform: "email",
+            account: "lily@example.com",
+            external_id: "m-1",
+            sender: "spam@example.com",
+            sender_name: "Spam",
+            verified: true,
+            thread: "t-1",
+            subject: "buy",
+            text: "Buy now.",
+            sent_at: ~U[2026-11-02 18:00:00Z]
+          }
+        ],
+        Oneiroi.Actor.new(:hands, "reader")
+      )
+
+    assert %{
+             "resolved" => true,
+             "opens" => %{"kind" => "message", "number" => ^n},
+             "content" => row
+           } =
+             message =
+             conn
+             |> get("#{base}/follow", %{citation: "#{slug}:message/#{n}"})
+             |> json_response(200)
+
+    assert row =~ "a blocked sender" and not (row =~ "Buy now.")
+    assert_schema(message, "CitationFollow", spec)
   end
 end

@@ -10,6 +10,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Citations
 
   import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
@@ -84,8 +85,16 @@ defmodule Oneiroi.Brain.Tools.Library do
       ),
       spec(
         "library_read",
-        "Read a document of any kind in your library (#{Enum.map_join(Seshat.Kinds.all(), ", ", & &1.kind)}) whole, from the file: path exactly as a search hit, a footnote or a citation names it. A long document comes in pages: each opens with a header line (path, from, next_from or end, total), and a page that stops short ends with the exact call that reads the next; a from past the end is refused with the total.",
-        %{path: %{type: "string"}, from: %{type: "integer", minimum: 0}},
+        "Read a document of any kind in your library (#{Enum.map_join(Seshat.Kinds.all(), ", ", & &1.kind)}) whole, from the file: path exactly as a search hit, a footnote or a citation names it. A citation opens the document as it is now, where it is now, saying when it moved or changed since its pin; pinned: true with a pinned citation reads the version at the pin instead, the only way an old version is read. A long document comes in pages: each opens with a header line (path, from, next_from or end, total), and a page that stops short ends with the exact call that reads the next; a from past the end is refused with the total.",
+        %{
+          path: %{type: "string"},
+          from: %{type: "integer", minimum: 0},
+          pinned: %{
+            type: "boolean",
+            description:
+              "With a pinned citation: read the version at the pin, not the current one."
+          }
+        },
         [:path],
         kind: :read
       ),
@@ -120,10 +129,33 @@ defmodule Oneiroi.Brain.Tools.Library do
       ),
       spec(
         "library_cited_by",
-        "Which of your documents cite a target, written as you cite it (for example lily:bookmark/42 or lily:writing/the-bake-off); library_read reads any document named in the answer.",
+        "Everything of yours that cites a target, in any spelling of it (lily:bookmark/42, lily:writing/the-bake-off, pinned or anchored or not): each citing document, record and house file you may read, with the string it wrote, its pin and anchor, and for a citation attached afterwards when and by whom. A session's own citers come first, and its cited turns apart. library_read reads any document named in the answer.",
         %{target: %{type: "string"}},
         [:target],
         kind: :read
+      ),
+      spec(
+        "citation_attach",
+        "Attach a citation to a record of yours that nobody edits (#{Enum.join(Seshat.attachable_records(), ", ")}), from that record to a target, with a note saying why: for citing ahead, once a target the record meant exists. The record's words are untouched; the citation must resolve now, and cited-by counts it, attached when and by you.",
+        %{
+          kind: %{type: "string", enum: Seshat.attachable_records()},
+          id: %{
+            type: "string",
+            description:
+              "The record's id: a bookmark's or a letter's number, a journal row's <day>/<number>, a scene's <day>/<number>, a transcript's <session>/<turn>."
+          },
+          citation: %{type: "string"},
+          note: %{type: "string"}
+        },
+        [:kind, :id, :citation, :note],
+        kind: :write
+      ),
+      spec(
+        "citation_migration_answer",
+        "Answer the citation migration's ask (seshat#150), once: consent yes or no, with a note. Yes rewrites the citations its letter listed to their full form, in one commit with a map of every string it changed; no keeps your spellings, which are read forever, and your new writes are still stored in the full form.",
+        %{consent: %{type: "string", enum: ["yes", "no"]}, note: %{type: "string"}},
+        [:consent],
+        kind: :write
       ),
       spec(
         "writing_get",
@@ -271,26 +303,11 @@ defmodule Oneiroi.Brain.Tools.Library do
   # (`Seshat.read/2` is `document/2`'s read by the name a hit or a
   # citation gives), paged under BRAIN_LIBRARY_READ_CHARS (brain#43).
   def call("library_read", args, turn) do
-    name = to_string(args["path"] || "")
+    asked = to_string(args["path"] || "")
 
-    with {:ok, from} <- offset(args["from"]),
-         {:ok, %{document: row, content: raw}} <- Seshat.read(turn.resident_id, name) do
-      content = read_file(turn, row.path, raw)
-      shown(turn, row.path, raw, content, from)
-
-      library_page(row, content, from, name) <>
-        annotated(turn, row) <>
-        peeked(turn, row) <>
-        leased(Seshat.lease(turn.resident_id, row.path)) <>
-        shared_line(Seshat.household_shared_from(turn.resident, row.path)) <>
-        housemates_line(Seshat.household_published_by_housemates(turn.resident, row.path), true)
-    else
-      {:error, %Seshat.Error{} = e} ->
-        unreadable(e) <>
-          housemates_line(Seshat.household_published_by_housemates(turn.resident, name), false)
-
-      other ->
-        other
+    case target(asked) do
+      nil -> document_read(asked, args, turn)
+      _kind -> target_read(asked, args, turn)
     end
   end
 
@@ -338,10 +355,56 @@ defmodule Oneiroi.Brain.Tools.Library do
     end
   end
 
+  # Every occurrence of the target's identity (brain#180, seshat#143):
+  # the string each citer wrote, its pin and anchor, who attached one
+  # and when; a session's cited turns apart from its own citers.
   def call("library_cited_by", args, turn) do
     case Seshat.cited_by(turn.resident_id, to_string(args["target"] || ""), marks(turn)) do
-      [] -> "Nothing cites that."
-      refs -> Enum.map_join(refs, "\n", &"#{&1.from_path} cites #{&1.target}")
+      [] ->
+        "Nothing cites that."
+
+      refs ->
+        {turns, rest} = Enum.split_with(refs, &is_binary(&1[:turn]))
+        # A task's steps and questions apart from its own citers (seshat#168).
+        {parts, citers} = Enum.split_with(rest, &is_binary(&1[:part]))
+        # A thread's replies apart from its own citers (seshat#171).
+        {replies, parts} = Enum.split_with(parts, &String.starts_with?(&1.part, "reply "))
+        lines = Enum.map_join(citers, "\n", &citer_line(&1, turn))
+
+        lines <>
+          apart("Its turns, cited:", turns, turn) <>
+          apart("Its steps and questions, cited:", parts, turn) <>
+          apart("Its replies, cited:", replies, turn)
+    end
+  end
+
+  def call("citation_attach", args, turn) do
+    case Seshat.attach_citation(
+           turn.resident_id,
+           to_string(args["kind"] || ""),
+           to_string(args["id"] || ""),
+           to_string(args["citation"] || ""),
+           turn.resident,
+           args["note"]
+         ) do
+      {:ok, row} ->
+        "Attached #{row.target} to #{row.record_kind}/#{row.record_id}, with your note; its words are untouched, and library_cited_by counts it."
+
+      other ->
+        other
+    end
+  end
+
+  def call("citation_migration_answer", args, turn) do
+    case Seshat.citation_migration_answer(
+           turn.resident_id,
+           to_string(args["consent"] || ""),
+           args["note"],
+           turn.resident
+         ) do
+      {:ok, %{state: "accepted"}} -> migration_answered("yes")
+      {:ok, %{state: "declined"}} -> migration_answered("no")
+      error -> text(error)
     end
   end
 
@@ -446,7 +509,16 @@ defmodule Oneiroi.Brain.Tools.Library do
       not_done() <>
         "name what you answer: path for a document, or kind and id for a record, as classification_list names it."
 
+  # Her answer to the citation migration, as the call and a trial say it.
+  defp migration_answered("yes"),
+    do: "Your yes is recorded; the migration rewrites the citations it listed when it next runs."
+
+  defp migration_answered(_no), do: "Your no is recorded; your spellings stay as you wrote them."
+
   @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
+  def answered("citation_migration_answer", args, turn),
+    do: {migration_answered(to_string(args["consent"])), turn}
+
   def answered("classification_answer", %{"kind" => kind} = args, turn)
       when is_binary(kind) and kind != "" do
     id = args["id"] |> to_string() |> String.trim()
@@ -657,6 +729,82 @@ defmodule Oneiroi.Brain.Tools.Library do
           "#{s.path}, copied at #{s.at}, discussed in #{talk}"
         end) <>
         ". household_read reads the feedback; household_edit with from: this path copies this draft over as its next."
+
+  defp apart(_head, [], _turn), do: ""
+
+  defp apart(head, rows, turn),
+    do: "\n\n#{head}\n" <> Enum.map_join(rows, "\n", &citer_line(&1, turn))
+
+  defp citer_line(r, turn) do
+    where = if r[:scope], do: "#{r.scope}: #{r.from_path}", else: r.from_path
+
+    facts =
+      [
+        r[:turn] && "turn #{r.turn}",
+        r[:part] && r.part,
+        r[:pin] && "pinned at #{r.pin}",
+        r[:anchor] && "anchor #{r.anchor}",
+        attached(r[:record], turn),
+        r[:resolved] == false && "does not resolve now"
+      ]
+      |> Enum.filter(&is_binary/1)
+
+    "#{where} cites #{r.target}" <>
+      if(facts == [], do: "", else: " (" <> Enum.join(facts, "; ") <> ")")
+  end
+
+  defp attached(%{attached_by: by, at: at}, turn) when is_binary(by),
+    do: "attached #{Calendar.strftime(at, "%Y-%m-%d %H:%M")} UTC by #{attacher(by, turn)}"
+
+  defp attached(_words, _turn), do: nil
+
+  defp attacher("resident:" <> id, %{resident_id: id}), do: "you"
+  defp attacher("witness:" <> _id, _turn), do: "your witness"
+  defp attacher(other, _turn), do: other
+
+  # Her own citation, followed (brain#180, seshat#146): the document as
+  # it is now, where it is now, with the follow's notices; the pin is read
+  # only when she asks for it with `pinned: true`, which `Seshat.read/2`
+  # takes as the explicit read. A citation that does not resolve is said
+  # in the follow's words. A path, or a citation the follow opens nowhere
+  # (a record), reads as it always did.
+  defp followed(_turn, name, true), do: {:ok, name, []}
+
+  defp followed(turn, name, _current) do
+    if String.starts_with?(name, "#{Map.get(turn, :slug) || own_slug(turn)}:") do
+      case Seshat.follow(turn.resident, name, []) do
+        {:ok, %{opens: %{path: path}, notices: notices}} when is_binary(path) ->
+          {:ok, path, notices}
+
+        {:ok, _no_path} ->
+          {:ok, name, []}
+
+        {:unresolved, u} ->
+          not_done() <> "#{name} does not resolve: #{u.words}."
+      end
+    else
+      {:ok, name, []}
+    end
+  end
+
+  # The follow's notices after the read (seshat#146), each in its words.
+  defp follow_line(_asked, []), do: ""
+
+  defp follow_line(asked, notices) do
+    "\n\n(Followed #{asked}: #{Enum.map_join(notices, "; ", &notice_words/1)}." <>
+      pinned_since(notices, "library_read", asked) <> ")"
+  end
+
+  defp notice_words(%{words: words, to: to}) when is_binary(to), do: "#{words}, moved to #{to}"
+  defp notice_words(%{words: words}), do: words
+
+  # The explicit read at a pin (seshat#146): the bytes are the cited
+  # version's, said so, never the document as it is now.
+  defp pinned_line(nil), do: ""
+
+  defp pinned_line(pin),
+    do:
+      "\n\n(This is the document as it stood at #{pin}, as cited. library_read with its path, or the citation without the pin, reads it as it is now.)"
 
   # A page of a document: a header naming the path, the kind, the bytes
   # and which characters these are, with the call that reads the next;
@@ -970,8 +1118,206 @@ defmodule Oneiroi.Brain.Tools.Library do
       "#{e.details[:path]} is a registered document, and its file is missing from the repository#{since}. The library still holds its row; restoring the file, or writing it again, brings it back."
   end
 
+  defp unreadable(%{kind: :seshat_pin_unread} = e),
+    do:
+      not_done() <>
+        "#{e.details[:path]} reads nothing at its pin: #{e.details[:why]}. A pinned citation is read as it stood then; library_read without the pin reads the document as it is now."
+
   defp unreadable(e), do: text({:error, e})
 
   defp spec(name, description, params, required, rules),
     do: Spec.new(name, description, params, required, rules)
+
+  # ---- the targets apsu#70 added ----
+
+  # A letter, a letter to her next self, a queue's task, step or
+  # question, or a platform decision: no file to page, so its follow is
+  # its read (kumbukumbu#173, sunna#223, seshat#169).
+  # An outside message, a drafted reply, a spec section and a thread's
+  # reply are read so too (apsu#71, xenia#25, seshat#171).
+  @targets ~w(letter self_letter task step question decision message reply_draft section)
+
+  defp target(asked) do
+    trimmed = String.trim(asked)
+
+    case Citations.extract(trimmed) do
+      [%{kind: kind, target: ^trimmed}] when kind in @targets ->
+        kind
+
+      [%{kind: "thread", ref: ref, target: ^trimmed}] ->
+        if String.contains?(ref, "/"), do: "reply"
+
+      _other ->
+        nil
+    end
+  end
+
+  defp target_read(asked, args, turn) do
+    opts = [pinned: args["pinned"] == true, session_key: Map.get(turn, :session_key)]
+
+    with {:ok, from} <- offset(args["from"]),
+         {:ok, f} <- follow_target(turn, asked, opts),
+         {:ok, text, read} <- followed_text(f, asked, args, from) do
+      ledger(turn, f.opens, read)
+      mark_read(turn, f.opens)
+      text <> followed_notices(asked, f.notices) <> respelled_line(f.opens)
+    else
+      {:past_end, refused} -> refused
+      {:unresolved, words} when is_binary(words) -> words
+      refused -> refused
+    end
+  end
+
+  defp follow_target(turn, asked, opts) do
+    case Seshat.follow(turn.resident, String.trim(asked), opts) do
+      {:ok, f} -> {:ok, f}
+      {:unresolved, u} -> {:unresolved, not_done() <> "#{asked} does not resolve: #{u.words}."}
+    end
+  end
+
+  # A section's follow is paged by the read contract (brain#135,
+  # seshat#171), its next call naming the citation as asked; every
+  # other target's follow is its read whole.
+  defp followed_text(%{opens: %{kind: "section"}} = f, asked, args, from) do
+    content = to_string(f.content)
+    total = String.length(content)
+
+    if Page.past_end?(from, total) do
+      {:past_end, Page.past_end(from, String.trim(asked), total)}
+    else
+      {chunk, size} = page_cut(content, from, total)
+      words = String.slice(chunk, 0, size)
+
+      page = %{
+        tool: "library_read",
+        path: String.trim(asked),
+        from: from,
+        next: Page.next_from(from, size, total),
+        total: total,
+        call:
+          [{"path", String.trim(asked)}] ++
+            if(args["pinned"] == true, do: [{"pinned", true}], else: [])
+      }
+
+      {:ok, Page.header(page) <> "\n" <> f.label <> "\n\n" <> words <> Page.cut(page), words}
+    end
+  end
+
+  defp followed_text(f, _asked, _args, _from),
+    do: {:ok, "#{f.label}\n\n#{f.content}", f.content}
+
+  defp followed_notices(_asked, []), do: ""
+
+  defp followed_notices(asked, notices),
+    do: "\n\n(Followed #{asked}: #{Enum.map_join(notices, "; ", &notice_words/1)}.)"
+
+  # Following her own letter is reading it (kumbukumbu#173): noted into
+  # the turn's ledger as reading it by its number notes it (#134).
+  defp ledger(%{mode: :trial}, _opens, _content), do: :ok
+
+  defp ledger(turn, %{kind: "letter", number: n, scope: scope}, content) do
+    if scope == (Map.get(turn, :slug) || own_slug(turn)) do
+      labels =
+        case Kumbukumbu.letter(turn.resident_id, n) do
+          nil -> nil
+          l -> Map.get(l, :labels)
+        end
+
+      Kumbukumbu.note_read_labelled(
+        turn.resident_id,
+        Map.get(turn, :turn_ref),
+        "letter/#{n}",
+        "letter/#{n}",
+        labels,
+        to_string(content)
+      )
+    end
+
+    :ok
+  end
+
+  # Her message, her drafted reply and her own thread's reply line up
+  # with their citations in her scope; a house reply and a section are
+  # named by their full citation (seshat#171).
+  defp ledger(turn, %{kind: kind, number: n, scope: scope}, content)
+       when kind in ["message", "reply_draft"] do
+    if scope == (Map.get(turn, :slug) || own_slug(turn)),
+      do: note(turn, "#{kind}/#{n}", content)
+
+    :ok
+  end
+
+  defp ledger(
+         turn,
+         %{kind: "thread", reply: n, scope: scope, path: "threads/" <> id} = o,
+         content
+       ) do
+    ref =
+      if String.starts_with?(scope, "house/"),
+        do: "#{scope}:thread/#{id}/#{n}" <> if(o[:commit], do: "@#{o.commit}", else: ""),
+        else: "thread/#{id}/#{n}"
+
+    note(turn, ref, content)
+  end
+
+  defp ledger(turn, %{kind: "section", scope: "github/" <> _ = scope, path: path} = o, content),
+    do:
+      note(
+        turn,
+        "#{scope}:section/#{Path.rootname(path)}/#{o.section}" <>
+          if(o[:commit], do: "@#{o.commit}", else: ""),
+        content
+      )
+
+  defp ledger(_turn, _opens, _content), do: :ok
+
+  defp note(turn, ref, content) do
+    Kumbukumbu.note_read_labelled(
+      turn.resident_id,
+      Map.get(turn, :turn_ref),
+      ref,
+      ref,
+      nil,
+      to_string(content)
+    )
+  end
+
+  # Following her own message is reading it (xenia#25): marked read for
+  # her alone, never in a trial; her witness's follow marks nothing.
+  defp mark_read(%{mode: :trial}, _opens), do: :ok
+
+  defp mark_read(turn, %{kind: "message", number: n, read: true}),
+    do: Oneiroi.Xenia.mark(turn.resident_id, [n], turn.resident)
+
+  defp mark_read(_turn, _opens), do: :ok
+
+  defp respelled_line(%{respell: q}) when is_binary(q),
+    do: "\n\n(An old question alias: the question is #{q}; a write stores it as that question.)"
+
+  defp respelled_line(_opens), do: ""
+
+  defp document_read(asked, args, turn) do
+    with {:ok, from} <- offset(args["from"]),
+         {:ok, name, notices} <- followed(turn, asked, args["pinned"] == true),
+         {:ok, %{document: row, content: raw} = read} <- Seshat.read(turn.resident_id, name) do
+      content = read_file(turn, row.path, raw)
+      shown(turn, row.path, raw, content, from)
+
+      library_page(row, content, from, name) <>
+        annotated(turn, row) <>
+        pinned_line(read[:pinned]) <>
+        follow_line(asked, notices) <>
+        peeked(turn, row) <>
+        leased(Seshat.lease(turn.resident_id, row.path)) <>
+        shared_line(Seshat.household_shared_from(turn.resident, row.path)) <>
+        housemates_line(Seshat.household_published_by_housemates(turn.resident, row.path), true)
+    else
+      {:error, %Seshat.Error{} = e} ->
+        unreadable(e) <>
+          housemates_line(Seshat.household_published_by_housemates(turn.resident, asked), false)
+
+      other ->
+        other
+    end
+  end
 end

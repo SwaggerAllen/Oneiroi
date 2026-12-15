@@ -41,7 +41,10 @@ defmodule Oneiroi.Seshat.Lineage do
 
   @doc "The citations in a text: `%{slug, kind, ref}`, each once."
   def citations_in(text) when is_binary(text),
-    do: text |> Citations.extract() |> Enum.map(&Map.take(&1, [:slug, :kind, :ref]))
+    do:
+      text
+      |> Citations.extract()
+      |> Enum.map(&%{slug: &1.slug, kind: &1.kind, ref: Oneiroi.Ref.anchored(&1)})
 
   def citations_in(_none), do: []
 

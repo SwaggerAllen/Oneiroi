@@ -48,7 +48,7 @@ defmodule Oneiroi.Seshat.Household do
   - `Household.Shelf`: `shelf/2`, `files/1`, `working/1`,
     `activity/2`, `name/2`.
   - `Household.Search`: `search/3`.
-  - `Household.Reading`: `read/3`, `read_cited/2`, `cited_as/3`.
+  - `Household.Reading`: `read/3`, `read_cited/2`, `cited_space/2`, `cited_as/3`.
   - `Household.Posts`: `post/2`.
   - `Household.Replies`: `reply/3`, `answer_refused/3`, `answer_kept/3`.
   - `Household.Edits`: `shared_from/2`, `sharing_of/1`, `edit/4`.
@@ -105,6 +105,15 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate member_household(actor), to: Core
 
   @doc """
+  The citing scopes a member reads besides her own (seshat#143): her
+  house and each succession workspace whose roster she is on and that
+  was not removed, each `{name, repository}`, the name as a citation of
+  it starts (`house/<slug>`, `succession/<her slug>-<episode>`; `house`
+  while the house has no name).
+  """
+  defdelegate citing_scopes(actor), to: Core
+
+  @doc """
   Whose succession a member means (seshat#114): `{:ok, {:succession, id}}`
   for the newest workspace on the member's own roster rows whose
   succession is the named resident's (her id, slug or name), her own for
@@ -125,8 +134,8 @@ defmodule Oneiroi.Seshat.Household do
   @doc """
   The shelf, paged from an offset: the contract, then each thread, the
   last updated first (its title, who posted it and when, how many replies and
-  the last, its ballot), then each document by its path. What a witness
-  reads follows `SESHAT_HOUSEHOLD_WITNESS_READS` (seshat#64).
+  the last, its ballot), then each document by its path. Every member
+  reads all of it, a witness as a resident (seshat#170).
   """
   defdelegate shelf(actor, from \\ 0, opts \\ []), to: Shelf
 
@@ -194,6 +203,7 @@ defmodule Oneiroi.Seshat.Household do
   leaving, which is not built yet.
   """
   defdelegate read_cited(actor, cite, opts \\ []), to: Reading
+  defdelegate cited_space(actor, space), to: Reading
 
   @doc """
   How a citation names what was read (gaia#44, sima-qian#61): the
@@ -228,6 +238,22 @@ defmodule Oneiroi.Seshat.Household do
   shadowed by her own (Lily's letter #1182, 2026-11-18).
   """
   defdelegate published_by_housemates(actor, path), to: Housemates
+
+  @doc """
+  The housemate a slug names for a reader in the same house (seshat#147):
+  `{:ok, %{id, name, slug}}`, a resident of the reader's own house other
+  than the reader; `:none` for anyone else, whether or not the slug
+  names a resident, so the answer never says who exists outside it.
+  """
+  defdelegate housemate(actor, slug), to: Housemates
+
+  @doc """
+  Whether a reader may read a path of a house's or a succession
+  workspace's repository (seshat#147): reading is all or nothing
+  (seshat#170), so true for every path of a space the reader is a member
+  of, false for a repository the reader is not a member of.
+  """
+  defdelegate readable?(actor, repo, path), to: Reading
 
   @doc "Whether a path reads as a housemate's citation, `<slug>:<path>`."
   defdelegate housemate_cite?(cite), to: Housemates
@@ -363,11 +389,14 @@ defmodule Oneiroi.Seshat.Household do
   """
   defdelegate post_kept(actor, thread_name, turn_id, attrs \\ %{}), to: Rounds
 
-  @doc "A witness's pushes from the house (gaia#57, seshat#95): round_end and rounds_stopped, each on or off."
+  @doc "A witness's pushes from the house (gaia#57, #78, seshat#95): round_end, rounds_stopped and wakes_failing, each on or off."
   defdelegate pushes(actor), to: Rounds
 
   @doc "A witness sets a push from the house on or off; answers the pushes after."
   defdelegate set_push(actor, kind, on), to: Rounds
+
+  @doc "Her witness clears a resident's suspension from the house's rounds (gaia#78); answers who is suspended after, each refusal naming its check."
+  defdelegate clear_suspension(actor, resident_id), to: Rounds
 
   @doc """
   A witness's unread in the house (seshat#96, gaia#58): the posts (threads

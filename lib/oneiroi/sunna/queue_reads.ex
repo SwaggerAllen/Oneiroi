@@ -20,6 +20,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.CodeSlots
+  alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueGraph
   alias Oneiroi.Sunna.QueueRules
@@ -334,6 +335,25 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   @doc """
+  Every activity of the household's tasks, archived ones too, that holds
+  an artifact or a result: `%{task, act, artifact, result}`, for the
+  citation migration's respelling (sunna#212, seshat#150).
+  """
+  def artifacts(household_id),
+    do:
+      Scope.platform(fn ->
+        Repo.all(
+          from(a in S.Activity,
+            where:
+              a.household_id == ^household_id and
+                (not is_nil(a.artifact) or not is_nil(a.result)),
+            order_by: [a.task, a.act_id],
+            select: %{task: a.task, act: a.act_id, artifact: a.artifact, result: a.result}
+          )
+        )
+      end)
+
+  @doc """
   The backlog (sunna#103): the open tasks' entries in priority order,
   each a batch (its number, name and tasks in order) or a task in no
   batch, and whether it is open, the top always open; and what finished,
@@ -509,6 +529,31 @@ defmodule Oneiroi.Sunna.QueueReads do
           do: {act, wait}
 
     Map.put(page, :slot_waits, waits)
+  end
+
+  @doc """
+  The layer edit that removed an activity (sunna#85): its instant and
+  actor, from the newest `LayersEdited` of the task's own stream that
+  names it among its removed; nil for none. A follow's read (sunna#223),
+  never on a page's.
+  """
+  def removed_by_edit(household_id, task, act_id) do
+    case Oneiroi.EventStore.stream_forward("task-#{household_id}-#{task}") do
+      {:error, _none} ->
+        nil
+
+      stream ->
+        stream
+        |> Enum.filter(fn
+          %{data: %E.LayersEdited{removed: removed}} -> act_id in List.wrap(removed)
+          _other -> false
+        end)
+        |> List.last()
+        |> case do
+          nil -> nil
+          %{data: e} -> %{at: e.at, actor: e.actor}
+        end
+    end
   end
 
   @doc "A task's resets (sunna#205, #206), oldest first, each its inventory."

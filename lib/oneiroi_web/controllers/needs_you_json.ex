@@ -25,8 +25,8 @@ defmodule OneiroiWeb.NeedsYouJSON do
                       succession_judge succession_results succession_room succession_question
                       succession_goodbye succession_screening_failed runner task_post
                       memory_notice coder_limit secondary_limited secondary_reset
-                      limit_reset_due binding_ended delegation_orphaned coder_permission
-                      truss_offline truss_wrong_target)
+                      limit_reset_due binding_ended delegation_orphaned work_check_disagreed coder_permission
+                      truss_offline truss_wrong_target truss_start_needed)
   @needs_you_screens ~w(inbox agreement kinds theme settings chat queue succession work
                         records bell)
 
@@ -274,12 +274,18 @@ defmodule OneiroiWeb.NeedsYouJSON do
               },
               held_letters: %Schema{
                 type: :integer,
-                description: "An offline daemon's: the letters held for her coder."
+                description:
+                  "An offline daemon's, and a start needed's: the letters held for her coder."
               },
               slug: %Schema{
                 type: :string,
                 nullable: true,
-                description: "A wrong-target wake's: the coder's slug."
+                description: "A wrong-target wake's, and a start needed's: the coder's slug."
+              },
+              command: %Schema{
+                type: :string,
+                description:
+                  "A start needed's (truss#10): the command that starts her primary coder on the machine."
               }
             },
             "What its kind's source says of it; each key on some kinds alone."

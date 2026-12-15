@@ -607,7 +607,7 @@ defmodule Oneiroi.Gaia do
   @spec seen_of(String.t(), [String.t()]) :: %{String.t() => %{String.t() => DateTime.t()}}
   defexport(seen_of(account_id, subjects), do: Accounts.seen_of(account_id, subjects))
 
-  @doc "A witness sets a push for the house on or off (gaia#57): round_end or rounds_stopped."
+  @doc "A witness sets a push for the house on or off (gaia#57): round_end, rounds_stopped or wakes_failing (gaia#78)."
   @spec set_household_push(String.t(), String.t(), boolean(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(set_household_push(household_id, kind, on, actor),
@@ -648,6 +648,13 @@ defmodule Oneiroi.Gaia do
   @doc "Every household's id: the minute's look at every house's sheet (gaia#72)."
   @spec household_ids() :: [String.t()]
   defexport(household_ids(), do: Households.all_ids())
+
+  @doc "Records, as the platform and once, that the household's witnesses' reads widened from the retired `own` to whole (seshat#170): `{:ok, :widened}` or `{:ok, :already}`."
+  @spec widen_witness_reads(String.t()) ::
+          {:ok, :widened | :already} | {:error, term()}
+  defexport(widen_witness_reads(household_id),
+    do: Households.widen_witness_reads(household_id)
+  )
 
   @doc "The house's settings in force, every setting defaulted (gaia#69): `turn`, `quota`, `window`, `resident_profile`, `witnesses_post`, `conversation`, `digest`."
   @spec household_shape(String.t()) :: map()
@@ -704,11 +711,32 @@ defmodule Oneiroi.Gaia do
     do: RoundRobin.spend(household_id, thread, resident_id, how, actor)
   )
 
-  @doc "Ends a round turn: empty or expired (gaia#53); nothing when already spent."
-  @spec end_round_turn(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+  @doc "Ends a round turn: empty, expired or wake_failed with its failure (gaia#53, #78); nothing when already spent."
+  @spec end_round_turn(String.t(), String.t(), String.t(), Oneiroi.Actor.t(), map() | nil) ::
           {:ok, list()} | {:error, term()}
-  defexport(end_round_turn(household_id, turn_id, outcome, actor),
-    do: RoundRobin.end_turn(household_id, turn_id, outcome, actor)
+  defexport(end_round_turn(household_id, turn_id, outcome, actor, failed \\ nil),
+    do: RoundRobin.end_turn(household_id, turn_id, outcome, actor, failed)
+  )
+
+  @doc "Her failed round turns in a space stop counting and her suspension ends (gaia#78): `completed` or `cleared`; answers the events."
+  @spec reset_round_failures(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, list()} | {:error, term()}
+  defexport(reset_round_failures(household_id, resident_id, how, actor),
+    do: RoundRobin.reset_failures(household_id, resident_id, how, actor)
+  )
+
+  @doc "The space's residents with failed round turns counted, the suspended among them (gaia#78)."
+  @spec round_failing(String.t()) :: [map()]
+  defexport(round_failing(household_id), do: RoundRobin.failing(household_id))
+
+  @doc "Every space where a resident has failed round turns counted (gaia#78)."
+  @spec round_failing_of(String.t()) :: [map()]
+  defexport(round_failing_of(resident_id), do: RoundRobin.failing_of(resident_id))
+
+  @doc "A thread's round turns, newest first (gaia#78)."
+  @spec round_thread_turns(String.t(), String.t()) :: [map()]
+  defexport(round_thread_turns(household_id, thread),
+    do: RoundRobin.thread_turns(household_id, thread)
   )
 
   @doc "Her turn's wake ended after the window closed it `expired` (brain#149): `kept` the answer it composed, or nil; nothing for a turn the window did not close."
@@ -717,11 +745,12 @@ defmodule Oneiroi.Gaia do
           String.t(),
           String.t() | nil,
           String.t() | nil,
-          Oneiroi.Actor.t()
+          Oneiroi.Actor.t(),
+          map() | nil
         ) ::
           {:ok, list()} | {:error, term()}
-  defexport(round_wake_late(household_id, turn_id, kept, ref, actor),
-    do: RoundRobin.wake_late(household_id, turn_id, kept, ref, actor)
+  defexport(round_wake_late(household_id, turn_id, kept, ref, actor, failed \\ nil),
+    do: RoundRobin.wake_late(household_id, turn_id, kept, ref, actor, failed)
   )
 
   @doc "Her kept answer posted by her as reply `number` (brain#149); refused by name when none is kept, it is not hers, or it was posted."

@@ -18,8 +18,6 @@ defmodule OneiroiWeb.DocumentContextController do
 
   tags(["documents"])
 
-  @pull ~r{\Ahttps://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)/?\z}
-
   operation(:show,
     summary:
       "Around one document, by its citation (<slug>:<path> for a resident's, house/<slug>:doc/<path> for the house's, a pin allowed): its thread in her own threads (mine), its thread in the house (house, for a house document or her file's shared copy), the tasks it belongs to, and the review of it open for the caller",
@@ -83,14 +81,16 @@ defmodule OneiroiWeb.DocumentContextController do
   # request's head among them (sunna#113): one reading for the screen,
   # the decision and the merge.
   defp current(household, citation) do
-    cond do
-      household -> Oneiroi.Brain.queue_head(household, citation)
-      pr = Regex.run(@pull, citation) -> pr_head(pr)
-      true -> nil
-    end
+    if household,
+      do: Oneiroi.Brain.queue_head(household, citation),
+      else: pr_head(Oneiroi.Ref.pull_request(citation, nil))
   end
 
-  defp pr_head([_all, repo, number]), do: ok_or_nil(Oneiroi.Brain.pr_head(repo, number))
+  # A pull request named with its repository (sunna#212), through the grammar.
+  defp pr_head({:ok, %{repo: repo, number: n}}),
+    do: ok_or_nil(Oneiroi.Brain.pr_head(repo, Integer.to_string(n)))
+
+  defp pr_head(:error), do: nil
 
   defp ok_or_nil({:ok, sha}) when is_binary(sha), do: sha
   defp ok_or_nil(_other), do: nil
