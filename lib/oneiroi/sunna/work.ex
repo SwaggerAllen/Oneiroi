@@ -27,7 +27,17 @@ defmodule Oneiroi.Sunna.Work do
   # `parallel`: her N (sunna#162); `run_day` and `day_runs`: the day's
   # runs, counted at each claim (sunna#163); `sessions`: her open task
   # sessions, each `{space, task}` to its conversation's key (sunna#188).
-  defstruct rested: nil, runs: %{}, parallel: 1, run_day: nil, day_runs: 0, seq: 0, sessions: %{}
+  # `disagreed`: the day's `work_check_disagreed` refs already recorded,
+  # `{day, refs}`, only her latest day's kept (sunna#224: once a step a
+  # day, so a check resting every minute records one notice, not one a tick).
+  defstruct rested: nil,
+            runs: %{},
+            parallel: 1,
+            run_day: nil,
+            day_runs: 0,
+            seq: 0,
+            sessions: %{},
+            disagreed: {nil, MapSet.new()}
 
   # A run's claim (sunna#162, #163): one command, refused by name when a
   # live run of hers holds the activity or its task, when her N places
@@ -219,17 +229,18 @@ defmodule Oneiroi.Sunna.Work do
     do: {:error, Error.new(:sunna_work_not_a_party, :sunna_work_caps_witness_only)}
 
   # A bell her coder owes (sunna#218, #219, #224): the platform's, of a kind it
-  # names; the projection keeps one a ref.
+  # names; the projection keeps one a ref. A `work_check_disagreed` already
+  # recorded on its day records nothing (sunna#224): the minute tick
+  # rechecks a resting line, and a lasting fault would otherwise write an
+  # event a tick for a bell that rings once.
+  def execute(%__MODULE__{} = s, %Commands.RecordCoderNotice{kind: "work_check_disagreed"} = c)
+      when is_binary(c.ref) do
+    if disagreed?(s, c.ref), do: [], else: notice(c)
+  end
+
   def execute(%__MODULE__{}, %Commands.RecordCoderNotice{} = c)
-      when c.kind in ~w(coder_limit delegation_orphaned work_check_disagreed) and is_binary(c.ref),
-      do: %Events.CoderNoticed{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        kind: c.kind,
-        ref: c.ref,
-        about: c.about || %{}
-      }
+      when c.kind in ~w(coder_limit delegation_orphaned) and is_binary(c.ref),
+      do: notice(c)
 
   def execute(%__MODULE__{}, %Commands.RecordCoderNotice{}),
     do: {:error, Error.new(:sunna_work_invalid, :sunna_work_coder_notice_invalid)}
@@ -430,7 +441,21 @@ defmodule Oneiroi.Sunna.Work do
   def apply(%__MODULE__{} = s, %Events.WorkParallelSet{runs: n}), do: %{s | parallel: n}
   # Read from the projection, never the aggregate (sunna#215).
   def apply(%__MODULE__{} = s, %Events.ClaudeCodeCapsSet{}), do: s
-  # Read from the projection, never the aggregate (sunna#218).
+  # Its `work_check_disagreed` refs alone are kept, the latest day's
+  # (sunna#224), so a repeat records nothing.
+  def apply(%__MODULE__{} = s, %Events.CoderNoticed{kind: "work_check_disagreed", ref: ref}) do
+    day = ref_day(ref)
+
+    refs =
+      case s.disagreed do
+        {^day, refs} -> refs
+        _other -> MapSet.new()
+      end
+
+    %{s | disagreed: {day, MapSet.put(refs, ref)}}
+  end
+
+  # The rest are read from the projection, never the aggregate (sunna#218).
   def apply(%__MODULE__{} = s, %Events.CoderNoticed{}), do: s
 
   def apply(%__MODULE__{} = s, %Events.WorkSessionOpened{} = e),
@@ -616,4 +641,21 @@ defmodule Oneiroi.Sunna.Work do
 
   defp words?(text, max),
     do: is_binary(text) and String.trim(text) != "" and String.length(text) <= max
+
+  # The notice a RecordCoderNotice records (sunna#218, #219, #224).
+  defp notice(c),
+    do: %Events.CoderNoticed{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      kind: c.kind,
+      ref: c.ref,
+      about: c.about || %{}
+    }
+
+  defp disagreed?(%__MODULE__{disagreed: {day, refs}}, ref),
+    do: day == ref_day(ref) and MapSet.member?(refs, ref)
+
+  # The day a `work_check_disagreed` ref names: `<household>:<step>@<day>`.
+  defp ref_day(ref), do: ref |> String.split("@") |> List.last()
 end

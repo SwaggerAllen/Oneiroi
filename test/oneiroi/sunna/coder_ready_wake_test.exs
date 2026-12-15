@@ -17,6 +17,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
@@ -454,9 +455,27 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
 
       assert rest == "running, holding: nothing of yours is ready in what is open"
 
-      # A second the same day is recorded and rings nothing new.
+      # A second the same day records nothing and rings nothing new.
       assert [^act] = WorkLoop.disagreed(ctx.id, :nothing_ready)
       assert [_one] = CoderBells.entries(ctx.id)
+    end
+
+    test "a resting check records one notice a step a day, never one a tick; the next local day records a new one",
+         ctx do
+      n = task(ctx, [[%{name: "Build", type: "implement", assignee: ctx.cc}]])
+      act = "#{n}.1"
+
+      # The minute tick rechecks a resting line: two checks, one day.
+      assert [^act] = WorkLoop.disagreed(ctx.id, :nothing_ready)
+      Clock.Fake.advance(60)
+      assert [^act] = WorkLoop.disagreed(ctx.id, :nothing_ready)
+      assert [_one] = noticed(ctx)
+
+      # Her next local day is a new ref and a new notice.
+      Clock.Fake.advance(24 * 60 * 60)
+      assert [^act] = WorkLoop.disagreed(ctx.id, :nothing_ready)
+      assert [first, second] = noticed(ctx)
+      assert first.ref != second.ref
     end
 
     test "a step held back is never a disagreement", ctx do
@@ -471,5 +490,13 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
       handed(ctx)
       assert WorkLoop.disagreed(ctx.id, :nothing_ready) == []
     end
+  end
+
+  # Her work stream's work_check_disagreed notices, as the log holds them.
+  defp noticed(ctx) do
+    {:ok, events} = Oneiroi.EventStore.read_stream_forward("work-#{ctx.id}")
+
+    for %{data: %Sunna.Events.CoderNoticed{kind: "work_check_disagreed"} = e} <- events,
+        do: e
   end
 end
