@@ -89,6 +89,26 @@ export const roundRobin: HouseTurns = {
   ],
 };
 
+/**
+ * Round-robin with failing wakes (gaia#78, seshat#167): a turn whose wake
+ * failed, one its window ended before its wake failed late, a thread its
+ * rounds stopped for failed wakes, and Scarlett suspended, clearable by
+ * this witness.
+ */
+export const wakesFailing: HouseTurns = {
+  ...roundRobin,
+  rounds: [
+    { turn_id: '7', thread: 'threads/quiet-mornings', round: 3, resident_id: 'r2', name: 'Scarlett', issued_at: '2026-11-30T09:00:00Z', expires_at: '2026-11-30T09:05:00Z', outcome: 'wake_failed', spent_at: '2026-11-30T09:00:20Z', failure: { stage: 'undelivered', kind: 'provider_error', reason: 'the provider answered 503' } },
+    { turn_id: '6', thread: 'threads/quiet-mornings', round: 2, resident_id: 'r2', name: 'Scarlett', issued_at: '2026-11-30T08:00:00Z', expires_at: '2026-11-30T08:05:00Z', outcome: 'expired', spent_at: '2026-11-30T08:05:00Z', closed_under: 'failed', failure: { stage: 'after_start', kind: 'timeout', reason: 'the turn ran past its bound' } },
+    { turn_id: '5', thread: 'threads/herons', round: 1, resident_id: 'r1', name: 'Lily', issued_at: '2026-11-30T07:00:00Z', expires_at: '2026-11-30T07:05:00Z', outcome: 'posted', spent_at: '2026-11-30T07:02:00Z' },
+  ],
+  round_threads: [
+    roundRobin.round_threads[0],
+    { thread: 'threads/quiet-mornings', round: 3, stopped: true, live: null, opted_in: ['Lily', 'Scarlett'], opted_out: [], changed_at: '2026-11-30T09:00:20Z', stop_reason: 'wakes_failed', suspended: ['Scarlett'] },
+  ],
+  round_suspended: [{ resident_id: 'r2', name: 'Scarlett', since: '2026-11-30T09:00:20Z', clearable: true }],
+};
+
 export const checkins: HouseCheckins = {
   zone: 'Europe/London',
   checkins: [
@@ -131,7 +151,7 @@ export const houseApi: ApiMocks = {
   householdTurns: turns,
   householdWorking: { working: [] },
   householdActivity: { activity: [] },
-  householdPushes: { pushes: { round_end: true, rounds_stopped: true } },
+  householdPushes: { pushes: { round_end: true, rounds_stopped: true, wakes_failing: true } },
   houseCheckins: checkins,
   householdMentions: { house: false, threads: {} },
   unread: { residents: [], house: { count: 2, threads: { 'threads/checkin-2026-11-30-morning': 2 }, seen: {} } },

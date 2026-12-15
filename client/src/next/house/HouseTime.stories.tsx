@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
 import { HouseTime } from './HouseTime';
-import { houseApi, roundRobin, turns } from './storyData';
+import { houseApi, roundRobin, turns, wakesFailing } from './storyData';
 
 // The house's time tab: its check-ins, how it talks, its activity.
 const meta = { title: 'House/Time', component: HouseTime } satisfies Meta<typeof HouseTime>;
@@ -26,6 +26,8 @@ export const RoundRobin: Story = {
     },
   }),
 };
+// Failed wakes (gaia#78): the turns' words, a thread stopped for them, a suspension with Clear.
+export const WakesFailing: Story = { parameters: env({ subject: HOUSE, api: { ...houseApi, householdTurns: wakesFailing } }) };
 export const IdleSheet: Story = { parameters: env({ subject: HOUSE, api: { ...houseApi, householdTurns: { ...turns, sheet: { fenced: false, queue: [], live: null, lately: [] } } } }) };
 export const NoCheckins: Story = { parameters: env({ subject: HOUSE, api: { ...houseApi, houseCheckins: { zone: null, checkins: [] } } }) };
 export const Loading: Story = { parameters: env({ subject: HOUSE, api: { ...houseApi, houseCheckins: PENDING, householdTurns: PENDING } }) };

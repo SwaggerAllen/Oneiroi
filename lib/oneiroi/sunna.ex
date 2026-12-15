@@ -397,7 +397,8 @@ defmodule Oneiroi.Sunna do
       Oneiroi.Sunna.LateAnswerWakes,
       Oneiroi.Sunna.TaskSessions,
       Oneiroi.Sunna.ListenWakes,
-      Oneiroi.Sunna.CoderReactions
+      Oneiroi.Sunna.CoderReactions,
+      Oneiroi.Sunna.CoderEligibility
     ]
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
@@ -677,6 +678,10 @@ defmodule Oneiroi.Sunna do
   defexport(coder_step(resident_id, session_key),
     do: Bindings.step_of(resident_id, session_key)
   )
+
+  @doc "Her steps bound pending, oldest first, each with when it was bound (sunna#219, truss#10)."
+  @spec coder_pending_bindings(String.t()) :: [map()]
+  defexport(coder_pending_bindings(resident_id), do: Bindings.pending_for(resident_id))
 
   @doc "Where a letter to her coder about a step (`<task>.<act>`) goes (kumbukumbu#169): the step as letters carry it and its binding's session key, nil while unbound; refused, naming the check, for a step not in that form or a resident in no household."
   @spec coder_letter_route(String.t(), term()) ::
@@ -1546,6 +1551,10 @@ defmodule Oneiroi.Sunna do
   defexport(manifest_wake(resident_id, channel, causes, opts \\ []),
     do: Wakes.manifest(resident_id, channel, causes, opts)
   )
+
+  @doc "Whether a wake was marked read (sunna#71): its note went into her turn; the stage a failed round turn's wake reads (gaia#78)."
+  @spec wake_read?(String.t(), String.t() | nil) :: boolean()
+  defexport(wake_read?(resident_id, wake_id), do: Wakes.read?(resident_id, wake_id))
 
   @doc "The wake log of these residents (sunna#71), newest first: channel, causes, when manifested and read."
   @spec wakes([String.t()], pos_integer()) :: [map()]

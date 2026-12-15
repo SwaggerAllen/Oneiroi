@@ -114,9 +114,25 @@ defmodule Oneiroi.Brain.Session do
           [as: :note, purpose: purpose] ++ Keyword.take(opts, [:audience, :sealed, :answer_by])
       }
 
-      waited(pid, item, Keyword.get(opts, :late), session_key)
+      late =
+        case Keyword.get(opts, :late) do
+          nil -> nil
+          settle -> &(&1 |> completed(resident_id) |> settle.())
+        end
+
+      pid |> waited(item, late, session_key) |> completed(resident_id)
     end
   end
+
+  # A wake that completed, its answer a success, blank or not, ends her
+  # failed round turns' count and any suspension (gaia#78): any channel,
+  # since every wake runs here. A read mark alone never comes here.
+  defp completed({:ok, _} = answer, resident_id) do
+    :ok = Oneiroi.Seshat.rounds_wake_completed(resident_id)
+    answer
+  end
+
+  defp completed(answer, _resident_id), do: answer
 
   # A wake that outlasts the wait is still her turn, running on in its
   # session (brain#97): the caller hears so and goes on. On 2026-11-14

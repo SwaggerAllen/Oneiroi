@@ -75,6 +75,29 @@ defmodule Oneiroi.Sunna.WorkDecisionTest do
     assert decide(runs_today: 3) == {:start, @card}
   end
 
+  test "nothing to run with a step held back names it, after the spent rests and before nothing ready (sunna#94)" do
+    held = {{:closed, "7.1"}, 2}
+
+    assert decide(card: nil, held: held) == {:rest, {:held_back, {:closed, "7.1"}, 2}}
+    assert decide(card: nil, held: nil) == {:rest, :nothing_ready}
+    assert decide(spent: [@card], card: nil, held: held) == {:block_spent, [@card]}
+    assert decide(house_running?: false, card: nil, held: held) == {:rest, :paused}
+  end
+
+  test "a held-back rest's words: each hold as sunna#94 words it, the rest counted after the first" do
+    assert WorkRest.text({:held_back, {:slot, "waiting for a docs slot (4 of 4)", "66.5"}, 0}) ==
+             "running, holding: waiting for a docs slot (4 of 4): 66.5"
+
+    assert WorkRest.text({:held_back, {:closed, "163.5"}, 2}) ==
+             "running, holding: 163.5 is ready but its backlog entry is closed, and 2 more"
+
+    assert WorkRest.text({:held_back, {:task_waits, "55.12", 66}, 0}) ==
+             "running, holding: 55.12 waits on task #66"
+
+    assert WorkRest.text({:held_back, {:live_run, "163.5"}, 1}) ==
+             "running, holding: 163.5's task has a run going, and 1 more"
+  end
+
   test "each rest renders to the words the line has always recorded" do
     line = %{left: -5, spent: 12_340_000_000, cap: 10_000_000_000, period: "week"}
 

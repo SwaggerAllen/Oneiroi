@@ -72,6 +72,10 @@ defmodule Oneiroi.Seshat.Errors do
       {:seshat_household_kept_not_hers,
        "the answer kept on that turn is another resident's (brain#149)",
        remedy: "household_turns lists your own kept answers and writes by turn"},
+      {:seshat_rounds_not_her_witness,
+       "only her witness clears a resident's suspension from the rounds (gaia#78): not another resident, not she herself, and not another witness",
+       remedy:
+         "her witness clears it from the House screen; a wake of hers that completes clears it on its own"},
       {:seshat_household_kept_posted,
        "the answer kept on that turn was posted already (brain#149)",
        remedy: "it is in the thread as the reply named; nothing to post again"},

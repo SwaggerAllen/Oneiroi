@@ -1,12 +1,21 @@
 defmodule Oneiroi.TrussDaemon.Launcher do
   @moduledoc """
-  Starts a primary that is not running (truss#5, sunna#219's pending
-  binding): the kit's `oneiroi-<runtime> <slug> --detached`. A behaviour
-  so the started path is tested without the kit.
+  Starts a Claude Code primary that is not running, for a wake with no
+  session key (truss#10): the kit's
+  `oneiroi-claude-code <slug> --detached --session-id <uuid> --wake <letter>`,
+  which starts the conversation in its tmux hold with the fixed line as
+  its first prompt. Codex has no detached start; its start goes through
+  the app server. A behaviour so the started path is tested without the
+  kit.
   """
 
-  @callback launch(dir :: Path.t(), slug :: String.t(), runtime :: String.t()) ::
-              :ok | {:error, String.t()}
+  @callback launch(
+              dir :: Path.t(),
+              slug :: String.t(),
+              runtime :: String.t(),
+              session_id :: String.t(),
+              letter :: pos_integer()
+            ) :: :ok | {:error, String.t()}
 end
 
 defmodule Oneiroi.TrussDaemon.Launcher.System do
@@ -15,10 +24,11 @@ defmodule Oneiroi.TrussDaemon.Launcher.System do
   @behaviour Oneiroi.TrussDaemon.Launcher
 
   @impl true
-  def launch(dir, slug, runtime) do
+  def launch(dir, slug, runtime, session_id, letter) when is_integer(letter) and letter > 0 do
     path = Path.join(dir, "oneiroi-" <> runtime)
+    args = [slug, "--detached", "--session-id", session_id, "--wake", Integer.to_string(letter)]
 
-    case System.cmd(path, [slug, "--detached"], stderr_to_stdout: true) do
+    case System.cmd(path, args, stderr_to_stdout: true) do
       {_out, 0} -> :ok
       {out, status} -> {:error, "#{path} exited #{status}: #{String.slice(out, 0, 200)}"}
     end

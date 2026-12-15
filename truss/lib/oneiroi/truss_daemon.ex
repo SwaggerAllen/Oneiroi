@@ -10,7 +10,8 @@ defmodule Oneiroi.TrussDaemon do
   state files), `Delivery` (truss#4's outbox and handled-once record),
   `Core` (the one process holding the daemon's state), `Link` (the
   websocket), `LocalSocket` (the hooks' socket), `Wake` (the checks and
-  the tmux driver).
+  the drivers: tmux for Claude Code, Codex's app server through
+  `AppServer`).
   """
 
   @doc "The daemon's version, sent in every `hello`."

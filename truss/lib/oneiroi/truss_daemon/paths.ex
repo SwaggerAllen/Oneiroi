@@ -46,7 +46,20 @@ defmodule Oneiroi.TrussDaemon.Paths do
   @spec wake_dir(Path.t(), String.t(), String.t()) :: Path.t()
   def wake_dir(base, slug, runtime), do: Path.join([coder_dir(base, slug), runtime, "wake"])
 
-  @doc "The tmux session a primary runs in."
+  @doc "A coder's settings as the kit's setup wrote them (`folder`, `url`, `resident`)."
+  @spec coder_file(Path.t(), String.t()) :: Path.t()
+  def coder_file(base, slug), do: Path.join(coder_dir(base, slug), "coder.json")
+
+  @doc "A Codex primary's own home, `~/.codex-<slug>-code` (dioscuri#16), under `home`."
+  @spec codex_home(Path.t(), String.t()) :: Path.t()
+  def codex_home(home, slug), do: Path.join(home, ".codex-#{slug}-code")
+
+  @doc "The control socket of the app server Codex runs under its home (truss#9)."
+  @spec app_server_socket(Path.t()) :: Path.t()
+  def app_server_socket(codex_home),
+    do: Path.join([codex_home, "app-server-control", "app-server-control.sock"])
+
+  @doc "The tmux session a Claude Code primary runs in."
   @spec tmux_session(String.t(), String.t()) :: String.t()
   def tmux_session(slug, runtime), do: "oneiroi-#{slug}-#{runtime}"
 end

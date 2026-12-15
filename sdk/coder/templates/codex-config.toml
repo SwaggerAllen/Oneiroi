@@ -1,15 +1,23 @@
 # Codex home of @@SLUG@@'s coder, written by Oneiroi's kit (setup.sh coder
-# --runtime codex, dioscuri#16), kit @@VERSION@@. Setup writes the lines
-# above "Codex's own state" again on every run; what Codex keeps below it
-# (hook trust, project trust, its own notices) is carried over.
+# --runtime codex, dioscuri#16), kit @@VERSION@@. Setup and the launcher
+# write the lines above "Codex's own state" again each time; what Codex
+# keeps below it (hook trust, project trust, its own notices) is carried
+# over.
 #
-# Approval on request and the sandbox, set explicitly whatever Codex's
-# defaults are.
-approval_policy = "on-request"
+# The card's settings (dioscuri#19, sunna#222), written again from each
+# read by the launcher (`oneiroi-codex @@SLUG@@`) before Codex starts:
+# approval `never` under Auto, `on-request` under Ask me; the primary's
+# model only when the card sets one; the sandbox's network. The sandbox
+# mode is fixed, workspace-write: under Auto it is what bounds her coder,
+# and a command it refuses fails back to the model, never asking. Each is
+# set explicitly whatever Codex's defaults are. They change on the card,
+# in Settings → On your computer, and apply at the next start.
+approval_policy = "@@APPROVAL@@"
+@@MODEL@@
 sandbox_mode = "workspace-write"
 
 [sandbox_workspace_write]
-network_access = true
+network_access = @@NETWORK@@
 
 # Her memory is the repository she and her witness govern: Codex's own
 # memories off three ways, and its persisted goals and automatic

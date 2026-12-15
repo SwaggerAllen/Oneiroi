@@ -119,6 +119,22 @@ defmodule Oneiroi.Truss do
   @spec idle(Link.t(), [map()]) :: :ok
   defexport(idle(link, coders), do: Link.idle(link, coders))
 
+  @doc "Considers the wake with no session key once for each resident a daemon's hello lists (truss#10)."
+  @spec hello(Link.t(), [map()]) :: :ok
+  defexport(hello(link, coders), do: Link.hello(link, coders))
+
+  @doc "The witness's Try again on start-needed: the wake with no session key considered once, past a park (truss#10)."
+  @spec retry_start(String.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
+  defexport(retry_start(account_id, resident_id), do: Wakes.retry(account_id, resident_id))
+
+  @doc "Her start-needed state for the bell, derived (truss#10), or nil."
+  @spec start_needed(String.t()) :: map() | nil
+  defexport(start_needed(resident_id), do: Wakes.start_needed(resident_id))
+
+  @doc "Considers the wake with no session key for her pending bindings (truss#10)."
+  @spec consider_pending(String.t(), keyword()) :: {:sent, String.t()} | atom()
+  defexport(consider_pending(resident_id, opts), do: Wakes.consider_pending(resident_id, opts))
+
   @doc "A resident's held letters waiting on an offline daemon, for the bell."
   @spec offline_holds(String.t()) :: [map()]
   defexport(offline_holds(resident_id), do: Wakes.offline_holds(resident_id))
