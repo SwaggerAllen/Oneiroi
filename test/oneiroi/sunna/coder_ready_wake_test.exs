@@ -374,6 +374,45 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
     end
   end
 
+  describe "her coder's handoffs come before her own steps (sunna#143, amended 2026-12-15)" do
+    test "a handoff ready below her own ready step is claimed first", ctx do
+      _hers = task(ctx, [[%{type: "draft", assignee: ctx.her}]])
+      c = task(ctx, [[%{name: "Build", type: "implement", assignee: ctx.cc}]])
+
+      act = "#{c}.1"
+      assert {:started, ^act} = WorkLoop.check(ctx.id)
+    end
+
+    test "with the handoff gone, her own step runs next", ctx do
+      hers = task(ctx, [[%{type: "draft", assignee: ctx.her}]])
+      {_c, _act} = handed(ctx)
+
+      act = "#{hers}.1"
+      assert {:started, ^act} = WorkLoop.check(ctx.id)
+    end
+  end
+
+  describe "only scheduled steps compete for her coder's slots (sunna#215)" do
+    test "a step whose backlog entry is closed says so, never a slot wait with the slots free",
+         ctx do
+      his_on_top(ctx)
+
+      closed =
+        for _ <- 1..5,
+            do: task(ctx, [[%{name: "Build", type: "implement", assignee: ctx.cc}]], false)
+
+      last = "#{List.last(closed)}.1"
+
+      card =
+        ctx.h
+        |> QueueReads.activities(%{who: ctx.cc, views: ["ready"]})
+        |> Enum.find(&(&1.act == last))
+
+      assert card.slot_wait == nil
+      assert card.explanation == "not scheduled — its backlog entry is closed"
+    end
+  end
+
   describe "a rest names what holds a ready step back (sunna#94)" do
     test "nothing of hers ready: nothing of yours is ready", ctx do
       assert {:rested, "running, holding: nothing of yours is ready in what is open"} =
@@ -432,13 +471,15 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
           ]
         ])
 
-      draft = "#{n}.1"
-      assert {:started, ^draft} = WorkLoop.check(ctx.id)
+      # Her coder's handoff first (sunna#143, amended 2026-12-15); her
+      # draft on the same task is then held by that run.
+      build = "#{n}.2"
+      assert {:started, ^build} = WorkLoop.check(ctx.id)
       assert WorkLoop.check(ctx.id) == :running
-      assert runs(ctx) == [draft]
+      assert runs(ctx) == [build]
 
-      assert WorkRest.text({:held_back, {:live_run, "#{n}.2"}, 0}) ==
-               "running, holding: #{n}.2's task has a run going"
+      assert WorkRest.text({:held_back, {:live_run, "#{n}.1"}, 0}) ==
+               "running, holding: #{n}.1's task has a run going"
     end
   end
 
