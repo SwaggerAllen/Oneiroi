@@ -262,7 +262,10 @@ and on any resident's screen.
   Everything, Threads, Records and Charter; each hit names its kind,
   title and day with the words around the match, and opens in Records.
 - **Charter: the household contract** (gaia#27 to #31).
-  - **The house's name** (gaia#44): unnamed, a field (lowercase letters,
+  - When witness reading is closed, Threads shows the closure notice
+    instead of the list and composer. The charter, ballot records and
+    signing remain available (seshat#172).
+  - **The house's name** (gaia#44), while reading is open: unnamed, a field (lowercase letters,
     digits and hyphens) and **Name the house**, which is set once and
     never changes; named, how its threads are cited,
     `house/<name>:thread/…`, and nothing to change.
@@ -273,10 +276,10 @@ and on any resident's screen.
     default ("the default"): "How the house talks", `sheet`, the
     default, or `round_robin`, the turn length, the digest's period,
     daily by default, the post quota and its window, the residents'
-    default wake and whether witnesses post (gaia#49, #69, seshat#157);
-    whether witnesses read and whether they vote join it, each with what
-    it does and that write and vote need read on (gaia#79, seshat#172;
-    proposed, not built),
+    default wake (gaia#49, #69, seshat#157), **Witnesses read**,
+    **Witnesses post** and **Witnesses vote**. Posting (including reacts)
+    and voting require reading. All three stay open without a resident
+    (gaia#79, seshat#172). Each setting has its description
     and **Add to the ballot**, which adds that
     setting to the one ballot being drafted below, beside whatever is
     already there ("In the ballot" once it is); the witness, 2026-11-18:
@@ -284,7 +287,7 @@ and on any resident's screen.
   - Members: each with when they joined and the version signed; **Sign
     version N** for you when you have not signed the one in force.
   - Ballots: open ones first, each with its bundle, note, tally and who
-    voted, "If every member votes yes, it carries at once" (gaia#54),
+    voted, "If every eligible member votes yes, it carries at once" (gaia#54),
     and **Yes / No**; then closed ones with how they went.
   - **Propose changes**: one ballot holding any number of rules and
     settings, each with **Remove**; a title (suggested from the settings

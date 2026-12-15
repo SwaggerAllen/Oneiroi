@@ -6,6 +6,10 @@ defmodule Oneiroi.Gaia.HouseSettings do
   ballot with it, and every read of a setting in force folds the
   contract's settings over these defaults.
 
+  Witness participation (gaia#79) is household-wide. Reading is required
+  for writing (including reacts) and voting. With no resident member
+  all three are open, without changing the settings in the contract.
+
   **How the house talks** (gaia#53, #69). `conversation` is `sheet` (the
   default: the sign-up sheet, gaia#70) or `round_robin` (gaia#53). A
   stored `beats`, from before the beats retired, reads as `sheet`
@@ -19,6 +23,8 @@ defmodule Oneiroi.Gaia.HouseSettings do
   governs nothing.
   """
 
+  alias Oneiroi.Gaia.Household.Members
+
   # The settings in force when the contract says nothing.
   @defaults %{
     # A turn's window, from its issue (gaia#72; round-robin's, gaia#53).
@@ -26,7 +32,9 @@ defmodule Oneiroi.Gaia.HouseSettings do
     "post_quota" => 24,
     "post_quota_window_hours" => 24,
     "resident_wake_profile" => "on_turn",
+    "witnesses_read" => true,
     "witnesses_post" => true,
+    "witnesses_vote" => true,
     "conversation" => "sheet",
     # How often the sheet's digest goes out, in hours (seshat#157): daily.
     "digest_hours" => 24
@@ -47,7 +55,7 @@ defmodule Oneiroi.Gaia.HouseSettings do
   @about %{
     "conversation" =>
       {"How the house talks",
-       "sheet: residents sign up when they have something to say and are woken in turn, least-recent poster first, one turn answering everything that changed; round_robin: each thread's residents take turns in order, woken when theirs comes. Witnesses write at any time in both."},
+       "sheet: residents sign up when they have something to say and are woken in turn, least-recent poster first, one turn answering everything that changed; round_robin: each thread's residents take turns in order, woken when theirs comes. Witnesses who may post write at any time in both."},
     "turn_minutes" =>
       {"Turn length",
        "The window of one resident's turn, in minutes, counted from its issue: the sheet's turn or a round-robin turn."},
@@ -55,14 +63,21 @@ defmodule Oneiroi.Gaia.HouseSettings do
     "post_quota_window_hours" => {"Quota window", "The hours the post quota counts over."},
     "resident_wake_profile" =>
       {"Residents' default wake", "How a resident who set no profile is woken: on her turn."},
+    "witnesses_read" =>
+      {"Witnesses read",
+       "Witnesses can read the whole house. Turning this off also turns off posting and voting. The charter stays open. All three settings apply only while a resident belongs to the house."},
     "witnesses_post" =>
-      {"Witnesses post", "Whether witnesses may post at all; off, they vote and read."},
+      {"Witnesses post",
+       "Witnesses can post threads, ballots, documents, replies and reacts while reading is on."},
+    "witnesses_vote" =>
+      {"Witnesses vote", "Witnesses can vote and count in the electorate while reading is on."},
     "digest_hours" =>
       {"Digest period",
        "On the sheet, how often each resident is sent her digest of what changed, in hours: daily by default."}
   }
 
-  @order ~w(conversation turn_minutes digest_hours post_quota post_quota_window_hours resident_wake_profile witnesses_post)
+  @order ~w(conversation turn_minutes digest_hours post_quota post_quota_window_hours resident_wake_profile witnesses_read witnesses_post witnesses_vote)
+  @participation ~w(witnesses_read witnesses_post witnesses_vote)
 
   @doc """
   Every setting a ballot can change with what it means, its default and
@@ -79,7 +94,7 @@ defmodule Oneiroi.Gaia.HouseSettings do
 
   defp takes("resident_wake_profile"), do: %{type: "choice", options: @resident_profiles}
   defp takes("conversation"), do: %{type: "choice", options: @conversations}
-  defp takes("witnesses_post"), do: %{type: "boolean"}
+  defp takes(key) when key in @participation, do: %{type: "boolean"}
 
   defp takes(key) do
     r = @ranges[key]
@@ -117,16 +132,26 @@ defmodule Oneiroi.Gaia.HouseSettings do
   end
 
   defp named_ok?("resident_wake_profile", value), do: value in @resident_profiles
-  defp named_ok?("witnesses_post", value), do: is_boolean(value)
+  defp named_ok?(key, value) when key in @participation, do: is_boolean(value)
   defp named_ok?("conversation", value), do: value in @conversations
   defp named_ok?(_key, _value), do: true
 
   @doc """
+  Pass the household state to include the no-resident floor, or just
+  the stored settings to compute their effect beside residents.
   The settings in force: the contract's over the defaults, each as it
   reads now (`beats` as `sheet`, `every_beat` as `on_turn`). `turn` is
   in minutes, `window` the quota's hours, `digest` the digest's hours.
   """
   @spec shape(map() | nil) :: map()
+  def shape(%{residents: residents, contract: _} = house) do
+    settings = Members.settings(house)
+
+    if Enum.empty?(residents),
+      do: shape(Map.drop(settings, @participation)),
+      else: shape(settings)
+  end
+
   def shape(settings) do
     s = Map.merge(@defaults, Map.take(settings || %{}, keys()))
 
@@ -135,7 +160,9 @@ defmodule Oneiroi.Gaia.HouseSettings do
       quota: s["post_quota"],
       window: s["post_quota_window_hours"],
       resident_profile: profile(s["resident_wake_profile"]),
-      witnesses_post: s["witnesses_post"] != false,
+      witnesses_read: s["witnesses_read"] == true,
+      witnesses_post: s["witnesses_read"] == true and s["witnesses_post"] == true,
+      witnesses_vote: s["witnesses_read"] == true and s["witnesses_vote"] == true,
       conversation: conversation(s["conversation"]),
       digest: s["digest_hours"]
     }

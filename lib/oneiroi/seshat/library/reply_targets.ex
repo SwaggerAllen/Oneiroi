@@ -117,6 +117,10 @@ defmodule Oneiroi.Seshat.ReplyTargets do
   # The house's refusals in the closed list's words, as a whole thread's
   # (seshat#147, #152).
   defp refused(%{site: :seshat_household_cited_house_unknown}), do: Followed.reason(:no_house)
+
+  defp refused(%{kind: :seshat_household_witness_reads_off}),
+    do: Followed.reason(:witnesses_read_off)
+
   defp refused(%{kind: :seshat_household_not_member}), do: Followed.reason(:not_yours)
   defp refused(%{kind: :sima_qian_repos_absent}), do: Followed.reason(:no_such_commit)
   defp refused(_e), do: Followed.reason(:no_such_document)

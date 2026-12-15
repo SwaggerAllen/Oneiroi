@@ -28,7 +28,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   def rounds(%Actor{kind: :resident} = actor, thread_name, what, opts)
       when what in [:skip, :out, :in] do
-    with {:ok, %{id: household_id}} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
+    with {:ok, %{id: household_id}} <- Core.participate(actor, Keyword.get(opts, :space, :house)),
          :ok <- rounds_on(household_id),
          thread when is_binary(thread) <-
            Files.thread_path(thread_name) || Files.no_thread(thread_name),
@@ -44,7 +44,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   # Whom a message in the thread may be sent to (seshat#124): a member's
   # read; [] where the space runs no single turns, or it is no member's.
   def recipients(%Actor{} = actor, thread_name, opts \\ []) do
-    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
+    with {:ok, w} <- Core.participate(actor, Keyword.get(opts, :space, :house)),
          thread when is_binary(thread) <- Files.thread_path(thread_name) do
       HouseholdRounds.recipients(w, thread)
     else
@@ -61,7 +61,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   def post_kept(%Actor{kind: :resident} = actor, thread_name, turn_id, attrs) do
     with :ok <- kept_alone(attrs),
-         {:ok, household_id} <- Core.household(actor),
+         {:ok, household_id} <- Core.member_household(actor),
          :ok <- rounds_on(household_id),
          thread when is_binary(thread) <-
            Files.thread_path(thread_name) || Files.no_thread(thread_name) do
@@ -97,7 +97,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   @doc false
   def pushes(%Actor{kind: :witness} = actor) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, household_id} <- Core.member_household(actor),
          do: {:ok, Gaia.household_pushes(household_id, actor.id)}
   end
 
@@ -106,7 +106,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   @doc false
   def set_push(%Actor{kind: :witness} = actor, kind, on) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, household_id} <- Core.member_household(actor),
          :ok <- Gaia.set_household_push(household_id, to_string(kind || ""), on, actor),
          do: {:ok, Gaia.household_pushes(household_id, actor.id)}
   end
@@ -116,7 +116,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   @doc false
   def clear_suspension(%Actor{kind: :witness} = actor, resident_id) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, household_id} <- Core.member_household(actor),
          do: HouseholdRounds.clear(actor, household_id, to_string(resident_id || ""))
   end
 
@@ -219,12 +219,12 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   def mark_seen(actor, thread, at, of \\ :house)
 
   def mark_seen(%Actor{kind: :witness} = actor, nil, %DateTime{} = at, of) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, household_id} <- Core.member_household(actor),
          do: Gaia.mark_seen(actor.id, "#{of}:" <> household_id, "*", at, actor)
   end
 
   def mark_seen(%Actor{kind: :witness} = actor, thread, %DateTime{} = at, of) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, household_id} <- Core.member_household(actor),
          path when is_binary(path) <- Files.thread_path(thread) || Files.no_thread(thread),
          do: Gaia.mark_seen(actor.id, "#{of}:" <> household_id, path, at, actor)
   end

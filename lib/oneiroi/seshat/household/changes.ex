@@ -353,7 +353,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   turn, digest or mention wake ended.
   """
   def read(%Actor{kind: :resident, id: id} = actor, set_id, cursor, filter, budget) do
-    with {:ok, w} <- Core.workspace(actor),
+    with {:ok, w} <- Core.participate(actor),
          {:ok, view} <- Core.read_view(w),
          {:ok, set} <- open_set(w.id, id, set_id) do
       items = narrowed(set.items, filter)

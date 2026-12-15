@@ -172,6 +172,9 @@ defmodule OneiroiWeb.ScheduleController do
             )
         })
 
+      {:error, %{kind: :seshat_household_witness_reads_off} = e} ->
+        error(conn, 403, e)
+
       {:error, _not_a_member} ->
         json(conn, %{zone: nil, checkins: []})
     end

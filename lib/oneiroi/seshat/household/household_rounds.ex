@@ -69,6 +69,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   alias Oneiroi.Gaia.Events
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.SuccessionPort
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
@@ -77,10 +78,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   @turn_worker :"Elixir.Oneiroi.Seshat.HouseholdTurnWorker"
   @actor Actor.new(:job, "household_rounds")
 
-  @doc "The line every house wake's note ends with (seshat#93): an answer in the chat stays in the chat."
-  def post_line,
-    do:
-      "What you answer in this chat stays in this chat; nobody in the house reads it. If you have something to say to the house, post it: household_reply in the thread, or household_post for a new one."
+  defdelegate post_line(), to: Core
 
   @doc "Whether the space talks in round-robin threads: a house by its charter, a succession's always (seshat#121)."
   def on?(household_id) do
@@ -415,9 +413,9 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
     end
   end
 
-  # The two system pushes a witness gets from the house (gaia#57,
+  # The system pushes a witness gets from the house (gaia#57,
   # seshat#95; the witness, 2026-11-19): a round ended (the next began),
-  # and a thread's rounds ran out (it stopped). Each is on unless that
+  # a thread stopped, or failed wakes suspended a resident. Each is on unless that
   # witness set it off; content-free, as every push is.
   defp push_witnesses(household_id, events) do
     kinds =
@@ -425,6 +423,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
     for kind <- kinds,
         %{kind: "witness", id: account_id} <- Gaia.household_members(household_id),
+        Core.deliver?(household_id, account_id),
         Map.get(Gaia.household_pushes(household_id, account_id), kind, true),
         do: Gaia.notify(account_id)
   end

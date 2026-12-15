@@ -7,8 +7,9 @@ defmodule Oneiroi.Gaia.Household.Charter do
   ballot's checks (gaia#50); a member signs the version in force; a
   ballot fixes its bundle when it opens, takes one vote a member while
   its term runs, and on closing carries or fails as a whole, a carried
-  bundle becoming the contract's next version, and one every member has
-  carried closing at once (gaia#54).
+  bundle becoming the contract's next version, and unanimity waiving the term (gaia#54).
+  Both the waiver and majority use eligible members before applying the
+  bundle. Witnesses participate unconditionally without residents (gaia#79).
 
   Writes `contract`, `signatures`, `ballots`, `threads` and
   `next_ballot`; reads the members and the founder.
@@ -65,35 +66,10 @@ defmodule Oneiroi.Gaia.Household.Charter do
       not prose?(c.prose) ->
         {:error, Error.new(:gaia_household_contract_invalid, :gaia_household_contract_prose)}
 
-      # Its own rules and settings (gaia#50), held to a ballot's checks:
-      # each setting in its bounds, and the beats still beats.
-      refused = founding_refused(h, c.bundle) ->
-        refused
-
       true ->
-        bundle = c.bundle || []
-
-        [
-          %Events.HouseholdContractProposed{
-            actor: c.actor,
-            at: c.at,
-            id: c.id,
-            version: 1,
-            prose: c.prose,
-            rules: for(%{"rule" => r} <- bundle, do: r),
-            settings: for(%{"setting" => k, "value" => v} <- bundle, into: %{}, do: {k, v}),
-            note: c.note
-          },
-          # Proposing is the founder's signature.
-          %Events.HouseholdContractSigned{
-            actor: c.actor,
-            at: c.at,
-            id: c.id,
-            member_kind: "witness",
-            member_id: h.founder,
-            version: 1
-          }
-        ]
+        with {:ok, bundle} <- fixed_bundle(h, c.bundle, :founding) do
+          founding(h, c, bundle)
+        end
     end
   end
 
@@ -131,6 +107,9 @@ defmodule Oneiroi.Gaia.Household.Charter do
       is_nil(Members.member(h, c.actor)) ->
         {:error, Error.new(:gaia_not_a_member, :gaia_household_ballot_not_member)}
 
+      barred?(h, c.actor, :witnesses_post) ->
+        {:error, Error.new(:gaia_witnesses_post_off, :gaia_household_open_witnesses_post)}
+
       is_nil(h.contract) ->
         {:error, Error.new(:gaia_ballot_invalid, :gaia_household_ballot_no_contract)}
 
@@ -142,21 +121,20 @@ defmodule Oneiroi.Gaia.Household.Charter do
       not (is_integer(c.term_days) and c.term_days >= 1 and c.term_days <= @term_days_max) ->
         {:error, Error.new(:gaia_ballot_invalid, :gaia_household_ballot_term)}
 
-      bundle_refused(h, c.bundle) ->
-        bundle_refused(h, c.bundle)
-
       true ->
-        %Events.HouseholdBallotOpened{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          ballot: h.next_ballot,
-          thread: c.thread,
-          bundle: c.bundle,
-          term_days: c.term_days,
-          closes_at: DateTime.add(c.at, c.term_days * 86_400, :second),
-          note: c.note
-        }
+        with {:ok, bundle} <- fixed_bundle(h, c.bundle, :ballot) do
+          %Events.HouseholdBallotOpened{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            ballot: h.next_ballot,
+            thread: c.thread,
+            bundle: bundle,
+            term_days: c.term_days,
+            closes_at: DateTime.add(c.at, c.term_days * 86_400, :second),
+            note: c.note
+          }
+        end
     end
   end
 
@@ -167,6 +145,9 @@ defmodule Oneiroi.Gaia.Household.Charter do
     cond do
       is_nil(member) ->
         {:error, Error.new(:gaia_not_a_member, :gaia_household_vote_not_member)}
+
+      barred?(h, c.actor, :witnesses_vote) ->
+        {:error, Error.new(:gaia_witnesses_vote_off, :gaia_household_vote_witnesses_vote)}
 
       is_nil(ballot) ->
         {:error, Error.new(:gaia_no_such_ballot, :gaia_household_vote_no_ballot)}
@@ -204,7 +185,7 @@ defmodule Oneiroi.Gaia.Household.Charter do
         []
 
       ballot ->
-        # A ballot every member has carried closes at once, its term
+        # A ballot every eligible member has carried closes at once, its term
         # waived (gaia#54); anything less waits for the term.
         if DateTime.compare(c.at, ballot.closes_at) == :lt and not unanimous?(h, ballot),
           do: {:error, Error.new(:gaia_ballot_open, :gaia_household_close_term_runs)},
@@ -286,53 +267,120 @@ defmodule Oneiroi.Gaia.Household.Charter do
   defp value?(v) when is_binary(v), do: String.length(v) <= @value_max
   defp value?(_other), do: false
 
+  defp barred?(h, %{kind: :witness}, setting), do: not Map.fetch!(HouseSettings.shape(h), setting)
+  defp barred?(_h, _actor, _setting), do: false
+
   defp founder?(h, actor), do: match?(%{kind: :witness}, actor) and actor.id == h.founder
 
   defp prose?(p), do: is_binary(p) and String.trim(p) != "" and String.length(p) <= @prose_max
 
-  defp founding_refused(_h, nil), do: nil
-  defp founding_refused(_h, []), do: nil
-
-  defp founding_refused(h, bundle) do
-    case bundle_refused(h, bundle) do
-      nil -> nil
-      {:error, %{kind: kind}} -> {:error, Error.new(kind, :gaia_household_founding_bundle)}
-    end
+  defp founding(h, c, bundle) do
+    [
+      %Events.HouseholdContractProposed{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        version: 1,
+        prose: c.prose,
+        rules: for(%{"rule" => r} <- bundle, do: r),
+        settings: settings_of(bundle),
+        note: c.note
+      },
+      # Proposing is the founder's signature.
+      %Events.HouseholdContractSigned{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        member_kind: "witness",
+        member_id: h.founder,
+        version: 1
+      }
+    ]
   end
 
-  defp bundle_refused(_h, bundle) do
+  # Validate before adding consequences. Never amend a bundle during replay.
+  defp fixed_bundle(_h, empty, :founding) when empty in [nil, []], do: {:ok, []}
+
+  defp fixed_bundle(h, bundle, _origin) do
     cond do
       not bundle?(bundle) ->
         {:error, Error.new(:gaia_ballot_invalid, :gaia_household_ballot_bundle)}
 
-      not settings_ok?(bundle) ->
-        {:error, Error.new(:gaia_house_settings_invalid, :gaia_household_ballot_settings)}
+      key = invalid_setting(bundle) ->
+        {:error,
+         Error.new(:gaia_house_settings_invalid, :gaia_household_ballot_settings, setting: key)}
+
+      key = repeated_setting(bundle) ->
+        {:error,
+         Error.new(:gaia_ballot_setting_repeated, :gaia_household_ballot_duplicate, setting: key)}
 
       true ->
-        nil
+        participation_bundle(h, bundle)
     end
   end
+
+  # Merge the stored values, even when the no-resident floor is active.
+  defp participation_bundle(h, bundle) do
+    changes = settings_of(bundle)
+
+    additions =
+      if changes["witnesses_read"] == false do
+        for key <- ~w(witnesses_post witnesses_vote),
+            not Map.has_key?(changes, key),
+            do: %{"setting" => key, "value" => false}
+      else
+        []
+      end
+
+    fixed = bundle ++ additions
+    merged = Map.merge(Members.settings(h), settings_of(fixed))
+
+    cond do
+      merged["witnesses_read"] == false and
+          (merged["witnesses_post"] != false or merged["witnesses_vote"] != false) ->
+        {:error, Error.new(:gaia_witnesses_read_required, :gaia_household_bundle_witnesses_read)}
+
+      length(fixed) > @bundle_max ->
+        {:error, Error.new(:gaia_ballot_invalid, :gaia_household_fixed_bundle_size)}
+
+      true ->
+        {:ok, fixed}
+    end
+  end
+
+  defp settings_of(bundle),
+    do: for(%{"setting" => k, "value" => v} <- bundle, into: %{}, do: {k, v})
 
   # A ballot may change the house's settings, never leave it without a
   # way to talk (gaia#69): each setting in its bounds, `conversation`
   # sheet or round_robin, a retired `beats` refused.
-  defp settings_ok?(bundle) do
-    Enum.all?(
-      for(%{"setting" => k, "value" => v} <- bundle, do: {k, v}),
-      fn {k, v} -> HouseSettings.setting_ok?(k, v) end
-    )
+  defp invalid_setting(bundle) do
+    Enum.find_value(bundle, fn
+      %{"setting" => k, "value" => v} -> unless HouseSettings.setting_ok?(k, v), do: k
+      _rule -> nil
+    end)
   end
 
-  # The members at the close are the electorate: a majority of them
-  # carries the bundle whole, or it fails whole (gaia#30). A member who
-  # left before the close is no longer counted, vote or none.
+  defp repeated_setting(bundle) do
+    keys = for %{"setting" => k} <- bundle, do: k
+    List.first(keys -- Enum.uniq(keys))
+  end
+
+  # Before the amendment, only those eligible now count for either
+  # unanimity or a majority. Earlier votes remain in the record (gaia#79).
+  defp electorate(h) do
+    if HouseSettings.shape(h).witnesses_vote,
+      do: Members.members(h),
+      else: Enum.map(h.residents, &{"resident", &1})
+  end
+
   defp unanimous?(h, ballot) do
-    members = Members.members(h)
+    members = electorate(h)
     members != [] and Enum.all?(members, &(Map.get(ballot.votes, &1) == "yes"))
   end
 
   defp close(h, c, ballot) do
-    members = MapSet.new(Members.members(h))
+    members = MapSet.new(electorate(h))
     counted = Map.filter(ballot.votes, fn {m, _vote} -> MapSet.member?(members, m) end)
     yes = Enum.count(counted, fn {_m, v} -> v == "yes" end)
     no = Enum.count(counted, fn {_m, v} -> v == "no" end)
@@ -348,12 +396,27 @@ defmodule Oneiroi.Gaia.Household.Charter do
       yes: yes,
       no: no,
       members: size,
-      note: close_note(passed, yes, no, size, DateTime.compare(c.at, ballot.closes_at) == :lt)
+      note:
+        close_note(passed, yes, no, size, DateTime.compare(c.at, ballot.closes_at) == :lt) <>
+          electorate_note(h, passed)
     }
 
     if passed,
       do: [closed, amendment(h, c, ballot)],
       else: closed
+  end
+
+  defp electorate_note(h, passed) do
+    cond do
+      passed and Enum.empty?(h.residents) ->
+        " These witness settings bind nobody until a resident joins."
+
+      not HouseSettings.shape(h).witnesses_vote ->
+        " Witnesses were not in the electorate."
+
+      true ->
+        ""
+    end
   end
 
   defp close_note(true, yes, _no, size, true),
@@ -366,7 +429,7 @@ defmodule Oneiroi.Gaia.Household.Charter do
 
   defp amendment(h, c, ballot) do
     rules = for %{"rule" => rule} <- ballot.bundle, do: rule
-    settings = for %{"setting" => key, "value" => v} <- ballot.bundle, into: %{}, do: {key, v}
+    settings = settings_of(ballot.bundle)
 
     %Events.HouseholdContractAmended{
       actor: c.actor,

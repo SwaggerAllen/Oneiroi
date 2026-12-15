@@ -42,6 +42,7 @@ defmodule Oneiroi.Seshat.Reasons do
     # Scopes.
     :not_published,
     :not_yours,
+    :witnesses_read_off,
     :no_house,
     :workspace_removed,
     :unknown_scope,
@@ -166,6 +167,7 @@ defmodule Oneiroi.Seshat.Reasons do
   def words(:unreachable_record, _), do: "unreachable record"
   def words(:not_published, _), do: "not published to you"
   def words(:not_yours, _), do: "not yours"
+  def words(:witnesses_read_off, _), do: "witnesses_read is off by household ballot (seshat#69)"
   def words(:no_house, _), do: "no house"
   def words(:workspace_removed, _), do: "removed"
   def words(:unknown_scope, _), do: "unknown scope"

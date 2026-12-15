@@ -369,6 +369,8 @@ export interface HouseHit {
   snippet: string;
 }
 
+export type ShelfPage = HouseShelf | { contract: HouseContract; notice: string; slug?: never; next?: never };
+
 export interface HouseShelf {
   household_id: string;
   /** Its name for citations (gaia#44), null until a witness names it. */
@@ -1198,7 +1200,7 @@ export const api = {
   },
   // The house as its own subject (screen:next-house): the shelf, the
   // charter (the household contract), its turns, and posting in it.
-  householdShelf: (from = 0) => read<HouseShelf>(`/v1/household?from=${from}`),
+  householdShelf: (from = 0) => read<ShelfPage>(`/v1/household?from=${from}`),
   householdSearch: (q: string, scope: string) =>
     call<{ q: string; scope: string; results: HouseHit[] }>('GET', `/v1/household/search?${new URLSearchParams({ q, scope }).toString()}`),
   householdFiles: () => read<LibraryIndex>('/v1/household/files'),
