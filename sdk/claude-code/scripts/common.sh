@@ -64,7 +64,7 @@ oneiroi_limit() {
 # where the launcher keeps the pid it started and the hooks keep what
 # the truss daemon reads: the running session, the open-turn markers and
 # the wake files. Only a coder the launcher started has a slug; any
-# other session (a writing room, Claude Code under Remote Control)
+# other session (a writing room, a Claude Code session started by hand)
 # writes none of it.
 oneiroi_coder_dir() {
   [ -n "${ONEIROI_SLUG:-}" ] || return 1

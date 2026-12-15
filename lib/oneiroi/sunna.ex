@@ -678,6 +678,10 @@ defmodule Oneiroi.Sunna do
     do: Bindings.step_of(resident_id, session_key)
   )
 
+  @doc "Her steps bound pending, oldest first, each with when it was bound (sunna#219, truss#10)."
+  @spec coder_pending_bindings(String.t()) :: [map()]
+  defexport(coder_pending_bindings(resident_id), do: Bindings.pending_for(resident_id))
+
   @doc "Where a letter to her coder about a step (`<task>.<act>`) goes (kumbukumbu#169): the step as letters carry it and its binding's session key, nil while unbound; refused, naming the check, for a step not in that form or a resident in no household."
   @spec coder_letter_route(String.t(), term()) ::
           {:ok, %{step: map(), to_session: String.t() | nil}} | {:error, term()}

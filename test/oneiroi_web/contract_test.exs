@@ -240,7 +240,9 @@ defmodule OneiroiWeb.ContractTest do
     # The queue's (sunna#218), held to her primary coder adapter.
     {"POST", "/v1/residents/:id/delegations"},
     {"POST", "/v1/residents/:id/delegations/:delegation_id/end"},
-    {"GET", "/v1/residents/:id/coders"}
+    {"GET", "/v1/residents/:id/coders"},
+    # The card's settings, read by her coder at each start (sunna#222).
+    {"POST", "/v1/residents/:id/coders/settings/read"}
   ]
 
   # The queue's three are routed by the queue's own branch of task #123;

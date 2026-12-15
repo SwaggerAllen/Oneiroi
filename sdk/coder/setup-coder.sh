@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Her coder, one runtime at a time (dioscuri#16 to #18): what
+# Her coder, one runtime at a time (dioscuri#16 to #19): what
 # `setup.sh coder --runtime <name>` runs once the kit is down.
 #
 # Usage: setup-coder.sh --runtime <claude-code|codex> [--role primary|secondary]
@@ -22,15 +22,21 @@
 #    runtime's own memory and goals off, and only the attempt recorder
 #    and the permission relay, its sandbox denying reads of the coders'
 #    tokens, the daemon's token and the primary homes. Another runtime's
-#    homes are never touched.
+#    homes are never touched. Codex's managed block takes the card's
+#    settings (sunna#222) from the coder's cache of its last good read, or
+#    each setting's default when there has been none (Auto: approval
+#    `never`; no model line; the network on), by the same writer the
+#    launcher and the delegate use at every start
+#    (sdk/coder/lib/codex-config.sh); setup reads nothing itself.
 # 4. The launcher (~/.local/bin/oneiroi-<runtime>) and oneiroi-delegate.
 # 5. The truss daemon, when the machine has none (truss#3): the release
 #    for this machine from this Oneiroi, its SHA-256 checked against the
 #    kit's pin, and its job written and never started (launchd on a Mac;
 #    a systemd user unit under WSL2 when systemd answers, otherwise the
 #    launcher starts it); its configuration lists this coder.
-# 6. The roles are the witness's, set in Settings (sunna#218): this only
-#    asks the platform which role it records and says whether it agrees.
+# 6. The roles and the card's settings are the witness's, set in Settings
+#    → On your computer (sunna#218, sunna#222): this only asks the
+#    platform which role it records and says whether it agrees.
 #
 # Every hook's command carries its script's content hash (`--kit <sha>`),
 # so a changed script changes the definition and Codex asks for trust
@@ -42,6 +48,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 kit="$(cd "$here/../.." && pwd)"
 plugin="$kit/sdk/claude-code"
 scripts="$plugin/scripts"
+# shellcheck source=lib/codex-config.sh
+. "$here/lib/codex-config.sh"
 
 die() {
   echo "setup.sh: $*" >&2
@@ -87,37 +95,27 @@ hook_cmd() {
   printf '"%s"%s --kit %s' "$scripts/$script" "${*:+ $*}" "$hash"
 }
 
-# Codex's configuration, written again from its template; the state
-# Codex keeps in it (hook and project trust, its own notices: every
-# table after the template's last line) is carried over, so a re-run
-# keeps the witness's trust. TEMPLATE DEST DENY_LINES.
+# Codex's configuration, written again from its template by the shared
+# writer, with the card's values from the coder's cache of its last good
+# read (settings.cache.json, written only by the launcher and the
+# delegate), or the defaults: Auto, no model, the network on.
+# TEMPLATE DEST DENY_LINES MODEL_KEY.
 codex_config() {
-  local template="$1" dest="$2" deny="${3:-}" kept=""
-  if [ -f "$dest" ]; then
-    kept="$(awk 'f; /^# Codex.s own state$/ {f = 1}' "$dest")"
+  local entry="" approval=never model="" network=true
+  if [ -f "$coders/settings.cache.json" ]; then
+    entry="$(jq -ce --arg re '^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,99}$' '.settings.codex
+      | select(type == "object" and (.permissions == "auto" or .permissions == "ask"))
+      | {approval: (if .permissions == "ask" then "on-request" else "never" end),
+         primary_model: (.primary_model | if type == "string" and test($re) then . else "" end),
+         network: (if .network == false then "false" else "true" end)}' "$coders/settings.cache.json" 2> /dev/null || true)"
   fi
-  mkdir -p "$(dirname "$dest")"
-  {
-    while IFS= read -r line || [ -n "$line" ]; do
-      case "$line" in
-        @@DENY@@) printf '%s\n' "$deny" ;;
-        *)
-          line="${line//@@SLUG@@/$slug}"
-          line="${line//@@VERSION@@/$version}"
-          line="${line//@@URL@@/$url}"
-          printf '%s\n' "$line"
-          ;;
-      esac
-    done < "$template"
-    [ -n "$kept" ] && printf '%s\n' "$kept"
-  } > "$dest.new"
-  mv "$dest.new" "$dest"
+  if [ -n "$entry" ]; then
+    approval="$(printf '%s' "$entry" | jq -r '.approval')"
+    network="$(printf '%s' "$entry" | jq -r '.network')"
+    if [ "${4:-}" = primary_model ]; then model="$(printf '%s' "$entry" | jq -r '.primary_model')"; fi
+  fi
+  oneiroi_codex_config "$1" "$2" "$slug" "$version" "$url" "${3:-}" "$approval" "$model" "$network"
 }
-
-# What a worker run's sandbox never reads (dioscuri#17; contract §2.4):
-# the coders' tokens, the daemon's token, the primary homes. Never the
-# daemon's socket.
-denied=("$coders_root" "$truss/token" "$HOME/.claude-$slug-code" "$HOME/.codex-$slug-code")
 
 # 1. The folder's instructions; a marked file stops setup before anything else.
 set +e
@@ -159,6 +157,10 @@ case "$runtime" in
     ONEIROI_TOKEN="$token" bash "$plugin/coder.sh" "$folder" "$slug" "$resident" "$url"
     worker="$HOME/.claude-$slug-worker"
     mkdir -p "$worker"
+    # What a worker run's sandbox never reads (dioscuri#17): the coders'
+    # tokens, the daemon's token, the primary homes; never the daemon's
+    # socket (Codex's: oneiroi_codex_deny_lines).
+    denied=("$coders_root" "$truss/token" "$HOME/.claude-$slug-code" "$HOME/.codex-$slug-code")
     reads="$(printf '%s\n' "${denied[@]}" | jq -R . | jq -s .)"
     jq -n --argjson paths "$reads" --arg relay "$(hook_cmd permission.sh --runtime claude-code)" '{
       permissions: {deny: ($paths | map("Read(/" + . + "/**)"))},
@@ -171,7 +173,7 @@ case "$runtime" in
     ;;
   codex)
     primary="$HOME/.codex-$slug-code"
-    codex_config "$here/templates/codex-config.toml" "$primary/config.toml"
+    codex_config "$here/templates/codex-config.toml" "$primary/config.toml" "" primary_model
     jq -n \
       --arg start "$(hook_cmd session-start.sh 1 1)" --arg turn "$(hook_cmd turn-start.sh)" \
       --arg stop "$(hook_cmd capture.sh)" --arg interrupt "$(hook_cmd interrupt.sh)" \
@@ -189,7 +191,7 @@ case "$runtime" in
         PostModelRequest: one($attempt; 3),
         PermissionRequest: one($relay; 720)}}' > "$primary/hooks.json"
     worker="$HOME/.codex-$slug-worker"
-    deny_lines="$(for p in "${denied[@]}"; do printf '"%s" = "deny"\n' "$p"; done)"
+    deny_lines="$(oneiroi_codex_deny_lines "$coders_root" "$slug")"
     codex_config "$here/templates/codex-worker-config.toml" "$worker/config.toml" "$deny_lines"
     jq -n --arg attempt "$(hook_cmd attempt.sh)" --arg relay "$(hook_cmd permission.sh --runtime codex)" '
       {hooks: {
@@ -245,7 +247,7 @@ else
   if [ -z "$target" ]; then
     truss_note="The truss daemon is not installed: no release is built for $(uname -s) $(uname -m)."
   elif [ -z "$pin" ]; then
-    truss_note="The truss daemon is not installed: this kit pins no release for $target yet, so wakes and the phone's permission prompts wait for it."
+    truss_note="The truss daemon is not installed: this kit pins no release for $target yet, so they wait for it."
   else
     dl="$(mktemp)"
     # One binary a target, at a path naming its version (truss#3). A
@@ -308,6 +310,7 @@ EOF
     rm -f "$dl"
   fi
 fi
+truss_note="The truss daemon carries delegation, a secondary's permission prompts and the wakes for her letters (the Codex wake through Codex's app server). $truss_note"
 [ -s "$truss/token" ] || truss_note="$truss_note It has no token yet: register this machine in Settings → On your computer and save the token it shows, alone, in $truss/token (0600)."
 
 # 6. The role, as the platform records it.
@@ -341,8 +344,12 @@ Sign in once in each home, clone the repositories it works on into the folder, t
   cd "$folder" && git clone <repository>
   oneiroi-claude-code $slug                                 # held in tmux as oneiroi-$slug-claude-code
 
-The launcher pins Claude Code's permission mode to manual, so every
-prompt reaches the witness's phone. Remote Control stays available.
+On the phone: the conversation runs with Remote Control on, as
+oneiroi-$slug, so it is in the Claude app's session list and read and
+answered there, with or without the truss daemon.
+Its permission mode, the primary's and a secondary's models are the
+card's, in Settings → On your computer (Auto unless you choose Ask me),
+read at each start and applying at the next one.
 $truss_note
 $role_note
 Then check it is herself: send one message there; on Oneiroi it lands
@@ -362,8 +369,14 @@ Sign in once in each home, clone the repositories it works on into the folder, t
   CODEX_HOME="$HOME/.codex-$slug-code" codex login
   CODEX_HOME="$HOME/.codex-$slug-worker" codex login
   cd "$folder" && git clone <repository>
-  oneiroi-codex $slug                                      # held in tmux as oneiroi-$slug-codex
+  oneiroi-codex $slug                                      # runs in this terminal; no tmux
 
+On the phone: her letters, the bell and, under Ask me, the permission
+relay. Codex's own remote control is not turned on: it has not been
+seen reaching the phone with its approvals.
+Its permission mode, the primary's and a secondary's models and the
+sandbox's network are the card's, in Settings → On your computer (Auto
+unless you choose Ask me), read at each start and applying at the next.
 $truss_note
 $role_note
 Then check it is herself: send one message there; on Oneiroi it lands

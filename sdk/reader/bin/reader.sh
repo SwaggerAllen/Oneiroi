@@ -107,7 +107,8 @@ lock() {
 }
 
 # Headless Claude Code in this folder, on the witness's plan, with the
-# reader's prompt and only the tools named. A run's output file is
+# reader's prompt and only the tools named, on the model it names
+# (xenia#24: Opus unless ONEIROI_READER_MODEL says otherwise). A run's output file is
 # granted as Edit(path): Claude Code matches file permissions by Edit
 # rules alone, and a Write(path) rule is refused with a warning, so the
 # run could read but never write its answer (2026-11-04, Claude Code
@@ -117,6 +118,7 @@ model() {
   local prompt="$1" tools="$2" origins="${3:-$SCRAPE_ORIGINS}" profile="${4:-browser-profile}" turns="${5:-${ONEIROI_READER_TURNS:-80}}"
   browser_config "$origins" "$profile"
   (cd "$READER" && "${ONEIROI_CLAUDE:-claude}" -p "$(cat "$KIT/prompts/$prompt.md")" \
+    --model "${ONEIROI_READER_MODEL:-opus}" \
     --mcp-config "$WORK/mcp.json" \
     --allowedTools "$tools" \
     --max-turns "$turns" \

@@ -73,6 +73,8 @@ import type {
   ResidentRuntimeSet,
   Coders,
   CodersSet,
+  CoderSettingsSet,
+  TrussRetried,
   RetrievalCount,
   ScheduleToday,
   Session,
@@ -1500,6 +1502,11 @@ export const api = {
   coders: (residentId: string) => call<Coders>('GET', `/v1/residents/${residentId}/coders`),
   setCoders: (residentId: string, set: CodersSet) => call<Coders>('PUT', `/v1/residents/${residentId}/coders`, set),
   clearCoderLimit: (residentId: string, runtime: string) => call<Coders>('POST', `/v1/residents/${residentId}/coders/clear-limit`, { runtime }),
+  // One runtime's settings on her coder's card (sunna#222), the whole set; the witness's alone, answered with the coders record.
+  setCoderSettings: (residentId: string, runtime: string, set: CoderSettingsSet) =>
+    call<Coders>('PUT', `/v1/residents/${residentId}/coders/settings/${encodeURIComponent(runtime)}`, set),
+  // Try again on her coder's parked start (truss#10): one more consideration of the wake with no session key; the witness's alone.
+  retryStartNeeded: (residentId: string) => call<TrussRetried>('POST', `/v1/residents/${residentId}/truss/start-needed/retry`),
   reader: (residentId: string) => call<ReaderSites>('GET', `/v1/residents/${residentId}/reader`),
   setReader: (residentId: string, scrape: string[], research: string[]) =>
     call<ReaderSites>('PUT', `/v1/residents/${residentId}/reader`, { scrape, research }),
