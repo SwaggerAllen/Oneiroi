@@ -408,7 +408,7 @@ defmodule Oneiroi.Sunna.Queues do
   end
 
   @doc """
-  A run of a step ended (sunna#224): the platform rests it if one of its
+  A run of a step ended (sunna#225): the platform rests it if one of its
   own questions is open, so no line offers or wakes it again until they
   close or something else arrives for it; nothing otherwise. `run` names
   the run (a work run's id, or her coder's `<session key>/<turn ref>`).
@@ -432,7 +432,7 @@ defmodule Oneiroi.Sunna.Queues do
 
   @doc """
   Something arrived for these steps from outside the task's stream
-  (sunna#224): `cause` `post`, `line`, `arrival`, `answer` or `letter`.
+  (sunna#225): `cause` `post`, `line`, `arrival`, `answer` or `letter`.
   Each resting step is lifted, and the line of each resident whose step
   it was checks at once; any other is nothing. `{:ok, lifted}`.
   """
@@ -453,7 +453,7 @@ defmodule Oneiroi.Sunna.Queues do
     end
   end
 
-  # A rest lifted (sunna#224): the line of each resident whose step it was
+  # A rest lifted (sunna#225): the line of each resident whose step it was
   # checks at once, so the step is offered again without waiting for the
   # tick; her coder's steps are told by their own letters.
   defp lifted_check(household_id, events) do

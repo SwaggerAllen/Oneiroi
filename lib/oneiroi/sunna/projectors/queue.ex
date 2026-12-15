@@ -522,7 +522,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     end)
   end)
 
-  # A step resting on its open questions, and its rest lifted (sunna#224):
+  # A step resting on its open questions, and its rest lifted (sunna#225):
   # its status and view unchanged, each a line on its history.
   fold(%E.StepRested{} = e, _metadata, fn multi ->
     multi

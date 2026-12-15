@@ -4,7 +4,7 @@ defmodule Oneiroi.Sunna.QuestionWakes do
   `QuestionAsked` asks `QuestionWorker` to wake the answerer, and each
   `QuestionAnswered` to carry the answer to the asking step's holder
   (`QuestionRoutes`), and each member's `QuestionWithdrawn` the
-  withdrawal (sunna#224), once per question and direction. A question its
+  withdrawal (sunna#225), once per question and direction. A question its
   resident answerer passed to a witness (`QuestionRouted`, sunna#178)
   wakes him exactly as one asked of him does. A document reset's cancelled
   step tells its holder, and its question withdrawn its answerer
@@ -39,7 +39,7 @@ defmodule Oneiroi.Sunna.QuestionWakes do
   def handle(%E.QuestionRouted{} = e, _metadata), do: enqueue("routed", e, e.question || e.act)
 
   # A withdrawal by a member reaches the asking step's holder as an
-  # answer does (sunna#224); the platform's, at a drop, an archive or a
+  # answer does (sunna#225); the platform's, at a drop, an archive or a
   # reset, closes the task's work and tells nobody more.
   def handle(%E.QuestionWithdrawn{by: by} = e, _metadata) when by != "platform",
     do: told("withdrawn", e, e.question, by, nil)

@@ -133,11 +133,11 @@ defmodule Oneiroi.Sunna.Coders do
     end
   end
 
-  # ---- a step resting on its question (sunna#224) ----
+  # ---- a step resting on its question (sunna#225) ----
 
   @doc """
   A turn of her coder's conversation ended, other than by the next turn
-  starting (sunna#224): each step of her coder's bound live to it and in
+  starting (sunna#225): each step of her coder's bound live to it and in
   play (active, or handed off) rests if one of its own questions is
   open. Nothing for any other step.
   """
@@ -157,7 +157,7 @@ defmodule Oneiroi.Sunna.Coders do
 
   @doc """
   A letter to her coder citing a step (sunna#219), from her or her
-  witness: the step's rest on its question lifted (sunna#224). The
+  witness: the step's rest on its question lifted (sunna#225). The
   platform's own letters (a question's answer or withdrawal) lift
   nothing by themselves: what they carry closes the question.
   """

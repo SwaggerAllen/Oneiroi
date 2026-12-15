@@ -106,7 +106,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   def first_group(cards), do: Enum.filter(cards, &QueueReads.now?/1)
 
   # The steps a post or a line reaches (sunna#189, #190): the first group,
-  # and the steps resting on their own open questions (sunna#224), whose
+  # and the steps resting on their own open questions (sunna#225), whose
   # holders a post or a line wakes as before, lifting the rest.
   defp reached(household_id, task) do
     household_id
@@ -341,7 +341,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   def deliver(_w), do: {:ok, :nobody}
 
   # What arrives for her on the task lifts the rest of her steps there
-  # resting on their own open questions, her coder's included (sunna#224),
+  # resting on their own open questions, her coder's included (sunna#225),
   # before the one destination is read, so the run it starts takes them.
   defp lift_rests(id, h, task, kind) do
     holders = QueueReads.holders("resident:" <> id)

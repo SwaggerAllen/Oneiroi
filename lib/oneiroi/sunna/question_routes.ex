@@ -117,7 +117,7 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
   end
 
   @doc """
-  Carries a question's withdrawal to its asking step's holder (sunna#224),
+  Carries a question's withdrawal to its asking step's holder (sunna#225),
   by the same channels as an answer, so a step resting on it is told:
   unless the holder withdrew it. `by` the withdrawer as an assignee.
   `{:ok, how}`.

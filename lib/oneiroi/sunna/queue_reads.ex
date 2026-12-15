@@ -1035,7 +1035,7 @@ defmodule Oneiroi.Sunna.QueueReads do
     end
   end
 
-  # Each resting step's rest (sunna#224): since when, and the open
+  # Each resting step's rest (sunna#225): since when, and the open
   # questions it waits on, by citation in asking order. A step whose
   # questions have all closed does not rest, whatever its row says.
   defp rests(household_id, rows) do
@@ -1161,7 +1161,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   `not_scheduled`, after; and the ready ones whose task waits on another
   (sunna#144) or whose Claude Code's class has no free slot (sunna#215),
   `waiting`, offered to nobody, with every ready or active one resting on
-  its own open questions (sunna#224). Cards in no other view are left out. The
+  its own open questions (sunna#225). Cards in no other view are left out. The
   filters that choose the cards are the caller's; the order is this
   alone.
   """
@@ -1184,7 +1184,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   # (sunna#144), or its Claude Code's class has no free slot (sunna#215).
   defp offered?(c), do: c.task_waits == [] and is_nil(Map.get(c, :slot_wait))
 
-  @doc "Whether a card rests on its own open questions (sunna#224): offered to no line, ready or active."
+  @doc "Whether a card rests on its own open questions (sunna#225): offered to no line, ready or active."
   def resting?(%{rest: %{questions: [_ | _]}}), do: true
   def resting?(_card), do: false
 
@@ -1351,12 +1351,12 @@ defmodule Oneiroi.Sunna.QueueReads do
   defp until(%{task_waits: [_ | _] = on, view: view}) when view in ["ready", "waiting"],
     do: Enum.map_join(on, " and ", &"task ##{&1.number} is complete") <> " (sunna#144)"
 
-  # Its own open questions (sunna#224): until they close, or something
+  # Its own open questions (sunna#225): until they close, or something
   # else arrives for it.
   defp until(%{view: view, rest: %{questions: [_ | _] = open}}) when view in ["ready", "active"],
     do:
       Enum.join(open, " and ") <>
-        " is answered or withdrawn, or something else arrives for it (sunna#224)"
+        " is answered or withdrawn, or something else arrives for it (sunna#225)"
 
   defp until(%{view: "waiting", task: n, layer: l}), do: "task ##{n}'s layer #{l + 1} opens"
   defp until(%{awaiting_merge: true}), do: "its pull request merges"

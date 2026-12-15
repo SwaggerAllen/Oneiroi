@@ -15,7 +15,7 @@ defmodule Oneiroi.Sunna.WorkDecision do
   household's M full claims nothing (#162); activities out of runs are
   blocked (#106); with nothing ready, out of money or out of today's runs
   nothing is claimed (#92, #35, #53, #166), naming the steps of hers
-  resting on their own open questions when there are any (#224); otherwise the first ready
+  resting on their own open questions when there are any (#225); otherwise the first ready
   activity whose task has no live run is claimed (#163). The check says
   the rest only when no run of hers is live. The quiet hold never
   shelters a run left behind, and once it lifts every brake after it is

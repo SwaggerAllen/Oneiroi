@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.QueueTask.Rests do
   @moduledoc """
   A step resting on its own open questions, a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136, sunna#224).
+  (`Oneiroi.Sunna.QueueTask`, sunna#136, sunna#225).
 
   A run of the step ends while one of its questions is open: the
   platform's `RestStep` rests it (`rested` on its activity), so no line
@@ -29,7 +29,7 @@ defmodule Oneiroi.Sunna.QueueTask.Rests do
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueGraph, as: G
 
-  # Events naming a resting step that lift nothing (sunna#224): another
+  # Events naming a resting step that lift nothing (sunna#225): another
   # question asked beside it or one routed, the binding's own
   # transitions, and this part's own.
   @keeps [

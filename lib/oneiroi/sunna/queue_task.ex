@@ -77,7 +77,7 @@ defmodule Oneiroi.Sunna.QueueTask do
     listen (cause move, or close when the task closes), then applies as it
     would to an active step.
   - `QueueTask.Rests`: a step whose run ended with one of its questions
-    open rests, and is lifted (sunna#224). Every other command goes
+    open rests, and is lifted (sunna#225). Every other command goes
     through `Rests.around/4`: the resting steps its events touch are
     lifted after them.
 
@@ -172,7 +172,7 @@ defmodule Oneiroi.Sunna.QueueTask do
   # listen's own commands are its part's; every other move on a listening
   # step ends the listen first (sunna#216). A rest's own commands are its
   # part's; every other command lifts the resting steps it touches after
-  # its own events (sunna#224).
+  # its own events (sunna#225).
   def execute(%__MODULE__{} = s, %command{} = c) do
     with :ok <- Questions.refuse_move(s, c) do
       case part!(command, :handles) do

@@ -7,7 +7,7 @@ defmodule Oneiroi.Sunna.CoderReactions do
   resumption makes them live again; a wake answered settles her pending
   bindings; a turn of a bound conversation ending rests its step on an
   open question of its own, and a letter citing the step lifts the rest
-  (sunna#224).
+  (sunna#225).
 
   Eventual, from the log's current end (conventions §16, apsu#39): new to
   a long-lived log, it holds no dispatch and replays nothing; every move
@@ -63,7 +63,7 @@ defmodule Oneiroi.Sunna.CoderReactions do
   def handle(%WakeAnswered{} = e, _metadata),
     do: Coders.wake_answered(e.resident_id, e.session_key, e.wake_id)
 
-  # A step resting on its question (sunna#224): a turn of the bound
+  # A step resting on its question (sunna#225): a turn of the bound
   # conversation ending, other than by the next turn starting, rests it;
   # a letter citing it from her or her witness lifts the rest.
   def handle(%TurnClosed{how: how} = e, _metadata) when how != "next_turn",

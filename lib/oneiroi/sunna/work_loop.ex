@@ -1108,7 +1108,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
         # A release is the platform's to settle (sunna#161): it is not
         # run; nor a review approved and awaiting its merge (sunna#171), which
         # the platform settles too.
-        # A step resting on its own open questions (sunna#224) is in
+        # A step resting on its own open questions (sunna#225) is in
         # the order's waiting group, offered to no line: kept apart, for
         # the rest's words.
         order =
@@ -1636,7 +1636,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   # A run that ended with one of its step's own questions open rests the
-  # step (sunna#224), before the next check is asked for, so the check
+  # step (sunna#225), before the next check is asked for, so the check
   # never offers it again on the words the run already said: a house
   # task's step, on her household's queue; nothing when the end recorded
   # nothing or no question of its is open.

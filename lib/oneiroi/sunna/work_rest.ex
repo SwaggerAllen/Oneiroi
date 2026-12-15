@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.WorkRest do
   @moduledoc """
-  Why her work line rests (sunna#33, #75, #92, #94, #109, #174, #224): each reason a
+  Why her work line rests (sunna#33, #75, #92, #94, #109, #174, #225): each reason a
   term the loop decides on, rendered here, and only here, to the words
   her line records (`WorkRested.reason`) and both parties read. The words
   are the record and stay as they are; the terms are the code's.
@@ -36,7 +36,7 @@ defmodule Oneiroi.Sunna.WorkRest do
   def text(:paused), do: "paused: the house queue is paused"
   def text(:nothing_ready), do: "running, holding: nothing of yours is ready in what is open"
 
-  # Her steps resting on their own open questions (sunna#224), each named
+  # Her steps resting on their own open questions (sunna#225), each named
   # with what it waits on.
   def text({:on_questions, resting}),
     do:

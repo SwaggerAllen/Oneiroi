@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.QuestionRestTest do
   @moduledoc """
   A step whose run ended with one of its own questions open rests
-  (sunna#224): her line neither offers nor wakes it again until the
+  (sunna#225): her line neither offers nor wakes it again until the
   question is answered or withdrawn, or something else arrives for it.
   Task #173's evidence: 163.1 was woken three times after 163.1/q1 went
   to the witness, and each run ended with words only.
