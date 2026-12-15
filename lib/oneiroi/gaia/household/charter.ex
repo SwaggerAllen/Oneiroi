@@ -333,11 +333,9 @@ defmodule Oneiroi.Gaia.Household.Charter do
       end
 
     fixed = bundle ++ additions
-    merged = Map.merge(Members.settings(h), settings_of(fixed))
 
     cond do
-      merged["witnesses_read"] == false and
-          (merged["witnesses_post"] != false or merged["witnesses_vote"] != false) ->
+      inconsistent?(h, fixed) ->
         {:error, Error.new(:gaia_witnesses_read_required, :gaia_household_bundle_witnesses_read)}
 
       length(fixed) > @bundle_max ->
@@ -346,6 +344,14 @@ defmodule Oneiroi.Gaia.Household.Charter do
       true ->
         {:ok, fixed}
     end
+  end
+
+  # Check the fixed bundle as voted on, without adding anything at close.
+  defp inconsistent?(h, bundle) do
+    merged = Map.merge(Members.settings(h), settings_of(bundle))
+
+    merged["witnesses_read"] == false and
+      (merged["witnesses_post"] != false or merged["witnesses_vote"] != false)
   end
 
   defp settings_of(bundle),
@@ -385,7 +391,8 @@ defmodule Oneiroi.Gaia.Household.Charter do
     yes = Enum.count(counted, fn {_m, v} -> v == "yes" end)
     no = Enum.count(counted, fn {_m, v} -> v == "no" end)
     size = MapSet.size(members)
-    passed = yes * 2 > size
+    conflict = inconsistent?(h, ballot.bundle)
+    passed = yes * 2 > size and not conflict
 
     closed = %Events.HouseholdBallotClosed{
       actor: c.actor,
@@ -398,13 +405,19 @@ defmodule Oneiroi.Gaia.Household.Charter do
       members: size,
       note:
         close_note(passed, yes, no, size, DateTime.compare(c.at, ballot.closes_at) == :lt) <>
-          electorate_note(h, passed)
+          conflict_note(conflict) <> electorate_note(h, passed)
     }
 
     if passed,
       do: [closed, amendment(h, c, ballot)],
       else: closed
   end
+
+  defp conflict_note(true),
+    do:
+      " The bundle no longer fits the settings in force because witnesses_read is off. A fresh ballot is needed."
+
+  defp conflict_note(false), do: ""
 
   defp electorate_note(h, passed) do
     cond do

@@ -760,14 +760,21 @@ defmodule Oneiroi.Gaia.Households do
   end
 
   @doc "The house's settings in force: its contract's over the defaults (gaia#69)."
-  def settings(household_id) do
-    # The floor and the settings must come from the same household state.
+  def settings(household_id), do: HouseSettings.shape(state(household_id))
+
+  # A reader job can run before the membership projection sees a join.
+  # Read the witnesses, the floor and the settings from one state.
+  def witness_access(household_id) do
+    house = state(household_id)
+    {house.witnesses, HouseSettings.shape(house).witnesses_read}
+  end
+
+  defp state(household_id) do
     Commanded.aggregate_state(
       Oneiroi.Commanded,
       :"Elixir.Oneiroi.Gaia.Household",
       "household-" <> household_id
     )
-    |> HouseSettings.shape()
   end
 
   @doc "The Gitea instance the household's repositories are on (gaia#43), or nil for the primary."

@@ -140,6 +140,36 @@ defmodule Oneiroi.Seshat.WitnessParticipationTest do
              Gaia.close_household_ballot(h, n, Actor.platform())
   end
 
+  test "a read-off ballot overtakes an open bundle without changing its votes or the contract again" do
+    {h, w} = found()
+    a = join(w, "Ash")
+    {thread, _} = open(w, witnesses_post: true)
+    {:ok, _} = vote(w, thread)
+    carry(w, [witnesses_read: false], [w, a])
+    before = Gaia.household_contract(h).in_force
+    {:ok, _} = vote(a, thread)
+
+    assert %{passed: false, yes: 1, members: 1, votes: [_, _], bundle: fixed, outcome: note} =
+             Gaia.household_ballot_for_thread(h, thread)
+
+    assert fixed == bundle(witnesses_post: true)
+    assert note =~ "no longer fits the settings in force"
+    assert note =~ "witnesses_read"
+    assert note =~ "fresh ballot"
+    assert Gaia.household_contract(h).in_force == before
+    resident_ballot(h, a, witnesses_read: true)
+    refute Gaia.household_shape(h).witnesses_post
+  end
+
+  test "the same post bundle carries while read stays on" do
+    {h, w} = found()
+    a = join(w, "Ash")
+    carry(w, [witnesses_post: true], [w, a])
+
+    assert %{version: 2, settings: %{"witnesses_post" => true}} =
+             Gaia.household_contract(h).in_force
+  end
+
   test "5–7, 16–18, 21: only the charter stays open to the witness" do
     {h, w} = found()
     a = join(w, "Ash")

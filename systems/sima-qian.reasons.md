@@ -367,6 +367,10 @@ the second part builds, or it would sit in Gitea unseen by the index.
 The witness's own address never goes to Gitea because nothing there
 needs it, and every copy of an address is one more place it can leak.
 
+A closed house that a witness can still clone is still open to them.
+Taking back the grant stops further reads but cannot recall a clone
+already on the witness's disk.
+
 ## #56
 
 Superseded by #57 and #58: with Gitea the source of truth there is no

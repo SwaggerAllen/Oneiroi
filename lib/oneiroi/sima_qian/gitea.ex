@@ -8,7 +8,8 @@ defmodule Oneiroi.SimaQian.Gitea do
   holding `house` (the household's repository, sima-qian#51) and one
   repository per resident by the resident's slug. Each witness is a
   Gitea user (`w-<twelve hex of the account>`) with read access to the
-  household's repository and to their own residents', no one else's; the
+  household's repository while effective read is on (seshat#172) and
+  to their own residents', no one else's; the
   password is the witness's to set from the client (`set_password/2`).
 
   Every read and write goes to Gitea through the repositories' port
@@ -27,6 +28,7 @@ defmodule Oneiroi.SimaQian.Gitea do
   alias Oneiroi.SimaQian.Git
   alias Oneiroi.SimaQian.GiteaQueue
   alias Oneiroi.SimaQian.Household
+  alias Oneiroi.SimaQian.Repos.WriteLock
 
   # Each call names the instance it goes to (sima-qian#60).
   @callback ensure_org(inst :: String.t(), org :: String.t()) :: :ok | {:error, term()}
@@ -155,14 +157,7 @@ defmodule Oneiroi.SimaQian.Gitea do
   end
 
   @doc "Makes a repository on Gitea if it is missing: its organization, the repository, its readers."
-  def ensure({:household, household_id}) do
-    {inst, org} = {instance(household_id), org(household_id)}
-
-    with :ok <- client().ensure_org(inst, org),
-         :ok <- client().ensure_repo(inst, org, @house),
-         :ok <- client().protect(inst, org, @house),
-         do: grant_witnesses(inst, org, @house, household_id)
-  end
+  def ensure({:household, id}), do: reconcile_witnesses(instance(id), org(id), id, :provision)
 
   # A workspace's repository: read granted per repository to the roster's
   # witnesses alone (sima-qian#75), never to the household's witnesses
@@ -290,10 +285,7 @@ defmodule Oneiroi.SimaQian.Gitea do
   def sync_household(household_id) do
     {inst, org} = {instance(household_id), org(household_id)}
 
-    with :ok <- client().ensure_org(inst, org),
-         :ok <- client().ensure_repo(inst, org, @house),
-         :ok <- client().protect(inst, org, @house),
-         :ok <- grant_witnesses(inst, org, @house, household_id),
+    with :ok <- reconcile_witnesses(inst, org, household_id, :provision),
          {:ok, dir} <- Household.repository_dir(household_id),
          {:ok, remote} <- client().remote(inst, org, @house),
          {:ok, pushed} <- push(dir, remote),
@@ -334,7 +326,11 @@ defmodule Oneiroi.SimaQian.Gitea do
       %{
         url: public_url(instance(household_id)),
         login: login(account_id),
-        repositories: ["#{org}/#{@house}" | residents]
+        repositories:
+          if(Gaia.household_shape(household_id).witnesses_read,
+            do: ["#{org}/#{@house}" | residents],
+            else: residents
+          )
       }
     else
       _off -> nil
@@ -360,12 +356,47 @@ defmodule Oneiroi.SimaQian.Gitea do
 
   # ---- the parts ----
 
-  defp grant_witnesses(inst, org, repo, household_id) do
-    household_id
-    |> Gaia.household_members()
-    |> Enum.filter(&(&1.kind == "witness"))
-    |> Enum.reduce_while(:ok, fn m, :ok ->
-      case grant(inst, org, repo, m.id) do
+  @doc "Reconciles the household grant against effective read when the job runs (seshat#172)."
+  def reconcile_household(id) do
+    if configured?(), do: reconcile_witnesses(instance(id), org(id), id, :readers), else: :ok
+  end
+
+  # Serialize jobs with provisioning and migration. Read inside the lock
+  # so an older job cannot put back a grant a newer job took away.
+  defp reconcile_witnesses(inst, org, household_id, mode) do
+    key = {inst, org, @house}
+    wait = Config.fetch!(:sima_qian, :write_wait_ms)
+
+    reconcile = fn ->
+      {witnesses, read} = Gaia.household_witness_access(household_id)
+
+      with :ok <- ensure_house(inst, org, mode, read),
+           do: update_witnesses(inst, org, witnesses, read)
+    end
+
+    case WriteLock.hold(key, wait, reconcile) do
+      :busy -> {:error, Error.new(:sima_qian_repos_busy, :sima_qian_gitea_readers_wait)}
+      result -> result
+    end
+  end
+
+  # Revocation needs no provisioning. An absent collaborator is already revoked.
+  defp ensure_house(_inst, _org, :readers, false), do: :ok
+
+  defp ensure_house(inst, org, _mode, _read) do
+    with :ok <- client().ensure_org(inst, org),
+         :ok <- client().ensure_repo(inst, org, @house),
+         do: client().protect(inst, org, @house)
+  end
+
+  defp update_witnesses(inst, org, witnesses, read) do
+    Enum.reduce_while(witnesses, :ok, fn id, :ok ->
+      result =
+        if read,
+          do: grant(inst, org, @house, id),
+          else: client().revoke_read(inst, org, @house, login(id))
+
+      case result do
         :ok -> {:cont, :ok}
         failed -> {:halt, failed}
       end
