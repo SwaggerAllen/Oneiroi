@@ -63,7 +63,9 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     **Subscribe · $20 a month** while there is no paid one (and not
     after a cancellation) sends the browser to Stripe's checkout; once
     paying, **Card, invoices and cancelling ›** sends it to Stripe's own
-    page. Both come back to this page;
+    page. Both come back to this page (proposed by task #25's decision
+    transfer, not built: on the accepted origin the witness left from,
+    and on the primary otherwise, nisaba#31);
   - your key's state, with "Rotate it" / "Store one" opening
     Profiles, keys and connections, where the key is kept;
   - budget lines per purpose, with spent of cap ("no limit" when it has
@@ -215,7 +217,7 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
   - research (seshat#38): the questions, their state and who asked, an
     answered one linking to its notes in Records; ask one, with pages
     to start from.
-- **Notifications** (gaia#15, gaia#25):
+- **Notifications** (gaia#15, gaia#25; gaia#81 proposed):
   - this device: on, off, or why it can't (unsupported, the iPhone's
     Home Screen step, blocked in the device's settings, not set up on
     the server); "Turn on notifications" asks the browser then and only
@@ -225,6 +227,14 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     with what each said, and the account's answer (yes, no thanks, or
     not yet) with its date; while unanswered, "No thanks, on every
     device" answers it.
+  - proposed by task #25's decision transfer, not built (gaia#81):
+    your account's subscriptions listed one by one, each with the
+    origin it was turned on from (or that its origin was not recorded)
+    and when, and each with its own "Turn off", which stops pushes to
+    that subscription alone and says whether the browser's own
+    subscription ended too; turning one on never turns another off, so
+    a browser turned on at two addresses shows twice, and is told
+    twice, until one is turned off.
 - **Regression** (spec §6.4, eunomia#30, #31):
   - Trials | Runs | Catalog (2026-11-25), in the address (client#31):
     trials at `#/settings/regression`, then `/runs`, one run at
