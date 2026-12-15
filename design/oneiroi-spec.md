@@ -324,7 +324,8 @@ Citation targets are `<resident-slug>:<kind>/<id-or-path>`: `lily:bookmark/42`,
 `lily:position/7`, `lily:transcript/2026/10/20#12-40`, `lily:writing/the-bake-off`,
 `lily:research/2026-10-24-9/task.md`, plus the external forms
 `lily:doc/<provider>/<owner>/<repo>/<path>#<slug>` and
-`lily:rule/<repo>/<system>/<rule-id>` and `lily:web/<url-hash>#<anchor>` (§6.6).
+`lily:web/<url-hash>#<anchor>` (§6.6); a platform rule is a decision of
+the code scope, below.
 The slug prefix is the resident's and
 is what makes document sharing between residents resolvable later.
 
