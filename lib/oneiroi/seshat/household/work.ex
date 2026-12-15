@@ -14,7 +14,6 @@ defmodule Oneiroi.Seshat.Household.Work do
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Model
-  alias Oneiroi.Seshat.Household.Reading
   alias Oneiroi.Seshat.Household.Rounds
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Workspace
@@ -32,17 +31,11 @@ defmodule Oneiroi.Seshat.Household.Work do
     with %Workspace{kind: :household} <- w,
          {:ok, view} <- Core.read_view(w) do
       unread = Rounds.work_counted(actor, w, view)
-      seen? = Reading.visible_to(actor, w)
 
       by_task =
         w
         |> work_threads(view)
-        |> Enum.flat_map(
-          &if(&1.task && seen?.(&1.posters),
-            do: [summary(&1, unread)],
-            else: []
-          )
-        )
+        |> Enum.flat_map(&if(&1.task, do: [summary(&1, unread)], else: []))
         |> Enum.group_by(& &1.task)
 
       tasks =
@@ -63,9 +56,9 @@ defmodule Oneiroi.Seshat.Household.Work do
   end
 
   # The task threads and work document threads as a listing shows them,
-  # each with its posters: an imported space's from its rows
-  # (`Model.threads/2`, one query), an unimported one's from its files,
-  # their posters a function read only for a witness's `own` reads.
+  # every member reading all of them (seshat#170): an imported space's
+  # from its rows (`Model.threads/2`, one query), an unimported one's
+  # from its files.
   defp work_threads(w, view) do
     if Files.imported?(w) do
       Model.threads(w, :work)
@@ -73,7 +66,6 @@ defmodule Oneiroi.Seshat.Household.Work do
       view
       |> Files.work_thread_ids()
       |> then(&Files.summaries(view, &1, %{}))
-      |> Enum.map(&Map.put(&1, :posters, &1.ids))
     end
   end
 

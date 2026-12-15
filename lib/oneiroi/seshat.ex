@@ -130,6 +130,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.RecordCiters
   alias Oneiroi.Seshat.RecordTargets
   alias Oneiroi.Seshat.Researches
+  alias Oneiroi.Seshat.RetiredWitnessReads
   alias Oneiroi.Seshat.RewriteMaps
   alias Oneiroi.Seshat.Scenes
   alias Oneiroi.Seshat.Search
@@ -146,11 +147,6 @@ defmodule Oneiroi.Seshat do
   @impl Oneiroi.Component
   def config do
     [
-      {:household_witness_reads, "SESHAT_HOUSEHOLD_WITNESS_READS",
-       cast: &__MODULE__.cast_witness_reads/1,
-       default: "whole",
-       usage:
-         "what a witness reads of a household's shelf (seshat#64): whole, every thread and document, the resident's lean on design household-communication §8, his word awaited; own, only what the witness or a resident it witnesses took part in"},
       {:succession_port, "SESHAT_SUCCESSION_PORT",
        cast: &__MODULE__.cast_succession_port/1,
        default: "janus",
@@ -322,7 +318,14 @@ defmodule Oneiroi.Seshat do
       Oneiroi.Seshat.Projectors.HouseModel,
       # The memory door's filings, proposals and notices
       # (seshat#134 to #141): eventual, from the log's current end.
-      Oneiroi.Seshat.Projectors.MemoryReports
+      Oneiroi.Seshat.Projectors.MemoryReports,
+      # The retired witness-reads setting's check (seshat#170): once at
+      # start, after the event store is up; a task that ends, never
+      # restarted.
+      Supervisor.child_spec({Task, &RetiredWitnessReads.boot/0},
+        id: RetiredWitnessReads,
+        restart: :temporary
+      )
     ]
 
   # ---- the registry ----
@@ -833,15 +836,6 @@ defmodule Oneiroi.Seshat do
   def cast_succession_port(other) do
     # oneiroi:allow error_site: Oneiroi.Config's cast contract, a report line at boot
     {:error, "is #{inspect(other)}, expected janus"}
-  end
-
-  @doc false
-  def cast_witness_reads("whole"), do: {:ok, :whole}
-  def cast_witness_reads("own"), do: {:ok, :own}
-
-  def cast_witness_reads(other) do
-    # oneiroi:allow error_site: Oneiroi.Config's cast contract, a report line at boot
-    {:error, "is #{inspect(other)}, expected whole or own"}
   end
 
   @doc "The theme: the three seeds from THEME.md or the default, their checks, and her proposals."

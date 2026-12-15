@@ -5,8 +5,8 @@ defmodule Oneiroi.Seshat.HouseholdShelfModelTest do
   `Model.documents`), a few statements however many threads and
   documents it holds, never a file parsed and never a Gitea read; before,
   from the repository as they did. The same answers either way, a page
-  at a time, and a witness reading `own` sees only what its posters allow
-  (seshat#64).
+  at a time, and a witness reads the whole house, whoever posted
+  (seshat#170).
   """
   use Oneiroi.DataCase, async: true
 
@@ -260,35 +260,31 @@ defmodule Oneiroi.Seshat.HouseholdShelfModelTest do
     assert more.total == @threads + @documents + 5
   end
 
-  describe "a witness reading own (seshat#64)" do
-    setup do
-      configure(%{{:seshat, :household_witness_reads} => :own})
-      :ok
-    end
-
-    test "sees the threads and documents its resident posted in, and no other", ctx do
+  describe "a witness reads the whole house (seshat#170)" do
+    test "sees every thread and document, a stranger's too, as from the files so from the rows",
+         ctx do
       before = reads(ctx.witness)
       shelf = before.first.threads ++ before.second.threads
       paths = Enum.map(shelf, & &1.path)
 
       # Thread 2 a stranger's, her reply in it; thread 4 hers in nothing.
       assert "threads/2026-12-01-thread-02" in paths
-      refute "threads/2026-12-01-thread-04" in paths
-      assert before.first.total == @threads - 1 + @documents - 1
+      assert "threads/2026-12-01-thread-04" in paths
+      assert before.first.total == @threads + @documents
 
       documents = Enum.map(before.first.documents ++ before.second.documents, & &1.path)
-      refute "design/doc-03.md" in documents
+      assert "design/doc-03.md" in documents
 
       files = Enum.map(before.files.documents, & &1.path)
-      refute "threads/2026-12-01-thread-04" in files
-      refute "design/doc-03.md" in files
+      assert "threads/2026-12-01-thread-04" in files
+      assert "design/doc-03.md" in files
       assert "threads/2026-12-01-thread-02" in files
 
       import!(ctx.w)
       assert reads(ctx.witness) == before
     end
 
-    # Who the witness reads for, resolved once a request, not once a row.
+    # No reader to resolve, a request or a row: the reads stay flat.
     test "reads in a few statements however many threads", ctx do
       import!(ctx.w)
 

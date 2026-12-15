@@ -399,6 +399,15 @@ defmodule Oneiroi.Gaia.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :slug]
   end
 
+  defmodule HouseholdWitnessReadsWidened do
+    # The household's witnesses read the whole house from here
+    # (seshat#170): the retired witness-reads setting read
+    # `own` at a start, so their reads widened from `from` to `to`, by
+    # `decision`. Recorded by the platform once: the event is its own
+    # marker, so a later start records nothing.
+    use Oneiroi.Event, version: 1, fields: [:id, :from, :to, :decision]
+  end
+
   defmodule HouseholdClockSet do
     # The workspace's own clock: the zone its check-ins keep, whatever
     # any member's own.

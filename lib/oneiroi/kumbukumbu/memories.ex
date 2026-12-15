@@ -2067,6 +2067,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   defp sender(_resident_id, nil, %Actor{kind: :job, id: "household_rounds"}),
     do: {:ok, household_sender()}
 
+  # The retired witness-reads setting found `own` at a start
+  # (seshat#170): the house tells her its witnesses now read it whole.
+  defp sender(_resident_id, nil, %Actor{kind: :job, id: "household_reads"}),
+    do: {:ok, household_sender()}
+
   # Her witness wrote in her own threads (seshat#108): the poke names the
   # thread and the reply, and the tick wakes the chat for it.
   defp sender(_resident_id, nil, %Actor{kind: :job, id: "resident_threads"}),

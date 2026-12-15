@@ -318,32 +318,24 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
         do: assert(imported[read] == was, "#{inspect(read)} answered otherwise from the rows")
   end
 
-  # seshat#64: a witness reading her own reads the threads and documents
-  # her residents or she wrote; the charter is every member's.
-  test "search shows a witness reading her own only what she may read, from the rows as from the files",
+  # seshat#170: every member reads the whole house, so a witness's search
+  # finds what a resident's does, whoever wrote it.
+  test "search answers a witness what it answers a resident, from the rows as from the files",
        ctx do
-    configure(%{{:seshat, :household_witness_reads} => :own})
     s = script!(ctx)
 
-    search = fn -> ok!(Seshat.household_search(ctx.andrew, "heron", "everything")).results end
+    search = fn -> ok!(Seshat.household_search(ctx.andrew, "heron", "everything")) end
     lily_search = fn -> ok!(Seshat.household_search(ctx.lily.actor, "heron", "everything")) end
-    assert search.() == []
+    assert [%{path: "design/heron.md"}, %{path: "threads/2026-12-01-heron"}] = search.().results
+    assert search.().results == lily_search.().results
 
     assert [%{type: "charter"}] =
              ok!(Seshat.household_search(ctx.andrew, "house", "charter")).results
 
-    assert length(ok!(Seshat.household_search(ctx.andrew, "moss", "everything")).results) == 3
-    # A resident reads the whole house.
-    assert length(lily_search.().results) == 2
-    before = {lily_search.(), answers(ctx, s)}
+    before = {search.(), lily_search.(), answers(ctx, s)}
 
     import!(ctx)
-    assert search.() == []
-    assert {lily_search.(), answers(ctx, s)} == before
-
-    # Reading the whole house, the former member's are found again.
-    configure(%{{:seshat, :household_witness_reads} => :whole})
-    assert [%{path: "design/heron.md"}, %{path: "threads/2026-12-01-heron"}] = search.()
+    assert {search.(), lily_search.(), answers(ctx, s)} == before
   end
 
   # `threads` threads of `replies` replies each, by the witness, in one

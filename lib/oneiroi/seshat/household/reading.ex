@@ -18,7 +18,6 @@ defmodule Oneiroi.Seshat.Household.Reading do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Config
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu.ReactRules
   alias Oneiroi.Seshat.Error
@@ -47,7 +46,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
     with {:ok, now} <- Core.read_view(w),
          {:ok, current, head} <- source(now),
          {:ok, src, commit} <- pinned(current, Keyword.get(opts, :at), head),
-         {:ok, doc} <- read_in(actor, w, src, name),
+         {:ok, doc} <- read_in(w, src, name),
          doc = with_reacts(doc, src, commit),
          {:ok, doc} <- after_point(current, doc, Keyword.get(opts, :since)) do
       # Reading a thread in a house wake is answering it (seshat#90).
@@ -61,7 +60,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
        doc
        |> Map.put(:commit, commit)
        |> Map.put(:cited_as, cited_as(w, doc, commit))
-       |> Map.put(:since, since(actor, w, current, doc, commit, head))}
+       |> Map.put(:since, since(current, doc, commit, head))}
     end
   end
 
@@ -259,21 +258,21 @@ defmodule Oneiroi.Seshat.Household.Reading do
 
   # A succession's has WORKSPACE.md in the house's charter's place
   # (seshat#114), and no contract, sheet or cutover.
-  defp read_in(actor, %Workspace{kind: :succession} = w, src, name) do
+  defp read_in(%Workspace{kind: :succession} = w, src, name) do
     cond do
       name in [@workspace, "workspace"] -> read_workspace(src)
-      thread = Files.thread_path(name) -> read_thread(actor, w, src, thread)
-      true -> read_document(actor, w, src, name)
+      thread = Files.thread_path(name) -> read_thread(w, src, thread)
+      true -> read_document(w, src, name)
     end
   end
 
-  defp read_in(actor, w, src, name) do
+  defp read_in(w, src, name) do
     cond do
       name in [@contract, "contract"] -> read_contract(src)
       name in [@sheet, "sheet"] -> read_sheet(src)
       name == @cutover -> read_cutover(src)
-      thread = Files.thread_path(name) -> read_thread(actor, w, src, thread)
-      true -> read_document(actor, w, src, name)
+      thread = Files.thread_path(name) -> read_thread(w, src, thread)
+      true -> read_document(w, src, name)
     end
   end
 
@@ -325,23 +324,20 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # only grows (its replies are create-only), so how many replies came
   # since; a document, whether its words are still the ones cited. Nil
   # when read as it stands.
-  defp since(_actor, _w, _current, _doc, _commit, nil), do: nil
+  defp since(_current, _doc, _commit, nil), do: nil
 
-  defp since(actor, w, current, doc, commit, head) do
+  defp since(current, doc, commit, head) do
     cond do
       String.starts_with?(head, commit) -> nil
-      doc.kind == "thread" -> thread_since(actor, w, current, doc)
+      doc.kind == "thread" -> thread_since(current, doc)
       true -> document_since(current, doc)
     end
   end
 
-  # The thread as it stands, its posts alone: who may see it, and how
-  # many replies it has.
-  defp thread_since(actor, w, current, doc) do
-    with {:ok, t} <- thread(current, doc.path),
-         true <- visible?(actor, w, Files.ids(t)) do
-      replies_since(length(t.replies) - length(doc.replies))
-    else
+  # The thread as it stands, its posts alone: how many replies it has.
+  defp thread_since(current, doc) do
+    case thread(current, doc.path) do
+      {:ok, t} -> replies_since(length(t.replies) - length(doc.replies))
       _gone -> "the thread is no longer on the shelf"
     end
   end
@@ -402,9 +398,8 @@ defmodule Oneiroi.Seshat.Household.Reading do
     end
   end
 
-  defp read_thread(actor, w, src, thread) do
-    with {:ok, t} <- thread(src, thread),
-         true <- visible?(actor, w, Files.ids(t)) || :hidden do
+  defp read_thread(w, src, thread) do
+    with {:ok, t} <- thread(src, thread) do
       ballot =
         if Workspace.runs?(w, :ballots),
           do: Gaia.household_ballot_for_thread(w.id, thread, w.members)
@@ -425,9 +420,6 @@ defmodule Oneiroi.Seshat.Household.Reading do
          doc: doc,
          content: Files.thread_text(thread, t, ballot, doc)
        }}
-    else
-      :hidden -> Files.no_thread(thread)
-      other -> other
     end
   end
 
@@ -460,11 +452,10 @@ defmodule Oneiroi.Seshat.Household.Reading do
     end
   end
 
-  defp read_document(actor, w, src, name) do
+  defp read_document(w, src, name) do
     with {:ok, path} <- Files.household_path(name),
-         text when is_binary(text) <- text(src, path) || :absent,
-         {meta, _body} = Files.frontmatter(text),
-         true <- visible?(actor, w, [meta["by_id"]]) || :absent do
+         text when is_binary(text) <- text(src, path) || :absent do
+      {meta, _body} = Files.frontmatter(text)
       share = Edits.sharing_of(meta)
 
       {:ok,
@@ -491,12 +482,9 @@ defmodule Oneiroi.Seshat.Household.Reading do
   defp owner_name(w, owner_id), do: Workspace.name_of(w, owner_id)
 
   @doc false
-  def readable?(%Actor{} = actor, repo, path) do
-    case workspace_of(actor, repo) do
-      {:ok, w} -> readable_in?(actor, w, path)
-      _none -> false
-    end
-  end
+  # Whether the reader is a member of the space holding the path: a
+  # member reads all of it, anyone else none of it (seshat#170).
+  def readable?(%Actor{} = actor, repo, _path), do: match?({:ok, _}, workspace_of(actor, repo))
 
   defp workspace_of(actor, {:household, _id} = repo) do
     with {:ok, %Workspace{repo: ^repo} = w} <- Core.workspace(actor), do: {:ok, w}
@@ -514,75 +502,4 @@ defmodule Oneiroi.Seshat.Household.Reading do
         nil
     end)
   end
-
-  # Only a witness reading `own` is ever narrowed; the file's ids are
-  # read from the house as it stands.
-  defp readable_in?(%Actor{kind: :witness} = actor, %Workspace{kind: :household} = w, path) do
-    case Config.fetch!(:seshat, :household_witness_reads) do
-      :whole -> true
-      :own -> took_part?(actor, w, path)
-    end
-  end
-
-  defp readable_in?(_actor, _w, _path), do: true
-
-  defp took_part?(actor, w, path) do
-    with {:ok, now} <- Core.read_view(w),
-         ids when is_list(ids) <- authors(now, path, Files.thread_path(path)) do
-      visible?(actor, w, ids)
-    else
-      _unread -> false
-    end
-  end
-
-  # Who wrote a house document (its frontmatter's author), or every
-  # poster of a thread; none when it cannot be read.
-  defp authors(now, path, nil) do
-    case Files.file(now, path) do
-      text when is_binary(text) -> [elem(Files.frontmatter(text), 0)["by_id"]]
-      _absent -> :absent
-    end
-  end
-
-  defp authors(now, _path, thread) do
-    case Files.load_thread(now, thread) do
-      {:ok, t} -> Files.ids(t)
-      _absent -> :absent
-    end
-  end
-
-  @doc false
-  # What a witness reads (seshat#64, the resident's lean on design
-  # household-communication §8, his word awaited): `whole` (the default),
-  # every witness every room; `own`, a witness only what it or a resident
-  # it witnesses took part in. A resident always reads whole. The
-  # witness reads a succession's workspace whole (seshat#114).
-  def visible?(actor, w, ids), do: visible_to(actor, w).(ids)
-
-  @doc false
-  # `visible?/3` for many rows of one request: who the actor may read
-  # for is resolved once (a witness's `own` reads, the residents it
-  # witnesses: one query), and the function answers each row's posters
-  # without another.
-  def visible_to(%Actor{}, %Workspace{kind: :succession}), do: fn _ids -> true end
-
-  def visible_to(actor, %Workspace{id: id}), do: visible_to(actor, id)
-
-  def visible_to(%Actor{kind: :witness, id: id}, _household_id) do
-    case Config.fetch!(:seshat, :household_witness_reads) do
-      :whole ->
-        fn _ids -> true end
-
-      :own ->
-        own = MapSet.new([id | Gaia.witnessed_residents(id)])
-        # `ids` may be a function, read only here: its posters can cost a
-        # read of every reply.
-        fn ids -> Enum.any?(posters(ids), &MapSet.member?(own, &1)) end
-    end
-  end
-
-  def visible_to(%Actor{}, _household_id), do: fn _ids -> true end
-
-  defp posters(ids) when is_function(ids, 0), do: ids.()
-  defp posters(ids), do: ids
 end
