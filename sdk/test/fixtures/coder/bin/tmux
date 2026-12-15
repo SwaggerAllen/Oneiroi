@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# A fake tmux for the coder's test: logs each call's arguments, one line
+# a call, to $FAKE_TMUX_LOG. `has-session` answers by $FAKE_TMUX_HAS (1:
+# the session is there); `new-session` runs its command (the last
+# argument) at once, in the folder `-c` names, as tmux would in the pane;
+# anything else (attach) exits 0.
+set -u
+printf '%s\n' "$*" >> "${FAKE_TMUX_LOG:?}"
+case "${1:-}" in
+  has-session) [ "${FAKE_TMUX_HAS:-}" = 1 ] ;;
+  new-session)
+    dir="." cmd=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -c) dir="$2"; shift 2 ;;
+        -s | -t) shift 2 ;;
+        *) cmd="$1"; shift ;;
+      esac
+    done
+    (cd "$dir" && bash -c "$cmd")
+    ;;
+  *) exit 0 ;;
+esac

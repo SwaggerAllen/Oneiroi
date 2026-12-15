@@ -11,6 +11,7 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
   """
 
   alias Oneiroi.AgathosDaimon.CoderNames
+  alias Oneiroi.AgathosDaimon.CoderSettings
   alias Oneiroi.AgathosDaimon.Commands
   alias Oneiroi.AgathosDaimon.Error
   alias Oneiroi.AgathosDaimon.Events
@@ -34,6 +35,8 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
       Commands.AssignCoders,
       Commands.RecordSecondaryLimited,
       Commands.ClearSecondaryLimited,
+      Commands.SetCoderSettings,
+      Commands.RecordCoderSettingsRead,
       Commands.RenameAdapter,
       Commands.SetTimezone,
       Commands.SetRuntime
@@ -50,6 +53,8 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
       Events.CodersAssigned,
       Events.SecondaryLimited,
       Events.SecondaryLimitCleared,
+      Events.CoderSettingsSet,
+      Events.CoderSettingsRead,
       Events.AdapterRenamed,
       Events.TimezoneSet,
       Events.RuntimeSet
@@ -234,6 +239,64 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
        }
   end
 
+  # Her coder's settings for one runtime (sunna#222): her witness's
+  # alone, the whole set each time, each bad value refused by name.
+  def execute(%{}, %Commands.SetCoderSettings{actor: %{kind: kind}}) when kind != :witness,
+    do:
+      {:error,
+       Error.new(
+         :agathos_daimon_not_witnessed,
+         :agathos_daimon_resident_coder_settings_not_witness
+       )}
+
+  def execute(%{}, %Commands.SetCoderSettings{} = c) do
+    case CoderSettings.check(c.runtime, Map.from_struct(c)) do
+      {:ok, s} ->
+        %Events.CoderSettingsSet{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          runtime: c.runtime,
+          permissions: s.permissions,
+          primary_model: s.primary_model,
+          secondary_model: s.secondary_model,
+          network: s.network
+        }
+
+      {:error, field, words} ->
+        {:error,
+         Error.new(
+           :agathos_daimon_coder_settings_invalid,
+           :agathos_daimon_resident_coder_settings_invalid,
+           invalid(field, words)
+         )}
+    end
+  end
+
+  # A good read by her coder's launcher or delegate (sunna#222), with the
+  # fallbacks it carries; who may read is the edge's (her coder's token).
+  def execute(%{}, %Commands.RecordCoderSettingsRead{} = c) do
+    with :ok <- CoderSettings.check_read(c.command, c.runtime),
+         {:ok, fallbacks} <- CoderSettings.check_fallbacks(c.fallbacks) do
+      %Events.CoderSettingsRead{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        command: c.command,
+        runtime: c.runtime,
+        fallbacks: fallbacks
+      }
+    else
+      {:error, field, words} ->
+        {:error,
+         Error.new(
+           :agathos_daimon_coder_settings_invalid,
+           :agathos_daimon_resident_coder_settings_read_invalid,
+           invalid(field, words)
+         )}
+    end
+  end
+
   # The rename keeps the token (sunna#217): once, and only while the old
   # name is hers and the new one is free.
   def execute(%{adapters: adapters}, %Commands.RenameAdapter{} = c) do
@@ -286,6 +349,10 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
 
   def apply(%{} = r, %Events.SecondaryLimitCleared{}), do: r
 
+  def apply(%{} = r, %Events.CoderSettingsSet{}), do: r
+
+  def apply(%{} = r, %Events.CoderSettingsRead{}), do: r
+
   def apply(%{} = r, %Events.AdapterRenamed{} = e) do
     {role, adapters} = Map.pop(r.adapters, e.from)
     %{r | adapters: Map.put(adapters, e.to, role)}
@@ -294,6 +361,11 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
   def apply(%{} = r, %Events.TimezoneSet{} = e), do: %{r | timezone: e.timezone}
 
   def apply(%{} = r, %Events.RuntimeSet{}), do: r
+
+  # A refused setting's details: the field and the words naming its
+  # check, shown to the reader (apsu#57).
+  defp invalid(field, words),
+    do: [field: field, named: words, shown: %{field: to_string(field), named: words}]
 
   @doc "What is wrong with a coders record (sunna#218), in words, or nil."
   @spec coders_problem(map()) :: String.t() | nil

@@ -15,6 +15,8 @@ defmodule Oneiroi.Truss.Errors do
       {:truss_machine_invalid,
        "a daemon is registered under its machine's name: printable, 1 to 255 bytes",
        remedy: "name the machine"},
+      {:truss_not_witnessed, "only her witness presses Try again on her coder's start (truss#10)",
+       remedy: "act on a resident you witness"},
       {:truss_no_such_daemon, "no truss daemon of yours is registered with that token hash",
        remedy: "read the registrations"},
       {:truss_request_invalid,

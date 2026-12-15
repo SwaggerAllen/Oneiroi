@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Oneiroi coder adapter: the permission relay, the PermissionRequest hook
-# of both runtimes, primary and secondary alike (truss#6; contract §10.5).
+# of both runtimes (truss#6, truss#11; contract §10.5). It acts for every
+# secondary, of either runtime, and for a Codex primary (under Ask me,
+# when Codex asks at all); never for a Claude Code primary, which runs
+# under Remote Control, so its own dialog reaches the phone and the relay
+# stands down: for a Claude Code primary (runtime claude-code, no
+# ONEIROI_DELEGATION) it prints nothing and exits 0.
 #
 # A fresh request id and a 128-bit nonce, an `ask` to the truss daemon on
 # its local socket (`~/.config/oneiroi/truss/sock`) with the subject, the
@@ -21,12 +26,13 @@
 # session's state, since Claude Code's hook input has no turn id (Gate B).
 #
 # Only for a coder: a session its launcher started (ONEIROI_SLUG) or a
-# delegated run. Anywhere else (a writing room, Claude Code under Remote
-# Control) it prints nothing, and the runtime's own dialog asks as before.
+# delegated run. Anywhere else (a writing room) it prints nothing, and the
+# runtime's own dialog asks as before.
 #
-# While it waits it leaves a mark naming the tool, which the PostToolUse
-# hook (post-tool.sh) reads: if Claude Code's own dialog was answered at
-# the keyboard first and the tool ran, that hook tells the daemon, which
+# While a Codex primary's ask waits it leaves a mark naming the tool,
+# which the PostToolUse hook (post-tool.sh) reads: if the runtime's own
+# dialog was answered at the keyboard first and the tool ran, that hook
+# tells the daemon, which
 # closes the request as answered at the machine (contract §12 Q3). The
 # ask carries the tool input's hash (`oneiroi_input_hash`), which that
 # hook sends too, so the daemon closes the very request the tool ran for.
@@ -48,6 +54,8 @@ main() {
   local payload session tool summary subject state key turn request nonce ask reply expiry decision reason hash mark=""
   payload="$(cat)"
   [ -n "${ONEIROI_DELEGATION:-}" ] || [ -n "${ONEIROI_SLUG:-}" ] || return 0
+  # A Claude Code primary: Remote Control carries its own dialog (truss#11).
+  [ -z "${ONEIROI_DELEGATION:-}" ] && [ "$(oneiroi_runtime)" = claude-code ] && return 0
   expiry="${ONEIROI_PERMISSION_EXPIRY:-600}"
 
   session="$(printf '%s' "$payload" | jq -r '.session_id // empty' 2>/dev/null)"

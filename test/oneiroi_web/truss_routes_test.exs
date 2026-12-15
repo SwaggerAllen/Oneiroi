@@ -3,7 +3,8 @@ defmodule OneiroiWeb.TrussRoutesTest do
   The witness's truss routes (truss#3, #6): register a daemon (its token
   shown once), list, revoke; answer a coder's permission prompt, first
   answer winning. A scoped token, the daemon's own among them, is
-  refused here as it is everywhere else on /v1.
+  refused here as it is everywhere else on /v1. Try again on her coder's
+  start (truss#10): her witness's, answering what it did.
   """
   use OneiroiWeb.ConnCase, async: true
 
@@ -184,5 +185,21 @@ defmodule OneiroiWeb.TrussRoutesTest do
                build_conn() |> get(bad) |> json_response(404),
              bad
     end
+  end
+
+  test "Try again on her coder's start answers what it did; a stranger is refused", ctx do
+    path = "/v1/residents/#{ctx.resident.id}/truss/start-needed/retry"
+
+    # Nothing handed off: nothing to start.
+    body = ctx.token |> as() |> post(path) |> json_response(200)
+    assert_schema(body, "TrussRetried", OneiroiWeb.ApiSpec.spec())
+    assert %{"result" => result} = body
+    assert result in ~w(nothing_pending no_primary)
+
+    stranger = Fixtures.account!()
+    {:ok, other, _} = Oneiroi.Gaia.issue_token(stranger.id, "t", Actor.new(:witness, stranger.id))
+
+    assert %{"error" => %{"kind" => "truss_not_witnessed"}} =
+             other |> as() |> post(path) |> json_response(404)
   end
 end

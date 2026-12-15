@@ -83,7 +83,21 @@ const coderEntries = [
   },
   { kind: 'truss_offline', ref: 'studio', since: '2026-12-13T08:00:00Z', screen: 'settings', long: false, counted: true, about: { machine: 'studio', since: '2026-12-13T07:58:00Z', held_letters: 2 } },
   { kind: 'truss_wrong_target', ref: 'w1', since: '2026-12-13T09:30:00Z', screen: 'settings', long: false, counted: true, about: { machine: 'studio', slug: 'lily', runtime: 'codex', session_key: 'codex:019b-session' } },
+  // A start for a step with no conversation open failed and is parked (truss#10).
+  {
+    kind: 'truss_start_needed', ref: 'start-needed:r1', since: '2026-12-13T09:50:00Z', screen: 'settings', long: false, counted: true,
+    about: { resident_id: 'r1', machine: 'studio', slug: 'lily', runtime: 'codex', command: 'oneiroi-codex lily', reason: 'parked', held_letters: 2 },
+  },
 ] as unknown as NeedsYouEntry[];
 
-export const BellHerCoder: Story = { parameters: open('bell', { api: { needsYou: coderEntries } }) };
+// Her primary has no daemon registered at all (truss#10): the command still given, Try again answering "no_daemon".
+const noDaemon = [
+  {
+    kind: 'truss_start_needed', ref: 'start-needed:r1', since: '2026-12-13T09:50:00Z', screen: 'settings', long: false, counted: true,
+    about: { resident_id: 'r1', machine: null, slug: 'lily', runtime: 'claude-code', command: 'oneiroi-claude-code lily', reason: 'no_daemon', held_letters: 1 },
+  },
+] as unknown as NeedsYouEntry[];
+
+export const BellHerCoder: Story = { parameters: open('bell', { api: { needsYou: coderEntries, retryStartNeeded: { result: 'parked' } } }) };
+export const BellStartNeededNoDaemon: Story = { parameters: open('bell', { api: { needsYou: noDaemon, retryStartNeeded: { result: 'no_daemon' } } }) };
 export const BellHerCoderNarrow: Story = { parameters: open('bell', { width: 'narrow', api: { needsYou: coderEntries } }) };
