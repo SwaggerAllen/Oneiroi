@@ -364,8 +364,9 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   def threads(household_id, names), do: threads(household_id, names, residents(household_id))
 
   @doc "`threads/2` for a caller that holds the space's residents (`residents/1`)."
-  def threads(household_id, names, residents) do
-    suspended = for f <- Gaia.round_failing(household_id), f.suspended_at, do: f.resident_id
+  def threads(household_id, names, residents, failing \\ nil) do
+    failing = failing || Gaia.round_failing(household_id)
+    suspended = for f <- failing, f.suspended_at, do: f.resident_id
 
     for t <- Gaia.round_threads(household_id),
         do: thread_state(household_id, t, names, residents, suspended)
@@ -871,8 +872,8 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   (gaia#78, seshat#167): by name, since when, and whether the reader,
   her witness, may clear it.
   """
-  def suspended(household_id, names, reader \\ nil) do
-    for f <- Gaia.round_failing(household_id), f.suspended_at do
+  def suspended(household_id, names, reader \\ nil, failing \\ nil) do
+    for f <- failing || Gaia.round_failing(household_id), f.suspended_at do
       %{
         resident_id: f.resident_id,
         name: Map.get(names, f.resident_id) || name_of(f.resident_id),
