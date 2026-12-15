@@ -1155,25 +1155,61 @@ defmodule Oneiroi.Brain.Tools.Library do
   defp target_read(asked, args, turn) do
     opts = [pinned: args["pinned"] == true, session_key: Map.get(turn, :session_key)]
 
-    case Seshat.follow(turn.resident, String.trim(asked), opts) do
-      {:ok, f} ->
-        ledger(turn, f.opens, f.content)
-        mark_read(turn, f.opens)
-
-        "#{f.label}\n\n#{f.content}" <>
-          case f.notices do
-            [] ->
-              ""
-
-            notices ->
-              "\n\n(Followed #{asked}: #{Enum.map_join(notices, "; ", &notice_words/1)}.)"
-          end <>
-          respelled_line(f.opens)
-
-      {:unresolved, u} ->
-        not_done() <> "#{asked} does not resolve: #{u.words}."
+    with {:ok, from} <- offset(args["from"]),
+         {:ok, f} <- follow_target(turn, asked, opts),
+         {:ok, text, read} <- followed_text(f, asked, args, from) do
+      ledger(turn, f.opens, read)
+      mark_read(turn, f.opens)
+      text <> followed_notices(asked, f.notices) <> respelled_line(f.opens)
+    else
+      {:past_end, refused} -> refused
+      {:unresolved, words} when is_binary(words) -> words
+      refused -> refused
     end
   end
+
+  defp follow_target(turn, asked, opts) do
+    case Seshat.follow(turn.resident, String.trim(asked), opts) do
+      {:ok, f} -> {:ok, f}
+      {:unresolved, u} -> {:unresolved, not_done() <> "#{asked} does not resolve: #{u.words}."}
+    end
+  end
+
+  # A section's follow is paged by the read contract (brain#135,
+  # seshat#171), its next call naming the citation as asked; every
+  # other target's follow is its read whole.
+  defp followed_text(%{opens: %{kind: "section"}} = f, asked, args, from) do
+    content = to_string(f.content)
+    total = String.length(content)
+
+    if Page.past_end?(from, total) do
+      {:past_end, Page.past_end(from, String.trim(asked), total)}
+    else
+      {chunk, size} = page_cut(content, from, total)
+      words = String.slice(chunk, 0, size)
+
+      page = %{
+        tool: "library_read",
+        path: String.trim(asked),
+        from: from,
+        next: Page.next_from(from, size, total),
+        total: total,
+        call:
+          [{"path", String.trim(asked)}] ++
+            if(args["pinned"] == true, do: [{"pinned", true}], else: [])
+      }
+
+      {:ok, Page.header(page) <> "\n" <> f.label <> "\n\n" <> words <> Page.cut(page), words}
+    end
+  end
+
+  defp followed_text(f, _asked, _args, _from),
+    do: {:ok, "#{f.label}\n\n#{f.content}", f.content}
+
+  defp followed_notices(_asked, []), do: ""
+
+  defp followed_notices(asked, notices),
+    do: "\n\n(Followed #{asked}: #{Enum.map_join(notices, "; ", &notice_words/1)}.)"
 
   # Following her own letter is reading it (kumbukumbu#173): noted into
   # the turn's ledger as reading it by its number notes it (#134).

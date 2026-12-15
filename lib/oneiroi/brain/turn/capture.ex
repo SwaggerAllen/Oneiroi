@@ -251,7 +251,8 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
   # The speech surface (seshat#148, brain#180): one line after her turn
   # naming each citation she said that does not resolve, with its reason,
-  # and each short form with its full form. Her words stand; the line
+  # each short form with its full form, and each section number several
+  # headings carry with its notice (seshat#171). Her words stand; the line
   # refuses nothing and authorizes nothing.
   defp spoken(turn, %{content: content}) do
     case Seshat.spoken_citations(Actor.new(:resident, turn.resident_id), content) do
@@ -261,6 +262,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
       said ->
         lines =
           Enum.map_join(said, "; ", fn
+            %{notice: true} = s -> "#{s.citation} resolves with a notice: #{s.words}"
             %{form: nil} = s -> "#{s.citation} does not resolve: #{s.words}"
             s -> "#{s.citation} is short for #{s.form}"
           end)

@@ -76,18 +76,32 @@ defmodule Oneiroi.Brain.Tools.Common do
   end
 
   @doc """
-  Each short form a write stored canonical (brain#180, seshat#148): a
-  line after the write's answer, or nothing when none was rewritten.
-  Takes the write's answer (its `rewrites`) or the rewrites themselves.
+  Each short form a write stored canonical (brain#180, seshat#148), and
+  each citation that resolved with a notice (a section number several
+  headings carry, seshat#171): a line after the write's answer for
+  each, or nothing when there is neither. Takes the write's answer (its
+  `rewrites`) or the rewrites themselves.
   """
   def stored(%{rewrites: rewrites}), do: stored(rewrites)
 
-  def stored([_ | _] = rewrites),
-    do:
-      " Stored canonical: " <>
-        Enum.map_join(rewrites, "; ", &"#{&1.from} as #{&1.to}") <> "."
+  def stored(entries) when is_list(entries) do
+    {notices, rewrites} = Enum.split_with(entries, &is_binary(Map.get(&1, :notice)))
+    canonical_line(rewrites) <> notices_line(notices)
+  end
 
   def stored(_none), do: ""
+
+  defp canonical_line([]), do: ""
+
+  defp canonical_line(rewrites),
+    do: " Stored canonical: " <> Enum.map_join(rewrites, "; ", &"#{&1.from} as #{&1.to}") <> "."
+
+  defp notices_line([]), do: ""
+
+  defp notices_line(notices),
+    do:
+      " Resolved with a notice: " <>
+        Enum.map_join(notices, "; ", &"#{&1.to}: #{&1.notice}") <> "."
 
   @doc """
   When a pinned citation was opened as it stands and changed since its pin

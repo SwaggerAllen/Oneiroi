@@ -40,11 +40,19 @@ defmodule Oneiroi.Seshat.AtWrite do
   alias Oneiroi.Seshat.Resolution
 
   @type failure :: %{citation: String.t(), reason: atom() | nil, words: String.t()}
-  @type passed :: %{
-          required(:text) => String.t(),
-          required(:rewrites) => [%{from: String.t(), to: String.t()}],
-          optional(:notices) => [%{citation: String.t(), words: String.t()}]
+  @typedoc """
+  What a write's answer says of its citations: each short form stored
+  canonical, `%{from, to}`, and each citation that resolved with a
+  notice, `%{from, to, notice}` (a section number several headings
+  carry, seshat#171), `to` the string as stored. The write tools show
+  both (`Oneiroi.Brain.Tools.Common.stored/1`).
+  """
+  @type rewrite :: %{
+          required(:from) => String.t(),
+          required(:to) => String.t(),
+          optional(:notice) => String.t()
         }
+  @type passed :: %{required(:text) => String.t(), required(:rewrites) => [rewrite()]}
 
   @doc "Whether the refusal and the canonical store are on: the rebuild has bound every scope and the migration has run (seshat#149's order)."
   @spec enforced?() :: boolean()
@@ -85,7 +93,7 @@ defmodule Oneiroi.Seshat.AtWrite do
   rewrite across them.
   """
   @spec check_fields(Actor.t() | map(), map(), [term()]) ::
-          {:ok, map(), [%{from: String.t(), to: String.t()}]} | {:error, Error.t()}
+          {:ok, map(), [rewrite()]} | {:error, Error.t()}
   def check_fields(writer, fields, keys) when is_map(fields) do
     {checked, rewrites, failures} =
       Enum.reduce(keys, {fields, [], []}, &check_field(writer, &1, &2))
@@ -114,8 +122,10 @@ defmodule Oneiroi.Seshat.AtWrite do
   surface): never refused and never respelled. Each citation in them
   that does not resolve for the speaker, `%{citation, reason, words,
   form: nil}`, and each short form a write would have stored in its
-  full form, `%{citation, reason: nil, words, form}`, to be shown back
-  to her in one line after her turn (brain#180). Answered whether or not
+  full form, `%{citation, reason: nil, words, form}`, and each section
+  number several headings carry, `%{citation, reason:
+  :section_ambiguous, words, form: nil, notice: true}` (seshat#171), to
+  be shown back to her in one line after her turn (brain#180). Answered whether or not
   the refusal is on; it authorizes nothing.
   """
   @spec spoken(Actor.t() | map(), String.t()) :: [map()]
@@ -165,22 +175,34 @@ defmodule Oneiroi.Seshat.AtWrite do
         [Map.put(failure(occ, why), :form, nil)]
 
       {:ok, followed} ->
-        case canonical(occ, followed) do
-          {:ok, form} when form != occ.string ->
-            [
-              %{
-                citation: occ.string,
-                reason: nil,
-                words: "a write stores it as #{form}",
-                form: form
-              }
-            ]
-
-          _as_said ->
-            []
-        end
+        short_for(occ, followed) ++ said_notices(occ, followed)
     end
   end
+
+  defp short_for(occ, followed) do
+    case canonical(occ, followed) do
+      {:ok, form} when form != occ.string ->
+        [%{citation: occ.string, reason: nil, words: "a write stores it as #{form}", form: form}]
+
+      _as_said ->
+        []
+    end
+  end
+
+  # A section number several headings carry is shown back with its
+  # notice, as a write's answer lists it (seshat#171).
+  defp said_notices(%{kind: "section"} = occ, %{notices: notices}) do
+    for %{reason: :section_ambiguous, words: words} <- notices,
+        do: %{
+          citation: occ.string,
+          reason: :section_ambiguous,
+          words: words,
+          form: nil,
+          notice: true
+        }
+  end
+
+  defp said_notices(_occ, _followed), do: []
 
   # A resident or her witness writes; the platform's own hand does not.
   defp writer?(%Actor{kind: kind}), do: kind in [:resident, :witness]
@@ -200,19 +222,31 @@ defmodule Oneiroi.Seshat.AtWrite do
       end)
 
     case Enum.reverse(failures) do
-      [] -> {:ok, Map.put(respelled(text, forms), :notices, ambiguous(writer, fresh))}
+      [] -> {:ok, noticed(respelled(text, forms), ambiguous(writer, fresh, forms))}
       failures -> {:error, refused(failures)}
     end
   end
 
   # A section number several headings carry resolves, and the answer
-  # names each heading (seshat#171): `notices`, each `%{citation, words}`.
-  defp ambiguous(writer, fresh) do
-    for %{kind: "section"} = occ <- fresh,
-        {:ok, %{notices: notices}} <- [Resolution.follow(writer, occ, write: true)],
-        %{reason: :section_ambiguous, words: words} <- notices,
-        do: %{citation: occ.string, words: words}
+  # names each heading (seshat#171): listed beside the rewrites as
+  # `%{from, to, notice}`, `to` the string as stored.
+  defp ambiguous(writer, fresh, forms) do
+    for %{kind: "section"} = occ <- Enum.uniq_by(fresh, & &1.string),
+        words <- section_notices(writer, occ),
+        do: %{from: occ.string, to: Map.get(forms, occ.string, occ.string), notice: words}
   end
+
+  defp section_notices(writer, occ) do
+    case Resolution.follow(writer, occ, write: true) do
+      {:ok, %{notices: notices}} ->
+        for %{reason: :section_ambiguous, words: words} <- notices, do: words
+
+      _unresolved ->
+        []
+    end
+  end
+
+  defp noticed(passed, notices), do: %{passed | rewrites: passed.rewrites ++ notices}
 
   defp carried(nil), do: MapSet.new()
 

@@ -74,7 +74,9 @@ defmodule Oneiroi.Seshat.Occurrences do
   @doc """
   What cited-by matches a target's occurrences by: `{:document, slug,
   path, lineage}` (bound to the lineage, or not yet bound and naming its
-  path), `{:session, slug, session}` (the session whole and each of its
+  path), `{:document_thread, slug, path, lineage, id}` (her own thread
+  whole as that document, and each of its replies, seshat#171),
+  `{:session, slug, session}` (the session whole and each of its
   turns), `{:task, slug, number}` (the task and each of its steps and
   questions, seshat#168), `{:thread, slug, id}` (the thread and each of
   its replies, seshat#171), `{:identity, slug, kind, identity}`; nil when the target has no
@@ -87,7 +89,7 @@ defmodule Oneiroi.Seshat.Occurrences do
 
     cond do
       document?(occ) and is_binary(path) ->
-        {:document, occ.slug, path, lineage}
+        by_document(occ, path, lineage)
 
       occ.kind == "transcript" and is_binary(identity) and not String.contains?(identity, "/") ->
         {:session, occ.slug, identity}
@@ -99,6 +101,15 @@ defmodule Oneiroi.Seshat.Occurrences do
         nil
     end
   end
+
+  # Her own thread whole: the document's citers, and each cited reply
+  # of it apart (seshat#171).
+  defp by_document(%{kind: "thread"} = occ, path, lineage),
+    do:
+      {:document_thread, occ.slug, path, lineage,
+       occ.ref |> String.split("#") |> hd() |> Path.rootname(".md")}
+
+  defp by_document(occ, path, lineage), do: {:document, occ.slug, path, lineage}
 
   # A task: its own citers, and each cited step and question of it
   # apart, as a session's turns (seshat#168).

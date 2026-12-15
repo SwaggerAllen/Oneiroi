@@ -12,12 +12,14 @@ defmodule Oneiroi.Seshat.SectionReplyTargetsTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Brain
   alias Oneiroi.Brain.Pulls
   alias Oneiroi.Brain.Pulls.Fake
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Nisaba.Provider.Fake, as: Provider
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.AtWrite
   alias Oneiroi.Seshat.MigrationMark
@@ -204,9 +206,11 @@ defmodule Oneiroi.Seshat.SectionReplyTargetsTest do
       assert {:ok, %{text: stored, rewrites: [%{to: to}]}} = AtWrite.check(her(ctx.lily), text)
       assert to == section(ctx, "6.3", @head) and stored == "See #{to}."
 
-      assert {:ok, %{notices: [%{words: ambiguous}]}} =
+      # Resolved with a notice, listed beside the pin's respelling.
+      assert {:ok, %{rewrites: [%{to: pinned}, %{to: noticed, notice: ambiguous}]}} =
                AtWrite.check(her(ctx.lily), "See #{section(ctx, "7")}.")
 
+      assert pinned == section(ctx, "7", @head) and noticed == pinned
       assert ambiguous =~ "2 headings carry it"
 
       assert {:error, %{details: details}} =
@@ -380,5 +384,112 @@ defmodule Oneiroi.Seshat.SectionReplyTargetsTest do
 
     assert {:unresolved, %{reason: :no_such_reply}} =
              Seshat.follow(her(ctx.lily), "#{ctx.lily.slug}:thread/#{id}/5", [])
+  end
+
+  # ---- the at-write notice shown, the section paged, her thread's cited-by ----
+
+  test "an ambiguous section is shown back: a write tool's answer names its notice, and speech names it after her turn",
+       ctx do
+    sections = [{"6.3", "Memory", "Kept."}, {"7", "Twice", "A."}, {"7", "Twice", "B."}]
+    serve(@head, sections)
+    serve(nil, sections)
+    Fake.tip("HEAD", @head)
+
+    on_enforced(fn ->
+      out =
+        run(ctx.lily, "document_write", %{
+          path: "writing/twice.md",
+          content: "See #{section(ctx, "7")} and spec §6.3."
+        })
+
+      assert out =~ "Stored canonical: #{section(ctx, "7")} as #{section(ctx, "7", @head)}."
+
+      assert out =~
+               "Resolved with a notice: #{section(ctx, "7", @head)}: §7 is ambiguous at #{String.slice(@head, 0, 7)}"
+
+      refute out =~ "spec §6.3:"
+
+      # The short form is never respelled; ambiguous, it is noticed too.
+      # (`spec §<n>` reads the platform's own repository.)
+      said = AtWrite.spoken(her(ctx.lily), "As spec §7 and spec §6.3 say.")
+      assert [%{citation: "spec §7", notice: true, reason: :section_ambiguous, words: w}] = said
+      assert w =~ "2 headings carry it"
+
+      # Her chat turn: her words kept whole, and the line after them.
+      words = "As spec §7 says."
+      Provider.clear()
+      Provider.script(fn _ -> {:ok, words} end, for: ctx.lily.id)
+      {:ok, %{turn_ref: ref}} = Brain.turn(ctx.lily.id, ctx.lily.chat, "Which?", ctx.andrew)
+      {:ok, _scope, messages} = Kumbukumbu.transcript({:resident, ctx.lily.id}, ctx.lily.chat)
+
+      assert [%{role: "assistant", content: ^words}, %{role: "system", content: line}] =
+               messages |> Enum.filter(&(&1.turn_ref == ref)) |> Enum.take(-2)
+
+      assert line =~ "spec §7 resolves with a notice: §7 is ambiguous"
+    end)
+  end
+
+  test "a section's follow is paged by the read contract, its next call the citation as asked",
+       ctx do
+    configure(%{{:brain, :library_read_chars} => 1_000})
+    long = Enum.map_join(1..60, "\n", &"Line #{&1} of the long section, said plainly.")
+    serve(nil, [{"9", "Long", long}])
+    cite = section(ctx, "9")
+
+    first = run(ctx.lily, "library_read", %{path: cite})
+    assert first =~ "[library_read · path: #{cite} · from: 0 · next_from: "
+    assert first =~ "Line 1 of"
+    refute first =~ "Line 60 of"
+    [_, next] = Regex.run(~r/next_from: (\d+)/, first)
+    assert first =~ "The next page: library_read with path: #{inspect(cite)}, from: #{next}."
+
+    # Read on by each page's own next call to the end: every line once.
+    pages =
+      Stream.unfold(String.to_integer(next), fn
+        nil ->
+          nil
+
+        from ->
+          page = run(ctx.lily, "library_read", %{path: cite, from: from})
+          assert page =~ "· from: #{from} ·"
+
+          case Regex.run(~r/next_from: (\d+)/, page) do
+            [_, n] -> {page, String.to_integer(n)}
+            nil -> {page, nil}
+          end
+      end)
+      |> Enum.to_list()
+
+    assert List.last(pages) =~ "next_from: end"
+    read = Enum.join([first | pages])
+    for n <- 1..60, do: assert(length(String.split(read, "Line #{n} of")) == 2)
+
+    assert run(ctx.lily, "library_read", %{path: cite, from: 100_000}) =~
+             "from 100000 is past the end of #{cite}"
+  end
+
+  test "her own thread's cited-by lists its own citers, then each cited reply apart", ctx do
+    {:ok, t} =
+      Seshat.thread_post(ctx.andrew, ctx.lily.id, %{"title" => "Ours", "content" => "Just us."})
+
+    {:ok, _} = Seshat.thread_reply(ctx.lily.actor, ctx.lily.id, t.path, %{"content" => "Agreed."})
+    id = String.replace_prefix(t.path, "threads/", "")
+    whole = "#{ctx.lily.slug}:thread/#{id}"
+
+    {:ok, _} =
+      Seshat.write(
+        ctx.lily.id,
+        "writing/ours.md",
+        "On #{whole} and #{whole}/1.",
+        ctx.lily.actor
+      )
+
+    out = run(ctx.lily, "library_cited_by", %{target: whole})
+    [own, apart] = String.split(out, "Its replies, cited:")
+    assert own =~ "writing/ours.md"
+    assert apart =~ "reply 1"
+
+    # A reply's cited-by lists that reply's citers alone.
+    assert run(ctx.lily, "library_cited_by", %{target: "#{whole}/1"}) =~ "writing/ours.md"
   end
 end
