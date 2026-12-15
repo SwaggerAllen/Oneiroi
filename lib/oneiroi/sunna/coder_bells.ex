@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.CoderBells do
   @moduledoc """
   What her coder owes her witness's bell (sunna#218, #219), the queue's
-  six kinds, each standing until its condition clears:
+  seven kinds, each standing until its condition clears:
 
   - `coder_limit`: one a settlement of her primary's limit, naming the
     steps it blocked and those it could not; it stands while a step it
@@ -13,7 +13,10 @@ defmodule Oneiroi.Sunna.CoderBells do
   - `binding_ended`: a step whose bound conversation ended, while it is
     still ended (a limit block says the block instead);
   - `delegation_orphaned`: a run that ended after its step's binding was
-    gone, a day.
+    gone, a day;
+  - `work_check_disagreed`: her line's check rested over a ready step of
+    her coder's that the house shows as waiting on her (sunna#224), one a
+    step a day, a day.
 
   Each entry is `%{kind, ref, since, screen, about}`; the push goes once
   per kind and ref (brain#77), so a ref is the occurrence's own.
@@ -39,7 +42,8 @@ defmodule Oneiroi.Sunna.CoderBells do
 
     (limits(resident_id, steps, now) ++
        secondaries(resident_id, now) ++
-       resets_due(steps, now) ++ ended(steps) ++ orphaned(resident_id, now))
+       resets_due(steps, now) ++
+       ended(steps) ++ orphaned(resident_id, now) ++ disagreed(resident_id, now))
     |> Enum.sort_by(& &1.since, DateTime)
   end
 
@@ -52,7 +56,8 @@ defmodule Oneiroi.Sunna.CoderBells do
       %{kind: "secondary_reset", screen: "settings"},
       %{kind: "limit_reset_due", screen: "queue"},
       %{kind: "binding_ended", screen: "queue"},
-      %{kind: "delegation_orphaned", screen: "queue"}
+      %{kind: "delegation_orphaned", screen: "queue"},
+      %{kind: "work_check_disagreed", screen: "queue"}
     ]
 
   # Her coder's steps blocked or bound, across her households: a read of
@@ -166,6 +171,15 @@ defmodule Oneiroi.Sunna.CoderBells do
         step: n.about["step"],
         delegation_id: n.about["delegation_id"],
         outcome: n.about["outcome"]
+      })
+    end
+  end
+
+  defp disagreed(resident_id, now) do
+    for n <- notices(resident_id, "work_check_disagreed"), fresh?(n.since, now) do
+      entry("work_check_disagreed", n.ref, n.since, "queue", %{
+        step: n.about["step"],
+        rest: n.about["rest"]
       })
     end
   end

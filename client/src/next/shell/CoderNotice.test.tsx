@@ -33,6 +33,9 @@ describe("her coder's bell entries", () => {
     expect(coderSentence(entry('binding_ended', { step: '123.8', title: 'On rivers' }))).toBe('123.8: its bound conversation On rivers ended');
     expect(coderSentence(entry('binding_ended', { step: '123.8', title: null }))).toBe('123.8: its bound conversation ended');
     expect(coderSentence(entry('delegation_orphaned', { step: '123.8', delegation_id: 'd-1', outcome: 'failed' }))).toBe("123.8: delegation d-1 ended failed after its step's binding was cleared");
+    expect(coderSentence(entry('work_check_disagreed', { step: '163.5', rest: 'running, holding: nothing of yours is ready in what is open' }))).toBe(
+      'Her line passed over 163.5, a step the house shows as waiting on her; it rested: running, holding: nothing of yours is ready in what is open',
+    );
   });
 
   it('renders an entry as a link when the bell gives one, and as an item otherwise', () => {
