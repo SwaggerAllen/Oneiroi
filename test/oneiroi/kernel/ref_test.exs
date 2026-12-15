@@ -64,6 +64,42 @@ defmodule Oneiroi.RefTest do
 
     for %{"kind" => kind, "ref" => ref, "path" => path} <- @grammar["document_paths"],
         do: assert(Ref.document_path(kind, ref) == path)
+
+    assert Grammar.queue_kinds() == @grammar["queue_kinds"]
+
+    assert Enum.map(Grammar.decision_documents(), fn {dir, name} -> "#{dir}/#{name}" end) ==
+             @grammar["decision_documents"]
+
+    for %{"kind" => kind, "ref" => ref, "exact" => exact} <- @grammar["refs"],
+        do: assert(Grammar.exact_ref?(kind, ref) == exact, "#{kind}/#{ref}")
+  end
+
+  test "the decision table is the tree's: every systems/ and screens/ document but a README and a reasons sibling (apsu#70)" do
+    root = Path.expand("../../..", __DIR__)
+
+    tree =
+      for dir <- ~w(systems screens),
+          file <- Path.wildcard(Path.join([root, dir, "*.md"])),
+          name = Path.basename(file, ".md"),
+          name != "README" and not String.ends_with?(name, ".reasons"),
+          do: "#{dir}/#{name}"
+
+    assert Enum.sort(tree) == @grammar["decision_documents"]
+  end
+
+  test "a decision's short form is stored as written and needs the repository named (seshat#169)" do
+    [o] = Ref.extract("see sunna#151.", pattern())
+    assert %{kind: "decision", ref: "systems/sunna/151", scope: nil, identity: nil} = o
+    assert Grammar.canonical(o, "home.example") == {:ok, "sunna#151"}
+
+    # A name both directories held, unprefixed, would be plain text; the
+    # prefix is read for a name its directory holds alone too.
+    assert [%{ref: "systems/sunna/151"}] = Ref.extract("system:sunna#151", pattern())
+    assert [] = Ref.extract("screen:sunna#151", pattern())
+
+    assert [] =
+             Ref.extract("sunna#0151 lily:bookmark/1#sunna", pattern())
+             |> Enum.filter(&(&1.kind == "decision"))
   end
 
   test "the corpus: shapes from a resident's own documents, with no known difference left" do
@@ -212,8 +248,9 @@ defmodule Oneiroi.RefTest do
 
     assert Kinds.classifiable() == ~w(journal letter self_letter)
 
+    # A letter and a letter to her next self are citable by apsu#70.
     assert Kinds.citable() ==
-             ~w(bookmark position prediction date figure transcript habit seed soul commitment web doc)
+             ~w(bookmark position prediction date figure transcript habit seed soul commitment web doc letter self_letter)
 
     assert Kinds.unlabelled() ==
              ~w(position prediction date figure habit soul commitment web doc)

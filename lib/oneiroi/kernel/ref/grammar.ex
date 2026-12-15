@@ -10,9 +10,26 @@ defmodule Oneiroi.Ref.Grammar do
     `github/<owner>/<repo>`, which names its own host and takes no
     server.
   - **Kinds.** After a slug, a kind of the table the caller passes (the
-    record kinds, the library's document kinds and her own); after
-    `house/` and `succession/`, `thread` or `doc`; after `github/`,
-    `pr` or `file`. Any other word in the kind's place is plain text.
+    record kinds, a letter and a letter to her next self among them,
+    the library's document kinds and her own); after `house/` and
+    `succession/`, `thread` or `doc`, or a queue's `task`, `step` or
+    `question` (sunna#223); after `github/`, `pr`, `file` or a numbered
+    `decision` (seshat#169). Any other word in the kind's place is plain
+    text.
+  - **Exact refs** (apsu#70). A letter's, a letter to her next self's
+    and a task's ref is one positive number with no leading zero; a
+    step's exactly two, `<task>.<k>`; a question's a step's, then
+    `/q<n>`; a decision's its document's path without `.md`, then
+    `/<n>`. Any other ref of those kinds is a malformed ref, never the
+    nearest valid one.
+  - **A decision's short form** (apsu#70). `<name>#<n>`, with `system:`
+    or `screen:` before a name that is both, is a decision of the
+    platform's own repository wherever `<name>` is in the build's table
+    of decision documents (`decision_documents/0`): the names of the
+    `systems/` and `screens/` documents. It has no scope form, is read
+    with the repository the caller names (`pulls_repo`), and is stored
+    exactly as written. Prose shorthand (`2.18`, `54.8/q1`, `#2552`,
+    `task #66`) has no scope and kind, and is never a citation.
   - **Pins and anchors.** A pin is 7 to 40 hex characters; anything
     else after the ref's `@` is a malformed pin, never unpinned. A pin
     on a record (a transcript among them) is malformed too.
@@ -32,10 +49,42 @@ defmodule Oneiroi.Ref.Grammar do
   A leaf, like `Oneiroi.Ref`: it names no module outside itself.
   """
 
-  @version 1
+  @version 2
 
-  @house_kinds ~w(thread doc)
-  @code_kinds ~w(pr file)
+  # A house's and a succession's shelf (thread, doc) and its queue's
+  # targets (sunna#223).
+  @queue_kinds ~w(task step question)
+  @house_kinds ~w(thread doc) ++ @queue_kinds
+  @code_kinds ~w(pr file decision)
+  # A record whose ref is one number (apsu#70): a letter and a letter to
+  # her next self.
+  @numbered_records ~w(letter self_letter)
+
+  @one ~r/\A[1-9][0-9]*\z/
+  @step ~r/\A[1-9][0-9]*\.[1-9][0-9]*\z/
+  @question ~r/\A[1-9][0-9]*\.[1-9][0-9]*\/q[1-9][0-9]*\z/
+  @decision_ref ~r/\A[a-z0-9][a-z0-9_-]*(?:\/[a-z0-9][a-z0-9_.-]*)*\/[1-9][0-9]*\z/
+
+  # The decision documents (apsu#70): every `systems/` and `screens/`
+  # document but a README and a reasons sibling, read from the tree at
+  # the build and versioned with the code, never from the live tree.
+  @root Path.expand("../../../..", __DIR__)
+  @decision_dirs ~w(systems screens)
+  @decision_files for dir <- @decision_dirs,
+                      file <- Path.wildcard(Path.join([@root, dir, "*.md"])),
+                      name = Path.basename(file, ".md"),
+                      name != "README" and not String.ends_with?(name, ".reasons"),
+                      do: {dir, name, file}
+  for dir <- @decision_dirs, do: @external_resource(Path.join(@root, dir))
+  for {_dir, _name, file} <- @decision_files, do: @external_resource(file)
+
+  @decision_documents @decision_files
+                      |> Enum.map(fn {dir, name, _f} -> {dir, name} end)
+                      |> Enum.sort()
+  @short Regex.compile!(
+           "(?<![A-Za-z0-9_\\/.:#&@-])(?:(?<prefix>system|screen):)?" <>
+             "(?<name>[a-z][a-z0-9-]*[a-z0-9])#(?<n>[1-9][0-9]*)(?![A-Za-z0-9_])"
+         )
   # Outside sources take a pin (seshat#151); every other record kind is a
   # record, and a pin on it is malformed (apsu#63).
   @pinnable_records ~w(web doc)
@@ -109,6 +158,28 @@ defmodule Oneiroi.Ref.Grammar do
   @spec code_kinds() :: [String.t()]
   def code_kinds, do: @code_kinds
 
+  @doc "The kinds of a queue's targets after `house/` or `succession/` (sunna#223)."
+  @spec queue_kinds() :: [String.t()]
+  def queue_kinds, do: @queue_kinds
+
+  @doc """
+  The decision documents a short form `<name>#<n>` names (apsu#70), each
+  `{dir, name}`, `dir` `systems` or `screens`, sorted: the build's table,
+  versioned with the code.
+  """
+  @spec decision_documents() :: [{String.t(), String.t()}]
+  def decision_documents, do: @decision_documents
+
+  @doc "Whether `ref` is an exact ref of `kind` (apsu#70); a kind with no rule of its own takes any."
+  @spec exact_ref?(String.t(), String.t()) :: boolean()
+  def exact_ref?(kind, ref) when kind in ["letter", "self_letter", "task"],
+    do: Regex.match?(@one, ref)
+
+  def exact_ref?("step", ref), do: Regex.match?(@step, ref)
+  def exact_ref?("question", ref), do: Regex.match?(@question, ref)
+  def exact_ref?("decision", ref), do: Regex.match?(@decision_ref, ref)
+  def exact_ref?(_kind, _ref), do: true
+
   @doc "Whether `text` is a server's spelling: lowercase labels of letters, digits and `-`, at least two, joined by `.` (apsu#64)."
   @spec server?(term()) :: boolean()
   def server?(text) when is_binary(text), do: Regex.match?(@server_shape, text)
@@ -139,13 +210,17 @@ defmodule Oneiroi.Ref.Grammar do
     code = code(text)
     excluded = code ++ address_ranges(text)
 
+    matched = Regex.scan(@citation, text, return: :index)
+
     cited =
-      for [{at, len} | _] = match <- Regex.scan(@citation, text, return: :index),
+      for [{at, len} | _] = match <- matched,
           not inside?(at, excluded),
           occ <- List.wrap(occurrence(text, match, table, opts)),
           do: Map.merge(occ, %{string: binary_part(text, at, len), at: at})
 
-    Enum.sort_by(cited ++ addresses(text, code), & &1.at)
+    taken = excluded ++ for([{at, len} | _] <- matched, do: {at, at + len})
+
+    Enum.sort_by(cited ++ addresses(text, code) ++ shorts(text, taken, opts), & &1.at)
   end
 
   @doc """
@@ -193,6 +268,15 @@ defmodule Oneiroi.Ref.Grammar do
   # Code names its host and takes no server.
   defp read(:code, %{server: server}, _table, _opts) when not is_nil(server), do: nil
 
+  defp read(:code, %{kind: "decision"} = p, _table, _opts) do
+    "github/" <> repo = p.scope
+
+    with {:ok, pin, malformed} <- pin(p.pin) do
+      malformed = if exact_ref?("decision", p.ref), do: malformed, else: "malformed ref"
+      base(:code, p, pin, malformed, :full) |> Map.put(:identity, "#{repo}/#{p.ref}")
+    end
+  end
+
   defp read(:code, %{kind: kind} = p, _table, _opts) when kind in @code_kinds do
     "github/" <> repo = p.scope
 
@@ -218,6 +302,20 @@ defmodule Oneiroi.Ref.Grammar do
     end
   end
 
+  # A queue's task, step or question (sunna#223): a record, its ref exact,
+  # a pin malformed.
+  defp read(form, %{kind: kind} = p, _table, _opts)
+       when form in [:house, :succession] and kind in @queue_kinds do
+    malformed =
+      cond do
+        not exact_ref?(kind, p.ref) -> "malformed ref"
+        is_binary(p.pin) -> "malformed pin"
+        true -> nil
+      end
+
+    %{base(form, p, nil, malformed, server_spelling(p)) | identity: p.ref}
+  end
+
   defp read(form, %{kind: kind} = p, _table, _opts)
        when form in [:house, :succession] and kind in @house_kinds do
     with {:ok, pin, malformed} <- pin(p.pin) do
@@ -240,6 +338,7 @@ defmodule Oneiroi.Ref.Grammar do
   defp record(%{kind: kind} = p) do
     {pin, malformed} =
       cond do
+        kind in @numbered_records and not exact_ref?(kind, p.ref) -> {nil, "malformed ref"}
         is_nil(p.pin) -> {nil, nil}
         kind in @pinnable_records -> pin!(p.pin)
         true -> {nil, "malformed pin"}
@@ -316,6 +415,49 @@ defmodule Oneiroi.Ref.Grammar do
 
   defp pin!("@" <> commit) do
     if Regex.match?(@commit, commit), do: {commit, nil}, else: {nil, "malformed pin"}
+  end
+
+  # ---- a decision's short form (apsu#70) ----
+
+  # `<name>#<n>` where the name is a decision document's, outside code,
+  # addresses and the citations already read: the platform's repository
+  # (`pulls_repo`), stored as written.
+  defp shorts(text, taken, opts) do
+    repo = opts[:pulls_repo]
+
+    for [{at, len}, prefix, name, n] <- Regex.scan(@short, text, return: :index),
+        not inside?(at, taken),
+        dir = short_dir(group(text, prefix), group(text, name)),
+        is_binary(dir) do
+      ref = "#{dir}/#{group(text, name)}/#{group(text, n)}"
+
+      %{
+        string: binary_part(text, at, len),
+        at: at,
+        form: :code,
+        scope: repo && "github/" <> repo,
+        server: nil,
+        kind: "decision",
+        ref: ref,
+        pin: nil,
+        anchor: nil,
+        identity: repo && "#{repo}/#{ref}",
+        spelling: :short_decision,
+        malformed: nil
+      }
+    end
+  end
+
+  # Which document a short form names: its prefix's, or the one directory
+  # holding the name; a name both hold, unprefixed, is plain text.
+  defp short_dir("system", name), do: if({"systems", name} in @decision_documents, do: "systems")
+  defp short_dir("screen", name), do: if({"screens", name} in @decision_documents, do: "screens")
+
+  defp short_dir("", name) do
+    case for({dir, ^name} <- @decision_documents, do: dir) do
+      [dir] -> dir
+      _none_or_both -> nil
+    end
   end
 
   # ---- addresses ----
@@ -422,6 +564,8 @@ defmodule Oneiroi.Ref.Grammar do
   """
   @spec canonical(occurrence(), String.t() | nil) :: {:ok, String.t()} | {:refused, atom()}
   def canonical(%{malformed: why}, _server) when is_binary(why), do: {:refused, :malformed}
+  # A decision's short form is stored exactly as written (seshat#169).
+  def canonical(%{spelling: :short_decision, string: string}, _server), do: {:ok, string}
   def canonical(%{form: :code, scope: nil}, _server), do: {:refused, :no_repository}
 
   def canonical(%{form: :code} = o, _server),
