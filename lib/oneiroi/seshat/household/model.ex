@@ -170,8 +170,7 @@ defmodule Oneiroi.Seshat.Household.Model do
   and house document threads, seshat#128), `:work` (a task's threads and
   work document threads) or `:all`. Last updated first (seshat#97), then
   by path. Each is `Files.thread_summary/3`'s map without the ballot (the
-  caller's, from Gaia) and with `posters`, every poster's id, in place of
-  its `ids` function.
+  caller's, from Gaia) and with `posters`, every poster's id.
   """
   @spec threads(Workspace.t(), :house | :work | :all) :: [thread_row()]
   def threads(w, which) when which in [:house, :work, :all] do
@@ -545,9 +544,9 @@ defmodule Oneiroi.Seshat.Household.Model do
   `"everything"` or `"records"` each document (its words without front
   matter, `at` its posting), and for `"everything"` or `"charter"` the
   charter (`CONTRACT.md` and `SHEET.md`, or a succession's
-  `WORKSPACE.md`), whole. `by_ids` is who wrote it, for the caller's
-  visibility check (seshat#64). A thread's `reacts.md` is never among
-  them (seshat#161). Unscored and unfiltered: matching stays the caller's.
+  `WORKSPACE.md`), whole. `by_ids` is who wrote it. A thread's
+  `reacts.md` is never among them (seshat#161). Unscored and
+  unfiltered: matching stays the caller's.
   """
   @spec search_rows(Workspace.t(), String.t()) :: [search_row()]
   def search_rows(w, scope) do

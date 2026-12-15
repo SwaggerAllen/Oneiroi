@@ -649,6 +649,13 @@ defmodule Oneiroi.Gaia do
   @spec household_ids() :: [String.t()]
   defexport(household_ids(), do: Households.all_ids())
 
+  @doc "Records, as the platform and once, that the household's witnesses' reads widened from the retired `own` to whole (seshat#170): `{:ok, :widened}` or `{:ok, :already}`."
+  @spec widen_witness_reads(String.t()) ::
+          {:ok, :widened | :already} | {:error, term()}
+  defexport(widen_witness_reads(household_id),
+    do: Households.widen_witness_reads(household_id)
+  )
+
   @doc "The house's settings in force, every setting defaulted (gaia#69): `turn`, `quota`, `window`, `resident_profile`, `witnesses_post`, `conversation`, `digest`."
   @spec household_shape(String.t()) :: map()
   defexport(household_shape(household_id), do: Households.settings(household_id))

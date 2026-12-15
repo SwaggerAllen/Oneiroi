@@ -177,6 +177,21 @@ defmodule Oneiroi.Seshat.SuccessionWorkspaceTest do
     refute Enum.any?(house.documents, &(&1.path == thread))
   end
 
+  # seshat#170 (amending #114): the files list reads the workspace whole
+  # for a witness on the roster, a thread none of his residents wrote
+  # included; it once filtered him by the house's own setting.
+  test "a witness on the roster lists a thread only she posted in the files list", ctx do
+    {:ok, %{path: thread}} =
+      Seshat.household_post(ctx.wren, %{"title" => "Mine", "content" => "Hers alone."},
+        space: ctx.space
+      )
+
+    {:ok, files} = Seshat.household_files(ctx.judge, space: ctx.space)
+    assert Enum.any?(files.documents, &(&1.path == thread))
+    {:ok, hers} = Seshat.household_files(ctx.wren, space: ctx.space)
+    assert Enum.map(files.documents, & &1.path) == Enum.map(hers.documents, & &1.path)
+  end
+
   test "no ballot or vote runs here, each refused by name", ctx do
     assert {:error, %{kind: :seshat_workspace_off}} =
              Seshat.household_post(

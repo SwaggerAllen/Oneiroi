@@ -825,6 +825,26 @@ defmodule Oneiroi.Gaia.Households do
         })
   end
 
+  @doc """
+  Records that the household's witnesses' reads widened from the retired
+  `own` to whole (seshat#170), as the platform: `{:ok, :widened}` the
+  first time, `{:ok, :already}` once its stream holds the record, which
+  is its own marker.
+  """
+  def widen_witness_reads(household_id) do
+    %Commands.WidenHouseholdWitnessReads{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: household_id
+    }
+    |> HouseholdRouter.dispatch_sited()
+    |> case do
+      {:ok, []} -> {:ok, :already}
+      {:ok, [_widened]} -> {:ok, :widened}
+      {:error, _} = refused -> refused
+    end
+  end
+
   @doc "The house's slug, or nil while it is unnamed."
   def slug(household_id) do
     Scope.platform(fn ->

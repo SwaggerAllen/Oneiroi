@@ -29,7 +29,6 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Reading
   alias Oneiroi.Seshat.HouseReactRouter
   alias Oneiroi.Seshat.Store.HouseReact
   alias Oneiroi.Seshat.Store.HouseReactTold
@@ -61,7 +60,6 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   # ordered by (seshat#160).
   defp one_step(actor, w, view, {thread, post, glyph}, by) do
     with {:ok, t} <- Files.load_thread(view, thread),
-         true <- Reading.visible?(actor, w, Files.ids(t)) || Files.no_thread(thread),
          :ok <- house_thread(t),
          {:ok, author} <- post_author(t, post),
          :ok <- not_own(actor, author) do

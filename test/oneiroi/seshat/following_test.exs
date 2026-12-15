@@ -378,9 +378,8 @@ defmodule Oneiroi.Seshat.FollowingTest do
 
     assert by =~ "by Wren"
 
-    # A witness who reads only what he or his residents took part in:
-    # a thread none of them wrote reads as one that never was.
-    Oneiroi.DataCase.configure(%{{:seshat, :household_witness_reads} => :own})
+    # A thread none of his residents or he wrote is still read whole by
+    # him (seshat#170): it resolves, unlike one that never was.
     {:ok, hidden} = Seshat.household_post(andrew, %{"title" => "Theirs", "content" => "Theirs."})
     stranger = Ecto.UUID.generate()
     {:ok, files} = Repos.snapshot(household)
@@ -396,8 +395,8 @@ defmodule Oneiroi.Seshat.FollowingTest do
     id = String.replace_prefix(hidden.path, "threads/", "")
     absent = Seshat.follow(andrew, "house/#{house}:thread/#{id}", [])
     never = Seshat.follow(andrew, "house/#{house}:thread/never-was", [])
-    assert absent == never
-    assert absent == {:unresolved, %{reason: :no_such_document, words: "no such document"}}
+    assert never == {:unresolved, %{reason: :no_such_document, words: "no such document"}}
+    refute match?({:unresolved, _}, absent)
   end
 
   test "cited-by lists only occurrences in files the reader may read (seshat#147)", ctx do
@@ -413,9 +412,8 @@ defmodule Oneiroi.Seshat.FollowingTest do
     assert [%{scope: "house"}] = Seshat.cited_by(w.id, "#{w.slug}:design/note.md")
     assert [%{scope: "house"}] = Seshat.cited_by(w.id, "#{w.slug}:design/note.md", reader: andrew)
 
-    # A witness reading only what he or his residents took part in: the
-    # thread, now a stranger's, lists none of its occurrences to him.
-    Oneiroi.DataCase.configure(%{{:seshat, :household_witness_reads} => :own})
+    # The thread, now a stranger's, still lists its occurrences to him:
+    # every member reads the whole house (seshat#170).
     household = {:household, Gaia.household_of(andrew)}
     {:ok, files} = Repos.snapshot(household)
     stranger = Ecto.UUID.generate()
@@ -428,7 +426,7 @@ defmodule Oneiroi.Seshat.FollowingTest do
           do: {:put, path, String.replace(text, ctx.witness.id, stranger), :any}
 
     {:ok, _} = Repos.write(household, changes, "a stranger's thread", Repos.platform())
-    assert [] = Seshat.cited_by(w.id, "#{w.slug}:design/note.md", reader: andrew)
+    assert [%{scope: "house"}] = Seshat.cited_by(w.id, "#{w.slug}:design/note.md", reader: andrew)
     assert [%{scope: "house"}] = Seshat.cited_by(w.id, "#{w.slug}:design/note.md")
   end
 

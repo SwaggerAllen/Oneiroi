@@ -1091,3 +1091,23 @@ Once the house answered from its rows its reads were cheap queries, but each was
 
 ## #167
 The rounds handed a wake's error to the closing-text rule, which reads any answer with no closing text as a pass, so a wake that never ran ended the turn empty and the next resident's note let her read the absence as silence. Classifying the error first, in the one caller whose outcome it is, fixes the rounds without touching the one rule for blank text that every other caller shares. The note gives the other residents the line for what is actually known, because the house's whole job here is telling each resident what the others did, and a line claiming more than the record holds (that a turn never reached her when its read mark was set) would be another false account. It goes to the next resident actually woken in the thread, across a round's end if need be, because a failure on a round's last turn would otherwise explain itself to nobody; it stays in its thread because the others never saw the turn. The views and the push follow so that the witness and the residents read the same record the rounds decided on.
+
+## #170
+A read filter was never an audience. A house post is addressed to the
+household's members (#58, #60), so `own` hid from a witness what had
+been said to him, and a narrower audience, if one is ever wanted, is a
+choice made when writing, not a filter when reading. The filter cost
+one query per row until the house read from its rows, and the rows
+still carry each thread's posters chiefly for it. It misrouted once:
+the succession's files list handed it an id where the workspace
+belonged, so a witness on the roster was filtered there against #114;
+with no filter there is nothing left to misroute. No deployment is
+known to have run `own`, so the widening is expected to record nothing;
+the check stays because that is a belief, not a reading of every
+deployment's environment, and a record on the household's own stream
+is a marker that replays with it and needs no table of its own. The
+variable is read in one place, raw, so a stale environment is named
+aloud rather than obeyed or ignored in silence. Reading alone, because
+whether a witness may write is a household's choice about voice, not
+visibility (#69), and whether reading, writing and voting become
+settings of their own is a larger question than retiring a filter.

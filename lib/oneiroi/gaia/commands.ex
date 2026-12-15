@@ -239,6 +239,13 @@ defmodule Oneiroi.Gaia.Commands do
     use Oneiroi.Command, fields: [:id, :slug]
   end
 
+  defmodule WidenHouseholdWitnessReads do
+    # The retired witness-reads setting read `own` at a start
+    # (seshat#170): the household's witnesses' reads widen to whole. The
+    # platform's alone.
+    use Oneiroi.Command, fields: [:id]
+  end
+
   defmodule SetHouseholdClock do
     use Oneiroi.Command, fields: [:id, :zone]
   end
