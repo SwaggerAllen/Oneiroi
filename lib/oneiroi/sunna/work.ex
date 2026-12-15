@@ -218,10 +218,10 @@ defmodule Oneiroi.Sunna.Work do
   def execute(%__MODULE__{}, %Commands.SetClaudeCodeCaps{}),
     do: {:error, Error.new(:sunna_work_not_a_party, :sunna_work_caps_witness_only)}
 
-  # A bell her coder owes (sunna#218, #219): the platform's, of a kind it
+  # A bell her coder owes (sunna#218, #219, #224): the platform's, of a kind it
   # names; the projection keeps one a ref.
   def execute(%__MODULE__{}, %Commands.RecordCoderNotice{} = c)
-      when c.kind in ~w(coder_limit delegation_orphaned) and is_binary(c.ref),
+      when c.kind in ~w(coder_limit delegation_orphaned work_check_disagreed) and is_binary(c.ref),
       do: %Events.CoderNoticed{
         actor: c.actor,
         at: c.at,

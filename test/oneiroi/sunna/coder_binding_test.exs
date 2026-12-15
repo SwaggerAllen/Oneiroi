@@ -15,7 +15,9 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
   alias Oneiroi.Brain.Tools.Common
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Bindings
   alias Oneiroi.Sunna.Coders
   alias Oneiroi.Sunna.QuestionRoutes
   alias Oneiroi.Sunna.QueueReads
@@ -152,6 +154,50 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
   end
 
   describe "the hand-off's binding (sunna#219)" do
+    test "her handoff run's prompt lists her primary's open conversations when several are open, newest first, for her to name one (task #181)",
+         ctx do
+      assert Bindings.choices(ctx.id) == ""
+      a = open_conversation(ctx)
+      # One open: nothing changes, the handoff binds it.
+      assert Bindings.choices(ctx.id) == ""
+      b = open_conversation(ctx)
+
+      listed = Bindings.choices(ctx.id)
+      assert listed =~ "2 open conversations, newest first"
+      assert listed =~ "session_key #{a}"
+      assert listed =~ "session_key #{b}"
+
+      # The handoff prompt carries the list, and the ask to say which and why.
+      text =
+        Prompt.render!(
+          "queue_handoff",
+          %{
+            name: "Lily",
+            coder: "Codex",
+            act: "1.1",
+            type: "implement",
+            task: 1,
+            title: "T",
+            project: "p",
+            outcome: "built",
+            artifact: "none named",
+            note: "none",
+            layers: "",
+            before: "",
+            waiting: "",
+            guidance: "",
+            questions: "",
+            asking: "",
+            conversations: "\n\n" <> listed,
+            turns: 4,
+            left: "4 left"
+          }
+        )
+
+      assert text =~ "say in the handoff's note which you chose and why"
+      assert text =~ "session_key #{a}"
+    end
+
     test "17: two open, naming neither is refused listing both; bound to the first, an answer reaches it alone",
          ctx do
       a = open_conversation(ctx)

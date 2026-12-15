@@ -383,7 +383,10 @@ defmodule Oneiroi.Sunna.Events do
     # `about` naming the runtime, the turn, its reset and the steps it
     # blocked and could not block; `delegation_orphaned`, a run whose
     # launching turn had ended and whose step's binding was cleared, so
-    # its outcome reached no conversation.
+    # its outcome reached no conversation; `work_check_disagreed`
+    # (sunna#224), her line's check resting over a ready, offered step of
+    # her coder's that her waiting view lists, `about` naming the step
+    # and the rest, its ref the step and her day.
     use Oneiroi.Event, version: 1, fields: [:id, :kind, :ref, :about]
   end
 
