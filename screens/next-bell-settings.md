@@ -173,6 +173,13 @@ header's bell and gear. Built 2026-11-10.
   witness reads them. The limit, binding and delegation entries are the
   queue's and not built here.
 
+- **Her line passed over a waiting step** (proposed, not built:
+  sunna#224). When her line's check rests while the house shows a ready
+  step of her coder's as waiting on her, the witness gets one entry
+  naming the step, saying her line passed over a step the house shows as
+  waiting on her; once per step per day, a second the same day adding
+  nothing.
+
 Not built:
 - "Report this" on failures;
 - the always-visible alpha entry for feedback.
