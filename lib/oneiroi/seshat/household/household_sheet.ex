@@ -227,6 +227,8 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
       profiles = Gaia.household_wake_profiles(household_id, members, shape.resident_profile)
       names = Map.new(members, &{&1.id, &1.name})
       s = Gaia.sheet(household_id)
+      # Failed-wake counts read once for the threads and the suspended.
+      failing = Gaia.round_failing(household_id)
       # The house's writes read once (from its rows once imported,
       # seshat#162): "posted" and her quota used both count from them.
       writes = Household.writes(view)
@@ -251,8 +253,12 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
            HouseholdRounds.threads(
              household_id,
              names,
-             HouseholdRounds.house_residents(members)
+             HouseholdRounds.house_residents(members),
+             failing
            ),
+         # Suspended for failed wakes (gaia#78), and whether this reader,
+         # her witness, may clear it.
+         round_suspended: HouseholdRounds.suspended(household_id, names, actor, failing),
          profiles:
            for(
              m <- members,

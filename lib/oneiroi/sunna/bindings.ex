@@ -235,7 +235,12 @@ defmodule Oneiroi.Sunna.Bindings do
         from(a in S.Activity,
           where: a.assignee == ^coder and a.binding_state == "pending",
           order_by: [a.binding_since],
-          select: %{household_id: a.household_id, task: a.task, act: a.act_id}
+          select: %{
+            household_id: a.household_id,
+            task: a.task,
+            act: a.act_id,
+            since: a.binding_since
+          }
         )
       )
     end)
@@ -305,6 +310,23 @@ defmodule Oneiroi.Sunna.Bindings do
              "#{key} is no open conversation of her #{runtime} primary. " <>
                open_words(runtime, open)
          )}
+    end
+  end
+
+  @doc """
+  Her primary's open conversations as her handoff run's prompt lists
+  them (sunna#219, task #181): with several open, each by its title,
+  session key and when it last spoke, newest first, as the several-open
+  refusal words them, for her to name one; "" with one open or none,
+  where nothing changes. The platform never picks one for her.
+  """
+  @spec choices(String.t()) :: String.t()
+  def choices(resident_id) do
+    runtime = QueueReads.primary_runtime(resident_id)
+
+    case Kumbukumbu.open_coder_conversations(resident_id, runtime) do
+      [_, _ | _] = open -> open_words(runtime, open) <> "."
+      _one_or_none -> ""
     end
   end
 

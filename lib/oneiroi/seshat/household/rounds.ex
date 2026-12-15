@@ -115,6 +115,15 @@ defmodule Oneiroi.Seshat.Household.Rounds do
     do: {:error, Error.new(:seshat_household_residents_write, :seshat_household_set_push_witness)}
 
   @doc false
+  def clear_suspension(%Actor{kind: :witness} = actor, resident_id) do
+    with {:ok, household_id} <- Core.household(actor),
+         do: HouseholdRounds.clear(actor, household_id, to_string(resident_id || ""))
+  end
+
+  def clear_suspension(%Actor{}, _resident_id),
+    do: {:error, Error.new(:seshat_rounds_not_her_witness, :seshat_rounds_clear_resident)}
+
+  @doc false
   def unread(%Actor{kind: :witness} = actor) do
     Core.reading(actor, :house, fn ws ->
       with {:ok, view} <- Core.read_view(ws),

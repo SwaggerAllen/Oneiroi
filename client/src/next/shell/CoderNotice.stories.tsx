@@ -22,6 +22,7 @@ export const SecondaryReset: Story = { args: { entry: at('secondary_reset', { ru
 export const LimitResetDue: Story = { args: { entry: at('limit_reset_due', { step: '123.8', runtime: 'claude-code', reset: '2026-12-13T08:00:00Z' }) } };
 export const BindingEnded: Story = { args: { entry: at('binding_ended', { step: '123.8', title: 'Task 123: the client' }) } };
 export const DelegationOrphaned: Story = { args: { entry: at('delegation_orphaned', { step: '123.8', delegation_id: '7d0c2a9e-1f53-4b8e-9a2c-3e4f5a6b7c8d', outcome: 'done' }) } };
+export const WorkCheckDisagreed: Story = { args: { entry: at('work_check_disagreed', { step: '163.5', rest: 'running, holding: nothing of yours is ready in what is open' }) } };
 export const Narrow: Story = {
   args: { entry: { ...at('coder_limit', { runtime: 'claude-code', turn_ref: 't-121', reset: null, blocked: ['123.8', '123.9', '123.10', '123.11'], refused: [] }), long: true } },
   parameters: env({ width: 'narrow' }),

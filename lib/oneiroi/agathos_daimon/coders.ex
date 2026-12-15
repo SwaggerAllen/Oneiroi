@@ -16,6 +16,7 @@ defmodule Oneiroi.AgathosDaimon.Coders do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.CoderNames
+  alias Oneiroi.AgathosDaimon.CoderSettings
   alias Oneiroi.AgathosDaimon.Commands
   alias Oneiroi.AgathosDaimon.Error
   alias Oneiroi.AgathosDaimon.Residents
@@ -118,6 +119,123 @@ defmodule Oneiroi.AgathosDaimon.Coders do
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
+
+  # How many reported fallbacks a card shows (sunna#222).
+  @fallbacks_shown 10
+
+  @doc """
+  Her coder's settings (sunna#222), one entry a coder runtime in runtime
+  order, the defaults filled in: the settings, when her witness last
+  set them, the last good read (by which command and when), whether a
+  setting changed since that read, and the fallbacks reported, newest
+  first.
+  """
+  @spec settings(String.t()) :: [map()]
+  def settings(resident_id) do
+    {rows, fallbacks} =
+      Scope.resident(resident_id, fn ->
+        {Store.coder_settings(), Store.coder_fallbacks(@fallbacks_shown * length(runtimes()))}
+      end)
+
+    rows = Map.new(rows, &{&1.runtime, &1})
+
+    for runtime <- runtimes() do
+      row = Map.get(rows, runtime)
+
+      runtime
+      |> values(row)
+      |> Map.merge(%{
+        runtime: runtime,
+        set_at: row && row.set_at,
+        last_read: last_read(row),
+        changed_since_read: changed_since_read?(row),
+        fallbacks:
+          fallbacks
+          |> Enum.filter(&(&1.runtime == runtime))
+          |> Enum.take(@fallbacks_shown)
+          |> Enum.map(&fallback_view/1)
+      })
+    end
+  end
+
+  @doc "Her witness sets one runtime's settings (sunna#222): the whole set."
+  @spec set_settings(String.t(), String.t(), map(), Actor.t()) :: :ok | {:error, term()}
+  def set_settings(resident_id, runtime, attrs, %Actor{} = actor) do
+    command = %Commands.SetCoderSettings{
+      actor: actor,
+      at: Clock.now(),
+      id: resident_id,
+      runtime: runtime,
+      permissions: field(attrs, :permissions),
+      primary_model: field(attrs, :primary_model),
+      secondary_model: field(attrs, :secondary_model),
+      network: field(attrs, :network)
+    }
+
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+  end
+
+  @doc """
+  A read by her coder's launcher or delegate (sunna#222): recorded with
+  its command and runtime and the fallback records it carries, and
+  answered with every runtime's settings, the defaults filled in, and
+  the ids of the records now kept.
+  """
+  @spec read_settings(String.t(), String.t(), String.t(), term(), Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  def read_settings(resident_id, command, runtime, fallbacks, %Actor{} = actor) do
+    {kept, acknowledged} = CoderSettings.take_fallbacks(fallbacks)
+    at = Clock.now()
+
+    record = %Commands.RecordCoderSettingsRead{
+      actor: actor,
+      at: at,
+      id: resident_id,
+      command: command,
+      runtime: runtime,
+      fallbacks: kept
+    }
+
+    with {:ok, _} <- Router.dispatch_sited(record) do
+      {:ok,
+       %{
+         settings:
+           resident_id |> settings() |> Map.new(&{&1.runtime, Map.take(&1, setting_keys())}),
+         acknowledged: acknowledged,
+         read_at: at
+       }}
+    end
+  end
+
+  defp setting_keys, do: [:permissions, :primary_model, :secondary_model, :network]
+
+  defp values(runtime, nil), do: CoderSettings.defaults(runtime)
+
+  defp values(runtime, row) do
+    if row.set_at,
+      do: Map.take(row, setting_keys()),
+      else: CoderSettings.defaults(runtime)
+  end
+
+  defp last_read(%{last_read_at: %DateTime{} = at, last_read_by: by}), do: %{by: by, at: at}
+  defp last_read(_row), do: nil
+
+  defp changed_since_read?(%{set_at: %DateTime{} = set, last_read_at: %DateTime{} = read}),
+    do: DateTime.compare(set, read) == :gt
+
+  defp changed_since_read?(%{set_at: %DateTime{}}), do: true
+  defp changed_since_read?(_row), do: false
+
+  defp fallback_view(f),
+    do: %{
+      id: f.fallback_id,
+      at: f.at,
+      command: f.command,
+      used: f.used,
+      reason: f.reason,
+      mode: f.mode,
+      reported_at: f.reported_at
+    }
 
   @doc "Records a secondary limited (sunna#218), from a run that settled `limited`."
   @spec record_limited(String.t(), map(), Actor.t()) :: :ok | {:error, term()}

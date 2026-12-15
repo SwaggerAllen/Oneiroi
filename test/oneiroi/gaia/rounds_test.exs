@@ -380,4 +380,216 @@ defmodule Oneiroi.Gaia.RoundsTest do
                outcome: "empty"
              })
   end
+
+  # ---- failed wakes (gaia#78) ----
+
+  @undelivered %{"stage" => "undelivered", "kind" => "k", "reason" => "the wake did not start: k"}
+  @after_start %{
+    "stage" => "after_start",
+    "kind" => "k",
+    "reason" => "her wake failed after delivery was attempted: k"
+  }
+  @declined %{"stage" => "declined", "kind" => "k", "reason" => "declined for her quiet hours"}
+
+  defp live_of(r, thread \\ "threads/t") do
+    t = r.threads[thread]
+    t.live && {t.live, r.live[t.live].resident_id}
+  end
+
+  defp end_live(r, outcome, failed, at \\ @at, thread \\ "threads/t") do
+    {turn_id, _who} = live_of(r, thread)
+
+    run(r, %Commands.EndRoundTurn{
+      actor: @actor,
+      at: at,
+      id: "h",
+      turn_id: turn_id,
+      outcome: outcome,
+      failed: failed
+    })
+  end
+
+  defp start_on(r, thread, starter, residents \\ ["a", "b", "c"]),
+    do:
+      run(r, %Commands.StartRounds{
+        actor: @actor,
+        at: @at,
+        id: "h",
+        thread: thread,
+        residents: residents,
+        starter: starter,
+        timeout: 600
+      })
+
+  defp reset(r, who, how),
+    do:
+      run(r, %Commands.ResetRoundFailures{
+        actor: @actor,
+        at: @at,
+        id: "h",
+        resident_id: who,
+        how: how
+      })
+
+  defp stopped(events), do: for(%Events.RoundsStopped{} = e <- events, do: e)
+
+  test "a failed wake ends the turn wake_failed with its stage, and the next turn is issued at once" do
+    {r, _} = start(%Rounds{}, "a")
+    {r, events} = end_live(r, "wake_failed", @undelivered)
+
+    assert [%Events.RoundTurnSpent{outcome: "wake_failed", failed: @undelivered}] =
+             for(%Events.RoundTurnSpent{} = e <- events, do: e)
+
+    assert issued(events) == ["c"]
+
+    # A failure needs its stage; no other ending carries one.
+    assert {_, {:error, %{site: :gaia_rounds_end_failed}}} = end_live(r, "wake_failed", nil)
+    assert {_, {:error, %{site: :gaia_rounds_end_failed}}} = end_live(r, "empty", @undelivered)
+  end
+
+  test "a round whose turns all failed stops for its wakes, apart from silence; one silent turn makes it silence" do
+    # Round 2 has no starter's post: b and c and a all fail.
+    {r, _} = start(%Rounds{}, nil)
+    {r, _} = end_live(r, "wake_failed", @undelivered)
+    {r, _} = end_live(r, "wake_failed", @after_start)
+    {r, events} = end_live(r, "wake_failed", @declined)
+    assert [%Events.RoundsStopped{reason: "wakes_failed"}] = stopped(events)
+    assert r.threads["threads/t"].stop_reason == "wakes_failed"
+
+    # Mixed with a real silent turn: silence, as before.
+    {r2, _} = start_on(%Rounds{}, "threads/u", nil)
+    {r2, _} = end_live(r2, "wake_failed", @undelivered, @at, "threads/u")
+    {r2, _} = end_live(r2, "empty", nil, @at, "threads/u")
+    {_r2, events} = end_live(r2, "wake_failed", @after_start, @at, "threads/u")
+    assert [%Events.RoundsStopped{reason: nil}] = stopped(events)
+
+    # A round with output goes on, whatever failed in it.
+    {r3, _} = start(%Rounds{}, "a")
+    {r3, _} = end_live(r3, "wake_failed", @undelivered)
+    {_r3, events} = end_live(r3, "wake_failed", @undelivered)
+    assert stopped(events) == []
+    assert [%Events.RoundStarted{round: 2}] = for(%Events.RoundStarted{} = e <- events, do: e)
+  end
+
+  test "an expiry without a late failure is silent; with one recorded before the round's end, round-neutral; after it, nothing reopens" do
+    late = fn r, turn_id, at ->
+      run(r, %Commands.EndRoundWakeLate{
+        actor: @actor,
+        at: at,
+        id: "h",
+        turn_id: turn_id,
+        failed: @after_start
+      })
+    end
+
+    # a expires, then her wake fails late before the round ends: neutral.
+    {r, _} = start(%Rounds{}, nil)
+    {a_turn, "a"} = live_of(r)
+    {r, _} = end_live(r, "expired", nil, DateTime.add(@at, 600))
+    {r, [%Events.RoundWakeEndedLate{kept: nil, failed: @after_start}]} = late.(r, a_turn, @at)
+    {r, _} = end_live(r, "wake_failed", @undelivered)
+    {_r, events} = end_live(r, "wake_failed", @undelivered)
+    assert [%Events.RoundsStopped{reason: "wakes_failed"}] = stopped(events)
+
+    # The last turn expires: the round stops for silence at once, and its
+    # late failure after reopens and renames nothing.
+    {r2, _} = start_on(%Rounds{}, "threads/u", nil)
+    {r2, _} = end_live(r2, "wake_failed", @undelivered, @at, "threads/u")
+    {r2, _} = end_live(r2, "wake_failed", @undelivered, @at, "threads/u")
+    {last, _} = live_of(r2, "threads/u")
+    {r2, events} = end_live(r2, "expired", nil, DateTime.add(@at, 600), "threads/u")
+    assert [%Events.RoundsStopped{reason: nil}] = stopped(events)
+    {r2, [%Events.RoundWakeEndedLate{}]} = late.(r2, last, @at)
+    assert r2.threads["threads/u"].stop_reason == nil
+
+    # Still live past its window: the expiry and the late failure land
+    # together, so the round's end reads the failure.
+    {r3, _} = start_on(%Rounds{}, "threads/v", nil)
+    {r3, _} = end_live(r3, "wake_failed", @undelivered, @at, "threads/v")
+    {r3, _} = end_live(r3, "wake_failed", @undelivered, @at, "threads/v")
+    {last, _} = live_of(r3, "threads/v")
+    {_r3, events} = late.(r3, last, DateTime.add(@at, 601))
+
+    assert [
+             %Events.RoundTurnSpent{outcome: "expired"},
+             %Events.RoundWakeEndedLate{failed: @after_start},
+             %Events.RoundsStopped{reason: "wakes_failed"}
+           ] = events
+  end
+
+  test "two failed round turns in a row, across threads, suspend her; declined, single and expired turns neither count nor reset" do
+    {r, _} = start_on(%Rounds{}, "threads/t", nil, ["a", "b"])
+    {r, _} = start_on(r, "threads/u", nil, ["a", "b"])
+    # a's turn in t fails: one.
+    {r, events} = end_live(r, "wake_failed", @undelivered, @at, "threads/t")
+
+    assert [%Events.RoundWakeFailureCounted{resident_id: "a", failures: 1}] =
+             for(%Events.RoundWakeFailureCounted{} = e <- events, do: e)
+
+    # Declined in u neither counts nor resets.
+    {r, events} = end_live(r, "wake_failed", @declined, @at, "threads/u")
+    assert for(%Events.RoundWakeFailureCounted{} = e <- events, do: e) == []
+    assert r.failing["a"] == 1
+    refute Map.has_key?(r.suspended, "a")
+
+    # A single turn's failure counts for nothing either.
+    {r, [%Events.DirectTurnIssued{turn_id: direct}]} = direct(r, "a")
+
+    {r, events} =
+      run(r, %Commands.EndRoundTurn{
+        actor: @actor,
+        at: @at,
+        id: "h",
+        turn_id: direct,
+        outcome: "wake_failed",
+        failed: @undelivered
+      })
+
+    assert for(%Events.RoundWakeFailureCounted{} = e <- events, do: e) == []
+
+    # Her next round turn fails after start: two, and she is suspended.
+    {r, _} = end_live(r, "empty", nil, @at, "threads/t")
+    {r, _} = end_live(r, "empty", nil, @at, "threads/u")
+    # Both threads stopped for silence; b's post starts t again, a next.
+    {r, events} = start_on(r, "threads/t", "b", ["a", "b"])
+    assert issued(events) == ["a"]
+    {r, events} = end_live(r, "wake_failed", @after_start, @at, "threads/t")
+
+    assert [%Events.RoundsResidentSuspended{resident_id: "a", failures: 2}] =
+             for(%Events.RoundsResidentSuspended{} = e <- events, do: e)
+
+    # Left out of every round's order, and a single turn gives her none.
+    {_r2, events} = start_on(r, "threads/w", nil, ["a", "b"])
+    assert [%Events.RoundStarted{order: ["b"]}] = for(%Events.RoundStarted{} = e <- events, do: e)
+    assert {_, []} = direct(r, "a")
+  end
+
+  test "a completed wake ends the suspension and restarts the threads her failures stopped, her turn first; silence stays stopped" do
+    {r, _} = start_on(%Rounds{}, "threads/t", nil, ["a"])
+    {r, events} = end_live(r, "wake_failed", @undelivered, @at, "threads/t")
+    assert [%Events.RoundsStopped{reason: "wakes_failed"}] = stopped(events)
+    {r, _} = start_on(r, "threads/u", nil, ["a"])
+    {r, _} = end_live(r, "wake_failed", @after_start, @at, "threads/u")
+    assert Map.has_key?(r.suspended, "a")
+    # A thread stopped for silence while she was suspended stays so.
+    {r, _} = start_on(r, "threads/s", nil, ["b"])
+    {r, _} = end_live(r, "empty", nil, @at, "threads/s")
+    assert r.threads["threads/s"].stopped
+
+    # Her witness may not clear what is not suspended; a completion with
+    # nothing counted is nothing.
+    assert {_, {:error, %{kind: :gaia_rounds_not_suspended}}} = reset(r, "b", "cleared")
+    assert {_, []} = reset(r, "b", "completed")
+
+    {r, events} = reset(r, "a", "completed")
+
+    assert [%Events.RoundFailuresReset{how: "completed", suspended: true} | rest] = events
+
+    restarted = for %Events.RoundStarted{} = e <- rest, do: {e.thread, e.order}
+    assert restarted == [{"threads/t", ["a"]}, {"threads/u", ["a"]}]
+    assert issued(rest) == ["a", "a"]
+    refute Map.has_key?(r.suspended, "a")
+    assert r.failing == %{}
+    assert r.threads["threads/s"].stopped
+  end
 end

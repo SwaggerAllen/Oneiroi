@@ -176,6 +176,44 @@ defmodule Oneiroi.AgathosDaimon.Store do
     @type t :: %__MODULE__{}
   end
 
+  defmodule CoderSetting do
+    @moduledoc "Her coder's settings for one runtime (sunna#222): as set, and its last good read."
+    use Ecto.Schema
+    @primary_key false
+    schema "agathos_daimon_coder_setting" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:runtime, :string, primary_key: true)
+      field(:permissions, :string)
+      field(:primary_model, :string)
+      field(:secondary_model, :string)
+      field(:network, :boolean)
+      field(:set_at, :utc_datetime_usec)
+      field(:last_read_at, :utc_datetime_usec)
+      field(:last_read_by, :string)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule CoderFallback do
+    @moduledoc "A start that could not read her coder's settings, as the next good read reported it (sunna#222)."
+    use Ecto.Schema
+    @primary_key false
+    schema "agathos_daimon_coder_fallback" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:fallback_id, :string, primary_key: true)
+      field(:runtime, :string)
+      field(:at, :string)
+      field(:command, :string)
+      field(:used, :string)
+      field(:reason, :string)
+      field(:mode, :string)
+      field(:reported_at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
   defmodule SelfLetter do
     @moduledoc "A letter from the resident to its next self (spec §12, P41), delivered once."
     use Ecto.Schema
@@ -458,6 +496,21 @@ defmodule Oneiroi.AgathosDaimon.Store do
   @spec coder_limited() :: [CoderLimit.t()]
   def coder_limited,
     do: Repo.all(from(l in CoderLimit, where: is_nil(l.cleared_at), order_by: l.runtime))
+
+  @doc "Her coder's settings rows, one a runtime set or read (sunna#222)."
+  @spec coder_settings() :: [CoderSetting.t()]
+  def coder_settings, do: Repo.all(from(s in CoderSetting, order_by: s.runtime))
+
+  @doc "The fallbacks her coder's starts reported (sunna#222), newest reported first."
+  @spec coder_fallbacks(pos_integer()) :: [CoderFallback.t()]
+  def coder_fallbacks(limit),
+    do:
+      Repo.all(
+        from(f in CoderFallback,
+          order_by: [desc: f.reported_at, desc: f.at],
+          limit: ^limit
+        )
+      )
 
   @doc "Every limited secondary with a reset time passed, across residents: the platform's sweep reads it by name."
   @spec coder_limits_due(DateTime.t()) :: [CoderLimit.t()]

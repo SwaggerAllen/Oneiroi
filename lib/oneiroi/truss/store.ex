@@ -114,6 +114,9 @@ defmodule Oneiroi.Truss.Store do
       field(:outcome, :string)
       field(:sent_at, :utc_datetime_usec)
       field(:answered_at, :utc_datetime_usec)
+      # A null-key wake answered no_session: the pending steps it parked,
+      # `<household>/<task>/<act>` (truss#10).
+      field(:parked_steps, {:array, :string}, default: [])
     end
 
     @type t :: %__MODULE__{}
@@ -255,6 +258,69 @@ defmodule Oneiroi.Truss.Store do
               (is_nil(w.outcome) or w.outcome in ["typed", "started"])
         )
       )
+
+  # A wake inserted unless one with no session key already stands for
+  # the resident (truss#10's one standing, held by a unique index):
+  # `{:ok, wake}` or `:standing`.
+  def insert_wake(%Wake{} = w) do
+    {:ok, _} =
+      Repo.insert(w,
+        on_conflict: :nothing,
+        conflict_target:
+          {:unsafe_fragment, ~s|("resident_id") WHERE session_key IS NULL AND outcome IS NULL|}
+      )
+
+    if Repo.get(Wake, w.wake_id), do: :ok, else: :standing
+  end
+
+  # Her null-key wakes standing: sent and unanswered (truss#10).
+  def standing_null_wakes(resident_id),
+    do:
+      Repo.all(
+        from(w in Wake,
+          where: w.resident_id == ^resident_id and is_nil(w.session_key) and is_nil(w.outcome)
+        )
+      )
+
+  # Her null-key wakes parked on some steps (truss#10).
+  def parked_null_wakes(resident_id),
+    do:
+      Repo.all(
+        from(w in Wake,
+          where:
+            w.resident_id == ^resident_id and is_nil(w.session_key) and
+              w.outcome == "no_session" and w.parked_steps != ^[],
+          order_by: [desc: w.answered_at]
+        )
+      )
+
+  # A lifted consideration's new wake: no earlier park holds.
+  def unpark(resident_id) do
+    {n, _} =
+      Repo.update_all(
+        from(w in Wake,
+          where: w.resident_id == ^resident_id and is_nil(w.session_key) and w.parked_steps != ^[]
+        ),
+        set: [parked_steps: []]
+      )
+
+    n
+  end
+
+  # A null-key wake unanswered since before `before` stands no longer.
+  def supersede_stale_null_wakes(resident_id, before) do
+    {n, _} =
+      Repo.update_all(
+        from(w in Wake,
+          where:
+            w.resident_id == ^resident_id and is_nil(w.session_key) and is_nil(w.outcome) and
+              w.sent_at < ^before
+        ),
+        set: [outcome: "superseded"]
+      )
+
+    n
+  end
 
   def unacked_wakes(token_hash),
     do:

@@ -138,6 +138,7 @@ defmodule Oneiroi.SDK.ReaderHarness do
       {"ONEIROI_CLAUDE", Path.join(ctx.root, "claude")},
       {"ONEIROI_READER_HOOK", Path.join(ctx.root, "hook")},
       {"ONEIROI_READER_PROCESSES", Path.join(ctx.root, "procs")},
+      {"ONEIROI_READER_MODEL", nil},
       {"ONEIROI_READER_CHROME",
        if(ctx.platform == "mac", do: Path.join(ctx.bin, "google-chrome"), else: nil)},
       {"DISPLAY", ":0"},
@@ -285,6 +286,9 @@ defmodule Oneiroi.SDK.ReaderHarness do
   def signal(ctx, name), do: File.write!(Path.join(ctx.root, name), "")
 
   def models(ctx), do: read(Path.join(ctx.root, "models"))
+
+  @doc "The `--model` each headless run was started with, one line a run (`none` when absent)."
+  def model_flags(ctx), do: read(Path.join(ctx.root, "model-flags"))
   def posts(ctx), do: read(Path.join(ctx.root, "posts"))
   def started(ctx), do: read(Path.join(ctx.root, "started"))
   def opened(ctx), do: read(Path.join(ctx.root, "opened"))
@@ -460,6 +464,8 @@ defmodule Oneiroi.SDK.ReaderHarness do
     #!/bin/sh
     dir="$(jq -r '.mcpServers.playwright.args as $a | ($a | index("--user-data-dir")) as $i | $a[$i + 1]' work/mcp.json)"
     echo "model $(basename "$dir")" >> "ROOT/models"
+    flag=""; prev=""; for a in "$@"; do [ "$prev" = "--model" ] && flag="$a"; prev="$a"; done
+    echo "${flag:-none}" >> "ROOT/model-flags"
     case "$2" in
       *"send replies"*) jq '[.[] | {number, url: "https://substack.com/chat/sent"}]' work/outbox.json > work/sent.json ;;
     esac

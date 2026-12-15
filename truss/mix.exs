@@ -9,7 +9,7 @@ defmodule Oneiroi.TrussDaemon.MixProject do
 
   # The truss daemon (systems/truss.md #3 to #6): one process on the
   # witness's machine that holds a websocket to the platform, wakes a
-  # resident's primary coder by typing one fixed line, and relays its
+  # resident's primary coder with one fixed line, and relays its
   # coders' permission prompts. Its own mix project, Apache-2.0, because
   # it is conveyed to the witness's machine as a release with ERTS
   # bundled; it shares only the contract library and Daedalus (the

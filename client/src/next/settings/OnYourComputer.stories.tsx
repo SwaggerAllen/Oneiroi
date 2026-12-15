@@ -1,12 +1,34 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { Coders } from '../../api/types';
+import type { Coders, CoderSettings, WorkLine } from '../../api/types';
 import { env } from '../../stories/env';
 import { fail, PENDING, type ApiMocks } from '../../stories/mockApi';
 import { OnYourComputer } from './OnYourComputer';
 import { adapters } from './storyData';
 
 // Her coder's roles (sunna#218): a story names its read as `coders`; saves and clears answer with the record changed.
-const coders: Coders = { primary: 'claude-code', secondaries: ['codex'], fallback: true, cap: 4, set: false, attached: ['claude-code', 'codex'], limited: [], running: 0 };
+// Her coder's settings (sunna#222): the defaults, then a read with a change not read yet and two fallbacks reported.
+const defaults: CoderSettings[] = [
+  { runtime: 'claude-code', permissions: 'auto', primary_model: null, secondary_model: null, network: null, set_at: null, last_read: null, changed_since_read: false, fallbacks: [] },
+  { runtime: 'codex', permissions: 'auto', primary_model: null, secondary_model: null, network: true, set_at: null, last_read: null, changed_since_read: false, fallbacks: [] },
+];
+const readAndFellBack: CoderSettings[] = [
+  {
+    ...defaults[0],
+    permissions: 'ask',
+    primary_model: 'opus',
+    secondary_model: 'claude-sonnet-4-5',
+    set_at: '2026-12-14T14:10:00Z',
+    last_read: { by: 'launcher', at: '2026-12-14T14:02:00Z' },
+    changed_since_read: true,
+    fallbacks: [
+      { id: 'f2', at: '2026-12-14T13:40:00Z', command: 'launcher', used: 'cache', reason: 'unreachable', mode: 'auto', reported_at: '2026-12-14T14:02:00Z' },
+      { id: 'f1', at: '2026-12-13T09:12:00Z', command: 'delegate', used: 'defaults', reason: 'malformed', mode: 'auto', reported_at: '2026-12-13T10:00:00Z' },
+    ],
+  },
+  { ...defaults[1], network: false, last_read: { by: 'delegate', at: '2026-12-14T11:30:00Z' } },
+];
+const coders: Coders = { primary: 'claude-code', secondaries: ['codex'], fallback: true, cap: 4, set: false, attached: ['claude-code', 'codex'], limited: [], running: 0, settings: defaults };
+const work = { caps: { code: { cap: 4, count: 2, counted: ['120.8', '123.8'], waiting: [] }, docs: { cap: 4, count: 1, counted: ['126.5'], waiting: [] }, words: 'code: 2 of 4 (120.8, 123.8); docs: 1 of 4 (126.5)' } } as unknown as WorkLine;
 const limited: Coders = {
   ...coders,
   set: true,
@@ -25,6 +47,14 @@ function roles(read: Coders): ApiMocks {
     coders: () => held,
     setCoders: (_id, set) => (held = { ...held, ...set, set: true }),
     clearCoderLimit: (_id, runtime) => (held = { ...held, limited: held.limited.filter((l) => l.runtime !== runtime) }),
+    setCoderSettings: (_id, runtime, set) =>
+      (held = {
+        ...held,
+        settings: held.settings.map((x) =>
+          x.runtime === runtime ? { ...x, ...set, network: x.network === null ? null : (set.network ?? true), set_at: new Date().toISOString(), changed_since_read: true } : x,
+        ),
+      }),
+    work,
   };
 }
 
@@ -50,3 +80,10 @@ export const CoderRolesOneRuntime: Story = {
 };
 export const CoderRolesLoading: Story = { parameters: env({ api: { adapters: withCoders, coders: PENDING } }) };
 export const CoderRolesNarrow: Story = { parameters: env({ api: { adapters: withCoders, ...roles(limited) }, width: 'narrow' }) };
+
+// Her coder's settings (sunna#222): read, with a change not read yet and fallbacks reported; a save refused by name.
+export const CoderSettingsRead: Story = { parameters: env({ api: { adapters: withCoders, ...roles({ ...coders, settings: readAndFellBack }) } }) };
+export const CoderSettingsRefused: Story = {
+  parameters: env({ api: { adapters: withCoders, ...roles(coders), setCoderSettings: fail(422, 'primary_model is a model name: letters, digits and . _ : / [ ] -.') } }),
+};
+export const CoderSettingsNarrow: Story = { parameters: env({ api: { adapters: withCoders, ...roles({ ...coders, settings: readAndFellBack }) }, width: 'narrow' }) };

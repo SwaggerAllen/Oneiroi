@@ -124,12 +124,13 @@ if [ "$PLATFORM" = wsl ] && { [ "$what" = reader ] || [ "$what" = runner ]; }; t
 fi
 needed="curl tar jq claude"
 if [ "$what" = coder ]; then
-  # tmux holds the primary for the daemon's wake (dioscuri#16); under
-  # Linux socat is the hooks' way to the daemon's socket, and Claude
-  # Code's sandbox needs it and bubblewrap, or it turns itself off with
-  # only a warning (Gate B).
-  needed="curl tar jq git openssl tmux"
-  case "$RUNTIME" in claude-code) needed="$needed claude" ;; codex) needed="$needed codex" ;; esac
+  # tmux holds a Claude Code primary for the daemon's wake (dioscuri#16,
+  # dioscuri#19); a Codex primary runs in a plain terminal and needs
+  # none. Under Linux socat is the hooks' way to the daemon's socket, and
+  # Claude Code's sandbox needs it and bubblewrap, or it turns itself off
+  # with only a warning (Gate B).
+  needed="curl tar jq git openssl"
+  case "$RUNTIME" in claude-code) needed="$needed tmux claude" ;; codex) needed="$needed codex" ;; esac
   if [ "$PLATFORM" = wsl ]; then
     needed="$needed socat"
     [ "$RUNTIME" = claude-code ] && needed="$needed bwrap"

@@ -5,8 +5,9 @@
 # captured with the witness's words (ended without stop under Codex,
 # interrupted under Claude Code), its attempts settled with the terminal
 # `sweep`, and every open-turn marker of this runtime is cleared, since
-# nothing of this coder's is running in its tmux session. Then what is
-# spooled is delivered.
+# the launcher starts a primary only when none of this coder's runtime is
+# running (Claude Code's tmux session is not there; no live Codex holds
+# its pid file). Then what is spooled is delivered.
 #
 # Reads nothing on stdin; needs the values the launcher exports.
 set -uo pipefail
