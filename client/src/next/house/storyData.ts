@@ -173,6 +173,7 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
 export const card = (taskN: number, title: string, assignee: string, view: QueueCard['view'], layer = 0): QueueCard => ({
   answered_at: null,
   listen: null,
+  rest: null,
   slot_wait: null,
   act: `${taskN}.${layer + 1}`,
   task: taskN,

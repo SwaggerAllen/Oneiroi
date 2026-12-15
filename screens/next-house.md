@@ -731,6 +731,13 @@ it, straight to the list, unless the step back is already the list.
     deadline passes at 2026-12-02 09:00 UTC*, the server's `until`), and
     moves up to *now* when an arrival returns it to active; tested there
     too.
+    A step resting on its own open questions (sunna#224), its run having
+    ended with them open, is listed under *Will come to me later*, never
+    counted, its row naming them (*after 163.1/q1 is answered or
+    withdrawn, or something else arrives for it*, the server's `until`;
+    its place reads `waits on 163.1/q1`), and moves back when its
+    questions close or anything else arrives for it. No client change:
+    the card's `rest` is carried for a later use and read by nothing yet.
 
 ## The document screen
 

@@ -7,6 +7,7 @@ const names = { 'resident:l': 'Lily', 'witness:a': 'Andrew' };
 const card = (over: Partial<QueueCard> = {}): QueueCard => ({
   answered_at: null,
   listen: null,
+  rest: null,
   slot_wait: null,
   act: '3.2',
   task: 3,

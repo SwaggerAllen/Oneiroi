@@ -522,6 +522,20 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     end)
   end)
 
+  # A step resting on its open questions, and its rest lifted (sunna#224):
+  # its status and view unchanged, each a line on its history.
+  fold(%E.StepRested{} = e, _metadata, fn multi ->
+    multi
+    |> act(e, rested_at: e.at)
+    |> history(e, e.act, "rests", nil, nil, rest_note(e.questions))
+  end)
+
+  fold(%E.RestLifted{} = e, _metadata, fn multi ->
+    multi
+    |> act(e, rested_at: nil)
+    |> history(e, e.act, "rest lifted", e.cause, nil, nil)
+  end)
+
   fold(%E.MergeAwaited{} = e, _metadata, fn multi ->
     multi
     |> act(e, status: "active", approved_pin: e.pin, awaiting_merge: true)
@@ -1538,6 +1552,11 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     do:
       "listening for #{QueueRules.listen_words(events)} until " <>
         Calendar.strftime(deadline_at, "%Y-%m-%d %H:%M UTC")
+
+  defp rest_note(questions),
+    do:
+      "its run ended with #{Enum.join(List.wrap(questions), " and ")} open: no line offers it again until " <>
+        "that is answered or withdrawn, or something else arrives for it"
 
   defp ended_note(%{cause: "arrival", letter: n}) when is_integer(n), do: "letter ##{n} arrived"
   defp ended_note(%{cause: cause}), do: "ended by #{cause}"

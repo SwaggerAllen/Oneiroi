@@ -76,6 +76,10 @@ defmodule Oneiroi.Sunna.QueueTask do
     a listening step goes through `Listening.around/4`: it first ends the
     listen (cause move, or close when the task closes), then applies as it
     would to an active step.
+  - `QueueTask.Rests`: a step whose run ended with one of its questions
+    open rests, and is lifted (sunna#224). Every other command goes
+    through `Rests.around/4`: the resting steps its events touch are
+    lifted after them.
 
   Each part names what it handles (`handles/0`, `folds/0`), and
   `QueueTask.Acts` and `QueueTask.Guards` are what they share. The parts
@@ -100,6 +104,7 @@ defmodule Oneiroi.Sunna.QueueTask do
   alias Oneiroi.Sunna.QueueTask.MergePass
   alias Oneiroi.Sunna.QueueTask.Questions
   alias Oneiroi.Sunna.QueueTask.Reset
+  alias Oneiroi.Sunna.QueueTask.Rests
   alias Oneiroi.Sunna.QueueTask.Review
   alias Oneiroi.Sunna.QueueTask.Waits
   alias Oneiroi.Sunna.QueueTask.Work
@@ -120,7 +125,8 @@ defmodule Oneiroi.Sunna.QueueTask do
     MergePass,
     Reset,
     Listening,
-    Binding
+    Binding,
+    Rests
   ]
 
   @doc "The parts the aggregate's clauses are split into (sunna#136)."
@@ -164,16 +170,20 @@ defmodule Oneiroi.Sunna.QueueTask do
 
   # A move naming a question is refused by name first (sunna#197). A
   # listen's own commands are its part's; every other move on a listening
-  # step ends the listen first (sunna#216).
+  # step ends the listen first (sunna#216). A rest's own commands are its
+  # part's; every other command lifts the resting steps it touches after
+  # its own events (sunna#224).
   def execute(%__MODULE__{} = s, %command{} = c) do
     with :ok <- Questions.refuse_move(s, c) do
-      part = part!(command, :handles)
-
-      if part == Listening,
-        do: part.execute(s, c),
-        else: Listening.around(s, c, &part.execute/2, &apply/2)
+      case part!(command, :handles) do
+        Rests -> Rests.execute(s, c)
+        part -> Rests.around(s, c, &decide(part, &1, &2), &apply/2)
+      end
     end
   end
+
+  defp decide(Listening, s, c), do: Listening.execute(s, c)
+  defp decide(part, s, c), do: Listening.around(s, c, &part.execute/2, &apply/2)
 
   # ---- apply ----
 

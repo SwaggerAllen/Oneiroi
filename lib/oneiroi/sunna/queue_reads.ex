@@ -908,6 +908,7 @@ defmodule Oneiroi.Sunna.QueueReads do
       taken = taken_at(household_id, tasks)
       answered = answered_at(household_id, rows)
       listens = open_listens(household_id, rows)
+      rests = rests(household_id, rows)
 
       rows
       |> Enum.map(fn {a, t} ->
@@ -915,6 +916,7 @@ defmodule Oneiroi.Sunna.QueueReads do
         |> card(t, Map.get(waits, a.task, []), taken[a.act_id])
         |> Map.put(:answered_at, answered[a.act_id])
         |> Map.put(:listen, listens[a.act_id])
+        |> Map.put(:rest, rests[a.act_id])
         |> Map.put(:line, line_of(a, lines))
         |> placed(places)
       end)
@@ -948,6 +950,7 @@ defmodule Oneiroi.Sunna.QueueReads do
     Enum.map(cards, fn c ->
       case Map.get(waits, {household_id, c.act}) do
         nil -> Map.put(c, :slot_wait, nil)
+        wait when c.rest != nil -> Map.put(c, :slot_wait, wait)
         wait -> Map.merge(c, %{slot_wait: wait, explanation: wait.words})
       end
     end)
@@ -1029,6 +1032,29 @@ defmodule Oneiroi.Sunna.QueueReads do
         )
       )
       |> Map.new()
+    end
+  end
+
+  # Each resting step's rest (sunna#224): since when, and the open
+  # questions it waits on, by citation in asking order. A step whose
+  # questions have all closed does not rest, whatever its row says.
+  defp rests(household_id, rows) do
+    resting = for {%{rested_at: %DateTime{} = at} = a, _t} <- rows, into: %{}, do: {a.act_id, at}
+
+    if resting == %{} do
+      %{}
+    else
+      acts = Map.keys(resting)
+
+      Repo.all(
+        from(q in S.Question,
+          where: q.household_id == ^household_id and q.asks in ^acts and q.status == "open",
+          order_by: [q.asks, q.n],
+          select: {q.asks, q.citation}
+        )
+      )
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+      |> Map.new(fn {act, open} -> {act, %{since: resting[act], questions: open}} end)
     end
   end
 
@@ -1134,13 +1160,17 @@ defmodule Oneiroi.Sunna.QueueReads do
   by the same keys (it drains); the ready ones whose entry is closed,
   `not_scheduled`, after; and the ready ones whose task waits on another
   (sunna#144) or whose Claude Code's class has no free slot (sunna#215),
-  `waiting`, offered to nobody. Cards in no other view are left out. The
+  `waiting`, offered to nobody, with every ready or active one resting on
+  its own open questions (sunna#224). Cards in no other view are left out. The
   filters that choose the cards are the caller's; the order is this
   alone.
   """
   def queue_order(cards) when is_list(cards) do
     live = Enum.filter(cards, &(&1.view in ["ready", "active"]))
-    {waiting, live} = Enum.split_with(live, &(&1.view == "ready" and not offered?(&1)))
+
+    {waiting, live} =
+      Enum.split_with(live, &((&1.view == "ready" and not offered?(&1)) or resting?(&1)))
+
     {scheduled, not_scheduled} = Enum.split_with(live, &(&1.order.open or &1.view == "active"))
 
     %{
@@ -1153,6 +1183,10 @@ defmodule Oneiroi.Sunna.QueueReads do
   # A ready step no line is offered: its task waits on another
   # (sunna#144), or its Claude Code's class has no free slot (sunna#215).
   defp offered?(c), do: c.task_waits == [] and is_nil(Map.get(c, :slot_wait))
+
+  @doc "Whether a card rests on its own open questions (sunna#224): offered to no line, ready or active."
+  def resting?(%{rest: %{questions: [_ | _]}}), do: true
+  def resting?(_card), do: false
 
   @doc "`queue_order/1` of the activities a filter gives (`activities/2`)."
   def queue_order(household_id, filter), do: queue_order(activities(household_id, filter))
@@ -1192,6 +1226,10 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   @doc false
+  def explanation(%{view: view, rest: %{questions: [_ | _] = open}}, _order)
+      when view in ["ready", "active"],
+      do: "waits on " <> Enum.join(open, ", ")
+
   def explanation(%{view: "ready", task_waits: [_ | _] = on}, _order),
     do: "waits on " <> Enum.map_join(on, ", ", &"task ##{&1.number}")
 
@@ -1300,6 +1338,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   @doc "Whether a card is in sunna#191's first group: the one test the waiting view, the bell and a post's wake all read."
   def now?(%{awaiting_merge: true}), do: false
   def now?(%{awaiting_release: true}), do: false
+  def now?(%{rest: %{questions: [_ | _]}}), do: false
   def now?(%{view: "ready", task_waits: [_ | _]}), do: false
   def now?(%{view: "ready", slot_wait: %{}}), do: false
   def now?(%{view: view}), do: view in ["ready", "active"]
@@ -1311,6 +1350,13 @@ defmodule Oneiroi.Sunna.QueueReads do
 
   defp until(%{task_waits: [_ | _] = on, view: view}) when view in ["ready", "waiting"],
     do: Enum.map_join(on, " and ", &"task ##{&1.number} is complete") <> " (sunna#144)"
+
+  # Its own open questions (sunna#224): until they close, or something
+  # else arrives for it.
+  defp until(%{view: view, rest: %{questions: [_ | _] = open}}) when view in ["ready", "active"],
+    do:
+      Enum.join(open, " and ") <>
+        " is answered or withdrawn, or something else arrives for it (sunna#224)"
 
   defp until(%{view: "waiting", task: n, layer: l}), do: "task ##{n}'s layer #{l + 1} opens"
   defp until(%{awaiting_merge: true}), do: "its pull request merges"

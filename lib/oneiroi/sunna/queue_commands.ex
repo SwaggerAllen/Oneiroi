@@ -138,6 +138,20 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task, :act, :listen, :cause, :letter, :reason]
   end
 
+  # A step's run ended (sunna#224): the platform's, `run` the run. It
+  # rests if one of its own questions is open; nothing otherwise.
+  defmodule RestStep do
+    use Oneiroi.Command, fields: [:id, :task, :act, :run]
+  end
+
+  # Something arrived for these resting steps from outside the task's
+  # stream (sunna#224): a post or a line (`post`, `line`, `arrival`,
+  # `answer`) or a letter to her coder citing the step (`letter`). Each
+  # that rests is lifted; the rest are nothing.
+  defmodule LiftRest do
+    use Oneiroi.Command, fields: [:id, :task, :acts, :cause]
+  end
+
   defmodule TakeActivity do
     use Oneiroi.Command, fields: [:id, :task, :act, :head]
   end

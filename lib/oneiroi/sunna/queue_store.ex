@@ -96,6 +96,8 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:binding_letters, {:array, :integer}, default: [])
       # A limit block's source turn (sunna#219), nil for any other block.
       field(:block_source, :map)
+      # Resting on its own open questions since (sunna#224), nil otherwise.
+      field(:rested_at, :utc_datetime_usec)
       field(:status, :string)
       field(:view, :string)
       field(:artifact, :string)

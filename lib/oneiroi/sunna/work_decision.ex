@@ -14,7 +14,8 @@ defmodule Oneiroi.Sunna.WorkDecision do
   time is live (#75, #96); a paused house queue claims nothing (#94); her
   household's M full claims nothing (#162); activities out of runs are
   blocked (#106); with nothing ready, out of money or out of today's runs
-  nothing is claimed (#92, #35, #53, #166); otherwise the first ready
+  nothing is claimed (#92, #35, #53, #166), naming the steps of hers
+  resting on their own open questions when there are any (#224); otherwise the first ready
   activity whose task has no live run is claimed (#163). The check says
   the rest only when no run of hers is live. The quiet hold never
   shelters a run left behind, and once it lifts every brake after it is
@@ -38,6 +39,7 @@ defmodule Oneiroi.Sunna.WorkDecision do
           household_full: pos_integer() | nil,
           card: map() | nil,
           spent: [map()],
+          resting: [map()],
           line: %{left: integer()} | nil,
           runs_today: non_neg_integer(),
           cap: non_neg_integer()
@@ -65,6 +67,10 @@ defmodule Oneiroi.Sunna.WorkDecision do
   def decide(%{house_running?: false}), do: {:rest, :paused}
   def decide(%{household_full: m}) when is_integer(m), do: {:rest, {:household_full, m}}
   def decide(%{spent: [_ | _] = spent}), do: {:block_spent, spent}
+
+  def decide(%{card: nil, resting: [_ | _] = resting}),
+    do: {:rest, {:on_questions, Enum.map(resting, &{&1.act, &1.rest.questions})}}
+
   def decide(%{card: nil}), do: {:rest, :nothing_ready}
   def decide(%{line: %{left: left} = line}) when left <= 0, do: {:rest, {:line_spent, line}}
   def decide(%{runs_today: runs, cap: cap}) when runs >= cap, do: {:rest, {:runs_spent, cap}}
