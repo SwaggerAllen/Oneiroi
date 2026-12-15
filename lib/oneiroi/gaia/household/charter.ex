@@ -301,7 +301,7 @@ defmodule Oneiroi.Gaia.Household.Charter do
   # Validate before adding consequences. Never amend a bundle during replay.
   defp fixed_bundle(_h, empty, :founding) when empty in [nil, []], do: {:ok, []}
 
-  defp fixed_bundle(h, bundle, _origin) do
+  defp fixed_bundle(h, bundle, origin) do
     cond do
       not bundle?(bundle) ->
         {:error, Error.new(:gaia_ballot_invalid, :gaia_household_ballot_bundle)}
@@ -315,28 +315,39 @@ defmodule Oneiroi.Gaia.Household.Charter do
          Error.new(:gaia_ballot_setting_repeated, :gaia_household_ballot_duplicate, setting: key)}
 
       true ->
-        participation_bundle(h, bundle)
+        participation_bundle(stored_settings(h), bundle, origin)
     end
   end
 
   # Merge the stored values, even when the no-resident floor is active.
-  defp participation_bundle(h, bundle) do
+  defp stored_settings(h), do: Map.merge(HouseSettings.defaults(), Members.settings(h))
+
+  defp unchanged?(%{"setting" => key, "value" => value}, stored), do: stored[key] == value
+  defp unchanged?(%{"rule" => _}, _stored), do: false
+
+  # Respect explicit values when adding consequences so a request to
+  # leave posting on alongside read off is refused even if posting is on.
+  defp participation_bundle(stored, bundle, origin) do
     changes = settings_of(bundle)
 
     additions =
       if changes["witnesses_read"] == false do
         for key <- ~w(witnesses_post witnesses_vote),
+            stored[key] != false,
             not Map.has_key?(changes, key),
             do: %{"setting" => key, "value" => false}
       else
         []
       end
 
-    fixed = bundle ++ additions
+    fixed = Enum.reject(bundle, &unchanged?(&1, stored)) ++ additions
 
     cond do
-      inconsistent?(h, fixed) ->
+      inconsistent?(stored, fixed) ->
         {:error, Error.new(:gaia_witnesses_read_required, :gaia_household_bundle_witnesses_read)}
+
+      origin == :ballot and fixed == [] ->
+        {:error, Error.new(:gaia_ballot_no_changes, :gaia_household_ballot_no_changes)}
 
       length(fixed) > @bundle_max ->
         {:error, Error.new(:gaia_ballot_invalid, :gaia_household_fixed_bundle_size)}
@@ -346,9 +357,8 @@ defmodule Oneiroi.Gaia.Household.Charter do
     end
   end
 
-  # Check the fixed bundle as voted on, without adding anything at close.
-  defp inconsistent?(h, bundle) do
-    merged = Map.merge(Members.settings(h), settings_of(bundle))
+  defp inconsistent?(stored, bundle) do
+    merged = Map.merge(stored, settings_of(bundle))
 
     merged["witnesses_read"] == false and
       (merged["witnesses_post"] != false or merged["witnesses_vote"] != false)
@@ -386,38 +396,67 @@ defmodule Oneiroi.Gaia.Household.Charter do
   end
 
   defp close(h, c, ballot) do
+    closed = close_event(h, c, c.ballot, ballot, nil)
+
+    if closed.passed do
+      amended = amendment(h, c, ballot)
+      updated = __MODULE__.apply(h, amended)
+      [closed, amended | invalidated_ballots(updated, c)]
+    else
+      closed
+    end
+  end
+
+  # A carry can overtake another vote, never rewrite its fixed bundle (gaia#31).
+  defp invalidated_ballots(h, c) do
+    stored = stored_settings(h)
+
+    for {number, %{closed: false} = ballot} <- h.ballots,
+        number != c.ballot,
+        reason = invalid_reason(stored, ballot.bundle),
+        do: close_event(h, c, number, ballot, reason)
+  end
+
+  defp invalid_reason(stored, bundle) do
+    cond do
+      inconsistent?(stored, bundle) ->
+        "the bundle is no longer consistent with witnesses_read"
+
+      item = Enum.find(bundle, &unchanged?(&1, stored)) ->
+        "#{item["setting"]} no longer changes anything"
+
+      true ->
+        nil
+    end
+  end
+
+  defp close_event(h, c, number, ballot, reason) do
     members = MapSet.new(electorate(h))
     counted = Map.filter(ballot.votes, fn {m, _vote} -> MapSet.member?(members, m) end)
     yes = Enum.count(counted, fn {_m, v} -> v == "yes" end)
     no = Enum.count(counted, fn {_m, v} -> v == "no" end)
     size = MapSet.size(members)
-    conflict = inconsistent?(h, ballot.bundle)
-    passed = yes * 2 > size and not conflict
+    passed = is_nil(reason) and yes * 2 > size
 
-    closed = %Events.HouseholdBallotClosed{
+    note =
+      if reason do
+        "Closed as failed after ballot ##{c.ballot} carried. This ballot is no longer valid because #{reason}."
+      else
+        close_note(passed, yes, no, size, DateTime.compare(c.at, ballot.closes_at) == :lt)
+      end
+
+    %Events.HouseholdBallotClosed{
       actor: c.actor,
       at: c.at,
       id: c.id,
-      ballot: c.ballot,
+      ballot: number,
       passed: passed,
       yes: yes,
       no: no,
       members: size,
-      note:
-        close_note(passed, yes, no, size, DateTime.compare(c.at, ballot.closes_at) == :lt) <>
-          conflict_note(conflict) <> electorate_note(h, passed)
+      note: note <> electorate_note(h, passed)
     }
-
-    if passed,
-      do: [closed, amendment(h, c, ballot)],
-      else: closed
   end
-
-  defp conflict_note(true),
-    do:
-      " The bundle no longer fits the settings in force because witnesses_read is off. A fresh ballot is needed."
-
-  defp conflict_note(false), do: ""
 
   defp electorate_note(h, passed) do
     cond do

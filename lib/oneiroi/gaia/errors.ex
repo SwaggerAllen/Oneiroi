@@ -133,6 +133,8 @@ defmodule Oneiroi.Gaia.Errors do
       {:gaia_checkin_invalid,
        "a house check-in has a key (lowercase letters, digits or -), a label and a time HH:MM on the household's clock, which is a zone name; one removed must exist",
        remedy: "name the key, the label and the time, or a zone such as America/Los_Angeles"},
+      {:gaia_ballot_no_changes, "nothing in the bundle changes anything",
+       remedy: "add a rule or choose a setting value different from the one in force"},
       {:gaia_ballot_setting_repeated, "the bundle names the same setting twice",
        remedy: "give each setting one value in the ballot or founding bundle"},
       {:gaia_witnesses_read_required,

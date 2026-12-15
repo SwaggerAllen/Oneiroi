@@ -286,9 +286,11 @@ and on any resident's screen.
     "a ballot could contain any number of settings changes and rules".
   - Members: each with when they joined and the version signed; **Sign
     version N** for you when you have not signed the one in force.
-  - Ballots: open ones first, each with its bundle, note, tally and who
+  - Ballots: open ones first, each with its fixed bundle (only changes,
+    including any added when reading turns off, gaia#29), note, tally and who
     voted, "If every eligible member votes yes, it carries at once" (gaia#54),
-    and **Yes / No**; then closed ones with how they went.
+    and **Yes / No**; then closed ones with how they went. A ballot another
+    carry invalidates appears here as failed (gaia#31).
   - **Propose changes**: one ballot holding any number of rules and
     settings, each with **Remove**; a title (suggested from the settings
     in it, "Change: <names>"), why, the days it stays open and a note;

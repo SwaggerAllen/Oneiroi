@@ -140,31 +140,91 @@ defmodule Oneiroi.Seshat.WitnessParticipationTest do
              Gaia.close_household_ballot(h, n, Actor.platform())
   end
 
-  test "a read-off ballot overtakes an open bundle without changing its votes or the contract again" do
-    {h, w} = found()
-    a = join(w, "Ash")
-    {thread, _} = open(w, witnesses_post: true)
-    {:ok, _} = vote(w, thread)
-    carry(w, [witnesses_read: false], [w, a])
-    before = Gaia.household_contract(h).in_force
-    {:ok, _} = vote(a, thread)
+  test "founding may leave nothing, but a ballot must change something" do
+    {h, w} = found(@on)
+    assert Gaia.household_contract(h).in_force.settings == %{}
 
-    assert %{passed: false, yes: 1, members: 1, votes: [_, _], bundle: fixed, outcome: note} =
-             Gaia.household_ballot_for_thread(h, thread)
+    assert {:error, %{kind: :gaia_ballot_no_changes, meaning: meaning}} =
+             Gaia.open_household_ballot(h, "same", bundle(witnesses_post: true), 1, "Same", w)
+
+    assert meaning =~ "nothing in the bundle changes anything"
+    rule = %{"rule" => "Be kind."}
+    items = [rule | bundle(witnesses_post: true, turn_minutes: 30)]
+    assert {:ok, %{bundle: fixed}} = Gaia.open_household_ballot(h, "mixed", items, 1, "Mixed", w)
+    assert fixed == [rule | bundle(turn_minutes: 30)]
+  end
+
+  test "read off adds only voting when posting is already off, even without residents" do
+    {_h, w} = found(witnesses_post: false)
+    {thread, _} = open(w, witnesses_read: false)
+    assert {:ok, %{ballot: %{bundle: fixed}}} = Seshat.household_read(w, thread)
+    assert fixed == bundle(witnesses_read: false, witnesses_vote: false)
+  end
+
+  test "a read-off carry closes an inconsistent ballot and keeps its witness vote" do
+    {h, w} = found(witnesses_post: false)
+    {thread, n} = open(w, witnesses_post: true)
+    {other, m} = open(w, witnesses_read: false)
+    a = join(w, "Ash")
+    {:ok, _} = vote(w, thread)
+    {:ok, _} = vote(w, other)
+    assert :ok = Gaia.vote_household_ballot(h, m, "yes", a)
+
+    assert {:ok,
+            [
+              %Events.HouseholdBallotClosed{ballot: ^m, passed: true},
+              %Events.HouseholdContractAmended{ballot: ^m},
+              %Events.HouseholdBallotClosed{ballot: ^n, passed: false}
+            ]} =
+             HouseholdRouter.dispatch(%Commands.CloseHouseholdBallot{
+               actor: Actor.platform(),
+               at: Clock.now(),
+               id: h,
+               ballot: m
+             })
+
+    assert %{
+             passed: false,
+             yes: 0,
+             no: 0,
+             members: 1,
+             votes: [%{member_id: ^h, vote: "yes"}],
+             bundle: fixed,
+             outcome: note
+           } = Gaia.household_ballot_for_thread(h, thread)
 
     assert fixed == bundle(witnesses_post: true)
-    assert note =~ "no longer fits the settings in force"
-    assert note =~ "witnesses_read"
-    assert note =~ "fresh ballot"
-    assert Gaia.household_contract(h).in_force == before
-    resident_ballot(h, a, witnesses_read: true)
-    refute Gaia.household_shape(h).witnesses_post
+    assert note =~ "ballot ##{m}"
+    assert note =~ "no longer consistent with witnesses_read"
+    assert note =~ "Witnesses were not in the electorate"
+    assert {:error, %{kind: :gaia_ballot_closed}} = Gaia.vote_household_ballot(h, n, "yes", a)
+    assert {:ok, :closed} = Gaia.close_household_ballot(h, n, Actor.platform())
+    assert Gaia.household_contract(h).in_force.version == 2
+  end
+
+  test "a carry closes every ballot with a stale item and leaves unrelated ballots open" do
+    {h, w} = found()
+    {same, _} = open(w, turn_minutes: 30)
+    {mixed, _} = open(w, turn_minutes: 30, post_quota: 40)
+    {other, _} = open(w, digest_hours: 48)
+    carried = carry(w, [turn_minutes: 30], [w])
+
+    for thread <- [same, mixed] do
+      assert %{passed: false, yes: 0, no: 0, members: 1, outcome: note} =
+               Gaia.household_ballot_for_thread(h, thread)
+
+      assert note =~ "ballot ##{carried.number}"
+      assert note =~ "turn_minutes no longer changes anything"
+    end
+
+    assert is_nil(Gaia.household_ballot_for_thread(h, other).closed_at)
+    assert {:ok, _} = vote(w, other)
+    assert Gaia.household_ballot_for_thread(h, other).passed
   end
 
   test "the same post bundle carries while read stays on" do
-    {h, w} = found()
-    a = join(w, "Ash")
-    carry(w, [witnesses_post: true], [w, a])
+    {h, w} = found(witnesses_post: false)
+    carry(w, [witnesses_post: true], [w])
 
     assert %{version: 2, settings: %{"witnesses_post" => true}} =
              Gaia.household_contract(h).in_force
