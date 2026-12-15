@@ -808,10 +808,10 @@ defmodule Oneiroi.SDK.CoderTest do
       assert ask["input_hash"] == hash
       assert File.ls!(Path.join(state, "permission.pending")) == []
 
-      # The PostToolUse hook sends the same hash for the same input, its
-      # keys in another order, when a request for that tool waits.
-      input = ~s({"timeout":5,"command":"ls"})
-      reordered = ~s({"command":"ls","timeout":5})
+      # Codex sends no tool_done: it has no dialog to race (it waits on
+      # the hook), its homes register no PostToolUse hook, and the
+      # script run under Codex anyway sends nothing, even with a request
+      # for the tool waiting.
       File.mkdir_p!(Path.join(state, "permission.pending"))
       File.write!(Path.join(state, "permission.pending/1"), "Bash")
       daemon(ctx, fn _ -> %{type: "ok"} end)
@@ -819,23 +819,19 @@ defmodule Oneiroi.SDK.CoderTest do
 
       File.write!(
         stdin,
-        ~s({"session_id":"s-1","tool_name":"Bash","tool_input":#{input},"tool_response":{}})
+        ~s({"session_id":"s-1","tool_name":"Bash","tool_input":{"command":"ls"},"tool_response":{}})
       )
 
-      {_, 0} =
-        System.cmd("bash", ["-c", ~s("#{@scripts}/post-tool.sh" --kit abc < "#{stdin}")],
-          env:
-            env(ctx, primary ++ [{"ONEIROI_RUNTIME", "codex"}, {"PATH", System.get_env("PATH")}])
-        )
+      assert {"", 0} =
+               System.cmd("bash", ["-c", ~s("#{@scripts}/post-tool.sh" --kit abc < "#{stdin}")],
+                 env:
+                   env(
+                     ctx,
+                     primary ++ [{"ONEIROI_RUNTIME", "codex"}, {"PATH", System.get_env("PATH")}]
+                   )
+               )
 
-      assert_receive {:asked, done}, 5_000
-
-      assert done == %{
-               "type" => "tool_done",
-               "session_key" => "sk-1",
-               "tool" => "Bash",
-               "input_hash" => :crypto.hash(:sha256, reordered) |> Base.encode16(case: :lower)
-             }
+      refute_receive {:asked, %{"type" => "tool_done"}}, 500
     end
   end
 

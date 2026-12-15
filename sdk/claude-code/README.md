@@ -506,13 +506,17 @@ primary's platform session and turn), then waits up to
 the witness's decision, and answers allow or deny as both runtimes read
 it. No daemon, no answer in time, or no readable answer is a deny that
 says which. A primary turn the platform never started is denied without
-asking, since the prompt would name no turn. While a primary's ask
-waits, `scripts/post-tool.sh` (PostToolUse) tells the daemon if the tool
-ran anyway, the dialog having been answered at the keyboard first; a
-Claude Code primary's `tool_done` is not sent, since the relay asked
-nothing for it. Both hooks send the SHA-256 of the tool's input, written compact
-with its keys sorted, so the daemon closes only the request whose input
-ran, never another prompt for the same tool.
+asking, since the prompt would name no turn. Only a Claude Code
+session's own dialog can answer at the machine while a relay ask waits,
+so only Claude Code's `scripts/post-tool.sh` (PostToolUse) reports
+`tool_done`, the tool having run on an answer given at the keyboard. A
+Codex primary sends none: Codex has no such dialog (it waits on the
+hook, and under Auto its approval is `never`), and its homes register no
+PostToolUse hook. A Claude Code primary's relay stands down, so it waits
+on nothing and its hook sends nothing either. The ask and `tool_done`
+carry the SHA-256 of the tool's input, written compact with its keys
+sorted, so the daemon closes only the request whose input ran, never
+another prompt for the same tool.
 
 ### The folder's instructions
 
@@ -795,7 +799,7 @@ own resident on Oneiroi.
 | Stop, in the background | `scripts/letter-watch.sh` | Watches for house letters to this session's conversation and wakes the session when one arrives, so an answer reaches the session that sent the question (kumbukumbu#48). An `asyncRewake` hook: it polls Oneiroi every 30 seconds for the letters waiting (numbers and senders only, nothing marked read) and exits 2 for a letter it has not woken the session for, which Claude Code turns into a wake, idle or not, with that line. Each stop replaces the watch before it; it ends with Claude Code, on a refused token, or after a day. At most `ONEIROI_WAKES_PER_HOUR` (6) wakes an hour; the interval is `ONEIROI_WATCH_SECONDS`. |
 | SessionEnd | `scripts/session-end.sh` | Captures a turn still open with your words alone, and records the conversation ended on Oneiroi (dioscuri#16). |
 | PermissionRequest | `scripts/permission.sh` | The coder's permission relay (above), for every secondary and a Codex primary; for a Claude Code primary, and outside a coder, it prints nothing. |
-| PostToolUse | `scripts/post-tool.sh` | For a Codex primary only: tells the truss daemon a tool it was asking about ran, answered at the keyboard; a Claude Code primary sends nothing. |
+| PostToolUse | `scripts/post-tool.sh` | Claude Code's alone (Codex registers none: it has no dialog to race): tells the truss daemon a tool a relay request of a Claude Code session waits on ran, answered at the keyboard; a Claude Code primary's relay stands down, so for it this sends nothing. |
 | Interrupt, PostModelRequest (Codex) | `scripts/interrupt.sh`, `scripts/attempt.sh` | Under Codex only: the turn captured as interrupted; one line per model request, kept locally for the turn's terminal. |
 
 With the options unset every hook does nothing at all, and prints
