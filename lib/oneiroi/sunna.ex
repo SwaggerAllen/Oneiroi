@@ -397,7 +397,8 @@ defmodule Oneiroi.Sunna do
       Oneiroi.Sunna.LateAnswerWakes,
       Oneiroi.Sunna.TaskSessions,
       Oneiroi.Sunna.ListenWakes,
-      Oneiroi.Sunna.CoderReactions
+      Oneiroi.Sunna.CoderReactions,
+      Oneiroi.Sunna.CoderEligibility
     ]
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
