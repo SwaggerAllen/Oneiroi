@@ -24,8 +24,8 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.CoderReactions
-  alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Coders
+  alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.QuestionRoutes
   alias Oneiroi.Sunna.QuestionWakes
