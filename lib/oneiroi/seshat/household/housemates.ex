@@ -58,6 +58,17 @@ defmodule Oneiroi.Seshat.Household.Housemates do
   def published_by_housemates(_actor, _path), do: []
 
   @doc false
+  def housemate(%Actor{} = actor, slug) when is_binary(slug) do
+    with {:ok, w} <- Core.workspace(actor),
+         {:ok, found} <- housemate(w.members, slug, slug),
+         true <- actor.kind != :resident or found.id != actor.id do
+      {:ok, Map.put(found, :slug, slug)}
+    else
+      _none -> :none
+    end
+  end
+
+  @doc false
   def housemate_cite?(cite), do: match?({:ok, _, _, _}, housemate_cite(cite))
 
   defp housemate_cite(cite), do: Ref.parse_housemate(cite)

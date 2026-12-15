@@ -65,11 +65,17 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   `anchor_ref` (the turn it was in), `line`, `summary`, `turns_back`
   (default 1) and, for a witness's proposal accepted, `proposal_ref`.
   `anchor_at` may be given for a turn still in flight; otherwise it is
-  the captured turn's first instant. Returns the bookmark's number.
+  the captured turn's first instant. Returns the bookmark's number, or
+  with `rewrites: true` `%{number, rewrites}`: each short form the line
+  and summary stored canonical (brain#180).
   """
-  @spec add_bookmark(String.t(), map(), Actor.t()) :: {:ok, pos_integer()} | {:error, term()}
-  def add_bookmark(resident_id, attrs, %Actor{} = actor) when is_map(attrs) do
+  @spec add_bookmark(String.t(), map(), Actor.t(), keyword()) ::
+          {:ok, pos_integer() | map()} | {:error, term()}
+  def add_bookmark(resident_id, attrs, %Actor{} = actor, opts \\ []) when is_map(attrs) do
+    # Each citation new in the line or summary resolves for its writer,
+    # or nothing is written (seshat#148, through the records port).
     with :ok <- resident_only(actor),
+         {:ok, attrs, rewrites} <- citations(actor, attrs, [:line, :summary]),
          {:ok, anchor_at} <- anchor_at(resident_id, attrs),
          {:ok, number} <- Oneiroi.AgathosDaimon.mint_id(resident_id, "bookmark", actor) do
       command = %Commands.AddBookmark{
@@ -87,9 +93,31 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         register: attrs[:register]
       }
 
-      with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, number}
+      with {:ok, _} <- Router.dispatch_sited(command) do
+        # The bookmark holds its citations as a record nobody edits
+        # (seshat#145), bound at its writing.
+        :ok =
+          records().record_citations(
+            resident_id,
+            "bookmark",
+            to_string(number),
+            Enum.join(Enum.filter([attrs[:line], attrs[:summary]], &is_binary/1), "\n"),
+            command.at
+          )
+
+        added(number, rewrites, opts)
+      end
     end
   end
+
+  # The answer: the number, or with `rewrites: true` the number and each
+  # short form stored canonical (brain#180).
+  defp added(number, rewrites, opts),
+    do:
+      if(opts[:rewrites] == true,
+        do: {:ok, %{number: number, rewrites: rewrites}},
+        else: {:ok, number}
+      )
 
   def extend_bookmark(resident_id, number, turns_back, %Actor{} = actor) do
     with :ok <- resident_only(actor) do
@@ -904,7 +932,10 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def send_letter(resident_id, session_key, attrs, %Actor{} = actor) when is_map(attrs) do
     attrs = recorded(attrs, actor)
 
-    with {:ok, from} <- sender(resident_id, session_key, actor, attrs),
+    # A letter's citations resolve for its writer, or it is not sent
+    # (seshat#148); the platform's own letters pass.
+    with {:ok, attrs, rewrites} <- citations(actor, attrs, [:text]),
+         {:ok, from} <- sender(resident_id, session_key, actor, attrs),
          attrs = routed(resident_id, attrs, actor),
          :ok <- not_back_to_sender(session_key, from, attrs),
          :ok <- addressed(resident_id, attrs[:to], attrs[:step]) do
@@ -937,13 +968,28 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       # the run it was meant for, from the event itself, never read back.
       case Router.dispatch_sited(command) do
         {:ok, [%Events.HouseLetterSent{number: n, from: from} = sent]} ->
-          {:ok, %{number: n, from: from, to: sent.to, meant_for: sent.meant_for}}
+          :ok = letter_citations(resident_id, n, attrs[:text], command.at, actor)
+
+          {:ok,
+           %{number: n, from: from, to: sent.to, meant_for: sent.meant_for, rewrites: rewrites}}
 
         other ->
           other
       end
     end
   end
+
+  defp citations(actor, attrs, keys), do: records().check_citations(actor, attrs, keys)
+
+  defp records, do: Config.fetch!(:kumbukumbu, :records)
+
+  # A writer's letter holds its citations as a record nobody edits
+  # (seshat#145); the platform's own letters cite for nobody.
+  defp letter_citations(resident_id, n, text, at, %Actor{kind: kind})
+       when kind in [:resident, :witness],
+       do: records().record_citations(resident_id, "letter", to_string(n), text, at)
+
+  defp letter_citations(_resident_id, _n, _text, _at, _actor), do: :ok
 
   # What only the platform records on a letter: the answer it is and the
   # late answer a notice reports (kumbukumbu#140, #141).

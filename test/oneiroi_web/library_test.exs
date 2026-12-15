@@ -131,4 +131,44 @@ defmodule OneiroiWeb.LibraryTest do
 
     assert conn |> get("#{base}/download/design/none.md") |> response(404)
   end
+
+  test "a citation followed for the signed-in reader: its label, notices and where it opens, or its reason (seshat#146, #147, #152)",
+       %{conn: conn, id: id, slug: slug} do
+    base = "/v1/residents/#{id}/library"
+    spec = OneiroiWeb.ApiSpec.spec()
+
+    conn
+    |> put("#{base}/documents/scratch/a.md", %{content: "# A\n\nWords."})
+    |> json_response(200)
+
+    assert %{
+             "citation" => cite,
+             "resolved" => true,
+             "label" => "A",
+             "notices" => [%{"reason" => "anchor_not_found", "words" => "anchor not found"}],
+             "opens" => %{"scope" => ^slug, "kind" => "scratch", "path" => "scratch/a.md"},
+             "content" => nil,
+             "reason" => nil
+           } =
+             followed =
+             conn
+             |> get("#{base}/follow", %{citation: "#{slug}:scratch/a.md#cellar"})
+             |> json_response(200)
+
+    assert cite == "#{slug}:scratch/a.md#cellar"
+    assert_schema(followed, "CitationFollow", spec)
+
+    assert %{
+             "resolved" => false,
+             "reason" => "unknown_scope",
+             "words" => "unknown scope",
+             "opens" => nil
+           } =
+             unresolved =
+             conn
+             |> get("#{base}/follow", %{citation: "nobody-at-all:writing/x.md"})
+             |> json_response(200)
+
+    assert_schema(unresolved, "CitationFollow", spec)
+  end
 end

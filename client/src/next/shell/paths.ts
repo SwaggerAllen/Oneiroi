@@ -1,5 +1,6 @@
 import { placeHref, tabHref, type Base } from '../state/routes';
 import { placeOf, withMd } from '../house/queueText';
+import { codeAddress, parse, STORED } from './citation';
 import { workPath } from '../house/workRoutes';
 
 /**
@@ -74,14 +75,36 @@ export type Cited = { task: number; act?: string } | { doc: string };
  * `#/house/records/doc/<path>`). A house document shown on a resident's
  * screen has no version of hers, so it links to the house's; another
  * resident's to hers. Content shown from elsewhere links by the screen
- * showing it, never by where it came from. Null for a citation naming no
- * document.
+ * showing it, never by where it came from. The citation is read through
+ * the grammar (client#38): on a Work screen any citation it reads has
+ * Work's page; elsewhere, null for a citation naming no document or
+ * thread here (a record, a succession's, code), and for one naming a
+ * server other than `server`, this server's name (none known: every
+ * server-qualified citation), since following never crosses servers
+ * (apsu#64).
  */
-export function citationHref(screen: ScreenKind, cited: Cited): string | null {
+export function citationHref(screen: ScreenKind, cited: Cited, server: string | null = null): string | null {
   if ('task' in cited) return placeHref({ at: 'work', path: cited.act ? workPath.activity(cited.task, cited.act) : workPath.task(cited.task) });
-  const place = placeOf(cited.doc);
-  if (!place) return null;
+  if (!parse(cited.doc, STORED)) return null;
   if (screen.kind === 'work') return placeHref({ at: 'work', path: workPath.doc(cited.doc) });
+  const place = placeOf(cited.doc);
+  if (!place || (place.server && place.server !== server)) return null;
   if (place.house) return placeHref({ at: 'house', tab: 'records', path: `doc/${place.path}` });
   return placeHref({ at: 'resident', slug: place.slug, tab: 'records', path: `doc/${withMd(place.path)}` });
+}
+
+/**
+ * A chip's link (client#38): the app's address through `citationHref`,
+ * or for code the host's own address, opened outside the app; null when
+ * the app has nowhere to open it.
+ */
+export function citationLink(screen: ScreenKind, citation: string, server: string | null = null): { href: string; external: boolean } | null {
+  const o = parse(citation, STORED);
+  if (!o) return null;
+  if (o.form === 'code' && screen.kind !== 'work') {
+    const href = codeAddress(o);
+    return href ? { href, external: true } : null;
+  }
+  const href = citationHref(screen, { doc: citation }, server);
+  return href ? { href, external: false } : null;
 }

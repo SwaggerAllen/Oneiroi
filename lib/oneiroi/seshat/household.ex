@@ -105,6 +105,15 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate member_household(actor), to: Core
 
   @doc """
+  The citing scopes a member reads besides her own (seshat#143): her
+  house and each succession workspace whose roster she is on and that
+  was not removed, each `{name, repository}`, the name as a citation of
+  it starts (`house/<slug>`, `succession/<her slug>-<episode>`; `house`
+  while the house has no name).
+  """
+  defdelegate citing_scopes(actor), to: Core
+
+  @doc """
   Whose succession a member means (seshat#114): `{:ok, {:succession, id}}`
   for the newest workspace on the member's own roster rows whose
   succession is the named resident's (her id, slug or name), her own for
@@ -228,6 +237,24 @@ defmodule Oneiroi.Seshat.Household do
   shadowed by her own (Lily's letter #1182, 2026-11-18).
   """
   defdelegate published_by_housemates(actor, path), to: Housemates
+
+  @doc """
+  The housemate a slug names for a reader in the same house (seshat#147):
+  `{:ok, %{id, name, slug}}`, a resident of the reader's own house other
+  than the reader; `:none` for anyone else, whether or not the slug
+  names a resident, so the answer never says who exists outside it.
+  """
+  defdelegate housemate(actor, slug), to: Housemates
+
+  @doc """
+  Whether a reader may read a path of a house's or a succession
+  workspace's repository under its visibility rule (seshat#147, #64): a
+  resident and a member reading whole read every file; a witness under
+  `own` reads a thread or document only when it or a resident it
+  witnesses took part. False for a repository the reader is not a
+  member of.
+  """
+  defdelegate readable?(actor, repo, path), to: Reading
 
   @doc "Whether a path reads as a housemate's citation, `<slug>:<path>`."
   defdelegate housemate_cite?(cite), to: Housemates

@@ -29,3 +29,19 @@ export const RecordKind: Story = { args: { citation: { slug: 'lily', kind: 'posi
 export const Loading: Story = { parameters: env({ api: { document: PENDING } }) };
 export const Unreadable: Story = { parameters: env({ api: { document: fail(404, 'No such document.') } }) };
 export const Closed: Story = { args: { citation: null } };
+
+// Following the chip (client#38): the server's notices, or its reason.
+const follow = (over: object) => ({ citation: 'lily:journal/2026-11-29', resolved: true, label: '29 November', notices: [], opens: null, content: null, reason: null, words: null, ...over });
+export const ChangedSince: Story = {
+  args: { citation: { slug: 'lily', kind: 'journal', ref: '2026-11-29', pin: 'abc1234' } },
+  parameters: env({
+    api: chatApi({
+      document: doc,
+      citationFollow: follow({ notices: [{ reason: 'changed_since', words: 'cited at abc1234; changed since; @abc1234 reads the cited version', to: null }] }),
+    }),
+  }),
+};
+export const Unresolved: Story = {
+  args: { citation: { slug: 'lily', kind: 'writing', ref: 'gone' } },
+  parameters: env({ api: chatApi({ citationFollow: follow({ resolved: false, label: null, reason: 'no_such_document', words: 'no such document' }), document: fail(404, 'No such document.') }) }),
+};

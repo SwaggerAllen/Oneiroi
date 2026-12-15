@@ -309,3 +309,9 @@ export const threadReplySummary = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
 });
+
+// A chip that is not hers (client#38): a house's, a succession's, a housemate's, another server's or code's, set apart from hers.
+export const chipElsewhere = style([chip, { textDecoration: 'none', background: vars.color.surface, borderStyle: 'dashed' }]);
+
+// A chip the app has nowhere to open: read, not followed.
+export const chipInert = style([chipElsewhere, { cursor: 'default' }]);

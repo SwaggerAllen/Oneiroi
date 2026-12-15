@@ -620,6 +620,16 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
          do: Scope.run(scope, fn -> Store.turn_place(key, turn_ref) end)
   end
 
+  @doc "Whether a turn of hers is sealed to a letter's parties (kumbukumbu#95), read under her own scope."
+  def turn_sealed?(resident_id, key, turn_ref),
+    do: Scope.resident(resident_id, fn -> Store.turn_sealed?(key, turn_ref) end)
+
+  @doc "The turn that holds a ledger's sequence (kumbukumbu#163): its ref, or nil; refused as `transcript/2` refuses."
+  def turn_of_sequence(scope, key, sequence) when is_integer(sequence) do
+    with {:ok, _session, _} <- visible(scope, key),
+         do: Scope.run(scope, fn -> Store.turn_of_sequence(key, sequence) end)
+  end
+
   @doc "A page of a session's transcript under a scope: the session, the last `limit` messages before the `{sequence, position}` cursor (nil for the newest), and whether earlier ones remain."
   def transcript_page(scope, key, before, limit) do
     with {:ok, session, _} <- visible(scope, key) do

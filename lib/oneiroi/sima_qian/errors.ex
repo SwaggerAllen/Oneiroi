@@ -37,6 +37,10 @@ defmodule Oneiroi.SimaQian.Errors do
       {:sima_qian_stream_refused, "a line of the records names a stream the export never carries",
        remedy:
          "the records were not written by Oneiroi's export, or were edited; the stream is named, and the import wrote nothing"},
+      {:sima_qian_lineage_collision,
+       "the records carry a document lineage id a scope here already holds, and lineages are never merged (sima-qian#88)",
+       remedy:
+         "the lineages are named; the records were imported here already, or copied from a resident here, and the import wrote nothing"},
       {:sima_qian_name_required,
        "a repository without records is a new resident and needs a name and a slug",
        remedy: "give both; a repository with records names itself"},

@@ -47,7 +47,7 @@ defmodule OneiroiWeb.LibraryController do
           # The witness's edit lease on it, held or taken, or null
           # (seshat#55): shown to both parties.
           lease: Seshat.lease(id, path),
-          references: Seshat.references(id, path),
+          references: Seshat.references(id, path, reader: actor(conn)),
           discussions:
             Enum.map(discussions, &%{session_key: &1.session_key, opened_at: &1.opened_at})
         })
@@ -536,7 +536,71 @@ defmodule OneiroiWeb.LibraryController do
   )
 
   def cited_by(conn, %{"id" => id} = params),
-    do: json(conn, Seshat.cited_by(id, to_string(params["target"] || "")))
+    do: json(conn, Seshat.cited_by(id, to_string(params["target"] || ""), reader: actor(conn)))
+
+  operation(:follow,
+    summary:
+      "Follow one citation for the signed-in reader (seshat#146, #147): its label, its notices and where it opens now, or why it does not resolve; `pinned=true` reads it as it stood at its pin",
+    parameters: [
+      id: [in: :path, type: :string],
+      citation: [in: :query, type: :string, required: true],
+      from: [
+        in: :query,
+        type: :string,
+        description: "the citing document's path, whose occurrence's binding the follow reads by"
+      ],
+      pinned: [in: :query, type: :boolean]
+    ],
+    responses: [
+      ok:
+        {"the citation followed", "application/json",
+         %Reference{"$ref": "#/components/schemas/CitationFollow"}}
+    ]
+  )
+
+  def follow(conn, %{"id" => id} = params) do
+    citation = to_string(params["citation"] || "")
+    from = if is_binary(params["from"]) and params["from"] != "", do: {id, params["from"]}
+    pinned = params["pinned"] in [true, "true"]
+
+    json(
+      conn,
+      followed(citation, Seshat.follow(actor(conn), citation, from: from, pinned: pinned))
+    )
+  end
+
+  defp followed(citation, {:ok, f}),
+    do: %{
+      citation: citation,
+      resolved: true,
+      label: f.label,
+      notices: Enum.map(f.notices, &notice/1),
+      opens: opened(f.opens),
+      content: f.content,
+      reason: nil,
+      words: nil
+    }
+
+  defp followed(citation, {:unresolved, u}),
+    do: %{
+      citation: citation,
+      resolved: false,
+      label: nil,
+      notices: [],
+      opens: nil,
+      content: nil,
+      reason: u.reason && Atom.to_string(u.reason),
+      words: u.words
+    }
+
+  defp notice(n), do: %{reason: Atom.to_string(n.reason), words: n.words, to: Map.get(n, :to)}
+
+  defp opened(o) do
+    Map.merge(
+      %{scope: nil, path: nil, commit: nil, session: nil, turn: nil, key: nil, ref: nil},
+      Map.take(o, [:scope, :kind, :path, :commit, :session, :turn, :key, :ref])
+    )
+  end
 
   # ---- shapes ----
 

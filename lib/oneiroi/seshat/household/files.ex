@@ -29,6 +29,7 @@ defmodule Oneiroi.Seshat.Household.Files do
   alias Oneiroi.Seshat.Household.FrontMatter
   alias Oneiroi.Seshat.Household.HouseCommits
   alias Oneiroi.Seshat.Household.Model
+  alias Oneiroi.Seshat.HouseIdentity
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Store.HouseCommit
   alias Oneiroi.Seshat.Store.HouseFile
@@ -818,13 +819,16 @@ defmodule Oneiroi.Seshat.Household.Files do
   # the page that refetches on the notice reads the rows it made. A file
   # over the events' bound is refused before anything is written. The
   # head it is written on is read first, so a late record of it never
-  # moves the space's head back.
+  # moves the space's head back. What it changed of identity (seshat#143,
+  # #144) is recorded once it has landed: lineages, the path history,
+  # copies and occurrences.
   def commit(view, changes, message, by) do
     with :ok <- unsealed(view.repo, changes),
          :ok <- HouseCommits.bounded(view.repo, changes),
          parent = HouseCommits.parent(view.repo),
          {:ok, sha} = written <- Repos.write(view.repo, changes, message, by) do
       :ok = HouseCommits.record(view.repo, changes, sha, message, by, parent)
+      if is_binary(sha), do: HouseIdentity.record(view.repo, view.files, changes, sha, by)
       announce(view.repo, changes)
       written
     end

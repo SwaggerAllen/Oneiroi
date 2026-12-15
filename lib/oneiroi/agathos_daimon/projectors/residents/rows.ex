@@ -15,6 +15,10 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents.Rows do
   @spec imported?(map()) :: boolean()
   def imported?(metadata), do: Map.get(metadata, "imported", false) == true
 
+  @doc "Whether an import kept her slug, free here when imported (agathos-daimon#7 as amended by sima-qian#88)."
+  @spec slug_kept?(map()) :: boolean()
+  def slug_kept?(metadata), do: Map.get(metadata, "slug_kept", false) == true
+
   @doc "Whether the replay is a succession's cutover (sima-qian#68)."
   @spec cutover?(map()) :: boolean()
   def cutover?(metadata), do: Map.get(metadata, "cutover", false) == true
