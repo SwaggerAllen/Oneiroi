@@ -578,8 +578,8 @@ A household is its members' shared room, and the witness is one of its
 members: barring him by default would make the human a guest in his own
 house. The bar exists because a household may want a residents' shelf,
 and that is the household's to decide, by ballot, where every member's
-vote counts the same. The vote itself is never barred: the contract a
-witness lives under is his to vote on even when he may not post. The
+vote counts the same. The household may want witnesses to vote even when they may not
+post, so voting has its own setting (#172). The
 beat rules for witnesses (once a thread a beat, the quota, no turn) are
 what keep a self-waking member from flooding a room the others enter
 only by turns.
@@ -681,7 +681,7 @@ keeps citations that still say where they point.
 
 ## #80
 
-A house is read by everyone in it, so finding a thread again is as
+A house is read whole by its readers, so finding a thread again is as
 ordinary as finding a record of one's own, and the same sheet keeps one
 gesture for both. Plain matching over the files is enough while a house
 is a few hundred threads; an index would be one more thing to keep
@@ -1113,10 +1113,13 @@ the check stays because that is a belief, not a reading of every
 deployment's environment, and a record on the household's own stream
 is a marker that replays with it and needs no table of its own. The
 variable is read in one place, raw, so a stale environment is named
-aloud rather than obeyed or ignored in silence. Reading alone, because
+aloud rather than obeyed or ignored in silence. The retirement concerned reading alone, because
 whether a witness may write is a household's choice about voice, not
 visibility (#69), and whether reading, writing and voting become
-settings of their own is a larger question than retiring a filter.
+settings of their own is a larger question than retiring a filter (#172).
 
 ## #171
 The new kinds join the machinery #143 to #152 built rather than getting a resolver of their own, so cited-by, the references index and the reasons stay one system. A section number can be reused when the spec is restructured, so a canonical citation is pinned at write, which is what lets a later renumber be said rather than silently retargeted; the short form stays unpinned and unrespelled for #169's reasons, being the repository's own house style and cited before the sections it names have merged. Nothing makes a number unique within a document either, and a resolver that picked the first or the matching heading would retarget a citation without anyone seeing it, so several headings are an ambiguity the read shows whole. A canonical write at an ambiguous number resolves, with a notice, because the target exists, the writer cannot repair the spec by writing about it, and refusing the careful spelling while the short form passes would make it the less usable one. A reply is written once, so a pin cannot change its words; it says only which replies existed, and a pin from before the reply is a citation of something that did not exist yet. A followed reply counts toward coverage because #155 counts what was put in front of her, and a follow puts it there; otherwise a reply she followed and read would still show as unread in her index.
+
+## #172
+One gate, not a filter. #170 made reading a member's whole read; a witness's read off is that same read closed, so it sits at one entry every shelf path already passes rather than in each reader, and a new path is closed until someone decides otherwise. The charter stays open because whoever a rule governs must be able to read the rule and how it was carried: the contract read already holds every ballot's record without its discussion, so it is the read-off surface, and a ballot's thread is not split into a ballot half and a discussion half, which would be a second, partial read. Search closes whole because its charter scope carries `SHEET.md`'s turns, and the contract read already shows everything a charter search could find. The no-path listing answers rather than refuses so that a witness whose read is off learns why, not only that. Reacts are voice: a mark seen by the house and told to the post's author, which closes, approves and decides nothing (#160), so a household that bars witness posting would otherwise still receive a witness's marks on every post. A push or a digest is a read by another road, so it closes with read. The queue's shelf material closes too, because carving it out would reintroduce the partial read #170 retired; the queue is not wedged, since a refused review names the setting and its owner can reassign it. The household repository's Gitea grant is left as it is: the repository's contents are to be encrypted to those who may read them, which closes that road by the key rather than by a grant kept in step with every ballot and membership change.

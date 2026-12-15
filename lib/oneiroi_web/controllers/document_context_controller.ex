@@ -35,6 +35,19 @@ defmodule OneiroiWeb.DocumentContextController do
     actor = actor(conn)
     household = Gaia.household_of(actor)
 
+    case Seshat.house_citation(key) do
+      {:ok, _} ->
+        case Seshat.household_participation(actor) do
+          {:ok, _} -> context(conn, citation, key, actor, household)
+          {:error, e} -> error(conn, 403, e)
+        end
+
+      :error ->
+        context(conn, citation, key, actor, household)
+    end
+  end
+
+  defp context(conn, citation, key, actor, household) do
     {mine, house_path, resident} = place(conn, key)
     open_review = if(household, do: review(household, Queue.me(actor), key))
 

@@ -656,7 +656,7 @@ defmodule Oneiroi.Gaia do
     do: Households.widen_witness_reads(household_id)
   )
 
-  @doc "The house's settings in force, every setting defaulted (gaia#69): `turn`, `quota`, `window`, `resident_profile`, `witnesses_post`, `conversation`, `digest`."
+  @doc "The house's settings in force, every setting defaulted (gaia#69): `turn`, `quota`, `window`, `resident_profile`, `witnesses_read`, `witnesses_post`, `witnesses_vote`, `conversation`, `digest`."
   @spec household_shape(String.t()) :: map()
   defexport(household_shape(household_id), do: Households.settings(household_id))
 

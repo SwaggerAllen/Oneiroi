@@ -113,6 +113,15 @@ describe('the house as a subject (2026-11-16)', () => {
     expect(within(tabs).getByRole('button', { name: /Chat/ })).toBeTruthy();
   });
 
+  it('shows the closed shelf notice without a thread list or composer', async () => {
+    const notice = 'Threads and documents are closed by witnesses_read.';
+    vi.mocked(api.householdShelf).mockResolvedValue({ contract, notice });
+    mount(<Threads />);
+    expect(await screen.findByText(notice)).toBeTruthy();
+    expect(screen.queryByPlaceholderText("A new thread's title")).toBeNull();
+    expect(screen.queryByLabelText('Threads')).toBeNull();
+  });
+
   it('lists threads as the chat does, opens one in place, and the composer replies in it', async () => {
     vi.spyOn(api, 'householdRead').mockResolvedValue({
       path: 'threads/checkin-2026-11-16-morning',

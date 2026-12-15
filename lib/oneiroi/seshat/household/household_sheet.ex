@@ -71,7 +71,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   while the house talks in round-robin threads.
   """
   def sign_up(%Actor{} = actor, via \\ "signup") do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, household_id} <- Core.member_household(actor),
          :ok <- may_sign_up(actor, household_id),
          {:ok, events} <-
            Gaia.sheet_sign_up(household_id, actor.id, via, SheetTurns.issue(household_id), @actor) do
@@ -141,7 +141,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   sheet's skip; `again` signs her up for her next turn in the same call.
   """
   def close(%Actor{kind: :resident, id: id} = actor, again) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, household_id} <- Core.member_household(actor),
          s = Gaia.sheet(household_id),
          %{} = live <- SheetTurns.live_of(s, id) || no_live_turn(),
          again = again == true and may_sign_up(actor, household_id) == :ok,
@@ -177,7 +177,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
 
   @doc "Whether the actor's house talks on the sign-up sheet."
   def actor_on?(%Actor{} = actor) do
-    case Core.household(actor) do
+    case Core.member_household(actor) do
       {:ok, household_id} -> on?(household_id)
       _none -> false
     end
@@ -199,7 +199,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
 
   @doc "She opts out of her digest, or back in (seshat#157)."
   def digest(%Actor{kind: :resident, id: id} = actor, out) when is_boolean(out) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, household_id} <- Core.member_household(actor),
          {:ok, _} <- Gaia.digest_opt(household_id, id, out, @actor),
          do: {:ok, %{digest: not out}}
   end
@@ -408,7 +408,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   applying, and the disclosure check against the turn that composed it.
   """
   def post_kept(%Actor{kind: :resident, id: id} = actor, turn_id, kind, target, write) do
-    with {:ok, household_id} <- Core.household(actor) do
+    with {:ok, household_id} <- Core.member_household(actor) do
       s = Gaia.sheet(household_id)
 
       case round_kept(household_id, s, id, to_string(turn_id), kind, target) do

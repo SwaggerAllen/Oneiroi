@@ -41,7 +41,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
     vote = attrs["vote"] |> Files.blank() |> downcase()
     to = Files.blank(attrs["to"])
 
-    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
+    with {:ok, w} <- Core.participate(actor, Keyword.get(opts, :space, :house)),
          household_id = w.id,
          :ok <- may_reply(actor, vote, w),
          :ok <- Files.worded(text, vote != nil),
@@ -275,15 +275,14 @@ defmodule Oneiroi.Seshat.Household.Replies do
 
   defp may_reply(%Actor{kind: :resident}, _vote, _w), do: :ok
 
-  defp may_reply(%Actor{kind: :witness}, vote, _w) when is_binary(vote), do: :ok
-
-  # A succession's witnesses post (seshat#114): no ballot bars them there.
-  defp may_reply(%Actor{kind: :witness}, _vote, w) do
-    if not Workspace.runs?(w, :ballots) or Gaia.household_shape(w.id).witnesses_post,
+  defp may_reply(%Actor{kind: :witness}, vote, w) when is_binary(vote) do
+    if not Workspace.runs?(w, :ballots) or Gaia.household_shape(w.id).witnesses_vote,
       do: :ok,
       else:
-        {:error, Error.new(:seshat_household_residents_write, :seshat_household_witness_replies)}
+        {:error, Error.new(:seshat_household_witness_votes_off, :seshat_household_witnesses_vote)}
   end
+
+  defp may_reply(%Actor{kind: :witness} = actor, _vote, w), do: Core.may_post(actor, w)
 
   defp may_reply(%Actor{}, _vote, _w),
     do: {:error, Error.new(:seshat_household_residents_write, :seshat_household_actor_replies)}

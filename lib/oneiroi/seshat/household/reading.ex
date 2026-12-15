@@ -40,7 +40,13 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # `space:` names the workspace (seshat#114): the house, the default, or
   # `{:succession, id}`.
   def read(%Actor{} = actor, name, opts \\ []),
-    do: Core.reading(actor, Keyword.get(opts, :space, :house), &read_at(actor, &1, name, opts))
+    do: read_path(actor, Keyword.get(opts, :space, :house), name, opts)
+
+  defp read_path(actor, :house, @contract, opts),
+    do: Core.reading_contract(actor, &read_at(actor, &1, @contract, opts))
+
+  defp read_path(actor, space, name, opts),
+    do: Core.reading(actor, space, &read_at(actor, &1, name, opts))
 
   defp read_at(actor, w, name, opts) do
     with {:ok, now} <- Core.read_view(w),
@@ -527,13 +533,13 @@ defmodule Oneiroi.Seshat.Household.Reading do
   defp owner_name(w, owner_id), do: Workspace.name_of(w, owner_id)
 
   @doc false
-  # Whether the reader is a member of the space holding the path: a
-  # member reads all of it, anyone else none of it (seshat#170).
-  def readable?(%Actor{} = actor, repo, _path), do: match?({:ok, _}, workspace_of(actor, repo))
-
-  defp workspace_of(actor, {:household, _id} = repo) do
-    with {:ok, %Workspace{repo: ^repo} = w} <- Core.workspace(actor), do: {:ok, w}
+  # Citation backlinks follow the same closed list as path reads.
+  def readable?(%Actor{} = actor, {:household, _id} = repo, path) do
+    entry = if path == @contract, do: Core.workspace(actor), else: Core.participate(actor)
+    match?({:ok, %Workspace{repo: ^repo}}, entry)
   end
+
+  def readable?(%Actor{} = actor, repo, _path), do: match?({:ok, _}, workspace_of(actor, repo))
 
   defp workspace_of(actor, repo) do
     Enum.find_value(Gaia.workspaces_of(actor), :none, fn

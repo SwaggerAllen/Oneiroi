@@ -1040,6 +1040,9 @@ defmodule Oneiroi.Seshat.Resolution do
   defp shared_refused(%{site: :seshat_household_cited_house_unknown}, _form, _c),
     do: reason(:no_house)
 
+  defp shared_refused(%{kind: :seshat_household_witness_reads_off}, :house, _c),
+    do: reason(:witnesses_read_off)
+
   defp shared_refused(%{kind: :seshat_household_not_member}, :house, _c), do: reason(:not_yours)
 
   defp shared_refused(%{kind: :seshat_workspace_not_member}, _form, _c),
