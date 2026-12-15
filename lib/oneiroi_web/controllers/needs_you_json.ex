@@ -25,7 +25,7 @@ defmodule OneiroiWeb.NeedsYouJSON do
                       succession_judge succession_results succession_room succession_question
                       succession_goodbye succession_screening_failed runner task_post
                       memory_notice coder_limit secondary_limited secondary_reset
-                      limit_reset_due binding_ended delegation_orphaned coder_permission
+                      limit_reset_due binding_ended delegation_orphaned work_check_disagreed coder_permission
                       truss_offline truss_wrong_target truss_start_needed)
   @needs_you_screens ~w(inbox agreement kinds theme settings chat queue succession work
                         records bell)

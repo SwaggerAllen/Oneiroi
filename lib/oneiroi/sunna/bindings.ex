@@ -313,6 +313,23 @@ defmodule Oneiroi.Sunna.Bindings do
     end
   end
 
+  @doc """
+  Her primary's open conversations as her handoff run's prompt lists
+  them (sunna#219, task #181): with several open, each by its title,
+  session key and when it last spoke, newest first, as the several-open
+  refusal words them, for her to name one; "" with one open or none,
+  where nothing changes. The platform never picks one for her.
+  """
+  @spec choices(String.t()) :: String.t()
+  def choices(resident_id) do
+    runtime = QueueReads.primary_runtime(resident_id)
+
+    case Kumbukumbu.open_coder_conversations(resident_id, runtime) do
+      [_, _ | _] = open -> open_words(runtime, open) <> "."
+      _one_or_none -> ""
+    end
+  end
+
   # The refusal lists the open conversations (sunna#219) in the words
   # her tool shows her, each by its session_key, newest first, with when
   # it last spoke, so she can name one: the details alone never reach her.
