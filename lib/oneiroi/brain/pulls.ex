@@ -708,6 +708,21 @@ defmodule Oneiroi.Brain.Pulls do
     end
   end
 
+  @doc """
+  The head commit of the platform's own repository's default branch
+  (seshat#171): `{:ok, sha}`, `:unreachable_repository` for any other
+  repository or a read that failed.
+  """
+  @spec default_head(String.t(), term()) :: {:ok, String.t()} | :unreachable_repository
+  def default_head(repo, token \\ nil) do
+    with true <- String.downcase(repo) == String.downcase(repo()),
+         {:ok, %{"sha" => sha}} when is_binary(sha) <- fetch(:commit, [repo, "HEAD"], token) do
+      {:ok, sha}
+    else
+      _unreachable -> :unreachable_repository
+    end
+  end
+
   defp served?(repo, ref, token), do: match?({:ok, _}, fetch(:commit, [repo, ref], token))
 
   defp contents_at(repo, path, ref, token) do

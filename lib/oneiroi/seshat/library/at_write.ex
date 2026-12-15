@@ -40,7 +40,11 @@ defmodule Oneiroi.Seshat.AtWrite do
   alias Oneiroi.Seshat.Resolution
 
   @type failure :: %{citation: String.t(), reason: atom() | nil, words: String.t()}
-  @type passed :: %{text: String.t(), rewrites: [%{from: String.t(), to: String.t()}]}
+  @type passed :: %{
+          required(:text) => String.t(),
+          required(:rewrites) => [%{from: String.t(), to: String.t()}],
+          optional(:notices) => [%{citation: String.t(), words: String.t()}]
+        }
 
   @doc "Whether the refusal and the canonical store are on: the rebuild has bound every scope and the migration has run (seshat#149's order)."
   @spec enforced?() :: boolean()
@@ -196,9 +200,18 @@ defmodule Oneiroi.Seshat.AtWrite do
       end)
 
     case Enum.reverse(failures) do
-      [] -> {:ok, respelled(text, forms)}
+      [] -> {:ok, Map.put(respelled(text, forms), :notices, ambiguous(writer, fresh))}
       failures -> {:error, refused(failures)}
     end
+  end
+
+  # A section number several headings carry resolves, and the answer
+  # names each heading (seshat#171): `notices`, each `%{citation, words}`.
+  defp ambiguous(writer, fresh) do
+    for %{kind: "section"} = occ <- fresh,
+        {:ok, %{notices: notices}} <- [Resolution.follow(writer, occ, write: true)],
+        %{reason: :section_ambiguous, words: words} <- notices,
+        do: %{citation: occ.string, words: words}
   end
 
   defp carried(nil), do: MapSet.new()
@@ -211,12 +224,25 @@ defmodule Oneiroi.Seshat.AtWrite do
   # written (seshat#169, apsu#70): the house's prose wrote it long before
   # it was a citation, and whether it resolves is the reader's to see.
   defp resolve(_writer, %{spelling: :short_decision} = occ), do: {:ok, occ.string}
+  # A spec section's short form too (seshat#171): stored as written and
+  # never the write's refusal, pinned never.
+  defp resolve(_writer, %{spelling: :short_section} = occ), do: {:ok, occ.string}
 
   defp resolve(writer, occ) do
     case Resolution.follow(writer, occ, write: true) do
-      {:ok, %{opens: %{respell: question}}} when is_binary(question) -> respell(occ, question)
-      {:ok, followed} -> canonical(occ, followed)
-      {:unresolved, why} -> {:refused, failure(occ, why)}
+      {:ok, %{opens: %{respell: question}}} when is_binary(question) ->
+        respell(occ, question)
+
+      # A pinless canonical section or house reply is stored pinned at
+      # the head it resolved at (seshat#171), the respelling listed.
+      {:ok, %{opens: %{pin_at: pin}} = followed} when is_binary(pin) ->
+        canonical(Map.put(occ, :pin, pin), followed)
+
+      {:ok, followed} ->
+        canonical(occ, followed)
+
+      {:unresolved, why} ->
+        {:refused, failure(occ, why)}
     end
   end
 

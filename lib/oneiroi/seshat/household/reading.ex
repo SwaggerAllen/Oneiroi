@@ -69,6 +69,22 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # (seshat#155); a pinned or partial read does not. Written once the
   # read's transaction ends.
   defp cover(actor, w, now, doc, opts) do
+    case Keyword.get(opts, :cover) do
+      # A followed reply is a delivery of that reply alone (seshat#171).
+      {:reply, n} -> cover_reply(actor, w, now, doc, n)
+      false -> :ok
+      nil -> cover_whole(actor, w, now, doc, opts)
+    end
+  end
+
+  defp cover_reply(actor, w, now, doc, n) do
+    if w.kind == :household and actor.kind == :resident,
+      do: Core.after_reading(fn -> _ = Changes.cover_read(w.id, actor.id, now, doc, n) end)
+
+    :ok
+  end
+
+  defp cover_whole(actor, w, now, doc, opts) do
     if w.kind == :household and actor.kind == :resident and is_nil(Keyword.get(opts, :at)) and
          is_nil(Keyword.get(opts, :since)),
        do: Core.after_reading(fn -> _ = Changes.cover_read(w.id, actor.id, now, doc) end)

@@ -26,6 +26,16 @@ defmodule Oneiroi.Seshat.Code do
             ) ::
               {:ok, binary()} | :absent | :unreachable_commit | :unreachable_repository
 
+  @doc """
+  The commit at the head of the repository's default branch, for a
+  reader as `code_file/4` reads (seshat#171, where a pinless section
+  citation is pinned at write): `{:ok, sha}`, or
+  `:unreachable_repository` for a repository the access does not serve
+  and for a read that failed.
+  """
+  @callback code_head(account_id :: String.t() | nil, repo :: String.t()) ::
+              {:ok, String.t()} | :unreachable_repository
+
   @doc "Whether a repository, `owner/name`, is the one the access serves."
   @callback code_repo?(repo :: String.t()) :: boolean()
 

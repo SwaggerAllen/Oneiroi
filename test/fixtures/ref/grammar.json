@@ -1,6 +1,6 @@
 {
-  "note": "The citation grammar and the record kinds every parser reads (apsu#63, #65): Oneiroi.Ref.Grammar and Oneiroi.Ref.Kinds on the server, and each client parser (client#38). test/oneiroi/kernel/ref_test.exs holds the server to it; client/src/next/chat/cite.test.ts and the other parsers' tests hold the client. Each text lists every occurrence it yields, in order of first appearance, each distinct string once: kind, ref, scope (null for a legacy pull request whose repository is unnamed), server (null in a short form), identity (the target's identity as the grammar computes it without the database: a document's path with its extension, a record's id, a session and its turn or sequence, a thread's id, a repository and number, a repository and path), pin, anchor, canonical (the string a write stores, with `server` as this server's name; null for a malformed pin and for the ledger's sequence, which only resolution maps to its turn), count, and malformed (the reason) where the pin is malformed. A text that yields nothing says why. Outcomes that need the database (an unknown scope, an ambiguous commit, a turn not found) are resolution's and held by the server's tests. Since grammar version 2 (apsu#70): a letter and a letter to her next self are record kinds; a house's and a succession's queue takes task, step and question; code takes a numbered decision; `refs` lists which refs of those kinds are exact (a malformed ref is refused at write and shown back, never read as its nearest valid ref); `decision_documents` is the build's table of systems/ and screens/ documents a short form `<name>#<n>` names, read as a decision of the repository `pulls_repo` names and stored exactly as written.",
-  "grammar_version": 2,
+  "note": "The citation grammar and the record kinds every parser reads (apsu#63, #65): Oneiroi.Ref.Grammar and Oneiroi.Ref.Kinds on the server, and each client parser (client#38). test/oneiroi/kernel/ref_test.exs holds the server to it; client/src/next/chat/cite.test.ts and the other parsers' tests hold the client. Each text lists every occurrence it yields, in order of first appearance, each distinct string once: kind, ref, scope (null for a legacy pull request whose repository is unnamed), server (null in a short form), identity (the target's identity as the grammar computes it without the database: a document's path with its extension, a record's id, a session and its turn or sequence, a thread's id, a repository and number, a repository and path), pin, anchor, canonical (the string a write stores, with `server` as this server's name; null for a malformed pin and for the ledger's sequence, which only resolution maps to its turn), count, and malformed (the reason) where the pin is malformed. A text that yields nothing says why. Outcomes that need the database (an unknown scope, an ambiguous commit, a turn not found) are resolution's and held by the server's tests. Since grammar version 2 (apsu#70): a letter and a letter to her next self are record kinds; a house's and a succession's queue takes task, step and question; code takes a numbered decision; `refs` lists which refs of those kinds are exact (a malformed ref is refused at write and shown back, never read as its nearest valid ref); `decision_documents` is the build's table of systems/ and screens/ documents a short form `<name>#<n>` names, read as a decision of the repository `pulls_repo` names and stored exactly as written. Since grammar version 3 (apsu#71): code takes a numbered `section` of a document (`section/<path without .md>/<number>`, each component without a leading zero); a resident's scope takes an outside `message` and a `reply_draft`, numbered records; a house's and a resident's `thread` ref may name one reply (`<id>/<n>`), a succession's none; `spec §<n>` is the spec's section short form, read by the docs check's own pattern as a section of the repository `pulls_repo` names and stored exactly as written; and the prose shorthand beside it yields nothing.",
+  "grammar_version": 3,
   "slug": "lily",
   "server": "home.example",
   "pulls_repo": "owner/repo",
@@ -18,7 +18,9 @@
     "web",
     "doc",
     "letter",
-    "self_letter"
+    "self_letter",
+    "message",
+    "reply_draft"
   ],
   "document_kinds": [
     "writing",
@@ -35,7 +37,8 @@
   "code_kinds": [
     "pr",
     "file",
-    "decision"
+    "decision",
+    "section"
   ],
   "queue_kinds": [
     "task",
@@ -179,6 +182,76 @@
     {
       "kind": "decision",
       "ref": "systems/sunna/0151",
+      "exact": false
+    },
+    {
+      "kind": "section",
+      "ref": "design/oneiroi-spec/6.3",
+      "exact": true
+    },
+    {
+      "kind": "section",
+      "ref": "design/oneiroi-spec/0",
+      "exact": true
+    },
+    {
+      "kind": "section",
+      "ref": "design/oneiroi-spec/6.03",
+      "exact": false
+    },
+    {
+      "kind": "section",
+      "ref": "design/oneiroi-spec",
+      "exact": false
+    },
+    {
+      "kind": "message",
+      "ref": "12",
+      "exact": true
+    },
+    {
+      "kind": "message",
+      "ref": "012",
+      "exact": false
+    },
+    {
+      "kind": "reply_draft",
+      "ref": "3",
+      "exact": true
+    },
+    {
+      "kind": "reply_draft",
+      "ref": "0",
+      "exact": false
+    },
+    {
+      "kind": "thread",
+      "ref": "t-9",
+      "exact": true
+    },
+    {
+      "kind": "thread",
+      "ref": "t-9/3",
+      "exact": true
+    },
+    {
+      "kind": "thread",
+      "ref": "t-9/0",
+      "exact": false
+    },
+    {
+      "kind": "thread",
+      "ref": "t-9/03",
+      "exact": false
+    },
+    {
+      "kind": "thread",
+      "ref": "t-9/3/4",
+      "exact": false
+    },
+    {
+      "kind": "thread",
+      "ref": "t-9/3/",
       "exact": false
     }
   ],
@@ -965,6 +1038,375 @@
       "citations": [],
       "text": "A name not in the decision table: nosuchdoc#4.",
       "why": "the name is no decision document's"
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": "github/owner/repo:section/design/oneiroi-spec/6.3",
+          "count": 1,
+          "identity": "owner/repo/design/oneiroi-spec/6.3",
+          "kind": "section",
+          "pin": null,
+          "ref": "design/oneiroi-spec/6.3",
+          "scope": "github/owner/repo",
+          "server": null,
+          "string": "github/owner/repo:section/design/oneiroi-spec/6.3"
+        },
+        {
+          "anchor": null,
+          "canonical": "github/owner/repo:section/design/oneiroi-spec/0@abcdef1",
+          "count": 1,
+          "identity": "owner/repo/design/oneiroi-spec/0",
+          "kind": "section",
+          "pin": "abcdef1",
+          "ref": "design/oneiroi-spec/0",
+          "scope": "github/owner/repo",
+          "server": null,
+          "string": "github/owner/repo:section/design/oneiroi-spec/0@abcdef1"
+        },
+        {
+          "anchor": "Body",
+          "canonical": "github/owner/repo:section/systems/seshat/1.2.10#Body",
+          "count": 1,
+          "identity": "owner/repo/systems/seshat/1.2.10",
+          "kind": "section",
+          "pin": null,
+          "ref": "systems/seshat/1.2.10",
+          "scope": "github/owner/repo",
+          "server": null,
+          "string": "github/owner/repo:section/systems/seshat/1.2.10#Body"
+        }
+      ],
+      "text": "Sections: github/owner/repo:section/design/oneiroi-spec/6.3, github/owner/repo:section/design/oneiroi-spec/0@abcdef1 and github/owner/repo:section/systems/seshat/1.2.10#Body."
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": "spec §6.3",
+          "count": 2,
+          "identity": "owner/repo/design/oneiroi-spec/6.3",
+          "kind": "section",
+          "pin": null,
+          "ref": "design/oneiroi-spec/6.3",
+          "scope": "github/owner/repo",
+          "server": null,
+          "string": "spec §6.3"
+        },
+        {
+          "anchor": null,
+          "canonical": "spec §0",
+          "count": 1,
+          "identity": "owner/repo/design/oneiroi-spec/0",
+          "kind": "section",
+          "pin": null,
+          "ref": "design/oneiroi-spec/0",
+          "scope": "github/owner/repo",
+          "server": null,
+          "string": "spec §0"
+        },
+        {
+          "anchor": null,
+          "canonical": "spec § 14.1.2",
+          "count": 1,
+          "identity": "owner/repo/design/oneiroi-spec/14.1.2",
+          "kind": "section",
+          "pin": null,
+          "ref": "design/oneiroi-spec/14.1.2",
+          "scope": "github/owner/repo",
+          "server": null,
+          "string": "spec § 14.1.2"
+        }
+      ],
+      "text": "The spec's short form: spec §6.3, spec §0 and spec § 14.1.2 are three, spec §6.3 twice."
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "owner/repo/design/oneiroi-spec/6.03",
+          "kind": "section",
+          "malformed": "malformed ref",
+          "pin": null,
+          "ref": "design/oneiroi-spec/6.03",
+          "scope": "github/owner/repo",
+          "server": null,
+          "string": "github/owner/repo:section/design/oneiroi-spec/6.03"
+        },
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "owner/repo/design/oneiroi-spec/06",
+          "kind": "section",
+          "malformed": "malformed ref",
+          "pin": null,
+          "ref": "design/oneiroi-spec/06",
+          "scope": "github/owner/repo",
+          "server": null,
+          "string": "github/owner/repo:section/design/oneiroi-spec/06"
+        },
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "owner/repo/design/oneiroi-spec",
+          "kind": "section",
+          "malformed": "malformed ref",
+          "pin": null,
+          "ref": "design/oneiroi-spec",
+          "scope": "github/owner/repo",
+          "server": null,
+          "string": "github/owner/repo:section/design/oneiroi-spec"
+        }
+      ],
+      "text": "Malformed sections: github/owner/repo:section/design/oneiroi-spec/6.03, github/owner/repo:section/design/oneiroi-spec/06 and github/owner/repo:section/design/oneiroi-spec."
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:message/12",
+          "count": 1,
+          "identity": "12",
+          "kind": "message",
+          "pin": null,
+          "ref": "12",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:message/12"
+        },
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:reply_draft/3",
+          "count": 1,
+          "identity": "3",
+          "kind": "reply_draft",
+          "pin": null,
+          "ref": "3",
+          "scope": "lily",
+          "server": "home.example",
+          "string": "lily@home.example:reply_draft/3"
+        },
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "012",
+          "kind": "message",
+          "malformed": "malformed ref",
+          "pin": null,
+          "ref": "012",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:message/012"
+        },
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "0",
+          "kind": "reply_draft",
+          "malformed": "malformed ref",
+          "pin": null,
+          "ref": "0",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:reply_draft/0"
+        }
+      ],
+      "text": "Correspondence: lily:message/12, lily@home.example:reply_draft/3, lily:message/012 and lily:reply_draft/0."
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "12",
+          "kind": "message",
+          "malformed": "malformed pin",
+          "pin": null,
+          "ref": "12",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:message/12@abcdef1"
+        },
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "3",
+          "kind": "reply_draft",
+          "malformed": "malformed pin",
+          "pin": null,
+          "ref": "3",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:reply_draft/3@abcdef1"
+        }
+      ],
+      "text": "Pinned records: lily:message/12@abcdef1 and lily:reply_draft/3@abcdef1."
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": "house/strut@home.example:thread/t-9/3",
+          "count": 1,
+          "identity": "t-9/3",
+          "kind": "thread",
+          "pin": null,
+          "ref": "t-9/3",
+          "scope": "house/strut",
+          "server": null,
+          "string": "house/strut:thread/t-9/3"
+        },
+        {
+          "anchor": null,
+          "canonical": "house/strut@home.example:thread/t-9/14@abcdef1",
+          "count": 1,
+          "identity": "t-9/14",
+          "kind": "thread",
+          "pin": "abcdef1",
+          "ref": "t-9/14",
+          "scope": "house/strut",
+          "server": "home.example",
+          "string": "house/strut@home.example:thread/t-9/14@abcdef1"
+        },
+        {
+          "anchor": null,
+          "canonical": "lily@home.example:thread/t-2/1",
+          "count": 1,
+          "identity": "t-2/1",
+          "kind": "thread",
+          "pin": null,
+          "ref": "t-2/1",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:thread/t-2/1"
+        }
+      ],
+      "text": "Replies: house/strut:thread/t-9/3, house/strut@home.example:thread/t-9/14@abcdef1 and lily:thread/t-2/1."
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "t-9/0",
+          "kind": "thread",
+          "malformed": "malformed ref",
+          "pin": null,
+          "ref": "t-9/0",
+          "scope": "house/strut",
+          "server": null,
+          "string": "house/strut:thread/t-9/0"
+        },
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "t-9/03",
+          "kind": "thread",
+          "malformed": "malformed ref",
+          "pin": null,
+          "ref": "t-9/03",
+          "scope": "house/strut",
+          "server": null,
+          "string": "house/strut:thread/t-9/03"
+        },
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "t-9/3/4",
+          "kind": "thread",
+          "malformed": "malformed ref",
+          "pin": null,
+          "ref": "t-9/3/4",
+          "scope": "house/strut",
+          "server": null,
+          "string": "house/strut:thread/t-9/3/4"
+        },
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "t-2/a",
+          "kind": "thread",
+          "malformed": "malformed ref",
+          "pin": null,
+          "ref": "t-2/a",
+          "scope": "lily",
+          "server": null,
+          "string": "lily:thread/t-2/a"
+        },
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "t-9/3/",
+          "kind": "thread",
+          "malformed": "malformed ref",
+          "pin": null,
+          "ref": "t-9/3/",
+          "scope": "house/strut",
+          "server": null,
+          "string": "house/strut:thread/t-9/3/"
+        }
+      ],
+      "text": "Malformed replies: house/strut:thread/t-9/0, house/strut:thread/t-9/03, house/strut:thread/t-9/3/4, lily:thread/t-2/a and house/strut:thread/t-9/3/ end."
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "t-9/3",
+          "kind": "thread",
+          "malformed": "malformed ref",
+          "pin": null,
+          "ref": "t-9/3",
+          "scope": "succession/lily-1",
+          "server": null,
+          "string": "succession/lily-1:thread/t-9/3"
+        }
+      ],
+      "text": "A succession's reply has no form: succession/lily-1:thread/t-9/3."
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "canonical": null,
+          "count": 1,
+          "identity": "a/b",
+          "kind": "thread",
+          "malformed": "malformed ref",
+          "pin": null,
+          "ref": "a/b",
+          "scope": "house/strut",
+          "server": null,
+          "string": "house/strut:thread/a/b"
+        }
+      ],
+      "text": "A thread id holding a slash: house/strut:thread/a/b."
+    },
+    {
+      "citations": [],
+      "text": "Prose shorthand: §6.3, conventions §2, spec section 6.3, message #12, reply #3 and Lily's reply 4.",
+      "why": "prose shorthand: a bare §, another document's §, the words spec section, a number written with #, a reply by its author"
+    },
+    {
+      "citations": [],
+      "text": "A short form in a code span is code: `spec §6.3`.",
+      "why": "inside an inline code span"
     }
   ],
   "document_paths": [

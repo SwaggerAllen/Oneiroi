@@ -675,6 +675,14 @@ defmodule Oneiroi.Seshat.Store do
                (r.kind in ["step", "question"] and like(r.identity, ^(task <> ".%"))))
       )
 
+  defp where_identity(q, {:thread, slug, thread}),
+    do:
+      from(r in q,
+        where:
+          r.slug == ^slug and r.kind == "thread" and
+            (r.identity == ^thread or like(r.identity, ^(thread <> "/%")))
+      )
+
   defp where_identity(q, {:identity, slug, kind, identity}),
     do: from(r in q, where: r.slug == ^slug and r.kind == ^kind and r.identity == ^identity)
 

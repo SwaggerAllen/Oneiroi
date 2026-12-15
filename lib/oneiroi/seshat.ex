@@ -54,6 +54,7 @@ defmodule Oneiroi.Seshat do
     exports: [
       Error,
       SuccessionPort,
+      Correspondence,
       Kinds,
       Library,
       Documents,
@@ -237,6 +238,11 @@ defmodule Oneiroi.Seshat do
        default: "huginn_muninn",
        usage:
          "which figures port implementation resolves a `figure/<key>` citation (`Oneiroi.Seshat.Figures`): huginn_muninn, the audits, in every build so far"},
+      {:correspondence, "SESHAT_CORRESPONDENCE",
+       cast: &__MODULE__.cast_correspondence/1,
+       default: "xenia",
+       usage:
+         "which correspondence port reads a cited outside message or drafted reply (`Oneiroi.Seshat.Correspondence`, xenia#25, seshat#171): xenia, the only one; named as an atom because Xenia depends on this system"},
       {:code, "SESHAT_CODE",
        cast: &__MODULE__.cast_code/1,
        default: "brain",
@@ -253,6 +259,14 @@ defmodule Oneiroi.Seshat do
 
   # oneiroi:allow error_site: Oneiroi.Config's cast contract, a bare {:error, text} report line
   def cast_figures(other), do: {:error, "is #{inspect(other)}, expected \"huginn_muninn\""}
+
+  # Xenia reads this system, so its module is named as an atom here, as
+  # the code port's is.
+  @doc false
+  def cast_correspondence("xenia"), do: {:ok, :"Elixir.Oneiroi.Xenia"}
+
+  # oneiroi:allow error_site: Oneiroi.Config's cast contract, a bare {:error, text} report line
+  def cast_correspondence(other), do: {:error, "is #{inspect(other)}, expected \"xenia\""}
 
   # The brain reads this system, so its module is named as an atom here
   # too, as the figures port's is.

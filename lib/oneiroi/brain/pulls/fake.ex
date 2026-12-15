@@ -339,6 +339,18 @@ defmodule Oneiroi.Brain.Pulls.Fake do
   end
 
   @impl true
+  # The default branch's head (seshat#171): the tip set for "HEAD".
+  def commit(_repo, "HEAD", token) do
+    seen(token)
+
+    with :ok <- refused(token) do
+      case Map.get(:persistent_term.get(@tips, %{}), "HEAD") do
+        nil -> {:error, GitHub.refusal(%{status: 422}, token)}
+        sha -> {:ok, %{"sha" => sha}}
+      end
+    end
+  end
+
   def commit(_repo, sha, token) do
     seen(token)
 

@@ -53,6 +53,9 @@ defmodule Oneiroi.Seshat.Occurrences do
   @doc "Whether an occurrence names a document (its identity a lineage, bound later), rather than a record, a thread or code."
   @spec document?(map()) :: boolean()
   def document?(%{form: form, kind: "doc"}) when form in [:house, :succession], do: true
+  # Her own thread's reply is a record of her scope (seshat#171); her
+  # thread whole stays a document.
+  def document?(%{form: :resident, kind: "thread", ref: ref}), do: not String.contains?(ref, "/")
   def document?(%{form: :resident, kind: kind}), do: kind not in ["transcript" | records()]
   def document?(_occ), do: false
 
@@ -73,7 +76,8 @@ defmodule Oneiroi.Seshat.Occurrences do
   path, lineage}` (bound to the lineage, or not yet bound and naming its
   path), `{:session, slug, session}` (the session whole and each of its
   turns), `{:task, slug, number}` (the task and each of its steps and
-  questions, seshat#168), `{:identity, slug, kind, identity}`; nil when the target has no
+  questions, seshat#168), `{:thread, slug, id}` (the thread and each of
+  its replies, seshat#171), `{:identity, slug, kind, identity}`; nil when the target has no
   identity to match (the caller falls back to its string). `lineage` is
   the lineage the caller found at the path, or nil.
   """
@@ -99,6 +103,15 @@ defmodule Oneiroi.Seshat.Occurrences do
   # A task: its own citers, and each cited step and question of it
   # apart, as a session's turns (seshat#168).
   defp by_identity(%{kind: "task"} = occ, identity), do: {:task, occ.slug, identity}
+
+  # A thread: its own citers, and each cited reply of it apart
+  # (seshat#171).
+  defp by_identity(%{kind: "thread"} = occ, identity) do
+    if String.contains?(identity, "/"),
+      do: {:identity, occ.slug, "thread", identity},
+      else: {:thread, occ.slug, identity}
+  end
+
   defp by_identity(occ, identity), do: {:identity, occ.slug, occ.kind, identity}
 
   @doc "A session's turn an occurrence names (`<session>/<turn>`'s turn), or nil for the session whole or any other target."
@@ -117,6 +130,13 @@ defmodule Oneiroi.Seshat.Occurrences do
   def part(%{kind: kind, identity: identity})
       when kind in ["step", "question"] and is_binary(identity),
       do: "#{kind}/#{identity}"
+
+  def part(%{kind: "thread", identity: identity}) when is_binary(identity) do
+    case String.split(identity, "/") do
+      [_thread, n] -> "reply #{n}"
+      _whole -> nil
+    end
+  end
 
   def part(_row), do: nil
 end
