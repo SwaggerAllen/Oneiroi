@@ -571,6 +571,55 @@ defmodule Oneiroi.SDK.CoderTest do
       assert File.read!(Path.join(ctx.codex_worker, "argv.log")) =~ "-m\ngpt-mine\n-\n"
     end
 
+    test "a Codex secondary: the hook trust Codex wrote above the marker survives the rewrite, and lands below it",
+         ctx do
+      fake(ctx.codex_worker, %{final: "Done.", attempts: [%{status: "completed"}]})
+      config = Path.join(ctx.codex_worker, "config.toml")
+
+      # As Codex writes it: the marker is the file's trailing comment, so a
+      # table it adds goes in above it. A kit table and a foreign one above
+      # the marker are the kit's to write again.
+      File.write!(config, """
+      approval_policy = "on-request"
+
+      [mcp_servers.x]
+      command = "x"
+
+      [tui.model_availability_nux]
+      "m" = 1
+
+      [projects."/w"]
+      trust_level = "trusted"
+
+      [hooks.state]
+
+      [hooks.state."/h/hooks.json:permission_request:0:0"]
+      trusted_hash = "sha256:abc"
+
+      # Codex's own state
+      """)
+
+      registered(ctx, "codex")
+      settings(ctx, %{})
+
+      {_, 0} = delegate(ctx)
+      written = File.read!(config)
+      [kit, own] = String.split(written, "# Codex's own state\n")
+
+      assert own =~
+               ~s([hooks.state."/h/hooks.json:permission_request:0:0"]\ntrusted_hash = "sha256:abc")
+
+      assert own =~ ~s([projects."/w"]\ntrust_level = "trusted")
+      assert own =~ "[tui.model_availability_nux]"
+      refute written =~ "mcp_servers"
+      refute kit =~ "trusted_hash"
+      assert written =~ ~s(\napproval_policy = "never"\n)
+
+      # A second rewrite keeps it once, and changes nothing.
+      {_, 0} = delegate(ctx)
+      assert File.read!(config) == written
+    end
+
     test "a Claude Code run whose sandbox reports itself off is stopped and failed", ctx do
       registered(ctx, "claude-code")
 
