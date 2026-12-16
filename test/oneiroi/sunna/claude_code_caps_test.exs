@@ -95,6 +95,17 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
     :ok = Sunna.queue_arrange(ctx.h, entries, ctx.andrew)
   end
 
+  # Every entry open, so each step competes for its class's slot: only
+  # what a line can be offered does (sunna#215, amended 2026-12-15).
+  defp open_every(ctx) do
+    entries =
+      for e <- QueueReads.backlog(ctx.h).entries,
+          e.kind == "task",
+          do: %{"task" => e.number, "open" => true}
+
+    :ok = Sunna.queue_arrange(ctx.h, entries, ctx.andrew)
+  end
+
   describe "sunna#215's examples" do
     test "1: code holds 2 of 4 and an implement opens: it is ready, her line hands it off, and the read says code: 3 of 4",
          ctx do
@@ -193,6 +204,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       for _ <- 1..4, do: handed(ctx)
       _docs = handed(ctx, "decision-transfer")
       {n, act} = d = step(ctx, "decision-transfer")
+      open_every(ctx)
       assert ready?(ctx, d)
       :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me)
       assert words(ctx) =~ "code: 4 of 4"
@@ -223,6 +235,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
          ctx do
       held = for _ <- 1..6, do: handed(ctx)
       w = step(ctx)
+      open_every(ctx)
       assert words(ctx) =~ "code: 6 of 4"
       assert waits(ctx, w) == "waiting for a code slot (6 of 4)"
 
@@ -255,6 +268,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       a = step(ctx)
       b = step(ctx)
       c = step(ctx)
+      open_every(ctx)
       assert ready?(ctx, a)
 
       # Both read a free slot: one by her line, one by hand as it raced
@@ -272,15 +286,51 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
   end
 
   describe "the rest of the rule" do
+    test "closing a batch releases its docs slots while the handoffs survive", ctx do
+      {next, _act} = waiting = step(ctx, "decision-transfer")
+      held = for _ <- 1..4, do: handed(ctx, "decision-transfer")
+      {:ok, batch} = Sunna.queue_make_batch(ctx.h, nil, ctx.andrew)
+
+      arrange = fn open ->
+        Sunna.queue_arrange(
+          ctx.h,
+          [
+            %{"task" => next, "open" => true},
+            %{"batch" => batch, "tasks" => Enum.map(held, &elem(&1, 0)), "open" => open}
+          ],
+          ctx.andrew
+        )
+      end
+
+      :ok = arrange.(true)
+      assert waits(ctx, waiting) == "waiting for a docs slot (4 of 4)"
+      {_task, act} = waiting
+      assert %{^act => %{holders: holders}} = QueueReads.task(ctx.h, next).slot_waits
+      assert holders == Enum.map(held, &elem(&1, 1))
+      assert WorkLoop.task_card(ctx.id, next) == nil
+
+      :ok = arrange.(false)
+      assert words(ctx) =~ "docs: 0 of 4"
+      assert ready?(ctx, waiting)
+      assert QueueReads.task(ctx.h, next).slot_waits == %{}
+      assert %{act: ^act} = WorkLoop.task_card(ctx.id, next)
+      assert Enum.all?(held, &match?(%{handed_off: true}, card(ctx, &1)))
+
+      :ok = arrange.(true)
+      assert waits(ctx, waiting) == "waiting for a docs slot (4 of 4)"
+    end
+
     test "a step handed off and taken still counts; one taken with no handoff does not; a question beside a counted step keeps its slot",
          ctx do
       [{n1, a1} | _] = for _ <- 1..3, do: handed(ctx)
       {n0, a0} = step(ctx)
       :ok = Sunna.queue_take(ctx.h, n0, a0, ctx.me)
+      open_every(ctx)
       assert words(ctx) =~ "code: 3 of 4"
       {n4, a4} = handed(ctx)
       :ok = Sunna.queue_take(ctx.h, n4, a4, ctx.me)
       w = step(ctx)
+      open_every(ctx)
       assert waits(ctx, w) == "waiting for a code slot (4 of 4)"
 
       {:ok, _q} =
@@ -315,6 +365,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       {m, b} = handed(ctx)
       {d, _} = handed(ctx)
       w = step(ctx)
+      open_every(ctx)
       assert words(ctx) =~ "code: 4 of 4"
 
       :ok = Sunna.queue_own_layer(ctx.h, n, "#{n}.2", "after A", ctx.andrew)
@@ -334,6 +385,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       for _ <- 1..2, do: handed(ctx)
       a = step(ctx)
       b = step(ctx)
+      open_every(ctx)
       assert ready?(ctx, a) and ready?(ctx, b)
 
       {:ok, _} = Sunna.work_set_caps(ctx.id, 3, 4, "slower", ctx.andrew)
@@ -382,6 +434,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       {_, d} = handed(ctx, "decision-transfer")
       {:ok, _} = Sunna.work_set_caps(ctx.id, 1, 4, "one build at a time", ctx.andrew)
       {_, w} = step(ctx)
+      open_every(ctx)
 
       assert %{caps: %{words: words, code: %{counted: [^a], waiting: [^w]}}} =
                Sunna.work_line(ctx.id)

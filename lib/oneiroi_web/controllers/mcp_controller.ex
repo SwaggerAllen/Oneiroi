@@ -5,7 +5,8 @@ defmodule OneiroiWeb.MCPController do
   `ping`, `tools/list` and `tools/call` with the brain's own tool table
   (`Oneiroi.Brain.Tools`), for a bearer token naming a resident and the
   brain role or the runner's (brain#155), whose calls land on the runner
-  turn it holds. Hands roles get no tools in this phase.
+  turn it holds. Coding adapters get the resident's ordinary tools
+  (dioscuri#21). Hands roles get no tools in this phase.
 
   Every tool runs in a turn (a bookmark's anchor, an enactment, the room
   a search reaches): the one the call names in `turn` when that is an
@@ -27,6 +28,7 @@ defmodule OneiroiWeb.MCPController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.AdapterPrincipal
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
@@ -72,21 +74,57 @@ defmodule OneiroiWeb.MCPController do
   defp handle("ping", _params, _adapter, _pinned), do: {:ok, %{}}
 
   defp handle("tools/list", _params, adapter, _pinned) do
+    coder? = coder?(adapter)
+
     tools =
-      Enum.map(Tools.definitions_for(adapter.resident_id), fn %{function: f} ->
+      for %{function: f} <- Tools.definitions_for(adapter.resident_id),
+          tool_available?(coder?, f.name) do
         %{name: f.name, description: f.description, inputSchema: with_turn(f.parameters)}
-      end)
+      end
 
     {:ok, %{tools: tools}}
   end
+
+  defp handle("tools/call", %{"name" => name} = params, adapter, pinned) when is_binary(name) do
+    if tool_available?(coder?(adapter), name) do
+      call_tool(name, params, adapter, pinned)
+    else
+      {:ok,
+       %{
+         content: [%{type: "text", text: "#{name} is reserved for the resident's own workflow."}],
+         isError: true
+       }}
+    end
+  end
+
+  defp handle("tools/call", _params, _adapter, _pinned),
+    do: {:error, -32_602, "tools/call needs a name"}
+
+  defp handle(method, _params, _adapter, _pinned), do: {:error, -32_601, "no method " <> method}
+
+  defp coder?(%AdapterPrincipal{role: "brain", adapter: name}),
+    do: AgathosDaimon.adapter_runtime(name) != nil
+
+  defp coder?(_adapter), do: false
+
+  defp tool_available?(false, _name), do: true
+
+  defp tool_available?(true, "contract_" <> _), do: false
+
+  defp tool_available?(true, "succession_" <> _ = name),
+    do: match?(%{kind: :read}, Tools.spec(name))
+
+  defp tool_available?(true, name),
+    do:
+      name not in ~w(identity_file_retire soul_annotate soul_edit soul_edit_accept soul_edit_decline wash_resolve)
 
   # Her runner's turn (brain#155, #159, #172): the call lands on the
   # runner turn its adapter holds, the one its run's header pins, else the
   # one it names, else its newest, and is kept for that turn's capture as
   # the platform's loop keeps its calls.
-  defp handle(
-         "tools/call",
-         %{"name" => name} = params,
+  defp call_tool(
+         name,
+         params,
          %AdapterPrincipal{role: "runner"} = adapter,
          pinned
        ) do
@@ -132,9 +170,9 @@ defmodule OneiroiWeb.MCPController do
     end
   end
 
-  defp handle(
-         "tools/call",
-         %{"name" => name} = params,
+  defp call_tool(
+         name,
+         params,
          %AdapterPrincipal{} = adapter,
          _pinned
        ) do
@@ -164,11 +202,6 @@ defmodule OneiroiWeb.MCPController do
        }
      }}
   end
-
-  defp handle("tools/call", _params, _adapter, _pinned),
-    do: {:error, -32_602, "tools/call needs a name"}
-
-  defp handle(method, _params, _adapter, _pinned), do: {:error, -32_601, "no method " <> method}
 
   defp response(id, {:ok, result}), do: %{jsonrpc: "2.0", id: id, result: result}
 

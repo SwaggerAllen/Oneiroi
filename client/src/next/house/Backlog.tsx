@@ -1,15 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { BacklogEntry, BacklogFinished, QueueCard, QueueOverview, QueueTask } from '../../api/types';
 import { Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { useAction } from '../state/useAction';
+import { saidOf } from '../settings/logic';
 import { dropBefore, flip, moveEntry, moveTask, toArranged, toBatch, type Entries, type Move } from './backlogMoves';
 import { actName, backlogFor, holdersOf, isPrCitation, mergeGate, mergeWait, nameOf, standingOf, stepStatus, type Names, type ShownEntry } from './queueText';
 import { AttachPr } from './AttachPr';
 import * as w from './work.css';
-import { useQueueSpace } from './queueSpace';
+import { backlogArrangementKey, useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath, workHref } from './workRoutes';
 
 
@@ -42,12 +42,19 @@ export function Backlog({ overview: q, names, cards, whose = 'all', project = ''
     if (backlog.data) setEntries(backlog.data.entries);
   }, [backlog.data]);
 
-  // The order is shown at once; a refusal is not shown, and the queue is read again either way.
-  const send = useAction(QUEUE);
+  const queries = useQueryClient();
+  const arrange = useMutation({
+    mutationKey: backlogArrangementKey(QUEUE),
+    scope: { id: JSON.stringify(backlogArrangementKey(QUEUE)) },
+    mutationFn: (next: Entries) => qa.queueArrange(toArranged(next), backlog.data?.revision),
+    onError: () => setEntries(backlog.data?.entries ?? null),
+    onSettled: () => queries.invalidateQueries({ queryKey: QUEUE }),
+  });
 
   const change = (next: Entries) => {
+    if (queries.isMutating({ mutationKey: backlogArrangementKey(QUEUE) })) return;
     setEntries(next);
-    void send.run(() => qa.queueArrange(toArranged(next)).then(() => undefined));
+    arrange.mutate(next);
   };
 
   if (backlog.isPending || !entries) return <p className={css.note}>Reading…</p>;
@@ -72,6 +79,8 @@ export function Backlog({ overview: q, names, cards, whose = 'all', project = ''
           : `The house's work in priority order. Lines work only what is open; the top is always open.${witness ? ' Drag a row by its handle, or use its ⋯ menu.' : ''}`}
       </p>
       {witness && <NewBatch entries={entries} tasks={byNumber} onMade={change} act={act} />}
+      {arrange.isPending && <p role="status" className={css.note}>Saving backlog…</p>}
+      {arrange.isError && <Said said={{ text: saidOf(arrange.error), refused: true }} />}
       <Said said={act.said} />
       {shown.length === 0 && <p className={css.note}>{person ? `Nothing in the backlog waits on ${person === 'you' ? 'you' : person}.` : 'Nothing is open in the house queue.'}</p>}
       <Rows entries={entries} shown={shown} tasks={byNumber} batches={batches} cards={cards} names={names} witness={witness} whose={whose} person={person} onChange={change} />

@@ -229,8 +229,7 @@ describe("her coder's settings (sunna#222)", () => {
   it('shows each runtime its settings on its own card, the defaults filled in: Auto, its own default model, and Codex network on', async () => {
     const { claude, codex } = await open(coders);
     expect(within(screen.getByRole('region', { name: 'Claude Code' })).getByRole('group', { name: "Claude Code's settings" })).toBe(claude);
-    expect((within(claude).getByRole('radio', { name: 'Auto' }) as HTMLInputElement).checked).toBe(true);
-    expect((within(claude).getByRole('radio', { name: 'Ask me' }) as HTMLInputElement).checked).toBe(false);
+    for (const card of [claude, codex]) expect(within(card).queryByRole('radio')).toBeNull();
     expect((within(claude).getByLabelText('Model for the primary') as HTMLSelectElement).value).toBe('');
     expect((within(claude).getByLabelText('Model for a secondary') as HTMLSelectElement).value).toBe('');
     expect(within(within(claude).getByLabelText('Model for the primary')).getByRole('option', { name: 'opus' })).toBeTruthy();
@@ -248,18 +247,17 @@ describe("her coder's settings (sunna#222)", () => {
   });
 
   it("saves the whole set to the runtime's route and says what its next start runs on", async () => {
-    const after: Coders = { ...coders, settings: [defaults[0], { ...defaults[1], permissions: 'ask', primary_model: 'gpt-5.1-codex', network: false, changed_since_read: true }] };
+    const after: Coders = { ...coders, settings: [defaults[0], { ...defaults[1], permissions: 'auto', primary_model: 'gpt-5.1-codex', network: false, changed_since_read: true }] };
     const set = vi.spyOn(api, 'setCoderSettings').mockResolvedValue(after);
     const { codex } = await open(coders);
     vi.mocked(api.coders).mockResolvedValue(after);
-    fireEvent.click(within(codex).getByRole('radio', { name: 'Ask me' }));
     fireEvent.change(within(codex).getByLabelText('Model for the primary'), { target: { value: '__other' } });
     fireEvent.change(within(codex).getByLabelText("Model for the primary: the model's name"), { target: { value: 'gpt-5.1-codex' } });
     fireEvent.change(within(codex).getByLabelText('Network in the Codex sandbox'), { target: { value: 'off' } });
     fireEvent.click(within(codex).getByRole('button', { name: "Save Codex's settings" }));
-    await waitFor(() => expect(set).toHaveBeenCalledWith('r9', 'codex', { permissions: 'ask', primary_model: 'gpt-5.1-codex', secondary_model: null, network: false }));
+    await waitFor(() => expect(set).toHaveBeenCalledWith('r9', 'codex', { permissions: 'auto', primary_model: 'gpt-5.1-codex', secondary_model: null, network: false }));
     expect(
-      await within(codex).findByText("Codex: permissions Ask me; the primary's model gpt-5.1-codex; a secondary's model its own default; network in the sandbox off. It applies at the next start."),
+      await within(codex).findByText("Codex: permissions Auto; the primary's model gpt-5.1-codex; a secondary's model its own default; network in the sandbox off. It applies at the next start."),
     ).toBeTruthy();
     expect(await within(codex).findByText('Changed since the last read; applies at the next start.')).toBeTruthy();
   });
@@ -341,11 +339,11 @@ describe("her coder's settings (sunna#222)", () => {
     expect(within(claude).getByText('Starting Claude Code as her primary')).toBeTruthy();
     expect(within(claude).getByText('oneiroi-claude-code wren')).toBeTruthy();
     expect(within(claude).getByText(/open it from the Claude app's session list/)).toBeTruthy();
-    expect(within(claude).getByText(/delegation, a secondary's permission prompts, the Codex wake/)).toBeTruthy();
+    expect(within(claude).getByText(/delegation, the Codex wake/)).toBeTruthy();
     expect(within(claude).getByText(/Its next start runs on: permissions Auto; the primary's model its own default/)).toBeTruthy();
     expect(within(codex).getByText('oneiroi-codex wren')).toBeTruthy();
     expect(within(codex).getByText(/runs in the terminal it was started in, with no tmux to attach to/)).toBeTruthy();
-    expect(within(codex).getByText(/her letters, the bell and, under Ask me, its approvals/)).toBeTruthy();
+    expect(within(codex).getByText(/her letters and the bell/)).toBeTruthy();
     expect(within(codex).getByText(/network in the sandbox on/)).toBeTruthy();
     expect(within(codex).queryByText(/Remote Control on/)).toBeNull();
   });
@@ -372,21 +370,21 @@ describe("her coder's settings (sunna#222)", () => {
       </QueryClientProvider>,
     );
     const codex = await screen.findByRole('group', { name: "Codex's settings" });
-    const ask = () => (within(screen.getByRole('group', { name: "Codex's settings" })).getByRole('radio', { name: 'Ask me' }) as HTMLInputElement).checked;
-    fireEvent.click(within(codex).getByRole('radio', { name: 'Ask me' }));
-    expect(ask()).toBe(true);
+    const networkOff = () => (within(codex).getByLabelText('Network in the Codex sandbox') as HTMLSelectElement).value === 'off';
+    fireEvent.change(within(codex).getByLabelText('Network in the Codex sandbox'), { target: { value: 'off' } });
+    expect(networkOff()).toBe(true);
 
     // A start's read: only the last read changes. The draft stays.
     const read: CoderSettings = { ...defaults[1], last_read: { by: 'launcher', at: new Date().toISOString() } };
     act(() => queries.setQueryData(settingsKey('r9', 'coders'), { ...coders, settings: [defaults[0], read] }));
     expect(await screen.findByText(/Last read by the launcher/)).toBeTruthy();
-    expect(ask()).toBe(true);
+    expect(networkOff()).toBe(true);
 
     // Another tab's save: the draft takes what was saved.
-    const saved: CoderSettings = { ...read, set_at: new Date().toISOString(), network: false };
+    const saved: CoderSettings = { ...read, set_at: new Date().toISOString(), network: true };
     act(() => queries.setQueryData(settingsKey('r9', 'coders'), { ...coders, settings: [defaults[0], saved] }));
-    await waitFor(() => expect(ask()).toBe(false));
-    expect((within(screen.getByRole('group', { name: "Codex's settings" })).getByLabelText('Network in the Codex sandbox') as HTMLSelectElement).value).toBe('off');
+    await waitFor(() => expect(networkOff()).toBe(false));
+    expect((within(screen.getByRole('group', { name: "Codex's settings" })).getByLabelText('Network in the Codex sandbox') as HTMLSelectElement).value).toBe('on');
   });
 
   it("puts each runtime's settings through its own route", async () => {

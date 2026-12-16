@@ -55,17 +55,6 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
       {"limit_reset_due", "queue", %{step: "123.8", task: 123, runtime: "codex", reset: at}},
       {"binding_ended", "queue", %{step: "123.8", task: 123, title: "The build"}},
       {"delegation_orphaned", "queue", %{step: "123.8", delegation_id: "d1", outcome: "ok"}},
-      {"coder_permission", "bell",
-       %{
-         request_id: "p1",
-         step: "123.8",
-         role: "secondary",
-         runtime: "claude-code",
-         tool: "Edit",
-         summary: "Edit a file",
-         delegation_id: "d1",
-         expires_at: at
-       }},
       {"truss_offline", "settings", %{machine: "studio", since: at, held_letters: 2}},
       {"truss_wrong_target", "settings",
        %{machine: nil, slug: "mira", runtime: "codex", session_key: "codex:abc"}},

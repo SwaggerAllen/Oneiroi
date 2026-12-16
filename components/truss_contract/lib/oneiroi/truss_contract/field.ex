@@ -18,8 +18,7 @@ defmodule Oneiroi.TrussContract.Field do
   - `{:int, min, max}` an integer in range; `:bool`
   - `{:list, type, max}` at most `max` elements, each of `type`
   - `{:struct, module}` a nested object read by `module.from_map/1`
-    (a message module, or `Oneiroi.TrussContract.Subject` for exactly
-    one of the two subject shapes)
+    (a message module)
   - `{:null, type}` the type or `null` (an absent key reads as `null`)
   """
 

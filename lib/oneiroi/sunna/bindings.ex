@@ -140,6 +140,7 @@ defmodule Oneiroi.Sunna.Bindings do
           runtime: b.runtime,
           title: b.title,
           session_key: b.session_key,
+          attempt_id: row.binding_attempt_id || attempt_id(row.household_id, row.act_id, b.since),
           words: words(b, row)
         }
     end
@@ -155,7 +156,7 @@ defmodule Oneiroi.Sunna.Bindings do
 
     case read_in(b) do
       nil ->
-        "handed off; delivered to #{where}, not yet read"
+        "handed off; addressed to #{where}, not yet read"
 
       turn ->
         if row.status == "active",
@@ -225,6 +226,31 @@ defmodule Oneiroi.Sunna.Bindings do
     end)
   end
 
+  @doc "An attempt is the step's current binding event, distinct after a new binding."
+  def attempt_id(household, act, %DateTime{} = since),
+    do: "#{household}/#{act}/#{DateTime.to_unix(since, :microsecond)}"
+
+  def attempt_id(_household, _act, _since), do: nil
+
+  @doc "The attempt a routed letter can wake, or why it has no attempt."
+  def wake_attempt(resident_id, key, %{"household" => h, "task" => task, "act" => act}) do
+    case activity(h, task, act) do
+      nil ->
+        :untracked
+
+      row ->
+        case of_row(row) do
+          %{state: :live, resident_id: ^resident_id, session_key: ^key, since: since} ->
+            row.binding_attempt_id || attempt_id(h, act, since)
+
+          _ ->
+            :waiting
+        end
+    end
+  end
+
+  def wake_attempt(_resident_id, _key, _step), do: :untracked
+
   @doc "Her steps bound pending, waiting on the conversation the daemon starts (sunna#219)."
   @spec pending_for(String.t()) :: [map()]
   def pending_for(resident_id) do
@@ -239,7 +265,8 @@ defmodule Oneiroi.Sunna.Bindings do
             household_id: a.household_id,
             task: a.task,
             act: a.act_id,
-            since: a.binding_since
+            since: a.binding_since,
+            attempt_id: a.binding_attempt_id
           }
         )
       )

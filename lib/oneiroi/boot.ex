@@ -18,6 +18,7 @@ defmodule Oneiroi.Boot do
   real build, which cannot get the fake by omission.
   """
 
+  alias Oneiroi.Apsu.Origins
   alias Oneiroi.Component.Composer
   alias Oneiroi.Config
 
@@ -40,5 +41,6 @@ defmodule Oneiroi.Boot do
   def load! do
     Composer.validate!(@components)
     Config.load!(@components, @config_source)
+    Origins.validate!()
   end
 end

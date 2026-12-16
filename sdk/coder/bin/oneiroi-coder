@@ -8,8 +8,8 @@
 #   oneiroi-coder codex <slug>
 #
 # Each start reads the card's settings once for its own runtime
-# (sdk/coder/lib/settings.sh, sunna#222): the permission mode (Auto
-# unless the witness chose Ask me), the primary's model, and Codex's
+# (sdk/coder/lib/settings.sh, sunna#222): the primary's model and Codex's
+# sandbox
 # network. A read that fails uses the last good read, else the defaults,
 # and says so in one line. The card, in Settings → On your computer, is
 # where they change; they apply at the next start.
@@ -26,15 +26,15 @@
 # Inside the session (`--exec`, the session's own command) it runs
 # `claude --remote-control oneiroi-<slug>`, so the conversation is in the
 # Claude app's session list and reached from the phone with or without
-# the daemon (truss#11); under Auto with no permission mode, under Ask me
-# with `--permission-mode manual`, and with `--model` only when the card
+# the daemon (truss#11). It passes no permission mode and sets
+# `--model` only when the card
 # sets the primary's model.
 #
 # Codex: no tmux. It runs in the foreground of the terminal it was
 # started in (truss#9; the daemon wakes it through Codex's own app
 # server). Before it starts, the managed block of its home's config.toml
 # is written again from the read (approval `never` under Auto,
-# `on-request` under Ask me; the model line only when set; the sandbox's
+# the model line only when set; the sandbox's
 # network) by setup's own writer (sdk/coder/lib/codex-config.sh).
 #
 # Either way, before the runtime starts, it:
@@ -83,7 +83,7 @@ esac
 printf '%s' "$slug" | grep -Eq '^[a-z][a-z0-9-]{1,39}$' || die "$usage"
 shift 2
 
-detached="" session_id="" wake="" permissions="" model=""
+detached="" session_id="" wake="" model=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --detached)
@@ -93,7 +93,6 @@ while [ $# -gt 0 ]; do
       ;;
     --session-id) session_id="${2:-}" ;;
     --wake) wake="${2:-}" ;;
-    --permissions) [ -n "$exec_mode" ] || die "$usage" && permissions="${2:-}" ;;
     --model) [ -n "$exec_mode" ] || die "$usage" && model="${2:-}" ;;
     *) die "$usage" ;;
   esac
@@ -138,9 +137,9 @@ daemon() {
   command -v oneiroi-truss > /dev/null 2>&1 || return 0
   oneiroi-truss status > /dev/null 2>&1 && return 0
   if [ "$runtime" = codex ]; then
-    without="delegation, a secondary's permission prompts (and this Codex's own under Ask me) and the Codex wake will not work until it runs"
+    without="delegation and the Codex wake will not work until it runs"
   else
-    without="delegation, a secondary's permission prompts and the wake for her letters will not work until it runs; Remote Control still reaches this conversation"
+    without="delegation and the wake for her letters will not work until it runs; Remote Control still reaches this conversation"
   fi
   if [ -f "${ONEIROI_JOB_DIR:-$HOME/.config/systemd/user}/oneiroi-truss.service" ] ||
     [ -f "$HOME/Library/LaunchAgents/com.oneiroi.truss.plist" ]; then
@@ -169,7 +168,7 @@ if [ "$runtime" = codex ]; then
   export CODEX_HOME="$HOME/.codex-$slug-code"
   oneiroi_codex_config "$kit/sdk/coder/templates/codex-config.toml" "$CODEX_HOME/config.toml" \
     "$slug" "$(jq -r '.version' "$kit/sdk/claude-code/.claude-plugin/plugin.json")" "${url%/}" "" \
-    "$(oneiroi_codex_approval "$S_PERMISSIONS")" "$S_PRIMARY_MODEL" "$S_NETWORK" ||
+    "$S_PRIMARY_MODEL" "$S_NETWORK" ||
     die "could not write the card's settings into $CODEX_HOME/config.toml"
   export CLAUDE_PLUGIN_ROOT="$kit/sdk/claude-code"
   export CLAUDE_PLUGIN_DATA="${XDG_STATE_HOME:-$HOME/.local/state}/oneiroi/$slug-codex"
@@ -188,7 +187,7 @@ if [ -z "$exec_mode" ]; then
     [ -z "$wake" ] || die "$name is already running, so nothing was started for letter #$wake"
   else
     oneiroi_settings_read launcher claude-code "$coders" "$url" "$resident" "$coders/claude-code.token" oneiroi-claude-code
-    inner=("$kit/sdk/coder/bin/oneiroi-coder" --exec claude-code "$slug" --permissions "$S_PERMISSIONS")
+    inner=("$kit/sdk/coder/bin/oneiroi-coder" --exec claude-code "$slug")
     [ -n "$S_PRIMARY_MODEL" ] && inner+=(--model "$S_PRIMARY_MODEL")
     [ -n "$wake" ] && inner+=(--session-id "$session_id" --wake "$wake")
     tmux new-session -d -s "$name" -c "$folder" "$(printf '%q ' "${inner[@]}")"
@@ -198,7 +197,6 @@ if [ -z "$exec_mode" ]; then
 fi
 
 # Inside the session.
-case "$permissions" in auto | ask) ;; *) die "--permissions is auto or ask" ;; esac
 [ -z "$model" ] || printf '%s' "$model" | grep -Eq "$ONEIROI_MODEL_ERE" || die "--model is not a model name"
 export_env
 cd "$folder"
@@ -209,7 +207,6 @@ printf '%s\n' "$$" > "$coders/claude-code.pid"
 # The name is given so `--remote-control`'s optional value never takes
 # the next argument; the prompt comes last, a positional.
 args=(--remote-control "oneiroi-$slug")
-[ "$permissions" = ask ] && args+=(--permission-mode manual)
 [ -n "$model" ] && args+=(--model "$model")
 [ -n "$wake" ] && args+=(--session-id "$session_id" "Oneiroi: letter #$wake waits for this conversation.")
 exec claude "${args[@]}"

@@ -76,12 +76,12 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
     )
   end
 
-  # Codex's app server with lily's bound thread `key-1` loaded and idle.
+  # Codex's app server with lily's native thread `sess-1` loaded and idle.
   defp codex(method, params) do
     case method do
       "initialize" -> {:ok, %{}}
-      "thread/loaded/list" -> {:ok, %{"data" => ["key-1"], "nextCursor" => nil}}
-      "thread/read" -> {:ok, %{"thread" => %{"id" => "key-1", "status" => %{"type" => "idle"}}}}
+      "thread/loaded/list" -> {:ok, %{"data" => ["sess-1"], "nextCursor" => nil}}
+      "thread/read" -> {:ok, %{"thread" => %{"id" => "sess-1", "status" => %{"type" => "idle"}}}}
       "thread/resume" -> {:ok, %{"thread" => %{"id" => params["threadId"]}}}
       "turn/start" -> {:ok, %{"turn" => %{"id" => "turn-1"}}}
     end
@@ -177,19 +177,6 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
     _ = Platform.drain()
     flush_tmux()
 
-    answer = %{
-      "type" => "permission_answer",
-      "msg_id" => Platform.id(),
-      "request_id" => Platform.id(),
-      "nonce" => @nonce,
-      "decision" => "allow",
-      "answered_by" => "witness",
-      "reason" => nil
-    }
-
-    Platform.deliver(core, answer)
-    assert [%{"type" => "ack"}, %{"outcome" => "no_such_request"} = no_such] = Platform.drain()
-
     file = Paths.handled_file(base)
     assert %File.Stat{mode: mode} = File.stat!(file)
     assert Bitwise.band(mode, 0o777) == 0o600
@@ -200,7 +187,7 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
     assert %{"type" => "hello"} = Platform.next()
     _ = Platform.drain()
 
-    for {message, reply} <- [{w, first}, {answer, no_such}] do
+    for {message, reply} <- [{w, first}] do
       Platform.deliver(core, message)
       assert [%{"type" => "ack", "msg_id" => ack_id, "status" => "ok"}, ^reply] = Platform.drain()
       assert ack_id == message["msg_id"]
@@ -279,7 +266,7 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
     refute_received {:app_server, _, _}
   end
 
-  test "an unknown permission answer is no_such_request", %{core: core} do
+  test "a retired answer is rejected", %{core: core} do
     answer = %{
       "type" => "permission_answer",
       "msg_id" => Platform.id(),
@@ -291,9 +278,7 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
     }
 
     Platform.deliver(core, answer)
-
-    assert [%{"type" => "ack"}, %{"type" => "permission_result", "outcome" => "no_such_request"}] =
-             Platform.drain()
+    assert [%{"type" => "ack", "status" => "malformed"}] = Platform.drain()
   end
 
   test "the watch reports a turn opening and closing as state", %{core: core, base: base} do

@@ -65,7 +65,7 @@ defmodule OneiroiWeb.CoderRoutesTest do
       path = "/v1/residents/#{ctx.lily.id}/coders/settings/claude-code"
 
       set = %{
-        permissions: "ask",
+        permissions: "auto",
         primary_model: "opus",
         secondary_model: "sonnet",
         network: nil
@@ -74,16 +74,16 @@ defmodule OneiroiWeb.CoderRoutesTest do
       body = ctx.conn |> put(path, set) |> json_response(200)
       assert_schema(body, "Coders", OneiroiWeb.ApiSpec.spec())
 
-      assert %{"permissions" => "ask", "primary_model" => "opus", "changed_since_read" => true} =
+      assert %{"permissions" => "auto", "primary_model" => "opus", "changed_since_read" => true} =
                setting(body, "claude-code")
 
       assert %{"permissions" => "auto"} = setting(body, "codex")
 
       assert %{"error" => %{"kind" => "agathos_daimon_coder_settings_invalid"} = e} =
-               ctx.conn |> put(path, %{set | permissions: "yolo"}) |> json_response(422)
+               ctx.conn |> put(path, %{set | permissions: "ask"}) |> json_response(422)
 
       assert %{"field" => "permissions", "named" => named} = e["details"]
-      assert named =~ "yolo" or named =~ "auto"
+      assert named =~ "ask" or named =~ "auto"
 
       assert %{"error" => %{"kind" => "agathos_daimon_coder_settings_invalid"}} =
                ctx.conn

@@ -63,7 +63,8 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     **Subscribe · $20 a month** while there is no paid one (and not
     after a cancellation) sends the browser to Stripe's checkout; once
     paying, **Card, invoices and cancelling ›** sends it to Stripe's own
-    page. Both come back to this page;
+    page. Both come back to this page (on the accepted origin the witness left from,
+    and on the primary otherwise, nisaba#31);
   - your key's state, with "Rotate it" / "Store one" opening
     Profiles, keys and connections, where the key is kept;
   - budget lines per purpose, with spent of cap ("no limit" when it has
@@ -142,8 +143,7 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     which apply to it as primary and as secondary, the witness's alone
     and pulled in by the commands, never a file to edit; they come from
     the `coders` read, so a refused read shows none of them, and she
-    reads them and cannot change them. **Permissions**, Auto or Ask me
-    (Auto by default, one setting for the primary and a secondary);
+    reads them and cannot change them. Both roles run in Auto.
     **Model for the primary** and **Model for a secondary**, each a
     select of the runtime's own default, its aliases (opus, sonnet and
     haiku for Claude Code; none for Codex) or "Another model…" typed,
@@ -172,17 +172,15 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     and opening it from the phone through Remote Control, in the Claude
     app's session list, with or without the daemon; for Codex, that it
     runs in the terminal it was started in with no tmux to attach to,
-    and that the phone reaches it by her letters, the bell and, under
-    Ask me, its approvals, Codex's own remote control not being on
+    and that the phone reaches it by her letters and the bell
     (truss#11's second branch); for each, what the daemon is for
-    (delegation, a secondary's prompts, the Codex wake, starting her
+    (delegation, the Codex wake, starting her
     primary), the settings its next start runs on, and what the
     terminal's "the truss daemon did not start" and "the card's settings
     could not be read" lines mean. What each setup prints last, in the
     card's words, is setup's closing text: the start command and the
     phone path for its runtime, and that its settings are on this card.
-    Each coder's own words say it runs hands-off in Auto unless Ask me
-    is chosen. Not on
+    Both roles run in Auto. Not on
     the card: the sandbox mode and the daemon's start. A save, and a
     start's read with the fallbacks it reported, land on her row's
     stream, whose notice reads Settings again (`notices.ts`), so the
@@ -215,16 +213,23 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
   - research (seshat#38): the questions, their state and who asked, an
     answered one linking to its notes in Records; ask one, with pages
     to start from.
-- **Notifications** (gaia#15, gaia#25):
+- **Notifications** (gaia#15, gaia#25, gaia#81):
   - this device: on, off, or why it can't (unsupported, the iPhone's
     Home Screen step, blocked in the device's settings, not set up on
     the server); "Turn on notifications" asks the browser then and only
     then; "Turn off" unsubscribes this device;
   - "What they're for ›" opens the bell's explainer;
-  - your account: how many devices are on, "Send a test" to all of them
+  - your account: how many subscriptions are on, "Send a test" to all of them
     with what each said, and the account's answer (yes, no thanks, or
     not yet) with its date; while unanswered, "No thanks, on every
     device" answers it.
+  - your account's subscriptions listed one by one, each with the
+    origin it was turned on from (or that its origin was not recorded)
+    and when, and each with its own "Turn off", which stops pushes to
+    that subscription alone on the server and leaves the browser subscribed.
+    The local control can turn delivery back on. Turning one on never turns another off, so
+    a browser turned on at two addresses shows twice, and is told
+    twice, until one is turned off.
 - **Regression** (spec §6.4, eunomia#30, #31):
   - Trials | Runs | Catalog (2026-11-25), in the address (client#31):
     trials at `#/settings/regression`, then `/runs`, one run at

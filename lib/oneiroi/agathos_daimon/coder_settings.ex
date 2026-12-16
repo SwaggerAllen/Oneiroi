@@ -1,7 +1,7 @@
 defmodule Oneiroi.AgathosDaimon.CoderSettings do
   @moduledoc """
   Her coder's settings, one set per runtime (sunna#222): the mode,
-  `auto` or `ask`, `auto` unless set and one setting for both roles; the
+  `auto` for both roles; the
   model for the primary and the model for a secondary, nil for the
   runtime's own default; and, for Codex alone, the network in its
   sandbox, on unless set. Pure: the aggregate checks a set with it and
@@ -19,7 +19,7 @@ defmodule Oneiroi.AgathosDaimon.CoderSettings do
 
   alias Oneiroi.AgathosDaimon.CoderNames
 
-  @permissions ~w(auto ask)
+  @historical_modes ~w(auto ask)
   @commands ~w(launcher delegate)
   @used ~w(cache defaults)
   @reasons ~w(unreachable refused malformed)
@@ -120,7 +120,7 @@ defmodule Oneiroi.AgathosDaimon.CoderSettings do
          true <- r["runtime"] in CoderNames.runtimes(),
          true <- r["used"] in @used,
          true <- r["reason"] in @reasons,
-         true <- r["mode"] in [nil | @permissions] do
+         true <- r["mode"] in [nil | @historical_modes] do
       Map.take(r, ~w(id at command runtime used reason mode))
     else
       _bad -> nil
@@ -139,12 +139,12 @@ defmodule Oneiroi.AgathosDaimon.CoderSettings do
 
   # A set is the whole set: a missing mode is refused, never taken as
   # Auto, so a save that dropped it cannot turn Ask me off.
-  defp permissions(p) when p in @permissions, do: {:ok, p}
+  defp permissions(p) when p == "auto", do: {:ok, p}
 
   defp permissions(nil),
-    do: {:error, :permissions, "permissions is missing: a set names auto or ask"}
+    do: {:error, :permissions, "permissions is missing: a set names auto"}
 
-  defp permissions(_p), do: {:error, :permissions, "permissions is auto or ask"}
+  defp permissions(_p), do: {:error, :permissions, "permissions is auto"}
 
   defp model(_name, nil), do: {:ok, nil}
   defp model(_name, ""), do: {:ok, nil}

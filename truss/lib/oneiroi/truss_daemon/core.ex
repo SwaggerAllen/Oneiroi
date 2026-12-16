@@ -2,11 +2,11 @@ defmodule Oneiroi.TrussDaemon.Core do
   @moduledoc """
   The one process holding the daemon's state: the outbox and the
   handled-once record (`Delivery`, truss#4), the open delegations, the
-  permission requests whose hooks wait (truss#6), the wakes in flight
+  wakes in flight
   (truss#5) and the coders' last seen state.
 
   It hears the link (`{:truss_link, :up | :down | {:frame, binary}}`),
-  the local socket's connections (`local/3`) and its own watch tick.
+  the local socket's connections (`local/2`) and its own watch tick.
   Every frame from the platform is decoded by the contract library;
   whatever it refuses is dropped, logged, and answered as truss#4 says.
   """
@@ -17,20 +17,13 @@ defmodule Oneiroi.TrussDaemon.Core do
 
   alias Oneiroi.TrussContract
   alias Oneiroi.TrussContract.Message
-  alias Oneiroi.TrussContract.Subject
   alias Oneiroi.TrussDaemon
-  alias Oneiroi.TrussDaemon.{Coders, Config, Delivery, Handled, Paths, Permissions, Wake}
-
-  @expired_reason "no answer within 10 minutes; denied"
-  @delegation_ended_reason "the delegated run ended"
-  @at_machine_reason "answered at the machine"
-  @session_ended_reason "the session ended"
-  @revoked_reason "the truss daemon was revoked"
+  alias Oneiroi.TrussDaemon.{Coders, Config, Delivery, Handled, Paths, Wake}
 
   @doc """
   Options: `:config` (`Config.t()`), `:transport` (`{module, server}`),
-  optional `:name`, `:wake_env` (`Wake.Env.t()`), `:proc` (a
-  `ProcTree`), `:expiry_ms` (595_000), `:watch_ms` (1_000, or nil for no
+  optional `:name`, `:wake_env` (`Wake.Env.t()`),
+  `:watch_ms` (1_000, or nil for no
   timer), `:on_revoke` (stops the VM with status 0), `:handled_file`
   (the handled-once record, `Paths.handled_file/1` of the config's base).
   """
@@ -41,17 +34,10 @@ defmodule Oneiroi.TrussDaemon.Core do
   end
 
   @doc """
-  A local socket request from the calling connection process, with the
-  peer's OS pid when known. Answers `{:reply, line}` (write it, close)
-  or `:hold` (wait for `{:truss_reply, line}`; exiting first means the
-  hook went away).
+  A delegation update from the local socket. Replies immediately.
   """
-  @spec local(GenServer.server(), struct(), pos_integer() | nil) :: {:reply, binary()} | :hold
-  def local(core, message, peer_pid), do: GenServer.call(core, {:local, message, peer_pid})
-
-  @doc "Whether a permission prompt is waiting on the daemon (an update waits for none, truss#3)."
-  @spec waiting?(GenServer.server()) :: boolean()
-  def waiting?(core), do: GenServer.call(core, :waiting?)
+  @spec local(GenServer.server(), struct()) :: {:reply, binary()}
+  def local(core, message), do: GenServer.call(core, {:local, message})
 
   # -- init ---------------------------------------------------------------
 
@@ -66,8 +52,6 @@ defmodule Oneiroi.TrussDaemon.Core do
       config: config,
       transport: Keyword.fetch!(opts, :transport),
       wake_env: Keyword.get(opts, :wake_env, %Wake.Env{base: config.base}),
-      proc: Keyword.get(opts, :proc, Oneiroi.TrussDaemon.ProcTree.OS),
-      expiry_ms: Keyword.get(opts, :expiry_ms, 595_000),
       watch_ms: Keyword.get(opts, :watch_ms, 1_000),
       on_revoke: Keyword.get(opts, :on_revoke, fn -> System.stop(0) end),
       tasks: tasks,
@@ -76,7 +60,6 @@ defmodule Oneiroi.TrussDaemon.Core do
       delivery: Delivery.new(seen),
       wakes: %{},
       delegations: %{},
-      requests: Permissions.new(),
       coders: %{}
     }
 
@@ -120,22 +103,6 @@ defmodule Oneiroi.TrussDaemon.Core do
     {:noreply, wake_done(state, ref, "no_session")}
   end
 
-  # -- hooks going away, and expiry ---------------------------------------
-
-  def handle_info({:DOWN, ref, :process, _pid, _reason}, state) do
-    case Permissions.by_monitor(state.requests, ref) do
-      nil -> {:noreply, state}
-      request -> {:noreply, hook_gone(state, request)}
-    end
-  end
-
-  def handle_info({:expire, request_id}, state) do
-    case Permissions.get(state.requests, request_id) do
-      nil -> {:noreply, state}
-      _request -> {:noreply, settle(state, request_id, @expired_reason, "expired")}
-    end
-  end
-
   # -- the watch ----------------------------------------------------------
 
   def handle_info(:watch, state) do
@@ -146,11 +113,9 @@ defmodule Oneiroi.TrussDaemon.Core do
   def handle_info(_other, state), do: {:noreply, state}
 
   @impl GenServer
-  def handle_call(:waiting?, _from, state),
-    do: {:reply, Permissions.ids(state.requests) != [], state}
 
-  def handle_call({:local, message, peer_pid}, {conn, _tag}, state) do
-    {reply, state} = local_request(state, message, peer_pid, conn)
+  def handle_call({:local, message}, _from, state) do
+    {reply, state} = local_request(state, message)
     {:reply, reply, state}
   end
 
@@ -213,20 +178,9 @@ defmodule Oneiroi.TrussDaemon.Core do
     end
   end
 
-  defp handle_message(state, %Message.PermissionAnswer{} = answer) do
-    ack(state, answer.msg_id, "ok", nil)
-    {state, reply} = answered(state, answer)
-    remember(state, answer.msg_id, reply)
-  end
-
   defp handle_message(state, %Message.Revoke{msg_id: msg_id}) do
     ack(state, msg_id, "ok", nil)
     Logger.warning("truss: revoked by the platform; closing the socket and stopping")
-
-    state =
-      Enum.reduce(Permissions.ids(state.requests), state, fn id, acc ->
-        settle(acc, id, @revoked_reason, nil)
-      end)
 
     {module, server} = state.transport
     module.close(server)
@@ -277,178 +231,18 @@ defmodule Oneiroi.TrussDaemon.Core do
     })
   end
 
-  # -- the permission relay (truss#6) -------------------------------------
-
-  defp answered(state, answer) do
-    case Permissions.get(state.requests, answer.request_id) do
-      nil ->
-        result(state, answer.request_id, "no_such_request")
-
-      %{nonce: nonce} when nonce != answer.nonce ->
-        result(state, answer.request_id, "nonce_mismatch")
-
-      _request ->
-        settle(state, answer.request_id, {answer.decision, answer.reason}, "applied", :with_reply)
-    end
-  end
-
-  # Answers the waiting hook (deny with `reason`, or `{decision, reason}`),
-  # forgets the request and reports `outcome` (nil reports nothing).
-  defp settle(state, request_id, answer, outcome),
-    do: elem(settle(state, request_id, answer, outcome, :with_reply), 0)
-
-  defp settle(state, request_id, answer, outcome, :with_reply) do
-    {request, requests} = Permissions.pop(state.requests, request_id)
-    state = %{state | requests: requests}
-
-    if request do
-      {decision, reason} = if is_tuple(answer), do: answer, else: {"deny", answer}
-
-      line =
-        local_line(%Message.Decision{request_id: request_id, decision: decision, reason: reason})
-
-      send(request.conn, {:truss_reply, line})
-      Process.demonitor(request.monitor, [:flush])
-      Process.cancel_timer(request.timer)
-    end
-
-    if outcome, do: result(state, request_id, outcome), else: {state, nil}
-  end
-
-  defp result(state, request_id, outcome) do
-    emit(state, %Message.PermissionResult{
-      msg_id: TrussDaemon.uuid(),
-      request_id: request_id,
-      outcome: outcome
-    })
-  end
-
-  defp hook_gone(state, request) do
-    {_request, requests} = Permissions.pop(state.requests, request.request_id)
-    Process.cancel_timer(request.timer)
-    state = %{state | requests: requests}
-    {state, _reply} = result(state, request.request_id, gone_outcome(state, request))
-    state
-  end
-
-  # The hook's connection closed before any answer: a secondary's run, or a
-  # primary whose session has ended, abandoned it; a primary whose session
-  # still runs was answered at the machine (Claude Code kills the hook when
-  # its own dialog is answered "No"; contract §12 Q3).
-  defp gone_outcome(_state, %{role: :secondary}), do: "abandoned"
-
-  defp gone_outcome(state, %{role: :primary} = request) do
-    if Coders.session_key(state.config.base, request.slug, request.runtime) == request.session_key,
-      do: "answered_at_machine",
-      else: "abandoned"
-  end
-
   # -- the local socket (truss#4) -----------------------------------------
 
-  defp local_request(state, %Message.DelegationOpen{} = open, _peer, _conn) do
+  defp local_request(state, %Message.DelegationOpen{} = open) do
     delegation = Map.take(open, [:delegation_id, :slug, :runtime, :worktree, :pid])
     {ok(), %{state | delegations: Map.put(state.delegations, open.delegation_id, delegation)}}
   end
 
-  defp local_request(state, %Message.DelegationClose{delegation_id: id}, _peer, _conn) do
-    state =
-      state.requests
-      |> Permissions.of_delegation(id)
-      |> Enum.reduce(state, fn request_id, acc ->
-        settle(acc, request_id, @delegation_ended_reason, "abandoned")
-      end)
-
+  defp local_request(state, %Message.DelegationClose{delegation_id: id}) do
     {ok(), %{state | delegations: Map.delete(state.delegations, id)}}
   end
 
-  defp local_request(state, %Message.ToolDone{} = done, _peer, _conn) do
-    case Permissions.done_by(state.requests, done.session_key, done.tool, done.input_hash) do
-      nil -> {ok(), state}
-      request_id -> {ok(), settle(state, request_id, @at_machine_reason, "answered_at_machine")}
-    end
-  end
-
-  defp local_request(state, %Message.Ask{} = ask, peer, conn) do
-    case admit(state, ask, peer) do
-      {:ok, request} -> hold(state, ask, request, conn)
-      {:deny, reason} -> {{:reply, deny_line(ask.request_id, reason)}, state}
-    end
-  end
-
-  defp admit(state, ask, peer) do
-    cond do
-      Permissions.get(state.requests, ask.request_id) ->
-        {:deny, "request #{ask.request_id} is already waiting"}
-
-      match?(%Subject.Secondary{}, ask.subject) ->
-        admit_secondary(state, ask, peer)
-
-      true ->
-        admit_primary(state, ask)
-    end
-  end
-
-  defp admit_secondary(state, ask, peer) do
-    id = ask.subject.delegation_id
-
-    case Map.fetch(state.delegations, id) do
-      :error ->
-        {:deny, "delegation #{id} is not open on this machine"}
-
-      {:ok, delegation} ->
-        if is_integer(peer) and state.proc.descends?(peer, delegation.pid),
-          do:
-            {:ok, %{role: :secondary, slug: delegation.slug, delegation_id: id, session_key: nil}},
-          else: {:deny, "the asking process does not descend from delegation #{id}'s process"}
-    end
-  end
-
-  defp admit_primary(state, ask) do
-    key = ask.subject.session_key
-
-    case Enum.find(state.config.coders, fn coder ->
-           coder.runtime == ask.runtime and
-             Coders.session_key(state.config.base, coder.slug, coder.runtime) == key
-         end) do
-      nil -> {:deny, "no #{ask.runtime} coder on this machine runs session #{key}"}
-      coder -> {:ok, %{role: :primary, slug: coder.slug, delegation_id: nil, session_key: key}}
-    end
-  end
-
-  defp hold(state, ask, admitted, conn) do
-    request =
-      Map.merge(admitted, %{
-        request_id: ask.request_id,
-        nonce: ask.nonce,
-        runtime: ask.runtime,
-        tool: ask.tool,
-        input_hash: ask.input_hash,
-        conn: conn,
-        monitor: Process.monitor(conn),
-        timer: Process.send_after(self(), {:expire, ask.request_id}, state.expiry_ms)
-      })
-
-    state = %{state | requests: Permissions.put(state.requests, request)}
-
-    {state, _frame} =
-      emit(state, %Message.PermissionRequest{
-        msg_id: TrussDaemon.uuid(),
-        request_id: ask.request_id,
-        nonce: ask.nonce,
-        slug: admitted.slug,
-        runtime: ask.runtime,
-        tool: ask.tool,
-        summary: ask.summary,
-        subject: ask.subject
-      })
-
-    {:hold, state}
-  end
-
   defp ok, do: {:reply, local_line(%Message.Ok{})}
-
-  defp deny_line(request_id, reason),
-    do: local_line(%Message.Decision{request_id: request_id, decision: "deny", reason: reason})
 
   defp local_line(message), do: TrussContract.encode(message) <> "\n"
 
@@ -481,9 +275,7 @@ defmodule Oneiroi.TrussDaemon.Core do
     )
   end
 
-  defp changed(state, slug, runtime, before, key, idle) do
-    state = close_ended_turns(state, slug, runtime, before, key, idle)
-
+  defp changed(state, slug, runtime, _before, key, idle) do
     if key do
       {state, _frame} =
         emit(state, %Message.State{
@@ -498,36 +290,6 @@ defmodule Oneiroi.TrussDaemon.Core do
     else
       state
     end
-  end
-
-  # A primary request still waiting when its session's open-turn marker
-  # clears was answered at the machine; one whose session ended is
-  # abandoned.
-  defp close_ended_turns(state, slug, runtime, {old_key, false}, key, idle) when old_key != nil do
-    outcome =
-      cond do
-        old_key != key -> "abandoned"
-        idle -> "answered_at_machine"
-        true -> nil
-      end
-
-    close_session(state, slug, runtime, old_key, outcome)
-  end
-
-  defp close_ended_turns(state, slug, runtime, {old_key, true}, key, _idle)
-       when old_key != nil and old_key != key,
-       do: close_session(state, slug, runtime, old_key, "abandoned")
-
-  defp close_ended_turns(state, _slug, _runtime, _before, _key, _idle), do: state
-
-  defp close_session(state, _slug, _runtime, _key, nil), do: state
-
-  defp close_session(state, slug, runtime, key, outcome) do
-    reason = if outcome == "abandoned", do: @session_ended_reason, else: @at_machine_reason
-
-    state.requests
-    |> Permissions.of_session(slug, runtime, key)
-    |> Enum.reduce(state, fn id, acc -> settle(acc, id, reason, outcome) end)
   end
 
   # -- hello --------------------------------------------------------------
@@ -553,7 +315,7 @@ defmodule Oneiroi.TrussDaemon.Core do
       |> Enum.map(fn id ->
         %Message.Hello.Delegation{
           delegation_id: id,
-          waiting: state.requests |> Permissions.of_delegation(id) |> Enum.take(16)
+          waiting: []
         }
       end)
 
