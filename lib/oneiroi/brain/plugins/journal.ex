@@ -5,8 +5,9 @@ defmodule Oneiroi.Brain.Plugins.Journal do
   """
   @behaviour Oneiroi.Brain.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 3]
+  import Oneiroi.Brain.Plugin, only: [section: 4]
 
+  alias Oneiroi.Brain.ContextCitations
   alias Oneiroi.Brain.Pieces
 
   @impl Oneiroi.Brain.Plugin
@@ -28,9 +29,18 @@ defmodule Oneiroi.Brain.Plugins.Journal do
     "journal"
     |> section(
       text,
-      "today's journal rows (spec §6.5, F29): the plan, notes, todos and wrap so far, rendered on this read"
+      "today's journal rows (spec §6.5, F29): the plan, notes, todos and wrap so far, rendered on this read",
+      %{cites: cites(turn, rows, text)}
     )
     |> Pieces.put(Pieces.rows(turn.resident_id, rows))
+  end
+
+  defp cites(%{mode: mode}, _rows, _text) when mode in [:preview, :trial], do: []
+  defp cites(_turn, [], _text), do: []
+
+  defp cites(turn, [%{ref: "journal/" <> day_and_row} | _], text) do
+    [day, _row] = String.split(day_and_row, "/", parts: 2)
+    ContextCitations.journal(turn.resident_id, day, text)
   end
 
   @doc """

@@ -32,6 +32,7 @@ defmodule Oneiroi.Kumbukumbu do
       Oneiroi.Nisaba,
       Commanded,
       Pgvector,
+      Postgrex,
       Commanded.Commands.Router,
       Commanded.Event.Handler,
       Commanded.Middleware,
@@ -52,6 +53,8 @@ defmodule Oneiroi.Kumbukumbu do
       PassageWorker,
       Conversation,
       Conversations,
+      ContextRecord,
+      ContextTexts,
       Router,
       Memory,
       Memories,
@@ -1149,7 +1152,7 @@ defmodule Oneiroi.Kumbukumbu do
 
   @doc "What a turn drew on, in order: the 'drew on N things' inspector (spec §5)."
   @spec injections(Oneiroi.Scope.t(), String.t()) :: [
-          Oneiroi.Kumbukumbu.Store.ContextInjection.t()
+          map()
         ]
   defexport(injections(scope, turn_ref), do: Conversations.injections(scope, turn_ref))
 

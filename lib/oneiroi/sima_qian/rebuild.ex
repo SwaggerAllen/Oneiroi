@@ -23,6 +23,7 @@ defmodule Oneiroi.SimaQian.Rebuild do
   alias Oneiroi.AgathosDaimon.Store
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Scope
+  alias Oneiroi.SimaQian.ContextFiles
   alias Oneiroi.SimaQian.Error
   alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Git
@@ -49,7 +50,7 @@ defmodule Oneiroi.SimaQian.Rebuild do
            :ok <- refuse_if_imported(url, root),
            {:ok, lines} <- read_lines(clone),
            id = Ecto.UUID.generate(),
-           :ok <- append(id, lines, slug_metadata(lines)),
+           :ok <- append_from(clone, id, lines),
            {:ok, _} <- import_event(id, url, attestation, root, sequence, actor),
            {:ok, _} <- custody(id, witness_account_id, actor) do
         :telemetry.execute([:oneiroi, :sima_qian, :rebuild], %{events: length(lines)}, %{
@@ -169,6 +170,13 @@ defmodule Oneiroi.SimaQian.Rebuild do
       |> Enum.flat_map(&Enum.chunk_every(&1, @chunk))
       |> append_runs(id, Map.put(metadata, "imported", true))
     end
+  end
+
+  @doc false
+  def append_from(dir, id, lines) do
+    with :ok <- streams_ok(lines),
+         :ok <- ContextFiles.restore(id, dir, lines),
+         do: append(id, lines, slug_metadata(lines))
   end
 
   defp append_runs(runs, id, metadata) do

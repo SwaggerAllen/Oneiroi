@@ -55,7 +55,7 @@ defmodule Oneiroi.Brain.Plugins.Letters do
           "letters",
           text,
           "house letters waiting here (kumbukumbu#44): #{length(waiting)}, by sender alone, none of their words",
-          %{text: text}
+          %{text: text, source_refs: Enum.map(waiting, &"letter/#{&1.number}")}
         )
     end
   end

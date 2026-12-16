@@ -126,6 +126,8 @@ defmodule Oneiroi.SimaQian.Errors do
        "one batch of a fork's copy failed every try it had, and the fork stopped there (sima-qian#81)",
        remedy:
          "the batch is named and its cause given; the fork job's next attempt resumes at it, and \"Make the fork again\" starts the copy over"},
+      {:sima_qian_context_text_invalid, "a turn-context file failed verification",
+       remedy: "restore the named digest's exact bytes before retrying the records operation"},
       {:sima_qian_append_failed, "the event store refused the repository's records",
        remedy:
          "the cause is the store's reason; the runs before it were written under the new id, so import again rather than resume"}

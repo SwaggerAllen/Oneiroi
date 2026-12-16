@@ -104,8 +104,11 @@ defmodule Oneiroi.SimaQian.Fork do
   defp build(%{marked_at: at} = progress, _slug, _actor) when at != nil,
     do: {:ok, made(progress)}
 
+  @context_text_table "kumbukumbu_context_text"
+
   defp build(progress, slug, actor) do
-    with :ok <- events(progress),
+    with :ok <- context_texts(progress),
+         :ok <- events(progress),
          :ok <- snapshot(progress),
          :ok <- rows(progress, slug),
          :ok <- repository(progress),
@@ -126,6 +129,11 @@ defmodule Oneiroi.SimaQian.Fork do
       commit: get_in(done, ["repository", "commit"]),
       events: Map.get(done, "copied", 0)
     }
+  end
+
+  # The context texts must exist before the copied events can be read.
+  defp context_texts(progress) do
+    table(progress, @context_text_table, %{}, Config.fetch!(:sima_qian, :fork_rows))
   end
 
   # ---- 1. her events, a stream's range at a time ----
@@ -164,7 +172,11 @@ defmodule Oneiroi.SimaQian.Fork do
   defp rows(progress, slug) do
     size = Config.fetch!(:sima_qian, :fork_rows)
     resident = fork_row(slug, progress.copy_id, progress.source_id)
-    tables = Enum.filter(Cutover.tables().cleared, &LogCopy.copies?/1)
+
+    tables =
+      Cutover.tables().cleared
+      |> Enum.reject(&(&1 == @context_text_table))
+      |> Enum.filter(&LogCopy.copies?/1)
 
     each(tables, fn table -> table(progress, table, resident, size) end)
   end
