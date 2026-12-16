@@ -143,8 +143,7 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     which apply to it as primary and as secondary, the witness's alone
     and pulled in by the commands, never a file to edit; they come from
     the `coders` read, so a refused read shows none of them, and she
-    reads them and cannot change them. **Permissions**, Auto or Ask me
-    (Auto by default, one setting for the primary and a secondary);
+    reads them and cannot change them. Both roles run in Auto.
     **Model for the primary** and **Model for a secondary**, each a
     select of the runtime's own default, its aliases (opus, sonnet and
     haiku for Claude Code; none for Codex) or "Another model…" typed,
@@ -173,17 +172,15 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     and opening it from the phone through Remote Control, in the Claude
     app's session list, with or without the daemon; for Codex, that it
     runs in the terminal it was started in with no tmux to attach to,
-    and that the phone reaches it by her letters, the bell and, under
-    Ask me, its approvals, Codex's own remote control not being on
+    and that the phone reaches it by her letters and the bell
     (truss#11's second branch); for each, what the daemon is for
-    (delegation, a secondary's prompts, the Codex wake, starting her
+    (delegation, the Codex wake, starting her
     primary), the settings its next start runs on, and what the
     terminal's "the truss daemon did not start" and "the card's settings
     could not be read" lines mean. What each setup prints last, in the
     card's words, is setup's closing text: the start command and the
     phone path for its runtime, and that its settings are on this card.
-    Each coder's own words say it runs hands-off in Auto unless Ask me
-    is chosen. Not on
+    Both roles run in Auto. Not on
     the card: the sandbox mode and the daemon's start. A save, and a
     start's read with the fallbacks it reported, land on her row's
     stream, whose notice reads Settings again (`notices.ts`), so the

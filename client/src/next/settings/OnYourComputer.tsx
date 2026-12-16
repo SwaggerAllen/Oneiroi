@@ -53,17 +53,17 @@ type CoderRuntime = (typeof CODER_RUNTIMES)[number];
 
 const CODER_WORDS: Record<CoderRuntime, (n: string) => string> = {
   'claude-code': (n) =>
-    `Claude Code with ${n}'s memory and the shell and files of its own folder, where her coder does the code steps the queue hands it. It runs hands-off in Auto unless you choose Ask me below, and as her primary you reach it from your phone through Remote Control.`,
+    `Claude Code with ${n}'s memory and the shell and files of its own folder, where her coder does the code steps the queue hands it. It runs hands-off in Auto, and as her primary you reach it from your phone through Remote Control.`,
   codex: (n) =>
-    `Codex with ${n}'s memory in the same folder, as her coder's primary or as the secondary her primary hands runs to. It runs hands-off in Auto, bounded by its sandbox, unless you choose Ask me below.`,
+    `Codex with ${n}'s memory in the same folder, as her coder's primary or as the secondary her primary hands runs to. It runs hands-off in Auto, bounded by its sandbox.`,
 };
 
 // Setup's closing text in words (dioscuri#19): the phone path for each runtime, and the card for its settings.
 const CODER_LAST: Record<CoderRuntime, (slug: string) => string> = {
   'claude-code': (slug) =>
-    `sign in to Claude once in each of its two homes (its own and the worker's), clone the repositories it works on into its folder, then start it with oneiroi-claude-code ${slug}: it is held in tmux and runs with Remote Control on, so it is in the Claude app's session list on your phone. Its permissions and models are set on this card, read at each start`,
+    `sign in to Claude once in each of its two homes (its own and the worker's), clone the repositories it works on into its folder, then start it with oneiroi-claude-code ${slug}: it is held in tmux and runs with Remote Control on, so it is in the Claude app's session list on your phone. Its models are set on this card, read at each start`,
   codex: (slug) =>
-    `sign in once in each of its two homes (its own and the worker's, with codex login), clone the repositories it works on into its folder, start it with oneiroi-codex ${slug}, which runs in that terminal with no tmux, then trust its hooks in Codex's /hooks in both homes: until you do, its conversations never reach Oneiroi. Your phone reaches it by her letters, the bell and, under Ask me, its approvals; its permissions, models and network are set on this card, read at each start`,
+    `sign in once in each of its two homes (its own and the worker's, with codex login), clone the repositories it works on into its folder, start it with oneiroi-codex ${slug}, which runs in that terminal with no tmux, then trust its hooks in Codex's /hooks in both homes: until you do, its conversations never reach Oneiroi. Your phone reaches it by her letters and the bell; its models and network are set on this card, read at each start`,
 };
 
 type Kind = (typeof SETUPS)[number]['kind'] | `coder-${CoderRuntime}`;

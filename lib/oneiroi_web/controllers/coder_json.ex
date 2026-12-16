@@ -144,8 +144,8 @@ defmodule OneiroiWeb.CoderJSON do
   defp permissions,
     do: %Schema{
       type: :string,
-      enum: ["auto", "ask"],
-      description: "Auto: nothing asks; Ask me: the runtime's own approvals ask (sunna#222)."
+      enum: ["auto"],
+      description: "Both roles run in Auto (sunna#222)."
     }
 
   defp model(description),

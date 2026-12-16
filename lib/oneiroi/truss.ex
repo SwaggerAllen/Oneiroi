@@ -1,8 +1,8 @@
 defmodule Oneiroi.Truss do
   @moduledoc """
   The truss daemon's platform end (systems/truss.md #3 to #6): the socket
-  a witness's machine holds, the registry of its tokens, and the phone
-  permission path. The daemon itself is the `truss/` project and the
+  a witness's machine holds, the registry of its tokens, and
+  delegation tracking. The daemon itself is the `truss/` project and the
   messages both ends speak are `components/truss_contract/`; this system
   is the platform's side of that contract and nothing more. Nothing calls
   it but Brain's bell source and the web layer.
@@ -33,7 +33,6 @@ defmodule Oneiroi.Truss do
 
   alias Oneiroi.Truss.Daemons
   alias Oneiroi.Truss.Link
-  alias Oneiroi.Truss.Permissions
   alias Oneiroi.Truss.Releases
   alias Oneiroi.Truss.Wakes
 
@@ -43,12 +42,6 @@ defmodule Oneiroi.Truss do
   @impl Oneiroi.Component
   def config do
     [
-      {:permission_expiry_seconds, "TRUSS_PERMISSION_EXPIRY_SECONDS",
-       cast: :integer,
-       default: "600",
-       tag: :bound,
-       usage:
-         "how long a coder's permission prompt waits for the witness before it is denied (truss#6): the kit's hook gives up at the same 600 seconds and the daemon at 595, so the platform settles one its daemon never reported this long after it arrived, plus a minute's grace"},
       {:release_dir, "TRUSS_RELEASE_DIR",
        default: "",
        usage:
@@ -82,17 +75,6 @@ defmodule Oneiroi.Truss do
     do: Daemons.revoke(account_id, token_hash, actor)
   )
 
-  @doc "The witness's answer to a prompt: `{:ok, sent | expired | superseded | answered_at_machine}`."
-  @spec answer(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
-          {:ok, String.t()} | {:error, term()}
-  defexport(answer(account_id, request_id, decision, actor),
-    do: Permissions.answer(account_id, request_id, decision, actor)
-  )
-
-  @doc "The permission prompts waiting on the witness for a resident's coders, oldest first."
-  @spec waiting_prompts(String.t()) :: [Oneiroi.Truss.Store.Prompt.t()]
-  defexport(waiting_prompts(resident_id), do: Permissions.waiting(resident_id))
-
   @doc "The link for a daemon's raw token, or :error (scope `truss` only)."
   @spec authenticate(String.t() | nil) :: {:ok, Link.t()} | :error
   defexport(authenticate(raw), do: Link.authenticate(raw))
@@ -112,7 +94,7 @@ defmodule Oneiroi.Truss do
   @doc "The `revoke` the socket sends a daemon whose token the witness revoked."
   @spec revoke_message() :: struct()
   defexport(revoke_message(),
-    do: %Oneiroi.TrussContract.Message.Revoke{msg_id: Permissions.uuid()}
+    do: %Oneiroi.TrussContract.Message.Revoke{msg_id: Ecto.UUID.generate()}
   )
 
   @doc "Considers the held letters of each idle coder a daemon reported (truss#5)."
