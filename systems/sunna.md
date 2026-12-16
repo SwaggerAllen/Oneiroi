@@ -24,6 +24,7 @@ paths:
   - lib/oneiroi_web/controllers/document_context_controller.ex
   - lib/oneiroi_web/controllers/document_context_json.ex
   - priv/repo/migrations/*_sunna_*.exs
+  - priv/repo/migrations/20261216231100_queue_binding_attempt.exs
   - test/oneiroi/sunna/**
   - test/oneiroi/house_checkins_test.exs
   - test/oneiroi_web/days_test.exs

@@ -7,6 +7,7 @@ paths:
   - lib/oneiroi_web/controllers/truss_json.ex
   - lib/oneiroi_web/channels/truss_socket.ex
   - priv/repo/migrations/*_truss.exs
+  - priv/repo/migrations/20261216231000_queue_delivery_refactor.exs
   - test/oneiroi/truss/**
   - test/oneiroi_web/truss_routes_test.exs
   - components/truss_contract/**
