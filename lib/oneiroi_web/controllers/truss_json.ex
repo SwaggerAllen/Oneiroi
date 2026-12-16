@@ -14,8 +14,6 @@ defmodule OneiroiWeb.TrussJSON do
       "TrussRegistration" => registration_schema(),
       "TrussRegister" => register_schema(),
       "TrussRegistered" => registered_schema(),
-      "TrussAnswer" => answer_schema(),
-      "TrussAnswered" => answered_schema(),
       "TrussRetried" => retried_schema()
     }
 
@@ -84,34 +82,6 @@ defmodule OneiroiWeb.TrussJSON do
       properties: %{
         token: %Schema{type: :string},
         registration: %Reference{"$ref": "#/components/schemas/TrussRegistration"}
-      }
-    }
-  end
-
-  defp answer_schema do
-    %Schema{
-      title: "TrussAnswer",
-      description: "The witness's answer to a coder's permission prompt (truss#6).",
-      type: :object,
-      additionalProperties: false,
-      required: [:decision],
-      properties: %{decision: %Schema{type: :string, enum: ["allow", "deny"]}}
-    }
-  end
-
-  defp answered_schema do
-    %Schema{
-      title: "TrussAnswered",
-      description:
-        "What an answer came to (truss#6): sent to the daemon when it was the first, else why it did nothing.",
-      type: :object,
-      additionalProperties: false,
-      required: [:outcome],
-      properties: %{
-        outcome: %Schema{
-          type: :string,
-          enum: ["sent", "expired", "superseded", "answered_at_machine"]
-        }
       }
     }
   end

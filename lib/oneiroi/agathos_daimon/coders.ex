@@ -213,7 +213,7 @@ defmodule Oneiroi.AgathosDaimon.Coders do
 
   defp values(runtime, row) do
     if row.set_at,
-      do: Map.take(row, setting_keys()),
+      do: Map.put(Map.take(row, setting_keys()), :permissions, "auto"),
       else: CoderSettings.defaults(runtime)
   end
 

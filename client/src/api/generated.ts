@@ -215,8 +215,8 @@ export interface CoderSettings {
   last_read: { at: string; by: 'launcher' | 'delegate'; } | null;
   /** Network in the sandbox: Codex's alone, null for any other runtime. */
   network: boolean | null;
-  /** Auto: nothing asks; Ask me: the runtime's own approvals ask (sunna#222). */
-  permissions: 'auto' | 'ask';
+  /** Both roles run in Auto (sunna#222). */
+  permissions: 'auto';
   /** The primary's model; null for the runtime's own default. */
   primary_model: string | null;
   runtime: string;
@@ -236,15 +236,15 @@ export interface CoderSettingsRead {
 export interface CoderSettingsReadAnswer {
   acknowledged: string[];
   read_at: string;
-  settings: Record<string, { network: boolean | null; permissions: 'auto' | 'ask'; primary_model: string | null; secondary_model: string | null; }>;
+  settings: Record<string, { network: boolean | null; permissions: 'auto'; primary_model: string | null; secondary_model: string | null; }>;
 }
 
 /** One runtime's settings her witness saves (sunna#222), the whole set; each bad value refused by name. */
 export interface CoderSettingsSet {
   /** Network in the sandbox: Codex's alone, null for any other runtime. */
   network?: boolean | null;
-  /** Auto: nothing asks; Ask me: the runtime's own approvals ask (sunna#222). */
-  permissions: 'auto' | 'ask';
+  /** Both roles run in Auto (sunna#222). */
+  permissions: 'auto';
   /** Null for the runtime's own default. */
   primary_model: string | null;
   /** Null for the runtime's own default. */
@@ -938,10 +938,10 @@ export interface ModelCounts {
 /** One entry of what waits on the witness (spec §5 `needs_you`, brain#65): oldest first from the server, a succession's first, each naming the screen it is decided on. It only shows; `long` is a mark past two days, and nothing more. */
 export interface NeedsYouEntry {
   /** What its kind's source says of it; each key on some kinds alone. */
-  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; blocked?: string[]; by?: string | null; change?: string; command?: string; conversation?: string | null; delegation_id?: string | null; dry_run?: boolean; expires_at?: string | null; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; held_letters?: number; household?: string | null; key?: string; kind?: string; line?: string; machine?: string | null; merge_gate?: string | null; note?: string | null; outcome?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; refused?: ({ reason?: string | null; step?: string; })[]; reply?: number; request_id?: string; reset?: string | null; retry?: string; rings?: boolean; role?: string | null; runs?: ({ act: string; task: number | null; title: string; })[]; runtime?: string | null; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; since?: string | null; slug?: string | null; step?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; summary?: string | null; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; tool?: string | null; turn_ref?: string | null; type?: string; what?: string; words?: string; };
+  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; blocked?: string[]; by?: string | null; change?: string; command?: string; conversation?: string | null; delegation_id?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; held_letters?: number; household?: string | null; key?: string; kind?: string; line?: string; machine?: string | null; merge_gate?: string | null; note?: string | null; outcome?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; refused?: ({ reason?: string | null; step?: string; })[]; reply?: number; reset?: string | null; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; runtime?: string | null; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; since?: string | null; slug?: string | null; step?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; turn_ref?: string | null; type?: string; what?: string; words?: string; };
   /** Whether it counts toward the bell's badge (brain#174): false for a post's or platform line's notice on a task (sunna#189, #190), which is pushed and listed but never counted. */
   counted: boolean;
-  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice' | 'coder_limit' | 'secondary_limited' | 'secondary_reset' | 'limit_reset_due' | 'binding_ended' | 'delegation_orphaned' | 'work_check_disagreed' | 'coder_permission' | 'truss_offline' | 'truss_wrong_target' | 'truss_start_needed';
+  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice' | 'coder_limit' | 'secondary_limited' | 'secondary_reset' | 'limit_reset_due' | 'binding_ended' | 'delegation_orphaned' | 'work_check_disagreed' | 'truss_offline' | 'truss_wrong_target' | 'truss_start_needed';
   long: boolean;
   ref: number | string;
   screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work' | 'records' | 'bell';
@@ -2537,16 +2537,6 @@ export interface TriagedReport {
   status: 'new' | 'in_work' | 'resolved' | 'closed';
   surface: string | null;
   trace_id: string | null;
-}
-
-/** The witness's answer to a coder's permission prompt (truss#6). */
-export interface TrussAnswer {
-  decision: 'allow' | 'deny';
-}
-
-/** What an answer came to (truss#6): sent to the daemon when it was the first, else why it did nothing. */
-export interface TrussAnswered {
-  outcome: 'sent' | 'expired' | 'superseded' | 'answered_at_machine';
 }
 
 /** A truss daemon to register, for one machine. */

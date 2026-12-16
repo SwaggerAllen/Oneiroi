@@ -1,7 +1,6 @@
 defmodule OneiroiWeb.Routes.Truss do
   @moduledoc """
-  Truss's routes (truss#3, #6): the witness's registry of daemons, his
-  answer to a coder's permission prompt, and the daemon's releases for
+  Truss routes for daemon registration and releases used during
   setup. The daemon's own socket is mounted by the endpoint at
   `/truss/websocket` (`OneiroiWeb.TrussSocket`); its token opens none of
   these.
@@ -17,7 +16,6 @@ defmodule OneiroiWeb.Routes.Truss do
       {:witness, :get, "/truss/daemons", :TrussController, :index},
       {:witness, :post, "/truss/daemons", :TrussController, :create},
       {:witness, :delete, "/truss/daemons/:token_hash", :TrussController, :delete},
-      {:witness, :post, "/truss/permissions/:request_id/answer", :TrussController, :answer},
       {:witness, :post, "/residents/:id/truss/start-needed/retry", :TrussController, :retry_start}
     ]
   end

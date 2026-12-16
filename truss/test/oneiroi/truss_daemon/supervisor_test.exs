@@ -36,7 +36,12 @@ defmodule Oneiroi.TrussDaemon.SupervisorTest do
         packet: :line
       ])
 
-    :ok = :gen_tcp.send(socket, ~s({"type":"tool_done","session_key":"k","tool":"Bash"}\n))
+    :ok =
+      :gen_tcp.send(
+        socket,
+        ~s({"type":"delegation_close","delegation_id":"6f1c3a52-1d2e-4b8a-9c3d-0e1f2a3b4c5d","outcome":"limited"}\n)
+      )
+
     assert {:ok, ~s({"type":"ok"}\n)} = :gen_tcp.recv(socket, 0, 2_000)
   end
 end

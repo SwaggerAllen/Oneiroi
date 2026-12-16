@@ -607,16 +607,6 @@ defmodule OneiroiWeb.ClaudeCodeHooksTest do
 
     assert [""] = hook(ctx, "SessionEnd", end_payload, [])
 
-    ask = %{
-      "session_id" => session,
-      "hook_event_name" => "PermissionRequest",
-      "tool_name" => "Bash",
-      "tool_input" => %{"command" => "ls"}
-    }
-
-    assert [""] = hook(ctx, "PermissionRequest", ask, [])
-    assert [""] = hook(ctx, "PermissionRequest", ask)
-    assert [""] = hook(ctx, "PostToolUse", Map.put(ask, "hook_event_name", "PostToolUse"))
     assert files_under(ctx.data) == []
     assert files_under(ctx.recorded) == []
   end

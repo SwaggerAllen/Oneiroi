@@ -27,7 +27,6 @@ const DEFAULT = '';
 
 /** A runtime's settings as the form holds them: a model is the default (''), an alias, or typed under Another model. */
 interface Draft {
-  permissions: 'auto' | 'ask';
   primary: string;
   primaryOther: boolean;
   secondary: string;
@@ -39,7 +38,6 @@ const draftOf = (s: CoderSettings): Draft => {
   const aliases = MODEL_ALIASES[s.runtime] ?? [];
   const other = (m: string | null) => m !== null && !aliases.includes(m);
   return {
-    permissions: s.permissions,
     primary: s.primary_model ?? DEFAULT,
     primaryOther: other(s.primary_model),
     secondary: s.secondary_model ?? DEFAULT,
@@ -54,7 +52,7 @@ const savedKey = (s: CoderSettings): string => JSON.stringify([s.set_at, s.permi
 const modelOf = (m: string): string | null => (m.trim() === '' ? null : m.trim());
 
 /** The whole set a save sends (contract §1): network null on a runtime without one. */
-export const setOf = (d: Draft): CoderSettingsSet => ({ permissions: d.permissions, primary_model: modelOf(d.primary), secondary_model: modelOf(d.secondary), network: d.network });
+export const setOf = (d: Draft): CoderSettingsSet => ({ permissions: 'auto', primary_model: modelOf(d.primary), secondary_model: modelOf(d.secondary), network: d.network });
 
 /** A time in the card's words: the time of day when it is today, else the date and time; a clock string that isn't a time, as given. */
 export function when(at: string): string {
@@ -84,7 +82,7 @@ export const lastReadLine = (s: CoderSettings): string =>
 export function settingsWords(s: Pick<CoderSettings, 'permissions' | 'primary_model' | 'secondary_model' | 'network'>): string {
   const model = (m: string | null) => m ?? 'its own default';
   const parts = [
-    `permissions ${s.permissions === 'ask' ? 'Ask me' : 'Auto'}`,
+    'permissions Auto',
     `the primary's model ${model(s.primary_model)}`,
     `a secondary's model ${model(s.secondary_model)}`,
   ];
@@ -164,20 +162,7 @@ export function CoderSettingsCard({ settings, slug }: { settings: CoderSettings;
     <fieldset className={css.column} aria-label={`${name}'s settings`} disabled={act.busy}>
       <legend className={css.subheading}>{name}&apos;s settings</legend>
       <p className={css.note}>For {name} as her primary and as a secondary, read by its commands at each start: a change applies at the next start.</p>
-      <div className={css.row} role="radiogroup" aria-label="Permissions">
-        <span className={css.text}>Permissions</span>
-        <label className={css.check}>
-          <input type="radio" name={`permissions-${runtime}`} checked={draft.permissions === 'auto'} onChange={() => setDraft({ ...draft, permissions: 'auto' })} /> Auto
-        </label>
-        <label className={css.check}>
-          <input type="radio" name={`permissions-${runtime}`} checked={draft.permissions === 'ask'} onChange={() => setDraft({ ...draft, permissions: 'ask' })} /> Ask me
-        </label>
-      </div>
-      <p className={css.note}>
-        {runtime === 'codex'
-          ? 'Auto: nothing asks, and its sandbox bounds what it runs. Ask me: its approvals come to your bell.'
-          : "Auto: nothing asks. Ask me: Claude Code's own dialog asks, on your phone through Remote Control for her primary and on your bell for a secondary."}
-      </p>
+      <p className={css.note}>Both roles run in Auto. Sandbox restrictions still apply.</p>
       <ModelSelect label="Model for the primary" runtime={runtime} value={draft.primary} other={draft.primaryOther} onChange={(v, o) => setDraft({ ...draft, primary: v, primaryOther: o })} />
       <ModelSelect
         label="Model for a secondary"
@@ -239,11 +224,11 @@ function StartIt({ settings, slug }: { settings: CoderSettings; slug: string }) 
               Codex runs in the terminal it was started in, with no tmux to attach to: keep that terminal open while it works, and come back to it there. One runs at a time.
             </p>
             <p className={css.note}>
-              From your phone: her letters, the bell and, under Ask me, its approvals through the truss daemon. Codex&apos;s own remote control is not turned on: it has not been
+              From your phone: her letters and the bell through the truss daemon. Codex&apos;s own remote control is not turned on: it has not been
               seen reaching the phone with its approvals.
             </p>
             <p className={css.note}>
-              The truss daemon is for delegation, a secondary&apos;s permission prompts (and this Codex&apos;s own under Ask me), the wake that types her letters into Codex,
+              The truss daemon is for delegation, the wake that types her letters into Codex,
               and starting her primary when a step waits with no conversation open.
             </p>
           </>
@@ -258,7 +243,7 @@ function StartIt({ settings, slug }: { settings: CoderSettings; slug: string }) 
               without the truss daemon.
             </p>
             <p className={css.note}>
-              The truss daemon is for delegation, a secondary&apos;s permission prompts, the Codex wake, and starting her primary when a step waits with no conversation
+              The truss daemon is for delegation, the Codex wake, and starting her primary when a step waits with no conversation
               open; not for reaching this conversation, which Remote Control does.
             </p>
           </>
