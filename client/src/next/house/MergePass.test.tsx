@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, RequestFailed } from '../../api/client';
-import type { QueueOverview } from '../../api/types';
+import type { QueueActivity, QueueOverview } from '../../api/types';
 import { factHeading, factLines, historyLine, holderChoices, removedBy, resetLine, showsRangeDiff, TYPES } from './queueText';
 import { DocumentScreen } from './DocumentScreen';
 import { conflictFact, documentReset, escalatedTaskPage, overview, prReviewDocContext, rangeDiffTaskPage, rerunFact, resetTaskPage, resolveTaskPage } from './storyData';
@@ -31,6 +31,32 @@ function confirm(label: string) {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+});
+
+it('shows the steps occupying docs slots until the server offers the transfer', async () => {
+  const transfer: QueueActivity = {
+    ...resolveTaskPage.layers[0][0],
+    act_id: '1.5',
+    type: 'decision-transfer',
+    name: 'Prepare the decision transfer',
+    assignee: 'coder:r1',
+    view: 'ready',
+    status: 'pending',
+    handed_off: false,
+    slot_wait: {
+      class: 'docs' as const, cap: 4, count: 4, holders: ['2.5', '3.5', '4.5', '5.5'],
+      words: 'waiting for a docs slot (4 of 4)',
+    },
+  };
+  const read = vi.spyOn(api, 'queueTask').mockResolvedValue({ ...resolveTaskPage, layers: [[transfer]] });
+  const first = withQueries(<ActivityPage number={1} actId="1.5" names={names} overview={overview} />);
+  expect(await screen.findByText(/Steps holding slots in this queue: 2.5, 3.5, 4.5, 5.5/)).toBeTruthy();
+  first.unmount();
+
+  read.mockResolvedValue({ ...resolveTaskPage, layers: [[{ ...transfer, slot_wait: null }]] });
+  withQueries(<ActivityPage number={1} actId="1.5" names={names} overview={overview} />);
+  expect(await screen.findByText(/Waiting on Lily to hand it to her coder/)).toBeTruthy();
+  expect(screen.queryByText(/waiting for a docs slot/i)).toBeNull();
 });
 
 describe('the reset buttons (sunna#205, #206)', () => {

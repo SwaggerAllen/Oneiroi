@@ -22,6 +22,7 @@ defmodule OneiroiWeb.QueueController do
   alias Oneiroi.Sunna.Error, as: SunnaError
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueGraph
+  alias Oneiroi.Truss
   alias OneiroiWeb.Params
   alias OpenApiSpex.{Reference, Schema}
 
@@ -183,6 +184,7 @@ defmodule OneiroiWeb.QueueController do
               Enum.map(l, fn a ->
                 a
                 |> activity(Map.get(page.slot_waits, a.act_id))
+                |> Map.put(:scheduling_hold, Map.get(page.scheduling_holds, a.act_id))
                 |> Map.put(:delegations, delegations(conn.assigns.household_id, a))
               end)
             end),
@@ -820,7 +822,11 @@ defmodule OneiroiWeb.QueueController do
   )
 
   def resume(conn, p),
-    do: done(conn, Sunna.queue_resume(conn.assigns.household_id, p["note"], actor(conn)))
+    do:
+      done(
+        conn,
+        Sunna.queue_resume(conn.assigns.household_id, p["note"], actor(conn), p["revision"])
+      )
 
   operation(:backlog,
     summary:
@@ -845,7 +851,12 @@ defmodule OneiroiWeb.QueueController do
     do:
       done(
         conn,
-        Sunna.queue_arrange(conn.assigns.household_id, List.wrap(p["entries"]), actor(conn))
+        Sunna.queue_arrange(
+          conn.assigns.household_id,
+          List.wrap(p["entries"]),
+          actor(conn),
+          p["revision"]
+        )
       )
 
   operation(:make_batch,
@@ -1070,11 +1081,28 @@ defmodule OneiroiWeb.QueueController do
       |> Map.put(:gated, a.type in QueueGraph.gated_types())
       |> Map.put(:routed, Sunna.queue_routed(a))
       |> Map.put(:slot_wait, slot_wait)
+      |> Map.put(:scheduling_hold, nil)
       # Her coder's binding and a limit block's source (sunna#219); the
       # step's runs of her secondary are the task page's alone (sunna#218).
-      |> Map.put(:binding, Sunna.queue_binding_view(a))
+      |> Map.put(:binding, coder_binding(a))
       |> Map.put(:source, Map.get(a, :block_source))
       |> Map.put(:delegations, nil)
+
+  defp coder_binding(a) do
+    case Sunna.queue_binding_view(a) do
+      %{attempt_id: attempt, runtime: runtime} = binding when is_binary(attempt) ->
+        case a.assignee do
+          "coder:" <> id ->
+            Map.put(binding, :delivery, Truss.delivery(id, attempt, runtime))
+
+          _ ->
+            binding
+        end
+
+      binding ->
+        binding
+    end
+  end
 
   defp coder_alias(%Plug.Conn{params: params} = conn, _opts) do
     case Sunna.coder_alias(params) do

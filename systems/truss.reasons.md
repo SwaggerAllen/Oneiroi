@@ -28,3 +28,8 @@ A step handed off with nothing open left its letter held with no key, and no wak
 
 A routine queue read waited for a decision even in Auto. The witness saw no prompt. Removing the relay keeps a missing phone or daemon from blocking work while sandbox refusals still reach the coder.
 A Claude Code primary pinned to a mode that asks sent every tool call to a hook that needed the daemon; with the daemon down every call was denied, and with Remote Control off the phone could not reach the session either. Remote Control is Claude Code's own phone path and works with no daemon, so the primary runs under it, in Auto unless the witness chose otherwise, and the relay stands down for it, since two asks for one call would only race. The relay stays for the secondary, which has no conversation the phone can reach, and for a Codex primary until its own remote control is seen to carry approvals. An answer given through Remote Control is recorded nowhere on the platform, and that is accepted, as it already is for any answer given outside the relay.
+
+
+## #13
+
+Assignment, waking the runtime and starting the step happen separately. Correlating delivery with the binding that sent it keeps a delayed acknowledgment from describing the wrong handoff. Repeating a wake to the same rejected target cannot repair its binding.

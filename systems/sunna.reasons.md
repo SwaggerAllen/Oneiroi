@@ -1120,3 +1120,8 @@ A stall of the line was found only when someone asked, hours later, from the log
 
 ## #226
 Her line has N places, and each of her own runs ends after a turn and is claimed again by the next check while it has runs left, so her own ready steps ahead of a handoff in the one order kept every place: on 2026-12-15 three handoffs waited behind four drafts after their entries opened, and moved only when taken by hand. A handoff is one short turn that starts work on another worker, so putting it first costs her own work a turn and gives her coder its whole build. Before this, a step in a closed entry competed for a slot: with fewer scheduled steps than the cap, closed ones took the slots and the next one read `waiting for a code slot (0 of 4)` with every slot free, a wait that named the wrong hold.
+
+
+## #228
+
+A task can look ready while a closed batch or a full coder class keeps it off the line. The card and line use the same reasons so a witness can see what opens a place. A revision check on the queue stream keeps a stale save or resume from running against a different order.

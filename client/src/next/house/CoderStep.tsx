@@ -97,14 +97,31 @@ export function Delegations({ runs }: { runs: Delegation[] }) {
 /** Whether a step has anything of her coder's to show. */
 export const hasCoderFacts = (a: Pick<QueueActivity, 'binding' | 'source' | 'delegations'>) => !!a.binding || !!limitSource(a.source) || (a.delegations?.length ?? 0) > 0;
 
+const WAKE_STATUS: Record<string, string> = {
+  offline: 'Coder offline. The wake can retry when the daemon reconnects.',
+  sent: 'Wake sent. Waiting for the daemon to acknowledge it.',
+  acknowledged: 'Daemon acknowledged the wake. Waiting for its result.',
+  typed: 'The daemon started the wake turn.',
+  started: 'The daemon started a coder conversation.',
+  wrong_target: 'The daemon could not reach the bound thread. Waiting for fresh target information.',
+  no_session: 'The daemon found no session.',
+  busy: 'The coder was busy when the daemon tried the wake.',
+  superseded: 'The wake was superseded.',
+};
+
 /** A step's coder facts: its binding, a limit's block, and its delegated runs. */
 export function CoderStep({ a }: { a: Pick<QueueActivity, 'binding' | 'source' | 'delegations'> }) {
   const binding = bindingLine(a);
+  const delivery = a.binding?.delivery;
   const limit = limitLine(a);
   const runs = a.delegations ?? [];
   return (
     <>
       {binding && <p className={css.note}>{binding}</p>}
+      {delivery && <p className={css.note}>
+        {WAKE_STATUS[delivery.status] ?? `Wake result: ${delivery.status}.`}
+        {delivery.at && <> <time dateTime={delivery.at}>{new Date(delivery.at).toLocaleString()}</time></>}
+      </p>}
       {limit && <p className={css.refused}>{limit}</p>}
       {runs.length > 0 && <Delegations runs={runs} />}
     </>

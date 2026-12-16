@@ -46,12 +46,13 @@ export function Backlog({ overview: q, names, cards, whose = 'all', project = ''
   const arrange = useMutation({
     mutationKey: backlogArrangementKey(QUEUE),
     scope: { id: JSON.stringify(backlogArrangementKey(QUEUE)) },
-    mutationFn: (next: Entries) => qa.queueArrange(toArranged(next)),
+    mutationFn: (next: Entries) => qa.queueArrange(toArranged(next), backlog.data?.revision),
     onError: () => setEntries(backlog.data?.entries ?? null),
     onSettled: () => queries.invalidateQueries({ queryKey: QUEUE }),
   });
 
   const change = (next: Entries) => {
+    if (queries.isMutating({ mutationKey: backlogArrangementKey(QUEUE) })) return;
     setEntries(next);
     arrange.mutate(next);
   };
