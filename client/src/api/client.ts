@@ -863,7 +863,7 @@ export function queueRoutes(base: string) {
   return {
     queue: () => call<QueueOverview>('GET', base),
     queueBacklog: () => call<QueueBacklog>('GET', `${base}/backlog`),
-    queueArrange: (entries: BacklogArranged[]) => call<{ ok: true }>('PUT', `${base}/backlog`, { entries }),
+    queueArrange: (entries: BacklogArranged[], revision?: string) => call<{ ok: true }>('PUT', `${base}/backlog`, { entries, revision }),
     queueMakeBatch: (name: string | null) => call<{ number: number }>('POST', `${base}/batches`, { name }),
     queueActivities: (filter: { who?: string; view?: string[]; project?: string; type?: string; task?: number }) => {
       const q = new URLSearchParams();
@@ -952,7 +952,7 @@ export function queueRoutes(base: string) {
     /** A witness's document reset of one task (sunna#206): its generated documents detached and it rebuilt as not started. The house's queue alone. */
     queueResetDocuments: (task: number, reason: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/reset/documents`, resetBody(reason)),
     queuePause: (note: string) => call<{ ok: true }>('POST', `${base}/pause`, { note }),
-    queueResume: (note: string) => call<{ ok: true }>('POST', `${base}/resume`, { note }),
+    queueResume: (note: string, revision?: string) => call<{ ok: true }>('POST', `${base}/resume`, { note, revision }),
   };
 }
 

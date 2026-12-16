@@ -33,6 +33,7 @@ const cards = [card(1, 'witness:a', 'ready'), card(2, 'coder:l', 'waiting', 1), 
 
 function show(me: string, whose: string) {
   vi.spyOn(api, 'queueBacklog').mockResolvedValue({
+    revision: '',
     entries: [
       { kind: 'batch', number: 1, name: 'Evaluation', open: true, top: true, tasks: [1, 2] },
       { kind: 'task', number: 3, open: false, top: false },

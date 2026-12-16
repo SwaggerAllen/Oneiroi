@@ -680,6 +680,14 @@ defmodule Oneiroi.Sunna do
   )
 
   @doc "Her steps bound pending, oldest first, each with when it was bound (sunna#219, truss#10)."
+  defexport(coder_wake_attempt(resident_id, key, step),
+    do: Bindings.wake_attempt(resident_id, key, step)
+  )
+
+  defexport(coder_attempt_id(household, act, since),
+    do: Bindings.attempt_id(household, act, since)
+  )
+
   @spec coder_pending_bindings(String.t()) :: [map()]
   defexport(coder_pending_bindings(resident_id), do: Bindings.pending_for(resident_id))
 
@@ -1306,8 +1314,8 @@ defmodule Oneiroi.Sunna do
 
   @doc "Arranges the backlog (sunna#103), a witness's: its entries in order, each open or closed."
   @spec queue_arrange(String.t(), [map()], Oneiroi.Actor.t()) :: :ok | {:error, term()}
-  defexport(queue_arrange(household_id, entries, actor),
-    do: Queues.arrange(household_id, entries, actor)
+  defexport(queue_arrange(household_id, entries, actor, revision \\ nil),
+    do: Queues.arrange(household_id, entries, actor, revision)
   )
 
   @doc "Pauses the house queue for every resident (sunna#94)."
@@ -1316,10 +1324,10 @@ defmodule Oneiroi.Sunna do
 
   @doc "Lets the house queue run again (sunna#94), and takes up each of its residents' lines a stopped run rested, where the actor may (sunna#111)."
   @spec queue_resume(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
-  defexport(queue_resume(household_id, note, actor),
+  defexport(queue_resume(household_id, note, actor, revision \\ nil),
     do:
       with(
-        :ok <- Queues.resume(household_id, note, actor),
+        :ok <- Queues.resume(household_id, note, actor, revision),
         do: WorkLoop.resume_stopped(QueueReads.members(household_id), note, actor)
       )
   )

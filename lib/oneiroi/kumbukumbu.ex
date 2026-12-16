@@ -808,6 +808,8 @@ defmodule Oneiroi.Kumbukumbu do
   @spec held_letters(String.t(), String.t()) :: [pos_integer()]
   defexport(held_letters(resident_id, key), do: Coders.held_letters(resident_id, key))
 
+  defexport(held_coder_routes(resident_id, key), do: Coders.held_coder_routes(resident_id, key))
+
   @doc "Her coder's letters held with no key for the steps given (`%{household_id, task, act}`), oldest first: a pending binding's (truss#10)."
   @spec pending_letters(String.t(), [map()]) :: [pos_integer()]
   defexport(pending_letters(resident_id, steps), do: Coders.pending_letters(resident_id, steps))

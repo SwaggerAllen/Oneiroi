@@ -398,7 +398,7 @@ defmodule Oneiroi.Sunna.QueueCommands do
   end
 
   defmodule ResumeQueue do
-    use Oneiroi.Command, fields: [:id], decision: true
+    use Oneiroi.Command, fields: [:id, :expected_revision], decision: true
   end
 
   # The household's M (sunna#162, #179): a witness of the household's,
@@ -414,7 +414,7 @@ defmodule Oneiroi.Sunna.QueueCommands do
   end
 
   defmodule ArrangeBacklog do
-    use Oneiroi.Command, fields: [:id, :entries]
+    use Oneiroi.Command, fields: [:id, :entries, :expected_revision, :revision]
   end
 
   # The household's queue moved to a stream per task (sunna#126): the

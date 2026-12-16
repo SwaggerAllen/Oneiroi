@@ -617,6 +617,8 @@ Decided in the build:
   - *Handoffs first.* Of the steps her line may be offered (#86, #143), her coder's handoffs (#117) are claimed before any step of her own; within each group the one order holds. A handoff still holds a place under N and M (#162) while its run lasts, and still waits for its class's slot (#215).
   - *Slots go to scheduled steps.* A step of her coder's competes for its class's slot only while its backlog entry is open, as any step her line may start. One whose entry is closed says `not scheduled — its backlog entry is closed` (#143), never a slot wait. Closing an entry releases its slots even when its steps were already handed off. Reopening it counts those handoffs again if their steps are still in progress.
 
+- **#228 The work line and step card share the queue's eligibility decision.** Amends sunna#94, sunna#103, sunna#143, sunna#148 and sunna#215. A ready step's task wait, slot wait and closed backlog entry are read from the same decision. A slot wait names the class, capacity and the holding steps in the viewer's queue. The line rechecks the step and queue before starting a run. Backlog arrangement records a revision. An arrange or resume naming an older revision is refused and the queue keeps its state. The Work screen names the revision it read. Existing callers may omit it.
+
 ## #6 Initial vs target
 
 Initial (P2, slice 1): check-ins, quiet hours, free time, dates and the

@@ -304,10 +304,16 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
 
       :ok = arrange.(true)
       assert waits(ctx, waiting) == "waiting for a docs slot (4 of 4)"
+      {_task, act} = waiting
+      assert %{^act => %{holders: holders}} = QueueReads.task(ctx.h, next).slot_waits
+      assert holders == Enum.map(held, &elem(&1, 1))
+      assert WorkLoop.task_card(ctx.id, next) == nil
 
       :ok = arrange.(false)
       assert words(ctx) =~ "docs: 0 of 4"
       assert ready?(ctx, waiting)
+      assert QueueReads.task(ctx.h, next).slot_waits == %{}
+      assert %{act: ^act} = WorkLoop.task_card(ctx.id, next)
       assert Enum.all?(held, &match?(%{handed_off: true}, card(ctx, &1)))
 
       :ok = arrange.(true)
