@@ -2746,6 +2746,9 @@ or act as its hands.
    feed_propose, feed_list, journal_*, figure_*, date_*, behaviour_*); hands
    get the subset their
    role needs (the reader: none of the resident's; the worker: none).
+   Coding adapters get the resident's ordinary tools, with identity changes,
+   contract actions and succession tools that can write reserved for the
+   resident's own workflows (dioscuri#21).
 2. **Turn capture and context.** `POST /v1/residents/:id/turns` with the
    session key, run kind and messages, idempotent on (session, timestamp,
    hash); `GET /v1/residents/:id/context`, the session prefix (the
