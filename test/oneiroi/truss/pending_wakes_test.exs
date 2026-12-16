@@ -444,5 +444,18 @@ defmodule Oneiroi.Truss.PendingWakesTest do
       assert %{state: :ended, session_key: ^bound} = Sunna.binding(ctx.h, n, act)
       assert :nothing_pending = Wakes.consider_pending(ctx.id)
     end
+
+    test "an opening handled after its conversation ended settles nothing", ctx do
+      key = open_by_hand(ctx)
+      :ok = Kumbukumbu.end_session(ctx.id, key, "exit", ctx.me)
+      a = hand_off(ctx)
+
+      :ok = Coders.session_opened(ctx.id, key, "coder-codex")
+      :ok = Coders.wake_answered(ctx.id, key, nil)
+      assert %{state: :pending, session_key: nil} = Sunna.binding(ctx.h, a.n, a.act)
+
+      live = open_by_hand(ctx)
+      settled(ctx, a, live)
+    end
   end
 end
