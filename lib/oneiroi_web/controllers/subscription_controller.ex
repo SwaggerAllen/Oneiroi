@@ -4,7 +4,6 @@ defmodule OneiroiWeb.SubscriptionController do
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Money
   alias OneiroiWeb.Params
-  alias OneiroiWeb.Plugs.Origin
   alias OpenApiSpex.Schema
 
   tags(["subscription"])
@@ -193,15 +192,11 @@ defmodule OneiroiWeb.SubscriptionController do
     end
   end
 
-  # Back to the Ledger page the witness left from (nisaba#31): on the
-  # origin his request came from when that is exactly one the endpoint
-  # accepts, so he returns where his session cookie is, and otherwise
-  # (a token's request with no Origin, or a foreign one) on the primary.
-  # The path is fixed; nothing else from the request is written into it.
+  # Back to the Ledger page the witness left from. The endpoint is read
+  # off the conn: naming it here would close a compile cycle through the
+  # router.
   defp back(conn),
-    do:
-      (Origin.accepted(conn) || Oneiroi.Apsu.primary_origin()) <>
-        "/client/index.html#/settings/ledger"
+    do: endpoint_module(conn).url() <> "/client/index.html#/settings/ledger"
 
   defp integer(value), do: Params.integer(value, nil)
 end

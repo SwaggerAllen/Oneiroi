@@ -70,21 +70,16 @@ defmodule Oneiroi.Gaia.Push do
   @doc false
   def public_of(private), do: :crypto.generate_key(:ecdh, :prime256v1, private) |> elem(0)
 
-  @doc """
-  Subscribes a device of the account's, by its push service endpoint,
-  with the accepted origin (apsu#72) its request carried, or nil when it
-  carried none (gaia#81). Subscribing never touches another subscription.
-  """
-  @spec subscribe(String.t(), String.t(), String.t() | nil, Actor.t()) :: :ok | {:error, term()}
-  def subscribe(account_id, endpoint, origin, %Actor{} = actor) do
+  @doc "Subscribes a device of the account's, by its push service endpoint."
+  @spec subscribe(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
+  def subscribe(account_id, endpoint, %Actor{} = actor) do
     with :ok <- endpoint_ok(endpoint),
          {:ok, _} <-
            Router.dispatch_sited(%Commands.SubscribePush{
              actor: actor,
              at: Clock.now(),
              id: account_id,
-             endpoint: endpoint,
-             origin: origin
+             endpoint: endpoint
            }),
          do: :ok
   end
@@ -182,26 +177,6 @@ defmodule Oneiroi.Gaia.Push do
         :ok = notify(account_id)
         {:ok, List.flatten(pushed)}
     end
-  end
-
-  @doc """
-  The account's subscriptions, oldest first, for its own reader (gaia#81):
-  each one's endpoint, the origin it was made from (nil, not recorded)
-  and when.
-  """
-  @spec devices(String.t()) :: [
-          %{endpoint: String.t(), origin: String.t() | nil, subscribed_at: DateTime.t()}
-        ]
-  def devices(account_id) do
-    Scope.account(account_id, fn ->
-      Oneiroi.Repo.all(
-        from(p in Store.PushSubscription,
-          where: p.account_id == ^account_id,
-          order_by: [p.subscribed_at, p.endpoint],
-          select: %{endpoint: p.endpoint, origin: p.origin, subscribed_at: p.subscribed_at}
-        )
-      )
-    end)
   end
 
   @doc "The account's subscribed endpoints."

@@ -202,13 +202,6 @@ export interface CandidateRequest {
   note: string;
 }
 
-/** One of the account's push subscriptions (gaia#81): its endpoint, for turning off just this subscription, the origin it was turned on from (null: not recorded) and when. */
-export interface PushDevice {
-  endpoint: string;
-  origin: string | null;
-  subscribed_at: string;
-}
-
 export interface RemoteCheck {
   visibility: 'private' | 'public' | 'unknown';
   push: 'yes' | 'no' | 'unknown';
@@ -1256,15 +1249,7 @@ export const api = {
   fileReport: (residentId: string, text: string) => call<{ number: number }>('POST', `/v1/residents/${residentId}/reports`, { text }),
   // Content-free pushes to this account's devices (gaia#15).
   pushConfig: () =>
-    call<{
-      enabled: boolean;
-      public_key: string | null;
-      devices: number;
-      // Each of the account's subscriptions (gaia#81): the origin it was made from, null when not recorded.
-      subscriptions: PushDevice[];
-      answered: 'subscribed' | 'declined' | null;
-      answered_at: string | null;
-    }>('GET', '/v1/me/push'),
+    call<{ enabled: boolean; public_key: string | null; devices: number; answered: 'subscribed' | 'declined' | null; answered_at: string | null }>('GET', '/v1/me/push'),
   // "No thanks", once for the account on every device (gaia#25).
   declinePush: () => call<{ answered: 'declined'; answered_at: string }>('POST', '/v1/me/push/decline'),
   subscribePush: (endpoint: string) => call<void>('POST', '/v1/me/push', { endpoint }),
