@@ -131,14 +131,28 @@ defmodule Oneiroi.Kumbukumbu.Store.ContextInjection do
     field(:session_key, :string)
     field(:label, :string)
     field(:tokens, :integer)
-    field(:reason, :string)
-    field(:text, :string)
+    field(:reason_digest, :string)
+    field(:cites, {:array, :string})
+    field(:verified_only, :boolean, default: false)
     field(:chars, :integer)
     field(:digest, :string)
     field(:at, :utc_datetime_usec)
   end
 
   @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.ContextText do
+  @moduledoc "A resident's context text, stored once under its hash (kumbukumbu#174)."
+  use Ecto.Schema
+
+  @primary_key false
+  schema "kumbukumbu_context_text" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:digest, :string, primary_key: true)
+    field(:text, :binary)
+    field(:at, :utc_datetime_usec)
+  end
 end
 
 # A coder's conversation (kumbukumbu#169-#171): its turns, delegations,
