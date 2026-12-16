@@ -37,7 +37,7 @@ generate_memories = false
 [mcp_servers.oneiroi]
 url = "@@URL@@/mcp"
 bearer_token_env_var = "ONEIROI_CODER_TOKEN"
-default_tools_approval_mode = "auto"
+default_tools_approval_mode = "approve"
 required = false
 
 # Codex's own state

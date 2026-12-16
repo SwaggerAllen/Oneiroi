@@ -22,6 +22,44 @@ defmodule OneiroiWeb.AdapterTest do
     |> post("/mcp", %{jsonrpc: "2.0", id: id, method: method, params: params})
   end
 
+  test "coders get ordinary MCP tools and cannot invoke reserved tools by name", ctx do
+    id = ctx.resident.id
+    Fixtures.agreed!(id, ctx.account.id)
+
+    reserved = ~w(identity_file_retire soul_annotate soul_edit soul_edit_accept soul_edit_decline
+                  wash_resolve contract_propose contract_agree contract_decline contract_renew
+                  contract_safe succession_propose succession_consent)
+
+    assert %{"result" => %{"tools" => brain_tools}} =
+             ctx.conn |> rpc(ctx.token, "tools/list", %{}) |> json_response(200)
+
+    brain_names = Enum.map(brain_tools, & &1["name"])
+    assert "soul_edit" in brain_names
+    assert "contract_propose" in brain_names
+
+    for adapter <- ~w(coder-codex coder-claude-code coding-agent) do
+      {:ok, token} = AgathosDaimon.register_adapter(id, adapter, "brain", ctx.actor)
+
+      assert %{"result" => %{"tools" => tools}} =
+               ctx.conn |> rpc(token, "tools/list", %{}) |> json_response(200)
+
+      names = Enum.map(tools, & &1["name"])
+      assert "queue_task" in names
+      assert "queue_move" in names
+      assert "bookmark_add" in names
+      assert "soul_edit_list" in names
+
+      for name <- reserved do
+        refute name in names
+
+        assert %{"result" => %{"isError" => true, "content" => [%{"text" => message}]}} =
+                 ctx.conn |> rpc(token, "tools/call", %{name: name}) |> json_response(200)
+
+        assert message =~ "reserved for the resident"
+      end
+    end
+  end
+
   test "an adapter opens its session, starts a turn, bookmarks over MCP against it, and captures the turn",
        ctx do
     id = ctx.resident.id

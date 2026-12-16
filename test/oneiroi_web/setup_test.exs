@@ -391,6 +391,7 @@ defmodule OneiroiWeb.SetupTest do
     config = File.read!(Path.join(primary, "config.toml"))
     assert config =~ ~s(url = "file://)
     assert config =~ ~s(bearer_token_env_var = "ONEIROI_CODER_TOKEN")
+    assert config =~ ~s(default_tools_approval_mode = "approve")
     # No card read at setup: the defaults until the launcher's first read
     # (sunna#222), Auto and Codex's network on, the runtime's own model.
     assert config =~ ~s(approval_policy = "never")
