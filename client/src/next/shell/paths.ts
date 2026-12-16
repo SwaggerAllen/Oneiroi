@@ -1,6 +1,6 @@
 import { placeHref, tabHref, type Base } from '../state/routes';
 import { placeOf, withMd } from '../house/queueText';
-import { codeAddress, parse, STORED } from './citation';
+import { codeAddress, isResidentRecord, parse, QUEUE_KINDS, STORED } from './citation';
 import { workPath } from '../house/workRoutes';
 
 /**
@@ -100,11 +100,21 @@ export function citationHref(screen: ScreenKind, cited: Cited, server: string | 
  */
 export function citationLink(screen: ScreenKind, citation: string, server: string | null = null): { href: string; external: boolean } | null {
   const o = parse(citation, STORED);
-  if (!o) return null;
-  if (o.form === 'code' && screen.kind !== 'work') {
+  if (!o || o.malformed || (o.server && o.server !== server)) return null;
+  if (o.form === 'code') {
     const href = codeAddress(o);
     return href ? { href, external: true } : null;
   }
-  const href = citationHref(screen, { doc: citation }, server);
+  let cited: Cited;
+  if (o.form === 'house' && QUEUE_KINDS.includes(o.kind)) {
+    const [step] = o.ref.split('/');
+    const [task] = step.split('.');
+    cited = o.kind === 'task' ? { task: Number(task) } : { task: Number(task), act: step };
+  } else if (o.form === 'house' || (o.form === 'resident' && !isResidentRecord(o))) {
+    cited = { doc: o.bare };
+  } else {
+    return null;
+  }
+  const href = citationHref(screen, cited, server);
   return href ? { href, external: false } : null;
 }

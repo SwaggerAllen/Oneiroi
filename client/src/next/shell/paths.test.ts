@@ -62,7 +62,7 @@ describe('citationHref', () => {
   });
 });
 
-describe('citationLink (client#38)', () => {
+describe('citationLink (client#38 and #39)', () => {
   const lily = { kind: 'resident', slug: 'lily' } as const;
   it("links code to its host's address, and the rest through citationHref", () => {
     expect(citationLink(lily, 'github/o/r:pr/12')).toEqual({ href: 'https://github.com/o/r/pull/12', external: true });
@@ -71,6 +71,24 @@ describe('citationLink (client#38)', () => {
     expect(citationLink(lily, 'house/rookery:thread/t-9')).toEqual({ href: '#/house/records/doc/threads/t-9', external: false });
     expect(citationLink(lily, 'scarlett:writing/b')).toEqual({ href: '#/r/scarlett/records/doc/writing/b.md', external: false });
     expect(citationLink(lily, 'succession/lily-1:thread/t-9')).toBeNull();
-    expect(citationLink({ kind: 'work' }, 'github/o/r:pr/12')).toEqual({ href: '#/work/doc/github/o/r%3Apr/12', external: false });
+    expect(citationLink({ kind: 'work' }, 'github/o/r:pr/12')).toEqual({ href: 'https://github.com/o/r/pull/12', external: true });
+  });
+
+  it.each([lily, { kind: 'house' } as const, { kind: 'work' } as const])('links each house queue target to Work from $kind', (screen) => {
+    expect(citationLink(screen, 'house/strut:task/55')).toEqual({ href: '#/work/task/55', external: false });
+    expect(citationLink(screen, 'house/strut:step/55.12')).toEqual({ href: '#/work/task/55/act/55.12', external: false });
+    expect(citationLink(screen, 'house/strut:question/54.8/q1')).toEqual({ href: '#/work/task/54/act/54.8', external: false });
+    expect(citationLink(screen, 'house/strut:step/66')).toBeNull();
+    expect(citationLink(screen, 'succession/lily-7:step/3.2')).toBeNull();
+  });
+
+  it('uses unpinned document addresses and keeps server and record boundaries on every screen', () => {
+    const work = { kind: 'work' } as const;
+    const qualified = 'house/strut@home.example:task/55';
+    expect(citationLink(work, qualified)).toBeNull();
+    expect(citationLink(work, qualified, 'home.example')).toEqual({ href: '#/work/task/55', external: false });
+    expect(citationLink(work, 'house/strut:doc/plans/week.md@abc1234')).toEqual({ href: '#/work/doc/house/strut%3Adoc/plans/week.md', external: false });
+    expect(citationLink(lily, 'scarlett:thread/t-1/2')).toBeNull();
+    expect(citationLink(work, 'lily:letter/12')).toBeNull();
   });
 });

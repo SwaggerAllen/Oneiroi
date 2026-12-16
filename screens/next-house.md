@@ -642,11 +642,8 @@ it, straight to the list, unless the step back is already the list.
     the record").
   - **The address decides the version** (client#37; proposed at 50.5,
     standing after the witness's transfer review, 50.7; built in Work's
-    routes and `citationHref`, except her chat's citation chips, which
-    still link only her own citations into its peek; client#39, proposed
-    and not built, closes that exception, choosing each chip's link by
-    its parsed scope and kind so a house task, step or question goes to
-    Work's address on every screen; the
+    routes and `citationHref`; client#39 applies the same rule to chat's
+    citation chips; the
     witness, 2026-12-08 16:07 PST: "I'm wondering if we should have the
     work in the url for the work version of the page, that way direct
     links from outside are either hitting the workspace url or the work
