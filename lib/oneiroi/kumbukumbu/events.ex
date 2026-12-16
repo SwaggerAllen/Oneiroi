@@ -352,11 +352,34 @@ defmodule Oneiroi.Kumbukumbu.Events do
   end
 
   defmodule ContextAssembled do
-    # What the memory agent put in front of the brain for a turn, each
-    # blob with its reason (spec §5, F12): label, tokens, reason.
+    # What was put in front of the model, by citation and digest
+    # (kumbukumbu#174). Inline legacy words survive only while folding
+    # an old event or preparing its export.
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
       fields: [:id, :resident_id, :session_key, :turn_ref, :injections]
+
+    alias Oneiroi.Kumbukumbu.ContextRecord
+    alias Oneiroi.Kumbukumbu.ContextTexts
+
+    @doc false
+    def prepare_append(event) do
+      case ContextRecord.texts(event.injections) do
+        texts when map_size(texts) == 0 ->
+          {%{event | injections: Enum.map(event.injections, &ContextRecord.strip/1)}, nil}
+
+        texts ->
+          {%{event | injections: Enum.map(event.injections, &ContextRecord.strip/1)},
+           fn conn ->
+             ContextTexts.write_before_append(conn, event.resident_id, texts, event.at)
+           end}
+      end
+    end
+
+    defimpl Commanded.Event.Upcaster do
+      def upcast(event, _metadata),
+        do: %{event | injections: Enum.map(event.injections, &ContextRecord.upcast/1)}
+    end
   end
 
   defmodule TurnClaimed do

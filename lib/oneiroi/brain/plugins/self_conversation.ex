@@ -5,7 +5,7 @@ defmodule Oneiroi.Brain.Plugins.SelfConversation do
   """
   @behaviour Oneiroi.Brain.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 3]
+  import Oneiroi.Brain.Plugin, only: [section: 4]
 
   alias Oneiroi.AgathosDaimon.Local
 
@@ -21,10 +21,14 @@ defmodule Oneiroi.Brain.Plugins.SelfConversation do
 
   @impl Oneiroi.Brain.Plugin
   def sections(turn, _ctx) do
+    letters = Oneiroi.AgathosDaimon.self_letters(turn.resident_id)
+    receipts = Oneiroi.AgathosDaimon.self_letter_receipts(turn.resident_id)
+
     section(
       "self-conversation",
-      self_conversation_text(turn.resident_id),
-      "the self-conversation's counts and receipts (spec §12, P41), never the content: every read by someone other than the resident is a receipt the resident sees, and its absence is the privacy"
+      self_conversation_text(turn.resident_id, letters, receipts),
+      "the self-conversation's counts and receipts (spec §12, P41), never the content: every read by someone other than the resident is a receipt the resident sees, and its absence is the privacy",
+      %{source_refs: Enum.map(letters, &"self_letter/#{&1.number}")}
     )
   end
 
@@ -45,10 +49,7 @@ defmodule Oneiroi.Brain.Plugins.SelfConversation do
 
   defp reader(%{by_kind: kind}), do: "by your #{kind}"
 
-  defp self_conversation_text(resident_id) do
-    letters = Oneiroi.AgathosDaimon.self_letters(resident_id)
-    receipts = Oneiroi.AgathosDaimon.self_letter_receipts(resident_id)
-
+  defp self_conversation_text(resident_id, letters, receipts) do
     if letters == [] and receipts == [] do
       ""
     else

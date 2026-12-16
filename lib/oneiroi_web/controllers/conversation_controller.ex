@@ -595,22 +595,15 @@ defmodule OneiroiWeb.ConversationController do
     ]
   )
 
-  def injections(%{assigns: %{principal: p}} = conn, %{"turn_ref" => turn_ref}) do
-    rows = Kumbukumbu.injections({:account, p.account_id}, turn_ref)
-
-    json(
-      conn,
-      Enum.map(
-        rows,
-        &%{
-          label: &1.label,
-          tokens: &1.tokens,
-          reason: &1.reason,
-          position: &1.position,
-          text: &1.text
-        }
-      )
-    )
+  def injections(%{assigns: %{principal: p}} = conn, %{"id" => id, "turn_ref" => turn_ref}) do
+    with {:ok, sections} <-
+           Kumbukumbu.Conversations.context_of({:account, p.account_id}, turn_ref),
+         true <- Enum.all?(sections, &(&1.resident_id == id)) do
+      json(conn, Enum.map(sections, &ConversationJSON.injection/1))
+    else
+      _unreadable ->
+        problem(conn, 404, :not_found, :web_context_absent, "This turn's context was not found.")
+    end
   end
 
   operation(:traversals,

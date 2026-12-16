@@ -77,8 +77,16 @@ function Given({ residentId, turnRef }: { residentId: string; turnRef: string })
             <summary className={css.summary}>
               {p.label} · {p.tokens.toLocaleString()} tokens
             </summary>
-            <p className={css.note}>{p.reason}</p>
-            {p.text ? <p className={css.text}>{p.text}</p> : <p className={css.note}>Its words aren't shown here.</p>}
+            {p.reason && <p className={css.note}>{p.reason}</p>}
+            {p.reason_missing && <p className={css.note}>The reason could not be verified ({p.reason_missing}).</p>}
+            {p.text && <p className={css.text}>{p.text}</p>}
+            {p.cites?.length > 0 && <ul className={css.note}>
+              {p.cites.map((cite) => <li key={cite}><code>{cite}</code></li>)}
+            </ul>}
+            {p.status === 'verified-only' && <p className={css.note}>This section was recorded as a fingerprint.</p>}
+            {p.status === 'missing' && <p className={css.note}>The stored words are missing ({p.digest}).</p>}
+            {p.status === 'differs' && <p className={css.note}>The stored words differ from the recorded fingerprint ({p.digest}).</p>}
+            {p.status === 'withheld' && <p className={css.note}>This history includes a sealed turn.</p>}
             {p.label === INDEX &&
               indexRuns.map((r) => (
                 <details key={r.id}>

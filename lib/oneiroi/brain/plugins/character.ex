@@ -31,7 +31,12 @@ defmodule Oneiroi.Brain.Plugins.Character do
       # is that wide, and a longer one took the conversations
       # projector down on the first turn the lane ran.
       "the trigger lane (spec §6.17): #{acting.count} habits matched by the witness's words, the conversation's tags or the time of day, #{length(acting.near)} by the vector lane's nearness, with scores and cited turns; #{acting.seeds} open seeds counted, #{length(acting.near_seeds)} named as near, never loaded whole",
-      %{refs: acting.numbers}
+      %{
+        refs: acting.numbers,
+        source_refs:
+          Enum.map(acting.numbers ++ acting.near, &"habit/#{&1}") ++
+            Enum.map(acting.near_seeds, &"seed/#{&1}")
+      }
     )
   end
 

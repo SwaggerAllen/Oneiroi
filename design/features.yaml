@@ -58,7 +58,7 @@ features:
     system: "memory, brain"
   - id: F12
     feature: "Memory agent: silent, holds nothing, records every injection with a reason"
-    today: "built (brain#3)"
+    today: "built (brain#3); the record by citation, every section's words stored once per resident by their digest and read back through one reader, carried by the export (kumbukumbu#174 to #177, sima-qian#92)"
     system: "brain, memory"
   - id: F13
     feature: "Memory revision: facts correctable, stances consensual, every edit logged for both"

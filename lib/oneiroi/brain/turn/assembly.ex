@@ -6,11 +6,12 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   (kumbukumbu#81).
   """
 
-  import Oneiroi.Brain.Plugin, only: [section: 3, trial_reads: 1]
+  import Oneiroi.Brain.Plugin, only: [section: 3, section: 4, trial_reads: 1]
   require Logger
 
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.ContextCitations
   alias Oneiroi.Brain.History
   alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Plugins
@@ -77,9 +78,24 @@ defmodule Oneiroi.Brain.Turn.Assembly do
       reason: reason
     }
 
+    transcript =
+      if Map.get(turn, :mode) == :preview do
+        transcript
+      else
+        Map.merge(transcript, %{
+          text: messages_text(history),
+          cites:
+            Enum.uniq(
+              for %{turn_ref: ref} <- rows,
+                  is_binary(ref),
+                  do: "#{row.slug}:transcript/#{turn.session_key}##{ref}"
+            )
+        })
+      end
+
     injections =
-      Enum.map(sections, &Map.merge(&1.injection, fingerprint(&1))) ++
-        Plugins.Index.near_misses(index) ++ capacity_alarm(sections) ++ [transcript]
+      Enum.map(sections, &record_injection(&1, row.slug, Map.get(turn, :mode))) ++
+        Plugins.Index.near_misses(index, row.slug) ++ capacity_alarm(sections) ++ [transcript]
 
     # The opening carries its own time, as the history does (brain#58):
     # the turn's start, which is when it is captured as said. A trial's
@@ -128,11 +144,8 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     %{sections: sections, injections: injections, messages: messages}
   end
 
-  # A turn's input, fingerprinted (kumbukumbu#120; the witness, 2026-11-29,
-  # after a corrupted wake could be ruled out only by elimination): each
-  # piece's length and the SHA-256 of exactly what the model was sent, so
-  # its input can be shown to be what it should have been without its
-  # words kept where they were not before.
+  # Each piece's length and the SHA-256 of the exact words handed to the
+  # model (kumbukumbu#120, #174).
   defp fingerprint(%{label: label} = section) do
     text =
       case section do
@@ -143,10 +156,28 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     %{label: label, chars: String.length(text), digest: sha256(text)}
   end
 
+  @doc false
+  def record_injection(section, slug, mode \\ nil)
+
+  def record_injection(section, _slug, :preview),
+    do: Map.merge(section.injection, fingerprint(section))
+
+  def record_injection(%{message: %{content: text}} = section, slug, _mode) do
+    section.injection
+    |> Map.merge(fingerprint(section))
+    |> Map.merge(%{text: text, cites: ContextCitations.for_section(section, slug)})
+  end
+
+  def record_injection(section, _slug, _mode),
+    do: Map.merge(section.injection, fingerprint(section))
+
   defp digest_of(label, messages, reason) do
-    text = Enum.map_join(messages, "\n", &"#{&1.role}: #{plain(&1.content)}")
+    text = messages_text(messages)
     %{label: label, tokens: 0, reason: reason, chars: String.length(text), digest: sha256(text)}
   end
+
+  defp messages_text(messages),
+    do: Enum.map_join(messages, "\n", &"#{&1.role}: #{plain(&1.content)}")
 
   defp sha256(text), do: :sha256 |> :crypto.hash(text) |> Base.encode16(case: :lower)
 
@@ -327,6 +358,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # `turn_sections/3`, in that order, and nothing else.
   def prefix_sections(row, turn) do
     {prompt, files} = prefix(row, turn)
+    provenance = ContextCitations.identity(row, turn, files)
 
     section(
       "prompt",
@@ -337,7 +369,8 @@ defmodule Oneiroi.Brain.Turn.Assembly do
         section(
           name,
           "# " <> name <> "\n\n" <> content,
-          "the identity file as last written (spec §6.2), estimated at four bytes a token"
+          "the identity file as last written (spec §6.2), estimated at four bytes a token",
+          %{cites: Map.get(provenance, name, [])}
         )
       end) ++
       section(

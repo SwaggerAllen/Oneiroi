@@ -41,6 +41,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     Tag,
     Tagging,
     ThreadReply,
+    Turn,
     Vector
   }
 
@@ -1075,6 +1076,14 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
+  @doc "The session of a visible turn with no context injections."
+  def context_session(turn_ref) do
+    Repo.one(from(t in Turn, where: t.turn_ref == ^turn_ref, select: t.session_key, limit: 1)) ||
+      Repo.one(
+        from(m in Message, where: m.turn_ref == ^turn_ref, select: m.session_key, limit: 1)
+      )
+  end
+
   @doc """
   A turn's input, fingerprinted (kumbukumbu#120): every section's label,
   length and SHA-256, then the withheld markers' and notices', then the
@@ -1090,6 +1099,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
           select: %{label: i.label, chars: i.chars, digest: i.digest}
         )
       )
+
+  @doc "Which of the given transcript turns are sealed in this session."
+  def sealed_context_refs(key, refs) do
+    Repo.all(
+      from(m in Message,
+        where: m.session_key == ^key and m.turn_ref in ^refs and m.sealed,
+        distinct: true,
+        select: m.turn_ref
+      )
+    )
+  end
 
   @doc "Whether a turn was captured sealed (kumbukumbu#95)."
   @spec turn_sealed?(String.t()) :: boolean()
