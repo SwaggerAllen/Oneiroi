@@ -349,7 +349,7 @@ defmodule OneiroiWeb.SetupTest do
     worker = Path.join(s.home, ".claude-wren-worker")
     assert File.ls!(worker) == ["settings.json"]
     settings = Jason.decode!(File.read!(Path.join(worker, "settings.json")))
-    assert Map.keys(settings["hooks"]) == ["PermissionRequest"]
+    refute Map.has_key?(settings, "hooks")
     assert settings["sandbox"]["failIfUnavailable"] == true
     assert settings["sandbox"]["allowUnsandboxedCommands"] == false
     assert settings["autoMemoryEnabled"] == false
@@ -403,7 +403,7 @@ defmodule OneiroiWeb.SetupTest do
     hooks = Jason.decode!(File.read!(Path.join(primary, "hooks.json")))["hooks"]
 
     assert Enum.sort(Map.keys(hooks)) ==
-             ~w(Interrupt PermissionRequest PostModelRequest SessionEnd SessionStart Stop UserPromptSubmit)
+             ~w(Interrupt PostModelRequest SessionEnd SessionStart Stop UserPromptSubmit)
 
     for {event, script} <- [
           {"SessionStart", "session-start.sh"},
@@ -411,8 +411,7 @@ defmodule OneiroiWeb.SetupTest do
           {"Stop", "capture.sh"},
           {"Interrupt", "interrupt.sh"},
           {"SessionEnd", "session-end.sh"},
-          {"PostModelRequest", "attempt.sh"},
-          {"PermissionRequest", "permission.sh"}
+          {"PostModelRequest", "attempt.sh"}
         ] do
       [%{"hooks" => [%{"command" => command}]}] = hooks[event]
       hash = sha256(File.read!(Path.join(scripts, script)) <> common)
@@ -423,7 +422,7 @@ defmodule OneiroiWeb.SetupTest do
     worker = Path.join(s.home, ".codex-wren-worker")
     assert Enum.sort(File.ls!(worker)) == ["config.toml", "hooks.json"]
     worker_hooks = Jason.decode!(File.read!(Path.join(worker, "hooks.json")))["hooks"]
-    assert Enum.sort(Map.keys(worker_hooks)) == ~w(PermissionRequest PostModelRequest)
+    assert Enum.sort(Map.keys(worker_hooks)) == ~w(PostModelRequest)
     worker_config = File.read!(Path.join(worker, "config.toml"))
     refute worker_config =~ "mcp_servers"
     assert worker_config =~ ~s("#{s.home}/.config/oneiroi/coders" = "deny")

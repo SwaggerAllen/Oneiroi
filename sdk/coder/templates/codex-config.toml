@@ -6,13 +6,13 @@
 #
 # The card's settings (dioscuri#19, sunna#222), written again from each
 # read by the launcher (`oneiroi-codex @@SLUG@@`) before Codex starts:
-# approval `never` under Auto, `on-request` under Ask me; the primary's
+# approval `never` for both roles; the primary's
 # model only when the card sets one; the sandbox's network. The sandbox
 # mode is fixed, workspace-write: under Auto it is what bounds her coder,
 # and a command it refuses fails back to the model, never asking. Each is
 # set explicitly whatever Codex's defaults are. They change on the card,
 # in Settings → On your computer, and apply at the next start.
-approval_policy = "@@APPROVAL@@"
+approval_policy = "never"
 @@MODEL@@
 sandbox_mode = "workspace-write"
 

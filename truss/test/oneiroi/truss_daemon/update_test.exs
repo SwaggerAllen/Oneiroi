@@ -4,7 +4,7 @@ defmodule Oneiroi.TrussDaemon.UpdateTest do
   a manifest naming another version and pinning this target's hash is
   downloaded, checked, installed beside the running binary with
   `current` moved to it, and the daemon stops for its job to start the
-  new one; a wrong hash, a malformed manifest or a waiting prompt moves
+  new one; a wrong hash, or a malformed manifest moves
   nothing. No network: the fetch is the test's.
   """
   use ExUnit.Case, async: true
@@ -127,15 +127,6 @@ defmodule Oneiroi.TrussDaemon.UpdateTest do
     assert_receive {:fetched, "https://oneiroi.example/setup/truss/releases.json"}, 1_000
     refute_received :installed
     assert {:ok, "0.1.0"} = File.read_link(Path.join(dir, "current"))
-  end
-
-  test "while a prompt waits nothing is downloaded", %{dir: dir} do
-    start(dir, fn _url -> {:ok, manifest()} end, busy?: fn -> true end)
-
-    assert_receive {:fetched, "https://oneiroi.example/setup/truss/releases.json"}, 1_000
-    assert_receive {:fetched, "https://oneiroi.example/setup/truss/releases.json"}, 1_000
-    refute_received {:fetched, "https://oneiroi.example/setup/truss/0.2.0" <> _}
-    refute_received :installed
   end
 
   test "a daemon not installed the way setup installs it never checks", %{dir: dir} do

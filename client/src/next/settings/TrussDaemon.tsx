@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { TrussRegistered, TrussRegistration } from '../../api/types';
 import { CopyButton } from '../CopyButton';
-import { trussCall } from '../shell/PermissionEntry';
+import { trussCall } from '../shell/TrussEntry';
 import { meKey } from '../state/keys';
 import { useAction } from '../state/useAction';
 import { Confirm, Field, Said } from './common';
@@ -52,7 +52,7 @@ export function TrussDaemon({ canEdit }: { canEdit: boolean }) {
     <section className={css.column} aria-label="Truss daemon">
       <h3 className={css.subheading}>Truss daemon</h3>
       <p className={css.note}>
-        The daemon on your computer wakes her coder's conversations and carries their permission prompts to your bell. One registration a machine; revoking it
+        The daemon on your computer wakes her coder's conversations and tracks delegations. One registration a machine; revoking it
         stops the daemon alone, and every coder's own token keeps working.
       </p>
       {list.length === 0 && <p className={css.note}>No daemon is registered yet.</p>}
