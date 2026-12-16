@@ -11,7 +11,7 @@ import { here, startAt } from '../state/testing';
 import { Shell } from '../shell/Shell';
 import { Threads } from './Threads';
 import { DocumentTasks } from './DocumentScreen';
-import { queueApi, questions, questionsRead, records, shelf, taskPage, taskPageCounted, workThreads } from './storyData';
+import { backlog, overview, queueApi, questions, questionsRead, records, shelf, taskPage, taskPageCounted, workThreads } from './storyData';
 import { replacedDocument } from './queueText';
 
 // Task #50's client (client#33 to #37): Work's four tabs as every Work
@@ -56,6 +56,47 @@ afterEach(() => {
 });
 
 describe("Work's four tabs (client#33)", () => {
+  it('waits for a batch closure to save before the witness can resume the queue', async () => {
+    const batch = { kind: 'batch' as const, number: 12, name: null, open: true, top: false, tasks: [1, 2] };
+    const entries = [{ kind: 'task' as const, number: 3, open: true, top: true }, batch];
+    let saved = false;
+    let finishSave!: () => void;
+    const arrange = vi.fn(() => new Promise<{ ok: true }>((resolve) => {
+      finishSave = () => {
+        saved = true;
+        resolve({ ok: true });
+      };
+    }));
+    const resume = vi.fn(() => ({ ok: true as const }));
+    mount('#/work', {
+      queue: { ...overview, paused: true },
+      queueBacklog: () => ({ ...backlog, entries: [entries[0], { ...batch, open: !saved }] }),
+      queueArrange: arrange,
+      queueResume: resume,
+    });
+
+    const row = await screen.findByRole('region', { name: 'Batch 12' });
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Resume' });
+    act(() => {
+      within(row).getByRole('button', { name: 'Open' }).click();
+      button.click();
+    });
+    expect(resume).not.toHaveBeenCalled();
+    await waitFor(() => expect(arrange).toHaveBeenCalledWith([
+      { task: 3, open: true },
+      { batch: 12, tasks: [1, 2], open: false },
+    ]));
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    expect(resume).not.toHaveBeenCalled();
+
+    await act(async () => finishSave());
+    await waitFor(() => expect(button.disabled).toBe(false));
+    expect(within(row).getByRole('button', { name: 'Closed' })).toBeTruthy();
+    fireEvent.click(button);
+    expect(resume).toHaveBeenCalledOnce();
+  });
+
   it('shows Backlog, Chat, Questions and Records, each opening its own', async () => {
     mount('#/work');
     expect(within(workBar()).getAllByRole('button').map((b) => b.textContent?.replace(/\d+ unread$/, ''))).toEqual(['Backlog', 'Chat', 'Questions', 'Records']);

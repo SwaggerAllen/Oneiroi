@@ -1,5 +1,5 @@
 import { draftKey, useDraft } from '../state/drafts';
-import { useQuery } from '@tanstack/react-query';
+import { useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../../api/client';
@@ -18,7 +18,7 @@ import { WorkQuestions } from './WorkQuestions';
 import { WorkRecords } from './WorkRecords';
 import { WorkWaiting } from './WorkWaiting';
 import * as w from './work.css';
-import { queueApi, queueKey, QueueSpaceContext, useQueueSpace } from './queueSpace';
+import { backlogArrangementKey, queueApi, queueKey, QueueSpaceContext, useQueueSpace } from './queueSpace';
 import { HOUSE_SPACE, useWorkspaceLive, type Space } from './space';
 import { parseWorkPath, useHouseLive, useWorkNav, workPath } from './workRoutes';
 import { settingsKey } from '../settings/keys';
@@ -174,12 +174,17 @@ function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
   const [note, setNote] = useDraft(draftKey('work', 'switch'));
   // Its refusal is not shown, as before: the switch reads the queue again either way.
   const flip = useAction(QUEUE);
-  const flipIt = () =>
+  const queries = useQueryClient();
+  const arrangement = { mutationKey: backlogArrangementKey(QUEUE) };
+  const savingBacklog = useIsMutating(arrangement) > 0;
+  const flipIt = () => {
+    if (q.paused && queries.isMutating(arrangement)) return;
     void flip.run(() =>
       (q.paused ? qa.queueResume(note || 'running again') : qa.queuePause(note || 'paused'))
         .then(() => undefined)
         .finally(() => setNote('')),
     );
+  };
   const witness = q.me.startsWith('witness:');
   return (
     <div className={w.segmented} role="group" aria-label="The house queue">
@@ -187,7 +192,7 @@ function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
       {witness && (
         <>
           <input className={w.select} aria-label="Why (a note)" placeholder="Why (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
-          <button type="button" className={q.paused ? css.primary : css.secondary} disabled={flip.busy} onClick={flipIt}>
+          <button type="button" className={q.paused ? css.primary : css.secondary} disabled={flip.busy || (q.paused && savingBacklog)} onClick={flipIt}>
             {q.paused ? 'Resume' : 'Pause'}
           </button>
         </>
