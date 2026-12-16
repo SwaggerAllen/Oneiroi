@@ -1165,6 +1165,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
           |> Enum.reject(&(live_task?(live, h, &1.task) or MapSet.member?(passed, &1.act)))
           |> QueueReads.queue_order()
           |> Map.fetch!(:scheduled)
+          |> handoffs_first(resident_id)
           |> Enum.map(&Map.put(&1, :failed, failed_out(failures, &1.act, retries)))
           |> Enum.split_with(&(Map.get(runs, &1.act, 0) >= bound or &1.failed != nil))
 
@@ -1207,6 +1208,15 @@ defmodule Oneiroi.Sunna.WorkLoop do
       _none ->
         nil
     end
+  end
+
+  # Her coder's handoffs before her own steps (sunna#143, amended
+  # 2026-12-15): a handoff is one short turn that starts work on another
+  # worker, so it never waits behind her own runs; each part keeps the
+  # one order within it.
+  defp handoffs_first(cards, resident_id) do
+    {handoffs, hers} = Enum.split_with(cards, &handoff?(resident_id, &1))
+    handoffs ++ hers
   end
 
   defp waiting(%{task_waits: [%{number: n} | _], act: act}), do: {:task_waits, act, n}

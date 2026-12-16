@@ -5,7 +5,7 @@ defmodule Oneiroi.TrussDaemon.Delivery do
   is sent again after every reconnect. The record: each `msg_id`
   received is handled once and remembered for
   `Oneiroi.TrussContract.replay_ttl_seconds/0` with the reply it caused
-  (a `wake_result` or `permission_result` frame, same `msg_id`), so a
+  (a `wake_result` frame, same `msg_id`), so a
   repeat is acked again and given that same reply, never handled twice.
 
   The outbox is kept in memory, as the hooks waiting on the daemon are,

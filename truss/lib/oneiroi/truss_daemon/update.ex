@@ -13,8 +13,7 @@ defmodule Oneiroi.TrussDaemon.Update do
   Nothing is fetched from anywhere but the platform the daemon is
   registered with (dioscuri#8). Only a daemon installed the way setup
   installs it (a `current` link in the install directory, run from its
-  binary) updates itself, and never while a permission prompt waits on
-  it: the next check tries again.
+  binary) updates itself.
   """
 
   use GenServer
@@ -30,7 +29,7 @@ defmodule Oneiroi.TrussDaemon.Update do
 
   @doc """
   Starts the checks. Options: `url` (the platform, a `URI`), `version`
-  (its own), `install_dir`, `busy?` (true while a prompt waits), and for
+  (its own), `install_dir`, and for
   tests `fetch`, `target`, `managed?`, `on_installed`, `first_ms` and
   `every_ms`.
   """
@@ -139,7 +138,6 @@ defmodule Oneiroi.TrussDaemon.Update do
       url: Keyword.fetch!(opts, :url),
       version: Keyword.fetch!(opts, :version),
       install_dir: install_dir,
-      busy?: Keyword.get(opts, :busy?, fn -> false end),
       fetch: Keyword.get(opts, :fetch, &fetch/1),
       target: Keyword.get_lazy(opts, :target, &target/0),
       managed?: Keyword.get_lazy(opts, :managed?, fn -> managed?(install_dir) end),
@@ -174,7 +172,6 @@ defmodule Oneiroi.TrussDaemon.Update do
 
     with {:ok, body} <- state.fetch.(base <> "/setup/truss/releases.json"),
          {:update, version, sha} <- decide(body, state.version, state.target),
-         false <- state.busy?.(),
          {:ok, bytes} <-
            state.fetch.("#{base}/setup/truss/#{URI.encode(version)}/#{state.target}"),
          :ok <- install(state.install_dir, version, bytes, sha) do
@@ -182,7 +179,6 @@ defmodule Oneiroi.TrussDaemon.Update do
       :installed
     else
       :current -> :current
-      true -> "a permission prompt is waiting; the next check tries again"
       {:error, reason} -> "not updated (#{inspect(reason)}); the next check tries again"
     end
   end

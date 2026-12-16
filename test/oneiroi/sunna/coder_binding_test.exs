@@ -16,6 +16,8 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Bindings
   alias Oneiroi.Sunna.Coders
@@ -95,6 +97,43 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
       )
 
     number
+  end
+
+  test "the scoped repair makes a legacy activity visible to the coder's scheduler", ctx do
+    _key = open_conversation(ctx)
+    {n, act} = step(ctx)
+    :ok = Sunna.queue_arrange(ctx.h, [%{"task" => n, "open" => true}], ctx.andrew)
+
+    Scope.platform(fn ->
+      Repo.query!(
+        "UPDATE sunna_queue_activity SET assignee = $1 WHERE household_id = $2 AND act_id = $3",
+        ["claude-code:#{ctx.id}", Ecto.UUID.dump!(ctx.h), act]
+      )
+    end)
+
+    assert %{scheduled: []} = QueueReads.queue_order(ctx.h, %{who: ctx.coder, views: ["ready"]})
+
+    module = Oneiroi.Repo.Migrations.SunnaCoderAssigneeScoped
+
+    unless Code.ensure_loaded?(module),
+      do: Code.require_file("priv/repo/migrations/20261216185000_sunna_coder_assignee_scoped.exs")
+
+    Scope.platform(fn ->
+      Repo.query!("SET LOCAL oneiroi.scope = ''", [])
+
+      assert %{rows: [[true]]} =
+               Repo.query!("SELECT row_security_active('sunna_queue_activity')", [])
+
+      assert %{rows: [[0]]} =
+               Repo.query!("SELECT count(*) FROM sunna_queue_activity WHERE act_id = $1", [act])
+
+      Enum.each(module.statements(), &Repo.query!(&1, []))
+    end)
+
+    assert %{scheduled: [%{act: ^act, assignee: coder}]} =
+             QueueReads.queue_order(ctx.h, %{who: ctx.coder, views: ["ready"]})
+
+    assert coder == ctx.coder
   end
 
   describe "who is a builder (sunna#217)" do

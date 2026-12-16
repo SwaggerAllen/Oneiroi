@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
+  alias Oneiroi.Sunna.CoderAlias
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueGraph
@@ -113,7 +114,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
           name: Queue.get(spec, :name),
           slot: Queue.get(spec, :slot),
           type: Queue.get(spec, :type),
-          assignee: Queue.get(spec, :assignee),
+          assignee: coder(Queue.get(spec, :assignee)),
           status: if(imported, do: "done", else: "pending"),
           view: if(imported, do: "done", else: "waiting"),
           artifact: Queue.get(spec, :artifact),
@@ -192,7 +193,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   fold(%E.ActivityTaken{} = e, _metadata, fn multi ->
     on_activity(multi, e, fn multi ->
       multi
-      |> act(e, status: "active", assignee: e.assignee)
+      |> act(e, status: "active", assignee: coder(e.assignee))
       |> history(e, e.act, "taken", nil, nil, nil)
       |> refresh(e.id, e.task, e.at)
     end)
@@ -451,8 +452,8 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   fold(%E.ActivityAssigned{} = e, _metadata, fn multi ->
     on_activity(multi, e, fn multi ->
       multi
-      |> act(e, assignee: e.assignee, handed_off: false)
-      |> history(e, e.act, "assigned", e.assignee, nil, e.note)
+      |> act(e, assignee: coder(e.assignee), handed_off: false)
+      |> history(e, e.act, "assigned", coder(e.assignee), nil, e.note)
     end)
   end)
 
@@ -1322,7 +1323,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
           name: Queue.get(spec, :name),
           slot: Queue.get(spec, :slot),
           type: Queue.get(spec, :type),
-          assignee: Queue.get(spec, :assignee),
+          assignee: coder(Queue.get(spec, :assignee)),
           status: "pending",
           view: "waiting",
           artifact: Queue.get(spec, :artifact),
@@ -1505,7 +1506,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       name: Queue.get(spec, :name),
       slot: Queue.get(spec, :slot),
       type: Queue.get(spec, :type),
-      assignee: Queue.get(spec, :assignee),
+      assignee: coder(Queue.get(spec, :assignee)),
       artifact: Queue.get(spec, :artifact),
       destination: Queue.get(spec, :destination),
       action: Queue.get(spec, :action),
@@ -1735,4 +1736,10 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         from(x in S.Task, where: x.household_id == ^h and x.number == ^t),
         set: set
       )
+
+  # Her coder in its one spelling (sunna#217): an event built from an
+  # aggregate's state, or a snapshot taken before the rename, may still
+  # carry claude-code:<id>; the row always says coder:<id>, so a read
+  # comparing assignees finds it (sunna#226's handoffs among them).
+  defp coder(assignee), do: CoderAlias.upcast(assignee)
 end

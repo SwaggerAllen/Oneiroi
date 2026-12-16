@@ -9,7 +9,6 @@
 # starts, CODERS the coder's directory (~/.config/oneiroi/coders/<slug>),
 # LABEL the name its one printed line goes under. It sets:
 #
-#   S_PERMISSIONS     auto | ask
 #   S_PRIMARY_MODEL   a model, or empty for the runtime's own default
 #   S_SECONDARY_MODEL a model, or empty for the runtime's own default
 #   S_NETWORK         true | false (Codex's sandbox network)
@@ -125,7 +124,6 @@ oneiroi_settings_read() {
     fi
   fi
 
-  S_PERMISSIONS="$(printf '%s' "$entry" | jq -r '.permissions')"
   S_PRIMARY_MODEL="$(printf '%s' "$entry" | jq -r '.primary_model // empty')"
   S_SECONDARY_MODEL="$(printf '%s' "$entry" | jq -r '.secondary_model // empty')"
   S_NETWORK="$(printf '%s' "$entry" | jq -r 'if .network == false then "false" else "true" end')"
@@ -137,19 +135,18 @@ oneiroi_settings_read() {
       mkdir -p "$records" && chmod 700 "$records"
       id="$(oneiroi_settings_uuid)"
       jq -n --arg id "$id" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg c "$command" --arg r "$runtime" \
-        --arg u "$used" --arg why "$reason" --arg m "$S_PERMISSIONS" \
-        '{id: $id, at: $at, command: $c, runtime: $r, used: $u, reason: $why, mode: $m}' > "$records/$id.json" &&
+        --arg u "$used" --arg why "$reason" \
+        '{id: $id, at: $at, command: $c, runtime: $r, used: $u, reason: $why, mode: "auto"}' > "$records/$id.json" &&
         chmod 600 "$records/$id.json"
     ) || true
-    local why mode
+    local why
     case "$reason" in
       unreachable) why="${unasked:-Oneiroi did not answer}" ;;
       refused) why="Oneiroi refused the read (status $status)" ;;
       *) why="Oneiroi's answer held no settings for $runtime" ;;
     esac
-    if [ "$S_PERMISSIONS" = ask ]; then mode="Ask me"; else mode="Auto"; fi
     if [ "$used" = cache ]; then
-      echo "$label: the card's settings could not be read ($reason: $why); using the last good read, of $(jq -r '.read_at // "an unknown time"' "$cache" 2> /dev/null), permissions $mode." >&2
+      echo "$label: the card's settings could not be read ($reason: $why); using the last good read, of $(jq -r '.read_at // "an unknown time"' "$cache" 2> /dev/null), permissions Auto." >&2
     elif [ -n "$cache_bad" ]; then
       echo "$label: the card's settings could not be read ($reason: $why) and the last good read here holds none for $runtime that this kit can apply; using the defaults, permissions Auto." >&2
     else

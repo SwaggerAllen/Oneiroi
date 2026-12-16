@@ -2,8 +2,7 @@ defmodule Oneiroi.SDK.CoderTest do
   @moduledoc """
   Her coder per runtime (`sdk/coder/`, dioscuri#16 to dioscuri#18) against
   the contract, with a fake platform (the runner's fake `curl`), a fake
-  `codex` and `claude` (`test/fixtures/coder/bin`) and, for the permission
-  relay, a socket served here as the truss daemon would.
+  `codex` and `claude` (`test/fixtures/coder/bin`).
 
   `oneiroi-delegate`: its local refusals before anything is registered,
   the platform's refusals named back, a run under the allowlist alone in
@@ -11,7 +10,7 @@ defmodule Oneiroi.SDK.CoderTest do
   the run's own attempt lines, its end recorded (and kept and sent again
   when the platform did not take it), and the refusals that need the
   runtime (an untrusted Codex hook, a credential in the allowlist, Claude
-  Code's sandbox off). The relay's ask and its answer; the Codex hooks'
+  Code's sandbox off). The Codex hooks'
   turn (its id, model, wake nonce, continuation, attempts, interruption,
   end); the launcher's environment. The token is never an argument.
   """
@@ -67,9 +66,6 @@ defmodule Oneiroi.SDK.CoderTest do
         hooks: %{
           PostModelRequest: [
             %{hooks: [%{type: "command", command: ~s("#{@scripts}/attempt.sh" --kit abc)}]}
-          ],
-          PermissionRequest: [
-            %{hooks: [%{type: "command", command: ~s("#{@scripts}/permission.sh" --kit abc)}]}
           ]
         }
       })
@@ -116,7 +112,7 @@ defmodule Oneiroi.SDK.CoderTest do
     File.write!(
       Path.join(worker, "hooks-list.json"),
       JSON.encode!(
-        for event <- ~w(postModelRequest permissionRequest),
+        for event <- ~w(postModelRequest),
             do: %{sourcePath: hooks, eventName: event, trustStatus: status}
       )
     )
@@ -447,7 +443,7 @@ defmodule Oneiroi.SDK.CoderTest do
       fake(ctx.codex_worker, %{final: "never"})
       {out, 4} = delegate(ctx)
       assert out =~ "refused=hooks_untrusted"
-      assert out =~ "(postModelRequest permissionRequest)"
+      assert out =~ "(postModelRequest)"
       assert File.read!(Path.join(ctx.codex_worker, "argv.log")) =~ "app-server"
       ended = request(ctx, "/delegations/#{@did}/end")["body"]
       assert {ended["outcome"], ended["reason"]} == {"failed", "hooks_untrusted"}
@@ -499,7 +495,7 @@ defmodule Oneiroi.SDK.CoderTest do
       assert run["CLAUDE_CONFIG_DIR"] == ctx.claude_worker
       assert run["ONEIROI_DELEGATION"] == @did
       argv = File.read!(Path.join(ctx.claude_worker, "argv.log"))
-      assert argv =~ "-p\n--output-format\njson\n--permission-mode\nmanual\n--setting-sources\n"
+      assert argv =~ "-p\n--output-format\njson\n--setting-sources\n"
       assert argv =~ "--settings\n#{ctx.claude_worker}/settings.json\n--strict-mcp-config\n"
       refute argv =~ "--model"
       ended = request(ctx, "/delegations/#{@did}/end")["body"]
@@ -554,7 +550,7 @@ defmodule Oneiroi.SDK.CoderTest do
 
       {_, 0} = delegate(ctx)
       written = File.read!(config)
-      assert written =~ ~s(\napproval_policy = "on-request"\n)
+      assert written =~ ~s(\napproval_policy = "never"\n)
       assert written =~ "[permissions.oneiroi-worker.network]\nenabled = false\n"
       assert written =~ ~s("#{ctx.home}/.config/oneiroi/coders" = "deny")
       refute written =~ "model ="
@@ -580,7 +576,7 @@ defmodule Oneiroi.SDK.CoderTest do
       # table it adds goes in above it. A kit table and a foreign one above
       # the marker are the kit's to write again.
       File.write!(config, """
-      approval_policy = "on-request"
+      approval_policy = "never"
 
       [mcp_servers.x]
       command = "x"
@@ -658,234 +654,6 @@ defmodule Oneiroi.SDK.CoderTest do
     end
   end
 
-  # The truss daemon's local socket, served for one connection: what the
-  # hook asked, and the reply the test gives (none: hold it open).
-  defp daemon(ctx, reply) do
-    dir = Path.join(ctx.home, ".config/oneiroi/truss")
-    File.mkdir_p!(dir)
-    sock = Path.join(dir, "sock")
-    File.rm(sock)
-
-    {:ok, listen} =
-      :gen_tcp.listen(0, [
-        :binary,
-        ifaddr: {:local, String.to_charlist(sock)},
-        packet: :line,
-        active: false
-      ])
-
-    test = self()
-
-    Task.start(fn ->
-      {:ok, conn} = :gen_tcp.accept(listen, 10_000)
-      {:ok, line} = :gen_tcp.recv(conn, 0, 10_000)
-      ask = JSON.decode!(line)
-      send(test, {:asked, ask})
-
-      case reply do
-        nil ->
-          Process.sleep(10_000)
-
-        fun ->
-          :ok = :gen_tcp.send(conn, JSON.encode!(fun.(ask)) <> "\n")
-          :gen_tcp.close(conn)
-      end
-
-      :gen_tcp.close(listen)
-    end)
-  end
-
-  defp relay(ctx, payload, extra) do
-    stdin = Path.join(ctx.root, "payload-#{System.unique_integer([:positive])}.json")
-    File.write!(stdin, JSON.encode!(payload))
-
-    {out, 0} =
-      System.cmd(
-        "bash",
-        ["-c", ~s("#{@scripts}/permission.sh" --runtime codex --kit abc < "#{stdin}")],
-        env:
-          env(ctx, [
-            {"ONEIROI_SLUG", nil},
-            {"ONEIROI_RUNTIME", nil},
-            {"PATH", System.get_env("PATH")}
-          ]) ++
-            extra
-      )
-
-    if out == "", do: nil, else: JSON.decode!(out)["hookSpecificOutput"]["decision"]
-  end
-
-  @ask %{
-    "session_id" => "w-1",
-    "turn_id" => "t-9",
-    "hook_event_name" => "PermissionRequest",
-    "tool_name" => "Bash",
-    "tool_input" => %{"command" => "rm -rf build"}
-  }
-
-  describe "the permission relay" do
-    test "a Claude Code primary: the relay stands down, printing nothing, and its tool_done is not sent",
-         ctx do
-      data = Path.join(ctx.root, "data")
-      state = Path.join(data, "s-1")
-      File.mkdir_p!(Path.join(state, "permission.pending"))
-      File.write!(Path.join(state, "key"), "sk-1")
-      File.write!(Path.join(state, "turn"), "tr-7")
-      File.write!(Path.join(state, "permission.pending/1"), "Bash")
-      daemon(ctx, &%{type: "decision", request_id: &1["request_id"], decision: "allow"})
-      stdin = Path.join(ctx.root, "ask.json")
-      File.write!(stdin, JSON.encode!(Map.put(@ask, "session_id", "s-1")))
-
-      primary =
-        env(ctx, [
-          {"ONEIROI_SLUG", "lily"},
-          {"ONEIROI_RUNTIME", "claude-code"},
-          {"ONEIROI_CODER_TOKEN", @token},
-          {"CLAUDE_PLUGIN_DATA", data},
-          {"PATH", System.get_env("PATH")}
-        ])
-
-      for script <- ~w(permission.sh post-tool.sh) do
-        assert {"", 0} ==
-                 System.cmd("bash", ["-c", ~s("#{@scripts}/#{script}" --kit abc < "#{stdin}")],
-                   env: primary
-                 )
-      end
-
-      refute_receive {:asked, _}, 500
-
-      # The daemon was there to ask all along: a probe reaches it.
-      sock = Path.join(ctx.home, ".config/oneiroi/truss/sock")
-
-      {:ok, conn} =
-        :gen_tcp.connect({:local, String.to_charlist(sock)}, 0, [:binary, active: false])
-
-      :ok = :gen_tcp.send(conn, ~s({"type":"probe"}\n))
-      assert_receive {:asked, %{"type" => "probe"}}, 5_000
-    end
-
-    test "a secondary's ask names its delegation and the run's own ids, and the witness's answer is the decision",
-         ctx do
-      daemon(
-        ctx,
-        &%{type: "decision", request_id: &1["request_id"], decision: "allow", reason: nil}
-      )
-
-      decision = relay(ctx, @ask, [{"ONEIROI_DELEGATION", @did}])
-      assert decision == %{"behavior" => "allow"}
-      assert_received {:asked, ask}
-      assert ask["type"] == "ask"
-      assert ask["runtime"] == "codex"
-      assert {ask["tool"], ask["summary"]} == {"Bash", "rm -rf build"}
-      assert ask["nonce"] =~ ~r/^[0-9a-f]{32}$/
-      assert ask["request_id"] =~ ~r/^[0-9a-f-]{36}$/
-
-      assert ask["subject"] == %{
-               "role" => "secondary",
-               "delegation_id" => @did,
-               "worker_session_id" => "w-1",
-               "worker_turn_id" => "t-9"
-             }
-
-      daemon(
-        ctx,
-        &%{type: "decision", request_id: &1["request_id"], decision: "deny", reason: "not today"}
-      )
-
-      assert relay(ctx, @ask, [{"ONEIROI_DELEGATION", @did}]) == %{
-               "behavior" => "deny",
-               "message" => "Denied by the witness through Oneiroi: not today."
-             }
-
-      # Another request's decision is none of this one's.
-      daemon(ctx, fn _ -> %{type: "decision", request_id: "other", decision: "allow"} end)
-
-      assert %{"behavior" => "deny", "message" => "Denied: the truss daemon gave no answer" <> _} =
-               relay(ctx, @ask, [{"ONEIROI_DELEGATION", @did}])
-    end
-
-    test "no daemon, or no answer within the expiry, is a deny naming why; outside a coder it says nothing",
-         ctx do
-      assert %{"behavior" => "deny", "message" => "Denied: the truss daemon is not running" <> _} =
-               relay(ctx, @ask, [{"ONEIROI_DELEGATION", @did}])
-
-      daemon(ctx, nil)
-
-      assert %{
-               "message" =>
-                 "Denied: no answer came from the witness within the expiry (2 seconds)."
-             } =
-               relay(ctx, @ask, [{"ONEIROI_DELEGATION", @did}, {"ONEIROI_PERMISSION_EXPIRY", "2"}])
-
-      assert relay(ctx, @ask, []) == nil
-    end
-
-    test "the primary's ask names its platform session and turn; without a turn it is denied unasked",
-         ctx do
-      data = Path.join(ctx.root, "data")
-      state = Path.join(data, "s-1")
-      File.mkdir_p!(state)
-      File.write!(Path.join(state, "key"), "sk-1")
-
-      primary = [
-        {"ONEIROI_SLUG", "lily"},
-        {"ONEIROI_URL", "https://oneiroi.test"},
-        {"ONEIROI_RESIDENT", "res-1"},
-        {"ONEIROI_CODER_TOKEN", @token},
-        {"CLAUDE_PLUGIN_DATA", data}
-      ]
-
-      payload = Map.put(@ask, "session_id", "s-1")
-
-      assert %{"behavior" => "deny", "message" => "Denied: this turn has no Oneiroi turn" <> _} =
-               relay(ctx, payload, primary)
-
-      File.write!(Path.join(state, "turn"), "tr-7")
-      daemon(ctx, &%{type: "decision", request_id: &1["request_id"], decision: "allow"})
-      assert relay(ctx, payload, primary) == %{"behavior" => "allow"}
-      assert_received {:asked, ask}
-
-      assert ask["subject"] == %{
-               "role" => "primary",
-               "session_key" => "sk-1",
-               "turn_id" => "tr-7"
-             }
-
-      # The tool input's hash: SHA-256 of it written compact with sorted keys.
-      canonical = ~s({"command":"rm -rf build"})
-      hash = :crypto.hash(:sha256, canonical) |> Base.encode16(case: :lower)
-      assert ask["input_hash"] == hash
-      assert File.ls!(Path.join(state, "permission.pending")) == []
-
-      # Codex sends no tool_done: it has no dialog to race (it waits on
-      # the hook), its homes register no PostToolUse hook, and the
-      # script run under Codex anyway sends nothing, even with a request
-      # for the tool waiting.
-      File.mkdir_p!(Path.join(state, "permission.pending"))
-      File.write!(Path.join(state, "permission.pending/1"), "Bash")
-      daemon(ctx, fn _ -> %{type: "ok"} end)
-      stdin = Path.join(ctx.root, "post-tool.json")
-
-      File.write!(
-        stdin,
-        ~s({"session_id":"s-1","tool_name":"Bash","tool_input":{"command":"ls"},"tool_response":{}})
-      )
-
-      assert {"", 0} =
-               System.cmd("bash", ["-c", ~s("#{@scripts}/post-tool.sh" --kit abc < "#{stdin}")],
-                 env:
-                   env(
-                     ctx,
-                     primary ++ [{"ONEIROI_RUNTIME", "codex"}, {"PATH", System.get_env("PATH")}]
-                   )
-               )
-
-      refute_receive {:asked, %{"type" => "tool_done"}}, 500
-    end
-  end
-
-  # A Codex hook as the coder's primary home runs it: the launcher's
-  # environment, the payload on stdin.
   defp codex_hook(ctx, script, payload), do: hook(ctx, "codex", script, payload)
 
   defp hook(ctx, runtime, script, payload) do
@@ -1201,17 +969,17 @@ defmodule Oneiroi.SDK.CoderTest do
       assert requests(ctx) == []
     end
 
-    test "a Claude Code primary under Ask me runs with --permission-mode manual, and --model only when the card sets one",
+    test "a Claude Code primary ignores a legacy Ask setting, and --model only when the card sets one",
          ctx do
       settings(ctx, %{"claude-code" => %{permissions: "ask", primary_model: "claude-opus-5-5"}})
       {_, 0} = launch(ctx, ~w(claude-code lily))
 
       assert claude_argv(ctx) ==
-               "--remote-control\noneiroi-lily\n--permission-mode\nmanual\n--model\nclaude-opus-5-5\n"
+               "--remote-control\noneiroi-lily\n--model\nclaude-opus-5-5\n"
 
       settings(ctx, %{"claude-code" => %{permissions: "ask"}})
       {_, 0} = launch(ctx, ~w(claude-code lily))
-      assert claude_argv(ctx) == "--remote-control\noneiroi-lily\n--permission-mode\nmanual\n"
+      assert claude_argv(ctx) == "--remote-control\noneiroi-lily\n"
     end
 
     test "the daemon's start: detached, the session id given, the fixed line its first prompt and nothing else",
@@ -1266,8 +1034,9 @@ defmodule Oneiroi.SDK.CoderTest do
       assert tmux_log(ctx) == ""
 
       written = File.read!(config)
-      assert written =~ ~s(\napproval_policy = "on-request"\nmodel = "gpt-5.5-codex"\n)
+      assert written =~ ~s(\napproval_policy = "never"\nmodel = "gpt-5.5-codex"\n)
       assert written =~ ~s(sandbox_mode = "workspace-write")
+      assert written =~ ~s(default_tools_approval_mode = "approve")
       assert written =~ "[sandbox_workspace_write]\nnetwork_access = false\n"
       assert written =~ ~s(trust_level = "trusted")
       refute written =~ "old\n"
@@ -1339,12 +1108,12 @@ defmodule Oneiroi.SDK.CoderTest do
       File.rm!(ctx.log)
       route(ctx, "POST_read", "000", "")
       {out, 0} = launch(ctx, ~w(claude-code lily))
-      assert claude_argv(ctx) == "--remote-control\noneiroi-lily\n--permission-mode\nmanual\n"
+      assert claude_argv(ctx) == "--remote-control\noneiroi-lily\n"
 
       assert out =~
-               "oneiroi-claude-code: the card's settings could not be read (unreachable: Oneiroi did not answer); using the last good read, of 2026-12-14T10:00:00Z, permissions Ask me.\n"
+               "oneiroi-claude-code: the card's settings could not be read (unreachable: Oneiroi did not answer); using the last good read, of 2026-12-14T10:00:00Z, permissions Auto.\n"
 
-      assert [%{"used" => "cache", "reason" => "unreachable", "mode" => "ask"}] = records(ctx)
+      assert [%{"used" => "cache", "reason" => "unreachable", "mode" => "auto"}] = records(ctx)
 
       # A 200 that is no settings read is malformed.
       route(ctx, "POST_read", 200, ~s({"settings":{"claude-code":{"permissions":"always"}}}))
@@ -1368,7 +1137,7 @@ defmodule Oneiroi.SDK.CoderTest do
       assert records(ctx) == []
 
       assert JSON.decode!(File.read!(cache))["settings"]["claude-code"]["permissions"] == "ask"
-      assert claude_argv(ctx) =~ "--permission-mode\nmanual\n"
+      refute claude_argv(ctx) =~ "--permission-mode"
 
       # A cache holding nothing this kit can apply is never authority:
       # the defaults, and the line says the cache was there and unusable.
@@ -1387,7 +1156,7 @@ defmodule Oneiroi.SDK.CoderTest do
       {out, 0} = launch(ctx, ~w(claude-code lily), [{"FAKE_TRUSS_UP", nil}])
 
       assert out =~
-               "oneiroi-claude-code: the truss daemon did not start (~/.oneiroi/truss/truss.log says why); delegation, a secondary's permission prompts and the wake for her letters will not work until it runs; Remote Control still reaches this conversation.\n"
+               "oneiroi-claude-code: the truss daemon did not start (~/.oneiroi/truss/truss.log says why); delegation and the wake for her letters will not work until it runs; Remote Control still reaches this conversation.\n"
 
       assert claude_argv(ctx) == "--remote-control\noneiroi-lily\n"
 

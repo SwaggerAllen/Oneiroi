@@ -2,14 +2,13 @@ defmodule Oneiroi.Truss.Link do
   @moduledoc """
   One daemon's socket, the platform's side of truss#4: every frame read
   through the contract library's closed schema, every good message
-  acknowledged, each `msg_id` handled once (a repeat is acknowledged again
-  and the reply it caused re-sent with the same `msg_id`, from a record
-  kept `replay_ttl_seconds`), a frame that fails validation dropped,
+  acknowledged, each message id handled once, from a record
+  kept `replay_ttl_seconds`, a frame that fails validation dropped,
   logged and, when its `msg_id` can be read, answered malformed.
 
   The socket process holds a `%Link{}` and calls `frame/2` for each text
   frame; what comes back is the frames to send, in order, and whether to
-  close. Messages the platform starts (answers, revoke) reach the socket
+  close. Messages the platform starts (wakes, revoke) reach the socket
   on the `truss:daemons` topic.
   """
 
@@ -21,7 +20,6 @@ defmodule Oneiroi.Truss.Link do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
-  alias Oneiroi.Truss.Permissions
   alias Oneiroi.Truss.Store
   alias Oneiroi.Truss.Store.Daemon
   alias Oneiroi.Truss.Store.Received
@@ -87,20 +85,17 @@ defmodule Oneiroi.Truss.Link do
     if status == "malformed",
       do: Logger.warning("truss: the daemon called a message malformed", component: "truss")
 
-    Permissions.acked(link.account_id, link.token_hash, msg_id)
     Wakes.acked(link.account_id, link.token_hash, msg_id)
     {[], link, :ok}
   end
 
-  # Handled once: a repeat is acknowledged again and its recorded reply
-  # re-sent; a first is recorded before it is handled, so a crash part
-  # way never handles it twice.
+  # Handle once and acknowledge duplicates.
   defp once(message, link) do
     msg_id = message.msg_id
 
     case scoped(link, fn -> Store.received(link.token_hash, msg_id) end) do
-      %Received{reply: reply} ->
-        {[ack(msg_id) | replayed(reply)], link, :ok}
+      %Received{} ->
+        {[ack(msg_id)], link, :ok}
 
       nil ->
         {:ok, _} =
@@ -114,19 +109,9 @@ defmodule Oneiroi.Truss.Link do
           end)
 
         {replies, link, action} = handle(message, link)
-        keep_reply(link, msg_id, replies)
         {[ack(msg_id) | replies], link, action}
     end
   end
-
-  # The reply is recorded with the message, replayed on its repeat.
-  defp keep_reply(_link, _msg_id, []), do: :ok
-
-  defp keep_reply(link, msg_id, [reply | _]),
-    do:
-      scoped(link, fn ->
-        Store.set_reply(link.token_hash, msg_id, TrussContract.encode(reply))
-      end)
 
   defp handle(%Message.Hello{} = hello, link) do
     case scoped(link, fn -> Store.daemon(link.token_hash) end) do
@@ -145,12 +130,11 @@ defmodule Oneiroi.Truss.Link do
         link = %{link | daemon_id: hello.daemon_id}
         abandon(link, hello)
         Wakes.supersede_unacked(link.account_id, link.token_hash)
-        answers = Permissions.unacked(link.account_id, link.token_hash)
         # Held wakes go out on the topic after the hello's ack, and the
         # wake with no session key is considered once (truss#10).
         send(self(), {:truss_idle, hello.coders})
         send(self(), {:truss_hello, hello.coders})
-        {answers, link, :ok}
+        {[], link, :ok}
     end
   end
 
@@ -171,32 +155,6 @@ defmodule Oneiroi.Truss.Link do
     {[], link, :ok}
   end
 
-  defp handle(%Message.PermissionRequest{} = m, link) do
-    case Permissions.request(link.account_id, link.token_hash, m) do
-      {:ok, _prompt} ->
-        {[], link, :ok}
-
-      {:denied, answer} ->
-        {[answer], link, :ok}
-
-      {:error, e} ->
-        Logger.warning("truss: a permission prompt was not placed", Oneiroi.Error.metadata(e))
-        {[], link, :ok}
-    end
-  end
-
-  defp handle(%Message.PermissionResult{} = m, link) do
-    case Permissions.settle(link.account_id, link.token_hash, m) do
-      :ok ->
-        :ok
-
-      {:error, e} ->
-        Logger.warning("truss: a permission result was not recorded", Oneiroi.Error.metadata(e))
-    end
-
-    {[], link, :ok}
-  end
-
   defp handle(%Message.WakeResult{} = m, link) do
     Wakes.answered(link.account_id, link.token_hash, m)
     {[], link, :ok}
@@ -204,7 +162,7 @@ defmodule Oneiroi.Truss.Link do
 
   # A delegation the platform shows open on this machine's coders that
   # the hello does not list ended while the daemon was away: recorded
-  # `abandoned` (kumbukumbu#170, truss#4), its waiting prompts expired.
+  # `abandoned` (kumbukumbu#170, truss#4).
   defp abandon(link, hello) do
     listed = MapSet.new(hello.delegations, & &1.delegation_id)
     slugs = MapSet.new(hello.coders, & &1.slug)
@@ -223,8 +181,6 @@ defmodule Oneiroi.Truss.Link do
             gone,
             Actor.new(:hands, "truss:" <> link.token_hash)
           )
-
-        Permissions.expire_delegations(link.account_id, gone)
       end
     end
 
@@ -282,15 +238,6 @@ defmodule Oneiroi.Truss.Link do
 
   defp malformed(msg_id, reason),
     do: [%Message.Ack{msg_id: msg_id, status: "malformed", reason: String.slice(reason, 0, 500)}]
-
-  defp replayed(nil), do: []
-
-  defp replayed(reply) do
-    case TrussContract.decode(reply, :to_daemon) do
-      {:ok, message} -> [message]
-      _other -> []
-    end
-  end
 
   defp scoped(link, fun), do: Scope.account(link.account_id, fun)
 
