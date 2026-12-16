@@ -226,7 +226,7 @@ features:
     system: "identity, library, schedule, brain, client"
   - id: F53
     feature: "Subscription per resident from sign-up: plan, renewal, insurance prepay, cancel that never deletes; the lapse that starts insurance"
-    today: "built (nisaba#15, #17, #18, #23): paid through Stripe at $20 a month per resident (the witness, 2026-11-16), its checkout and its own page for the card and cancelling, its signed webhook starting, renewing and cancelling the subscription; a failed payment lapses by the nightly grace. Not built: the insurance prepay through the provider"
+    today: "built (nisaba#15, #17, #18, #23): paid through Stripe at $20 a month per resident (the witness, 2026-11-16), its checkout and its own page for the card and cancelling, its signed webhook starting, renewing and cancelling the subscription; a failed payment lapses by the nightly grace. Checkout and the portal return to the initiating accepted origin or otherwise to the primary (nisaba#31, apsu#72). Not built: the insurance prepay through the provider"
     system: "resident, ledger"
   - id: F54
     feature: "Needs-you: one projection behind every \"waiting on you\" surface"
@@ -258,7 +258,7 @@ features:
     system: "brain, library"
   - id: F60
     feature: "Push to the witness's devices, content-free, when the resident writes unprompted"
-    today: "built (gaia#15): Web Push with VAPID, no payload, only for chat turns he did not start; the Home Screen app on an iPhone; opt-in per device on More; principle 14 held (asked for, never because he has been away)"
+    today: "built (gaia#15): Web Push with VAPID, no payload, only for chat turns he did not start; the Home Screen app on an iPhone; opt-in per subscription in Settings › Notifications; principle 14 held (asked for, never because he has been away). The push contact defaults to the primary without changing the VAPID key (gaia#80). Each subscription shows its origin when recorded and can be turned off independently (gaia#81)"
     system: "identity, client"
   - id: F61
     feature: "Routes as data: every in and out of the house a source or a sink bound to one profile; the built-ins seeded; routes of the resident's own, sources on request, either party's; profiles the witness's, one origin each, never exported"

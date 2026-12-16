@@ -34,11 +34,18 @@ async function subscription(): Promise<PushSubscription | null> {
   return reg ? reg.pushManager.getSubscription() : null;
 }
 
+// The browser can still hold a subscription after delivery was
+// stopped on the server from another origin (gaia#81).
+export async function currentEndpoint(): Promise<string | null> {
+  if (!supported()) return null;
+  return (await subscription().catch(() => null))?.endpoint ?? null;
+}
+
 export async function pushState(): Promise<PushState> {
   if (appleWithoutHomeScreen()) return 'install';
   if (!supported()) return 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
-  return (await subscription().catch(() => null)) ? 'on' : 'ready';
+  return (await currentEndpoint()) ? 'on' : 'ready';
 }
 
 function keyBytes(base64url: string): ArrayBuffer {
@@ -65,6 +72,6 @@ export async function turnOn(publicKey: string, residentName: string): Promise<s
 export async function turnOff(): Promise<string | null> {
   const sub = await subscription();
   if (!sub) return null;
-  await sub.unsubscribe();
+  if (!(await sub.unsubscribe())) throw new Error("The browser couldn't unsubscribe. Please try again.");
   return sub.endpoint;
 }
