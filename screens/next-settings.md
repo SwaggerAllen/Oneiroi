@@ -63,8 +63,7 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     **Subscribe · $20 a month** while there is no paid one (and not
     after a cancellation) sends the browser to Stripe's checkout; once
     paying, **Card, invoices and cancelling ›** sends it to Stripe's own
-    page. Both come back to this page (proposed by task #25's decision
-    transfer, not built: on the accepted origin the witness left from,
+    page. Both come back to this page (on the accepted origin the witness left from,
     and on the primary otherwise, nisaba#31);
   - your key's state, with "Rotate it" / "Store one" opening
     Profiles, keys and connections, where the key is kept;
@@ -217,22 +216,21 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
   - research (seshat#38): the questions, their state and who asked, an
     answered one linking to its notes in Records; ask one, with pages
     to start from.
-- **Notifications** (gaia#15, gaia#25; gaia#81 proposed):
+- **Notifications** (gaia#15, gaia#25, gaia#81):
   - this device: on, off, or why it can't (unsupported, the iPhone's
     Home Screen step, blocked in the device's settings, not set up on
     the server); "Turn on notifications" asks the browser then and only
     then; "Turn off" unsubscribes this device;
   - "What they're for ›" opens the bell's explainer;
-  - your account: how many devices are on, "Send a test" to all of them
+  - your account: how many subscriptions are on, "Send a test" to all of them
     with what each said, and the account's answer (yes, no thanks, or
     not yet) with its date; while unanswered, "No thanks, on every
     device" answers it.
-  - proposed by task #25's decision transfer, not built (gaia#81):
-    your account's subscriptions listed one by one, each with the
+  - your account's subscriptions listed one by one, each with the
     origin it was turned on from (or that its origin was not recorded)
     and when, and each with its own "Turn off", which stops pushes to
-    that subscription alone and says whether the browser's own
-    subscription ended too; turning one on never turns another off, so
+    that subscription alone on the server and leaves the browser subscribed.
+    The local control can turn delivery back on. Turning one on never turns another off, so
     a browser turned on at two addresses shows twice, and is told
     twice, until one is turned off.
 - **Regression** (spec §6.4, eunomia#30, #31):

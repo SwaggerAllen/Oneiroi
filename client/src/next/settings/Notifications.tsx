@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import { pushState, turnOff, turnOn, type PushState } from '../shell/push';
+import { currentEndpoint, pushState, turnOff, turnOn, type PushState } from '../shell/push';
 import { useNotificationsAsk } from '../shell/notifications';
 import { useSubject } from '../state/resident';
 import { useShell } from '../state/store';
@@ -20,8 +20,9 @@ const DEVICE: Partial<Record<PushState, string>> = {
 
 /**
  * Notifications on this device (gaia#15): on or off here, a test to
- * every device, how many devices are on, and the account's answer
- * (gaia#25). What they are for is the explainer the bell opens.
+ * every device, the account's devices one by one with the origin each
+ * was turned on from and its own "Turn off" (gaia#81), and the account's
+ * answer (gaia#25). A row stops server delivery only.
  */
 export function Notifications() {
   const { name } = useSubject();
@@ -37,11 +38,18 @@ export function Notifications() {
     queryFn: api.pushConfig,
     staleTime: 60_000,
   });
+  // This browser's own endpoint, never sent anywhere: only compared.
+  const mine = useQuery({
+    queryKey: meKey('push-endpoint'),
+    queryFn: currentEndpoint,
+    staleTime: 60_000,
+  });
   const ask = useNotificationsAsk();
   const act = useAct();
   const reread = () => {
     void queries.invalidateQueries({ queryKey: meKey('push-state') });
     void queries.invalidateQueries({ queryKey: meKey('push-config') });
+    void queries.invalidateQueries({ queryKey: meKey('push-endpoint') });
     void queries.invalidateQueries({
       queryKey: ['resident'],
       predicate: (q) => q.queryKey.includes('bell'),
@@ -55,7 +63,18 @@ export function Notifications() {
       const { sent } = await api.testPush();
       return sent.length === 0 ? 'No device of yours is subscribed.' : sent.map((s) => `${s.device}: ${s.result}`).join('; ');
     });
+  // A row's "Turn off" stops pushes to that subscription on the server,
+  // from any origin, whether or not it is this device (gaia#81).
+  const off = useAct();
+  const turnOffRow = (endpoint: string) =>
+    void off
+      .run(async () => {
+        await api.unsubscribePush(endpoint);
+        return 'Oneiroi stopped sending to that subscription. The browser subscription is unchanged.';
+      })
+      .finally(reread);
   const state = device.data;
+  const stopped = state === 'on' && mine.data && config.data?.subscriptions?.every((row) => row.endpoint !== mine.data);
   const enabled = config.data?.enabled ?? false;
 
   return (
@@ -71,9 +90,9 @@ export function Notifications() {
         {device.isPending && <p className={css.note}>Checking this device…</p>}
         {state && DEVICE[state] && <p className={css.text}>{DEVICE[state]}</p>}
         {state === 'ready' && !enabled && config.data && <p className={css.text}>Notifications aren't set up on the server yet.</p>}
-        {state === 'ready' && enabled && (
+        {(state === 'ready' || stopped) && enabled && (
           <>
-            <p className={css.text}>Off for this device.</p>
+            {state === 'ready' && <p className={css.text}>Off for this device.</p>}
             <div>
               <button
                 type="button"
@@ -95,7 +114,7 @@ export function Notifications() {
         )}
         {state === 'on' && (
           <>
-            <p className={css.text}>On for this device.</p>
+            <p className={css.text}>{stopped ? 'This browser is still subscribed, but Oneiroi has stopped sending here.' : 'This browser is subscribed.'}</p>
             <div className={css.row}>
               <button
                 type="button"
@@ -105,7 +124,7 @@ export function Notifications() {
                   run(async () => {
                     const endpoint = await turnOff();
                     if (endpoint) await api.unsubscribePush(endpoint);
-                    return 'Notifications are off for this device.';
+                    return 'This browser is unsubscribed.';
                   })
                 }
               >
@@ -120,7 +139,22 @@ export function Notifications() {
       <Card title="Your account">
         {config.data ? (
           <>
-            <p className={css.text}>{config.data.devices === 0 ? 'No device of yours is on.' : `${plural(config.data.devices, 'device')} on.`}</p>
+            <p className={css.text}>{config.data.devices === 0 ? 'No device of yours is on.' : `${plural(config.data.devices, 'subscription')} on.`}</p>
+            {!!config.data.subscriptions?.length && (
+              <ul className={css.list} aria-label="Your subscriptions">
+                {config.data.subscriptions.map((d) => (
+                  <li key={d.endpoint} className={css.line}>
+                    <span>
+                      {d.origin ?? 'Origin not recorded'} · {new Date(d.subscribed_at).toLocaleString()}
+                    </span>
+                    <button type="button" className={css.quiet} disabled={off.busy} onClick={() => turnOffRow(d.endpoint)}>
+                      Turn off
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Said said={off.said} />
             <p className={css.note}>{answerLine(config.data.answered, config.data.answered_at)}</p>
             {(config.data.devices > 0 || state === 'on') && (
               <div>

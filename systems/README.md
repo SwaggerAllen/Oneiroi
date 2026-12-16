@@ -111,6 +111,4 @@ above (apsu#66). The transfer adds each entry, and the
 build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
-APSU_PUBLIC_URL apsu#72
-APSU_ALSO_ACCEPT_ORIGINS apsu#72
 ```
