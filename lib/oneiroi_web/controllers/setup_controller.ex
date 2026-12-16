@@ -2,7 +2,7 @@ defmodule OneiroiWeb.SetupController do
   @moduledoc """
   Setting a resident up on a Mac or under WSL2 on Windows (dioscuri#8,
   dioscuri#13): the bootstrap script, the same on both, with
-  this platform's own address in it, and the kit it downloads (the Claude
+  the primary origin in it (dioscuri#20), and the kit it downloads (the Claude
   Code plugin with its marketplace, the reader, the script, and the coder
   per runtime with its homes' templates, launchers and `oneiroi-delegate`:
   dioscuri#16 to dioscuri#18), taken from
@@ -46,7 +46,7 @@ defmodule OneiroiWeb.SetupController do
       {:ok, text} ->
         conn
         |> put_resp_content_type("text/x-shellscript")
-        |> send_resp(200, String.replace(text, "__ONEIROI_URL__", endpoint_module(conn).url()))
+        |> send_resp(200, String.replace(text, "__ONEIROI_URL__", Oneiroi.Apsu.primary_origin()))
 
       {:error, _} ->
         send_resp(conn, 404, "no setup script in this build\n")

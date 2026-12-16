@@ -7,7 +7,7 @@ import { agreement, chatApi, schedule } from './storyData';
 // Her first week's three things, each ticked from what is so; hidden
 // once all are done or the week is past.
 const fresh = { ...lily, first_contact_at: new Date(Date.now() - 86_400_000).toISOString() };
-const unanswered = { enabled: true, public_key: null, devices: 0, answered: null, answered_at: null };
+const unanswered = { enabled: true, public_key: null, devices: 0, subscriptions: [], answered: null, answered_at: null };
 
 const meta = {
   title: 'Chat/FirstDay',
