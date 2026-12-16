@@ -35,3 +35,7 @@ The hold was kept a second time with its reason rather than left as a leftover: 
 
 ## #20
 A fresh install takes the address it is given and keeps it, so it is the one client a later fix cannot reach: handing out an origin before it has answered end to end would send new installs where nothing yet works. Setup naming the primary, never the request's `Host`, keeps a fetched script from carrying whatever name a request arrived under. Installed clients keep their address because each carries its own token and needs nothing from the move, and re-pointing them would be a change nobody asked for.
+
+## #21
+
+Routine queue reads and writes need the same platform permissions from the coder as from the resident. Codex can require approval for an MCP call even when its outer policy forbids prompting. The Oneiroi server grants access to the tools it serves and enforces the boundary on direct calls too, so ordinary work can proceed independently of Codex's prompt and sensitive decisions stay in their existing workflows.

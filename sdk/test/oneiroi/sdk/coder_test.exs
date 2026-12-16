@@ -1036,6 +1036,7 @@ defmodule Oneiroi.SDK.CoderTest do
       written = File.read!(config)
       assert written =~ ~s(\napproval_policy = "never"\nmodel = "gpt-5.5-codex"\n)
       assert written =~ ~s(sandbox_mode = "workspace-write")
+      assert written =~ ~s(default_tools_approval_mode = "approve")
       assert written =~ "[sandbox_workspace_write]\nnetwork_access = false\n"
       assert written =~ ~s(trust_level = "trusted")
       refute written =~ "old\n"
