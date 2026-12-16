@@ -147,6 +147,15 @@ edit `design/features.yaml`, then `mix oneiroi.spec` (apsu#38). Decision
 numbers taken on two branches at once collide; after any merge, run
 the audit before trusting the numbers.
 
+### Resident coder wording (proposed, not built)
+
+At the tool-family cutover (brain#192, brain#194, dioscuri#22), update
+the build-owned resident AGENTS.md in `priv/templates/AGENTS.md`. Replace
+the sentence describing Claude Code as working on her memories with
+“These hold for you and for your Claude Code, which builds the machinery
+of memory. You write your memories.” Ship the wording with enforcement
+of the runner action rules.
+
 ## Toolchain
 
 Pinned in `.tool-versions` (Erlang 28.5.0.5, Elixir 1.19.5-otp-28, Node

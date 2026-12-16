@@ -103,3 +103,10 @@ Not built:
 - the dates list (the current Schedule lists them read only), and
   setting dates (`GET/POST /dates`, `PUT/DELETE /dates/:n` have no
   client caller).
+
+## Proposed scheduled tool-family additions
+
+Proposed, not built (brain#193). A one-off or recurring free-time item
+can name families or whole-family selections to expand. The item shows
+who named them. A witness's additions belong to items he schedules and
+leave the resident's core and saved selections in effect.

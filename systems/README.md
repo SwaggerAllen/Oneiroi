@@ -111,4 +111,9 @@ above (apsu#66). The transfer adds each entry, and the
 build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
+BRAIN_CO_USE_MIN_SHARE_PERCENT brain#195
+BRAIN_CO_USE_MIN_PAIR_TURNS brain#195
+BRAIN_CO_USE_DECLINE_QUIET_DAYS brain#195
+BRAIN_CO_USE_RETENTION_WEEKS brain#195
+BRAIN_TOOL_GATE_MALFORMED_MARGIN_POINTS brain#197
 ```

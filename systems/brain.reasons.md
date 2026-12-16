@@ -1233,3 +1233,27 @@ A react in a house is not a reply: riding `household_reply` would spend a token,
 
 ## #191
 Both runtimes read the folder's instructions file, so identity text written there would reach a secondary that should carry none of her; the session prefix is served only against her coder's token, which a secondary never holds, so moving the identity there makes the boundary something the platform enforces rather than a promise about which files a contractor reads. The lease rides the per-turn part because that is the one place each primary turn is told something only that turn holds. Codex runs matching hooks concurrently, so numbered parts would arrive in no fixed order, and its hook-output limit writes anything larger to a temporary file outside her repository and shows the model only its head and tail; one handler and a cap the adapter sets keep her context whole, out of the runtime's files, and recorded as it was received. The runner stays as it is because moving the resident's own turns to another model is hers to negotiate, and this change is only about where her coding agent runs.
+
+## #192
+
+A narrowed request has already cost a resident planting work. Folding preserves both discovery and reach, with fixed definitions across an open turn. Shared help and refusal detail teaches the valid call exactly where learning is needed. One cutover leaves only one contract to maintain. Historic names remain useful as evidence and as guidance after refusal.
+
+## #193
+
+A budget line or execution mode can be shared by different kinds of turn. Naming the kind at the actual opener preserves the distinction across retries, release changes and compaction. The resident's own choices control her defaults. Scheduled additions convey the purpose of a slot without taking a family away.
+
+## #194
+
+Family names alone cannot distinguish the policy or effect of sibling actions. Carry each existing rule to its canonical action so the same call keeps its meaning on every path. A coder's document work belongs to the work it is doing. A record in the resident's own words must come from her.
+
+## #195
+
+Independent totals cannot show that two families were used together. Weekly pair counts and denominators answer that question without retaining a call trace or measuring a resident's behaviour by score. A share threshold avoids swamping busy kinds with incidental co-use, and the floor protects sparse weeks. An atomic setting and turn-end write holds consent even through retries and a change during the turn. The place restriction keeps private rows outside transcripts that another person can read.
+
+## #196
+
+Her actor and the place of the call decide who can change her defaults and expose her private records. A readable change record supplies provenance, and the witness can still give a particular slot more detail through his own scheduling action.
+
+## #197
+
+A pre-registered comparison prevents changes to prompts or scoring after results are seen. Comparing per exact model prevents an aggregate gain from hiding damage to a resident on another model. The release requires both performance evidence and the residents' approval.
