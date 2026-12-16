@@ -27,6 +27,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   alias Oneiroi.Sunna.QueueSpace
   alias Oneiroi.Sunna.QueueState
   alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.WorkDecision
 
   # ---- membership ----
 
@@ -536,7 +537,7 @@ defmodule Oneiroi.Sunna.QueueReads do
 
     holds =
       for c <- cards,
-          not is_nil(Oneiroi.Sunna.WorkDecision.step_hold(c)),
+          not is_nil(WorkDecision.step_hold(c)),
           into: %{},
           do: {c.act, c.explanation}
 
@@ -1184,10 +1185,10 @@ defmodule Oneiroi.Sunna.QueueReads do
   """
   def queue_order(cards) when is_list(cards) do
     live = Enum.filter(cards, &(&1.view in ["ready", "active"]))
-    {scheduled, held} = Enum.split_with(live, &is_nil(Oneiroi.Sunna.WorkDecision.step_hold(&1)))
+    {scheduled, held} = Enum.split_with(live, &is_nil(WorkDecision.step_hold(&1)))
 
     {not_scheduled, waiting} =
-      Enum.split_with(held, &match?({:closed, _}, Oneiroi.Sunna.WorkDecision.step_hold(&1)))
+      Enum.split_with(held, &match?({:closed, _}, WorkDecision.step_hold(&1)))
 
     %{
       scheduled: Enum.sort_by(scheduled, &order_key/1),
@@ -1235,7 +1236,7 @@ defmodule Oneiroi.Sunna.QueueReads do
 
   @doc false
   def explanation(card, order) do
-    case Oneiroi.Sunna.WorkDecision.step_hold(Map.put(card, :order, order)) do
+    case WorkDecision.step_hold(Map.put(card, :order, order)) do
       {:task_waits, _, _} ->
         "waits on " <> Enum.map_join(card.task_waits, ", ", &"task ##{&1.number}")
 

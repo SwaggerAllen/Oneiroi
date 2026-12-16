@@ -12,6 +12,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Brain.Tools.Common
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
@@ -24,6 +25,9 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
   alias Oneiroi.Sunna.QuestionRoutes
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Truss
+  alias Oneiroi.Truss.Wakes
+  alias Oneiroi.TrussContract.Message
 
   setup do
     witness = Fixtures.account!()
@@ -211,14 +215,14 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
 
       old_key = open_conversation(ctx, runtime)
       {n, act} = step(ctx)
-      {:ok, token, _} = Oneiroi.Truss.register_daemon(ctx.h, "test", ctx.andrew)
-      {:ok, link} = Oneiroi.Truss.authenticate(token)
-      :ok = Oneiroi.Apsu.PubSub.subscribe(:truss, :daemons)
-      :ok = Oneiroi.Truss.connected(link)
+      {:ok, token, _} = Truss.register_daemon(ctx.h, "test", ctx.andrew)
+      {:ok, link} = Truss.authenticate(token)
+      :ok = PubSub.subscribe(:truss, :daemons)
+      :ok = Truss.connected(link)
       {:ok, resident} = AgathosDaimon.fetch(ctx.id)
 
       {[_ack], _, :ok} =
-        Oneiroi.Truss.frame(
+        Truss.frame(
           JSON.encode!(%{
             "type" => "hello",
             "msg_id" => Ecto.UUID.generate(),
@@ -243,11 +247,10 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
       letter_for(ctx, n, act)
       :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me, session_key: old_key)
       old_attempt = view(ctx, n, act).attempt_id
-      Oneiroi.Truss.Wakes.consider(ctx.id, old_key)
+      Wakes.consider(ctx.id, old_key)
 
       assert_receive {:oneiroi, _,
-                      {:send, ^token_hash,
-                       %Oneiroi.TrussContract.Message.Wake{session_key: ^old_key} = old_wake}, _}
+                      {:send, ^token_hash, %Message.Wake{session_key: ^old_key} = old_wake}, _}
 
       :ok = Coders.session_ended(ctx.id, old_key, "retired target", Clock.now())
       :ok = Sunna.queue_block(ctx.h, n, act, "retired target", nil, ctx.andrew)
@@ -259,25 +262,24 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
       assert is_binary(old_attempt) and is_binary(new_attempt)
       refute old_attempt == new_attempt
 
-      Oneiroi.Truss.Wakes.consider(ctx.id, new_key)
+      Wakes.consider(ctx.id, new_key)
 
       assert_receive {:oneiroi, _,
-                      {:send, ^token_hash,
-                       %Oneiroi.TrussContract.Message.Wake{session_key: ^new_key} = new_wake}, _}
+                      {:send, ^token_hash, %Message.Wake{session_key: ^new_key} = new_wake}, _}
 
-      Oneiroi.Truss.Wakes.acked(ctx.h, token_hash, old_wake.msg_id)
+      Wakes.acked(ctx.h, token_hash, old_wake.msg_id)
 
       :ok =
-        Oneiroi.Truss.Wakes.answered(ctx.h, token_hash, %Oneiroi.TrussContract.Message.WakeResult{
+        Wakes.answered(ctx.h, token_hash, %Message.WakeResult{
           msg_id: Ecto.UUID.generate(),
           wake_id: old_wake.wake_id,
           outcome: "wrong_target"
         })
 
-      assert %{status: "wrong_target"} = Oneiroi.Truss.delivery(ctx.id, old_attempt, runtime)
-      assert %{status: "sent"} = Oneiroi.Truss.delivery(ctx.id, new_attempt, runtime)
-      Oneiroi.Truss.Wakes.acked(ctx.h, token_hash, new_wake.msg_id)
-      assert %{status: "acknowledged"} = Oneiroi.Truss.delivery(ctx.id, new_attempt, runtime)
+      assert %{status: "wrong_target"} = Truss.delivery(ctx.id, old_attempt, runtime)
+      assert %{status: "sent"} = Truss.delivery(ctx.id, new_attempt, runtime)
+      Wakes.acked(ctx.h, token_hash, new_wake.msg_id)
+      assert %{status: "acknowledged"} = Truss.delivery(ctx.id, new_attempt, runtime)
       assert %{status: "pending", handed_off: true} = row(ctx, n, act)
     end
   end

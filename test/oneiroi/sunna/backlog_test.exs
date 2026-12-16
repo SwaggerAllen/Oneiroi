@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.QueueState
   alias Oneiroi.Sunna.WorkLoop
   alias Oneiroi.Sunna.WorkRouter
 
@@ -83,10 +84,10 @@ defmodule Oneiroi.Sunna.BacklogTest do
     assert {:error, %{kind: :sunna_queue_invalid}} =
              Sunna.queue_resume(ctx.h, "stale request", ctx.andrew, before)
 
-    refute Oneiroi.Sunna.QueueState.running?(ctx.h)
+    refute QueueState.running?(ctx.h)
 
     assert :ok = Sunna.queue_resume(ctx.h, "using the saved order", ctx.andrew, current)
-    assert Oneiroi.Sunna.QueueState.running?(ctx.h)
+    assert QueueState.running?(ctx.h)
   end
 
   test "a witness makes numbered batches and arranges the backlog; she cannot", ctx do

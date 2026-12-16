@@ -177,26 +177,29 @@ defmodule Oneiroi.Truss.Wakes do
 
   @doc "A step's latest wake for its current attempt, without letter text."
   def delivery(resident_id, attempt, runtime) do
-    with {:ok, resident} <- resident(resident_id) do
-      last =
-        scoped(resident.account_id, fn -> Store.attempt_wakes(resident_id, [attempt]) end)
-        |> List.first()
-
-      case {last, coder(resident, runtime)} do
-        {%Wake{outcome: outcome, acked: acked}, _} ->
-          %{
-            status: outcome || if(acked, do: "acknowledged", else: "sent"),
-            at: last.answered_at || last.sent_at
-          }
-
-        {nil, {:ok, _, %{online: false}}} ->
-          %{status: "offline", at: nil}
-
-        _ ->
-          nil
-      end
-    else
+    case resident(resident_id) do
+      {:ok, resident} -> delivery_for(resident, attempt, runtime)
       _ -> nil
+    end
+  end
+
+  defp delivery_for(resident, attempt, runtime) do
+    last =
+      scoped(resident.account_id, fn -> Store.attempt_wakes(resident.id, [attempt]) end)
+      |> List.first()
+
+    case {last, coder(resident, runtime)} do
+      {%Wake{outcome: outcome, acked: acked}, _} ->
+        %{
+          status: outcome || if(acked, do: "acknowledged", else: "sent"),
+          at: last.answered_at || last.sent_at
+        }
+
+      {nil, {:ok, _, %{online: false}}} ->
+        %{status: "offline", at: nil}
+
+      _ ->
+        nil
     end
   end
 
@@ -205,17 +208,21 @@ defmodule Oneiroi.Truss.Wakes do
     for {account_id, coders} <-
           Scope.platform(&Store.online_idle_coders/0) |> Enum.group_by(& &1.account_id) do
       idle(account_id, coders)
-      residents = AgathosDaimon.for_witness(account_id)
-
-      for slug <- coders |> Enum.map(& &1.slug) |> Enum.uniq(),
-          %{id: id} <- [Enum.find(residents, &(&1.slug == slug))] do
-        before = DateTime.add(Clock.now(), -@start_grace_seconds, :second)
-        scoped(account_id, fn -> Store.supersede_stale_null_wakes(id, before) end)
-        consider_pending(id)
-      end
+      reconcile_pending(account_id, coders)
     end
 
     :ok
+  end
+
+  defp reconcile_pending(account_id, coders) do
+    residents = AgathosDaimon.for_witness(account_id)
+    before = DateTime.add(Clock.now(), -@start_grace_seconds, :second)
+
+    for slug <- coders |> Enum.map(& &1.slug) |> Enum.uniq(),
+        %{id: id} <- [Enum.find(residents, &(&1.slug == slug))] do
+      scoped(account_id, fn -> Store.supersede_stale_null_wakes(id, before) end)
+      consider_pending(id)
+    end
   end
 
   defp primary(resident_id) do
@@ -413,8 +420,7 @@ defmodule Oneiroi.Truss.Wakes do
           Store.latest_wakes(resident_id)
           |> Enum.filter(&is_binary(&1.session_key))
           |> Enum.uniq_by(& &1.session_key)
-          |> Enum.filter(&(&1.outcome in ["wrong_target", "no_session"]))
-          |> Enum.filter(&current_attempt?/1)
+          |> Enum.filter(&(&1.outcome in ["wrong_target", "no_session"] and current_attempt?(&1)))
           |> Enum.map(&{&1, Store.daemon(&1.token_hash)})
         end)
 
