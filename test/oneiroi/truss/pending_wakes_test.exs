@@ -175,7 +175,14 @@ defmodule Oneiroi.Truss.PendingWakesTest do
       })
 
   # The opening's settle is the coder reactions' (sunna#221), an eventual
-  # subscription: read until the step is live on the key.
+  # subscription: read until the step is live on the key. It settles her
+  # pending bindings one dispatch at a time, oldest binding first, and
+  # under the test clock every binding's since is the same instant, so
+  # their order is the table's: one step live says nothing of another.
+  # A test of several steps waits on each of them.
+  defp settled(ctx, steps, key) when is_list(steps),
+    do: Enum.each(steps, &settled(ctx, &1, key))
+
   defp settled(ctx, step, key) do
     assert %{state: :live, session_key: ^key} =
              eventually(
@@ -206,7 +213,7 @@ defmodule Oneiroi.Truss.PendingWakesTest do
       # 25's platform half: the conversation the wake started opens,
       # settling both bindings live, their letters routed to its key.
       key = open_by_hand(ctx)
-      settled(ctx, b, key)
+      settled(ctx, [a, b], key)
       :ok = answer(ctx, link, wake, "started")
 
       for s <- [a, b] do
@@ -274,7 +281,7 @@ defmodule Oneiroi.Truss.PendingWakesTest do
       # the coder reactions' own subscription, with no hello and no
       # consideration.
       key = open_by_hand(ctx)
-      settled(ctx, b, key)
+      settled(ctx, [a, b], key)
 
       for s <- [a, b] do
         assert %{state: :live, session_key: ^key} = Sunna.binding(ctx.h, s.n, s.act)
