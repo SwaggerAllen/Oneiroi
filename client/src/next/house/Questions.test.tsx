@@ -55,7 +55,7 @@ const building = (qs = [question()]): QueueTaskPage => ({
 });
 
 describe('a question is its own object, beside one step (sunna#197)', () => {
-  const lq = (extra: Parameters<typeof question>[0] = {}) => question({ asks: '23.7', citation: '23.7/q1', answerer: 'witness:andrew', asker: 'claude-code:lily', owner: 'resident:lily', decision: 'Keep the name?', ...extra });
+  const lq = (extra: Parameters<typeof question>[0] = {}) => question({ asks: '23.7', citation: '23.7/q1', answerer: 'witness:andrew', asker: 'coder:lily', owner: 'resident:lily', decision: 'Keep the name?', ...extra });
 
   it('lists the questions beside a step by citation, each with its answer or open, each opening its page', () => {
     const qs = [lq(), lq({ citation: '23.7/q2', n: 2, status: 'answered', answer: 'Yes; no documents change.' }), lq({ citation: '23.8/q1', asks: '23.8' })];
@@ -87,7 +87,7 @@ describe('a question is its own object, beside one step (sunna#197)', () => {
     const bare = lq({ decision: null, asker: null, asked_at: null });
     expect(decisionWords(bare)).toBe('decision not recorded');
     expect(askerWords(bare, names)).toBe('not recorded');
-    expect(askerWords(lq(), names)).toBe("Lily's Claude Code");
+    expect(askerWords(lq(), names)).toBe("Lily's coder");
     expect(questionLine(bare, names)).toBe('23.7/q1 to Andrew: decision not recorded — open, with Andrew');
     // Nobody recorded as its asker: only the owner or a witness may close it.
     expect(mayCloseQuestion(bare, 'resident:scarlett', 'resident:lily')).toBe(false);
@@ -100,8 +100,8 @@ describe('a question is its own object, beside one step (sunna#197)', () => {
     expect(historyOfQuestion(rows, lq()).map((h) => h.what)).toEqual(['23.7/q1 asked', '23.7/q1 routed to witness:andrew']);
   });
 
-  it('is asked by the step holder (her Claude Code counting as hers), the owner or a witness, in the open layer only', () => {
-    const step = { act_id: '23.7', type: 'implement', layer: 6, assignee: 'claude-code:lily' };
+  it('is asked by the step holder (her coder counting as hers), the owner or a witness, in the open layer only', () => {
+    const step = { act_id: '23.7', type: 'implement', layer: 6, assignee: 'coder:lily' };
     const task = { status: 'open', owner: 'resident:scarlett', open_layer: 6 };
     expect(mayAsk(step, task, 'resident:lily')).toBe(true);
     expect(mayAsk(step, task, 'witness:andrew')).toBe(true);
@@ -110,7 +110,7 @@ describe('a question is its own object, beside one step (sunna#197)', () => {
     expect(mayAsk({ ...step, layer: 7 }, task, 'resident:lily')).toBe(false);
   });
 
-  it('is withdrawn or superseded by its asker (her Claude Code counting as hers), the owner or a witness', () => {
+  it('is withdrawn or superseded by its asker (her coder counting as hers), the owner or a witness', () => {
     const q = lq();
     expect(mayCloseQuestion(q, 'resident:scarlett', 'resident:lily')).toBe(true);
     expect(mayCloseQuestion(q, 'resident:scarlett', 'resident:scarlett')).toBe(true);
@@ -167,12 +167,12 @@ describe('a question is its own object, beside one step (sunna#197)', () => {
       { assignee: 'resident:scarlett', name: 'Scarlett', kind: 'resident' },
     ];
 
-    it("lists residents first and preselects the step holder's resident, her Claude Code counting as her", () => {
-      expect(preferredAnswerer('claude-code:lily', 'resident:scarlett', house)).toBe('resident:lily');
+    it("lists residents first and preselects the step holder's resident, her coder counting as her", () => {
+      expect(preferredAnswerer('coder:lily', 'resident:scarlett', house)).toBe('resident:lily');
       expect(preferredAnswerer('resident:scarlett', 'resident:lily', house)).toBe('resident:scarlett');
       expect(preferredAnswerer('witness:andrew', 'resident:scarlett', house)).toBe('resident:scarlett');
       expect(preferredAnswerer('witness:andrew', 'witness:andrew', house)).toBe('');
-      render(<AskQuestion members={house} preferred={preferredAnswerer('claude-code:lily', 'witness:andrew', house)} busy={false} onAsk={vi.fn()} />);
+      render(<AskQuestion members={house} preferred={preferredAnswerer('coder:lily', 'witness:andrew', house)} busy={false} onAsk={vi.fn()} />);
       const select = screen.getByLabelText('Who answers') as HTMLSelectElement;
       expect(select.value).toBe('resident:lily');
       expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Choose a member', 'Lily', 'Scarlett', 'Andrew (witness)']);
@@ -299,7 +299,7 @@ describe("a question's own page (sunna#197)", () => {
     mount('#/work/task/1/act/1.2/q1', { queueTask: taskPageQuestions, answerQuestion });
     expect(await screen.findByRole('heading', { name: 'Is the river essay one piece or two?' })).toBeTruthy();
     const facts = screen.getByLabelText('The question');
-    expect(within(facts).getByText("Asked by Lily's Claude Code")).toBeTruthy();
+    expect(within(facts).getByText("Asked by Lily's coder")).toBeTruthy();
     expect(within(facts).getByText("Answered by you · the task's owner Lily")).toBeTruthy();
     expect(within(facts).getByText('Lean: One piece, in two parts.')).toBeTruthy();
     expect(within(facts).getByRole('link', { name: 'lily:doc/essays/rivers.md@abc1234' })).toBeTruthy();
