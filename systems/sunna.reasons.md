@@ -665,6 +665,8 @@ A line per resident, each armed and disarmed apart, made a house queue that coul
 
 Built in task #181: the rest said nothing of hers was ready while her coder's steps were ready and held back, for a slot, a closed entry, a wait or a live run, and those words made the stall read as the loop not counting coder steps at all. A rest that names the step and what holds it back sends the reader to the real lever (a cap, the backlog, a wait) instead of a wrong cause. The first step with a count of the rest keeps the words one line and says there is more.
 
+The backlog can show an edit while its save is still in flight. Resume can then reach the queue first, and the checks it starts can claim work from an entry the witness just closed. Work holds Resume until the save settles.
+
 ## #95
 A citation that names nothing reads like a document on every screen until someone opens it; checking where it goes in, and naming the house's file when the path is the house's, catches the slip at the moment it is made. Sharing what is already in the house is a step with nothing to do.
 

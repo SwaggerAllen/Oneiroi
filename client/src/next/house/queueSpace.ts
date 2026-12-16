@@ -18,6 +18,8 @@ export function queueApi(space: Space): QueueApi {
 /** A space's queue's query keys: under the space's root, so its live notices read them again. */
 export const queueKey = (space: Space): unknown[] => [...spaceRoot(space), 'queue'];
 
+export const backlogArrangementKey = (queue: unknown[]) => [...queue, 'arrange-backlog'];
+
 /**
  * Which queue the Work screens show, and how they move between their
  * pages: the house's by default, at `#/work/…` (client#30); a succession's
