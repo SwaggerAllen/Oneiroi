@@ -20,7 +20,7 @@
 #    answering is `unregistered`, which is no limit and no fallback.
 #    Then the card's settings, read once for the runtime the registration
 #    names as secondary (sdk/coder/lib/settings.sh, sunna#222): its
-#    permission mode, its model for a secondary and Codex's network. A read
+#    model for a secondary and Codex's network. A read
 #    that fails uses the last good read, else the defaults (Auto), and
 #    says so in one line; the run goes on either way.
 # 3. With the runtime the platform names as secondary: the environment
@@ -33,7 +33,7 @@
 #    B, so the run would ask nobody). A refusal here ends the registered
 #    run as failed, its reason the refusal.
 # 4. The truss daemon is told the run is open (its socket; no daemon is
-#    no refusal, and the permission relay then denies at once).
+#    no refusal).
 # 5. The run, in the worktree, with the worker home, under an empty
 #    environment plus the allowlist (PATH, LANG, LC_*, TERM, TMPDIR, USER,
 #    LOGNAME, SHELL, HOME, the runtime's home variable, its own sign-in
@@ -43,9 +43,9 @@
 #    runtime's own default. Codex: `codex exec -C <worktree> --json -o
 #    <file>`, its worker home's managed block written again from the read
 #    first by setup's own writer (sdk/coder/lib/codex-config.sh): approval
-#    `never` under Auto, `on-request` under Ask me, and the worker
+#    `never` under Auto, and the worker
 #    profile's network. Claude Code: print mode with JSON output, no
-#    permission mode under Auto and `manual` under Ask me, only the worker
+#    permission mode, only the worker
 #    home's settings, its sandbox required, and an empty strict MCP config.
 #    Under Auto the sandbox is what bounds the run. A Claude Code run that
 #    reports its sandbox disabled or unavailable is stopped: failed,
@@ -307,12 +307,12 @@ if [ "$runtime" = claude-code ]; then
   esac
 fi
 
-# Codex's worker home takes the card's mode and network before the run.
+# Codex's worker home takes the card's network before the run.
 if [ "$runtime" = codex ] && [ -d "$worker" ]; then
   oneiroi_codex_config "$kit/templates/codex-worker-config.toml" "$worker/config.toml" "$SLUG" \
     "$(jq -r '.version' "$kit/../claude-code/.claude-plugin/plugin.json")" "$URL" \
     "$(oneiroi_codex_deny_lines "${ONEIROI_CODERS_DIR:-$HOME/.config/oneiroi/coders}" "$SLUG")" \
-    "$(oneiroi_codex_approval "$S_PERMISSIONS")" "" "$S_NETWORK" || {
+    "" "$S_NETWORK" || {
     outcome=failed reason=worker_config
     finish
     echo "oneiroi-delegate: outcome=failed delegation=$did reason=worker_config"
@@ -321,7 +321,7 @@ if [ "$runtime" = codex ] && [ -d "$worker" ]; then
 fi
 
 # Codex skips a hook it does not trust, silently (Gate B), so a run whose
-# relay is untrusted would ask nobody: its app server's hooks/list says,
+# attempt hook is untrusted would lose accounting: its app server's hooks/list says,
 # for the worker home, whether each hook is trusted at its current hash.
 if [ "$runtime" = codex ]; then
   : > "$tmp/hooks.out"
@@ -337,7 +337,7 @@ if [ "$runtime" = codex ]; then
   ) | (cd "$wt" && env -i "${envs[@]}" codex app-server) > "$tmp/hooks.out" 2>/dev/null
   untrusted="$(jq -r --arg src "$worker/hooks.json" '
     select(.id == 2) | [.result.data[]?.hooks[]? | select(.sourcePath == $src)] as $h
-    | if ($h | length) < 2 then "missing"
+    | if ($h | map(select(.eventName == "postModelRequest")) | length) != 1 then "missing"
       else ($h | map(select(.trustStatus != "trusted" and .trustStatus != "managed")) | map(.eventName) | join(" "))
       end' "$tmp/hooks.out" 2>/dev/null)"
   [ -n "$(jq -r 'select(.id == 2) | .id' "$tmp/hooks.out" 2>/dev/null)" ] || untrusted="unread"
@@ -359,7 +359,6 @@ case "$runtime" in
     ;;
   claude-code)
     cmd=(claude -p --output-format json)
-    [ "$S_PERMISSIONS" = ask ] && cmd+=(--permission-mode manual)
     cmd+=(--setting-sources user --settings "$worker/settings.json" --strict-mcp-config --mcp-config '{"mcpServers":{}}')
     [ -n "$model" ] && cmd+=(--model "$model")
     ;;

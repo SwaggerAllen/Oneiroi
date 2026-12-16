@@ -12,16 +12,22 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Brain.Tools.Common
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Bindings
   alias Oneiroi.Sunna.Coders
   alias Oneiroi.Sunna.QuestionRoutes
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Truss
+  alias Oneiroi.Truss.Wakes
+  alias Oneiroi.TrussContract.Message
 
   setup do
     witness = Fixtures.account!()
@@ -97,6 +103,43 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
     number
   end
 
+  test "the scoped repair makes a legacy activity visible to the coder's scheduler", ctx do
+    _key = open_conversation(ctx)
+    {n, act} = step(ctx)
+    :ok = Sunna.queue_arrange(ctx.h, [%{"task" => n, "open" => true}], ctx.andrew)
+
+    Scope.platform(fn ->
+      Repo.query!(
+        "UPDATE sunna_queue_activity SET assignee = $1 WHERE household_id = $2 AND act_id = $3",
+        ["claude-code:#{ctx.id}", Ecto.UUID.dump!(ctx.h), act]
+      )
+    end)
+
+    assert %{scheduled: []} = QueueReads.queue_order(ctx.h, %{who: ctx.coder, views: ["ready"]})
+
+    module = Oneiroi.Repo.Migrations.SunnaCoderAssigneeScoped
+
+    unless Code.ensure_loaded?(module),
+      do: Code.require_file("priv/repo/migrations/20261216185000_sunna_coder_assignee_scoped.exs")
+
+    Scope.platform(fn ->
+      Repo.query!("SET LOCAL oneiroi.scope = ''", [])
+
+      assert %{rows: [[true]]} =
+               Repo.query!("SELECT row_security_active('sunna_queue_activity')", [])
+
+      assert %{rows: [[0]]} =
+               Repo.query!("SELECT count(*) FROM sunna_queue_activity WHERE act_id = $1", [act])
+
+      Enum.each(module.statements(), &Repo.query!(&1, []))
+    end)
+
+    assert %{scheduled: [%{act: ^act, assignee: coder}]} =
+             QueueReads.queue_order(ctx.h, %{who: ctx.coder, views: ["ready"]})
+
+    assert coder == ctx.coder
+  end
+
   describe "who is a builder (sunna#217)" do
     test "14: only codex attached, she is a builder and an implement is hers as coder:<id>",
          ctx do
@@ -151,6 +194,94 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
       )
 
     s
+  end
+
+  for runtime <- ~w(codex claude-code) do
+    @tag runtime: runtime
+    test "#{runtime}: a late wake acknowledgment and result stay with the old handoff", ctx do
+      runtime = ctx.runtime
+
+      if runtime == "claude-code" do
+        {:ok, _} =
+          AgathosDaimon.register_adapter(ctx.id, "coder-claude-code", "brain", ctx.andrew)
+
+        :ok =
+          AgathosDaimon.set_coders(
+            ctx.id,
+            %{primary: runtime, secondaries: [], fallback: true, cap: 4},
+            ctx.andrew
+          )
+      end
+
+      old_key = open_conversation(ctx, runtime)
+      {n, act} = step(ctx)
+      {:ok, token, _} = Truss.register_daemon(ctx.h, "test", ctx.andrew)
+      {:ok, link} = Truss.authenticate(token)
+      :ok = PubSub.subscribe(:truss, :daemons)
+      :ok = Truss.connected(link)
+      {:ok, resident} = AgathosDaimon.fetch(ctx.id)
+
+      {[_ack], _, :ok} =
+        Truss.frame(
+          JSON.encode!(%{
+            "type" => "hello",
+            "msg_id" => Ecto.UUID.generate(),
+            "daemon_id" => Ecto.UUID.generate(),
+            "machine" => "test",
+            "version" => "0.1.0",
+            "coders" => [
+              %{
+                "slug" => resident.slug,
+                "runtime" => runtime,
+                "session_key" => nil,
+                "idle" => true
+              }
+            ],
+            "delegations" => []
+          }),
+          link
+        )
+
+      token_hash = link.token_hash
+
+      letter_for(ctx, n, act)
+      :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me, session_key: old_key)
+      old_attempt = view(ctx, n, act).attempt_id
+      Wakes.consider(ctx.id, old_key)
+
+      assert_receive {:oneiroi, _,
+                      {:send, ^token_hash, %Message.Wake{session_key: ^old_key} = old_wake}, _}
+
+      :ok = Coders.session_ended(ctx.id, old_key, "retired target", Clock.now())
+      :ok = Sunna.queue_block(ctx.h, n, act, "retired target", nil, ctx.andrew)
+      :ok = Sunna.queue_reopen(ctx.h, n, act, "new target", ctx.andrew)
+      new_key = open_conversation(ctx, runtime)
+      letter_for(ctx, n, act)
+      :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me, session_key: new_key)
+      new_attempt = view(ctx, n, act).attempt_id
+      assert is_binary(old_attempt) and is_binary(new_attempt)
+      refute old_attempt == new_attempt
+
+      Wakes.consider(ctx.id, new_key)
+
+      assert_receive {:oneiroi, _,
+                      {:send, ^token_hash, %Message.Wake{session_key: ^new_key} = new_wake}, _}
+
+      Wakes.acked(ctx.h, token_hash, old_wake.msg_id)
+
+      :ok =
+        Wakes.answered(ctx.h, token_hash, %Message.WakeResult{
+          msg_id: Ecto.UUID.generate(),
+          wake_id: old_wake.wake_id,
+          outcome: "wrong_target"
+        })
+
+      assert %{status: "wrong_target"} = Truss.delivery(ctx.id, old_attempt, runtime)
+      assert %{status: "sent"} = Truss.delivery(ctx.id, new_attempt, runtime)
+      Wakes.acked(ctx.h, token_hash, new_wake.msg_id)
+      assert %{status: "acknowledged"} = Truss.delivery(ctx.id, new_attempt, runtime)
+      assert %{status: "pending", handed_off: true} = row(ctx, n, act)
+    end
   end
 
   describe "the hand-off's binding (sunna#219)" do
@@ -267,7 +398,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
 
       assert :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me)
       assert %{letters: [^letter]} = Sunna.binding(ctx.h, n, act)
-      assert %{words: "handed off; delivered to " <> _} = view(ctx, n, act)
+      assert %{words: "handed off; addressed to " <> _} = view(ctx, n, act)
 
       turn = Kumbukumbu.turn_ref()
       {:ok, _} = Kumbukumbu.start_turn(ctx.id, a, turn, ctx.me, %{})

@@ -8,7 +8,6 @@ import { here, startAt } from '../state/testing';
 import { useShell } from '../state/store';
 import { Bell, SubjectSheet } from './Overlays';
 import { stoppedTwo } from '../house/storyData';
-import { permissionApi } from './PermissionEntry';
 
 describe('the bell', () => {
   // Vitest runs without globals, so testing-library's own cleanup never arms (conventions §9).
@@ -360,16 +359,7 @@ describe("the bell's entries from her coder", () => {
     useShell.setState({ overlay: null });
   });
 
-  const soon = () => new Date(Date.now() + 4 * 60_000).toISOString();
   const entries = [
-    {
-      kind: 'coder_permission', ref: 'p1', since: '2026-12-13T10:00:00Z', screen: 'bell', long: false, counted: true,
-      about: { request_id: 'p1', step: '123.8', role: 'primary', runtime: 'codex', tool: 'Bash', summary: 'mix test', delegation_id: null, expires_at: soon() },
-    },
-    {
-      kind: 'coder_permission', ref: 'p2', since: '2026-12-13T10:01:00Z', screen: 'bell', long: false, counted: true,
-      about: { request_id: 'p2', step: '123.8', role: 'secondary', runtime: 'claude-code', tool: 'Edit', summary: 'Edit a file', delegation_id: 'd1', expires_at: soon() },
-    },
     { kind: 'truss_offline', ref: 'studio', since: '2026-12-13T08:00:00Z', screen: 'settings', long: false, counted: true, about: { machine: 'studio', since: '2026-12-13T07:58:00Z', held_letters: 2 } },
     { kind: 'truss_wrong_target', ref: 'w1', since: '2026-12-13T09:30:00Z', screen: 'settings', long: false, counted: true, about: { machine: 'studio', slug: 'mira', runtime: 'codex', session_key: 'codex:abc' } },
     { kind: 'secondary_limited', ref: 'codex@1', since: '2026-12-13T09:40:00Z', screen: 'settings', long: false, counted: true, about: { runtime: 'codex', step: '123.8', reset: null } },
@@ -394,19 +384,6 @@ describe("the bell's entries from her coder", () => {
       </QueryClientProvider>,
     );
   }
-
-  it('answers each prompt alone, and keeps what the answer came to', async () => {
-    const answer = vi.spyOn(permissionApi, 'answer').mockResolvedValue('expired');
-    bell();
-    const first = await screen.findByRole('group', { name: 'Permission: Codex wants to run Bash' });
-    const second = screen.getByRole('group', { name: 'Permission: Claude Code wants to run Edit' });
-    expect(within(second).getByText('Claude Code wants to run Edit · 123.8 · secondary')).toBeTruthy();
-    fireEvent.click(within(first).getByRole('button', { name: 'Deny' }));
-    await waitFor(() => expect(answer).toHaveBeenCalledWith('p1', 'deny'));
-    expect(await within(first).findByText('This prompt timed out and was denied.')).toBeTruthy();
-    expect((within(second).getByRole('button', { name: 'Allow' }) as HTMLButtonElement).disabled).toBe(false);
-    expect(answer).toHaveBeenCalledTimes(1);
-  });
 
   it("opens Settings for the daemon's state: offline with letters held, and a wake on the wrong conversation", async () => {
     bell();

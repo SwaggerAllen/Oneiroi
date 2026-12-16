@@ -11,6 +11,8 @@ defmodule Oneiroi.Sunna.CodeSlots do
   says which count, which are ready and which wait, and in what words.
   """
 
+  alias Oneiroi.Sunna.WorkDecision
+
   # The rule's default, not a platform setting (sunna#215).
   @default 4
   @classes [:code, :docs]
@@ -50,7 +52,7 @@ defmodule Oneiroi.Sunna.CodeSlots do
   """
   def candidate?(%{view: "ready"} = s),
     do:
-      s.handed_off != true and Map.get(s, :task_waits, []) == [] and
+      s.handed_off != true and is_nil(WorkDecision.step_hold(s)) and
         Map.get(s, :awaiting_merge) != true and Map.get(s, :awaiting_release) != true
 
   def candidate?(_step), do: false
@@ -88,6 +90,7 @@ defmodule Oneiroi.Sunna.CodeSlots do
          class: Atom.to_string(class),
          count: h.count,
          cap: h.cap,
+         holders: for(holder <- h.counted, holder.queue == s.queue, do: holder.act),
          words: words(class, h.count, h.cap)
        }}
     end

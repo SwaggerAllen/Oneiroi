@@ -14,7 +14,7 @@ const defaults: CoderSettings[] = [
 const readAndFellBack: CoderSettings[] = [
   {
     ...defaults[0],
-    permissions: 'ask',
+    permissions: 'auto',
     primary_model: 'opus',
     secondary_model: 'claude-sonnet-4-5',
     set_at: '2026-12-14T14:10:00Z',

@@ -947,13 +947,15 @@ defmodule Oneiroi.Sunna.Queues do
   n, "open" => bool}`. Each resident's line checks at once, since what is
   open may have changed.
   """
-  def arrange(household_id, entries, %Actor{} = actor) do
+  def arrange(household_id, entries, %Actor{} = actor, expected_revision \\ nil) do
     with :ok <-
            dispatch(household_id, actor, %C.ArrangeBacklog{
              actor: actor,
              at: Clock.now(),
              id: household_id,
-             entries: entries
+             entries: entries,
+             expected_revision: expected_revision,
+             revision: Ecto.UUID.generate()
            }) do
       for %{kind: "resident", id: id} <- QueueReads.members(household_id),
           do: work_worker().enqueue_check(id)
@@ -1016,9 +1018,10 @@ defmodule Oneiroi.Sunna.Queues do
   end
 
   @doc "Lets the house queue run again (sunna#94); each resident's line checks at once."
-  def resume(household_id, note, %Actor{} = actor) do
+  def resume(household_id, note, %Actor{} = actor, expected_revision \\ nil) do
     with :ok <-
            dispatch(household_id, actor, %C.ResumeQueue{
+             expected_revision: expected_revision,
              actor: actor,
              at: Clock.now(),
              id: household_id,

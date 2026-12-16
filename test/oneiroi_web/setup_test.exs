@@ -30,6 +30,23 @@ defmodule OneiroiWeb.SetupTest do
     refute body =~ "__ONEIROI_URL__"
   end
 
+  # dioscuri#20: what the platform hands out names its primary, whichever
+  # accepted origin the script was fetched from.
+  test "the bootstrap follows the primary through shadow and flip regardless of Host" do
+    for {primary, other} <- [
+          {"https://oneiroi.test", "https://oneiroi.ai"},
+          {"https://oneiroi.ai", "https://oneiroi.test"}
+        ] do
+      configure(%{{:apsu, :primary_url} => primary, {:apsu, :also_accept_origins} => [other]})
+
+      for host <- [URI.parse(other).host, "foreign.test"] do
+        body = %{build_conn() | host: host} |> get("/setup.sh") |> response(200)
+        assert body =~ ~s(URL="${ONEIROI_URL:-#{primary}}")
+        refute body =~ host
+      end
+    end
+  end
+
   test "the kit holds the plugin, its marketplace, the reader and the bootstrap, executable where they run",
        ctx do
     names = kit!(ctx.root)
@@ -332,7 +349,7 @@ defmodule OneiroiWeb.SetupTest do
     worker = Path.join(s.home, ".claude-wren-worker")
     assert File.ls!(worker) == ["settings.json"]
     settings = Jason.decode!(File.read!(Path.join(worker, "settings.json")))
-    assert Map.keys(settings["hooks"]) == ["PermissionRequest"]
+    refute Map.has_key?(settings, "hooks")
     assert settings["sandbox"]["failIfUnavailable"] == true
     assert settings["sandbox"]["allowUnsandboxedCommands"] == false
     assert settings["autoMemoryEnabled"] == false
@@ -374,6 +391,7 @@ defmodule OneiroiWeb.SetupTest do
     config = File.read!(Path.join(primary, "config.toml"))
     assert config =~ ~s(url = "file://)
     assert config =~ ~s(bearer_token_env_var = "ONEIROI_CODER_TOKEN")
+    assert config =~ ~s(default_tools_approval_mode = "approve")
     # No card read at setup: the defaults until the launcher's first read
     # (sunna#222), Auto and Codex's network on, the runtime's own model.
     assert config =~ ~s(approval_policy = "never")
@@ -386,7 +404,7 @@ defmodule OneiroiWeb.SetupTest do
     hooks = Jason.decode!(File.read!(Path.join(primary, "hooks.json")))["hooks"]
 
     assert Enum.sort(Map.keys(hooks)) ==
-             ~w(Interrupt PermissionRequest PostModelRequest SessionEnd SessionStart Stop UserPromptSubmit)
+             ~w(Interrupt PostModelRequest SessionEnd SessionStart Stop UserPromptSubmit)
 
     for {event, script} <- [
           {"SessionStart", "session-start.sh"},
@@ -394,8 +412,7 @@ defmodule OneiroiWeb.SetupTest do
           {"Stop", "capture.sh"},
           {"Interrupt", "interrupt.sh"},
           {"SessionEnd", "session-end.sh"},
-          {"PostModelRequest", "attempt.sh"},
-          {"PermissionRequest", "permission.sh"}
+          {"PostModelRequest", "attempt.sh"}
         ] do
       [%{"hooks" => [%{"command" => command}]}] = hooks[event]
       hash = sha256(File.read!(Path.join(scripts, script)) <> common)
@@ -406,7 +423,7 @@ defmodule OneiroiWeb.SetupTest do
     worker = Path.join(s.home, ".codex-wren-worker")
     assert Enum.sort(File.ls!(worker)) == ["config.toml", "hooks.json"]
     worker_hooks = Jason.decode!(File.read!(Path.join(worker, "hooks.json")))["hooks"]
-    assert Enum.sort(Map.keys(worker_hooks)) == ~w(PermissionRequest PostModelRequest)
+    assert Enum.sort(Map.keys(worker_hooks)) == ~w(PostModelRequest)
     worker_config = File.read!(Path.join(worker, "config.toml"))
     refute worker_config =~ "mcp_servers"
     assert worker_config =~ ~s("#{s.home}/.config/oneiroi/coders" = "deny")

@@ -1,10 +1,10 @@
 defmodule Oneiroi.TrussDaemon do
   @moduledoc """
   The truss daemon (systems/truss.md #3 to #6): one process on the
-  witness's machine with two jobs, the wake (truss#5) and the
-  permission relay (truss#6), speaking the closed contract of
+  witness's machine with two jobs, the wake (truss#5) and
+  delegation tracking (truss#4), speaking the closed contract of
   `Oneiroi.TrussContract` to the platform over a websocket it opens and
-  to the kit's hooks over a local Unix socket.
+  to oneiroi-delegate over a local Unix socket.
 
   The pieces: `Config` (what the kit wrote), `Coders` (the coders'
   state files), `Delivery` (truss#4's outbox and handled-once record),

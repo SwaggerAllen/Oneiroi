@@ -35,7 +35,12 @@ defmodule Oneiroi.Gaia.Projectors.Accounts do
     Multi.insert(
       multi,
       :push,
-      %PushSubscription{account_id: e.id, endpoint: e.endpoint, subscribed_at: e.at},
+      %PushSubscription{
+        account_id: e.id,
+        endpoint: e.endpoint,
+        origin: e.origin,
+        subscribed_at: e.at
+      },
       on_conflict: :nothing,
       conflict_target: [:account_id, :endpoint]
     )

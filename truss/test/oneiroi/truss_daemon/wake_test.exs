@@ -26,6 +26,7 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
   setup do
     base = Fixture.base()
     Fixture.session(base, "lily", "claude-code", "sess-1", "key-1")
+    Fixture.session(base, "lily", "codex", "thr-1", "key-1")
     Fixture.launcher_pid(base, "lily", "claude-code", 5000)
     {:ok, base: base}
   end
@@ -76,7 +77,7 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
 
   # A Codex app server where `loaded` threads are loaded and idle, every
   # call succeeds, and `over` answers first when it returns non-nil.
-  defp codex(loaded \\ ["key-1"], over \\ fn _method, _params -> nil end) do
+  defp codex(loaded \\ ["thr-1"], over \\ fn _method, _params -> nil end) do
     fn method, params ->
       over.(method, params) ||
         case method do
@@ -243,16 +244,17 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
   test "Codex: the bound thread loaded and idle: wake file, resume, then a turn whose only input is the line: typed",
        %{base: base} do
     test = self()
-    path = wake_file(base, "codex", "key-1")
+    path = wake_file(base, "codex", "thr-1")
 
     script =
-      codex(["other", "key-1"], fn
+      codex(["other", "thr-1"], fn
         "turn/start", _ -> send(test, {:wake_file_at_turn, File.exists?(path)}) && nil
         _, _ -> nil
       end)
 
     assert Wake.run(wake("codex", "key-1"), with_codex(env(base), script)) == "typed"
     assert_received {:wake_file_at_turn, true}
+    refute File.exists?(wake_file(base, "codex", "key-1"))
 
     assert JSON.decode!(File.read!(path)) == %{
              "wake_id" => @wake_id,
@@ -278,10 +280,10 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
              "turn/start"
            ]
 
-    assert {:app_server, "thread/read", %{"threadId" => "key-1", "includeTurns" => false}} in calls
+    assert {:app_server, "thread/read", %{"threadId" => "thr-1", "includeTurns" => false}} in calls
 
     assert {:app_server, "turn/start",
-            %{"threadId" => "key-1", "input" => [%{"type" => "text", "text" => @line}]}} in calls
+            %{"threadId" => "thr-1", "input" => [%{"type" => "text", "text" => @line}]}} in calls
 
     assert List.last(calls) == {:app_server, :close, nil}
     refute Enum.any?(calls, &match?({[_ | _], _}, &1)), "Codex runs no tmux command"
@@ -290,7 +292,7 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
   test "Codex: the socket unreachable: no_session, no tmux, no wake file", %{base: base} do
     env = with_codex(env(base), codex(), %{connect: {:error, :enoent}})
     assert Wake.run(wake("codex", "key-1"), env) == "no_session"
-    refute File.exists?(wake_file(base, "codex", "key-1"))
+    refute File.exists?(wake_file(base, "codex", "thr-1"))
     assert [{:app_server, :connect, _}] = calls()
   end
 
@@ -301,15 +303,15 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
     assert Wake.run(wake("codex", "key-1"), with_codex(env(base), codex(["other"]))) ==
              "wrong_target"
 
-    refute File.exists?(wake_file(base, "codex", "key-1"))
+    refute File.exists?(wake_file(base, "codex", "thr-1"))
     refute "turn/start" in app_server_methods(calls())
   end
 
   test "Codex: the thread active, or a turn open: busy, no turn started", %{base: base} do
     active =
-      codex(["key-1"], fn
+      codex(["thr-1"], fn
         "thread/read", _ ->
-          {:ok, %{"thread" => %{"id" => "key-1", "status" => %{"type" => "active"}}}}
+          {:ok, %{"thread" => %{"id" => "thr-1", "status" => %{"type" => "active"}}}}
 
         _, _ ->
           nil
@@ -317,10 +319,10 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
 
     assert Wake.run(wake("codex", "key-1"), with_codex(env(base), active)) == "busy"
 
-    Fixture.open_turn(base, "lily", "codex", "key-1")
+    Fixture.open_turn(base, "lily", "codex", "thr-1")
     assert Wake.run(wake("codex", "key-1"), with_codex(env(base), codex())) == "busy"
 
-    refute File.exists?(wake_file(base, "codex", "key-1"))
+    refute File.exists?(wake_file(base, "codex", "thr-1"))
     refute "turn/start" in app_server_methods(calls())
   end
 
@@ -328,17 +330,17 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
        %{base: base} do
     for {method, answer} <- [
           {"initialize", {:ok, "hello"}},
-          {"thread/loaded/list", {:ok, %{"threads" => ["key-1"]}}},
+          {"thread/loaded/list", {:ok, %{"threads" => ["thr-1"]}}},
           {"thread/read",
-           {:ok, %{"thread" => %{"id" => "key-1", "status" => %{"type" => "systemError"}}}}},
+           {:ok, %{"thread" => %{"id" => "thr-1", "status" => %{"type" => "systemError"}}}}},
           {"thread/read", {:error, {:rpc, %{"code" => -32_600}}}},
           {"thread/loaded/list", {:error, :timeout}}
         ] do
-      script = codex(["key-1"], fn m, _ -> if m == method, do: answer end)
+      script = codex(["thr-1"], fn m, _ -> if m == method, do: answer end)
       assert Wake.run(wake("codex", "key-1"), with_codex(env(base), script)) == "no_session"
     end
 
-    refute File.exists?(wake_file(base, "codex", "key-1"))
+    refute File.exists?(wake_file(base, "codex", "thr-1"))
     refute "turn/start" in app_server_methods(calls())
   end
 
@@ -350,10 +352,21 @@ defmodule Oneiroi.TrussDaemon.WakeTest do
           {"turn/start", {:error, :closed}},
           {"turn/start", {:ok, %{"nope" => true}}}
         ] do
-      script = codex(["key-1"], fn m, _ -> if m == method, do: answer end)
+      script = codex(["thr-1"], fn m, _ -> if m == method, do: answer end)
       assert Wake.run(wake("codex", "key-1"), with_codex(env(base), script)) == "no_session"
-      refute File.exists?(wake_file(base, "codex", "key-1"))
+      refute File.exists?(wake_file(base, "codex", "thr-1"))
     end
+  end
+
+  test "a loaded native thread with another platform binding is never woken", %{base: base} do
+    Fixture.session(base, "lily", "codex", "thr-1", "key-2")
+    env = with_codex(env(base), codex(["thr-1", "key-1"]))
+
+    assert Wake.run(wake("codex", "key-1"), env) == "wrong_target"
+    refute File.exists?(wake_file(base, "codex", "thr-1"))
+    refute File.exists?(wake_file(base, "codex", "key-1"))
+    refute "thread/resume" in app_server_methods(calls())
+    refute "turn/start" in app_server_methods(calls())
   end
 
   # -- no session key: the started path (truss#10) -------------------------

@@ -25,6 +25,19 @@ defmodule Oneiroi.Sunna.WorkDecision do
 
   alias Oneiroi.Sunna.WorkRest
 
+  @doc "The queue facts that hold a step back before its work line's limits apply."
+  def step_hold(%{view: "ready", task_waits: [%{number: task} | _], act: act}),
+    do: {:task_waits, act, task}
+
+  def step_hold(%{view: "ready", slot_wait: %{words: words}, act: act}),
+    do: {:slot, words, act}
+
+  def step_hold(%{view: "ready", order: %{open: false}, act: act}),
+    do: {:closed, act}
+
+  def step_hold(%{view: view}) when view in ["ready", "active"], do: nil
+  def step_hold(_card), do: :not_ready
+
   @typedoc """
   What the check read. `quiet` is the local `HH:MM` her quiet hours end,
   while they hold her line (her setting held and now inside them), else

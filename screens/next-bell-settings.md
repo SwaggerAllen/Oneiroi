@@ -144,13 +144,7 @@ header's bell and gear. Built 2026-11-10.
   (C9), filed to the platform's triage list (gaia#20) with the tab it
   came from as its surface.
 
-- **Her coder** (proposed, not built: sunna#218, sunna#219, truss#5,
-  truss#6). A permission prompt from her coder, primary or secondary,
-  is an entry of its own with **Allow** and **Deny**, naming the step,
-  the runtime, the tool and the runtime's description of the action, and
-  `secondary` for a delegated run; two prompts are two entries, each
-  answered alone; the first answer wins, a late one reads that the
-  prompt timed out and was denied. One entry each, rung once: the
+- **Her coder** (truss#11). The bell reports the
   secondary limited ("Codex limit reached; Claude Code is doing 123.8
   itself; resets <time>", or no reset given) and its reset; a settled
   primary limit listing every step it blocked and any it could not, and
@@ -174,13 +168,7 @@ header's bell and gear. Built 2026-11-10.
   her primary opens; Try again reads nothing back. "Truss daemon
   offline" counts, one entry per letter, the letters waiting for a
   conversation to be started, as the server counts them.
-  *As built, the truss parts* (task #123): a prompt reads "Her coder
-  asks", `· SECONDARY` for a delegated run, with the runtime, the tool,
-  the runtime's description as text and the time left, and **Allow** and
-  **Deny** (`PermissionEntry.tsx`); after an answer the entry stays in
-  place with its outcome: sent, superseded by an earlier answer, answered
-  at the machine, or timed out and denied. A primary's prompt names no
-  step yet (truss#6's *As built*). "Truss daemon offline" names the
+  "Truss daemon offline" names the
   machine, one entry per held letter; "A wake found the wrong
   conversation" names the machine, one per conversation; both open
   Settings' connections, where the witness registers a daemon (its token

@@ -1019,6 +1019,16 @@ defmodule OneiroiWeb.QueueRoutesTest do
       end
 
     :ok = Oneiroi.Sunna.queue_hand_off(h, held, "#{held}.1", "letter", ctx.lily_actor)
+
+    # Both entries open: only a scheduled step competes for a slot
+    # (sunna#226).
+    :ok =
+      Oneiroi.Sunna.queue_arrange(
+        h,
+        [%{"task" => held, "open" => true}, %{"task" => n, "open" => true}],
+        Actor.new(:witness, h)
+      )
+
     words = "waiting for a code slot (1 of 1)"
 
     page = get_json.("/v1/household/queue/tasks/#{n}", %{})

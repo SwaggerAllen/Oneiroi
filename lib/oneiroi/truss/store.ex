@@ -110,6 +110,8 @@ defmodule Oneiroi.Truss.Store do
       field(:letter, :integer)
       field(:msg_id, :string)
       field(:acked, :boolean, default: false)
+      field(:attempts, {:array, :string}, default: [])
+      field(:reported_key, :string)
       # nil while unanswered; then a wake_result outcome
       field(:outcome, :string)
       field(:sent_at, :utc_datetime_usec)
@@ -181,69 +183,15 @@ defmodule Oneiroi.Truss.Store do
 
   def prompt(request_id), do: Repo.get(Prompt, request_id)
 
-  def insert_prompt(%Prompt{} = p),
-    do: Repo.insert(p, on_conflict: :nothing, conflict_target: [:request_id])
-
-  def update_prompt(request_id, changes) do
-    {n, _} =
-      Repo.update_all(from(p in Prompt, where: p.request_id == ^request_id), set: changes)
-
-    n
-  end
-
-  def waiting_prompts(resident_id),
-    do:
-      Repo.all(
-        from(p in Prompt,
-          where: p.resident_id == ^resident_id and p.state in ["waiting", "answered"],
-          order_by: [asc: p.requested_at]
-        )
-      )
-
-  def waiting_for_delegations(ids),
-    do:
-      Repo.all(
-        from(p in Prompt,
-          where: p.delegation_id in ^ids and p.state in ["waiting", "answered"]
-        )
-      )
-
-  def unacked_answers(token_hash),
-    do:
-      Repo.all(
-        from(p in Prompt,
-          where:
-            p.token_hash == ^token_hash and p.state == "answered" and
-              not p.answer_acked and not is_nil(p.answer_msg_id),
-          order_by: [asc: p.requested_at]
-        )
-      )
-
-  def mark_answer_acked(token_hash, msg_id) do
-    {n, _} =
-      Repo.update_all(
-        from(p in Prompt, where: p.token_hash == ^token_hash and p.answer_msg_id == ^msg_id),
-        set: [answer_acked: true]
-      )
-
-    n
-  end
-
-  def overdue_prompts(before),
-    do:
-      Repo.all(
-        from(p in Prompt,
-          where: p.state in ["waiting", "answered"] and p.expires_at < ^before
-        )
-      )
-
-  # Wakes
-
   def insert_wake!(%Wake{} = w), do: Repo.insert!(w)
   def wake(wake_id), do: Repo.get(Wake, wake_id)
 
   def update_wake(wake_id, changes) do
-    {n, _} = Repo.update_all(from(w in Wake, where: w.wake_id == ^wake_id), set: changes)
+    {n, _} =
+      Repo.update_all(from(w in Wake, where: w.wake_id == ^wake_id and is_nil(w.outcome)),
+        set: changes
+      )
+
     n
   end
 
@@ -258,6 +206,41 @@ defmodule Oneiroi.Truss.Store do
               (is_nil(w.outcome) or w.outcome in ["typed", "started"])
         )
       )
+
+  def expire_keyed_wakes(resident_id, key, before) do
+    Repo.update_all(
+      from(w in Wake,
+        where:
+          w.resident_id == ^resident_id and w.session_key == ^key and
+            is_nil(w.outcome) and w.sent_at < ^before
+      ),
+      set: [outcome: "superseded"]
+    )
+  end
+
+  def keyed_standing?(resident_id, key, letter, attempts) do
+    standing_wakes(resident_id, key)
+    |> Enum.any?(fn wake ->
+      if attempts == [],
+        do: wake.letter == letter,
+        else: Enum.any?(wake.attempts, &(&1 in attempts))
+    end)
+  end
+
+  def insert_wake(%Wake{session_key: key} = wake) when is_binary(key) do
+    # A letter event, a reconnect and the periodic check can race. Keep
+    # the decision and its row together under the same conversation lock.
+    Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+      "truss:wake:#{wake.resident_id}:#{key}"
+    ])
+
+    if keyed_standing?(wake.resident_id, key, wake.letter, wake.attempts) do
+      :standing
+    else
+      {:ok, _} = Repo.insert(wake)
+      :ok
+    end
+  end
 
   # A wake inserted unless one with no session key already stands for
   # the resident (truss#10's one standing, held by a unique index):
@@ -334,11 +317,34 @@ defmodule Oneiroi.Truss.Store do
   def mark_wake_acked(token_hash, msg_id) do
     {n, _} =
       Repo.update_all(
-        from(w in Wake, where: w.token_hash == ^token_hash and w.msg_id == ^msg_id),
+        from(w in Wake,
+          where: w.token_hash == ^token_hash and w.msg_id == ^msg_id and is_nil(w.outcome)
+        ),
         set: [acked: true]
       )
 
     n
+  end
+
+  def attempt_wakes(resident_id, attempts) do
+    Repo.all(
+      from(w in Wake,
+        where:
+          w.resident_id == ^resident_id and
+            fragment("? && ?", w.attempts, type(^attempts, {:array, :string})),
+        order_by: [desc: w.sent_at, desc: w.wake_id]
+      )
+    )
+  end
+
+  def online_idle_coders do
+    Repo.all(
+      from(c in Coder,
+        join: d in Daemon,
+        on: d.token_hash == c.token_hash,
+        where: d.online and c.idle
+      )
+    )
   end
 
   # A conversation's latest answered wake, for the wrong-target bell.
@@ -358,16 +364,6 @@ defmodule Oneiroi.Truss.Store do
 
   def record_received(%Received{} = r),
     do: Repo.insert(r, on_conflict: :nothing, conflict_target: [:token_hash, :msg_id])
-
-  def set_reply(token_hash, msg_id, reply) do
-    {n, _} =
-      Repo.update_all(
-        from(r in Received, where: r.token_hash == ^token_hash and r.msg_id == ^msg_id),
-        set: [reply: reply]
-      )
-
-    n
-  end
 
   def prune_received(before) do
     {n, _} = Repo.delete_all(from(r in Received, where: r.at < ^before))

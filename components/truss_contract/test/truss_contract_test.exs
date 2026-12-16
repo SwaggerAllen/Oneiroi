@@ -3,12 +3,10 @@ defmodule Oneiroi.TrussContractTest do
 
   alias Oneiroi.TrussContract
   alias Oneiroi.TrussContract.Message
-  alias Oneiroi.TrussContract.Subject
 
   @u1 "6f1c3a52-1d2e-4b8a-9c3d-0e1f2a3b4c5d"
   @u2 "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
   @nonce "0123456789abcdef0123456789abcdef"
-  @hash String.duplicate("0f", 32)
   @coder "coder:" <> @u2
 
   defp frames do
@@ -24,16 +22,6 @@ defmodule Oneiroi.TrussContractTest do
          "session_key" => nil,
          "letter" => 7,
          "nonce" => @nonce
-       }},
-      {:to_daemon,
-       %{
-         "type" => "permission_answer",
-         "msg_id" => @u1,
-         "request_id" => @u2,
-         "nonce" => @nonce,
-         "decision" => "deny",
-         "answered_by" => "platform",
-         "reason" => "unknown_delegation"
        }},
       {:to_daemon, %{"type" => "revoke", "msg_id" => @u1}},
       {:to_daemon, %{"type" => "ack", "msg_id" => @u1, "status" => "ok", "reason" => nil}},
@@ -61,42 +49,7 @@ defmodule Oneiroi.TrussContractTest do
       {:to_platform,
        %{"type" => "wake_result", "msg_id" => @u1, "wake_id" => @u2, "outcome" => "typed"}},
       {:to_platform,
-       %{
-         "type" => "permission_request",
-         "msg_id" => @u1,
-         "request_id" => @u2,
-         "nonce" => @nonce,
-         "slug" => "lily",
-         "runtime" => "codex",
-         "tool" => "Bash",
-         "summary" => "rm -rf build",
-         "subject" => %{"role" => "primary", "session_key" => "s1", "turn_id" => "t1"}
-       }},
-      {:to_platform,
-       %{
-         "type" => "permission_result",
-         "msg_id" => @u1,
-         "request_id" => @u2,
-         "outcome" => "answered_at_machine"
-       }},
-      {:to_platform,
        %{"type" => "ack", "msg_id" => @u1, "status" => "malformed", "reason" => "x"}},
-      {:to_daemon_local,
-       %{
-         "type" => "ask",
-         "request_id" => @u2,
-         "nonce" => @nonce,
-         "runtime" => "claude-code",
-         "tool" => "Write",
-         "summary" => "write a file",
-         "subject" => %{
-           "role" => "secondary",
-           "delegation_id" => @u1,
-           "worker_session_id" => nil,
-           "worker_turn_id" => "turn 1"
-         },
-         "input_hash" => @hash
-       }},
       {:to_daemon_local,
        %{
          "type" => "delegation_open",
@@ -108,12 +61,6 @@ defmodule Oneiroi.TrussContractTest do
        }},
       {:to_daemon_local,
        %{"type" => "delegation_close", "delegation_id" => @u1, "outcome" => "limited"}},
-      {:to_daemon_local,
-       %{"type" => "tool_done", "session_key" => "s1", "tool" => "Bash", "input_hash" => @hash}},
-      {:to_daemon_local,
-       %{"type" => "tool_done", "session_key" => "s1", "tool" => "Bash", "input_hash" => nil}},
-      {:to_hook,
-       %{"type" => "decision", "request_id" => @u1, "decision" => "allow", "reason" => nil}},
       {:to_hook, %{"type" => "ok"}},
       {:to_hook, %{"type" => "malformed", "reason" => "no type"}}
     ]
@@ -123,21 +70,6 @@ defmodule Oneiroi.TrussContractTest do
     for {direction, map} <- frames() do
       assert {:ok, message} = TrussContract.decode(JSON.encode!(map), direction), inspect(map)
       assert JSON.decode!(TrussContract.encode(message)) == map
-    end
-  end
-
-  test "an ask or tool_done from a hook older than the input hash reads it as null; a bad one is malformed" do
-    old = %{"type" => "tool_done", "session_key" => "s1", "tool" => "Bash"}
-
-    assert {:ok, %{input_hash: nil}} =
-             TrussContract.decode(JSON.encode!(old), :to_daemon_local)
-
-    for bad <- [String.upcase(@hash), "abc", 7] do
-      assert {:malformed, nil, "input_hash is not" <> _} =
-               TrussContract.decode(
-                 JSON.encode!(Map.put(old, "input_hash", bad)),
-                 :to_daemon_local
-               )
     end
   end
 
@@ -154,35 +86,20 @@ defmodule Oneiroi.TrussContractTest do
   # truss#4's closed lists, with the two additions by which the daemon
   # learns Claude Code's own dialog answered before the phone (truss#6):
   # the local `tool_done` and the result `answered_at_machine`.
-  test "the closed lists are truss#4's, the dialog's two additions among them" do
+  test "the closed lists are truss#4's, retired relay messages fail closed" do
     types = fn direction ->
       direction |> TrussContract.Messages.for_direction() |> Enum.map(& &1.type()) |> Enum.sort()
     end
 
-    assert types.(:to_daemon) == ~w(ack permission_answer revoke wake)
+    assert types.(:to_daemon) == ~w(ack revoke wake)
 
     assert types.(:to_platform) ==
-             ~w(ack hello permission_request permission_result state wake_result)
+             ~w(ack hello state wake_result)
 
-    assert types.(:to_daemon_local) == ~w(ask delegation_close delegation_open tool_done)
-    assert types.(:to_hook) == ~w(decision malformed ok)
+    assert types.(:to_daemon_local) == ~w(delegation_close delegation_open)
+    assert types.(:to_hook) == ~w(malformed ok)
 
-    result = %{"type" => "permission_result", "msg_id" => @u1, "request_id" => @u2}
-
-    for outcome <-
-          ~w(applied expired no_such_request nonce_mismatch abandoned answered_at_machine) do
-      assert {:ok, %{outcome: ^outcome}} =
-               TrussContract.decode(
-                 JSON.encode!(Map.put(result, "outcome", outcome)),
-                 :to_platform
-               )
-    end
-
-    assert {:malformed, @u1, _} =
-             TrussContract.decode(
-               JSON.encode!(Map.put(result, "outcome", "allowed_at_machine")),
-               :to_platform
-             )
+    assert {:malformed, nil, _} = TrussContract.decode(~s({"type":"ask"}), :to_daemon_local)
   end
 
   test "an unknown field, a missing field and a wrong type are malformed, naming the msg_id" do
@@ -229,14 +146,6 @@ defmodule Oneiroi.TrussContractTest do
                TrussContract.decode(JSON.encode!(Map.put(wake, key, bad)), :to_daemon)
     end
 
-    {_, request} = Enum.find(frames(), fn {_, m} -> m["type"] == "permission_request" end)
-
-    assert {:malformed, @u1, "summary " <> _} =
-             TrussContract.decode(
-               JSON.encode!(%{request | "summary" => String.duplicate("x", 4_001)}),
-               :to_platform
-             )
-
     {_, hello} = hd(Enum.filter(frames(), fn {_, m} -> m["type"] == "hello" end))
     coder = hd(hello["coders"])
 
@@ -251,27 +160,6 @@ defmodule Oneiroi.TrussContractTest do
                JSON.encode!(%{hello | "coders" => [Map.put(coder, "x", 1)]}),
                :to_platform
              )
-  end
-
-  test "a subject is exactly one shape: the other's fields or a missing own field is malformed" do
-    {_, request} = Enum.find(frames(), fn {_, m} -> m["type"] == "permission_request" end)
-
-    bad = [
-      %{"role" => "primary", "session_key" => "s1", "turn_id" => "t1", "delegation_id" => @u1},
-      %{"role" => "primary", "session_key" => "s1"},
-      %{"role" => "secondary", "session_key" => "s1", "turn_id" => "t1"},
-      %{"role" => "secondary", "delegation_id" => @u1, "turn_id" => "t1"},
-      %{"session_key" => "s1", "turn_id" => "t1"},
-      "primary"
-    ]
-
-    for subject <- bad do
-      assert {:malformed, @u1, "subject " <> _} =
-               TrussContract.decode(JSON.encode!(%{request | "subject" => subject}), :to_platform)
-    end
-
-    assert {:ok, %Message.PermissionRequest{subject: %Subject.Primary{turn_id: "t1"}}} =
-             TrussContract.decode(JSON.encode!(request), :to_platform)
   end
 
   test "frames that are not objects, too large, or without a type are malformed" do

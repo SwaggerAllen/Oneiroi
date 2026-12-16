@@ -105,7 +105,7 @@ defmodule OneiroiWeb.CoderController do
 
   operation(:settings,
     summary:
-      "Sets her coder's settings for one runtime (sunna#222), the whole set: permissions auto or ask, the primary's and a secondary's model or null, and Codex's network; her witness only",
+      "Sets her coder's settings for one runtime (sunna#222), the whole set: permissions auto, the primary's and a secondary's model or null, and Codex's network; her witness only",
     parameters: [id: [in: :path, type: :string], runtime: [in: :path, type: :string]],
     request_body:
       {"the settings", "application/json",

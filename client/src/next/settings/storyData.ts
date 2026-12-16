@@ -249,7 +249,7 @@ export const typicalApi: ApiMocks = {
   adapters,
   reader,
   research,
-  pushConfig: { enabled: true, public_key: 'pk', devices: 2, answered: 'subscribed', answered_at: '2026-11-20T10:00:00Z' },
+  pushConfig: { enabled: true, public_key: 'pk', devices: 2, subscriptions: [], answered: 'subscribed', answered_at: '2026-11-20T10:00:00Z' },
   presence,
   regressionTests,
   regressionRuns: [run],

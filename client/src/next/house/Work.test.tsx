@@ -53,7 +53,7 @@ describe('who holds what at opening (sunna#150)', () => {
     expect(optionsOf('Author (the task owner)')[0]).toBe('Automatic (you)');
     expect(optionsOf('Reviewing resident')[0]).toBe('Automatic (Scarlett)');
     expect(optionsOf('Witness')[0]).toBe('Automatic (Andrew)');
-    expect(optionsOf('Builder')).toEqual(['Automatic (your Claude Code)', "Lily's Claude Code", 'nobody yet']);
+    expect(optionsOf('Builder')).toEqual(['Automatic (your coder)', "Lily's coder", 'nobody yet']);
     fireEvent.click(screen.getByRole('button', { name: 'Open the task' }));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     const sent = (send.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
@@ -86,7 +86,7 @@ describe('who holds what at opening (sunna#150)', () => {
 
   it('resolves as the server does', () => {
     const three = overview.members;
-    expect(defaultHolders(three, 'resident:r1')).toEqual({ author: 'resident:r1', peer: 'resident:r2', witness: 'witness:a1', builder: 'claude-code:r1' });
+    expect(defaultHolders(three, 'resident:r1')).toEqual({ author: 'resident:r1', peer: 'resident:r2', witness: 'witness:a1', builder: 'coder:r1' });
     // A witness owner: two residents other than the author, so no reviewer and no builder by default.
     expect(defaultHolders(three, 'witness:a1')).toEqual({ author: 'witness:a1', peer: 'unknown', witness: 'witness:a1', builder: 'unknown' });
   });
@@ -145,11 +145,11 @@ describe("her line's runs (sunna#169)", () => {
     expect(screen.queryByLabelText('Runs at once (N)')).toBeNull();
   });
 
-  it("shows her Claude Code's caps beneath N for anyone; a witness sets both, a resident only reads them (sunna#215)", async () => {
+  it("shows her coder's caps beneath N for anyone; a witness sets both, a resident only reads them (sunna#215)", async () => {
     const set = vi.spyOn(api, 'setClaudeCodeCaps').mockResolvedValue(undefined);
     line(twoRuns);
     expect(await screen.findByText('Her Claude Code at once (code and docs steps): code: 4 of 4 (120.8, 121.9, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8.')).toBeTruthy();
-    const group = screen.getByRole('group', { name: "Her Claude Code's caps" });
+    const group = screen.getByRole('group', { name: "Her coder's caps" });
     const button = within(group).getByRole('button', { name: 'Set caps' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(within(group).getByLabelText('Code steps at once'), { target: { value: '6' } });
