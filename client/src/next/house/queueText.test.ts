@@ -60,8 +60,8 @@ describe('the house queue as words (lily:design/queue-ia §2.3)', () => {
     expect(blockerLine(card())).toBeNull();
   });
 
-  it("says who holds it: a resident's Claude Code as hers, and unknown", () => {
-    expect(nameOf(names, 'claude-code:l')).toBe("Lily's Claude Code");
+  it("says who holds it: a resident's coder as hers, and unknown", () => {
+    expect(nameOf(names, 'coder:l')).toBe("Lily's coder");
     expect(nameOf(names, 'unknown')).toBe('holder not known yet');
   });
 
@@ -92,8 +92,8 @@ describe('a template checked before it is saved (§6.1)', () => {
     expect(templateProblems([[draft], []])).toContain('Layer 2 is empty.');
     // sunna#121: an implement fixed to a member could never open a task.
     const build = { ...draft, name: 'Build it', type: 'implement' };
-    expect(templateProblems([[{ ...build, assignee: 'resident:r1' }]])).toContain("1.1 (implement) is held by a member; give it to a resident's Claude Code, or not known yet.");
-    expect(templateProblems([[{ ...build, assignee: 'claude-code:r1' }]])).toEqual([]);
+    expect(templateProblems([[{ ...build, assignee: 'resident:r1' }]])).toContain("1.1 (implement) is held by a member; give it to a resident's coder, or not known yet.");
+    expect(templateProblems([[{ ...build, assignee: 'coder:r1' }]])).toEqual([]);
     expect(templateProblems([[{ ...build, assignee: 'unknown' }]])).toEqual([]);
   });
 
@@ -141,9 +141,9 @@ describe('a task drawn (the queue mocks)', () => {
 describe('the task list', () => {
   const task = (number: number, open_layer: number | null) => ({ number, project: 'privacy', slug: 's', title: `T${number}`, outcome: '', owner: 'resident:l', index_doc: '', template: 'doc-to-pr', template_version: 1, resolve_conflicts: false, bounces: 0, escalated: false, forked: false, links: [], status: 'open' as const, open_layer, opened_by: '', opened_at: '', completed_at: null, archived_at: null, note: null, closed: null, source_task: null, source_act: null });
 
-  it("knows a person's place in a task: their move, later, or none; her Claude Code's counts as hers", () => {
+  it("knows a person's place in a task: their move, later, or none; her coder's counts as hers", () => {
     const cards = [
-      card({ task: 1, layer: 0, assignee: 'claude-code:l', view: 'ready' }),
+      card({ task: 1, layer: 0, assignee: 'coder:l', view: 'ready' }),
       card({ task: 2, layer: 0, assignee: 'witness:a', view: 'ready' }),
       card({ task: 2, layer: 3, assignee: 'resident:l', view: 'waiting' }),
       card({ task: 3, layer: 0, assignee: 'resident:l', view: 'done' }),
@@ -166,7 +166,7 @@ describe('the task list', () => {
       { kind: 'task' as const, number: 3, open: false, top: false },
       { kind: 'batch' as const, number: 2, name: 'later', open: false, top: false, tasks: [4] },
     ];
-    const cards = [card({ task: 2, layer: 0, assignee: 'resident:l', view: 'ready' }), card({ task: 4, layer: 1, assignee: 'claude-code:l', view: 'waiting' }), card({ task: 1, layer: 0, assignee: 'witness:a', view: 'ready' })];
+    const cards = [card({ task: 2, layer: 0, assignee: 'resident:l', view: 'ready' }), card({ task: 4, layer: 1, assignee: 'coder:l', view: 'waiting' }), card({ task: 1, layer: 0, assignee: 'witness:a', view: 'ready' })];
     const ranks = (shown: ReturnType<typeof backlogFor>) => shown.map((s) => [s.rank, s.tasks.map((t) => t.rank)]);
     expect(ranks(backlogFor(entries, tasks, cards, 'all', ''))).toEqual([['1', ['1.1', '1.2']], ['2', ['2']], ['3', ['3.1']]]);
     expect(ranks(backlogFor(entries, tasks, cards, 'resident:l', ''))).toEqual([['1', ['1.2']], ['3', ['3.1']]]);
@@ -250,16 +250,17 @@ describe("a thread's posts", () => {
   });
 });
 
-describe("a Claude Code's step and a PR review's merge (sunna#117, #118)", () => {
+describe("a coder's step and a PR review's merge (sunna#117, #118)", () => {
   const now = Date.parse('2026-11-28T04:00:00Z');
   const base = { view: 'ready' as const, reason: null, ready_at: '2026-11-28T03:00:00Z', updated_at: '2026-11-28T03:30:00Z', line: null, type: 'implement' };
-  it('says it waits on her handoff, then on her Claude Code', () => {
-    expect(stepStatus({ ...base, assignee: 'claude-code:l' }, now)).toBe('ready 1h ago · waiting on her handoff');
-    expect(stepStatus({ ...base, assignee: 'claude-code:l', handed_off: true }, now)).toBe('handed over 30m ago; waiting on her Claude Code');
+  it('says it waits on her handoff, then on her coder', () => {
+    expect(stepStatus({ ...base, assignee: 'coder:l' }, now)).toBe('ready 1h ago · waiting on her handoff');
+    const line = { state: 'running' as const, since: base.ready_at };
+    expect(stepStatus({ ...base, line, assignee: 'coder:l', handed_off: true }, now)).toBe('handed over 30m ago; waiting on her coder');
   });
   it('says a step past its class cap waits for a slot, neither ready nor blocked (sunna#215)', () => {
     const slot_wait = { class: 'code' as const, count: 4, cap: 4, words: 'waiting for a code slot (4 of 4)' };
-    expect(stepStatus({ ...base, assignee: 'claude-code:l', slot_wait }, now)).toBe('waiting for a code slot (4 of 4)');
+    expect(stepStatus({ ...base, assignee: 'coder:l', slot_wait }, now)).toBe('waiting for a code slot (4 of 4)');
   });
   it('says an approved PR review waits on the merge', () => {
     expect(stepStatus({ ...base, view: 'active', type: 'review', awaiting_merge: true }, now)).toBe('awaiting merge 30m ago');
@@ -269,9 +270,9 @@ describe("a Claude Code's step and a PR review's merge (sunna#117, #118)", () =>
 describe('who holds an activity (sunna#93, #117)', () => {
   it('offers every member, the Claude Code of each resident who has one attached, and not known yet', () => {
     const members = [{ assignee: 'witness:w', kind: 'witness', name: 'Andrew' }, { assignee: 'resident:l', kind: 'resident', name: 'Lily', builder: true }, { assignee: 'resident:s', kind: 'resident', name: 'Scarlett' }];
-    expect(holderChoices(members).map((h) => h.label)).toEqual(['Andrew', 'Lily', 'Scarlett', "Lily's Claude Code", 'not known yet']);
+    expect(holderChoices(members).map((h) => h.label)).toEqual(['Andrew', 'Lily', 'Scarlett', "Lily's coder", 'not known yet']);
     // An implement only by an attached Claude Code, or nobody yet.
-    expect(holderChoices(members, 'implement').map((h) => h.label)).toEqual(["Lily's Claude Code", 'not known yet']);
+    expect(holderChoices(members, 'implement').map((h) => h.label)).toEqual(["Lily's coder", 'not known yet']);
     expect(holderWords({ role: 'author' }, {})).toBe('by role: the task owner, resolved when a task opens');
   });
 });

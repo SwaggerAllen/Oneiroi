@@ -76,12 +76,12 @@ defmodule Oneiroi.TrussDaemon.CoreTest do
     )
   end
 
-  # Codex's app server with lily's bound thread `key-1` loaded and idle.
+  # Codex's app server with lily's native thread `sess-1` loaded and idle.
   defp codex(method, params) do
     case method do
       "initialize" -> {:ok, %{}}
-      "thread/loaded/list" -> {:ok, %{"data" => ["key-1"], "nextCursor" => nil}}
-      "thread/read" -> {:ok, %{"thread" => %{"id" => "key-1", "status" => %{"type" => "idle"}}}}
+      "thread/loaded/list" -> {:ok, %{"data" => ["sess-1"], "nextCursor" => nil}}
+      "thread/read" -> {:ok, %{"thread" => %{"id" => "sess-1", "status" => %{"type" => "idle"}}}}
       "thread/resume" -> {:ok, %{"thread" => %{"id" => params["threadId"]}}}
       "turn/start" -> {:ok, %{"turn" => %{"id" => "turn-1"}}}
     end

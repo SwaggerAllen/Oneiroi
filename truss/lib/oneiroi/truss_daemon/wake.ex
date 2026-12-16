@@ -24,13 +24,13 @@ defmodule Oneiroi.TrussDaemon.Wake do
   **Codex, with a session key** (truss#9): never typed. The daemon
   speaks JSON-RPC to the app server Codex runs under its home
   (`AppServer`, the control socket under `~/.codex-<slug>-code`):
-  `initialize`, `thread/loaded/list`, the bound key among the loaded
-  thread ids, `thread/read` for its status, no open-turn marker; then
+  `initialize`, `thread/loaded/list`, the thread id from the local session
+  file matching the bound key, `thread/read` for its status, no open-turn marker; then
   the wake file `codex/wake/<thread id>`, `thread/resume` and
   `turn/start` whose only input is the line: `typed`. An unreachable or
-  silent socket, an answer the driver does not recognise, or the key not
-  loaded with nothing loaded: `no_session`; threads loaded but not the
-  bound one: `wrong_target`; the thread not idle or a turn open: `busy`.
+  silent socket, an answer the driver does not recognise, or no loaded threads:
+  `no_session`; a missing or mismatched binding or an absent bound thread
+  while other threads are loaded: `wrong_target`; the thread not idle or a turn open: `busy`.
   The typing check does not apply: nothing is typed, and a half-typed
   draft survives. It never falls back to tmux or to typing.
 
@@ -300,15 +300,13 @@ defmodule Oneiroi.TrussDaemon.Wake do
   # -- Codex: through its app server (truss#9) ----------------------------
 
   defp codex_wake(wake, env) do
-    key = wake.session_key
-
     app_server(env, wake, fn client ->
       with {:ok, loaded, client} <- loaded_threads(env, client),
-           {:ok, _, client} <- bound_loaded(key, loaded, client),
-           {:ok, _, client} <- thread_idle(env, client, key),
+           {:ok, thread_id, client} <- bound_loaded(env, wake, loaded, client),
+           {:ok, _, client} <- thread_idle(env, client, thread_id),
            {:ok, _, client} <- local(locally_idle(env, wake), client),
-           {:ok, _, client} <- local(write_wake_file(env, wake, key), client),
-           {:ok, _, client} <- resume_and_start_turn(env, client, wake, key) do
+           {:ok, _, client} <- local(write_wake_file(env, wake, thread_id), client),
+           {:ok, _, client} <- resume_and_start_turn(env, client, wake, thread_id) do
         {"typed", client}
       end
     end)
@@ -395,11 +393,16 @@ defmodule Oneiroi.TrussDaemon.Wake do
     end
   end
 
-  defp bound_loaded(key, loaded, client) do
-    cond do
-      key in loaded -> {:ok, nil, client}
-      loaded == [] -> {:fail, "no_session", "no thread is loaded", client}
-      true -> {:fail, "wrong_target", "the bound thread is not among the loaded", client}
+  defp bound_loaded(_env, _wake, [], client),
+    do: {:fail, "no_session", "no thread is loaded", client}
+
+  defp bound_loaded(env, wake, loaded, client) do
+    with {:ok, %{session_id: thread_id}, client} <- local(runs_bound_session(env, wake), client) do
+      if thread_id in loaded do
+        {:ok, thread_id, client}
+      else
+        {:fail, "wrong_target", "the bound thread is not among the loaded", client}
+      end
     end
   end
 

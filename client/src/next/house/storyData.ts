@@ -416,7 +416,7 @@ export const question = (extra: Partial<QueueQuestionListed> = {}): QueueQuestio
  * removed step.
  */
 export const questions: QueueQuestionListed[] = [
-  question({ subject: 'lily:doc/essays/rivers.md@abc1234', discussion: 'threads/work-task-1', routed: { from: 'resident:r1', note: 'His call; I lean one piece.' }, asker: 'claude-code:r1' }),
+  question({ subject: 'lily:doc/essays/rivers.md@abc1234', discussion: 'threads/work-task-1', routed: { from: 'resident:r1', note: 'His call; I lean one piece.' }, asker: 'coder:r1' }),
   question({ citation: '2.1/q1', task: 2, asks: '2.1', answerer: 'resident:r1', owner: 'resident:r2', asker: 'resident:r2', decision: 'Which heron colony does it follow?', lean: 'The one on the lake.', title: 'The herons', asked_at: '2026-11-29T09:00:00Z' }),
   question({ citation: '1.1/q1', asks: '1.1', answerer: 'resident:r2', decision: 'Keep the title?', lean: 'Keep it.', status: 'answered', answer: 'Keep it; no documents change.', answered_by: 'resident:r2', answered_at: '2026-11-27T12:00:00Z', asked_at: '2026-11-26T12:00:00Z' }),
   question({ citation: '1.1/q2', asks: '1.1', n: 2, alias: '1.5', answerer: 'witness:a1', decision: 'Move the essay to the house?', lean: null, lean_recorded: false, status: 'withdrawn', note: 'Not needed after all.', closed_by: 'witness:a1', closed_at: '2026-11-27T13:00:00Z', asked_at: '2026-11-26T13:00:00Z' }),
@@ -602,7 +602,7 @@ export const twoRuns: WorkLine = {
   held: null,
   runs: [workRun(1, '1.2'), workRun(2, '2.1', { since: '2026-11-29T10:00:00Z', state: 'paused', paused_at: '2026-11-29T10:30:00Z', stale: true, turn: 4 })],
   parallel: { n: 2, ceiling: 3, platform_ceiling: 1, m: 3, household_live: 3 },
-  // Her Claude Code's caps beneath N (sunna#215): code full, one waiting.
+  // Her coder's caps beneath N (sunna#215): code full, one waiting.
   caps: {
     code: { cap: 4, count: 4, counted: ['120.8', '121.9', '123.8', '124.8'], waiting: ['125.8'] },
     docs: { cap: 4, count: 1, counted: ['126.5'], waiting: [] },
@@ -655,8 +655,8 @@ const PR = 'github:pr/236';
 
 /** A task on doc-to-pr's resolve-conflicts version (sunna#198): the implement done, resolve-conflicts open, the as-built and PR reviews after it. */
 const resolveLayers = (resolve: Partial<QueueActivity> = {}): QueueActivity[][] => [
-  [activity(0, { act_id: '1.1', name: 'Implement with maintained docs', type: 'implement', slot: 'pr', artifact: PR, assignee: 'claude-code:r1', gated: false })],
-  [activity(1, { act_id: '1.2', name: 'Resolve conflicts', type: 'resolve-conflicts', slot: 'pr', artifact: PR, assignee: 'claude-code:r1', status: 'active', view: 'active', gated: false, ...resolve })],
+  [activity(0, { act_id: '1.1', name: 'Implement with maintained docs', type: 'implement', slot: 'pr', artifact: PR, assignee: 'coder:r1', gated: false })],
+  [activity(1, { act_id: '1.2', name: 'Resolve conflicts', type: 'resolve-conflicts', slot: 'pr', artifact: PR, assignee: 'coder:r1', status: 'active', view: 'active', gated: false, ...resolve })],
   [
     activity(2, { act_id: '1.3', name: 'As-built review', type: 'review', slot: 'pr', artifact: PR, assignee: 'resident:r1', status: 'pending', view: 'waiting', throwback: '1.1' }),
     activity(2, { act_id: '1.4', position: 1, name: 'PR review', type: 'review', slot: 'pr', artifact: PR, assignee: 'witness:a1', status: 'pending', view: 'waiting', action: 'merge', destination: 'staging', throwback: '1.1' }),
@@ -726,7 +726,7 @@ export const escalatedTaskPage: QueueTaskPage = {
   },
 };
 
-/** A document reset (sunna#206): the pr detached, Lily's Claude Code's taken step cancelled, an open question withdrawn by the platform (sunna#197). */
+/** A document reset (sunna#206): the pr detached, Lily's coder's taken step cancelled, an open question withdrawn by the platform (sunna#197). */
 export const documentReset: QueueReset = {
   kind: 'documents',
   at: '2026-12-10T12:00:00Z',
@@ -738,12 +738,12 @@ export const documentReset: QueueReset = {
   version_before: 3,
   version_after: 3,
   record: [
-    { act_id: '1.1', name: 'Implement with maintained docs', type: 'implement', status: 'done', assignee: 'claude-code:r1', decision: null, pin: '1111111aaaa', answer: null, slot: 'pr', artifact: PR },
-    { act_id: '1.2', name: 'Resolve conflicts', type: 'resolve-conflicts', status: 'active', assignee: 'claude-code:r1', decision: null, pin: null, answer: null, slot: 'pr', artifact: PR },
+    { act_id: '1.1', name: 'Implement with maintained docs', type: 'implement', status: 'done', assignee: 'coder:r1', decision: null, pin: '1111111aaaa', answer: null, slot: 'pr', artifact: PR },
+    { act_id: '1.2', name: 'Resolve conflicts', type: 'resolve-conflicts', status: 'active', assignee: 'coder:r1', decision: null, pin: null, answer: null, slot: 'pr', artifact: PR },
   ],
   slots: { pr: PR },
   detached: [PR, 'lily:design/x.md'],
-  cancelled: [{ act_id: '1.2', holder: 'claude-code:r1' }],
+  cancelled: [{ act_id: '1.2', holder: 'coder:r1' }],
   closed: [{ question: '1.2/q1', answerer: 'resident:r2' }],
   removed: ['1.1', '1.2', '1.3', '1.4'],
 };
@@ -753,15 +753,15 @@ export const resetTaskPage: QueueTaskPage = {
   ...resolveTaskPage,
   task: { ...resolveTaskPage.task, open_layer: 0, bounces: 0, documents: [{ role: 'pr', citation: null, key: 'pr', attached: false }] },
   layers: [
-    [activity(0, { act_id: '1.6', name: 'Implement with maintained docs', type: 'implement', slot: 'pr', artifact: 'slot:pr', assignee: 'claude-code:r1', status: 'pending', view: 'ready', gated: false })],
-    [activity(1, { act_id: '1.7', name: 'Resolve conflicts', type: 'resolve-conflicts', slot: 'pr', artifact: 'slot:pr', assignee: 'claude-code:r1', status: 'pending', view: 'waiting', gated: false })],
+    [activity(0, { act_id: '1.6', name: 'Implement with maintained docs', type: 'implement', slot: 'pr', artifact: 'slot:pr', assignee: 'coder:r1', status: 'pending', view: 'ready', gated: false })],
+    [activity(1, { act_id: '1.7', name: 'Resolve conflicts', type: 'resolve-conflicts', slot: 'pr', artifact: 'slot:pr', assignee: 'coder:r1', status: 'pending', view: 'waiting', gated: false })],
   ],
   merge: null,
   resets: [documentReset],
   // Its open question, withdrawn by the platform, kept under the removed 1.2 and still citable (sunna#197, #206).
   questions: [question({ citation: '1.2/q1', asks: '1.2', answerer: 'resident:r2', decision: 'Which base?', status: 'withdrawn', closed_by: 'platform', closed_at: '2026-12-10T12:00:00Z', note: 'Withdrawn by the document reset of 2026-12-10 (onto current flow); the lean stands.', removed: true })],
   history: [
-    { act_id: null, what: 'reset', outcome: 'documents', pin: null, note: 'Documents reset by the witness: doc-to-pr version 3 → 3. Detached: github:pr/236, lily:design/x.md. Cancelled: 1.2 (claude-code:r1). Withdrawn by the platform: 1.2/q1 (resident:r2). Reason: onto current flow.', actor_kind: 'witness', actor_id: 'a1', at: '2026-12-10T12:00:00Z' },
+    { act_id: null, what: 'reset', outcome: 'documents', pin: null, note: 'Documents reset by the witness: doc-to-pr version 3 → 3. Detached: github:pr/236, lily:design/x.md. Cancelled: 1.2 (coder:r1). Withdrawn by the platform: 1.2/q1 (resident:r2). Reason: onto current flow.', actor_kind: 'witness', actor_id: 'a1', at: '2026-12-10T12:00:00Z' },
     { act_id: '1.2', what: 'cancelled', outcome: null, pin: null, note: 'Cancelled by the document reset of 2026-12-10 (onto current flow).', actor_kind: 'witness', actor_id: 'a1', at: '2026-12-10T12:00:00Z' },
     { act_id: '1.2', what: '1.2/q1 withdrawn', outcome: null, pin: null, note: 'Withdrawn by the document reset of 2026-12-10 (onto current flow); the lean stands.', actor_kind: 'platform', actor_id: null, at: '2026-12-10T12:00:00Z' },
     { act_id: null, what: 'document detached', outcome: null, pin: null, note: PR, actor_kind: 'witness', actor_id: 'a1', at: '2026-12-10T12:00:00Z' },

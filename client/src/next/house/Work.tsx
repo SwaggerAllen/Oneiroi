@@ -97,7 +97,7 @@ function WorkPages({ path: given }: { path?: string }) {
  * always be the backlog view defaulted to everyone, with the filters
  * showing the backlog filtered for the particular person"): the house's
  * batches in their order, for everyone by default, or narrowed to one
- * member (a resident's Claude Code counting as hers) and to a project.
+ * member (a resident's coder counting as hers) and to a project.
  * Your move and later are said on each row, never sections of their own.
  */
 function TaskList({ overview: q, names }: { overview: QueueOverview; names: Names }) {
@@ -360,7 +360,7 @@ function Parallel({ residentId, parallel, witness }: { residentId: string; paral
 }
 
 /**
- * Her Claude Code's two caps beneath N (sunna#215): for anyone who reads
+ * Her coder's two caps beneath N (sunna#215): for anyone who reads
  * her N, each class's count against its cap with the steps counted and
  * the steps waiting for a slot; a witness sets both, each a whole number
  * from 1 with no maximum, with an optional note. A refusal is shown in
@@ -376,7 +376,7 @@ function Caps({ residentId, caps, witness }: { residentId: string; caps: NonNull
     <>
       <p className={css.note}>{capsLine(caps)}</p>
       {witness && (
-        <div className={w.segmented} role="group" aria-label="Her Claude Code's caps">
+        <div className={w.segmented} role="group" aria-label="Her coder's caps">
           <input className={w.select} type="number" min={1} inputMode="numeric" aria-label="Code steps at once" value={code} onChange={(e) => setCode(e.target.value)} />
           <input className={w.select} type="number" min={1} inputMode="numeric" aria-label="Docs steps at once" value={docs} onChange={(e) => setDocs(e.target.value)} />
           <input className={w.select} aria-label="Why (a note) for the caps" placeholder="Why (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -386,7 +386,7 @@ function Caps({ residentId, caps, witness }: { residentId: string; caps: NonNull
             disabled={act.busy || !parallelOk(code) || !parallelOk(docs) || unchanged}
             onClick={() =>
               void act.run(
-                () => api.setClaudeCodeCaps(residentId, Number(code), Number(docs), note.trim()).then(() => (setNote(''), `Her Claude Code may hold ${code} code and ${docs} docs steps at once.`)),
+                () => api.setClaudeCodeCaps(residentId, Number(code), Number(docs), note.trim()).then(() => (setNote(''), `Her coder may hold ${code} code and ${docs} docs steps at once.`)),
                 settingsKey(residentId, 'work'),
               )
             }
@@ -577,7 +577,7 @@ function WhoHolds({ members, me, roles, owner, held, onOwner, onHeld }: {
   const names: Names = { ...Object.fromEntries(members.map((m) => [m.assignee, m.name])), [me]: 'you' };
   const author = owner || me;
   const auto = defaultHolders(members, author);
-  const word = (a: string) => (a === 'unknown' ? 'nobody yet' : me.startsWith('resident:') && a === `claude-code:${me.slice('resident:'.length)}` ? 'your Claude Code' : nameOf(names, a));
+  const word = (a: string) => (a === 'unknown' ? 'nobody yet' : me.startsWith('resident:') && a === `coder:${me.slice('resident:'.length)}` ? 'your coder' : nameOf(names, a));
   const shown: OpeningRole[] = ['author', ...roles.filter((r) => r !== 'author')];
   return (
     <Card title="Who holds what">
@@ -608,7 +608,7 @@ function Setup({ overview: q }: { overview: QueueOverview }) {
   const missing = q.starters.filter((s) => !q.templates.some((t) => t.name === s.name));
   return (
     <Card title="Setting up the house queue" witness>
-      <p className={css.note}>A resident&apos;s Claude Code runs on her memories: work for it goes through her own reviewed deliver step, never directly.</p>
+      <p className={css.note}>A resident&apos;s coder runs on her memories: work for it goes through her own reviewed deliver step, never directly.</p>
       <p className={css.note}>Templates: {q.templates.length ? q.templates.map((t) => t.name).join(', ') : 'none yet'}.</p>
       {missing.map((s) => (
         <button key={s.name} type="button" className={css.secondary} disabled={act.busy} onClick={() => void act.run(() => qa.queueDefineTemplate(s.name, s.name).then(() => `${s.name} is in the house.`), QUEUE)}>

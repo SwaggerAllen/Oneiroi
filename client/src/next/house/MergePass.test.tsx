@@ -171,7 +171,7 @@ describe('the reset buttons (sunna#205, #206)', () => {
     withQueries(<TaskPage number={1} names={names} overview={overview} />);
     expect(await screen.findByText(/document reset · Andrew: Documents reset by the witness: doc-to-pr version 3 → 3\. Detached: github:pr\/236/)).toBeTruthy();
     expect(screen.getByText('Document reset by Andrew, 2026-12-10 · doc-to-pr version 3 → 3 · reason: onto current flow')).toBeTruthy();
-    expect(screen.getByText("Cancelled: 1.2 (Lily's Claude Code)")).toBeTruthy();
+    expect(screen.getByText("Cancelled: 1.2 (Lily's coder)")).toBeTruthy();
     expect(screen.getByText('Withdrawn: 1.2/q1 (Scarlett)')).toBeTruthy();
     expect(screen.getByText(/1\.2 1\.2\/q1 withdrawn · platform: Withdrawn by the document reset/)).toBeTruthy();
     expect(screen.getByText('Detached: github:pr/236, lily:design/x.md')).toBeTruthy();
@@ -184,7 +184,7 @@ describe('a step a reset removed (sunna#206)', () => {
     vi.spyOn(api, 'queueTask').mockResolvedValue(resetTaskPage);
     withQueries(<ActivityPage number={1} actId="1.2" names={names} overview={overview} />);
     expect(await screen.findByText('Cancelled')).toBeTruthy();
-    expect(screen.getByText("Cancelled by the document reset of 2026-12-10 (onto current flow): Lily's Claude Code's work on it stopped there, and a later move on it is refused.")).toBeTruthy();
+    expect(screen.getByText("Cancelled by the document reset of 2026-12-10 (onto current flow): Lily's coder's work on it stopped there, and a later move on it is refused.")).toBeTruthy();
     expect(screen.getByText(/1\.2 cancelled · Andrew: Cancelled by the document reset/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'More moves' })).toBeNull();
   });
@@ -315,7 +315,7 @@ describe('the words for task #56', () => {
       { assignee: 'witness:a1', kind: 'witness', name: 'Andrew' },
       { assignee: 'resident:r1', kind: 'resident', name: 'Lily', builder: true },
     ];
-    expect(holderChoices(members, 'resolve-conflicts').map((c) => c.value)).toEqual(['claude-code:r1', 'unknown']);
+    expect(holderChoices(members, 'resolve-conflicts').map((c) => c.value)).toEqual(['coder:r1', 'unknown']);
   });
 
   it('shows the range-diff only on a pr review after resolve-conflicts', () => {
