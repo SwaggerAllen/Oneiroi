@@ -46,7 +46,6 @@ defmodule Oneiroi.Kumbukumbu.ReadIndexesTest do
         position: position,
         label: label,
         tokens: 1,
-        reason: "r",
         at: at
       }
     end

@@ -481,9 +481,14 @@ export interface IndexNow {
 
 /** One thing a turn drew on, in the order it was given: the "drew on N things" inspector. */
 export interface Injection {
+  chars: number | null;
+  cites: string[];
+  digest: string | null;
   label: string;
   position: number;
-  reason: string;
+  reason: string | null;
+  reason_missing: string | null;
+  status: 'stored' | 'verified-only' | 'missing' | 'differs' | 'withheld';
   text: string | null;
   tokens: number;
 }

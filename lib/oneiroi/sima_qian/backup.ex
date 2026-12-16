@@ -197,7 +197,10 @@ defmodule Oneiroi.SimaQian.Backup do
            # Only the days with something new (sima-qian#82): the
            # repository's paths tell the export which days it already has.
            {:ok, export} <-
-             Export.write(resident_id, staging, present: MapSet.new(Map.keys(head))),
+             Export.write(resident_id, staging,
+               present: MapSet.new(Map.keys(head)),
+               context_blobs: head
+             ),
            {:ok, _} <- record_export(resident_id, export, actor),
            # The letters the export carried for the first time get their
            # receipt (agathos-daimon#28): the words left the house.

@@ -53,7 +53,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
       "the ranked index (kumbukumbu#46): #{index.considered} considered, #{length(index.included) - length(index.explored)} returned by rank, #{length(index.near_misses)} considered and not returned"
 
   @doc "The near-misses as injection rows: considered, never injected."
-  def near_misses(index) do
+  def near_misses(index, slug) do
     Enum.map(index.near_misses, fn m ->
       %{
         label: "near-miss",
@@ -63,6 +63,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
         considered: [m.number],
         tokens: 0,
         reason: "considered and not injected: bookmark ##{m.number}, #{m.reason}",
+        cites: ["#{slug}:bookmark/#{m.number}"],
         text: m.line
       }
     end)
