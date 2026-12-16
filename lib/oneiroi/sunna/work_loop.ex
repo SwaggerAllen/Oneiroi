@@ -605,7 +605,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
     case WorkDecision.decide(facts(resident_id, state, live, passed)) do
       {:start, card} ->
-        filled(resident_id, card, start_or_pass(resident_id, card), live, passed, started)
+        filled(resident_id, card, recheck_and_start(resident_id, card), live, passed, started)
 
       action ->
         settle(resident_id, action, live, started)
@@ -1003,6 +1003,22 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # what it skips, refreshes or blocks is passed, and the line looks
   # again; one not hers to move, or on her own document, is started as
   # before.
+  defp recheck_and_start(resident_id, card) do
+    with %{} = fresh <-
+           Enum.find(
+             QueueReads.activities(card.household, %{task: card.task}),
+             &(&1.act == card.act)
+           ),
+         nil <- WorkDecision.step_hold(fresh),
+         true <- line_runs?(resident_id, fresh) and not settling?(fresh),
+         true <- QueueState.running?(card.household),
+         false <- live_task?(live_runs(resident_id), card.household, card.task) do
+      start_or_pass(resident_id, Map.put(fresh, :household, card.household))
+    else
+      _held -> :next
+    end
+  end
+
   defp start_or_pass(resident_id, %{type: "promote-to-house"} = card) do
     case decided(resident_id, card) do
       :ok ->
@@ -1198,7 +1214,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
         running = for c <- order.scheduled, live_task?(live, h, c.task), do: {:live_run, c.act}
         closed = for c <- order.not_scheduled, do: {:closed, c.act}
-        waiting = Enum.map(order.waiting, &waiting/1)
+        waiting = Enum.map(order.waiting, &WorkDecision.step_hold/1)
 
         case running ++ closed ++ waiting do
           [] -> nil
@@ -1218,9 +1234,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
     {handoffs, hers} = Enum.split_with(cards, &handoff?(resident_id, &1))
     handoffs ++ hers
   end
-
-  defp waiting(%{task_waits: [%{number: n} | _], act: act}), do: {:task_waits, act, n}
-  defp waiting(%{slot_wait: %{words: words}, act: act}), do: {:slot, words, act}
 
   # Every task's, or the one task's a post wakes her on (sunna#189).
   defp of_task?(_card, nil), do: true

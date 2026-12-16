@@ -819,7 +819,11 @@ defmodule Oneiroi.Kumbukumbu.Coders do
 
   @doc "The letters for her coder routed to `key` and unread there, by number."
   @spec held_letters(String.t(), String.t()) :: [pos_integer()]
-  def held_letters(resident_id, key) do
+  def held_letters(resident_id, key),
+    do: Enum.map(held_coder_routes(resident_id, key), &elem(&1, 0))
+
+  @doc "Unread coder letter numbers and their queue addresses, without their text."
+  def held_coder_routes(resident_id, key) do
     Scope.resident(resident_id, fn ->
       Repo.all(
         from(l in HouseLetter,
@@ -828,7 +832,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
               ^key not in l.read_sessions and
               (is_nil(l.from_session) or l.from_session != ^key),
           order_by: [asc: l.number],
-          select: l.number
+          select: {l.number, l.step}
         )
       )
     end)

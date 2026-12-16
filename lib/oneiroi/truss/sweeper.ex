@@ -11,6 +11,7 @@ defmodule Oneiroi.Truss.Sweeper do
   alias Oneiroi.Scope
   alias Oneiroi.Truss.Error
   alias Oneiroi.Truss.Store
+  alias Oneiroi.Truss.Wakes
   alias Oneiroi.TrussContract
 
   @every_ms 30_000
@@ -36,6 +37,7 @@ defmodule Oneiroi.Truss.Sweeper do
   def handle_info(:sweep, every) do
     try do
       sweep()
+      Wakes.reconcile()
     rescue
       exception ->
         e = Error.caught(:truss_sweep_failed, :truss_sweeper_sweep, exception)

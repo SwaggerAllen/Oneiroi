@@ -42,6 +42,10 @@ defmodule Oneiroi.Truss.LetterWakes do
     :ok
   end
 
+  def handle(%StepBound{resident_id: resident_id, session_key: key}, _metadata)
+      when is_binary(resident_id) and is_binary(key),
+      do: consider(resident_id, key)
+
   def handle(_event, _metadata), do: :ok
 
   defp consider(resident_id, key) do

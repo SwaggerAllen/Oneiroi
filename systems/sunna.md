@@ -24,6 +24,7 @@ paths:
   - lib/oneiroi_web/controllers/document_context_controller.ex
   - lib/oneiroi_web/controllers/document_context_json.ex
   - priv/repo/migrations/*_sunna_*.exs
+  - priv/repo/migrations/20261216231100_queue_binding_attempt.exs
   - test/oneiroi/sunna/**
   - test/oneiroi/house_checkins_test.exs
   - test/oneiroi_web/days_test.exs
@@ -616,6 +617,8 @@ Decided in the build:
 - **#226 Her coder's handoffs come before her own steps when her line fills a place; only a scheduled step competes for her coder's slots.** (Unticketed fix into staging, at the witness's word.) Amends sunna#143 and sunna#215.
   - *Handoffs first.* Of the steps her line may be offered (#86, #143), her coder's handoffs (#117) are claimed before any step of her own; within each group the one order holds. A handoff still holds a place under N and M (#162) while its run lasts, and still waits for its class's slot (#215).
   - *Slots go to scheduled steps.* A step of her coder's competes for its class's slot only while its backlog entry is open, as any step her line may start. One whose entry is closed says `not scheduled — its backlog entry is closed` (#143), never a slot wait. Closing an entry releases its slots even when its steps were already handed off. Reopening it counts those handoffs again if their steps are still in progress.
+
+- **#228 The work line and step card share the queue's eligibility decision.** Amends sunna#94, sunna#103, sunna#143, sunna#148 and sunna#215. A ready step's task wait, slot wait and closed backlog entry are read from the same decision. A slot wait names the class, capacity and the holding steps in the viewer's queue. The line rechecks the step and queue before starting a run. Backlog arrangement records a revision. An arrange or resume naming an older revision is refused and the queue keeps its state. The Work screen names the revision it read. Existing callers may omit it.
 
 ## #6 Initial vs target
 

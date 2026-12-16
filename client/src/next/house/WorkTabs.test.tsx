@@ -70,7 +70,7 @@ describe("Work's four tabs (client#33)", () => {
     const resume = vi.fn(() => ({ ok: true as const }));
     mount('#/work', {
       queue: { ...overview, paused: true },
-      queueBacklog: () => ({ ...backlog, entries: [entries[0], { ...batch, open: !saved }] }),
+      queueBacklog: () => ({ ...backlog, revision: saved ? 'second' : 'first', entries: [entries[0], { ...batch, open: !saved }] }),
       queueArrange: arrange,
       queueResume: resume,
     });
@@ -85,7 +85,7 @@ describe("Work's four tabs (client#33)", () => {
     await waitFor(() => expect(arrange).toHaveBeenCalledWith([
       { task: 3, open: true },
       { batch: 12, tasks: [1, 2], open: false },
-    ]));
+    ], 'first'));
     expect(button.disabled).toBe(true);
     fireEvent.click(button);
     expect(resume).not.toHaveBeenCalled();
@@ -94,7 +94,7 @@ describe("Work's four tabs (client#33)", () => {
     await waitFor(() => expect(button.disabled).toBe(false));
     expect(within(row).getByRole('button', { name: 'Closed' })).toBeTruthy();
     fireEvent.click(button);
-    expect(resume).toHaveBeenCalledOnce();
+    await waitFor(() => expect(resume).toHaveBeenCalledWith('running again', 'second'));
   });
 
   it('shows Backlog, Chat, Questions and Records, each opening its own', async () => {

@@ -1134,8 +1134,8 @@ export interface QueueActivity {
   awaiting_merge: boolean;
   /** A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it. */
   awaiting_release: boolean;
-  /** Its binding to one of her coder's conversations (sunna#219): live, ended or pending (handed off with none open), the runtime, the conversation's title and key, and where the handoff stands in words: `handed off; delivered to <conversation>, not yet read`, `read in turn <ref>`, `read in turn <ref>, not taken`, `bound conversation ended`. Null when unbound. */
-  binding: { runtime: string | null; session_key: string | null; state: 'live' | 'ended' | 'pending'; title: string | null; words: string | null; } | null;
+  /** Its binding to one of her coder's conversations (sunna#219): live, ended or pending (handed off with none open), the runtime, the conversation's title and key, and where the handoff stands in words: `handed off; addressed to <conversation>, not yet read`, `read in turn <ref>`, `read in turn <ref>, not taken`, `bound conversation ended`. Null when unbound. */
+  binding: { attempt_id?: string | null; delivery?: { at: string | null; status: string; } | null; runtime: string | null; session_key: string | null; state: 'live' | 'ended' | 'pending'; title: string | null; words: string | null; } | null;
   /** The exact decision a question needs (sunna#157); null otherwise. */
   decision: string | null;
   /** Her secondary's runs for the step, oldest first (sunna#218); on the task page alone, null elsewhere and for a step no coder holds. */
@@ -1159,10 +1159,11 @@ export interface QueueActivity {
   result: string | null;
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
+  scheduling_hold: string | null;
   /** The template slot it works on (design, pr), or null. */
   slot: string | null;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
-  slot_wait: { cap: number; class: 'code' | 'docs'; count: number; words: string; } | null;
+  slot_wait: { cap: number; class: 'code' | 'docs'; count: number; holders?: string[]; words: string; } | null;
   /** A block's source (sunna#219): for a block by her coder's usage limit, kind `limit`, the conversation's key, the turn, the runtime and its reset; null otherwise. */
   source: unknown | null;
   status: string;
@@ -1181,6 +1182,7 @@ export interface QueueActivity {
 export interface QueueBacklog {
   entries: BacklogEntry[];
   finished: BacklogFinished[];
+  revision: string;
 }
 
 /** An activity as a card: its own fields plus its task's, its place in the one order (sunna#143), what its task waits on (sunna#144), when it was taken (sunna#148), when a question was answered, and its holder's work line. */
@@ -1228,7 +1230,7 @@ export interface QueueCard {
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
-  slot_wait: { cap: number; class: 'code' | 'docs'; count: number; words: string; } | null;
+  slot_wait: { cap: number; class: 'code' | 'docs'; count: number; holders?: string[]; words: string; } | null;
   status: string;
   /** When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active. */
   taken_at: string | null;
@@ -1299,7 +1301,7 @@ export interface QueueLaterCard {
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
-  slot_wait: { cap: number; class: 'code' | 'docs'; count: number; words: string; } | null;
+  slot_wait: { cap: number; class: 'code' | 'docs'; count: number; holders?: string[]; words: string; } | null;
   status: string;
   /** When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active. */
   taken_at: string | null;

@@ -64,6 +64,7 @@ defimpl Jason.Encoder, for: Oneiroi.Sunna.Queue do
         paused: s.paused,
         batches: S.pairs(s.batches),
         next_batch: s.next_batch,
+        backlog_revision: s.backlog_revision,
         opened_here: s.opened_here,
         restreamed: s.restreamed,
         work_runs: s.work_runs
