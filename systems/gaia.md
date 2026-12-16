@@ -22,6 +22,7 @@ paths:
   - priv/repo/migrations/20261101000010_witness_names_left_behind.exs
   - test/oneiroi_web/feedback_test.exs
   - test/oneiroi_web/invite_routes_test.exs
+  - test/oneiroi_web/push_routes_test.exs
   - test/oneiroi_web/sign_up_test.exs
   - test/oneiroi_web/unread_test.exs
 ---

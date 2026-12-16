@@ -31,6 +31,7 @@ paths:
   - lib/oneiroi_web/params.ex
   - lib/oneiroi_web/plugs/ids.ex
   - test/oneiroi_web/malformed_ids_test.exs
+  - test/oneiroi_web/origin_test.exs
   - test/oneiroi_web/params_test.exs
   - config/**
   - priv/repo/migrations/*_add_*.exs
