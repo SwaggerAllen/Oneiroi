@@ -266,7 +266,7 @@ function History({ rows, names }: { rows: QueueTaskPage['history']; names: Names
   );
 }
 
-/** Everyone an activity can be held by (holderChoices): an implement only by an attached Claude Code (sunna#117). The holder it has now stays listed. */
+/** Everyone an activity can be held by (holderChoices): an implement only by an attached coder (sunna#117). The holder it has now stays listed. */
 export function HolderOptions({ overview, names, type, current }: { overview: QueueOverview; names: Names; type?: string; current?: string }) {
   const choices = holderChoices(overview.members, type);
   const kept = current && !choices.some((c) => c.value === current) ? [{ value: current, label: nameOf(names, current) }] : [];
@@ -759,9 +759,9 @@ export function NewActivityPage({ number, names, overview }: { number: number; n
  * reopen, skip, assign, and for the owner and a witness a move to its own
  * layer (sunna#131); a review's decision is on its document's screen.
  */
-/** Whether the viewer may take a ready step (sunna#80): its holder, anyone for an unknown one, her own Claude Code's, or the owner or a witness. */
+/** Whether the viewer may take a ready step (sunna#80): its holder, anyone for an unknown one, her own coder's, or the owner or a witness. */
 function mayTake(a: QueueActivity, me: string, ownerOrWitness: boolean): boolean {
-  return ownerOrWitness || a.assignee === me || a.assignee === 'unknown' || (me.startsWith('resident:') && a.assignee === `claude-code:${me.slice('resident:'.length)}`);
+  return ownerOrWitness || a.assignee === me || a.assignee === 'unknown' || (me.startsWith('resident:') && a.assignee === `coder:${me.slice('resident:'.length)}`);
 }
 
 /**
@@ -816,13 +816,13 @@ function TaskWaits({ task, waitsOn, overview, mayWait }: { task: number; waitsOn
   );
 }
 
-/** Where a Claude Code's step stands between its resident and it (sunna#117), or null. */
+/** Where a coder's step stands between its resident and it (sunna#117), or null. */
 function handoffLine(a: QueueActivity, names: Names): string | null {
-  if (!a.assignee.startsWith('claude-code:') || a.view !== 'ready') return null;
-  const hers = nameOf(names, `resident:${a.assignee.slice('claude-code:'.length)}`);
+  if (!a.assignee.startsWith('coder:') || a.view !== 'ready') return null;
+  const hers = nameOf(names, `resident:${a.assignee.slice('coder:'.length)}`);
   // Past its class's cap it waits for a slot: no handoff until one frees (sunna#215).
   if (a.slot_wait) return `${a.slot_wait.words[0].toUpperCase()}${a.slot_wait.words.slice(1)}: ${hers}'s line hands it over once a ${a.slot_wait.class} slot frees.`;
-  return a.handed_off ? `${hers} has handed it over; it waits on her Claude Code to take it.` : `Waiting on ${hers} to hand it to her Claude Code, in a run of her work line.`;
+  return a.handed_off ? `${hers} has handed it over; it waits on her coder to take it.` : `Waiting on ${hers} to hand it to her coder, in a run of her work line.`;
 }
 
 function Moves({ task, a, names, overview, layers, mayReopen, taskOpen, held = false, act }: { task: number; a: QueueActivity; names: Names; overview: QueueOverview; layers: QueueActivity[][]; mayReopen: boolean; taskOpen: boolean; held?: boolean; act: ReturnType<typeof useAct> }) {
@@ -848,9 +848,9 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen, held = f
   const live = a.view === 'ready' || a.view === 'active';
   const stuck = a.view === 'blocked' || a.view === 'failed';
   const assign = () => move('assign', { assignee, note: note || undefined }, `${actName(a)} is ${nameOf(names, assignee)}'s.`);
-  // Her Claude Code's step waits on her handoff (sunna#117); a witness may
+  // Her coder's step waits on her handoff (sunna#117); a witness may
   // hand it over for her.
-  const awaitsHandoff = a.assignee.startsWith('claude-code:') && a.view === 'ready' && !a.handed_off;
+  const awaitsHandoff = a.assignee.startsWith('coder:') && a.view === 'ready' && !a.handed_off;
   const ownLayer = mayReopen && <OwnLayerMove layers={layers} actId={a.act_id} taskOpen={taskOpen} note={note} busy={act.busy} onMove={() => move('own_layer', { note }, `${actName(a)} is in a layer of its own.`)} />;
   if (a.view === 'done' || a.view === 'skipped') {
     // A finished step reopens while nothing after it has finished or been

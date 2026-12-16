@@ -29,7 +29,7 @@ const overview = (me: string): QueueOverview => ({
   tasks: [task(1, 'Spec'), task(2, 'Build'), task(3, 'Essay')],
 });
 
-const cards = [card(1, 'witness:a', 'ready'), card(2, 'claude-code:l', 'waiting', 1), card(2, 'witness:a', 'ready'), card(3, 'witness:a', 'ready')];
+const cards = [card(1, 'witness:a', 'ready'), card(2, 'coder:l', 'waiting', 1), card(2, 'witness:a', 'ready'), card(3, 'witness:a', 'ready')];
 
 function show(me: string, whose: string) {
   vi.spyOn(api, 'queueBacklog').mockResolvedValue({
