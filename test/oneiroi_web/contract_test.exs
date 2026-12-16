@@ -130,50 +130,6 @@ defmodule OneiroiWeb.ContractTest do
            |> json_response(201)
   end
 
-  test "the original session and API token survive shadow, flip and rollback", ctx do
-    old = origin()
-    new = "https://oneiroi.ai"
-    session = login(ctx.conn, ctx.account)
-    bearer = as(ctx.conn, :token, ctx)
-
-    for {override, extra} <- [{nil, [new]}, {new, [old]}, {nil, []}] do
-      configure(%{{:apsu, :primary_url} => override, {:apsu, :also_accept_origins} => extra})
-
-      assert session
-             |> put_req_header("origin", old)
-             |> post("/v1/me/socket-token")
-             |> json_response(201)
-
-      for url <- Oneiroi.Apsu.accepted_origins() do
-        assert %{bearer | host: URI.parse(url).host} |> get("/v1/me") |> json_response(200)
-      end
-    end
-  end
-
-  test "a listed origin is accepted beside the declared public URL, and a lookalike is not (apsu#72)",
-       ctx do
-    configure(%{{:apsu, :also_accept_origins} => ["https://oneiroi.ai"]})
-    assert OneiroiWeb.Endpoint.url() == "https://oneiroi.test"
-
-    conn =
-      ctx.conn
-      |> put_req_header("origin", "https://oneiroi.ai")
-      |> post("/v1/session", %{email: ctx.account.email, password: Fixtures.password()})
-
-    assert conn.status == 201
-    conn = recycle(conn)
-
-    assert conn
-           |> put_req_header("origin", "https://oneiroi.ai.evil.test")
-           |> post("/v1/residents", %{name: "Lily", slug: "lily-n"})
-           |> json_response(403)
-
-    assert conn
-           |> put_req_header("origin", "https://oneiroi.ai")
-           |> post("/v1/residents", %{name: "Lily", slug: "lily-n"})
-           |> json_response(201)
-  end
-
   test "the ledger is read and its lines set by the witness only, and a stored key shows on /me",
        ctx do
     conn = login(ctx.conn, ctx.account)

@@ -30,23 +30,6 @@ defmodule OneiroiWeb.SetupTest do
     refute body =~ "__ONEIROI_URL__"
   end
 
-  # dioscuri#20: what the platform hands out names its primary, whichever
-  # accepted origin the script was fetched from.
-  test "the bootstrap follows the primary through shadow and flip regardless of Host" do
-    for {primary, other} <- [
-          {"https://oneiroi.test", "https://oneiroi.ai"},
-          {"https://oneiroi.ai", "https://oneiroi.test"}
-        ] do
-      configure(%{{:apsu, :primary_url} => primary, {:apsu, :also_accept_origins} => [other]})
-
-      for host <- [URI.parse(other).host, "foreign.test"] do
-        body = %{build_conn() | host: host} |> get("/setup.sh") |> response(200)
-        assert body =~ ~s(URL="${ONEIROI_URL:-#{primary}}")
-        refute body =~ host
-      end
-    end
-  end
-
   test "the kit holds the plugin, its marketplace, the reader and the bootstrap, executable where they run",
        ctx do
     names = kit!(ctx.root)

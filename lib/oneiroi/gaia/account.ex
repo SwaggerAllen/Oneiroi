@@ -157,13 +157,7 @@ defmodule Oneiroi.Gaia.Account do
   def execute(%__MODULE__{push: push}, %Commands.SubscribePush{} = c) do
     if MapSet.member?(push, c.endpoint),
       do: [],
-      else: %Events.PushSubscribed{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        endpoint: c.endpoint,
-        origin: c.origin
-      }
+      else: %Events.PushSubscribed{actor: c.actor, at: c.at, id: c.id, endpoint: c.endpoint}
   end
 
   def execute(%__MODULE__{push: push}, %Commands.UnsubscribePush{} = c) do

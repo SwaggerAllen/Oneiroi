@@ -63,9 +63,8 @@ defmodule Oneiroi.Gaia.Commands do
   end
 
   defmodule SubscribePush do
-    # gaia#15 (push): a device of the account's that asked for pushes,
-    # and the accepted origin its request carried, or nil (gaia#81).
-    use Oneiroi.Command, fields: [:id, :endpoint, :origin]
+    # gaia#15 (push): a device of the account's that asked for pushes.
+    use Oneiroi.Command, fields: [:id, :endpoint]
   end
 
   defmodule UnsubscribePush do
