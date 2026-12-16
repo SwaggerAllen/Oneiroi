@@ -85,6 +85,11 @@ Settings: `TRUSS_RELEASE_DIR` names the directory serving daemon releases.
 - **#11 All coders run in Auto.** Both roles on both runtimes use native safeguards. A refusal returns to the caller. No permission hook, daemon request, phone prompt or bell action is installed. Claude Code keeps Remote Control and Codex keeps its terminal. This supersedes the permission paths in truss#3 and truss#4. Old relay frames are unsupported.
   - *Built in* `sdk/coder/setup-coder.sh` and `truss/lib/oneiroi/truss_daemon/core.ex`. Tested in `test/oneiroi_web/setup_test.exs`.
 
+- **#12 A keyed daemon wake follows the primary coder's slot.** (Proposed, not built.)
+  - *Send and retry.* Once the recorded slot supersedes a key, the platform sends no wake to it. The sweep marks the daemon's corresponding unanswered wakes superseded by key. A superseded wake is never resent or reported on the wrong-target or offline bell, including when its result arrives late. The holder can receive a fresh wake for the letter through the normal idle delivery path, within its usual bound.
+  - *Starting a conversation.* Wakes issued without a key still follow truss#10. A superseded wake already sent to the daemon is refused at the platform's turn-start edge as kumbukumbu#179 says.
+  - *What it changes.* Amends truss#5 and truss#9 for keyed wakes to a superseded conversation.
+
 ## #7 Initial vs target
 
 Initial: delegation tracking and wakes, including Codex app server starts. Federation remains a separate design.
