@@ -21,7 +21,7 @@ defmodule Oneiroi.Brain.SurfaceKind do
   end
 
   @doc "Build the turn's surface state from its explicit opening choices."
-  def state(kind, additions \\ []), do: %{kind: kind, additions: additions}
+  def state(kind, additions \\ []), do: %{kind: kind, additions: additions, opened_at: nil}
 
   def kind_of(%{surface: %{kind: kind}}), do: normalize(kind)
   def kind_of(turn), do: normalize(Map.get(turn, :surface_kind))
@@ -36,6 +36,9 @@ defmodule Oneiroi.Brain.SurfaceKind do
     do: Map.get(surface, :families, MapSet.new())
 
   def families_of(turn), do: Map.get(turn, :tool_families, MapSet.new())
+
+  def opened_at(%{surface: %{opened_at: %DateTime{} = opened_at}}), do: opened_at
+  def opened_at(turn), do: turn.started_at
 
   def consent_of(%{surface: surface}) when is_map(surface), do: Map.get(surface, :consent)
   def consent_of(turn), do: Map.get(turn, :surface_consent)

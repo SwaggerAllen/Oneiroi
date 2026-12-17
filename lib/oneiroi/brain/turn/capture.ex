@@ -152,7 +152,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
       kind: SurfaceKind.kind_of(turn),
       families: SurfaceKind.families_of(turn),
       marker: turn.turn_ref,
-      opened_at: turn.started_at,
+      opened_at: SurfaceKind.opened_at(turn),
       ended_at: Clock.now(),
       count?: Map.get(turn, :mode) in [:chat, :housekeeping]
     })

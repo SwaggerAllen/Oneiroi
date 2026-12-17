@@ -7,6 +7,7 @@ defmodule Oneiroi.Repo.Migrations.KumbukumbuOpenedTurnSurfaces do
       add(:session_key, :string, null: false)
       add(:turn_ref, :string, null: false)
       add(:kind, :string, null: false)
+      add(:opened_at, :utc_datetime_usec, null: false)
       add(:additions, {:array, :string}, null: false, default: [])
     end
 

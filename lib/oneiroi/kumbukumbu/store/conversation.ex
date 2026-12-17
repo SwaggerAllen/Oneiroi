@@ -285,6 +285,7 @@ defmodule Oneiroi.Kumbukumbu.Store.TurnSurface do
     field(:session_key, :string, primary_key: true)
     field(:turn_ref, :string, primary_key: true)
     field(:kind, :string)
+    field(:opened_at, :utc_datetime_usec)
     field(:additions, {:array, :string}, default: [])
   end
 end

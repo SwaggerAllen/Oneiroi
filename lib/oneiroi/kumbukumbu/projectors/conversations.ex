@@ -137,6 +137,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
         session_key: e.session_key,
         turn_ref: e.turn_ref,
         kind: e.kind,
+        opened_at: e.at,
         additions: e.additions
       },
       on_conflict: :nothing,

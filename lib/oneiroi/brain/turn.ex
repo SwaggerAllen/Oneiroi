@@ -333,7 +333,7 @@ defmodule Oneiroi.Brain.Turn do
     kind = SurfaceKind.kind_of(turn) |> Atom.to_string()
     additions = SurfaceKind.additions_of(turn)
 
-    {:ok, %{kind: persisted, additions: additions}} =
+    {:ok, %{kind: persisted, additions: additions, opened_at: opened_at}} =
       Kumbukumbu.open_turn_surface(
         turn.resident_id,
         turn.session_key,
@@ -343,7 +343,12 @@ defmodule Oneiroi.Brain.Turn do
         turn.resident
       )
 
-    %{turn | surface: SurfaceKind.state(SurfaceKind.normalize(persisted), additions)}
+    surface = %{
+      SurfaceKind.state(SurfaceKind.normalize(persisted), additions)
+      | opened_at: opened_at
+    }
+
+    %{turn | surface: surface}
   end
 
   defp converse({turn, messages}) do
