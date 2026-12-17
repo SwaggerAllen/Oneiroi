@@ -1,7 +1,7 @@
 defmodule Oneiroi.Kumbukumbu.CitationArrivals do
   @moduledoc """
   A single authored hop from the lines default context actually showed
-  (kumbukumbu#178 to #181). The walk saves its admitted routes and cuts
+  (kumbukumbu#180 to #183). The walk saves its admitted routes and cuts
   in encounter order. A read-back uses that record without running the
   walk again or opening any additional targets.
   """

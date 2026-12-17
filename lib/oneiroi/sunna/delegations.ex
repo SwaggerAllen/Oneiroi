@@ -44,8 +44,11 @@ defmodule Oneiroi.Sunna.Delegations do
   `worktree`), or the refusal naming the check that fired.
   """
   @spec register(String.t(), map(), Actor.t()) :: {:ok, map()} | {:error, Error.t() | term()}
-  def register(resident_id, attrs, %Actor{} = actor),
-    do: resident_id |> checked(attrs, actor) |> Refusals.shown()
+  def register(resident_id, attrs, %Actor{} = actor) do
+    Kumbukumbu.with_coder_slot_lock(resident_id, fn ->
+      resident_id |> checked(attrs, actor) |> Refusals.shown()
+    end)
+  end
 
   defp checked(resident_id, attrs, actor) do
     step = field(attrs, :step)
@@ -303,7 +306,8 @@ defmodule Oneiroi.Sunna.Delegations do
     binding = d.household && Bindings.binding(d.household, d.task, d.act)
 
     cond do
-      Kumbukumbu.turn_open?(resident_id, d.session_key, d.turn_ref) ->
+      Kumbukumbu.coder_supersession(resident_id, d.session_key) == nil and
+          Kumbukumbu.turn_open?(resident_id, d.session_key, d.turn_ref) ->
         "none"
 
       binding == nil ->

@@ -1538,7 +1538,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         from(p in BookmarkProposal, where: p.state in ^states, order_by: [asc: p.proposed_at])
       )
 
-  @doc "Bookmarks readable for citation following or witness read-back (kumbukumbu#178, #181)."
+  @doc "Bookmarks readable for citation following or witness read-back (kumbukumbu#180, #181)."
   def readable_citation_bookmarks([], _session_key), do: MapSet.new()
 
   def readable_citation_bookmarks(numbers, session_key) do

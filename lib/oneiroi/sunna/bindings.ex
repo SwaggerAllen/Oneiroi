@@ -73,6 +73,12 @@ defmodule Oneiroi.Sunna.Bindings do
           _unbound -> nil
         end
 
+      key =
+        case Kumbukumbu.coder_supersession(resident_id, key) do
+          %{session_key: replacement} -> replacement
+          nil -> key
+        end
+
       {:ok, %{step: %{"household" => household, "task" => task, "act" => act}, to_session: key}}
     end
   end
@@ -286,21 +292,42 @@ defmodule Oneiroi.Sunna.Bindings do
   def for_hand_off(household_id, task, act, key),
     do: household_id |> handing(task, act, key) |> Refusals.shown()
 
-  defp handing(household_id, task, act, key) do
+  @doc "Runs a handoff while its coder's active slot cannot change."
+  @spec with_handoff_slot(String.t(), pos_integer(), String.t(), (-> result)) ::
+          result | :aborted
+        when result: var
+  def with_handoff_slot(household_id, task, act, fun) do
+    case assigned_coder(household_id, task, act) do
+      {:ok, id} -> Kumbukumbu.with_coder_slot_lock(id, fun)
+      :none -> fun.()
+    end
+  end
+
+  defp assigned_coder(household_id, task, act) do
     with %{assignee: assignee} <- activity(household_id, task, act),
          {:ok, %{kind: :coder, id: id}} <- Assignee.parse(assignee) do
-      runtime = QueueReads.primary_runtime(id)
-
-      if Kumbukumbu.runtime_attached?(id, runtime),
-        do: choose(id, runtime, key, Kumbukumbu.open_coder_conversations(id, runtime)),
-        else:
-          {:error,
-           Error.new(:sunna_handoff_coder_detached, :sunna_bindings_coder_detached,
-             refusal: "coder_detached",
-             runtime: runtime
-           )}
+      {:ok, id}
     else
-      _other -> :none
+      _ -> :none
+    end
+  end
+
+  defp handing(household_id, task, act, key) do
+    case assigned_coder(household_id, task, act) do
+      {:ok, id} ->
+        runtime = QueueReads.primary_runtime(id)
+
+        if Kumbukumbu.runtime_attached?(id, runtime),
+          do: choose(id, runtime, key, Kumbukumbu.open_coder_conversations(id, runtime)),
+          else:
+            {:error,
+             Error.new(:sunna_handoff_coder_detached, :sunna_bindings_coder_detached,
+               refusal: "coder_detached",
+               runtime: runtime
+             )}
+
+      :none ->
+        :none
     end
   end
 
@@ -351,9 +378,12 @@ defmodule Oneiroi.Sunna.Bindings do
   def choices(resident_id) do
     runtime = QueueReads.primary_runtime(resident_id)
 
-    case Kumbukumbu.open_coder_conversations(resident_id, runtime) do
-      [_, _ | _] = open -> open_words(runtime, open) <> "."
-      _one_or_none -> ""
+    open = Kumbukumbu.open_coder_conversations(resident_id, runtime)
+
+    case {open, Kumbukumbu.coder_slot_key(resident_id, runtime)} do
+      {[_, _ | _], _} -> open_words(runtime, open) <> "."
+      {[%{session_key: key}], key} -> open_words(runtime, open) <> "."
+      _ -> ""
     end
   end
 
@@ -401,6 +431,36 @@ defmodule Oneiroi.Sunna.Bindings do
         session_key: key,
         reason: reason
       })
+
+  @doc "Moves a step still live at the superseded key to the slot holder."
+  @spec move_binding(map(), String.t(), map()) :: :ok | {:error, term()}
+  def move_binding(step, from_key, %{session_key: key, title: title, cause_id: cause_id}) do
+    dispatch(%C.MoveBinding{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: step.household_id,
+      task: step.task,
+      act: step.act,
+      from_key: from_key,
+      session_key: key,
+      title: title,
+      cause_id: cause_id
+    })
+  end
+
+  @doc "The steps moved by this slot-taking, even after further changes to their bindings."
+  @spec moved_by(String.t()) :: [map()]
+  def moved_by(cause_id) when is_binary(cause_id) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(h in S.History,
+          where: h.cause_id == ^cause_id and h.what == "binding moved",
+          order_by: [h.task, h.act_id],
+          select: %{household_id: h.household_id, task: h.task, act: h.act_id}
+        )
+      )
+    end)
+  end
 
   @doc "Makes a step's ended binding to `key` live again, from that session's resumption."
   @spec resume_binding(map(), String.t()) :: :ok | {:error, term()}

@@ -31,9 +31,10 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # and queue space (`task`, `act`, `space`, and `space_name`, the
     # succession workspace's name for a title, nil for the house), so its
     # title names its task; nil on every other session and on earlier
-    # versions, whose work sessions keep the title `Work`.
+    # versions, whose work sessions keep the title `Work`. Version 5
+    # identifies openings whose lost slot command can be recovered.
     use Oneiroi.Event,
-      version: 4,
+      version: 5,
       fields: [
         :id,
         :resident_id,
@@ -44,6 +45,7 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :domain,
         :label,
         :runtime,
+        :coder_slot,
         :work
       ]
   end
@@ -51,7 +53,11 @@ defmodule Oneiroi.Kumbukumbu.Events do
   defimpl Commanded.Event.Upcaster, for: SessionOpened do
     alias Oneiroi.Kumbukumbu.Kinds
 
-    def upcast(event, _metadata), do: %{event | kind: Kinds.kind_for(event.kind, event.adapter)}
+    def upcast(event, _metadata) do
+      event
+      |> Map.put(:kind, Kinds.kind_for(event.kind, event.adapter))
+      |> Map.put_new(:coder_slot, nil)
+    end
   end
 
   defmodule SessionMadePrivate do
@@ -112,8 +118,12 @@ defmodule Oneiroi.Kumbukumbu.Events do
 
   defmodule SessionResumed do
     # An ended coder's conversation resumed under the same key (sunna#219,
-    # D8.8): only after a `SessionEnded`.
-    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :session_key]
+    # D8.8): only after a `SessionEnded`. Version 2 identifies a resume
+    # whose lost slot command can be recovered.
+    use Oneiroi.Event,
+      version: 2,
+      fields: [:id, :resident_id, :session_key, :coder_slot],
+      added: [:coder_slot]
   end
 
   defmodule DelegationStarted do

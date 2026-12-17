@@ -1124,6 +1124,8 @@ A question never blocks the asking step's work (#197), so the line kept offering
 ## #226
 Her line has N places, and each of her own runs ends after a turn and is claimed again by the next check while it has runs left, so her own ready steps ahead of a handoff in the one order kept every place: on 2026-12-15 three handoffs waited behind four drafts after their entries opened, and moved only when taken by hand. A handoff is one short turn that starts work on another worker, so putting it first costs her own work a turn and gives her coder its whole build. Before this, a step in a closed entry competed for a slot: with fewer scheduled steps than the cap, closed ones took the slots and the next one read `waiting for a code slot (0 of 4)` with every slot free, a wait that named the wrong hold.
 
+## #227
+A queue prompt, a refusal and a successful hand-off must agree about which conversation can take the work. Ending an old conversation normally ends its bindings, which would strand any step that must move to the new holder. Bindings and letters therefore move before the sweep ends the conversation. The records live in separate streams, so a retry starts at the first operation, and its completion record lets a later turn finish the sweep even if all traffic has already moved. The witness can see which conversation took over and which steps followed it. The slot and completion records may live beside the wakes or on the conversation streams. The slot holder and unfinished sweeps can be projected or rebuilt from those records as long as every addressing edge sees the same result.
 
 ## #228
 

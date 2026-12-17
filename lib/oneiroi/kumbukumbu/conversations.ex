@@ -14,6 +14,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.Commands
   alias Oneiroi.Kumbukumbu.CitationArrivals
   alias Oneiroi.Kumbukumbu.ContextRecord
@@ -103,6 +104,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       session_key: key,
       kind: Conversation.adapter(),
       adapter: adapter,
+      coder_slot: true,
       participants: participants,
       private: false,
       domain: nil,
@@ -110,7 +112,13 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       runtime: opts |> Keyword.get(:runtime) |> runtime()
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, key}
+    CoderSlots.locked(resident_id, fn ->
+      with {:ok, _} <- Router.dispatch_sited(command),
+           :ok <- CoderSlots.take(resident_id, key, "opened") do
+        CoderSlots.recover_holder(resident_id, key)
+        {:ok, key}
+      end
+    end)
   end
 
   @doc "Whether a resident has a session another runtime opened as `runtime` (sunna#117)."
