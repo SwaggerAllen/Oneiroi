@@ -40,4 +40,37 @@ defmodule Oneiroi.Brain.ReachCaptureTest do
     assert page.text =~ String.slice(text, page.start, page.length)
     assert page.text == Page.answer("memory_traverse", [{"run", 1}], text, 200, 460)
   end
+
+  test "generic library pages keep only complete delivered identities at the true offset" do
+    first = ReachCapture.document("design/first.md")
+    later = ReachCapture.document("design/later.md")
+    first_line = "[design/first.md] " <> String.duplicate("é", 1_000) <> "\n"
+    start = String.length(first_line)
+
+    read = fn from ->
+      ReachCapture.capture("library_search", fn ->
+        whole =
+          ReachCapture.fragments([
+            {first_line, "[design/first.md]", [first]},
+            {"[design/later.md] its words", "[design/later.md]", [later]},
+            {"\n[design/later.md] another hit", "\n[design/later.md]", [later]}
+          ])
+
+        "library_search"
+        |> Page.answer_window([], whole, from, 460)
+        |> ReachCapture.page()
+      end)
+    end
+
+    assert {first_page, %{records: [^first]}} = read.(nil)
+    assert first_page =~ "[design/first.md]"
+    refute first_page =~ "[design/later.md]"
+
+    assert {last_page, %{records: [^later], manifest: [%{target: "design/later"}]}} = read.(start)
+    assert last_page =~ "[design/later.md]"
+    refute last_page =~ "[design/first.md]"
+
+    assert {_page, %{records: [], manifest: []}} = read.(start + 40)
+    assert {_refused, %{records: [], manifest: []}} = read.(10_000)
+  end
 end

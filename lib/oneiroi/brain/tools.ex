@@ -508,11 +508,6 @@ defmodule Oneiroi.Brain.Tools do
         do: ReachCapture.capture(name, execute),
         else: {execute.(), nil}
 
-    reach =
-      if match?(%{tool: _}, reach) and output != whole,
-        do: %{reach | manifest: nil, records: []},
-        else: reach
-
     case uses do
       :none ->
         {output, turn}
@@ -594,18 +589,24 @@ defmodule Oneiroi.Brain.Tools do
 
   defp paged(name, call, _args, nil, arguments, run) do
     whole = run.(arguments)
-    {Page.answer(name, call, whole, nil, bound()), whole}
+    {page_answer(name, call, whole, nil), whole}
   end
 
   defp paged(name, call, args, from, _arguments, run) do
     case offset(from) do
       {:ok, at} ->
         whole = run.(Jason.encode!(args))
-        {Page.answer(name, call, whole, at, bound()), whole}
+        {page_answer(name, call, whole, at), whole}
 
       refused ->
         {refused, refused}
     end
+  end
+
+  defp page_answer(name, call, whole, from) do
+    name
+    |> Page.answer_window(call, whole, from, bound())
+    |> ReachCapture.page()
   end
 
   defp bound, do: Oneiroi.Config.fetch!(:brain, :tool_result_chars)

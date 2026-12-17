@@ -289,17 +289,17 @@ defmodule Oneiroi.Brain.Tools.Library do
       # the one whole-document read there was and was told no such
       # document.
       {:ok, hits} ->
-        answer =
-          Enum.map_join(
-            hits,
-            "\n",
-            &"[#{&1.path}] passage #{&1.ordinal} of #{&1.title}#{imported(&1, " (", ")")}: #{&1.text}"
-          )
+        hits
+        |> Enum.map(fn hit ->
+          identity = "[#{hit.path}]"
 
-        ReachCapture.answer(
-          answer,
-          hits |> Enum.uniq_by(& &1.path) |> Enum.map(&ReachCapture.document(&1.path))
-        )
+          text =
+            "#{identity} passage #{hit.ordinal} of #{hit.title}#{imported(hit, " (", ")")}: #{hit.text}"
+
+          {text, identity, [ReachCapture.document(hit.path)]}
+        end)
+        |> Enum.intersperse({"\n", "", []})
+        |> ReachCapture.fragments()
 
       other ->
         other
@@ -376,16 +376,12 @@ defmodule Oneiroi.Brain.Tools.Library do
         {parts, citers} = Enum.split_with(rest, &is_binary(&1[:part]))
         # A thread's replies apart from its own citers (seshat#171).
         {replies, parts} = Enum.split_with(parts, &String.starts_with?(&1.part, "reply "))
-        lines = Enum.map_join(citers, "\n", &citer_line(&1, turn))
 
-        text =
-          lines <>
-            apart("Its turns, cited:", turns, turn) <>
-            apart("Its steps and questions, cited:", parts, turn) <>
-            apart("Its replies, cited:", replies, turn)
-
-        target = ReachCapture.citation(hd(refs).target, turn.slug)
-        ReachCapture.answer(text, [target | Enum.map(refs, &reach_citer(&1, turn.slug))])
+        (citer_fragments(citers, turn) ++
+           apart("Its turns, cited:", turns, turn) ++
+           apart("Its steps and questions, cited:", parts, turn) ++
+           apart("Its replies, cited:", replies, turn))
+        |> ReachCapture.fragments()
     end
   end
 
@@ -741,10 +737,17 @@ defmodule Oneiroi.Brain.Tools.Library do
         end) <>
         ". household_read reads the feedback; household_edit with from: this path copies this draft over as its next."
 
-  defp apart(_head, [], _turn), do: ""
+  defp apart(_head, [], _turn), do: []
 
   defp apart(head, rows, turn),
-    do: "\n\n#{head}\n" <> Enum.map_join(rows, "\n", &citer_line(&1, turn))
+    do: [{"\n\n#{head}\n", "", []} | citer_fragments(rows, turn)]
+
+  defp citer_fragments(rows, turn) do
+    rows
+    |> Enum.map(&citer_line(&1, turn))
+    |> Enum.intersperse([{"\n", "", []}])
+    |> Enum.concat()
+  end
 
   defp reach_citer(%{scope: scope}, _slug) when is_binary(scope), do: nil
 
@@ -766,8 +769,12 @@ defmodule Oneiroi.Brain.Tools.Library do
       ]
       |> Enum.filter(&is_binary/1)
 
-    "#{where} cites #{r.target}" <>
-      if(facts == [], do: "", else: " (" <> Enum.join(facts, "; ") <> ")")
+    suffix = if facts == [], do: "", else: " (" <> Enum.join(facts, "; ") <> ")"
+
+    [
+      {"#{where} cites ", where, [reach_citer(r, turn.slug)]},
+      {r.target <> suffix, r.target, [ReachCapture.citation(r.target, turn.slug)]}
+    ]
   end
 
   defp attached(%{attached_by: by, at: at}, turn) when is_binary(by),

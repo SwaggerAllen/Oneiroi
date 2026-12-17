@@ -12,8 +12,49 @@ defmodule Oneiroi.Brain.ReachCapture do
 
   @doc "Records a tool's structured delivery, leaving its ordinary answer unchanged."
   def answer(text, records) do
-    if Process.get(@key) == :capturing or is_list(Process.get(@key)) do
-      Process.put(@key, (records || []) |> Enum.reject(&is_nil/1))
+    if Process.get(@key) == :capturing do
+      Process.put(@key, {:answer, Enum.reject(records, &is_nil/1)})
+    end
+
+    text
+  end
+
+  @doc "Renders answer fragments with record identities tied to their source positions."
+  def fragments(parts) do
+    {text, {_end, spans}} =
+      Enum.map_reduce(parts, {0, []}, fn {text, identity, records}, {start, spans} ->
+        spans =
+          if records == [],
+            do: spans,
+            else: [{start, start + String.length(identity), records} | spans]
+
+        {text, {start + String.length(text), spans}}
+      end)
+
+    if Process.get(@key) == :capturing do
+      Process.put(@key, {:fragments, Enum.reverse(spans)})
+    end
+
+    IO.iodata_to_binary(text)
+  end
+
+  @doc "Limits captured identities to those delivered by the generic answer pager."
+  def page(%{start: start, length: length, text: text}) do
+    case Process.get(@key) do
+      {:fragments, spans} ->
+        records =
+          for {first, last, records} <- spans,
+              first >= start and last <= start + length,
+              record <- records,
+              do: record
+
+        Process.put(@key, {:answer, records})
+
+      {:answer, _records} when length == 0 ->
+        Process.put(@key, {:answer, []})
+
+      _not_captured ->
+        :ok
     end
 
     text
@@ -28,15 +69,9 @@ defmodule Oneiroi.Brain.ReachCapture do
 
       reach =
         case Process.get(@key) do
-          records when is_list(records) ->
-            %{
-              tool: name,
-              manifest: Enum.map(records, &Map.take(&1, [:target, :kind])),
-              records: records
-            }
-
-          :capturing ->
-            %{tool: name, manifest: nil, records: []}
+          {:answer, records} -> delivered(name, records)
+          {:fragments, spans} -> delivered(name, Enum.flat_map(spans, &elem(&1, 2)))
+          :capturing -> %{tool: name, manifest: nil, records: []}
         end
 
       {result, reach}
@@ -61,6 +96,21 @@ defmodule Oneiroi.Brain.ReachCapture do
   end
 
   def capture(_name, run), do: {run.(), nil}
+
+  defp delivered(name, records) do
+    records = Enum.reject(records, &is_nil/1)
+
+    records =
+      if name in ~w(library_search library_cited_by),
+        do: Enum.uniq_by(records, & &1.target),
+        else: records
+
+    %{
+      tool: name,
+      manifest: Enum.map(records, &Map.take(&1, [:target, :kind])),
+      records: records
+    }
+  end
 
   @doc "Associates a successful not-found filing with the running turn."
   def filing(number) do
