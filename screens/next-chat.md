@@ -31,8 +31,15 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   - The main session's newest page is read from the query cache, so a
     change notice (apsu#24) refreshes it. Reaching the top reads older
     pages back, keeping the reader's place.
-  - Her replies render as markdown (no raw HTML), with her citations
-    (`<slug>:<kind>/<ref>`) as chips; the witness's words stay plain.
+  - Her replies render as markdown (no raw HTML), and the witness's
+    messages stay plain. Each citation the shared grammar extracts is a
+    chip (client#38) and links for her screen by its parsed scope and kind
+    (client#39): a house task, step or question to its Work address, a
+    question by its asking step; a house document or thread to the house's
+    Records; a resident's document to that resident's Records; and code to
+    its host. Her own document chips carry their address and open the peek
+    on a plain click or Enter. Her own record chips open the peek as
+    buttons. All other chips with an address follow their link.
     The conversation never grows wider than the screen: a long word
     wraps, and a wide code block or table scrolls sideways inside its
     message. A letter wake's note shows as the mail threads it carried,
@@ -139,14 +146,17 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   - A citation chip opens a sheet over the chat on a phone, or a side
     panel at desktop width. The panel stays open while the witness
     keeps talking (decided 2026-11-10).
-  - Documents and bookmarks render in the peek; a letter, a letter to
-    her next self, a queue's task, step or question and a platform
-    decision show the server's read of them (apsu#70, built in PR
-    #306); other kinds offer "Open in Records".
+  - Documents and bookmarks render in the peek. Letters and letters to
+    her next self show the server's read of them (apsu#70); other kinds
+    offer "Open in Records".
   - (Proposed, seshat#146, seshat#148 and client#38, not built: a
     pinned citation opens the current version, saying when it changed
     since the pin, with the cited version a tap away; a citation in a
     turn that doesn't resolve shows as unresolved, with its reason.)
+  - Only her own citations open the peek (client#39). "Open in Records"
+    on her document goes to `citationHref`'s address in Chat and Records.
+    Citations in the peek's markdown and in letters shown in Chat or Mail
+    link by her screen as in the conversation.
 - **Sessions:**
   - Running now: the main thread while she works, and any other
     session active in the last ten minutes. Free time is marked "words

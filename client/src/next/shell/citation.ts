@@ -76,6 +76,12 @@ export function table(records: Iterable<string>, documents: Iterable<string> | '
   return { records: r, documents: documents === 'any' ? 'any' : new Set([...documents].filter((k) => !r.has(k))), version: GRAMMAR_VERSION };
 }
 
+export function isResidentRecord({ kind, ref }: Pick<Occurrence, 'kind' | 'ref'>): boolean {
+  return STORED.records.has(kind) || isThreadReply(kind, ref);
+}
+
+const isThreadReply = (kind: string, ref: string): boolean => kind === 'thread' && ref.includes('/');
+
 /** A stored citation's table: the record kinds, and any other kind word read as a document's. Never for prose. */
 export const STORED: Table = table(RECORD_KINDS, 'any');
 
@@ -305,7 +311,7 @@ function read(form: Form, p: Parts, t: Table, opts: Options): Found | null {
   }
   if (p.kind === 'transcript') return transcript(p);
   // Her own thread's reply (apsu#71): a record of her scope, unpinned.
-  if (p.kind === 'thread' && p.ref.includes('/')) {
+  if (isThreadReply(p.kind, p.ref)) {
     const malformed = !exactRef('thread', p.ref) ? 'malformed ref' : p.pin !== null ? 'malformed pin' : null;
     return { ...base('resident', p, null, malformed, serverSpelling(p)), identity: p.ref };
   }
