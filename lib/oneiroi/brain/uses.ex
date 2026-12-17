@@ -223,11 +223,11 @@ defmodule Oneiroi.Brain.Uses do
 
   @doc "Keep a successful output's receipt on the platform turn that produced it."
   @spec output(map(), String.t(), String.t(), String.t() | nil, String.t()) :: term()
-  def output(%{outputs: outputs, slug: slug} = turn, kind, ref, body, words) do
+  def output(%{feedback: %{outputs: outputs}, slug: slug} = turn, kind, ref, body, words) do
     uses = if is_binary(body), do: cited(body, slug, "output"), else: []
+    turn = put_in(turn.feedback.outputs, outputs ++ [%{kind: kind, ref: ref}])
 
-    {:turn_update, words,
-     %{turn | outputs: outputs ++ [%{kind: kind, ref: ref}], uses: turn.uses ++ uses}}
+    {:turn_update, words, %{turn | uses: turn.uses ++ uses}}
   end
 
   def output(_turn, _kind, _ref, _body, words), do: words

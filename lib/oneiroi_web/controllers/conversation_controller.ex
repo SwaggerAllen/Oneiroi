@@ -3,6 +3,7 @@ defmodule OneiroiWeb.ConversationController do
 
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Gaia.Principal
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Traversal.Readback
   alias OneiroiWeb.{ConversationJSON, Params, TraversalJSON}
@@ -1251,7 +1252,7 @@ defmodule OneiroiWeb.ConversationController do
         messages |> Enum.map(& &1.turn_ref) |> Enum.uniq()
       )
 
-    reader = Oneiroi.Gaia.Principal.actor(p)
+    reader = Principal.actor(p)
 
     Enum.map(messages, fn m ->
       view = Map.put(message(m), :thread, Map.get(threads, m.turn_ref))

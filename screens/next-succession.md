@@ -568,6 +568,9 @@ channel does not reach. Its workspace's pages join its own channel,
 `workspace:<id>` (brain#145), while they are up, and read its posts
 and records again on its notices; nothing there polls.
 
+Resident messages in a step’s thread show the citations the reader can
+open once the turn settles (kumbukumbu#179, kumbukumbu#180).
+
 ## Not built
 
 - The mocks' Chat badge (unread entries in a step's thread) is not built:

@@ -15,6 +15,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   alias Oneiroi.Brain.History
   alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Plugins
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
@@ -147,7 +148,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
   defp feedback_invitation(%{mode: mode, resident_id: resident_id}, injections)
        when mode in [:chat, :housekeeping] do
-    if Oneiroi.Brain.Uses.memory?(injections) and
+    if Uses.memory?(injections) and
          Oneiroi.AgathosDaimon.switch_on?(resident_id, "memory_learning"),
        do: [%{role: :system, content: Prompt.render!("turn_memory_feedback")}],
        else: []

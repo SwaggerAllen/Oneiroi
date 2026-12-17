@@ -122,7 +122,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
 
   defp last_word(turn, messages) do
     feedback_tools =
-      if turn.mode not in [:trial, :oracle] and is_nil(turn.feedback) and
+      if turn.mode not in [:trial, :oracle] and is_nil(turn.feedback.answer) and
            Uses.memory?(turn.injections, turn.uses) do
         Enum.filter(
           Tools.definitions_for(turn.resident_id),

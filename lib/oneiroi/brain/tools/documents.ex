@@ -6,6 +6,7 @@ defmodule Oneiroi.Brain.Tools.Documents do
 
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
@@ -561,7 +562,7 @@ defmodule Oneiroi.Brain.Tools.Documents do
 
     case result do
       {:ok, %{path: path, changed: true}} ->
-        Oneiroi.Brain.Uses.output(turn, "document", path, args["content"], written(result, turn))
+        Uses.output(turn, "document", path, args["content"], written(result, turn))
 
       other ->
         written(other, turn)

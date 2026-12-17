@@ -7,6 +7,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
@@ -394,7 +395,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
          # A work run's letter to her chat is held as it is sent
          # (sunna#168); any other is no hold.
          :ok <- Oneiroi.Sunna.hold_work_letter(turn.resident_id, n) do
-      Oneiroi.Brain.Uses.output(
+      Uses.output(
         turn,
         "letter",
         to_string(n),
@@ -455,7 +456,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
         text(refused)
 
       {:ok, %{number: n, from: from}} ->
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "letter",
           to_string(n),
@@ -490,7 +491,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
              ),
              turn.resident
            ) do
-      Oneiroi.Brain.Uses.output(
+      Uses.output(
         turn,
         "letter",
         to_string(n),
@@ -529,7 +530,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
 
       case Kumbukumbu.send_sibling_letter(me, turn.session_key, sibling, attrs, turn.resident) do
         {:ok, %{number: n, copy: copy}} ->
-          Oneiroi.Brain.Uses.output(
+          Uses.output(
             turn,
             "letter",
             to_string(copy),

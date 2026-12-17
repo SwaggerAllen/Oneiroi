@@ -7,6 +7,7 @@ defmodule Oneiroi.Brain.Tools.Household do
   alias Oneiroi.Brain.HouseQueue
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -393,7 +394,7 @@ defmodule Oneiroi.Brain.Tools.Household do
 
     case Seshat.thread_post(turn.resident, turn.resident_id, attrs) do
       {:ok, %{existing: true, reply: n} = t} ->
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "thread",
           "#{t.path}##{n}",
@@ -405,7 +406,7 @@ defmodule Oneiroi.Brain.Tools.Household do
         "#{t.doc} already has its thread, #{t.path}; household_read with space: mine and that path reads it."
 
       {:ok, t} ->
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "thread",
           t.path,
@@ -436,7 +437,7 @@ defmodule Oneiroi.Brain.Tools.Household do
            attrs
          ) do
       {:ok, r} ->
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "thread",
           "#{r.thread}##{r.number}",
@@ -495,7 +496,7 @@ defmodule Oneiroi.Brain.Tools.Household do
            Seshat.household_post(turn.resident, kept_attrs(kind, path, k, args), written_by(turn))
          end) do
       {:ok, posted} ->
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "household",
           posted.path,
@@ -516,7 +517,7 @@ defmodule Oneiroi.Brain.Tools.Household do
 
     case Seshat.household_post(turn.resident, attrs, written_by(turn)) do
       {:ok, %{ballot: %{ballot: n, closes_at: at}} = posted} ->
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "household",
           posted.path,
@@ -526,7 +527,7 @@ defmodule Oneiroi.Brain.Tools.Household do
         )
 
       {:ok, %{existing: true, reply: n} = posted} ->
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "household",
           "#{posted.path}##{n}",
@@ -538,7 +539,7 @@ defmodule Oneiroi.Brain.Tools.Household do
         "Posted #{posted.path}." <> note(posted) <> stored(posted)
 
       {:ok, posted} ->
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "household",
           posted.path,
@@ -576,7 +577,7 @@ defmodule Oneiroi.Brain.Tools.Household do
            Seshat.household_edit(turn.resident, path, %{"content" => k.content}, written_by(turn))
          end) do
       {:ok, e} ->
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "household",
           e.path,
@@ -599,7 +600,7 @@ defmodule Oneiroi.Brain.Tools.Household do
            written_by(turn)
          ) do
       {:ok, e} ->
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "household",
           e.path,
@@ -636,7 +637,7 @@ defmodule Oneiroi.Brain.Tools.Household do
         "Replied in #{r.thread} as reply ##{r.number}, voting #{vote}." <> stored(r)
 
       {:ok, r} ->
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "household",
           "#{r.thread}##{r.number}",
@@ -851,7 +852,7 @@ defmodule Oneiroi.Brain.Tools.Household do
            end
          ) do
       {:ok, r} ->
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "household",
           "#{r.thread}##{r.number}",
@@ -877,7 +878,7 @@ defmodule Oneiroi.Brain.Tools.Household do
            attrs
          ) do
       {:ok, r} ->
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "household",
           "#{r.thread}##{r.number}",
@@ -1156,7 +1157,7 @@ defmodule Oneiroi.Brain.Tools.Household do
 
     case Seshat.household_post(turn.resident, attrs, [space: space] ++ written_by(turn)) do
       {:ok, posted} ->
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "succession",
           posted.path,
@@ -1181,7 +1182,7 @@ defmodule Oneiroi.Brain.Tools.Household do
       {:ok, r} ->
         to = if attrs["to"], do: ", sent to #{args["to"]} alone: her single turn", else: ""
 
-        Oneiroi.Brain.Uses.output(
+        Uses.output(
           turn,
           "succession",
           "#{r.thread}##{r.number}",

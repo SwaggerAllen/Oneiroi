@@ -12,6 +12,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.History
+  alias Oneiroi.Brain.Tools.Bookmarks
   alias Oneiroi.Brain.Turn.Live
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
@@ -48,7 +49,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
     with {:ok, captured} <-
            finish(
-             %{turn | feedback: nil},
+             put_in(turn.feedback.answer, nil),
              turn.notices ++ said(turn) ++ turn.tools ++ [said, note]
            ) do
       Live.broadcast(turn.resident_id, turn.session_key, {:stopped, turn.turn_ref, by})
@@ -204,25 +205,37 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
   defp settle(turn, messages) do
     %{resident_id: resident_id, session_key: key, turn_ref: ref, resident: resident} = turn
-    feedback = turn.feedback
+    feedback = turn.feedback.answer
 
     outputs =
       if Enum.any?(messages, &(&1.role == :assistant)),
-        do: [%{kind: "reply", ref: ref} | turn.outputs],
-        else: turn.outputs
+        do: [%{kind: "reply", ref: ref} | turn.feedback.outputs],
+        else: turn.feedback.outputs
 
     case Kumbukumbu.record_retrieval(resident_id, key, ref, uses(turn, messages), resident,
            feedback: feedback,
            feedback_record: %{present: Uses.present(turn.injections), outputs: outputs}
          ) do
       :ok ->
-        if match?(%{used: [_ | _]}, feedback), do: Oneiroi.Brain.Tools.Bookmarks.relabel(turn)
+        relabel(turn, feedback)
         Live.broadcast(resident_id, key, {:turn_settled, ref})
 
       {:error, error} ->
         Logger.warning("brain: turn feedback could not be settled", Oneiroi.Error.metadata(error))
     end
   end
+
+  defp relabel(turn, %{used: [_ | _]}) do
+    case Bookmarks.relabel(turn) do
+      :ok ->
+        :ok
+
+      {:error, error} ->
+        Logger.warning("brain: turn labels could not be updated", Oneiroi.Error.metadata(error))
+    end
+  end
+
+  defp relabel(_turn, _feedback), do: :ok
 
   defp capture(%{sealed: [_ | _] = parties} = turn, messages),
     do:
@@ -276,7 +289,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
     Uses.from_injections(turn.injections, present: true) ++
       turn.uses ++
       replies ++
-      Uses.feedback(turn.feedback, turn.turn_ref)
+      Uses.feedback(turn.feedback.answer, turn.turn_ref)
   end
 
   # The speech surface (seshat#148, brain#180): one line after her turn

@@ -550,9 +550,9 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     end
   end
 
-  defp feedback_once(%{feedback: nil}), do: :ok
+  defp feedback_once(%{feedback: %{answer: nil}}), do: :ok
 
-  defp feedback_once(%{feedback: _given}),
+  defp feedback_once(%{feedback: %{answer: _given}}),
     do: {:refused, "this turn's feedback was given already; it is once a turn."}
 
   defp feedback_once(turn) do
@@ -627,7 +627,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
   defp feedback(%{__struct__: Oneiroi.Brain.Turn} = turn, reading, used, refused) do
     {:turn_update, noted(reading, used) <> refused_note(refused),
-     %{turn | feedback: %{reading: reading, used: used, refused: refused}}}
+     put_in(turn.feedback.answer, %{reading: reading, used: used, refused: refused})}
   end
 
   defp feedback(turn, reading, used, refused) do
@@ -674,8 +674,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
   def relabel(turn) do
     day = Oneiroi.Sunna.today(turn.resident_id).day
-    {:ok, _} = LabelPropagation.run_turn(turn.resident_id, day, turn.turn_ref)
-    :ok
+    with {:ok, _} <- LabelPropagation.run_turn(turn.resident_id, day, turn.turn_ref), do: :ok
   end
 
   defp taggable(kind) when is_binary(kind) do

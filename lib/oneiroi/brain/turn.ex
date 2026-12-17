@@ -108,8 +108,7 @@ defmodule Oneiroi.Brain.Turn do
     injections: [],
     tools: [],
     uses: [],
-    feedback: nil,
-    outputs: [],
+    feedback: %{answer: nil, outputs: []},
     trace: []
   ]
 

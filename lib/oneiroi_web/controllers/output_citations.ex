@@ -13,13 +13,15 @@ defmodule OneiroiWeb.OutputCitations do
           [String.t()]
   def for_turn(reader, resident_id, turn_ref, session_key)
       when is_binary(resident_id) and is_binary(turn_ref) do
-    with {:ok, %{slug: slug}} <- AgathosDaimon.fetch(resident_id) do
-      for target <- Kumbukumbu.output_targets(resident_id, turn_ref, session_key),
-          citation = "#{slug}:#{target}",
-          match?({:ok, _}, Seshat.follow(reader, citation, [])),
-          do: citation
-    else
-      _absent -> []
+    case AgathosDaimon.fetch(resident_id) do
+      {:ok, %{slug: slug}} ->
+        for target <- Kumbukumbu.output_targets(resident_id, turn_ref, session_key),
+            citation = "#{slug}:#{target}",
+            match?({:ok, _}, Seshat.follow(reader, citation, [])),
+            do: citation
+
+      _absent ->
+        []
     end
   end
 
@@ -82,23 +84,18 @@ defmodule OneiroiWeb.OutputCitations do
 
   @doc "The entries of a succession workspace thread already filtered for its readers."
   @spec succession_thread(Oneiroi.Actor.t(), map()) :: map()
-  def succession_thread(reader, %{entries: _entries} = view) do
-    Map.update!(view, :entries, fn entries ->
-      Enum.map(entries, fn entry ->
-        {ref, entry} = Map.pop(entry, :writing_turn)
-
-        citations =
-          case entry do
-            %{party: "resident:" <> resident_id} -> for_turn(reader, resident_id, ref, nil)
-            _other -> []
-          end
-
-        Map.put(entry, :use_citations, citations)
-      end)
-    end)
-  end
+  def succession_thread(reader, %{entries: _entries} = view),
+    do:
+      Map.update!(view, :entries, &Enum.map(&1, fn entry -> succession_entry(reader, entry) end))
 
   def succession_thread(_reader, view), do: view
+
+  defp succession_entry(reader, %{party: "resident:" <> resident_id} = entry) do
+    {ref, entry} = Map.pop(entry, :writing_turn)
+    Map.put(entry, :use_citations, for_turn(reader, resident_id, ref, nil))
+  end
+
+  defp succession_entry(_reader, entry), do: Map.delete(entry, :writing_turn)
 
   defp house_document(_reader, nil), do: nil
 

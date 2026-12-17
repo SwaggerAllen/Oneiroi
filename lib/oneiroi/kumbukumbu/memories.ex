@@ -1864,14 +1864,15 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         {:error, Error.new(:kumbukumbu_no_learning, :kumbukumbu_learning_absent, turn: turn_ref)}
 
       record ->
-        with :ok <- feedback_visible(scope, resident_id, record.session_key, turn_ref) do
-          learning_record =
-            if row, do: learning(row, Scope.resident(resident_id, fn -> cited(row) end))
-
-          {:ok, with_feedback(learning_record, feedback, resident_id)}
-        end
+        with :ok <- feedback_visible(scope, resident_id, record.session_key, turn_ref),
+             do: {:ok, with_feedback(learning_record(row, resident_id), feedback, resident_id)}
     end
   end
+
+  defp learning_record(nil, _resident_id), do: nil
+
+  defp learning_record(row, resident_id),
+    do: learning(row, Scope.resident(resident_id, fn -> cited(row) end))
 
   defp with_feedback(learning, nil, _resident_id), do: learning
 
