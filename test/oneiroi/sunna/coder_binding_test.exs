@@ -244,7 +244,14 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
 
     assert :ok =
              CoderReactions.handle(
-               %TurnClosed{resident_id: ctx.id, session_key: old, turn_ref: old_ref, how: "stop"},
+               %TurnClosed{
+                 actor: Actor.platform(),
+                 at: Clock.now(),
+                 resident_id: ctx.id,
+                 session_key: old,
+                 turn_ref: old_ref,
+                 how: "stop"
+               },
                %{}
              )
 
