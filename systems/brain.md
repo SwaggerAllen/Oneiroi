@@ -400,6 +400,8 @@ Its settings besides those its decisions name: `BRAIN_DRAFT_MODEL`, the model th
   - *A coder's request.* A request is a coder's when its runtime is a coder runtime and the token's adapter is a coder's; her writing room runs Claude Code too and is given its runtime note, never her coder's identity lines. Each runtime note carries the same delegation paragraph, which only a turn with a lease acts on. The lease's line is recorded as a section without its words, so the lease is kept nowhere but in the turn's text.
   - (Built in PR #282. `Oneiroi.Brain.Adapter`, `Assembly.adapter_sections/2`, prompts `coder_identity`, `runtime_codex`, `runtime_delegation`, `adapter_lease`; the letter to `coder` in `Brain.Tools.Letters`. Tested by `test/oneiroi/brain/coder_assembly_test.exs`; the runner's codex backend refused by `test/oneiroi_web/runner_routes_test.exs`.)
 
+- **#192 `citation_revoke` and `citation_restore` are authored citation controls.** (Proposed and not built.) Offer the controls beside the deliberate read tools. The write's scope, authority, history and effect follow seshat#174. A refusal names why the act cannot be taken, within the caller's read rights. These controls neither rewrite the source nor count as retrieval.
+
 ## #8 Initial vs target
 
 Initial (P1, slices 2 to 4): #1, over the main session, with the memory
