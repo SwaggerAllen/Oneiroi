@@ -41,7 +41,13 @@ defmodule Oneiroi.Brain.Session do
           {:ok, map()} | {:error, term()}
   def turn(resident_id, session_key, text, actor, opts \\ []) do
     with {:ok, pid} <- ensure(resident_id, session_key) do
-      item = %{ref: nil, text: text, actor: actor, opts: Keyword.take(opts, [:surface_kind])}
+      item = %{
+        ref: nil,
+        text: text,
+        actor: actor,
+        opts: Keyword.take(opts, [:surface_kind, :surface_additions])
+      }
+
       GenServer.call(pid, {:run, item}, Config.fetch!(:brain, :turn_timeout_ms))
     end
   end
@@ -57,7 +63,7 @@ defmodule Oneiroi.Brain.Session do
     # The composer's domain (kumbukumbu#72), carried on the item and
     # named when its turn starts, never when it is queued: a message
     # waiting behind a running turn must not move that turn's domain.
-    opts = Keyword.take(opts, [:domain, :surface_kind])
+    opts = Keyword.take(opts, [:domain, :surface_kind, :surface_additions])
 
     with {:ok, pid} <- ensure(resident_id, session_key) do
       GenServer.call(
@@ -112,7 +118,7 @@ defmodule Oneiroi.Brain.Session do
         actor: Actor.platform(),
         opts:
           [as: :note, purpose: purpose] ++
-            Keyword.take(opts, [:audience, :sealed, :answer_by, :surface_kind])
+            Keyword.take(opts, [:audience, :sealed, :answer_by, :surface_kind, :surface_additions])
       }
 
       late =

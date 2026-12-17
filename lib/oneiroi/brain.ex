@@ -638,7 +638,14 @@ defmodule Oneiroi.Brain do
         session_key,
         note,
         purpose,
-        Keyword.take(opts, [:audience, :sealed, :late, :answer_by, :surface_kind])
+        Keyword.take(opts, [
+          :audience,
+          :sealed,
+          :late,
+          :answer_by,
+          :surface_kind,
+          :surface_additions
+        ])
       )
   )
 

@@ -363,7 +363,7 @@ defmodule OneiroiWeb.ConversationController do
   end
 
   defp opening_kind(id, key),
-    do: Oneiroi.Brain.SurfaceKind.conversation(Kumbukumbu.session_kind(id, key))
+    do: Oneiroi.Brain.SurfaceKind.interactive(id, key)
 
   defp run_turn(conn, id, key, text) do
     case Oneiroi.Brain.turn(id, key, text, actor(conn), surface_kind: opening_kind(id, key)) do

@@ -20,6 +20,15 @@ defmodule Oneiroi.Brain.SurfaceKind do
     kind
   end
 
+  @doc "The intended kind for an interactive message, from the authorized conversation and role."
+  def interactive(resident_id, session_key) do
+    kind = Oneiroi.Kumbukumbu.session_kind(resident_id, session_key)
+
+    if kind == "main" and Oneiroi.Gaia.triage?(resident_id),
+      do: :triage,
+      else: conversation(kind)
+  end
+
   # These are chat entry points. Only the dedicated triage conversation
   # changes their opening kind, irrespective of its ledger or wake history.
   def conversation("main"), do: :chat

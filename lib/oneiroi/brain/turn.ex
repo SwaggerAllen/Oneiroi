@@ -89,6 +89,7 @@ defmodule Oneiroi.Brain.Turn do
     :dropped_call,
     :tool_surface,
     :surface_consent,
+    surface_additions: [],
     tool_families: MapSet.new(),
     surface_kind: :unclassified,
     mode: :chat,
@@ -403,6 +404,7 @@ defmodule Oneiroi.Brain.Turn do
       resident: Actor.new(:resident, resident_id, model),
       as: as,
       surface_kind: Oneiroi.Brain.SurfaceKind.opened(opts, :session),
+      surface_additions: Keyword.get(opts, :surface_additions, []),
       purpose: Keyword.get(opts, :purpose, :chat),
       # Where the answer goes, when past the dyad (kumbukumbu#81): her
       # context is assembled for it.
@@ -501,7 +503,24 @@ defmodule Oneiroi.Brain.Turn do
 
     notices = Enum.map(Notices.notice_injections(turn), &Map.put(&1, :run, true))
 
-    %{entries: entries ++ notices, compacts_first: Compaction.due?(turn)}
+    surface =
+      case Assembly.surface_notice(turn) do
+        nil ->
+          []
+
+        text ->
+          [
+            %{
+              label: "tool_surface",
+              tokens: 0,
+              reason: "The opened tool family surface",
+              text: text,
+              run: true
+            }
+          ]
+      end
+
+    %{entries: entries ++ notices ++ surface, compacts_first: Compaction.due?(turn)}
   end
 
   defp guarded?(row), do: Map.get(row, :admission) in ["forming", "witness_only"]
@@ -554,10 +573,16 @@ defmodule Oneiroi.Brain.Turn do
       |> prepare(resident_id, session_key, text, actor,
         surface_kind: Map.get(runtime, :surface_kind, :unclassified)
       )
-      |> Map.merge(%{turn_ref: turn_ref, resident: Actor.new(:resident, resident_id)})
+      |> Map.merge(%{
+        turn_ref: turn_ref,
+        resident: Actor.new(:resident, resident_id),
+        coder: runtime.coder
+      })
+      |> Tools.open_surface()
 
     prefix = Assembly.prefix_sections(row, turn)
     {sections, index} = Assembly.turn_sections(row, turn, text)
+    sections = sections ++ adapter_surface(turn)
 
     notices =
       turn
@@ -575,6 +600,26 @@ defmodule Oneiroi.Brain.Turn do
       capacity: Assembly.capacity_alarm(prefix),
       notices: notices
     }
+  end
+
+  defp adapter_surface(turn) do
+    case Assembly.surface_notice(turn) do
+      nil ->
+        []
+
+      text ->
+        [
+          %{
+            label: "tool_surface",
+            injection: %{
+              label: "tool_surface",
+              reason: "The opened tool family surface",
+              tokens: Plugin.tokens(text)
+            },
+            message: %{role: :system, content: text}
+          }
+        ]
+    end
   end
 
   @doc false

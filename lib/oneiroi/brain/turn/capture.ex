@@ -145,21 +145,15 @@ defmodule Oneiroi.Brain.Turn.Capture do
   end
 
   defp count_co_use(turn) do
-    case Oneiroi.Brain.Surface.turn_end(turn.resident_id, %{
-           consent: Map.get(turn, :surface_consent),
-           kind: Map.get(turn, :surface_kind, :unclassified),
-           families: Map.get(turn, :tool_families, MapSet.new()),
-           marker: turn.turn_ref,
-           opened_at: turn.started_at,
-           ended_at: Clock.now(),
-           count?: Map.get(turn, :mode) in [:chat, :housekeeping]
-         }) do
-      :ok ->
-        :ok
-
-      {:error, _reason} ->
-        Logger.warning("brain: tool co-use could not be counted", component: "brain")
-    end
+    Oneiroi.Brain.Surface.turn_end(turn.resident_id, %{
+      consent: Map.get(turn, :surface_consent),
+      kind: Map.get(turn, :surface_kind, :unclassified),
+      families: Map.get(turn, :tool_families, MapSet.new()),
+      marker: turn.turn_ref,
+      opened_at: turn.started_at,
+      ended_at: Clock.now(),
+      count?: Map.get(turn, :mode) in [:chat, :housekeeping]
+    })
   end
 
   defp stopped_how(:safe_word, %{dropped_call: name}) when is_binary(name),
