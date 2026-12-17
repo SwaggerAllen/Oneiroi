@@ -5,6 +5,7 @@ paths:
   - lib/oneiroi/brain/**
   - lib/oneiroi/brain.ex
   - lib/mix/tasks/oneiroi.fixture.run.ex
+  - lib/mix/tasks/oneiroi.tool_family_gate.ex
   - lib/mix/tasks/oneiroi.dev.seed.ex
   - lib/oneiroi_web/channels/**
   - priv/prompts/brain.md
