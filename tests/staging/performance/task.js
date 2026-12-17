@@ -35,6 +35,9 @@ export const options = {
 };
 
 export default function () {
+  // k6 can start an extra iteration exactly at the duration boundary.
+  const limit = exec.scenario.name === 'warm' ? 60 : expected;
+  if (exec.scenario.iterationInTest >= limit) return;
   const res = http.get(url, { headers: { Cookie: __ENV.SESSION }, timeout: '5s' });
   if (res.status !== 200) exec.test.abort('unexpected task status');
   let page;

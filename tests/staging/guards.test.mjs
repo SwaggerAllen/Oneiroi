@@ -91,6 +91,7 @@ test('short samples, dropped traffic, slow reads and missing journeys', () => {
   assert.equal(performanceVerdict(good, 'history'), 'PASS');
   assert.equal(performanceVerdict({ ...good, p95: 800 }, 'history'), 'FAIL');
   assert.equal(performanceVerdict({ ...good, count: 299 }, 'history'), 'INVALID');
+  assert.equal(performanceVerdict({ ...good, count: 301 }, 'history'), 'INVALID');
   assert.equal(performanceVerdict({ ...good, dropped: 1 }, 'history'), 'INVALID');
   assert.equal(journeyVerdict([]), 'INVALID');
   const browser = ['J01', 'J02', 'J02', 'J06', 'J07', 'J08', 'J09'].map((id, i) => ({
