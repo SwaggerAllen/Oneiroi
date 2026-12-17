@@ -1182,4 +1182,3 @@ learning act on actual use and learned connections.
 A turn's recorded context is evidence of what she received. Projecting
 those routes under the reader's own rights preserves that evidence without
 using it to reveal withheld records or teach the graph.
-

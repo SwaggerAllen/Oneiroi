@@ -1557,22 +1557,18 @@ defmodule Oneiroi.Kumbukumbu.Store do
       on:
         m.resident_id == b.resident_id and m.session_key == b.session_key and
           m.turn_ref == b.anchor_ref and m.sealed,
-      where: b.number in ^numbers,
+      where: b.number in ^numbers and is_nil(m.sequence),
       select: b.number,
       distinct: true
     )
   end
 
   defp citation_bookmark_door(query, nil) do
-    from([_b, s, m] in query,
-      where: is_nil(m.sequence),
-      where: is_nil(s.key) or s.private == false or s.shared
-    )
+    from([_b, s] in query, where: is_nil(s.key) or s.private == false or s.shared)
   end
 
   defp citation_bookmark_door(query, key) do
-    from([b, s, m] in query,
-      where: is_nil(m.sequence) or b.session_key == ^key,
+    from([_b, s] in query,
       where: is_nil(s.key) or s.private == false or s.shared or s.key == ^key
     )
   end

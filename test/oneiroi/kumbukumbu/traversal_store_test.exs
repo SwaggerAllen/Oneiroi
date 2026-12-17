@@ -178,6 +178,29 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
       assert %{refs: [^target]} = Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
     end
 
+    test "a newly sealed anchor closes the citation door even in the same session", ctx do
+      {:ok, target} =
+        Kumbukumbu.add_bookmark(
+          ctx.id,
+          %{
+            session_key: ctx.key,
+            anchor_ref: "future-target",
+            anchor_at: Clock.now(),
+            line: "The target's words"
+          },
+          ctx.brain
+        )
+
+      source = bookmark(ctx, ctx.key, "t3", "Cites #{b(ctx, target)}")
+      assert %{refs: [^target]} = Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
+
+      capture(ctx.id, ctx.key, "future-target", "a sealed answer", ctx.brain,
+        sealed: ["resident:#{ctx.id}"]
+      )
+
+      assert nil == Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
+    end
+
     test "the witness's context and traversal endpoints drop a saved private target and its cut count",
          ctx do
       {:ok, private_key} =

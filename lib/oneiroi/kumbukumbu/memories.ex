@@ -723,15 +723,16 @@ defmodule Oneiroi.Kumbukumbu.Memories do
           uniq: true,
           do: cite["target"]
 
-    allowed = citation_audience(resident_id, audience, books, numbers ++ targets)
-    sources = Enum.filter(sources, &MapSet.member?(allowed, &1.number))
+    endpoints = Enum.uniq(numbers ++ targets)
+    allowed = citation_audience(resident_id, audience, books, endpoints)
 
     readable =
       Scope.resident(resident_id, fn ->
-        Store.readable_citation_bookmarks(targets, session_key)
+        Store.readable_citation_bookmarks(endpoints, session_key)
       end)
       |> MapSet.intersection(allowed)
 
+    sources = Enum.filter(sources, &MapSet.member?(readable, &1.number))
     resolve = &citation_line(books[&1], readable, current, zone)
 
     result =
