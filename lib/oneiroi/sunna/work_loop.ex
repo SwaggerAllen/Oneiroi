@@ -51,7 +51,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Sunna.CodeSlots
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.WakeCall
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.FreeTimeRuns
   alias Oneiroi.Sunna.Projectors
@@ -63,6 +62,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.Ticks
   alias Oneiroi.Sunna.WaitingAnswers
+  alias Oneiroi.Sunna.WakeCall
   alias Oneiroi.Sunna.Wakes
   alias Oneiroi.Sunna.WorkDecision
   alias Oneiroi.Sunna.WorkGap

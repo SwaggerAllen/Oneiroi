@@ -320,7 +320,7 @@ defmodule Oneiroi.Sunna.Schedule do
       not Enum.all?(times, &time_ok?/1) ->
         {:error, Error.new(:sunna_time_invalid, :sunna_free_time_time_invalid)}
 
-      length(times) > @free_time_slots or length(Enum.uniq(times)) != length(times) ->
+      invalid_free_time_count?(times) ->
         {:error,
          Error.new(:sunna_free_time_invalid, :sunna_free_time_slots_invalid,
            slots: length(times),
@@ -330,7 +330,7 @@ defmodule Oneiroi.Sunna.Schedule do
       additions == :invalid ->
         {:error, Error.new(:sunna_free_time_invalid, :sunna_free_time_surface_additions_invalid)}
 
-      current == Enum.sort(times) and additions == (state.free_time_surface_additions || %{}) ->
+      unchanged_free_time?(state, current, times, additions) ->
         []
 
       true ->
@@ -779,6 +779,12 @@ defmodule Oneiroi.Sunna.Schedule do
   defp quiet_of(%{from: from, to: to}), do: %{from: from, to: to}
 
   defp date_of(c), do: %{title: c.title, on: c.on, kind: c.kind}
+
+  defp invalid_free_time_count?(times),
+    do: length(times) > @free_time_slots or length(Enum.uniq(times)) != length(times)
+
+  defp unchanged_free_time?(state, current, times, additions),
+    do: current == Enum.sort(times) and additions == (state.free_time_surface_additions || %{})
 
   defp free_time_additions(state, %{surface_additions: nil}, times),
     do: kept_free_time_additions(state, times)

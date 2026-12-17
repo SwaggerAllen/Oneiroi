@@ -140,18 +140,22 @@ defmodule Oneiroi.Sunna.QueueRules do
       action: blank_nil(get(spec, :action)),
       optional: get(spec, :optional) == true,
       throwback: blank_nil(get(spec, :throwback)),
-      surface_additions: get(spec, :surface_additions) || [],
+      surface_additions: surface_additions(spec),
       surface_additions_by: blank_nil(get(spec, :surface_additions_by))
     }
 
     if words?(a.type, @verb) and Assignee.valid?(a.assignee) and short?(a.artifact, 300) and
          short?(a.destination, 120) and short?(a.action, @verb) and short?(a.name, @name) and
-         short?(a.slot, 64) and surface_labels?(a.surface_additions),
+         valid_surface_spec?(a),
        do: a,
        else: nil
   end
 
   def spec_of(_spec, _id), do: nil
+
+  defp surface_additions(spec), do: get(spec, :surface_additions) || []
+
+  defp valid_surface_spec?(a), do: short?(a.slot, 64) and surface_labels?(a.surface_additions)
 
   defp surface_labels?(names) when is_list(names),
     do: Enum.all?(names, &(is_binary(&1) and String.trim(&1) != ""))
@@ -329,7 +333,7 @@ defmodule Oneiroi.Sunna.QueueRules do
       action: blank_nil(get(spec, :action)),
       optional: get(spec, :optional) == true,
       throwback: blank_nil(get(spec, :throwback)),
-      surface_additions: get(spec, :surface_additions) || [],
+      surface_additions: surface_additions(spec),
       surface_additions_by: blank_nil(get(spec, :surface_additions_by))
     }
 
