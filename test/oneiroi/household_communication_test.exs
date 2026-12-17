@@ -431,14 +431,14 @@ defmodule Oneiroi.HouseholdCommunicationTest do
 
     [_, at, next] =
       Regex.run(
-        ~r/The next page: household_read with path: "#{Regex.escape(long)}", at: "([0-9a-f]+)", from: (\d+)\.\)\z/,
+        ~r/The next page: household with action: \"read\", path: "#{Regex.escape(long)}", at: "([0-9a-f]+)", from: (\d+)\.\)\z/,
         first
       )
 
     second =
       run("household_read", %{path: long, at: at, from: String.to_integer(next)}, lily)
 
-    assert second =~ "[household_read · path: #{long} · at: #{at} · from: #{next} · next_from: "
+    assert second =~ "[household read · path: #{long} · at: #{at} · from: #{next} · next_from: "
   end
 
   test "a ballot's bundle is fixed once it opens: every change is refused, and the amendment is exactly the bundle voted on",

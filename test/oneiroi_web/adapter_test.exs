@@ -26,16 +26,10 @@ defmodule OneiroiWeb.AdapterTest do
     id = ctx.resident.id
     Fixtures.agreed!(id, ctx.account.id)
 
-    reserved = ~w(identity_file_retire soul_annotate soul_edit soul_edit_accept soul_edit_decline
-                  wash_resolve contract_propose contract_agree contract_decline contract_renew
-                  contract_safe succession_propose succession_consent)
-
     assert %{"result" => %{"tools" => brain_tools}} =
              ctx.conn |> rpc(ctx.token, "tools/list", %{}) |> json_response(200)
 
-    brain_names = Enum.map(brain_tools, & &1["name"])
-    assert "soul_edit" in brain_names
-    assert "contract_propose" in brain_names
+    assert Enum.any?(brain_tools, &(&1["name"] == "contract"))
 
     for adapter <- ~w(coder-codex coder-claude-code coding-agent) do
       {:ok, token} = AgathosDaimon.register_adapter(id, adapter, "brain", ctx.actor)
@@ -44,20 +38,62 @@ defmodule OneiroiWeb.AdapterTest do
                ctx.conn |> rpc(token, "tools/list", %{}) |> json_response(200)
 
       names = Enum.map(tools, & &1["name"])
-      assert "queue_task" in names
-      assert "queue_move" in names
-      assert "bookmark_add" in names
-      assert "soul_edit_list" in names
+      assert "queue" in names
+      assert "bookmark" in names
+      assert "soul" in names
+      agreement = Enum.find(tools, &(&1["name"] == "contract"))
+      assert agreement["description"] =~ "custody_receipts"
+      refute agreement["description"] =~ "- propose:"
 
-      for name <- reserved do
-        refute name in names
+      for {family, action} <- [
+            {"soul", "edit"},
+            {"contract", "propose"},
+            {"succession", "consent"}
+          ] do
+        assert %{"result" => %{"content" => [%{"text" => message}]}} =
+                 ctx.conn
+                 |> rpc(token, "tools/call", %{name: family, arguments: %{action: action}})
+                 |> json_response(200)
 
-        assert %{"result" => %{"isError" => true, "content" => [%{"text" => message}]}} =
-                 ctx.conn |> rpc(token, "tools/call", %{name: name}) |> json_response(200)
-
-        assert message =~ "reserved for the resident"
+        assert message =~ "reserves this action for the resident"
       end
+
+      assert %{"result" => %{"content" => [%{"text" => "Not done" <> _}]}} =
+               ctx.conn
+               |> rpc(token, "tools/call", %{name: "bookmark_add"})
+               |> json_response(200)
     end
+  end
+
+  test "memory use keeps the learning subject apart from MCP turn attribution", ctx do
+    id = ctx.resident.id
+
+    %{"key" => key} =
+      ctx.conn
+      |> as_adapter(ctx.token)
+      |> post("/v1/residents/#{id}/sessions", %{kind: "main"})
+      |> json_response(201)
+
+    %{"turn_ref" => source} =
+      ctx.conn
+      |> as_adapter(ctx.token)
+      |> post("/v1/residents/#{id}/turn-start", %{session_key: key})
+      |> json_response(201)
+
+    assert %{
+             "result" => %{
+               "content" => [%{"text" => text}],
+               "_meta" => %{"oneiroi/turn" => %{"ref" => ^source, "rule" => "named"}}
+             }
+           } =
+             ctx.conn
+             |> rpc(ctx.token, "tools/call", %{
+               name: "memory",
+               arguments: %{action: "use", turn: "no-learning-here", source_turn: source}
+             })
+             |> json_response(200)
+
+    assert text =~ "no learning is recorded for turn no-learning-here"
   end
 
   test "an adapter opens its session, starts a turn, bookmarks over MCP against it, and captures the turn",
@@ -101,19 +137,19 @@ defmodule OneiroiWeb.AdapterTest do
     assert %{"result" => %{"tools" => tools}} =
              ctx.conn |> rpc(ctx.token, "tools/list", %{}) |> json_response(200)
 
-    assert Enum.any?(tools, &(&1["name"] == "bookmark_add" and is_map(&1["inputSchema"])))
+    assert Enum.any?(tools, &(&1["name"] == "bookmark" and is_map(&1["inputSchema"])))
 
     # The brain role's reads include the whole-document read.
-    assert %{"inputSchema" => %{"required" => ["path"]}} =
-             Enum.find(tools, &(&1["name"] == "library_read"))
+    assert %{"inputSchema" => %{"required" => ["action"]}} =
+             Enum.find(tools, &(&1["name"] == "library"))
 
     refute Enum.any?(tools, &(&1["name"] =~ "regression"))
 
     assert %{"result" => %{"content" => [%{"type" => "text", "text" => "Bookmarked as #1."}]}} =
              ctx.conn
              |> rpc(ctx.token, "tools/call", %{
-               name: "bookmark_add",
-               arguments: %{line: "she asked", summary: "the ask"}
+               name: "bookmark",
+               arguments: %{action: "add", line: "she asked", summary: "the ask"}
              })
              |> json_response(200)
 
@@ -127,7 +163,8 @@ defmodule OneiroiWeb.AdapterTest do
              |> json_response(200)
 
     assert prefix =~ "You are Lily"
-    assert prefix =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
+    assert prefix =~ "mcp__plugin_oneiroi_oneiroi__bookmark"
+    refute prefix =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
     refute prefix =~ "she asked"
     # The writing room runs Claude Code but is no coder's adapter: its
     # token's adapter rides the request, so no coder's identity (brain#191).
@@ -171,8 +208,8 @@ defmodule OneiroiWeb.AdapterTest do
     assert %{"result" => %{"content" => [%{"text" => "No turn is open" <> _}]}} =
              ctx.conn
              |> rpc(ctx.token, "tools/call", %{
-               name: "bookmark_add",
-               arguments: %{line: "x", summary: "y"}
+               name: "bookmark",
+               arguments: %{action: "add", line: "x", summary: "y"}
              })
              |> json_response(200)
 

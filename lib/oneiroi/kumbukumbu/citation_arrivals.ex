@@ -154,7 +154,7 @@ defmodule Oneiroi.Kumbukumbu.CitationArrivals do
         "#{count} cited by ##{source}"
       end)
 
-    ["Left out: #{counts}. Use memory_traverse from those sources to reach them."]
+    ["Left out: #{counts}. Use memory with action traverse from those sources to reach them."]
   end
 
   @doc "The run's persistent data. The displayed lines live in the context text store."

@@ -147,6 +147,14 @@ edit `design/features.yaml`, then `mix oneiroi.spec` (apsu#38). Decision
 numbers taken on two branches at once collide; after any merge, run
 the audit before trusting the numbers.
 
+### Resident coder wording
+
+The build-owned resident AGENTS.md comes from
+`priv/templates/AGENTS.md` (brain#192, brain#194, dioscuri#22). Its
+coder wording ships with the runner action rules: “These hold for
+you and for your Claude Code, which builds the machinery of memory.
+You write your memories.”
+
 ## Toolchain
 
 Pinned in `.tool-versions` (Erlang 28.5.0.5, Elixir 1.19.5-otp-28, Node

@@ -40,7 +40,7 @@ defmodule Oneiroi.Brain.FreeTimeTest do
     assert Tools.run("free_time_list", "{}", ctx.turn) == "No free time has run yet."
 
     # The pass writes a journal row, then says goodnight.
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{name: "journal_add", arguments: %{kind: "note", text: "Read about herons at the weir."}}
       ],
@@ -55,11 +55,11 @@ defmodule Oneiroi.Brain.FreeTimeTest do
     assert [%{outcome: "ran", slot: "12:00", session_key: key, turns: 1, did: did}] =
              Brain.free_time_history(ctx.id, 10)
 
-    assert [%{tool: "journal_add", result: added}] = did
+    assert [%{tool: "journal add", result: added}] = did
     assert added =~ "note"
 
     listed = Tools.run("free_time_list", "{}", ctx.turn)
-    assert listed =~ "12:00: ran in session #{key} (1 turn(s)); did: journal_add: "
+    assert listed =~ "12:00: ran in session #{key} (1 turn(s)); did: journal add: "
 
     read = Tools.run("transcript_read", Jason.encode!(%{session: key}), ctx.turn)
     assert read =~ "Conversation #{key} (free_time), messages 1–"
@@ -68,7 +68,7 @@ defmodule Oneiroi.Brain.FreeTimeTest do
     # so, and a from past the last is refused with the count.
     [_, total] =
       Regex.run(
-        ~r/\A\[transcript_read · session: #{key} · from: 0 · next_from: end · total: (\d+) messages\]\n/,
+        ~r/\A\[transcript read · session: #{key} · from: 0 · next_from: end · total: (\d+) messages\]\n/,
         read
       )
 
@@ -79,7 +79,7 @@ defmodule Oneiroi.Brain.FreeTimeTest do
              "Not done: from -1 is not an offset"
 
     assert read =~ "Done for tonight."
-    assert read =~ "journal_add("
+    assert read =~ "journal("
 
     # The witness's receipts carry no words of the pass.
     refute inspect(Brain.free_time_history(ctx.id, 10)) =~ "Done for tonight."

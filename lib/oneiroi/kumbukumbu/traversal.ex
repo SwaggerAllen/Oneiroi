@@ -133,7 +133,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
 
       %{origin: "citation_arrivals"} ->
         {:refused,
-         "Use a fresh memory_traverse from a citing bookmark to reach its other citations."}
+         "Use memory with action traverse from a citing bookmark to reach its other citations."}
 
       %{refused: reason} when is_binary(reason) ->
         {:refused,

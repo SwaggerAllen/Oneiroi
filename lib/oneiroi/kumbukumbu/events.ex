@@ -82,7 +82,7 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # minted for her primary coder's turn, the lease itself never stored.
     # Nil on every other turn and on version 1, which is the truth about it.
     use Oneiroi.Event,
-      version: 2,
+      version: 3,
       fields: [
         :id,
         :resident_id,
@@ -92,9 +92,16 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :model,
         :speaker,
         :wake_id,
-        :lease_id
+        :lease_id,
+        :surface_kind
       ],
-      added: [:runtime_turn_id, :model, :speaker, :wake_id, :lease_id]
+      added: [:runtime_turn_id, :model, :speaker, :wake_id, :lease_id, :surface_kind]
+  end
+
+  defmodule TurnSurfaceOpened do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :kind, :additions]
   end
 
   defmodule TurnClosed do
@@ -318,7 +325,7 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # only where its start recorded none. Nil on earlier versions and on
     # every capture that reported none.
     use Oneiroi.Event,
-      version: 4,
+      version: 5,
       fields: [
         :id,
         :resident_id,
@@ -331,9 +338,18 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :ending,
         :reply_unavailable,
         :stopped,
-        :model
+        :model,
+        :surface_kind
       ],
-      added: [:sealed, :runtime_turn_id, :ending, :reply_unavailable, :stopped, :model],
+      added: [
+        :sealed,
+        :runtime_turn_id,
+        :ending,
+        :reply_unavailable,
+        :stopped,
+        :model,
+        :surface_kind
+      ],
       instants: [:started_at]
   end
 
@@ -475,7 +491,10 @@ defmodule Oneiroi.Kumbukumbu.Events do
   defmodule CaptureFailed do
     # Loud on failure (spec §6.3): the turn the adapter could not deliver
     # whole, with the reason and nothing of the content.
-    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :session_key, :turn_ref, :reason]
+    use Oneiroi.Event,
+      version: 2,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :reason, :surface_kind],
+      added: [:surface_kind]
   end
 
   defmodule CaptureFailureResolved do

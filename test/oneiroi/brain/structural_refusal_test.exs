@@ -16,6 +16,8 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
   alias Oneiroi.Brain
   alias Oneiroi.Brain.Oracle
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Action
+  alias Oneiroi.Brain.Tools.Family
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Structure
   alias Oneiroi.Fixtures
@@ -57,7 +59,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
 
   defp exec(ctx, name, args, opts \\ []) do
     raw = if is_binary(args), do: args, else: Jason.encode!(args)
-    Tools.execute(name, raw, ctx.turn, opts)
+    Oneiroi.ToolCallFixture.execute(name, raw, ctx.turn, opts)
   end
 
   defp refusal(name, args) do
@@ -96,13 +98,15 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
                ~s|txt (sent as "hello") is not one of this tool's parameters; probably text was meant.|
 
       assert ran =~ "text is required and was not given."
-      assert ran =~ "journal_add's parameters: day, kind, register, summary, text."
+      assert ran =~ "journal (action: \"add\")'s parameters: day, kind, register, summary, text."
 
       # The trial meets the same refusal before its mock, and mints nothing.
       trial_turn = Map.merge(ctx.turn, %{mode: :trial, minted: %{}})
 
       {tried, after_trial} =
-        Tools.execute("journal_add", Jason.encode!(args), trial_turn, mode: :trial)
+        Oneiroi.ToolCallFixture.execute("journal_add", Jason.encode!(args), trial_turn,
+          mode: :trial
+        )
 
       assert tried == ran
       assert after_trial == trial_turn
@@ -211,7 +215,8 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       assert {"Not done: the arguments were not a JSON object.", _} =
                exec(ctx, "position_list", "[1]")
 
-      assert {"Not done: there is no tool named nope.", _} = exec(ctx, "nope", %{"x" => 1})
+      assert {words, _} = exec(ctx, "nope", %{"x" => 1})
+      assert words =~ "There is no family named nope."
     end
 
     test "the coercion table: rows 1 to 5 accepted and normalized, rows 6 to 9 refused" do
@@ -252,7 +257,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
 
       assert {:refused, words} =
                Structure.check(spec, %{
-                 "action" => "draft",
+                 "operation" => "draft",
                  "resident" => "Lily",
                  "withheld" => false
                })
@@ -261,7 +266,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
 
       assert {:ok, _} =
                Structure.check(spec, %{
-                 "action" => "draft",
+                 "operation" => "draft",
                  "resident" => "Lily",
                  "withheld" => true
                })
@@ -293,7 +298,14 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
 
   defp reads, do: Enum.filter(@reps, fn {name, _} -> Tools.trial_kind(name) == :read end)
 
-  defp expected(reps), do: Enum.map(reps, fn {name, args} -> refusal(name, args) end)
+  defp expected(reps), do: Enum.map(reps, fn {name, args} -> action_refusal(name, args) end)
+
+  defp action_refusal(name, args) do
+    action = Action.handler(name)
+    spec = Tools.spec(name)
+    assert {:refused, words} = Structure.check(Family.action_spec(action, spec), args)
+    words <> "\n" <> Family.details(action, spec)
+  end
 
   defp scripted(reps),
     do:
@@ -306,7 +318,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
   describe "the runner and mode matrix" do
     test "the turn loop under a run", ctx do
       before = streams(ctx)
-      Fake.calls(scripted(@reps), "Done with the tools.", for: ctx.id)
+      Oneiroi.ToolCallFixture.calls(scripted(@reps), "Done with the tools.", for: ctx.id)
 
       assert {:ok, %{messages: messages}} =
                Brain.turn(ctx.id, ctx.key, "use them", ctx.witness)
@@ -326,7 +338,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       before = streams(ctx)
       test = self()
 
-      Fake.script(
+      Oneiroi.ToolCallFixture.script(
         fn request ->
           send(test, {:asked, request})
 
@@ -377,7 +389,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       before = streams(ctx)
       test = self()
 
-      Fake.script(
+      Oneiroi.ToolCallFixture.script(
         fn request ->
           send(test, {:asked, request})
 
@@ -396,7 +408,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       want =
         for {name, args} <- @reps do
           if Tools.trial_kind(name) == :read,
-            do: refusal(name, args),
+            do: action_refusal(name, args),
             else: "Not done: the oracle reads; it writes nothing but its answer."
         end
 
@@ -419,7 +431,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       before = streams(ctx)
       test = self()
 
-      Fake.script(
+      Oneiroi.ToolCallFixture.script(
         fn %{messages: msgs} ->
           system = fn prefix ->
             Enum.any?(msgs, &(&1.role == :system and String.starts_with?(&1.content, prefix)))
@@ -453,7 +465,9 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
     end
 
     test "the MCP server's adapter call under a run, `turn` reserved", ctx do
-      {:ok, token} = AgathosDaimon.register_adapter(ctx.id, "claude-code", "brain", ctx.witness)
+      {:ok, token} =
+        AgathosDaimon.register_adapter(ctx.id, "structural-fixture", "brain", ctx.witness)
+
       before = streams(ctx)
 
       got = for {name, args} <- @reps, do: mcp(ctx.conn, token, name, args)
@@ -498,6 +512,8 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
   end
 
   defp mcp(conn, token, name, args) do
+    call = Oneiroi.ToolCallFixture.canonical(%{name: name, arguments: args})
+
     %{"result" => %{"content" => [%{"text" => text}]}} =
       conn
       |> recycle()
@@ -506,7 +522,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
-        params: %{name: name, arguments: args}
+        params: %{name: call.name, arguments: call.arguments}
       })
       |> json_response(200)
 
@@ -583,7 +599,9 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
 
       sample =
         cases
-        |> Enum.filter(fn {spec, _, _, _} -> Tools.reach(spec, ctx.id) == nil end)
+        |> Enum.filter(fn {spec, _, _, _} ->
+          spec.triage != :only and Tools.reach(spec, ctx.id) == nil
+        end)
         |> Enum.take_random(400)
 
       for {spec, label, args, _named} <- sample do

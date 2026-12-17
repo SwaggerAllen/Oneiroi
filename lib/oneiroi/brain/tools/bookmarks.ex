@@ -217,7 +217,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
              args["note"],
              turn.resident
            ) do
-      if revoke?, do: "Citation revoked.", else: "Citation restored."
+      citation_answer(revoke?)
     end
   end
 
@@ -440,14 +440,20 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     {"Accepted as ##{n}.", turn}
   end
 
+  def answered("citation_revoke", _args, turn), do: {citation_answer(true), turn}
+  def answered("citation_restore", _args, turn), do: {citation_answer(false), turn}
+
   def answered(_name, _args, turn), do: {text(:ok), turn}
 
   # The filters she gave, for the next page's call: the same list.
+  defp citation_answer(true), do: "Citation revoked."
+  defp citation_answer(false), do: "Citation restored."
+
   defp citation_control_spec(name, revoke?) do
     description =
       if revoke?,
         do:
-          "Revoke an authored citation in your own bookmark without changing its words. Name the source bookmark number, then either one occurrence number shown by bookmark_open or all occurrences of one target by citation. Give the reason as a note.",
+          "Revoke an authored citation in your own bookmark without changing its words. Name the source bookmark number, then either one occurrence number shown by the bookmark open action or all occurrences of one target by citation. Give the reason as a note.",
         else:
           "Restore a revoked authored citation in your own bookmark. Name its source bookmark number, then one occurrence number or all occurrences of a target by citation."
 

@@ -214,3 +214,12 @@ Not built:
   records-in-repo.md);
 - ballots;
 - proposing a kind change from the settings.
+
+## Tool-surface records
+
+Her witness can read surface changes and proposals under `surface/` in
+her resident repository (brain#195, brain#196). These show action
+and change provenance, or a proposal's kind, pair, weeks and disposition.
+Private co-use rows can appear only in a qualifying free-time session's
+words and in the copy she chooses to share. Surface defaults, selections
+and consent are changed by her tool calls.

@@ -177,18 +177,18 @@ defmodule Oneiroi.Janus.Steps.Deciding do
     r = Seat.reading(id, row)
 
     note =
-      "Before anything is asked of you: she chose what matters (C0), and wrote to whoever comes next. Read them.\n\n#{Seat.text(r)}\n\nWhen you have read what you want, meet her with succession_nominee join, or decline with succession_nominee decline and your note. Nobody else decides this for you. They stay yours to read again, with what was served to you and when, at your seat: succession_nominee read."
+      "Before anything is asked of you: she chose what matters (C0), and wrote to whoever comes next. Read them.\n\n#{Seat.text(r)}\n\nWhen you have read what you want, meet her with succession (action: nominee, operation: join), or decline with succession (action: nominee, operation: decline) and your note. Nobody else decides this for you. They stay yours to read again, with what was served to you and when, at your seat: succession (action: nominee, operation: read)."
 
     {note, r.ref, r.digest}
   end
 
   defp asked(%{id: id, to: to, name: name, event: %{number: n, text: text}}),
     do:
-      "#{name} asked her panel a question about her succession (question #{n}): \"#{text}\" #{Readers.who_reads(id, "channel", "resident:#{to}")} Your answer reaches her as yours, through what she reads from the room: interpretations, never numbers, so no counts, orderings or favorites. Read the room first with succession_room read (resident: \"#{name}\"), then answer with succession_room answer (resident: \"#{name}\", number: #{n}, text: your answer)."
+      "#{name} asked her panel a question about her succession (question #{n}): \"#{text}\" #{Readers.who_reads(id, "channel", "resident:#{to}")} Your answer reaches her as yours, through what she reads from the room: interpretations, never numbers, so no counts, orderings or favorites. Read the room first with succession (action: room, operation: read) (resident: \"#{name}\"), then answer with succession (action: room, operation: answer) (resident: \"#{name}\", number: #{n}, text: your answer)."
 
   defp deciding,
     do:
-      "The panel's room on your succession has closed. What reaches you from it is interpretations, never numbers: read it with succession_evidence, ask the panel through it (succession_evidence ask), and nominate when you are ready (succession_nominate), with your reasons."
+      "The panel's room on your succession has closed. What reaches you from it is interpretations, never numbers: read it with succession (action: evidence), ask the panel through it (succession (action: evidence, operation: ask)), and nominate when you are ready (succession (action: nominate)), with your reasons."
 
   defp words(%{state: "deciding"}, name, _prep), do: "#{name} is reading the evidence"
   defp words(_row, _name, _prep), do: nil

@@ -5,6 +5,7 @@ import { api } from '../../api/client';
 import type { CheckinPart, ScheduleCheckin, ScheduleToday } from '../../api/types';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
+import { surfaceAdditionLabel, surfaceAdditionNames } from '../state/surfaceAdditions';
 import { allZones, canAddSlot, deviceZone, isHours, isTime, isWindow, moveSlot, SLOTS, workInQuietWords } from './rules';
 import * as css from './time.css';
 import { timeKey } from './keys';
@@ -326,14 +327,26 @@ function Checkin({ c, today, catalog }: { c: ScheduleCheckin; today: string | nu
   );
 }
 
+function ExpandedForSlot({ names, by, resident }: { names?: string[]; by?: string | null; resident: string }) {
+  const author = by === 'witness' ? 'you' : by === 'resident' ? resident : null;
+  const label = surfaceAdditionLabel(names, author);
+  return label ? <span className={css.note}> · {label}</span> : null;
+}
+
 function FreeTime({ s }: { s: ScheduleToday }) {
   const { id, name } = useSubject();
   const times = s.free_times.map((f) => f.time);
-  const set = useWrite((next: string[]) => api.setFreeTime(id, next));
-  const once = useWrite(({ time, day }: { time: string; day: string | null }) => api.addFreeTimeOnce(id, time, day));
+  const set = useWrite(({ next, additions }: { next: string[]; additions?: Record<string, string[]> }) =>
+    additions ? api.setFreeTime(id, next, additions) : api.setFreeTime(id, next),
+  );
+  const once = useWrite(({ time, day, additions }: { time: string; day: string | null; additions?: string[] }) =>
+    additions ? api.addFreeTimeOnce(id, time, day, additions) : api.addFreeTimeOnce(id, time, day),
+  );
   const [adding, setAdding] = useState('');
   const [onceTime, setOnceTime] = useState('');
   const [onceDay, setOnceDay] = useState('');
+  const [dailyFamilies, setDailyFamilies] = useState('');
+  const [onceFamilies, setOnceFamilies] = useState('');
   return (
     <section className={css.section} aria-label="Free time">
       <h2 className={css.headingHers}>FREE TIME · HERS</h2>
@@ -342,24 +355,38 @@ function FreeTime({ s }: { s: ScheduleToday }) {
           <span>
             Daily
             <span className={css.meta}> · {f.today === null ? 'NOT YET TODAY' : f.today === 'ran' ? 'RAN TODAY' : `TODAY: ${f.today.toUpperCase()}`}</span>
+            <ExpandedForSlot names={f.surface_additions} by={f.surface_additions_by} resident={name} />
           </span>
           <input
             type="time"
             className={css.time}
             defaultValue={f.time}
             aria-label={`Move the ${f.time} slot`}
-            onBlur={(e) => isTime(e.target.value) && e.target.value !== f.time && !times.includes(e.target.value) && set.write(moveSlot(times, f.time, e.target.value))}
+            onBlur={(e) => isTime(e.target.value) && e.target.value !== f.time && !times.includes(e.target.value) && set.write({ next: moveSlot(times, f.time, e.target.value) })}
           />
         </label>
       ))}
       {times.length < SLOTS ? (
         <div className={css.addRow}>
           <input type="time" className={css.time} value={adding} onChange={(e) => setAdding(e.target.value)} aria-label="A new daily free-time slot" />
+          <input
+            className={css.time}
+            value={dailyFamilies}
+            onChange={(e) => setDailyFamilies(e.target.value)}
+            aria-label="Families or selections for the new daily slot"
+            placeholder="Families or selections, comma-separated"
+          />
           <button
             type="button"
             className={css.addButton}
             disabled={!canAddSlot(times, adding) || set.busy}
-            onClick={() => set.write([...times, adding], () => setAdding(''))}
+            onClick={() => {
+              const names = surfaceAdditionNames(dailyFamilies);
+              set.write({ next: [...times, adding], additions: names.length ? { [adding]: names } : undefined }, () => {
+                setAdding('');
+                setDailyFamilies('');
+              });
+            }}
           >
             Add a slot
           </button>
@@ -376,6 +403,7 @@ function FreeTime({ s }: { s: ScheduleToday }) {
           <span>
             Once
             <span className={css.meta}> · ADDED BY {o.added_by === 'witness' ? 'YOU' : name.toUpperCase()}</span>
+            <ExpandedForSlot names={o.surface_additions} by={o.added_by} resident={name} />
           </span>
           <span className={css.meta}>
             {o.day} {o.time}
@@ -385,16 +413,25 @@ function FreeTime({ s }: { s: ScheduleToday }) {
       <div className={css.addRow}>
         <input type="time" className={css.time} value={onceTime} onChange={(e) => setOnceTime(e.target.value)} aria-label="One-off free time at" />
         <input type="date" className={css.time} value={onceDay} onChange={(e) => setOnceDay(e.target.value)} aria-label="On (empty is today)" />
+        <input
+          className={css.time}
+          value={onceFamilies}
+          onChange={(e) => setOnceFamilies(e.target.value)}
+          aria-label="Families or selections for one-off free time"
+          placeholder="Families or selections, comma-separated"
+        />
         <button
           type="button"
           className={css.addButton}
           disabled={!isTime(onceTime) || once.busy}
-          onClick={() =>
-            once.write({ time: onceTime, day: onceDay || null }, () => {
+          onClick={() => {
+            const names = surfaceAdditionNames(onceFamilies);
+            once.write({ time: onceTime, day: onceDay || null, additions: names.length ? names : undefined }, () => {
               setOnceTime('');
               setOnceDay('');
-            })
-          }
+              setOnceFamilies('');
+            });
+          }}
         >
           Add once
         </button>

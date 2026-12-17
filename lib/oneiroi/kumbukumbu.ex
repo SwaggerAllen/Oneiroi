@@ -714,6 +714,20 @@ defmodule Oneiroi.Kumbukumbu do
     do: Coders.close_turn(resident_id, key, turn_ref, how, actor)
   )
 
+  @doc "Records a platform resident turn's opening surface before model calls. The same ref reads the original choice."
+  @spec open_turn_surface(
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t(),
+          [String.t()],
+          Oneiroi.Actor.t()
+        ) ::
+          {:ok, map()} | {:error, term()}
+  defexport(open_turn_surface(resident_id, key, turn_ref, kind, additions, actor),
+    do: Conversations.open_turn_surface(resident_id, key, turn_ref, kind, additions, actor)
+  )
+
   @doc "The open turn a lease names, or `unknown_lease` / `stale_lease` (kumbukumbu#170)."
   @spec lease_check(String.t(), String.t() | nil) ::
           {:ok, %{lease_id: String.t(), session_key: String.t(), turn_ref: String.t()}}
@@ -935,6 +949,9 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "What a witness reads in place of a sealed turn's words (kumbukumbu#95)."
   defexport(sealed_words(), do: Conversations.sealed_words())
 
+  @doc "Whether a sealed message is a forward receipt the witness may read."
+  defexport(public_forward?(message), do: Conversations.public_forward?(message))
+
   @doc "A turn captured sealed to a letter's parties (kumbukumbu#95): `sealed:` the parties, its words theirs."
   defexport(capture(resident_id, key, turn_ref, started_at, messages, actor, opts),
     do: Conversations.capture(resident_id, key, turn_ref, started_at, messages, actor, opts)
@@ -977,10 +994,10 @@ defmodule Oneiroi.Kumbukumbu do
   )
 
   @doc "Records a turn that could not be captured whole."
-  @spec fail_capture(String.t(), String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+  @spec fail_capture(String.t(), String.t(), String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
           :ok | {:error, term()}
-  defexport(fail_capture(resident_id, key, turn_ref, reason, actor),
-    do: Conversations.fail_capture(resident_id, key, turn_ref, reason, actor)
+  defexport(fail_capture(resident_id, key, turn_ref, reason, actor, opts \\ []),
+    do: Conversations.fail_capture(resident_id, key, turn_ref, reason, actor, opts)
   )
 
   @doc "Resolves a capture failure: retried or marked lost, with the actor's note."
@@ -1057,6 +1074,12 @@ defmodule Oneiroi.Kumbukumbu do
   @spec tool_uses(term(), String.t(), [String.t()], DateTime.t()) :: [map()]
   defexport(tool_uses(scope, resident_id, names, since),
     do: Conversations.tool_uses(scope, resident_id, names, since)
+  )
+
+  @doc "Count historical names and their canonical action equivalents."
+  @spec tool_uses(term(), String.t(), [String.t()], DateTime.t(), [map()]) :: [map()]
+  defexport(tool_uses(scope, resident_id, names, since, selectors),
+    do: Conversations.tool_uses(scope, resident_id, names, since, selectors)
   )
 
   @doc "The session as `transcript/2` opens or refuses it, without its messages (kumbukumbu#132)."

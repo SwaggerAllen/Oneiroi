@@ -132,7 +132,7 @@ defmodule Oneiroi.AgathosDaimon.AgreementTest do
     # The brain proposes through its tool and is shown the section.
     test = self()
 
-    Model.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: shown} = request ->
         send(test, {:shown, shown})
 

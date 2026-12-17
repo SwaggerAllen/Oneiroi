@@ -15,6 +15,7 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Kumbukumbu
@@ -71,7 +72,7 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
   defp script(id, calls) do
     test = self()
 
-    Model.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         send(test, {:asked, request})
 
@@ -133,7 +134,16 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
 
   test "a candidate's trial on the fork reads her record; every write, outbound or action is answered and never run",
        ctx do
-    every = fn tools -> Enum.map(tools, &%{name: &1.function.name, arguments: args(ctx)}) end
+    every = fn tools ->
+      offered = Enum.map(tools, & &1.function.name)
+
+      for action <- Action.all(), action.family in offered do
+        properties = Tools.spec(action.key).params
+        arguments = args(ctx) |> Map.take(Map.keys(properties)) |> Map.put(:action, action.action)
+        %{name: action.family, arguments: arguments}
+      end
+    end
+
     script(ctx.lily.id, every)
 
     on_copy = Seal.snapshot(ctx.copy)
@@ -152,22 +162,28 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
 
     # Offered her whole tool surface on the copy, and every call made.
     assert_received {:asked, %{tools: offered}}
-    offered = Enum.map(offered, & &1.function.name)
-    assert Enum.map(trace, & &1.tool) == offered
+    expected_calls = every.(offered)
+    assert Enum.map(trace, & &1.tool) == Enum.map(expected_calls, & &1.name)
 
     # Only her reads ran; every other tool, a write, an outbound send or
     # an action, was answered and never run.
     for step <- trace do
-      expected = if step.tool in Tools.reads(), do: :read, else: :mocked
+      expected = if Tools.call_kind(step.tool, step.arguments) == :read, do: :read, else: :mocked
       assert step.kind == expected, "#{step.tool} ran as #{step.kind}"
     end
 
-    mocked = for s <- trace, s.kind == :mocked, do: s.tool
+    mocked =
+      for step <- trace, step.kind == :mocked do
+        {step.tool, Jason.decode!(step.arguments)["action"]}
+      end
+
+    offered_families = Enum.map(offered, & &1.function.name)
 
     for outbound <-
           ~w(letter_send notify_witness mail_forward external_fetch research_ask oracle_ask reply_draft household_post document_publish succession_stop),
-        outbound in offered,
-        do: assert(outbound in mocked)
+        %{family: family, action: action} = Tools.previous_action(outbound),
+        family in offered_families,
+        do: assert({family, action} in mocked)
 
     # The reads read her record as it stood at the fork.
     answers = tool_answers()

@@ -134,7 +134,7 @@ defmodule Oneiroi.Brain.UsesTest do
       id = ctx.resident.id
       slug = ctx.resident.slug
 
-      Fake.calls(
+      Oneiroi.ToolCallFixture.calls(
         [%{name: "bookmark_add", arguments: %{line: "the garden", summary: "s"}}],
         "Kept.",
         for: id
@@ -149,7 +149,7 @@ defmodule Oneiroi.Brain.UsesTest do
       # `Fake.calls/3` answers in words once any tool message is in the
       # request, and the first turn's is in this one's history: this
       # turn calls while its own last message is not a tool's answer.
-      Fake.script(
+      Oneiroi.ToolCallFixture.script(
         fn %Request{messages: messages} ->
           if List.last(messages)[:role] == :tool,
             do: {:ok, "The garden, as #{slug}:bookmark/1 has it."},

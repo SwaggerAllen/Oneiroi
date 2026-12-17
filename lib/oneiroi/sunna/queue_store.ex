@@ -103,6 +103,8 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:view, :string)
       field(:artifact, :string)
       field(:destination, :string)
+      field(:surface_additions, {:array, :string}, default: [])
+      field(:surface_additions_by, :string)
       field(:action, :string)
       field(:optional, :boolean, default: false)
       field(:throwback, :string)

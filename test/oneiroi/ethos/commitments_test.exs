@@ -138,7 +138,7 @@ defmodule Oneiroi.Ethos.CommitmentsTest do
   test "the brain promises, lists, keeps and is shown what it promised on the next turn", ctx do
     id = ctx.resident.id
 
-    Model.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{
           name: "commitment_make",

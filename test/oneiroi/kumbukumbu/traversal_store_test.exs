@@ -228,7 +228,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
 
       text =
         "# Cited memories\n##{visible} the public target (cited by ##{private} and 1 other)\n" <>
-          "Left out: 1 cited by ##{public}. Use memory_traverse from those sources to reach them."
+          "Left out: 1 cited by ##{public}. Use memory with action traverse from those sources to reach them."
 
       assert :ok =
                Kumbukumbu.record_context(

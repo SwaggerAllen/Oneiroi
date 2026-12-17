@@ -70,7 +70,7 @@ defmodule Oneiroi.HuginnMuninn.ChecksTest do
     # The brain increments from its tool and is shown the section.
     test = self()
 
-    Model.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: messages} ->
         send(test, {:shown, messages})
 

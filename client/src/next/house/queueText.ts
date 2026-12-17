@@ -342,6 +342,8 @@ export interface DrawnActivity {
   view: string;
   gated: boolean;
   slot: string | null;
+  surfaceAdditions?: string[];
+  surfaceAdditionsBy?: string | null;
   /** A review waived, not approved (sunna#180): its box says so. */
   waived?: boolean;
 }
@@ -366,7 +368,7 @@ export function drawLayers(layers: QueueActivity[][], open: number | null): Draw
       n: i + 1,
       state,
       label,
-      acts: layer.map((a) => ({ id: a.act_id, name: actName(a), type: a.type, glyph: glyph(a.type), assignee: a.assignee, view: a.view, gated: a.gated, slot: a.slot, waived: !!a.waived_by })),
+      acts: layer.map((a) => ({ id: a.act_id, name: actName(a), type: a.type, glyph: glyph(a.type), assignee: a.assignee, view: a.view, gated: a.gated, slot: a.slot, surfaceAdditions: a.surface_additions, surfaceAdditionsBy: a.surface_additions_by, waived: !!a.waived_by })),
     };
   });
 }

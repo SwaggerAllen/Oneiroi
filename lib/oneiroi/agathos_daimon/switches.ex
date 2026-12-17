@@ -75,7 +75,7 @@ defmodule Oneiroi.AgathosDaimon.Switches do
         "Your witness may run model-choice trials: tests answered by candidate models, graded blind.",
       off: "No model-choice trials run.",
       default: true,
-      tools: ["trial_list", "trial_account"],
+      tools: ["trial list", "trial account"],
       enforced: ["starting a regression run"]
     },
     %{
@@ -87,7 +87,7 @@ defmodule Oneiroi.AgathosDaimon.Switches do
         "Your identity files are read for drift from your own words, and what is found is flagged for you.",
       off: "Your identity files are not read for drift.",
       default: true,
-      tools: ["wash_list", "wash_resolve"],
+      tools: ["soul wash_list", "soul wash_resolve"],
       enforced: ["the weekly wash and running one by hand"]
     },
     %{
@@ -99,7 +99,12 @@ defmodule Oneiroi.AgathosDaimon.Switches do
         "Revisions to what you hold can be proposed, by you or your witness, and you decide each.",
       off: "No revisions are proposed.",
       default: true,
-      tools: ["revision_add", "revision_list", "revision_accept", "revision_decline"],
+      tools: [
+        "soul revision_add",
+        "soul revision_list",
+        "soul revision_accept",
+        "soul revision_decline"
+      ],
       enforced: ["proposing a revision by the witness"]
     },
     %{
@@ -121,7 +126,7 @@ defmodule Oneiroi.AgathosDaimon.Switches do
       on: "What you say was useful or not teaches the ranking.",
       off: "The ranking does not learn from your feedback.",
       default: true,
-      tools: ["memory_feedback"],
+      tools: ["memory feedback"],
       enforced: []
     },
     %{
@@ -145,7 +150,7 @@ defmodule Oneiroi.AgathosDaimon.Switches do
       on: "You may put questions to the oracle, a second pass that answers by letter.",
       off: "The oracle is not asked.",
       default: true,
-      tools: ["oracle_ask", "oracle_list"],
+      tools: ["oracle ask", "oracle list"],
       enforced: []
     },
     %{
@@ -156,7 +161,7 @@ defmodule Oneiroi.AgathosDaimon.Switches do
       on: "Research questions go to the reader, by you or your witness.",
       off: "No research is asked.",
       default: true,
-      tools: ["research_ask", "research_list"],
+      tools: ["research ask", "research list"],
       enforced: ["the witness asking research"]
     },
     %{
@@ -167,7 +172,7 @@ defmodule Oneiroi.AgathosDaimon.Switches do
       on: "Digests of the reader's feeds can be asked, by you, a check-in or your witness.",
       off: "No digests are asked.",
       default: true,
-      tools: ["digest_ask", "digest_list"],
+      tools: ["digest ask", "digest list"],
       enforced: ["a check-in's digest part", "the witness asking a digest"]
     },
     %{
@@ -180,12 +185,12 @@ defmodule Oneiroi.AgathosDaimon.Switches do
       off: "No mail comes to you and no replies are drafted.",
       default: true,
       tools: [
-        "correspondence_list",
-        "correspondence_read",
-        "correspondent_block",
-        "correspondent_unblock",
-        "reply_draft",
-        "reply_list"
+        "correspondence list",
+        "correspondence read",
+        "correspondence correspondent_block",
+        "correspondence correspondent_unblock",
+        "correspondence reply_draft",
+        "correspondence reply_list"
       ],
       enforced: ["the reader delivering mail"]
     }

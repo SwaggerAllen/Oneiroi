@@ -47,7 +47,7 @@ defmodule Oneiroi.Kumbukumbu.CitationArrivalsTest do
              "# Cited memories\n#40 the bookmark (cited by #212)\n" <>
                "#41 the bookmark (cited by #212 and 1 other)\n" <>
                "#50 the bookmark (cited by #300)\n#51 the bookmark (cited by #300)\n" <>
-               "Left out: 1 cited by #212, 1 cited by #301. Use memory_traverse from those sources to reach them."
+               "Left out: 1 cited by #212, 1 cited by #301. Use memory with action traverse from those sources to reach them."
   end
 
   test "carried, unbound, revoked, unreadable and unsupported targets do not spend room" do
@@ -140,17 +140,17 @@ defmodule Oneiroi.Kumbukumbu.CitationArrivalsTest do
   end
 
   test "the room has a token budget independent of the index" do
-    limits = %{@limits | tokens: 46}
+    limits = %{@limits | tokens: 56}
 
     result =
       walk([source(212, [40, 41])],
         limits: limits,
-        resolve: &{:ok, "##{&1} #{String.duplicate("x", 65)}"}
+        resolve: &{:ok, "##{&1} #{String.duplicate("x", 90)}"}
       )
 
     assert [%{target: 40}] = result.arrivals
     assert [%{source: 212, target: 41}] = result.cuts
-    assert Index.tokens(CitationArrivals.text(result)) <= 46
+    assert Index.tokens(CitationArrivals.text(result)) <= 56
   end
 
   test "projection recomputes source marks and cuts, leaving no withheld residue" do

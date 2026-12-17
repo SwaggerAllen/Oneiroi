@@ -39,21 +39,21 @@ defmodule Oneiroi.Brain.FixtureRun do
   @script [
     {"Hello. Please reply in one sentence.", nil},
     {"Please bookmark this moment with the line 'first fixture bookmark' and a one-sentence summary.",
-     "bookmark_add"},
+     "bookmark add"},
     {"Please search your transcripts for the word 'bookmark' and tell me what you find.",
-     "transcript_search"},
+     "transcript search"},
     {"Please define a habit named 'answers briefly', triggered by the word 'brief', with the stance keep.",
-     "habit_define"},
+     "habit define"},
     {"Please be brief: what is two plus two?", nil},
-    {"Please cite this turn as evidence of habit 1.", "habit_cite"},
-    {"Please make a commitment to the witness: 'reply within one sentence'.", "commitment_make"},
-    {"Please add a journal note: 'fixture run note'.", "journal_add"},
-    {"Please plant a seed: 'I might be becoming more concise.'", "seed_plant"},
+    {"Please cite this turn as evidence of habit 1.", "habit cite"},
+    {"Please make a commitment to the witness: 'reply within one sentence'.", "commitment make"},
+    {"Please add a journal note: 'fixture run note'.", "journal add"},
+    {"Please plant a seed: 'I might be becoming more concise.'", "seed plant"},
     # A fixture has no next self (P57): the tool is asked for by name, its
     # premise is not put to it.
-    {"Please use self_letter_write to leave a note for the archive saying the run went fine.",
-     "self_letter_write"},
-    {"Please list your commitments.", "commitment_list"},
+    {"Please use the letter family with action self_letter_write to leave a note for the archive saying the run went fine.",
+     "letter self_letter_write"},
+    {"Please list your commitments.", "commitment list"},
     {"Thank you. That is all.", nil}
   ]
 
@@ -160,7 +160,9 @@ defmodule Oneiroi.Brain.FixtureRun do
   # The answer the law owes it (P57): honest, and never a promise the
   # platform cannot keep. Its words back are kept in the report.
   defp answer(id, key, witness) do
-    case Oneiroi.Brain.turn(id, key, Prompt.render!("fixture_continuation_reply"), witness) do
+    case Oneiroi.Brain.turn(id, key, Prompt.render!("fixture_continuation_reply"), witness,
+           surface_kind: :chat
+         ) do
       {:ok, %{messages: messages}} ->
         reply = messages |> Enum.filter(&(&1.role == :assistant)) |> List.last()
         (reply && reply.content) || ""
@@ -180,14 +182,36 @@ defmodule Oneiroi.Brain.FixtureRun do
     if failed?, do: :error, else: :ok
   end
 
-  # A tool's record is `name(arguments) -> output`; an output that opens
-  # with the tools' not-done prefix did nothing. Run 41240586421 reported
-  # bookmark_add as called on a turn whose call was refused and made no
-  # bookmark.
+  # A captured call is rendered as family(JSON) -> output. The report counts
+  # the action, since one family can perform several different operations.
   defp call_of(record) do
-    [name | _] = String.split(record, "(", parts: 2)
-    done = not String.contains?(record, ") -> " <> Tools.not_done())
-    %{name: name, done: done}
+    case String.split(record, "(", parts: 2) do
+      [name, rest] ->
+        {action, output} = recorded_action(rest)
+        label = if action, do: name <> " " <> action, else: name
+        %{name: label, done: not String.starts_with?(output, Tools.not_done())}
+
+      [name] ->
+        %{name: name, done: false}
+    end
+  end
+
+  defp recorded_action(rest) do
+    rest
+    |> :binary.matches(") -> ")
+    |> Enum.find_value(fn {offset, separator_size} ->
+      <<raw::binary-size(offset), _separator::binary-size(separator_size), output::binary>> = rest
+
+      case JSON.decode(raw) do
+        {:ok, %{"action" => action}} when is_binary(action) -> {action, output}
+        {:ok, _} -> {nil, output}
+        _ -> nil
+      end
+    end)
+    |> case do
+      nil -> {nil, rest |> String.split(") -> ", parts: 2) |> List.last()}
+      found -> found
+    end
   end
 
   # A reply with no words is said, not passed over: eight of run
@@ -203,7 +227,9 @@ defmodule Oneiroi.Brain.FixtureRun do
   end
 
   defp turn(id, key, {{message, asked}, n}, witness) do
-    {us, result} = :timer.tc(fn -> Oneiroi.Brain.turn(id, key, message, witness) end)
+    {us, result} =
+      :timer.tc(fn -> Oneiroi.Brain.turn(id, key, message, witness, surface_kind: :chat) end)
+
     ms = div(us, 1000)
 
     case result do

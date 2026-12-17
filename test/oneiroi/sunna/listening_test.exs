@@ -53,7 +53,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
     {:ok, dir} = Oneiroi.SimaQian.repository_dir(lily.id)
     on_exit(fn -> File.rm_rf!(dir) end)
     on_exit(fn -> Fake.clear(for: lily.id) end)
-    Fake.script(fn _request -> {:ok, "Noted."} end, for: lily.id)
+    Oneiroi.ToolCallFixture.script(fn _request -> {:ok, "Noted."} end, for: lily.id)
     Clock.Fake.put(@monday)
 
     {:ok, _code} =
@@ -142,13 +142,13 @@ defmodule Oneiroi.Sunna.ListeningTest do
   defp turn!(ctx, {run_id, _key}, n, act, move) do
     script!(ctx, [%{name: "queue_move", arguments: Map.merge(%{task: n, act: act}, move)}])
     assert :ok = WorkLoop.activity_turn(ctx.id, run_id, ctx.h, n, act, 1)
-    Fake.script(fn _request -> {:ok, "Noted."} end, for: ctx.id)
+    Oneiroi.ToolCallFixture.script(fn _request -> {:ok, "Noted."} end, for: ctx.id)
   end
 
   defp script!(ctx, calls) do
     {:ok, agent} = Agent.start_link(fn -> [{:calls, calls}] end)
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn _request ->
         Agent.get_and_update(agent, fn
           [next | rest] -> {next, rest}

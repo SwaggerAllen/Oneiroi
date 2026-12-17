@@ -17,13 +17,16 @@ defmodule Oneiroi.Brain.FreeTime do
 
   @doc """
   The latest `limit` runs, newest first: day, slot, outcome, the
-  conversation, its turns, and the writes it made, `writes` being the
-  tool names that write (`Tools.writes/0`, passed in: the tools call
-  this, so this cannot call them back).
+  conversation, its turns, and its write receipts. The classifier
+  resolves captured calls across the cutover without running them.
   """
-  @spec history(String.t(), pos_integer(), [String.t()]) :: [map()]
+  @spec history(
+          String.t(),
+          pos_integer(),
+          (String.t(), String.t() -> String.t() | nil) | [String.t()]
+        ) :: [map()]
   def history(resident_id, limit, writes) do
-    writes = writes |> MapSet.new() |> MapSet.delete("memory_feedback")
+    writes = classify(writes)
 
     resident_id
     |> Sunna.free_time_history(limit)
@@ -36,18 +39,33 @@ defmodule Oneiroi.Brain.FreeTime do
   it, read from its tool calls as free time's receipts are; a round that
   ran and made nothing says so by an empty `did`.
   """
-  @spec rounds(String.t(), pos_integer(), [String.t()]) :: [map()]
+  @spec rounds(
+          String.t(),
+          pos_integer(),
+          (String.t(), String.t() -> String.t() | nil) | [String.t()]
+        ) :: [map()]
   def rounds(resident_id, limit, writes),
     do: resident_id |> Sunna.rounds(limit) |> remember(resident_id, writes)
 
   @doc "The rounds claimed since an instant, oldest first, remembered the same way."
-  @spec rounds_since(String.t(), DateTime.t(), [String.t()]) :: [map()]
+  @spec rounds_since(
+          String.t(),
+          DateTime.t(),
+          (String.t(), String.t() -> String.t() | nil) | [String.t()]
+        ) :: [map()]
   def rounds_since(resident_id, since, writes),
     do: resident_id |> Sunna.rounds_since(since) |> remember(resident_id, writes)
 
   defp remember(rows, resident_id, writes) do
-    writes = writes |> MapSet.new() |> MapSet.delete("memory_feedback")
+    writes = classify(writes)
     Enum.map(rows, &run(resident_id, &1, writes))
+  end
+
+  defp classify(receipt) when is_function(receipt, 2), do: receipt
+
+  defp classify(writes) do
+    names = writes |> MapSet.new() |> MapSet.delete("memory_feedback")
+    fn name, _raw -> if MapSet.member?(names, name), do: name end
   end
 
   defp run(resident_id, %{session_key: key} = r, writes) when is_binary(key) do
@@ -87,10 +105,13 @@ defmodule Oneiroi.Brain.FreeTime do
   # output is the platform's line saying what it made.
   defp receipts(messages, writes) do
     for %{role: "tool", content: content} <- messages,
-        [_, name, output] <- [Regex.run(~r/\A([a-z_]+)\(.*?\) -> (.*)\z/s, content || "")],
-        MapSet.member?(writes, name) do
+        [_, name, raw, output] <- [
+          Regex.run(~r/\A([a-z][a-z_0-9]*)\((.*?)\) -> (.*)\z/s, content || "")
+        ],
+        label = writes.(name, raw),
+        is_binary(label) do
       %{
-        tool: name,
+        tool: label,
         result: output |> String.split("\n") |> hd() |> String.slice(0, @receipt_chars)
       }
     end

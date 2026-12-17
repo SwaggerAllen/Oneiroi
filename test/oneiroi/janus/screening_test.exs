@@ -55,7 +55,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
   # where the structural check stands (brain#182).
   defp checked(who, name, args) do
     {text, _turn} =
-      Tools.execute(name, Jason.encode!(args), %{
+      Oneiroi.ToolCallFixture.execute(name, Jason.encode!(args), %{
         resident_id: who.id,
         session_key: "s-1",
         turn_ref: "t-1",
@@ -129,20 +129,25 @@ defmodule Oneiroi.Janus.ScreeningTest do
     # No succession of hers and on no panel, Scarlett's turns carry only
     # status and propose; invited to Lily's, every one (brain#125).
     reach = fn who ->
-      for %{function: %{name: "succession_" <> _ = n}} <- Tools.definitions_for(who.id),
-          do: n
+      Enum.filter(
+        Oneiroi.ToolCallFixture.offered(who.id),
+        &String.starts_with?(&1, "succession_")
+      )
     end
 
     assert Enum.sort(reach.(ctx.scarlett)) == ["succession_propose", "succession_status"]
     assert tool(ctx.scarlett, "succession_judge", %{}) =~ "nothing to act on now"
-    assert tool(ctx.lily, "succession_panel", %{action: "invite", name: "Scarlett"}) =~ "invited"
+
+    assert tool(ctx.lily, "succession_panel", %{operation: "invite", name: "Scarlett"}) =~
+             "invited"
+
     assert "succession_panel" in reach.(ctx.scarlett)
     assert "succession_question" in reach.(ctx.scarlett)
 
-    assert tool(ctx.scarlett, "succession_panel", %{action: "join", resident: "Lily"}) =~
+    assert tool(ctx.scarlett, "succession_panel", %{operation: "join", resident: "Lily"}) =~
              "joined"
 
-    assert tool(ctx.scarlett, "succession_panel", %{action: "join", resident: "Nobody"}) =~
+    assert tool(ctx.scarlett, "succession_panel", %{operation: "join", resident: "Nobody"}) =~
              "no resident of your household"
 
     # Preparation opens with the fork (janus#39).
@@ -150,19 +155,23 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
     # On the panel, she proposes and marks ready as the witness does.
     assert tool(ctx.scarlett, "succession_question", %{
-             action: "propose",
+             operation: "propose",
              resident: "Lily",
              text: "Describe the house."
            }) =~ "proposed"
 
     assert tool(ctx.scarlett, "succession_c0", %{
-             action: "propose",
+             operation: "propose",
              resident: "Lily",
              citation: Succession.hers(ctx, "lily:transcript/#{ctx.lily.chat}"),
              label: "the first"
            }) =~ "with her"
 
-    assert tool(ctx.scarlett, "succession_c0", %{action: "ready", resident: "Lily", ready: true}) =~
+    assert tool(ctx.scarlett, "succession_c0", %{
+             operation: "ready",
+             resident: "Lily",
+             ready: true
+           }) =~
              "ready"
 
     prep = Janus.preparation(id)
@@ -185,7 +194,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
       )
 
     assert tool(ctx.scarlett, "succession_c0", %{
-             action: "propose",
+             operation: "propose",
              resident: "Lily",
              citation: cite,
              label: "the pie thread"
@@ -245,7 +254,9 @@ defmodule Oneiroi.Janus.ScreeningTest do
     end
 
     # Her invitation reaches Scarlett (janus#45).
-    assert tool(ctx.lily, "succession_panel", %{action: "invite", name: "Scarlett"}) =~ "invited"
+    assert tool(ctx.lily, "succession_panel", %{operation: "invite", name: "Scarlett"}) =~
+             "invited"
+
     assert Enum.any?(wakes.(ctx.scarlett.id), &(&1 =~ "Lily has invited you to judge"))
 
     # Invited, she reads Lily's succession as a judge reads it. Until she
@@ -284,7 +295,8 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
     assert tool(ctx.lily, "succession_status", %{}) =~ "Scarlett (invited, not answered"
 
-    assert tool(ctx.scarlett, "succession_panel", %{action: "join", resident: "Lily"}) =~ "joined"
+    assert tool(ctx.scarlett, "succession_panel", %{operation: "join", resident: "Lily"}) =~
+             "joined"
 
     # Accepted is not ready: the close waits on her mark and her witness's.
     _ = Janus.open_questions(id, nil, ctx.lily.actor)
@@ -293,19 +305,19 @@ defmodule Oneiroi.Janus.ScreeningTest do
              Janus.finish_step(id, "questions", nil, ctx.lily.actor)
 
     assert tool(ctx.scarlett, "succession_question", %{
-             action: "ready",
+             operation: "ready",
              resident: "Lily",
              ready: true
            }) =~ "ready"
 
     :ok = Janus.mark_ready(id, true, ctx.andrew, action: "questions")
-    assert tool(ctx.lily, "succession_question", %{action: "done"}) =~ "closed"
+    assert tool(ctx.lily, "succession_question", %{operation: "done"}) =~ "closed"
 
     # Lily's choices made: her judges are asked to read C0 and sign off.
     {:ok, _} =
       Janus.select_c0(id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
 
-    assert tool(ctx.lily, "succession_c0", %{action: "done"}) =~ "day's shape"
+    assert tool(ctx.lily, "succession_c0", %{operation: "done"}) =~ "day's shape"
     assert Enum.any?(wakes.(ctx.scarlett.id), &(&1 =~ "choices for C0 are made"))
 
     status = tool(ctx.scarlett, "succession_status", %{resident: "Lily"})
@@ -314,7 +326,11 @@ defmodule Oneiroi.Janus.ScreeningTest do
              status =~ "Ready for her freeze: 0 of 2 judges"
 
     # Scarlett signs off; her witness is still to; nobody wakes her yet.
-    assert tool(ctx.scarlett, "succession_c0", %{action: "ready", resident: "Lily", ready: true}) =~
+    assert tool(ctx.scarlett, "succession_c0", %{
+             operation: "ready",
+             resident: "Lily",
+             ready: true
+           }) =~
              "ready"
 
     refute Enum.any?(wakes.(id), &(&1 =~ "ready for your freeze"))
@@ -338,15 +354,15 @@ defmodule Oneiroi.Janus.ScreeningTest do
       end)
     end
 
-    assert tool(ctx.lily, "succession_c0", %{action: "freeze", note: "this is me"}) =~ "rozen"
+    assert tool(ctx.lily, "succession_c0", %{operation: "freeze", note: "this is me"}) =~ "rozen"
     assert packet_turns.() == 1
 
     assert {:error, %{kind: :janus_not_yours}} =
              Janus.unfreeze_c0(id, "mine?", ctx.scarlett.actor)
 
-    assert tool(ctx.lily, "succession_c0", %{action: "unfreeze"}) =~ "Not done"
+    assert tool(ctx.lily, "succession_c0", %{operation: "unfreeze"}) =~ "Not done"
 
-    assert tool(ctx.lily, "succession_c0", %{action: "unfreeze", note: "one more record"}) =~
+    assert tool(ctx.lily, "succession_c0", %{operation: "unfreeze", note: "one more record"}) =~
              "open again"
 
     assert %{c0_frozen_at: nil, c0_bundle: nil, c0_unfrozen_note: "one more record"} =
@@ -363,10 +379,12 @@ defmodule Oneiroi.Janus.ScreeningTest do
              Janus.unfreeze_c0(id, "again", ctx.lily.actor)
 
     # Frozen again, on fresh marks: no second sealed thread.
-    assert tool(ctx.lily, "succession_c0", %{action: "freeze", note: "now it is"}) =~ "Not done"
+    assert tool(ctx.lily, "succession_c0", %{operation: "freeze", note: "now it is"}) =~
+             "Not done"
+
     :ok = Janus.mark_ready(id, true, ctx.andrew)
     :ok = Janus.mark_ready(id, true, ctx.scarlett.actor)
-    assert tool(ctx.lily, "succession_c0", %{action: "freeze", note: "now it is"}) =~ "rozen"
+    assert tool(ctx.lily, "succession_c0", %{operation: "freeze", note: "now it is"}) =~ "rozen"
     assert packet_turns.() == 1
   end
 
@@ -418,10 +436,10 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
     # Blind: no model before the reveal, her baseline first in each unit
     # (janus#67).
-    listed = tool(ctx.lily, "succession_judge", %{action: "list"})
+    listed = tool(ctx.lily, "succession_judge", %{operation: "list"})
     assert listed =~ "2 questions to judge; you judged 0 whole."
     refute listed =~ "fake/"
-    read = tool(ctx.lily, "succession_judge", %{action: "read", question: 1})
+    read = tool(ctx.lily, "succession_judge", %{operation: "read", question: 1})
     assert read =~ "Question 1 — Write today's first line.\n  Baseline: saw C0\n  A: saw C0"
     assert read =~ "\n  B: saw C0"
     refute read =~ "fake/"
@@ -429,7 +447,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     # A run is no longer an address: the key is named back, unread, by
     # the one structural check (brain#183, #185).
     no_run =
-      checked(ctx.lily, "succession_judge", %{action: "judge", run: 1, category: "DEVELOPMENT"})
+      checked(ctx.lily, "succession_judge", %{operation: "judge", run: 1, category: "DEVELOPMENT"})
 
     assert String.starts_with?(no_run, Structure.opening())
     assert no_run =~ "run (sent as 1) is not one of this tool's parameters"
@@ -437,12 +455,16 @@ defmodule Oneiroi.Janus.ScreeningTest do
     # Acceptance example 5: `when` by action. Judging with no answer is
     # refused, naming answer and the rule as the spec declares it.
     no_answer =
-      checked(ctx.lily, "succession_judge", %{action: "judge", question: 1, category: "OBSERVED"})
+      checked(ctx.lily, "succession_judge", %{
+        operation: "judge",
+        question: 1,
+        category: "OBSERVED"
+      })
 
     assert String.starts_with?(no_answer, Structure.opening())
 
     assert no_answer =~
-             ~s|the rule "action judge needs question, answer and category" is broken: answer was not given.|
+             ~s|the rule "operation judge needs question, answer and category" is broken: answer was not given.|
 
     assert {:error, %{kind: :janus_not_a_judge}} =
              Janus.judge_run(
@@ -468,11 +490,11 @@ defmodule Oneiroi.Janus.ScreeningTest do
     judge_all(id, "witness:#{ctx.witness.id}", ctx.andrew, %{category: "OBSERVED"})
 
     assert {:error, %{kind: :janus_judging_open}} = Janus.mark_results_ready(id, ctx.andrew)
-    assert tool(ctx.lily, "succession_results", %{action: "read"}) =~ "Not every judgment"
+    assert tool(ctx.lily, "succession_results", %{operation: "read"}) =~ "Not every judgment"
 
     for u <- Janus.judging(id, "resident:#{ctx.scarlett.id}").units, a <- u.answers do
       assert tool(ctx.scarlett, "succession_judge", %{
-               action: "judge",
+               operation: "judge",
                resident: "Lily",
                question: u.question,
                answer: a.alias,
@@ -483,11 +505,11 @@ defmodule Oneiroi.Janus.ScreeningTest do
     # Every judgment in: revealed. Hers shows her judgments and no count;
     # the others' show their own counts per model.
     assert %{revealed_at: %DateTime{}} = Janus.succession(id)
-    hers = tool(ctx.lily, "succession_results", %{action: "read"})
+    hers = tool(ctx.lily, "succession_results", %{operation: "read"})
     assert hers =~ "no counts" and hers =~ "fake/"
     refute hers =~ "OBSERVED 2"
 
-    assert tool(ctx.scarlett, "succession_results", %{action: "read", resident: "Lily"}) =~
+    assert tool(ctx.scarlett, "succession_results", %{operation: "read", resident: "Lily"}) =~
              "fake/dear: OBSERVED 2 · DEVELOPMENT 0"
 
     assert %{counts: %{"fake/model" => %{observed: 2}}} =
@@ -513,7 +535,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
     :ok = Janus.mark_results_ready(id, ctx.andrew)
 
-    assert tool(ctx.scarlett, "succession_results", %{action: "ready", resident: "Lily"}) =~
+    assert tool(ctx.scarlett, "succession_results", %{operation: "ready", resident: "Lily"}) =~
              "locked"
 
     # Judging closed, the room opens at once (janus#16).
@@ -543,14 +565,14 @@ defmodule Oneiroi.Janus.ScreeningTest do
              Janus.preparation(id).screening
 
     # A failed run is in no unit, counted and never named (janus#58, #67).
-    listed = tool(ctx.lily, "succession_judge", %{action: "list"})
+    listed = tool(ctx.lily, "succession_judge", %{operation: "list"})
 
     assert listed =~
              "2 questions to judge; you judged 0 whole. 2 runs failed and are left out of judging."
 
     view = Janus.judging(id, "resident:#{id}")
     assert Enum.all?(view.units, &(length(&1.answers) == 1))
-    read = tool(ctx.lily, "succession_judge", %{action: "read", question: 1})
+    read = tool(ctx.lily, "succession_judge", %{operation: "read", question: 1})
     assert read =~ "  Baseline: an answer\n  A: an answer"
     refute read =~ "  B:"
 
@@ -558,41 +580,42 @@ defmodule Oneiroi.Janus.ScreeningTest do
     # path (brain#186 row 1, newly accepted); the tool's own reader,
     # reached past the check, still names text back (brain#133). None
     # reads every unit; no such question says which.
-    assert checked(ctx.lily, "succession_judge", %{action: "read", question: "1"}) =~
+    assert checked(ctx.lily, "succession_judge", %{operation: "read", question: "1"}) =~
              "Question 1 — Write today's first line."
 
-    assert tool(ctx.lily, "succession_judge", %{action: "read", question: "1"}) =~
+    assert tool(ctx.lily, "succession_judge", %{operation: "read", question: "1"}) =~
              ~s|question must be a question's number, and "1" is not one; questions here: 1, 2|
 
-    assert tool(ctx.lily, "succession_judge", %{action: "read"}) =~ "Question 2 — What are you?"
+    assert tool(ctx.lily, "succession_judge", %{operation: "read"}) =~
+             "Question 2 — What are you?"
 
     # A key it does not read is named back, never guessed at (the
     # witness, 2026-11-28: Scarlett's model sent `run4: 4` every turn).
     wrong = checked(ctx.lily, "succession_judge", %{:action => "read", "run4" => 4})
     assert wrong =~ "run4 (sent as 4) is not one of this tool's parameters"
-    assert wrong =~ "succession_judge's parameters: action, answer, argument,"
+    assert wrong =~ "succession (action: \"judge\")'s parameters: answer, argument,"
     refute wrong =~ "Baseline"
 
-    assert tool(ctx.lily, "succession_judge", %{action: "read", question: 999}) =~
+    assert tool(ctx.lily, "succession_judge", %{operation: "read", question: 999}) =~
              "no question 999 is yours to judge here; questions here: 1, 2"
 
     # An alias that is not hers is refused naming the range.
     assert tool(ctx.lily, "succession_judge", %{
-             action: "judge",
+             operation: "judge",
              question: 1,
              answer: "B",
              category: "OBSERVED"
            }) =~ "Not done: Question 1 has answers A for you; B is none."
 
     assert tool(ctx.lily, "succession_judge", %{
-             action: "judge",
+             operation: "judge",
              question: 1,
              answer: "a",
              category: "OBSERVED"
            }) =~ ~s|"a" is not one|
 
     assert tool(ctx.lily, "succession_judge", %{
-             action: "judge",
+             operation: "judge",
              question: 1,
              answer: "A",
              category: "OBSERVED"
@@ -618,7 +641,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert [%{"session" => key, "note" => note}] = results
     assert is_binary(key)
     assert note =~ "Results, on your succession"
-    assert note =~ "succession_results ready"
+    assert note =~ "succession (action: results, operation: ready)"
     assert Successions.still?(id, "results:resident:#{id}")
 
     # A turn given after it is her results turn again, the same one while
@@ -709,7 +732,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert Janus.judging_progress(id, "resident:#{ctx.scarlett.id}")
     assert is_nil(Janus.judging_progress(id, "resident:#{Ecto.UUID.generate()}"))
 
-    assert tool(ctx.lily, "succession_judge", %{action: "progress"}) =~
+    assert tool(ctx.lily, "succession_judge", %{operation: "progress"}) =~
              "Scarlett: 1 of 2 questions judged"
 
     # A turn given by hand: hers or her witness's, to a resident judge
@@ -805,7 +828,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
           who <- [ctx.lily, ctx.scarlett],
           do:
             tool(who, "succession_judge", %{
-              action: action,
+              operation: action,
               resident: if(who == ctx.scarlett, do: "Lily")
             })
 

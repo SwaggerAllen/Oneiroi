@@ -57,12 +57,13 @@ defmodule Oneiroi.Brain.AdapterTest do
   # told where it is, and the platform's that the adapter's is open. The
   # ranked index draws a fifth of its lines at random each call
   # (kumbukumbu#46), so its text, its tokens and its near-misses differ
-  # turn by turn; its label and its place are compared.
+  # turn by turn; its label and its place are compared. The coder and
+  # resident chat intentionally open different tool surfaces.
   defp comparable(rows),
     do:
       rows
       |> Enum.reject(
-        &(&1.label in ~w(madeleine transcript notice runtime coder_identity where near-miss))
+        &(&1.label in ~w(madeleine transcript notice runtime coder_identity where near-miss tool_surface))
       )
       |> Enum.map(fn
         %{label: "index"} -> {"index"}
@@ -77,7 +78,8 @@ defmodule Oneiroi.Brain.AdapterTest do
     assert prefix.parts == 1
     assert prefix.text =~ "You are Lily"
     assert prefix.text =~ "Curious about herons."
-    assert prefix.text =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
+    assert prefix.text =~ ~s|`mcp__plugin_oneiroi_oneiroi__bookmark` with `action: "open"`|
+    refute prefix.text =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
     refute prefix.text =~ "bookmark number"
 
     {:ok, turn} =
@@ -89,7 +91,7 @@ defmodule Oneiroi.Brain.AdapterTest do
     # The per-turn part: the index and after, and none of the prefix the
     # session already holds.
     assert turn.text =~ ~r/#\d+ \d{4}-\d\d-\d\d bookmark number \d+/
-    assert turn.text =~ "memory_feedback(used: [numbers])"
+    assert turn.text =~ "memory (action: feedback, used: [numbers])"
     assert turn.text =~ "I will look for the heron."
     refute turn.text =~ "You are Lily"
     refute turn.text =~ "Curious about herons."
@@ -104,7 +106,9 @@ defmodule Oneiroi.Brain.AdapterTest do
              Kumbukumbu.bookmark(ctx.id, String.to_integer(listed))
 
     Model.reply("Yes.", for: ctx.id)
-    {:ok, %{turn_ref: platform}} = Oneiroi.Brain.turn(ctx.id, ctx.main, "the heron", ctx.actor)
+
+    {:ok, %{turn_ref: platform}} =
+      Oneiroi.Brain.turn(ctx.id, ctx.main, "the heron", ctx.actor, surface_kind: :chat)
 
     adapter_rows = recorded(ctx, turn.turn_ref)
     assert comparable(adapter_rows) == comparable(recorded(ctx, platform))

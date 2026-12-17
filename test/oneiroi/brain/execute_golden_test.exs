@@ -71,7 +71,7 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
       Enum.with_index(@calls, fn {name, raw}, i -> %{id: "c#{i}", name: name, arguments: raw} end)
 
   test "the turn loop's answers are the recorded ones", ctx do
-    Fake.calls(scripted(), "Done with the tools.", for: ctx.resident.id)
+    Oneiroi.ToolCallFixture.calls(scripted(), "Done with the tools.", for: ctx.resident.id)
 
     assert {:ok, %{messages: messages}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "use them", ctx.actor)
@@ -89,7 +89,7 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
     :ok = Kumbukumbu.capture(ctx.resident.id, ctx.key, "big", at, messages, resident_actor)
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: msgs} ->
         system = fn prefix ->
           Enum.any?(msgs, &(&1.role == :system and String.starts_with?(&1.content, prefix)))
@@ -127,7 +127,10 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
 
     texts =
       for {name, raw} <- @calls do
-        arguments = if String.trim(raw) == "", do: nil, else: Jason.decode!(raw)
+        call = Oneiroi.ToolCallFixture.canonical(%{name: name, arguments: raw})
+
+        arguments =
+          if is_binary(call.arguments), do: Jason.decode!(call.arguments), else: call.arguments
 
         %{"result" => %{"content" => [%{"text" => text}]}} =
           ctx.conn
@@ -136,7 +139,7 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
             jsonrpc: "2.0",
             id: 1,
             method: "tools/call",
-            params: %{name: name, arguments: arguments}
+            params: %{name: call.name, arguments: arguments}
           })
           |> json_response(200)
 
