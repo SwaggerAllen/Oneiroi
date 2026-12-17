@@ -1130,8 +1130,6 @@ export interface ProfileEntry {
 
 /** One activity of a task, as its row holds it, with whether its type is gated. */
 export interface QueueActivity {
-  surface_additions?: string[];
-  surface_additions_by?: string | null;
   act_id: string;
   action: string | null;
   approved_pin: string | null;
@@ -1176,6 +1174,8 @@ export interface QueueActivity {
   /** A block's source (sunna#219): for a block by her coder's usage limit, kind `limit`, the conversation's key, the turn, the runtime and its reset; null otherwise. */
   source: unknown | null;
   status: string;
+  surface_additions: string[];
+  surface_additions_by: string | null;
   task: number;
   throwback: string | null;
   type: string;
@@ -1241,6 +1241,8 @@ export interface QueueCard {
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
   slot_wait: { cap: number; class: 'code' | 'docs'; count: number; holders?: string[]; words: string; } | null;
   status: string;
+  surface_additions: string[];
+  surface_additions_by: string | null;
   /** When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active. */
   taken_at: string | null;
   task: number;
@@ -1312,6 +1314,8 @@ export interface QueueLaterCard {
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
   slot_wait: { cap: number; class: 'code' | 'docs'; count: number; holders?: string[]; words: string; } | null;
   status: string;
+  surface_additions: string[];
+  surface_additions_by: string | null;
   /** When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active. */
   taken_at: string | null;
   task: number;
@@ -1529,7 +1533,6 @@ export interface QueueReset {
 
 /** One activity of a template's layers: a starter's as the platform ships it, a house template's as it was defined (each key present then). */
 export interface QueueSpec {
-  surface_additions?: string[];
   action?: string | null;
   artifact?: string | null;
   assignee?: string | null;
@@ -1537,6 +1540,7 @@ export interface QueueSpec {
   name?: string | null;
   optional?: boolean;
   role?: string | null;
+  surface_additions?: string[];
   throwback?: string | null;
   type: string;
 }
