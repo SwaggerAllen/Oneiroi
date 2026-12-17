@@ -250,7 +250,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
       system = Enum.filter(messages, &(&1.role == :system))
       pins = Enum.find(system, &String.starts_with?(&1.content, "# Pinned"))
       assert pins.content =~ "#5 " and pins.content =~ "the day she was named"
-      index = Enum.find(system, &(&1.content =~ "memory_feedback(used: [numbers])"))
+      index = Enum.find(system, &(&1.content =~ "memory (action: feedback, used: [numbers])"))
       refute index.content =~ "the day she was named"
     end
 

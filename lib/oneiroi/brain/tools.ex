@@ -404,6 +404,10 @@ defmodule Oneiroi.Brain.Tools do
        "\nName an action of #{name}; received #{inspect(operation)}.\n" <> detail}
   end
 
+  # A trial's write is only an answer, so the execution-only reach check
+  # remains on real calls and trial reads (brain#194).
+  defp action_admitted(_action, %Spec{kind: :write}, _turn, :trial), do: :ok
+
   defp action_admitted(action, spec, turn, mode) do
     words =
       mode_refusal(spec, mode) || runner_refusal(action, spec, turn) ||

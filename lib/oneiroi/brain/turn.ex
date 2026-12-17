@@ -324,7 +324,12 @@ defmodule Oneiroi.Brain.Turn do
     {messages, injections} = assemble(row, turn, text)
     # Once-only notices join the recorded context of the turn that tells
     # them, after its other sections (brain#41, kumbukumbu#174).
-    turn = %{turn | injections: injections ++ Notices.notice_injections(turn)}
+    turn = %{
+      turn
+      | injections:
+          injections ++ Notices.notice_injections(turn) ++ Assembly.surface_injection(turn)
+    }
+
     Live.broadcast(resident_id, session_key, {:turn_started, turn.turn_ref})
     {turn, messages}
   end
@@ -528,24 +533,10 @@ defmodule Oneiroi.Brain.Turn do
 
     notices = Enum.map(Notices.notice_injections(turn), &Map.put(&1, :run, true))
 
-    surface =
-      case Assembly.surface_notice(turn) do
-        nil ->
-          []
-
-        text ->
-          [
-            %{
-              label: "tool_surface",
-              tokens: 0,
-              reason: "The opened tool family surface",
-              text: text,
-              run: true
-            }
-          ]
-      end
-
-    %{entries: entries ++ notices ++ surface, compacts_first: Compaction.due?(turn)}
+    %{
+      entries: entries ++ notices ++ Assembly.surface_injection(turn),
+      compacts_first: Compaction.due?(turn)
+    }
   end
 
   defp guarded?(row), do: Map.get(row, :admission) in ["forming", "witness_only"]

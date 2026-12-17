@@ -117,12 +117,19 @@ defmodule Oneiroi.Brain.NightPassesTest do
 
   test "seed_plant is any turn's, day or night (brain#176); a citation names the turn it cites",
        ctx do
-    assert "seed_plant" in (ctx.id |> Tools.definitions_for() |> Enum.map(& &1.function.name))
+    day_definitions = Tools.definitions_for(ctx.id, %{surface_kind: :chat})
+    night_definitions = Tools.definitions_for(ctx.id, %{surface_kind: :housekeeping})
+
+    assert Enum.find(day_definitions, &(&1.function.name == "seed")).function.description =~
+             "Call action: help"
+
+    assert Enum.find(night_definitions, &(&1.function.name == "seed")).function.description =~
+             "- plant:"
 
     day = turn(ctx, ctx.main, false)
 
-    assert Tools.run("seed_plant", ~s({"text":"a habit of early notes"}), day) ==
-             "Planted seed #1."
+    assert {"Planted seed #1.", _} =
+             Tools.execute("seed", ~s({"action":"plant","text":"a habit of early notes"}), day)
 
     assert [%{origin_turn: "t-now", origin_session: key, citations: 0, days: 0}] =
              Ethos.seeds(ctx.id)

@@ -76,7 +76,8 @@ defmodule Oneiroi.Brain.ToolsTest do
              %{label: "budget"},
              %{label: "timeline"},
              %{label: "index", text: text},
-             %{label: "transcript"}
+             %{label: "transcript"},
+             %{label: "tool_surface"}
            ] =
              Kumbukumbu.injections({:account, ctx.witness.id}, ref2)
 

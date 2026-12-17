@@ -58,7 +58,7 @@ defmodule Oneiroi.Kumbukumbu.IndexTest do
     assert built.tokens <=
              60 +
                Index.tokens(
-                 "99 more not shown; bookmark_open(number) reads any, bookmark_list pages back through the rest, and transcript_search reaches past the index. 9 pins not shown; bookmark_list(pinned: true) lists every pin."
+                 "99 more not shown; bookmark (action: open, number) reads any, bookmark (action: list) pages back through the rest, and transcript (action: search) reaches past the index. 9 pins not shown; bookmark (action: list, pinned: true) lists every pin."
                )
   end
 
@@ -69,10 +69,10 @@ defmodule Oneiroi.Kumbukumbu.IndexTest do
     built = Index.build(pinned ++ rest, 56)
 
     assert built.text =~
-             "3 more not shown; bookmark_open(number) reads any, bookmark_list pages back through the rest, and transcript_search reaches past the index. 2 pins not shown; bookmark_list(pinned: true) lists every pin."
+             "3 more not shown; bookmark (action: open, number) reads any, bookmark (action: list) pages back through the rest, and transcript (action: search) reaches past the index. 2 pins not shown; bookmark (action: list, pinned: true) lists every pin."
 
     one = Index.build([bookmark(1, pinned_at: @at), bookmark(2, pinned_at: @at)], 26)
-    assert one.text =~ " 1 pin not shown; bookmark_list(pinned: true) lists every pin."
+    assert one.text =~ " 1 pin not shown; bookmark (action: list, pinned: true) lists every pin."
 
     # No pin left out, no pin line.
     refute Index.build(rest, 24).text =~ "pin"

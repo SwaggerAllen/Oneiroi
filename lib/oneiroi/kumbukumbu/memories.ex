@@ -531,7 +531,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     line =
       "Nearby in another domain: " <>
         Enum.map_join(doors, ", ", &"##{&1.number} (#{Domains.name(&1.domain_key)})") <>
-        ". bookmark_open(number) opens one if you want it."
+        ". bookmark (action: open, number) opens one if you want it."
 
     text = if built.text == "", do: line, else: built.text <> "\n" <> line
 
@@ -672,8 +672,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
           )
 
     footer =
-      "#{max(in_room - shown, 0)} more not shown; bookmark_open(number) reads any, bookmark_list pages back through the rest, and transcript_search reaches past the index. " <>
-        "When you reply, memory_feedback(used: [numbers]) says which of these helped."
+      "#{max(in_room - shown, 0)} more not shown; bookmark (action: open, number) reads any, bookmark (action: list) pages back through the rest, and transcript (action: search) reaches past the index. " <>
+        "When you reply, memory (action: feedback, used: [numbers]) says which of these helped."
 
     text = Enum.join(ranked_lines ++ ["", footer], "\n")
 

@@ -159,6 +159,25 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     end
   end
 
+  @doc false
+  def surface_injection(turn) do
+    case surface_notice(turn) do
+      nil ->
+        []
+
+      text ->
+        [
+          %{
+            label: "tool_surface",
+            tokens: Plugin.tokens(text),
+            reason: "The opened tool family surface",
+            text: text,
+            run: true
+          }
+        ]
+    end
+  end
+
   # Each piece's length and the SHA-256 of the exact words handed to the
   # model (kumbukumbu#120, #174).
   defp fingerprint(%{label: label} = section) do
