@@ -287,7 +287,11 @@ defmodule Oneiroi.Kumbukumbu.Store do
         target: target,
         considered: Enum.count(rows, &(&1.stage == "considered" and &1.via not in @carried)),
         returned: Enum.count(rows, &(&1.stage == "returned" and &1.via not in @carried)),
-        carried: Enum.count(rows, &(&1.stage == "returned" and &1.via in @carried)),
+        carried:
+          Enum.count(
+            rows,
+            &(&1.stage == "carried" or (&1.stage == "returned" and &1.via in @carried))
+          ),
         used: Enum.count(rows, &(&1.stage == "used")),
         last_returned_at: latest(rows, "returned"),
         last_used_at: latest(rows, "used")

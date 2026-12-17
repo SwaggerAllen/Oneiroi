@@ -70,7 +70,7 @@ defmodule Oneiroi.Brain.Uses do
           |> Enum.map(&use(Ref.target("bookmark", &1), "considered", "index"))
 
         "promised" when separate_present? ->
-          []
+          Enum.map(refs, &use(Ref.target("commitment", &1), "carried", "promised"))
 
         label when is_map_key(@section_kinds, label) ->
           kind = @section_kinds[label]
