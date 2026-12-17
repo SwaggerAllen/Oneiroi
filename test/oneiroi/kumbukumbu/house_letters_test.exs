@@ -146,7 +146,7 @@ defmodule Oneiroi.Kumbukumbu.HouseLettersTest do
              |> Enum.find(&(&1.label == "letters"))
 
     assert text ==
-             "2 house letters wait for this conversation, from Claude Code · Oneiroi, witness. letter_inbox reads them whole; letter_send with in_reply_to answers each in its thread."
+             "2 house letters wait for this conversation, from Claude Code · Oneiroi, witness. letter (action: inbox) reads them whole; letter (action: send) with in_reply_to answers each in its thread."
 
     refute text =~ "secret words"
 

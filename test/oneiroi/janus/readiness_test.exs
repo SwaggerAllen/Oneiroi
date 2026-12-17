@@ -180,7 +180,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
 
       # The invitation is for her answer; it asks no mark of her.
       assert invitation =~ "This turn is for your answer"
-      refute invitation =~ "succession_question ready"
+      refute invitation =~ "succession (action: question, operation: ready)"
 
       :ok = Janus.join_panel(ctx.id, ctx.scarlett.actor)
       assert steps_of(wakes(ctx.scarlett.id)) == [:invitation]
@@ -298,7 +298,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
       assert :ok = Janus.finish_step(ctx.id, "pool", nil, ctx.lily.actor)
       [screen] = Enum.filter(wake_jobs(ctx.id), &(&1["for"] == "screen"))
       assert screen["note"] =~ "Step: screening"
-      assert screen["note"] =~ "succession_screen"
+      assert screen["note"] =~ "succession (action: screen)"
       assert Successions.still?(ctx.id, "screen")
 
       # Its pool wake, to write questions already closed, is stale.
@@ -364,7 +364,8 @@ defmodule Oneiroi.Janus.ReadinessTest do
     test "her first turn, once the fork is made, is her panel's", ctx do
       assert Enum.any?(
                wakes(ctx.id),
-               &(&1 =~ "Step: the judges" and &1 =~ "succession_panel invite")
+               &(&1 =~ "Step: the judges" and
+                   &1 =~ "succession (action: panel, operation: invite)")
              )
     end
   end

@@ -718,7 +718,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
       assert text =~ "post the same question in the thread of the document"
       assert text =~ "send the answerer a direct letter"
       assert text =~ "`recorded by the builder; subject to the decider's correction`"
-      assert text =~ "queue_question"
+      assert text =~ ~s|queue (action: "question")|
       assert text =~ "source_task #{n}"
       assert text =~ "never file it as a new task to do later"
       refute text =~ "waits_on"

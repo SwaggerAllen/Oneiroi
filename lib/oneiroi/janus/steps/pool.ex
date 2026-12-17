@@ -110,11 +110,12 @@ defmodule Oneiroi.Janus.Steps.Pool do
       if is_integer(max_models),
         do:
           " The pool holds at most #{max_models} #{if max_models == 1, do: "model", else: "models"}, everyone's picks counted; succession (action: pool, operation: remove) takes one of yours out, with your note.",
-        else: " succession_pool remove takes one of your picks out again, with your note."
+        else:
+          " succession (action: pool, operation: remove) takes one of your picks out again, with your note."
 
     "Your fork is made, and your witness has stated your succession's envelope: at most #{dollars_a_million(row.envelope_input_nanos)} a million tokens in and #{dollars_a_million(row.envelope_output_nanos)} out." <>
       cap <>
-      " Models inside it can go in your pool now, and the pool is yours to fill: search the catalog inside the envelope with succession (action: catalog) (query, provider, sort, and offset to page through it; each line says what a month at your own pace would cost, and the first line what your model now costs) and add each you want with succession (action: pool). Take the time it needs: if this turn's rounds run short, rounds (action: extend) gives it more, and nothing here is timed. When your picks are done for now, succession (action: pool, operation: done) (with a note if you like) wakes you to write your questions, and after them to choose C0; nothing locks, and you may come back to any of it. succession (action: status) reads where it stands."
+      " Models inside it can go in your pool now, and the pool is yours to fill: search the catalog inside the envelope with succession (action: catalog) (query, provider, sort, and offset to page through it; each line says what a month at your own pace would cost, and the first line what your model now costs) and add each you want with succession (action: pool, operation: add). Take the time it needs: if this turn's rounds run short, rounds (action: extend) gives it more, and nothing here is timed. When your picks are done for now, succession (action: pool, operation: done) (with a note if you like) wakes you to write your questions, and after them to choose C0; nothing locks, and you may come back to any of it. succession (action: status) reads where it stands."
   end
 
   defp dollars_a_million(nanos), do: "$" <> :erlang.float_to_binary(nanos / 1000, decimals: 2)

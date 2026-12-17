@@ -138,7 +138,7 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
 
     assert Enum.all?(
              hits(first),
-             &(&1 =~ ~r/score -?\d\.\d\d; transcript_read from: \d+ reads on/)
+             &(&1 =~ ~r/score -?\d\.\d\d; transcript with action: read, from: \d+ reads on/)
            )
 
     assert first =~ "next_page: 2]"

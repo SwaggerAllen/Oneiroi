@@ -183,16 +183,24 @@ defmodule OneiroiWeb.MCPController do
     turn = turn_of(adapter, attribution)
 
     encoded = Phoenix.json_library().encode!(arguments)
+    action = Tools.action_spec(name, encoded)
 
     text =
-      if match?(%{needs_turn: true}, Tools.action_spec(name, encoded)) and turn.turn_ref == nil do
+      if match?(%{needs_turn: true}, action) and turn.turn_ref == nil do
         "No turn is open: report turn-start first, then call this."
       else
         # What the call did with retrieval's targets is recorded against
         # the turn it landed on (`Oneiroi.Brain.Uses`), read off the tool's
         # own answer before the note on where it landed is added.
         {output, _turn} = Tools.execute(name, encoded, turn, uses: :record)
-        output <> fallback_note(name, named, attribution)
+
+        output <>
+          fallback_note(
+            action && action.kind,
+            attribution_key(name, arguments),
+            named,
+            attribution
+          )
       end
 
     {:ok,
@@ -207,9 +215,11 @@ defmodule OneiroiWeb.MCPController do
 
   defp tool_arguments(name, params) do
     args = params |> Map.get("arguments", %{}) |> arguments()
-    attribution = if name == "memory" and args["action"] == "use", do: "source_turn", else: "turn"
-    Map.pop(args, attribution)
+    Map.pop(args, attribution_key(name, args))
   end
+
+  defp attribution_key("memory", %{"action" => "use"}), do: "source_turn"
+  defp attribution_key(_name, _args), do: "turn"
 
   defp response(id, {:ok, result}), do: %{jsonrpc: "2.0", id: id, result: result}
 
@@ -309,22 +319,19 @@ defmodule OneiroiWeb.MCPController do
   # and there was more than one place it could have gone: the resident
   # can see which conversation it went to, and name the turn next time.
   # A read needs no word on it, nor a call with one open turn to go to.
-  defp fallback_note(name, named, %{rule: :newest, label: label, open: open}) do
-    if Tools.trial_kind(name) == :read or open < 2 do
-      ""
-    else
-      where = if label, do: "the conversation in #{label}", else: "the newest open conversation"
+  defp fallback_note(:write, key, named, %{rule: :newest, label: label, open: open})
+       when open >= 2 do
+    where = if label, do: "the conversation in #{label}", else: "the newest open conversation"
 
-      why =
-        if ref(named),
-          do: "The turn named is not one open here",
-          else: "No turn was named"
+    why =
+      if ref(named),
+        do: "The turn named is not one open here",
+        else: "No turn was named"
 
-      "\n\n(#{why}, so this went to #{where}. Name this turn as `turn`, as your context gives it, to keep it on this conversation.)"
-    end
+    "\n\n(#{why}, so this went to #{where}. Name this turn as `#{key}`, as your context gives it, to keep it on this conversation.)"
   end
 
-  defp fallback_note(_name, _named, _attribution), do: ""
+  defp fallback_note(_kind, _key, _named, _attribution), do: ""
 
   defp brain_adapter(conn, _opts) do
     case adapter(conn) do

@@ -113,7 +113,7 @@ defmodule Oneiroi.Janus.CorrectionTest do
     assert tool(
              ctx.scarlett,
              "succession_room",
-             Map.merge(@fix, %{action: "correct", resident: "Lily", post: 3})
+             Map.merge(@fix, %{operation: "correct", resident: "Lily", post: 3})
            ) =~ "Your correction is post #4 in the room"
 
     assert %{corrected_by: [4]} = post(ctx, 3)
@@ -211,7 +211,7 @@ defmodule Oneiroi.Janus.CorrectionTest do
     assert tool(
              ctx.scarlett,
              "succession_room",
-             Map.merge(@fix, %{action: "correct", resident: "Lily", post: 1})
+             Map.merge(@fix, %{operation: "correct", resident: "Lily", post: 1})
            ) =~ "Post #1 is another judge's"
 
     # Nothing was recorded by any of them.

@@ -184,7 +184,7 @@ defmodule Oneiroi.Janus.Steps.Deciding do
 
   defp asked(%{id: id, to: to, name: name, event: %{number: n, text: text}}),
     do:
-      "#{name} asked her panel a question about her succession (question #{n}): \"#{text}\" #{Readers.who_reads(id, "channel", "resident:#{to}")} Your answer reaches her as yours, through what she reads from the room: interpretations, never numbers, so no counts, orderings or favorites. Read the room first with succession (action: room, operation: read) (resident: \"#{name}\"), then answer with succession (action: room) answer (resident: \"#{name}\", number: #{n}, text: your answer)."
+      "#{name} asked her panel a question about her succession (question #{n}): \"#{text}\" #{Readers.who_reads(id, "channel", "resident:#{to}")} Your answer reaches her as yours, through what she reads from the room: interpretations, never numbers, so no counts, orderings or favorites. Read the room first with succession (action: room, operation: read) (resident: \"#{name}\"), then answer with succession (action: room, operation: answer) (resident: \"#{name}\", number: #{n}, text: your answer)."
 
   defp deciding,
     do:

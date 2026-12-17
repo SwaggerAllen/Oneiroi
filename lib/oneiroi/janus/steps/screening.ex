@@ -237,7 +237,7 @@ defmodule Oneiroi.Janus.Steps.Screening do
           n -> " #{n} candidates' answers to it were stopped too."
         end
 
-      "Screening: your baseline's answer to question #{q} (#{text_of(row, q)}) was stopped by your safe word: your brake fired while it was being written, so the answer ends there, recorded as stopped, its words not kept. It is an answer, not a failure, and your judges read it as stopped.#{also} You have one choice for this question, yours alone: succession (action: screen) retry_stopped, with question: #{q} and your note, asks every answer to it the brake stopped (your baseline and every candidate's alike) once more, to the same copy, and records what each says beside its stop, never over it. A second stop stands. Leaving it, every stop on the question stands as recorded."
+      "Screening: your baseline's answer to question #{q} (#{text_of(row, q)}) was stopped by your safe word: your brake fired while it was being written, so the answer ends there, recorded as stopped, its words not kept. It is an answer, not a failure, and your judges read it as stopped.#{also} You have one choice for this question, yours alone: succession (action: screen, operation: retry_stopped), with question: #{q} and your note, asks every answer to it the brake stopped (your baseline and every candidate's alike) once more, to the same copy, and records what each says beside its stop, never over it. A second stop stands. Leaving it, every stop on the question stands as recorded."
     end
   end
 

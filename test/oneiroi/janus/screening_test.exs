@@ -593,7 +593,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     # witness, 2026-11-28: Scarlett's model sent `run4: 4` every turn).
     wrong = checked(ctx.lily, "succession_judge", %{:action => "read", "run4" => 4})
     assert wrong =~ "run4 (sent as 4) is not one of this tool's parameters"
-    assert wrong =~ "succession_judge's parameters: action, answer, argument,"
+    assert wrong =~ "succession (action: \"judge\")'s parameters: answer, argument,"
     refute wrong =~ "Baseline"
 
     assert tool(ctx.lily, "succession_judge", %{operation: "read", question: 999}) =~
@@ -641,7 +641,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert [%{"session" => key, "note" => note}] = results
     assert is_binary(key)
     assert note =~ "Results, on your succession"
-    assert note =~ "succession_results ready"
+    assert note =~ "succession (action: results, operation: ready)"
     assert Successions.still?(id, "results:resident:#{id}")
 
     # A turn given after it is her results turn again, the same one while

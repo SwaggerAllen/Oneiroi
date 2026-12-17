@@ -139,7 +139,7 @@ defmodule Oneiroi.Janus.RitesTest do
     assert malformed =~
              "draft' (sent as 1) is not one of this tool's parameters; probably draft was meant."
 
-    assert malformed =~ "succession_room's parameters: action, answer, basis,"
+    assert malformed =~ "succession (action: \"room\")'s parameters: answer, basis,"
 
     # Acceptance example 1: say with `text'` is refused, quoting it and
     # its value, naming text as probably meant, listing the names; and
@@ -156,7 +156,7 @@ defmodule Oneiroi.Janus.RitesTest do
     assert said =~
              ~s|text' (sent as "I lean model.") is not one of this tool's parameters; probably text was meant.|
 
-    assert said =~ "succession_room's parameters: "
+    assert said =~ "succession (action: \"room\")'s parameters: "
 
     assert said =~
              ~s|the rule "operation say needs resident and text" is broken: text was not given.|

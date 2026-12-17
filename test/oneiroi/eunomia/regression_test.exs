@@ -391,9 +391,15 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     # In the order the model called them; the read ran against the
     # resident's tests, the write was answered and never run.
     assert [
-             %{"tool" => "trial_list", "kind" => "read", "truncated" => true, "result" => cut},
              %{
-               "tool" => "bookmark_add",
+               "tool" => "trial",
+               "arguments" => read_args,
+               "kind" => "read",
+               "truncated" => true,
+               "result" => cut
+             },
+             %{
+               "tool" => "bookmark",
                "kind" => "mocked",
                "truncated" => false,
                "result" => ^added,
@@ -402,7 +408,14 @@ defmodule Oneiroi.Eunomia.RegressionTest do
            ] = card.trace
 
     assert added == "Bookmarked as #1."
-    assert Jason.decode!(arguments) == %{"line" => "late again", "summary" => "Late."}
+    assert Jason.decode!(read_args) == %{"action" => "list"}
+
+    assert Jason.decode!(arguments) == %{
+             "action" => "add",
+             "line" => "late again",
+             "summary" => "Late."
+           }
+
     assert [] = Kumbukumbu.bookmarks(id)
 
     # Cut at the bound, as the model read it up to there, and said so.
@@ -547,7 +560,12 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     # The card's trace holds every call with the run's text in it, so
     # each surface below that returns nothing of the text returns
     # nothing of the trace either (eunomia#31).
-    assert Enum.map(trace, & &1["tool"]) == Tools.writes()
+    assert Enum.map(trace, &{&1["tool"], Jason.decode!(&1["arguments"])["action"]}) ==
+             Enum.map(Tools.writes(), fn key ->
+               action = Tools.previous_action(key)
+               {action.family, action.action}
+             end)
+
     assert Enum.all?(trace, &(&1["kind"] == "mocked"))
     assert Enum.all?(trace, &(&1["arguments"] =~ unique))
 

@@ -868,6 +868,9 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "What a witness reads in place of a sealed turn's words (kumbukumbu#95)."
   defexport(sealed_words(), do: Conversations.sealed_words())
 
+  @doc "Whether a sealed message is a forward receipt the witness may read."
+  defexport(public_forward?(message), do: Conversations.public_forward?(message))
+
   @doc "A turn captured sealed to a letter's parties (kumbukumbu#95): `sealed:` the parties, its words theirs."
   defexport(capture(resident_id, key, turn_ref, started_at, messages, actor, opts),
     do: Conversations.capture(resident_id, key, turn_ref, started_at, messages, actor, opts)

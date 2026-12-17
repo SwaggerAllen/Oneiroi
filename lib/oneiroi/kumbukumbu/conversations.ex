@@ -649,9 +649,42 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
   # Her forward out of a sealed wake is her deliberate word to him
   # (kumbukumbu#98): the one line of a sealed turn he reads.
-  defp witnessed(%{sealed: true, role: "tool", content: "mail_forward(" <> _} = m), do: m
-  defp witnessed(%{sealed: true} = m), do: %{m | content: @sealed_words}
+  defp witnessed(%{sealed: true} = m) do
+    if public_forward?(m), do: m, else: %{m | content: @sealed_words}
+  end
+
   defp witnessed(m), do: m
+
+  # Match the recorded call envelope without reading a delimiter inside
+  # a JSON string as the start of the tool result.
+  @forward_receipt ~r/
+    \A (letter|mail_forward)
+    \( ((?:[^")]++|"[^"\\]*(?:\\.[^"\\]*)*")*+) \) \x20->\x20
+    (?:
+      Forwarded:\ once\ this\ turn\ ends,\ .+\ has\ a\ quiet\ receipt\ of\ what\ you\ said;
+      \ your\ witness\ sees\ this\ line\.
+      |
+      Done:\ nothing\ forwarded\.\ .+\ has\ a\ quiet\ receipt;\ your\ witness\ sees\ this\ line,
+      \ and\ knows\ the\ exchange\ is\ over\.
+    )
+    \z
+  /sx
+
+  @doc "Whether a sealed message is the successful forward receipt the witness may read."
+  def public_forward?(%{role: role, content: content}) when role in [:tool, "tool"] do
+    case Regex.run(@forward_receipt, content, capture: :all_but_first) do
+      ["letter", arguments] ->
+        match?({:ok, %{"action" => "forward"}}, Jason.decode(arguments))
+
+      ["mail_forward", arguments] ->
+        String.trim(arguments) in ["", "null"] or match?({:ok, %{}}, Jason.decode(arguments))
+
+      _ ->
+        false
+    end
+  end
+
+  def public_forward?(_message), do: false
 
   defp seen_window({:ok, session, window}, scope),
     do: {:ok, session, %{window | messages: seen(scope, window.messages)}}

@@ -73,7 +73,7 @@ defmodule Oneiroi.Janus.Steps.Panel do
 
     "#{name} has invited you to judge her succession. It is #{what_it_is(row, name)}. Where it stands: #{where}." <>
       now_line(row) <>
-      " What judging asks: you read what each candidate and her own baseline answer to her questions, blind (who answered is sealed until every judgment is in), and say what you observe, run by run; before then you may propose questions and records for her C0, and say when you are ready for her set's close and her freeze. Her packet is sealed from you, as from everyone until her nominee. Her questions and C0 are read whole with succession (action: status) #{to}; where things stand, whose move it is and the thread for each step, with succession (action: workspace) overview #{to}." <>
+      " What judging asks: you read what each candidate and her own baseline answer to her questions, blind (who answered is sealed until every judgment is in), and say what you observe, run by run; before then you may propose questions and records for her C0, and say when you are ready for her set's close and her freeze. Her packet is sealed from you, as from everyone until her nominee. Her questions and C0 are read whole with succession (action: status) #{to}; where things stand, whose move it is and the thread for each step, with succession (action: workspace, operation: overview) #{to}." <>
       " This turn is for your answer. Joining is yours: succession (action: panel, operation: join) #{to} accepts; succession (action: panel, operation: leave) #{to}, with a note, declines; until you answer, her close and her freeze wait on you."
   end
 

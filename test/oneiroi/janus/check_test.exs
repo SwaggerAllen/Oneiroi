@@ -193,7 +193,7 @@ defmodule Oneiroi.Janus.CheckTest do
     assert [note] = check_wakes(ctx)
     assert note =~ "fake/model failed its operational check (refused-model"
     assert note =~ "out of your pool"
-    assert note =~ "succession_pool add"
+    assert note =~ "succession (action: pool, operation: add)"
 
     # Its seat is free.
     answers_well(ctx)

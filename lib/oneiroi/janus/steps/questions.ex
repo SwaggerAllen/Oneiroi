@@ -222,7 +222,7 @@ defmodule Oneiroi.Janus.Steps.Questions do
   # (janus#45, #48), naming its step and the act it waits on.
   defp ask_note(%{name: name}),
     do:
-      "Step: questions, on #{name}'s succession. She asks her judges to read her question set and say when they are ready for her to close it. Read it with succession (action: status) (resident: \"#{name}\"), propose a question you think is missing (succession (action: question) propose, with resident), and when you are ready for the close say so with succession (action: question, operation: ready) (resident: \"#{name}\", ready: true); false says not yet. Your mark names the set as it stands: if it changes, the mark goes and you are asked again. The close stays hers."
+      "Step: questions, on #{name}'s succession. She asks her judges to read her question set and say when they are ready for her to close it. Read it with succession (action: status) (resident: \"#{name}\"), propose a question you think is missing (succession (action: question, operation: propose), with resident), and when you are ready for the close say so with succession (action: question, operation: ready) (resident: \"#{name}\", ready: true); false says not yet. Your mark names the set as it stands: if it changes, the mark goes and you are asked again. The close stays hers."
 
   # Asked to look again once she reopens her set or C0 (janus#46, #48).
   defp again_note(name, note, action) do

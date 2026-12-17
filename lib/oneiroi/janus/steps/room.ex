@@ -313,7 +313,7 @@ defmodule Oneiroi.Janus.Steps.Room do
 
   defp endorsed(%{name: name, event: %{draft: n}}),
     do:
-      "Draft #{n} of the recommendation on #{name}'s succession has every judge's endorsement. The room closes on it once every judge still in it rests: rest your case (succession (action: room) rest) if you are done, or say why not. Read it with succession (action: room, operation: read) (resident: \"#{name}\")."
+      "Draft #{n} of the recommendation on #{name}'s succession has every judge's endorsement. The room closes on it once every judge still in it rests: rest your case (succession (action: room, operation: rest)) if you are done, or say why not. Read it with succession (action: room, operation: read) (resident: \"#{name}\")."
 
   defp rested(%{name: name, event: %{party: rester}}) do
     who = rester |> name_of_party() |> upcase_first()
@@ -324,7 +324,7 @@ defmodule Oneiroi.Janus.Steps.Room do
   defp ask_close(%{row: row}) do
     minutes = div(DateTime.diff(Clock.now(), row.deliberation_opened_at), 60)
 
-    "The panel's room on your succession has been open #{minutes} minutes. You may call it closed with succession (action: room) close; the panel then has ten more minutes. Or leave it to run on: it ends when every judge rests."
+    "The panel's room on your succession has been open #{minutes} minutes. You may call it closed with succession (action: room, operation: close); the panel then has ten more minutes. Or leave it to run on: it ends when every judge rests."
   end
 
   defp name_of_party("resident:" <> id) do

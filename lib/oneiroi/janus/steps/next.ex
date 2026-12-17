@@ -81,7 +81,7 @@ defmodule Oneiroi.Janus.Steps.Next do
 
   defp stopped(%{event: %{stage: stage}}),
     do:
-      "This attempt has stopped at the #{stage}; you stay as you are, and nothing about that is a defect in anyone. What happens next is yours: stop here, nominate #{again(stage)} from the screening already done, or screen again (succession (action: next) stop, nominate or screen, with your note). Nothing restarts unless you say so."
+      "This attempt has stopped at the #{stage}; you stay as you are, and nothing about that is a defect in anyone. What happens next is yours: stop here, nominate #{again(stage)} from the screening already done, or screen again (succession, action: next, choice: stop, nominate or screen, with your note). Nothing restarts unless you say so."
 
   # A stop leaves its model a candidate (janus#134); the nominee's own
   # decline does not.

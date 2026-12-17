@@ -59,5 +59,5 @@ defmodule Oneiroi.Janus.Steps.C0 do
   # sign off on her freeze (janus#45, #48).
   defp ask_note(%{name: name}),
     do:
-      "Step: C0, on #{name}'s succession. Her choices for C0 are made, and she is writing the day's shape. Read C0 with succession (action: status) (resident: \"#{name}\"), propose anything you think is missing (succession (action: c0) propose, with resident), and when you are ready for her freeze say so with succession (action: c0, operation: ready) (resident: \"#{name}\", ready: true); false says not yet. Your mark names C0 as it stands, the day's shape included: if it changes, the mark goes and you are asked again. Her freeze waits on every judge's mark, or her waiver, and stays hers."
+      "Step: C0, on #{name}'s succession. Her choices for C0 are made, and she is writing the day's shape. Read C0 with succession (action: status) (resident: \"#{name}\"), propose anything you think is missing (succession (action: c0, operation: propose), with resident), and when you are ready for her freeze say so with succession (action: c0, operation: ready) (resident: \"#{name}\", ready: true); false says not yet. Your mark names C0 as it stands, the day's shape included: if it changes, the mark goes and you are asked again. Her freeze waits on every judge's mark, or her waiver, and stays hers."
 end

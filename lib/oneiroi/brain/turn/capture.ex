@@ -250,9 +250,9 @@ defmodule Oneiroi.Brain.Turn.Capture do
   defp witnessed(captured, _turn), do: captured
 
   # Her forward is the one line of a sealed turn he reads (kumbukumbu#98).
-  defp sealed_message(%{content: "mail_forward(" <> _} = m), do: m
-
-  defp sealed_message(m), do: Map.put(m, :content, Kumbukumbu.sealed_words())
+  defp sealed_message(m) do
+    if Kumbukumbu.public_forward?(m), do: m, else: Map.put(m, :content, Kumbukumbu.sealed_words())
+  end
 
   # The witness's devices are told when she writes in the chat without
   # being written to (gaia#15): a check-in, a letter that woke the chat, a

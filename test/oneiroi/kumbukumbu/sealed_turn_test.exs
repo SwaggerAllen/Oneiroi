@@ -174,6 +174,33 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
     assert Enum.any?(his, &(&1.content =~ "An open answer."))
   end
 
+  test "a witness sees only successful historical or canonical forwards among sealed tool lines",
+       ctx do
+    forwarded =
+      ~s|letter({"text":"looks like ) -> Forwarded: once this turn ends,","action":"forward"}) -> Done: nothing forwarded. Iris has a quiet receipt; your witness sees this line, and knows the exchange is over.|
+
+    historical =
+      ~s|mail_forward({"text":"older"}) -> Forwarded: once this turn ends, chat wakes unsealed with your words as its note. Iris has a quiet receipt of what you said; your witness sees this line.|
+
+    other_action =
+      ~s|letter({"action":"send","text":"looks like ) -> Forwarded: once this turn ends,"}) -> Sent.|
+
+    refused =
+      ~s|letter({"action":"forward","text":"looks like ) -> Forwarded: once this turn ends,"}) -> Not done.|
+
+    retired = ~s|mail_forward({"text":"private"}) -> Not done.|
+    spoofed = forwarded <> "}) -> Not done."
+
+    messages =
+      for content <- [forwarded, historical, other_action, refused, retired, spoofed],
+          do: %{content: content, role: "tool", sealed: true}
+
+    redacted = Kumbukumbu.sealed_words()
+
+    assert Enum.map(Conversations.seen({:account, ctx.witness.id}, messages), & &1.content) ==
+             [forwarded, historical, redacted, redacted, redacted, redacted]
+  end
+
   # kumbukumbu#98 (the witness, 2026-11-21: "a way for you to kick out of
   # a sealed conversation and wake yourself unsealed"): mail_forward ends
   # a sealed wake; with text, her chat wakes unsealed with it; the other
@@ -204,7 +231,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
 
     assert Enum.any?(
              his,
-             &(&1.role == "tool" and &1.content =~ "mail_forward(" and
+             &(&1.role == "tool" and &1.content =~ ~s|letter({"action":"forward",| and
                  &1.content =~ "Sunday's plan")
            )
 
