@@ -5189,6 +5189,12 @@
                 "day": {
                   "type": "string"
                 },
+                "surface_additions": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "time": {
                   "type": "string"
                 }
@@ -5220,6 +5226,15 @@
                 "action": {
                   "const": "free_time_set",
                   "type": "string"
+                },
+                "surface_additions": {
+                  "additionalProperties": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "type": "object"
                 },
                 "times": {
                   "items": {

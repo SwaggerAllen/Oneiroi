@@ -96,8 +96,7 @@ defmodule Oneiroi.Brain.Tools.Schedule do
              turn.resident_id,
              args["day"],
              to_string(args["time"] || ""),
-             turn.resident,
-             surface_additions: args["surface_additions"]
+             turn.resident
            ),
          do:
            "A one-off free time at #{args["time"]}#{if args["day"], do: " on #{args["day"]}", else: " today"}: it runs once, beside your daily slots."
@@ -131,8 +130,7 @@ defmodule Oneiroi.Brain.Tools.Schedule do
            Oneiroi.Sunna.plan_free_time(
              turn.resident_id,
              to_string(args["text"] || ""),
-             turn.resident,
-             surface_additions: args["surface_additions"]
+             turn.resident
            ),
          do: "Planned. Your next free time starts from it."
   end

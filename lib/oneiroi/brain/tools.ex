@@ -29,6 +29,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.QueueTools
   alias Oneiroi.Brain.SuccessionTools
   alias Oneiroi.Brain.Surface
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Brain.Tools.Args
   alias Oneiroi.Brain.Tools.Family
@@ -158,7 +159,7 @@ defmodule Oneiroi.Brain.Tools do
 
   @doc "Open the definitions and notices once for a turn (brain#193)."
   def open_surface(turn) do
-    kind = Selections.kind(Map.get(turn, :surface_kind))
+    kind = SurfaceKind.kind_of(turn)
     turn = Map.put_new_lazy(turn, :surface_state, fn -> Surface.settings(turn.resident_id) end)
 
     {definitions, notice} =
@@ -166,13 +167,13 @@ defmodule Oneiroi.Brain.Tools do
       |> family_rows()
       |> Family.render(Selections.expanded(kind, turn), kind)
 
-    Map.put(turn, :tool_surface, %{definitions: definitions, notice: notice})
+    SurfaceKind.put_opened(turn, %{definitions: definitions, notice: notice})
   end
 
   @doc "The opened tool list for a resident request."
   def definitions_for(resident_id, turn \\ %{}) do
     turn = Map.put_new(turn, :resident_id, resident_id)
-    surface = Map.get(turn, :tool_surface) || open_surface(turn).tool_surface
+    surface = SurfaceKind.opened_of(turn) || turn |> open_surface() |> SurfaceKind.opened_of()
     surface.definitions
   end
 
@@ -209,10 +210,13 @@ defmodule Oneiroi.Brain.Tools do
     end
   end
 
-  defp context_status(_action, %Spec{kind: :write}, %{surface_kind: :oracle}), do: :oracle_write
-
-  defp context_status(action, spec, turn),
-    do: if(runner_write_refused?(action, spec, turn), do: :runner_write, else: :offered)
+  defp context_status(action, spec, turn) do
+    case {spec.kind, SurfaceKind.kind_of(turn), action.runner} do
+      {:write, :oracle, _rule} -> :oracle_write
+      {:write, :runner, :deny} -> :runner_write
+      _reachable -> :offered
+    end
+  end
 
   defp rows(status) do
     by_key = Map.new(specs(), &{&1.name, &1})
@@ -329,7 +333,7 @@ defmodule Oneiroi.Brain.Tools do
   end
 
   defp tool_called(turn, family, :run),
-    do: Map.update(turn, :tool_families, MapSet.new([family]), &MapSet.put(&1, family))
+    do: SurfaceKind.add_family(turn, family)
 
   defp tool_called(turn, _family, _mode), do: turn
 
@@ -427,9 +431,8 @@ defmodule Oneiroi.Brain.Tools do
   defp coder_refused?(action, spec, turn),
     do: Map.get(turn, :coder, false) and coder_excluded?(action, spec)
 
-  defp runner_write_refused?(action, %Spec{kind: :write}, %{surface_kind: kind})
-       when kind in [:runner, "runner"],
-       do: action.runner != :allow
+  defp runner_write_refused?(action, %Spec{kind: :write}, turn),
+    do: action.runner != :allow and SurfaceKind.kind_of(turn) == :runner
 
   defp runner_write_refused?(_action, _spec, _turn), do: false
 

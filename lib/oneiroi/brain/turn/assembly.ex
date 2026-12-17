@@ -15,6 +15,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   alias Oneiroi.Brain.History
   alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Plugins
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
@@ -151,10 +152,12 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   end
 
   @doc false
-  def surface_notice(%{tool_surface: %{notice: notice}}) when notice != "",
-    do: notice
-
-  def surface_notice(_turn), do: nil
+  def surface_notice(turn) do
+    case SurfaceKind.opened_of(turn) do
+      %{notice: notice} when notice != "" -> notice
+      _empty -> nil
+    end
+  end
 
   # Each piece's length and the SHA-256 of the exact words handed to the
   # model (kumbukumbu#120, #174).

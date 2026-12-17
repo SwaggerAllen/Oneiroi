@@ -16,6 +16,7 @@ defmodule Oneiroi.Brain.Compaction do
 
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.History
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
@@ -89,7 +90,7 @@ defmodule Oneiroi.Brain.Compaction do
   # produces is bookmarks, not words.
   defp flush(turn, transcript) do
     prompt = Prompt.message("memory_flush")
-    notice = get_in(Map.get(turn, :tool_surface) || %{}, [:notice])
+    notice = get_in(SurfaceKind.opened_of(turn) || %{}, [:notice])
     context = if notice in [nil, ""], do: [], else: [%{role: :system, content: notice}]
     messages = transcript ++ context ++ [prompt]
     rounds = Config.fetch!(:brain, :tool_rounds)

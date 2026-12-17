@@ -1,6 +1,8 @@
 defmodule Oneiroi.Brain.Tools.Selections do
   @moduledoc "Opening kinds, fallback sets and named selections (brain#193)."
 
+  alias Oneiroi.Brain.SurfaceKind
+
   @core ~w(journal bookmark state memory library transcript)
   @kinds %{
     chat: [],
@@ -31,18 +33,11 @@ defmodule Oneiroi.Brain.Tools.Selections do
   def kinds, do: @kinds
   def shipped, do: @shipped
 
-  def kind(name) when is_atom(name) and is_map_key(@kinds, name), do: name
-
-  def kind(name) when is_binary(name),
-    do: Enum.find(Map.keys(@kinds), :unclassified, &(Atom.to_string(&1) == name))
-
-  def kind(_other), do: :unclassified
-
   def expanded(kind, turn) do
     state = Map.get(turn, :surface_state) || %{}
     core = state["core"] || @core
     custom = Map.get(state, "selections", %{})
-    named = Map.get(turn, :surface_additions, [])
+    named = SurfaceKind.additions_of(turn)
     overrides = Map.get(state, "overrides", %{})
 
     case Map.get(overrides, Atom.to_string(kind), Map.fetch!(@kinds, kind)) do
