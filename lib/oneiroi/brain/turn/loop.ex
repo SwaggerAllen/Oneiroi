@@ -140,7 +140,17 @@ defmodule Oneiroi.Brain.Turn.Loop do
         )
     }
 
-    request = Request.new(turn.model, messages ++ [nudge], tools: feedback_tools)
+    request =
+      case feedback_tools do
+        [] ->
+          Request.new(turn.model, messages ++ [nudge],
+            tools: Tools.definitions_for(turn.resident_id),
+            tool_choice: "none"
+          )
+
+        [_feedback] ->
+          Request.new(turn.model, messages ++ [nudge], tools: feedback_tools)
+      end
 
     case ask(turn, request) do
       {:ok, %Result{} = result} ->
