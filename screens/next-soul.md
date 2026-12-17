@@ -215,3 +215,14 @@ Not built:
   Settings;
 - Records' virtual folders for positions, predictions, seeds, habits
   and commitments (ui-structures.md D); for now they are pages here.
+
+**Whole-record memory evidence (proposed, not built).** The learning
+record can show considered, returned, read, used and carried separately
+at canonical grain, with actual provenance, pin status and learned
+effects under kumbukumbu#180 and kumbukumbu#181. An open alone gives
+read evidence. Show carried separately from unused ranked choices, and
+keep historical day or session counts labeled at their original grain.
+Witness views follow ordinary metadata rights and exclude every
+resident-private target, count, path and delta under brain#193. Existing
+learning presentation work owns its UI. This transfer supplies its data
+and authorization contract.

@@ -569,3 +569,6 @@ States where the household's per-request reads went once its files became events
 
 ## #92
 Once a turn's record carries citations and digests instead of its words, the event lines alone no longer hold what the turn saw, so an export of the lines alone would carry digests nothing resolves and break the round trip the export exists for. One file per digest keeps a repeated text a single file, as the store keeps it a single row. The incremental nights write only what is new and remove owned paths the run did not write, so a text first cited on an earlier night would be deleted by the next unless it is kept as an owned path. A fork re-appends her events under a new id and the store is keyed by the resident, so without its rows the fork's every turn would read `missing`.
+
+## #93
+Portability preserves evidence and its audience together. An export or replay is another reader and must not make an account-scoped copy of thoughts that its holder never shared.

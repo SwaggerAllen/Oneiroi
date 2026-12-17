@@ -227,3 +227,14 @@ Not built:
   keyboard reaches each);
 - reading a non-main session's transcript from Sessions;
 - message virtualization;
+
+**Whole-record recall and private preview (proposed, not built).**
+The context inspector shows authorized common evidence under
+kumbukumbu#180. After the agreement change and activation required by
+brain#193, the server witness preview assembles only its authorized public
+sections. The standing agreement is the only
+notice of the private exception. Neither preview, transcript nor
+inspector signals private recall with a completeness flag, placeholder,
+counter, token delta, tool receipt naming the target or hidden route.
+The resident can inspect the complete private input through her own
+protected surface. Voluntarily spoken words remain in the conversation.

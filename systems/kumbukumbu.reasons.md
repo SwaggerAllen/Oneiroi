@@ -1155,3 +1155,24 @@ A reader that showed a re-render or an unverified text would put words in front 
 
 ## #177
 The event log is immutable and a rewrite of every conversation stream is close to irreversible, so old events are upcast, never migrated; their size stays, bounded on load by #172 and apsu#68. The injection rows' text is the only copy of what version 1 events carried inline once the column goes, so it is copied first and counted, in the same transaction, and a rebuild from the events writes the same rows so a rebuilt projection and a migrated one agree. A row whose words do not match its digest is kept under its actual hash rather than its recorded one, so the reader says `missing` instead of showing words that were not what was sent, and the evidence survives for whoever looks.
+
+## #178
+A live record can matter without a landmark. Its own unit lets retrieval acknowledge that influence while preserving source history and deliberate surfaces.
+
+## #179
+A large corpus can crowd out precise recall and a plausible-looking guess can hide missing evidence. Bounded opportunities, explicit rejection and recorded routes make those outcomes measurable against the established budget.
+
+## #180
+A delivery, a deliberate reach and a statement of influence answer different questions. Counting what was actually received at its source grain keeps the ledger honest; counting carried obligations as ranked misses would penalize a policy choice.
+
+## #181
+Only the resident's account and what she deliberately cites establish influence. Recorded walk opportunities can teach without inferring connections from an open or an accidental co-return.
+
+## #182
+A derived cache can be lost, and an ambiguous historic count cannot recover precision it never recorded. A replay and a reversible cutover protect source records and evidence as coverage grows.
+
+## #183
+A topic query, a workspace reference and an unused reach can refer to the same memory. The shared contract keeps their records comparable while leaving each interface's owner responsible for its own behavior.
+
+## #184
+Hiding UI text leaves counts, messages, hashes and learned paths behind. Direct storage and routing by audience keep replay and inspection from becoming alternate ways to infer private recall.

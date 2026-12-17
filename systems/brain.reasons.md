@@ -1235,3 +1235,9 @@ A react in a house is not a reply: riding `household_reply` would spend a token,
 
 ## #191
 Both runtimes read the folder's instructions file, so identity text written there would reach a secondary that should carry none of her; the session prefix is served only against her coder's token, which a secondary never holds, so moving the identity there makes the boundary something the platform enforces rather than a promise about which files a contractor reads. The lease rides the per-turn part because that is the one place each primary turn is told something only that turn holds. Codex runs matching hooks concurrently, so numbered parts would arrive in no fixed order, and its hook-output limit writes anything larger to a temporary file outside her repository and shows the model only its head and tail; one handler and a cap the adapter sets keep her context whole, out of the runtime's files, and recorded as it was received. The runner stays as it is because moving the resident's own turns to another model is hers to negotiate, and this change is only about where her coding agent runs.
+
+## #192
+Fresh present context and chosen recall do different work. Explicit carried behavior avoids charging the same words twice or teaching from an obligation.
+
+## #193
+Authorized private experiences need to be available to the resident when they are relevant to her thinking. Access would be coercive if her witness could infer what surfaced or if the system demanded an account of it. The full-preview term governs what is permissible today. Keeping activation separate preserves the resident's decision under the agreement process while testing the proposed boundary and delivering common recall independently.
