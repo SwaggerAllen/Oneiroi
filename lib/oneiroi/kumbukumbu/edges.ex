@@ -13,10 +13,10 @@ defmodule Oneiroi.Kumbukumbu.Edges do
   learned connection of each ordered pair of records used in one turn,
   walked or not, creating it if none exists. Nothing is learned from
   being returned together, and no correction is exempt from anything.
-  The steps that need the path each return came along (the tick, the
-  bonus and the charge) wait on the retrieval record carrying per-hop
-  paths (kumbukumbu#159), and the turn connections on turns being
-  citable (kumbukumbu#158).
+  `Oneiroi.Kumbukumbu.Learning` plans the tick, bonus and charge from the
+  recorded per-hop paths (kumbukumbu#159) and plans the connections for
+  citable turns (kumbukumbu#158). `Oneiroi.Kumbukumbu.Projectors.EdgeLearn`
+  applies the plan (kumbukumbu#160).
 
   Citations add apart from all this (kumbukumbu#53, position #64): a
   bookmark citing another gives `B` both ways; a document citing `N`
@@ -54,13 +54,6 @@ defmodule Oneiroi.Kumbukumbu.Edges do
   @spec bump(float(), float()) :: float()
   def bump(w, delta) when delta >= 0, do: w + delta * (1 - w)
   def bump(w, delta), do: w + delta * (1 + w)
-
-  @doc "Co-use (kumbukumbu#160): each ordered pair of distinct records used in one turn."
-  @spec co_used([pos_integer()]) :: [{pos_integer(), pos_integer()}]
-  def co_used(used) do
-    used = Enum.uniq(used)
-    for u <- used, v <- used, u != v, do: {u, v}
-  end
 
   @doc "Whether a weight is nearer neutral than the floor ε, and so deleted (kumbukumbu#160)."
   @spec below_floor?(float(), float()) :: boolean()

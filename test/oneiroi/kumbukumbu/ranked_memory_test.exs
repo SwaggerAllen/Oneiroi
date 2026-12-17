@@ -43,9 +43,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
       assert_in_delta Edges.combined(0.3, 0.1), 0.4, 1.0e-12
     end
 
-    test "co-use pairs every two records used, each way, never one with itself" do
-      assert Edges.co_used([1, 2, 1]) == [{1, 2}, {2, 1}]
-      assert Edges.co_used([7]) == []
+    test "the floor holds weights at its threshold and deletes those nearer neutral" do
       assert Edges.below_floor?(0.009, 0.01) and Edges.below_floor?(-0.009, 0.01)
       refute Edges.below_floor?(0.01, 0.01)
     end
