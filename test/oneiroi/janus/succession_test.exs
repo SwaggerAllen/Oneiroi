@@ -196,8 +196,10 @@ defmodule Oneiroi.Janus.SuccessionTest do
        ctx do
     reach = fn ->
       Enum.sort(
-        for %{function: %{name: "succession_" <> _ = n}} <- Tools.definitions_for(ctx.id),
-            do: n
+        Enum.filter(
+          Oneiroi.ToolCallFixture.offered(ctx.id),
+          &String.starts_with?(&1, "succession_")
+        )
       )
     end
 

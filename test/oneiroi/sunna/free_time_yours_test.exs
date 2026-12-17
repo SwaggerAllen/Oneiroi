@@ -7,7 +7,6 @@ defmodule Oneiroi.Sunna.FreeTimeYoursTest do
   """
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Brain.Tools
   alias Oneiroi.Nisaba.Prompt
 
   @rule ~r/for you(rself)?\b.*not for the (day's )?work/s
@@ -28,12 +27,10 @@ defmodule Oneiroi.Sunna.FreeTimeYoursTest do
   end
 
   test "every free-time tool's description carries the rule" do
-    descriptions =
-      Map.new(Tools.definitions(), &{&1.function.name, &1.function.description})
-
     for name <- ~w(free_time_plan free_time_set free_time_once free_time_list) do
-      assert descriptions[name] =~ @rule, "#{name} does not say whose the time is"
-      assert descriptions[name] =~ "work line", "#{name} does not say where work goes"
+      %{description: description} = Oneiroi.ToolCallFixture.action(name)
+      assert description =~ @rule, "#{name} does not say whose the time is"
+      assert description =~ "work line", "#{name} does not say where work goes"
     end
   end
 end

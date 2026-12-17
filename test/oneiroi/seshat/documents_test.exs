@@ -828,8 +828,7 @@ defmodule Oneiroi.Seshat.DocumentsTest do
 
     assert %{kind: "root"} = Enum.find(Seshat.documents(id), &(&1.path == "first-letter.md"))
 
-    assert %{function: %{description: description}} =
-             Enum.find(Tools.definitions(), &(&1.function.name == "document_write"))
+    assert %{description: description} = Oneiroi.ToolCallFixture.action("document_write")
 
     assert description =~ "keepsake"
   end

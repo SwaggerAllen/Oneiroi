@@ -30,6 +30,45 @@ defmodule Oneiroi.ToolCallFixture do
     Tools.execute(call.name, raw, turn, opts)
   end
 
+  def action(legacy, definitions \\ Tools.definitions()) do
+    %{family: family, action: action} = Tools.previous_action(legacy)
+
+    with %{function: function} <- Enum.find(definitions, &(&1.function.name == family)),
+         %{oneOf: variants} <- function.parameters,
+         %{properties: _} = parameters <-
+           Enum.find(variants, &(&1.properties.action.const == action)) do
+      description =
+        function.description
+        |> String.split("\n- ", trim: true)
+        |> Enum.find(&String.starts_with?(&1, action <> ": "))
+
+      %{description: description, parameters: parameters}
+    else
+      _unavailable -> nil
+    end
+  end
+
+  def expanded(resident_id) do
+    families = Enum.map(Tools.definitions(), & &1.function.name)
+
+    Tools.definitions_for(resident_id, %{
+      surface_kind: :chat,
+      surface_state: %{"core" => families}
+    })
+  end
+
+  def offered(resident_id) do
+    definitions = expanded(resident_id)
+
+    for spec <- Tools.specs(),
+        Tools.previous_action(spec.name),
+        %{description: description} when is_binary(description) <- [
+          action(spec.name, definitions)
+        ],
+        not String.contains?(description, "[Held:"),
+        do: spec.name
+  end
+
   def canonical(%{name: name} = call) do
     case Tools.previous_action(name) do
       nil ->

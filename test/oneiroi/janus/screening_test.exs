@@ -129,8 +129,10 @@ defmodule Oneiroi.Janus.ScreeningTest do
     # No succession of hers and on no panel, Scarlett's turns carry only
     # status and propose; invited to Lily's, every one (brain#125).
     reach = fn who ->
-      for %{function: %{name: "succession_" <> _ = n}} <- Tools.definitions_for(who.id),
-          do: n
+      Enum.filter(
+        Oneiroi.ToolCallFixture.offered(who.id),
+        &String.starts_with?(&1, "succession_")
+      )
     end
 
     assert Enum.sort(reach.(ctx.scarlett)) == ["succession_propose", "succession_status"]

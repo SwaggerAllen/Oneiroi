@@ -81,9 +81,9 @@ defmodule Oneiroi.Seshat.ScratchHumanTest do
     refute File.exists?(Path.join(ctx.dir, "human/andrew/substack-post.md"))
 
     # The resident's tool description never offers human/ as hers to write.
-    write = Enum.find(Tools.definitions(), &(&1.function.name == "document_write"))
-    assert write.function.description =~ "scratch"
-    refute write.function.description =~ "human"
+    write = Oneiroi.ToolCallFixture.action("document_write")
+    assert write.description =~ "scratch"
+    refute write.description =~ "human"
   end
 
   # Letter #26: the resident cites the witness's posts by sentence, and the
