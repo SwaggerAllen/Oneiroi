@@ -184,31 +184,39 @@ defmodule Oneiroi.Kumbukumbu.CoderSlots do
   end
 
   defp superseded_keys(id, session, prior) do
-    displaced = displaced_keys(id, session.runtime)
-    prior_key = prior && prior.session_key
+    older_keys =
+      id
+      |> eligible_sessions(session.runtime)
+      |> Enum.filter(fn older ->
+        older.key != session.key and
+          (is_nil(older.lifecycle_position) or
+             older.lifecycle_position < session.lifecycle_position)
+      end)
+      |> Enum.map(& &1.key)
 
-    id
-    |> eligible_sessions(session.runtime)
-    |> Enum.filter(fn older ->
-      older.key != session.key and
-        (is_nil(older.lifecycle_position) or older.lifecycle_position < session.lifecycle_position) and
-        (older.key == prior_key or not MapSet.member?(displaced, older.key))
-    end)
-    |> Enum.map(& &1.key)
+    prior_key = prior && prior.session_key
+    displaced = displaced_keys(id, session.runtime, List.delete(older_keys, prior_key))
+
+    older_keys
+    |> Enum.reject(&MapSet.member?(displaced, &1))
     |> Enum.sort()
   end
 
-  defp displaced_keys(id, runtime) do
+  defp displaced_keys(_id, _runtime, []), do: MapSet.new()
+
+  defp displaced_keys(id, runtime, eligible_keys) do
     Scope.resident(id, fn ->
       Repo.all(
         from(s in CoderSlot,
           where: s.resident_id == ^id and s.runtime == ^runtime,
+          where: fragment("? && ?", s.superseded_keys, type(^eligible_keys, {:array, :string})),
           select: s.superseded_keys
         )
       )
     end)
     |> List.flatten()
     |> MapSet.new()
+    |> MapSet.intersection(MapSet.new(eligible_keys))
   end
 
   defp session(id, key) do
