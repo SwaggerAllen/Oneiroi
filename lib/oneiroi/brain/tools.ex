@@ -27,6 +27,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.QueueTools
+  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.SuccessionTools
   alias Oneiroi.Brain.Surface
   alias Oneiroi.Brain.SurfaceKind
@@ -36,7 +37,6 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.Tools.Selections
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Structure
-  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat

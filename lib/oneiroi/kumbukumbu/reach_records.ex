@@ -20,13 +20,17 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
 
   @doc "Closed-field reach counts, stripped of all underlying identities."
   def counts(resident, scope, visible_target) do
-    {counts, unproven} =
+    rows =
       resident
       |> rows(nil)
       |> Enum.filter(&visible_turn?(scope, &1))
-      |> Enum.reduce({[], MapSet.new()}, fn row, {counts, unproven} ->
-        evidence = read_evidence(row.evidence, row)
-        projected = filter(evidence, scope, visible_target)
+      |> Enum.map(fn row -> {row, read_evidence(row.evidence, row)} end)
+
+    read_visible = visible_for_read(rows, scope, visible_target)
+
+    {counts, unproven} =
+      Enum.reduce(rows, {[], MapSet.new()}, fn {row, evidence}, {counts, unproven} ->
+        projected = filter(evidence, scope, read_visible)
         record = ReachClassifier.classify(projected)
 
         row_counts =
@@ -76,8 +80,10 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
 
   defp visible_turn?({:resident, _}, _row), do: true
 
-  defp visible_turn?(scope, row),
-    do: not Conversations.turn_withheld?(scope, row.session_key, row.turn_ref)
+  defp visible_turn?(scope, row) do
+    not Conversations.turn_withheld?(scope, row.session_key, row.turn_ref) and
+      match?({_, _}, Conversations.turn_place(scope, row.session_key, row.turn_ref))
+  end
 
   defp project(row, scope, visible_target) do
     row.evidence
@@ -93,7 +99,10 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
       ~w(slug complete carried doors considered returned seeds served_kinds filing_numbers)a
     )
     |> Map.put(:reaches, Enum.map(evidence["reaches"], &reach/1))
-    |> Map.put(:graph, Enum.map(evidence["graph"], &known(&1, ~w(from to type label)a)))
+    |> Map.put(
+      :graph,
+      evidence["graph"] && Enum.map(evidence["graph"], &known(&1, ~w(from to type label)a))
+    )
     |> Map.put(:used, Enum.uniq((row.list_used || []) ++ (row.text_used || [])))
     |> Map.put(:reading, row.reading)
   end
@@ -110,18 +119,45 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
 
   defp known(map, keys), do: Map.new(keys, &{&1, Map.get(map, Atom.to_string(&1))})
 
+  @target_lists [:carried, :doors, :considered, :returned, :seeds, :used]
+
+  defp visible_for_read(_rows, {:resident, _}, visible_target), do: visible_target
+
+  defp visible_for_read(rows, _scope, visible_target) do
+    targets =
+      for {_row, evidence} <- rows,
+          target <- visibility_targets(evidence),
+          uniq: true,
+          do: {evidence.slug, target}
+
+    visible =
+      MapSet.new(Enum.filter(targets, fn {slug, target} -> visible_target.(slug, target) end))
+
+    fn slug, target -> MapSet.member?(visible, {slug, target}) end
+  end
+
+  defp visibility_targets(evidence) do
+    targets =
+      evidence.reaches
+      |> Enum.flat_map(&reach_targets/1)
+      |> Enum.reject(&is_nil/1)
+      |> MapSet.new()
+
+    graph =
+      for edge <- evidence.graph || [],
+          MapSet.member?(targets, edge.from) or MapSet.member?(targets, edge.to),
+          endpoint <- [edge.from, edge.to],
+          do: endpoint
+
+    Enum.uniq(graph ++ MapSet.to_list(targets))
+  end
+
   defp filter(evidence, {:resident, _}, _visible_target), do: evidence
 
   defp filter(evidence, _, visible_target) do
-    endpoints = Enum.flat_map(evidence.graph, &[&1.from, &1.to])
-    lists = [:carried, :doors, :considered, :returned, :seeds, :used]
-    from_lists = Enum.flat_map(lists, &Map.fetch!(evidence, &1))
-    reach_targets = Enum.flat_map(evidence.reaches, &reach_targets/1)
-
     visible =
-      (endpoints ++ from_lists ++ reach_targets)
-      |> Enum.uniq()
-      |> Enum.reject(&is_nil/1)
+      evidence
+      |> visibility_targets()
       |> Enum.filter(&visible_target.(evidence.slug, &1))
       |> MapSet.new()
 
@@ -129,14 +165,16 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
 
     evidence =
       Enum.reduce(
-        lists,
+        @target_lists,
         evidence,
         &Map.update!(&2, &1, fn values -> Enum.filter(values, visible?) end)
       )
 
     %{
       evidence
-      | graph: Enum.filter(evidence.graph, &(visible?.(&1.from) and visible?.(&1.to))),
+      | graph:
+          evidence.graph &&
+            Enum.filter(evidence.graph, &(visible?.(&1.from) and visible?.(&1.to))),
         reaches: Enum.flat_map(evidence.reaches, &filter_reach(&1, visible?)),
         filing_numbers: []
     }

@@ -15,9 +15,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   alias Oneiroi.Brain.History
   alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Plugins
+  alias Oneiroi.Brain.ReachContext
   alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Config
-  alias Oneiroi.Brain.ReachContext
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
 
@@ -149,17 +149,18 @@ defmodule Oneiroi.Brain.Turn.Assembly do
           digest_of("context", messages, "everything the model was sent for this turn, in order")
         ]
 
-    reach_context =
-      if Map.get(turn, :mode) not in [:preview, :trial, :oracle] and
-           is_binary(Map.get(turn, :turn_ref)),
-         do: ReachContext.build(row.id, row.slug, injections, index)
-
     %{
       sections: sections,
       injections: injections,
       messages: messages,
-      reach_context: reach_context
+      reach_context: reach_context(row, turn, injections, index)
     }
+  end
+
+  defp reach_context(row, turn, injections, index) do
+    if Map.get(turn, :mode) not in [:preview, :trial, :oracle] and
+         is_binary(Map.get(turn, :turn_ref)),
+       do: ReachContext.build(row.id, row.slug, injections, index)
   end
 
   @doc false

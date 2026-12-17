@@ -5,8 +5,8 @@ defmodule Oneiroi.Brain.Tools.Library do
   (seshat).
   """
 
-  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu

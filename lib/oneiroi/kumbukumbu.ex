@@ -106,7 +106,9 @@ defmodule Oneiroi.Kumbukumbu do
   alias Oneiroi.Kumbukumbu.Madeleine
   alias Oneiroi.Kumbukumbu.Memories
   alias Oneiroi.Kumbukumbu.Passages
+  alias Oneiroi.Kumbukumbu.ReachRecords
   alias Oneiroi.Kumbukumbu.Search
+  alias Oneiroi.Kumbukumbu.Traversal.Graph
   alias Oneiroi.Kumbukumbu.TurnReads
 
   @impl Oneiroi.Component
@@ -977,17 +979,17 @@ defmodule Oneiroi.Kumbukumbu do
 
   @doc "The turn's reaches under the caller's session and record rights."
   defexport(reach_record(resident_id, turn_ref, scope, visible_target),
-    do: Oneiroi.Kumbukumbu.ReachRecords.record(resident_id, turn_ref, scope, visible_target)
+    do: ReachRecords.record(resident_id, turn_ref, scope, visible_target)
   )
 
   @doc "Closed-field reach pattern counts under the caller's session and record rights."
   defexport(retrieval_patterns(resident_id, scope, visible_target),
-    do: Oneiroi.Kumbukumbu.ReachRecords.counts(resident_id, scope, visible_target)
+    do: ReachRecords.counts(resident_id, scope, visible_target)
   )
 
   @doc "Reads the fixed one-hop graph evidence at context build time."
   defexport(reach_graph(resident_id, slug, anchors),
-    do: Oneiroi.Kumbukumbu.Traversal.Graph.reach_snapshot(resident_id, slug, anchors)
+    do: Graph.reach_snapshot(resident_id, slug, anchors)
   )
 
   @doc "Records a turn that could not be captured whole."

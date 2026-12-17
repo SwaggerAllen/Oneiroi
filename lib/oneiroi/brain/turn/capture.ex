@@ -118,6 +118,15 @@ defmodule Oneiroi.Brain.Turn.Capture do
           surface_kind: surface_name(turn)
         )
 
+    if evidence = reach_evidence(turn) do
+      Kumbukumbu.record_context(
+        turn.resident_id,
+        turn.session_key,
+        turn.turn_ref,
+        [],
+        turn.resident, reach_evidence: %{evidence | complete: false})
+    end
+
     Kumbukumbu.fail_capture(
       turn.resident_id,
       turn.session_key,

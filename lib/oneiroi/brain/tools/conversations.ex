@@ -5,10 +5,10 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   turn's own extension of its rounds (brain#62, #99).
   """
 
-  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Cut
   alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu

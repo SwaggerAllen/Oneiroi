@@ -4,9 +4,9 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   ranked (kumbukumbu).
   """
 
-  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.LabelPropagation
   alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
