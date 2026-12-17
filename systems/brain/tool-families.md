@@ -1,6 +1,6 @@
 # Tool-family transfer tables
 
-**Proposed, not built.** These tables carry brain#192 through brain#197.
+These tables carry brain#192 through brain#197.
 
 ## Rename and runner rules
 
@@ -330,7 +330,7 @@ Under agreement v6 the qualifying private kinds list for `surface` `co_use_read`
 |---|---|---|
 | `read` | Reads core, overrides, custom selections, the shipped fallback, co-use state and change history newest first | State and historical entries, with actor and time. Co-use shows only the setting and its change provenance |
 | `set_core` | `families` replaces her core | Before, after and event number |
-| `set_kind` | `kind` with either `families` or `clear: true` sets or clears one override, including `runner` | Before, after and event number |
+| `set_kind` | `kind` with either `families` or `clear: true` sets or clears one override, including `runner`. The `unclassified` fallback always uses her core | Before, after and event number |
 | `define` | `name` and `families` define her selection. Optional `previous_name` renames her custom or adopted selection atomically, retains its provenance and refuses an occupied destination. Only whole families qualify | Selection and event number |
 | `remove` | `name` removes a custom or adopted selection. Shipped selections remain available | Removed selection and event number |
 | `proposals` | Reads open, adopted, declined and withdrawn proposals | Kind, pair, qualifying weeks and, for a decline, next eligible date. Counts and shares stay private |

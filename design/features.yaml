@@ -466,5 +466,5 @@ features:
     system: "brain"
   - id: F100
     feature: "Tool families with action-level contracts and context-aware sets, resident controls and consented co-use proposals"
-    today: "proposed, not built (brain#192 to #197, dioscuri#22): one family per topic, every permitted family callable, whole-family rendering fixed by the opening kind, action-level help and refusal, runner rules, repository-backed controls and a private consented co-use counter; one cutover after the per-model gate and resident reviews"
+    today: "built for review (brain#192 to #197, dioscuri#22, task #19): canonical callable families, whole-family rendering by opening kind, action-level help and refusal, runner rules, scheduled additions, repository-backed controls, private consented co-use and offline release-gate scoring. Paid model measurement and resident review precede the cutover"
     system: "brain, adapters, memory, schedule"
