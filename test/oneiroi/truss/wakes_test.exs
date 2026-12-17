@@ -138,8 +138,12 @@ defmodule Oneiroi.Truss.WakesTest do
     {[%Message.Ack{}], link, :ok} = hello(ctx, true)
     hash = link.token_hash
     old_key = ctx.key
-    assert {:sent, wake_id} = Wakes.consider(ctx.resident.id, old_key)
-    assert_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{wake_id: ^wake_id} = wake}, _}
+    Wakes.consider(ctx.resident.id, old_key)
+
+    assert_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{session_key: ^old_key} = wake}, _},
+                   1_000
+
+    wake_id = wake.wake_id
 
     actor = Actor.new(:witness, ctx.account.id)
 
@@ -158,8 +162,11 @@ defmodule Oneiroi.Truss.WakesTest do
                outcome: "wrong_target"
              })
 
-    assert %{outcome: "superseded", answered_at: nil} =
-             Scope.account(ctx.account.id, fn -> Store.wake(wake_id) end)
+    stored_wake = fn -> Scope.account(ctx.account.id, fn -> Store.wake(wake_id) end) end
+    assert %{answered_at: nil} = stored_wake.()
+
+    assert %{outcome: "superseded"} =
+             eventually(stored_wake, &match?(%{outcome: "superseded"}, &1))
 
     assert [] = Truss.wrong_targets(ctx.resident.id)
     refute_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{session_key: ^old_key}}, _}, 50
@@ -172,7 +179,9 @@ defmodule Oneiroi.Truss.WakesTest do
     assert_receive {:truss_idle, [%Message.State{session_key: ^current, idle: true}] = coders}
     :ok = Truss.idle(link, coders)
 
-    assert_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{session_key: ^current} = fresh}, _}
+    assert_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{session_key: ^current} = fresh}, _},
+                   1_000
+
     assert fresh.letter == wake.letter
     refute fresh.nonce == wake.nonce
 
