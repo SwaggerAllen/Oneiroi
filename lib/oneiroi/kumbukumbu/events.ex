@@ -382,8 +382,9 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # (kumbukumbu#174). Inline legacy words survive only while folding
     # an old event or preparing its export.
     use Oneiroi.Event,
-      version: 2,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :injections]
+      version: 3,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :injections, :reach_evidence],
+      added: [:reach_evidence]
 
     alias Oneiroi.Kumbukumbu.ContextRecord
     alias Oneiroi.Kumbukumbu.ContextTexts
@@ -403,8 +404,10 @@ defmodule Oneiroi.Kumbukumbu.Events do
     end
 
     defimpl Commanded.Event.Upcaster do
-      def upcast(event, _metadata),
-        do: %{event | injections: Enum.map(event.injections, &ContextRecord.upcast/1)}
+      def upcast(%{injections: injections} = event, _metadata) when is_list(injections),
+        do: %{event | injections: Enum.map(injections, &ContextRecord.upcast/1)}
+
+      def upcast(event, _metadata), do: event
     end
   end
 

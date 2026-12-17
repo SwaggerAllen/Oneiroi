@@ -407,7 +407,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     end)
   end
 
-  def record_context(resident_id, key, turn_ref, injections, %Actor{} = actor)
+  def record_context(resident_id, key, turn_ref, injections, %Actor{} = actor, opts \\ [])
       when is_list(injections) do
     command = %Commands.RecordContext{
       actor: actor,
@@ -416,7 +416,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       resident_id: resident_id,
       session_key: key,
       turn_ref: turn_ref,
-      injections: Enum.map(injections, &ContextRecord.injection/1)
+      injections: Enum.map(injections, &ContextRecord.injection/1),
+      reach_evidence: opts[:reach_evidence]
     }
 
     with {:ok, _} <- Router.dispatch_sited(command),
@@ -1236,6 +1237,13 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       reason_missing: if(is_nil(reason), do: row.reason_digest),
       cites: row.cites || []
     })
+  end
+
+  @doc "Recorded conversational identities named by built resume sections."
+  def reach_turn_identities(_resident_id, []), do: []
+
+  def reach_turn_identities(resident_id, refs) do
+    Scope.resident(resident_id, fn -> Store.reach_turn_identities(refs) end)
   end
 
   @doc "A turn's input, fingerprinted (kumbukumbu#120): labels, lengths and SHA-256s, never words."

@@ -6,6 +6,7 @@ import { DISPOSITIONS, NAMES, REPORT_STATUSES, candidateLine, candidateRequest, 
 import { Card, Field, SaidLine } from './parts';
 import { useOp } from './useOp';
 import * as css from './operator.css';
+import { PatternCounts } from '../records/RetrievalPatterns';
 import { operatorKey } from './keys';
 
 const PLATFORM = operatorKey('platform');
@@ -17,7 +18,43 @@ export function Triage() {
     <>
       <Desk />
       <Reports />
+      <RetrievalPatterns />
     </>
+  );
+}
+
+function RetrievalPatterns() {
+  const [open, setOpen] = useState(false);
+  const [residentId, setResidentId] = useState('');
+  const residents = useQuery({
+    queryKey: operatorKey('residents'),
+    queryFn: api.opsResidents,
+    enabled: open,
+    retry: false,
+  });
+
+  return (
+    <Card title="RETRIEVAL PATTERNS" label="Retrieval patterns">
+      <button className={css.button} type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? 'Close counts' : 'View counts by resident'}
+      </button>
+      {open && (
+        <>
+          {residents.isPending && <p className={css.note} role="status">Reading residents…</p>}
+          {residents.isError && <p className={css.refused} role="status">The residents could not be read.</p>}
+          {residents.data && (
+            <label>
+              Resident
+              <select className={css.filter} value={residentId} onChange={(event) => setResidentId(event.target.value)}>
+                <option value="">Choose a resident</option>
+                {residents.data.residents.map((resident) => <option key={resident.id} value={resident.id}>{resident.name}</option>)}
+              </select>
+            </label>
+          )}
+          {residentId && <PatternCounts residentId={residentId} operator />}
+        </>
+      )}
+    </Card>
   );
 }
 

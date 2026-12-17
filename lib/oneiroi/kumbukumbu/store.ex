@@ -1132,6 +1132,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
+  @doc "Turn identities for the bounded list of source refs carried by a resume section."
+  def reach_turn_identities(refs) do
+    from(m in Message,
+      where: m.turn_ref in ^refs,
+      distinct: true,
+      select: {m.session_key, m.turn_ref}
+    )
+    |> Repo.all()
+    |> Enum.map(fn {session, ref} -> "transcript/#{session}/#{ref}" end)
+  end
+
   @doc "The session of a visible turn with no context injections."
   def context_session(turn_ref) do
     Repo.one(from(t in Turn, where: t.turn_ref == ^turn_ref, select: t.session_key, limit: 1)) ||

@@ -6,6 +6,7 @@ import { declaredDomains } from './domains';
 import { chatKey } from './keys';
 import { soulKey } from '../soul/keys';
 import { useAction } from '../state/useAction';
+import { TurnReachRecord } from '../records/RetrievalPatterns';
 import { TraversalList, TraversalRunView } from './Traversals';
 
 // The index's part of the context (the index plugin's section key), which
@@ -32,11 +33,14 @@ export function TurnTools({
   domain?: string | null;
   onRetag?: (turnRef: string, domain: string | null) => Promise<void>;
 }) {
-  const [open, setOpen] = useState<'given' | 'bookmark' | 'domain' | null>(null);
+  const [open, setOpen] = useState<'given' | 'bookmark' | 'domain' | 'reaches' | null>(null);
   return (
     <span style={{ display: 'contents' }}>
       <button type="button" className={css.link} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }} aria-expanded={open === 'given'} onClick={() => setOpen(open === 'given' ? null : 'given')}>
         What she was given
+      </button>
+      <button type="button" className={css.link} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }} aria-expanded={open === 'reaches'} onClick={() => setOpen(open === 'reaches' ? null : 'reaches')}>
+        Memory reaches
       </button>
       <button type="button" className={css.link} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }} aria-expanded={open === 'bookmark'} onClick={() => setOpen(open === 'bookmark' ? null : 'bookmark')}>
         Suggest a bookmark
@@ -46,10 +50,28 @@ export function TurnTools({
           Domain: {domain ?? 'common room'}
         </button>
       )}
+      {open === 'reaches' && <Reaches residentId={residentId} turnRef={turnRef} />}
       {open === 'given' && <Given residentId={residentId} turnRef={turnRef} />}
       {open === 'domain' && onRetag && <Retag residentId={residentId} turnRef={turnRef} domain={domain ?? null} onRetag={onRetag} onDone={() => setOpen(null)} />}
       {open === 'bookmark' && <Suggest residentId={residentId} sessionKey={sessionKey} turnRef={turnRef} residentName={residentName} onDone={() => setOpen(null)} />}
     </span>
+  );
+}
+
+function Reaches({ residentId, turnRef }: { residentId: string; turnRef: string }) {
+  const reach = useQuery({
+    queryKey: chatKey(residentId, 'reaches', turnRef),
+    queryFn: () => api.turnReaches(residentId, turnRef),
+    retry: false,
+  });
+  return (
+    <div className={css.panel} style={{ flexBasis: '100%' }}>
+      {reach.isPending && <p className={css.note} role="status">Reading memory reaches…</p>}
+      {reach.isError && <p className={css.note} role="status">Memory reaches could not be read.</p>}
+      {reach.data && (
+        reach.data.record ? <TurnReachRecord record={reach.data.record} /> : <p className={css.note}>No reaches recorded for this turn.</p>
+      )}
+    </div>
   );
 }
 

@@ -153,29 +153,37 @@ defmodule Oneiroi.Brain.Page do
           pos_integer()
         ) ::
           String.t()
-  def answer(tool, call, text, from, bound) do
+  def answer(tool, call, text, from, bound),
+    do: answer_window(tool, call, text, from, bound).text
+
+  @doc "The rendered answer and the source character interval it delivered."
+  def answer_window(tool, call, text, from, bound) do
     total = String.length(text)
     start = from || 0
 
     cond do
       is_nil(from) and total <= bound ->
-        text
+        %{text: text, start: 0, length: total}
 
       past_end?(start, total) ->
-        past_end(start, "this answer of #{tool}", total)
+        %{text: past_end(start, "this answer of #{tool}", total), start: start, length: 0}
 
       true ->
         page = %{tool: tool, from: start, next: nil, total: total, call: call}
 
-        # The cut line's next offset is not known before the size is:
-        # room for its digits is kept, as many as the total has.
         room =
           bound - String.length(header(%{page | next: total})) -
             String.length(cut(%{page | next: start})) - 1 - String.length(to_string(total))
 
         size = max(room, 1)
         page = %{page | next: next_from(start, size, total)}
-        header(page) <> "\n" <> String.slice(text, start, size) <> cut(page)
+        body = String.slice(text, start, size)
+
+        %{
+          text: header(page) <> "\n" <> body <> cut(page),
+          start: start,
+          length: String.length(body)
+        }
     end
   end
 

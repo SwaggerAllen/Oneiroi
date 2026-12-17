@@ -5,6 +5,7 @@ defmodule Oneiroi.Brain.Tools.MemoryReports do
   and her answers to his proposals.
   """
 
+  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Seshat
 
@@ -77,6 +78,8 @@ defmodule Oneiroi.Brain.Tools.MemoryReports do
           "To file it, call memory_report again with the same arguments and confirm: \"#{p.confirm}\"."
 
       {:ok, %{filed: true, filing: f}} ->
+        if f.kind == "not_found", do: ReachCapture.filing(f.number)
+
         "Filed as memory report #{f.number}" <>
           if(f.kind == "correction", do: " (#{f.how})", else: "") <>
           "; the platform has its report, and memory_report_list(number: #{f.number}) reads it back."

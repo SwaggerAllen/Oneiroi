@@ -418,7 +418,8 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       resident_id: c.resident_id,
       session_key: c.session_key,
       turn_ref: c.turn_ref,
-      injections: c.injections
+      injections: c.injections,
+      reach_evidence: c.reach_evidence
     }
   end
 

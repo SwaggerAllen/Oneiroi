@@ -124,6 +124,17 @@ defmodule Oneiroi.Brain.Turn.Capture do
           surface_kind: surface_name(turn)
         )
 
+    if evidence = reach_evidence(turn) do
+      Kumbukumbu.record_context(
+        turn.resident_id,
+        turn.session_key,
+        turn.turn_ref,
+        [],
+        turn.resident,
+        reach_evidence: %{evidence | complete: false}
+      )
+    end
+
     Kumbukumbu.fail_capture(
       turn.resident_id,
       turn.session_key,
@@ -172,11 +183,27 @@ defmodule Oneiroi.Brain.Turn.Capture do
   defp stopped_how(_witness, _turn),
     do: "by the person who looks after you, with the Stop button"
 
+  defp reach_evidence(%{reach: %{actions: []}}), do: nil
+
+  defp reach_evidence(%{reach: %{actions: actions, context: context}}) when is_map(context) do
+    {filings, reaches} =
+      actions |> Enum.reverse() |> Enum.split_with(&Map.has_key?(&1, :filing_number))
+
+    context
+    |> Map.put(:reaches, reaches)
+    |> Map.put(:filing_numbers, Enum.map(filings, & &1.filing_number))
+  end
+
+  defp reach_evidence(_turn), do: nil
+
   defp finish(turn, messages) do
     %{resident_id: resident_id, session_key: key, turn_ref: ref, resident: resident} = turn
 
     with :ok <- capture(turn, messages),
-         :ok <- Kumbukumbu.record_context(resident_id, key, ref, turn.injections, resident) do
+         :ok <-
+           Kumbukumbu.record_context(resident_id, key, ref, turn.injections, resident,
+             reach_evidence: reach_evidence(turn)
+           ) do
       captured = %{
         turn_ref: ref,
         messages: Enum.map(messages, &public_message/1),
