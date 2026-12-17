@@ -1,0 +1,92 @@
+defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
+  use ExUnit.Case, async: true
+
+  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.CommonRecall.Candidate
+
+  @limits %{
+    ranked: %{lines: 2, tokens: 120},
+    explored: %{lines: 1, tokens: 30},
+    min_score: 0.75,
+    kind_window: 2
+  }
+
+  test "positive 13: canonical ties and duplicate origins survive reordered inputs" do
+    lexical = candidate("journal", "2026-01-04/1")
+    another = candidate("journal", "2026-01-04/2")
+    alias_route = %{lexical | evidence: [%{origin: "cited", path: []}]}
+
+    result = select([another, alias_route, lexical])
+
+    assert result == select([lexical, another, alias_route])
+    assert [first, _] = result.ranked
+    assert first.candidate.citation == lexical.citation
+    assert first.origins == [%{origin: "similarity", path: []}, %{origin: "cited", path: []}]
+  end
+
+  test "positive 14: abundant transcript candidates leave a bounded opportunity for a journal" do
+    journal = candidate("journal", "2026-01-04/1", "garden flowers")
+    transcripts = for n <- 1..20, do: candidate("transcript", "session/turn-#{n}")
+
+    assert [%{candidate: %{kind: "transcript"}}, %{candidate: ^journal}] =
+             select(transcripts ++ [journal]).ranked
+
+    assert [%{candidate: %{kind: "transcript"}}, %{candidate: %{kind: "transcript"}}] =
+             select(transcripts).ranked
+  end
+
+  test "positive 15: honest lexical-only empty and carried deduplication" do
+    carry = candidate("bookmark", "1")
+    distant = candidate("journal", "2026-01-04/3", "motor repair notes")
+
+    result =
+      CommonRecall.select(
+        "garden flowers today",
+        [carry, distant],
+        [],
+        MapSet.new([carry.citation]),
+        @limits
+      )
+
+    assert result.ranked == []
+    assert result.considered == [distant.citation]
+    refute result.semantic?
+    assert [%{reason: :below_threshold}] = result.near_misses
+  end
+
+  test "positive 16: exploration retains draw order without creating considerations or paths" do
+    first = candidate("bookmark", "20")
+    second = candidate("bookmark", "10")
+
+    result = CommonRecall.select("", [], [first, second], MapSet.new(), @limits)
+
+    assert result.considered == []
+    assert [%{candidate: ^first, origins: [%{origin: "random", path: []}]}] = result.explored
+  end
+
+  test "positive 13: an over-budget line is skipped whole" do
+    big = candidate("journal", "2026-01-04/1", String.duplicate("garden flowers today ", 200))
+    small = candidate("journal", "2026-01-04/2")
+
+    result = select([big, small])
+    assert [%{candidate: ^small}] = result.ranked
+    assert [%{candidate: ^big, reason: :budget}] = result.near_misses
+    assert result.ranked_tokens <= @limits.ranked.tokens
+  end
+
+  defp candidate(kind, id, excerpt \\ "garden flowers today"),
+    do: %Candidate{
+      kind: kind,
+      citation: "lily:#{kind}/#{id}",
+      excerpt: excerpt,
+      revision: 1,
+      labels: []
+    }
+
+  defp select(rows),
+    do:
+      CommonRecall.select("garden flowers today", rows, [], MapSet.new(), %{
+        @limits
+        | min_score: 0.65
+      })
+end
