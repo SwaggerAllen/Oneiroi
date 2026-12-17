@@ -1,0 +1,141 @@
+defmodule Oneiroi.Brain.SurfaceTest do
+  use Oneiroi.DataCase, async: true
+
+  alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock.Fake, as: Clock
+  alias Oneiroi.Brain.Surface
+  alias Oneiroi.Fixtures
+  alias Oneiroi.Kumbukumbu
+
+  setup do
+    witness = Fixtures.account!()
+    resident = Fixtures.resident!(witness)
+    actor = Actor.new(:resident, resident.id)
+    witness_actor = Actor.new(:witness, witness.id)
+
+    {:ok, agreement} =
+      AgathosDaimon.propose_contract(
+        resident.id,
+        %{"solo_sessions_private" => true},
+        "Solo sessions are private.",
+        "fixture",
+        witness_actor
+      )
+
+    :ok = AgathosDaimon.agree_contract(resident.id, agreement, "yes", actor)
+
+    {:ok, key} =
+      Kumbukumbu.open_session(resident.id, "free_time", "brain", [witness.id], actor,
+        private: true
+      )
+
+    %{
+      id: resident.id,
+      witness: witness_actor,
+      turn: %{
+        resident: actor,
+        resident_id: resident.id,
+        session_key: key,
+        turn_ref: "opens",
+        surface_kind: :free_time
+      }
+    }
+  end
+
+  test "counts each consented final turn once and never exposes counts through a proposal", ctx do
+    assert %{"after" => true} = Surface.execute("co_use", %{"on" => true}, ctx.turn)
+    consent = Surface.turn_open(ctx.id)
+    assert is_integer(consent)
+
+    first = Clock.advance(1)
+    count(ctx, "first", consent, first)
+    count(ctx, "first", consent, first)
+    second = Clock.advance(7 * 86_400)
+    count(ctx, "second", consent, second)
+    count(ctx, "third", consent, second)
+
+    assert [%{"pair" => ["bookmark", "journal"], "status" => "open"} = proposal] =
+             Surface.execute("proposals", %{}, ctx.turn)
+
+    refute Map.has_key?(proposal, "count")
+    refute Map.has_key?(proposal, "share")
+
+    rows = Surface.execute("co_use_read", %{}, ctx.turn)
+    assert Enum.sum(for %{turns: turns} <- rows, do: turns) == 3
+    assert Enum.sum(for %{count: count} <- rows, do: count) == 3
+
+    assert {:error, message} =
+             Surface.execute("co_use_read", %{}, %{ctx.turn | surface_kind: :runner})
+
+    assert message =~ "private solo"
+
+    assert %{"after" => false} = Surface.execute("co_use", %{"on" => false}, ctx.turn)
+    assert [] == Surface.execute("co_use_read", %{}, ctx.turn)
+    assert [%{"status" => "withdrawn"}] = Surface.execute("proposals", %{}, ctx.turn)
+
+    assert %{"after" => true} = Surface.execute("co_use", %{"on" => true}, ctx.turn)
+    count(ctx, "late", consent, Clock.advance(1))
+    assert [] == Surface.execute("co_use_read", %{}, ctx.turn)
+  end
+
+  test "stand-alone and witness writes refuse, and an in-force change removes private eligibility",
+       ctx do
+    assert {:error, _} =
+             Surface.execute("co_use", %{"on" => true}, %{ctx.turn | resident: ctx.witness})
+
+    assert {:error, _} =
+             Surface.execute("co_use", %{"on" => true}, %{ctx.turn | surface_kind: :runner})
+
+    assert [] == Surface.execute("co_use_read", %{}, ctx.turn)
+
+    {:ok, agreement} =
+      AgathosDaimon.propose_contract(
+        ctx.id,
+        %{"solo_sessions_private" => false},
+        "Solo words open.",
+        "fixture",
+        ctx.witness
+      )
+
+    :ok = AgathosDaimon.agree_contract(ctx.id, agreement, "yes", ctx.turn.resident)
+
+    assert {:error, message} = Surface.execute("co_use_read", %{}, ctx.turn)
+    assert message =~ "private solo"
+  end
+
+  test "renaming keeps selection provenance and a collision refuses without an event", ctx do
+    assert %{"number" => 1, "after" => %{"provenance" => provenance}} =
+             Surface.execute("define", %{"name" => "old", "families" => ["bookmark"]}, ctx.turn)
+
+    assert %{"number" => 2} =
+             Surface.execute("define", %{"name" => "taken", "families" => []}, ctx.turn)
+
+    assert {:error, _} =
+             Surface.execute(
+               "define",
+               %{"name" => "taken", "families" => [], "previous_name" => "old"},
+               ctx.turn
+             )
+
+    assert %{"number" => 3, "after" => %{"name" => "new", "provenance" => ^provenance}} =
+             Surface.execute(
+               "define",
+               %{"name" => "new", "families" => ["journal"], "previous_name" => "old"},
+               ctx.turn
+             )
+  end
+
+  defp count(ctx, marker, consent, now) do
+    :ok =
+      Surface.turn_end(ctx.id, %{
+        kind: :free_time,
+        families: ["journal", "bookmark", "journal"],
+        marker: marker,
+        consent: consent,
+        opened_at: now,
+        ended_at: now,
+        count?: true
+      })
+  end
+end

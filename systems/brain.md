@@ -35,6 +35,7 @@ paths:
   - test/oneiroi_web/runner_routes_test.exs
   - test/fixtures/brain/**
   - priv/repo/migrations/*_brain_runner.exs
+  - priv/repo/migrations/*_brain_surface.exs
 ---
 
 # brain
