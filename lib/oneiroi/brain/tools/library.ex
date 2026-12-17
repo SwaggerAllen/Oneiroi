@@ -773,7 +773,8 @@ defmodule Oneiroi.Brain.Tools.Library do
 
     [
       {"#{where} cites ", where, [reach_citer(r, turn.slug)]},
-      {r.target <> suffix, r.target, [ReachCapture.citation(r.target, turn.slug)]}
+      {r.target <> suffix, r.target,
+       [ReachCapture.citation(r.target, turn.slug, resolves: r.resolved != false)]}
     ]
   end
 

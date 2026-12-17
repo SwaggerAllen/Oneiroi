@@ -32,6 +32,22 @@ defmodule Oneiroi.Brain.ReachCaptureTest do
              ReachCapture.capture("library_search", fn -> "the answer could not be captured" end)
   end
 
+  test "cited-by keeps first appearance order and prefers a resolving target occurrence" do
+    gone = ReachCapture.record("writing", "former", resolves: false)
+    working = ReachCapture.record("writing", "former")
+    source = ReachCapture.record("bookmark", 1)
+
+    assert {_, %{records: [^working, ^source]}} =
+             ReachCapture.capture("library_cited_by", fn ->
+               ReachCapture.answer("structured lines", [gone, source, working])
+             end)
+
+    assert {_, %{records: [^gone]}} =
+             ReachCapture.capture("library_cited_by", fn ->
+               ReachCapture.answer("unresolvable citation", [gone])
+             end)
+  end
+
   test "a page's window attributes only the source interval sent to the caller" do
     text = String.duplicate("a", 2_000)
     page = Page.answer_window("memory_traverse", [{"run", 1}], text, 200, 460)

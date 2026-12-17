@@ -105,7 +105,7 @@ defmodule Oneiroi.Brain.ReachCapture do
 
     records =
       if name in ~w(library_search library_cited_by),
-        do: Enum.uniq_by(records, & &1.target),
+        do: unique_targets(records),
         else: records
 
     %{
@@ -119,6 +119,14 @@ defmodule Oneiroi.Brain.ReachCapture do
   def filing(number) do
     if Process.get(@key) == :filing, do: Process.put(@key, {:filing, number})
     :ok
+  end
+
+  defp unique_targets(records) do
+    resolving = Map.new(Enum.filter(records, & &1.resolves), &{&1.target, &1})
+
+    records
+    |> Enum.uniq_by(& &1.target)
+    |> Enum.map(&Map.get(resolving, &1.target, &1))
   end
 
   def record(kind, id, options \\ []) do
