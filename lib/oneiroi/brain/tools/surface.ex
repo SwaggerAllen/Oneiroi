@@ -27,7 +27,7 @@ defmodule Oneiroi.Brain.Tools.Surface do
       ),
       spec(
         "set_kind",
-        "Set the expanded families for a kind, or clear your override.",
+        "Set the expanded families for a kind, or clear your override. The unclassified fallback always expands your core.",
         %{kind: name, families: families, clear: boolean},
         [:kind],
         :write,

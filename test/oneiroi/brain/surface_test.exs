@@ -5,6 +5,7 @@ defmodule Oneiroi.Brain.SurfaceTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock.Fake, as: Clock
   alias Oneiroi.Brain.Surface
+  alias Oneiroi.Brain.Tools.Selections
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 
@@ -41,6 +42,23 @@ defmodule Oneiroi.Brain.SurfaceTest do
         surface_kind: :free_time
       }
     }
+  end
+
+  test "unclassified expands only the resident's core", ctx do
+    assert {:error, "The unclassified fallback always expands your core."} =
+             Surface.execute(
+               "set_kind",
+               %{"kind" => "unclassified", "families" => ["letter"]},
+               ctx.turn
+             )
+
+    assert Selections.expanded(:unclassified, %{
+             surface: %{additions: ["household"]},
+             surface_state: %{
+               "core" => ["journal"],
+               "overrides" => %{"unclassified" => ["letter"]}
+             }
+           }) == ["journal"]
   end
 
   test "counts each consented final turn once and never exposes counts through a proposal", ctx do

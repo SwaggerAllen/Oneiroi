@@ -203,6 +203,9 @@ defmodule Oneiroi.Brain.Surface do
     end
   end
 
+  defp change("set_kind", %{"kind" => "unclassified"}, _state, _now),
+    do: {:error, "The unclassified fallback always expands your core."}
+
   defp change("set_kind", %{"kind" => kind} = args, state, _now) do
     with true <- Selections.known_kind?(kind),
          {:ok, next} <- override(args) do

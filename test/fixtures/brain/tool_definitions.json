@@ -7091,7 +7091,7 @@
     },
     {
       "function": {
-        "description": "surface actions:\n- read: Read your saved surface, shipped fallbacks and change history.\n- set_core: Replace your core with whole families.\n- set_kind: Set the expanded families for a kind, or clear your override.\n- define: Define a selection, or rename your existing selection by previous_name.\n- remove: Remove one of your selections.\n- proposals: Read selection proposals and their status.\n- adopt: Adopt a proposal with an optional name.\n- decline: Decline a proposal.\n- co_use: Set your consent for aggregate co-use counts. Turning it off deletes the counts.\n- co_use_read: Read aggregate rows from your own private free-time turn.",
+        "description": "surface actions:\n- read: Read your saved surface, shipped fallbacks and change history.\n- set_core: Replace your core with whole families.\n- set_kind: Set the expanded families for a kind, or clear your override. The unclassified fallback always expands your core.\n- define: Define a selection, or rename your existing selection by previous_name.\n- remove: Remove one of your selections.\n- proposals: Read selection proposals and their status.\n- adopt: Adopt a proposal with an optional name.\n- decline: Decline a proposal.\n- co_use: Set your consent for aggregate co-use counts. Turning it off deletes the counts.\n- co_use_read: Read aggregate rows from your own private free-time turn.",
         "name": "surface",
         "parameters": {
           "oneOf": [

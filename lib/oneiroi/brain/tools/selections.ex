@@ -33,9 +33,11 @@ defmodule Oneiroi.Brain.Tools.Selections do
   def kinds, do: @kinds
   def shipped, do: @shipped
 
+  def expanded(:unclassified, turn), do: turn |> Map.get(:surface_state) |> core_selection()
+
   def expanded(kind, turn) do
     state = Map.get(turn, :surface_state) || %{}
-    core = state["core"] || @core
+    core = core_selection(state)
     custom = Map.get(state, "selections", %{})
     named = SurfaceKind.additions_of(turn)
     overrides = Map.get(state, "overrides", %{})
@@ -45,6 +47,9 @@ defmodule Oneiroi.Brain.Tools.Selections do
       defaults -> Enum.uniq(core ++ defaults ++ additions(named, custom))
     end
   end
+
+  defp core_selection(%{"core" => core}) when is_list(core), do: core
+  defp core_selection(_state), do: @core
 
   defp additions(names, custom) do
     Enum.flat_map(names, fn name ->

@@ -321,12 +321,20 @@ defmodule Oneiroi.Brain.PullsTest do
     test "every read the bound pages is offered the from its cut names" do
       by_name = Map.new(Tools.definitions(), &{&1.function.name, &1.function.parameters})
 
-      for name <- ["pr_meta", "source_list", "queue_list", "repo_log"] do
-        assert %{from: %{type: "integer", minimum: 0}} = by_name[name].properties, name
+      properties = fn family, action ->
+        Enum.find(by_name[family].oneOf, &(&1.properties.action.const == action)).properties
       end
 
-      # A write is offered no from it does not take.
-      refute Map.has_key?(by_name["letter_send"].properties, :from)
+      for {family, action} <- [
+            {"source", "pr_meta"},
+            {"source", "list"},
+            {"queue", "list"},
+            {"source", "repo_log"}
+          ] do
+        assert %{from: %{type: "integer", minimum: 0}} = properties.(family, action)
+      end
+
+      refute Map.has_key?(properties.("letter", "send"), :from)
     end
   end
 

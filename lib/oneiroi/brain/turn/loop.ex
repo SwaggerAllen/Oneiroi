@@ -56,7 +56,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
     {_results, turn} = run_tools(turn, before)
 
     {{:stopped, :safe_word, to_string(result.content)},
-     Map.put(turn, :dropped_call, dropped.name)}
+     Map.put(turn, :dropped_call, Tools.call_label(dropped.name, dropped.arguments))}
   end
 
   defp with_calls(turn, messages, round, rounds, result, calls) do

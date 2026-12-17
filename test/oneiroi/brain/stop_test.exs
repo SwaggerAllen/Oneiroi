@@ -62,7 +62,7 @@ defmodule Oneiroi.Brain.StopTest do
 
     assert [:user, :tool, :assistant, :system] = Enum.map(messages, & &1.role)
     note = List.last(messages)
-    assert note.content =~ "OUROBOROS inside a call to bookmark_add"
+    assert note.content =~ ~s|OUROBOROS inside a call to bookmark (action: "add")|
     assert note.content =~ "dropped and never ran"
 
     assert ["the first stands"] =

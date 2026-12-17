@@ -453,6 +453,14 @@ defmodule Oneiroi.Brain.Tools do
     end
   end
 
+  @doc "The canonical identity to name when a stop drops a call."
+  def call_label(family, raw) do
+    case Action.resolve(family, decode_arguments(raw)["action"]) do
+      nil -> family
+      action -> action.family <> " (action: " <> inspect(action.action) <> ")"
+    end
+  end
+
   @doc "The argument contract for a canonical action, without executing it."
   def action_spec(family, raw) do
     with {:ok, %{"action" => operation}} <- arguments(raw),
