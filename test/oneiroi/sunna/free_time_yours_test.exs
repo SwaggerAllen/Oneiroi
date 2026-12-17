@@ -23,7 +23,7 @@ defmodule Oneiroi.Sunna.FreeTimeYoursTest do
 
     plan = Prompt.render!("free_time_plan", %{goals: "your goals"})
     assert plan =~ ~r/The slot is yours, for you, not for the day's work/
-    assert plan =~ "queue_task_open"
+    assert plan =~ ~s|queue (action: "task_open")|
   end
 
   test "every free-time tool's description carries the rule" do
