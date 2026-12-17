@@ -39,8 +39,10 @@ defmodule Oneiroi.Brain.Adapter do
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Turn
+  alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Nisaba.Prompt
 
   # The runtimes with a note of their own, a closed map so a request
@@ -160,8 +162,10 @@ defmodule Oneiroi.Brain.Adapter do
 
       injections =
         lease_injections ++
-          Enum.map(prefix_given, &injection/1) ++
-          (t.sections |> Enum.filter(&(&1.label in given)) |> Enum.map(&injection/1)) ++
+          Enum.map(prefix_given, &Assembly.record_injection(&1, row.slug)) ++
+          (t.sections
+           |> Enum.filter(&(&1.label in given))
+           |> Enum.map(&Assembly.record_injection(&1, row.slug))) ++
           if("index" in given, do: t.near_misses, else: []) ++
           t.capacity ++
           if("notice" in given, do: t.notices, else: [])
@@ -248,6 +252,8 @@ defmodule Oneiroi.Brain.Adapter do
        %{
          label: "delegation_lease",
          tokens: Plugin.tokens(text),
+         chars: String.length(text),
+         digest: Conversations.hash(text),
          reason:
            "this turn's delegation lease, which her primary coder's delegations register under (kumbukumbu#170); its words are not kept"
        }
@@ -274,8 +280,6 @@ defmodule Oneiroi.Brain.Adapter do
 
   defp changed_header,
     do: %{label: "prefix-changed", kind: :header, text: Prompt.render!("adapter_prefix_changed")}
-
-  defp injection(%{label: label, injection: injection}), do: Map.put(injection, :label, label)
 
   defp render(sections), do: Enum.map_join(sections, "\n\n", & &1.message.content)
 

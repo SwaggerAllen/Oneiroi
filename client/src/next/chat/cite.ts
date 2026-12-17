@@ -9,7 +9,7 @@
 // become markdown links on a private scheme before rendering, so the
 // renderer stays stock.
 
-import { codeRanges, RECORD_KINDS as KINDS, STORED, documentPath as fileOf, matches, parse, type Occurrence, type Table } from '../shell/citation';
+import { codeRanges, RECORD_KINDS as KINDS, STORED, documentPath as fileOf, isResidentRecord, matches, parse, type Occurrence, type Table } from '../shell/citation';
 
 export const RECORD_KINDS: ReadonlySet<string> = new Set(KINDS);
 
@@ -32,19 +32,26 @@ export const CITE_SCHEME = 'cite:';
 export function linkCitations(text: string, slug: string, kinds: Table): string {
   let out = '';
   let last = 0;
+  for (const m of citationMatches(text, kinds)) {
+    out += `${text.slice(last, m.at)}[${citationLabel(m, slug)}](${CITE_SCHEME}${m.string})`;
+    last = m.end;
+  }
+  return out + text.slice(last);
+}
+
+export function* citationMatches(text: string, kinds: Table) {
   const code = codeRanges(text);
   for (const m of matches(text, kinds)) {
     // The grammar reads a code host's address even in code (as the server's does); code stays as written here.
     if (code.some(([from, to]) => m.at >= from && m.at < to)) continue;
     // An address already a link's destination, or an autolink's, stays the link it is.
     if (m.spelling === 'address' && /(?:\(|<|\]:\s*)$/.test(text.slice(Math.max(0, m.at - 8), m.at))) continue;
-    const own = isOwn(m, slug);
-    const label = own ? m.string.slice(m.string.indexOf(':') + 1) : m.string;
-    out += `${text.slice(last, m.at)}[${label}](${CITE_SCHEME}${m.string})`;
-    last = m.end;
+    yield m;
   }
-  return out + text.slice(last);
 }
+
+export const citationLabel = (o: Pick<Occurrence, 'form' | 'scope' | 'server' | 'string'>, slug: string): string =>
+  isOwn(o, slug) ? o.string.slice(o.string.indexOf(':') + 1) : o.string;
 
 /** Whether an occurrence is her own short citation: her slug, no server named. */
 export const isOwn = (o: Pick<Occurrence, 'form' | 'scope' | 'server'>, slug: string) => !!slug && o.form === 'resident' && o.scope === slug && o.server === null;
@@ -60,14 +67,14 @@ export function parseCite(href: string): Citation | null {
   return o && o.form === 'resident' && o.server === null && o.scope ? toCitation(o) : null;
 }
 
-export function toCitation(o: Occurrence): Citation {
+export function toCitation(o: Pick<Occurrence, 'scope' | 'kind' | 'ref' | 'identity' | 'pin' | 'anchor'>): Citation {
   const ref = o.kind === 'transcript' ? (o.identity ?? o.ref) : o.ref;
   return { slug: o.scope ?? '', kind: o.kind, ref, ...(o.pin ? { pin: o.pin } : {}), ...(o.anchor ? { anchor: o.anchor } : {}) };
 }
 
 /** The document a shelf citation names, or null for a record kind. */
 export function documentPath(c: Pick<Citation, 'kind' | 'ref'>): string | null {
-  return RECORD_KINDS.has(c.kind) ? null : fileOf(c.kind, c.ref);
+  return isResidentRecord(c) ? null : fileOf(c.kind, c.ref);
 }
 
 /** The citation targets a document is cited by: with and without `.md`. */

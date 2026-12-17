@@ -50,8 +50,9 @@ defmodule Oneiroi.Brain.Uses do
         "index" ->
           explored = inj |> field(:explored) |> List.wrap()
           seeds = inj |> field(:seeds) |> List.wrap()
+          paths = field(inj, :paths)
 
-          Enum.flat_map(refs -- explored, &both(Ref.target("bookmark", &1), "index")) ++
+          Enum.flat_map(refs -- explored, &index_return(Ref.target("bookmark", &1), paths)) ++
             Enum.map(explored, &use(Ref.target("bookmark", &1), "returned", "explored")) ++
             Enum.map(seeds, &use(Ref.target("bookmark", &1), "seed", "index"))
 
@@ -155,6 +156,11 @@ defmodule Oneiroi.Brain.Uses do
   def from_call("document_write", args, _output, slug),
     do: cited(to_string(args["content"] || ""), slug, "document_write")
 
+  # What a letter she sends cites is used by sending it: one of the
+  # turn's own outputs (kumbukumbu#156), as her reply and her documents.
+  def from_call("letter_send", args, _output, slug),
+    do: cited(to_string(args["text"] || ""), slug, "letter_send")
+
   # The platform's own files and her repository's, read whole: used, as
   # library_read's are (kumbukumbu#52). Neither is a ranked node; this is
   # measurement, so a design doc read through source_read is seen read.
@@ -224,6 +230,18 @@ defmodule Oneiroi.Brain.Uses do
   end
 
   defp both(target, via), do: [use(target, "considered", via), use(target, "returned", via)]
+
+  # An index return, carrying the paths it came along when the index
+  # recorded them (kumbukumbu#159): `[]` when it came by similarity, and
+  # no `paths` at all from an index that recorded none, so the learner
+  # reads it as reached with its path missing.
+  defp index_return(target, nil), do: both(target, "index")
+
+  defp index_return(target, paths) do
+    [considered, returned] = both(target, "index")
+    [considered, Map.put(returned, :paths, field(paths, target) || [])]
+  end
+
   defp use(target, stage, via), do: %{target: target, stage: stage, via: via}
 
   defp field(map, key), do: Map.get(map, key) || Map.get(map, to_string(key))

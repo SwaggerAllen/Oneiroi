@@ -8,6 +8,7 @@ defmodule Oneiroi.SimaQian.BackupTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config.Secret
   alias Oneiroi.Fixtures
+  alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Backup
   alias Oneiroi.SimaQian.Git
@@ -100,6 +101,136 @@ defmodule Oneiroi.SimaQian.BackupTest do
     # export runs through it and still writes nothing new.
     assert {:ok, %{through: 5, commits: []}} = Oneiroi.SimaQian.backup(r.id, actor)
     assert %{last_backup_commit: ^sha} = row(r.id)
+  end
+
+  test "incremental backups keep context words and reasons and rebuild them before folding",
+       ctx do
+    id = ctx.r.id
+    actor = ctx.actor
+    ref = Oneiroi.Kumbukumbu.turn_ref()
+    text = "a turn's private sample"
+    reason = "the reason that sample appeared"
+    words = [%{label: "sample", text: text, reason: reason, tokens: 5}]
+
+    {:ok, key} = Oneiroi.Kumbukumbu.main_session(id, ctx.a.id, actor)
+    :ok = Oneiroi.Kumbukumbu.record_context(id, key, ref, words, actor)
+    Clock.Fake.advance(120)
+    assert {:ok, _} = Oneiroi.SimaQian.backup(id, actor)
+
+    paths =
+      for bytes <- [text, reason] do
+        digest = :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+        path = "records/context/#{digest}.txt"
+        assert File.read!(Path.join(ctx.working, path)) == bytes
+        path
+      end
+
+    :ok = Oneiroi.Kumbukumbu.record_context(id, key, Oneiroi.Kumbukumbu.turn_ref(), words, actor)
+    Clock.Fake.advance(86_400)
+    assert {:ok, _} = Oneiroi.SimaQian.backup(id, actor)
+
+    for path <- paths do
+      changes = Fixtures.git!(ctx.bare, ["log", "--format=%H", "main", "--", path])
+      assert length(String.split(changes, "\n", trim: true)) == 1
+    end
+
+    {:ok, %{id: rebuilt}} = Oneiroi.SimaQian.rebuild(ctx.bare, ctx.a.id, actor)
+
+    result =
+      eventually(
+        fn -> Conversations.context_of({:resident, rebuilt}, ref) end,
+        &match?({:ok, [_]}, &1)
+      )
+
+    assert {:ok, [%{text: ^text, reason: ^reason, status: :stored}]} = result
+  end
+
+  test "a succession fork keeps the source turn's context as exact bytes", ctx do
+    id = ctx.r.id
+    actor = ctx.actor
+    ref = Oneiroi.Kumbukumbu.turn_ref()
+    text = "The source's identifier in the context was #{id}."
+    reason = "This was the turn's recorded reason."
+    {:ok, key} = Oneiroi.Kumbukumbu.main_session(id, ctx.a.id, actor)
+
+    assert :ok =
+             Oneiroi.Kumbukumbu.record_context(
+               id,
+               key,
+               ref,
+               [%{label: "sample", text: text, reason: reason}],
+               actor
+             )
+
+    assert {:ok, %{copy_id: copy}} = Oneiroi.SimaQian.succession_fork(id, actor)
+
+    assert {:ok, [%{text: ^text, reason: ^reason, status: :stored}]} =
+             Conversations.context_of({:resident, copy}, ref)
+  end
+
+  test "an old inline context folds, exports, and keeps its original event", ctx do
+    id = ctx.r.id
+    ref = Oneiroi.Kumbukumbu.turn_ref()
+    text = "Inline before the event version changed."
+    reason = "The same old reason"
+    {:ok, key} = Oneiroi.Kumbukumbu.main_session(id, ctx.a.id, ctx.actor)
+    uuid = "conversation-#{id}-#{key}"
+
+    data = %{
+      actor: ctx.actor,
+      at: Clock.now(),
+      id: "#{id}-#{key}",
+      resident_id: id,
+      session_key: key,
+      turn_ref: ref,
+      injections: [
+        %{label: "inline", text: text, reason: reason},
+        %{label: "old fingerprint", digest: String.duplicate("a", 64), reason: reason},
+        %{label: "mismatch", text: text, digest: String.duplicate("b", 64), reason: reason}
+      ]
+    }
+
+    event = %EventStore.EventData{
+      event_type: "Elixir.Oneiroi.Kumbukumbu.Events.ContextAssembled",
+      data: data,
+      metadata: %{}
+    }
+
+    assert :ok = Oneiroi.EventStore.append_to_stream(uuid, :any_version, [event])
+
+    result =
+      eventually(
+        fn -> Conversations.context_of({:resident, id}, ref) end,
+        &match?({:ok, [_, _, _]}, &1)
+      )
+
+    assert {:ok,
+            [
+              %{status: :stored, text: ^text, reason: ^reason},
+              %{status: :verified_only, text: nil, reason: ^reason},
+              %{status: :missing, text: nil, reason: ^reason}
+            ]} = result
+
+    Clock.Fake.advance(120)
+    assert {:ok, _} = Oneiroi.SimaQian.backup(id, ctx.actor)
+
+    file = Path.join([ctx.working, "records", "events", "2026-10-26.jsonl"])
+
+    assert [line] =
+             file
+             |> File.read!()
+             |> String.split("\n", trim: true)
+             |> Enum.map(&Jason.decode!/1)
+             |> Enum.filter(&(&1["type"] == "Oneiroi.Kumbukumbu.Events.ContextAssembled"))
+
+    assert line["version"] == 2
+    assert Enum.all?(line["data"]["injections"], &(not Map.has_key?(&1, "text")))
+    assert {:ok, events} = Oneiroi.EventStore.read_stream_forward(uuid, 0, 4)
+
+    assert Enum.any?(events, fn e ->
+             Map.get(e.data, :injections, [])
+             |> Enum.any?(&((Map.get(&1, :text) || Map.get(&1, "text")) == text))
+           end)
   end
 
   # sima-qian#57: a file dropped in the directory by hand is not the

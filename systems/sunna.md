@@ -24,6 +24,7 @@ paths:
   - lib/oneiroi_web/controllers/document_context_controller.ex
   - lib/oneiroi_web/controllers/document_context_json.ex
   - priv/repo/migrations/*_sunna_*.exs
+  - priv/repo/migrations/20261216231100_queue_binding_attempt.exs
   - test/oneiroi/sunna/**
   - test/oneiroi/house_checkins_test.exs
   - test/oneiroi_web/days_test.exs
@@ -624,6 +625,8 @@ Decided in the build:
   - *The sweep.* In order, supersede unanswered wakes, move live bindings, move unread keyed coder letters, end the superseded conversations and ring one bell for the slot-taking. Each operation applies once, including where a slot-taking supersedes several conversations. The bell names the old and new conversations and the steps moved. Record one sweep completion tied to the slot-taking after the bell. If a superseded runtime reports its own end during an unfinished sweep, run the sweep in place of ending its live bindings. A completed sweep leaves no live bindings for that end to close. A usage-limit settlement from an old turn can block only steps whose binding still points to that key.
   - *Recovery.* A slot-taking without recorded completion is an unfinished sweep, even with no bindings, wakes or letters left to move. Retry from the first operation after failure. At the holder's next turn start or the next qualifying opening or deliberate resume, rerun all unfinished sweeps for the resident, with earlier sweeps completed before the new sweep's moves. There is no timer. Until completion, the slot record alone determines addressability.
   - *What it changes.* Amends sunna#219 for eligible hand-offs, live binding moves and the reaction to an end, sunna#218 for the supersession bell, the scope of late limit settlements and delivery of late secondary outcomes, and sunna#221 for slot-taking on the opening that settles pending bindings.
+
+- **#228 The work line and step card share the queue's eligibility decision.** Amends sunna#94, sunna#103, sunna#143, sunna#148 and sunna#215. A ready step's task wait, slot wait and closed backlog entry are read from the same decision. A slot wait names the class, capacity and the holding steps in the viewer's queue. The line rechecks the step and queue before starting a run. Backlog arrangement records a revision. An arrange or resume naming an older revision is refused and the queue keeps its state. The Work screen names the revision it read. Existing callers may omit it.
 
 ## #6 Initial vs target
 

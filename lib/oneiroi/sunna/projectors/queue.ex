@@ -28,6 +28,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     binding_runtime: nil,
     binding_title: nil,
     binding_since: nil,
+    binding_attempt_id: nil,
     binding_letters: []
   ]
 
@@ -468,7 +469,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
 
   # The binding's transitions (sunna#219), each a line in the step's
   # history and its row's binding.
-  fold(%E.StepBound{} = e, _metadata, fn multi ->
+  fold(%E.StepBound{} = e, metadata, fn multi ->
     on_activity(multi, e, fn multi ->
       multi
       |> act(e,
@@ -477,6 +478,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         binding_runtime: e.runtime,
         binding_title: e.title,
         binding_since: e.at,
+        binding_attempt_id: metadata[:event_id],
         binding_letters: e.letters || []
       )
       |> history(e, e.act, "bound", e.runtime, nil, bound_note(e.session_key, e.title))
@@ -508,10 +510,14 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     end)
   end)
 
-  fold(%E.BindingResumed{} = e, _metadata, fn multi ->
+  fold(%E.BindingResumed{} = e, metadata, fn multi ->
     on_activity(multi, e, fn multi ->
       multi
-      |> act(e, binding_state: "live", binding_since: e.at)
+      |> act(e,
+        binding_state: "live",
+        binding_since: e.at,
+        binding_attempt_id: metadata[:event_id]
+      )
       |> history(e, e.act, "bound conversation resumed", nil, nil, nil)
       |> refresh(e.id, e.task, e.at)
     end)
@@ -1140,6 +1146,8 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   # The arrangement (sunna#103): each entry's rank its place; a batch's
   # tasks ranked within it; a task left out keeps where it was.
   fold(%E.BacklogArranged{} = e, _metadata, fn multi ->
+    multi = if e.revision, do: state(multi, e.id, backlog_revision: e.revision), else: multi
+
     e.entries
     |> Enum.map(&plain/1)
     |> Enum.with_index()

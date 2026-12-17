@@ -1123,3 +1123,7 @@ Her line has N places, and each of her own runs ends after a turn and is claimed
 
 ## #227
 A queue prompt, a refusal and a successful hand-off must agree about which conversation can take the work. Ending an old conversation normally ends its bindings, which would strand any step that must move to the new holder. Bindings and letters therefore move before the sweep ends the conversation. The records live in separate streams, so a retry starts at the first operation, and its completion record lets a later turn finish the sweep even if all traffic has already moved. The witness can see which conversation took over and which steps followed it. The slot and completion records may live beside the wakes or on the conversation streams. The slot holder and unfinished sweeps can be projected or rebuilt from those records as long as every addressing edge sees the same result.
+
+## #228
+
+A task can look ready while a closed batch or a full coder class keeps it off the line. The card and line use the same reasons so a witness can see what opens a place. A revision check on the queue stream keeps a stale save or resume from running against a different order.

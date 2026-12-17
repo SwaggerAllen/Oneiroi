@@ -21,6 +21,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
@@ -98,6 +99,26 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
     assert rows != []
     assert Enum.all?(rows, &is_nil(&1.text))
     assert Enum.any?(Kumbukumbu.injections({:resident, ctx.iris.id}, ref), &is_binary(&1.text))
+  end
+
+  test "history on a later readable turn does not open a sealed answer", ctx do
+    sealed_ref = wake_iris(ctx)
+    scope = {:account, ctx.witness.id}
+    assert {:error, :not_found} = Conversations.context_of(scope, sealed_ref)
+
+    Fake.reply("The later reply.", for: ctx.iris.id)
+
+    assert {:ok, %{turn_ref: ref}} =
+             Oneiroi.Brain.turn(ctx.iris.id, ctx.iris.chat, "The next question.", ctx.andrew)
+
+    assert {:ok, sections} = Conversations.context_of(scope, ref)
+
+    assert %{status: :withheld, text: nil, cites: []} =
+             Enum.find(sections, &(&1.label == "transcript"))
+
+    assert {:ok, sections} = Conversations.context_of({:resident, ctx.iris.id}, ref)
+    assert %{status: :stored, text: history} = Enum.find(sections, &(&1.label == "transcript"))
+    assert history =~ "My sealed answer"
   end
 
   test "a bookmark's span opened by the witness reads a sealed turn as said, not what", ctx do

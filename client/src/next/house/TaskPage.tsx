@@ -821,7 +821,12 @@ function handoffLine(a: QueueActivity, names: Names): string | null {
   if (!a.assignee.startsWith('coder:') || a.view !== 'ready') return null;
   const hers = nameOf(names, `resident:${a.assignee.slice('coder:'.length)}`);
   // Past its class's cap it waits for a slot: no handoff until one frees (sunna#215).
-  if (a.slot_wait) return `${a.slot_wait.words[0].toUpperCase()}${a.slot_wait.words.slice(1)}: ${hers}'s line hands it over once a ${a.slot_wait.class} slot frees.`;
+  if (a.slot_wait) {
+    const holders = a.slot_wait.holders ?? [];
+    const occupied = holders.length ? ` Steps holding slots in this queue: ${holders.join(', ')}.` : '';
+    return `${a.slot_wait.words[0].toUpperCase()}${a.slot_wait.words.slice(1)}. ${hers}'s line hands it over once a ${a.slot_wait.class} slot frees.${occupied}`;
+  }
+  if (a.scheduling_hold) return a.scheduling_hold;
   return a.handed_off ? `${hers} has handed it over; it waits on her coder to take it.` : `Waiting on ${hers} to hand it to her coder, in a run of her work line.`;
 }
 

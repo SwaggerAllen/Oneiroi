@@ -31,3 +31,7 @@ A Claude Code primary pinned to a mode that asks sent every tool call to a hook 
 
 ## #12
 A daemon can hold a wake after the platform has moved its letter. Marking the daemon record prevents retries and bells for an obsolete target. The platform must still check the nonce at turn start because an already delivered wake may be in flight.
+
+## #13
+
+Assignment, waking the runtime and starting the step happen separately. Correlating delivery with the binding that sent it keeps a delayed acknowledgment from describing the wrong handoff. Repeating a wake to the same rejected target cannot repair its binding.

@@ -72,7 +72,7 @@ defmodule Oneiroi.SimaQian.Import do
          {:ok, lines} <- Rebuild.read_lines(clone),
          {:ok, carried} <- carried(clone),
          :ok <- lineages_free(carried),
-         {:ok, id, how} <- resident(lines, attrs, witness_account_id, actor),
+         {:ok, id, how} <- resident(clone, lines, attrs, witness_account_id, actor),
          {:ok, _} <- Rebuild.import_event(id, source, attestation, root, sequence, actor),
          :ok <- custody(how, id, witness_account_id, actor),
          :ok <- place(clone, id),
@@ -209,7 +209,7 @@ defmodule Oneiroi.SimaQian.Import do
   # A repository with records replays them under a new id, and its name
   # and slug are the records'; one without is created here and needs
   # both from the witness.
-  defp resident([], attrs, witness_account_id, actor) do
+  defp resident(_clone, [], attrs, witness_account_id, actor) do
     name = Map.get(attrs, :name) || Map.get(attrs, "name")
     slug = Map.get(attrs, :slug) || Map.get(attrs, "slug")
 
@@ -221,10 +221,10 @@ defmodule Oneiroi.SimaQian.Import do
     end
   end
 
-  defp resident(lines, _attrs, _witness_account_id, _actor) do
+  defp resident(clone, lines, _attrs, _witness_account_id, _actor) do
     id = Ecto.UUID.generate()
 
-    with :ok <- Rebuild.append(id, lines, Rebuild.slug_metadata(lines)),
+    with :ok <- Rebuild.append_from(clone, id, lines),
          do: {:ok, id, :replayed}
   end
 
