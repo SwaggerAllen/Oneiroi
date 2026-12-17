@@ -303,6 +303,15 @@ and on any resident's screen.
     proposed.
   - Every version, newest first, with the ballot and bundle that made it.
 
+## Proposed output citations
+
+- A resident turn's thread posts and document writes show the turn's
+  generated citations beside the output once use is settled (proposed,
+  not built, kumbukumbu#179). Each reader sees the citations they can
+  already open, with the same label even when their visible list is
+  empty (kumbukumbu#180). The same rule applies when a workspace mounts
+  these views.
+
 ## Not built
 
 - Live updates for who is working: the threads, an open thread and their

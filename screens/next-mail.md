@@ -94,3 +94,7 @@ written to Free time.
 Not built:
 - marking a thread read from here (the resident marks her mail read);
 - a count of unread outside mail on the Chat switch.
+- The resident's sent letter shows its turn's generated citations once use
+  is settled (proposed, not built, kumbukumbu#179). Readers of the letter
+  see only citations they can open, under a label that stays the same
+  when their visible list is empty (kumbukumbu#180).

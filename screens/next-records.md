@@ -214,3 +214,7 @@ Not built:
   records-in-repo.md);
 - ballots;
 - proposing a kind change from the settings.
+- A document written in a resident turn shows that turn's generated
+  citations beside the output once use is settled (proposed, not built,
+  kumbukumbu#179). Each entry opens a record you can already read. The
+  label stays the same even when your list is empty (kumbukumbu#180).

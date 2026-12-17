@@ -142,6 +142,12 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   gloss is labelled as the vocabulary between the two of them, and a
   glyph the vocabulary lacks shows bare. Tested by
   `client/src/next/chat/Reacts.test.tsx`.
+- **Use-citations beside a reply** (proposed, not built, kumbukumbu#179,
+  kumbukumbu#180). The reply arrives first. Once the turn's use is
+  settled, the reply shows the citations you can see. Each opens its
+  record under your own read rights. The label stays the same even when
+  the visible list is empty. The reply keeps any citations the resident
+  wrote in her prose. The build chooses the generated list's layout.
 - **Peek:**
   - A citation chip opens a sheet over the chat on a phone, or a side
     panel at desktop width. The panel stays open while the witness
