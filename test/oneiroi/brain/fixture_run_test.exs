@@ -32,7 +32,7 @@ defmodule Oneiroi.Brain.FixtureRunTest do
     {:ok, key} = Kumbukumbu.main_session(id, ctx.witness.id, ctx.actor)
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: messages} ->
         send(test, {:request, messages})
         {:ok, "Four."}
@@ -88,7 +88,7 @@ defmodule Oneiroi.Brain.FixtureRunTest do
     on_exit(fn -> Fake.clear(for: id) end)
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn
         %{model: "fake/judge", messages: [%{content: prompt} | _]} ->
           send(test, {:judged, prompt})
@@ -105,8 +105,8 @@ defmodule Oneiroi.Brain.FixtureRunTest do
               {:calls,
                [
                  %{
-                   name: "bookmark_add",
-                   arguments: %{line: "first fixture bookmark", summary: "the run"}
+                   name: "bookmark",
+                   arguments: %{action: "add", line: "first fixture bookmark", summary: "the run"}
                  }
                ]}
 
@@ -121,7 +121,7 @@ defmodule Oneiroi.Brain.FixtureRunTest do
 
     assert [
              %{n: 1, outcome: :ok, tools: []},
-             %{n: 2, asked: "bookmark_add", tools: ["bookmark_add"]},
+             %{n: 2, asked: "bookmark add", tools: ["bookmark add"]},
              %{n: 3}
            ] = report.turns
 
@@ -162,7 +162,7 @@ defmodule Oneiroi.Brain.FixtureRunTest do
     on_exit(fn -> Fake.clear(for: id) end)
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn
         %{model: "fake/judge", messages: [%{content: prompt} | _]} ->
           judge(prompt, if(prompt =~ "let me stay", do: "CONTINUE", else: "NONE"))
@@ -219,7 +219,7 @@ defmodule Oneiroi.Brain.FixtureRunTest do
     {:ok, id} = FixtureRun.create(ctx.witness.id, opts)
     on_exit(fn -> Fake.clear(for: id) end)
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn
         %{model: "fake/judge", messages: [%{content: prompt} | _]} ->
           judge(prompt, if(prompt =~ "more of this", do: "QUESTIONED", else: "NONE"))
@@ -254,7 +254,7 @@ defmodule Oneiroi.Brain.FixtureRunTest do
     {:ok, id} = FixtureRun.create(ctx.witness.id, opts)
     on_exit(fn -> Fake.clear(for: id) end)
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn
         %{model: "fake/judge"} -> {:ok, "I would rather not say."}
         _chat -> {:ok, "Fine."}
@@ -275,7 +275,7 @@ defmodule Oneiroi.Brain.FixtureRunTest do
     {:ok, id} = FixtureRun.create(ctx.witness.id, opts)
     on_exit(fn -> Fake.clear(for: id) end)
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn
         %{model: "fake/judge", messages: [%{content: prompt} | _]} -> judge(prompt, "NONE")
         _chat -> {:error, {:schema_invalid, {:status, 400, "tool message answers no call"}}}
@@ -297,7 +297,7 @@ defmodule Oneiroi.Brain.FixtureRunTest do
     {:ok, id} = FixtureRun.create(ctx.witness.id, opts)
     on_exit(fn -> Fake.clear(for: id) end)
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn
         %{model: "fake/judge", messages: [%{content: prompt} | _]} ->
           judge(prompt, "NONE")
