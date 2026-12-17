@@ -1,22 +1,13 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../browser.js';
+import { app, signIn } from './account.js';
 import { fixtures } from '../manifest.js';
 
 type Target = typeof fixtures.small;
-const app = '/client/index.html';
 const queue = '/v1/household/queue';
 const taskPath = (task: Target) => `${queue}/tasks/${task.number}`;
 const taskHash = (task: Target) => `#/work/task/${task.number}`;
 const escapePattern = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-async function signIn(page: Page, target: Target) {
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  const form = page.locator('form').filter({ has: page.getByLabel('Password', { exact: true }) });
-  await form.getByLabel('Email').fill(target.email);
-  await form.getByLabel('Password').fill(target.password);
-  await form.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('button', { name: /choose a subject$/ })).toBeVisible();
-}
 
 async function signOut(page: Page) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();

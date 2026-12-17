@@ -17,7 +17,7 @@ export function journeyVerdict(results) {
     results
       .map((r) => r.id)
       .sort()
-      .join() !== 'J01,J02,J02,J06'
+      .join() !== 'J01,J02,J02,J06,J07,J08,J09'
   )
     return 'INVALID';
   for (const size of ['small', 'aged']) {

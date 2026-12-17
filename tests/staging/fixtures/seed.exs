@@ -49,7 +49,7 @@ defmodule StagingFixture do
 
     for table <- ~w(gaia_account gaia_household agathos_daimon_resident sunna_queue_task
                      sunna_queue_activity kumbukumbu_house_letter kumbukumbu_context_injection
-                     kumbukumbu_session kumbukumbu_message kumbukumbu_turn) do
+                     kumbukumbu_session kumbukumbu_message kumbukumbu_turn xenia_message) do
       %{rows: []} = Repo.query!("SELECT 1 FROM #{table} LIMIT 1")
     end
   end
@@ -85,7 +85,8 @@ defmodule StagingFixture do
     Scope.platform(
       fn ->
         task(account, number, title, at)
-        step(account, resident, number, activity, label, key, at)
+        text = handoff(size, resident, at)
+        step(account, resident, number, activity, label, key, at, text)
         history(account, resident, count, key, at)
       end,
       timeout: @timeout
@@ -142,7 +143,27 @@ defmodule StagingFixture do
     })
   end
 
-  defp step(account, resident, number, name, label, key, at) do
+  defp handoff("aged", _, _), do: "Synthetic handoff"
+
+  defp handoff("small", resident, at) do
+    Repo.insert!(%Oneiroi.Xenia.Store.Message{
+      resident_id: resident,
+      number: 1,
+      platform: "fixture",
+      account: "fixture-small",
+      external_id: "synthetic-1",
+      sender: "sender@oneiroi.invalid",
+      verified: false,
+      text: "Synthetic outside message\nThe blue envelope arrived.",
+      sent_at: at,
+      received_at: at,
+      state: "received"
+    })
+
+    "Synthetic handoff\nSee fixture-small:message/1"
+  end
+
+  defp step(account, resident, number, name, label, key, at, text) do
     id = "#{number}.1"
 
     Repo.insert!(%QueueStore.Activity{
@@ -173,7 +194,7 @@ defmodule StagingFixture do
       from_name: "fixture",
       to_name: "coder",
       to_session: key,
-      text: "Synthetic handoff",
+      text: text,
       by_kind: "resident",
       sent_at: at,
       quiet: true,

@@ -3,7 +3,7 @@ import type { Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 // Never forward Playwright error messages, HTML, screenshots or network data.
 export default class Summary implements Reporter {
   onTestEnd(test: TestCase, result: TestResult) {
-    const id = test.title.match(/J0[126]/)?.[0];
+    const id = test.title.match(/^J0[126789]\b/)?.[0];
     const timing = Object.fromEntries(
       result.annotations
         .filter(

@@ -79,9 +79,19 @@ After forced cancellation retire sessions or discard the isolated preview.
 | J01 | Sign in, navigate through Work, reload, sign out and revisit | Correct owner and enabled activity, then sign-in and a refused read |
 | J02 | Open each task and activity, then reload | Matching number, unique title, binding text and usable controls within five seconds. Timings include the click and browser assertions. |
 | J06 | Switch accounts in the same browser | Positive access first, then refused task, journal and socket join. Watch for the old title in API responses, incoming frames, rendering and browser storage. |
+| J07 | Read synthetic correspondence and follow a letter citation | The peek resolves the same sender and body. Witness viewing leaves the message unread for the resident in another tab and after reload. |
+| J08 | Submit a turn, watch progress, reconnect, reload and press Stop | One submission and one stop. The running state recovers, then the captured reply appears once and survives reload. |
+| J09 | Use Settings at 390 × 844 and save a device theme | Keyboard navigation, Escape and focus return, dialog width, scoped axe checks for labels, names, ARIA and tab order, and persistence after reload. |
 | probe | First read then ten sequential k6 reads per size | Exact task and live binding on every response, five-second timeout, no dropped iterations |
 | history | First read, one minute warmup, six seconds drain, five minutes at one arrival per second, one minute recovery per size | 300 measured reads per size, zero drops and p95 at most 750 ms |
 | mixed | For each size, 100 seconds at 2 reads/s and 100 seconds at 4 reads/s, with a gap between stages | 600 reads per size, half task detail and one quarter each queue overview and backlog. No dropped reads. Every response must match the fixture. |
+
+J07 requires a fresh seed with the synthetic outside message. Recreate older
+fixtures on an empty preview before running this version. J08 uses the real
+session and WebSocket join. Playwright scripts the running state, progress
+frames, turn submission, Stop response and subsequent transcript reads.
+This checks how the browser recovers without spending tokens. It cannot
+verify server cancellation or persistence. J09 covers the theme dialog only.
 
 The mixed profile uses authenticated reads only. It reports counts, medians
 and maxima per route and rate. The higher-rate task detail has 200 samples

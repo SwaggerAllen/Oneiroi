@@ -57,6 +57,11 @@ the no-match lookup and must display the addressed, unread wording.
 The script checks insert counts, membership, the binding and the actual
 letter status, then runs ANALYZE through the migration connection.
 
+For J07 the small household's letter cites a synthetic outside message.
+The witness can follow the citation and open the same message in Mail.
+Both views leave it unread for the resident (xenia#25). No adapter
+receives or sends anything.
+
 These are fabricated rows for read and timing checks only. This pair
 does not represent real memory, a complete history, a positive turn
 match, a batch, a shared membership or an operating scheduler.
