@@ -71,7 +71,7 @@ describe('citationLink (client#38 and #39)', () => {
     expect(citationLink(lily, 'house/rookery:thread/t-9')).toEqual({ href: '#/house/records/doc/threads/t-9', external: false });
     expect(citationLink(lily, 'scarlett:writing/b')).toEqual({ href: '#/r/scarlett/records/doc/writing/b.md', external: false });
     expect(citationLink(lily, 'succession/lily-1:thread/t-9')).toBeNull();
-    expect(citationLink({ kind: 'work' }, 'github/o/r:pr/12')).toEqual({ href: 'https://github.com/o/r/pull/12', external: true });
+    expect(citationLink({ kind: 'work' }, 'github/o/r:pr/12')).toEqual({ href: '#/work/doc/github/o/r%3Apr/12', external: false });
   });
 
   it.each([lily, { kind: 'house' } as const, { kind: 'work' } as const])('links each house queue target to Work from $kind', (screen) => {
