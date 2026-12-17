@@ -315,7 +315,7 @@ defmodule OneiroiWeb.QueueJSON do
           type: :string,
           nullable: true,
           description:
-            "Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4` or `waiting for a code slot (4 of 4)` (sunna#215); null for a step not ready or active."
+            "Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4`, `waiting for a code slot (4 of 4)` (sunna#215) or `waits on 163.1/q1` (sunna#225); null for a step not ready or active."
         },
         taken_at: %Schema{
           type: :string,
@@ -355,6 +355,18 @@ defmodule OneiroiWeb.QueueJSON do
             deadline_at: %Schema{type: :string, format: :"date-time"}
           }
         },
+        rest: %Schema{
+          type: :object,
+          nullable: true,
+          description:
+            "A ready or active step resting on its own open questions (sunna#225): its run ended with them open, so no line offers or wakes it until they are answered or withdrawn, or something else arrives for it. Since when, and the open questions by citation. Null for every other step.",
+          additionalProperties: false,
+          required: [:since, :questions],
+          properties: %{
+            since: %Schema{type: :string, format: :"date-time"},
+            questions: %Schema{type: :array, items: %Schema{type: :string}}
+          }
+        },
         task_title: %Schema{type: :string},
         project: %Schema{type: :string},
         owner: %Schema{type: :string}
@@ -377,7 +389,7 @@ defmodule OneiroiWeb.QueueJSON do
       Map.put(card_fields(), :until, %Schema{
         type: :string,
         description:
-          "What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `a code slot frees: waiting for a code slot (4 of 4)` (sunna#215), `its pull request merges`, `it is unblocked: <reason>`, `research #12 arrives, or its deadline passes at <instant>` (sunna#216)."
+          "What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `a code slot frees: waiting for a code slot (4 of 4)` (sunna#215), `its pull request merges`, `it is unblocked: <reason>`, `research #12 arrives, or its deadline passes at <instant>` (sunna#216), `163.1/q1 is answered or withdrawn, or something else arrives for it (sunna#225)`."
       })
 
     %Schema{

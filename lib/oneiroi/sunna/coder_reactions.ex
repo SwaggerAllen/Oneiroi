@@ -7,7 +7,9 @@ defmodule Oneiroi.Sunna.CoderReactions do
   resumption makes them live again; a wake answered settles her pending
   bindings, and so does a conversation of her primary opening, whether
   the wake with no session key started it or the witness did by hand
-  (sunna#221).
+  (sunna#221); a turn of a bound conversation ending rests its step on
+  an open question of its own, and a letter citing the step lifts the
+  rest (sunna#225).
 
   Eventual, from the log's current end (conventions §16, apsu#39): new to
   a long-lived log, it holds no dispatch and replays nothing; every move
@@ -21,10 +23,12 @@ defmodule Oneiroi.Sunna.CoderReactions do
 
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Kumbukumbu.Events.LimitReported
+  alias Oneiroi.Kumbukumbu.Events.Memory.HouseLetterSent
   alias Oneiroi.Kumbukumbu.Events.Memory.WakeAnswered
   alias Oneiroi.Kumbukumbu.Events.SessionEnded
   alias Oneiroi.Kumbukumbu.Events.SessionOpened
   alias Oneiroi.Kumbukumbu.Events.SessionResumed
+  alias Oneiroi.Kumbukumbu.Events.TurnClosed
   alias Oneiroi.Sunna.Coders
   alias Oneiroi.Sunna.CoderWorker
 
@@ -64,6 +68,15 @@ defmodule Oneiroi.Sunna.CoderReactions do
 
   def handle(%WakeAnswered{} = e, _metadata),
     do: Coders.wake_answered(e.resident_id, e.session_key, e.wake_id)
+
+  # A step resting on its question (sunna#225): a turn of the bound
+  # conversation ending, other than by the next turn starting, rests it;
+  # a letter citing it from her or her witness lifts the rest.
+  def handle(%TurnClosed{how: how} = e, _metadata) when how != "next_turn",
+    do: Coders.turn_closed(e.resident_id, e.session_key, e.turn_ref)
+
+  def handle(%HouseLetterSent{step: %{} = step} = e, _metadata),
+    do: Coders.letter_for_step(step, e.actor)
 
   def handle(_event, _metadata), do: :ok
 end

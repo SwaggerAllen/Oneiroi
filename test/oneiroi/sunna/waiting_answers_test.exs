@@ -588,7 +588,8 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     for {name, hash} <- @before do
       text = File.read!(Prompt.path(name))
       assert length(String.split(text, "{{waiting}}")) == 2, name
-      stripped = String.replace(text, "{{waiting}}", "")
+      # The wrap's `{{resting}}` slot is sunna#225's, taken out too.
+      stripped = text |> String.replace("{{waiting}}", "") |> String.replace("{{resting}}", "")
       assert Base.encode16(:crypto.hash(:sha256, stripped), case: :lower) == hash, name
     end
 
@@ -631,7 +632,8 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
                task: ctx.n,
                asking: QueueGuidance.asking(ctx.n, act),
                gap: "",
-               waiting: ""
+               waiting: "",
+               resting: ""
              })
   end
 

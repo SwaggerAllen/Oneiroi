@@ -1612,6 +1612,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       guidance: "",
       questions: "",
       asking: "",
+      resting: "",
       turns: 3,
       turn: 2,
       left: "plenty",

@@ -50,6 +50,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   alias Oneiroi.Sunna.LateAnswers
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.QueueStore, as: S
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.TaskRouter
@@ -74,7 +75,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   @spec actionable(String.t(), pos_integer()) :: [String.t()]
   def actionable(household_id, task) do
     household_id
-    |> first_group(task)
+    |> reached(task)
     |> Enum.map(&member(&1.assignee))
     |> Kernel.++(Enum.map(answering(household_id, task), & &1.answerer))
     |> Enum.reject(&is_nil/1)
@@ -103,6 +104,15 @@ defmodule Oneiroi.Sunna.TaskWakes do
   @doc "sunna#191's first group of these cards (`QueueReads.activities/2`'s)."
   @spec first_group([map()]) :: [map()]
   def first_group(cards), do: Enum.filter(cards, &QueueReads.now?/1)
+
+  # The steps a post or a line reaches (sunna#189, #190): the first group,
+  # and the steps resting on their own open questions (sunna#225), whose
+  # holders a post or a line wakes as before, lifting the rest.
+  defp reached(household_id, task) do
+    household_id
+    |> QueueReads.activities(%{views: ["ready", "active"], task: task})
+    |> Enum.filter(&(QueueReads.now?(&1) or QueueReads.resting?(&1)))
+  end
 
   @doc "A step's holder as a member (sunna#188): her Claude Code's is hers; nil for nobody yet."
   @spec member_of(String.t() | nil) :: String.t() | nil
@@ -195,7 +205,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   @spec draft_changed(String.t(), pos_integer(), String.t(), String.t() | nil) :: :ok
   def draft_changed(household_id, task, doc, pin) do
     reviews =
-      for c <- first_group(household_id, task),
+      for c <- reached(household_id, task),
           c.type == "review",
           same_doc?(c.artifact, doc),
           m = member(c.assignee),
@@ -320,6 +330,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   def deliver(%{"recipient" => "resident:" <> id} = w) do
     h = w["household_id"]
     task = w["task"]
+    _ = lift_rests(id, h, task, w["kind"])
 
     case WorkLoop.task_run(id, h, task) do
       %{key: key} -> id |> letter(key, text(w)) |> where(:session)
@@ -328,6 +339,26 @@ defmodule Oneiroi.Sunna.TaskWakes do
   end
 
   def deliver(_w), do: {:ok, :nobody}
+
+  # What arrives for her on the task lifts the rest of her steps there
+  # resting on their own open questions, her coder's included (sunna#225),
+  # before the one destination is read, so the run it starts takes them.
+  defp lift_rests(id, h, task, kind) do
+    holders = QueueReads.holders("resident:" <> id)
+
+    case for(
+           c <- QueueReads.activities(h, %{who: holders, views: ["ready", "active"], task: task}),
+           QueueReads.resting?(c),
+           do: c.act
+         ) do
+      [] -> {:ok, []}
+      acts -> Queues.lift_rest(h, task, acts, cause_of(kind))
+    end
+  end
+
+  defp cause_of("platform"), do: "line"
+  defp cause_of(kind) when kind in ["arrival", "answer"], do: kind
+  defp cause_of(_post), do: "post"
 
   # No live run on the task: into her task session, a run of it started
   # now (50.15); her question alone, her chat (sunna#157); a step of hers

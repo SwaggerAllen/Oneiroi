@@ -195,6 +195,7 @@ export const card = (taskN: number, title: string, assignee: string, view: Queue
   surface_additions_by: null,
   answered_at: null,
   listen: null,
+  rest: null,
   slot_wait: null,
   act: `${taskN}.${layer + 1}`,
   task: taskN,
