@@ -353,7 +353,7 @@ defmodule Oneiroi.Brain do
   def oban_queues,
     do: [
       {:brain_oracle, []},
-      {:brain_surface, cron: [{"0 0 * * *", Oneiroi.Brain.SurfaceRecordWorker}]},
+      {:brain_surface, cron: [{"0 0 * * *", Oneiroi.Brain.SurfacePruneWorker}]},
       # A forward out of a sealed mail wake (kumbukumbu#98).
       {:brain_forward, []},
       {:brain_needs_you, cron: [{"* * * * *", Oneiroi.Brain.NeedsYouPushWorker}]},

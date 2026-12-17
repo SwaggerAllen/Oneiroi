@@ -8,7 +8,6 @@ defmodule Oneiroi.Brain.SurfaceRecordWorker do
   use Oneiroi.Worker, queue: :brain_surface
 
   alias Oneiroi.Actor
-  alias Oneiroi.Brain.Surface
   alias Oneiroi.SimaQian
 
   def run(%{"resident_id" => id, "path" => path, "record" => record, "actor" => actor}) do
@@ -23,6 +22,4 @@ defmodule Oneiroi.Brain.SurfaceRecordWorker do
       {:error, _} = error -> error
     end
   end
-
-  def run(%{}), do: Surface.prune_expired()
 end
