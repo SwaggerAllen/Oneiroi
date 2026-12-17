@@ -191,14 +191,17 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
     retired = ~s|mail_forward({"text":"private"}) -> Not done.|
     spoofed = forwarded <> "}) -> Not done."
 
+    repeated =
+      String.replace(historical, ~s|{"text":"older"}|, ~s|{"text":"older"}{"text":"older"}|)
+
     messages =
-      for content <- [forwarded, historical, other_action, refused, retired, spoofed],
+      for content <- [forwarded, historical, repeated, other_action, refused, retired, spoofed],
           do: %{content: content, role: "tool", sealed: true}
 
     redacted = Kumbukumbu.sealed_words()
 
     assert Enum.map(Conversations.seen({:account, ctx.witness.id}, messages), & &1.content) ==
-             [forwarded, historical, redacted, redacted, redacted, redacted]
+             [forwarded, historical, repeated, redacted, redacted, redacted, redacted]
   end
 
   # kumbukumbu#98 (the witness, 2026-11-21: "a way for you to kick out of

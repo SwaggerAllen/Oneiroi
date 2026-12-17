@@ -671,13 +671,14 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   /sx
 
   @doc "Whether a sealed message is the successful forward receipt the witness may read."
-  def public_forward?(%{role: role, content: content}) when role in [:tool, "tool"] do
+  def public_forward?(%{role: role, content: content})
+      when role in [:tool, "tool"] and is_binary(content) do
     case Regex.run(@forward_receipt, content, capture: :all_but_first) do
       ["letter", arguments] ->
-        match?({:ok, %{"action" => "forward"}}, Jason.decode(arguments))
+        match?({:ok, %{"action" => "forward"}}, forward_arguments(arguments))
 
       ["mail_forward", arguments] ->
-        String.trim(arguments) in ["", "null"] or match?({:ok, %{}}, Jason.decode(arguments))
+        String.trim(arguments) in ["", "null"] or match?({:ok, %{}}, forward_arguments(arguments))
 
       _ ->
         false
@@ -685,6 +686,17 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   end
 
   def public_forward?(_message), do: false
+
+  defp forward_arguments(arguments) do
+    # The call decoder also accepts an exact repetition of one object.
+    arguments = String.trim(arguments)
+    size = div(byte_size(arguments), 2)
+
+    case arguments do
+      <<half::binary-size(size), half::binary-size(size)>> -> Jason.decode(half)
+      _ -> Jason.decode(arguments)
+    end
+  end
 
   defp seen_window({:ok, session, window}, scope),
     do: {:ok, session, %{window | messages: seen(scope, window.messages)}}

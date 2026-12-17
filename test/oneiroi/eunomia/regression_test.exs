@@ -8,6 +8,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Eunomia
   alias Oneiroi.Eunomia.Regression
   alias Oneiroi.Fixtures
@@ -545,11 +546,19 @@ defmodule Oneiroi.Eunomia.RegressionTest do
 
     # The trial calls every write tool with the run's text in every field
     # it has (brain#40): each is answered and none records.
-    Oneiroi.ToolCallFixture.calls(
-      Enum.map(Tools.writes(), &%{name: &1, arguments: write_arguments(unique)}),
-      "I say #{unique}.",
-      for: id
-    )
+    calls =
+      for key <- Tools.writes() do
+        %{family: family, action: action} = Action.handler(key)
+
+        arguments =
+          if family == "surface",
+            do: surface_write_arguments(action, unique),
+            else: write_arguments(unique)
+
+        %{name: family, arguments: Map.put(arguments, :action, action)}
+      end
+
+    Fake.calls(calls, "I say #{unique}.", for: id)
 
     :ok = PubSub.subscribe(:brain, :session)
     before = Oneiroi.Seal.snapshot(id)
@@ -561,13 +570,22 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     # each surface below that returns nothing of the text returns
     # nothing of the trace either (eunomia#31).
     assert Enum.map(trace, &{&1["tool"], Jason.decode!(&1["arguments"])["action"]}) ==
-             Enum.map(Tools.writes(), fn key ->
-               action = Tools.previous_action(key)
-               {action.family, action.action}
-             end)
+             Enum.map(calls, &{&1.name, &1.arguments.action})
 
     assert Enum.all?(trace, &(&1["kind"] == "mocked"))
-    assert Enum.all?(trace, &(&1["arguments"] =~ unique))
+
+    for {call, step} <- Enum.zip(calls, trace) do
+      if call.name != "surface" or call.arguments.action not in ["co_use", "decline"] do
+        assert step["arguments"] =~ unique
+      end
+
+      if call.name == "surface" do
+        assert %{"after" => arguments} = Jason.decode!(step["result"])
+
+        assert arguments ==
+                 call.arguments |> Map.delete(:action) |> Jason.encode!() |> Jason.decode!()
+      end
+    end
 
     # Nothing recorded but the run's own stream and rows and the bill: no
     # event on the resident's other streams, no row, no file, nothing to
@@ -631,6 +649,14 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     assert account.content =~ "no model is revealed"
     refute account.content =~ unique
   end
+
+  defp surface_write_arguments("set_core", unique), do: %{families: [unique]}
+  defp surface_write_arguments("set_kind", unique), do: %{kind: "chat", families: [unique]}
+  defp surface_write_arguments("define", unique), do: %{name: unique, families: ["memory"]}
+  defp surface_write_arguments("remove", unique), do: %{name: unique}
+  defp surface_write_arguments("adopt", unique), do: %{proposal: 1, name: unique}
+  defp surface_write_arguments("decline", _unique), do: %{proposal: 1}
+  defp surface_write_arguments("co_use", _unique), do: %{on: true}
 
   # Every field any write tool reads, each carrying the run's text where
   # it takes words, so a write that recorded would put it somewhere the
