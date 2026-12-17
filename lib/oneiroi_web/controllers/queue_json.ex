@@ -612,6 +612,7 @@ defmodule OneiroiWeb.QueueJSON do
         destination: %Schema{type: :string, nullable: true},
         action: %Schema{type: :string, nullable: true},
         surface_additions: %Schema{type: :array, items: %Schema{type: :string}},
+        surface_additions_by: %Schema{type: :string, nullable: true},
         optional: %Schema{type: :boolean},
         throwback: %Schema{type: :string, nullable: true}
       }

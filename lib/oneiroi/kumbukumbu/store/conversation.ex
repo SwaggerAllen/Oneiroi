@@ -196,7 +196,6 @@ defmodule Oneiroi.Kumbukumbu.Store.Delegation do
     field(:session_key, :string)
     field(:turn_ref, :string)
     field(:lease_id, :string)
-    field(:surface_kind, :string)
     field(:household, :string)
     field(:task, :integer)
     field(:act, :string)
