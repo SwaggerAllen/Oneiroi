@@ -685,24 +685,16 @@ defmodule Oneiroi.Kumbukumbu.Memories do
           uniq: true,
           do: cite["target"]
 
+    allowed = citation_audience(resident_id, audience, books, numbers ++ targets)
+    sources = Enum.filter(sources, &MapSet.member?(allowed, &1.number))
+
     readable =
       Scope.resident(resident_id, fn ->
         Store.readable_citation_bookmarks(targets, session_key)
       end)
+      |> MapSet.intersection(allowed)
 
-    resolve = fn number ->
-      case books[number] do
-        nil ->
-          {:diagnostic, "no such bookmark"}
-
-        bookmark ->
-          if MapSet.member?(readable, number) and Domains.in_domain?(bookmark.domain_key, current) do
-            {:ok, bookmark |> Index.line(zone) |> String.replace(~r/[\r\n]+/, " ")}
-          else
-            :skip
-          end
-      end
-    end
+    resolve = &citation_line(books[&1], readable, current, zone)
 
     result =
       CitationArrivals.walk(sources, MapSet.new(numbers), MapSet.new(carried), resolve, %{
@@ -722,6 +714,16 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         run: run,
         citation_paths: CitationArrivals.return_paths(run.record)
       }
+    end
+  end
+
+  defp citation_line(nil, _readable, _current, _zone), do: {:diagnostic, "no such bookmark"}
+
+  defp citation_line(book, readable, current, zone) do
+    if MapSet.member?(readable, book.number) and Domains.in_domain?(book.domain_key, current) do
+      {:ok, book |> Index.line(zone) |> String.replace(~r/[\r\n]+/, " ")}
+    else
+      :skip
     end
   end
 

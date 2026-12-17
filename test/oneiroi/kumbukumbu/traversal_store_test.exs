@@ -18,6 +18,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.{Audience, Conversations, Edges, Memories, Ranking, Store, Traversal}
+  alias Oneiroi.Kumbukumbu.CitationArrivals
   alias Oneiroi.Kumbukumbu.Store.TraversalRun
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
@@ -192,7 +193,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
       # Saved routes can predate changes in read access. Here the saved record deliberately
       # contains both edges, to exercise the replay independently of the current door.
       run =
-        Oneiroi.Kumbukumbu.CitationArrivals.record(
+        CitationArrivals.record(
           %{
             arrivals: [%{target: visible, line: "##{visible} the public target"}],
             routes: [%{source: private, target: visible}, %{source: public, target: visible}],

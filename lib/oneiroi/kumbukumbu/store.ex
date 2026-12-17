@@ -1542,9 +1542,14 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def readable_citation_bookmarks([], _session_key), do: MapSet.new()
 
   def readable_citation_bookmarks(numbers, session_key) do
-    current_session? = is_binary(session_key)
-    session_key = session_key || ""
+    numbers
+    |> citation_bookmarks()
+    |> citation_bookmark_door(session_key)
+    |> Repo.all()
+    |> MapSet.new()
+  end
 
+  defp citation_bookmarks(numbers) do
     from(b in Bookmark,
       left_join: s in Session,
       on: s.resident_id == b.resident_id and s.key == b.session_key,
@@ -1553,15 +1558,23 @@ defmodule Oneiroi.Kumbukumbu.Store do
         m.resident_id == b.resident_id and m.session_key == b.session_key and
           m.turn_ref == b.anchor_ref and m.sealed,
       where: b.number in ^numbers,
-      where: is_nil(m.sequence) or (^current_session? and b.session_key == ^session_key),
-      where:
-        is_nil(s.key) or s.private == false or s.shared or
-          (^current_session? and s.key == ^session_key),
       select: b.number,
       distinct: true
     )
-    |> Repo.all()
-    |> MapSet.new()
+  end
+
+  defp citation_bookmark_door(query, nil) do
+    from([_b, s, m] in query,
+      where: is_nil(m.sequence),
+      where: is_nil(s.key) or s.private == false or s.shared
+    )
+  end
+
+  defp citation_bookmark_door(query, key) do
+    from([b, s, m] in query,
+      where: is_nil(m.sequence) or b.session_key == ^key,
+      where: is_nil(s.key) or s.private == false or s.shared or s.key == ^key
+    )
   end
 
   @doc "The keys of the private sessions she has not shared (kumbukumbu#28)."
