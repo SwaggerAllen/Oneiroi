@@ -78,6 +78,8 @@
     "bookmark_extend",
     "bookmark_weigh",
     "bookmark_open",
+    "citation_revoke",
+    "citation_restore",
     "memory_use",
     "memory_traverse",
     "bookmark_list",
