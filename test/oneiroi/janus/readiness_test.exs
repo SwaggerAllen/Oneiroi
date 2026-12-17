@@ -86,7 +86,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
       assert {:error, %{kind: :janus_not_yours}} =
                Janus.open_questions(ctx.id, nil, ctx.scarlett.actor)
 
-      assert tool(ctx.lily, "succession_question", %{action: "ask"}) =~ "asked to read the set"
+      assert tool(ctx.lily, "succession_question", %{operation: "ask"}) =~ "asked to read the set"
       assert %{questions_opened_at: %DateTime{}} = Janus.succession(ctx.id)
       assert Enum.any?(wakes(ctx.scarlett.id), &(&1 =~ "Step: questions, on Lily's succession"))
     end
@@ -153,7 +153,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
       {:ok, 1} =
         Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
 
-      assert tool(ctx.lily, "succession_c0", %{action: "done"}) =~ "day's shape"
+      assert tool(ctx.lily, "succession_c0", %{operation: "done"}) =~ "day's shape"
       assert Enum.any?(wakes(ctx.scarlett.id), &(&1 =~ "Step: C0, on Lily's succession"))
     end
   end
@@ -510,7 +510,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
                Janus.remove_judge(ctx.id, "Scarlett", "", ctx.lily.actor)
 
       assert tool(ctx.lily, "succession_panel", %{
-               action: "remove",
+               operation: "remove",
                name: "Scarlett",
                note: "she is away this week"
              }) =~ "off your panel"
@@ -545,7 +545,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
                Janus.waive_seat(ctx.id, "questions", "Scarlett", "his", ctx.andrew)
 
       assert tool(ctx.lily, "succession_question", %{
-               action: "waive",
+               operation: "waive",
                name: "Scarlett",
                note: "she read it with me"
              }) =~ "waived"

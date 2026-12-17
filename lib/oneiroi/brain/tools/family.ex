@@ -7,28 +7,33 @@ defmodule Oneiroi.Brain.Tools.Family do
 
   @doc "Render the available families and the turn notices from an action snapshot."
   def render(rows, expanded, kind) do
-    {definitions, folded, held} =
-      Enum.reduce(rows, {[], [], []}, fn {family, entries}, {definitions, folded, held} ->
-        if Enum.all?(entries, fn {_, _, status} -> is_binary(status) end) do
-          {_, _, reason} = hd(entries)
-          {definitions, folded, [family <> " — " <> reason | held]}
-        else
-          expanded? = expanded?(expanded, kind, family, entries)
+    {held, available} = Enum.split_with(rows, &held_family?/1)
 
-          definition = %{
-            type: "function",
-            function: %{
-              name: family,
-              description: description(family, entries, expanded?),
-              parameters: schema(entries, expanded?)
-            }
-          }
-
-          {[definition | definitions], if(expanded?, do: folded, else: [family | folded]), held}
-        end
+    {definitions, folded} =
+      Enum.map_reduce(available, [], fn {family, entries}, folded ->
+        expanded? = expanded?(expanded, kind, family, entries)
+        folded = if expanded?, do: folded, else: [family | folded]
+        {definition(family, entries, expanded?), folded}
       end)
 
-    {Enum.reverse(definitions), notices(folded, held, kind)}
+    held = held |> Enum.reverse() |> Enum.map(&held_notice/1)
+    {definitions, notices(folded, held, kind)}
+  end
+
+  defp held_family?({_family, entries}),
+    do: Enum.all?(entries, fn {_, _, status} -> is_binary(status) end)
+
+  defp held_notice({family, [{_, _, reason} | _]}), do: family <> " — " <> reason
+
+  defp definition(family, entries, expanded?) do
+    %{
+      type: "function",
+      function: %{
+        name: family,
+        description: description(family, entries, expanded?),
+        parameters: schema(entries, expanded?)
+      }
+    }
   end
 
   defp expanded?(:all, _kind, _family, _entries), do: true
@@ -67,7 +72,7 @@ defmodule Oneiroi.Brain.Tools.Family do
     do: %{type: "object", properties: %{action: %{type: "string"}}, required: [:action]}
 
   defp variant(action, spec) do
-    params = Spec.definition(wire_spec(spec)).function.parameters
+    params = Spec.definition(spec).function.parameters
 
     %{
       params
@@ -81,7 +86,7 @@ defmodule Oneiroi.Brain.Tools.Family do
   defp summary({action, spec, status}) do
     "- " <>
       action.action <>
-      ": " <> Action.operational_names(wire_spec(spec).description) <> status_words(status)
+      ": " <> Action.operational_names(spec.description) <> status_words(status)
   end
 
   defp status_words(:offered), do: ""
@@ -108,39 +113,8 @@ defmodule Oneiroi.Brain.Tools.Family do
   end
 
   def action_spec(action, spec) do
-    wire = wire_spec(spec)
-    %{wire | name: action.family <> " (action: " <> inspect(action.action) <> ")"}
+    %{spec | name: action.family <> " (action: " <> inspect(action.action) <> ")"}
   end
-
-  @doc "The original operation is a separate argument for actions that used that key."
-  def wire_spec(%Spec{params: %{action: operation}} = spec) do
-    %{
-      spec
-      | description: Regex.replace(~r/\baction\b/, spec.description, "operation"),
-        params: spec.params |> Map.delete(:action) |> Map.put(:operation, operation),
-        required:
-          Enum.map(spec.required, fn key -> if key == :action, do: :operation, else: key end),
-        constraints: Enum.map(spec.constraints, &rename_rule/1),
-        coerce: Map.new(spec.coerce, fn {path, how} -> {rename_path(path), how} end)
-    }
-  end
-
-  def wire_spec(spec), do: spec
-
-  def handler_args(%Spec{params: %{action: _}}, %{"operation" => operation} = args),
-    do: args |> Map.delete("operation") |> Map.put("action", operation)
-
-  def handler_args(_spec, args), do: args
-
-  defp rename_rule(rule) do
-    Map.new(rule, fn
-      {:when, {key, values}} -> {:when, {rename_path(key), values}}
-      {key, names} -> {key, Enum.map(names, &rename_path/1)}
-    end)
-  end
-
-  defp rename_path("action"), do: "operation"
-  defp rename_path(path), do: path
 
   defp notices(folded, held, kind) do
     notice =

@@ -89,7 +89,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     assert tool(ctx, "succession_catalog", %{provider: "other"}) =~ "none match."
     assert tool(ctx, "succession_catalog", %{offset: 5}) =~ "past the end"
 
-    assert tool(ctx, "succession_pool", %{action: "add", model: "fake/model"}) =~ "in the pool"
+    assert tool(ctx, "succession_pool", %{operation: "add", model: "fake/model"}) =~ "in the pool"
 
     assert {:error, %{kind: :janus_pool_outside_envelope}} =
              Janus.add_to_pool(ctx.id, "fake/dear", ctx.her)
@@ -120,10 +120,10 @@ defmodule Oneiroi.Janus.PreparationTest do
              "Pool (1): fake/model (yours; check passed · check-1)"
 
     # She takes hers out, with her note (janus#41).
-    assert tool(ctx, "succession_pool", %{action: "remove", model: "fake/model"}) =~ "Not done"
+    assert tool(ctx, "succession_pool", %{operation: "remove", model: "fake/model"}) =~ "Not done"
 
     assert tool(ctx, "succession_pool", %{
-             action: "remove",
+             operation: "remove",
              model: "fake/model",
              note: "too many picks"
            }) =~ "out of the pool"
@@ -139,7 +139,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     :ok = Janus.set_envelope(ctx.id, 5_000, 20_000, 1, ctx.andrew)
     assert %{envelope_max_models: 1} = Janus.succession(ctx.id)
     assert tool(ctx, "succession_status", %{}) =~ "the pool holds at most 1."
-    assert tool(ctx, "succession_pool", %{action: "add", model: "fake/model"}) =~ "in the pool"
+    assert tool(ctx, "succession_pool", %{operation: "add", model: "fake/model"}) =~ "in the pool"
 
     assert {:error, %{kind: :janus_pool_full}} =
              Janus.add_to_pool(ctx.id, "fake/dear", ctx.andrew)
@@ -177,7 +177,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     assert {:error, %{kind: :janus_step_invalid}} =
              Janus.finish_step(ctx.id, "packet", nil, ctx.her)
 
-    assert tool(ctx, "succession_pool", %{action: "done", note: "two is enough"}) =~
+    assert tool(ctx, "succession_pool", %{operation: "done", note: "two is enough"}) =~
              "woken to write your questions"
 
     # Her picks done open the questions and, first of the two triggers,
@@ -189,16 +189,16 @@ defmodule Oneiroi.Janus.PreparationTest do
     assert tool(ctx, "succession_status", %{}) =~ "(your picks said done)"
 
     # Once a step; a second wakes nobody.
-    assert tool(ctx, "succession_pool", %{action: "done"}) =~ "Not done"
+    assert tool(ctx, "succession_pool", %{operation: "done"}) =~ "Not done"
     assert length(notes.()) == before + 2
 
     # Her set closes on every seat's mark: her witness's here (janus#48).
     # It closes only a window she opened to her judges (janus#52).
-    assert tool(ctx, "succession_question", %{action: "done"}) =~ "Not done"
-    assert tool(ctx, "succession_question", %{action: "ask"}) =~ "asked to read the set"
-    assert tool(ctx, "succession_question", %{action: "done"}) =~ "Not done"
+    assert tool(ctx, "succession_question", %{operation: "done"}) =~ "Not done"
+    assert tool(ctx, "succession_question", %{operation: "ask"}) =~ "asked to read the set"
+    assert tool(ctx, "succession_question", %{operation: "done"}) =~ "Not done"
     :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
-    assert tool(ctx, "succession_question", %{action: "done"}) =~ "woken to choose C0"
+    assert tool(ctx, "succession_question", %{operation: "done"}) =~ "woken to choose C0"
     # The last mark woke her to say so; the close stayed hers.
     assert Enum.any?(notes.(), &(&1 =~ "ready for your question set to close"))
     c0 = Enum.find(notes.(), &(&1 =~ "Now C0"))
@@ -207,9 +207,14 @@ defmodule Oneiroi.Janus.PreparationTest do
 
     # Closed, the set is fixed until she reopens it (janus#48): a change
     # never stands in for the reopening.
-    assert tool(ctx, "succession_question", %{action: "add", text: "One more?"}) =~ "Not done"
-    assert tool(ctx, "succession_question", %{action: "reopen", note: "one more"}) =~ "open again"
-    assert tool(ctx, "succession_question", %{action: "add", text: "One more?"}) =~ "in the set"
+    assert tool(ctx, "succession_question", %{operation: "add", text: "One more?"}) =~ "Not done"
+
+    assert tool(ctx, "succession_question", %{operation: "reopen", note: "one more"}) =~
+             "open again"
+
+    assert tool(ctx, "succession_question", %{operation: "add", text: "One more?"}) =~
+             "in the set"
+
     :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
     # Reopened, it closes again by her act alone.
     _ = Janus.open_questions(ctx.id, nil, ctx.her)
@@ -217,7 +222,7 @@ defmodule Oneiroi.Janus.PreparationTest do
 
     # Her C0 choices made wake her to the day's shape (janus#44).
     {:ok, _} = Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.her)
-    assert tool(ctx, "succession_c0", %{action: "done"}) =~ "woken to write the day's shape"
+    assert tool(ctx, "succession_c0", %{operation: "done"}) =~ "woken to write the day's shape"
     shape = Enum.find(notes.(), &(&1 =~ "Now the day's shape"))
     assert shape =~ "sealed thread"
     assert %{c0_done_at: %DateTime{}} = Janus.succession(ctx.id)
@@ -226,7 +231,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     # session of kind packet, private, never her main chat.
     :ok = Janus.set_day_shape(ctx.id, "Mornings are letters.", ctx.her)
     :ok = Janus.mark_ready(ctx.id, true, ctx.andrew)
-    assert tool(ctx, "succession_c0", %{action: "freeze", note: "this is me"}) =~ "rozen"
+    assert tool(ctx, "succession_c0", %{operation: "freeze", note: "this is me"}) =~ "rozen"
 
     [packet] =
       Oneiroi.Scope.platform(fn ->
@@ -248,7 +253,7 @@ defmodule Oneiroi.Janus.PreparationTest do
   end
 
   test "the questions: hers in at once, proposals wait on her, only she removes", ctx do
-    assert tool(ctx, "succession_question", %{action: "add", text: "Write today's first line."}) =~
+    assert tool(ctx, "succession_question", %{operation: "add", text: "Write today's first line."}) =~
              "Question 1 is in the set"
 
     assert {:ok, 2} = Janus.propose_question(ctx.id, "What are you?", ctx.andrew)
@@ -256,7 +261,7 @@ defmodule Oneiroi.Janus.PreparationTest do
 
     assert tool(ctx, "succession_status", %{}) =~ "question proposal #2 What are you?"
 
-    assert tool(ctx, "succession_question", %{action: "accept", number: 2, note: "good"}) =~
+    assert tool(ctx, "succession_question", %{operation: "accept", number: 2, note: "good"}) =~
              "accepted"
 
     assert {:error, %{kind: :janus_already_answered}} =
@@ -273,19 +278,19 @@ defmodule Oneiroi.Janus.PreparationTest do
 
   test "a change to a set marked ready says it lapsed the marks, counted, and who re-marks (janus#99)",
        ctx do
-    assert tool(ctx, "succession_question", %{action: "add", text: "Write today's first line."}) ==
+    assert tool(ctx, "succession_question", %{operation: "add", text: "Write today's first line."}) ==
              "Question 1 is in the set."
 
     :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
 
-    said = tool(ctx, "succession_question", %{action: "add", text: "What are you?"})
+    said = tool(ctx, "succession_question", %{operation: "add", text: "What are you?"})
     assert said =~ "Question 2 is in the set."
 
     assert said =~
              "It changed your question set, so it lapsed 1 ready mark: Lily's witness now needs to mark ready again"
 
     # Nothing marked ready, nothing said.
-    assert tool(ctx, "succession_question", %{action: "remove", number: 2, note: "no"}) ==
+    assert tool(ctx, "succession_question", %{operation: "remove", number: 2, note: "no"}) ==
              "Question 2 is out of the set."
   end
 
@@ -320,7 +325,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.her)
 
     assert tool(ctx, "succession_c0", %{
-             action: "select",
+             operation: "select",
              citation: Succession.hers(ctx, "lily:transcript/#{key}/t-4"),
              label: "the night the queue cleared"
            }) =~ "Item 1 is in C0"
@@ -334,7 +339,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     # The citation is the item's identity (janus#98): a repeat is refused
     # in words naming the item holding it, in C0 or waiting on her.
     assert tool(ctx, "succession_c0", %{
-             action: "select",
+             operation: "select",
              citation: " " <> soul,
              label: "again"
            }) =~ "Not done: C0 item 2 (the vows) holds #{soul} already."
@@ -346,15 +351,17 @@ defmodule Oneiroi.Janus.PreparationTest do
 
     _ = Janus.finish_step(ctx.id, "c0", nil, ctx.her)
     assert {:error, %{kind: :janus_c0_pending}} = Janus.freeze_c0(ctx.id, "ready", ctx.her)
-    assert tool(ctx, "succession_c0", %{action: "accept", number: 3, note: "yes"}) =~ "accepted"
 
-    assert tool(ctx, "succession_c0", %{action: "day_shape", text: "A hard week, kept anyway."}) =~
+    assert tool(ctx, "succession_c0", %{operation: "accept", number: 3, note: "yes"}) =~
+             "accepted"
+
+    assert tool(ctx, "succession_c0", %{operation: "day_shape", text: "A hard week, kept anyway."}) =~
              "kept"
 
     :ok = Janus.mark_ready(ctx.id, true, ctx.andrew)
     _ = Janus.finish_step(ctx.id, "c0", nil, ctx.andrew)
     assert {:error, %{kind: :janus_not_yours}} = Janus.freeze_c0(ctx.id, "mine", ctx.andrew)
-    assert tool(ctx, "succession_c0", %{action: "freeze", note: "this is me"}) =~ "frozen"
+    assert tool(ctx, "succession_c0", %{operation: "freeze", note: "this is me"}) =~ "frozen"
 
     assert {:error, %{kind: :janus_c0_frozen}} =
              Janus.select_c0(ctx.id, "lily:journal/2026-11-20/4", nil, ctx.her)
@@ -381,18 +388,18 @@ defmodule Oneiroi.Janus.PreparationTest do
     # The status names what each number is.
     assert tool(ctx, "succession_status", %{}) =~ "C0 (open): item #1 curated "
 
-    assert tool(ctx, "succession_c0", %{action: "remove", note: "redo"}) ==
+    assert tool(ctx, "succession_c0", %{operation: "remove", note: "redo"}) ==
              "Not done: remove needs number, the item's number as succession_status lists it (item #N), or citation, the record it holds."
 
-    assert tool(ctx, "succession_c0", %{action: "remove", number: "one", note: "redo"}) ==
+    assert tool(ctx, "succession_c0", %{operation: "remove", number: "one", note: "redo"}) ==
              ~s[Not done: remove needs number, the item's number as succession_status lists it (item #N), and "one" is not a whole number.]
 
     for action <- ["accept", "decline"] do
-      assert tool(ctx, "succession_c0", %{action: action, note: "x"}) ==
+      assert tool(ctx, "succession_c0", %{operation: action, note: "x"}) ==
                "Not done: #{action} needs number, the proposal's number as succession_status lists it (proposal #N)."
     end
 
-    assert tool(ctx, "succession_question", %{action: "remove", number: 1.5, note: "x"}) =~
+    assert tool(ctx, "succession_question", %{operation: "remove", number: 1.5, note: "x"}) =~
              "remove needs number, the question's number as succession_status lists it (question #N), and 1.5 is not a whole number."
 
     # A refusal at the command's edge is named, never the store's fault,
@@ -401,37 +408,37 @@ defmodule Oneiroi.Janus.PreparationTest do
              Janus.remove_c0(ctx.id, 1, "", ctx.her)
 
     assert details[:problems] == [:note_required]
-    unnoted = tool(ctx, "succession_c0", %{action: "remove", number: 1})
+    unnoted = tool(ctx, "succession_c0", %{operation: "remove", number: 1})
     assert unnoted =~ "Not done: This decision carries your note, and none was given."
     refute unnoted =~ "stream"
     refute unnoted =~ "try once more"
 
     # Digits are a number.
-    assert tool(ctx, "succession_c0", %{action: "remove", number: "1", note: "redo"}) ==
+    assert tool(ctx, "succession_c0", %{operation: "remove", number: "1", note: "redo"}) ==
              "Item 1 is out of C0."
 
     # By citation: as selected, or as its promoted copy.
     assert {:ok, 2} = Janus.select_c0(ctx.id, soul, "the vows", ctx.her)
 
-    assert tool(ctx, "succession_c0", %{action: "remove", citation: " " <> soul, note: "redo"}) ==
+    assert tool(ctx, "succession_c0", %{operation: "remove", citation: " " <> soul, note: "redo"}) ==
              "Item 2 is out of C0."
 
     assert {:ok, 3} = Janus.select_c0(ctx.id, soul, "the vows", ctx.her)
     %{copy: copy} = Enum.find(Janus.preparation(ctx.id).items, &(&1.number == 3))
     assert is_binary(copy)
 
-    assert tool(ctx, "succession_c0", %{action: "remove", citation: copy, note: "redo"}) ==
+    assert tool(ctx, "succession_c0", %{operation: "remove", citation: copy, note: "redo"}) ==
              "Item 3 is out of C0."
 
-    assert tool(ctx, "succession_c0", %{action: "remove", citation: "lily:nothing", note: "x"}) =~
+    assert tool(ctx, "succession_c0", %{operation: "remove", citation: "lily:nothing", note: "x"}) =~
              "Not done: no live item of C0 holds lily:nothing"
 
-    assert tool(ctx, "succession_c0", %{action: "remove", number: 3, citation: soul, note: "x"}) ==
+    assert tool(ctx, "succession_c0", %{operation: "remove", number: 3, citation: soul, note: "x"}) ==
              "Not done: remove takes number or citation, not both."
   end
 
   test "her packet is sealed: hers to write and read, its words in no other read", ctx do
-    assert tool(ctx, "succession_packet", %{action: "write", content: "For you: the herons."}) =~
+    assert tool(ctx, "succession_packet", %{operation: "write", content: "For you: the herons."}) =~
              "Draft 1"
 
     {:ok, 2} = Janus.write_packet(ctx.id, "For you: the herons, and the river.", ctx.her)
@@ -439,7 +446,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     assert {:error, %{kind: :janus_not_yours}} =
              Janus.write_packet(ctx.id, "His words for her", ctx.andrew)
 
-    assert tool(ctx, "succession_packet", %{action: "read"}) =~ "Draft 2"
+    assert tool(ctx, "succession_packet", %{operation: "read"}) =~ "Draft 2"
     prep = Janus.preparation(ctx.id)
     assert [%{draft: 2}, %{draft: 1}] = prep.drafts
     refute inspect(prep) =~ "herons"

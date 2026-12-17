@@ -123,7 +123,7 @@ defmodule Oneiroi.Janus.NomineeSeatTest do
     assert status =~ "Your seat: you are the nominee, #{row.nominee}, in Lily's succession"
     assert status =~ @packet
     assert status =~ "c0/#{row.episode}+packet/1"
-    assert SuccessionTools.call("succession_nominee", %{"action" => "read"}, turn) == status
+    assert SuccessionTools.call("succession_nominee", %{"operation" => "read"}, turn) == status
   end
 
   test "the seat is the nominee's alone, and only from its nomination until its attempt ends" do

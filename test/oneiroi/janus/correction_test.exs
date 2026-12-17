@@ -100,14 +100,14 @@ defmodule Oneiroi.Janus.CorrectionTest do
     assert note =~ "My lean toward that model is withdrawn."
 
     # The room's read shows it inline, and the original's mark.
-    read = tool(ctx.scarlett, "succession_room", %{action: "read", resident: "Lily"})
+    read = tool(ctx.scarlett, "succession_room", %{operation: "read", resident: "Lily"})
     assert read =~ "#1 round 1 · #{witness(ctx)} · say: B carries her voice. [corrected by #2]"
     assert read =~ "#2 round 1 · #{witness(ctx)} · correction of post #1"
     assert read =~ "Wrong claim: I read answer B as hers, and it was answer A."
     assert read =~ "Evidence: Re-reading question 1"
 
     # Through the tool, a resident judge corrects her own word.
-    assert tool(ctx.scarlett, "succession_room", %{action: "say", resident: "Lily", text: "A."}) =~
+    assert tool(ctx.scarlett, "succession_room", %{operation: "say", resident: "Lily", text: "A."}) =~
              "Done"
 
     assert tool(
@@ -250,7 +250,7 @@ defmodule Oneiroi.Janus.CorrectionTest do
     assert %{act: "correction", run: run, question: q, letter: letter, post: nil} = post(ctx, n)
     assert {run, q, letter} == {answer.run, unit.question, answer.alias}
 
-    assert tool(ctx.scarlett, "succession_room", %{action: "read", resident: "Lily"}) =~
+    assert tool(ctx.scarlett, "succession_room", %{operation: "read", resident: "Lily"}) =~
              "correction of their judgment of run #{run} (question #{q}, their answer #{letter})"
 
     # Its argument reached her, so its correction does, beside it (#18).

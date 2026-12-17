@@ -176,7 +176,7 @@ defmodule Oneiroi.Janus.StepThreadsTest do
 
     assert SuccessionTools.call(
              "succession_workspace",
-             %{"action" => "remark", "step" => "pool"},
+             %{"operation" => "remark", "step" => "pool"},
              turn
            ) =~ "succession_workspace remark is retired"
   end

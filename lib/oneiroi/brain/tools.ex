@@ -178,46 +178,41 @@ defmodule Oneiroi.Brain.Tools do
 
   defp family_rows(turn) do
     id = turn.resident_id
-    admission = AgathosDaimon.admission(id)
-    held? = AgathosDaimon.held?(id)
-    triage? = Oneiroi.Gaia.triage?(id)
-    unreachable = MapSet.new(SuccessionTools.out_of_reach(id))
 
-    switches =
-      Map.new(Enum.filter(AgathosDaimon.switches(id), &(&1.value == false)), &{&1.key, &1})
+    availability = %{
+      admission: AgathosDaimon.admission(id),
+      held: AgathosDaimon.held?(id),
+      triage: Oneiroi.Gaia.triage?(id),
+      unreachable: MapSet.new(SuccessionTools.out_of_reach(id)),
+      switches: Map.new(Enum.reject(AgathosDaimon.switches(id), & &1.value), &{&1.key, &1})
+    }
 
-    rows(fn action, spec ->
-      cond do
-        Map.get(turn, :coder, false) and coder_excluded?(action, spec) ->
-          :hidden
-
-        spec.holds in [:house, :letters] and admission != :open ->
-          @held
-
-        spec.holds == :house and held? ->
-          @held_house
-
-        MapSet.member?(unreachable, spec.name) ->
-          SuccessionTools.out_of_reach_words()
-
-        switch = Map.get(switches, spec.switch) ->
-          switch_words(switch)
-
-        triage_refused?(spec, triage?) ->
-          triage_words()
-
-        Map.get(turn, :surface_kind) == :oracle and spec.kind == :write ->
-          :oracle_write
-
-        Map.get(turn, :surface_kind) == :runner and spec.kind == :write and
-            action.runner != :allow ->
-          :runner_write
-
-        true ->
-          :offered
-      end
-    end)
+    rows(&action_status(&1, &2, turn, availability))
   end
+
+  defp action_status(action, spec, turn, availability) do
+    if coder_refused?(action, spec, turn) do
+      :hidden
+    else
+      held_status(spec, availability) || context_status(action, spec, turn)
+    end
+  end
+
+  defp held_status(spec, availability) do
+    cond do
+      spec.holds in [:house, :letters] and availability.admission != :open -> @held
+      spec.holds == :house and availability.held -> @held_house
+      MapSet.member?(availability.unreachable, spec.name) -> SuccessionTools.out_of_reach_words()
+      switch = Map.get(availability.switches, spec.switch) -> switch_words(switch)
+      triage_refused?(spec, availability.triage) -> triage_words()
+      true -> nil
+    end
+  end
+
+  defp context_status(_action, %Spec{kind: :write}, %{surface_kind: :oracle}), do: :oracle_write
+
+  defp context_status(action, spec, turn),
+    do: if(runner_write_refused?(action, spec, turn), do: :runner_write, else: :offered)
 
   defp rows(status) do
     by_key = Map.new(specs(), &{&1.name, &1})
@@ -257,11 +252,10 @@ defmodule Oneiroi.Brain.Tools do
 
   @doc "Every tool's spec (brain#136), in the order the request carries them."
   @spec specs() :: [Spec.t()]
-  def specs, do: legacy_specs() ++ Oneiroi.Brain.Tools.Surface.specs()
+  def specs, do: handler_specs() ++ Oneiroi.Brain.Tools.Surface.specs()
 
-  @doc "The pre-cutover action contracts for history and isolated baseline fixtures."
-  @spec legacy_specs() :: [Spec.t()]
-  def legacy_specs do
+  @spec handler_specs() :: [Spec.t()]
+  defp handler_specs do
     by_name =
       for family <- @families,
           family != :"Elixir.Oneiroi.Brain.Tools.Surface",
@@ -360,7 +354,7 @@ defmodule Oneiroi.Brain.Tools do
 
       action ->
         extra =
-          if Map.has_key?(spec(action.key).params, :action),
+          if Map.has_key?(spec(action.key).params, :operation),
             do: " Put the former action argument in operation.",
             else: ""
 
@@ -385,7 +379,7 @@ defmodule Oneiroi.Brain.Tools do
          %Spec{} = spec <- spec(action.key),
          :ok <- action_admitted(action, spec, turn, mode) do
       case Structure.check(Family.action_spec(action, spec), args) do
-        {:ok, normalized} -> {:ok, action, Family.handler_args(spec, normalized)}
+        {:ok, normalized} -> {:ok, action, normalized}
         {:refused, words} -> {:refused, words <> "\n" <> Family.details(action, spec)}
       end
     else
@@ -407,28 +401,42 @@ defmodule Oneiroi.Brain.Tools do
   end
 
   defp action_admitted(action, spec, turn, mode) do
+    words =
+      mode_refusal(spec, mode) || runner_refusal(action, spec, turn) ||
+        reach(spec, turn.resident_id) || role_refusal(spec, turn.resident_id)
+
+    if words, do: {:refused, words}, else: :ok
+  end
+
+  defp mode_refusal(%Spec{kind: :write}, :oracle), do: @oracle_refusal
+  defp mode_refusal(_spec, _mode), do: nil
+
+  defp runner_refusal(action, spec, turn) do
     cond do
-      mode == :oracle and spec.kind != :read ->
-        {:refused, @oracle_refusal}
+      coder_refused?(action, spec, turn) ->
+        Args.not_done() <> "the runner rule reserves this action for the resident's own workflow."
 
-      Map.get(turn, :coder, false) and coder_excluded?(action, spec) ->
-        {:refused,
-         Args.not_done() <>
-           "the runner rule reserves this action for the resident's own workflow."}
-
-      Map.get(turn, :surface_kind) == :runner and spec.kind == :write and action.runner != :allow ->
-        {:refused,
-         Args.not_done() <> "the runner rule reserves this write for the resident's own turn."}
-
-      refused = reach(spec, turn.resident_id) ->
-        {:refused, refused}
-
-      spec.triage != nil and triage_refused?(spec, Oneiroi.Gaia.triage?(turn.resident_id)) ->
-        {:refused, Args.not_done() <> triage_words()}
+      runner_write_refused?(action, spec, turn) ->
+        Args.not_done() <> "the runner rule reserves this write for the resident's own turn."
 
       true ->
-        :ok
+        nil
     end
+  end
+
+  defp coder_refused?(action, spec, turn),
+    do: Map.get(turn, :coder, false) and coder_excluded?(action, spec)
+
+  defp runner_write_refused?(action, %Spec{kind: :write}, %{surface_kind: kind})
+       when kind in [:runner, "runner"],
+       do: action.runner != :allow
+
+  defp runner_write_refused?(_action, _spec, _turn), do: false
+
+  defp role_refusal(%Spec{triage: nil}, _id), do: nil
+
+  defp role_refusal(spec, id) do
+    if triage_refused?(spec, Oneiroi.Gaia.triage?(id)), do: Args.not_done() <> triage_words()
   end
 
   defp dispatch(action, args, turn, mode, uses, run_action) do

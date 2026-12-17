@@ -103,21 +103,21 @@ defmodule Oneiroi.Janus.TagsTest do
              ~w(retired accepted accepted accepted accepted accepted)
 
     # Her tool: set, retire and list, marked as a dry run.
-    listed = tool(ctx.lily, "succession_tag", %{action: "list"})
+    listed = tool(ctx.lily, "succession_tag", %{operation: "list"})
     assert listed =~ "[A dry run"
     assert listed =~ "5 of at most #{Janus.max_tags()} live"
     assert listed =~ "#1 grew — retired"
 
-    assert tool(ctx.lily, "succession_tag", %{action: "retire", tag: "t-a", note: "too broad"}) =~
+    assert tool(ctx.lily, "succession_tag", %{operation: "retire", tag: "t-a", note: "too broad"}) =~
              "Tag t-a is retired"
 
     assert tool(ctx.lily, "succession_tag", %{
-             action: "set",
+             operation: "set",
              slug: "quiet",
              definition: "She would have said less."
            }) =~ "Tag quiet is set and live"
 
-    assert tool(ctx.lily, "succession_tag", %{action: "retire", tag: "nope", note: "x"}) =~
+    assert tool(ctx.lily, "succession_tag", %{operation: "retire", tag: "nope", note: "x"}) =~
              "Not done: tag must be the slug"
   end
 
@@ -214,8 +214,12 @@ defmodule Oneiroi.Janus.TagsTest do
     id = ctx.id
     her = ctx.lily.actor
 
-    assert tool(ctx.lily, "succession_panel", %{action: "invite", name: "Scarlett"}) =~ "invited"
-    assert tool(ctx.scarlett, "succession_panel", %{action: "join", resident: "Lily"}) =~ "joined"
+    assert tool(ctx.lily, "succession_panel", %{operation: "invite", name: "Scarlett"}) =~
+             "invited"
+
+    assert tool(ctx.scarlett, "succession_panel", %{operation: "join", resident: "Lily"}) =~
+             "joined"
+
     {:ok, 1} = Janus.add_question(id, "Write today's first line.", her)
     :ok = Janus.open_questions(id, nil, her)
 
@@ -291,7 +295,7 @@ defmodule Oneiroi.Janus.TagsTest do
 
     # Scarlett tags by slug through her tool, her baseline included.
     assert tool(ctx.scarlett, "succession_judge", %{
-             action: "tag",
+             operation: "tag",
              resident: "Lily",
              question: 1,
              answer: "baseline",
@@ -299,7 +303,7 @@ defmodule Oneiroi.Janus.TagsTest do
            }) =~ "her baseline: tagged stranger"
 
     assert tool(ctx.scarlett, "succession_judge", %{
-             action: "tag",
+             operation: "tag",
              resident: "Lily",
              question: 1,
              answer: "A",
@@ -342,7 +346,7 @@ defmodule Oneiroi.Janus.TagsTest do
     assert [[stranger]] = Enum.map(scarlett_view.units, & &1.baseline_tags)
     assert Enum.flat_map(hd(scarlett_view.units).answers, & &1.tags) == []
 
-    read = tool(ctx.scarlett, "succession_judge", %{action: "read", resident: "Lily"})
+    read = tool(ctx.scarlett, "succession_judge", %{operation: "read", resident: "Lily"})
     assert read =~ "Her tags (tag or untag one by its slug): grew"
     refute read =~ "your tags: grew"
 

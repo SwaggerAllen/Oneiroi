@@ -56,12 +56,14 @@ defmodule Oneiroi.Brain.ToolSpecsTest do
     refute "memory_feedback" in names
   end
 
-  test "an existing action argument becomes operation without changing its handler" do
+  test "succession handlers declare operation separately from the family action" do
     spec = Tools.spec("succession_pool")
-    wire = Family.wire_spec(spec)
-    assert wire.params.operation == spec.params.action
-    refute Map.has_key?(wire.params, :action)
-    assert %{"action" => "add"} = Family.handler_args(spec, %{"operation" => "add"})
+    assert spec.params.operation.enum == ~w(add remove done)
+    assert :operation in spec.required
+    refute Map.has_key?(spec.params, :action)
+
+    action = Action.resolve("succession", "pool")
+    assert Family.details(action, spec) =~ "operation"
   end
 
   test "folding preserves advertised access and help detail" do

@@ -59,19 +59,21 @@ defmodule Oneiroi.ToolCallFixture do
         Jason.encode!(wire(action, args))
 
       _other ->
-        if rem(byte_size(raw), 2) == 0 do
-          offset = div(byte_size(raw), 2)
-
-          with <<first::binary-size(offset), second::binary>> when first == second <- raw,
-               {:ok, %{} = args} <- Jason.decode(first) do
-            object = Jason.encode!(wire(action, args))
-            object <> object
-          else
-            _other -> raw
-          end
-        else
-          raw
-        end
+        repeated(action, raw)
     end
   end
+
+  defp repeated(action, raw) when rem(byte_size(raw), 2) == 0 do
+    offset = div(byte_size(raw), 2)
+
+    with <<first::binary-size(offset), second::binary>> when first == second <- raw,
+         {:ok, %{} = args} <- Jason.decode(first) do
+      object = Jason.encode!(wire(action, args))
+      object <> object
+    else
+      _other -> raw
+    end
+  end
+
+  defp repeated(_action, raw), do: raw
 end

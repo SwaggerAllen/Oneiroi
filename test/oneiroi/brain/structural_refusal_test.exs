@@ -257,7 +257,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
 
       assert {:refused, words} =
                Structure.check(spec, %{
-                 "action" => "draft",
+                 "operation" => "draft",
                  "resident" => "Lily",
                  "withheld" => false
                })
@@ -266,7 +266,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
 
       assert {:ok, _} =
                Structure.check(spec, %{
-                 "action" => "draft",
+                 "operation" => "draft",
                  "resident" => "Lily",
                  "withheld" => true
                })

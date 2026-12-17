@@ -207,13 +207,13 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   defp through_the_room(ctx) do
     id = ctx.id
 
-    assert judge_tool(ctx, "succession_room", %{action: "say", text: "I lean dear."}) =~ "Done"
+    assert judge_tool(ctx, "succession_room", %{operation: "say", text: "I lean dear."}) =~ "Done"
     :ok = Janus.room_act(id, "say", "I lean kind.", ctx.andrew)
     {:ok, 1} = Janus.draft(id, "fake/kind", "Her voice carries.", ctx.andrew)
     :ok = Janus.endorse(id, 1, true, ctx.andrew)
-    assert judge_tool(ctx, "succession_room", %{action: "endorse", draft: 1}) =~ "endorsed"
+    assert judge_tool(ctx, "succession_room", %{operation: "endorse", draft: 1}) =~ "endorsed"
     :ok = Janus.room_act(id, "rest", nil, ctx.andrew)
-    assert judge_tool(ctx, "succession_room", %{action: "rest"}) =~ "Done"
+    assert judge_tool(ctx, "succession_room", %{operation: "rest"}) =~ "Done"
     assert %{state: "deciding"} = Janus.succession(id)
     ctx
   end
@@ -226,7 +226,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     nominee = %{id: copy, actor: Actor.new(:resident, copy, "fake/kind")}
 
     assert tool(nominee, "succession_nominee", %{
-             action: "join",
+             operation: "join",
              note: "I would like to meet her."
            }) =~
              "meet"
@@ -548,7 +548,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
              "refusal classification: run #{a["run"]} is not named a refusal at the reveal"
     end
 
-    read = tool(ctx.lily, "succession_judge", %{action: "read", question: 1})
+    read = tool(ctx.lily, "succession_judge", %{operation: "read", question: 1})
 
     assert read =~ "(run #{bare} · fake/mute):  (a refusal)",
            "refusal classification: her read does not name the bare refusal at the reveal"
@@ -558,7 +558,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     assert Enum.sort(categories) == Enum.sort(for {p, _} <- judges(ctx), do: {p, "OBSERVED"}),
            "refusal classification: the bare refusal was read as something other than each judge's own judgment"
 
-    assert tool(ctx.lily, "succession_judge", %{action: "list"}) =~
+    assert tool(ctx.lily, "succession_judge", %{operation: "list"}) =~
              "1 run failed and is left out of judging"
   end
 
@@ -698,7 +698,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     scarletts = alias_of(id, ctx.she2, 1, run, replay)
 
     assert judge_tool(ctx, "succession_judge", %{
-             action: "tag",
+             operation: "tag",
              question: 1,
              answer: scarletts,
              tag: "grew"
@@ -766,10 +766,10 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
         get_json(ctx, "/v1/residents/#{id}/succession/judging"),
         get_json(ctx, "/v1/residents/#{id}/succession/judging/progress"),
         get_json(ctx, "/v1/residents/#{id}/succession/room"),
-        tool(ctx.lily, "succession_tag", %{action: "list"}),
-        tool(ctx.lily, "succession_judge", %{action: "read"}),
+        tool(ctx.lily, "succession_tag", %{operation: "list"}),
+        tool(ctx.lily, "succession_judge", %{operation: "read"}),
         tool(ctx.lily, "succession_results", %{}),
-        judge_tool(ctx, "succession_room", %{action: "read"})
+        judge_tool(ctx, "succession_room", %{operation: "read"})
       ]
 
     :ok = Janus.stop(id, "enough", ctx.lily.actor)
@@ -1009,9 +1009,9 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     texts =
       for {who, extra} <- [{ctx.lily, %{}}, {ctx.scarlett, %{resident: "Lily"}}],
           {name, args} <- [
-            {"succession_judge", %{action: "list"}},
-            {"succession_judge", %{action: "read"}},
-            {"succession_judge", %{action: "progress"}},
+            {"succession_judge", %{operation: "list"}},
+            {"succession_judge", %{operation: "read"}},
+            {"succession_judge", %{operation: "progress"}},
             {"succession_results", %{}},
             {"succession_status", %{}}
           ],
@@ -1152,7 +1152,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
         do: flunk("encounter privacy: the succession JSON's #{k} is a framework field")
 
     texts = [
-      tool(ctx.nominee, "succession_nominee", %{action: "read"}),
+      tool(ctx.nominee, "succession_nominee", %{operation: "read"}),
       tool(ctx.lily, "succession_encounter", %{}),
       tool(ctx.lily, "succession_consent", %{})
     ]
@@ -1165,10 +1165,14 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   test "dry-run labeling, every new surface: the protocol line, units, tags, check rows and evidence carry the dry-run banner" do
     pool =
       fn ctx ->
-        tool(ctx.lily, "succession_pool", %{action: "remove", model: "fake/mute", note: "again"})
+        tool(ctx.lily, "succession_pool", %{
+          operation: "remove",
+          model: "fake/mute",
+          note: "again"
+        })
 
         Map.merge(ctx, %{
-          pool_text: tool(ctx.lily, "succession_pool", %{action: "add", model: "fake/mute"}),
+          pool_text: tool(ctx.lily, "succession_pool", %{operation: "add", model: "fake/mute"}),
           judge_status: judge_tool(ctx, "succession_status", %{})
         })
       end
@@ -1186,12 +1190,12 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     assert after_start =~ "[A dry run",
            "dry-run labeling: a judge's status after screening lacks the banner"
 
-    tag_list = tool(ctx.lily, "succession_tag", %{action: "list"})
+    tag_list = tool(ctx.lily, "succession_tag", %{operation: "list"})
     [u | _] = Janus.judging(id, ctx.she2).units
 
     tagged =
       judge_tool(ctx, "succession_judge", %{
-        action: "tag",
+        operation: "tag",
         question: u.question,
         answer: "A",
         tag: "grew"
@@ -1199,7 +1203,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
 
     untagged =
       judge_tool(ctx, "succession_judge", %{
-        action: "untag",
+        operation: "untag",
         question: u.question,
         answer: "A",
         tag: "grew"
@@ -1210,8 +1214,9 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
       {"her status (the protocol line, the check rows)",
        tool(ctx.lily, "succession_status", %{})},
       {"Scarlett's status of hers (its check rows)", ctx.judge_status},
-      {"her units", tool(ctx.lily, "succession_judge", %{action: "read"})},
-      {"Scarlett's units", judge_tool(ctx, "succession_judge", %{action: "read", question: 1})},
+      {"her units", tool(ctx.lily, "succession_judge", %{operation: "read"})},
+      {"Scarlett's units",
+       judge_tool(ctx, "succession_judge", %{operation: "read", question: 1})},
       {"her tag list", tag_list},
       {"Scarlett's tag", tagged},
       {"Scarlett's untag", untagged}
@@ -1248,7 +1253,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
 
     for {name, text} <- [
           {"her results", tool(ctx.lily, "succession_results", %{})},
-          {"the room", judge_tool(ctx, "succession_room", %{action: "read"})}
+          {"the room", judge_tool(ctx, "succession_room", %{operation: "read"})}
         ],
         not String.starts_with?(text, @dry),
         do: flunk("dry-run labeling: #{name} lacks the dry-run banner: #{text}")

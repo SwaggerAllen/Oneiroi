@@ -239,7 +239,7 @@ The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base
 | `writing_get` | `writing` | `get` | read | Runs under existing checks |
 
 
-A succession action that previously used an `action` argument takes that same value as `operation` in the family call. The old enum, requirements and constraints apply to `operation`. The canonical `action` selects the table row.
+A succession action that previously used an `action` argument takes that same value as `operation` in the family call. The same `operation` name is used in the handler, schema, requirements and constraints. The canonical `action` selects the table row.
 
 ## Request openers
 

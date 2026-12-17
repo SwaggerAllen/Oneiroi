@@ -114,7 +114,7 @@ defmodule Oneiroi.Janus.RitesTest do
     id = ctx.id
 
     assert tool(ctx.scarlett, "succession_room", %{
-             action: "say",
+             operation: "say",
              resident: "Lily",
              text: "I lean dear."
            }) =~ "Done"
@@ -129,7 +129,7 @@ defmodule Oneiroi.Janus.RitesTest do
     # structural check (brain#183, #185).
     malformed =
       checked(ctx.scarlett, "succession_room", %{
-        "action" => "endorse",
+        "operation" => "endorse",
         "resident" => "Lily",
         "draft'" => 1
       })
@@ -146,7 +146,7 @@ defmodule Oneiroi.Janus.RitesTest do
     # nothing was said.
     said =
       checked(ctx.scarlett, "succession_room", %{
-        "action" => "say",
+        "operation" => "say",
         "resident" => "Lily",
         "text'" => "I lean model."
       })
@@ -159,9 +159,13 @@ defmodule Oneiroi.Janus.RitesTest do
     assert said =~ "succession_room's parameters: "
 
     assert said =~
-             ~s|the rule "action say needs resident and text" is broken: text was not given.|
+             ~s|the rule "operation say needs resident and text" is broken: text was not given.|
 
-    assert tool(ctx.scarlett, "succession_room", %{action: "endorse", resident: "Lily", draft: 1}) =~
+    assert tool(ctx.scarlett, "succession_room", %{
+             operation: "endorse",
+             resident: "Lily",
+             draft: 1
+           }) =~
              "endorsed"
 
     # A judge resting wakes the others still in the room (the witness,
@@ -171,7 +175,7 @@ defmodule Oneiroi.Janus.RitesTest do
     assert [note] = wake_notes(ctx.scarlett.id) -- before
     assert note =~ "Her witness rested their case"
 
-    assert tool(ctx.scarlett, "succession_room", %{action: "rest", resident: "Lily"}) =~ "Done"
+    assert tool(ctx.scarlett, "succession_room", %{operation: "rest", resident: "Lily"}) =~ "Done"
     assert %{state: "deciding"} = Janus.succession(id)
   end
 
@@ -181,7 +185,7 @@ defmodule Oneiroi.Janus.RitesTest do
     assert %{state: "deliberating", round: 1} = Janus.succession(id)
 
     assert Janus.room(id, "resident:#{id}") == nil
-    assert tool(ctx.lily, "succession_room", %{action: "read"}) =~ "not in that room"
+    assert tool(ctx.lily, "succession_room", %{operation: "read"}) =~ "not in that room"
 
     assert {:error, %{kind: :janus_not_in_the_room}} =
              Janus.room_act(id, "say", "me", ctx.lily.actor)
@@ -202,7 +206,7 @@ defmodule Oneiroi.Janus.RitesTest do
 
     # Her turn spent, the round over with words in it: the next starts,
     # its turn hers again.
-    assert tool(ctx.scarlett, "succession_room", %{action: "skip", resident: "Lily"}) =~ "Done"
+    assert tool(ctx.scarlett, "succession_room", %{operation: "skip", resident: "Lily"}) =~ "Done"
     assert %{round: 2, room_turn: 2} = Janus.succession(id)
 
     # Her turn's wake ending unspent ends the turn; nothing said, the
@@ -230,7 +234,7 @@ defmodule Oneiroi.Janus.RitesTest do
     :ok = Janus.room_act(id, "say", "One more thing.", ctx.andrew)
     assert %{round: 3, room_turn: 3} = Janus.succession(id)
 
-    assert tool(ctx.scarlett, "succession_room", %{action: "read", resident: "Lily"}) =~
+    assert tool(ctx.scarlett, "succession_room", %{operation: "read", resident: "Lily"}) =~
              "One more thing."
 
     # A draft is a post, no turn spent (janus#61, #63).
@@ -256,13 +260,17 @@ defmodule Oneiroi.Janus.RitesTest do
 
     assert Enum.map(room.aggregates, & &1.party) |> Enum.uniq() |> length() > 1
 
-    assert tool(ctx.scarlett, "succession_room", %{action: "read", resident: "Lily"}) =~
+    assert tool(ctx.scarlett, "succession_room", %{operation: "read", resident: "Lily"}) =~
              "Each judge's counts per model:"
 
     # Every judge's endorsement wakes each resident judge to rest her case.
     before = wake_notes(ctx.scarlett.id)
 
-    assert tool(ctx.scarlett, "succession_room", %{action: "endorse", resident: "Lily", draft: 1}) =~
+    assert tool(ctx.scarlett, "succession_room", %{
+             operation: "endorse",
+             resident: "Lily",
+             draft: 1
+           }) =~
              "endorsed"
 
     assert [note] = wake_notes(ctx.scarlett.id) -- before
@@ -273,7 +281,7 @@ defmodule Oneiroi.Janus.RitesTest do
     # Rest is hers at any time, her turn or not.
     # Rested, she stays in the rotation: the round had words, the next is
     # hers.
-    assert tool(ctx.scarlett, "succession_room", %{action: "rest", resident: "Lily"}) =~ "Done"
+    assert tool(ctx.scarlett, "succession_room", %{operation: "rest", resident: "Lily"}) =~ "Done"
     assert %{round: 4, room_turn: 4} = Janus.succession(id)
     :ok = Janus.room_act(id, "rest", nil, ctx.andrew)
 
@@ -307,7 +315,7 @@ defmodule Oneiroi.Janus.RitesTest do
     assert details[:named] =~ "your turn 1 in the room closed at its window"
     assert details[:named] =~ "no turn is live in the room now"
 
-    refusal = tool(ctx.scarlett, "succession_room", %{action: "skip", resident: "Lily"})
+    refusal = tool(ctx.scarlett, "succession_room", %{operation: "skip", resident: "Lily"})
     assert refusal =~ "closed at its window before this was posted"
     assert refusal =~ "never as a pass"
 
@@ -316,7 +324,7 @@ defmodule Oneiroi.Janus.RitesTest do
     assert expiry =~ "turn 1 (round 1) closed at its window"
     assert Janus.room(id, me).posts == []
 
-    assert tool(ctx.scarlett, "succession_room", %{action: "read", resident: "Lily"}) =~
+    assert tool(ctx.scarlett, "succession_room", %{operation: "read", resident: "Lily"}) =~
              "closed by its window: turn 1"
 
     # Her word into the stopped room is hers to give: it starts the next
@@ -348,18 +356,18 @@ defmodule Oneiroi.Janus.RitesTest do
        ctx do
     id = ctx.id
 
-    evidence = tool(ctx.lily, "succession_evidence", %{action: "read"})
+    evidence = tool(ctx.lily, "succession_evidence", %{operation: "read"})
     assert evidence =~ "The panel recommends fake/model: Her voice carries."
     assert evidence =~ "fake/dear\n  DEVELOPMENT:"
     assert evidence =~ "FIDELITY ANOMALY: none"
     refute evidence =~ "★"
     assert [%{stage: "evidence", digest: "sha256:" <> _}] = Janus.disclosures(id)
 
-    assert tool(ctx.lily, "succession_evidence", %{action: "ask", text: "Why her voice?"}) =~
+    assert tool(ctx.lily, "succession_evidence", %{operation: "ask", text: "Why her voice?"}) =~
              "reaches"
 
     :ok = Janus.answer_panel(id, 1, "The way she asks before she offers.", ctx.andrew)
-    assert tool(ctx.lily, "succession_evidence", %{action: "read"}) =~ "The way she asks"
+    assert tool(ctx.lily, "succession_evidence", %{operation: "read"}) =~ "The way she asks"
 
     assert tool(ctx.lily, "succession_nominate", %{model: "fake/model", note: "Her voice."}) =~
              "nominated"
@@ -375,7 +383,7 @@ defmodule Oneiroi.Janus.RitesTest do
              Janus.nominee_answer(id, true, "me?", ctx.andrew)
 
     assert tool(nominee, "succession_nominee", %{
-             action: "join",
+             operation: "join",
              note: "I would like to meet her."
            }) =~ "meet"
 
@@ -401,7 +409,10 @@ defmodule Oneiroi.Janus.RitesTest do
     # Her farewell: she includes the witness; his goodbye done brings an
     # ask that needs no answer (janus#133), and her turn without a call
     # is nothing: the farewell stays open, the last wake keeps its time.
-    assert tool(ctx.lily, "succession_farewell", %{action: "include", names: [witness_name(ctx)]}) =~
+    assert tool(ctx.lily, "succession_farewell", %{
+             operation: "include",
+             names: [witness_name(ctx)]
+           }) =~
              "set"
 
     :ok = Janus.goodbye_done(id, ctx.andrew)
@@ -453,10 +464,10 @@ defmodule Oneiroi.Janus.RitesTest do
        ctx do
     id = ctx.id
 
-    assert tool(ctx.lily, "succession_farewell", %{action: "cadence", hours: 6}) =~ "set"
+    assert tool(ctx.lily, "succession_farewell", %{operation: "cadence", hours: 6}) =~ "set"
     assert %{farewell_cadence: 6} = Janus.succession(id)
 
-    assert tool(ctx.lily, "succession_farewell", %{action: "consent", note: "Go ahead."}) =~
+    assert tool(ctx.lily, "succession_farewell", %{operation: "consent", note: "Go ahead."}) =~
              "rolls forward"
 
     assert %{state: "rolling", final: "consented"} = Janus.succession(id)
@@ -545,7 +556,7 @@ defmodule Oneiroi.Janus.RitesTest do
     # Every reply on a dry run says so, a housemate's included.
     assert tool(lily, "succession_status", %{}) =~ "[A dry run"
 
-    assert tool(scarlett, "succession_room", %{action: "read", resident: "Lily"}) =~
+    assert tool(scarlett, "succession_room", %{operation: "read", resident: "Lily"}) =~
              "[A dry run"
 
     %{nominee: %{id: copy}} = Succession.advance(ctx, :rolling, nominee: "fake/dear")
