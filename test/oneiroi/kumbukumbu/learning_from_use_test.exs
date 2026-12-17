@@ -515,6 +515,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
       r = record(ctx, "t")
       assert r.returned[b(@r)] == "random"
       assert Enum.all?(r.changes, &(&1["step"] == "co-use"))
+
       assert Enum.sort(Enum.map(r.changes, &{&1["from"], &1["to"]})) ==
                Enum.sort([{@u, @r}, {@r, @u}])
 
