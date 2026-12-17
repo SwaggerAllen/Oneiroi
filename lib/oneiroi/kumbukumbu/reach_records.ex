@@ -5,7 +5,7 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
 
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.ReachClassifier
-  alias Oneiroi.Kumbukumbu.Store.{ReachEvidence, Session, TurnLearning}
+  alias Oneiroi.Kumbukumbu.Store.{ReachEvidence, Session}
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
@@ -59,17 +59,23 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
       from(e in ReachEvidence,
         join: s in Session,
         on: s.resident_id == e.resident_id and s.key == e.session_key,
-        left_join: l in TurnLearning,
-        on: l.resident_id == e.resident_id and l.turn_ref == e.turn_ref,
+        where: not is_nil(e.evidence),
+        where:
+          fragment(
+            "?->'reaches' <> '[]'::jsonb OR coalesce(?->'filings', '[]'::jsonb) <> '[]'::jsonb OR ?->'filing_numbers' <> '[]'::jsonb",
+            e.evidence,
+            e.evidence,
+            e.evidence
+          ),
         select: %{
           session_key: e.session_key,
           turn_ref: e.turn_ref,
           evidence: e.evidence,
           at: e.at,
           kind: s.kind,
-          list_used: l.list_used,
-          text_used: l.text_used,
-          reading: l.reading
+          list_used: e.list_used,
+          text_used: e.text_used,
+          reading: e.reading
         },
         order_by: [e.at, e.turn_ref]
       )
@@ -105,6 +111,13 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
     )
     |> Map.put(:used, Enum.uniq((row.list_used || []) ++ (row.text_used || [])))
     |> Map.put(:reading, row.reading)
+    |> Map.put(
+      :filing_numbers,
+      Enum.uniq(
+        (evidence["filing_numbers"] || []) ++
+          Enum.map(evidence["filings"] || [], & &1["filing_number"])
+      )
+    )
   end
 
   defp reach(reach) do

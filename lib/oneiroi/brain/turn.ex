@@ -619,6 +619,7 @@ defmodule Oneiroi.Brain.Turn do
       prefix: prefix ++ Assembly.adapter_sections(row, runtime),
       sections: sections,
       near_misses: Plugins.Index.near_misses(index, row.slug),
+      reach_doors: Map.get(index, :doors, []),
       capacity: Assembly.capacity_alarm(prefix),
       notices: notices
     }

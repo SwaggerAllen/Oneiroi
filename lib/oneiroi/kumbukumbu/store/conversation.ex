@@ -301,6 +301,9 @@ defmodule Oneiroi.Kumbukumbu.Store.ReachEvidence do
     field(:turn_ref, :string, primary_key: true)
     field(:session_key, :string)
     field(:evidence, :map)
+    field(:reading, :string)
+    field(:list_used, {:array, :string}, default: [])
+    field(:text_used, {:array, :string}, default: [])
     field(:at, :utc_datetime_usec)
   end
 end

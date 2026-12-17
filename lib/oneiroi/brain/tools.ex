@@ -28,6 +28,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.QueueTools
   alias Oneiroi.Brain.ReachCapture
+  alias Oneiroi.Brain.ReachContext
   alias Oneiroi.Brain.SuccessionTools
   alias Oneiroi.Brain.Surface
   alias Oneiroi.Brain.SurfaceKind
@@ -499,10 +500,13 @@ defmodule Oneiroi.Brain.Tools do
   defp object(:error), do: {:refused, Args.not_done() <> "the arguments were not a JSON object."}
 
   defp ran(name, arguments, turn, uses) do
+    turn = reach_runtime(uses, turn)
     execute = fn -> bounded(name, arguments, &run(name, &1, turn)) end
 
     {{output, whole}, reach} =
-      if uses == :collect, do: ReachCapture.capture(name, execute), else: {execute.(), nil}
+      if uses == :collect or (uses == :record and turn[:slug]),
+        do: ReachCapture.capture(name, execute),
+        else: {execute.(), nil}
 
     reach =
       if match?(%{tool: _}, reach) and output != whole,
@@ -520,8 +524,39 @@ defmodule Oneiroi.Brain.Tools do
 
       :record ->
         :ok = record_uses(name, arguments, whole, turn)
+        :ok = record_reach(turn, reach)
         {output, turn}
     end
+  end
+
+  defp reach_runtime(:record, %{session_key: key, turn_ref: ref} = turn)
+       when is_binary(key) and is_binary(ref) do
+    with false <- Map.get(turn, :coder, false),
+         {:ok, row} <- AgathosDaimon.fetch(turn.resident_id) do
+      Map.put(turn, :slug, row.slug)
+    else
+      _skip -> turn
+    end
+  end
+
+  defp reach_runtime(_uses, turn), do: turn
+
+  defp record_reach(_turn, nil), do: :ok
+
+  defp record_reach(turn, action) do
+    ref = Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
+
+    Kumbukumbu.record_context(
+      turn.resident_id,
+      turn.session_key,
+      turn.turn_ref,
+      [],
+      turn.resident,
+      reach_evidence: %{
+        append: Map.put(action, :capture_id, ref),
+        fallback: ReachContext.incomplete(turn.slug)
+      }
+    )
   end
 
   @doc "The receipt label of a write, including writes captured before cutover."

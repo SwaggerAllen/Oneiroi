@@ -38,6 +38,7 @@ defmodule Oneiroi.Brain.Adapter do
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Plugin
+  alias Oneiroi.Brain.ReachContext
   alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.Turn.Assembly
@@ -193,8 +194,16 @@ defmodule Oneiroi.Brain.Adapter do
           t.capacity ++
           if("notice" in given, do: t.notices, else: [])
 
+      reach_context =
+        unless runtime.coder do
+          doors = if "index" in given, do: t.reach_doors, else: []
+          ReachContext.build(resident_id, row.slug, injections, %{doors: doors})
+        end
+
       with :ok <-
-             Kumbukumbu.record_context(resident_id, session_key, turn_ref, injections, actor),
+             Kumbukumbu.record_context(resident_id, session_key, turn_ref, injections, actor,
+               reach_evidence: reach_context
+             ),
            :ok <-
              Kumbukumbu.record_retrieval(
                resident_id,

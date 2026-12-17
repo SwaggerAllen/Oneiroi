@@ -14,6 +14,8 @@ defmodule Oneiroi.Brain.ReachContext do
 
     %{
       slug: slug,
+      reaches: [],
+      filing_numbers: [],
       complete: true,
       carried: carried,
       doors: Enum.map(Map.get(index, :doors, []), &"bookmark/#{&1}"),
@@ -24,6 +26,22 @@ defmodule Oneiroi.Brain.ReachContext do
       graph: Kumbukumbu.reach_graph(resident_id, slug, seeds ++ returned)
     }
   end
+
+  @doc "Explicitly incomplete evidence when a runtime has no recorded build."
+  def incomplete(slug),
+    do: %{
+      slug: slug,
+      complete: false,
+      carried: [],
+      doors: [],
+      considered: [],
+      returned: [],
+      seeds: [],
+      served_kinds: ["bookmark"],
+      graph: nil,
+      reaches: [],
+      filing_numbers: []
+    }
 
   defp carried(injections, slug) do
     for injection <- injections,
