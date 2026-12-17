@@ -424,6 +424,8 @@ export interface FreeTimeRun {
 
 /** One free-time slot and what it did today (sunna#22). */
 export interface FreeTimeSlot {
+  surface_additions?: string[];
+  surface_additions_by?: string | null;
   time: string;
   /** "ran", "failed: <kind>", or null when it has not come yet */
   today: string | null;
@@ -2094,7 +2096,7 @@ export interface ScheduleToday {
   firings: ScheduleFiring[];
   free_time_last: { day: string; outcome: string; } | null;
   /** one-off slots still ahead (sunna#45), beside the standing list */
-  free_time_once: ({ added_by: string | null; day: string; time: string; })[];
+  free_time_once: ({ added_by: string | null; day: string; surface_additions?: string[]; time: string; })[];
   free_times: FreeTimeSlot[];
   /** the last check-in that fired today, or null */
   last: { at: string; label: string; time: string; } | null;
