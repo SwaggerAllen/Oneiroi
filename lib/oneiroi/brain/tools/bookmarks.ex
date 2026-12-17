@@ -460,8 +460,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   defp reading("flag", _provenance), do: "the flag: the turn called for no memory"
   defp reading("list", "historical"), do: "a list from before feedback every turn"
   defp reading("list", _provenance), do: "a list"
-  defp reading("none", "live"), do: "nothing in front of her was used"
-  defp reading(_none, _provenance), do: "no feedback call"
+  defp reading("none", _provenance), do: "nothing in front of her was used"
+  defp reading("no_call", _provenance), do: "no feedback call"
 
   defp used_text([]), do: "nothing"
   defp used_text(used), do: Enum.map_join(used, ", ", &"#{&1.target} (#{&1.source})")

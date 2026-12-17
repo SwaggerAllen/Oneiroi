@@ -1927,8 +1927,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     })
   end
 
+  defp feedback_reading(%{reading: "list", provenance: "historical"}), do: "list"
   defp feedback_reading(%{reading: "list", list_used: [], refused: []}), do: "none"
-  defp feedback_reading(%{reading: reading}), do: reading || "none"
+  defp feedback_reading(%{reading: reading}), do: reading || "no_call"
 
   @doc "The settled targets of a known output's originating turn."
   @spec output_targets(String.t(), String.t(), String.t() | nil) :: [String.t()]
@@ -1983,7 +1984,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       session_key: row.session_key,
       identity: row.identity,
       cited: cited,
-      reading: row.reading || "none",
+      reading: feedback_reading(row),
       provenance: row.provenance,
       used: used_sources(row),
       returned: row.returned,

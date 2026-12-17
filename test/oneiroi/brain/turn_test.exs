@@ -8,6 +8,7 @@ defmodule Oneiroi.Brain.TurnTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.PubSub
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
@@ -264,8 +265,15 @@ defmodule Oneiroi.Brain.TurnTest do
     refute Enum.any?(payloads, &match?({:delta, ^ref, _}, &1))
     assert [{:turn, ^ref, %{drew_on: 8}}, {:turn_settled, ^ref}] = Enum.take(payloads, -2)
 
-    assert {:ok, %{reading: "none", outputs: [%{"kind" => "reply", "ref" => ^ref}]}} =
+    assert {:ok,
+            %{
+              reading: "no_call",
+              feedback_given: false,
+              outputs: [%{"kind" => "reply", "ref" => ^ref}]
+            }} =
              Kumbukumbu.turn_learning({:account, ctx.witness.id}, ctx.resident.id, ref)
+
+    assert read_feedback(ctx, ref) =~ "Turn #{ref}: no feedback call."
   end
 
   test "an empty feedback list is given and writes no used row", ctx do
@@ -283,7 +291,14 @@ defmodule Oneiroi.Brain.TurnTest do
     assert {:ok, %{reading: "none", feedback_given: true, used: []}} =
              Kumbukumbu.turn_learning({:resident, id}, id, ref)
 
+    assert read_feedback(ctx, ref) =~ "Turn #{ref}: nothing in front of her was used."
     assert [] == Kumbukumbu.retrieval({:resident, id}, target: "turn/#{ref}")
+  end
+
+  defp read_feedback(ctx, ref) do
+    turn = %{resident_id: ctx.resident.id, resident: Actor.new(:resident, ctx.resident.id)}
+    {text, _} = Tools.execute("memory", Jason.encode!(%{action: "use", turn: ref}), turn)
+    text
   end
 
   test "settled citations filter hidden memory while the turn keeps its feedback", ctx do

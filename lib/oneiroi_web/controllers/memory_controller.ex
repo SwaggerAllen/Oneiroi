@@ -308,7 +308,7 @@ defmodule OneiroiWeb.MemoryController do
 
   operation(:learning,
     summary:
-      "What one turn learned (kumbukumbu#161): its feedback's reading (list, flag or none) and provenance, what it used with each source (list, text or both), the names refused with their reasons, every learned connection it changed with the step and its weight before and after, and the missing instrumentation it met. The same record the resident reads with memory_use; a turn of a private session she has not shared is refused, as its transcript is",
+      "What one turn learned (kumbukumbu#161): its feedback's reading (no_call, list, none for an empty list, or flag) and provenance, what it used with each source (list, text or both), the names refused with their reasons, every learned connection it changed with the step and its weight before and after, and the missing instrumentation it met. The same record the resident reads with memory_use; a turn of a private session she has not shared is refused, as its transcript is",
     parameters: [id: [in: :path, type: :string], turn: [in: :path, type: :string]],
     responses: [
       ok: {"the turn's learning record", "application/json", %Schema{type: :object}},
