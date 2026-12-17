@@ -17,14 +17,20 @@ let timer;
 async function checkDeploy() {
   try {
     if (unchanged(target, await resolveTarget(github, target.sha))) return;
-  } catch { /* Loss of provenance also invalidates a comparison. */ }
+  } catch {
+    /* Loss of provenance also invalidates a comparison. */
+  }
   invalid = true;
   abort.abort();
   throw new Blocked('deployment changed or unverifiable');
 }
 
 async function watch() {
-  try { await checkDeploy(); } catch { return; }
+  try {
+    await checkDeploy();
+  } catch {
+    return;
+  }
   if (!abort.signal.aborted) timer = setTimeout(watch, 30000);
 }
 
@@ -32,49 +38,71 @@ function child(command, args, env) {
   // Children receive no GitHub token. Never echo tool output or errors.
   return new Promise((resolve, reject) => {
     const proc = spawn(command, args, {
-      signal: abort.signal, timeout: 420000, stdio: ['ignore', 'pipe', 'ignore'],
+      signal: abort.signal,
+      timeout: 420000,
+      stdio: ['ignore', 'pipe', 'ignore'],
       env: { PATH: process.env.PATH, HOME: process.env.HOME, ORIGIN: target.origin, ...env },
     });
     let stdout = '';
-    proc.stdout.on('data', chunk => { stdout += chunk; });
+    proc.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
     proc.on('error', reject);
-    proc.on('close', code => resolve({ code, stdout }));
+    proc.on('close', (code) => resolve({ code, stdout }));
   });
 }
 
 async function request(path, options = {}) {
-  return fetch(target.origin + path, { redirect: 'error', signal: AbortSignal.timeout(5000), ...options });
+  return fetch(target.origin + path, {
+    redirect: 'error',
+    signal: AbortSignal.timeout(5000),
+    ...options,
+  });
 }
 
 async function measure(size, row) {
   stage = size + ' login';
-  const {email, password, ...expected} = row;
+  const { email, password, ...expected } = row;
   const headers = { Origin: target.origin, 'Content-Type': 'application/json' };
-  const login = await request('/v1/session', { method: 'POST', headers, body: JSON.stringify({email, password}) });
-  const cookie = login.headers.getSetCookie().find(c => c.startsWith('__Host-oneiroi='))?.split(';')[0];
+  const login = await request('/v1/session', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ email, password }),
+  });
+  const cookie = login.headers
+    .getSetCookie()
+    .find((c) => c.startsWith('__Host-oneiroi='))
+    ?.split(';')[0];
   if (login.status !== 201 || !cookie) throw new Blocked('synthetic login unavailable');
   try {
     stage = size + ' first read';
     const start = performance.now();
-    const first = await request('/v1/household/queue/tasks/' + row.number, {headers: {Cookie: cookie}});
+    const first = await request('/v1/household/queue/tasks/' + row.number, {
+      headers: { Cookie: cookie },
+    });
     if (!first.ok || !matches(await first.json(), row)) throw new Error();
     const firstMs = Math.round(performance.now() - start);
     stage = size + ' measurement';
-    const result = await child('k6', ['run','--quiet','--no-usage-report','performance/task.js'], {
-      PROFILE: profile, SESSION: cookie, ROW: JSON.stringify(expected),
+    const result = await child('k6', ['run', '--quiet', '--no-usage-report', 'performance/task.js'], {
+      PROFILE: profile,
+      SESSION: cookie,
+      ROW: JSON.stringify(expected),
     });
     if (result.code !== 0) throw new Error();
     const stats = JSON.parse(result.stdout);
-    report.results.push({size, firstMs, ...stats});
+    report.results.push({ size, firstMs, ...stats });
     return performanceVerdict(stats, profile);
   } finally {
-    const logout = await request('/v1/session', {method:'DELETE', headers: {...headers, Cookie: cookie}});
+    const logout = await request('/v1/session', {
+      method: 'DELETE',
+      headers: { ...headers, Cookie: cookie },
+    });
     if (logout.status !== 204) throw new Error();
   }
 }
 
 async function run() {
-  if (!['journeys','history','probe'].includes(profile)) throw new Blocked('unknown suite');
+  if (!['journeys', 'history', 'probe'].includes(profile)) throw new Blocked('unknown suite');
   report.profile = profile;
   target = await resolveTarget(github, process.env.EXPECTED_SHA);
   report.sha = target.sha;
@@ -89,18 +117,28 @@ async function run() {
   if (profile === 'journeys') {
     stage = 'browser';
     const dir = mkdtempSync('/tmp/oneiroi-browser-');
-    const result = await child(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', '--output', dir], {
-      FIXTURES: JSON.stringify(data), ...(process.env.PLAYWRIGHT_BROWSERS_PATH ?
-        {PLAYWRIGHT_BROWSERS_PATH:process.env.PLAYWRIGHT_BROWSERS_PATH} : {}),
-    }).finally(() => rmSync(dir, {recursive: true, force: true}));
-    report.results = result.stdout.trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+    const result = await child(
+      process.execPath,
+      ['node_modules/@playwright/test/cli.js', 'test', '--output', dir],
+      {
+        FIXTURES: JSON.stringify(data),
+        ...(process.env.PLAYWRIGHT_BROWSERS_PATH
+          ? { PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH }
+          : {}),
+      },
+    ).finally(() => rmSync(dir, { recursive: true, force: true }));
+    report.results = result.stdout
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
     return result.code === 0 ? journeyVerdict(report.results) : 'FAIL';
   }
-  for (const size of ['small','aged']) {
+  for (const size of ['small', 'aged']) {
     await checkDeploy();
     const verdict = await measure(size, data[size]);
     if (verdict !== 'PASS') return verdict;
-    if (profile === 'history') await delay(60000, undefined, {signal: abort.signal});
+    if (profile === 'history') await delay(60000, undefined, { signal: abort.signal });
   }
   return 'PASS';
 }

@@ -29,7 +29,9 @@ async function verifyTask(page: Page, target: Target) {
   await expect(page.getByRole('heading', { name: target.title, exact: true })).toBeVisible();
   await expect(page.getByText(new RegExp(`^#${target.number} · `)).first()).toBeVisible();
   await expect(page.getByText(/^Owner you · /)).toBeVisible();
-  const activity = page.getByRole('button', { name: new RegExp(`^${escapePattern(target.activity)}, `) });
+  const activity = page.getByRole('button', {
+    name: new RegExp(`^${escapePattern(target.activity)}, `),
+  });
   await expect(activity).toBeVisible();
   await expect(activity).toBeEnabled();
   return activity;
@@ -39,13 +41,16 @@ async function openTask(page: Page, target: Target) {
   await page.goto(app);
   await signIn(page, target);
   await page.getByRole('button', { name: /choose a subject$/ }).click();
-  await page.getByRole('navigation', { name: 'The household' }).getByRole('button', { name: /^Work/ }).click();
+  await page
+    .getByRole('navigation', { name: 'The household' })
+    .getByRole('button', { name: /^Work/ })
+    .click();
   const link = page.getByRole('link', { name: target.title, exact: true });
   await expect(link).toHaveAttribute('href', taskHash(target));
 
   const start = performance.now();
   const [{ response, responseMs }] = await Promise.all([
-    page.waitForResponse(taskPath(target)).then(response => ({
+    page.waitForResponse(taskPath(target)).then((response) => ({
       response,
       responseMs: Math.round(performance.now() - start),
     })),
@@ -54,7 +59,11 @@ async function openTask(page: Page, target: Target) {
   expect(response.status()).toBe(200);
   const { task, layers } = await response.json();
   expect(task?.number === target.number && task.title === target.title).toBe(true);
-  const activities = layers.flat().filter((a: { name: string | null; type: string }) => (a.name?.trim() || a.type) === target.activity);
+  const activities = layers
+    .flat()
+    .filter(
+      (a: { name: string | null; type: string }) => (a.name?.trim() || a.type) === target.activity,
+    );
   expect(activities.length).toBe(1);
   expect(activities[0].binding?.words === target.words).toBe(true);
   const activity = await verifyTask(page, target);
@@ -65,28 +74,53 @@ async function openTask(page: Page, target: Target) {
 async function watchForDisclosure(page: Page, marker: string) {
   let disclosed = false;
   const checks: Promise<void>[] = [];
-  page.on('response', response => {
+  page.on('response', (response) => {
     if (!new URL(response.url()).pathname.startsWith('/v1/') || response.status() === 204) return;
-    checks.push(response.text().then(
-      body => { disclosed ||= body.includes(marker); },
-      () => { disclosed = true; }, // An unreadable response cannot prove isolation.
-    ));
+    checks.push(
+      response.text().then(
+        (body) => {
+          disclosed ||= body.includes(marker);
+        },
+        () => {
+          disclosed = true;
+        }, // An unreadable response cannot prove isolation.
+      ),
+    );
   });
-  page.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
-    disclosed ||= payload.toString().includes(marker);
-  }));
-  await page.evaluate(title => {
-    new MutationObserver(records => {
-      if (records.some(record => [...record.addedNodes].some(node => node.textContent?.includes(title))
-        || record.target.textContent?.includes(title))) document.documentElement.dataset.disclosed = 'true';
+  page.on('websocket', (socket) =>
+    socket.on('framereceived', ({ payload }) => {
+      disclosed ||= payload.toString().includes(marker);
+    }),
+  );
+  await page.evaluate((title) => {
+    new MutationObserver((records) => {
+      if (
+        records.some(
+          (record) =>
+            [...record.addedNodes].some((node) => node.textContent?.includes(title)) ||
+            record.target.textContent?.includes(title),
+        )
+      )
+        document.documentElement.dataset.disclosed = 'true';
     }).observe(document, { childList: true, characterData: true, subtree: true });
   }, marker);
   return async () => {
-    const clean = await page.evaluate(title => !document.documentElement.dataset.disclosed
-      && ![document.body.textContent, JSON.stringify(localStorage), JSON.stringify(sessionStorage), JSON.stringify(history.state)]
-        .some(value => value?.includes(title)), marker);
+    const clean = await page.evaluate(
+      (title) =>
+        !document.documentElement.dataset.disclosed &&
+        ![
+          document.body.textContent,
+          JSON.stringify(localStorage),
+          JSON.stringify(sessionStorage),
+          JSON.stringify(history.state),
+        ].some((value) => value?.includes(title)),
+      marker,
+    );
     await Promise.all(checks);
-    expect(clean && !disclosed, 'prior task absent from rendering, storage, history, responses and frames').toBe(true);
+    expect(
+      clean && !disclosed,
+      'prior task absent from rendering, storage, history, responses and frames',
+    ).toBe(true);
   };
 }
 
@@ -118,7 +152,9 @@ for (const size of ['small', 'aged'] as const) {
     const verifyBinding = async () => {
       await expect(page.getByRole('heading', { name: target.activity, exact: true })).toBeVisible();
       const facts = page.getByRole('region', { name: 'Where it stands' });
-      await expect(facts.getByText(new RegExp(`^${escapePattern(target.words)}(?:$| \\()`))).toBeVisible();
+      await expect(
+        facts.getByText(new RegExp(`^${escapePattern(target.words)}(?:$| \\()`)),
+      ).toBeVisible();
     };
     await verifyBinding();
     await page.reload();
@@ -128,12 +164,12 @@ for (const size of ['small', 'aged'] as const) {
 }
 
 function status(page: Page, path: string) {
-  return page.evaluate(async path => (await fetch(path)).status, path);
+  return page.evaluate(async (path) => (await fetch(path)).status, path);
 }
 
 // Use the browser's own session. The socket token never leaves the page.
 function join(page: Page, household: string) {
-  return page.evaluate(async id => {
+  return page.evaluate(async (id) => {
     const response = await fetch('/v1/me/socket-token', { method: 'POST' });
     if (response.status !== 201) throw new Error('Socket token unavailable');
     const url = new URL('/socket/websocket', location.href);
@@ -145,10 +181,14 @@ function join(page: Page, household: string) {
     try {
       return await new Promise<string>((resolve, reject) => {
         socket.onopen = () => socket.send(JSON.stringify(['1', '1', topic, 'phx_join', {}]));
-        socket.onmessage = event => {
+        socket.onmessage = (event) => {
           const [, ref, channel, name, reply] = JSON.parse(event.data);
           if (channel === topic && ref === '1' && name === 'phx_reply') {
-            resolve(reply.status === 'error' && reply.response.reason === 'not a member' ? 'denied' : reply.status);
+            resolve(
+              reply.status === 'error' && reply.response.reason === 'not a member'
+                ? 'denied'
+                : reply.status,
+            );
           }
         };
         socket.onclose = () => reject(new Error('Socket closed before join reply'));
@@ -159,10 +199,12 @@ function join(page: Page, household: string) {
   }, household);
 }
 
-test('J06 same browser, different household denies prior task, journal and channel', async ({ page }) => {
+test('J06 same browser, different household denies prior task, journal and channel', async ({
+  page,
+}) => {
   const { small, aged } = fixtures;
   await openTask(page, small);
-  const { household, resident } = await page.evaluate(async path => {
+  const { household, resident } = await page.evaluate(async (path) => {
     const overview = await (await fetch(path)).json();
     const me = await (await fetch('/v1/me')).json();
     return { household: overview.household_id, resident: me.residents[0] };

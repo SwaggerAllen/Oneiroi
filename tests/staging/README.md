@@ -1,0 +1,103 @@
+# Staging checks (apsu#73)
+
+These are manual dispatch workflows. Neither needs the resident pipeline,
+a model provider nor a live coder. A run never provisions a service,
+changes a PR, or starts the real queue.
+
+## Set up once per preview revision
+
+1. Install the workflows on main through normal review and release.
+   Create the GitHub environment `staging-tests` restricted to main.
+   Protect the environment before adding credentials. Use a reviewed
+   staging release PR in this repo with the Render preview title marker.
+2. Follow the [paired fixture procedure](fixtures/README.md) on a fresh
+   isolated preview. Only after verifying isolation, put its manifest
+   into that environment as the secret `STAGING_FIXTURES`. For example,
+   on a trusted workstation with the privately transferred file,
+   `gh secret set STAGING_FIXTURES --env staging-tests < /private/path/manifest.json`.
+   Treat the manifest as a password. Never use real account data.
+3. For a new staging commit prepare a fresh fixture on an empty isolated
+   store. An old manifest deliberately blocks dispatch. Remove the secret
+   when retiring the preview. This version uses operator provisioning.
+   Database isolation, absence of external credentials and egress controls
+   are prerequisites. GitHub metadata alone cannot prove them.
+
+## Run
+
+Use Actions → Staging journeys or Staging performance → Run workflow
+on main. The optional expected_sha input pins the full commit. The
+workflows share one concurrency group. Wait for any active run before
+dispatching another. A newer pending GitHub run may replace a pending one.
+
+```sh
+gh workflow run staging-journeys.yml --ref main
+gh workflow run staging-performance.yml --ref main -f profile=probe
+gh workflow run staging-performance.yml --ref main -f profile=history
+```
+
+The runner only accepts a successful Render deployment of this repo's
+open staging → main release. It derives the exact preview hostname from
+the PR number, matches service and SHA to the manifest, checks health and
+rechecks deployment metadata every 30 seconds and on exit. No Render
+management credential is used. A deploy can change between polls. Use
+Cancel workflow to stop a run. Normal completion closes signed-in sessions.
+After forced cancellation retire sessions or discard the isolated preview.
+
+| Case | Action | Required evidence |
+|---|---|---|
+| J01 | Sign in, navigate through Work, reload, sign out and revisit | Correct owner and enabled activity, then sign-in and a refused read |
+| J02 | Open each task and activity, then reload | Matching number, unique title, binding text and usable controls within five seconds. Timings include the click and browser assertions. |
+| J06 | Switch accounts in the same browser | Positive access first, then refused task, journal and socket join. Watch for the old title in API responses, incoming frames, rendering and browser storage. |
+| probe | First read then ten sequential k6 reads per size | Exact task and live binding on every response, five-second timeout, no dropped iterations |
+| history | First read, one minute warmup, six seconds drain, five minutes at one arrival per second, one minute recovery per size | 300 measured reads per size, zero drops and p95 at most 750 ms |
+
+The short probe reports median and maximum. Its sample is too small
+for a percentile verdict. Both profiles run small first. The history
+target is provisional. Results describe this build and this runner's path,
+including network effects. They cannot establish production capacity.
+Use the UTC interval and deploy ID to find corresponding Render and
+Grafana data when preview telemetry is configured.
+
+Only PASS exits successfully. BLOCKED means a target, login or fixture
+prerequisite failed. INVALID means incomplete sampling or a changed
+deployment. FAIL records a broken journey, unexpected response or exceeded
+budget. Check measurement validity even on a failure. Only the bounded
+JSON summary is uploaded (seven days). No traces, cookies, raw failures
+or response bodies go in the public report. Reproduce a failure locally
+for detailed diagnostics. If a product change invalidates an expectation,
+check screens/next-house.md and the approved behavior before changing it.
+
+## Rehearse locally
+
+From tests/staging with the repo's Node version, run
+`npm ci --ignore-scripts && npm run check && npm test`. The guard tests
+include a production URL, stale revision, changed deployment, empty 200,
+missing binding, slow p95 and dropped reads.
+
+For the real browser check, follow the [local seed instructions](fixtures/README.md)
+and retain that test database and the private manifest. From the repository
+root with the same MIX_ENV=test and PGDATABASE, run one application only.
+Concurrent application processes can time out while confirming login events.
+
+```sh
+(cd client && npm ci && npm run build)
+export TEST_TLS_DIR="$(mktemp -d)"
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=oneiroi.test \\
+  -keyout "$TEST_TLS_DIR/key.pem" -out "$TEST_TLS_DIR/cert.pem"
+mix run --no-start tests/staging/fixtures/local_server.exs
+```
+
+In a second terminal from tests/staging, install Chromium and run
+
+```sh
+./node_modules/.bin/playwright install chromium --only-shell
+ORIGIN=https://oneiroi.test FIXTURES="$(cat /tmp/oneiroi-staging.json)" \\
+  ./node_modules/.bin/playwright test --config local.config.ts
+```
+
+Only this local config permits a self-signed certificate. It maps the test
+host to loopback and rejects all other DNS names. Stop the server, remove
+the generated key directory, test-results and manifest and dispose of the
+synthetic database after the rehearsal. The recipes cover the unread,
+no-matching-turn case. They do not exercise replay, scheduler writes,
+provider calls or genuine delivery.
