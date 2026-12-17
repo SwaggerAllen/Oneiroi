@@ -203,6 +203,23 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
           ]
   end
 
+  def execute(%__MODULE__{started: started}, %Commands.OpenTurnSurface{} = c) do
+    if MapSet.member?(started, c.turn_ref) do
+      []
+    else
+      %Events.TurnSurfaceOpened{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        resident_id: c.resident_id,
+        session_key: c.session_key,
+        turn_ref: c.turn_ref,
+        kind: c.kind,
+        additions: c.additions
+      }
+    end
+  end
+
   def execute(%__MODULE__{turns: turns} = s, %Commands.CaptureTurn{} = c) do
     cond do
       c.messages == [] ->
@@ -622,6 +639,9 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
         runtime: Map.get(e, :runtime),
         state: :open
     }
+
+  def apply(%__MODULE__{} = s, %Events.TurnSurfaceOpened{} = e),
+    do: %{s | started: MapSet.put(s.started, e.turn_ref)}
 
   def apply(%__MODULE__{} = s, %Events.TurnStarted{} = e) do
     %{

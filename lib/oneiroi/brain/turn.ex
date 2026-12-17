@@ -316,6 +316,7 @@ defmodule Oneiroi.Brain.Turn do
     turn =
       row
       |> prepare(resident_id, session_key, text, actor, opts)
+      |> record_opened_surface()
       |> SurfaceKind.put_consent(Surface.turn_open(resident_id))
       |> Tools.open_surface()
       |> Compaction.prepare()
@@ -326,6 +327,23 @@ defmodule Oneiroi.Brain.Turn do
     turn = %{turn | injections: injections ++ Notices.notice_injections(turn)}
     Live.broadcast(resident_id, session_key, {:turn_started, turn.turn_ref})
     {turn, messages}
+  end
+
+  defp record_opened_surface(turn) do
+    kind = SurfaceKind.kind_of(turn) |> Atom.to_string()
+    additions = SurfaceKind.additions_of(turn)
+
+    {:ok, %{kind: persisted, additions: additions}} =
+      Kumbukumbu.open_turn_surface(
+        turn.resident_id,
+        turn.session_key,
+        turn.turn_ref,
+        kind,
+        additions,
+        turn.resident
+      )
+
+    %{turn | surface: SurfaceKind.state(SurfaceKind.normalize(persisted), additions)}
   end
 
   defp converse({turn, messages}) do

@@ -40,6 +40,10 @@ defmodule Oneiroi.Kumbukumbu.Commands do
       ]
   end
 
+  defmodule OpenTurnSurface do
+    use Oneiroi.Command, fields: [:id, :resident_id, :session_key, :turn_ref, :kind, :additions]
+  end
+
   defmodule CaptureTurn do
     # A coder's capture (kumbukumbu#169) adds the runtime's turn id, how
     # the turn ended, whether its reply was unavailable and the safe word,

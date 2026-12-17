@@ -23,6 +23,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Kumbukumbu.Reacts
   alias Oneiroi.Kumbukumbu.Router
   alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.Store.TurnSurface
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -292,6 +293,26 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+  end
+
+  def open_turn_surface(resident_id, key, turn_ref, kind, additions, %Actor{} = actor) do
+    command = %Commands.OpenTurnSurface{
+      actor: actor,
+      at: Clock.now(),
+      id: stream(resident_id, key),
+      resident_id: resident_id,
+      session_key: key,
+      turn_ref: turn_ref,
+      kind: kind,
+      additions: additions
+    }
+
+    with {:ok, _events} <- Router.dispatch_sited(command) do
+      {:ok,
+       Scope.resident(resident_id, fn ->
+         Repo.get_by!(TurnSurface, resident_id: resident_id, session_key: key, turn_ref: turn_ref)
+       end)}
+    end
   end
 
   @doc """

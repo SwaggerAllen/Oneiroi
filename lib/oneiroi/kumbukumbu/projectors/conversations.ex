@@ -23,7 +23,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     Session,
     Settlement,
     ThreadReply,
-    Turn
+    Turn,
+    TurnSurface
   }
 
   # Undeclared domains back to the common room (kumbukumbu#106): every
@@ -127,6 +128,22 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
 
   # The adapter contract's open turn (spec §8): the ref the next tool
   # calls are attributed to, cleared when a turn is captured.
+  fold(%Events.TurnSurfaceOpened{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :turn_surface,
+      %TurnSurface{
+        resident_id: e.resident_id,
+        session_key: e.session_key,
+        turn_ref: e.turn_ref,
+        kind: e.kind,
+        additions: e.additions
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :session_key, :turn_ref]
+    )
+  end)
+
   fold(%Events.TurnStarted{} = e, _metadata, fn multi ->
     multi
     |> Multi.update_all(

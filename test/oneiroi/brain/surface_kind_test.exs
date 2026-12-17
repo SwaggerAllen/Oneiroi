@@ -24,6 +24,12 @@ defmodule Oneiroi.Brain.SurfaceKindTest do
     ref = Kumbukumbu.turn_ref()
     at = DateTime.utc_now()
 
+    assert {:ok, %{kind: "letters", additions: ["letter"]}} =
+             Kumbukumbu.open_turn_surface(resident.id, key, ref, "letters", ["letter"], actor)
+
+    assert {:ok, %{kind: "letters", additions: ["letter"]}} =
+             Kumbukumbu.open_turn_surface(resident.id, key, ref, "chat", [], actor)
+
     assert :ok =
              Kumbukumbu.capture(
                resident.id,

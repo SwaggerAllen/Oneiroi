@@ -657,6 +657,20 @@ defmodule Oneiroi.Kumbukumbu do
     do: Coders.close_turn(resident_id, key, turn_ref, how, actor)
   )
 
+  @doc "Records a platform resident turn's opening surface before model calls. The same ref reads the original choice."
+  @spec open_turn_surface(
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t(),
+          [String.t()],
+          Oneiroi.Actor.t()
+        ) ::
+          {:ok, map()} | {:error, term()}
+  defexport(open_turn_surface(resident_id, key, turn_ref, kind, additions, actor),
+    do: Conversations.open_turn_surface(resident_id, key, turn_ref, kind, additions, actor)
+  )
+
   @doc "The open turn a lease names, or `unknown_lease` / `stale_lease` (kumbukumbu#170)."
   @spec lease_check(String.t(), String.t() | nil) ::
           {:ok, %{lease_id: String.t(), session_key: String.t(), turn_ref: String.t()}}

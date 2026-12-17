@@ -275,3 +275,16 @@ defmodule Oneiroi.Kumbukumbu.Store.Wake do
 
   @type t :: %__MODULE__{}
 end
+
+defmodule Oneiroi.Kumbukumbu.Store.TurnSurface do
+  @moduledoc "A resident turn's opening kind and scheduled tool additions, fixed by its ref."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_turn_surface" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:session_key, :string, primary_key: true)
+    field(:turn_ref, :string, primary_key: true)
+    field(:kind, :string)
+    field(:additions, {:array, :string}, default: [])
+  end
+end

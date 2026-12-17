@@ -92,6 +92,12 @@ defmodule Oneiroi.Kumbukumbu.Events do
       added: [:runtime_turn_id, :model, :speaker, :wake_id, :lease_id, :surface_kind]
   end
 
+  defmodule TurnSurfaceOpened do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :kind, :additions]
+  end
+
   defmodule TurnClosed do
     # How a started turn ended (kumbukumbu#170, #171): `how` one of
     # `stop` (a Stop that did not continue the turn), `interrupt`,

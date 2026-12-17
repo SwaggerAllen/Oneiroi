@@ -243,7 +243,7 @@ A succession action that previously used an `action` argument takes that same va
 
 ## Request openers
 
-Paths below are relative to `lib/oneiroi/` unless prefixed with `oneiroi_web/`, which is relative to `lib/`. Assign the kind at the named caller. The wake port, session and turn loop transport the opener's choice without deriving it from mode or purpose. A caller making a new turn in an ongoing run supplies the run's kind; a retry, continuation or flush of an existing turn reads its record.
+Paths below are relative to `lib/oneiroi/` unless prefixed with `oneiroi_web/`, which is relative to `lib/`. A platform or leased resident turn writes `TurnSurfaceOpened` before compaction, fixture assembly or a model request. The conversation stream records the opening kind and the names added by the scheduled item. A retry of the same ref reads that record. Adapter turn starts carry their kind on `TurnStarted`. Trials, previews and the oracle use their in-memory opening choice without writing an opening receipt. Assign the kind at the named caller. The wake port, session and turn loop transport the opener's choice without deriving it from mode or purpose. A caller making a new turn in an ongoing run supplies the run's kind; a retry, continuation or flush of an existing turn reads its record.
 
 | Tool-bearing request or surface opener | Source call site and trace | Kind |
 |---|---|---|
