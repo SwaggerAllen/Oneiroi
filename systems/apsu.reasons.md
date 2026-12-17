@@ -329,3 +329,6 @@ statement count holds steady. Compare equivalent task pages at two history
 sizes through the deployed API and the browser. Binding the test to a
 specific isolated deployment protects real households and keeps a rollout
 from turning a timing comparison into a comparison between builds.
+Queue edits need a complete event history. A disposable database lets
+the scheduler claim work and exercise recovery without exposing a real
+household to those writes or relying on fabricated read projections.

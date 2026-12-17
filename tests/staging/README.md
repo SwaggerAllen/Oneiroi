@@ -4,7 +4,37 @@ These are manual dispatch workflows. Neither needs the resident pipeline,
 a model provider nor a live coder. A run never provisions a service,
 changes a PR, or starts the real queue.
 
-## Set up once per preview revision
+## Queue rehearsal
+
+Choose **Staging journeys → queue** on main after release. This job checks
+out staging, records its SHA in the run summary and runs ExUnit with
+a disposable Postgres service. The optional expected_sha must match that
+checkout. The job works independently of the Render preview and its
+credentials. Locally, use a dedicated worktree test database because
+the repository's mix test alias recreates it.
+
+```sh
+gh workflow run staging-journeys.yml --ref main -f suite=queue
+```
+
+- **J03** fills four documentation slots and closes and reopens their
+  batch through the queue API. The task page must name the same holders
+  before and after reopening. While the batch is closed the waiting
+  step must become eligible and the old handoffs must survive.
+- **J04** signs in twice and delivers one session's stale save and resume
+  after the other's reorder. Both must fail with the stale revision error.
+  The queue must stay paused until the witness reads the saved revision.
+  The work loop must then claim the newly first activity.
+- **J05** simulates the daemon protocol for Codex and Claude Code.
+  Supersession, reconnect and delayed replies must leave the replacement
+  wake distinct and pending. The pending wake suite also covers busy,
+  offline and recovery paths.
+
+These tests exercise the Phoenix endpoint in process and use simulated
+daemon frames. They leave browser interactions and live runtime delivery
+to separate checks.
+
+## Set up browser and performance checks once per preview revision
 
 1. Install the workflows on main through normal review and release.
    Create the GitHub environment `staging-tests` restricted to main.
@@ -36,7 +66,7 @@ gh workflow run staging-performance.yml --ref main -f profile=history
 gh workflow run staging-performance.yml --ref main -f profile=mixed
 ```
 
-The runner only accepts a successful Render deployment of this repo's
+The browser and performance runner only accepts a successful Render deployment of this repo's
 open staging → main release. It derives the exact preview hostname from
 the PR number, matches service and SHA to the manifest, checks health and
 rechecks deployment metadata every 30 seconds and on exit. No Render
