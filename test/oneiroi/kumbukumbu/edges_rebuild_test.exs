@@ -189,7 +189,8 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
       # (kumbukumbu#160).
       Fake.script(
         fn _request ->
-          {:calls, [%{name: "memory", arguments: %{action: "feedback", used: [1, 2]}}], "The heron, yes."}
+          {:calls, [%{name: "memory", arguments: %{action: "feedback", used: [1, 2]}}],
+           "The heron, yes."}
         end,
         for: s.id
       )
