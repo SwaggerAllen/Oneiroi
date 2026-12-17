@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.WorkRest do
   @moduledoc """
-  Why her work line rests (sunna#33, #75, #92, #94, #109, #174, #117): each reason a
+  Why her work line rests (sunna#33, #75, #92, #94, #109, #174, #117, #225): each reason a
   term the loop decides on, rendered here, and only here, to the words
   her line records (`WorkRested.reason`) and both parties read. The words
   are the record and stay as they are; the terms are the code's.
@@ -24,6 +24,7 @@ defmodule Oneiroi.Sunna.WorkRest do
           | {:quiet, String.t(), boolean()}
           | :paused
           | :nothing_ready
+          | {:on_questions, [{String.t(), [String.t()]}]}
           | {:held_back, held(), non_neg_integer()}
           | :stopped
           | {:line_spent, %{spent: integer(), cap: integer(), period: term()}}
@@ -50,6 +51,16 @@ defmodule Oneiroi.Sunna.WorkRest do
 
   def text(:paused), do: "paused: the house queue is paused"
   def text(:nothing_ready), do: "running, holding: nothing of yours is ready in what is open"
+
+  # Her steps resting on their own open questions (sunna#225), each named
+  # with what it waits on.
+  def text({:on_questions, resting}),
+    do:
+      text(:nothing_ready) <>
+        "; " <>
+        Enum.map_join(resting, "; ", fn {act, open} ->
+          "#{act} waits on #{Enum.join(open, ", ")}"
+        end)
 
   def text({:held_back, held, more}),
     do: "running, holding: " <> held(held) <> more(more)
