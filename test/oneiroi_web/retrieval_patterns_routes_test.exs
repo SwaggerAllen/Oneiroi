@@ -115,7 +115,9 @@ defmodule OneiroiWeb.RetrievalPatternsRoutesTest do
         reach("bookmark_open", [record(visible, "bookmark")]),
         reach("transcript_read", [record(hidden, "transcript")])
       ],
-      [visible, hidden], filing_numbers: [271])
+      [visible, hidden],
+      filing_numbers: [271]
+    )
 
     store_reaches(
       ctx,
@@ -157,10 +159,17 @@ defmodule OneiroiWeb.RetrievalPatternsRoutesTest do
 
     assert edges_before == Scope.resident(ctx.id, fn -> Store.edges_from([bookmark]) end)
 
-    for {account, ref} <- [{ctx.viewer, "private-reach-anchor"}, {ctx.stranger, "visible-anchor"}] do
-      assert %{"error" => _} =
-               account |> login() |> get(reach_path(ctx, ref)) |> json_response(404)
-    end
+    assert %{"record" => nil} =
+             ctx.viewer
+             |> login()
+             |> get(reach_path(ctx, "private-reach-anchor"))
+             |> json_response(200)
+
+    assert %{"error" => _} =
+             ctx.stranger
+             |> login()
+             |> get(reach_path(ctx, "visible-anchor"))
+             |> json_response(404)
   end
 
   test "16 the operator gets closed counts for a resident, and cannot use the witness's turn endpoint",
@@ -181,7 +190,9 @@ defmodule OneiroiWeb.RetrievalPatternsRoutesTest do
       ctx.main,
       "count-anchor",
       [reach("bookmark_open", [record(target, "bookmark")])],
-      [target], filing_numbers: [272])
+      [target],
+      filing_numbers: [272]
+    )
 
     assert %{"counts" => [count], "summary" => %{"misses" => 1}} =
              response = ctx.operator |> login() |> get(ops_path(ctx)) |> json_response(200)

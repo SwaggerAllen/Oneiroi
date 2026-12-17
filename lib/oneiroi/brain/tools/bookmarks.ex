@@ -67,9 +67,10 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
       ),
       spec(
         "memory_use",
-        "How your retrieval has been used, target by target: how often each bookmark, document, transcript, habit or commitment was considered (ranked by the memory agent), returned (put in front of you, or handed back by a search or list) and used (opened, read or cited by you, or read whole with source_read or repo_read), and when last returned and used; a section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind narrows to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted. turn (a turn's ref) reads instead what that turn learned: what it used and from where (your list, your text, or both), the names refused, each connection it changed with its weight before and after, and what was missing.",
+        "How your retrieval has been used, target by target: how often each bookmark, document, transcript, habit or commitment was considered (ranked by the memory agent), returned (put in front of you, or handed back by a search or list) and used (opened, read or cited by you, or read whole with source_read or repo_read), and when last returned and used; a section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind narrows to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted. turn (a turn's ref) reads instead what that turn learned: what it used and from where (your list, your text, or both), the names refused, each connection it changed with its weight before and after, and what was missing, alongside its recorded memory reaches when available. patterns: true reads your retrieval pattern counts and their evidence gaps.",
         %{
           turn: %{type: "string"},
+          patterns: %{type: "boolean"},
           kind: %{type: "string"},
           target: %{type: "string"},
           order: %{type: "string", enum: ["used", "returned", "unused"]},
@@ -248,16 +249,33 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   # resident to read before anything is tuned from them.
   # What one turn learned (kumbukumbu#161), hers to read for any turn.
   def call("memory_use", %{"turn" => ref}, turn) when is_binary(ref) and ref != "" do
-    case Kumbukumbu.turn_learning({:resident, turn.resident_id}, turn.resident_id, ref) do
-      {:ok, record} ->
+    id = turn.resident_id
+    scope = {:resident, id}
+    learning = Kumbukumbu.turn_learning(scope, id, ref)
+    reaches = Kumbukumbu.reach_record(id, ref, scope, fn _, _ -> true end)
+
+    case {learning, reaches} do
+      {{:ok, record}, nil} ->
         learning_text(record)
 
-      {:error, %{kind: :kumbukumbu_no_learning}} ->
+      {{:ok, record}, reached} ->
+        learning_text(record) <> "\n\n" <> reaches_text(reached)
+
+      {{:error, %{kind: :kumbukumbu_no_learning}}, nil} ->
         not_done() <> "no learning is recorded for turn #{ref}."
 
-      other ->
+      {{:error, %{kind: :kumbukumbu_no_learning}}, reached} ->
+        reaches_text(reached)
+
+      {other, _reach} ->
         other
     end
+  end
+
+  def call("memory_use", %{"patterns" => true} = args, turn) do
+    id = turn.resident_id
+    patterns = Kumbukumbu.retrieval_patterns(id, {:resident, id}, fn _, _ -> true end)
+    patterns_text(patterns, integer(args["limit"]) || 30)
   end
 
   def call("memory_use", args, turn) do
@@ -432,6 +450,81 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     for key <- ~w(pinned tag text from to across_domains),
         args[key] not in [nil, "", false],
         do: {key, args[key]}
+  end
+
+  defp reaches_text(record) do
+    rows =
+      Enum.map(record.rows, fn row ->
+        [
+          row.citation || row.target_kind || "Unidentified record",
+          row.class,
+          row.outcome,
+          row.version,
+          row.via,
+          Enum.join(row.shape, " → "),
+          row.grain && "#{row.grain} grain",
+          row.unknown_reason,
+          reach_connection(row.connection)
+        ]
+        |> Enum.reject(&is_nil/1)
+        |> Enum.join(" · ")
+      end)
+
+    markers = Enum.map(record.markers, &"#{&1.tool}: #{&1.outcome}")
+
+    notes =
+      if record.distinct_target_upper_bound,
+        do: ["The record count is an upper bound on distinct targets."],
+        else: []
+
+    filings = Enum.map(record.filing_numbers, &"Separate not-found filing ##{&1}.")
+
+    Enum.join(
+      ["Memory reaches" | pattern_summary(record.summary) ++ rows ++ markers ++ notes ++ filings],
+      "\n"
+    )
+  end
+
+  defp reach_connection(nil), do: nil
+  defp reach_connection(edge), do: "#{edge.type}, #{edge.label}, #{edge.hops} hop"
+
+  defp patterns_text(patterns, limit) do
+    rows = Enum.take(patterns.counts, limit)
+    coverage = Enum.map(patterns.unproven_tools, &"Coverage unproven for #{&1}.")
+    lines = Enum.map(rows, &pattern_count_line/1)
+
+    Enum.join(
+      ["Retrieval patterns"] ++
+        pattern_summary(patterns.summary) ++
+        coverage ++
+        lines ++
+        ["#{length(rows)} of #{length(patterns.counts)} count rows shown."],
+      "\n"
+    )
+  end
+
+  defp pattern_summary(summary) do
+    ["At least #{summary.misses} retrieval misses."] ++
+      Enum.map(summary.unknown_by_reason, &"#{&1.count} unknown (#{&1.reason}).") ++
+      Enum.map(summary.incomplete_by_tool, &"#{&1.count} incomplete reaches via #{&1.tool}.")
+  end
+
+  defp pattern_count_line(count) do
+    fields = [
+      count.day,
+      count.conversation_kind,
+      count.class,
+      count.outcome,
+      count.target_kind,
+      count.via,
+      count.version,
+      count.unknown_reason,
+      count.connection_type,
+      count.hops && "#{count.hops} hop",
+      if(count.flag, do: "flagged")
+    ]
+
+    "#{count.count} · " <> Enum.join(Enum.reject(fields, &is_nil/1), " · ")
   end
 
   defp learning_text(r) do
