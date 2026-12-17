@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { api, RequestFailed } from '../../api/client';
-import { Markdown } from '../chat/Markdown';
+import { PUSHED_FALLBACK_MS } from '../live/notices';
+import { Markdown, UseCitations } from '../chat/Markdown';
 import { targetsFor, type Citation } from '../chat/cite';
 import type { LibraryDocument } from '../../api/types';
 import { DocumentTasks, ThreadBar } from '../house/DocumentScreen';
@@ -46,6 +47,8 @@ export function Viewer({
   const read = useQuery({
     queryKey: recordsKey(residentId, 'doc', path, 'full'),
     queryFn: () => api.documentRead(residentId, path),
+    // The author's session may settle use-citations after the document's write notice.
+    refetchInterval: PUSHED_FALLBACK_MS,
     // A document just written or moved is registered a moment later.
     retry: (n, e) => n < 4 && e instanceof RequestFailed && e.status === 404,
     retryDelay: 600,
@@ -101,7 +104,12 @@ export function Viewer({
         {read.isPending && <p className={css.note}>Reading…</p>}
         {read.error && <p className={css.note}>This record couldn't be read.</p>}
         {doc && <Annotations residentId={residentId} subject={path} />}
-        {read.data && <Markdown text={read.data.content} onCite={onCite} breaks={path.startsWith('human-correspondence/')} />}
+        {read.data && (
+          <>
+            <Markdown text={read.data.content} onCite={onCite} breaks={path.startsWith('human-correspondence/')} />
+            <UseCitations citations={read.data.use_citations} onCite={onCite} />
+          </>
+        )}
 
         {(read.data?.references.length ?? 0) > 0 && (
           <div className={css.links}>

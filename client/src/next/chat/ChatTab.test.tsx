@@ -40,13 +40,13 @@ function mountChat(path = '') {
   installApi(chatApi({
     library: { ...library, kinds: [...library.kinds, { kind: 'design', label: 'Design', position: 4 }] },
     document: read('From the peek, see house/strut:task/2.', { path: 'design/rivers.md' }),
-    letters: [letter(1, null, 'own', 'From the run, see lily:design/rivers.md@abc1234 and house/strut:step/55.12.', { from: 'Work · #55' })],
+    letters: [letter(1, null, 'own', 'From the run, see lily:design/rivers.md@abc1234 and house/strut:step/55.12.', { from: 'Work · #55', use_citations: ['house/strut:task/19'] })],
     transcriptPage: {
       session,
       drew_on: {},
       more: false,
       messages: [
-        { ...messages[2], content: links.join(', ') },
+        { ...messages[2], content: links.join(', '), use_citations: ['lily:bookmark/17'] },
         { ...messages[5], content: 'You were woken in the Oneiroi chat because letters came for you here: #1 from Work.' },
       ],
     },
@@ -70,6 +70,8 @@ describe("client#37's chat case", () => {
     const message = within(conversation.getByRole('link', { name: 'design/rivers.md' }).closest('p')!);
     const address = (name: string) => link(name, message).getAttribute('href');
     expect(address('design/rivers.md')).toBe(OWN_DOC);
+    const chip = conversation.getByRole('button', { name: 'bookmark/17' });
+    expect(within(chip.parentElement!).getByText('Citations you can see')).toBeTruthy();
     expect(address('house/strut:doc/plans/week.md')).toBe('#/house/records/doc/plans/week.md');
     expect(address('house/strut:task/55')).toBe('#/work/task/55');
     expect(address('house/strut:step/55.12')).toBe('#/work/task/55/act/55.12');
@@ -82,6 +84,8 @@ describe("client#37's chat case", () => {
     fireEvent.click(card.getByText(/^From the run/, { selector: 'summary' }));
     expect(link('design/rivers.md@abc1234', card).getAttribute('href')).toBe(OWN_DOC);
     expect(link('house/strut:step/55.12', card).getAttribute('href')).toBe('#/work/task/55/act/55.12');
+    expect(card.getByText('Citations you can see')).toBeTruthy();
+    expect(link('house/strut:task/19', card).getAttribute('href')).toBe('#/work/task/19');
     expect(container.querySelector('a[href^="#/work/doc/"]')).toBeNull();
 
     fireEvent.click(link('design/rivers.md'));

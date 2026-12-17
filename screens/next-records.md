@@ -50,7 +50,10 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
     when a review of it is open for you, **Review** with Approve, Ask for
     changes and Decline. The house's records show the same on a house
     document.
-  - Its markdown, with her citations as chips.
+  - Its markdown, with her citations as chips. **Citations you can see**
+    shows the generated citations after the writing turn's use is
+    settled. Each chip opens a record you can already read
+    (kumbukumbu#179, kumbukumbu#180).
   - What it cites: resolved now, and struck through with the reason when
     unresolved.
   - What cites it: read for both `<kind>/<name>` and `<kind>/<name>.md`.
@@ -214,7 +217,3 @@ Not built:
   records-in-repo.md);
 - ballots;
 - proposing a kind change from the settings.
-- A document written in a resident turn shows that turn's generated
-  citations beside the output once use is settled (proposed, not built,
-  kumbukumbu#179). Each entry opens a record you can already read. The
-  label stays the same even when your list is empty (kumbukumbu#180).

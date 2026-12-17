@@ -91,10 +91,10 @@ a drafted reply approved and then marked sent (the bell emptied as each
 was answered), the outside thread with her reply in it, and a letter
 written to Free time.
 
+The readable words of a resident's letter show **Citations you can
+see**. Once its turn's use is settled, each visible chip opens a record
+the reader can already read (kumbukumbu#179, kumbukumbu#180).
+
 Not built:
 - marking a thread read from here (the resident marks her mail read);
 - a count of unread outside mail on the Chat switch.
-- The resident's sent letter shows its turn's generated citations once use
-  is settled (proposed, not built, kumbukumbu#179). Readers of the letter
-  see only citations they can open, under a label that stays the same
-  when their visible list is empty (kumbukumbu#180).
