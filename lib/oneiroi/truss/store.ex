@@ -218,6 +218,22 @@ defmodule Oneiroi.Truss.Store do
     )
   end
 
+  # The daemon can report typed or started before the platform accepts
+  # the nonce. Retire those standing wakes too, so they cannot suppress a
+  # fresh wake if the same conversation takes the slot again.
+  def supersede_keyed_wakes(resident_id, key) when is_binary(key) do
+    Repo.update_all(
+      from(w in Wake,
+        where:
+          w.resident_id == ^resident_id and w.session_key == ^key and
+            (is_nil(w.outcome) or w.outcome in ["typed", "started"])
+      ),
+      set: [outcome: "superseded"]
+    )
+
+    :ok
+  end
+
   def keyed_standing?(resident_id, key, letter, attempts) do
     standing_wakes(resident_id, key)
     |> Enum.any?(fn wake ->
@@ -347,13 +363,14 @@ defmodule Oneiroi.Truss.Store do
     )
   end
 
-  # A conversation's latest answered wake, for the wrong-target bell.
+  # A conversation's latest outcome, for the wrong-target bell. A
+  # superseded wake with no answer instant still has a place in this order.
   def latest_wakes(resident_id),
     do:
       Repo.all(
         from(w in Wake,
           where: w.resident_id == ^resident_id and not is_nil(w.outcome),
-          order_by: [desc: w.answered_at]
+          order_by: [desc: w.sent_at, desc: w.wake_id]
         )
       )
 
