@@ -6,6 +6,7 @@ paths:
   - lib/oneiroi_web/controllers/conversation_controller.ex
   - lib/oneiroi_web/controllers/mail_json.ex
   - lib/oneiroi_web/controllers/conversation_json.ex
+  - lib/oneiroi_web/controllers/retrieval_pattern_controller.ex
   - lib/oneiroi_web/controllers/traversal_json.ex
   - test/oneiroi_web/traversals_test.exs
   - lib/oneiroi_web/controllers/memory_controller.ex

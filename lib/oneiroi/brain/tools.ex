@@ -504,13 +504,18 @@ defmodule Oneiroi.Brain.Tools do
     {{output, whole}, reach} =
       if uses == :collect, do: ReachCapture.capture(name, execute), else: {execute.(), nil}
 
+    reach =
+      if match?(%{tool: _}, reach) and output != whole,
+        do: %{reach | manifest: nil, records: []},
+        else: reach
+
     case uses do
       :none ->
         {output, turn}
 
       :collect ->
         turn = %{turn | uses: turn.uses ++ uses(name, arguments, whole, turn.slug)}
-        turn = if reach, do: Map.update(turn, :reaches, [reach], &[reach | &1]), else: turn
+        turn = if reach, do: update_in(turn.reach.actions, &[reach | &1]), else: turn
         {output, turn}
 
       :record ->

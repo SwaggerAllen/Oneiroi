@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.ReachCapture do
   @doc "Records a tool's structured delivery, leaving its ordinary answer unchanged."
   def answer(text, records) do
     if Process.get(@key) == :capturing or is_list(Process.get(@key)) do
-      Process.put(@key, (records || []) |> Enum.reject(&is_nil/1) |> Enum.uniq_by(& &1.target))
+      Process.put(@key, (records || []) |> Enum.reject(&is_nil/1))
     end
 
     text
@@ -50,6 +50,7 @@ defmodule Oneiroi.Brain.ReachCapture do
 
     try do
       result = run.()
+
       case Process.get(@key) do
         {:filing, number} -> {result, %{filing_number: number}}
         _unset -> {result, nil}

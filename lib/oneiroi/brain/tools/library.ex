@@ -296,7 +296,10 @@ defmodule Oneiroi.Brain.Tools.Library do
             &"[#{&1.path}] passage #{&1.ordinal} of #{&1.title}#{imported(&1, " (", ")")}: #{&1.text}"
           )
 
-        ReachCapture.answer(answer, Enum.map(hits, &ReachCapture.document(&1.path)))
+        ReachCapture.answer(
+          answer,
+          hits |> Enum.uniq_by(& &1.path) |> Enum.map(&ReachCapture.document(&1.path))
+        )
 
       other ->
         other

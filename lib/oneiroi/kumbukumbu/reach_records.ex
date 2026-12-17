@@ -4,7 +4,6 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
   import Ecto.Query
 
   alias Oneiroi.Kumbukumbu.Conversations
-  alias Oneiroi.Kumbukumbu.EdgeTables
   alias Oneiroi.Kumbukumbu.ReachClassifier
   alias Oneiroi.Kumbukumbu.Store.{ReachEvidence, Session, TurnLearning}
   alias Oneiroi.Repo
@@ -52,13 +51,11 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
   end
 
   defp rows(resident, turn_ref) do
-    tables = EdgeTables.of(4)
-
     query =
       from(e in ReachEvidence,
         join: s in Session,
         on: s.resident_id == e.resident_id and s.key == e.session_key,
-        left_join: l in {tables.turn, TurnLearning},
+        left_join: l in TurnLearning,
         on: l.resident_id == e.resident_id and l.turn_ref == e.turn_ref,
         select: %{
           session_key: e.session_key,
@@ -91,7 +88,10 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
   end
 
   defp read_evidence(evidence, row) do
-    known(evidence, ~w(slug complete carried doors considered returned seeds served_kinds filing_numbers)a)
+    known(
+      evidence,
+      ~w(slug complete carried doors considered returned seeds served_kinds filing_numbers)a
+    )
     |> Map.put(:reaches, Enum.map(evidence["reaches"], &reach/1))
     |> Map.put(:graph, Enum.map(evidence["graph"], &known(&1, ~w(from to type label)a)))
     |> Map.put(:used, Enum.uniq((row.list_used || []) ++ (row.text_used || [])))
@@ -126,12 +126,19 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
       |> MapSet.new()
 
     visible? = &MapSet.member?(visible, &1)
-    evidence = Enum.reduce(lists, evidence, &Map.update!(&2, &1, fn values -> Enum.filter(values, visible?) end))
 
-    %{evidence |
-      graph: Enum.filter(evidence.graph, &(visible?.(&1.from) and visible?.(&1.to))),
-      reaches: Enum.flat_map(evidence.reaches, &filter_reach(&1, visible?)),
-      filing_numbers: []
+    evidence =
+      Enum.reduce(
+        lists,
+        evidence,
+        &Map.update!(&2, &1, fn values -> Enum.filter(values, visible?) end)
+      )
+
+    %{
+      evidence
+      | graph: Enum.filter(evidence.graph, &(visible?.(&1.from) and visible?.(&1.to))),
+        reaches: Enum.flat_map(evidence.reaches, &filter_reach(&1, visible?)),
+        filing_numbers: []
     }
   end
 
@@ -154,7 +161,13 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
     record
     |> Map.take([:rows, :markers, :misses, :distinct_target_upper_bound, :filing_numbers])
     |> Map.update!(:rows, fn rows ->
-      Enum.map(rows, &Map.take(&1, ~w(citation target_kind class outcome via version shape unknown_reason connection grain)a))
+      Enum.map(
+        rows,
+        &Map.take(
+          &1,
+          ~w(citation target_kind class outcome via version shape unknown_reason connection grain)a
+        )
+      )
     end)
     |> Map.update!(:markers, fn markers -> Enum.map(markers, &Map.take(&1, [:tool, :outcome])) end)
     |> Map.put_new(:filing_numbers, [])

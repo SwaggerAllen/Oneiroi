@@ -18,7 +18,7 @@ export interface ReachRow {
   shape: string[];
   unknown_reason?: string | null;
   connection?: { type: string; label: string; hops: number } | null;
-  grain?: 'session';
+  grain?: 'session' | null;
 }
 
 export interface ReachRecord {
@@ -32,8 +32,8 @@ export interface ReachRecord {
 export interface RetrievalPatternCount {
   day: string;
   conversation_kind: string;
-  class: MissClass | 'empty' | 'incomplete';
-  outcome: ReachOutcome | null;
+  class: MissClass | null;
+  outcome: ReachOutcome | 'empty' | 'incomplete';
   target_kind: string | null;
   via: string;
   version: Version | null;

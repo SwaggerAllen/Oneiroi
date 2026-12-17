@@ -975,6 +975,16 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.record_context(resident_id, key, turn_ref, injections, actor, opts)
   )
 
+  @doc "The turn's reaches under the caller's session and record rights."
+  defexport(reach_record(resident_id, turn_ref, scope, visible_target),
+    do: Oneiroi.Kumbukumbu.ReachRecords.record(resident_id, turn_ref, scope, visible_target)
+  )
+
+  @doc "Closed-field reach pattern counts under the caller's session and record rights."
+  defexport(retrieval_patterns(resident_id, scope, visible_target),
+    do: Oneiroi.Kumbukumbu.ReachRecords.counts(resident_id, scope, visible_target)
+  )
+
   @doc "Reads the fixed one-hop graph evidence at context build time."
   defexport(reach_graph(resident_id, slug, anchors),
     do: Oneiroi.Kumbukumbu.Traversal.Graph.reach_snapshot(resident_id, slug, anchors)

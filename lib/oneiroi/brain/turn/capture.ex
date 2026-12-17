@@ -166,10 +166,11 @@ defmodule Oneiroi.Brain.Turn.Capture do
   defp stopped_how(_witness, _turn),
     do: "by the person who looks after you, with the Stop button"
 
-  defp reach_evidence(%{reaches: [], reach_context: _context}), do: nil
+  defp reach_evidence(%{reach: %{actions: []}}), do: nil
 
-  defp reach_evidence(%{reaches: actions, reach_context: context}) when is_map(context) do
-    {filings, reaches} = actions |> Enum.reverse() |> Enum.split_with(&Map.has_key?(&1, :filing_number))
+  defp reach_evidence(%{reach: %{actions: actions, context: context}}) when is_map(context) do
+    {filings, reaches} =
+      actions |> Enum.reverse() |> Enum.split_with(&Map.has_key?(&1, :filing_number))
 
     context
     |> Map.put(:reaches, reaches)
