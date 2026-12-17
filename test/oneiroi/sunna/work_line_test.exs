@@ -91,7 +91,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       )
 
     # She reads and keeps going until asked to close, then says so in words.
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         send(test, {:asked, request.messages})
 
@@ -255,7 +255,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     key = started(ctx)
     clear_jobs()
 
-    Fake.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
+    Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
     assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
 
     assert [] = jobs(ctx.id)
@@ -720,7 +720,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     scarlett = Fixtures.resident!(%{id: ctx.h})
     Fixtures.agreed!(scarlett.id, ctx.h)
     on_exit(fn -> Fake.clear(for: scarlett.id) end)
-    Fake.script(fn _ -> {:ok, "on it"} end, for: scarlett.id)
+    Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "on it"} end, for: scarlett.id)
     scarlett
   end
 
@@ -1013,7 +1013,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     %{key: ka} = run_of(ctx.id, a)
     %{key: kb} = run_of(ctx.id, b)
 
-    Fake.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
+    Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
     assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
 
     assert [%{key: ^kb, state: :paused}] = runs(ctx.id)
@@ -1057,7 +1057,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     %{key: ka} = run_of(ctx.id, a)
     %{key: kb, run_id: rb} = run_of(ctx.id, b)
 
-    Fake.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
+    Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
     assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
     assert [%{key: ^kb, state: :paused}] = runs(ctx.id)
 
@@ -1076,7 +1076,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         send(test, {:asked, request.messages})
         {:ok, "Where it stands: still drafting."}
@@ -1161,7 +1161,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   defp answers!(ctx) do
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         send(test, {:asked, request.messages})
         {:ok, "Where it stands: still drafting."}
@@ -1443,7 +1443,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     apple = "https://web.push.apple.com/work-#{System.unique_integer([:positive])}"
     :ok = Oneiroi.Gaia.subscribe_push(ctx.h, apple, ctx.andrew)
 
-    Fake.script(fn _ -> {:ok, "Stop. OUROBOROS"} end, for: ctx.id)
+    Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Stop. OUROBOROS"} end, for: ctx.id)
     assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
 
     assert [%{kind: "work_stopped", ref: ref1, about: about}] =
@@ -1510,7 +1510,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     test = self()
 
     # Each turn's call waits until both have read the line.
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn _ ->
         send(test, {:in, self()})
 
@@ -1555,7 +1555,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert Enum.count(jobs(ctx.id), &(&1.args["turn"] == "wrap")) == 2
 
     # Each wraps on the planning line: the work line's spend stays.
-    Fake.script(fn _ -> {:ok, "Left it active."} end, for: ctx.id)
+    Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Left it active."} end, for: ctx.id)
     assert :ok = WorkLoop.activity_wrap(ctx.id, ka, ctx.h, ctx.n, a)
     assert :ok = WorkLoop.activity_wrap(ctx.id, kb, ctx.h, m, b)
     assert %{budget: %{spent: ^spent}, runs: []} = Sunna.work_line(ctx.id)
@@ -1612,6 +1612,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       guidance: "",
       questions: "",
       asking: "",
+      resting: "",
       turns: 3,
       turn: 2,
       left: "plenty",

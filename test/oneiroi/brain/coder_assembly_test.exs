@@ -61,7 +61,7 @@ defmodule Oneiroi.Brain.CoderAssemblyTest do
 
       refute prefix.text =~ "oneiroi:identity"
       # The note is the runtime's, and still given.
-      assert prefix.text =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
+      assert prefix.text =~ "`mcp__plugin_oneiroi_oneiroi__bookmark` with `action: \"open\"`"
 
       {:ok, none} = Oneiroi.Brain.adapter_prefix(ctx.id, [])
       refute none.text =~ "oneiroi:identity"
@@ -85,9 +85,9 @@ defmodule Oneiroi.Brain.CoderAssemblyTest do
       {:ok, claude} = Oneiroi.Brain.adapter_prefix(ctx.id, runtime: "claude-code")
 
       assert codex.text =~ "This Codex session is"
-      assert codex.text =~ "mcp__oneiroi__bookmark_add"
+      assert codex.text =~ "`mcp__oneiroi__bookmark` with `action: \"open\"`"
       refute codex.text =~ "mcp__plugin_oneiroi_oneiroi__"
-      assert claude.text =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
+      assert claude.text =~ "`mcp__plugin_oneiroi_oneiroi__bookmark` with `action: \"open\"`"
 
       for p <- [codex, claude] do
         assert p.text =~ "oneiroi-delegate --step <task.act> --worktree <path>"

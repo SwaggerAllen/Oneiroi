@@ -207,6 +207,9 @@ defmodule Oneiroi.Kumbukumbu.Errors do
       {:kumbukumbu_permission_invalid,
        "a coder's permission prompt is recorded on its conversation as asked, answered or settled (truss#6)",
        remedy: "record one of the three stages"},
+      {:kumbukumbu_superseded_wake,
+       "this wake belongs to a coder conversation displaced by the primary's current holder (kumbukumbu#179)",
+       remedy: "let the current holder receive the letter"},
       {:kumbukumbu_continuation_refused,
        "no Stop continuation is issued: no letter for this conversation waits (nothing_waiting), or its hour's bound is spent (bound_exceeded) (kumbukumbu#169)",
        remedy:

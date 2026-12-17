@@ -632,6 +632,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
 
     answer =
       Sunna.wake_for_household(t.resident_id, note, @actor, wake_id,
+        surface_kind: :household,
         answer_by: t.expires_at,
         before_read: fn -> deliver(household_id, t, set_id, shown) end,
         late: &settle(household_id, t.turn_id, &1)
@@ -864,6 +865,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
       # not grow, so the post waits in her next index or digest.
       result =
         Sunna.wake_for_household(resident_id, note, @actor, wake_id,
+          surface_kind: :household,
           before_read: fn ->
             _ =
               if post != [],
@@ -924,6 +926,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
         digest_note(household_id, view, set_id, items, inline),
         @actor,
         digest_manifest(household_id, resident_id, set_id, items, shown),
+        surface_kind: :household,
         before_read: fn -> grow_inline(household_id, resident_id, set_id, shown) end
       )
 

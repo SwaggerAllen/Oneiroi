@@ -129,7 +129,7 @@ defmodule Oneiroi.Sunna.Queues do
         owner: owner,
         index: nil,
         template: attrs[:template],
-        layers: layers,
+        layers: stamp_surface_layers(layers, actor),
         start_layer: start(attrs[:start_layer], layers),
         links: List.wrap(attrs[:links]),
         builders: QueueReads.builders(household_id),
@@ -377,8 +377,15 @@ defmodule Oneiroi.Sunna.Queues do
     # The handoff binds the step to one of her primary's conversations
     # (sunna#219): the one named, else the one open, else pending until
     # the daemon starts one. Its letters for the step go there.
-    with :ok <- member(household_id, actor),
-         {:ok, bind} <- binding_for(household_id, task, act, opts[:session_key]) do
+    with :ok <- member(household_id, actor) do
+      Bindings.with_handoff_slot(household_id, task, act, fn ->
+        hand_off_bound(household_id, task, act, note, actor, opts[:session_key])
+      end)
+    end
+  end
+
+  defp hand_off_bound(household_id, task, act, note, actor, key) do
+    with {:ok, bind} <- binding_for(household_id, task, act, key) do
       letters =
         if is_binary(bind[:session_key]),
           do: Bindings.route(bind.resident_id, household_id, task, act, bind.session_key, actor),
@@ -405,6 +412,71 @@ defmodule Oneiroi.Sunna.Queues do
       :none -> {:ok, %{}}
       other -> other
     end
+  end
+
+  @doc """
+  A run of a step ended (sunna#225): the platform rests it if one of its
+  own questions is open, so no line offers or wakes it again until they
+  close or something else arrives for it; nothing otherwise. `run` names
+  the run (a work run's id, or her coder's `<session key>/<turn ref>`).
+  `{:ok, :rested}` or `{:ok, :nothing}`.
+  """
+  def rest_step(household_id, task, act, run) do
+    command = %C.RestStep{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: household_id,
+      task: task,
+      act: act,
+      run: run
+    }
+
+    with :ok <- QueueRestream.ensure(household_id),
+         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+      {:ok, if(events == [], do: :nothing, else: :rested)}
+    end
+  end
+
+  @doc """
+  Something arrived for these steps from outside the task's stream
+  (sunna#225): `cause` `post`, `line`, `arrival`, `answer` or `letter`.
+  Each resting step is lifted, and the line of each resident whose step
+  it was checks at once; any other is nothing. `{:ok, lifted}`.
+  """
+  def lift_rest(household_id, task, acts, cause) do
+    command = %C.LiftRest{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: household_id,
+      task: task,
+      acts: acts,
+      cause: cause
+    }
+
+    with :ok <- QueueRestream.ensure(household_id),
+         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+      lifted_check(household_id, events)
+      {:ok, for(%E.RestLifted{act: act} <- events, do: act)}
+    end
+  end
+
+  # A rest lifted (sunna#225): the line of each resident whose step it was
+  # checks at once, so the step is offered again without waiting for the
+  # tick; her coder's steps are told by their own letters.
+  defp lifted_check(household_id, events) do
+    lifted = for %E.RestLifted{task: task, act: act} <- events, do: {task, act}
+
+    if lifted != [] do
+      for {task, _act} <- Enum.uniq_by(lifted, &elem(&1, 0)),
+          %{layers: layers} <- [QueueReads.task(household_id, task)],
+          a <- List.flatten(layers),
+          Enum.member?(lifted, {task, a.act_id}),
+          {:ok, %Assignee{kind: :resident, id: id}} <- [Assignee.parse(a.assignee)],
+          uniq: true,
+          do: work_worker().enqueue_check(id)
+    end
+
+    :ok
   end
 
   @doc """
@@ -873,7 +945,7 @@ defmodule Oneiroi.Sunna.Queues do
         at: Clock.now(),
         id: household_id,
         task: task,
-        layers: layers,
+        layers: stamp_surface_layers(layers, actor),
         note: note,
         builders: QueueReads.builders(household_id)
       })
@@ -1055,6 +1127,7 @@ defmodule Oneiroi.Sunna.Queues do
       holders = holders(household_id, events)
       renew_runs(household_id, events, holders)
       end_decided_runs(events, holders)
+      lifted_check(household_id, events)
       outcome(events)
     end
   end
@@ -1184,4 +1257,23 @@ defmodule Oneiroi.Sunna.Queues do
   # Named at the call too: a listen's arrival wakes her line by the one
   # destination, which reads this module.
   defp listens, do: Module.concat([Oneiroi, Sunna, Listens])
+
+  defp stamp_surface_layers(layers, actor) when is_list(layers) do
+    Enum.map(layers, fn
+      layer when is_list(layer) -> Enum.map(layer, &stamp_surface_spec(&1, actor))
+      other -> other
+    end)
+  end
+
+  defp stamp_surface_layers(layers, _actor), do: layers
+
+  defp stamp_surface_spec(spec, actor) when is_map(spec) do
+    spec = Map.drop(spec, ["surface_additions_by", :surface_additions_by])
+
+    if Map.has_key?(spec, "surface_additions") or Map.has_key?(spec, :surface_additions),
+      do: Map.put(spec, :surface_additions_by, Atom.to_string(actor.kind)),
+      else: spec
+  end
+
+  defp stamp_surface_spec(spec, _actor), do: spec
 end

@@ -367,7 +367,7 @@ defmodule Oneiroi.Brain.Oracle do
   defp pointed(scope, ref, key) do
     case Kumbukumbu.transcript_range(scope, key, 0, 1) do
       {:ok, session, _messages, total} ->
-        "Not read up front: #{ref} is #{total} messages (#{session.kind}). Answer from it with your tools first: transcript_search finds where the question lives in it, and transcript_read reads it a page at a time (from: a message number) or one turn whole. Read it from start to finish only if nothing narrower answers. A range named as #{ref}@<from>-<to> is read for you."
+        "Not read up front: #{ref} is #{total} messages (#{session.kind}). Answer from it with your tools first: transcript (action: search) finds where the question lives in it, and transcript (action: read) reads it a page at a time (from: a message number) or one turn whole. Read it from start to finish only if nothing narrower answers. A range named as #{ref}@<from>-<to> is read for you."
 
       _ ->
         unread(ref)

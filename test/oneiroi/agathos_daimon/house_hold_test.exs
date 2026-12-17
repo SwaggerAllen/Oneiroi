@@ -50,7 +50,7 @@ defmodule Oneiroi.AgathosDaimon.HouseHoldTest do
         resident: r.actor
       })
 
-  defp offered(r), do: Enum.map(Tools.definitions_for(r.id), & &1.function.name)
+  defp offered(r), do: Oneiroi.ToolCallFixture.offered(r.id)
 
   test "with no agreement in force the house is closed to her; her own letters are not", ctx do
     assert AgathosDaimon.held?(ctx.scarlett.id)

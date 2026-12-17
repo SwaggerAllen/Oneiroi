@@ -62,7 +62,10 @@ defmodule Oneiroi.Sunna.Events do
     # day's HH:MMs in order. A version 1 event carried one `time`, which
     # the upcaster reads as a list of one; `time` stays a field so the
     # stored payload still decodes.
-    use Oneiroi.Event, version: 2, fields: [:id, :time, :times]
+    use Oneiroi.Event,
+      version: 3,
+      fields: [:id, :time, :times, :surface_additions],
+      added: [:surface_additions]
   end
 
   defimpl Commanded.Event.Upcaster, for: FreeTimeScheduled do
@@ -184,7 +187,10 @@ defmodule Oneiroi.Sunna.Events do
     # A one-off free-time slot (sunna#45): runs once, at `time` on `day`
     # in her zone, beside the standing slots; the free-time line is its
     # only limit.
-    use Oneiroi.Event, version: 1, fields: [:id, :day, :time]
+    use Oneiroi.Event,
+      version: 2,
+      fields: [:id, :day, :time, :surface_additions],
+      added: [:surface_additions]
   end
 
   defmodule FreeTimePlanned do

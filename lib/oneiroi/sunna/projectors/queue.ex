@@ -120,6 +120,8 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
           view: if(imported, do: "done", else: "waiting"),
           artifact: Queue.get(spec, :artifact),
           destination: Queue.get(spec, :destination),
+          surface_additions: Queue.get(spec, :surface_additions) || [],
+          surface_additions_by: Queue.get(spec, :surface_additions_by),
           action: Queue.get(spec, :action),
           optional: Queue.get(spec, :optional) == true,
           throwback: Queue.get(spec, :throwback),
@@ -523,10 +525,38 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     end)
   end)
 
+  fold(%E.BindingMoved{} = e, metadata, fn multi ->
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e,
+        binding_session_key: e.session_key,
+        binding_title: e.title,
+        binding_since: e.at,
+        binding_attempt_id: metadata[:event_id]
+      )
+      |> history(e, e.act, "binding moved", nil, nil, bound_note(e.session_key, e.title))
+      |> refresh(e.id, e.task, e.at)
+    end)
+  end)
+
   fold(%E.LimitBlockRefused{} = e, _metadata, fn multi ->
     on_activity(multi, e, fn multi ->
       history(multi, e, e.act, "limit block refused", nil, nil, e.reason)
     end)
+  end)
+
+  # A step resting on its open questions, and its rest lifted (sunna#225):
+  # its status and view unchanged, each a line on its history.
+  fold(%E.StepRested{} = e, _metadata, fn multi ->
+    multi
+    |> act(e, rested_at: e.at)
+    |> history(e, e.act, "rests", nil, nil, rest_note(e.questions))
+  end)
+
+  fold(%E.RestLifted{} = e, _metadata, fn multi ->
+    multi
+    |> act(e, rested_at: nil)
+    |> history(e, e.act, "rest lifted", e.cause, nil, nil)
   end)
 
   fold(%E.MergeAwaited{} = e, _metadata, fn multi ->
@@ -1336,6 +1366,8 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
           view: "waiting",
           artifact: Queue.get(spec, :artifact),
           destination: Queue.get(spec, :destination),
+          surface_additions: Queue.get(spec, :surface_additions) || [],
+          surface_additions_by: Queue.get(spec, :surface_additions_by),
           action: Queue.get(spec, :action),
           optional: Queue.get(spec, :optional) == true,
           throwback: Queue.get(spec, :throwback),
@@ -1517,6 +1549,8 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       assignee: coder(Queue.get(spec, :assignee)),
       artifact: Queue.get(spec, :artifact),
       destination: Queue.get(spec, :destination),
+      surface_additions: Queue.get(spec, :surface_additions) || [],
+      surface_additions_by: Queue.get(spec, :surface_additions_by),
       action: Queue.get(spec, :action),
       optional: Queue.get(spec, :optional) == true,
       throwback: Queue.get(spec, :throwback),
@@ -1548,6 +1582,11 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       "listening for #{QueueRules.listen_words(events)} until " <>
         Calendar.strftime(deadline_at, "%Y-%m-%d %H:%M UTC")
 
+  defp rest_note(questions),
+    do:
+      "its run ended with #{Enum.join(List.wrap(questions), " and ")} open: no line offers it again until " <>
+        "that is answered or withdrawn, or something else arrives for it"
+
   defp ended_note(%{cause: "arrival", letter: n}) when is_integer(n), do: "letter ##{n} arrived"
   defp ended_note(%{cause: cause}), do: "ended by #{cause}"
 
@@ -1578,6 +1617,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       note: note,
       actor_kind: kind(e.actor),
       actor_id: actor_id(e.actor),
+      cause_id: Map.get(e, :cause_id),
       at: e.at
     })
   end

@@ -331,6 +331,20 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
       fields: [:id, :resident_id, :session_key, :wake_id, :nonce_hash, :letter, :via]
   end
 
+  defmodule CoderSlotTaken do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :resident_id, :runtime, :session_key, :superseded_keys, :cause, :cause_id]
+  end
+
+  defmodule CoderSweepCompleted do
+    use Oneiroi.Event, version: 1, fields: [:id, :cause_id]
+  end
+
+  defmodule WakeSuperseded do
+    use Oneiroi.Event, version: 1, fields: [:id, :wake_id, :replacement]
+  end
+
   defmodule WakeAnswered do
     # The turn whose turn-start carried a wake's nonce (kumbukumbu#169):
     # its words are the platform's. Once per wake.

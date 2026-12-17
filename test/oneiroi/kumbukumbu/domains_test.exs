@@ -137,7 +137,7 @@ defmodule Oneiroi.Kumbukumbu.DomainsTest do
     refute built.text =~ "ninety days"
 
     assert built.text =~
-             "Nearby in another domain: #3 (recovery). bookmark_open(number) opens one if you want it."
+             "Nearby in another domain: #3 (recovery). bookmark (action: open, number) opens one if you want it."
 
     assert [%{number: 3, reason: door}] = built.near_misses
 

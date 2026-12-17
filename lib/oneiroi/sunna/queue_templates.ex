@@ -230,6 +230,7 @@ defmodule Oneiroi.Sunna.QueueTemplates do
           assignee: Queue.get(spec, :assignee) || roles[Queue.get(spec, :role)] || @unknown,
           artifact: slot && (slots[slot] || "slot:#{slot}"),
           destination: Queue.get(spec, :destination),
+          surface_additions: Queue.get(spec, :surface_additions) || [],
           action: Queue.get(spec, :action),
           optional: Queue.get(spec, :optional) == true,
           throwback: Queue.get(spec, :throwback)

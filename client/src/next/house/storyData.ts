@@ -191,8 +191,11 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
 });
 
 export const card = (taskN: number, title: string, assignee: string, view: QueueCard['view'], layer = 0): QueueCard => ({
+  surface_additions: [],
+  surface_additions_by: null,
   answered_at: null,
   listen: null,
+  rest: null,
   slot_wait: null,
   act: `${taskN}.${layer + 1}`,
   task: taskN,
@@ -276,6 +279,8 @@ export const backlog: QueueBacklog = {
 };
 
 export const activity = (layer: number, extra: Partial<QueueActivity> = {}): QueueActivity => ({
+  surface_additions: [],
+  surface_additions_by: null,
   act_id: `1.${layer + 1}`,
   scheduling_hold: null,
   slot_wait: null,

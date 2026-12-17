@@ -56,7 +56,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     {:ok, _code} =
       Kumbukumbu.open_adapter(
         lily.id,
-        "laptop",
+        "coder-claude-code",
         [witness.id],
         Actor.new(:resident, lily.id),
         runtime: "claude-code",
@@ -704,6 +704,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
           before: "",
           waiting: "",
           gap: "",
+          resting: "",
           turns: 3,
           left: "plenty",
           guidance: QueueGuidance.guidance(page, transfer),
@@ -718,7 +719,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
       assert text =~ "post the same question in the thread of the document"
       assert text =~ "send the answerer a direct letter"
       assert text =~ "`recorded by the builder; subject to the decider's correction`"
-      assert text =~ "queue_question"
+      assert text =~ ~s|queue (action: "question")|
       assert text =~ "source_task #{n}"
       assert text =~ "never file it as a new task to do later"
       refute text =~ "waits_on"

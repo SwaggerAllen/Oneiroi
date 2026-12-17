@@ -234,7 +234,7 @@ defmodule Oneiroi.Seshat.ExternalsTest do
 
     [_, total] =
       Regex.run(
-        ~r/\A\[external_read · path: \S+ · from: 0 · next_from: end · total: (\d+) characters\]\n/,
+        ~r/\A\[source external_read · path: \S+ · from: 0 · next_from: end · total: (\d+) characters\]\n/,
         read
       )
 

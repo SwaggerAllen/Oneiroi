@@ -112,7 +112,9 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
 
     assert job["resident_id"] == scarlett
     assert job["note"] =~ ~s|"Why her voice?"|
-    assert job["note"] =~ ~s|succession_room answer (resident: "Lily", number: 1|
+
+    assert job["note"] =~
+             ~s|succession (action: room, operation: answer) (resident: "Lily", number: 1|
 
     # Never her: only the resident judges on her panel are woken.
     refute Enum.any?(tagged(id), &(&1 && String.starts_with?(&1, "asked:")))
@@ -171,7 +173,7 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
       end)
 
     assert job["note"] =~ "has included you in her farewell"
-    assert job["note"] =~ ~s|succession_farewell done (resident: "Lily")|
+    assert job["note"] =~ ~s|succession (action: farewell, operation: done) (resident: "Lily")|
     assert Successions.still?(id, for)
 
     # Her cadence set again from now, at 6 hours, under this setting's epoch.

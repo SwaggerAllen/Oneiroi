@@ -22,6 +22,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Coders
+  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains
@@ -534,7 +535,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     line =
       "Nearby in another domain: " <>
         Enum.map_join(doors, ", ", &"##{&1.number} (#{Domains.name(&1.domain_key)})") <>
-        ". bookmark_open(number) opens one if you want it."
+        ". bookmark (action: open, number) opens one if you want it."
 
     text = if built.text == "", do: line, else: built.text <> "\n" <> line
 
@@ -719,8 +720,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
           )
 
     footer =
-      "#{max(in_room - shown, 0)} more not shown; bookmark_open(number) reads any, bookmark_list pages back through the rest, and transcript_search reaches past the index. " <>
-        "When you reply, memory_feedback(used: [numbers]) says which of these the turn used, or no_memory: true that it called for none."
+      "#{max(in_room - shown, 0)} more not shown; bookmark (action: open, number) reads any, bookmark (action: list) pages back through the rest, and transcript (action: search) reaches past the index. " <>
+        "When you reply, memory (action: feedback, used: [numbers]) says which of these the turn used. Give no_memory: true alone if the turn called for none."
 
     text = Enum.join(ranked_lines ++ ["", footer], "\n")
 
@@ -2075,12 +2076,21 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   defp reader(resident_id, session_key) do
     case Scope.resident(resident_id, fn -> Store.session(session_key) end) do
-      nil -> nil
-      %{kind: "work"} = s -> {:work, session_key, Conversation.title(s)}
+      nil ->
+        nil
+
+      %{kind: "work"} = s ->
+        {:work, session_key, Conversation.title(s)}
+
       # Her coder's conversation reads its step's letters by key
       # (kumbukumbu#169), every other by its name.
-      %{kind: "adapter"} = s -> {:coder, session_key, Conversation.title(s)}
-      s -> Conversation.title(s)
+      %{kind: "adapter"} = s ->
+        if CoderSlots.supersession(resident_id, session_key) == nil do
+          {:coder, session_key, Conversation.title(s)}
+        end
+
+      s ->
+        Conversation.title(s)
     end
   end
 

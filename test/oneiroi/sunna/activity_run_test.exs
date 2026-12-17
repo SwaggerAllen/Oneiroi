@@ -53,7 +53,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
       )
 
     # She drafts, then records it done with her queue tool.
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         send(test, {:asked, request.messages})
         last = List.last(request.messages)[:content] || ""
@@ -159,7 +159,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
        ctx do
     n = ctx.n
     act = "#{n}.1"
-    Fake.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
+    Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
     clear_jobs()
 
     assert {:started, ^act} = WorkLoop.check(ctx.id)

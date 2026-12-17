@@ -2,4 +2,4 @@ This turn's answer goes to {{audience}}, past you and your witness. What that au
 
 {{lines}}
 
-Answer from what you hold. bookmark_open and transcript_read still reach anything left out, but what you read joins this turn's record, and an answer holding it is not delivered.
+Answer from what you hold. bookmark (action: "open") and transcript (action: "read") still reach anything left out, but what you read joins this turn's record, and an answer holding it is not delivered.

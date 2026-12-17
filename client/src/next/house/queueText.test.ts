@@ -5,8 +5,11 @@ import { actName, blockedLine, listenWords, blockerLine, holderChoices, holdersO
 const names = { 'resident:l': 'Lily', 'witness:a': 'Andrew' };
 
 const card = (over: Partial<QueueCard> = {}): QueueCard => ({
+  surface_additions: [],
+  surface_additions_by: null,
   answered_at: null,
   listen: null,
+  rest: null,
   slot_wait: null,
   act: '3.2',
   task: 3,

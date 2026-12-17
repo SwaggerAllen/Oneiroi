@@ -30,7 +30,7 @@ defmodule Oneiroi.Brain.RoundsExtendTest do
   defp script(id, extend) do
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         done = Enum.count(request.messages, &(&1[:role] == :tool))
         last = request.messages |> Enum.filter(&(&1[:role] == :tool)) |> List.last()
@@ -132,7 +132,7 @@ defmodule Oneiroi.Brain.RoundsExtendTest do
 
     seen = results()
     assert {_, at1} = Enum.find(seen, &(elem(&1, 0) == 1))
-    assert at1 =~ "needs a note"
+    assert at1 =~ "note is required"
     assert {_, at2} = Enum.find(seen, &(elem(&1, 0) == 2))
     assert at2 =~ "`to` is the turn's new total; it has 8 already"
     assert rounds_ran(seen) == 8

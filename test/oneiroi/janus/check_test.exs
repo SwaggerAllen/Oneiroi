@@ -77,7 +77,7 @@ defmodule Oneiroi.Janus.CheckTest do
   defp answers_well(ctx, calls \\ nil) do
     fixture = Check.fixture()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         if calls, do: Agent.update(calls, &(&1 + 1))
         [%{"function" => %{"name" => name}}] = request.tools
@@ -87,7 +87,8 @@ defmodule Oneiroi.Janus.CheckTest do
     )
   end
 
-  defp answers(ctx, answer), do: Fake.script(fn _request -> answer end, for: ctx.id)
+  defp answers(ctx, answer),
+    do: Oneiroi.ToolCallFixture.script(fn _request -> answer end, for: ctx.id)
 
   defp key_now(model), do: Check.key(model).sha256
 
@@ -192,7 +193,7 @@ defmodule Oneiroi.Janus.CheckTest do
     assert [note] = check_wakes(ctx)
     assert note =~ "fake/model failed its operational check (refused-model"
     assert note =~ "out of your pool"
-    assert note =~ "succession_pool add"
+    assert note =~ "succession (action: pool, operation: add)"
 
     # Its seat is free.
     answers_well(ctx)
@@ -264,7 +265,7 @@ defmodule Oneiroi.Janus.CheckTest do
 
     :ok = Janus.add_to_pool(ctx.id, "fake/model", ctx.her)
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn _request ->
         Process.sleep(500)
         {:ok, "too late"}

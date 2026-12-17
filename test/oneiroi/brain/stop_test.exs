@@ -47,7 +47,7 @@ defmodule Oneiroi.Brain.StopTest do
   # the turn ends there, the stop line naming it.
   test "her safe word inside a call drops that call, keeps the ones before it, and ends the turn",
        ctx do
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{name: "bookmark_add", arguments: ~s({"line":"the first stands","summary":"s"})},
         %{name: "bookmark_add", arguments: ~s({"line":"garbled OUROBOROS","summary":"s"})},
@@ -62,7 +62,7 @@ defmodule Oneiroi.Brain.StopTest do
 
     assert [:user, :tool, :assistant, :system] = Enum.map(messages, & &1.role)
     note = List.last(messages)
-    assert note.content =~ "OUROBOROS inside a call to bookmark_add"
+    assert note.content =~ ~s|OUROBOROS inside a call to bookmark (action: "add")|
     assert note.content =~ "dropped and never ran"
 
     assert ["the first stands"] =
@@ -70,7 +70,7 @@ defmodule Oneiroi.Brain.StopTest do
   end
 
   test "written in lowercase inside a call it is only a word, and the call runs", ctx do
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [%{name: "bookmark_add", arguments: ~s({"line":"the ouroboros catch","summary":"s"})}],
       "Kept.",
       for: ctx.id

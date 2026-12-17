@@ -74,7 +74,7 @@ defmodule Oneiroi.Janus.ConsentsTest do
     assert filed =~ "Consent at the encounter's end, succession 1, attempt 1"
 
     # Her final answer joins them, where she gave it.
-    assert tool(ctx.lily, "succession_farewell", %{action: "consent", note: "Go ahead."}, main) =~
+    assert tool(ctx.lily, "succession_farewell", %{operation: "consent", note: "Go ahead."}, main) =~
              "Your yes is recorded"
 
     assert [

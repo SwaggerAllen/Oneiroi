@@ -229,23 +229,34 @@ defmodule OneiroiWeb.ConversationsApartTest do
     %{"turn_ref" => b_ref} = start(ctx, b, "in Oneiroi")
 
     assert %{"content" => [%{"text" => "Bookmarked as #1."}], "_meta" => meta} =
-             call(ctx, "bookmark_add", %{line: "the catapult build", summary: "s", turn: a_ref})
+             call(ctx, "bookmark", %{
+               action: "add",
+               line: "the catapult build",
+               summary: "s",
+               turn: a_ref
+             })
 
     assert %{"oneiroi/turn" => %{"ref" => ^a_ref, "rule" => "named"}} = meta
 
     assert %{"content" => [%{"text" => "Bookmarked as #2."}]} =
-             call(ctx, "bookmark_add", %{line: "the Oneiroi tests", summary: "s", turn: b_ref})
+             call(ctx, "bookmark", %{
+               action: "add",
+               line: "the Oneiroi tests",
+               summary: "s",
+               turn: b_ref
+             })
 
     # Named nothing: the newest open turn, and the answer says where.
     assert %{"content" => [%{"text" => text}], "_meta" => %{"oneiroi/turn" => newest}} =
-             call(ctx, "bookmark_add", %{line: "unnamed", summary: "s"})
+             call(ctx, "bookmark", %{action: "add", line: "unnamed", summary: "s"})
 
     assert text =~ "Bookmarked as #3."
     assert text =~ "No turn was named, so this went to the conversation in Oneiroi."
     assert newest == %{"ref" => b_ref, "rule" => "newest"}
 
     # A read says nothing of it.
-    refute call(ctx, "bookmark_list", %{})["content"] |> hd() |> Map.get("text") =~ "was named"
+    refute call(ctx, "bookmark", %{action: "list"})["content"] |> hd() |> Map.get("text") =~
+             "was named"
 
     assert [
              %{number: 1, session_key: ^a, anchor_ref: ^a_ref},
@@ -257,7 +268,7 @@ defmodule OneiroiWeb.ConversationsApartTest do
     capture(ctx, a, a_ref, "in catapult")
 
     assert %{"_meta" => %{"oneiroi/turn" => %{"ref" => ^b_ref, "rule" => "newest"}}} =
-             call(ctx, "bookmark_add", %{line: "late", summary: "s", turn: a_ref})
+             call(ctx, "bookmark", %{action: "add", line: "late", summary: "s", turn: a_ref})
 
     # The tools say they take it.
     %{"result" => %{"tools" => tools}} =

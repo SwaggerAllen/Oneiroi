@@ -14,6 +14,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.Commands
   alias Oneiroi.Kumbukumbu.ContextRecord
   alias Oneiroi.Kumbukumbu.ContextTexts
@@ -23,6 +24,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Kumbukumbu.Reacts
   alias Oneiroi.Kumbukumbu.Router
   alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.Store.TurnSurface
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -101,6 +103,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       session_key: key,
       kind: Conversation.adapter(),
       adapter: adapter,
+      coder_slot: true,
       participants: participants,
       private: false,
       domain: nil,
@@ -108,7 +111,13 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       runtime: opts |> Keyword.get(:runtime) |> runtime()
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, key}
+    CoderSlots.locked(resident_id, fn ->
+      with {:ok, _} <- Router.dispatch_sited(command),
+           :ok <- CoderSlots.take(resident_id, key, "opened") do
+        CoderSlots.recover_holder(resident_id, key)
+        {:ok, key}
+      end
+    end)
   end
 
   @doc "Whether a resident has a session another runtime opened as `runtime` (sunna#117)."
@@ -294,6 +303,26 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
+  def open_turn_surface(resident_id, key, turn_ref, kind, additions, %Actor{} = actor) do
+    command = %Commands.OpenTurnSurface{
+      actor: actor,
+      at: Clock.now(),
+      id: stream(resident_id, key),
+      resident_id: resident_id,
+      session_key: key,
+      turn_ref: turn_ref,
+      kind: kind,
+      additions: additions
+    }
+
+    with {:ok, _events} <- Router.dispatch_sited(command) do
+      {:ok,
+       Scope.resident(resident_id, fn ->
+         Repo.get_by!(TurnSurface, resident_id: resident_id, session_key: key, turn_ref: turn_ref)
+       end)}
+    end
+  end
+
   @doc """
   Captures a turn: its messages, each a map with `role`, `content`,
   `sent_at` and `actor`, hashed here so the key the aggregate
@@ -341,7 +370,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       stopped: stopped,
       # The model the capture reports (kumbukumbu#169): a turn whose start
       # recorded none takes it; as reported, never verified.
-      model: reported_model(Keyword.get(opts, :model))
+      model: reported_model(Keyword.get(opts, :model)),
+      surface_kind: Keyword.get(opts, :surface_kind)
     }
 
     with {:ok, _events} <- Router.dispatch_sited(command),
@@ -525,7 +555,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
-  def fail_capture(resident_id, key, turn_ref, reason, %Actor{} = actor) when is_binary(reason) do
+  def fail_capture(resident_id, key, turn_ref, reason, %Actor{} = actor, opts \\ [])
+      when is_binary(reason) do
     command = %Commands.FailCapture{
       actor: actor,
       at: Clock.now(),
@@ -533,7 +564,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       resident_id: resident_id,
       session_key: key,
       turn_ref: turn_ref,
-      reason: reason
+      reason: reason,
+      surface_kind: Keyword.get(opts, :surface_kind)
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
@@ -625,9 +657,54 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
   # Her forward out of a sealed wake is her deliberate word to him
   # (kumbukumbu#98): the one line of a sealed turn he reads.
-  defp witnessed(%{sealed: true, role: "tool", content: "mail_forward(" <> _} = m), do: m
-  defp witnessed(%{sealed: true} = m), do: %{m | content: @sealed_words}
+  defp witnessed(%{sealed: true} = m) do
+    if public_forward?(m), do: m, else: %{m | content: @sealed_words}
+  end
+
   defp witnessed(m), do: m
+
+  # Match the recorded call envelope without reading a delimiter inside
+  # a JSON string as the start of the tool result.
+  @forward_receipt ~r/
+    \A (letter|mail_forward)
+    \( ((?:[^")]++|"[^"\\]*(?:\\.[^"\\]*)*")*+) \) \x20->\x20
+    (?:
+      Forwarded:\ once\ this\ turn\ ends,\ .+\ has\ a\ quiet\ receipt\ of\ what\ you\ said;
+      \ your\ witness\ sees\ this\ line\.
+      |
+      Done:\ nothing\ forwarded\.\ .+\ has\ a\ quiet\ receipt;\ your\ witness\ sees\ this\ line,
+      \ and\ knows\ the\ exchange\ is\ over\.
+    )
+    \z
+  /sx
+
+  @doc "Whether a sealed message is the successful forward receipt the witness may read."
+  def public_forward?(%{role: role, content: content})
+      when role in [:tool, "tool"] and is_binary(content) do
+    case Regex.run(@forward_receipt, content, capture: :all_but_first) do
+      ["letter", arguments] ->
+        match?({:ok, %{"action" => "forward"}}, forward_arguments(arguments))
+
+      ["mail_forward", arguments] ->
+        String.trim(arguments) in ["", "null"] or match?({:ok, %{}}, forward_arguments(arguments))
+
+      _ ->
+        false
+    end
+  end
+
+  def public_forward?(_message), do: false
+
+  defp forward_arguments(arguments) do
+    # The call decoder also accepts an exact repetition of one object.
+    arguments = String.trim(arguments)
+    size = div(byte_size(arguments), 2)
+
+    case arguments do
+      <<half::binary-size(size), half::binary-size(size)>> -> Jason.decode(half)
+      _ -> Jason.decode(arguments)
+    end
+  end
 
   defp seen_window({:ok, session, window}, scope),
     do: {:ok, session, %{window | messages: seen(scope, window.messages)}}
@@ -882,7 +959,14 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   end
 
   defp attributed(s, rule, open),
-    do: %{session_key: s.key, turn_ref: s.open_turn_ref, label: s.label, rule: rule, open: open}
+    do: %{
+      session_key: s.key,
+      turn_ref: s.open_turn_ref,
+      label: s.label,
+      rule: rule,
+      open: open,
+      surface_kind: s.open_turn_surface_kind
+    }
 
   @doc """
   The conversations of the resident open now (kumbukumbu#42): the main
@@ -943,6 +1027,18 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   @doc "How often she called the tools named since `since`, by day and conversation kind, under a scope (kumbukumbu#71)."
   def tool_uses(scope, resident_id, names, since),
     do: Scope.run(scope, fn -> Store.tool_uses(resident_id, names, since) end)
+
+  def tool_uses(scope, resident_id, names, since, selectors) do
+    Scope.run(scope, fn ->
+      historical = Store.tool_uses(resident_id, names, since)
+      canonical = Store.canonical_tool_uses(resident_id, selectors, since)
+
+      (historical ++ canonical)
+      |> Enum.group_by(&Map.take(&1, [:name, :day, :kind]), & &1.count)
+      |> Enum.map(fn {identity, counts} -> Map.put(identity, :count, Enum.sum(counts)) end)
+      |> Enum.sort_by(&{&1.day, &1.name, &1.kind})
+    end)
+  end
 
   @doc "A session's kind, or nil when the resident holds no such session."
   def session_started?(resident_id, key) do

@@ -1,16 +1,9 @@
 import * as css from './overlays.css';
 
 /**
- * Her coder's seven bell kinds (sunna#217 to #219, #224; contract §8),
- * the queue's: a limit that blocked her primary's steps, a secondary
- * limited and usable again, a limit's reset time passed, a bound
- * conversation ended, a delegated run that ended after its step's
- * binding was cleared, and her line passing over a step the house shows
- * as waiting on her. Each entry is `{kind, ref, since, screen, about}` as the bell
- * reads it; the bell's own list dispatches on `kind` and renders these
- * with `CoderNoticeItem`.
+ * Her coder's queue notices (sunna#217 to #219, #224, #227).
  */
-export const CODER_KINDS = ['coder_limit', 'secondary_limited', 'secondary_reset', 'limit_reset_due', 'binding_ended', 'delegation_orphaned', 'work_check_disagreed'] as const;
+export const CODER_KINDS = ['coder_limit', 'secondary_limited', 'secondary_reset', 'limit_reset_due', 'binding_ended', 'delegation_orphaned', 'work_check_disagreed', 'coder_superseded'] as const;
 
 export type CoderKind = (typeof CODER_KINDS)[number];
 
@@ -33,6 +26,7 @@ export const CODER_WORDS: Record<CoderKind, string> = {
   binding_ended: 'Her coder · conversation ended',
   delegation_orphaned: 'Her coder · delegation orphaned',
   work_check_disagreed: 'Her line · passed over a step',
+  coder_superseded: 'Her coder · conversation superseded',
 };
 
 export const isCoderKind = (kind: string): kind is CoderKind => (CODER_KINDS as readonly string[]).includes(kind);
@@ -77,6 +71,12 @@ export function coderSentence(entry: CoderEntry): string {
       return `${step}: delegation ${text(a.delegation_id) ?? String(entry.ref)} ended ${text(a.outcome) ?? 'without an outcome'} after its step's binding was cleared`;
     case 'work_check_disagreed':
       return `Her line passed over ${step}, a step the house shows as waiting on her${text(a.rest) ? `; it rested: ${text(a.rest)}` : ''}`;
+    case 'coder_superseded': {
+      const oldTitles = Array.isArray(a.old_titles) ? a.old_titles.map((title) => `“${title}”`).join(', ') : '';
+      const newTitle = text(a.new_title);
+      const steps = Array.isArray(a.steps) ? a.steps.join(', ') : '';
+      return `${newTitle ? `“${newTitle}”` : 'A new conversation'} took over from ${oldTitles || 'the previous conversation'}. ${steps ? `Moved ${steps}.` : 'No steps moved.'}`;
+    }
   }
 }
 

@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.QuestionWorker do
   @moduledoc """
   Wakes a question's answerer, or carries its answer to the asking step's
-  holder (sunna#157, `QuestionRoutes`); a question passed to a witness
+  holder (sunna#157, `QuestionRoutes`), or its withdrawal (sunna#225); a question passed to a witness
   (sunna#178) wakes him as one asked of him does; a document reset tells
   a cancelled step's holder and a withdrawn question's answerer (sunna#206). A wake declined (she is not
   active, or not yet open to the house) is logged and not tried again:
@@ -22,6 +22,7 @@ defmodule Oneiroi.Sunna.QuestionWorker do
         "asked" -> QuestionRoutes.asked(h, task, act)
         "routed" -> QuestionRoutes.asked(h, task, act)
         "answered" -> QuestionRoutes.answered(h, task, act)
+        "withdrawn" -> QuestionRoutes.withdrawn(h, task, act, args["holder"])
       end
 
     case result do
