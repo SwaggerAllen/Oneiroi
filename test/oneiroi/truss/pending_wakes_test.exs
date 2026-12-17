@@ -194,6 +194,51 @@ defmodule Oneiroi.Truss.PendingWakesTest do
   defp kinds(ctx, kind), do: Enum.filter(Bell.entries(ctx.id), &(&1.kind == kind))
 
   describe "the wake with no session key (truss#10)" do
+    for outcome <- ~w(no_session busy) do
+      test "a pending consideration in flight cannot send after another wake answers #{outcome}",
+           ctx do
+        outcome = unquote(outcome)
+        link = daemon(ctx)
+        test = self()
+        probe = make_ref()
+        first = :atomics.new(1, [])
+
+        :ok =
+          :telemetry.attach(
+            probe,
+            [:oneiroi, :kumbukumbu, :issue_wake, :stop],
+            fn _event, _measurements, _metadata, _config ->
+              if test in (Process.get(:"$callers") || []) and :atomics.add_get(first, 1, 1) == 1 do
+                send(test, {:wake_in_flight, self()})
+
+                receive do
+                  ^probe -> :ok
+                after
+                  5_000 -> :ok
+                end
+              end
+            end,
+            nil
+          )
+
+        on_exit(fn -> :telemetry.detach(probe) end)
+
+        a = hand_off(ctx)
+        assert_receive {:wake_in_flight, caller}, 2_000
+
+        assert {:sent, wake_id} = Wakes.consider_pending(ctx.id)
+        assert %Message.Wake{wake_id: ^wake_id, letter: letter} = wake = wake_sent(link)
+        assert letter == a.letter
+        :ok = answer(ctx, link, wake, outcome)
+        send(caller, probe)
+
+        no_wake(link)
+
+        assert %{outcome: ^outcome} =
+                 Scope.account(ctx.account_id, fn -> Store.wake(wake_id) end)
+      end
+    end
+
     test "26: two handoffs before an answer send one wake, naming the oldest letter; the opening settles both",
          ctx do
       link = daemon(ctx)
@@ -325,7 +370,6 @@ defmodule Oneiroi.Truss.PendingWakesTest do
          ctx do
       link = daemon(ctx)
       a = hand_off(ctx)
-      handed(ctx, a)
       wake = wake_sent(link)
       :ok = answer(ctx, link, wake, "busy")
 

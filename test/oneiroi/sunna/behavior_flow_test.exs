@@ -56,7 +56,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     {:ok, _code} =
       Kumbukumbu.open_adapter(
         lily.id,
-        "laptop",
+        "coder-claude-code",
         [witness.id],
         Actor.new(:resident, lily.id),
         runtime: "claude-code",

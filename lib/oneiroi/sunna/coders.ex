@@ -54,7 +54,7 @@ defmodule Oneiroi.Sunna.Coders do
       "reset" => e.reset && DateTime.to_iso8601(e.reset)
     }
 
-    steps = limited_steps(id, key, turn)
+    steps = if Kumbukumbu.coder_supersession(id, key), do: [], else: limited_steps(id, key, turn)
 
     results =
       for s <- steps do
@@ -95,8 +95,18 @@ defmodule Oneiroi.Sunna.Coders do
   waits for one, up to #{@settlement_wait_seconds} seconds from `since`.
   """
   @spec session_ended(String.t(), String.t(), String.t() | nil, DateTime.t()) ::
-          :ok | {:snooze, pos_integer()}
+          :ok | {:snooze, pos_integer()} | {:error, term()}
   def session_ended(resident_id, key, reason, since) do
+    Kumbukumbu.with_coder_slot_lock(resident_id, fn ->
+      if Kumbukumbu.coder_supersession(resident_id, key) do
+        Kumbukumbu.recover_coder_sweeps(resident_id)
+      else
+        end_bindings(resident_id, key, reason, since)
+      end
+    end)
+  end
+
+  defp end_bindings(resident_id, key, reason, since) do
     if Kumbukumbu.settlement_pending?(resident_id, key) and
          DateTime.diff(Clock.now(), since) < @settlement_wait_seconds do
       {:snooze, 15}
@@ -150,16 +160,16 @@ defmodule Oneiroi.Sunna.Coders do
 
     if is_binary(primary) and is_binary(adapter) and
          AgathosDaimon.adapter_runtime(adapter) == primary and
-         not ended?(resident_id, key) do
+         Enum.any?(
+           Kumbukumbu.open_coder_conversations(resident_id, primary),
+           &(&1.session_key == key)
+         ) do
       for s <- Bindings.pending_for(resident_id),
           do: settled(Bindings.settle(resident_id, s, key, wake_id))
     end
 
     :ok
   end
-
-  defp ended?(resident_id, key),
-    do: match?(%{ended: true}, Kumbukumbu.conversation(resident_id, key))
 
   defp settled(:ok), do: :ok
   defp settled({:error, error}), do: log(error)
@@ -235,17 +245,25 @@ defmodule Oneiroi.Sunna.Coders do
   @doc "Records a bell her coder owes, once by its ref (sunna#218, #219)."
   @spec notice(String.t(), String.t(), String.t(), map()) :: :ok
   def notice(resident_id, kind, ref, about) do
-    case WorkRouter.dispatch_sited(%Commands.RecordCoderNotice{
-           actor: Actor.platform(),
-           at: Clock.now(),
-           id: resident_id,
-           kind: kind,
-           ref: ref,
-           about: about
-         }) do
-      {:ok, _} -> :ok
+    case record_notice(resident_id, kind, ref, about) do
+      :ok -> :ok
       {:error, error} -> log(error)
     end
+  end
+
+  @doc "Records a coder bell and returns an error if the record could not be written."
+  @spec record_notice(String.t(), String.t(), String.t(), map()) :: :ok | {:error, term()}
+  def record_notice(resident_id, kind, ref, about) do
+    with {:ok, _} <-
+           WorkRouter.dispatch_sited(%Commands.RecordCoderNotice{
+             actor: Actor.platform(),
+             at: Clock.now(),
+             id: resident_id,
+             kind: kind,
+             ref: ref,
+             about: about
+           }),
+         do: :ok
   end
 
   # The settlement's set: her coder's steps bound, live or ended, to the

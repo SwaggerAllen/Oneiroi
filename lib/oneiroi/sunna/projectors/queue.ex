@@ -525,6 +525,20 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     end)
   end)
 
+  fold(%E.BindingMoved{} = e, metadata, fn multi ->
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e,
+        binding_session_key: e.session_key,
+        binding_title: e.title,
+        binding_since: e.at,
+        binding_attempt_id: metadata[:event_id]
+      )
+      |> history(e, e.act, "binding moved", nil, nil, bound_note(e.session_key, e.title))
+      |> refresh(e.id, e.task, e.at)
+    end)
+  end)
+
   fold(%E.LimitBlockRefused{} = e, _metadata, fn multi ->
     on_activity(multi, e, fn multi ->
       history(multi, e, e.act, "limit block refused", nil, nil, e.reason)
@@ -1603,6 +1617,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       note: note,
       actor_kind: kind(e.actor),
       actor_id: actor_id(e.actor),
+      cause_id: Map.get(e, :cause_id),
       at: e.at
     })
   end

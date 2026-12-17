@@ -17,6 +17,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.Commands
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations
@@ -59,10 +60,25 @@ defmodule Oneiroi.Kumbukumbu.Coders do
   @spec start_turn(String.t(), String.t(), String.t(), Actor.t(), map()) ::
           {:ok, %{lease: String.t() | nil, speaker: :witness | :platform}} | {:error, term()}
   def start_turn(resident_id, key, turn_ref, %Actor{} = actor, attrs) when is_map(attrs) do
-    session = session(resident_id, key)
-    wake = wake_for(resident_id, key, attrs[:wake_nonce])
-    lease = if lease_due?(resident_id, session), do: hex32()
+    CoderSlots.locked(resident_id, fn ->
+      start_locked(resident_id, key, turn_ref, actor, attrs)
+    end)
+  end
 
+  defp start_locked(resident_id, key, turn_ref, actor, attrs) do
+    session = session(resident_id, key)
+    runtime = AgathosDaimon.coders(resident_id).primary
+    slot = CoderSlots.latest(resident_id, runtime)
+
+    if match?(%{session_key: ^key}, slot), do: CoderSlots.recover(resident_id)
+
+    with {:ok, wake} <- wake_for_turn(resident_id, key, attrs[:wake_nonce]) do
+      lease = if lease_due?(session, runtime, slot), do: hex32()
+      record_turn(resident_id, key, turn_ref, actor, attrs, wake, lease)
+    end
+  end
+
+  defp record_turn(resident_id, key, turn_ref, actor, attrs, wake, lease) do
     command = %Commands.StartTurn{
       actor: actor,
       at: Clock.now(),
@@ -84,13 +100,45 @@ defmodule Oneiroi.Kumbukumbu.Coders do
     end
   end
 
-  # Her primary's turns alone carry a lease (kumbukumbu#170): an
-  # adapter's conversation in the runtime her roles name primary.
-  defp lease_due?(resident_id, %Session{kind: "adapter", runtime: runtime})
-       when is_binary(runtime),
-       do: AgathosDaimon.coders(resident_id).primary == runtime
+  defp lease_due?(%Session{key: key} = session, runtime, slot) do
+    CoderSlots.eligible?(session, runtime) and (is_nil(slot) or slot.session_key == key)
+  end
 
-  defp lease_due?(_resident_id, _session), do: false
+  defp lease_due?(nil, _runtime, _slot), do: false
+
+  defp wake_for_turn(resident_id, key, nonce) do
+    replacement = CoderSlots.supersession(resident_id, key)
+
+    case wake_for(resident_id, key, nonce) do
+      %Wake{superseded_by: bumped_to} = wake when is_binary(bumped_to) ->
+        refused_wake(wake.letter, replacement || CoderSlots.target(resident_id, bumped_to))
+
+      %Wake{session_key: ^key} = wake when not is_nil(replacement) ->
+        refused_wake(wake.letter, replacement)
+
+      %Wake{session_key: nil} when not is_nil(replacement) ->
+        {:ok, nil}
+
+      wake ->
+        {:ok, wake}
+    end
+  end
+
+  defp refused_wake(letter, %{session_key: key, title: title}) do
+    line =
+      "Oneiroi: letter ##{letter} went to #{title}; this conversation no longer receives letters."
+
+    {:error,
+     Error.new(:kumbukumbu_superseded_wake, :kumbukumbu_coders_superseded_wake,
+       shown: %{
+         refusal: "superseded_wake",
+         session_key: key,
+         title: title,
+         letter: letter,
+         line: line
+       }
+     )}
+  end
 
   defp reported(model) when is_binary(model) do
     case String.trim(model) do
@@ -158,28 +206,36 @@ defmodule Oneiroi.Kumbukumbu.Coders do
           )
         end)
 
-      case turn do
-        nil ->
-          unknown_lease()
-
-        %Turn{closed_how: nil} = t ->
-          {:ok, %{lease_id: lease_id, session_key: t.session_key, turn_ref: t.turn_ref}}
-
-        %Turn{} = t ->
-          {:error,
-           Error.new(:kumbukumbu_lease_stale, :kumbukumbu_coders_lease_stale,
-             refusal: "stale_lease",
-             turn_ref: t.turn_ref,
-             closed: t.closed_how,
-             shown: %{refusal: "stale_lease", turn_ref: t.turn_ref}
-           )}
-      end
+      check_lease_on_turn(resident_id, turn, lease_id)
     else
       unknown_lease()
     end
   end
 
   def lease_check(_resident_id, _lease), do: unknown_lease()
+
+  defp check_lease_on_turn(_resident_id, nil, _lease_id), do: unknown_lease()
+
+  defp check_lease_on_turn(resident_id, %Turn{closed_how: nil} = turn, lease_id) do
+    if CoderSlots.supersession(resident_id, turn.session_key) do
+      stale_lease(turn, "session_end")
+    else
+      {:ok, %{lease_id: lease_id, session_key: turn.session_key, turn_ref: turn.turn_ref}}
+    end
+  end
+
+  defp check_lease_on_turn(_resident_id, %Turn{} = turn, _lease_id),
+    do: stale_lease(turn, turn.closed_how)
+
+  defp stale_lease(turn, closed) do
+    {:error,
+     Error.new(:kumbukumbu_lease_stale, :kumbukumbu_coders_lease_stale,
+       refusal: "stale_lease",
+       turn_ref: turn.turn_ref,
+       closed: closed,
+       shown: %{refusal: "stale_lease", turn_ref: turn.turn_ref}
+     )}
+  end
 
   defp unknown_lease,
     do:
@@ -287,10 +343,30 @@ defmodule Oneiroi.Kumbukumbu.Coders do
       at: Clock.now(),
       id: Conversations.stream(resident_id, key),
       resident_id: resident_id,
-      session_key: key
+      session_key: key,
+      coder_slot: true
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    CoderSlots.locked(resident_id, fn ->
+      with :ok <- recover_before_resume(resident_id, key),
+           {:ok, events} <- Router.dispatch_sited(command) do
+        claim_resumed_slot(resident_id, key, events)
+      end
+    end)
+  end
+
+  defp claim_resumed_slot(_resident_id, _key, []), do: :ok
+
+  defp claim_resumed_slot(resident_id, key, _events) do
+    with :ok <- CoderSlots.take(resident_id, key, "resumed") do
+      CoderSlots.recover_holder(resident_id, key)
+    end
+  end
+
+  # A prior sweep must end an old key before its deliberate resume can
+  # take it back. Otherwise retrying the prior end would undo the resume.
+  defp recover_before_resume(resident_id, key) do
+    if CoderSlots.supersession(resident_id, key), do: CoderSlots.recover(resident_id), else: :ok
   end
 
   @doc "A conversation's runtime, the adapter that opened it, title, whether it ended and its open turn; nil for an unknown key."
@@ -335,15 +411,11 @@ defmodule Oneiroi.Kumbukumbu.Coders do
   @doc "Her open conversations in `runtime`: kind `adapter`, not ended, newest first."
   @spec open_coder_conversations(String.t(), String.t()) :: [map()]
   def open_coder_conversations(resident_id, runtime) do
-    Scope.resident(resident_id, fn ->
-      Repo.all(
-        from(s in Session,
-          where:
-            s.resident_id == ^resident_id and s.kind == "adapter" and s.runtime == ^runtime and
-              is_nil(s.ended_at)
-        )
-      )
-    end)
+    slot = CoderSlots.latest(resident_id, runtime)
+
+    resident_id
+    |> CoderSlots.eligible_sessions(runtime)
+    |> Enum.filter(&(is_nil(slot) or &1.key == slot.session_key))
     |> Enum.map(fn s ->
       %{
         session_key: s.key,
@@ -643,6 +715,16 @@ defmodule Oneiroi.Kumbukumbu.Coders do
   @spec issue_wake(String.t(), String.t() | nil, pos_integer(), :daemon | :continuation) ::
           {:ok, %{wake_id: String.t(), nonce: String.t()}} | {:error, term()}
   def issue_wake(resident_id, key, letter, via) when via in [:daemon, :continuation] do
+    CoderSlots.locked(resident_id, fn ->
+      if CoderSlots.supersession(resident_id, key) do
+        refused_continuation("nothing_waiting", letter: letter)
+      else
+        record_wake(resident_id, key, letter, via)
+      end
+    end)
+  end
+
+  defp record_wake(resident_id, key, letter, via) do
     nonce = hex32()
     wake_id = Ecto.UUID.generate()
 
@@ -825,6 +907,10 @@ defmodule Oneiroi.Kumbukumbu.Coders do
 
   @doc "Unread coder letter numbers and their queue addresses, without their text."
   def held_coder_routes(resident_id, key) do
+    if CoderSlots.supersession(resident_id, key), do: [], else: held_routes(resident_id, key)
+  end
+
+  defp held_routes(resident_id, key) do
     Scope.resident(resident_id, fn ->
       Repo.all(
         from(l in HouseLetter,

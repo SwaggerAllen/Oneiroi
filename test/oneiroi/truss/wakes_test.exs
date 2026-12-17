@@ -8,11 +8,14 @@ defmodule Oneiroi.Truss.WakesTest do
   use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Brain.NeedsYou.Truss, as: Bell
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Scope
   alias Oneiroi.Truss
+  alias Oneiroi.Truss.Store
   alias Oneiroi.Truss.Wakes
   alias Oneiroi.TrussContract.Message
 
@@ -20,10 +23,11 @@ defmodule Oneiroi.Truss.WakesTest do
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     actor = Actor.new(:witness, account.id)
+    {:ok, _token} = AgathosDaimon.register_adapter(resident.id, "coder-codex", "brain", actor)
     {:ok, chat} = Kumbukumbu.main_session(resident.id, account.id, actor)
 
     {:ok, key} =
-      Kumbukumbu.open_adapter(resident.id, "codex", [account.id], actor,
+      Kumbukumbu.open_adapter(resident.id, "coder-codex", [account.id], actor,
         label: "/home/andre/Oneiroi",
         runtime: "codex"
       )
@@ -126,5 +130,62 @@ defmodule Oneiroi.Truss.WakesTest do
 
     assert [%{kind: "truss_offline", about: %{machine: "andre-pc", held_letters: 1}}] =
              Enum.filter(Bell.entries(ctx.resident.id), &(&1.kind == "truss_offline"))
+  end
+
+  test "the bump retires the old wake and ignores its late result; the holder gets a fresh wake",
+       ctx do
+    :ok = Truss.connected(ctx.link)
+    {[%Message.Ack{}], link, :ok} = hello(ctx, true)
+    hash = link.token_hash
+    old_key = ctx.key
+    Wakes.consider(ctx.resident.id, old_key)
+
+    assert_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{session_key: ^old_key} = wake}, _},
+                   1_000
+
+    wake_id = wake.wake_id
+
+    actor = Actor.new(:witness, ctx.account.id)
+
+    assert {:ok, current} =
+             Kumbukumbu.open_adapter(ctx.resident.id, "coder-codex", [ctx.account.id], actor,
+               label: "Replacement",
+               runtime: "codex"
+             )
+
+    assert :superseded = Wakes.consider(ctx.resident.id, old_key)
+
+    assert :ok =
+             Wakes.answered(ctx.account.id, hash, %Message.WakeResult{
+               msg_id: Ecto.UUID.generate(),
+               wake_id: wake_id,
+               outcome: "wrong_target"
+             })
+
+    stored_wake = fn -> Scope.account(ctx.account.id, fn -> Store.wake(wake_id) end) end
+    assert %{answered_at: nil} = stored_wake.()
+
+    assert %{outcome: "superseded"} =
+             eventually(stored_wake, &match?(%{outcome: "superseded"}, &1))
+
+    assert [] = Truss.wrong_targets(ctx.resident.id)
+    refute_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{session_key: ^old_key}}, _}, 50
+
+    :ok = Truss.disconnected(link)
+    assert [] = Truss.offline_holds(ctx.resident.id)
+    :ok = Truss.connected(link)
+
+    {[%Message.Ack{}], link, :ok} = state(%{ctx | key: current}, link, true)
+    assert_receive {:truss_idle, [%Message.State{session_key: ^current, idle: true}] = coders}
+    :ok = Truss.idle(link, coders)
+
+    assert_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{session_key: ^current} = fresh}, _},
+                   1_000
+
+    assert fresh.letter == wake.letter
+    refute fresh.nonce == wake.nonce
+
+    :ok = Truss.idle(link, coders)
+    refute_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{}}, _}, 50
   end
 end

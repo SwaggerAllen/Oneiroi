@@ -370,8 +370,8 @@ describe("the bell's entries from her coder", () => {
     },
   ] as unknown as NeedsYouEntry[];
 
-  function bell() {
-    vi.spyOn(api, 'needsYou').mockResolvedValue(entries);
+  function bell(notices = entries) {
+    vi.spyOn(api, 'needsYou').mockResolvedValue(notices);
     vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
     vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
     useShell.setState({ overlay: 'bell' });
@@ -453,5 +453,21 @@ describe("the bell's entries from her coder", () => {
     const ended = screen.getByRole('link', { name: 'Her coder · conversation ended' }) as HTMLAnchorElement;
     expect(ended.getAttribute('href')).toBe('#/work');
     expect(ended.textContent).toContain('123.8: its bound conversation The build ended');
+  });
+
+  it.each([
+    { steps: ['123.8', '123.9'], moved: 'Moved 123.8, 123.9.' },
+    { steps: [], moved: 'No steps moved.' },
+  ])('opens Work from one supersession notice with steps $steps', async ({ steps, moved }) => {
+    bell([{
+      kind: 'coder_superseded', ref: 'slot-1', since: '2026-12-13T09:45:00Z', screen: 'queue', long: false, counted: true,
+      about: { old_titles: ['The first build', 'The second build'], new_title: 'The resumed build', steps },
+    }]);
+    const notice = await screen.findByRole('link', { name: 'Her coder · conversation superseded' });
+    expect(notice.getAttribute('href')).toBe('#/work');
+    expect(notice.textContent).toContain(`“The resumed build” took over from “The first build”, “The second build”. ${moved}`);
+    expect(screen.getByText('WAITING ON YOU · 1')).toBeTruthy();
+    fireEvent.click(notice);
+    expect(useShell.getState().overlay).toBeNull();
   });
 });

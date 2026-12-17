@@ -26,7 +26,7 @@ defmodule OneiroiWeb.NeedsYouJSON do
                       succession_goodbye succession_screening_failed runner task_post
                       memory_notice coder_limit secondary_limited secondary_reset
                       limit_reset_due binding_ended delegation_orphaned work_check_disagreed
-                      truss_offline truss_wrong_target truss_start_needed)
+                      coder_superseded truss_offline truss_wrong_target truss_start_needed)
   @needs_you_screens ~w(inbox agreement kinds theme settings chat queue succession work
                         records bell)
 
@@ -235,6 +235,21 @@ defmodule OneiroiWeb.NeedsYouJSON do
                 type: :string,
                 nullable: true,
                 description: "An orphaned delegation's: how its run ended."
+              },
+              old_titles: %Schema{
+                type: :array,
+                items: string(),
+                description: "The conversations her primary coder superseded (sunna#227)."
+              },
+              new_title: %Schema{
+                type: :string,
+                description: "The conversation that took over for her primary coder (sunna#227)."
+              },
+              steps: %Schema{
+                type: :array,
+                items: string(),
+                description:
+                  "The steps moved to her primary coder's new conversation (sunna#227)."
               },
               machine: %Schema{
                 type: :string,

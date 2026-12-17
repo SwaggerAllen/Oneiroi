@@ -16,7 +16,7 @@ defmodule Oneiroi.Sunna.DelegationsTest do
   alias Oneiroi.Sunna.Delegations
   alias Oneiroi.Sunna.QueueReads
 
-  setup do
+  setup tags do
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)
     andrew = Actor.new(:witness, witness.id)
@@ -27,11 +27,18 @@ defmodule Oneiroi.Sunna.DelegationsTest do
     Clock.Fake.advance(60)
     {:ok, _} = AgathosDaimon.register_adapter(resident.id, "coder-codex", "brain", andrew)
 
-    {:ok, key} =
-      Kumbukumbu.open_adapter(resident.id, "coder-claude-code", [witness.id], me,
-        label: "lily-code",
-        runtime: "claude-code"
-      )
+    key =
+      if tags[:legacy] do
+        Fixtures.legacy_adapter!(resident.id, "coder-claude-code", "claude-code", witness.id, me)
+      else
+        {:ok, key} =
+          Kumbukumbu.open_adapter(resident.id, "coder-claude-code", [witness.id], me,
+            label: "lily-code",
+            runtime: "claude-code"
+          )
+
+        key
+      end
 
     :ok = Sunna.queue_open_project(h, %{slug: "p", name: "P"}, me)
 
@@ -126,12 +133,9 @@ defmodule Oneiroi.Sunna.DelegationsTest do
       assert limited[:reset] == DateTime.to_iso8601(reset)
     end
 
+    @tag :legacy
     test "a step bound to another conversation is the wrong session", ctx do
-      {:ok, other} =
-        Kumbukumbu.open_adapter(ctx.id, "coder-claude-code", [ctx.h], ctx.me,
-          label: "lily-code",
-          runtime: "claude-code"
-        )
+      other = Fixtures.legacy_adapter!(ctx.id, "coder-claude-code", "claude-code", ctx.h, ctx.me)
 
       turn = Kumbukumbu.turn_ref()
       {:ok, %{lease: lease}} = Kumbukumbu.start_turn(ctx.id, other, turn, ctx.me, %{})
@@ -169,6 +173,37 @@ defmodule Oneiroi.Sunna.DelegationsTest do
                }
              ] =
                Sunna.queue_delegations(ctx.h, row)
+    end
+
+    test "a bumped turn's secondary stays recorded there and its outcome goes to the holder",
+         ctx do
+      {lease, turn} = lease(ctx)
+      {:ok, %{delegation_id: id}} = register(ctx, lease)
+
+      {:ok, holder} =
+        Kumbukumbu.open_adapter(ctx.id, "coder-claude-code", [ctx.h], ctx.me,
+          label: "new coder",
+          runtime: "claude-code"
+        )
+
+      assert %{closed_how: "session_end"} = Kumbukumbu.turn_record(ctx.id, ctx.key, turn)
+      assert refusal(register(ctx, lease)) == "stale_lease"
+
+      assert {:ok, %{letter: "sent"}} =
+               Delegations.finish(ctx.id, id, %{"outcome" => "done"}, ctx.me)
+
+      row = ctx.h |> QueueReads.task(ctx.n) |> Map.fetch!(:layers) |> List.flatten() |> hd()
+
+      assert [%{session_key: key, turn_ref: ^turn, outcome: "done"}] =
+               Sunna.queue_delegations(ctx.h, row)
+
+      assert key == ctx.key
+
+      assert [%{to_session: ^holder, text: text}] =
+               Enum.filter(Kumbukumbu.letters(ctx.id), &(&1.text =~ "delegation #{id}"))
+
+      assert text =~ "started in turn #{turn}"
+      assert [] = Kumbukumbu.held_letters(ctx.id, ctx.key)
     end
 
     test "87: ended after its turn closed, the platform's letter goes to the lease's conversation",

@@ -195,6 +195,7 @@ defmodule Oneiroi.Sunna.QueueStore do
     @primary_key {:id, :id, autogenerate: true}
     schema "sunna_queue_history" do
       field(:household_id, :binary_id)
+      field(:cause_id, :string)
       field(:act_id, :string)
       field(:task, :integer)
       field(:what, :string)

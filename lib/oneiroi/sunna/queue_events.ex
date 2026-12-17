@@ -603,6 +603,13 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :session_key]
   end
 
+  # A recorded slot-taking moved a live handoff to its new holder.
+  defmodule BindingMoved do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :from_key, :session_key, :title, :cause_id]
+  end
+
   # Her primary's usage limit could not block this step (its task closed
   # meanwhile, or the step no longer live; sunna#219): recorded on the
   # settlement, the step left as it is.
@@ -834,6 +841,7 @@ defmodule Oneiroi.Sunna.CoderAlias do
       E.BindingSettled,
       E.BindingEnded,
       E.BindingResumed,
+      E.BindingMoved,
       E.LimitBlockRefused,
       E.QueueRestreamed
     ]
