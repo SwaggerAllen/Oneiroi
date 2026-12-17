@@ -424,6 +424,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         do: {key, args[key]}
   end
 
+  defp learning_text(%{settlement_failure: failure}), do: failure.reason
+
   defp learning_text(r) do
     lines =
       [
@@ -458,6 +460,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   defp reading("flag", _provenance), do: "the flag: the turn called for no memory"
   defp reading("list", "historical"), do: "a list from before feedback every turn"
   defp reading("list", _provenance), do: "a list"
+  defp reading("none", "live"), do: "nothing in front of her was used"
   defp reading(_none, _provenance), do: "no feedback call"
 
   defp used_text([]), do: "nothing"
@@ -632,12 +635,6 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
   defp feedback(turn, reading, used, refused) do
     uses = Enum.map(used, &%{target: &1, stage: "used", via: "feedback"})
-    # A list with nothing in it, and the flag, still say the feedback came.
-    uses =
-      if uses == [],
-        do: [%{target: "turn/#{turn.turn_ref}", stage: "used", via: "feedback"}],
-        else: uses
-
     given = %{reading: reading, used: used, refused: refused}
 
     case Kumbukumbu.record_retrieval(

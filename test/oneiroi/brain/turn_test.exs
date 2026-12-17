@@ -268,6 +268,24 @@ defmodule Oneiroi.Brain.TurnTest do
              Kumbukumbu.turn_learning({:account, ctx.witness.id}, ctx.resident.id, ref)
   end
 
+  test "an empty feedback list is given and writes no used row", ctx do
+    id = ctx.resident.id
+
+    Fake.script(
+      fn _request ->
+        {:calls, [%{name: "memory", arguments: %{action: "feedback", used: []}}], "A reply."}
+      end,
+      for: id
+    )
+
+    assert {:ok, %{turn_ref: ref}} = Oneiroi.Brain.turn(id, ctx.key, "Hello", ctx.actor)
+
+    assert {:ok, %{reading: "none", feedback_given: true, used: []}} =
+             Kumbukumbu.turn_learning({:resident, id}, id, ref)
+
+    assert [] == Kumbukumbu.retrieval({:resident, id}, target: "turn/#{ref}")
+  end
+
   test "settled citations filter hidden memory while the turn keeps its feedback", ctx do
     id = ctx.resident.id
     resident = Actor.new(:resident, id, "fake/model")

@@ -119,7 +119,6 @@ defmodule Oneiroi.Brain.Uses do
   @doc "Retrieval measurements for a feedback answer, including an explicitly empty answer."
   @spec feedback(map() | nil, String.t()) :: [use()]
   def feedback(nil, _ref), do: []
-  def feedback(%{used: []}, ref), do: [use("turn/" <> ref, "used", "feedback")]
   def feedback(%{used: targets}, _ref), do: Enum.map(targets, &use(&1, "used", "feedback"))
 
   @doc """

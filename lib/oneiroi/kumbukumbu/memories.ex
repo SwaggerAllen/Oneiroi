@@ -1855,20 +1855,36 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   shared.
   """
   def turn_learning(scope, resident_id, turn_ref) do
-    {row, feedback} =
+    {row, feedback, failure} =
       Scope.resident(resident_id, fn ->
-        {Store.turn_learning(turn_ref), Store.settled_feedback(turn_ref)}
+        feedback = Store.settled_feedback(turn_ref)
+        failure = if is_nil(feedback), do: feedback_failure(Store.failure(resident_id, turn_ref))
+        {Store.turn_learning(turn_ref), feedback, failure}
       end)
 
-    case feedback || row do
+    case feedback || failure || row do
       nil ->
         {:error, Error.new(:kumbukumbu_no_learning, :kumbukumbu_learning_absent, turn: turn_ref)}
 
       record ->
         with :ok <- feedback_visible(scope, resident_id, record.session_key, turn_ref),
-             do: {:ok, with_feedback(learning_record(row, resident_id), feedback, resident_id)}
+             do: {:ok, feedback_view(row, feedback, failure, resident_id)}
     end
   end
+
+  defp feedback_failure(%{feedback_settlement: true} = failure), do: failure
+  defp feedback_failure(_failure), do: nil
+
+  defp feedback_view(_row, nil, %{session_key: key, turn_ref: ref} = failure, _id) do
+    %{
+      session_key: key,
+      turn_ref: ref,
+      settlement_failure: Map.take(failure, [:reason, :failed_at, :resolved_at, :how])
+    }
+  end
+
+  defp feedback_view(row, feedback, _failure, resident_id),
+    do: with_feedback(learning_record(row, resident_id), feedback, resident_id)
 
   defp learning_record(nil, _resident_id), do: nil
 
@@ -1902,13 +1918,17 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     Map.merge(base, %{
       cited: used,
       used: used,
-      reading: feedback.reading || "none",
+      reading: feedback_reading(feedback),
+      feedback_given: not is_nil(feedback.reading),
       refused: feedback.refused,
       present: feedback.present,
       returned_records: feedback.returned,
       outputs: Enum.uniq(feedback.outputs ++ delivered)
     })
   end
+
+  defp feedback_reading(%{reading: "list", list_used: [], refused: []}), do: "none"
+  defp feedback_reading(%{reading: reading}), do: reading || "none"
 
   @doc "The settled targets of a known output's originating turn."
   @spec output_targets(String.t(), String.t(), String.t() | nil) :: [String.t()]

@@ -24,6 +24,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
     turns: MapSet.new(),
     started: MapSet.new(),
     failures: %{},
+    feedback_settled: MapSet.new(),
     compacted_through: 0,
     # Submitted refs (kumbukumbu#47): claimed, ref => instant, until
     # captured; captured refs are held so a late retry stays a duplicate.
@@ -448,25 +449,18 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
     end
   end
 
-  def execute(%__MODULE__{}, %Commands.RecordRetrieval{uses: [], feedback_record: nil}), do: []
+  def execute(%__MODULE__{}, %Commands.RecordRetrieval{
+        uses: [],
+        feedback_record: nil,
+        feedback: nil
+      }) do
+    []
+  end
 
   def execute(%__MODULE__{} = s, %Commands.RecordRetrieval{} = c) do
-    %Events.RetrievalRecorded{
-      actor: c.actor,
-      at: c.at,
-      id: c.id,
-      resident_id: c.resident_id,
-      session_key: c.session_key,
-      turn_ref: c.turn_ref,
-      ref: c.ref,
-      uses: c.uses,
-      embedding_model: c.embedding_model,
-      outputs: c.outputs || [],
-      feedback: c.feedback,
-      feedback_record: c.feedback_record,
-      paths: c.paths,
-      turn: turn_citation(s, c.session_key, c.turn_ref)
-    }
+    if is_map(c.feedback_record) and MapSet.member?(s.feedback_settled, c.turn_ref),
+      do: [],
+      else: retrieval_recorded(s, c)
   end
 
   # A summary covering nothing new is no event: the brain that compacts
@@ -505,17 +499,29 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       session_key: c.session_key,
       turn_ref: c.turn_ref,
       reason: c.reason,
-      surface_kind: c.surface_kind
+      surface_kind: c.surface_kind,
+      retrieval: c.retrieval
     }
+  end
+
+  def execute(%__MODULE__{} = s, %Commands.ResolveCaptureFailure{how: "retry_feedback"} = c) do
+    case Map.get(s.failures, c.turn_ref) do
+      %{retrieval: payload} when is_map(payload) ->
+        resolved = failure_resolved(%{c | how: "retried"})
+
+        if MapSet.member?(s.feedback_settled, c.turn_ref),
+          do: [resolved],
+          else: [retrieval_recorded(s, retry_retrieval(c, payload)), resolved]
+
+      _ ->
+        failure_absent(c)
+    end
   end
 
   def execute(%__MODULE__{failures: failures}, %Commands.ResolveCaptureFailure{} = c) do
     cond do
       not Map.has_key?(failures, c.turn_ref) ->
-        {:error,
-         Error.new(:kumbukumbu_no_such_failure, :kumbukumbu_conversation_resolve_failure_absent,
-           turn_ref: c.turn_ref
-         )}
+        failure_absent(c)
 
       c.how not in ["retried", "marked_lost"] ->
         {:error,
@@ -524,16 +530,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
          )}
 
       true ->
-        %Events.CaptureFailureResolved{
-          actor: c.actor,
-          at: c.at,
-          note: c.note,
-          id: c.id,
-          resident_id: c.resident_id,
-          session_key: c.session_key,
-          turn_ref: c.turn_ref,
-          how: c.how
-        }
+        failure_resolved(c)
     end
   end
 
@@ -637,6 +634,55 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
   # ---- apply ----
 
+  defp failure_absent(c) do
+    {:error,
+     Error.new(:kumbukumbu_no_such_failure, :kumbukumbu_conversation_resolve_failure_absent,
+       turn_ref: c.turn_ref
+     )}
+  end
+
+  defp failure_resolved(c) do
+    %Events.CaptureFailureResolved{
+      actor: c.actor,
+      at: c.at,
+      note: c.note,
+      id: c.id,
+      resident_id: c.resident_id,
+      session_key: c.session_key,
+      turn_ref: c.turn_ref,
+      how: c.how
+    }
+  end
+
+  defp retry_retrieval(c, payload) do
+    Enum.reduce(
+      [:ref, :uses, :embedding_model, :outputs, :feedback, :feedback_record, :paths],
+      Map.from_struct(c),
+      fn key, acc ->
+        Map.put(acc, key, Map.get(payload, key, Map.get(payload, to_string(key))))
+      end
+    )
+  end
+
+  defp retrieval_recorded(s, c) do
+    %Events.RetrievalRecorded{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      resident_id: c.resident_id,
+      session_key: c.session_key,
+      turn_ref: c.turn_ref,
+      ref: c.ref,
+      uses: c.uses,
+      embedding_model: c.embedding_model,
+      outputs: c.outputs || [],
+      feedback: c.feedback,
+      feedback_record: c.feedback_record,
+      paths: c.paths,
+      turn: turn_citation(s, c.session_key, c.turn_ref)
+    }
+  end
+
   def apply(%__MODULE__{} = s, %Events.SessionOpened{} = e),
     do: %{
       s
@@ -719,13 +765,18 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
   def apply(%__MODULE__{} = s, %Events.ContextAssembled{}), do: s
   def apply(%__MODULE__{} = s, %Events.DisclosureJudged{}), do: s
+
+  def apply(%__MODULE__{} = s, %Events.RetrievalRecorded{feedback_record: record} = e)
+      when is_map(record),
+      do: %{s | feedback_settled: MapSet.put(s.feedback_settled, e.turn_ref)}
+
   def apply(%__MODULE__{} = s, %Events.RetrievalRecorded{}), do: s
 
   def apply(%__MODULE__{} = s, %Events.Compacted{} = e),
     do: %{s | compacted_through: e.through_sequence}
 
   def apply(%__MODULE__{} = s, %Events.CaptureFailed{} = e),
-    do: %{s | failures: Map.put(s.failures, e.turn_ref, e.reason)}
+    do: %{s | failures: Map.put(s.failures, e.turn_ref, %{retrieval: e.retrieval})}
 
   def apply(%__MODULE__{} = s, %Events.CaptureFailureResolved{} = e),
     do: %{s | failures: Map.delete(s.failures, e.turn_ref)}

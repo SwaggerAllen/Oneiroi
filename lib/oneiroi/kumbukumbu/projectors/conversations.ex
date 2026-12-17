@@ -631,6 +631,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
           session_key: e.session_key,
           reason: e.reason,
           surface_kind: e.surface_kind,
+          feedback_settlement: is_map(e.retrieval),
           failed_at: e.at
         }
       end,
@@ -638,6 +639,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
         set: [
           reason: e.reason,
           surface_kind: e.surface_kind,
+          feedback_settlement: is_map(e.retrieval),
           failed_at: e.at,
           resolved_at: nil,
           how: nil

@@ -488,11 +488,13 @@ defmodule Oneiroi.Kumbukumbu.Events do
 
   defmodule CaptureFailed do
     # Loud on failure (spec §6.3): the turn the adapter could not deliver
-    # whole, with the reason and nothing of the content.
+    # whole, with the reason and nothing of the transcript. A turn
+    # already delivered can also owe settlement; its pending retrieval
+    # inputs stay in this stream so retry never needs to rerun the turn.
     use Oneiroi.Event,
-      version: 2,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :reason, :surface_kind],
-      added: [:surface_kind]
+      version: 3,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :reason, :surface_kind, :retrieval],
+      added: [:surface_kind, :retrieval]
   end
 
   defmodule CaptureFailureResolved do
