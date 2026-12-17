@@ -673,6 +673,13 @@ defmodule Oneiroi.Sunna do
   @spec binding(String.t(), pos_integer(), String.t()) :: Bindings.t() | nil
   defexport(binding(household_id, task, act), do: Bindings.binding(household_id, task, act))
 
+  @doc "Runs each unfinished primary coder sweep through its recorded completion."
+  @spec recover_coder_sweeps(String.t(), (String.t(), String.t() -> :ok | {:error, term()})) ::
+          :ok | {:error, term()}
+  defexport(recover_coder_sweeps(resident_id, supersede_truss_wakes),
+    do: Oneiroi.Sunna.CoderSweeps.recover(resident_id, supersede_truss_wakes)
+  )
+
   @doc "The step her coder holds bound live to a conversation, in play; nil when none (truss#6)."
   @spec coder_step(String.t(), String.t()) :: map() | nil
   defexport(coder_step(resident_id, session_key),

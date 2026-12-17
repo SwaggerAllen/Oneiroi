@@ -917,7 +917,11 @@ defmodule Oneiroi.Kumbukumbu.Memory do
           from: String.trim(c.from),
           from_session: c.from_session,
           to: String.trim(c.to),
-          to_session: if(String.trim(c.to) == "coder", do: active_coder_key(m, c.to_session), else: c.to_session),
+          to_session:
+            if(String.trim(c.to) == "coder",
+              do: active_coder_key(m, c.to_session),
+              else: c.to_session
+            ),
           in_reply_to: c.in_reply_to,
           text: c.text,
           keepsake: c.keepsake,
@@ -1031,7 +1035,11 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     do: %{m | coder_sweeps: Map.put(m.coder_sweeps, e.cause_id, :complete)}
 
   def apply(%__MODULE__{} = m, %Events.WakeIssued{} = e),
-    do: %{m | id: e.id, wakes: Map.put(m.wakes, e.wake_id, %{session_key: e.session_key, outcome: :unanswered})}
+    do: %{
+      m
+      | id: e.id,
+        wakes: Map.put(m.wakes, e.wake_id, %{session_key: e.session_key, outcome: :unanswered})
+    }
 
   def apply(%__MODULE__{} = m, %Events.WakeAnswered{} = e),
     do: %{m | wakes: Map.update!(m.wakes, e.wake_id, &%{&1 | outcome: :answered})}

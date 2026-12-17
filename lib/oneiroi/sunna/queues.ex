@@ -377,8 +377,15 @@ defmodule Oneiroi.Sunna.Queues do
     # The handoff binds the step to one of her primary's conversations
     # (sunna#219): the one named, else the one open, else pending until
     # the daemon starts one. Its letters for the step go there.
-    with :ok <- member(household_id, actor),
-         {:ok, bind} <- binding_for(household_id, task, act, opts[:session_key]) do
+    with :ok <- member(household_id, actor) do
+      Bindings.with_handoff_slot(household_id, task, act, fn ->
+        hand_off_bound(household_id, task, act, note, actor, opts[:session_key])
+      end)
+    end
+  end
+
+  defp hand_off_bound(household_id, task, act, note, actor, key) do
+    with {:ok, bind} <- binding_for(household_id, task, act, key) do
       letters =
         if is_binary(bind[:session_key]),
           do: Bindings.route(bind.resident_id, household_id, task, act, bind.session_key, actor),

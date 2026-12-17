@@ -73,6 +73,12 @@ defmodule Oneiroi.Sunna.Bindings do
           _unbound -> nil
         end
 
+      key =
+        case Kumbukumbu.coder_supersession(resident_id, key) do
+          %{session_key: replacement} -> replacement
+          nil -> key
+        end
+
       {:ok, %{step: %{"household" => household, "task" => task, "act" => act}, to_session: key}}
     end
   end
@@ -286,9 +292,28 @@ defmodule Oneiroi.Sunna.Bindings do
   def for_hand_off(household_id, task, act, key),
     do: household_id |> handing(task, act, key) |> Refusals.shown()
 
-  defp handing(household_id, task, act, key) do
+  @doc "Runs a handoff while its coder's active slot cannot change."
+  @spec with_handoff_slot(String.t(), pos_integer(), String.t(), (-> result)) ::
+          result | :aborted
+        when result: var
+  def with_handoff_slot(household_id, task, act, fun) do
+    case assigned_coder(household_id, task, act) do
+      {:ok, id} -> Kumbukumbu.with_coder_slot_lock(id, fun)
+      :none -> fun.()
+    end
+  end
+
+  defp assigned_coder(household_id, task, act) do
     with %{assignee: assignee} <- activity(household_id, task, act),
          {:ok, %{kind: :coder, id: id}} <- Assignee.parse(assignee) do
+      {:ok, id}
+    else
+      _ -> :none
+    end
+  end
+
+  defp handing(household_id, task, act, key) do
+    with {:ok, id} <- assigned_coder(household_id, task, act) do
       runtime = QueueReads.primary_runtime(id)
 
       if Kumbukumbu.runtime_attached?(id, runtime),
@@ -351,9 +376,12 @@ defmodule Oneiroi.Sunna.Bindings do
   def choices(resident_id) do
     runtime = QueueReads.primary_runtime(resident_id)
 
-    case Kumbukumbu.open_coder_conversations(resident_id, runtime) do
-      [_, _ | _] = open -> open_words(runtime, open) <> "."
-      _one_or_none -> ""
+    open = Kumbukumbu.open_coder_conversations(resident_id, runtime)
+
+    case {open, Kumbukumbu.coder_slot_key(resident_id, runtime)} do
+      {[_, _ | _], _} -> open_words(runtime, open) <> "."
+      {[%{session_key: key}], key} -> open_words(runtime, open) <> "."
+      _ -> ""
     end
   end
 

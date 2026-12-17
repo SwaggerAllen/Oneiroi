@@ -11,7 +11,6 @@ defmodule Oneiroi.Kumbukumbu.CoderSlots do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.MemoryCommands
   alias Oneiroi.Kumbukumbu.MemoryRouter
@@ -38,6 +37,15 @@ defmodule Oneiroi.Kumbukumbu.CoderSlots do
   end
 
   def latest(_resident_id, _runtime), do: nil
+
+  @doc "The key on the latest decision."
+  @spec key(String.t(), String.t()) :: String.t() | nil
+  def key(id, runtime) do
+    case latest(id, runtime) do
+      %CoderSlot{session_key: key} -> key
+      nil -> nil
+    end
+  end
 
   @doc "Open sessions identified by their recorded coder adapter, including the old adapter name."
   @spec eligible_sessions(String.t(), String.t()) :: [Session.t()]
@@ -81,10 +89,18 @@ defmodule Oneiroi.Kumbukumbu.CoderSlots do
   @spec target(String.t(), String.t()) :: %{session_key: String.t(), title: String.t()}
   def target(resident_id, key) do
     title =
-      case Coders.conversation(resident_id, key) do
-        %{title: title} -> title
+      Scope.resident(resident_id, fn ->
+        Repo.one(from(s in Session, where: s.resident_id == ^resident_id and s.key == ^key))
+      end)
+      |> case do
+        %Session{} = session -> Conversation.title(session)
         nil -> key
       end
+      |> String.replace(
+        ~r/[
+]+/,
+        " "
+      )
 
     %{session_key: key, title: title}
   end
@@ -174,7 +190,9 @@ defmodule Oneiroi.Kumbukumbu.CoderSlots do
     Scope.resident(resident_id, fn ->
       Repo.exists?(
         from(w in Wake,
-          where: w.resident_id == ^resident_id and w.wake_id == ^wake_id and not is_nil(w.superseded_by)
+          where:
+            w.resident_id == ^resident_id and w.wake_id == ^wake_id and
+              not is_nil(w.superseded_by)
         )
       )
     end)

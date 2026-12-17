@@ -20,6 +20,8 @@ defmodule Oneiroi.Sunna.CoderReactions do
     start_from: :current
 
   alias Oneiroi.Apsu.Jobs
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Events.Memory.CoderSlotTaken
   alias Oneiroi.Kumbukumbu.Events.LimitReported
   alias Oneiroi.Kumbukumbu.Events.Memory.WakeAnswered
   alias Oneiroi.Kumbukumbu.Events.SessionEnded
@@ -36,7 +38,7 @@ defmodule Oneiroi.Sunna.CoderReactions do
 
   @impl Commanded.Event.Handler
   def handle(%LimitReported{} = e, _metadata) do
-    _settled = Coders.limit_reported(e)
+    _settled = Kumbukumbu.with_coder_slot_lock(e.resident_id, fn -> Coders.limit_reported(e) end)
     :ok
   end
 
@@ -57,13 +59,38 @@ defmodule Oneiroi.Sunna.CoderReactions do
     :ok
   end
 
-  def handle(%SessionResumed{} = e, _metadata), do: Coders.session_resumed(e.session_key)
+  def handle(%SessionResumed{} = e, _metadata) do
+    Kumbukumbu.with_coder_slot_lock(e.resident_id, fn ->
+      if Kumbukumbu.coder_supersession(e.resident_id, e.session_key) == nil do
+        :ok = Coders.session_resumed(e.session_key)
 
-  def handle(%SessionOpened{} = e, _metadata),
-    do: Coders.session_opened(e.resident_id, e.session_key, e.adapter)
+        case Kumbukumbu.conversation(e.resident_id, e.session_key) do
+          %{adapter: adapter} -> Coders.session_opened(e.resident_id, e.session_key, adapter)
+          nil -> :ok
+        end
+      else
+        :ok
+      end
+    end)
+  end
 
-  def handle(%WakeAnswered{} = e, _metadata),
-    do: Coders.wake_answered(e.resident_id, e.session_key, e.wake_id)
+  def handle(%SessionOpened{} = e, _metadata) do
+    Kumbukumbu.with_coder_slot_lock(e.resident_id, fn ->
+      Coders.session_opened(e.resident_id, e.session_key, e.adapter)
+    end)
+  end
+
+  def handle(%CoderSlotTaken{} = e, _metadata) do
+    Kumbukumbu.with_coder_slot_lock(e.resident_id, fn ->
+      Kumbukumbu.recover_coder_sweeps(e.resident_id)
+    end)
+  end
+
+  def handle(%WakeAnswered{} = e, _metadata) do
+    Kumbukumbu.with_coder_slot_lock(e.resident_id, fn ->
+      Coders.wake_answered(e.resident_id, e.session_key, e.wake_id)
+    end)
+  end
 
   def handle(_event, _metadata), do: :ok
 end

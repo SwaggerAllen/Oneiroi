@@ -95,7 +95,11 @@ defmodule Oneiroi.Kumbukumbu.Coders do
     end
   end
 
-  defp lease_due?(%Session{kind: "adapter", adapter: adapter, key: key, ended_at: nil}, runtime, slot)
+  defp lease_due?(
+         %Session{kind: "adapter", adapter: adapter, key: key, ended_at: nil},
+         runtime,
+         slot
+       )
        when is_binary(runtime) do
     AgathosDaimon.adapter_runtime(adapter) == runtime and
       (is_nil(slot) or slot.session_key == key)
@@ -122,11 +126,18 @@ defmodule Oneiroi.Kumbukumbu.Coders do
   end
 
   defp refused_wake(letter, %{session_key: key, title: title}) do
-    line = "Oneiroi: letter ##{letter} went to #{title}; this conversation no longer receives letters."
+    line =
+      "Oneiroi: letter ##{letter} went to #{title}; this conversation no longer receives letters."
 
     {:error,
      Error.new(:kumbukumbu_superseded_wake, :kumbukumbu_coders_superseded_wake,
-       shown: %{refusal: "superseded_wake", session_key: key, title: title, letter: letter, line: line}
+       shown: %{
+         refusal: "superseded_wake",
+         session_key: key,
+         title: title,
+         letter: letter,
+         line: line
+       }
      )}
   end
 
