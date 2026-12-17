@@ -27,6 +27,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   alias Oneiroi.Sunna.QueueSpace
   alias Oneiroi.Sunna.QueueState
   alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.WorkDecision
 
   # ---- membership ----
 
@@ -361,6 +362,23 @@ defmodule Oneiroi.Sunna.QueueReads do
   goes to the bottom, closed, in the order it was made.
   """
   def backlog(household_id) do
+    revision = backlog_revision(household_id)
+    backlog = backlog_entries(household_id)
+
+    if revision == backlog_revision(household_id),
+      do: Map.put(backlog, :revision, revision),
+      else: backlog(household_id)
+  end
+
+  defp backlog_revision(household_id) do
+    Scope.platform(fn ->
+      Repo.one(
+        from(s in S.State, where: s.household_id == ^household_id, select: s.backlog_revision)
+      )
+    end) || ""
+  end
+
+  defp backlog_entries(household_id) do
     {tasks, batches} =
       Scope.platform(fn ->
         {Repo.all(
@@ -510,25 +528,20 @@ defmodule Oneiroi.Sunna.QueueReads do
     |> slot_waits(household_id)
   end
 
-  # Each of its steps waiting for a slot of her Claude Code's (sunna#148,
-  # #215), by act id, read outside the page's own transaction.
+  # Use the same cards and capacity snapshot the scheduler reads.
   defp slot_waits(nil, _household_id), do: nil
 
-  defp slot_waits(%{layers: layers} = page, household_id) do
-    ids =
-      for %{view: "ready"} = a <- List.flatten(layers),
-          a.handed_off != true,
-          id = coder_id(a.assignee),
-          uniq: true,
-          do: id
+  defp slot_waits(%{task: task} = page, household_id) do
+    cards = activities(household_id, %{task: task.number, views: ["ready", "active"]})
+    waits = for %{slot_wait: %{} = wait, act: act} <- cards, into: %{}, do: {act, wait}
 
-    waits =
-      for id <- ids,
-          {{^household_id, act}, wait} <- CodeSlots.waits(coder_holdings(id)),
+    holds =
+      for c <- cards,
+          not is_nil(WorkDecision.step_hold(c)),
           into: %{},
-          do: {act, wait}
+          do: {c.act, c.explanation}
 
-    Map.put(page, :slot_waits, waits)
+    Map.merge(page, %{slot_waits: waits, scheduling_holds: holds})
   end
 
   @doc """
@@ -1172,8 +1185,10 @@ defmodule Oneiroi.Sunna.QueueReads do
   """
   def queue_order(cards) when is_list(cards) do
     live = Enum.filter(cards, &(&1.view in ["ready", "active"]))
-    {waiting, live} = Enum.split_with(live, &(&1.view == "ready" and not offered?(&1)))
-    {scheduled, not_scheduled} = Enum.split_with(live, &(&1.order.open or &1.view == "active"))
+    {scheduled, held} = Enum.split_with(live, &is_nil(WorkDecision.step_hold(&1)))
+
+    {not_scheduled, waiting} =
+      Enum.split_with(held, &match?({:closed, _}, WorkDecision.step_hold(&1)))
 
     %{
       scheduled: Enum.sort_by(scheduled, &order_key/1),
@@ -1181,10 +1196,6 @@ defmodule Oneiroi.Sunna.QueueReads do
       waiting: Enum.sort_by(waiting, &order_key/1)
     }
   end
-
-  # A ready step no line is offered: its task waits on another
-  # (sunna#144), or its Claude Code's class has no free slot (sunna#215).
-  defp offered?(c), do: c.task_waits == [] and is_nil(Map.get(c, :slot_wait))
 
   @doc "`queue_order/1` of the activities a filter gives (`activities/2`)."
   def queue_order(household_id, filter), do: queue_order(activities(household_id, filter))
@@ -1211,7 +1222,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   # the whole backlog, open or closed, its place in its batch (nil when
   # loose), and whether the entry is open.
   defp places(household_id) do
-    for {e, i} <- Enum.with_index(backlog(household_id).entries),
+    for {e, i} <- Enum.with_index(backlog_entries(household_id).entries),
         {t, j} <- Enum.with_index(if(e.kind == "batch", do: e.tasks, else: [e.number])),
         into: %{},
         do: {t, %{entry: i, batch_place: if(e.kind == "batch", do: j), open: e.open}}
@@ -1224,20 +1235,31 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   @doc false
-  def explanation(%{view: "ready", task_waits: [_ | _] = on}, _order),
-    do: "waits on " <> Enum.map_join(on, ", ", &"task ##{&1.number}")
+  def explanation(card, order) do
+    case WorkDecision.step_hold(Map.put(card, :order, order)) do
+      {:task_waits, _, _} ->
+        "waits on " <> Enum.map_join(card.task_waits, ", ", &"task ##{&1.number}")
 
-  def explanation(%{view: "ready"}, %{open: false}),
-    do: "not scheduled — its backlog entry is closed"
+      {:slot, words, _} ->
+        words
 
-  def explanation(%{view: view}, %{entry: i} = o) when view in ["ready", "active"] do
+      {:closed, _} ->
+        "not scheduled — its backlog entry is closed"
+
+      nil ->
+        position_words(order)
+
+      :not_ready ->
+        nil
+    end
+  end
+
+  defp position_words(%{entry: i} = o) do
     entry = if is_integer(i), do: "backlog ##{i + 1}", else: "not in the backlog"
     closed = if o.open, do: "", else: " (closed, finishing what is taken)"
     batch = if is_integer(o.batch_place), do: " · batch place #{o.batch_place + 1}", else: ""
     "#{entry}#{closed}#{batch} · layer #{o.layer + 1}"
   end
-
-  def explanation(_card, _order), do: nil
 
   # When each act was last taken (sunna#148): its latest take row, for
   # this household and these tasks, unless a reopen, a release or a

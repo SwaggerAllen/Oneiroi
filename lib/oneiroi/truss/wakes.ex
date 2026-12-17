@@ -60,19 +60,20 @@ defmodule Oneiroi.Truss.Wakes do
   def consider(resident_id, key) when is_binary(resident_id) and is_binary(key) do
     with {:ok, resident} <- resident(resident_id),
          {:ok, conversation} <- idle_conversation(resident_id, key),
-         [letter | _] <- Kumbukumbu.held_letters(resident_id, key),
-         [] <- scoped(resident.account_id, fn -> Store.standing_wakes(resident_id, key) end),
+         [{letter, _} | _] = routes <- wake_routes(resident_id, key),
+         attempts = route_attempts(routes),
+         :ok <- keyed_available(resident, key, letter, attempts),
          {:ok, coder, daemon} <- coder(resident, conversation.runtime) do
       # Offline first: what the daemon last reported of the coder is
       # stale once it is gone, and the letter waits on the bell.
       cond do
         not daemon.online -> offline(resident)
         (refused = wakeable(coder, conversation.runtime, key)) != :ok -> elem(refused, 1)
-        true -> send_wake(resident, coder, key, letter)
+        target_rejected?(resident, coder, key, attempts) -> :wrong_target
+        true -> send_wake(resident, coder, key, letter, attempts)
       end
     else
       [] -> :nothing_held
-      [%Wake{} | _] -> :standing
       reason when is_atom(reason) -> reason
       {:skip, reason} -> reason
     end
@@ -99,9 +100,14 @@ defmodule Oneiroi.Truss.Wakes do
          :ok <- if(lift or not parked?(resident, pending), do: :ok, else: :parked),
          {:ok, coder, daemon} <- coder(resident, runtime) do
       cond do
-        not daemon.online -> offline(resident)
-        lift -> unparked(resident, send_wake(resident, coder, nil, letter))
-        true -> send_wake(resident, coder, nil, letter)
+        not daemon.online ->
+          offline(resident)
+
+        lift ->
+          unparked(resident, send_wake(resident, coder, nil, letter, pending_attempts(pending)))
+
+        true ->
+          send_wake(resident, coder, nil, letter, pending_attempts(pending))
       end
     else
       [] -> :nothing_pending
@@ -124,7 +130,7 @@ defmodule Oneiroi.Truss.Wakes do
   defp parked?(resident, pending), do: parked_wake(resident, pending) != nil
 
   defp parked_wake(resident, pending) do
-    waiting = MapSet.new(pending, &step_id/1)
+    waiting = MapSet.new(pending, &pending_attempt/1)
 
     scoped(resident.account_id, fn -> Store.parked_null_wakes(resident.id) end)
     |> Enum.find(fn w -> Enum.any?(w.parked_steps, &MapSet.member?(waiting, &1)) end)
@@ -139,7 +145,85 @@ defmodule Oneiroi.Truss.Wakes do
 
   defp unparked(_resident, other), do: other
 
-  defp step_id(%{household_id: h, task: t, act: a}), do: "#{h}/#{t}/#{a}"
+  defp pending_attempt(%{attempt_id: id}) when is_binary(id), do: id
+
+  defp pending_attempt(%{household_id: h, act: act, since: since}),
+    do: Sunna.coder_attempt_id(h, act, since)
+
+  defp pending_attempts(pending),
+    do: pending |> Enum.map(&pending_attempt/1) |> Enum.reject(&is_nil/1)
+
+  defp keyed_available(resident, key, letter, attempts) do
+    scoped(resident.account_id, fn ->
+      before = DateTime.add(Clock.now(), -@start_grace_seconds, :second)
+      Store.expire_keyed_wakes(resident.id, key, before)
+      if Store.keyed_standing?(resident.id, key, letter, attempts), do: :standing, else: :ok
+    end)
+  end
+
+  defp target_rejected?(_resident, _coder, _key, []), do: false
+
+  defp target_rejected?(resident, coder, key, attempts) do
+    wakes = scoped(resident.account_id, fn -> Store.attempt_wakes(resident.id, attempts) end)
+
+    Enum.all?(attempts, fn attempt ->
+      latest = Enum.find(wakes, &(attempt in &1.attempts))
+
+      match?(%Wake{outcome: "wrong_target"}, latest) and
+        latest.token_hash == coder.token_hash and latest.session_key == key and
+        latest.reported_key == coder.session_key
+    end)
+  end
+
+  @doc "A step's latest wake for its current attempt, without letter text."
+  def delivery(resident_id, attempt, runtime) do
+    case resident(resident_id) do
+      {:ok, resident} -> delivery_for(resident, attempt, runtime)
+      _ -> nil
+    end
+  end
+
+  defp delivery_for(resident, attempt, runtime) do
+    last =
+      scoped(resident.account_id, fn -> Store.attempt_wakes(resident.id, [attempt]) end)
+      |> List.first()
+
+    case {last, coder(resident, runtime)} do
+      {%Wake{outcome: outcome, acked: acked}, _} ->
+        %{
+          status: outcome || if(acked, do: "acknowledged", else: "sent"),
+          at: last.answered_at || last.sent_at
+        }
+
+      {nil, {:ok, _, %{online: false}}} ->
+        %{status: "offline", at: nil}
+
+      _ ->
+        nil
+    end
+  end
+
+  @doc "Periodically reconsider work for daemons that last reported idle."
+  def reconcile do
+    for {account_id, coders} <-
+          Scope.platform(&Store.online_idle_coders/0) |> Enum.group_by(& &1.account_id) do
+      idle(account_id, coders)
+      reconcile_pending(account_id, coders)
+    end
+
+    :ok
+  end
+
+  defp reconcile_pending(account_id, coders) do
+    residents = AgathosDaimon.for_witness(account_id)
+    before = DateTime.add(Clock.now(), -@start_grace_seconds, :second)
+
+    for slug <- coders |> Enum.map(& &1.slug) |> Enum.uniq(),
+        %{id: id} <- [Enum.find(residents, &(&1.slug == slug))] do
+      scoped(account_id, fn -> Store.supersede_stale_null_wakes(id, before) end)
+      consider_pending(id)
+    end
+  end
 
   defp primary(resident_id) do
     case AgathosDaimon.coders(resident_id).primary do
@@ -235,22 +319,21 @@ defmodule Oneiroi.Truss.Wakes do
   def answered(account_id, token_hash, %Message.WakeResult{wake_id: id, outcome: outcome}) do
     case scoped(account_id, fn -> Store.wake(id) end) do
       %Wake{token_hash: ^token_hash} = w ->
-        scoped(account_id, fn ->
-          Store.update_wake(id,
-            outcome: outcome,
-            answered_at: Clock.now(),
-            acked: true,
-            parked_steps: parks(w, outcome)
-          )
-        end)
+        updated =
+          scoped(account_id, fn ->
+            Store.update_wake(id,
+              outcome: outcome,
+              answered_at: Clock.now(),
+              acked: true,
+              parked_steps: parks(w, outcome)
+            )
+          end)
 
-        # A failed keyed wake rings the wrong target's entry; a null-key
-        # wake's `no_session` parks it under start-needed (truss#10).
-        # Neither is considered again from here: an answer never sends.
-        if outcome in ["wrong_target", "no_session"] do
+        if updated == 1 and outcome in ["wrong_target", "no_session"] do
           ring(w.resident_id)
-          Gaia.notify(account_id)
         end
+
+        if updated == 1, do: Gaia.notify(account_id)
 
         :ok
 
@@ -262,8 +345,11 @@ defmodule Oneiroi.Truss.Wakes do
 
   # A null-key wake answered `no_session` parks on the steps pending now
   # (truss#10); any other answer parks nothing.
-  defp parks(%Wake{session_key: nil, resident_id: id}, "no_session"),
-    do: id |> Sunna.coder_pending_bindings() |> Enum.map(&step_id/1)
+  defp parks(%Wake{session_key: nil, resident_id: id, attempts: attempts}, "no_session") do
+    for step <- Sunna.coder_pending_bindings(id),
+        pending_attempt(step) in attempts,
+        do: pending_attempt(step)
+  end
 
   defp parks(_wake, _outcome), do: []
 
@@ -334,13 +420,33 @@ defmodule Oneiroi.Truss.Wakes do
           Store.latest_wakes(resident_id)
           |> Enum.filter(&is_binary(&1.session_key))
           |> Enum.uniq_by(& &1.session_key)
-          |> Enum.filter(&(&1.outcome in ["wrong_target", "no_session"]))
+          |> Enum.filter(&(&1.outcome in ["wrong_target", "no_session"] and current_attempt?(&1)))
           |> Enum.map(&{&1, Store.daemon(&1.token_hash)})
         end)
 
       _other ->
         []
     end
+  end
+
+  defp current_attempt?(%Wake{attempts: []}), do: true
+
+  defp current_attempt?(%Wake{} = w) do
+    w.resident_id
+    |> wake_routes(w.session_key)
+    |> route_attempts()
+    |> Enum.any?(&(&1 in w.attempts))
+  end
+
+  defp wake_routes(resident_id, key) do
+    for {letter, step} <- Kumbukumbu.held_coder_routes(resident_id, key),
+        attempt = Sunna.coder_wake_attempt(resident_id, key, step),
+        attempt != :waiting,
+        do: {letter, attempt}
+  end
+
+  defp route_attempts(routes) do
+    for {_, attempt} <- routes, is_binary(attempt), uniq: true, do: attempt
   end
 
   defp resident(resident_id) do
@@ -388,7 +494,7 @@ defmodule Oneiroi.Truss.Wakes do
   defp parked(base, daemon, w),
     do: Map.merge(base, %{reason: :parked, daemon: daemon, since: w.answered_at || w.sent_at})
 
-  defp send_wake(resident, coder, key, letter) do
+  defp send_wake(resident, coder, key, letter, attempts) do
     case Kumbukumbu.issue_wake(resident.id, key, letter, :daemon) do
       {:ok, %{wake_id: wake_id, nonce: nonce}} ->
         wake = %Wake{
@@ -399,6 +505,8 @@ defmodule Oneiroi.Truss.Wakes do
           slug: coder.slug,
           runtime: coder.runtime,
           session_key: key,
+          attempts: attempts,
+          reported_key: coder.session_key,
           letter: letter,
           msg_id: Ecto.UUID.generate(),
           sent_at: Clock.now()

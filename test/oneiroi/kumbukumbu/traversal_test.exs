@@ -60,10 +60,18 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
     ]
 
   defp span(a, turn), do: [row(a, turn, "citation", "spans", 0.0)]
+  # A turn's use-citation (kumbukumbu#157, #158): stored from the turn.
+  defp used(turn, x), do: [row(turn, x, "citation", "used", 0.0)]
   defp learned(a, x, w), do: [row(a, x, "memory", "learned", w)]
 
   defp row(from, to, type, label, w, via \\ nil),
     do: %{from: from, to: to, type: type, label: label, via: via, score: w * 1.0}
+
+  defp back_label("cites"), do: "cited by"
+  defp back_label("cited by"), do: "cites"
+  defp back_label("learned"), do: "learned (in)"
+  defp back_label("used"), do: "used in"
+  defp back_label(other), do: other
 
   defp conns(rows, sources, dir) do
     out =
@@ -72,16 +80,8 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
     back =
       for r <- rows,
           r.to in sources,
-          dir == :in or (dir == :both and r.label in ["spans", "learned"]) do
-        label =
-          case r.label do
-            "cites" -> "cited by"
-            "cited by" -> "cites"
-            "learned" -> "learned (in)"
-            other -> other
-          end
-
-        %{r | from: r.to, to: r.from, label: label} |> Map.put(:dir, "in")
+          dir == :in or (dir == :both and r.label in ["spans", "used", "learned"]) do
+        %{r | from: r.to, to: r.from, label: back_label(r.label)} |> Map.put(:dir, "in")
       end
 
     out ++ back
@@ -91,10 +91,8 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
     {:ok, ast} = Expression.parse(expression)
     caps = Keyword.get(opts, :caps, %{fanout: nil, total: nil})
 
-    case Engine.run(ast, graph(rows, opts), caps) do
-      {:refused, reason} -> {:refused, reason}
-      %{record: record} -> record
-    end
+    %{record: record} = Engine.run(ast, graph(rows, opts), caps)
+    record
   end
 
   defp view(rec, withheld \\ []), do: View.view(rec, MapSet.new(withheld), 10)
@@ -247,32 +245,32 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
       assert v.filtered == out
     end
 
-    # Example 7 amended by Lily, 1.47/q1: the hop out of a turn by what it
-    # cites is refused by name (kumbukumbu#148, #149), not answered with a
-    # notice.
-    test "example 7 (amended by Lily, 1.47/q1): a reverse lookup, span stored one way, a turn's citations refused by name" do
-      rows = span(b(1), t("S", 1)) ++ span(b(2), t("S", 1)) ++ span(b(2), t("S", 2))
+    # Example 7, as citation identity now covers turns (kumbukumbu#157,
+    # #158): the hop out of a turn by what it cites follows its
+    # use-citations, which a span never is.
+    test "example 7: a reverse lookup, span stored one way, a turn's citations followed out" do
+      rows =
+        span(b(1), t("S", 1)) ++
+          span(b(2), t("S", 1)) ++ span(b(2), t("S", 2)) ++ used(t("S", 1), b(3))
 
       assert cits(last(view(run("lily:transcript/S/1 | {dir=in} lily:bookmark/*", rows)))) == [
                b(1),
                b(2)
              ]
 
-      assert {:refused, reason} = run("lily:transcript/S/1 | lily:bookmark/*", rows)
-      assert reason =~ "hop 1"
-      assert reason =~ "lily:transcript/S/1"
-      assert reason =~ "a turn's own citations wait on citation identity"
+      # Out of the turn: what it used, never what spans it.
+      assert cits(last(view(run("lily:transcript/S/1 | lily:bookmark/*", rows)))) == [b(3)]
 
-      # Both ways reads what it cites too, so it is refused the same; with
-      # citations off, what is left of the hop runs.
-      assert {:refused, _} = run("lily:transcript/S/1 | {dir=both} lily:bookmark/*", rows)
+      assert cits(last(view(run("lily:transcript/S/1 | {dir=both} lily:bookmark/*", rows)))) ==
+               [b(1), b(2), b(3)]
+
       assert last(view(run("lily:transcript/S/1 | {citation=off} lily:bookmark/*", rows))) == []
 
-      # A turn reached mid-expression refuses the hop out of it, by number.
-      assert {:refused, mid} =
-               run("lily:bookmark/1 | lily:transcript/** | lily:bookmark/*", rows)
-
-      assert mid =~ "hop 2"
+      # A turn reached mid-expression by *used in*: out of it, the record
+      # it came from is a revisit and is stopped, and nothing else was used.
+      v = view(run("lily:bookmark/3 | {dir=in} lily:transcript/** | lily:bookmark/*", rows))
+      assert cits(hd(v.hops).items) == [t("S", 1)]
+      assert last(v) == []
     end
 
     test "example 8: a fork with per-member blocks and results=, one record once, then a merge" do

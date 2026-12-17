@@ -14,8 +14,13 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
     ways, its share per citing document, *co-cited by* that document;
   - a bookmark spanning a turn: `citation`, from the bookmark to the
     turn only, scored 0, *spans*;
+  - a turn that used a record (kumbukumbu#157, #158): `citation`, from
+    the turn to the record only, scored 0, *used* out and *used in*
+    followed backwards;
+  - a used bookmark and its turn (kumbukumbu#158): `memory`, two learned
+    connections, one each way, read once the refold is swapped in;
   - a learned edge: `memory`, from its from-end to its to-end, its
-    weight decayed to now by tests (kumbukumbu#53), *learned* out and
+    weight as stored (kumbukumbu#160: no decay on read), *learned* out and
     *learned (in)* followed backwards.
 
   Under `both`, a citation stored both ways is followed once, through
@@ -29,11 +34,10 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Edges
   alias Oneiroi.Kumbukumbu.EdgeTables
-  alias Oneiroi.Kumbukumbu.Store.{Bookmark, CitationEdge, Edge, EdgeSource, Message}
+  alias Oneiroi.Kumbukumbu.Store.{Bookmark, CitationEdge, Edge, Message, TurnEdge, UseCitation}
   alias Oneiroi.Kumbukumbu.Traversal.Expression
+  alias Oneiroi.Ref
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
@@ -144,22 +148,134 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
 
     Scope.resident(resident_id, fn ->
       learned(numbers, dir, slug) ++
-        citations(numbers, dir, slug) ++ spans(numbers, turns, dir, slug)
+        turn_learned(numbers, turns, dir, slug) ++
+        citations(numbers, dir, slug) ++
+        spans(numbers, turns, dir, slug) ++ used(numbers, turns, dir, slug)
     end)
   end
+
+  # A used bookmark's two turn connections (kumbukumbu#158), learned, read
+  # with the refold's learned weights once it is swapped in: `toward`
+  # `turn` is stored from the bookmark to the turn, `record` from the
+  # turn to the bookmark.
+  defp turn_learned(numbers, turns, dir, slug) do
+    if EdgeTables.refold_swapped?() and (numbers != [] or turns != []) do
+      table = EdgeTables.of(4).turn_edge
+      rows = turn_edge_rows(table, numbers, turns)
+      wanted = MapSet.new(turns)
+      from_b = &(&1.number in numbers)
+      from_t = &MapSet.member?(wanted, {&1.session_key, &1.turn_ref})
+
+      for r <- rows, conn <- turn_conns(r, dir, from_b, from_t, slug), do: conn
+    else
+      []
+    end
+  end
+
+  defp turn_conns(r, dir, from_b, from_t, slug) do
+    b = bookmark(slug, r.number)
+    t = turn(slug, r.session_key, r.turn_ref)
+
+    case r.toward do
+      "turn" -> stored(b, t, r.w, dir, from_b.(r), from_t.(r))
+      "record" -> stored(t, b, r.w, dir, from_t.(r), from_b.(r))
+    end
+  end
+
+  # A learned connection stored from `from` to `to`: out when its from-end
+  # is a source, in when its to-end is.
+  defp stored(from, to, w, dir, from_source?, to_source?) do
+    out =
+      if dir in [:out, :both] and from_source?,
+        do: [link(from, to, "learned", w, "out")],
+        else: []
+
+    back =
+      if dir in [:in, :both] and to_source?,
+        do: [link(to, from, "learned (in)", w, "in")],
+        else: []
+
+    out ++ back
+  end
+
+  defp link(from, to, label, w, dir),
+    do: %{from: from, to: to, type: "memory", label: label, via: nil, score: w * 1.0, dir: dir}
+
+  defp turn_edge_rows(table, numbers, turns) do
+    keys = turns |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+    refs = turns |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
+
+    from(e in {table, TurnEdge},
+      where: e.number in ^numbers or (e.session_key in ^keys and e.turn_ref in ^refs),
+      order_by: [e.number, e.session_key, e.turn_ref, e.toward],
+      select: %{
+        number: e.number,
+        session_key: e.session_key,
+        turn_ref: e.turn_ref,
+        toward: e.toward,
+        w: e.w
+      }
+    )
+    |> Repo.all()
+  end
+
+  # What a turn used (kumbukumbu#157, #158): `citation`, stored from the
+  # turn to the record, scored 0, *used* out of the turn and *used in*
+  # back from the record; a bookmark or a turn alone, the kinds a
+  # traversal reaches.
+  defp used([], [], _dir, _slug), do: []
+
+  defp used(numbers, turns, dir, slug) do
+    targets = Enum.map(numbers, &Ref.target("bookmark", &1))
+    wanted = MapSet.new(turns)
+    keys = turns |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+    refs = turns |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
+
+    rows =
+      from(c in {EdgeTables.of(4).use_citation, UseCitation},
+        where: c.target in ^targets or (c.session_key in ^keys and c.turn_ref in ^refs),
+        order_by: [c.session_key, c.turn_ref, c.target],
+        select: %{session_key: c.session_key, turn_ref: c.turn_ref, target: c.target}
+      )
+      |> Repo.all()
+
+    for r <- rows,
+        to = used_target(slug, r.target),
+        to != nil,
+        t = turn(slug, r.session_key, r.turn_ref),
+        conn <-
+          if(dir in [:out, :both] and MapSet.member?(wanted, {r.session_key, r.turn_ref}),
+            do: [cite(t, to, "used", "out")],
+            else: []
+          ) ++
+            if(dir in [:in, :both] and r.target in targets,
+              do: [cite(to, t, "used in", "in")],
+              else: []
+            ),
+        do: conn
+  end
+
+  defp used_target(slug, "bookmark/" <> n), do: "#{slug}:bookmark/#{n}"
+
+  defp used_target(slug, "transcript/" <> _ = t),
+    do: if(parse(slug, "#{slug}:#{t}") == :none, do: nil, else: "#{slug}:#{t}")
+
+  defp used_target(_slug, _other), do: nil
+
+  defp cite(from, to, label, dir),
+    do: %{from: from, to: to, type: "citation", label: label, via: nil, score: 0.0, dir: dir}
 
   defp learned([], _dir, _slug), do: []
 
   defp learned(numbers, dir, slug) do
     tables = EdgeTables.read()
-    k = Config.fetch!(:kumbukumbu, :edge_half_life_opportunities)
 
     out =
       if dir in [:out, :both],
         do:
           for(
             e <- learned_rows(tables, :from, numbers),
-            do: conn(slug, e.from_number, e.to_number, "memory", "learned", nil, w(e, k), "out")
+            do: conn(slug, e.from_number, e.to_number, "memory", "learned", nil, e.w, "out")
           ),
         else: []
 
@@ -168,8 +284,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
         do:
           for(
             e <- learned_rows(tables, :to, numbers),
-            do:
-              conn(slug, e.to_number, e.from_number, "memory", "learned (in)", nil, w(e, k), "in")
+            do: conn(slug, e.to_number, e.from_number, "memory", "learned (in)", nil, e.w, "in")
           ),
         else: []
 
@@ -179,28 +294,17 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   defp learned_rows(tables, side, numbers) do
     query =
       from(e in {tables.edge, Edge},
-        left_join: s in ^{tables.source, EdgeSource},
-        on: s.resident_id == e.resident_id and s.number == e.from_number,
         order_by: [e.from_number, e.to_number],
-        select: %{
-          from_number: e.from_number,
-          to_number: e.to_number,
-          w: e.w,
-          touched_count: e.touched_count,
-          seeded: coalesce(s.seeded, 0)
-        }
+        select: %{from_number: e.from_number, to_number: e.to_number, w: e.w}
       )
 
     query =
       if side == :from,
-        do: from([e, _s] in query, where: e.from_number in ^numbers),
-        else: from([e, _s] in query, where: e.to_number in ^numbers)
+        do: from(e in query, where: e.from_number in ^numbers),
+        else: from(e in query, where: e.to_number in ^numbers)
 
     Repo.all(query)
   end
-
-  # As the ranking has always decayed an edge (kumbukumbu#53).
-  defp w(e, k), do: Edges.decayed(e.w, e.touched_count || 0, e.seeded || 0, k)
 
   defp citations([], _dir, _slug), do: []
 

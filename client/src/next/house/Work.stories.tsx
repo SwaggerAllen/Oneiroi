@@ -35,7 +35,7 @@ export const ATemplateActivity: Story = { parameters: at('template/essay/act/2.1
 export const TheDocumentScreen: Story = { parameters: at('doc/house/rookery:doc/plans/week.md') };
 export const AsAResident: Story = { parameters: at('', { ...queueApi, queue: { ...overview, me: 'resident:r1' } }) };
 export const NothingQueued: Story = {
-  parameters: at('', { ...queueApi, queue: { ...overview, tasks: [], templates: [] }, queueActivities: [], queueBacklog: { entries: [], finished: [] } }),
+  parameters: at('', { ...queueApi, queue: { ...overview, tasks: [], templates: [] }, queueActivities: [], queueBacklog: { revision: "", entries: [], finished: [] } }),
 };
 // The household's M (sunna#179), set by its witness on the Work screen; a resident reads it.
 export const HouseholdRunsSet: Story = { parameters: at('', { ...queueApi, queue: householdRunsSet }) };

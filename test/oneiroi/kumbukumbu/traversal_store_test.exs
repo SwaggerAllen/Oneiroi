@@ -11,6 +11,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Commanded.Event.Upcaster
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
@@ -489,7 +490,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
             do: bookmark(ctx, ctx.key, "t#{rem(i, 4) + 1}", line)
 
       # A bookmark citing two others, a document citing three, learned
-      # edges of both signs, decayed by seedings, among them.
+      # edges of both signs, read as stored (kumbukumbu#160), among them.
       [n1, n2, n3, n4, _n5, _n6, n7, n8] = numbers
       n9 = bookmark(ctx, ctx.key, "t4", "the heron cites #{b(ctx, n1)} and #{b(ctx, n3)}")
       :ok = Kumbukumbu.record_citations(ctx.id, %{"writing/essay.md" => [n2, n4, n7]}, ctx.brain)
@@ -504,31 +505,20 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
           ],
           do: learned(ctx, f, to, w)
 
-      Scope.resident(ctx.id, fn ->
-        Repo.insert_all(Store.EdgeSource, [%{resident_id: ctx.id, number: n1, seeded: 12}])
-      end)
-
       {:ok, numbers: numbers ++ [n9]}
     end
 
     # The ranking's pull as it stood before the move, verbatim: the
-    # learned edges and the citations read off the store, decayed and
-    # bounded per seed, then summed.
+    # learned edges and the citations read off the store, bounded per
+    # seed, then summed; a learned weight as stored (kumbukumbu#160).
     defp before_pull(ctx, seeds) do
       {edges, cited} =
         Scope.resident(ctx.id, fn ->
           {Store.edges_from(seeds), Store.citation_edges_from(seeds)}
         end)
 
-      half_life = Oneiroi.Config.fetch!(:kumbukumbu, :edge_half_life_opportunities)
       seed_set = MapSet.new(seeds)
-
-      learned =
-        Map.new(
-          edges,
-          &{{&1.from_number, &1.to_number},
-           Edges.decayed(&1.w, Map.get(&1, :touched_count, 0), Map.get(&1, :seeded, 0), half_life)}
-        )
+      learned = Map.new(edges, &{{&1.from_number, &1.to_number}, &1.w})
 
       citations = Map.new(cited, &{{&1.from_number, &1.to_number}, &1.w})
 
@@ -543,7 +533,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
 
     test "the pull the index scores by is today's, from the run's gathered connections", ctx do
       # Every bookmark a seed and a candidate: every learned edge, of
-      # either sign and decayed, every citation and co-citation, and a
+      # either sign as stored, every citation and co-citation, and a
       # seed's pull on another seed, all in play.
       all = ctx.numbers
       run = Traversal.default_context(ctx.id, all, all)
@@ -594,6 +584,62 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
       # The index's own rows, as before: what it ranked, its seeds.
       assert {"seed", "index"} in rows
       assert {"returned", "index"} in rows
+
+      # The recording names each return a connection out of a seed brought,
+      # with that path, and no other (kumbukumbu#159): the same
+      # connections default context's hop gathers for its seeds.
+      targets = fn stage ->
+        for {^stage, "index", t} <- uses(ctx, ref), do: t
+      end
+
+      seeds = Enum.map(targets.("seed"), &String.to_integer(String.trim_leading(&1, "bookmark/")))
+      returned = targets.("returned")
+      run = Traversal.default_context(ctx.id, seeds, ctx.numbers)
+      seed_cits = MapSet.new(seeds, &"#{ctx.slug}:bookmark/#{&1}")
+
+      expected =
+        for t <- returned,
+            conns =
+              Enum.filter(
+                run.gathered,
+                &(MapSet.member?(seed_cits, &1.from) and &1.from != &1.to and
+                    &1.to == "#{ctx.slug}:#{t}")
+              ),
+            conns != [],
+            into: %{},
+            do: {t, length(conns)}
+
+      assert [paths] =
+               for(
+                 %Oneiroi.Kumbukumbu.Events.RetrievalRecorded{turn_ref: ^ref, paths: p} <-
+                   recorded(ctx),
+                 is_map(p),
+                 do: p
+               )
+
+      assert expected != %{}
+      assert Map.new(paths, fn {t, ps} -> {to_string(t), length(ps)} end) == expected
+
+      for {_t, ps} <- paths, [hop] <- ps do
+        hop = Map.new(hop, fn {k, v} -> {to_string(k), v} end)
+        assert "#{ctx.slug}:#{hop["from"]}" in seed_cits
+      end
+    end
+
+    defp uses(ctx, ref) do
+      Scope.resident(ctx.id, fn ->
+        Repo.all(
+          from(u in Store.RetrievalUse,
+            where: u.turn_ref == ^ref,
+            select: {u.stage, u.via, u.target}
+          )
+        )
+      end)
+    end
+
+    defp recorded(_ctx) do
+      Oneiroi.EventStore.stream_all_forward()
+      |> Enum.map(&Upcaster.upcast(&1.data, %{}))
     end
 
     test "equal scores keep the index's own order: newest first", _ctx do

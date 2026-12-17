@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.QueueState
   alias Oneiroi.Sunna.WorkLoop
   alias Oneiroi.Sunna.WorkRouter
 
@@ -61,6 +62,32 @@ defmodule Oneiroi.Sunna.BacklogTest do
              ],
              finished: []
            } = Sunna.queue_backlog(ctx.h)
+  end
+
+  test "an old backlog revision can neither replace the order nor resume the queue", ctx do
+    a = ctx.open.("a")
+    b = ctx.open.("b")
+    before = Sunna.queue_backlog(ctx.h).revision
+    :ok = Sunna.queue_pause(ctx.h, "editing", ctx.andrew)
+    entries = [%{"task" => b, "open" => true}, %{"task" => a, "open" => false}]
+
+    assert :ok = Sunna.queue_arrange(ctx.h, entries, ctx.andrew, before)
+
+    assert %{revision: current, entries: [%{number: ^b}, %{number: ^a}]} =
+             Sunna.queue_backlog(ctx.h)
+
+    refute current == before
+
+    assert {:error, %{kind: :sunna_queue_invalid}} =
+             Sunna.queue_arrange(ctx.h, Enum.reverse(entries), ctx.andrew, before)
+
+    assert {:error, %{kind: :sunna_queue_invalid}} =
+             Sunna.queue_resume(ctx.h, "stale request", ctx.andrew, before)
+
+    refute QueueState.running?(ctx.h)
+
+    assert :ok = Sunna.queue_resume(ctx.h, "using the saved order", ctx.andrew, current)
+    assert QueueState.running?(ctx.h)
   end
 
   test "a witness makes numbered batches and arranges the backlog; she cannot", ctx do

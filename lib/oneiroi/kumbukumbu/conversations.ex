@@ -15,6 +15,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Commands
+  alias Oneiroi.Kumbukumbu.ContextRecord
+  alias Oneiroi.Kumbukumbu.ContextTexts
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Error
@@ -22,6 +24,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Kumbukumbu.Router
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Traversal
+  alias Oneiroi.Repo
   alias Oneiroi.Scope
 
   @doc "Opens a session of `kind` for the resident with the accounts party to it (`private: true` under a contract that keeps solo sessions private; `work:` a work run's `%{task, act, space, space_name}`, kumbukumbu#136); returns its key. A `domain:` is refused: domains are per message (P23-R1, kumbukumbu#72)."
@@ -383,11 +386,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       resident_id: resident_id,
       session_key: key,
       turn_ref: turn_ref,
-      injections:
-        Enum.map(
-          injections,
-          &Map.take(&1, [:label, :tokens, :reason, :text, :refs, :chars, :digest])
-        )
+      injections: Enum.map(injections, &ContextRecord.injection/1)
     }
 
     with {:ok, _} <- Router.dispatch_sited(command),
@@ -426,9 +425,12 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   @doc """
   Records what retrieval did in a turn: each use `%{target, stage, via}`
   (`Events.RetrievalRecorded`). Nothing is recorded for a turn that
-  retrieved nothing.
+  retrieved nothing. The recording names what the turn's own outputs
+  cite in it (kumbukumbu#156), and `feedback:` carries the feedback
+  tool's reading, list and refusals on its own recording.
   """
-  def record_retrieval(resident_id, key, turn_ref, uses, %Actor{} = actor) when is_list(uses) do
+  def record_retrieval(resident_id, key, turn_ref, uses, %Actor{} = actor, opts \\ [])
+      when is_list(uses) do
     command = %Commands.RecordRetrieval{
       actor: actor,
       at: Clock.now(),
@@ -438,10 +440,42 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       turn_ref: turn_ref,
       ref: 12 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false),
       uses: Enum.map(uses, &Map.take(&1, [:target, :stage, :via])),
-      embedding_model: ranked_with(uses)
+      embedding_model: ranked_with(uses),
+      outputs: outputs(uses),
+      feedback: Keyword.get(opts, :feedback),
+      paths: paths(uses)
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+  end
+
+  # The vias through which a turn's own outputs cite (kumbukumbu#156):
+  # its reply, a document it writes and a letter it sends. What they
+  # cite is used, whatever retrieval returned.
+  @output_vias ["reply", "document_write", "letter_send"]
+
+  defp outputs(uses) do
+    for %{stage: "used", via: via, target: target} <- uses,
+        via in @output_vias,
+        uniq: true,
+        do: target
+  end
+
+  # The paths of the index's returns (kumbukumbu#159): a recording that
+  # carries the index's returns names each one some connection brought,
+  # with the paths it came along, and each whose paths its caller did not
+  # know as `"missing"`, path missing; one it does not name came by similarity,
+  # its path empty. Nil on a recording with no index returns.
+  defp paths(uses) do
+    index = for %{stage: "returned", via: "index"} = u <- uses, do: u
+
+    if index == [] do
+      nil
+    else
+      for u <- index, path = Map.get(u, :paths, :missing), path != [], into: %{} do
+        {u.target, if(path == :missing, do: "missing", else: path)}
+      end
+    end
   end
 
   # A recording whose index was ranked carries its seed; it is stamped
@@ -965,21 +999,111 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   # each section's label, tokens and reason, but no words for a turn of a
   # private session of hers or a sealed turn. Before, it answered every
   # section's text whatever the session.
-  def injections({:account, _} = scope, turn_ref) do
-    rows = Scope.run(scope, fn -> Store.injections(turn_ref) end)
-
-    if censored?(scope, rows, turn_ref),
-      do: Enum.map(rows, &%{&1 | text: nil}),
-      else: rows
+  def injections(scope, turn_ref) do
+    case context_of(scope, turn_ref) do
+      {:ok, sections} -> sections
+      {:error, :not_found} -> Scope.run(scope, fn -> sealed_injections(scope, turn_ref) end)
+    end
   end
 
-  def injections(scope, turn_ref), do: Scope.run(scope, fn -> Store.injections(turn_ref) end)
+  # A sealed turn's existing metadata remains visible to its witness.
+  defp sealed_injections(scope, turn_ref) do
+    with [row | _] = rows <- Store.injections(turn_ref),
+         {:ok, _session, _} <- visible(scope, row.session_key) do
+      Enum.map(rows, &Map.merge(Map.from_struct(&1), %{text: nil, reason: nil}))
+    else
+      _unreadable -> []
+    end
+  end
+
+  @doc "Verifies the stored words and reason of each readable turn-context section."
+  def context_of(scope, turn_ref) do
+    Scope.run(scope, fn ->
+      rows = Store.injections(turn_ref)
+      key = if rows == [], do: Store.context_session(turn_ref), else: hd(rows).session_key
+
+      case {key, scope} do
+        {nil, _} -> context_not_found()
+        {key, {:account, _}} -> account_context(scope, key, turn_ref, rows)
+        {_key, _} -> {:ok, context_sections(rows)}
+      end
+    end)
+  end
+
+  defp account_context(scope, key, turn_ref, rows) do
+    if turn_withheld?(scope, key, turn_ref) do
+      context_not_found()
+    else
+      {visible, held} = Enum.split_with(rows, &context_account_visible?(&1, key))
+      shown = Scope.platform(fn -> context_sections(visible) end)
+      held = Enum.map(held, &withheld_context/1)
+      {:ok, Enum.sort_by(shown ++ held, & &1.position)}
+    end
+  end
+
+  # kumbukumbu#176 makes the two refusals deliberately indistinguishable.
+  # oneiroi:allow error_site
+  defp context_not_found, do: {:error, :not_found}
+
+  # A later turn can receive a sealed turn again through its history. The
+  # account can read the later turn, but those older words remain sealed.
+  defp context_account_visible?(%{label: "transcript", cites: cites}, key) do
+    refs =
+      for citation <- cites || [],
+          [_, ref] <- [String.split(citation, ":transcript/#{key}#", parts: 2)],
+          do: ref
+
+    refs == [] or Store.sealed_context_refs(key, refs) == []
+  end
+
+  defp context_account_visible?(_row, _key), do: true
+
+  defp withheld_context(row),
+    do:
+      Map.merge(Map.from_struct(row), %{
+        text: nil,
+        reason: nil,
+        reason_missing: nil,
+        status: :withheld,
+        cites: [],
+        digest: nil,
+        reason_digest: nil
+      })
+
+  defp context_sections(rows) do
+    rows
+    |> Enum.group_by(& &1.resident_id)
+    |> Enum.flat_map(fn {resident_id, sections} ->
+      digests =
+        sections |> Enum.flat_map(&[&1.digest, &1.reason_digest]) |> Enum.reject(&is_nil/1)
+
+      texts = ContextTexts.fetch(Repo, resident_id, Enum.uniq(digests))
+      Enum.map(sections, &context_section(&1, texts))
+    end)
+    |> Enum.sort_by(& &1.position)
+  end
+
+  defp context_section(row, texts) do
+    {status, text} =
+      if row.verified_only,
+        do: {:verified_only, nil},
+        else: ContextTexts.verify(texts, row.digest)
+
+    {_status, reason} = ContextTexts.verify(texts, row.reason_digest)
+
+    row
+    |> Map.from_struct()
+    |> Map.merge(%{
+      status: status,
+      text: text,
+      reason: reason,
+      reason_missing: if(is_nil(reason), do: row.reason_digest),
+      cites: row.cites || []
+    })
+  end
 
   @doc "A turn's input, fingerprinted (kumbukumbu#120): labels, lengths and SHA-256s, never words."
   def fingerprints(scope, turn_ref), do: Scope.run(scope, fn -> Store.fingerprints(turn_ref) end)
-
-  defp censored?(_scope, [], _turn_ref), do: false
-  defp censored?(scope, [row | _], turn_ref), do: turn_withheld?(scope, row.session_key, turn_ref)
 
   @doc """
   Whether a turn is closed to a scope's read rights (kumbukumbu#95): a

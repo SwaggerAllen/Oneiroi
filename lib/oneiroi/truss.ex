@@ -123,6 +123,10 @@ defmodule Oneiroi.Truss do
 
   @doc "A resident's conversations whose latest wake found the wrong target, for the bell."
   @spec wrong_targets(String.t()) :: [{map(), map() | nil}]
+  defexport(delivery(resident_id, attempt, runtime),
+    do: Wakes.delivery(resident_id, attempt, runtime)
+  )
+
   defexport(wrong_targets(resident_id), do: Wakes.wrong_targets(resident_id))
 
   @doc "The served releases' manifest: version, each target's SHA-256, and its bytes (truss#3)."

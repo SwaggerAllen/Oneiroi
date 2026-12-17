@@ -36,11 +36,16 @@ defmodule Oneiroi.Brain.Turn.Notices do
   # and the words, for the inspector of the reply that told them.
   def notice_injections(turn) do
     Enum.zip_with(turn.notice_kinds, turn.notices, fn kind, notice ->
+      cites =
+        for number <- Map.get(notice, :self_letter_refs, []),
+            do: "#{turn.slug}:self_letter/#{number}"
+
       %{
         label: "notice",
         tokens: Plugin.tokens(notice.content),
         reason: notice_reason(kind),
-        text: notice.content
+        text: notice.content,
+        cites: cites
       }
     end)
   end
@@ -135,6 +140,7 @@ defmodule Oneiroi.Brain.Turn.Notices do
               Prompt.render!("self_letters", %{
                 letters: letters_text(letters, Local.zone(resident_id))
               }),
+            self_letter_refs: Enum.map(letters, & &1.number),
             sent_at: Clock.now(),
             actor: Actor.platform()
           }

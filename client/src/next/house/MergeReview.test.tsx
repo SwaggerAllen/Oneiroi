@@ -157,7 +157,7 @@ describe("a merge's review and its pull request", () => {
   });
 
   it('says the wait in the queue list, with the attach on the row', async () => {
-    vi.spyOn(api, 'queueBacklog').mockResolvedValue({ entries: [{ kind: 'task', number: 12, open: true, top: true }], finished: [] });
+    vi.spyOn(api, 'queueBacklog').mockResolvedValue({ revision: "", entries: [{ kind: 'task', number: 12, open: true, top: true }], finished: [] });
     const card = { ...stuck, act: '12.7', task_title: task.title, project: 'oneiroi', owner: 'witness:a', task_waits: [], line: null } as unknown as QueueCard;
     withQueries(<Backlog overview={overview} names={names} cards={[card]} />);
     expect(await screen.findByText(/PR review · you · Approved, but waiting on a merge it can't see: attach the PR/)).toBeTruthy();
@@ -355,7 +355,7 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
   });
 
   it('says the waiver and the gate on the queue list row', async () => {
-    vi.spyOn(api, 'queueBacklog').mockResolvedValue({ entries: [{ kind: 'task', number: 12, open: true, top: true }], finished: [] });
+    vi.spyOn(api, 'queueBacklog').mockResolvedValue({ revision: "", entries: [{ kind: 'task', number: 12, open: true, top: true }], finished: [] });
     const row = { ...prReview({ assignee: 'resident:l', artifact: 'github:pr/179', awaiting_merge: true, waived_by: 'resident:l', merge_gate: 'Waiting on CI: 1 pending, 0 failed.' }), act: '12.7', task_title: task.title, project: 'oneiroi', owner: 'witness:a', task_waits: [], line: null } as unknown as QueueCard;
     withQueries(<Backlog overview={overview} names={names} cards={[row]} />);
     expect(await screen.findByText(/PR review · Lily · Waived by Lily · waiting for github:pr\/179 to merge/)).toBeTruthy();

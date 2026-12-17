@@ -7,6 +7,7 @@ paths:
   - lib/oneiroi_web/controllers/truss_json.ex
   - lib/oneiroi_web/channels/truss_socket.ex
   - priv/repo/migrations/*_truss.exs
+  - priv/repo/migrations/20261216231000_queue_delivery_refactor.exs
   - test/oneiroi/truss/**
   - test/oneiroi_web/truss_routes_test.exs
   - components/truss_contract/**
@@ -84,6 +85,9 @@ Settings: `TRUSS_RELEASE_DIR` names the directory serving daemon releases.
   - *Built in* `lib/oneiroi/truss/wakes.ex`, `lib/oneiroi/truss/store.ex`, `lib/oneiroi/truss/letter_wakes.ex` (the handoff's trigger), `lib/oneiroi/truss/link.ex` and `lib/oneiroi_web/channels/truss_socket.ex` (the hello's), `lib/oneiroi_web/controllers/truss_controller.ex` (Try again), `lib/oneiroi/brain/needs_you/truss.ex` (the entry), `priv/repo/migrations/20261214130100_null_wakes_truss.exs`, the daemon's `truss/lib/oneiroi/truss_daemon/wake.ex` and `launcher.ex`, and the launcher `sdk/coder/bin/oneiroi-coder`; *tested by* `test/oneiroi/truss/pending_wakes_test.exs` (one wake for two handoffs, a park, a handoff while parked, Try again, a hand start while parked or while a wake stands, a busy answer with the conversation not yet opened, no daemon, offline then the hello, an ended binding), `test/oneiroi_web/truss_routes_test.exs`, `test/oneiroi_web/needs_you_routes_test.exs`, `truss/test/oneiroi/truss_daemon/wake_test.exs` (each runtime's start, busy and failures, a lingering loaded thread with no live Codex started past) and `sdk/test/oneiroi/sdk/coder_test.exs` (the launcher's start flags).
 - **#11 All coders run in Auto.** Both roles on both runtimes use native safeguards. A refusal returns to the caller. No permission hook, daemon request, phone prompt or bell action is installed. Claude Code keeps Remote Control and Codex keeps its terminal. This supersedes the permission paths in truss#3 and truss#4. Old relay frames are unsupported.
   - *Built in* `sdk/coder/setup-coder.sh` and `truss/lib/oneiroi/truss_daemon/core.ex`. Tested in `test/oneiroi_web/setup_test.exs`.
+
+
+- **#13 A wake reports on the handoff attempt that sent it.** Amends truss#5 and truss#10. The binding identifies the attempt. A new binding after reopen or a resumed binding starts another attempt. A wake records the attempts it addressed. Late acknowledgments and results stay with the original wake and cannot describe the current attempt or park a newer pending one. The task shows its binding, the latest result for that attempt and whether the coder has taken it. Reconnection and periodic checks reconsider held work. A wake left unanswered beyond the daemon's start grace is superseded. After a wrong target the same attempt waits for a different target report, another daemon or a fresh binding.
 
 ## #7 Initial vs target
 

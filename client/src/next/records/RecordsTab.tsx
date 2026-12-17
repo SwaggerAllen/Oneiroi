@@ -1,5 +1,7 @@
 import { Peek } from '../chat/Peek';
-import { documentPath, type Citation } from '../chat/cite';
+import { citationString, documentPath, type Citation } from '../chat/cite';
+import { screenOf } from '../chat/citeKinds';
+import { citationHref } from '../shell/paths';
 import { useWide } from '../shell/useWide';
 import { useSubject } from '../state/resident';
 import { useNav } from '../state/nav';
@@ -25,13 +27,18 @@ import { Viewer } from './Viewer';
  * and Back pops the stack.
  */
 export function RecordsTab({ residentId, path }: { residentId: string; path: string }) {
-  const { push, back, go } = useNav();
-  const { slug } = useSubject();
+  const { push, back, go, open } = useNav();
+  const subject = useSubject();
+  const { slug } = subject;
   const wide = useWide();
 
   const openCite = (c: Citation) => {
-    const doc = documentPath(c);
-    push(doc ? `doc/${doc}` : `cite/${c.kind}/${c.ref}`);
+    if (documentPath(c)) {
+      const href = citationHref(screenOf(subject), { doc: citationString(c) });
+      if (href) open(href.slice(1));
+    } else {
+      push(`cite/${c.kind}/${c.ref}`);
+    }
   };
   const tree = <Tree residentId={residentId} current={path} onOpen={push} onSettings={(k) => push(`folder/${k}`)} onAdd={() => push('new')} onPaste={() => push('paste')} onBook={() => push('book')} onReports={() => push('reports')} />;
 

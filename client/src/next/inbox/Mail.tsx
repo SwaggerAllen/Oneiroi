@@ -1,6 +1,8 @@
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { CitedText } from '../chat/Markdown';
+import type { Citation } from '../chat/cite';
 import { api } from '../../api/client';
 import type { Block, CorrespondenceMessage, HouseLetter } from '../../api/types';
 import { isOpen, letterState, noticedLine, stateLine } from './letters';
@@ -25,7 +27,7 @@ const firstLine = (text: string) => {
  * block a sender (xenia#12); and who is blocked. The replies waiting on
  * you are answered in the bell.
  */
-export function Mail() {
+export function Mail({ onCite }: { onCite?: (citation: Citation) => void }) {
   const { id, name } = useSubject();
   const letters = useQuery({ queryKey: mailKey(id, 'letters'), queryFn: () => api.letters(id) });
   const messages = useQuery({ queryKey: mailKey(id, 'correspondence'), queryFn: () => api.correspondence(id) });
@@ -35,7 +37,7 @@ export function Mail() {
   return (
     <ScrollArea label="Mail">
       <div className={css.page}>
-        <Letters name={name} letters={letters.data ?? []} pending={letters.isPending} />
+        <Letters name={name} letters={letters.data ?? []} pending={letters.isPending} onCite={onCite} />
         <Outside name={name} messages={messages.data ?? []} replies={replies.data ?? []} blocks={blocks.data ?? []} pending={messages.isPending} />
         <Blocked name={name} blocks={blocks.data ?? []} />
       </div>
@@ -43,7 +45,7 @@ export function Mail() {
   );
 }
 
-function Letters({ name, letters, pending }: { name: string; letters: HouseLetter[]; pending: boolean }) {
+function Letters({ name, letters, pending, onCite }: { name: string; letters: HouseLetter[]; pending: boolean; onCite?: (citation: Citation) => void }) {
   const [all, setAll] = useState(false);
   // Grouped as threads (the witness, 2026-11-19): a thread is open while
   // its newest letter still asks something of someone.
@@ -65,7 +67,7 @@ function Letters({ name, letters, pending }: { name: string; letters: HouseLette
       {pending && <p className={css.note}>Reading the letters…</p>}
       {!pending && shown.length === 0 && <p className={css.note}>{letters.length === 0 ? 'No letters yet.' : 'Every letter has been answered.'}</p>}
       {shown.map((t) => (
-        <MailThreadCard key={t.root} thread={t} all={letters} classify />
+        <MailThreadCard key={t.root} thread={t} all={letters} classify onCite={onCite} />
       ))}
     </section>
   );
@@ -78,7 +80,7 @@ function Letters({ name, letters, pending }: { name: string; letters: HouseLette
  * `classify`, each letter whose words he reads carries his
  * classification proposal (kumbukumbu#135); a sealed one does not.
  */
-export function MailThreadCard({ thread, all, open: startOpen = false, classify = false }: { thread: MailThread; all: HouseLetter[]; open?: boolean; classify?: boolean }) {
+export function MailThreadCard({ thread, all, open: startOpen = false, classify = false, onCite }: { thread: MailThread; all: HouseLetter[]; open?: boolean; classify?: boolean; onCite?: (citation: Citation) => void }) {
   const subject = useSubject();
   const proposes = classify && isResident(subject);
   const last = thread.letters[thread.letters.length - 1];
@@ -103,7 +105,11 @@ export function MailThreadCard({ thread, all, open: startOpen = false, classify 
                 {l.meant_for !== null ? ` (${l.meant_for})` : ''} · {when(l.sent_at)}
                 {l.noticed_as !== null ? ` · ${noticedLine(l.noticed_as)}` : ''}
               </p>
-              {l.text === null ? <p className={css.note}>Sealed between them: you see that it was sent, never its words.</p> : <p className={css.text}>{l.text}</p>}
+              {l.text === null ? (
+                <p className={css.note}>Sealed between them: you see that it was sent, never its words.</p>
+              ) : (
+                <p className={css.text}>{onCite ? <CitedText text={l.text} onCite={onCite} /> : l.text}</p>
+              )}
               {l.keepsake && <p className={css.note}>With a keepsake: {l.keepsake}</p>}
               {proposes && l.text !== null && <RecordClass residentId={subject.id} kind="letter" id={String(l.number)} name={subject.name} />}
             </div>

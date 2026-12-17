@@ -146,3 +146,96 @@ defmodule Oneiroi.Kumbukumbu.Store.Passage do
 
   @type t :: %__MODULE__{}
 end
+
+defmodule Oneiroi.Kumbukumbu.Store.LearnedEdge do
+  @moduledoc "A learned connection of the cutover refold's generation (kumbukumbu#160, #162): its weight as stored, which is its weight, last written at `touched_at`."
+  use Ecto.Schema
+
+  @primary_key false
+  schema "kumbukumbu_edge_4" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:from_number, :integer, primary_key: true)
+    field(:to_number, :integer, primary_key: true)
+    field(:w, :float)
+    field(:touched_at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.TurnLearning do
+  @moduledoc """
+  One turn's learning (kumbukumbu#156, #160, #161): its citable identity
+  (kumbukumbu#163), what it returned by origin and each reached
+  return's recorded paths (kumbukumbu#159), its feedback's reading and
+  provenance, what it used by the list and by its outputs' text, the
+  names refused, every connection it changed by step with its weight
+  before and after, the missing instrumentation it met, and the
+  duplicate feedback it skipped. `base` holds each connection's weight
+  before the turn first changed it, `wrote` the weight the turn last
+  wrote, `done` its steps and `trails` its steps' weights, so a
+  recording that arrives later folds the turn again from where it began.
+  """
+  use Ecto.Schema
+
+  @primary_key false
+  schema "kumbukumbu_edge_turn_4" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:turn_ref, :string, primary_key: true)
+    field(:session_key, :string)
+    field(:identity, :string)
+    field(:returned, :map, default: %{})
+    field(:paths, :map, default: %{})
+    field(:indexed, :boolean, default: false)
+    field(:reading, :string)
+    field(:provenance, :string)
+    field(:list_used, {:array, :string}, default: [])
+    field(:text_used, {:array, :string}, default: [])
+    field(:base, :map, default: %{})
+    field(:wrote, :map, default: %{})
+    field(:done, :map, default: %{})
+    field(:trails, :map, default: %{})
+    field(:refused, {:array, :map}, default: [])
+    field(:changes, {:array, :map}, default: [])
+    field(:missing, {:array, :map}, default: [])
+    field(:duplicates, :integer, default: 0)
+    field(:at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.TurnEdge do
+  @moduledoc "One of a used bookmark's two turn connections (kumbukumbu#158): `toward` `turn`, stored from the bookmark to the turn, or `record`, from the turn to the bookmark; learned like any connection."
+  use Ecto.Schema
+
+  @primary_key false
+  schema "kumbukumbu_turn_edge_4" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:number, :integer, primary_key: true)
+    field(:session_key, :string, primary_key: true)
+    field(:turn_ref, :string, primary_key: true)
+    field(:toward, :string, primary_key: true)
+    field(:w, :float)
+    field(:touched_at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.UseCitation do
+  @moduledoc "A turn's citation of a record it used (kumbukumbu#157), with its source (`list`, `text` or `both`): history, which nothing learned changes."
+  use Ecto.Schema
+
+  @primary_key false
+  schema "kumbukumbu_use_citation_4" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:session_key, :string, primary_key: true)
+    field(:turn_ref, :string, primary_key: true)
+    field(:target, :string, primary_key: true)
+    field(:source, :string)
+    field(:at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end

@@ -172,18 +172,21 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
 function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const [note, setNote] = useDraft(draftKey('work', 'switch'));
-  // Its refusal is not shown, as before: the switch reads the queue again either way.
   const flip = useAction(QUEUE);
   const queries = useQueryClient();
   const arrangement = { mutationKey: backlogArrangementKey(QUEUE) };
   const savingBacklog = useIsMutating(arrangement) > 0;
   const flipIt = () => {
     if (q.paused && queries.isMutating(arrangement)) return;
-    void flip.run(() =>
-      (q.paused ? qa.queueResume(note || 'running again') : qa.queuePause(note || 'paused'))
-        .then(() => undefined)
-        .finally(() => setNote('')),
-    );
+    void flip.run(async () => {
+      if (q.paused) {
+        const { revision } = await qa.queueBacklog();
+        await qa.queueResume(note || 'running again', revision);
+      } else {
+        await qa.queuePause(note || 'paused');
+      }
+      setNote('');
+    });
   };
   const witness = q.me.startsWith('witness:');
   return (
@@ -195,6 +198,7 @@ function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
           <button type="button" className={q.paused ? css.primary : css.secondary} disabled={flip.busy || (q.paused && savingBacklog)} onClick={flipIt}>
             {q.paused ? 'Resume' : 'Pause'}
           </button>
+          <Said said={flip.said} />
         </>
       )}
     </div>

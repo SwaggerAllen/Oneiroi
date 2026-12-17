@@ -267,6 +267,7 @@ export const cards: QueueCard[] = [
 ];
 
 export const backlog: QueueBacklog = {
+  revision: "",
   entries: [
     { kind: 'batch', number: 1, name: 'This week', open: true, top: true, tasks: [1, 2] },
     { kind: 'task', number: 3, open: false, top: false },
@@ -276,6 +277,7 @@ export const backlog: QueueBacklog = {
 
 export const activity = (layer: number, extra: Partial<QueueActivity> = {}): QueueActivity => ({
   act_id: `1.${layer + 1}`,
+  scheduling_hold: null,
   slot_wait: null,
   task: 1,
   layer,

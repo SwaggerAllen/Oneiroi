@@ -29,7 +29,6 @@ defmodule Oneiroi.Kumbukumbu.Store do
     ContextInjection,
     DerivedLabel,
     Edge,
-    EdgeSource,
     HouseLetter,
     Message,
     Passage,
@@ -42,6 +41,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     Tag,
     Tagging,
     ThreadReply,
+    Turn,
     Vector
   }
 
@@ -1076,6 +1076,14 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
+  @doc "The session of a visible turn with no context injections."
+  def context_session(turn_ref) do
+    Repo.one(from(t in Turn, where: t.turn_ref == ^turn_ref, select: t.session_key, limit: 1)) ||
+      Repo.one(
+        from(m in Message, where: m.turn_ref == ^turn_ref, select: m.session_key, limit: 1)
+      )
+  end
+
   @doc """
   A turn's input, fingerprinted (kumbukumbu#120): every section's label,
   length and SHA-256, then the withheld markers' and notices', then the
@@ -1092,6 +1100,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
+  @doc "Which of the given transcript turns are sealed in this session."
+  def sealed_context_refs(key, refs) do
+    Repo.all(
+      from(m in Message,
+        where: m.session_key == ^key and m.turn_ref in ^refs and m.sealed,
+        distinct: true,
+        select: m.turn_ref
+      )
+    )
+  end
+
   @doc "Whether a turn was captured sealed (kumbukumbu#95)."
   @spec turn_sealed?(String.t()) :: boolean()
   def turn_sealed?(turn_ref),
@@ -1099,8 +1118,8 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
   # ---- memory ----
 
-  @doc "The learned edges out of `froms`, as stored (undecayed), from the generation the readers read (kumbukumbu#129)."
-  @spec edges_from([pos_integer()]) :: [Edge.t()]
+  @doc "The learned edges out of `froms`, as stored, which is their weight (kumbukumbu#160: no decay on read), from the table the readers read (kumbukumbu#129, #162)."
+  @spec edges_from([pos_integer()]) :: [map()]
   def edges_from([]), do: []
 
   def edges_from(froms) do
@@ -1108,16 +1127,64 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     Repo.all(
       from(e in {tables.edge, Edge},
-        left_join: s in ^{tables.source, EdgeSource},
-        on: s.resident_id == e.resident_id and s.number == e.from_number,
         where: e.from_number in ^froms,
-        select: %{
-          from_number: e.from_number,
-          to_number: e.to_number,
-          w: e.w,
-          touched_count: e.touched_count,
-          seeded: coalesce(s.seeded, 0)
-        }
+        select: %{from_number: e.from_number, to_number: e.to_number, w: e.w}
+      )
+    )
+  end
+
+  @doc "One turn's learning record, from the refold's generation (kumbukumbu#161, #162), or nil."
+  @spec turn_learning(String.t()) :: Oneiroi.Kumbukumbu.Store.TurnLearning.t() | nil
+  def turn_learning(turn_ref) do
+    tables = EdgeTables.of(4)
+
+    Repo.one(
+      from(t in {tables.turn, Oneiroi.Kumbukumbu.Store.TurnLearning},
+        where: t.turn_ref == ^turn_ref
+      )
+    )
+  end
+
+  @doc "What a turn cited as used (kumbukumbu#157), `%{target, source}` in target order, from the refold's generation."
+  @spec use_citations(String.t(), String.t()) :: [map()]
+  def use_citations(session_key, turn_ref) do
+    tables = EdgeTables.of(4)
+
+    Repo.all(
+      from(c in {tables.use_citation, Oneiroi.Kumbukumbu.Store.UseCitation},
+        where: c.session_key == ^session_key and c.turn_ref == ^turn_ref,
+        order_by: c.target,
+        select: %{target: c.target, source: c.source}
+      )
+    )
+  end
+
+  @doc "How many use-citations (`:use_citation`) or turn connections (`:turn_edge`) the refold's generation holds (kumbukumbu#162)."
+  @spec count_generation_4(:use_citation | :turn_edge) :: non_neg_integer()
+  def count_generation_4(table) do
+    source = Map.fetch!(EdgeTables.of(4), table)
+    Repo.one(from(r in source, select: count()))
+  end
+
+  @doc "Every turn's learning record of the refold's generation (kumbukumbu#162), oldest first."
+  def turn_learnings do
+    tables = EdgeTables.of(4)
+
+    Repo.all(
+      from(t in {tables.turn, Oneiroi.Kumbukumbu.Store.TurnLearning},
+        order_by: [t.at, t.turn_ref]
+      )
+    )
+  end
+
+  @doc "Every learned edge of a generation's table, as stored: `{from, to, w}`."
+  def learned_edges(generation) do
+    tables = EdgeTables.of(generation)
+
+    Repo.all(
+      from(e in {tables.edge, Edge},
+        order_by: [e.from_number, e.to_number],
+        select: {e.from_number, e.to_number, e.w}
       )
     )
   end
