@@ -130,7 +130,7 @@ defmodule Oneiroi.AgathosDaimon.StateTest do
   end
 
   test "state_set is a tool of hers that writes through a turn", ctx do
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [%{name: "state_set", arguments: %{key: "noticing", text: "Steadier than this morning."}}],
       "Written.",
       for: ctx.id

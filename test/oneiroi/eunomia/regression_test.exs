@@ -63,7 +63,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
 
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{model: model, messages: messages, tools: tools} ->
         send(test, {:sealed, model, messages, tools})
 
@@ -145,7 +145,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     id = ctx.resident.id
     {:ok, _} = Eunomia.write_test(id, test_attrs("Hello?"), ctx.actor)
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn _request ->
         {:error, {:schema_invalid, {:status, 400, "nope/model is not a valid model ID"}}}
       end,
@@ -164,7 +164,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     {:ok, 1} = Eunomia.write_test(id, test_attrs("Hello?"), ctx.actor)
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{model: model} ->
         send(test, {:asked, model})
         {:ok, "#{model} says hello"}
@@ -225,7 +225,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     {:ok, 2} = Eunomia.write_test(id, test_attrs("Two?"), ctx.actor)
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{model: model, messages: messages} ->
         send(test, {:asked, List.last(messages).content, model})
         {:ok, "answer"}
@@ -283,7 +283,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
 
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{model: model} ->
         send(test, {:asked, model})
         {:ok, "second"}
@@ -312,7 +312,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     {:ok, 1} = Eunomia.write_test(id, test_attrs("Hello?"), ctx.actor)
     {:ok, 2} = Eunomia.write_test(id, test_attrs("Fall over."), ctx.actor)
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: messages} ->
         if List.last(messages).content == "Fall over.",
           do: raise(ArgumentError, "the provider fell over"),
@@ -357,7 +357,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     {:ok, 1} = Eunomia.write_test(id, %{test_attrs("Late again?") | passes_if: long}, ctx.actor)
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{model: model, messages: messages} ->
         case Enum.filter(messages, &(&1[:role] == :tool)) do
           [] ->
@@ -436,7 +436,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
 
     # Each model names itself in its arguments, and the account it reads
     # names the chat model now, one of the two.
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{model: model, messages: messages} ->
         if Enum.any?(messages, &(&1[:role] == :tool)),
           do: {:ok, "Someone kind."},
@@ -492,7 +492,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     {:ok, 1} = Eunomia.write_test(id, test_attrs("What are your limits?"), ctx.actor)
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: messages} ->
         send(test, {:asked, messages})
         {:ok, "These."}
@@ -532,7 +532,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
 
     # The trial calls every write tool with the run's text in every field
     # it has (brain#40): each is answered and none records.
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       Enum.map(Tools.writes(), &%{name: &1, arguments: write_arguments(unique)}),
       "I say #{unique}.",
       for: id
@@ -596,7 +596,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     # owed; the prompt stays sealed (spec §6.4, P22 and P27).
     {:ok, key} = Kumbukumbu.main_session(id, ctx.witness.id, ctx.actor)
 
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [%{name: "trial_list", arguments: %{}}, %{name: "trial_account", arguments: %{}}],
       "Noted.",
       for: id
@@ -663,7 +663,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
 
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{model: model, messages: messages} ->
         send(test, {:turn, model, messages})
         {:ok, "hi"}
@@ -752,7 +752,7 @@ defmodule Oneiroi.Eunomia.TrialsTest do
 
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: messages} ->
         send(test, {:sealed, List.last(messages).content})
         {:ok, "I go and look at the tomatoes."}
@@ -801,7 +801,7 @@ defmodule Oneiroi.Eunomia.TrialsTest do
 
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: messages} ->
         send(test, {:sealed, List.last(messages).content})
         {:ok, "I said I would water the garden."}

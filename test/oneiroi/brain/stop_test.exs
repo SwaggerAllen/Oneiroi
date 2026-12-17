@@ -47,7 +47,7 @@ defmodule Oneiroi.Brain.StopTest do
   # the turn ends there, the stop line naming it.
   test "her safe word inside a call drops that call, keeps the ones before it, and ends the turn",
        ctx do
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{name: "bookmark_add", arguments: ~s({"line":"the first stands","summary":"s"})},
         %{name: "bookmark_add", arguments: ~s({"line":"garbled OUROBOROS","summary":"s"})},
@@ -70,7 +70,7 @@ defmodule Oneiroi.Brain.StopTest do
   end
 
   test "written in lowercase inside a call it is only a word, and the call runs", ctx do
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [%{name: "bookmark_add", arguments: ~s({"line":"the ouroboros catch","summary":"s"})}],
       "Kept.",
       for: ctx.id

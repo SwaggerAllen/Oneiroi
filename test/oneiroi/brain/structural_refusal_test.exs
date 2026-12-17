@@ -57,7 +57,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
 
   defp exec(ctx, name, args, opts \\ []) do
     raw = if is_binary(args), do: args, else: Jason.encode!(args)
-    Tools.execute(name, raw, ctx.turn, opts)
+    Oneiroi.ToolCallFixture.execute(name, raw, ctx.turn, opts)
   end
 
   defp refusal(name, args) do
@@ -96,13 +96,15 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
                ~s|txt (sent as "hello") is not one of this tool's parameters; probably text was meant.|
 
       assert ran =~ "text is required and was not given."
-      assert ran =~ "journal_add's parameters: day, kind, register, summary, text."
+      assert ran =~ "journal (action: \"add\")'s parameters: day, kind, register, summary, text."
 
       # The trial meets the same refusal before its mock, and mints nothing.
       trial_turn = Map.merge(ctx.turn, %{mode: :trial, minted: %{}})
 
       {tried, after_trial} =
-        Tools.execute("journal_add", Jason.encode!(args), trial_turn, mode: :trial)
+        Oneiroi.ToolCallFixture.execute("journal_add", Jason.encode!(args), trial_turn,
+          mode: :trial
+        )
 
       assert tried == ran
       assert after_trial == trial_turn
@@ -306,7 +308,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
   describe "the runner and mode matrix" do
     test "the turn loop under a run", ctx do
       before = streams(ctx)
-      Fake.calls(scripted(@reps), "Done with the tools.", for: ctx.id)
+      Oneiroi.ToolCallFixture.calls(scripted(@reps), "Done with the tools.", for: ctx.id)
 
       assert {:ok, %{messages: messages}} =
                Brain.turn(ctx.id, ctx.key, "use them", ctx.witness)
@@ -326,7 +328,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       before = streams(ctx)
       test = self()
 
-      Fake.script(
+      Oneiroi.ToolCallFixture.script(
         fn request ->
           send(test, {:asked, request})
 
@@ -377,7 +379,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       before = streams(ctx)
       test = self()
 
-      Fake.script(
+      Oneiroi.ToolCallFixture.script(
         fn request ->
           send(test, {:asked, request})
 
@@ -419,7 +421,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       before = streams(ctx)
       test = self()
 
-      Fake.script(
+      Oneiroi.ToolCallFixture.script(
         fn %{messages: msgs} ->
           system = fn prefix ->
             Enum.any?(msgs, &(&1.role == :system and String.starts_with?(&1.content, prefix)))

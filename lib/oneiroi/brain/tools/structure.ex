@@ -66,6 +66,22 @@ defmodule Oneiroi.Brain.Tools.Structure do
     end
   end
 
+  @doc "Argument and constraint text shared by help and a structural refusal."
+  def details(%Spec{} = spec) do
+    params = Spec.definition(spec).function.parameters
+    required = MapSet.new(params.required)
+
+    arguments =
+      for {name, schema} <- Enum.sort(params.properties) do
+        need = if MapSet.member?(required, name), do: "required", else: "optional"
+        "#{name} (#{type_words(schema)}, #{need})"
+      end
+
+    fields = if arguments == [], do: "no additional arguments", else: Enum.join(arguments, ", ")
+    constraints = Enum.map(spec.constraints, &rule/1)
+    Enum.join(["#{spec.name} accepts #{fields}." | constraints], "\n")
+  end
+
   # The `from` a read paged by the bound is offered (brain#139): checked
   # only as a known key, its value the offset reader's (brain#183).
   defp bound_from(%Spec{kind: :read, params: params}) when not is_map_key(params, :from),

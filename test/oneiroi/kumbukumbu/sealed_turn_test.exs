@@ -186,7 +186,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
       turn(ctx.lily)
     )
 
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{
           name: "mail_forward",
@@ -232,7 +232,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
       turn(ctx.lily)
     )
 
-    Fake.calls([%{name: "mail_forward", arguments: %{}}], "Done.", for: ctx.iris.id)
+    Oneiroi.ToolCallFixture.calls([%{name: "mail_forward", arguments: %{}}], "Done.", for: ctx.iris.id)
     :ok = WakeRoutes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
 
     assert all_enqueued(worker: ForwardWorker) == []

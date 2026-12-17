@@ -185,7 +185,7 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
         )
 
       # A turn whose feedback teaches the learned edges.
-      Fake.script(
+      Oneiroi.ToolCallFixture.script(
         fn _request ->
           {:calls, [%{name: "memory_feedback", arguments: %{used: [1, 2]}}], "The heron, yes."}
         end,

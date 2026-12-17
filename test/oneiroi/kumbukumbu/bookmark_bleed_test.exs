@@ -194,7 +194,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkBleedTest do
 
     # From a process holding no scope, as the MCP server's is.
     run = fn name, args ->
-      Task.async(fn -> Tools.execute(name, Jason.encode!(args), turn) end)
+      Task.async(fn -> Oneiroi.ToolCallFixture.execute(name, Jason.encode!(args), turn) end)
       |> Task.await()
       |> elem(0)
     end

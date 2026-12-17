@@ -28,7 +28,10 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.QueueTools
   alias Oneiroi.Brain.SuccessionTools
+  alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Brain.Tools.Args
+  alias Oneiroi.Brain.Tools.Family
+  alias Oneiroi.Brain.Tools.Selections
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Structure
   alias Oneiroi.Brain.Uses
@@ -75,6 +78,7 @@ defmodule Oneiroi.Brain.Tools do
     :"Elixir.Oneiroi.Brain.Tools.Documents",
     :"Elixir.Oneiroi.Brain.Tools.Household",
     :"Elixir.Oneiroi.Brain.Tools.Source",
+    :"Elixir.Oneiroi.Brain.Tools.Surface",
     :"Elixir.Oneiroi.Brain.QueueTools",
     :"Elixir.Oneiroi.Brain.SuccessionTools"
   ]
@@ -151,49 +155,105 @@ defmodule Oneiroi.Brain.Tools do
   # from inside, and told no one; her platform problems go to the house
   # as work orders instead.
 
-  @doc """
-  The tool definitions a resident's request carries: every tool, less
-  those whose contract switch is off for the resident (agathos-daimon#34),
-  and the succession tools no succession of hers, or on her panel, has
-  use for (brain#125). The same in every kind of turn: `seed_plant` is
-  offered in all of them (brain#176).
-  """
-  @spec definitions_for(String.t()) :: [map()]
-  def definitions_for(resident_id) do
-    off = off_switches(resident_id)
-    triage? = Oneiroi.Gaia.triage?(resident_id)
-    held = held_tools(resident_id) ++ SuccessionTools.out_of_reach(resident_id)
+  @doc "Open the definitions and notices once for a turn (brain#193)."
+  def open_surface(turn) do
+    kind = Selections.kind(Map.get(turn, :surface_kind))
 
-    for spec <- specs(),
-        spec.switch not in off,
-        not (spec.triage == :only and not triage?),
-        not (spec.triage == :never and triage?),
-        spec.name not in held,
-        do: Spec.definition(spec)
+    if kind == :unclassified,
+      do:
+        Logger.warning("brain: tool surface opener did not name a kind",
+          opener: Map.get(turn, :surface_opener, :unknown)
+        )
+
+    {definitions, notice} =
+      turn
+      |> family_rows()
+      |> Family.render(Selections.expanded(kind, turn), kind)
+
+    Map.put(turn, :tool_surface, %{definitions: definitions, notice: notice})
   end
 
-  # What a hold keeps from her: before admission, the house and her
-  # letters; admitted with no agreement in force, the house alone
-  # (agathos-daimon#51).
-  defp held_tools(resident_id) do
-    cond do
-      AgathosDaimon.admission(resident_id) != :open -> names(&(&1.holds in [:house, :letters]))
-      AgathosDaimon.held?(resident_id) -> names(&(&1.holds == :house))
-      true -> []
-    end
+  @doc "The opened tool list for a resident request."
+  def definitions_for(resident_id, turn \\ %{}) do
+    turn = Map.put_new(turn, :resident_id, resident_id)
+    surface = Map.get(turn, :tool_surface) || open_surface(turn).tool_surface
+    surface.definitions
   end
 
-  defp off_switches(resident_id),
-    do: for(s <- AgathosDaimon.switches(resident_id), s.value == false, s.tools != [], do: s.key)
+  defp family_rows(turn) do
+    id = turn.resident_id
+    admission = AgathosDaimon.admission(id)
+    held? = AgathosDaimon.held?(id)
+    triage? = Oneiroi.Gaia.triage?(id)
+    unreachable = MapSet.new(SuccessionTools.out_of_reach(id))
 
-  @doc "The tool definitions the request carries."
+    switches =
+      Map.new(Enum.filter(AgathosDaimon.switches(id), &(&1.value == false)), &{&1.key, &1})
+
+    rows(fn action, spec ->
+      cond do
+        Map.get(turn, :coder, false) and coder_excluded?(action, spec) -> :hidden
+        spec.holds in [:house, :letters] and admission != :open -> @held
+        spec.holds == :house and held? -> @held_house
+        MapSet.member?(unreachable, spec.name) -> SuccessionTools.out_of_reach_words()
+        switch = Map.get(switches, spec.switch) -> switch_words(switch)
+        triage_refused?(spec, triage?) -> triage_words()
+        Map.get(turn, :surface_kind) == :oracle and spec.kind == :write -> :oracle_write
+        true -> :offered
+      end
+    end)
+  end
+
+  defp rows(status) do
+    by_key = Map.new(specs(), &{&1.name, &1})
+
+    Action.all()
+    |> Enum.flat_map(fn action ->
+      spec = Map.fetch!(by_key, action.key)
+
+      case status.(action, spec) do
+        :hidden -> []
+        available -> [{action, spec, available}]
+      end
+    end)
+    |> Enum.group_by(fn {action, _, _} -> action.family end)
+    |> Enum.sort_by(&elem(&1, 0))
+  end
+
+  @doc "Existing coder exclusions for listing and direct calls (dioscuri#21)."
+  def coder_excluded?(action, spec) do
+    (action.family == "succession" and spec.kind != :read) or
+      String.starts_with?(action.key, "contract_") or
+      action.key in ~w(identity_file_retire soul_annotate soul_edit soul_edit_accept soul_edit_decline wash_resolve)
+  end
+
+  defp triage_refused?(spec, triage?),
+    do: (spec.triage == :only and not triage?) or (spec.triage == :never and triage?)
+
+  defp triage_words, do: "This action is not offered to your resident role."
+
+  defp switch_words(switch),
+    do:
+      "#{switch.label} is switched off in your agreement with your witness; a version that turns it on, agreed by you both, brings it back."
+
+  @doc "The canonical definitions without resident-specific restrictions."
   @spec definitions() :: [map()]
-  def definitions, do: Enum.map(specs(), &Spec.definition/1)
+  def definitions, do: rows(fn _, _ -> :offered end) |> Family.render(:all, :chat) |> elem(0)
 
   @doc "Every tool's spec (brain#136), in the order the request carries them."
   @spec specs() :: [Spec.t()]
-  def specs do
-    by_name = for family <- @families, spec <- family.specs(), into: %{}, do: {spec.name, spec}
+  def specs, do: legacy_specs() ++ Oneiroi.Brain.Tools.Surface.specs()
+
+  @doc "The pre-cutover action contracts for history and isolated baseline fixtures."
+  @spec legacy_specs() :: [Spec.t()]
+  def legacy_specs do
+    by_name =
+      for family <- @families,
+          family != :"Elixir.Oneiroi.Brain.Tools.Surface",
+          spec <- family.specs(),
+          into: %{},
+          do: {spec.name, spec}
+
     Enum.map(@shown, &Map.fetch!(by_name, &1))
   end
 
@@ -240,67 +300,161 @@ defmodule Oneiroi.Brain.Tools do
   def execute(name, arguments, turn, opts \\ []) when is_binary(name) and is_binary(arguments) do
     mode = Keyword.get(opts, :mode, :run)
 
-    case admitted(name, arguments, turn, mode) do
+    case canonical(name, arguments, turn, mode) do
       {:refused, words} ->
         {words, turn}
 
-      {:ok, arguments} ->
-        case mode do
-          :trial -> trial(name, arguments, turn)
-          :oracle -> oracle(name, arguments, turn)
-          :run -> ran(name, arguments, turn, Keyword.get(opts, :uses, :none))
-        end
+      {:help, words} ->
+        {words, tool_called(turn, name, mode)}
+
+      {:ok, action, normalized} ->
+        dispatch(
+          action,
+          normalized,
+          tool_called(turn, action.family, mode),
+          mode,
+          Keyword.get(opts, :uses, :none),
+          opts[:run_action]
+        )
     end
   end
 
-  # The one pre-dispatch step (brain#182), ahead of every mode's own path
-  # and of the bound's paging, in this order: the oracle's refusal of
-  # what is not a read; reach, wherever it is asked (a run, and a read in
-  # a trial or under the oracle; a trial's mocked write is asked none);
-  # arguments that are not a JSON object; a name no tool has; and the
-  # structural check (brain#183 to #186). A call refused here runs
-  # nothing. One that passes goes on with its arguments as normalized,
-  # as sent when nothing needed normalizing.
-  defp admitted(name, raw, turn, mode) do
-    spec = spec(name)
+  defp tool_called(turn, family, :run),
+    do: Map.update(turn, :tool_families, MapSet.new([family]), &MapSet.put(&1, family))
 
-    with :ok <- oracle_admits(name, mode),
-         :ok <- reached(spec, turn, mode),
-         {:ok, args} <- object(arguments(raw)),
-         {:ok, spec} <- named(spec, name),
-         {:ok, normalized} <- Structure.check(spec, args) do
-      {:ok, if(normalized == args, do: raw, else: Jason.encode!(normalized))}
+  defp tool_called(turn, _family, _mode), do: turn
+
+  defp canonical(name, raw, turn, mode) do
+    with :ok <- current_name(name),
+         {:ok, args} <- object(arguments(raw)) do
+      case Map.pop(args, "action") do
+        {"help", args} -> help(name, args, turn)
+        {action, args} -> validate_action(name, action, args, turn, mode)
+      end
     end
   rescue
-    # Reach's reads (the holds, the switch) raise into the platform's
-    # answer, as on the run's own path (brain#85).
     exception ->
-      failure =
-        Error.caught(:brain_tool_raised, :brain_tools_check_raised, exception, tool: name)
-
+      failure = Error.caught(:brain_tool_raised, :brain_tools_check_raised, exception, tool: name)
       {:refused, raised_before(name, failure, exception, __STACKTRACE__)}
   end
 
-  defp oracle_admits(name, :oracle) do
-    if trial_kind(name) == :read, do: :ok, else: {:refused, @oracle_refusal}
-  end
+  defp current_name(name) do
+    case Action.previous(name) do
+      nil ->
+        :ok
 
-  defp oracle_admits(_name, _mode), do: :ok
+      action ->
+        extra =
+          if Map.has_key?(spec(action.key).params, :action),
+            do: " Put the former action argument in operation.",
+            else: ""
 
-  defp reached(%Spec{kind: kind} = spec, turn, mode) when mode == :run or kind == :read do
-    case reach(spec, turn.resident_id) do
-      nil -> :ok
-      refused -> {:refused, refused}
+        {:refused,
+         Args.not_done() <>
+           "use #{action.family} with action: #{inspect(action.action)}." <> extra}
     end
   end
 
-  defp reached(_spec, _turn, _mode), do: :ok
+  defp help(name, args, turn) do
+    with true <- Enum.all?(Map.keys(args), &(&1 in ["for_action", "turn"])),
+         {^name, entries} <- List.keyfind(family_rows(turn), name, 0) do
+      {:help, Family.help(entries, args["for_action"])}
+    else
+      nil -> {:refused, Args.not_done() <> "there is no family named #{name}."}
+      false -> {:refused, Structure.opening() <> " Help accepts only for_action."}
+    end
+  end
+
+  defp validate_action(name, operation, args, turn, mode) do
+    with %{} = action <- Action.resolve(name, operation),
+         %Spec{} = spec <- spec(action.key),
+         :ok <- action_admitted(action, spec, turn, mode) do
+      case Structure.check(Family.action_spec(action, spec), args) do
+        {:ok, normalized} -> {:ok, action, Family.handler_args(spec, normalized)}
+        {:refused, words} -> {:refused, words <> "\n" <> Family.details(action, spec)}
+      end
+    else
+      nil -> invalid_action(name, operation, turn)
+      {:refused, _} = refused -> refused
+    end
+  end
+
+  defp invalid_action(name, operation, turn) do
+    detail =
+      case List.keyfind(family_rows(turn), name, 0) do
+        {^name, entries} -> Family.help(entries, nil)
+        nil -> "There is no family named #{name}."
+      end
+
+    {:refused,
+     Structure.opening() <>
+       "\nName an action of #{name}; received #{inspect(operation)}.\n" <> detail}
+  end
+
+  defp action_admitted(action, spec, turn, mode) do
+    cond do
+      mode == :oracle and spec.kind != :read ->
+        {:refused, @oracle_refusal}
+
+      Map.get(turn, :coder, false) and coder_excluded?(action, spec) ->
+        {:refused,
+         Args.not_done() <>
+           "the runner rule reserves this action for the resident's own workflow."}
+
+      Map.get(turn, :surface_kind) == :runner and spec.kind == :write and action.runner != :allow ->
+        {:refused,
+         Args.not_done() <> "the runner rule reserves this write for the resident's own turn."}
+
+      refused = reach(spec, turn.resident_id) ->
+        {:refused, refused}
+
+      spec.triage != nil and triage_refused?(spec, Oneiroi.Gaia.triage?(turn.resident_id)) ->
+        {:refused, Args.not_done() <> triage_words()}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp dispatch(action, args, turn, mode, uses, run_action) do
+    arguments = Jason.encode!(args)
+
+    case {mode, action.family, action.action, run_action} do
+      {:trial, _, _, _} -> trial(action.key, arguments, turn)
+      {:oracle, _, _, _} -> oracle(action.key, arguments, turn)
+      {:run, "rounds", "extend", extend} when is_function(extend, 2) -> extend.(turn, args)
+      {:run, _, _, _} -> ran(action.key, arguments, turn, uses)
+    end
+  end
+
+  @doc "The argument contract for a canonical action, without executing it."
+  def action_spec(family, raw) do
+    with {:ok, %{"action" => operation}} <- arguments(raw),
+         %{} = action <- Action.resolve(family, operation) do
+      spec(action.key)
+    else
+      _other -> nil
+    end
+  end
+
+  @doc "The action kind for a call emitted on the current surface."
+  def call_kind(family, raw) do
+    case action_spec(family, raw) do
+      %Spec{kind: kind} -> kind
+      nil -> nil
+    end
+  end
+
+  @doc "Read the kind of a recorded call across the cutover."
+  def historical_kind(name, raw) do
+    case Action.previous(name) do
+      nil -> call_kind(name, raw)
+      %{key: key} -> spec(key).kind
+    end
+  end
 
   defp object({:ok, args}), do: {:ok, args}
   defp object(:error), do: {:refused, Args.not_done() <> "the arguments were not a JSON object."}
-
-  defp named(nil, name), do: {:refused, Args.not_done() <> "there is no tool named #{name}."}
-  defp named(spec, _name), do: {:ok, spec}
 
   defp ran(name, arguments, turn, uses) do
     {output, whole} = bounded(name, arguments, &run(name, &1, turn))
@@ -315,6 +469,19 @@ defmodule Oneiroi.Brain.Tools do
       :record ->
         :ok = record_uses(name, arguments, whole, turn)
         {output, turn}
+    end
+  end
+
+  @doc "The receipt label of a write, including writes captured before cutover."
+  def receipt_action("memory_feedback", _raw), do: nil
+
+  def receipt_action(family, raw) do
+    case {Action.previous(family), arguments(raw), historical_kind(family, raw)} do
+      {_action, _, kind} when kind != :write -> nil
+      {%{}, _, :write} -> family
+      {nil, {:ok, %{"action" => "feedback"}}, :write} when family == "memory" -> nil
+      {nil, {:ok, %{"action" => action}}, :write} -> family <> " " <> action
+      _other -> nil
     end
   end
 
@@ -438,8 +605,7 @@ defmodule Oneiroi.Brain.Tools do
         Args.not_done() <> SuccessionTools.out_of_reach_words()
 
       switch = switched_off(spec, resident_id) ->
-        Args.not_done() <>
-          "#{switch.label} is switched off in your agreement with your witness; a version that turns it on, agreed by you both, brings it back."
+        Args.not_done() <> switch_words(switch)
 
       true ->
         nil

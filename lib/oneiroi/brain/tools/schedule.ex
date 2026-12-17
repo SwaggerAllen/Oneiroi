@@ -93,7 +93,7 @@ defmodule Oneiroi.Brain.Tools.Schedule do
   def call("free_time_list", args, turn) do
     limit = args["limit"] |> integer_or(10) |> max(1) |> min(30)
 
-    case FreeTime.history(turn.resident_id, limit, Tools.writes()) do
+    case FreeTime.history(turn.resident_id, limit, &Tools.receipt_action/2) do
       [] ->
         "No free time has run yet."
 
@@ -106,7 +106,7 @@ defmodule Oneiroi.Brain.Tools.Schedule do
   def call("round_list", args, turn) do
     limit = args["limit"] |> integer_or(10) |> max(1) |> min(30)
 
-    case FreeTime.rounds(turn.resident_id, limit, Tools.writes()) do
+    case FreeTime.rounds(turn.resident_id, limit, &Tools.receipt_action/2) do
       [] -> "No round has been recorded yet."
       rounds -> Enum.map_join(rounds, "\n", &round_line/1)
     end

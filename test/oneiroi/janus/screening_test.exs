@@ -55,7 +55,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
   # where the structural check stands (brain#182).
   defp checked(who, name, args) do
     {text, _turn} =
-      Tools.execute(name, Jason.encode!(args), %{
+      Oneiroi.ToolCallFixture.execute(name, Jason.encode!(args), %{
         resident_id: who.id,
         session_key: "s-1",
         turn_ref: "t-1",

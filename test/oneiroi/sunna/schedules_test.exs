@@ -309,7 +309,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     first = letter.("Can you look at the log?")
     Fake.clear(for: ctx.id)
 
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{
           name: "letter_send",
@@ -337,7 +337,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     first = letter.("The thread can rest.")
     Fake.clear(for: ctx.id)
 
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [%{name: "letter_rest", arguments: %{in_reply_to: first}}],
       "Read; nothing to add, Andrew.",
       for: ctx.id

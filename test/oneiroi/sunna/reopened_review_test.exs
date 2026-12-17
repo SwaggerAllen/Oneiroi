@@ -304,7 +304,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
     n = ctx.n
     rev = "#{n}.3"
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         last = List.last(request.messages)[:content] || ""
 

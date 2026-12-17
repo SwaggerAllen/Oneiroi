@@ -43,7 +43,17 @@ defmodule Oneiroi.Brain do
       # The oracle's worker (brain#49), as every system with a worker has.
       Oban
     ],
-    exports: [Error, Session, Turn, Tools, Compaction, Drafting, FixtureRun, DevSeed]
+    exports: [
+      Error,
+      Session,
+      Turn,
+      Tools,
+      Compaction,
+      Drafting,
+      FixtureRun,
+      DevSeed,
+      ToolFamilyGate
+    ]
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Adapter
@@ -136,6 +146,12 @@ defmodule Oneiroi.Brain do
        default: "",
        usage:
          "the folder of the installable plugins' catalog (brain#68), each a folder with plugin.json and files/; empty, the release's priv/plugins"},
+      {:tool_gate_malformed_margin_points, "BRAIN_TOOL_GATE_MALFORMED_MARGIN_POINTS",
+       cast: :integer,
+       default: "2",
+       tag: :bound,
+       usage:
+         "the most the tool-family release gate may add to malformed calls, in percentage points (brain#197)"},
       {:oracle_tool_rounds, "BRAIN_ORACLE_TOOL_ROUNDS",
        cast: :integer,
        default: "24",
@@ -379,13 +395,13 @@ defmodule Oneiroi.Brain do
   @doc "Free time remembered (brain#53): the latest runs, newest first, with the conversation each ran in, its turns, and the receipts of what it made."
   @spec free_time_history(String.t(), pos_integer()) :: [map()]
   defexport(free_time_history(resident_id, limit),
-    do: FreeTime.history(resident_id, limit, Tools.writes())
+    do: FreeTime.history(resident_id, limit, &Tools.receipt_action/2)
   )
 
   @doc "Rounds remembered (sunna#39): the latest, newest first, with the conversation each ran in, its turns, and the receipts of what left it."
   @spec round_history(String.t(), pos_integer()) :: [map()]
   defexport(round_history(resident_id, limit),
-    do: FreeTime.rounds(resident_id, limit, Tools.writes())
+    do: FreeTime.rounds(resident_id, limit, &Tools.receipt_action/2)
   )
 
   @doc """
@@ -635,7 +651,7 @@ defmodule Oneiroi.Brain do
 
   @impl Oneiroi.Sunna.Wake
   @doc "One part of a check-in's note (sunna#28), read from records now; nil for a key the brain does not read."
-  defexport(checkin_part(resident_id, key), do: Checkin.part(resident_id, key, Tools.writes()))
+  defexport(checkin_part(resident_id, key), do: Checkin.part(resident_id, key, &Tools.receipt_action/2))
 
   @impl Oneiroi.Sunna.Wake
   @doc "Whether a digest is asked and not yet compiled or failed (sunna#61): the check-in that asked it waits on it."

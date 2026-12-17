@@ -40,7 +40,7 @@ defmodule Oneiroi.Brain.FreeTimeTest do
     assert Tools.run("free_time_list", "{}", ctx.turn) == "No free time has run yet."
 
     # The pass writes a journal row, then says goodnight.
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{name: "journal_add", arguments: %{kind: "note", text: "Read about herons at the weir."}}
       ],

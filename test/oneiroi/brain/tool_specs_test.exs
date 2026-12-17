@@ -9,6 +9,8 @@ defmodule Oneiroi.Brain.ToolSpecsTest do
 
   alias Oneiroi.AgathosDaimon.Switches
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Action
+  alias Oneiroi.Brain.Tools.Family
   alias Oneiroi.Brain.Tools.Spec
 
   test "every tool has one spec, a read or a write" do
@@ -26,15 +28,48 @@ defmodule Oneiroi.Brain.ToolSpecsTest do
 
   test "a spec's switch is the one the contract's registry lists the tool under" do
     for spec <- Tools.specs() do
-      assert spec.switch == Switches.for_tool(spec.name),
-             "#{spec.name} is switched by #{inspect(spec.switch)} on its spec and #{inspect(Switches.for_tool(spec.name))} in the registry"
+      action = Action.handler(spec.name)
+      id = action.family <> " " <> action.action
+      assert spec.switch == Switches.for_tool(id), "#{id} has conflicting switch rules"
     end
 
     for switch <- Switches.all(), tool <- switch.tools do
-      assert %Spec{switch: key} = Tools.spec(tool),
-             "#{switch.key} lists #{tool}, which no spec names"
+      [family, name] = String.split(tool, " ", parts: 2)
+      assert %{key: handler} = Action.resolve(family, name)
+      assert %Spec{switch: key} = Tools.spec(handler), "#{switch.key} has no spec for #{tool}"
 
       assert key == switch.key
     end
+  end
+
+  test "canonical action coverage and presentation survive cutover" do
+    assert Enum.sort(Enum.map(Action.all(), & &1.key)) ==
+             Enum.sort(Enum.map(Tools.specs(), & &1.name))
+
+    assert Enum.all?(Action.all(), &(Action.resolve(&1.family, &1.action) == &1))
+    assert Action.previous("surface_read") == nil
+    definitions = Tools.definitions()
+    names = Enum.map(definitions, & &1.function.name)
+    assert "bookmark" in names
+    assert "surface" in names
+    refute "bookmark_add" in names
+    refute "memory_feedback" in names
+  end
+
+  test "an existing action argument becomes operation without changing its handler" do
+    spec = Tools.spec("succession_pool")
+    wire = Family.wire_spec(spec)
+    assert wire.params.operation == spec.params.action
+    refute Map.has_key?(wire.params, :action)
+    assert %{"action" => "add"} = Family.handler_args(spec, %{"operation" => "add"})
+  end
+
+  test "folding preserves advertised access and help detail" do
+    action = Action.resolve("bookmark", "open")
+    entries = [{action, Tools.spec(action.key), :offered}]
+    {[definition], notice} = Family.render([{"bookmark", entries}], [], :free_time)
+    assert definition.function.parameters.required == [:action]
+    assert notice =~ "Folded families: bookmark"
+    assert Family.help(entries, "open") =~ Family.details(action, Tools.spec(action.key))
   end
 end

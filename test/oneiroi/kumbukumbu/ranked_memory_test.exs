@@ -237,7 +237,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
     test "the pins are the prefix's and never the index's", ctx do
       test = self()
 
-      Fake.script(
+      Oneiroi.ToolCallFixture.script(
         fn %{messages: messages} ->
           send(test, {:request, messages})
           {:ok, "Yes."}
@@ -257,7 +257,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
     test "a reply with its feedback ends the turn in one call, and teaches the edges once", ctx do
       test = self()
 
-      Fake.script(
+      Oneiroi.ToolCallFixture.script(
         fn _request ->
           send(test, :asked)
           {:calls, [%{name: "memory_feedback", arguments: %{used: [1, 2]}}], "The heron, yes."}

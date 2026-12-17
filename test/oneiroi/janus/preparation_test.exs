@@ -507,7 +507,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     # And the structural refusal's fixed opening (brain#185), met on the
     # one path every call takes.
     {refused, _turn} =
-      Tools.execute("journal_add", ~s({"txt":"x"}), %{
+      Oneiroi.ToolCallFixture.execute("journal_add", ~s({"txt":"x"}), %{
         resident_id: ctx.id,
         session_key: "s-1",
         turn_ref: "t-1",

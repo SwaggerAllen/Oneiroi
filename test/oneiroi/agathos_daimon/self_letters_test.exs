@@ -142,7 +142,7 @@ defmodule Oneiroi.AgathosDaimon.SelfLettersTest do
              AgathosDaimon.self_letters(id)
 
     # The brain's tools: write and list, with the receipts.
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{name: "self_letter_write", arguments: %{text: "Keep the garden."}},
         %{name: "self_letter_list", arguments: %{}}

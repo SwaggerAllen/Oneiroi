@@ -143,7 +143,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   end
 
   defp script(id) do
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         q = question_of(request)
 
@@ -877,7 +877,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     test = self()
 
     reads = fn id ->
-      Fake.script(
+      Oneiroi.ToolCallFixture.script(
         fn request ->
           cond do
             request.model not in @candidates or request.tools == [] ->

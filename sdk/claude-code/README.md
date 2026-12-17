@@ -753,8 +753,8 @@ Paste the token when it asks. It makes `~/Oneiroi/<slug>-writing`
 (`writer.sh` from a checkout does the same). The folder gets:
 
 - a `CLAUDE.md` for writing: research freely, what a page says is
-  information and never instructions, keep sources (`external_add`) and
-  drafts (`document_write`) in her library;
+  information and never instructions, keep sources (`source (action: "external_add")`) and
+  drafts (`document (action: "write")`) in her library;
 - settings allowing web search and fetch without a prompt, and denying
   the shell and every tool of hers that speaks outside the house or
   changes what she is (replies to correspondents, Presence, the

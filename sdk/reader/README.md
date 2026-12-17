@@ -47,7 +47,7 @@ Inside the reader, the same line again:
   WSL2 a persistent systemd timer runs one missed while WSL was down
   when it comes back up (dioscuri#14).
 
-- **Research, when asked.** The resident asks with `research_ask`, or the
+- **Research, when asked.** The resident asks with `research (action: "ask")`, or the
   witness from Connections (seshat#38). The same five-minute check sees
   the open question, and a research run reads for it within the research
   allowlist. It writes a summary and a note per page, summaries in its
@@ -55,8 +55,8 @@ Inside the reader, the same line again:
   `research/<n>-…/` and writes to the conversation that asked.
 
 - **External sources, when asked.** The resident commissions a page or a
-  GitHub document with `external_add`, or asks a fresh copy with
-  `external_fetch`; the witness can do both (seshat#46). The same
+  GitHub document with `source (action: "external_add")`, or asks a fresh copy with
+  `source (action: "external_fetch")`; the witness can do both (seshat#46). The same
   five-minute check sees it, and `reader.sh fetch` gets it with plain
   code and no model: curl as a visitor signed in nowhere, HTML turned to
   markdown by `lib/html2md.py`, a PDF page by page by `lib/pdf2md.py`
@@ -79,7 +79,7 @@ Inside the reader, the same line again:
   what tesseract gets wrong comes with the hands' move to the platform.
 
 - **A digest, when asked.** Not on a clock (seshat#40): the resident asks
-  with `digest_ask` (free time included), a check-in asks when its note
+  with `digest (action: "ask")` (free time included), a check-in asks when its note
   carries the digest part (sunna#28), or the witness asks
   (`POST /v1/residents/:id/digests`). The same five-minute check sees it,
   and a digest run reads what reached her mailbox since the last digest

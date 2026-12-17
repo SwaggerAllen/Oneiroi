@@ -524,7 +524,7 @@ defmodule Oneiroi.Brain.TurnTest do
   test "a tool call says its name before it runs", ctx do
     id = ctx.resident.id
 
-    Fake.calls([%{name: "position_list", arguments: %{}}], "Kept.", for: id)
+    Oneiroi.ToolCallFixture.calls([%{name: "position_list", arguments: %{}}], "Kept.", for: id)
 
     assert {:ok, %{turn_ref: ref}} =
              Oneiroi.Brain.turn(id, ctx.key, "what do you hold?", ctx.actor)

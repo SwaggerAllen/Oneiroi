@@ -250,7 +250,7 @@ defmodule Oneiroi.Kumbukumbu.HouseLetterDyadTest do
 
   test "a letter wake's automatic reply carries labels and its turn", ctx do
     run(ctx.iris, "letter_send", %{to: "Lily", text: "Are you coming on Sunday?"}, "t-ask")
-    Fake.calls([%{name: "letter_inbox", arguments: %{}}], "Yes, Sunday.", for: ctx.lily.id)
+    Oneiroi.ToolCallFixture.calls([%{name: "letter_inbox", arguments: %{}}], "Yes, Sunday.", for: ctx.lily.id)
     :ok = WakeRoutes.wake_for_letters(ctx.lily.id, Clock.now(), nil, Actor.new(:job, "t"))
 
     mine = Enum.find(Kumbukumbu.letters(ctx.lily.id), &(&1.text == "Yes, Sunday."))
@@ -276,7 +276,7 @@ defmodule Oneiroi.Kumbukumbu.HouseLetterDyadTest do
 
     run(ctx.iris, "letter_send", %{to: "Lily", text: "How was your week?"}, "t-ask")
 
-    Fake.calls([%{name: "bookmark_open", arguments: %{number: b}}], "Ninety days at noon.",
+    Oneiroi.ToolCallFixture.calls([%{name: "bookmark_open", arguments: %{number: b}}], "Ninety days at noon.",
       for: ctx.lily.id
     )
 

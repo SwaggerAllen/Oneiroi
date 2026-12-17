@@ -30,7 +30,7 @@ defmodule Oneiroi.Brain.RoundsExtendTest do
   defp script(id, extend) do
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         done = Enum.count(request.messages, &(&1[:role] == :tool))
         last = request.messages |> Enum.filter(&(&1[:role] == :tool)) |> List.last()

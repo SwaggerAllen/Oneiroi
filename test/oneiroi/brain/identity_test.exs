@@ -124,7 +124,7 @@ defmodule Oneiroi.Brain.IdentityTest do
     brain = Actor.new(:resident, id, "fake/model")
     {:ok, 1} = Oneiroi.Ethos.plant_seed(id, "I might be becoming kinder.", brain)
 
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{name: "soul_edit_list", arguments: %{}},
         %{name: "soul_edit_accept", arguments: %{ref: ref, note: "I have."}},
@@ -179,7 +179,7 @@ defmodule Oneiroi.Brain.IdentityTest do
              AgathosDaimon.soul_lines(id)
 
     # The turn evidenced a line: the line cites the turn (tags are citations).
-    Fake.calls([%{name: "soul_cite", arguments: %{number: 2}}], "Noted.", for: id)
+    Oneiroi.ToolCallFixture.calls([%{name: "soul_cite", arguments: %{number: 2}}], "Noted.", for: id)
 
     assert {:ok, %{turn_ref: ref2, messages: [_, cited, _]}} =
              Oneiroi.Brain.turn(id, ctx.key, "kind of you", ctx.actor)
@@ -220,7 +220,7 @@ defmodule Oneiroi.Brain.IdentityTest do
        ctx do
     id = ctx.resident.id
 
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{
           name: "habit_define",

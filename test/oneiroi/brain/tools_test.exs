@@ -23,7 +23,7 @@ defmodule Oneiroi.Brain.ToolsTest do
 
   test "a tool call runs against memory, is captured as a tool message, and the reply stands",
        ctx do
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{
           name: "bookmark_add",
@@ -43,7 +43,7 @@ defmodule Oneiroi.Brain.ToolsTest do
 
     assert [:user, :tool, :assistant] = Enum.map(messages, & &1.role)
 
-    assert Enum.at(messages, 1).content =~ "bookmark_add(" and
+    assert Enum.at(messages, 1).content =~ "bookmark(" and
              Enum.at(messages, 1).content =~ "Bookmarked as #1."
 
     assert List.last(messages).content == "I will remember."
@@ -91,7 +91,7 @@ defmodule Oneiroi.Brain.ToolsTest do
   # The fixture's turn 2 used four tools and every turn after it was
   # refused: the stored `tool` rows went back bare, answering no call.
   test "the turn after one that used tools sends each use back as a call and its answer", ctx do
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         # One object twice over, as fixture run 41248366617's journal_add
         # arrived; the fake refuses it on the wire, as that provider did.
@@ -107,11 +107,13 @@ defmodule Oneiroi.Brain.ToolsTest do
 
     assert [:user, :tool, :tool, :assistant] = Enum.map(first, & &1.role)
     # The transcript keeps what the model sent; the wire gets one object.
-    assert Enum.at(first, 1).content =~ @once <> @once
+    {:ok, once} = Jason.decode(@once)
+    wire = Jason.encode!(Map.put(once, "action", "add"))
+    assert Enum.at(first, 1).content =~ wire <> wire
 
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: shown} ->
         send(test, {:shown, shown})
         {:ok, "still here"}
@@ -127,11 +129,13 @@ defmodule Oneiroi.Brain.ToolsTest do
 
     assert [
              %{role: :user, content: "keep this"},
-             %{role: :assistant, tool_calls: [%{id: a, function: %{name: "bookmark_add"} = f}]},
+             %{role: :assistant, tool_calls: [%{id: a, function: %{name: "bookmark"} = f}]},
              %{role: :tool, tool_call_id: a, content: "Bookmarked as #1."},
              %{
                role: :assistant,
-               tool_calls: [%{id: b, function: %{name: "figure_list", arguments: "{}"}}]
+               tool_calls: [
+                 %{id: b, function: %{name: "judgement", arguments: ~s({"action":"figure_list"})}}
+               ]
              },
              %{role: :tool, tool_call_id: b, content: "No figures yet."},
              %{role: :assistant, content: "Kept."},
@@ -139,7 +143,14 @@ defmodule Oneiroi.Brain.ToolsTest do
            ] = replayed
 
     assert a != b
-    assert f.arguments == @once
+    assert f.arguments == wire
+  end
+
+  test "a flat name teaches the canonical call and writes nothing", ctx do
+    turn = %{resident_id: ctx.resident.id, resident: Actor.new(:resident, ctx.resident.id)}
+    assert {words, ^turn} = Tools.execute("bookmark_add", @once, turn)
+    assert words =~ ~s|Not done: use bookmark with action: "add"|
+    assert Kumbukumbu.bookmarks(ctx.resident.id) == []
   end
 
   test "what goes back on the wire is one JSON object, whatever the model sent" do
@@ -448,7 +459,7 @@ defmodule Oneiroi.Brain.ToolsTest do
 
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: msgs} ->
         system = fn prefix ->
           Enum.any?(msgs, &(&1.role == :system and String.starts_with?(&1.content, prefix)))
@@ -520,7 +531,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     # machinery's in the context itself (spec §5, P1 and P24).
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: shown} ->
         send(test, {:shown, shown})
         {:ok, "read it"}
@@ -559,7 +570,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     :ok = Kumbukumbu.capture(ctx.resident.id, ctx.key, "big", at, messages, resident_actor)
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: msgs} ->
         system = fn prefix ->
           Enum.any?(msgs, &(&1.role == :system and String.starts_with?(&1.content, prefix)))
@@ -609,7 +620,7 @@ defmodule Oneiroi.Brain.ToolsTest do
 
     :ok = Kumbukumbu.capture(ctx.resident.id, ctx.key, "big", at, messages, resident_actor)
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: msgs} ->
         if Enum.any?(
              msgs,
