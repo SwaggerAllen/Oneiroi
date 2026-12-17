@@ -6,22 +6,21 @@ defmodule Oneiroi.Brain.Surface do
   jobs carry only the public change or proposal.
   """
 
+  require Logger
+
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.{Clock, Jobs}
   alias Oneiroi.Brain.SurfaceRecordWorker
+  alias Oneiroi.Brain.SurfaceRows.{Change, Marker, State, Week}
   alias Oneiroi.Brain.Tools.{Action, Selections}
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
-  @state "brain_surface"
-  @events "brain_surface_event"
-  @weeks "brain_surface_week"
-  @markers "brain_surface_counted"
   @empty %{
     "core" => nil,
     "overrides" => %{},
@@ -67,6 +66,10 @@ defmodule Oneiroi.Brain.Surface do
     end
 
     :ok
+  rescue
+    error ->
+      Logger.warning("brain: co-use accounting could not finish", error_class: error.__struct__)
+      :ok
   end
 
   def turn_end(_id, _turn), do: :ok
@@ -75,15 +78,15 @@ defmodule Oneiroi.Brain.Surface do
     Scope.resident(id, fn ->
       history =
         Repo.all(
-          from(e in @events,
-            where: e.resident_id == type(^id, :binary_id),
+          from(e in Change,
+            where: e.resident_id == ^id,
             order_by: [desc: e.number],
             select: e.data
           )
         )
 
       state(id)
-      |> Map.take(~w(core overrides selections co_use))
+      |> Map.take(~w(core core_origin overrides selections co_use))
       |> Map.merge(%{"fallback" => Selections.defaults(), "history" => history})
     end)
   end
@@ -98,8 +101,8 @@ defmodule Oneiroi.Brain.Surface do
         floor = retention_floor(Clock.now())
 
         Repo.all(
-          from(w in @weeks,
-            where: w.resident_id == type(^id, :binary_id) and w.week >= ^floor,
+          from(w in Week,
+            where: w.resident_id == ^id and w.week >= ^floor,
             order_by: [desc: w.week, asc: w.kind],
             select: %{week: w.week, kind: w.kind, counts: w.data}
           )
@@ -149,8 +152,8 @@ defmodule Oneiroi.Brain.Surface do
             if action == "co_use" and next["co_use"] == false, do: delete_counts(id)
             persist(id, next)
 
-            Repo.insert_all(@events, [
-              %{resident_id: Ecto.UUID.dump!(id), number: number, data: event}
+            Repo.insert_all(Change, [
+              %{resident_id: id, number: number, data: event}
             ])
 
             publish(id, "changes", number, event, actor)
@@ -199,8 +202,10 @@ defmodule Oneiroi.Brain.Surface do
   defp private_solo?(_id, _turn), do: false
 
   defp change("set_core", %{"families" => names}, state, _now) do
-    with {:ok, names} <- families(names),
-         do: {:ok, %{state | "core" => names}, state["core"], names}
+    with {:ok, names} <- families(names) do
+      next = Map.merge(state, %{"core" => names, "core_origin" => "resident_answer"})
+      {:ok, next, state["core"], names}
+    end
   end
 
   defp change("set_kind", %{"kind" => kind} = args, state, _now) do
@@ -376,18 +381,16 @@ defmodule Oneiroi.Brain.Surface do
   defp families(_), do: {:error, "Use a list of whole family names."}
 
   defp state(id) do
-    Repo.one(from(s in @state, where: s.resident_id == type(^id, :binary_id), select: s.state)) ||
+    Repo.one(from(s in State, where: s.resident_id == ^id, select: s.state)) ||
       @empty
   end
 
   defp locked_state(id) do
-    Repo.insert_all(@state, [%{resident_id: Ecto.UUID.dump!(id), state: @empty}],
-      on_conflict: :nothing
-    )
+    Repo.insert_all(State, [%{resident_id: id, state: @empty}], on_conflict: :nothing)
 
     Repo.one!(
-      from(s in @state,
-        where: s.resident_id == type(^id, :binary_id),
+      from(s in State,
+        where: s.resident_id == ^id,
         lock: "FOR UPDATE",
         select: s.state
       )
@@ -395,7 +398,7 @@ defmodule Oneiroi.Brain.Surface do
   end
 
   defp persist(id, state) do
-    Repo.update_all(from(s in @state, where: s.resident_id == type(^id, :binary_id)),
+    Repo.update_all(from(s in State, where: s.resident_id == ^id),
       set: [state: state]
     )
   end
@@ -413,7 +416,7 @@ defmodule Oneiroi.Brain.Surface do
 
   defp uncounted?(id, marker, week) do
     {count, _} =
-      Repo.insert_all(@markers, [%{resident_id: Ecto.UUID.dump!(id), marker: marker, week: week}],
+      Repo.insert_all(Marker, [%{resident_id: id, marker: marker, week: week}],
         on_conflict: :nothing
       )
 
@@ -431,8 +434,8 @@ defmodule Oneiroi.Brain.Surface do
     }
 
     Repo.insert_all(
-      @weeks,
-      [%{resident_id: Ecto.UUID.dump!(id), kind: kind, week: week, data: updated}],
+      Week,
+      [%{resident_id: id, kind: kind, week: week, data: updated}],
       on_conflict: {:replace, [:data]},
       conflict_target: [:resident_id, :week, :kind]
     )
@@ -504,8 +507,8 @@ defmodule Oneiroi.Brain.Surface do
 
   defp week_counts(id, kind, week) do
     Repo.one(
-      from(w in @weeks,
-        where: w.resident_id == type(^id, :binary_id) and w.kind == ^kind and w.week == ^week,
+      from(w in Week,
+        where: w.resident_id == ^id and w.kind == ^kind and w.week == ^week,
         select: w.data
       )
     ) || %{"turns" => 0, "pairs" => %{}}
@@ -523,26 +526,22 @@ defmodule Oneiroi.Brain.Surface do
     floor = retention_floor(Clock.now())
 
     Scope.platform(fn ->
-      Repo.delete_all(from(w in @weeks, where: w.week < ^floor))
-      Repo.delete_all(from(m in @markers, where: m.week < ^floor))
+      Repo.delete_all(from(w in Week, where: w.week < ^floor))
+      Repo.delete_all(from(m in Marker, where: m.week < ^floor))
     end)
 
     :ok
   end
 
   defp prune(id, floor) do
-    Repo.delete_all(
-      from(w in @weeks, where: w.resident_id == type(^id, :binary_id) and w.week < ^floor)
-    )
+    Repo.delete_all(from(w in Week, where: w.resident_id == ^id and w.week < ^floor))
 
-    Repo.delete_all(
-      from(m in @markers, where: m.resident_id == type(^id, :binary_id) and m.week < ^floor)
-    )
+    Repo.delete_all(from(m in Marker, where: m.resident_id == ^id and m.week < ^floor))
   end
 
   defp delete_counts(id) do
-    Repo.delete_all(from(w in @weeks, where: w.resident_id == type(^id, :binary_id)))
-    Repo.delete_all(from(m in @markers, where: m.resident_id == type(^id, :binary_id)))
+    Repo.delete_all(from(w in Week, where: w.resident_id == ^id))
+    Repo.delete_all(from(m in Marker, where: m.resident_id == ^id))
   end
 
   defp publish_withdrawals(id, before, after_state) do
@@ -553,12 +552,12 @@ defmodule Oneiroi.Brain.Surface do
   end
 
   defp publish(id, folder, number, record, actor) do
-    SurfaceRecordWorker.new(%{
-      "resident_id" => id,
-      "path" => "surface/#{folder}/#{number}.json",
-      "record" => record,
-      "actor" => Jason.decode!(Jason.encode!(actor))
-    })
-    |> Oban.insert!()
+    {:ok, _job} =
+      Jobs.enqueue(SurfaceRecordWorker, %{
+        "resident_id" => id,
+        "path" => "surface/#{folder}/#{number}.json",
+        "record" => record,
+        "actor" => Jason.decode!(Jason.encode!(actor))
+      })
   end
 end

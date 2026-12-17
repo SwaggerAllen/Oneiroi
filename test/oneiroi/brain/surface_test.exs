@@ -126,6 +126,16 @@ defmodule Oneiroi.Brain.SurfaceTest do
              )
   end
 
+  test "the resident's first core answer seeds only her own saved settings", ctx do
+    assert Surface.settings(ctx.id)["core"] == nil
+
+    assert %{"after" => ["journal", "letter"]} =
+             Surface.execute("set_core", %{"families" => ["journal", "letter"]}, ctx.turn)
+
+    assert %{"core" => ["journal", "letter"], "core_origin" => "resident_answer"} =
+             Surface.execute("read", %{}, ctx.turn)
+  end
+
   defp count(ctx, marker, consent, now) do
     :ok =
       Surface.turn_end(ctx.id, %{
