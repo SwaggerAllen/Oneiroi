@@ -63,11 +63,11 @@ defmodule Oneiroi.Kumbukumbu.CitationArrivals do
     end
   end
 
-  defp qualify(%{"bound" => false}, _source, _carried, _resolve),
-    do: {:diagnostic, "unbound for following"}
-
   defp qualify(%{"kind" => kind}, _source, _carried, _resolve) when kind != "bookmark",
     do: {:diagnostic, "this kind is outside common retrieval"}
+
+  defp qualify(%{"bound" => false}, _source, _carried, _resolve),
+    do: {:diagnostic, "unbound for following"}
 
   defp qualify(%{"target" => nil}, _source, _carried, _resolve), do: :skip
 
