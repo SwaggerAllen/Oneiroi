@@ -185,7 +185,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
 
       assert post(as(ctx.runner), base(ctx) <> "/runner/turns/ref-runner-0001/status", %{
                state: "tool",
-               tool: "bookmark_list"
+               tool: "bookmark"
              })
              |> response(204)
 
@@ -198,7 +198,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
           jsonrpc: "2.0",
           id: 1,
           method: "tools/call",
-          params: %{name: "bookmark_list", arguments: %{}}
+          params: %{name: "bookmark", arguments: %{action: "list"}}
         })
 
       assert %{"result" => %{"_meta" => %{"oneiroi/turn" => %{"ref" => "ref-runner-0001"}}}} =
@@ -217,7 +217,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
                &(&1.role == :assistant and &1.content == "Hello back.")
              )
 
-      assert Enum.any?(captured.messages, &(&1.role == :tool and &1.content =~ "bookmark_list("))
+      assert Enum.any?(captured.messages, &(&1.role == :tool and &1.content =~ "bookmark("))
 
       # Priced at the catalog's API price, counted, runtime `runner`.
       assert [%{model: @opus, cost_nanos: 10_000, runtime: "runner", estimated: true}] =
@@ -481,7 +481,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
           jsonrpc: "2.0",
           id: 1,
           method: "tools/call",
-          params: %{name: "bookmark_list", arguments: arguments}
+          params: %{name: "bookmark", arguments: Map.put(arguments, :action, "list")}
         })
         |> json_response(200)
         |> Map.fetch!("result")

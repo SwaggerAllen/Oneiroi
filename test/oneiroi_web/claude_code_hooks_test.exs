@@ -437,8 +437,8 @@ defmodule OneiroiWeb.ClaudeCodeHooksTest do
         id: 1,
         method: "tools/call",
         params: %{
-          name: "bookmark_add",
-          arguments: %{line: "the tests", summary: "s", turn: ref.(s1)}
+          name: "bookmark",
+          arguments: %{action: "add", line: "the tests", summary: "s", turn: ref.(s1)}
         }
       })
       |> json_response(200)
