@@ -166,22 +166,17 @@ defmodule Oneiroi.Brain.Tools.Traversal do
     ReachCapture.answer(page.text, records)
   end
 
-  defp line_text({text, _citation, _mode}), do: text
+  defp line_text({text, _citation}), do: text
   defp line_text(text), do: text
 
   defp line_interval(line, at), do: {{line, at}, at + String.length(line_text(line)) + 1}
 
-  defp line_records({{text, citation, mode}, at}, page, slug) do
-    ending = at + String.length(text)
-    page_end = page.start + page.length
-
-    visible? =
-      case mode do
-        :whole -> page.start <= at and ending <= page_end
-        :overlap -> page.start < ending and at < page_end
-      end
-
-    if visible?, do: Enum.reject([ReachCapture.citation(citation, slug)], &is_nil/1), else: []
+  defp line_records({{text, citation}, at}, page, slug) do
+    if page.start <= at and at + String.length(text) <= page.start + page.length do
+      Enum.reject([ReachCapture.citation(citation, slug)], &is_nil/1)
+    else
+      []
+    end
   end
 
   defp line_records(_line, _page, _slug), do: []
@@ -246,8 +241,8 @@ defmodule Oneiroi.Brain.Tools.Traversal do
     documents =
       Enum.flat_map(view.documents, fn c ->
         case Readback.document(turn.resident_id, slug, c) do
-          nil -> ["", {"=== #{c} ===", c, :whole}, "(no longer opens)"]
-          words -> ["", {"=== #{c} ===", c, :whole}, {words, c, :overlap}]
+          nil -> ["", {"=== #{c} ===", c}, "(no longer opens)"]
+          words -> ["", {"=== #{c} ===", c}, words]
         end
       end)
 
@@ -275,7 +270,7 @@ defmodule Oneiroi.Brain.Tools.Traversal do
         Enum.map(cuts, &cut_line/1) ++
         if(n, do: ["Continue: #{@tool} with continue: #{n}."], else: [])
 
-  defp item_entry(item, k), do: {item_line(item, k), item.citation, :whole}
+  defp item_entry(item, k), do: {item_line(item, k), item.citation}
 
   defp item_line(i, k) do
     rating = if i.rating, do: " · rating #{fmt(i.rating)}", else: ""

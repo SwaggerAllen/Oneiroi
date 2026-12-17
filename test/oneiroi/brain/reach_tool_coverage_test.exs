@@ -9,7 +9,7 @@ defmodule Oneiroi.Brain.ReachToolCoverageTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
 
-  test "every named reach tool records the identities its structured answer brings" do
+  setup do
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)
     id = resident.id
@@ -40,7 +40,12 @@ defmodule Oneiroi.Brain.ReachToolCoverageTest do
       )
 
     turn = %{resident_id: id, resident: brain, slug: slug, session_key: key, turn_ref: ref}
-    transcript = "transcript/#{key}/#{ref}"
+    {:ok, turn: turn, transcript: "transcript/#{key}/#{ref}"}
+  end
+
+  test "every named reach tool records the identities its structured answer brings", ctx do
+    %{turn: %{session_key: key, slug: slug, turn_ref: ref} = turn, transcript: transcript} = ctx
+    {expression, _header} = traversal(turn, transcript)
 
     examples = [
       {"bookmark_open", %{number: 1}, ["bookmark/1"]},
@@ -51,7 +56,7 @@ defmodule Oneiroi.Brain.ReachToolCoverageTest do
       {"library_read", %{path: "writing/weir.md"}, ["writing/weir"]},
       {"library_cited_by", %{target: "#{slug}:bookmark/1"}, ["writing/weir", "bookmark/1"]},
       {"writing_get", %{slug: "weir"}, ["writing/weir"]},
-      {"memory_traverse", %{expression: "#{slug}:bookmark/1"}, ["bookmark/1"]}
+      {"memory_traverse", %{expression: expression}, ["bookmark/1", transcript]}
     ]
 
     assert Enum.sort(Enum.map(examples, &elem(&1, 0))) == Enum.sort(ReachCapture.tools())
@@ -59,8 +64,7 @@ defmodule Oneiroi.Brain.ReachToolCoverageTest do
     assert ReachCapture.coverage() == Map.new(examples, fn {tool, _, _} -> {tool, true} end)
 
     for {tool, args, targets} <- examples do
-      {answer, reach} =
-        ReachCapture.capture(tool, fn -> Tools.run(tool, Jason.encode!(args), turn) end)
+      {answer, reach} = deliver(tool, args, turn)
 
       refute String.starts_with?(answer, "Not done"), "#{tool}: #{answer}"
       assert is_list(reach.manifest), "#{tool}: #{answer}"
@@ -68,5 +72,53 @@ defmodule Oneiroi.Brain.ReachToolCoverageTest do
       assert Enum.map(reach.records, & &1.target) == targets, "#{tool}: #{answer}"
       assert Enum.all?(reach.records, &(&1.resolves and is_binary(&1.kind)))
     end
+
+    {answer, reach} = deliver("memory_traverse", %{expression: expression}, turn)
+    {_expression, header} = traversal(turn, transcript)
+    assert answer =~ header <> "\n"
+    assert answer =~ "Uncommon heron at the weir."
+
+    assert reach.manifest == [
+             %{target: "bookmark/1", kind: "bookmark"},
+             %{target: transcript, kind: "transcript"}
+           ]
+
+    assert Enum.map(reach.records, &Map.take(&1, [:target, :kind])) == reach.manifest
+  end
+
+  test "a page beginning in a traversal document carries no hidden record header", ctx do
+    %{turn: turn, transcript: transcript} = ctx
+    {expression, header} = traversal(turn, transcript)
+    {answer, _reach} = deliver("memory_traverse", %{expression: expression}, turn)
+    [run] = Regex.run(~r/ · run: (\d+) · /, answer, capture: :all_but_first)
+    run = String.to_integer(run)
+    [prefix, _body] = String.split(answer, header <> "\n", parts: 2)
+    header_start = String.length(prefix)
+
+    {heading_page, heading_evidence} =
+      deliver("memory_traverse", %{run: run, from: header_start}, turn)
+
+    assert heading_page =~ header
+    assert heading_evidence.manifest == [%{target: transcript, kind: "transcript"}]
+
+    assert Enum.map(heading_evidence.records, &Map.take(&1, [:target, :kind])) ==
+             heading_evidence.manifest
+
+    body_start = header_start + String.length(header <> "\n")
+    {page, evidence} = deliver("memory_traverse", %{run: run, from: body_start}, turn)
+
+    assert page =~ "Uncommon heron at the weir."
+    refute page =~ header
+    assert evidence.manifest == []
+    assert evidence.records == []
+  end
+
+  defp traversal(turn, transcript) do
+    citation = "#{turn.slug}:#{transcript}"
+    {"([#{turn.slug}:bookmark/1, #{citation}])", "=== #{citation} ==="}
+  end
+
+  defp deliver(tool, args, turn) do
+    ReachCapture.capture(tool, fn -> Tools.run(tool, Jason.encode!(args), turn) end)
   end
 end
