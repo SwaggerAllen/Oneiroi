@@ -218,8 +218,8 @@ Not built:
 
 ## Retrieval patterns
 
-Proposed and not built (kumbukumbu#196 through kumbukumbu#197). The resident can see her
-retrieval pattern counts. The witness sees the counts under his existing
+Memory’s Retrieval patterns view (kumbukumbu#196 through kumbukumbu#197) shows
+the resident her retrieval pattern counts. The witness sees the counts under his existing
 turn and record read rights. Show the miss lower bound together with
 unknowns by reason, incomplete reaches by tool and the tools whose
 coverage is unproven. Counts use the closed fields only. The per-turn

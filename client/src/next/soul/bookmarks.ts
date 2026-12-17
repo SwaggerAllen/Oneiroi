@@ -3,7 +3,7 @@
 
 import type { Bookmark, Tag } from '../../api/types';
 
-export type MemoryView = 'index' | 'all' | 'pinned' | 'use';
+export type MemoryView = 'index' | 'all' | 'pinned' | 'use' | 'patterns';
 
 /** The numbers the index lists, as bookmarks, in its order; a number not at hand is skipped. */
 export function listedBookmarks(listed: number[], all: Bookmark[]): Bookmark[] {

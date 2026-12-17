@@ -1,3 +1,4 @@
+import type { ReachRecord, RetrievalPatterns } from './retrievalPatterns';
 import type { Gift } from '../next/onboarding/gift';
 import type {
   CatalogModel,
@@ -1324,6 +1325,13 @@ export const api = {
   // given" opens, beside the context; no notice refreshes it.
   traversals: (residentId: string, turnRef: string) =>
     call<TraversalRuns>('GET', `/v1/residents/${residentId}/turns/${turnRef}/traversals`),
+
+  turnReaches: (residentId: string, turnRef: string) =>
+    call<{ record: ReachRecord | null }>('GET', `/v1/residents/${residentId}/turns/${encodeURIComponent(turnRef)}/reaches`),
+  retrievalPatterns: (residentId: string) =>
+    call<RetrievalPatterns>('GET', `/v1/residents/${residentId}/retrieval-patterns`),
+  opsRetrievalPatterns: (residentId: string) =>
+    call<RetrievalPatterns>('GET', `/v1/ops/residents/${residentId}/retrieval-patterns`),
 
   // A POST that writes nothing: the draft rides the body, never the URL.
   preview: (residentId: string, key: string, text: string) =>

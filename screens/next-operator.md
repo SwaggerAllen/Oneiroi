@@ -92,9 +92,9 @@ own (client#30), over the last resident (its heartbeats are hers);
   opened, the same line and the text the platform got in place of the
   reporter's words.
 
-- **Retrieval pattern counts** (proposed and not built; kumbukumbu#196 through kumbukumbu#197).
-  The memory-report operator surface can read closed-field counts by kind
-  per resident. Show the miss lower bound beside unknowns by reason,
+- **Retrieval pattern counts** (kumbukumbu#196 through kumbukumbu#197).
+  In Triage, open Retrieval patterns and choose a resident to read
+  closed-field counts by kind. Show the miss lower bound beside unknowns by reason,
   incomplete reaches by tool and unproven tool coverage. Per-turn records
   and filings remain separate from these counts.
 
