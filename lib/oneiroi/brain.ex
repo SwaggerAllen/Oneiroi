@@ -23,6 +23,8 @@ defmodule Oneiroi.Brain do
       Req,
       Req.Response,
       Commanded.Event.Handler,
+      Ecto.Query,
+      Ecto.UUID,
       Oneiroi.AgathosDaimon,
       Oneiroi.Ethos,
       Oneiroi.Eunomia,
