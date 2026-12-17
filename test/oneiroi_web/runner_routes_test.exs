@@ -27,6 +27,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
   alias Oneiroi.Brain.Runner.Board
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Store.TurnSurface
   alias Oneiroi.Nisaba.Catalog.Row
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Nisaba.Store.Usage
@@ -285,6 +286,11 @@ defmodule OneiroiWeb.RunnerRoutesTest do
       context =
         post(as(ctx.runner), base(ctx) <> "/runner/turns/ref-parity-001/start")
         |> json_response(200)
+
+      assert %{kind: "chat", opened_at: %DateTime{}} =
+               Scope.resident(id, fn ->
+                 Repo.get_by(TurnSurface, session_key: ctx.key, turn_ref: "ref-parity-001")
+               end)
 
       # The same opened turn sent to the platform's model: a rate limit
       # under fall_back.
