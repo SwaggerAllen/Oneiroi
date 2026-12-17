@@ -9,6 +9,10 @@ defmodule Oneiroi.Brain.SurfaceTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 
+  @day 86_400
+  @week 7 * @day
+  @pair ["bookmark", "journal"]
+
   setup do
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)
@@ -42,6 +46,86 @@ defmodule Oneiroi.Brain.SurfaceTest do
         surface_kind: :free_time
       }
     }
+  end
+
+  test "five pair turns out of five hundred fall below the pooled share", ctx do
+    consent = enable_co_use(ctx)
+    count_turns(ctx, consent, 250, [])
+    Clock.advance(@week)
+    count_turns(ctx, consent, 245, [])
+    count_turns(ctx, consent, 5, @pair)
+
+    rows = Surface.execute("co_use_read", %{}, ctx.turn)
+    assert Enum.sum(for %{turns: turns} <- rows, do: turns) == 500
+    assert [%{count: 5}] = Enum.filter(rows, &Map.has_key?(&1, :count))
+    assert [] == Surface.execute("proposals", %{}, ctx.turn)
+  end
+
+  test "one pair turn out of four falls below the pooled count floor", ctx do
+    consent = enable_co_use(ctx)
+    count_turns(ctx, consent, 3, [])
+    Clock.advance(@week)
+    count_turns(ctx, consent, 1, @pair)
+
+    rows = Surface.execute("co_use_read", %{}, ctx.turn)
+    assert Enum.sum(for %{turns: turns} <- rows, do: turns) == 4
+    assert [%{count: 1}] = Enum.filter(rows, &Map.has_key?(&1, :count))
+    assert [] == Surface.execute("proposals", %{}, ctx.turn)
+  end
+
+  test "four pair turns in the earlier week qualify across both weeks", ctx do
+    consent = enable_co_use(ctx)
+    # Keep the pair below the threshold when its week is first pooled with the prior week.
+    count_turns(ctx, consent, 21, [])
+    Clock.advance(@week)
+    count_turns(ctx, consent, 6, [])
+    count_turns(ctx, consent, 4, @pair)
+    assert [] == Surface.execute("proposals", %{}, ctx.turn)
+
+    Clock.advance(@week)
+    count_turns(ctx, consent, 5, [])
+
+    assert [%{"pair" => @pair, "weeks" => ["2026-11-02", "2026-11-09"]}] =
+             Surface.execute("proposals", %{}, ctx.turn)
+  end
+
+  test "a pair qualifies with no turns of its kind in the preceding week", ctx do
+    consent = enable_co_use(ctx)
+    count_turns(ctx, consent, 3, @pair)
+
+    assert [%{"pair" => @pair, "weeks" => ["2026-10-19", "2026-10-26"]}] =
+             Surface.execute("proposals", %{}, ctx.turn)
+  end
+
+  test "a decline stays quiet for thirty days and fresh weeks qualify afterward", ctx do
+    consent = enable_co_use(ctx)
+    count_turns(ctx, consent, 1, @pair)
+    Clock.advance(@week)
+    count_turns(ctx, consent, 2, @pair)
+
+    assert %{"after" => %{"status" => "declined"}} =
+             Surface.execute("decline", %{"proposal" => 1}, ctx.turn)
+
+    Clock.advance(22 * @day)
+    count_turns(ctx, consent, 1, @pair)
+    Clock.advance(@week)
+    count_turns(ctx, consent, 2, @pair)
+
+    assert [%{"number" => 1, "status" => "declined"}] =
+             Surface.execute("proposals", %{}, ctx.turn)
+
+    Clock.advance(@day)
+    count_turns(ctx, consent, 1, @pair)
+
+    assert [
+             %{
+               "number" => 2,
+               "status" => "open",
+               "pair" => @pair,
+               "weeks" => ["2026-11-23", "2026-11-30"]
+             },
+             %{"number" => 1, "status" => "declined"}
+           ] = Surface.execute("proposals", %{}, ctx.turn)
   end
 
   test "unclassified expands only the resident's core", ctx do
@@ -160,11 +244,24 @@ defmodule Oneiroi.Brain.SurfaceTest do
              Surface.execute("read", %{}, ctx.turn)
   end
 
-  defp count(ctx, marker, consent, now) do
+  defp enable_co_use(ctx) do
+    assert %{"after" => true} = Surface.execute("co_use", %{"on" => true}, ctx.turn)
+    Clock.advance(1)
+    Surface.turn_open(ctx.id)
+  end
+
+  defp count_turns(ctx, consent, total, families) do
+    Enum.each(1..total, fn _ ->
+      now = Clock.advance(1)
+      count(ctx, DateTime.to_iso8601(now), consent, now, families)
+    end)
+  end
+
+  defp count(ctx, marker, consent, now, families \\ ["journal", "bookmark", "journal"]) do
     :ok =
       Surface.turn_end(ctx.id, %{
         kind: :free_time,
-        families: ["journal", "bookmark", "journal"],
+        families: families,
         marker: marker,
         consent: consent,
         opened_at: now,

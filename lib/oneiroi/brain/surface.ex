@@ -543,9 +543,9 @@ defmodule Oneiroi.Brain.Surface do
     )
 
     previous_week = Date.add(week, -7)
-    previous = week_counts(id, kind, previous_week)
 
-    if previous["turns"] > 0 and Date.compare(previous_week, retention_floor(Clock.now())) != :lt do
+    if Date.compare(previous_week, retention_floor(Clock.now())) != :lt do
+      previous = week_counts(id, kind, previous_week)
       next = propose(id, state, kind, previous_week, week, previous, updated, now)
       if next != state, do: persist(id, next)
     end
@@ -556,8 +556,10 @@ defmodule Oneiroi.Brain.Surface do
     share = Config.fetch!(:brain, :co_use_min_share_percent)
     turns = previous["turns"] + current["turns"]
 
-    Enum.reduce(Enum.sort(current["pairs"]), state, fn {pair, count}, acc ->
-      together = count + Map.get(previous["pairs"], pair, 0)
+    previous["pairs"]
+    |> Map.merge(current["pairs"], fn _pair, earlier, later -> earlier + later end)
+    |> Enum.sort()
+    |> Enum.reduce(state, fn {pair, together}, acc ->
       pair = String.split(pair, "/")
 
       if together >= minimum and together * 100 >= share * turns and
