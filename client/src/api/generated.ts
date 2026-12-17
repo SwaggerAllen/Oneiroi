@@ -1541,6 +1541,7 @@ export interface QueueSpec {
   optional?: boolean;
   role?: string | null;
   surface_additions?: string[];
+  surface_additions_by?: string | null;
   throwback?: string | null;
   type: string;
 }
