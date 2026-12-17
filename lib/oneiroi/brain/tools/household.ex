@@ -4,6 +4,9 @@ defmodule Oneiroi.Brain.Tools.Household do
   (seshat#85, #153 to #159, brain#187, agathos-daimon#51).
   """
 
+  require Logger
+
+  alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.HouseQueue
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Tools.Spec
@@ -754,9 +757,11 @@ defmodule Oneiroi.Brain.Tools.Household do
   # On the sheet a skip is her close (gaia#71); a succession workspace's
   # threads run the house's rounds whatever the house's mode.
   def call("household_skip", args, turn) do
-    if args["space"] != "succession" and Seshat.household_actor_on_sheet?(turn.resident),
-      do: call("turn_end", %{}, turn),
-      else: rounds_call(turn, args, :skip)
+    case skip_mode(args["space"], turn.resident) do
+      :sheet -> call("turn_end", %{}, turn)
+      :rounds -> rounds_call(turn, args, :skip)
+      {:refused, reason} -> not_done() <> reason
+    end
   end
 
   def call("household_opt_out", args, turn), do: rounds_call(turn, args, :out)
@@ -1733,6 +1738,29 @@ defmodule Oneiroi.Brain.Tools.Household do
       |> Enum.find(&(String.downcase(&1.name) == wanted or &1.id == to))
 
     %{"to" => if(found, do: found.id, else: to)}
+  end
+
+  # The mode lookup runs before either skip can spend a turn.
+  defp skip_mode("succession", _resident), do: :rounds
+
+  defp skip_mode(_space, resident) do
+    if Seshat.household_actor_on_sheet?(resident), do: :sheet, else: :rounds
+  catch
+    :exit, {reason, {GenServer, :call, [_, :aggregate_state, _]}} = exit ->
+      failure = Error.caught(:brain_tool_raised, :brain_household_skip_settings_exit, exit)
+
+      message =
+        if reason == :timeout,
+          do: "the household settings lookup timed out.",
+          else: "the household settings are temporarily unavailable."
+
+      Logger.warning("household_skip: " <> message,
+        error_kind: failure.kind,
+        error_site: failure.site,
+        error_cause: failure.cause
+      )
+
+      {:refused, message <> " No skip was attempted. Try again."}
   end
 
   # The round-robin tools' one shape (seshat#89): what the thread's rounds are after.
