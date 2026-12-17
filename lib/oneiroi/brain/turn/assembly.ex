@@ -116,7 +116,13 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     # shown to the model on this same turn, after the history: a letter
     # to the incoming instance read a turn late is read by the instance
     # after the one it was for.
-    notices = turn |> Map.get(:notices, []) |> Enum.map(&%{role: :system, content: &1.content})
+    notices = Enum.map(Map.get(turn, :notices, []), &%{role: :system, content: &1.content})
+
+    notices =
+      case surface_notice(turn) do
+        nil -> notices
+        notice -> notices ++ [%{role: :system, content: notice}]
+      end
 
     # A batch's earlier messages (brain#66), each with its own time.
     batched =
@@ -143,6 +149,12 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
     %{sections: sections, injections: injections, messages: messages}
   end
+
+  @doc false
+  def surface_notice(%{tool_surface: %{notice: notice}}) when notice != "",
+    do: notice
+
+  def surface_notice(_turn), do: nil
 
   # Each piece's length and the SHA-256 of the exact words handed to the
   # model (kumbukumbu#120, #174).

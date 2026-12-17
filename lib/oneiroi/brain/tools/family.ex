@@ -86,6 +86,7 @@ defmodule Oneiroi.Brain.Tools.Family do
 
   defp status_words(:offered), do: ""
   defp status_words(:oracle_write), do: " [Refused in the oracle]"
+  defp status_words(:runner_write), do: " [Refused by the runner rule]"
   defp status_words(reason), do: " [Held: " <> reason <> "]"
 
   @doc "The action descriptions and exact argument details shared with refusal."

@@ -4,7 +4,7 @@
 
 ## Rename and runner rules
 
-The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base, including restricted tools and the loop's round extension. There are 228 names, including 153 writes, in 33 canonical families, plus the new `surface` family below. Distinct topics keep their own family even where their implementation lives in one module. Library reads explore holdings, documents change the archive, and book actions concern reading. Household actions concern membership and shared posts, while queue actions concern the work line. Writes in the document and queue families support the coder's document and assigned work, under existing authorization. The other write rows name the resident-owned action, external effect or authority that keeps them with her. In particular `presence_read` records a presence read, so its existing kind is write. Current coder exclusions for identity, soul and wash actions, contract actions and succession writes retain their existing listing and execution restrictions (dioscuri#21).
+The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base, including restricted tools and the loop's round extension. There are 229 names, including 154 writes, in 33 canonical families, plus the new `surface` family below. Distinct topics keep their own family even where their implementation lives in one module. Library reads explore holdings, documents change the archive, and book actions concern reading. Household actions concern membership and shared posts, while queue actions concern the work line. Writes in the document and queue families support the coder's document and assigned work, under existing authorization. The other write rows name the resident-owned action, external effect or authority that keeps them with her. In particular `presence_read` records a presence read, so its existing kind is write. Current coder exclusions for identity, soul and wash actions, contract actions and succession writes retain their existing listing and execution restrictions (dioscuri#21).
 
 | Flat name | Family | Action | Existing kind | Stand-alone runner rule |
 |---|---|---|---|---|
@@ -194,6 +194,7 @@ The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base
 | `source_search` | `source` | `search` | read | Runs under existing checks |
 | `state_clear` | `state` | `clear` | write | Refused. Resident memory |
 | `state_set` | `state` | `set` | write | Refused. Resident memory |
+| `succession_c0` | `succession` | `c0` | write | Refused. Resident succession decision |
 | `succession_catalog` | `succession` | `catalog` | read | Runs under existing checks |
 | `succession_consent` | `succession` | `consent` | write | Refused. Resident succession decision |
 | `succession_decline` | `succession` | `decline` | write | Refused. Resident succession decision |
@@ -237,6 +238,8 @@ The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base
 | `writing_discuss` | `writing` | `discuss` | write | Refused. Speaks in her writing discussion |
 | `writing_get` | `writing` | `get` | read | Runs under existing checks |
 
+
+A succession action that previously used an `action` argument takes that same value as `operation` in the family call. The old enum, requirements and constraints apply to `operation`. The canonical `action` selects the table row.
 
 ## Request openers
 

@@ -529,7 +529,7 @@ defmodule Oneiroi.Brain.TurnTest do
     assert {:ok, %{turn_ref: ref}} =
              Oneiroi.Brain.turn(id, ctx.key, "what do you hold?", ctx.actor)
 
-    assert {:status, ref, "tool", %{name: "position_list"}} in events(id, ctx.key)
+    assert {:status, ref, "tool", %{name: "judgement"}} in events(id, ctx.key)
   end
 
   defp gone(id, key, pid, tries \\ 50) do

@@ -205,6 +205,7 @@ defmodule Oneiroi.Brain.Tools.Action do
     {"source", "search", "source_search", :deny},
     {"state", "clear", "state_clear", :deny},
     {"state", "set", "state_set", :deny},
+    {"succession", "c0", "succession_c0", :deny},
     {"succession", "catalog", "succession_catalog", :deny},
     {"succession", "consent", "succession_consent", :deny},
     {"succession", "decline", "succession_decline", :deny},

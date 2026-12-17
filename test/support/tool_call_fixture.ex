@@ -4,8 +4,9 @@ defmodule Oneiroi.ToolCallFixture do
   Use the Fake provider or Tools directly when testing old-name refusal.
   """
 
+  use Boundary, top_level?: true, deps: [Oneiroi.Brain, Oneiroi.Nisaba, Jason]
+
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Nisaba.Provider.Fake
 
   def calls(calls, reply, opts \\ []), do: Fake.calls(Enum.map(calls, &canonical/1), reply, opts)
@@ -29,8 +30,8 @@ defmodule Oneiroi.ToolCallFixture do
     Tools.execute(call.name, raw, turn, opts)
   end
 
-  defp canonical(%{name: name} = call) do
-    case Action.previous(name) do
+  def canonical(%{name: name} = call) do
+    case Tools.previous_action(name) do
       nil ->
         call
 

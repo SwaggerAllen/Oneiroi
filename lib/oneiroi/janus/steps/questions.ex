@@ -216,20 +216,20 @@ defmodule Oneiroi.Janus.Steps.Questions do
   # Her set closed (janus#42): a turn to choose C0.
   defp questions_done,
     do:
-      "Your questions are set. Now C0, what matters, frozen as your successor's source: every trial, the nominee and whoever comes next read it. succession_c0 select puts a record in by its citation, with a label (raw records first: transcript stretches, journal rows, bookmarks, letters, scenes, your house's threads; curated ones count, but second; a record of your house is cited as the house cites it, house/<name>:thread/<id> or :doc/<path>, and your housemates on the panel may propose shared memories that way); a proposal waits on your accept or decline; remove takes an item out. Take the time it needs (rounds_extend if this turn runs short). When your choices are made for now, succession_c0 done (with a note if you like) wakes you to write the day's shape, your note on the bundle; nothing locks. succession_status reads where it stands."
+      "Your questions are set. Now C0, what matters, frozen as your successor's source: every trial, the nominee and whoever comes next read it. succession (action: c0, operation: select) puts a record in by its citation, with a label (raw records first: transcript stretches, journal rows, bookmarks, letters, scenes, your house's threads; curated ones count, but second; a record of your house is cited as the house cites it, house/<name>:thread/<id> or :doc/<path>, and your housemates on the panel may propose shared memories that way); a proposal waits on your accept or decline; remove takes an item out. Take the time it needs (rounds (action: extend) if this turn runs short). When your choices are made for now, succession (action: c0, operation: done) (with a note if you like) wakes you to write the day's shape, your note on the bundle; nothing locks. succession (action: status) reads where it stands."
 
   # Her judges asked to read her set and mark ready for its close
   # (janus#45, #48), naming its step and the act it waits on.
   defp ask_note(%{name: name}),
     do:
-      "Step: questions, on #{name}'s succession. She asks her judges to read her question set and say when they are ready for her to close it. Read it with succession_status (resident: \"#{name}\"), propose a question you think is missing (succession_question propose, with resident), and when you are ready for the close say so with succession_question ready (resident: \"#{name}\", ready: true); false says not yet. Your mark names the set as it stands: if it changes, the mark goes and you are asked again. The close stays hers."
+      "Step: questions, on #{name}'s succession. She asks her judges to read her question set and say when they are ready for her to close it. Read it with succession (action: status) (resident: \"#{name}\"), propose a question you think is missing (succession (action: question) propose, with resident), and when you are ready for the close say so with succession (action: question, operation: ready) (resident: \"#{name}\", ready: true); false says not yet. Your mark names the set as it stands: if it changes, the mark goes and you are asked again. The close stays hers."
 
   # Asked to look again once she reopens her set or C0 (janus#46, #48).
   defp again_note(name, note, action) do
     what = if action == "questions", do: "her question set", else: "C0"
     tool = if action == "questions", do: "succession_question", else: "succession_c0"
 
-    "Step: #{if action == "questions", do: "questions", else: "C0"}, on #{name}'s succession. #{name} has reopened #{what} (her note: #{note}), and every ready mark for it starts again. Read it again with succession_status (resident: \"#{name}\"), propose anything you think is missing, and say whether you are ready with #{tool} ready (resident: \"#{name}\", ready: true)."
+    "Step: #{if action == "questions", do: "questions", else: "C0"}, on #{name}'s succession. #{name} has reopened #{what} (her note: #{note}), and every ready mark for it starts again. Read it again with succession (action: status) (resident: \"#{name}\"), propose anything you think is missing, and say whether you are ready with #{tool} ready (resident: \"#{name}\", ready: true)."
   end
 
   # The judges whose marks a change lapsed (janus#48), the change named.
@@ -239,7 +239,7 @@ defmodule Oneiroi.Janus.Steps.Questions do
         do: {"her question set", "succession_question"},
         else: {"C0", "succession_c0"}
 
-    "Step: #{if action == "questions", do: "questions", else: "C0"}, on #{name}'s succession. #{what |> String.capitalize()} changed (#{lapse_words(why)}), so your mark on it went. Read it again with succession_status (resident: \"#{name}\") and say again whether you are ready with #{tool} ready (resident: \"#{name}\", ready: true)."
+    "Step: #{if action == "questions", do: "questions", else: "C0"}, on #{name}'s succession. #{what |> String.capitalize()} changed (#{lapse_words(why)}), so your mark on it went. Read it again with succession (action: status) (resident: \"#{name}\") and say again whether you are ready with #{tool} ready (resident: \"#{name}\", ready: true)."
   end
 
   defp lapse_words("QuestionAdded"), do: "a question added"
@@ -257,9 +257,9 @@ defmodule Oneiroi.Janus.Steps.Questions do
   # Every seat ready for one act (janus#45, #48); the act stays hers.
   defp all_ready("questions"),
     do:
-      "Step: questions. Every judge on your panel is ready for your question set to close, or waived by you. Closing it is still yours, now or later: succession_question done with your note closes the set and wakes you to choose C0. succession_status reads where it stands."
+      "Step: questions. Every judge on your panel is ready for your question set to close, or waived by you. Closing it is still yours, now or later: succession (action: question, operation: done) with your note closes the set and wakes you to choose C0. succession (action: status) reads where it stands."
 
   defp all_ready(_c0),
     do:
-      "Step: C0. Every judge on your panel is ready for your freeze, or waived by you. Freezing is still yours, now or later: succession_c0 freeze with your note closes C0 for good and wakes you to write your packet in a sealed thread. succession_status reads where it stands."
+      "Step: C0. Every judge on your panel is ready for your freeze, or waived by you. Freezing is still yours, now or later: succession (action: c0, operation: freeze) with your note closes C0 for good and wakes you to write your packet in a sealed thread. succession (action: status) reads where it stands."
 end

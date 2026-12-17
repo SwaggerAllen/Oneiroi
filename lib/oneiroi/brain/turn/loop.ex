@@ -24,18 +24,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   # against the core and go back as `tool` messages for the next round,
   # until the model answers in words or the round bound is reached, when
   # the model's last words stand as the reply.
-  def converse(turn, messages, 0) do
-    notice = get_in(Map.get(turn, :tool_surface) || %{}, [:notice])
-
-    messages =
-      if notice in [nil, ""], do: messages, else: messages ++ [%{role: :system, content: notice}]
-
-    ask_round(turn, messages, 0)
-  end
-
-  def converse(turn, messages, round), do: ask_round(turn, messages, round)
-
-  defp ask_round(turn, messages, round) do
+  def converse(turn, messages, round) do
     request =
       Request.new(turn.model, messages, tools: Tools.definitions_for(turn.resident_id, turn))
 

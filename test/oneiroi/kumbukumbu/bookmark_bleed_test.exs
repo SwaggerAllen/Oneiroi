@@ -30,7 +30,6 @@ defmodule Oneiroi.Kumbukumbu.BookmarkBleedTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Janus.C0
   alias Oneiroi.Kumbukumbu

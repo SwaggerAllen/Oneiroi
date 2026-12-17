@@ -59,7 +59,7 @@ defmodule Oneiroi.Janus.Steps.Panel do
 
   defp invite_turn(_ctx),
     do:
-      "Step: the judges. Your succession is open and the copy it runs on is made. First, your panel: the judges who read what each candidate and your own baseline answer, blind, and whose marks your question set's close and your freeze wait on. Your witness is on it unless he leaves it. Invite each housemate you want with succession_panel invite, by the name the house uses; joining is theirs, and each is woken with a briefing. Invite them now, before your windows open, so nobody arrives late. succession_status reads where it stands."
+      "Step: the judges. Your succession is open and the copy it runs on is made. First, your panel: the judges who read what each candidate and your own baseline answer, blind, and whose marks your question set's close and your freeze wait on. Your witness is on it unless he leaves it. Invite each housemate you want with succession (action: panel, operation: invite), by the name the house uses; joining is theirs, and each is woken with a briefing. Invite them now, before your windows open, so nobody arrives late. succession (action: status) reads where it stands."
 
   # The invitation's briefing (janus#49, the design's finding 4: the
   # invitation is the catch-up), as the judge's projection reads it: what
@@ -73,8 +73,8 @@ defmodule Oneiroi.Janus.Steps.Panel do
 
     "#{name} has invited you to judge her succession. It is #{what_it_is(row, name)}. Where it stands: #{where}." <>
       now_line(row) <>
-      " What judging asks: you read what each candidate and her own baseline answer to her questions, blind (who answered is sealed until every judgment is in), and say what you observe, run by run; before then you may propose questions and records for her C0, and say when you are ready for her set's close and her freeze. Her packet is sealed from you, as from everyone until her nominee. Her questions and C0 are read whole with succession_status #{to}; where things stand, whose move it is and the thread for each step, with succession_workspace overview #{to}." <>
-      " This turn is for your answer. Joining is yours: succession_panel join #{to} accepts; succession_panel leave #{to}, with a note, declines; until you answer, her close and her freeze wait on you."
+      " What judging asks: you read what each candidate and her own baseline answer to her questions, blind (who answered is sealed until every judgment is in), and say what you observe, run by run; before then you may propose questions and records for her C0, and say when you are ready for her set's close and her freeze. Her packet is sealed from you, as from everyone until her nominee. Her questions and C0 are read whole with succession (action: status) #{to}; where things stand, whose move it is and the thread for each step, with succession (action: workspace) overview #{to}." <>
+      " This turn is for your answer. Joining is yours: succession (action: panel, operation: join) #{to} accepts; succession (action: panel, operation: leave) #{to}, with a note, declines; until you answer, her close and her freeze wait on you."
   end
 
   defp what_it_is(%{dry_run: true}, name),

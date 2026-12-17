@@ -127,7 +127,10 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
 
     texts =
       for {name, raw} <- @calls do
-        arguments = if String.trim(raw) == "", do: nil, else: Jason.decode!(raw)
+        call = Oneiroi.ToolCallFixture.canonical(%{name: name, arguments: raw})
+
+        arguments =
+          if is_binary(call.arguments), do: Jason.decode!(call.arguments), else: call.arguments
 
         %{"result" => %{"content" => [%{"text" => text}]}} =
           ctx.conn
@@ -136,7 +139,7 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
             jsonrpc: "2.0",
             id: 1,
             method: "tools/call",
-            params: %{name: name, arguments: arguments}
+            params: %{name: call.name, arguments: arguments}
           })
           |> json_response(200)
 

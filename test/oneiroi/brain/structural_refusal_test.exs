@@ -16,6 +16,8 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
   alias Oneiroi.Brain
   alias Oneiroi.Brain.Oracle
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Action
+  alias Oneiroi.Brain.Tools.Family
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Structure
   alias Oneiroi.Fixtures
@@ -213,7 +215,8 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       assert {"Not done: the arguments were not a JSON object.", _} =
                exec(ctx, "position_list", "[1]")
 
-      assert {"Not done: there is no tool named nope.", _} = exec(ctx, "nope", %{"x" => 1})
+      assert {words, _} = exec(ctx, "nope", %{"x" => 1})
+      assert words =~ "There is no family named nope."
     end
 
     test "the coercion table: rows 1 to 5 accepted and normalized, rows 6 to 9 refused" do
@@ -295,7 +298,14 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
 
   defp reads, do: Enum.filter(@reps, fn {name, _} -> Tools.trial_kind(name) == :read end)
 
-  defp expected(reps), do: Enum.map(reps, fn {name, args} -> refusal(name, args) end)
+  defp expected(reps), do: Enum.map(reps, fn {name, args} -> action_refusal(name, args) end)
+
+  defp action_refusal(name, args) do
+    action = Action.handler(name)
+    spec = Tools.spec(name)
+    assert {:refused, words} = Structure.check(Family.action_spec(action, spec), args)
+    words <> "\n" <> Family.details(action, spec)
+  end
 
   defp scripted(reps),
     do:
@@ -398,7 +408,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       want =
         for {name, args} <- @reps do
           if Tools.trial_kind(name) == :read,
-            do: refusal(name, args),
+            do: action_refusal(name, args),
             else: "Not done: the oracle reads; it writes nothing but its answer."
         end
 
@@ -455,7 +465,9 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
     end
 
     test "the MCP server's adapter call under a run, `turn` reserved", ctx do
-      {:ok, token} = AgathosDaimon.register_adapter(ctx.id, "claude-code", "brain", ctx.witness)
+      {:ok, token} =
+        AgathosDaimon.register_adapter(ctx.id, "structural-fixture", "brain", ctx.witness)
+
       before = streams(ctx)
 
       got = for {name, args} <- @reps, do: mcp(ctx.conn, token, name, args)
@@ -500,6 +512,8 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
   end
 
   defp mcp(conn, token, name, args) do
+    call = Oneiroi.ToolCallFixture.canonical(%{name: name, arguments: args})
+
     %{"result" => %{"content" => [%{"text" => text}]}} =
       conn
       |> recycle()
@@ -508,7 +522,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
-        params: %{name: name, arguments: args}
+        params: %{name: call.name, arguments: call.arguments}
       })
       |> json_response(200)
 
@@ -585,7 +599,9 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
 
       sample =
         cases
-        |> Enum.filter(fn {spec, _, _, _} -> Tools.reach(spec, ctx.id) == nil end)
+        |> Enum.filter(fn {spec, _, _, _} ->
+          spec.triage != :only and Tools.reach(spec, ctx.id) == nil
+        end)
         |> Enum.take_random(400)
 
       for {spec, label, args, _named} <- sample do

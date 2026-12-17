@@ -28,6 +28,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.QueueTools
   alias Oneiroi.Brain.SuccessionTools
+  alias Oneiroi.Brain.Surface
   alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Brain.Tools.Args
   alias Oneiroi.Brain.Tools.Family
@@ -158,12 +159,7 @@ defmodule Oneiroi.Brain.Tools do
   @doc "Open the definitions and notices once for a turn (brain#193)."
   def open_surface(turn) do
     kind = Selections.kind(Map.get(turn, :surface_kind))
-
-    if kind == :unclassified,
-      do:
-        Logger.warning("brain: tool surface opener did not name a kind",
-          opener: Map.get(turn, :surface_opener, :unknown)
-        )
+    turn = Map.put_new_lazy(turn, :surface_state, fn -> Surface.settings(turn.resident_id) end)
 
     {definitions, notice} =
       turn
@@ -192,14 +188,33 @@ defmodule Oneiroi.Brain.Tools do
 
     rows(fn action, spec ->
       cond do
-        Map.get(turn, :coder, false) and coder_excluded?(action, spec) -> :hidden
-        spec.holds in [:house, :letters] and admission != :open -> @held
-        spec.holds == :house and held? -> @held_house
-        MapSet.member?(unreachable, spec.name) -> SuccessionTools.out_of_reach_words()
-        switch = Map.get(switches, spec.switch) -> switch_words(switch)
-        triage_refused?(spec, triage?) -> triage_words()
-        Map.get(turn, :surface_kind) == :oracle and spec.kind == :write -> :oracle_write
-        true -> :offered
+        Map.get(turn, :coder, false) and coder_excluded?(action, spec) ->
+          :hidden
+
+        spec.holds in [:house, :letters] and admission != :open ->
+          @held
+
+        spec.holds == :house and held? ->
+          @held_house
+
+        MapSet.member?(unreachable, spec.name) ->
+          SuccessionTools.out_of_reach_words()
+
+        switch = Map.get(switches, spec.switch) ->
+          switch_words(switch)
+
+        triage_refused?(spec, triage?) ->
+          triage_words()
+
+        Map.get(turn, :surface_kind) == :oracle and spec.kind == :write ->
+          :oracle_write
+
+        Map.get(turn, :surface_kind) == :runner and spec.kind == :write and
+            action.runner != :allow ->
+          :runner_write
+
+        true ->
+          :offered
       end
     end)
   end
@@ -444,6 +459,9 @@ defmodule Oneiroi.Brain.Tools do
       nil -> nil
     end
   end
+
+  @doc "Resolve a flat name for historical readers and isolated fixtures."
+  def previous_action(name), do: Action.previous(name)
 
   @doc "Read the kind of a recorded call across the cutover."
   def historical_kind(name, raw) do

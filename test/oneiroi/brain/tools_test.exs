@@ -196,11 +196,11 @@ defmodule Oneiroi.Brain.ToolsTest do
     }
 
     first = Tools.run("transcript_search", ~s({"q":"plover","by":"phrase"}), turn)
-    assert first =~ "[transcript_search · page: 1 · next_page: 2]\n"
+    assert first =~ "[transcript search · page: 1 · next_page: 2]\n"
     assert first =~ "Page 1:"
     # The next page's call, exact (brain#138).
     assert first =~
-             "(Not the end: more matches remain. The next page: transcript_search with q: \"plover\", by: \"phrase\", page: 2.)"
+             "(Not the end: more matches remain. The next page: transcript with action: \"search\", q: \"plover\", by: \"phrase\", page: 2.)"
 
     assert first =~ "assistant, #{Date.to_iso8601(DateTime.to_date(at))}"
 
@@ -238,28 +238,32 @@ defmodule Oneiroi.Brain.ToolsTest do
     }
 
     args = Jason.encode!(%{session: ctx.key, message: "t-long"})
-    {first, _} = Tools.execute("transcript_read", args, turn)
-    assert first =~ ~r/^\[transcript_read · from: 0 · next_from: (\d+) · total: \d+ characters\]/
+    {first, _} = Oneiroi.ToolCallFixture.execute("transcript_read", args, turn)
+    assert first =~ ~r/^\[transcript read · from: 0 · next_from: (\d+) · total: \d+ characters\]/
     [_, next] = Regex.run(~r/next_from: (\d+)/, first)
     assert String.length(first) <= 3_000
 
     assert first =~
-             "The next page: transcript_read with session: #{inspect(ctx.key)}, message: \"t-long\", from: #{next}.)"
+             "The next page: transcript with action: \"read\", session: #{inspect(ctx.key)}, message: \"t-long\", from: #{next}.)"
 
     {second, _} =
-      Tools.execute(
+      Oneiroi.ToolCallFixture.execute(
         "transcript_read",
         Jason.encode!(%{session: ctx.key, message: "t-long", from: String.to_integer(next)}),
         turn
       )
 
-    assert second =~ "[transcript_read · from: #{next} · "
+    assert second =~ "[transcript read · from: #{next} · "
 
     # A page of the conversation: as many messages as fit, the next page
     # starting where it stopped.
-    {page, _} = Tools.execute("transcript_read", Jason.encode!(%{session: ctx.key}), turn)
+    {page, _} =
+      Oneiroi.ToolCallFixture.execute("transcript_read", Jason.encode!(%{session: ctx.key}), turn)
+
     assert page =~ "next_from: 1 · total: 3 messages]"
-    assert page =~ "The next page: transcript_read with session: #{inspect(ctx.key)}, from: 1.)"
+
+    assert page =~
+             "The next page: transcript with action: \"read\", session: #{inspect(ctx.key)}, from: 1.)"
   end
 
   test "the tools answer in words, misuse included", ctx do
@@ -308,7 +312,7 @@ defmodule Oneiroi.Brain.ToolsTest do
 
     assert Tools.run("bookmark_open", ~s({"number": 1}), turn) =~ "#1 a line"
     assert Tools.run("bookmark_extend", ~s({"number": 1, "turns_back": 3}), turn) == "Done."
-    assert Enum.any?(Tools.definitions(), &(&1.function.name == "bookmark_add"))
+    assert Enum.any?(Tools.definitions(), &(&1.function.name == "bookmark"))
   end
 
   test "bookmark_list pages back through every bookmark in the room, in the index's lines, and says what lies further back",
@@ -353,7 +357,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     :ok = Kumbukumbu.pin_bookmark(id, 3, ctx.actor)
 
     # In the definitions and among the reads, so a trial runs it for real.
-    assert Enum.any?(Tools.definitions(), &(&1.function.name == "bookmark_list"))
+    assert Enum.any?(Tools.definitions(), &(&1.function.name == "bookmark"))
     assert "bookmark_list" in Tools.reads()
     assert Tools.trial_kind("bookmark_list") == :read
 

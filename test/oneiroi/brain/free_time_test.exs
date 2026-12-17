@@ -55,7 +55,7 @@ defmodule Oneiroi.Brain.FreeTimeTest do
     assert [%{outcome: "ran", slot: "12:00", session_key: key, turns: 1, did: did}] =
              Brain.free_time_history(ctx.id, 10)
 
-    assert [%{tool: "journal_add", result: added}] = did
+    assert [%{tool: "journal add", result: added}] = did
     assert added =~ "note"
 
     listed = Tools.run("free_time_list", "{}", ctx.turn)

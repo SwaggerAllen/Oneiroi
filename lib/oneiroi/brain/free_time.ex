@@ -105,7 +105,9 @@ defmodule Oneiroi.Brain.FreeTime do
   # output is the platform's line saying what it made.
   defp receipts(messages, writes) do
     for %{role: "tool", content: content} <- messages,
-        [_, name, raw, output] <- [Regex.run(~r/\A([a-z_]+)\((.*?)\) -> (.*)\z/s, content || "")],
+        [_, name, raw, output] <- [
+          Regex.run(~r/\A([a-z][a-z_0-9]*)\((.*?)\) -> (.*)\z/s, content || "")
+        ],
         label = writes.(name, raw),
         is_binary(label) do
       %{

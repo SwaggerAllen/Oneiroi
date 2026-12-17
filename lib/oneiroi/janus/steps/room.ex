@@ -273,7 +273,7 @@ defmodule Oneiroi.Janus.Steps.Room do
 
   defp room_turn(%{id: id, to: to, name: name, event: t} = ctx),
     do:
-      "Your turn in the panel's room on #{name}'s succession (round #{t.round}).#{opened_by_correction(ctx)} #{Readers.who_reads(id, "deliberation", "resident:#{to}")} Read it with succession_room read (resident: \"#{name}\"), then say what you think, skip (a real pass), rest your case, or leave. A draft of the recommendation, or an endorsement, is yours at any time and spends no turn. Your turn ends when you act or when this turn does."
+      "Your turn in the panel's room on #{name}'s succession (round #{t.round}).#{opened_by_correction(ctx)} #{Readers.who_reads(id, "deliberation", "resident:#{to}")} Read it with succession (action: room, operation: read) (resident: \"#{name}\"), then say what you think, skip (a real pass), rest your case, or leave. A draft of the recommendation, or an endorsement, is yours at any time and spends no turn. Your turn ends when you act or when this turn does."
 
   # A round a correction started (janus#121): its first turn says so,
   # since that judge is not woken for the correction apart.
@@ -298,7 +298,7 @@ defmodule Oneiroi.Janus.Steps.Room do
   defp corrected(%{name: name, event: e}) do
     who = e.party |> name_of_party() |> upcase_first()
 
-    "A correction in the panel's room on #{name}'s succession: #{who} corrected #{corrects(e)} (post ##{e.number}). The wrong claim, as they now state it: \"#{e.claim}\" What follows now: \"#{e.consequence}\" Read it, with the evidence, with succession_room read (resident: \"#{name}\"); answer it on your turn, or correct your own word if it leaned on theirs."
+    "A correction in the panel's room on #{name}'s succession: #{who} corrected #{corrects(e)} (post ##{e.number}). The wrong claim, as they now state it: \"#{e.claim}\" What follows now: \"#{e.consequence}\" Read it, with the evidence, with succession (action: room, operation: read) (resident: \"#{name}\"); answer it on your turn, or correct your own word if it leaned on theirs."
   end
 
   defp corrects(c) do
@@ -313,18 +313,18 @@ defmodule Oneiroi.Janus.Steps.Room do
 
   defp endorsed(%{name: name, event: %{draft: n}}),
     do:
-      "Draft #{n} of the recommendation on #{name}'s succession has every judge's endorsement. The room closes on it once every judge still in it rests: rest your case (succession_room rest) if you are done, or say why not. Read it with succession_room read (resident: \"#{name}\")."
+      "Draft #{n} of the recommendation on #{name}'s succession has every judge's endorsement. The room closes on it once every judge still in it rests: rest your case (succession (action: room) rest) if you are done, or say why not. Read it with succession (action: room, operation: read) (resident: \"#{name}\")."
 
   defp rested(%{name: name, event: %{party: rester}}) do
     who = rester |> name_of_party() |> upcase_first()
 
-    "#{who} rested their case in the panel's room on #{name}'s succession. The room closes when every judge still in it rests. Read it with succession_room read (resident: \"#{name}\"), then answer, endorse a draft, or rest your own case."
+    "#{who} rested their case in the panel's room on #{name}'s succession. The room closes when every judge still in it rests. Read it with succession (action: room, operation: read) (resident: \"#{name}\"), then answer, endorse a draft, or rest your own case."
   end
 
   defp ask_close(%{row: row}) do
     minutes = div(DateTime.diff(Clock.now(), row.deliberation_opened_at), 60)
 
-    "The panel's room on your succession has been open #{minutes} minutes. You may call it closed with succession_room close; the panel then has ten more minutes. Or leave it to run on: it ends when every judge rests."
+    "The panel's room on your succession has been open #{minutes} minutes. You may call it closed with succession (action: room) close; the panel then has ten more minutes. Or leave it to run on: it ends when every judge rests."
   end
 
   defp name_of_party("resident:" <> id) do
