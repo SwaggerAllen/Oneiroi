@@ -39,6 +39,7 @@ defmodule Oneiroi.Brain.Turn do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Compaction
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Plugins
