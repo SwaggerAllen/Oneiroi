@@ -28,7 +28,8 @@ defmodule Oneiroi.Brain.Checkin do
   def part(_resident_id, _key), do: nil
 
   @doc "As part/2, with the tool names that write, for the parts that read receipts (rounds, sunna#39)."
-  @spec part(String.t(), String.t(), [String.t()]) :: String.t() | nil
+  @spec part(String.t(), String.t(), (String.t(), String.t() -> String.t() | nil)) ::
+          String.t() | nil
   def part(resident_id, "rounds", writes), do: rounds(resident_id, writes)
   def part(resident_id, key, _writes), do: part(resident_id, key)
 

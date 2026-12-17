@@ -20,11 +20,18 @@ defmodule Oneiroi.Sunna.FreeTimeWorker do
       when pass in ["people", "behaviour", "presence"],
       do: FreeTimes.night_pass(id, pass, day, slot, args["session_key"], args["n"] || 1)
 
-  def run(%{"resident_id" => resident_id, "session_key" => key, "turn" => "plan"}),
-    do: FreeTimes.plan_free_time(resident_id, key)
+  def run(%{"resident_id" => resident_id, "session_key" => key, "turn" => "plan"} = args),
+    do: FreeTimes.plan_free_time(resident_id, key, args["surface_additions"] || [])
 
   def run(%{"resident_id" => resident_id, "session_key" => key, "turn" => n} = args),
-    do: FreeTimes.continue_free_time(resident_id, key, n, args["run"])
+    do:
+      FreeTimes.continue_free_time(
+        resident_id,
+        key,
+        n,
+        args["run"],
+        args["surface_additions"] || []
+      )
 
   @doc "Enqueues turn `n` of the bedtime scene pass before `slot` (sunna#34), once a day a turn."
   def enqueue_scene(resident_id, day, slot, key, n) do
@@ -59,17 +66,24 @@ defmodule Oneiroi.Sunna.FreeTimeWorker do
   end
 
   @doc "Enqueues a run's planning turn (sunna#31), once per run of the conversation (sunna#69)."
-  def enqueue_plan(resident_id, key, run \\ nil), do: enqueue(resident_id, key, "plan", run)
+  def enqueue_plan(resident_id, key, run \\ nil, additions \\ []),
+    do: enqueue(resident_id, key, "plan", run, additions)
 
   @doc """
   Enqueues turn `n` of the free-time pass in `key`, once per run
   (sunna#69): a slot's run, or a letter's wake resuming the same
   conversation later, each with its own turns and planning turn.
   """
-  def enqueue(resident_id, key, n, run \\ nil) do
+  def enqueue(resident_id, key, n, run \\ nil, additions \\ []) do
     Jobs.enqueue(
       __MODULE__,
-      %{"resident_id" => resident_id, "session_key" => key, "turn" => n, "run" => run},
+      %{
+        "resident_id" => resident_id,
+        "session_key" => key,
+        "turn" => n,
+        "run" => run,
+        "surface_additions" => additions
+      },
       unique: [period: :infinity, keys: [:session_key, :run, :turn]]
     )
   end

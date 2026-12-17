@@ -27,6 +27,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
   alias Oneiroi.Brain.Runner.Board
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Store.TurnSurface
   alias Oneiroi.Nisaba.Catalog.Row
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Nisaba.Store.Usage
@@ -185,7 +186,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
 
       assert post(as(ctx.runner), base(ctx) <> "/runner/turns/ref-runner-0001/status", %{
                state: "tool",
-               tool: "bookmark_list"
+               tool: "bookmark"
              })
              |> response(204)
 
@@ -198,7 +199,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
           jsonrpc: "2.0",
           id: 1,
           method: "tools/call",
-          params: %{name: "bookmark_list", arguments: %{}}
+          params: %{name: "bookmark", arguments: %{action: "list"}}
         })
 
       assert %{"result" => %{"_meta" => %{"oneiroi/turn" => %{"ref" => "ref-runner-0001"}}}} =
@@ -217,7 +218,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
                &(&1.role == :assistant and &1.content == "Hello back.")
              )
 
-      assert Enum.any?(captured.messages, &(&1.role == :tool and &1.content =~ "bookmark_list("))
+      assert Enum.any?(captured.messages, &(&1.role == :tool and &1.content =~ "bookmark("))
 
       # Priced at the catalog's API price, counted, runtime `runner`.
       assert [%{model: @opus, cost_nanos: 10_000, runtime: "runner", estimated: true}] =
@@ -275,12 +276,21 @@ defmodule OneiroiWeb.RunnerRoutesTest do
         for: id
       )
 
-      {:ok, _} = Brain.submit(id, ctx.key, "the same turn", ctx.witness, "ref-parity-001")
+      {:ok, _} =
+        Brain.submit(id, ctx.key, "the same turn", ctx.witness, "ref-parity-001",
+          surface_kind: :chat
+        )
+
       leased(ctx)
 
       context =
         post(as(ctx.runner), base(ctx) <> "/runner/turns/ref-parity-001/start")
         |> json_response(200)
+
+      assert %{kind: "chat", opened_at: %DateTime{}} =
+               Scope.resident(id, fn ->
+                 Repo.get_by(TurnSurface, session_key: ctx.key, turn_ref: "ref-parity-001")
+               end)
 
       # The same opened turn sent to the platform's model: a rate limit
       # under fall_back.
@@ -481,7 +491,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
           jsonrpc: "2.0",
           id: 1,
           method: "tools/call",
-          params: %{name: "bookmark_list", arguments: arguments}
+          params: %{name: "bookmark", arguments: Map.put(arguments, :action, "list")}
         })
         |> json_response(200)
         |> Map.fetch!("result")

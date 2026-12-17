@@ -39,3 +39,7 @@ A fresh install takes the address it is given and keeps it, so it is the one cli
 ## #21
 
 Routine queue reads and writes need the same platform permissions from the coder as from the resident. Codex can require approval for an MCP call even when its outer policy forbids prompting. The Oneiroi server grants access to the tools it serves and enforces the boundary on direct calls too, so ordinary work can proceed independently of Codex's prompt and sensitive decisions stay in their existing workflows.
+
+## #22
+
+A coder's authority follows the work it performs. Opening the resident's own model turn through a runner changes the transport. A coder acting as her hands may maintain documents and work without making entries in the records she authors as herself.

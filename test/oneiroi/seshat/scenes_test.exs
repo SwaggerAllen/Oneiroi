@@ -263,7 +263,7 @@ defmodule Oneiroi.Seshat.ScenesTest do
        ctx do
     assert "scene_write" in Tools.writes()
     refute "scene_write" in Tools.reads()
-    assert Enum.any?(Tools.definitions_for(ctx.id), &(&1.function.name == "scene_write"))
+    assert "scene_write" in Oneiroi.ToolCallFixture.offered(ctx.id)
 
     answer = Tools.run("scene_write", Jason.encode!(scene()), ctx.turn)
     assert answer =~ "Wrote scene 1 of #{@day} into scenes/#{@day}.md."
@@ -413,10 +413,10 @@ defmodule Oneiroi.Seshat.ScenesTest do
     end
 
     # The tool says the same bounds.
-    [tool] = Enum.filter(Tools.definitions_for(ctx.id), &(&1.function.name == "scene_write"))
-    assert tool.function.description =~ "at most #{Seshat.Scene.people_max()} names"
-    assert tool.function.description =~ "#{Seshat.Scene.name_max()} characters"
-    assert tool.function.parameters.properties.people.type == "array"
+    tool = Oneiroi.ToolCallFixture.action("scene_write")
+    assert tool.description =~ "at most #{Seshat.Scene.people_max()} names"
+    assert tool.description =~ "#{Seshat.Scene.name_max()} characters"
+    assert tool.parameters.properties.people.type == "array"
   end
 
   test "a version 1 SceneWritten upcasts to naming no one" do

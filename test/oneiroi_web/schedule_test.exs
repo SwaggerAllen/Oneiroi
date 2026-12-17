@@ -152,7 +152,7 @@ defmodule OneiroiWeb.ScheduleTest do
     :ok = Oneiroi.Gaia.store_key(account.id, "sk-or-test", actor)
     on_exit(fn -> Fake.clear(for: id) end)
 
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [%{name: "journal_add", arguments: %{kind: "note", text: "Herons at the weir."}}],
       "Done for tonight.",
       for: id

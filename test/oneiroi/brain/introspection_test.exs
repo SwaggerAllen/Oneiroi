@@ -39,7 +39,7 @@ defmodule Oneiroi.Brain.IntrospectionTest do
     assert prompts =~ "priv/prompts/judge_dispute.md (sealed: witness-only by the explicit list)"
 
     assert run("source_read", %{path: "priv/prompts/free_time.md"}, ctx) =~
-             "[source_read · path: priv/prompts/free_time.md · from: 0 · next_from: end · total: "
+             "[source read · path: priv/prompts/free_time.md · from: 0 · next_from: end · total: "
 
     assert run("source_read", %{path: "priv/prompts/judge_dispute.md"}, ctx) =~ "is sealed"
 
@@ -73,13 +73,13 @@ defmodule Oneiroi.Brain.IntrospectionTest do
     first = run("source_read", %{path: "design/oneiroi-spec.md"}, ctx)
 
     assert first =~
-             "[source_read · path: design/oneiroi-spec.md · from: 0 · next_from: 12000 · total: "
+             "[source read · path: design/oneiroi-spec.md · from: 0 · next_from: 12000 · total: "
 
     assert first =~
-             ~r/The next page: source_read with path: "design\/oneiroi-spec\.md", from: 12000\.\)\z/
+             ~r/The next page: source with action: \"read\", path: "design\/oneiroi-spec\.md", from: 12000\.\)\z/
 
     assert run("source_read", %{path: "design/oneiroi-spec.md", from: 12_000}, ctx) =~
-             "[source_read · path: design/oneiroi-spec.md · from: 12000 · next_from: "
+             "[source read · path: design/oneiroi-spec.md · from: 12000 · next_from: "
 
     assert run("source_read", %{path: "design/oneiroi-spec.md", from: 99_999_999}, ctx) =~
              "Not done: from 99999999 is past the end of design/oneiroi-spec.md: it has "
@@ -93,7 +93,7 @@ defmodule Oneiroi.Brain.IntrospectionTest do
     assert run("repo_list", %{}, ctx) =~ "design/"
 
     assert run("repo_read", %{path: "design/plan.md"}, ctx) ==
-             "[repo_read · path: design/plan.md · from: 0 · next_from: end · total: 18 characters]\n# Plan\n\nThe house."
+             "[source repo_read · path: design/plan.md · from: 0 · next_from: end · total: 18 characters]\n# Plan\n\nThe house."
 
     assert run("repo_read", %{path: "design/plan.md", from: 18}, ctx) ==
              "Not done: from 18 is past the end of design/plan.md: it has 18 characters, so from runs from 0 to 17."

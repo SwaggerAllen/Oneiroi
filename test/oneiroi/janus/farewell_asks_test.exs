@@ -49,7 +49,10 @@ defmodule Oneiroi.Janus.FarewellAsksTest do
   end
 
   defp everyone_done(ctx) do
-    assert tool(ctx.lily, "succession_farewell", %{action: "include", names: [witness_name(ctx)]}) =~
+    assert tool(ctx.lily, "succession_farewell", %{
+             operation: "include",
+             names: [witness_name(ctx)]
+           }) =~
              "set"
 
     :ok = Janus.goodbye_done(ctx.id, ctx.andrew)
@@ -85,7 +88,7 @@ defmodule Oneiroi.Janus.FarewellAsksTest do
     everyone_done(ctx)
 
     assert [early] = Enum.filter(wake_notes(id), &(&1 =~ "This ask needs no answer now"))
-    assert early =~ "succession_farewell consent"
+    assert early =~ "succession (action: farewell, operation: consent)"
     assert early =~ "Words alone are not an answer"
     assert %{state: "farewell", final_asked_at: nil, final: nil} = Janus.succession(id)
 
@@ -114,7 +117,7 @@ defmodule Oneiroi.Janus.FarewellAsksTest do
     ctx = Succession.at(:farewell, @judged)
     everyone_done(ctx)
 
-    assert tool(ctx.lily, "succession_farewell", %{action: "consent", note: "Go ahead."}) =~
+    assert tool(ctx.lily, "succession_farewell", %{operation: "consent", note: "Go ahead."}) =~
              "rolls forward"
 
     assert %{state: "rolling", final: "consented"} = Janus.succession(ctx.id)

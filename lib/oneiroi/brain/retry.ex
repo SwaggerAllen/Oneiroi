@@ -28,6 +28,7 @@ defmodule Oneiroi.Brain.Retry do
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Error
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
 
@@ -69,7 +70,7 @@ defmodule Oneiroi.Brain.Retry do
           purpose(action(resident_id, other, kinds)) == purpose(what),
           do: settle_one(other, actor, "answered by the run again of #{turn_ref}")
 
-      start(resident_id, what, failure.reason, actor)
+      start(resident_id, what, failure, actor)
       {:ok, label(what)}
     end
   end
@@ -84,10 +85,10 @@ defmodule Oneiroi.Brain.Retry do
 
       whats =
         failures
-        |> Enum.map(&{action(resident_id, &1, kinds), &1.reason})
+        |> Enum.map(&{action(resident_id, &1, kinds), &1})
         |> Enum.uniq_by(fn {what, _reason} -> purpose(what) end)
 
-      for {what, reason} <- whats, do: start(resident_id, what, reason, actor)
+      for {what, failure} <- whats, do: start(resident_id, what, failure, actor)
       {:ok, Enum.map(whats, fn {what, _} -> label(what) end)}
     end
   end
@@ -98,8 +99,8 @@ defmodule Oneiroi.Brain.Retry do
   defp label({:checkin, _key, label}), do: label
   defp label({_kind, label}), do: label
 
-  defp start(resident_id, what, reason, actor) do
-    Task.Supervisor.start_child(@tasks, fn -> run(resident_id, what, reason, actor) end)
+  defp start(resident_id, what, failure, actor) do
+    Task.Supervisor.start_child(@tasks, fn -> run(resident_id, what, failure, actor) end)
   end
 
   defp run(resident_id, {:free_time, _}, _reason, actor),
@@ -110,12 +111,13 @@ defmodule Oneiroi.Brain.Retry do
   defp run(resident_id, {:checkin, key, _}, _reason, actor),
     do: Sunna.retry_checkin(resident_id, key, actor)
 
-  defp run(resident_id, {:chat, _}, reason, actor),
+  defp run(resident_id, {:chat, _}, failure, actor),
     do:
       Sunna.wake_main_now(
         resident_id,
-        "A turn here failed earlier and your witness asked for it again (the failure: #{String.slice(reason || "unknown", 0, 200)}). Pick up where it left off.",
-        actor
+        "A turn here failed earlier and your witness asked for it again (the failure: #{String.slice(failure.reason || "unknown", 0, 200)}). Pick up where it left off.",
+        actor,
+        surface_kind: SurfaceKind.normalize(Map.get(failure, :surface_kind))
       )
 
   defp settle(failures, actor) do

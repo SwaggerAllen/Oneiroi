@@ -152,7 +152,7 @@ defmodule Oneiroi.AgathosDaimon.FormationTest do
     assert "AGENTS.md" in labels
 
     # The outside's tools are neither shown nor run.
-    names = id |> Tools.definitions_for() |> Enum.map(& &1.function.name)
+    names = Oneiroi.ToolCallFixture.offered(id)
 
     for held <-
           ~w(household_read household_post correspondence_list reply_draft letter_inbox letter_send),
@@ -176,7 +176,7 @@ defmodule Oneiroi.AgathosDaimon.FormationTest do
       AgathosDaimon.propose_contract(id, %{}, "A first agreement.", "after our talk", ctx.witness)
 
     :ok = AgathosDaimon.agree_contract(id, v, "yes", ctx.her)
-    names = id |> Tools.definitions_for() |> Enum.map(& &1.function.name)
+    names = Oneiroi.ToolCallFixture.offered(id)
     assert "letter_inbox" in names and "correspondence_list" in names
     refute Tools.run("letter_inbox", "{}", turn) =~ "agree your first contract"
     {:ok, preview} = Brain.preview(id, main, "Hello.", ctx.witness)

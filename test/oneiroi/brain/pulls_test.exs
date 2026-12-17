@@ -96,10 +96,10 @@ defmodule Oneiroi.Brain.PullsTest do
 
     # The read contract (brain#135): the header, and the exact next call.
     assert cut =~
-             "[pr_diffs · path: lib/oneiroi/seshat/kinds.ex · from: 0 · next_from: 10 · total: "
+             "[source pr_diffs · path: lib/oneiroi/seshat/kinds.ex · from: 0 · next_from: 10 · total: "
 
     assert cut =~
-             ~s|The next page: pr_diffs with number: 70, files: ["lib/oneiroi/seshat/kinds.ex"], from: 10.)|
+             ~s|The next page: source with action: \"pr_diffs\", number: 70, files: ["lib/oneiroi/seshat/kinds.ex"], from: 10.)|
 
     assert run("pr_diffs", %{number: 70, files: ["lib/oneiroi/seshat/kinds.ex"], from: 10_000}) =~
              "Not done: from 10000 is past the end of lib/oneiroi/seshat/kinds.ex's diff: it has "
@@ -293,21 +293,21 @@ defmodule Oneiroi.Brain.PullsTest do
     test "a long meta is cut with the call that reads on, and a from past the end is refused" do
       whole = run("pr_meta", %{number: 70})
       [header, _] = String.split(whole, "\n", parts: 2)
-      "[pr_meta · from: 0 · next_from: end · total: " <> total = header
+      "[source pr_meta · from: 0 · next_from: end · total: " <> total = header
       total = total |> String.trim_trailing(" characters]") |> String.to_integer()
 
       configure(%{{:brain, :pulls_diff_chars} => 50})
 
       first = run("pr_meta", %{number: 70})
-      assert first =~ "[pr_meta · from: 0 · next_from: 50 · total: #{total} characters]"
+      assert first =~ "[source pr_meta · from: 0 · next_from: 50 · total: #{total} characters]"
       assert first =~ "Pull request #70"
       refute first =~ "logo.png"
-      assert first =~ "The next page: pr_meta with number: 70, from: 50.)"
+      assert first =~ "The next page: source with action: \"pr_meta\", number: 70, from: 50.)"
 
       last = run("pr_meta", %{number: 70, from: total - 30})
 
       assert last =~
-               "[pr_meta · from: #{total - 30} · next_from: end · total: #{total} characters]"
+               "[source pr_meta · from: #{total - 30} · next_from: end · total: #{total} characters]"
 
       assert last =~ "logo.png"
       refute last =~ "Not the end"
@@ -321,12 +321,20 @@ defmodule Oneiroi.Brain.PullsTest do
     test "every read the bound pages is offered the from its cut names" do
       by_name = Map.new(Tools.definitions(), &{&1.function.name, &1.function.parameters})
 
-      for name <- ["pr_meta", "source_list", "queue_list", "repo_log"] do
-        assert %{from: %{type: "integer", minimum: 0}} = by_name[name].properties, name
+      properties = fn family, action ->
+        Enum.find(by_name[family].oneOf, &(&1.properties.action.const == action)).properties
       end
 
-      # A write is offered no from it does not take.
-      refute Map.has_key?(by_name["letter_send"].properties, :from)
+      for {family, action} <- [
+            {"source", "pr_meta"},
+            {"source", "list"},
+            {"queue", "list"},
+            {"source", "repo_log"}
+          ] do
+        assert %{from: %{type: "integer", minimum: 0}} = properties.(family, action)
+      end
+
+      refute Map.has_key?(properties.("letter", "send"), :from)
     end
   end
 
@@ -415,12 +423,12 @@ defmodule Oneiroi.Brain.PullsTest do
       assert first =~ "Built here: GitHub sent no diff for this file"
 
       assert first =~
-               "[pr_diffs · path: systems/seshat.md · from: 0 · next_from: 10 · total: #{total} characters]"
+               "[source pr_diffs · path: systems/seshat.md · from: 0 · next_from: 10 · total: #{total} characters]"
 
       assert first =~ "```diff\n#{String.slice(whole, 0, 10)}\n```"
 
       assert first =~
-               ~s|The next page: pr_diffs with number: 80, files: ["systems/seshat.md"], from: 10.)|
+               ~s|The next page: source with action: \"pr_diffs\", number: 80, files: ["systems/seshat.md"], from: 10.)|
 
       second = run("pr_diffs", %{number: 80, files: ["systems/seshat.md"], from: 10})
       assert second =~ "Built here: GitHub sent no diff for this file"

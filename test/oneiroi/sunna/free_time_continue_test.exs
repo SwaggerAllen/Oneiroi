@@ -34,7 +34,7 @@ defmodule Oneiroi.Sunna.FreeTimeContinueTest do
 
     # A pass that keeps reading: every turn spends its rounds, unless the
     # test says it is done.
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         send(test, {:asked, request.messages})
 

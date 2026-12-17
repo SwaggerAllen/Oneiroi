@@ -93,7 +93,7 @@ defmodule Oneiroi.Brain.OracleTest do
     ask(ctx, [%{question: "When did the heron first come up?", sources: ["bookmark/1"]}])
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: messages} ->
         send(test, {:asked, messages})
 
@@ -183,7 +183,7 @@ defmodule Oneiroi.Brain.OracleTest do
 
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: messages} ->
         last = List.last(messages).content
 
@@ -221,7 +221,7 @@ defmodule Oneiroi.Brain.OracleTest do
     ask(ctx, [%{question: "Everything about the heron?"}])
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         if request.tool_choice == "none" do
           send(test, {:last_word, request.messages})
@@ -256,7 +256,7 @@ defmodule Oneiroi.Brain.OracleTest do
   test "a reading that still says nothing fails with a diagnosis, not one word", ctx do
     ask(ctx, [%{question: "Anything at all?"}])
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         if request.tool_choice == "none",
           do: {:ok, ""},

@@ -1,15 +1,8 @@
 defmodule Oneiroi.Brain.DefinitionsGoldenTest do
   @moduledoc """
-  The golden tool definitions: what the model receives as its tools,
-  name, description and parameter schema, held to the file it was
-  recorded in. `Tools.definitions/0` whole, and `definitions_for/1` for
-  three residents: one held from her house (no agreement in force), one
-  admitted, and the triage resident. Every kind of turn is offered the
-  same tools since brain#176 put `seed_plant` in all of them. The refactors of the tool surface (one spec per tool, one
-  execution path, the split by family) move these around without
-  changing them, and this is the test that says so. A change meant to
-  change what a resident is offered records the file again, on purpose,
-  in its own commit:
+  Canonical family schemas and the families available to admitted, held
+  and triage residents. Update the recorded definitions when the actual
+  model contract changes:
 
       GOLDEN_TOOLS=record mix test test/oneiroi/brain/definitions_golden_test.exs
   """
@@ -86,7 +79,7 @@ defmodule Oneiroi.Brain.DefinitionsGoldenTest do
                GOLDEN_TOOLS=record mix test test/oneiroi/brain/definitions_golden_test.exs
            """
 
-    # A resident's offer is a selection of the definitions, never a rewording.
+    # Each offered family uses a canonical definition name, folded or expanded.
     for key <- ~w(held admitted triage), name <- want[key] do
       assert Map.has_key?(want_defs, name), "#{key} is offered #{name}, which no definition names"
     end

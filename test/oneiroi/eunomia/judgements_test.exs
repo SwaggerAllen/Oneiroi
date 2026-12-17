@@ -32,7 +32,7 @@ defmodule Oneiroi.Eunomia.JudgementsTest do
   # The judge and the resident answer from one fake: the script tells
   # them apart by the model the ledger put on the request.
   defp judge_says(id, text) do
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn
         %{model: "fake/judge"} -> {:ok, text}
         _request -> {:ok, "I hear you."}
@@ -130,7 +130,7 @@ defmodule Oneiroi.Eunomia.JudgementsTest do
 
   test "a judge that does not answer in time is recorded as timed out, unjudged, and the resident answers alone",
        ctx do
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn
         %{model: "fake/judge"} ->
           Process.sleep(600)
@@ -244,7 +244,7 @@ defmodule Oneiroi.Eunomia.JudgementsTest do
 
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn
         %{model: "fake/judge", messages: shown} ->
           send(test, {:judge, shown})
@@ -420,7 +420,7 @@ defmodule Oneiroi.Eunomia.JudgementsTest do
 
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: messages} ->
         send(test, {:request, messages})
         {:ok, "I see."}
@@ -477,7 +477,7 @@ defmodule Oneiroi.Eunomia.JudgementsTest do
     id = ctx.id
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn
         %{model: "fake/judge"} ->
           {:ok, "ADVICE: hold\nThe position stands."}
@@ -520,7 +520,7 @@ defmodule Oneiroi.Eunomia.JudgementsTest do
     assert [%{ref: dispute_ref, position_number: 1, advice: "hold", settlement: nil}] =
              Eunomia.disputes(id)
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: messages} ->
         # The history now carries the first turn's tool messages, so the
         # round is told by the last message rather than by any tool message.

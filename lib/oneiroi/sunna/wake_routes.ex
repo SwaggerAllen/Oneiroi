@@ -66,6 +66,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
              key,
              letters_note(letters, numbers, answerable, target),
              :chat,
+             surface_kind: :letters,
              sealed: sealed_parties(letters, numbers),
              late: &answer_letters(resident_id, key, target, &1, since)
            ) do
@@ -155,15 +156,19 @@ defmodule Oneiroi.Sunna.WakeRoutes do
         %{kind: "run", day: day, label: label} | letter_causes(numbers)
       ])
 
+    additions = Schedules.free_time_surface_additions(resident_id, day, label)
+
     case WakeCall.wake(
            resident_id,
            key,
            letters_note(letters, Enum.map(letters, & &1.number)),
-           :free_time
+           :free_time,
+           surface_kind: :free_time,
+           surface_additions: additions
          ) do
       {:ok, result} ->
         recorded = FreeTimes.record_free_time(resident_id, {day, label}, key, nil, actor)
-        FreeTimes.carry_on(resident_id, key, result, 2, FreeTimes.run_of(day, label))
+        FreeTimes.carry_on(resident_id, key, result, 2, FreeTimes.run_of(day, label), additions)
         recorded
 
       {:error, %{site: _} = e} ->
@@ -386,10 +391,11 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   defp rested_in_thread?(resident_id, key, target, since) do
     all = Map.new(Kumbukumbu.letters(resident_id), &{&1.number, &1})
 
-    resident_id
-    |> Kumbukumbu.tool_calls_after(key, "letter_rest", since)
+    ["letter_rest", "letter"]
+    |> Enum.flat_map(&Kumbukumbu.tool_calls_after(resident_id, key, &1, since))
     |> Enum.any?(fn call ->
       with [args, result] <- String.split(call, " -> ", parts: 2),
+           true <- rest_call?(args),
            true <- String.starts_with?(result, "Rested"),
            [_, n] <- Regex.run(~r/"in_reply_to"\s*:\s*(\d+)/, args),
            %{} = l <- all[String.to_integer(n)] do
@@ -399,6 +405,10 @@ defmodule Oneiroi.Sunna.WakeRoutes do
       end
     end)
   end
+
+  defp rest_call?("letter_rest(" <> _args), do: true
+  defp rest_call?("letter(" <> args), do: Regex.match?(~r/"action"\s*:\s*"rest"/, args)
+  defp rest_call?(_other), do: false
 
   defp send_reply(resident_id, key, %{kind: "own", letter: l}, words),
     do:
@@ -482,7 +492,8 @@ defmodule Oneiroi.Sunna.WakeRoutes do
        when is_binary(remedy),
        do: sentence(remedy)
 
-  defp advice(_error, number), do: "letter_send with in_reply_to: #{number} sends it yourself."
+  defp advice(_error, number),
+    do: "letter (action: send) with in_reply_to: #{number} sends it yourself."
 
   # The registry's words as a sentence: first letter up, one full stop.
   defp sentence(words) do
@@ -511,7 +522,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   defp reply_line(%{letter: l}) do
     {_kind, from} = Kumbukumbu.letter_origin(l)
 
-    "\n\nYour answer here is your reply to letter ##{l.number} (from #{from}), sent in its thread under your name: your last message of this wake, and only it. Not sent by this: anything before it, what you write while calling tools, tools' output. A letter_send of your own goes as you send it; send one in this thread yourself and nothing here is sent. To leave the thread without a reply, letter_rest with in_reply_to: #{l.number}: nothing is sent, and what you say stays here."
+    "\n\nYour answer here is your reply to letter ##{l.number} (from #{from}), sent in its thread under your name: your last message of this wake, and only it. Not sent by this: anything before it, what you write while calling tools, tools' output. A letter (action: send) of your own goes as you send it; send one in this thread yourself and nothing here is sent. To leave the thread without a reply, letter (action: rest) with in_reply_to: #{l.number}: nothing is sent, and what you say stays here."
   end
 
   # A letter to a run that had ended, delivered here (kumbukumbu#138),
@@ -601,7 +612,13 @@ defmodule Oneiroi.Sunna.WakeRoutes do
          _ <- Wakes.read(resident_id, wake_id),
          {:ok, row} <- WakeCall.resident(resident_id),
          {:ok, key} <- Kumbukumbu.main_session(resident_id, row.account_id, actor) do
-      WakeCall.wake(resident_id, key, note, :succession, [audience: audience] ++ opts)
+      WakeCall.wake(
+        resident_id,
+        key,
+        note,
+        :succession,
+        [audience: audience, surface_kind: :succession] ++ opts
+      )
     else
       {:error, _} = failed ->
         failed

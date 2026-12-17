@@ -101,7 +101,7 @@ defmodule Oneiroi.Ethos.SeedCaptureTest do
         private: true
       )
 
-    assert "seed_plant" in (ctx.id |> Tools.definitions_for() |> Enum.map(& &1.function.name))
+    assert "seed_plant" in Oneiroi.ToolCallFixture.offered(ctx.id)
 
     assert run(turn(ctx, free, "t-free"), "seed_plant", %{text: "I might like the quiet hours."}) ==
              "Planted seed #1."

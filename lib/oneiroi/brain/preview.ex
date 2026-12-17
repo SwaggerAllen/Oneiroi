@@ -38,13 +38,13 @@ defmodule Oneiroi.Brain.Preview do
   the trigger lane, as a turn's opening words do). The caller has
   checked the witness may read the session.
   """
-  @spec preview(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+  @spec preview(String.t(), String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
           {:ok, %{description: String.t(), compacts_first: boolean(), sections: [entry()]}}
           | {:error, Error.t()}
-  def preview(resident_id, session_key, text, actor) do
+  def preview(resident_id, session_key, text, actor, opts \\ []) do
     case Oneiroi.AgathosDaimon.fetch(resident_id) do
       {:ok, row} ->
-        run = Turn.dry_run(row, resident_id, session_key, text, actor)
+        run = Turn.dry_run(row, resident_id, session_key, text, actor, opts)
         withholds? = Oneiroi.AgathosDaimon.contract(resident_id).preview_withholds_words
 
         {:ok,

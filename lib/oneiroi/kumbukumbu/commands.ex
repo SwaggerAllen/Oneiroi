@@ -36,8 +36,13 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :model,
         :speaker,
         :wake_id,
-        :lease_id
+        :lease_id,
+        :surface_kind
       ]
+  end
+
+  defmodule OpenTurnSurface do
+    use Oneiroi.Command, fields: [:id, :resident_id, :session_key, :turn_ref, :kind, :additions]
   end
 
   defmodule CaptureTurn do
@@ -57,7 +62,8 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :ending,
         :reply_unavailable,
         :stopped,
-        :model
+        :model,
+        :surface_kind
       ]
   end
 
@@ -212,7 +218,8 @@ defmodule Oneiroi.Kumbukumbu.Commands do
   end
 
   defmodule FailCapture do
-    use Oneiroi.Command, fields: [:id, :resident_id, :session_key, :turn_ref, :reason]
+    use Oneiroi.Command,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :reason, :surface_kind]
   end
 
   defmodule ResolveCaptureFailure do

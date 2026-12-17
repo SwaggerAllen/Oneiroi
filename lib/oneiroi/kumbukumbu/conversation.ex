@@ -197,9 +197,27 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
               model: c.model,
               speaker: c.speaker,
               wake_id: c.wake_id,
-              lease_id: c.lease_id
+              lease_id: c.lease_id,
+              surface_kind: c.surface_kind
             }
           ]
+  end
+
+  def execute(%__MODULE__{started: started}, %Commands.OpenTurnSurface{} = c) do
+    if MapSet.member?(started, c.turn_ref) do
+      []
+    else
+      %Events.TurnSurfaceOpened{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        resident_id: c.resident_id,
+        session_key: c.session_key,
+        turn_ref: c.turn_ref,
+        kind: c.kind,
+        additions: c.additions
+      }
+    end
   end
 
   def execute(%__MODULE__{turns: turns} = s, %Commands.CaptureTurn{} = c) do
@@ -235,7 +253,8 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
           ending: c.ending,
           reply_unavailable: c.reply_unavailable,
           stopped: c.stopped,
-          model: c.model
+          model: c.model,
+          surface_kind: c.surface_kind
         }
 
         # A capture at Stop or an interruption ends a coder's turn
@@ -484,7 +503,8 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       resident_id: c.resident_id,
       session_key: c.session_key,
       turn_ref: c.turn_ref,
-      reason: c.reason
+      reason: c.reason,
+      surface_kind: c.surface_kind
     }
   end
 
@@ -625,6 +645,9 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
         runtime: Map.get(e, :runtime),
         state: :open
     }
+
+  def apply(%__MODULE__{} = s, %Events.TurnSurfaceOpened{} = e),
+    do: %{s | started: MapSet.put(s.started, e.turn_ref)}
 
   def apply(%__MODULE__{} = s, %Events.TurnStarted{} = e) do
     %{

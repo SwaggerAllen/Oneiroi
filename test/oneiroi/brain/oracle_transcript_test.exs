@@ -100,7 +100,7 @@ defmodule Oneiroi.Brain.OracleTranscriptTest do
   test "named whole, it is not read up front, and the oracle is pointed to its tools", ctx do
     words = ask(ctx, "transcript/#{ctx.key}")
     assert words =~ "Not read up front: transcript/#{ctx.key} is 20 messages"
-    assert words =~ "transcript_search"
+    assert words =~ "transcript (action: search) finds where the question lives"
     assert words =~ "Try your search tools before reading anything from start to finish"
     refute words =~ "said 7."
   end

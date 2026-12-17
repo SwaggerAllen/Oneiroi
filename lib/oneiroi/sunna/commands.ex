@@ -25,7 +25,7 @@ defmodule Oneiroi.Sunna.Commands do
 
   defmodule SetFreeTime do
     # `times`: the day's free-time slots as HH:MMs (sunna#22).
-    use Oneiroi.Command, fields: [:id, :times]
+    use Oneiroi.Command, fields: [:id, :times, :surface_additions]
   end
 
   defmodule OpenDay do
@@ -45,7 +45,7 @@ defmodule Oneiroi.Sunna.Commands do
   defmodule AddFreeTimeOnce do
     # A one-off free-time slot (sunna#45): a day and a time in her zone,
     # either party's, on top of the standing list.
-    use Oneiroi.Command, fields: [:id, :day, :time]
+    use Oneiroi.Command, fields: [:id, :day, :time, :surface_additions]
   end
 
   defmodule StartRound do

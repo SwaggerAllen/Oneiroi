@@ -24,6 +24,8 @@ defmodule Oneiroi.Brain.Page do
   total less the next offset (a cursor), the page says so as `remain`.
   """
 
+  alias Oneiroi.Brain.Tools.Action
+
   @type t :: %{
           required(:tool) => String.t(),
           required(:from) => non_neg_integer() | nil,
@@ -57,7 +59,7 @@ defmodule Oneiroi.Brain.Page do
         ]
 
     shown = for {k, v} <- fields, v not in [nil, ""], do: "#{k}: #{v}"
-    "[" <> Enum.join([page.tool | shown], " · ") <> "]"
+    "[" <> Enum.join([display_tool(page.tool) | shown], " · ") <> "]"
   end
 
   @doc """
@@ -73,8 +75,30 @@ defmodule Oneiroi.Brain.Page do
   @doc "The call that reads the next page, every argument it needs spelled."
   @spec next_call(t()) :: String.t()
   def next_call(%{tool: tool, call: args, next: next} = page) do
-    args = args ++ [{key(page), next}]
+    {tool, args} = page_call(tool, args ++ [{key(page), next}])
     "#{tool} with " <> Enum.map_join(args, ", ", fn {k, v} -> "#{k}: #{value(v)}" end)
+  end
+
+  defp display_tool(key) do
+    case Action.handler(key) do
+      nil -> key
+      action -> action.family <> " " <> action.action
+    end
+  end
+
+  defp page_call(key, args) do
+    case Action.handler(key) do
+      nil ->
+        {key, args}
+
+      action ->
+        args =
+          Enum.map(args, fn {name, value} ->
+            {if(name == "action", do: "operation", else: name), value}
+          end)
+
+        {action.family, [{"action", action.action} | args]}
+    end
   end
 
   @doc """

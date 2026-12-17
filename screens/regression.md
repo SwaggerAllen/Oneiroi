@@ -50,3 +50,18 @@ model", "generate", "regenerate" or "error" as a heading, and "AI
 refused" is never a feedback option. The client says Lily, you, your
 agreement with Lily, who looks after Lily; the schema's words appear
 only in settings and contract copy or not at all.
+
+## Tool-family release gate
+
+Evidence collection and scoring are built (brain#197). The review reads the recorded flat
+baseline and family comparison by exact model, with malformed-call rate,
+same-turn recovery, completion and tool-text tokens. The witness and
+both residents review the results. A later candidate's result names its
+recorded comparator. The suite and thresholds are in
+`systems/brain/tool-families.md`. The offline gate harness prints the
+registered schedule with `mix oneiroi.tool_family_gate plan`. The fixture
+executor collects paired evidence with
+`Oneiroi.Brain.ToolFamilyGate.record_pair/3`, or records the baseline
+separately with `record/3`. Score the saved reports with
+`MIX_ENV=test mix oneiroi.tool_family_gate compare FLAT.json FAMILY.json`.
+This comparison starts no application and makes no provider calls.

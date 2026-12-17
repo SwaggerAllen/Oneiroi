@@ -62,6 +62,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.Ticks
   alias Oneiroi.Sunna.WaitingAnswers
+  alias Oneiroi.Sunna.WakeCall
   alias Oneiroi.Sunna.Wakes
   alias Oneiroi.Sunna.WorkDecision
   alias Oneiroi.Sunna.WorkGap
@@ -1491,7 +1492,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
              resident_id,
              key,
              activity_note(resident_id, {run_id, key}, {h, task, act}, n, left),
-             :work
+             :work,
+             QueueReads.activity_surface_additions(h, act)
            ) do
       activity_carry_on(resident_id, run_id, {h, task, act}, n, result)
     else
@@ -1714,7 +1716,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
                    waiting: WaitingAnswers.paragraph(resident_id, key),
                    resting: resting_words(act, open)
                  }),
-                 :planning
+                 :planning,
+                 QueueReads.activity_surface_additions(h, act)
                ) do
             {:error, %{kind: :brain_wake_outlasted}} -> {:ok, :outlasted}
             other -> other
@@ -2219,8 +2222,11 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  defp wake(resident_id, key, note, purpose) do
-    case Config.fetch!(:sunna, :wake).wake(resident_id, key, note, purpose) do
+  defp wake(resident_id, key, note, purpose, additions) do
+    case WakeCall.wake(resident_id, key, note, purpose,
+           surface_kind: :work_run,
+           surface_additions: additions
+         ) do
       {:error, %{site: _}} = failed ->
         failed
 

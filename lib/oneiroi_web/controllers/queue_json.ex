@@ -107,6 +107,8 @@ defmodule OneiroiWeb.QueueJSON do
       gated: %Schema{type: :boolean},
       artifact: %Schema{type: :string, nullable: true},
       destination: %Schema{type: :string, nullable: true},
+      surface_additions: %Schema{type: :array, items: %Schema{type: :string}},
+      surface_additions_by: %Schema{type: :string, nullable: true},
       action: %Schema{type: :string, nullable: true},
       optional: %Schema{type: :boolean},
       throwback: %Schema{type: :string, nullable: true},
@@ -621,6 +623,8 @@ defmodule OneiroiWeb.QueueJSON do
         artifact: %Schema{type: :string, nullable: true},
         destination: %Schema{type: :string, nullable: true},
         action: %Schema{type: :string, nullable: true},
+        surface_additions: %Schema{type: :array, items: %Schema{type: :string}},
+        surface_additions_by: %Schema{type: :string, nullable: true},
         optional: %Schema{type: :boolean},
         throwback: %Schema{type: :string, nullable: true}
       }

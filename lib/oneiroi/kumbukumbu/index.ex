@@ -64,7 +64,7 @@ defmodule Oneiroi.Kumbukumbu.Index do
           "Every bookmark is listed."
 
         n ->
-          "#{n} more not shown; bookmark_open(number) reads any, bookmark_list pages back through the rest, and transcript_search reaches past the index." <>
+          "#{n} more not shown; bookmark (action: open, number) reads any, bookmark (action: list) pages back through the rest, and transcript (action: search) reaches past the index." <>
             pins_line(length(pinned_out))
       end
 
@@ -97,8 +97,12 @@ defmodule Oneiroi.Kumbukumbu.Index do
   # out; the footer says how many, and where every pin is listed, so a
   # pin left out is never a pin forgotten (kumbukumbu#39).
   defp pins_line(0), do: ""
-  defp pins_line(1), do: " 1 pin not shown; bookmark_list(pinned: true) lists every pin."
-  defp pins_line(n), do: " #{n} pins not shown; bookmark_list(pinned: true) lists every pin."
+
+  defp pins_line(1),
+    do: " 1 pin not shown; bookmark (action: list, pinned: true) lists every pin."
+
+  defp pins_line(n),
+    do: " #{n} pins not shown; bookmark (action: list, pinned: true) lists every pin."
 
   # Lines in order until the next would not fit; a line that does not fit
   # does not stop a shorter one after it from being tried, since the

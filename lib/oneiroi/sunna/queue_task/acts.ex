@@ -29,7 +29,9 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
     :destination,
     :action,
     :optional,
-    :throwback
+    :throwback,
+    :surface_additions,
+    :surface_additions_by
   ]
 
   @doc "The fields of an activity its spec sets, the rest being its state."
@@ -156,6 +158,8 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
       assignee: get(spec, :assignee),
       artifact: get(spec, :artifact),
       destination: get(spec, :destination),
+      surface_additions: get(spec, :surface_additions) || [],
+      surface_additions_by: get(spec, :surface_additions_by),
       action: get(spec, :action),
       optional: get(spec, :optional) == true,
       throwback: get(spec, :throwback),

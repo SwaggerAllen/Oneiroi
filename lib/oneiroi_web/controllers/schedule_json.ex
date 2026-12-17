@@ -104,6 +104,8 @@ defmodule OneiroiWeb.ScheduleJSON do
       [:time, :today],
       %{
         time: string(),
+        surface_additions: %Schema{type: :array, items: string()},
+        surface_additions_by: nullable_string(),
         today: %Schema{
           type: :string,
           nullable: true,
@@ -182,7 +184,8 @@ defmodule OneiroiWeb.ScheduleJSON do
             object([:day, :time, :added_by], %{
               day: string(),
               time: string(),
-              added_by: nullable_string()
+              added_by: nullable_string(),
+              surface_additions: %Schema{type: :array, items: string()}
             })
         },
         free_time_last:

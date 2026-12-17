@@ -38,6 +38,7 @@ defmodule Oneiroi.Brain.Adapter do
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Plugin
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Brain.Uses
@@ -134,11 +135,33 @@ defmodule Oneiroi.Brain.Adapter do
           | {:error, term()}
   def turn(resident_id, session_key, text, %Actor{} = actor, opts) do
     turn_ref = Kumbukumbu.turn_ref()
+    runtime = runtime(opts)
+
+    kind =
+      if runtime.coder,
+        do: :runner,
+        else: SurfaceKind.normalize(opts[:surface_kind])
 
     with {:ok, row} <- fetch(resident_id),
          {:ok, %{lease: lease, speaker: speaker}} <-
-           Kumbukumbu.start_turn(resident_id, session_key, turn_ref, actor, started(opts)) do
-      t = Turn.adapter_turn(row, resident_id, session_key, text, actor, turn_ref, runtime(opts))
+           Kumbukumbu.start_turn(
+             resident_id,
+             session_key,
+             turn_ref,
+             actor,
+             Map.put(started(opts), :surface_kind, Atom.to_string(kind))
+           ) do
+      t =
+        Turn.adapter_turn(
+          row,
+          resident_id,
+          session_key,
+          text,
+          actor,
+          turn_ref,
+          Map.put(runtime, :surface_kind, kind)
+        )
+
       held = parse(Keyword.get(opts, :digest))
       changed = Enum.reject(t.prefix, &(Map.get(held, &1.label) == hash(&1)))
 

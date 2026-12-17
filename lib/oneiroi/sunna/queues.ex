@@ -129,7 +129,7 @@ defmodule Oneiroi.Sunna.Queues do
         owner: owner,
         index: nil,
         template: attrs[:template],
-        layers: layers,
+        layers: stamp_surface_layers(layers, actor),
         start_layer: start(attrs[:start_layer], layers),
         links: List.wrap(attrs[:links]),
         builders: QueueReads.builders(household_id),
@@ -945,7 +945,7 @@ defmodule Oneiroi.Sunna.Queues do
         at: Clock.now(),
         id: household_id,
         task: task,
-        layers: layers,
+        layers: stamp_surface_layers(layers, actor),
         note: note,
         builders: QueueReads.builders(household_id)
       })
@@ -1257,4 +1257,23 @@ defmodule Oneiroi.Sunna.Queues do
   # Named at the call too: a listen's arrival wakes her line by the one
   # destination, which reads this module.
   defp listens, do: Module.concat([Oneiroi, Sunna, Listens])
+
+  defp stamp_surface_layers(layers, actor) when is_list(layers) do
+    Enum.map(layers, fn
+      layer when is_list(layer) -> Enum.map(layer, &stamp_surface_spec(&1, actor))
+      other -> other
+    end)
+  end
+
+  defp stamp_surface_layers(layers, _actor), do: layers
+
+  defp stamp_surface_spec(spec, actor) when is_map(spec) do
+    spec = Map.drop(spec, ["surface_additions_by", :surface_additions_by])
+
+    if Map.has_key?(spec, "surface_additions") or Map.has_key?(spec, :surface_additions),
+      do: Map.put(spec, :surface_additions_by, Atom.to_string(actor.kind)),
+      else: spec
+  end
+
+  defp stamp_surface_spec(spec, _actor), do: spec
 end
