@@ -770,11 +770,12 @@ defmodule Oneiroi.Brain.Tools.Library do
       |> Enum.filter(&is_binary/1)
 
     suffix = if facts == [], do: "", else: " (" <> Enum.join(facts, "; ") <> ")"
+    slug = Map.get(turn, :slug)
 
     [
-      {"#{where} cites ", where, [reach_citer(r, turn.slug)]},
+      {"#{where} cites ", where, [reach_citer(r, slug)]},
       {r.target <> suffix, r.target,
-       [ReachCapture.citation(r.target, turn.slug, resolves: r.resolved != false)]}
+       [ReachCapture.citation(r.target, slug, resolves: r.resolved != false)]}
     ]
   end
 
@@ -1187,7 +1188,9 @@ defmodule Oneiroi.Brain.Tools.Library do
       mark_read(turn, f.opens)
       result = text <> followed_notices(asked, f.notices) <> respelled_line(f.opens)
 
-      ReachCapture.answer(result, [ReachCapture.citation(asked, turn.slug, pinned: opts[:pinned])])
+      ReachCapture.answer(result, [
+        ReachCapture.citation(asked, Map.get(turn, :slug), pinned: opts[:pinned])
+      ])
     else
       {:past_end, refused} -> refused
       {:unresolved, words} when is_binary(words) -> words

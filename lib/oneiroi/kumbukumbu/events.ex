@@ -404,8 +404,10 @@ defmodule Oneiroi.Kumbukumbu.Events do
     end
 
     defimpl Commanded.Event.Upcaster do
-      def upcast(event, _metadata),
-        do: %{event | injections: Enum.map(event.injections, &ContextRecord.upcast/1)}
+      def upcast(%{injections: injections} = event, _metadata) when is_list(injections),
+        do: %{event | injections: Enum.map(injections, &ContextRecord.upcast/1)}
+
+      def upcast(event, _metadata), do: event
     end
   end
 

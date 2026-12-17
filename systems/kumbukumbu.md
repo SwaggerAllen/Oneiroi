@@ -65,7 +65,7 @@ Its code is `lib/oneiroi/kumbukumbu.ex` and `lib/oneiroi/kumbukumbu/`, with its 
 
 The conversation aggregate on `conversation-<resident_id>-<session_key>`
 and its events (`SessionOpened` (version 3), `SessionMadePrivate`,
-`TurnStarted`, `TurnClaimed`, `TurnCaptured`, `ContextAssembled` (version 2, #174),
+`TurnStarted`, `TurnClaimed`, `TurnCaptured`, `ContextAssembled` (version 3, #174 and #194),
 `RetrievalRecorded` (version 2), `Compacted`, `CaptureFailed`,
 `CaptureFailureResolved`, `SessionShared`, `MessageThreaded` (#146); and
 for a coder's conversation, #169-#171: `TurnStarted` (version 2),
