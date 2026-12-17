@@ -126,7 +126,7 @@ defmodule Oneiroi.Brain.Surface do
     floor = retention_floor(Clock.now())
 
     if eligible?(current, consent, opened) and Date.compare(week, floor) != :lt and
-         uncounted?(id, marker, week) do
+         uncounted?(id, marker, consent, week) do
       prune(id, floor)
       count_week(id, current, kind, families, week, ended)
     end
@@ -410,9 +410,13 @@ defmodule Oneiroi.Brain.Surface do
 
   defp eligible?(_state, _consent, _opened), do: false
 
-  defp uncounted?(id, marker, week) do
+  defp uncounted?(id, marker, consent, week) do
+    digest =
+      :crypto.hash(:sha256, [Integer.to_string(consent), "\0", marker])
+      |> Base.encode16(case: :lower)
+
     {count, _} =
-      Repo.insert_all(Marker, [%{resident_id: id, marker: marker, week: week}],
+      Repo.insert_all(Marker, [%{resident_id: id, marker: digest, week: week}],
         on_conflict: :nothing
       )
 
