@@ -196,17 +196,25 @@ defmodule Oneiroi.Sunna.Coders do
   @doc "Records a bell her coder owes, once by its ref (sunna#218, #219)."
   @spec notice(String.t(), String.t(), String.t(), map()) :: :ok
   def notice(resident_id, kind, ref, about) do
-    case WorkRouter.dispatch_sited(%Commands.RecordCoderNotice{
-           actor: Actor.platform(),
-           at: Clock.now(),
-           id: resident_id,
-           kind: kind,
-           ref: ref,
-           about: about
-         }) do
-      {:ok, _} -> :ok
+    case record_notice(resident_id, kind, ref, about) do
+      :ok -> :ok
       {:error, error} -> log(error)
     end
+  end
+
+  @doc "Records a coder bell and returns an error if the record could not be written."
+  @spec record_notice(String.t(), String.t(), String.t(), map()) :: :ok | {:error, term()}
+  def record_notice(resident_id, kind, ref, about) do
+    with {:ok, _} <-
+           WorkRouter.dispatch_sited(%Commands.RecordCoderNotice{
+             actor: Actor.platform(),
+             at: Clock.now(),
+             id: resident_id,
+             kind: kind,
+             ref: ref,
+             about: about
+           }),
+         do: :ok
   end
 
   # The settlement's set: her coder's steps bound, live or ended, to the

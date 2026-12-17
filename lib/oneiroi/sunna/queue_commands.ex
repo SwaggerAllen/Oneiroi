@@ -212,6 +212,11 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task, :act, :session_key]
   end
 
+  defmodule MoveBinding do
+    use Oneiroi.Command,
+      fields: [:id, :task, :act, :from_key, :session_key, :title, :cause_id]
+  end
+
   defmodule SettleBinding do
     use Oneiroi.Command, fields: [:id, :task, :act, :session_key, :title, :wake_id, :letters]
   end

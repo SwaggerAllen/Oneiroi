@@ -402,6 +402,36 @@ defmodule Oneiroi.Sunna.Bindings do
         reason: reason
       })
 
+  @doc "Moves a step still live at the superseded key to the slot holder."
+  @spec move_binding(map(), String.t(), map()) :: :ok | {:error, term()}
+  def move_binding(step, from_key, %{session_key: key, title: title, cause_id: cause_id}) do
+    dispatch(%C.MoveBinding{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: step.household_id,
+      task: step.task,
+      act: step.act,
+      from_key: from_key,
+      session_key: key,
+      title: title,
+      cause_id: cause_id
+    })
+  end
+
+  @doc "The steps moved by this slot-taking, even after further changes to their bindings."
+  @spec moved_by(String.t()) :: [map()]
+  def moved_by(cause_id) when is_binary(cause_id) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(h in S.History,
+          where: h.cause_id == ^cause_id and h.what == "binding moved",
+          order_by: [h.task, h.act_id],
+          select: %{household_id: h.household_id, task: h.task, act: h.act_id}
+        )
+      )
+    end)
+  end
+
   @doc "Makes a step's ended binding to `key` live again, from that session's resumption."
   @spec resume_binding(map(), String.t()) :: :ok | {:error, term()}
   def resume_binding(step, key),

@@ -103,6 +103,45 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
     number
   end
 
+  test "a slot move records one live binding transition and a fresh attempt", ctx do
+    old_key = open_conversation(ctx)
+    {n, act} = step(ctx)
+    letter = letter_for(ctx, n, act)
+    :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me, session_key: old_key)
+    old = row(ctx, n, act)
+    step = %{household_id: ctx.h, task: n, act: act}
+    cause = Ecto.UUID.generate()
+    target = %{session_key: "next-coder", title: "Next coder", cause_id: cause}
+
+    assert :ok = Bindings.move_binding(step, old_key, target)
+    assert :ok = Bindings.move_binding(step, old_key, target)
+    assert :ok = Bindings.end_binding(step, old_key, "superseded")
+    assert [^step] = Bindings.moved_by(cause)
+
+    moved = row(ctx, n, act)
+    assert moved.binding_session_key == target.session_key
+    assert moved.binding_title == target.title
+    assert moved.binding_state == "live"
+    assert moved.binding_letters == [letter]
+    assert is_binary(moved.binding_attempt_id)
+    refute moved.binding_attempt_id == old.binding_attempt_id
+  end
+
+  test "a slot-taking's bell records one entry across retries", ctx do
+    ref = Ecto.UUID.generate()
+    about = %{"old_titles" => ["Old coder"], "new_title" => "New coder", "steps" => ["50.8"]}
+    assert :ok = Coders.record_notice(ctx.id, "coder_superseded", ref, about)
+    assert :ok = Coders.record_notice(ctx.id, "coder_superseded", ref, about)
+
+    assert [
+             %{
+               ref: ^ref,
+               about: %{old_titles: ["Old coder"], new_title: "New coder", steps: ["50.8"]}
+             }
+           ] =
+             Enum.filter(Sunna.coder_bells(ctx.id), &(&1.kind == "coder_superseded"))
+  end
+
   test "the scoped repair makes a legacy activity visible to the coder's scheduler", ctx do
     _key = open_conversation(ctx)
     {n, act} = step(ctx)
