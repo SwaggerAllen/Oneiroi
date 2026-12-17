@@ -14,6 +14,8 @@
     "bookmark_extend",
     "bookmark_weigh",
     "bookmark_open",
+    "citation_revoke",
+    "citation_restore",
     "memory_use",
     "memory_traverse",
     "bookmark_list",
@@ -521,6 +523,65 @@
           },
           "required": [
             "number"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Revoke an authored citation in your own bookmark without changing its words. Name the source bookmark number, then either one occurrence number shown by bookmark_open or all occurrences of one target by citation. Give the reason as a note.",
+        "name": "citation_revoke",
+        "parameters": {
+          "properties": {
+            "note": {
+              "type": "string"
+            },
+            "occurrence": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "source": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "target": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "note"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Restore a revoked authored citation in your own bookmark. Name its source bookmark number, then one occurrence number or all occurrences of a target by citation.",
+        "name": "citation_restore",
+        "parameters": {
+          "properties": {
+            "note": {
+              "type": "string"
+            },
+            "occurrence": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "source": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "target": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
           ],
           "type": "object"
         }
@@ -6714,6 +6775,8 @@
     "bookmark_extend",
     "bookmark_weigh",
     "bookmark_open",
+    "citation_revoke",
+    "citation_restore",
     "memory_use",
     "memory_traverse",
     "bookmark_list",
@@ -6883,6 +6946,8 @@
     "bookmark_extend",
     "bookmark_weigh",
     "bookmark_open",
+    "citation_revoke",
+    "citation_restore",
     "memory_use",
     "memory_traverse",
     "bookmark_list",
