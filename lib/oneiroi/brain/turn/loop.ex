@@ -121,16 +121,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   end
 
   defp last_word(turn, messages) do
-    feedback_tools =
-      if turn.mode not in [:trial, :oracle] and is_nil(turn.feedback.answer) and
-           Uses.memory?(turn.injections, turn.uses) do
-        Enum.filter(
-          Tools.definitions_for(turn.resident_id),
-          &(&1.function.name == "memory_feedback")
-        )
-      else
-        []
-      end
+    feedback_tools = final_feedback_tools(turn)
 
     nudge = %{
       role: :user,
@@ -163,6 +154,20 @@ defmodule Oneiroi.Brain.Turn.Loop do
         {other, turn}
     end
   end
+
+  defp final_feedback_tools(%{mode: mode, feedback: %{answer: nil}} = turn)
+       when mode not in [:trial, :oracle] do
+    if Uses.memory?(turn.injections, turn.uses) do
+      Enum.filter(
+        Tools.definitions_for(turn.resident_id),
+        &(&1.function.name == "memory_feedback")
+      )
+    else
+      []
+    end
+  end
+
+  defp final_feedback_tools(_turn), do: []
 
   # The running count (brain#51): the last result of each round says
   # which round it was, of how many, and what happens when they are
