@@ -17,7 +17,7 @@ defmodule OneiroiWeb.OutputCitations do
       {:ok, %{slug: slug}} ->
         for target <- Kumbukumbu.output_targets(resident_id, turn_ref, session_key),
             citation = "#{slug}:#{target}",
-            match?({:ok, _}, Seshat.follow(reader, citation, [])),
+            match?({:ok, _}, Seshat.follow(reader, citation, access_check: true)),
             do: citation
 
       _absent ->

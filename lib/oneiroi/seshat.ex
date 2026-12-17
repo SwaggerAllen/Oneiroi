@@ -979,6 +979,12 @@ defmodule Oneiroi.Seshat do
     do: Provenance.of(resident_id, path, commit)
   )
 
+  @doc "The originating turn of a version matching the authorized reader's document bytes."
+  @spec writing_turn(String.t(), String.t(), String.t()) :: String.t() | nil
+  defexport(writing_turn(resident_id, path, words),
+    do: Provenance.writing_turn(resident_id, path, words)
+  )
+
   @doc "The kept ledger of the version of `path` holding `content` (seshat#100), or nil when none was kept."
   @spec written_ledger(String.t(), String.t(), String.t()) :: [map()] | nil
   defexport(written_ledger(resident_id, path, content),
