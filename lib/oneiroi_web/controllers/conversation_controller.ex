@@ -1,10 +1,10 @@
 defmodule OneiroiWeb.ConversationController do
   use OneiroiWeb, :controller
 
-  alias Oneiroi.Brain.Tools
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.SurfaceKind
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Traversal.Readback
   alias OneiroiWeb.{ConversationJSON, Params, TraversalJSON}
