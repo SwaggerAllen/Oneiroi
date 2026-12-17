@@ -14,6 +14,18 @@ defmodule Oneiroi.Brain.Errors do
        "the tool-family comparison is missing valid registered evidence (brain#197)",
        remedy:
          "check the exact model, fixture revision, and complete scored records for both surfaces"},
+      {:brain_surface_private_required,
+       "co-use rows require the resident's own private solo turn",
+       remedy: "open private free time under the current agreement"},
+      {:brain_surface_owner_required,
+       "only the resident may change her surface during her own turn",
+       remedy: "change saved settings from the resident's turn"},
+      {:brain_surface_invalid,
+       "the surface action or its arguments do not name an available change",
+       remedy: "check the action and its arguments in surface help"},
+      {:brain_surface_accounting_failed,
+       "the completed turn's co-use count could not be recorded",
+       remedy: "the capture already finished; inspect the accounting failure in the platform log"},
       {:brain_queue_document_absent,
        "a document named to the house queue is one that exists: no file is at that citation (sunna#95)",
        remedy:

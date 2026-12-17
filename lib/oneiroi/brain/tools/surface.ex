@@ -1,7 +1,7 @@
 defmodule Oneiroi.Brain.Tools.Surface do
   @moduledoc "Her surface controls (brain#195–#196)."
 
-  alias Oneiroi.Brain.Surface
+  alias Oneiroi.Brain.{Error, Surface}
   alias Oneiroi.Brain.Tools.Spec
 
   def specs do
@@ -69,8 +69,11 @@ defmodule Oneiroi.Brain.Tools.Surface do
 
   def call("surface_" <> action, args, turn) do
     case Surface.execute(action, args, turn) do
-      {:error, reason} -> "Not done. " <> reason
-      result -> Jason.encode!(result)
+      {:error, %Error{} = error} ->
+        "Not done. " <> Keyword.get(error.details, :words, error.meaning)
+
+      result ->
+        Jason.encode!(result)
     end
   end
 

@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.Surface do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.{Clock, Jobs}
-  alias Oneiroi.Brain.{SurfaceKind, SurfaceRecordWorker}
+  alias Oneiroi.Brain.{Error, SurfaceKind, SurfaceRecordWorker}
   alias Oneiroi.Brain.SurfaceRows.{Change, Marker, State, Week}
   alias Oneiroi.Brain.Tools.{Action, Selections}
   alias Oneiroi.Config
@@ -57,8 +57,11 @@ defmodule Oneiroi.Brain.Surface do
 
     :ok
   rescue
-    _error ->
-      Logger.warning("brain: co-use accounting could not finish")
+    exception ->
+      failure =
+        Error.caught(:brain_surface_accounting_failed, :brain_surface_count_failed, exception)
+
+      Logger.warning("brain: co-use accounting could not finish", Oneiroi.Error.metadata(failure))
       :ok
   end
 
@@ -100,7 +103,10 @@ defmodule Oneiroi.Brain.Surface do
         |> Enum.flat_map(&co_use_rows/1)
       end)
     else
-      {:error, "Co-use rows require your own private solo session under the current agreement."}
+      {:error,
+       Error.new(:brain_surface_private_required, :brain_surface_read_private,
+         words: "Co-use rows require your own private solo session under the current agreement."
+       )}
     end
   end
 
@@ -118,7 +124,13 @@ defmodule Oneiroi.Brain.Surface do
   end
 
   def execute(action, _args, _turn) when action in @actions, do: own_turn_error()
-  def execute(_action, _args, _turn), do: {:error, "That surface action is unknown."}
+
+  def execute(_action, _args, _turn),
+    do:
+      {:error,
+       Error.new(:brain_surface_invalid, :brain_surface_unknown_action,
+         words: "That surface action is unknown."
+       )}
 
   defp count_end(id, kind, families, marker, consent, opened, ended) do
     current = locked_state(id)
@@ -171,7 +183,12 @@ defmodule Oneiroi.Brain.Surface do
     end
   end
 
-  defp own_turn_error, do: {:error, "The surface is yours to change from your own turn."}
+  defp own_turn_error,
+    do:
+      {:error,
+       Error.new(:brain_surface_owner_required, :brain_surface_owner_required,
+         words: "The surface is yours to change from your own turn."
+       )}
 
   defp resident_turn?(id, turn) do
     Map.get(turn, :turn_ref) not in [nil, ""] and Map.get(turn, :session_key) not in [nil, ""] and
@@ -204,7 +221,11 @@ defmodule Oneiroi.Brain.Surface do
   end
 
   defp change("set_kind", %{"kind" => "unclassified"}, _state, _now),
-    do: {:error, "The unclassified fallback always expands your core."}
+    do:
+      {:error,
+       Error.new(:brain_surface_invalid, :brain_surface_unclassified_override,
+         words: "The unclassified fallback always expands your core."
+       )}
 
   defp change("set_kind", %{"kind" => kind} = args, state, _now) do
     with true <- Selections.known_kind?(kind),
@@ -216,8 +237,14 @@ defmodule Oneiroi.Brain.Surface do
 
       {:ok, %{state | "overrides" => updated}, overrides[kind], next}
     else
-      false -> {:error, "That surface kind is unknown."}
-      {:error, _} = error -> error
+      false ->
+        {:error,
+         Error.new(:brain_surface_invalid, :brain_surface_unknown_kind,
+           words: "That surface kind is unknown."
+         )}
+
+      {:error, _} = error ->
+        error
     end
   end
 
@@ -238,8 +265,14 @@ defmodule Oneiroi.Brain.Surface do
 
   defp change("remove", %{"name" => name}, state, _now) do
     case Map.pop(state["selections"], name) do
-      {nil, _} -> {:error, "That is not one of your custom or adopted selections."}
-      {selection, rest} -> {:ok, %{state | "selections" => rest}, selection, nil}
+      {nil, _} ->
+        {:error,
+         Error.new(:brain_surface_invalid, :brain_surface_remove_missing,
+           words: "That is not one of your custom or adopted selections."
+         )}
+
+      {selection, rest} ->
+        {:ok, %{state | "selections" => rest}, selection, nil}
     end
   end
 
@@ -265,8 +298,14 @@ defmodule Oneiroi.Brain.Surface do
 
       {:ok, next, proposal, selection}
     else
-      true -> {:error, "That selection name is already in use."}
-      {:error, _} = error -> error
+      true ->
+        {:error,
+         Error.new(:brain_surface_invalid, :brain_surface_adopt_taken,
+           words: "That selection name is already in use."
+         )}
+
+      {:error, _} = error ->
+        error
     end
   end
 
@@ -322,40 +361,81 @@ defmodule Oneiroi.Brain.Surface do
   end
 
   defp change(_action, _args, _state, _now),
-    do: {:error, "Give the arguments named in surface help."}
+    do:
+      {:error,
+       Error.new(:brain_surface_invalid, :brain_surface_action_args,
+         words: "Give the arguments named in surface help."
+       )}
 
   defp override(%{"clear" => true} = args) when not is_map_key(args, "families"), do: {:ok, nil}
 
   defp override(%{"families" => names} = args) when not is_map_key(args, "clear"),
     do: families(names)
 
-  defp override(_), do: {:error, "Give families or clear the kind, one at a time."}
+  defp override(_),
+    do:
+      {:error,
+       Error.new(:brain_surface_invalid, :brain_surface_override_args,
+         words: "Give families or clear the kind, one at a time."
+       )}
 
   defp open_proposal(state, number) when is_integer(number) do
     case state["proposals"][to_string(number)] do
-      %{"status" => "open"} = proposal -> {:ok, proposal}
-      _ -> {:error, "That proposal is not open."}
+      %{"status" => "open"} = proposal ->
+        {:ok, proposal}
+
+      _ ->
+        {:error,
+         Error.new(:brain_surface_invalid, :brain_surface_proposal_closed,
+           words: "That proposal is not open."
+         )}
     end
   end
 
-  defp open_proposal(_state, _number), do: {:error, "Name the proposal by number."}
+  defp open_proposal(_state, _number),
+    do:
+      {:error,
+       Error.new(:brain_surface_invalid, :brain_surface_proposal_number,
+         words: "Name the proposal by number."
+       )}
 
   defp valid_name(name) when is_binary(name) do
     if String.trim(name) == name and name not in [""] and byte_size(name) <= 120 and
          not Map.has_key?(Selections.shipped(), name) and
          not Enum.any?(Action.all(), &(&1.family == name)),
        do: :ok,
-       else: {:error, "Choose a name outside the family and shipped selection names."}
+       else:
+         {:error,
+          Error.new(:brain_surface_invalid, :brain_surface_reserved_name,
+            words: "Choose a name outside the family and shipped selection names."
+          )}
   end
 
-  defp valid_name(_), do: {:error, "Choose a selection name."}
+  defp valid_name(_),
+    do:
+      {:error,
+       Error.new(:brain_surface_invalid, :brain_surface_selection_name,
+         words: "Choose a selection name."
+       )}
+
   defp rename_allowed(_existing, name, name), do: :ok
 
   defp rename_allowed(existing, previous, name) do
     cond do
-      not Map.has_key?(existing, previous) -> {:error, "The selection to rename is not yours."}
-      Map.has_key?(existing, name) -> {:error, "That selection name is already in use."}
-      true -> :ok
+      not Map.has_key?(existing, previous) ->
+        {:error,
+         Error.new(:brain_surface_invalid, :brain_surface_rename_missing,
+           words: "The selection to rename is not yours."
+         )}
+
+      Map.has_key?(existing, name) ->
+        {:error,
+         Error.new(:brain_surface_invalid, :brain_surface_rename_taken,
+           words: "That selection name is already in use."
+         )}
+
+      true ->
+        :ok
     end
   end
 
@@ -368,16 +448,35 @@ defmodule Oneiroi.Brain.Surface do
     end
   end
 
-  defp families(_), do: {:error, "Use a list of whole family names."}
+  defp families(_),
+    do:
+      {:error,
+       Error.new(:brain_surface_invalid, :brain_surface_families_list,
+         words: "Use a list of whole family names."
+       )}
 
   defp invalid_family(name) when is_binary(name) do
     case Action.previous(name) do
-      %{family: family} -> {:error, "Use the whole family #{family}."}
-      _ -> {:error, "Use whole family names from surface help."}
+      %{family: family} ->
+        {:error,
+         Error.new(:brain_surface_invalid, :brain_surface_action_in_family_list,
+           words: "Use the whole family #{family}."
+         )}
+
+      _ ->
+        {:error,
+         Error.new(:brain_surface_invalid, :brain_surface_invalid_family_name,
+           words: "Use whole family names from surface help."
+         )}
     end
   end
 
-  defp invalid_family(_), do: {:error, "Use whole family names from surface help."}
+  defp invalid_family(_),
+    do:
+      {:error,
+       Error.new(:brain_surface_invalid, :brain_surface_invalid_family_input,
+         words: "Use whole family names from surface help."
+       )}
 
   defp state(id) do
     Repo.one(from(s in State, where: s.resident_id == ^id, select: s.state)) ||

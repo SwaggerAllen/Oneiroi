@@ -86,7 +86,8 @@ defmodule Oneiroi.Brain.SurfaceTest do
     assert {:error, message} =
              Surface.execute("co_use_read", %{}, %{ctx.turn | surface_kind: :runner})
 
-    assert message =~ "private solo"
+    assert message.kind == :brain_surface_private_required
+    assert message.details[:words] =~ "private solo"
 
     nested = Map.put(ctx.turn, :surface, %{kind: :runner})
     assert {:error, _} = Surface.execute("co_use_read", %{}, nested)
@@ -123,7 +124,8 @@ defmodule Oneiroi.Brain.SurfaceTest do
     :ok = AgathosDaimon.agree_contract(ctx.id, agreement, "yes", ctx.turn.resident)
 
     assert {:error, message} = Surface.execute("co_use_read", %{}, ctx.turn)
-    assert message =~ "private solo"
+    assert message.kind == :brain_surface_private_required
+    assert message.details[:words] =~ "private solo"
   end
 
   test "renaming keeps selection provenance and a collision refuses without an event", ctx do

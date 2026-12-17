@@ -49,6 +49,11 @@ Its code is `lib/oneiroi/brain.ex` and `lib/oneiroi/brain/`, with its web surfac
 
 ## #1 Owns
 
+Surface settings and proposals in `brain_surface` and their authored
+change history in `brain_surface_event`. The private aggregate lives in
+`brain_surface_week`, with once-only accounting in `brain_surface_counted`
+(brain#195–#196).
+
 The session process (`Oneiroi.Brain.Session`, one per active session,
 started on the first turn, holding nothing the event store does not,
 under `:brain_sessions` found through `:brain_registry`, its turns run
