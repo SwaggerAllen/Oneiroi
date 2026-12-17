@@ -254,6 +254,7 @@ defmodule OneiroiWeb.MemoryController do
           to: l.to_name,
           in_reply_to: l.in_reply_to,
           text: l.text,
+          use_citations: OneiroiWeb.OutputCitations.for_letter(actor(conn), id, l),
           keepsake: l.keepsake,
           sent_at: l.sent_at,
           read_by: Enum.uniq(l.read_by),

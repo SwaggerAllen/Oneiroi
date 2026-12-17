@@ -73,6 +73,9 @@ defmodule OneiroiWeb.SessionChannel do
   defp push_event(socket, {:turn, turn_ref, turn}),
     do: push(socket, "turn", Map.put(turn, :turn_ref, turn_ref))
 
+  defp push_event(socket, {:turn_settled, turn_ref}),
+    do: push(socket, "turn_settled", %{turn_ref: turn_ref})
+
   defp push_event(socket, {:status, turn_ref, state, detail}),
     do: push(socket, "status", %{turn_ref: turn_ref, state: state, detail: detail})
 

@@ -1159,6 +1159,39 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
+  @doc "The completed feedback record of a turn, under the current resident scope."
+  @spec settled_feedback(String.t(), String.t() | nil) :: struct() | nil
+  def settled_feedback(turn_ref, session_key \\ nil) do
+    query = from(f in Oneiroi.Kumbukumbu.Store.TurnFeedback, where: f.turn_ref == ^turn_ref)
+
+    query =
+      if session_key, do: from(f in query, where: f.session_key == ^session_key), else: query
+
+    Repo.one(from(f in query, limit: 1))
+  end
+
+  @doc "The outputs dispatched after a captured reply, under its resident scope."
+  @spec delivered_feedback_outputs(String.t(), String.t()) :: [map()]
+  def delivered_feedback_outputs(key, turn_ref) do
+    numbers =
+      Repo.all(
+        from(l in HouseLetter,
+          where: l.turn_ref == ^turn_ref and l.from_session == ^key,
+          select: l.number
+        )
+      )
+
+    letters = Enum.map(numbers, &%{"kind" => "letter", "ref" => to_string(&1)})
+
+    case Map.get(thread_replies(key, [turn_ref]), turn_ref) do
+      %{thread: thread, reply: n} ->
+        letters ++ [%{"kind" => "household", "ref" => "#{thread}##{n}"}]
+
+      nil ->
+        letters
+    end
+  end
+
   @doc "How many use-citations (`:use_citation`) or turn connections (`:turn_edge`) the refold's generation holds (kumbukumbu#162)."
   @spec count_generation_4(:use_citation | :turn_edge) :: non_neg_integer()
   def count_generation_4(table) do

@@ -428,7 +428,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
     end
   end
 
-  def execute(%__MODULE__{}, %Commands.RecordRetrieval{uses: []}), do: []
+  def execute(%__MODULE__{}, %Commands.RecordRetrieval{uses: [], feedback_record: nil}), do: []
 
   def execute(%__MODULE__{} = s, %Commands.RecordRetrieval{} = c) do
     %Events.RetrievalRecorded{
@@ -443,6 +443,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       embedding_model: c.embedding_model,
       outputs: c.outputs || [],
       feedback: c.feedback,
+      feedback_record: c.feedback_record,
       paths: c.paths,
       turn: turn_citation(s, c.session_key, c.turn_ref)
     }

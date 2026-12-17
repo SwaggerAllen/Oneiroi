@@ -443,6 +443,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       embedding_model: ranked_with(uses),
       outputs: outputs(uses),
       feedback: Keyword.get(opts, :feedback),
+      feedback_record: Keyword.get(opts, :feedback_record),
       paths: paths(uses)
     }
 
@@ -452,7 +453,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   # The vias through which a turn's own outputs cite (kumbukumbu#156):
   # its reply, a document it writes and a letter it sends. What they
   # cite is used, whatever retrieval returned.
-  @output_vias ["reply", "document_write", "letter_send"]
+  @output_vias ["reply", "document_write", "letter_send", "output"]
 
   defp outputs(uses) do
     for %{stage: "used", via: via, target: target} <- uses,

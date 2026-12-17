@@ -303,10 +303,14 @@ defmodule Oneiroi.Brain.Tools do
   defp named(spec, _name), do: {:ok, spec}
 
   defp ran(name, arguments, turn, uses) do
-    {output, whole} = bounded(name, arguments, &run(name, &1, turn))
+    {output, whole} = bounded(name, arguments, &run_with_updates(name, &1, turn))
+    {output, whole, turn} = apply_turn_update(output, whole, turn)
 
     case uses do
       :none ->
+        {output, turn}
+
+      :collect when name in ["document_write", "letter_send"] ->
         {output, turn}
 
       :collect ->
@@ -317,6 +321,11 @@ defmodule Oneiroi.Brain.Tools do
         {output, turn}
     end
   end
+
+  defp apply_turn_update({:turn_update, words, turn}, _whole, _original),
+    do: {words, words, turn}
+
+  defp apply_turn_update(output, whole, turn), do: {output, whole, turn}
 
   # The bound on one answer (brain#139; the witness, 2026-11-30: "make
   # sure that its obvious how to get the withheld data"). A read with no
@@ -381,6 +390,13 @@ defmodule Oneiroi.Brain.Tools do
   """
   @spec run(String.t(), String.t(), turn()) :: String.t()
   def run(name, arguments, turn) when is_binary(name) and is_binary(arguments) do
+    case run_with_updates(name, arguments, turn) do
+      {:turn_update, words, _turn} -> words
+      words -> words
+    end
+  end
+
+  defp run_with_updates(name, arguments, turn) do
     run_guarded(name, arguments, turn)
   rescue
     # The call's own reads before `guarded/3` (her zone, the contract's
@@ -894,7 +910,10 @@ defmodule Oneiroi.Brain.Tools do
   # one broken tool must not end the turn, and with it a work run, which
   # the loop would start again (sunna#52).
   defp guarded(name, args, turn) do
-    name |> call(args, turn) |> text()
+    case call(name, args, turn) do
+      {:turn_update, _words, _turn} = update -> update
+      result -> text(result)
+    end
   rescue
     exception ->
       failure = Error.caught(:brain_tool_raised, :brain_tools_tool_raised, exception, tool: name)

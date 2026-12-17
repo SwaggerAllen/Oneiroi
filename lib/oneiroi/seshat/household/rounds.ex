@@ -66,7 +66,9 @@ defmodule Oneiroi.Seshat.Household.Rounds do
          thread when is_binary(thread) <-
            Files.thread_path(thread_name) || Files.no_thread(thread_name) do
       reply = fn actor, thread, words ->
-        Replies.reply(actor, thread, Map.put(words, "in_reply_to", attrs["in_reply_to"]))
+        Replies.reply(actor, thread, Map.put(words, "in_reply_to", attrs["in_reply_to"]),
+          turn_ref: attrs["written_in"]
+        )
       end
 
       HouseholdRounds.post_kept(actor, household_id, thread, to_string(turn_id), reply)

@@ -261,7 +261,59 @@ defmodule Oneiroi.Brain.TurnTest do
     assert {:turn_started, ^ref} = hd(payloads)
     # Her reply is not streamed (brain#111): no delta is broadcast.
     refute Enum.any?(payloads, &match?({:delta, ^ref, _}, &1))
-    assert {:turn, ^ref, %{drew_on: 7}} = List.last(payloads)
+    assert [{:turn, ^ref, %{drew_on: 7}}, {:turn_settled, ^ref}] = Enum.take(payloads, -2)
+
+    assert {:ok, %{reading: "none", outputs: [%{"kind" => "reply", "ref" => ^ref}]}} =
+             Kumbukumbu.turn_learning({:account, ctx.witness.id}, ctx.resident.id, ref)
+  end
+
+  test "settled citations filter hidden memory while the turn keeps its feedback", ctx do
+    id = ctx.resident.id
+    resident = Actor.new(:resident, id, "fake/model")
+    at = Clock.now()
+
+    {:ok, private_key} =
+      Kumbukumbu.open_session(id, "free_time", "brain", [ctx.witness.id], resident, private: true)
+
+    for {key, ref, number} <- [{ctx.key, "shared-anchor", 1}, {private_key, "private-anchor", 2}] do
+      msg = %{role: :assistant, content: ref, sent_at: at, actor: resident}
+      :ok = Kumbukumbu.capture(id, key, ref, at, [msg], resident)
+
+      assert {:ok, ^number} =
+               Kumbukumbu.add_bookmark(
+                 id,
+                 %{session_key: key, anchor_ref: ref, line: ref, summary: ref},
+                 resident
+               )
+    end
+
+    :ok = Kumbukumbu.pin_bookmark(id, 1, resident)
+    {:ok, %{slug: slug}} = AgathosDaimon.fetch(id)
+    public = "#{slug}:bookmark/1"
+    private = "#{slug}:bookmark/2"
+
+    Fake.script(
+      fn _request ->
+        {:calls, [%{name: "memory_feedback", arguments: %{used: [public, private]}}], "A reply."}
+      end,
+      for: id
+    )
+
+    assert {:ok, %{turn_ref: ref}} = Oneiroi.Brain.turn(id, ctx.key, "Hello", ctx.actor)
+
+    assert [^public] = OneiroiWeb.OutputCitations.for_turn(ctx.actor, id, ref, ctx.key)
+    assert [^public, ^private] = OneiroiWeb.OutputCitations.for_turn(resident, id, ref, ctx.key)
+
+    assert {:ok, %{reading: "list", present: present, returned_records: returned, used: used}} =
+             Kumbukumbu.turn_learning({:resident, id}, id, ref)
+
+    assert Enum.any?(present, &(&1["section"] == "pins" and public in &1["citations"]))
+    refute Enum.any?(returned, &(&1["target"] == "bookmark/1"))
+
+    assert used == [
+             %{target: "bookmark/1", source: "list"},
+             %{target: "bookmark/2", source: "list"}
+           ]
   end
 
   test "the next turn is shown the transcript so far, and the fake answers the last user message",

@@ -4,6 +4,7 @@ paths:
   - lib/oneiroi/kumbukumbu/**
   - lib/oneiroi/kumbukumbu.ex
   - lib/oneiroi_web/controllers/conversation_controller.ex
+  - lib/oneiroi_web/controllers/output_citations.ex
   - lib/oneiroi_web/controllers/mail_json.ex
   - lib/oneiroi_web/controllers/conversation_json.ex
   - lib/oneiroi_web/controllers/traversal_json.ex
@@ -64,7 +65,7 @@ Its code is `lib/oneiroi/kumbukumbu.ex` and `lib/oneiroi/kumbukumbu/`, with its 
 The conversation aggregate on `conversation-<resident_id>-<session_key>`
 and its events (`SessionOpened` (version 3), `SessionMadePrivate`,
 `TurnStarted`, `TurnClaimed`, `TurnCaptured`, `ContextAssembled` (version 2, #174),
-`RetrievalRecorded` (version 2), `Compacted`, `CaptureFailed`,
+`RetrievalRecorded` (version 4), `Compacted`, `CaptureFailed`,
 `CaptureFailureResolved`, `SessionShared`, `MessageThreaded` (#146); and
 for a coder's conversation, #169-#171: `TurnStarted` (version 2),
 `TurnCaptured` (version 4), `TurnClosed`, `SessionEnded`,
@@ -620,13 +621,14 @@ Carried from spec §6.3; the reason for each is there.
   - *The inspector.* What it shows for a section that already carried words does not change. A section that was a fingerprint only shows its words from the first turn recorded under #174, under #176's scope.
   - *The aggregate.* The conversation's state and its snapshot version do not change (#172); its load decodes version 2 events, which are small. It never skips the context; it reads less of it.
 
-- **#178 Context present on a turn is recorded apart from retrieval.** (Proposed, not built.)
+- **#178 Context present on a turn is recorded apart from retrieval.** (PR #341.)
+  - The settled turn's record is kept in `kumbukumbu_turn_feedback`, folded from the conversation stream independently of the learning refold.
   - *Present.* Keep a record of memory provided as context independently of retrieval, including pins, identity files, state lines, habits and promises. Only items the retrieval actually chose appear as returned (kumbukumbu#159). Context supplied independently of retrieval does not appear as returned on that account and cannot incur the returned-and-unused charge of kumbukumbu#160.
   - *Used.* A present record can be named in the feedback as any record that resolves under kumbukumbu#156. A pin used this way receives a use-citation and learns nothing (kumbukumbu#45, kumbukumbu#157, kumbukumbu#158).
-- **#179 Each output of a resident turn carries the turn's generated use-citation list under the reader's access.** (Proposed, not built.)
+- **#179 Each output of a resident turn carries the turn's generated use-citation list under the reader's access.** (PR #341.)
   - *One list for the turn.* Its chat reply, letters, thread posts and document writes each carry the same underlying list from the turn's use-citations (kumbukumbu#156, kumbukumbu#157). The reply is delivered first. The lists appear once the used fact is settled. A turn without an output still keeps its record for inspection.
   - *Presentation.* Show the generated list beside each output with links that open the cited records, as allowed by kumbukumbu#180. The layout is the build's and may reuse the citation chips (client#39). The resident may cite records in her prose when she chooses, under the output's ordinary writing and access rules.
-- **#180 An output shows only the generated citations its reader can already open.** (Proposed, not built.)
+- **#180 An output shows only the generated citations its reader can already open.** (PR #341.)
   - *Readers of an output.* Apply each reader's own read rights to every record in the list. Use the same label for the citations visible to that reader whether or not any are withheld. The generated list and its presentation disclose no existence, count, title, kind or other indication of any withheld citation and no feedback reading. An empty visible list looks the same whether all citations are withheld or the turn used nothing. A citation written into the output's prose travels with the text under that output's own read rules and gains no access through the generated list.
   - *Inspectors of a turn.* Only the resident and those authorized to read the whole turn under the agreement in force can inspect the record. An unshared free-time turn is hers alone until she shares it. The full record shows what was returned and what was independently present, the feedback reading as given (list, flag or no call), each used item with its source (list, text or both), and what each output showed. This extends the resident's per-turn readback (brain#179) alongside the learning record (kumbukumbu#161). It applies to turns with no output as well.
 

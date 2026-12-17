@@ -9,6 +9,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Turn.Live
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Config
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Prompt
@@ -31,14 +32,27 @@ defmodule Oneiroi.Brain.Turn.Loop do
     rounds = rounds(turn)
 
     case ask(turn, request) do
-      {:ok, %Result{tool_calls: [_ | _] = calls} = result} ->
+      {:ok, %Result{} = result} ->
+        finish_round(turn, messages, round, rounds, result)
+
+      other ->
+        {other, turn}
+    end
+  end
+
+  defp finish_round(turn, messages, round, rounds, %Result{tool_calls: calls} = result) do
+    case {stop_asked(), calls} do
+      {by, _calls} when not is_nil(by) ->
+        {{:stopped, by, to_string(result.content)}, turn}
+
+      {nil, []} ->
+        {{:ok, result}, turn}
+
+      {nil, calls} ->
         case Enum.split_while(calls, &(not safe_word?(to_string(&1.arguments)))) do
           {_before, []} -> with_calls(turn, messages, round, rounds, result, calls)
           {before, [dropped | _rest]} -> stopped_in_call(turn, result, before, dropped)
         end
-
-      other ->
-        {other, turn}
     end
   end
 
@@ -53,7 +67,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   # take, and the lowercase convention is how she talks about the word
   # without pulling it.
   defp stopped_in_call(turn, result, before, dropped) do
-    {_results, turn} = run_tools(turn, before)
+    {_results, turn} = run_tools(turn, Enum.reject(before, &(&1.name == "memory_feedback")))
 
     {{:stopped, :safe_word, to_string(result.content)},
      Map.put(turn, :dropped_call, dropped.name)}
@@ -101,22 +115,42 @@ defmodule Oneiroi.Brain.Turn.Loop do
       # Words beside calls at the bound: they stand, and the turn is
       # still one that ran out of rounds (sunna#26 continues it).
       true ->
+        {_results, turn} = run_tools(turn, Enum.filter(calls, &(&1.name == "memory_feedback")))
         {{:ok, result}, Map.put(turn, :rounds_spent, true)}
     end
   end
 
   defp last_word(turn, messages) do
-    nudge = %{role: :user, content: Prompt.render!("tool_rounds_spent")}
+    feedback_tools =
+      if turn.mode not in [:trial, :oracle] and is_nil(turn.feedback) and
+           Uses.memory?(turn.injections, turn.uses) do
+        Enum.filter(
+          Tools.definitions_for(turn.resident_id),
+          &(&1.function.name == "memory_feedback")
+        )
+      else
+        []
+      end
 
-    request =
-      Request.new(turn.model, messages ++ [nudge],
-        tools: Tools.definitions_for(turn.resident_id),
-        tool_choice: "none"
-      )
+    nudge = %{
+      role: :user,
+      content:
+        Prompt.render!(
+          if(feedback_tools == [], do: "tool_rounds_spent", else: "tool_rounds_feedback")
+        )
+    }
+
+    request = Request.new(turn.model, messages ++ [nudge], tools: feedback_tools)
 
     case ask(turn, request) do
-      {:ok, %Result{} = result} -> {{:ok, %{result | tool_calls: []}}, turn}
-      other -> {other, turn}
+      {:ok, %Result{} = result} ->
+        calls =
+          Enum.filter(result.tool_calls, &(&1.name == "memory_feedback" and feedback_tools != []))
+
+        finish_round(turn, messages, rounds(turn), rounds(turn), %{result | tool_calls: calls})
+
+      other ->
+        {other, turn}
     end
   end
 
@@ -148,7 +182,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   # A cut answer names the oracle (brain#49), the size trigger: the
   # question is still hers to name, so nothing is dispatched for her.
   defp feedback_only?(calls, %Result{content: content}) do
-    is_binary(content) and String.trim(content) != "" and
+    (is_binary(content) or is_nil(content)) and
       Enum.all?(calls, &(&1.name == "memory_feedback"))
   end
 

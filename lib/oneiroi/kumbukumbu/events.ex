@@ -433,7 +433,7 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # conversation knows the turn; nil when it does not, and on an older
     # event.
     use Oneiroi.Event,
-      version: 3,
+      version: 4,
       fields: [
         :id,
         :resident_id,
@@ -445,9 +445,10 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :outputs,
         :feedback,
         :paths,
-        :turn
+        :turn,
+        :feedback_record
       ],
-      added: [:embedding_model, :outputs, :feedback, :paths, :turn]
+      added: [:embedding_model, :outputs, :feedback, :paths, :turn, :feedback_record]
   end
 
   defmodule Compacted do

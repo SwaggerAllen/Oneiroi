@@ -47,7 +47,10 @@ defmodule Oneiroi.Brain.Turn.Capture do
     }
 
     with {:ok, captured} <-
-           finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ [said, note]) do
+           finish(
+             %{turn | feedback: nil},
+             turn.notices ++ said(turn) ++ turn.tools ++ [said, note]
+           ) do
       Live.broadcast(turn.resident_id, turn.session_key, {:stopped, turn.turn_ref, by})
       {:ok, captured |> Map.put(:rounds_spent, false) |> Map.put(:stopped, by)}
     end
@@ -57,7 +60,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
   def conclude({{:ok, %Result{} = result}, turn}, _original) do
     reply = %{
       role: :assistant,
-      content: History.unstamp(result.content),
+      content: History.unstamp(result.content) || "",
       sent_at: Clock.now(),
       actor: Actor.new(:resident, turn.resident_id, result.model || turn.model),
       refusal: result.refusal?
@@ -65,8 +68,10 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
     # Whether the turn ran out of tool rounds rather than finishing: a
     # free-time pass that did is woken again (sunna#26).
+    messages = if String.trim(reply.content) == "", do: [], else: [reply | spoken(turn, reply)]
+
     with {:ok, captured} <-
-           finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ [reply | spoken(turn, reply)]) do
+           finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ messages) do
       {:ok, Map.put(captured, :rounds_spent, Map.get(turn, :rounds_spent, false))}
     end
   end
@@ -153,8 +158,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
     %{resident_id: resident_id, session_key: key, turn_ref: ref, resident: resident} = turn
 
     with :ok <- capture(turn, messages),
-         :ok <- Kumbukumbu.record_context(resident_id, key, ref, turn.injections, resident),
-         :ok <- Kumbukumbu.record_retrieval(resident_id, key, ref, uses(turn, messages), resident) do
+         :ok <- Kumbukumbu.record_context(resident_id, key, ref, turn.injections, resident) do
       captured = %{
         turn_ref: ref,
         messages: Enum.map(messages, &public_message/1),
@@ -193,7 +197,30 @@ defmodule Oneiroi.Brain.Turn.Capture do
       if turn.told.lapse, do: :ok = Oneiroi.Nisaba.lapse_told(resident_id, resident)
       if turn.told.import, do: :ok = Oneiroi.AgathosDaimon.import_told(resident_id, resident)
       Live.broadcast(resident_id, key, {:turn, ref, witnessed(captured, turn)})
+      settle(turn, messages)
       {:ok, captured}
+    end
+  end
+
+  defp settle(turn, messages) do
+    %{resident_id: resident_id, session_key: key, turn_ref: ref, resident: resident} = turn
+    feedback = turn.feedback
+
+    outputs =
+      if Enum.any?(messages, &(&1.role == :assistant)),
+        do: [%{kind: "reply", ref: ref} | turn.outputs],
+        else: turn.outputs
+
+    case Kumbukumbu.record_retrieval(resident_id, key, ref, uses(turn, messages), resident,
+           feedback: feedback,
+           feedback_record: %{present: Uses.present(turn.injections), outputs: outputs}
+         ) do
+      :ok ->
+        if match?(%{used: [_ | _]}, feedback), do: Oneiroi.Brain.Tools.Bookmarks.relabel(turn)
+        Live.broadcast(resident_id, key, {:turn_settled, ref})
+
+      {:error, error} ->
+        Logger.warning("brain: turn feedback could not be settled", Oneiroi.Error.metadata(error))
     end
   end
 
@@ -246,7 +273,10 @@ defmodule Oneiroi.Brain.Turn.Capture do
       |> Enum.filter(&(&1.role in [:assistant, "assistant"]))
       |> Enum.flat_map(&Uses.from_reply(&1.content, turn.slug))
 
-    Uses.from_injections(turn.injections) ++ turn.uses ++ replies
+    Uses.from_injections(turn.injections, present: true) ++
+      turn.uses ++
+      replies ++
+      Uses.feedback(turn.feedback, turn.turn_ref)
   end
 
   # The speech surface (seshat#148, brain#180): one line after her turn

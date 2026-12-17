@@ -44,6 +44,7 @@ defmodule OneiroiWeb.LibraryController do
         json(conn, %{
           document: document(row),
           content: content,
+          use_citations: OneiroiWeb.OutputCitations.for_document(actor(conn), id, row.path, nil),
           # The witness's edit lease on it, held or taken, or null
           # (seshat#55): shown to both parties.
           lease: Seshat.lease(id, path),

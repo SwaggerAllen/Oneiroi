@@ -125,7 +125,8 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
     messages =
       (sections |> Enum.map(& &1.message) |> Enum.reject(&is_nil/1)) ++
-        history ++ notices ++ withheld ++ batched ++ [opening]
+        history ++
+        notices ++ withheld ++ feedback_invitation(turn, injections) ++ batched ++ [opening]
 
     # What sat between the sections and the history, and the whole of
     # what the model was sent, fingerprinted as the sections are
@@ -143,6 +144,16 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
     %{sections: sections, injections: injections, messages: messages}
   end
+
+  defp feedback_invitation(%{mode: mode, resident_id: resident_id}, injections)
+       when mode in [:chat, :housekeeping] do
+    if Oneiroi.Brain.Uses.memory?(injections) and
+         Oneiroi.AgathosDaimon.switch_on?(resident_id, "memory_learning"),
+       do: [%{role: :system, content: Prompt.render!("turn_memory_feedback")}],
+       else: []
+  end
+
+  defp feedback_invitation(_turn, _injections), do: []
 
   # Each piece's length and the SHA-256 of the exact words handed to the
   # model (kumbukumbu#120, #174).

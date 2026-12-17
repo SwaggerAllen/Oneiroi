@@ -144,7 +144,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
       ),
       spec(
         "memory_feedback",
-        "Say what this turn used, with your reply (it ends the turn, no further round; once a turn): used lists what influenced the turn, a bookmark by its number (42) or any record of yours by its citation (<your slug>:writing/the-bake-off), and leaves out anything that did not. Drawing on a memory to correct it is using it, and a correction that kept you from an error was used. An empty list is an ordinary answer: nothing in front of you was used. Or give no_memory: true, alone, when the turn did not call for memory at all. What your reply, letters and documents cite counts as used without naming it here. A name that is no record of yours is refused alone, and the rest are kept. Memory learns from it which records are worth bringing alongside which.",
+        "When you had memory in front of you, say what this turn used with your reply (it ends the turn, no further round; once a turn): used lists what influenced the turn, a bookmark by its number (42) or any record of yours by its citation (<your slug>:writing/the-bake-off), and leaves out anything that did not. Drawing on a memory to correct it is using it, and a correction that kept you from an error was used. An empty list is an ordinary answer: nothing in front of you was used. Or give no_memory: true, alone, when the turn did not call for memory at all. What your reply, letters and documents cite counts as used without naming it here. A name that is no record of yours is refused alone, and the rest are kept. Memory learns from it which records are worth bringing alongside which.",
         %{
           used: %{type: "array", items: %{type: "string"}},
           no_memory: %{type: "boolean"}
@@ -432,11 +432,27 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         "Cited: #{used_text(r.cited)}.",
         "Learned: #{changes_text(r.changes)}."
       ] ++
+        feedback_record_lines(r) ++
         refused_lines(r.refused) ++
         Enum.map(r.missing, &missing_line/1) ++
         if(r.duplicates > 0, do: ["#{r.duplicates} later feedback skipped."], else: [])
 
     Enum.join(lines, "\n")
+  end
+
+  defp feedback_record_lines(%{present: present, returned_records: returned, outputs: outputs}) do
+    [
+      "Present: " <> Enum.map_join(present, "; ", &present_text/1),
+      "Returned: " <> Enum.map_join(returned, ", ", & &1["target"]),
+      "Outputs: " <> Enum.map_join(outputs, ", ", &"#{&1["kind"]} #{&1["ref"]}")
+    ]
+  end
+
+  defp feedback_record_lines(_legacy), do: []
+
+  defp present_text(section) do
+    refs = section["citations"] ++ (section["records"] || [])
+    "#{section["section"]} (#{Enum.join(refs, ", ")})"
   end
 
   defp reading("flag", _provenance), do: "the flag: the turn called for no memory"
@@ -534,6 +550,11 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     end
   end
 
+  defp feedback_once(%{feedback: nil}), do: :ok
+
+  defp feedback_once(%{feedback: _given}),
+    do: {:refused, "this turn's feedback was given already; it is once a turn."}
+
   defp feedback_once(turn) do
     if Kumbukumbu.feedback_given?(turn.resident_id, turn.turn_ref),
       do: {:refused, "this turn's feedback was given already; it is once a turn."},
@@ -604,6 +625,11 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
   defp refusals(refused), do: Enum.map_join(refused, "; ", &"#{&1.name} (#{&1.reason})")
 
+  defp feedback(%{__struct__: Oneiroi.Brain.Turn} = turn, reading, used, refused) do
+    {:turn_update, noted(reading, used) <> refused_note(refused),
+     %{turn | feedback: %{reading: reading, used: used, refused: refused}}}
+  end
+
   defp feedback(turn, reading, used, refused) do
     uses = Enum.map(used, &%{target: &1, stage: "used", via: "feedback"})
     # A list with nothing in it, and the flag, still say the feedback came.
@@ -643,9 +669,10 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
   # What the turn wrote takes what it used (kumbukumbu#112); a trial
   # wrote nothing.
-  defp relabel(%{mode: :trial}), do: :ok
+  @doc false
+  def relabel(%{mode: :trial}), do: :ok
 
-  defp relabel(turn) do
+  def relabel(turn) do
     day = Oneiroi.Sunna.today(turn.resident_id).day
     {:ok, _} = LabelPropagation.run_turn(turn.resident_id, day, turn.turn_ref)
     :ok

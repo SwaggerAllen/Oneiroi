@@ -493,7 +493,52 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     |> Multi.run(:counts, fn repo, %{party: party, uses: {_n, inserted}} ->
       {:ok, add_counts(repo, e.resident_id, party, inserted)}
     end)
+    |> record_feedback(e)
   end)
+
+  defp record_feedback(multi, %{feedback_record: nil}), do: multi
+
+  defp record_feedback(multi, e) do
+    Multi.insert(
+      multi,
+      :feedback_record,
+      %Store.TurnFeedback{
+        resident_id: e.resident_id,
+        session_key: e.session_key,
+        turn_ref: e.turn_ref,
+        present: field(e.feedback_record, :present) || [],
+        outputs: field(e.feedback_record, :outputs) || [],
+        reading: e.feedback && field(e.feedback, :reading),
+        list_used: (e.feedback && field(e.feedback, :used)) || [],
+        text_used: e.outputs || [],
+        returned: feedback_returns(e),
+        refused: (e.feedback && field(e.feedback, :refused)) || []
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :session_key, :turn_ref]
+    )
+  end
+
+  defp feedback_returns(e) do
+    for use <- e.uses, field(use, :stage) == "returned" do
+      target = field(use, :target)
+      via = field(use, :via)
+      Map.merge(use, return_provenance(via, target, e.paths))
+    end
+  end
+
+  defp return_provenance("explored", _target, _paths), do: %{origin: "random"}
+  defp return_provenance("madeleine", _target, _paths), do: %{origin: "similar"}
+  defp return_provenance("index", _target, nil), do: %{origin: "reached", paths: "missing"}
+
+  defp return_provenance("index", target, paths) do
+    case Map.fetch(paths, target) do
+      {:ok, path} -> %{origin: "reached", paths: path}
+      :error -> %{origin: "similar"}
+    end
+  end
+
+  defp return_provenance(via, _target, _paths), do: %{origin: via}
 
   defp add_counts(_repo, _resident_id, _party, []), do: 0
 
