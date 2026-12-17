@@ -53,7 +53,9 @@ defmodule Oneiroi.Kumbukumbu.CoderSlots do
     Scope.resident(resident_id, fn ->
       Repo.all(
         from(s in Session,
-          where: s.resident_id == ^resident_id and s.kind == "adapter" and is_nil(s.ended_at)
+          where:
+            s.resident_id == ^resident_id and s.kind == "adapter" and s.runtime == ^runtime and
+              is_nil(s.ended_at)
         )
       )
     end)
@@ -218,6 +220,16 @@ defmodule Oneiroi.Kumbukumbu.CoderSlots do
     else
       Oneiroi.Config.fetch!(:kumbukumbu, :coder_sweep_port).recover(id)
     end
+  end
+
+  @doc "Tries the recorded holder's unfinished sweeps; its event reaction also retries them."
+  @spec recover_holder(String.t(), String.t()) :: :ok
+  def recover_holder(id, key) do
+    if match?(%CoderSlot{session_key: ^key}, latest(id, AgathosDaimon.coders(id).primary)) do
+      _result = recover(id)
+    end
+
+    :ok
   end
 
   defp dispatch(command) do

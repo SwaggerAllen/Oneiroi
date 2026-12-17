@@ -96,7 +96,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
   end
 
   defp lease_due?(
-         %Session{kind: "adapter", adapter: adapter, key: key, ended_at: nil},
+         %Session{kind: "adapter", adapter: adapter, key: key, runtime: runtime, ended_at: nil},
          runtime,
          slot
        )
@@ -351,8 +351,14 @@ defmodule Oneiroi.Kumbukumbu.Coders do
       with :ok <- recover_before_resume(resident_id, key),
            {:ok, events} <- Router.dispatch_sited(command) do
         case events do
-          [] -> :ok
-          _ -> CoderSlots.take(resident_id, key, "resumed")
+          [] ->
+            :ok
+
+          _ ->
+            with :ok <- CoderSlots.take(resident_id, key, "resumed") do
+              CoderSlots.recover_holder(resident_id, key)
+              :ok
+            end
         end
       end
     end)

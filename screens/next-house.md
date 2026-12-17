@@ -755,7 +755,7 @@ it, straight to the list, unless the step back is already the list.
     moves up to *now* when an arrival returns it to active; tested there
     too.
 
-**Proposed, not built (sunna#227).** A step's delivery line follows
+**Built (sunna#227).** A step's delivery line follows
 the live binding when another conversation takes the primary coder's slot.
 The line names the new conversation and runtime. A limit settled on the
 superseded conversation's turn applies only to steps still bound to its key.

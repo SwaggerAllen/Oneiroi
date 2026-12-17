@@ -31,6 +31,7 @@ defmodule Oneiroi.Fixtures do
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Check
   alias Oneiroi.Janus.Store
+  alias Oneiroi.Kumbukumbu.{Commands, Conversations, Router}
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Git
 
@@ -47,6 +48,28 @@ defmodule Oneiroi.Fixtures do
   def git!(dir, args) do
     {out, 0} = System.cmd("git", @git_identity ++ args, cd: dir, stderr_to_stdout: true)
     String.trim(out)
+  end
+
+  @doc "Opens an adapter conversation as it was recorded before the primary slot existed."
+  def legacy_adapter!(resident_id, adapter, runtime, account_id, actor) do
+    key = Oneiroi.Kumbukumbu.turn_ref()
+
+    {:ok, _events} =
+      Router.dispatch_sited(%Commands.OpenSession{
+        actor: actor,
+        at: Clock.now(),
+        id: Conversations.stream(resident_id, key),
+        resident_id: resident_id,
+        session_key: key,
+        kind: "adapter",
+        adapter: adapter,
+        runtime: runtime,
+        label: "lily-code",
+        participants: [account_id],
+        private: false
+      })
+
+    key
   end
 
   def account!(email \\ "witness-#{System.unique_integer([:positive])}@example.org") do

@@ -111,8 +111,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
     CoderSlots.locked(resident_id, fn ->
       with {:ok, _} <- Router.dispatch_sited(command),
-           :ok <- CoderSlots.take(resident_id, key, "opened"),
-           do: {:ok, key}
+           :ok <- CoderSlots.take(resident_id, key, "opened") do
+        CoderSlots.recover_holder(resident_id, key)
+        {:ok, key}
+      end
     end)
   end
 

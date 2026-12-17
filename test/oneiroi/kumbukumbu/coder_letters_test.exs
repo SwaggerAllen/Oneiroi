@@ -28,18 +28,8 @@ defmodule Oneiroi.Kumbukumbu.CoderLettersTest do
         Actor.new(:witness, witness.id)
       )
 
-    open = fn ->
-      {:ok, key} =
-        Kumbukumbu.open_adapter(resident.id, "coder-codex", [witness.id], me,
-          label: "lily-code",
-          runtime: "codex"
-        )
-
-      key
-    end
-
-    a = open.()
-    b = open.()
+    a = Fixtures.legacy_adapter!(resident.id, "coder-codex", "codex", witness.id, me)
+    b = Fixtures.legacy_adapter!(resident.id, "coder-codex", "codex", witness.id, me)
 
     {:ok, chat} =
       Kumbukumbu.main_session(resident.id, witness.id, Actor.new(:witness, witness.id))

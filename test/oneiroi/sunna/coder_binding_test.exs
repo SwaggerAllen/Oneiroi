@@ -60,6 +60,9 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
     key
   end
 
+  defp legacy_coder(ctx),
+    do: Fixtures.legacy_adapter!(ctx.id, "coder-codex", "codex", ctx.witness_id, ctx.me)
+
   defp step(ctx) do
     {:ok, n} =
       Sunna.queue_open_task(
@@ -141,6 +144,176 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
            ] =
              Enum.filter(Sunna.coder_bells(ctx.id), &(&1.kind == "coder_superseded"))
   end
+
+  defmodule StalledSweep do
+    def recover(id) do
+      if Process.get({__MODULE__, :recover}) do
+        Sunna.recover_coder_sweeps(id, &Truss.supersede_coder_wakes/2)
+      else
+        :ok
+      end
+    end
+  end
+
+  test "the Claude Code writing room is neither counted nor bindable and gets no lease", ctx do
+    {:ok, _} = AgathosDaimon.register_adapter(ctx.id, "coder-claude-code", "brain", ctx.andrew)
+
+    :ok =
+      AgathosDaimon.set_coders(
+        ctx.id,
+        %{primary: "claude-code", secondaries: ["codex"], fallback: true, cap: 4},
+        ctx.andrew
+      )
+
+    {:ok, writing} =
+      Kumbukumbu.open_adapter(ctx.id, "writing-room", [ctx.witness_id], ctx.me,
+        runtime: "claude-code"
+      )
+
+    nil_adapter = Fixtures.legacy_adapter!(ctx.id, nil, "claude-code", ctx.witness_id, ctx.me)
+
+    mismatched =
+      Fixtures.legacy_adapter!(ctx.id, "coder-claude-code", "codex", ctx.witness_id, ctx.me)
+
+    for key <- [writing, nil_adapter, mismatched] do
+      assert {:ok, %{lease: nil, speaker: :witness}} =
+               Kumbukumbu.start_turn(ctx.id, key, Kumbukumbu.turn_ref(), ctx.me, %{})
+    end
+
+    assert [] = Kumbukumbu.open_coder_conversations(ctx.id, "claude-code")
+    {pending, pending_act} = step(ctx)
+    assert :ok = Sunna.queue_hand_off(ctx.h, pending, pending_act, "letter", ctx.me)
+    assert %{state: :pending} = Sunna.binding(ctx.h, pending, pending_act)
+
+    legacy =
+      Fixtures.legacy_adapter!(ctx.id, "coding-agent", "claude-code", ctx.witness_id, ctx.me)
+
+    assert [%{session_key: ^legacy}] = Kumbukumbu.open_coder_conversations(ctx.id, "claude-code")
+
+    assert {:ok, %{lease: lease}} =
+             Kumbukumbu.start_turn(ctx.id, legacy, Kumbukumbu.turn_ref(), ctx.me, %{})
+
+    assert is_binary(lease)
+    {n, act} = step(ctx)
+
+    assert {:error,
+            %{details: [shown: %{refusal: "not_open", open: [%{session_key: ^legacy}]}] ++ _}} =
+             Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me, session_key: writing)
+
+    assert :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me)
+    assert %{state: :live, session_key: ^legacy} = Sunna.binding(ctx.h, n, act)
+
+    holder = open_conversation(ctx, "claude-code")
+    assert %{ended: true} = Kumbukumbu.conversation(ctx.id, legacy)
+    assert %{ended: false} = Kumbukumbu.conversation(ctx.id, writing)
+    assert %{state: :live, session_key: ^holder} = Sunna.binding(ctx.h, n, act)
+  end
+
+  test "a recorded slot fences stale wakes and recovers after all old traffic moved", ctx do
+    old = open_conversation(ctx)
+    {n, act} = step(ctx)
+    letter = letter_for(ctx, n, act)
+    assert :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me)
+    {:ok, %{wake_id: wake_id, nonce: stale}} = Kumbukumbu.issue_wake(ctx.id, old, letter, :daemon)
+    {:ok, %{nonce: continuation}} = Kumbukumbu.continuation(ctx.id, old, letter)
+    old_ref = Kumbukumbu.turn_ref()
+    assert {:ok, %{lease: lease}} = Kumbukumbu.start_turn(ctx.id, old, old_ref, ctx.me, %{})
+
+    configure(%{{:kumbukumbu, :coder_sweep_port} => StalledSweep})
+    holder = open_conversation(ctx)
+    assert %{ended: false} = Kumbukumbu.conversation(ctx.id, old)
+    assert [%{session_key: ^holder}] = Kumbukumbu.open_coder_conversations(ctx.id, "codex")
+    assert Bindings.choices(ctx.id) =~ holder
+    refute Bindings.choices(ctx.id) =~ old
+    assert {:error, %{kind: :kumbukumbu_lease_stale}} = Kumbukumbu.lease_check(ctx.id, lease)
+
+    {next, next_act} = step(ctx)
+
+    assert {:error,
+            %{details: [shown: %{refusal: "not_open", open: [%{session_key: ^holder}]}] ++ _}} =
+             Sunna.queue_hand_off(ctx.h, next, next_act, "old", ctx.me, session_key: old)
+
+    assert :ok = Sunna.queue_hand_off(ctx.h, next, next_act, "new", ctx.me)
+    assert %{state: :live, session_key: ^holder} = Sunna.binding(ctx.h, next, next_act)
+    assert %{to_session: ^holder} = Bindings.coder_letter_route(ctx.id, act) |> elem(1)
+    assert [] = Kumbukumbu.inbox(ctx.id, old)
+
+    assert {:error, %{kind: :kumbukumbu_continuation_refused}} =
+             Kumbukumbu.continuation(ctx.id, old, letter)
+
+    for nonce <- [stale, continuation, stale] do
+      assert_wake_refused(ctx, old, holder, nonce, letter)
+    end
+
+    assert %{to_session: ^old, read_in: nil} = Kumbukumbu.letter_status(ctx.id, letter)
+
+    # Leave the sweep after its wakes, bindings and letters moved, before the end.
+    assert [%{cause_id: cause}] = Kumbukumbu.unfinished_coder_sweeps(ctx.id)
+    assert :ok = Kumbukumbu.supersede_coder_wakes(ctx.id, old, holder)
+
+    assert :ok =
+             Bindings.move_binding(%{household_id: ctx.h, task: n, act: act}, old, %{
+               session_key: holder,
+               title: "New holder",
+               cause_id: Integer.to_string(cause)
+             })
+
+    assert :ok = Kumbukumbu.move_coder_letters(ctx.id, old, holder)
+    assert Kumbukumbu.superseded_coder_wake?(ctx.id, wake_id)
+    assert [] = Bindings.bound_to(old, ["live"])
+    assert [] = Kumbukumbu.held_letters(ctx.id, old)
+    assert [^letter] = Kumbukumbu.held_letters(ctx.id, holder)
+    assert %{ended: false} = Kumbukumbu.conversation(ctx.id, old)
+
+    assert {:ok, %{lease: nil, speaker: :witness}} =
+             Kumbukumbu.start_turn(ctx.id, old, Kumbukumbu.turn_ref(), ctx.me, %{})
+
+    Process.put({StalledSweep, :recover}, true)
+    {:ok, %{nonce: fresh}} = Kumbukumbu.issue_wake(ctx.id, holder, letter, :daemon)
+    turn = Kumbukumbu.turn_ref()
+
+    assert {:ok, %{speaker: :platform, lease: new_lease}} =
+             Kumbukumbu.start_turn(ctx.id, holder, turn, ctx.me, %{wake_nonce: fresh})
+
+    assert is_binary(new_lease)
+    assert %{ended: true} = Kumbukumbu.conversation(ctx.id, old)
+    assert [] = Kumbukumbu.unfinished_coder_sweeps(ctx.id)
+    assert [%{about: %{steps: [^act]}}] = supersession_bells(ctx)
+
+    assert :ok = Kumbukumbu.read_letters(ctx.id, holder, [letter], ctx.me)
+    assert [] = Kumbukumbu.held_letters(ctx.id, holder)
+    assert [] = Kumbukumbu.held_letters(ctx.id, old)
+    assert_wake_refused(ctx, old, holder, stale, letter)
+
+    after_bump = Kumbukumbu.turn_ref()
+
+    assert {:ok, %{lease: nil, speaker: :witness}} =
+             Kumbukumbu.start_turn(ctx.id, old, after_bump, ctx.me, %{wake_nonce: "unmatched"})
+
+    assert %{speaker: "witness"} = Kumbukumbu.turn_record(ctx.id, old, after_bump)
+    assert [] = Kumbukumbu.inbox(ctx.id, old)
+
+    assert :ok = Kumbukumbu.resume_session(ctx.id, old, ctx.me)
+    assert %{state: :live, session_key: ^old} = Sunna.binding(ctx.h, n, act)
+    assert [%{session_key: ^old}] = Kumbukumbu.open_coder_conversations(ctx.id, "codex")
+    assert_wake_refused(ctx, old, holder, stale, letter)
+    assert [] = Kumbukumbu.held_letters(ctx.id, old)
+    assert length(supersession_bells(ctx)) == 2
+  end
+
+  defp assert_wake_refused(ctx, old, holder, nonce, letter) do
+    ref = Kumbukumbu.turn_ref()
+
+    assert {:error,
+            %{details: [shown: %{refusal: "superseded_wake", session_key: ^holder, line: line}]}} =
+             Kumbukumbu.start_turn(ctx.id, old, ref, ctx.me, %{wake_nonce: nonce})
+
+    assert line =~ "Oneiroi: letter ##{letter} went to"
+    assert is_nil(Kumbukumbu.turn_record(ctx.id, old, ref))
+  end
+
+  defp supersession_bells(ctx),
+    do: Enum.filter(Sunna.coder_bells(ctx.id), &(&1.kind == "coder_superseded"))
 
   test "the scoped repair makes a legacy activity visible to the coder's scheduler", ctx do
     _key = open_conversation(ctx)
@@ -291,6 +464,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
       assert_receive {:oneiroi, _,
                       {:send, ^token_hash, %Message.Wake{session_key: ^old_key} = old_wake}, _}
 
+      :ok = Kumbukumbu.end_session(ctx.id, old_key, "retired target", ctx.me)
       :ok = Coders.session_ended(ctx.id, old_key, "retired target", Clock.now())
       :ok = Sunna.queue_block(ctx.h, n, act, "retired target", nil, ctx.andrew)
       :ok = Sunna.queue_reopen(ctx.h, n, act, "new target", ctx.andrew)
@@ -327,10 +501,10 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
     test "her handoff run's prompt lists her primary's open conversations when several are open, newest first, for her to name one (task #181)",
          ctx do
       assert Bindings.choices(ctx.id) == ""
-      a = open_conversation(ctx)
-      # One open: nothing changes, the handoff binds it.
+      a = legacy_coder(ctx)
+      # Before any slot event one open keeps the legacy prompt empty.
       assert Bindings.choices(ctx.id) == ""
-      b = open_conversation(ctx)
+      b = legacy_coder(ctx)
 
       listed = Bindings.choices(ctx.id)
       assert listed =~ "2 open conversations, newest first"
@@ -370,8 +544,8 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
 
     test "17: two open, naming neither is refused listing both; bound to the first, an answer reaches it alone",
          ctx do
-      a = open_conversation(ctx)
-      b = open_conversation(ctx)
+      a = legacy_coder(ctx)
+      b = legacy_coder(ctx)
       {n, act} = step(ctx)
 
       assert {:error, %{kind: :sunna_handoff_conversation_ambiguous, details: details}} =

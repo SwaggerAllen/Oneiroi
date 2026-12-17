@@ -151,7 +151,7 @@ header's bell and gear. Built 2026-11-10.
   why; a blocked step's known reset time; a bound conversation that
   ended; a delegation that ended after a reopen; the daemon offline
   with a letter held; and a wake that found the wrong target.
-  Proposed, not built (sunna#227, truss#12): one bell when her primary
+  Built (sunna#227, truss#12): one bell when her primary
   coder's conversation is superseded, naming the new conversation,
   each superseded conversation and the steps moved. A superseded wake
   does not raise an offline or wrong-target entry.
