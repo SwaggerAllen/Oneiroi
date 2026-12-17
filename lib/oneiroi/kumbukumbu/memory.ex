@@ -485,22 +485,20 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   end
 
   def execute(%__MODULE__{} = m, %Commands.TakeCoderSlot{} = c) do
-    case Map.get(m.coder_holders, c.runtime) do
-      %{cause_id: prior} when prior >= c.cause_id ->
-        []
-
-      _ ->
-        %Events.CoderSlotTaken{
-          id: c.id,
-          actor: c.actor,
-          at: c.at,
-          resident_id: c.id,
-          runtime: c.runtime,
-          session_key: c.session_key,
-          superseded_keys: c.superseded_keys,
-          cause: c.cause,
-          cause_id: c.cause_id
-        }
+    if Map.has_key?(m.coder_sweeps, c.cause_id) do
+      []
+    else
+      %Events.CoderSlotTaken{
+        id: c.id,
+        actor: c.actor,
+        at: c.at,
+        resident_id: c.id,
+        runtime: c.runtime,
+        session_key: c.session_key,
+        superseded_keys: c.superseded_keys,
+        cause: c.cause,
+        cause_id: c.cause_id
+      }
     end
   end
 
@@ -917,11 +915,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
           from: String.trim(c.from),
           from_session: c.from_session,
           to: String.trim(c.to),
-          to_session:
-            if(String.trim(c.to) == "coder",
-              do: active_coder_key(m, c.to_session),
-              else: c.to_session
-            ),
+          to_session: route_coder_letter(m, String.trim(c.to), c.to_session),
           in_reply_to: c.in_reply_to,
           text: c.text,
           keepsake: c.keepsake,
@@ -1279,6 +1273,9 @@ defmodule Oneiroi.Kumbukumbu.Memory do
 
   # Of `numbers`, the letters `read?` takes that the run `key` did not
   # send and that are not yet read under `mark`.
+  defp route_coder_letter(m, "coder", key), do: active_coder_key(m, key)
+  defp route_coder_letter(_m, _to, key), do: key
+
   defp active_coder_key(m, key) do
     case Map.get(m.superseded_coders, key) do
       nil -> key

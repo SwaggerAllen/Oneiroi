@@ -255,7 +255,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
              Bindings.move_binding(%{household_id: ctx.h, task: n, act: act}, old, %{
                session_key: holder,
                title: "New holder",
-               cause_id: Integer.to_string(cause)
+               cause_id: cause
              })
 
     assert :ok = Kumbukumbu.move_coder_letters(ctx.id, old, holder)
@@ -299,6 +299,103 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
     assert_wake_refused(ctx, old, holder, stale, letter)
     assert [] = Kumbukumbu.held_letters(ctx.id, old)
     assert length(supersession_bells(ctx)) == 2
+  end
+
+  test "the first slot sweeps legacy conversations and the following opening recovers it", ctx do
+    a = legacy_coder(ctx)
+    b = legacy_coder(ctx)
+    {n, act} = step(ctx)
+    {other, other_act} = step(ctx)
+
+    letter = letter_for(ctx, n, act)
+    assert :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me, session_key: a)
+    assert :ok = Sunna.queue_hand_off(ctx.h, other, other_act, "other", ctx.me, session_key: b)
+
+    # Stepless coder mail predates the current send edge's step requirement.
+    assert {:ok, [%{number: stepless}]} =
+             Kumbukumbu.MemoryRouter.dispatch_sited(%Kumbukumbu.MemoryCommands.SendHouseLetter{
+               id: ctx.id,
+               actor: Actor.platform(),
+               at: Clock.now(),
+               from: "Oneiroi",
+               to: "coder",
+               to_session: b,
+               text: "Legacy letter"
+             })
+
+    configure(%{{:kumbukumbu, :coder_sweep_port} => StalledSweep})
+    first = open_conversation(ctx)
+    assert %{ended: false} = Kumbukumbu.conversation(ctx.id, a)
+    assert %{ended: false} = Kumbukumbu.conversation(ctx.id, b)
+
+    # A runtime's own end during the unfinished sweep must leave its live binding to move.
+    assert :ok = Kumbukumbu.end_session(ctx.id, a, "runtime ended", ctx.me)
+    assert :ok = Coders.session_ended(ctx.id, a, "runtime ended", Clock.now())
+    assert %{state: :live, session_key: ^a} = Sunna.binding(ctx.h, n, act)
+
+    Process.put({StalledSweep, :recover}, true)
+    final = open_conversation(ctx)
+    assert %{state: :live, session_key: ^final} = Sunna.binding(ctx.h, n, act)
+    assert %{state: :live, session_key: ^final} = Sunna.binding(ctx.h, other, other_act)
+    assert [^letter, ^stepless] = Kumbukumbu.held_letters(ctx.id, final)
+
+    for old <- [a, b, first] do
+      assert %{ended: true} = Kumbukumbu.conversation(ctx.id, old)
+      assert [] = Kumbukumbu.held_letters(ctx.id, old)
+    end
+
+    assert [] = Kumbukumbu.unfinished_coder_sweeps(ctx.id)
+    assert [1, 2] = Enum.sort(Enum.map(supersession_bells(ctx), &length(&1.about.old_titles)))
+
+    :ok =
+      Kumbukumbu.with_coder_slot_lock(ctx.id, fn -> Kumbukumbu.recover_coder_sweeps(ctx.id) end)
+
+    assert length(supersession_bells(ctx)) == 2
+  end
+
+  test "recovery of two interrupted openings takes the newer lifecycle without bumping it", ctx do
+    {older, newer} =
+      Kumbukumbu.with_coder_slot_lock(ctx.id, fn ->
+        a =
+          Fixtures.adapter_open_event!(
+            ctx.id,
+            "coder-codex",
+            "codex",
+            ctx.witness_id,
+            ctx.me,
+            true
+          )
+
+        b =
+          Fixtures.adapter_open_event!(
+            ctx.id,
+            "coder-codex",
+            "codex",
+            ctx.witness_id,
+            ctx.me,
+            true
+          )
+
+        assert Kumbukumbu.coder_slot_key(ctx.id, "codex") == nil
+        {a, b}
+      end)
+
+    assert ^newer =
+             eventually(fn -> Kumbukumbu.coder_slot_key(ctx.id, "codex") end, &(&1 == newer))
+
+    assert %{ended: true} =
+             eventually(fn -> Kumbukumbu.conversation(ctx.id, older) end, & &1.ended)
+
+    assert %{ended: false} = Kumbukumbu.conversation(ctx.id, newer)
+
+    # A repeated older reaction cannot take the newer holder's slot.
+    assert :ok =
+             Kumbukumbu.with_coder_slot_lock(ctx.id, fn ->
+               Kumbukumbu.recover_coder_slot(ctx.id, older, "opened", 1)
+             end)
+
+    assert ^newer = Kumbukumbu.coder_slot_key(ctx.id, "codex")
+    assert [_] = supersession_bells(ctx)
   end
 
   defp assert_wake_refused(ctx, old, holder, nonce, letter) do

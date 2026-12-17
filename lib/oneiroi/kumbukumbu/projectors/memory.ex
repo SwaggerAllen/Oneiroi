@@ -239,13 +239,14 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
     )
   end)
 
-  fold(%Events.CoderSlotTaken{} = e, _metadata, fn multi ->
+  fold(%Events.CoderSlotTaken{} = e, metadata, fn multi ->
     Multi.insert(
       multi,
       :coder_slot,
       %CoderSlot{
         resident_id: e.resident_id,
         cause_id: e.cause_id,
+        sequence: Map.fetch!(metadata, :stream_version),
         runtime: e.runtime,
         session_key: e.session_key,
         superseded_keys: e.superseded_keys,

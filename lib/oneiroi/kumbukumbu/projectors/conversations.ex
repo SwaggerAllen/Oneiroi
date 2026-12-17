@@ -119,7 +119,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
         space: work_field(e, "space"),
         space_name: work_field(e, "space_name"),
         opened_at: e.at,
-        lifecycle_sequence: Map.get(metadata, :event_number)
+        lifecycle_version: Map.get(metadata, :stream_version),
+        lifecycle_position: Map.get(metadata, :event_number)
       },
       on_conflict: :nothing,
       conflict_target: [:resident_id, :key]
@@ -183,7 +184,12 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
       multi,
       :session_resumed,
       from(s in Session, where: s.resident_id == ^e.resident_id and s.key == ^e.session_key),
-      set: [ended_at: nil, end_reason: nil, lifecycle_sequence: Map.get(metadata, :event_number)]
+      set: [
+        ended_at: nil,
+        end_reason: nil,
+        lifecycle_version: Map.get(metadata, :stream_version),
+        lifecycle_position: Map.get(metadata, :event_number)
+      ]
     )
   end)
 

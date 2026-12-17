@@ -313,19 +313,21 @@ defmodule Oneiroi.Sunna.Bindings do
   end
 
   defp handing(household_id, task, act, key) do
-    with {:ok, id} <- assigned_coder(household_id, task, act) do
-      runtime = QueueReads.primary_runtime(id)
+    case assigned_coder(household_id, task, act) do
+      {:ok, id} ->
+        runtime = QueueReads.primary_runtime(id)
 
-      if Kumbukumbu.runtime_attached?(id, runtime),
-        do: choose(id, runtime, key, Kumbukumbu.open_coder_conversations(id, runtime)),
-        else:
-          {:error,
-           Error.new(:sunna_handoff_coder_detached, :sunna_bindings_coder_detached,
-             refusal: "coder_detached",
-             runtime: runtime
-           )}
-    else
-      _other -> :none
+        if Kumbukumbu.runtime_attached?(id, runtime),
+          do: choose(id, runtime, key, Kumbukumbu.open_coder_conversations(id, runtime)),
+          else:
+            {:error,
+             Error.new(:sunna_handoff_coder_detached, :sunna_bindings_coder_detached,
+               refusal: "coder_detached",
+               runtime: runtime
+             )}
+
+      :none ->
+        :none
     end
   end
 

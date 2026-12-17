@@ -40,7 +40,8 @@ defmodule Oneiroi.Kumbukumbu.Store.Session do
     field(:current_turn_ref, :string)
     # A coder's conversation ended by its runtime (kumbukumbu#169,
     # sunna#219), nil while open or once resumed.
-    field(:lifecycle_sequence, :integer)
+    field(:lifecycle_version, :integer)
+    field(:lifecycle_position, :integer)
     field(:ended_at, :utc_datetime_usec)
     field(:end_reason, :string)
   end

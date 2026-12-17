@@ -23,7 +23,7 @@ defmodule Oneiroi.Sunna.CoderSweeps do
     target = %{
       session_key: slot.session_key,
       title: title(id, slot.session_key),
-      cause_id: Integer.to_string(slot.cause_id)
+      cause_id: slot.cause_id
     }
 
     with :ok <- each(slot.superseded_keys, &supersede(id, &1, target, supersede_truss_wakes)),
@@ -57,7 +57,7 @@ defmodule Oneiroi.Sunna.CoderSweeps do
   defp ring(_id, %{superseded_keys: []}, _target), do: :ok
 
   defp ring(id, slot, target) do
-    Coders.record_notice(id, "coder_superseded", Integer.to_string(slot.cause_id), %{
+    Coders.record_notice(id, "coder_superseded", slot.cause_id, %{
       "old_titles" => Enum.map(slot.superseded_keys, &title(id, &1)),
       "new_title" => target.title,
       "session_key" => target.session_key,

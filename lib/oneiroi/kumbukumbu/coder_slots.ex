@@ -12,6 +12,7 @@ defmodule Oneiroi.Kumbukumbu.CoderSlots do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu.Conversation
+  alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.MemoryCommands
   alias Oneiroi.Kumbukumbu.MemoryRouter
   alias Oneiroi.Kumbukumbu.Store.{CoderSlot, Session, Wake}
@@ -29,7 +30,7 @@ defmodule Oneiroi.Kumbukumbu.CoderSlots do
       Repo.one(
         from(s in CoderSlot,
           where: s.resident_id == ^resident_id and s.runtime == ^runtime,
-          order_by: [desc: s.cause_id],
+          order_by: [desc: s.sequence],
           limit: 1
         )
       )
@@ -59,10 +60,21 @@ defmodule Oneiroi.Kumbukumbu.CoderSlots do
         )
       )
     end)
-    |> Enum.filter(&(AgathosDaimon.adapter_runtime(&1.adapter) == runtime))
+    |> Enum.filter(&eligible?(&1, runtime))
   end
 
   def eligible_sessions(_resident_id, _runtime), do: []
+
+  @doc "Whether an open conversation's runtime and adapter both identify this coder."
+  @spec eligible?(Session.t() | nil, String.t() | nil) :: boolean()
+  def eligible?(
+        %Session{kind: "adapter", adapter: adapter, runtime: runtime, ended_at: nil},
+        runtime
+      )
+      when is_binary(runtime),
+      do: AgathosDaimon.adapter_runtime(adapter) == runtime
+
+  def eligible?(_session, _runtime), do: false
 
   @doc "The current replacement for a bumped key, even if the replacement has since ended."
   @spec supersession(String.t(), String.t() | nil) :: map() | nil
@@ -72,7 +84,7 @@ defmodule Oneiroi.Kumbukumbu.CoderSlots do
         Repo.one(
           from(s in CoderSlot,
             where: s.resident_id == ^resident_id and ^key in s.superseded_keys,
-            order_by: [desc: s.cause_id],
+            order_by: [desc: s.sequence],
             limit: 1,
             select: s.runtime
           )
@@ -91,9 +103,8 @@ defmodule Oneiroi.Kumbukumbu.CoderSlots do
   @spec target(String.t(), String.t()) :: %{session_key: String.t(), title: String.t()}
   def target(resident_id, key) do
     title =
-      Scope.resident(resident_id, fn ->
-        Repo.one(from(s in Session, where: s.resident_id == ^resident_id and s.key == ^key))
-      end)
+      resident_id
+      |> session(key)
       |> case do
         %Session{} = session -> Conversation.title(session)
         nil -> key
@@ -107,47 +118,103 @@ defmodule Oneiroi.Kumbukumbu.CoderSlots do
     %{session_key: key, title: title}
   end
 
-  @doc "Takes a slot for the conversation's recorded open or resume. Requires the resident lock."
-  @spec take(String.t(), String.t(), String.t()) :: :ok | {:error, term()}
-  def take(resident_id, key, cause) do
-    runtime = AgathosDaimon.coders(resident_id).primary
-    eligible = eligible_sessions(resident_id, runtime)
+  @doc """
+  Takes the slot for the recorded opening or resume, if it is still
+  current. An eventual retry supplies the exact lifecycle stream version.
+  Requires the resident lock.
+  """
+  @spec take(String.t(), String.t(), String.t(), integer() | nil) :: :ok | {:error, term()}
+  def take(resident_id, key, cause, version \\ nil) do
+    case session(resident_id, key) do
+      %Session{lifecycle_version: current} = session
+      when is_integer(current) and (is_nil(version) or version == current) ->
+        decide(resident_id, session, cause)
 
-    case Enum.find(eligible, &(&1.key == key)) do
-      %Session{lifecycle_sequence: sequence} when is_integer(sequence) ->
-        decide(resident_id, key, runtime, cause, sequence, eligible)
+      %Session{lifecycle_version: current} when is_integer(current) and current > version ->
+        :ok
+
+      _ when is_integer(version) ->
+        {:error,
+         Error.new(:kumbukumbu_dispatch_failed, :kumbukumbu_coder_slots_lifecycle_pending)}
 
       _ ->
         :ok
     end
   end
 
-  defp decide(id, key, runtime, cause, sequence, eligible) do
-    prior = latest(id, runtime)
-    open = Enum.map(eligible, & &1.key)
+  defp decide(id, session, cause) do
+    runtime = AgathosDaimon.coders(id).primary
 
-    case prior do
-      %{cause_id: previous} when sequence <= previous ->
-        :ok
+    if eligible?(session, runtime) do
+      take_eligible(id, session, cause, latest(id, runtime))
+    else
+      :ok
+    end
+  end
+
+  defp take_eligible(id, session, cause, prior) do
+    cause_id = "#{session.key}/#{session.lifecycle_version}"
+
+    if match?(%CoderSlot{cause_id: ^cause_id}, prior) or later_holder?(id, session, prior) do
+      :ok
+    else
+      dispatch(%MemoryCommands.TakeCoderSlot{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: id,
+        runtime: session.runtime,
+        session_key: session.key,
+        superseded_keys: superseded_keys(id, session, prior),
+        cause: cause,
+        cause_id: cause_id
+      })
+    end
+  end
+
+  defp later_holder?(_id, _session, nil), do: false
+
+  defp later_holder?(id, candidate, prior) do
+    case session(id, prior.session_key) do
+      %Session{lifecycle_position: position} when is_integer(position) ->
+        position > candidate.lifecycle_position
 
       _ ->
-        superseded =
-          case prior do
-            nil -> List.delete(open, key)
-            %{session_key: holder} -> Enum.filter(open, &(&1 == holder and holder != key))
-          end
-
-        dispatch(%MemoryCommands.TakeCoderSlot{
-          actor: Actor.platform(),
-          at: Clock.now(),
-          id: id,
-          runtime: runtime,
-          session_key: key,
-          superseded_keys: Enum.sort(superseded),
-          cause: cause,
-          cause_id: sequence
-        })
+        false
     end
+  end
+
+  defp superseded_keys(id, session, prior) do
+    displaced = displaced_keys(id, session.runtime)
+    prior_key = prior && prior.session_key
+
+    id
+    |> eligible_sessions(session.runtime)
+    |> Enum.filter(fn older ->
+      older.key != session.key and
+        (is_nil(older.lifecycle_position) or older.lifecycle_position < session.lifecycle_position) and
+        (older.key == prior_key or not MapSet.member?(displaced, older.key))
+    end)
+    |> Enum.map(& &1.key)
+    |> Enum.sort()
+  end
+
+  defp displaced_keys(id, runtime) do
+    Scope.resident(id, fn ->
+      Repo.all(
+        from(s in CoderSlot,
+          where: s.resident_id == ^id and s.runtime == ^runtime,
+          select: s.superseded_keys
+        )
+      )
+    end)
+    |> List.flatten()
+    |> MapSet.new()
+  end
+
+  defp session(id, key) do
+    Scope.resident(id, fn ->
+      Repo.one(from(s in Session, where: s.resident_id == ^id and s.key == ^key))
+    end)
   end
 
   @doc "All unfinished sweeps in recorded order, even when nothing remains to be moved."
@@ -157,14 +224,14 @@ defmodule Oneiroi.Kumbukumbu.CoderSlots do
       Repo.all(
         from(s in CoderSlot,
           where: s.resident_id == ^resident_id and is_nil(s.completed_at),
-          order_by: [asc: s.cause_id]
+          order_by: [asc: s.sequence]
         )
       )
     end)
   end
 
   @doc "Records that every step of this slot's sweep succeeded."
-  @spec complete(String.t(), integer()) :: :ok | {:error, term()}
+  @spec complete(String.t(), String.t()) :: :ok | {:error, term()}
   def complete(id, cause_id) do
     dispatch(%MemoryCommands.CompleteCoderSweep{
       actor: Actor.platform(),

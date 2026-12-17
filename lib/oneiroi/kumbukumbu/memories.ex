@@ -16,12 +16,12 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   checks at the edge (`witnessed`), not a party to a conversation.
   """
 
-  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations

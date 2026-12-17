@@ -10,11 +10,11 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   The brain reads under the resident's scope and sees everything.
   """
 
-  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.Commands
   alias Oneiroi.Kumbukumbu.ContextRecord
   alias Oneiroi.Kumbukumbu.ContextTexts
@@ -102,6 +102,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       session_key: key,
       kind: Conversation.adapter(),
       adapter: adapter,
+      coder_slot: true,
       participants: participants,
       private: false,
       domain: nil,

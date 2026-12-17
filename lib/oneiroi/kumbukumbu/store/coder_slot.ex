@@ -4,7 +4,8 @@ defmodule Oneiroi.Kumbukumbu.Store.CoderSlot do
 
   @primary_key false
   schema "kumbukumbu_coder_slot" do
-    field(:cause_id, :integer, primary_key: true)
+    field(:cause_id, :string, primary_key: true)
+    field(:sequence, :integer)
     field(:resident_id, :binary_id)
     field(:runtime, :string)
     field(:session_key, :string)

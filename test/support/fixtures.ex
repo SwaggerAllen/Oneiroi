@@ -51,7 +51,11 @@ defmodule Oneiroi.Fixtures do
   end
 
   @doc "Opens an adapter conversation as it was recorded before the primary slot existed."
-  def legacy_adapter!(resident_id, adapter, runtime, account_id, actor) do
+  def legacy_adapter!(resident_id, adapter, runtime, account_id, actor),
+    do: adapter_open_event!(resident_id, adapter, runtime, account_id, actor, nil)
+
+  @doc "Writes the adapter opening before its slot command, as in an interrupted open."
+  def adapter_open_event!(resident_id, adapter, runtime, account_id, actor, coder_slot) do
     key = Oneiroi.Kumbukumbu.turn_ref()
 
     {:ok, _events} =
@@ -64,6 +68,7 @@ defmodule Oneiroi.Fixtures do
         kind: "adapter",
         adapter: adapter,
         runtime: runtime,
+        coder_slot: coder_slot,
         label: "lily-code",
         participants: [account_id],
         private: false

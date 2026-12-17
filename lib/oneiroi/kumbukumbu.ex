@@ -95,8 +95,8 @@ defmodule Oneiroi.Kumbukumbu do
     ]
 
   alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.Coders
+  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Days
   alias Oneiroi.Kumbukumbu.Domains
@@ -755,6 +755,13 @@ defmodule Oneiroi.Kumbukumbu do
   @spec coder_supersession(String.t(), String.t() | nil) :: map() | nil
   defexport(coder_supersession(resident_id, key), do: CoderSlots.supersession(resident_id, key))
 
+  @doc "Recovers a slot-taking for the exact lifecycle event. The caller holds the slot lock."
+  @spec recover_coder_slot(String.t(), String.t(), String.t(), integer()) ::
+          :ok | {:error, term()}
+  defexport(recover_coder_slot(resident_id, key, cause, version),
+    do: CoderSlots.take(resident_id, key, cause, version)
+  )
+
   @doc "The recorded holder in this runtime, including a holder whose conversation ended."
   @spec coder_slot_key(String.t(), String.t()) :: String.t() | nil
   defexport(coder_slot_key(resident_id, runtime),
@@ -772,7 +779,7 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(unfinished_coder_sweeps(resident_id), do: CoderSlots.unfinished(resident_id))
 
   @doc "Records completion of a coder slot sweep."
-  @spec complete_coder_sweep(String.t(), integer()) :: :ok | {:error, term()}
+  @spec complete_coder_sweep(String.t(), String.t()) :: :ok | {:error, term()}
   defexport(complete_coder_sweep(resident_id, cause), do: CoderSlots.complete(resident_id, cause))
 
   @doc "Marks a displaced coder's outstanding platform nonces."

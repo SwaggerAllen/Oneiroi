@@ -21,8 +21,8 @@ defmodule Oneiroi.Sunna.CoderReactions do
 
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Events.Memory.CoderSlotTaken
   alias Oneiroi.Kumbukumbu.Events.LimitReported
+  alias Oneiroi.Kumbukumbu.Events.Memory.CoderSlotTaken
   alias Oneiroi.Kumbukumbu.Events.Memory.WakeAnswered
   alias Oneiroi.Kumbukumbu.Events.SessionEnded
   alias Oneiroi.Kumbukumbu.Events.SessionOpened
@@ -59,24 +59,19 @@ defmodule Oneiroi.Sunna.CoderReactions do
     :ok
   end
 
-  def handle(%SessionResumed{} = e, _metadata) do
+  def handle(%SessionResumed{} = e, metadata) do
     Kumbukumbu.with_coder_slot_lock(e.resident_id, fn ->
-      if Kumbukumbu.coder_supersession(e.resident_id, e.session_key) == nil do
-        :ok = Coders.session_resumed(e.session_key)
-
-        case Kumbukumbu.conversation(e.resident_id, e.session_key) do
-          %{adapter: adapter} -> Coders.session_opened(e.resident_id, e.session_key, adapter)
-          nil -> :ok
-        end
-      else
-        :ok
+      with :ok <- recover_slot(e, "resumed", metadata) do
+        restore_live_bindings(e.resident_id, e.session_key)
       end
     end)
   end
 
-  def handle(%SessionOpened{} = e, _metadata) do
+  def handle(%SessionOpened{} = e, metadata) do
     Kumbukumbu.with_coder_slot_lock(e.resident_id, fn ->
-      Coders.session_opened(e.resident_id, e.session_key, e.adapter)
+      with :ok <- recover_slot(e, "opened", metadata) do
+        Coders.session_opened(e.resident_id, e.session_key, e.adapter)
+      end
     end)
   end
 
@@ -93,4 +88,38 @@ defmodule Oneiroi.Sunna.CoderReactions do
   end
 
   def handle(_event, _metadata), do: :ok
+
+  defp restore_live_bindings(id, key) do
+    with nil <- Kumbukumbu.coder_supersession(id, key),
+         %{adapter: adapter, ended: false} <- Kumbukumbu.conversation(id, key),
+         :ok <- Coders.session_resumed(key) do
+      Coders.session_opened(id, key, adapter)
+    else
+      _ -> :ok
+    end
+  end
+
+  defp recover_slot(%{coder_slot: true} = e, cause, %{stream_version: version}),
+    do: Kumbukumbu.recover_coder_slot(e.resident_id, e.session_key, cause, version)
+
+  defp recover_slot(_event, _cause, _metadata), do: :ok
+
+  # An unfinished sweep stays recoverable without holding this subscription
+  # on it indefinitely. A holder's turn or a later opening checks again.
+  @impl Commanded.Event.Handler
+  def error({:error, _}, %CoderSlotTaken{}, %{context: context}), do: retry_slot(context)
+
+  def error({:error, _}, %{coder_slot: true}, %{context: context}), do: retry_slot(context)
+
+  def error({:error, reason}, _event, _context), do: {:stop, reason}
+
+  defp retry_slot(context) do
+    case Map.get(context, :sweep_attempt, 0) do
+      attempt when attempt < 3 ->
+        {:retry, 100 * (attempt + 1), Map.put(context, :sweep_attempt, attempt + 1)}
+
+      _ ->
+        :skip
+    end
+  end
 end

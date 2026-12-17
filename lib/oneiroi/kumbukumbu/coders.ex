@@ -61,17 +61,21 @@ defmodule Oneiroi.Kumbukumbu.Coders do
           {:ok, %{lease: String.t() | nil, speaker: :witness | :platform}} | {:error, term()}
   def start_turn(resident_id, key, turn_ref, %Actor{} = actor, attrs) when is_map(attrs) do
     CoderSlots.locked(resident_id, fn ->
-      session = session(resident_id, key)
-      runtime = AgathosDaimon.coders(resident_id).primary
-      slot = CoderSlots.latest(resident_id, runtime)
-
-      if match?(%{session_key: ^key}, slot), do: CoderSlots.recover(resident_id)
-
-      with {:ok, wake} <- wake_for_turn(resident_id, key, attrs[:wake_nonce]) do
-        lease = if lease_due?(session, runtime, slot), do: hex32()
-        record_turn(resident_id, key, turn_ref, actor, attrs, wake, lease)
-      end
+      start_locked(resident_id, key, turn_ref, actor, attrs)
     end)
+  end
+
+  defp start_locked(resident_id, key, turn_ref, actor, attrs) do
+    session = session(resident_id, key)
+    runtime = AgathosDaimon.coders(resident_id).primary
+    slot = CoderSlots.latest(resident_id, runtime)
+
+    if match?(%{session_key: ^key}, slot), do: CoderSlots.recover(resident_id)
+
+    with {:ok, wake} <- wake_for_turn(resident_id, key, attrs[:wake_nonce]) do
+      lease = if lease_due?(session, runtime, slot), do: hex32()
+      record_turn(resident_id, key, turn_ref, actor, attrs, wake, lease)
+    end
   end
 
   defp record_turn(resident_id, key, turn_ref, actor, attrs, wake, lease) do
@@ -95,17 +99,11 @@ defmodule Oneiroi.Kumbukumbu.Coders do
     end
   end
 
-  defp lease_due?(
-         %Session{kind: "adapter", adapter: adapter, key: key, runtime: runtime, ended_at: nil},
-         runtime,
-         slot
-       )
-       when is_binary(runtime) do
-    AgathosDaimon.adapter_runtime(adapter) == runtime and
-      (is_nil(slot) or slot.session_key == key)
+  defp lease_due?(%Session{key: key} = session, runtime, slot) do
+    CoderSlots.eligible?(session, runtime) and (is_nil(slot) or slot.session_key == key)
   end
 
-  defp lease_due?(_session, _runtime, _slot), do: false
+  defp lease_due?(nil, _runtime, _slot), do: false
 
   defp wake_for_turn(resident_id, key, nonce) do
     replacement = CoderSlots.supersession(resident_id, key)
@@ -207,26 +205,26 @@ defmodule Oneiroi.Kumbukumbu.Coders do
           )
         end)
 
-      case turn do
-        nil ->
-          unknown_lease()
-
-        %Turn{closed_how: nil} = t ->
-          if CoderSlots.supersession(resident_id, t.session_key) do
-            stale_lease(t, "session_end")
-          else
-            {:ok, %{lease_id: lease_id, session_key: t.session_key, turn_ref: t.turn_ref}}
-          end
-
-        %Turn{} = t ->
-          stale_lease(t, t.closed_how)
-      end
+      check_lease_on_turn(resident_id, turn, lease_id)
     else
       unknown_lease()
     end
   end
 
   def lease_check(_resident_id, _lease), do: unknown_lease()
+
+  defp check_lease_on_turn(_resident_id, nil, _lease_id), do: unknown_lease()
+
+  defp check_lease_on_turn(resident_id, %Turn{closed_how: nil} = turn, lease_id) do
+    if CoderSlots.supersession(resident_id, turn.session_key) do
+      stale_lease(turn, "session_end")
+    else
+      {:ok, %{lease_id: lease_id, session_key: turn.session_key, turn_ref: turn.turn_ref}}
+    end
+  end
+
+  defp check_lease_on_turn(_resident_id, %Turn{} = turn, _lease_id),
+    do: stale_lease(turn, turn.closed_how)
 
   defp stale_lease(turn, closed) do
     {:error,
@@ -344,24 +342,24 @@ defmodule Oneiroi.Kumbukumbu.Coders do
       at: Clock.now(),
       id: Conversations.stream(resident_id, key),
       resident_id: resident_id,
-      session_key: key
+      session_key: key,
+      coder_slot: true
     }
 
     CoderSlots.locked(resident_id, fn ->
       with :ok <- recover_before_resume(resident_id, key),
            {:ok, events} <- Router.dispatch_sited(command) do
-        case events do
-          [] ->
-            :ok
-
-          _ ->
-            with :ok <- CoderSlots.take(resident_id, key, "resumed") do
-              CoderSlots.recover_holder(resident_id, key)
-              :ok
-            end
-        end
+        claim_resumed_slot(resident_id, key, events)
       end
     end)
+  end
+
+  defp claim_resumed_slot(_resident_id, _key, []), do: :ok
+
+  defp claim_resumed_slot(resident_id, key, _events) do
+    with :ok <- CoderSlots.take(resident_id, key, "resumed") do
+      CoderSlots.recover_holder(resident_id, key)
+    end
   end
 
   # A prior sweep must end an old key before its deliberate resume can

@@ -103,6 +103,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.ClosingText
   alias Oneiroi.Sunna.CoderAlias
   alias Oneiroi.Sunna.CoderBells
+  alias Oneiroi.Sunna.CoderSweeps
   alias Oneiroi.Sunna.Delegations
   alias Oneiroi.Sunna.Firings
   alias Oneiroi.Sunna.QueueAutoMerge
@@ -677,7 +678,7 @@ defmodule Oneiroi.Sunna do
   @spec recover_coder_sweeps(String.t(), (String.t(), String.t() -> :ok | {:error, term()})) ::
           :ok | {:error, term()}
   defexport(recover_coder_sweeps(resident_id, supersede_truss_wakes),
-    do: Oneiroi.Sunna.CoderSweeps.recover(resident_id, supersede_truss_wakes)
+    do: CoderSweeps.recover(resident_id, supersede_truss_wakes)
   )
 
   @doc "The step her coder holds bound live to a conversation, in play; nil when none (truss#6)."
