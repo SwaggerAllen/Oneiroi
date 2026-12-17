@@ -45,6 +45,7 @@ defmodule Oneiroi.SimaQian.Export do
   alias Oneiroi.Config
   alias Oneiroi.Gaia
   alias Oneiroi.Nisaba.Purpose
+  alias Oneiroi.SimaQian.ContextFiles
   alias Oneiroi.SimaQian.Readable
 
   @self "$self"
@@ -192,7 +193,7 @@ defmodule Oneiroi.SimaQian.Export do
   written, and the rest are named in `kept`, left as they stand. Without
   it every day is written, as a rebuild's check and a fork's need.
   """
-  @spec write(String.t(), Path.t(), keyword()) :: {:ok, result()}
+  @spec write(String.t(), Path.t(), keyword()) :: {:ok, result()} | {:error, term()}
   # Sobelow reads a `File` call on a built path as a traversal; every path
   # here is the records root (a setting) under a resident id the platform
   # minted, or a clone this code made under the temp dir. No request
@@ -202,8 +203,17 @@ defmodule Oneiroi.SimaQian.Export do
     cut = if opts[:cutoff] == :now, do: Clock.now(), else: cutoff()
     index = index(resident_id, cut)
     exported = index |> Enum.filter(& &1.exported?) |> Enum.with_index(1)
-    plan = plan(index, exported, opts[:present])
+    context = Enum.flat_map(exported, fn {entry, _ordinal} -> entry.context end)
 
+    with {:ok, {context_files, context_kept}} <-
+           ContextFiles.write(resident_id, dir, context, opts[:context_blobs] || %{}) do
+      plan = plan(index, exported, opts[:present], context_files)
+      write_records(resident_id, dir, index, exported, plan, context_files, context_kept)
+    end
+  end
+
+  # sobelow_skip ["Traversal.FileModule"]
+  defp write_records(resident_id, dir, index, exported, plan, context_files, context_kept) do
     root = Path.join(dir, "records")
     File.mkdir_p!(Path.join(root, "events"))
 
@@ -245,8 +255,10 @@ defmodule Oneiroi.SimaQian.Export do
     {:ok,
      %{
        through: through,
-       files: identity ++ ["records/README.md", citations | Enum.reverse(files)] ++ readable,
-       kept: kept(days, plan),
+       files:
+         identity ++
+           ["records/README.md", citations | Enum.reverse(files)] ++ readable ++ context_files,
+       kept: kept(days, plan) ++ context_kept,
        private: private,
        lines: length(exported),
        digest: digest(exported)
@@ -259,10 +271,10 @@ defmodule Oneiroi.SimaQian.Export do
   # conversations then too, or when a session it shows changed its
   # privacy since (a private session's words leave every day it spoke on,
   # and come back on every day once it is shared).
-  defp plan(_index, _exported, nil),
+  defp plan(_index, _exported, nil, _new_context),
     do: %{render?: fn _day -> true end, events?: fn _day -> true end}
 
-  defp plan(index, exported, present) do
+  defp plan(index, exported, present, new_context) do
     since = since(index, exported)
     fresh = for {e, ordinal} <- exported, ordinal > since, into: MapSet.new(), do: e.day
 
@@ -272,7 +284,16 @@ defmodule Oneiroi.SimaQian.Export do
           into: MapSet.new(),
           do: e.day
 
-    events = MapSet.union(fresh, missing)
+    # The first backup with context files also normalizes historical
+    # context lines. Their original v1 lines remain alive in the log.
+    upgraded =
+      if new_context == [] do
+        MapSet.new()
+      else
+        for {e, _ordinal} <- exported, e.legacy_context?, into: MapSet.new(), do: e.day
+      end
+
+    events = fresh |> MapSet.union(missing) |> MapSet.union(upgraded)
 
     turned =
       for {%{privacy?: true} = e, ordinal} <- exported,
@@ -355,6 +376,8 @@ defmodule Oneiroi.SimaQian.Export do
       exported?: exported?,
       privacy?: exported? and privacy?(type(module), name),
       mark: mark(recorded.data),
+      context: ContextFiles.references(recorded.data),
+      legacy_context?: ContextFiles.legacy?(recorded.data),
       keep: if(whole?, do: recorded)
     }
   end
@@ -523,7 +546,7 @@ defmodule Oneiroi.SimaQian.Export do
   """
   @spec line(EventStore.RecordedEvent.t(), pos_integer(), String.t()) :: String.t()
   def line(%EventStore.RecordedEvent{} = recorded, ordinal, resident_id) do
-    %module{} = event = Upcaster.upcast(recorded.data, %{})
+    %module{} = event = recorded.data |> Upcaster.upcast(%{}) |> ContextFiles.strip()
     actor = event.actor
 
     # Only secrets a type declares are redacted. Nothing of her record is

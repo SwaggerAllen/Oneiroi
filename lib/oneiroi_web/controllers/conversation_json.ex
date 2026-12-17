@@ -303,6 +303,26 @@ defmodule OneiroiWeb.ConversationJSON do
     }
   end
 
+  @doc "One verified context section as it appears in the inspector."
+  def injection(row) do
+    row
+    |> Map.take([
+      :label,
+      :tokens,
+      :reason,
+      :position,
+      :text,
+      :chars,
+      :digest,
+      :cites,
+      :reason_missing
+    ])
+    |> Map.put(
+      :status,
+      if(row.status == :verified_only, do: "verified-only", else: to_string(row.status))
+    )
+  end
+
   defp injection_schema do
     %Schema{
       title: "Injection",
@@ -310,13 +330,29 @@ defmodule OneiroiWeb.ConversationJSON do
         "One thing a turn drew on, in the order it was given: the \"drew on N things\" inspector.",
       type: :object,
       additionalProperties: false,
-      required: [:label, :tokens, :reason, :position, :text],
+      required: [
+        :label,
+        :tokens,
+        :reason,
+        :position,
+        :text,
+        :chars,
+        :digest,
+        :cites,
+        :reason_missing,
+        :status
+      ],
       properties: %{
         label: %Schema{type: :string},
         tokens: %Schema{type: :integer},
-        reason: %Schema{type: :string},
+        reason: %Schema{type: :string, nullable: true},
         position: %Schema{type: :integer},
-        text: %Schema{type: :string, nullable: true}
+        text: %Schema{type: :string, nullable: true},
+        chars: %Schema{type: :integer, nullable: true},
+        digest: %Schema{type: :string, nullable: true},
+        cites: %Schema{type: :array, items: %Schema{type: :string}},
+        reason_missing: %Schema{type: :string, nullable: true},
+        status: %Schema{type: :string, enum: ~w(stored verified-only missing differs withheld)}
       }
     }
   end

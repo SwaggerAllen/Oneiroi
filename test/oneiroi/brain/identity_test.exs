@@ -22,6 +22,38 @@ defmodule Oneiroi.Brain.IdentityTest do
     {:ok, witness: witness, resident: resident, key: key, actor: actor}
   end
 
+  test "an identity pin verifies the backup's content even at the recorded sequence", ctx do
+    id = ctx.resident.id
+    file = "LINKS.md"
+    :ok = AgathosDaimon.write_file(id, file, "Last write", %{}, ctx.actor)
+    Clock.Fake.advance(120)
+    assert {:ok, _backup} = Oneiroi.SimaQian.backup(id, ctx.actor)
+    assert {:ok, %{slug: slug, last_backup_commit: good}} = AgathosDaimon.fetch(id)
+
+    root_cite = "#{slug}:root/#{file}"
+    good_cite = root_cite <> "@" <> good
+
+    Fake.script(fn _request -> {:ok, "reply"} end, for: id)
+    assert {:ok, %{turn_ref: ref}} = Oneiroi.Brain.turn(id, ctx.key, "hi", ctx.actor)
+    assert {:ok, entries} = Kumbukumbu.Conversations.context_of({:resident, id}, ref)
+
+    assert %{cites: [^good_cite]} =
+             Enum.find(entries, &(&1.label == file))
+
+    assert {:ok, bad} =
+             Oneiroi.SimaQian.repository_put(id, file, "Different words", "Mismatch", ctx.actor)
+
+    Oneiroi.Scope.resident(id, fn ->
+      Oneiroi.Repo.query!("UPDATE agathos_daimon_resident SET last_backup_commit = $1", [bad])
+    end)
+
+    assert {:ok, %{turn_ref: next}} = Oneiroi.Brain.turn(id, ctx.key, "again", ctx.actor)
+    assert {:ok, entries} = Kumbukumbu.Conversations.context_of({:resident, id}, next)
+
+    assert %{cites: ["sha256:" <> _, ^root_cite]} =
+             Enum.find(entries, &(&1.label == file))
+  end
+
   test "the files are the prefix, first contact lands on the first turn, and the formation line follows it",
        ctx do
     id = ctx.resident.id

@@ -306,9 +306,8 @@ defmodule Oneiroi.Brain.Turn do
     turn = prepare(row, resident_id, session_key, text, actor, opts)
     Compaction.maybe(turn)
     {messages, injections} = assemble(row, turn, text)
-    # The once-only notices are recorded with their words on the turn
-    # that tells them, so the reply's inspector shows what it was told
-    # (brain#41); every other section keeps the text it kept before.
+    # Once-only notices join the recorded context of the turn that tells
+    # them, after its other sections (brain#41, kumbukumbu#174).
     turn = %{turn | injections: injections ++ Notices.notice_injections(turn)}
     Live.broadcast(resident_id, session_key, {:turn_started, turn.turn_ref})
     {turn, messages}
@@ -553,7 +552,7 @@ defmodule Oneiroi.Brain.Turn do
       started_at: turn.started_at,
       prefix: prefix ++ Assembly.adapter_sections(row, runtime),
       sections: sections,
-      near_misses: Plugins.Index.near_misses(index),
+      near_misses: Plugins.Index.near_misses(index, row.slug),
       capacity: Assembly.capacity_alarm(prefix),
       notices: notices
     }

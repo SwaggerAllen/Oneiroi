@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { Injection } from '../../api/types';
 import { fn, userEvent, within } from 'storybook/test';
 import { env } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
@@ -8,9 +9,9 @@ import { noTraversals, traversals } from './traversalData';
 
 // On her reply: what she was given, a bookmark to suggest, the turn's
 // domain; and the domain picker itself (Retag), shared with the peek.
-const given = [
-  { label: 'SOUL.md', tokens: 2140, reason: 'Always given.', position: 1, text: 'Who she is, in her words.' },
-  { label: 'index', tokens: 380, reason: 'Ranked against the turn.', position: 2, text: '#3 The morning the river froze.' },
+const given: Injection[] = [
+  { chars: 10, cites: ['lily:root/SOUL.md'], digest: null, reason_missing: null, status: 'stored', label: 'SOUL.md', tokens: 2140, reason: 'Always given.', position: 1, text: 'Who she is, in her words.' },
+  { chars: 31, cites: ['lily:bookmark/3'], digest: null, reason_missing: null, status: 'stored', label: 'index', tokens: 380, reason: 'Ranked against the turn.', position: 2, text: '#3 The morning the river froze.' },
 ];
 const openGiven = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
   await userEvent.click(within(canvasElement).getByRole('button', { name: 'What she was given' }));
