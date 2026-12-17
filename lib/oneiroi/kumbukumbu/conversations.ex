@@ -940,6 +940,18 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   def tool_uses(scope, resident_id, names, since),
     do: Scope.run(scope, fn -> Store.tool_uses(resident_id, names, since) end)
 
+  def tool_uses(scope, resident_id, names, since, selectors) do
+    Scope.run(scope, fn ->
+      historical = Store.tool_uses(resident_id, names, since)
+      canonical = Store.canonical_tool_uses(resident_id, selectors, since)
+
+      (historical ++ canonical)
+      |> Enum.group_by(&Map.take(&1, [:name, :day, :kind]), & &1.count)
+      |> Enum.map(fn {identity, counts} -> Map.put(identity, :count, Enum.sum(counts)) end)
+      |> Enum.sort_by(&{&1.day, &1.name, &1.kind})
+    end)
+  end
+
   @doc "A session's kind, or nil when the resident holds no such session."
   def session_started?(resident_id, key) do
     Scope.resident(resident_id, fn ->

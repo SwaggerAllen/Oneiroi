@@ -958,6 +958,12 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.tool_uses(scope, resident_id, names, since)
   )
 
+  @doc "Count historical names and their canonical action equivalents."
+  @spec tool_uses(term(), String.t(), [String.t()], DateTime.t(), [map()]) :: [map()]
+  defexport(tool_uses(scope, resident_id, names, since, selectors),
+    do: Conversations.tool_uses(scope, resident_id, names, since, selectors)
+  )
+
   @doc "The session as `transcript/2` opens or refuses it, without its messages (kumbukumbu#132)."
   @spec visible_session(Oneiroi.Scope.t(), String.t()) :: {:ok, map()} | {:error, term()}
   defexport(visible_session(scope, key), do: Conversations.visible_session(scope, key))

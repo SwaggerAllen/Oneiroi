@@ -1,6 +1,7 @@
 defmodule OneiroiWeb.ConversationController do
   use OneiroiWeb, :controller
 
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.SurfaceKind
@@ -418,10 +419,15 @@ defmodule OneiroiWeb.ConversationController do
 
     since = DateTime.add(Clock.now(), -days * 86_400)
 
+    selectors =
+      for name <- names,
+          %{family: family, action: action} <- [Tools.previous_action(name)],
+          do: %{name: name, family: family, action: action}
+
     json(
       conn,
       {:account, p.account_id}
-      |> Kumbukumbu.tool_uses(id, names, since)
+      |> Kumbukumbu.tool_uses(id, names, since, selectors)
       |> Enum.map(&%{&1 | day: Date.to_iso8601(&1.day)})
     )
   end

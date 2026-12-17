@@ -334,6 +334,19 @@ defmodule Oneiroi.Brain.NightPassesTest do
         sent_at: at,
         actor: ctx.brain
       },
+      %{
+        role: :tool,
+        content:
+          ~s|seed({"note":"A delimiter ) -> inside arguments","action":"cite","number":2}) -> Done.|,
+        sent_at: at,
+        actor: ctx.brain
+      },
+      %{
+        role: :tool,
+        content: ~s|seed({"action":"plant","text":"another seed"}) -> Done.|,
+        sent_at: at,
+        actor: ctx.brain
+      },
       %{role: :assistant, content: "ok", sent_at: at, actor: ctx.brain}
     ]
 
@@ -343,9 +356,19 @@ defmodule Oneiroi.Brain.NightPassesTest do
     rows =
       Kumbukumbu.tool_uses({:resident, ctx.id}, ctx.id, ~w(seed_cite habit_cite soul_cite), since)
 
-    counts = Map.new(rows, &{&1.name, &1.count})
+    assert Map.new(rows, &{&1.name, &1.count}) == %{"seed_cite" => 2, "habit_cite" => 1}
 
-    assert counts == %{"seed_cite" => 2, "habit_cite" => 1}
-    assert Enum.all?(rows, &(&1.kind == "main" and &1.day == DateTime.to_date(at)))
+    names = ~w(seed_cite habit_cite soul_cite)
+
+    selectors =
+      for name <- names do
+        %{family: family, action: action} = Tools.previous_action(name)
+        %{name: name, family: family, action: action}
+      end
+
+    both = Kumbukumbu.tool_uses({:resident, ctx.id}, ctx.id, names, since, selectors)
+    assert Map.new(both, &{&1.name, &1.count}) == %{"seed_cite" => 3, "habit_cite" => 1}
+    assert Enum.all?(both, &(&1.kind == "main" and &1.day == DateTime.to_date(at)))
+    assert Enum.all?(both, &(Map.keys(&1) |> Enum.sort() == [:count, :day, :kind, :name]))
   end
 end
