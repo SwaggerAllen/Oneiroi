@@ -91,7 +91,8 @@ defmodule Oneiroi.Brain.IdentityTest do
              "budget",
              "timeline",
              "index",
-             "transcript"
+             "transcript",
+             "tool_surface"
            ] =
              {:account, ctx.witness.id} |> Kumbukumbu.injections(ref) |> Enum.map(& &1.label)
 

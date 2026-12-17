@@ -151,7 +151,10 @@ defmodule Oneiroi.Glitnir.ReportsTest do
 
   test "the resident files through its tool", ctx do
     id = ctx.id
-    Model.calls([%{name: "report_file", arguments: %{text: "He shouts."}}], "Filed.", for: id)
+
+    Oneiroi.ToolCallFixture.calls(
+      [%{name: "report_file", arguments: %{text: "He shouts."}}],
+      "Filed.", for: id)
 
     assert {:ok, %{messages: messages}} =
              Oneiroi.Brain.turn(id, ctx.key, "I need to say something", ctx.actor)

@@ -38,7 +38,7 @@ defmodule Oneiroi.Brain.ToolsTest do
       for: ctx.resident.id
     )
 
-    assert {:ok, %{turn_ref: ref, messages: messages, drew_on: 7}} =
+    assert {:ok, %{turn_ref: ref, messages: messages, drew_on: 8}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "remember this", ctx.actor)
 
     assert [:user, :tool, :assistant] = Enum.map(messages, & &1.role)
@@ -546,7 +546,8 @@ defmodule Oneiroi.Brain.ToolsTest do
              "timeline",
              "index",
              "summary",
-             "transcript"
+             "transcript",
+             "tool_surface"
            ] = labels
 
     # The history and the whole transcript are both intact: compaction deletes nothing.

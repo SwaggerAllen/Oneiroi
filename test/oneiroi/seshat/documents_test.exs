@@ -357,7 +357,7 @@ defmodule Oneiroi.Seshat.DocumentsTest do
        ctx do
     id = ctx.id
 
-    Model.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{
           name: "document_write",
