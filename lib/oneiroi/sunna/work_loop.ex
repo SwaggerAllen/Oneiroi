@@ -1479,7 +1479,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
              resident_id,
              key,
              activity_note(resident_id, {run_id, key}, {h, task, act}, n, left),
-             :work
+             :work,
+             QueueReads.activity_surface_additions(h, act)
            ) do
       activity_carry_on(resident_id, run_id, {h, task, act}, n, result)
     else
@@ -1665,11 +1666,11 @@ defmodule Oneiroi.Sunna.WorkLoop do
         Map.get(a, :handed_off) != true
 
   @doc "An activity run's closing turn (sunna#86): she records where it stands with her queue tools; then the run ends and the next check comes. On the planning line, so a wrap never deepens the work line's overrun (sunna#166)."
-  def activity_wrap(resident_id, id, _h, task, act) do
+  def activity_wrap(resident_id, id, h, task, act) do
     case live_run_at(resident_id, id) do
       %{act: ^act, run_id: run_id, key: key} ->
         case hold(resident_id, run_id, "wrap") do
-          :not_held -> wrap(resident_id, {run_id, key}, task, act)
+          :not_held -> wrap(resident_id, {run_id, key}, h, task, act)
           held_or_failed -> held_or_failed
         end
 
@@ -1678,7 +1679,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  defp wrap(resident_id, {run_id, key}, task, act) do
+  defp wrap(resident_id, {run_id, key}, h, task, act) do
     case hold_wait(resident_id, run_id, act) do
       nil ->
         _ = turned(resident_id, run_id, "wrap")
@@ -1695,7 +1696,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
                    asking: QueueGuidance.asking(task, act),
                    waiting: WaitingAnswers.paragraph(resident_id, key)
                  }),
-                 :planning
+                 :planning,
+                 QueueReads.activity_surface_additions(h, act)
                ) do
             {:error, %{kind: :brain_wake_outlasted}} -> {:ok, :outlasted}
             other -> other
@@ -2143,8 +2145,11 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  defp wake(resident_id, key, note, purpose) do
-    case Oneiroi.Sunna.WakeCall.wake(resident_id, key, note, purpose, surface_kind: :work_run) do
+  defp wake(resident_id, key, note, purpose, additions) do
+    case Oneiroi.Sunna.WakeCall.wake(resident_id, key, note, purpose,
+           surface_kind: :work_run,
+           surface_additions: additions
+         ) do
       {:error, %{site: _}} = failed ->
         failed
 

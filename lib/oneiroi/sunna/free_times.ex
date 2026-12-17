@@ -26,7 +26,7 @@ defmodule Oneiroi.Sunna.FreeTimes do
   its conversation, while its appetite is live, to plan the next slot,
   ask for a tool it lacked, or write to the witness. It carries nothing on.
   """
-  def plan_free_time(resident_id, key) do
+  def plan_free_time(resident_id, key, additions \\ []) do
     since = Clock.now()
 
     # A closing turn that runs past the wait still closes the slot
@@ -41,7 +41,8 @@ defmodule Oneiroi.Sunna.FreeTimes do
                key,
                Prompt.render!("free_time_plan", %{goals: String.upcase(row.slug) <> "-GOALS.md"}),
                :planning,
-               surface_kind: :free_time
+               surface_kind: :free_time,
+               surface_additions: additions
              )
            ) do
       # Its own receipt (sunna#32): what the closing turn cost, beside the
@@ -246,12 +247,15 @@ defmodule Oneiroi.Sunna.FreeTimes do
   # turn still running in the session, so the run is closed when she is
   # done (sunna#75; Lily's 14:30 run of 2026-11-19 was never closed, and
   # read as free time underway it held the work line three hours).
-  defp after_first(resident_id, key, nil, run),
-    do: free_time_worker().enqueue_plan(resident_id, key, run)
+  defp after_first(resident_id, key, nil, run, additions),
+    do: free_time_worker().enqueue_plan(resident_id, key, run, additions)
 
-  defp after_first(resident_id, key, result, run), do: carry_on(resident_id, key, result, 2, run)
+  defp after_first(resident_id, key, result, run, additions),
+    do: carry_on(resident_id, key, result, 2, run, additions)
 
   defp open_free_time(resident_id, day, slot, %Actor{} = actor) do
+    additions = Schedules.free_time_surface_additions(resident_id, day, slot)
+
     with {:ok, row} <- WakeCall.resident(resident_id),
          {:ok, key} <-
            Kumbukumbu.open_session(
@@ -274,11 +278,12 @@ defmodule Oneiroi.Sunna.FreeTimes do
                key,
                Prompt.render!("free_time", %{name: row.name, budget: budget_words(resident_id)}),
                :free_time,
-               surface_kind: :free_time
+               surface_kind: :free_time,
+               surface_additions: additions
              )
            ) do
       recorded = record_free_time(resident_id, {day, slot}, key, nil, actor)
-      after_first(resident_id, key, result, run_of(day, slot))
+      after_first(resident_id, key, result, run_of(day, slot), additions)
       recorded
     else
       {:error, %{site: _} = e} ->
@@ -295,7 +300,7 @@ defmodule Oneiroi.Sunna.FreeTimes do
   conversation while the free-time budget line has money left and the
   slot's turns are not spent, the note saying how much is left.
   """
-  def continue_free_time(resident_id, key, n, run \\ nil) do
+  def continue_free_time(resident_id, key, n, run \\ nil, additions \\ []) do
     with %{left: left} <- free_time_budget(resident_id),
          true <- n <= Config.fetch!(:sunna, :free_time_turns),
          {:ok, result} <-
@@ -308,16 +313,17 @@ defmodule Oneiroi.Sunna.FreeTimes do
                left: dollars(left)
              }),
              :free_time,
-             surface_kind: :free_time
+             surface_kind: :free_time,
+             surface_additions: additions
            ) do
-      carry_on(resident_id, key, result, n + 1, run)
+      carry_on(resident_id, key, result, n + 1, run, additions)
       :ok
     else
       {:error, _} = failed ->
         failed
 
       _done ->
-        free_time_worker().enqueue_plan(resident_id, key, run)
+        free_time_worker().enqueue_plan(resident_id, key, run, additions)
         :ok
     end
   end
@@ -336,18 +342,20 @@ defmodule Oneiroi.Sunna.FreeTimes do
   # the planning turn comes next (sunna#31).
   # A turn stopped by her safe word or the witness's Stop (brain#61)
   # ends the slot there: nothing carries it on, not even the plan.
-  def carry_on(_resident_id, _key, %{stopped: _by}, _n, _run), do: :ok
+  def carry_on(resident_id, key, result, n, run, additions \\ [])
 
-  def carry_on(resident_id, key, %{rounds_spent: true}, n, run) do
+  def carry_on(_resident_id, _key, %{stopped: _by}, _n, _run, _additions), do: :ok
+
+  def carry_on(resident_id, key, %{rounds_spent: true}, n, run, additions) do
     if free_time_budget(resident_id) && n <= Config.fetch!(:sunna, :free_time_turns),
-      do: free_time_worker().enqueue(resident_id, key, n, run),
-      else: free_time_worker().enqueue_plan(resident_id, key, run)
+      do: free_time_worker().enqueue(resident_id, key, n, run, additions),
+      else: free_time_worker().enqueue_plan(resident_id, key, run, additions)
 
     :ok
   end
 
-  def carry_on(resident_id, key, _result, _n, run) do
-    free_time_worker().enqueue_plan(resident_id, key, run)
+  def carry_on(resident_id, key, _result, _n, run, additions) do
+    free_time_worker().enqueue_plan(resident_id, key, run, additions)
     :ok
   end
 

@@ -156,16 +156,19 @@ defmodule Oneiroi.Sunna.WakeRoutes do
         %{kind: "run", day: day, label: label} | letter_causes(numbers)
       ])
 
+    additions = Schedules.free_time_surface_additions(resident_id, day, label)
+
     case WakeCall.wake(
            resident_id,
            key,
            letters_note(letters, Enum.map(letters, & &1.number)),
            :free_time,
-           surface_kind: :free_time
+           surface_kind: :free_time,
+           surface_additions: additions
          ) do
       {:ok, result} ->
         recorded = FreeTimes.record_free_time(resident_id, {day, label}, key, nil, actor)
-        FreeTimes.carry_on(resident_id, key, result, 2, FreeTimes.run_of(day, label))
+        FreeTimes.carry_on(resident_id, key, result, 2, FreeTimes.run_of(day, label), additions)
         recorded
 
       {:error, %{site: _} = e} ->

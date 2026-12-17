@@ -97,12 +97,13 @@ defmodule Oneiroi.Sunna.Schedules do
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
-  def set_free_time(resident_id, times, %Actor{} = actor) do
+  def set_free_time(resident_id, times, %Actor{} = actor, opts \\ []) do
     command = %Commands.SetFreeTime{
       actor: actor,
       at: Clock.now(),
       id: resident_id,
-      times: if(is_binary(times), do: [times], else: times)
+      times: if(is_binary(times), do: [times], else: times),
+      surface_additions: opts[:surface_additions]
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
@@ -113,24 +114,25 @@ defmodule Oneiroi.Sunna.Schedules do
   in her zone, or on `day`; never in the past. No cap: the free-time line
   is the only limit. The standing list is untouched.
   """
-  def add_free_time_once(resident_id, day, time, %Actor{} = actor) do
+  def add_free_time_once(resident_id, day, time, %Actor{} = actor, opts \\ []) do
     local = local_now(resident_id)
     today = Ticks.local_day(local)
     day = if day in [nil, ""], do: today, else: day
 
     if is_binary(day) and is_binary(time) and
          (day > today or (day == today and time >= Ticks.now_hhmm(local))),
-       do: dispatch_once(resident_id, day, time, actor),
+       do: dispatch_once(resident_id, day, time, actor, opts),
        else: {:error, Error.new(:sunna_time_invalid, :sunna_free_time_once_past)}
   end
 
-  defp dispatch_once(resident_id, day, time, actor) do
+  defp dispatch_once(resident_id, day, time, actor, opts) do
     command = %Commands.AddFreeTimeOnce{
       actor: actor,
       at: Clock.now(),
       id: resident_id,
       day: day,
-      time: time
+      time: time,
+      surface_additions: opts[:surface_additions]
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
@@ -342,8 +344,7 @@ defmodule Oneiroi.Sunna.Schedules do
         firings: firings,
         last: last_checkin(checkins, firings, now),
         next: Ticks.next_checkin(checkins, now),
-        free_times:
-          Enum.map(free_times_of(settings), &%{time: &1, today: Map.get(ran, &1, ran[nil])}),
+        free_times: for(time <- free_times_of(settings), do: free_time_slot(settings, ran, time)),
         free_time_last: settings && {settings.free_time_day, settings.free_time_outcome},
         quiet: Ticks.quiet_of(settings),
         work_in_quiet_hours: work_in_quiet_hours_of(settings),
@@ -481,4 +482,33 @@ defmodule Oneiroi.Sunna.Schedules do
   end
 
   defp fresh_key, do: 6 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
+
+  defp free_time_slot(settings, ran, time) do
+    additions =
+      get_in(Map.get(settings || %{}, :free_time_surface_additions) || %{}, [time]) || %{}
+
+    %{
+      time: time,
+      today: Map.get(ran, time, ran[nil]),
+      surface_additions: additions["names"] || [],
+      surface_additions_by: additions["added_by"]
+    }
+  end
+
+  @doc false
+  def free_time_surface_additions(resident_id, day, "once " <> time) do
+    Scope.resident(resident_id, fn ->
+      Enum.find_value(Store.free_time_once_from(day), [], fn
+        %{day: ^day, time: ^time} = slot -> slot.surface_additions
+        _other -> nil
+      end)
+    end)
+  end
+
+  def free_time_surface_additions(resident_id, _day, time) do
+    Scope.resident(resident_id, fn ->
+      settings = Store.settings() || %{}
+      get_in(Map.get(settings, :free_time_surface_additions) || %{}, [time, "names"]) || []
+    end)
+  end
 end

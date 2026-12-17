@@ -919,6 +919,18 @@ defmodule Oneiroi.Sunna.QueueReads do
   def activities(household_id, filter \\ %{}),
     do: household_id |> cards(filter) |> slotted(household_id)
 
+  @doc false
+  def activity_surface_additions(household_id, act) do
+    Scope.platform(fn ->
+      Repo.one(
+        from(a in S.Activity,
+          where: a.household_id == ^household_id and a.act_id == ^act,
+          select: a.surface_additions
+        )
+      ) || []
+    end)
+  end
+
   # The cards before any slot wait (sunna#215): what the holdings read.
   defp cards(household_id, filter) do
     Scope.platform(fn ->
@@ -1493,6 +1505,8 @@ defmodule Oneiroi.Sunna.QueueReads do
       gated: a.type in QueueGraph.gated_types(),
       artifact: a.artifact,
       destination: a.destination,
+      surface_additions: a.surface_additions,
+      surface_additions_by: a.surface_additions_by,
       action: a.action,
       optional: a.optional,
       throwback: a.throwback,

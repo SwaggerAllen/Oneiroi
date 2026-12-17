@@ -139,17 +139,24 @@ defmodule Oneiroi.Sunna.QueueRules do
       destination: blank_nil(get(spec, :destination)),
       action: blank_nil(get(spec, :action)),
       optional: get(spec, :optional) == true,
-      throwback: blank_nil(get(spec, :throwback))
+      throwback: blank_nil(get(spec, :throwback)),
+      surface_additions: get(spec, :surface_additions) || [],
+      surface_additions_by: blank_nil(get(spec, :surface_additions_by))
     }
 
     if words?(a.type, @verb) and Assignee.valid?(a.assignee) and short?(a.artifact, 300) and
          short?(a.destination, 120) and short?(a.action, @verb) and short?(a.name, @name) and
-         short?(a.slot, 64),
+         short?(a.slot, 64) and surface_labels?(a.surface_additions),
        do: a,
        else: nil
   end
 
   def spec_of(_spec, _id), do: nil
+
+  defp surface_labels?(names) when is_list(names),
+    do: Enum.all?(names, &(is_binary(&1) and String.trim(&1) != ""))
+
+  defp surface_labels?(_names), do: false
 
   @doc "Whether a task's numbered layers and start hold the shape rule (§6.1) and Scarlett's third guard."
   def task_shape_ok(layers, start) do
@@ -321,7 +328,9 @@ defmodule Oneiroi.Sunna.QueueRules do
       destination: blank_nil(get(spec, :destination)),
       action: blank_nil(get(spec, :action)),
       optional: get(spec, :optional) == true,
-      throwback: blank_nil(get(spec, :throwback))
+      throwback: blank_nil(get(spec, :throwback)),
+      surface_additions: get(spec, :surface_additions) || [],
+      surface_additions_by: blank_nil(get(spec, :surface_additions_by))
     }
 
     # A template names every activity (sunna#90): the name every task

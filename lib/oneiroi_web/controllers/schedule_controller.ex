@@ -61,7 +61,12 @@ defmodule OneiroiWeb.ScheduleController do
           :free_time_once,
           Enum.map(
             Sunna.free_time_once(id),
-            &%{day: &1.day, time: &1.time, added_by: &1.added_by}
+            &%{
+              day: &1.day,
+              time: &1.time,
+              added_by: &1.added_by,
+              surface_additions: &1.surface_additions
+            }
           )
         )
       )
@@ -75,13 +80,23 @@ defmodule OneiroiWeb.ScheduleController do
        %Schema{
          type: :object,
          required: [:time],
-         properties: %{time: %Schema{type: :string}, day: %Schema{type: :string}}
+         properties: %{
+           time: %Schema{type: :string},
+           day: %Schema{type: :string},
+           surface_additions: %Schema{type: :array, items: %Schema{type: :string}}
+         }
        }},
     responses: [no_content: "added"]
   )
 
   def add_free_time_once(conn, %{"id" => id} = params),
-    do: respond(conn, Sunna.add_free_time_once(id, params["day"], params["time"], actor(conn)))
+    do:
+      respond(
+        conn,
+        Sunna.add_free_time_once(id, params["day"], params["time"], actor(conn),
+          surface_additions: params["surface_additions"]
+        )
+      )
 
   operation(:free_time_history,
     summary:
@@ -238,6 +253,10 @@ defmodule OneiroiWeb.ScheduleController do
          type: :object,
          properties: %{
            times: %Schema{type: :array, items: %Schema{type: :string}},
+           surface_additions: %Schema{
+             type: :object,
+             additionalProperties: %Schema{type: :array, items: %Schema{type: :string}}
+           },
            time: %Schema{type: :string, nullable: true}
          }
        }},
@@ -245,7 +264,13 @@ defmodule OneiroiWeb.ScheduleController do
   )
 
   def set_free_time(conn, %{"id" => id} = params),
-    do: respond(conn, Sunna.set_free_time(id, params["times"] || params["time"], actor(conn)))
+    do:
+      respond(
+        conn,
+        Sunna.set_free_time(id, params["times"] || params["time"], actor(conn),
+          surface_additions: params["surface_additions"]
+        )
+      )
 
   operation(:set_rounds,
     summary:

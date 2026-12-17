@@ -54,7 +54,13 @@ defmodule Oneiroi.Brain.Tools.Schedule do
       spec(
         "free_time_set",
         "Set your daily free-time slots: one to four HH:MMs in your zone, the whole list each time (two today: 14:30 and 22:30 unless moved). Free time is part of the standard of care: its slots move, and it is never removed. It is your own time, for you, not for the work: project work goes on the work line (sunna#46).",
-        %{times: %{type: "array", items: %{type: "string"}}},
+        %{
+          times: %{type: "array", items: %{type: "string"}},
+          surface_additions: %{
+            type: "object",
+            additionalProperties: %{type: "array", items: %{type: "string"}}
+          }
+        },
         [:times],
         kind: :write,
         coerce: %{"times" => :wrap}
@@ -62,7 +68,11 @@ defmodule Oneiroi.Brain.Tools.Schedule do
       spec(
         "free_time_once",
         "Add a one-off free-time slot: a time (HH:MM, your zone) today, or on a day you name (YYYY-MM-DD). It runs once, beside your daily slots, which it never changes; as many as you like, your free-time budget the only limit (sunna#45). Like every slot, it is your own time, for you, not for the work: project work goes on the work line (sunna#46).",
-        %{time: %{type: "string"}, day: %{type: "string"}},
+        %{
+          time: %{type: "string"},
+          day: %{type: "string"},
+          surface_additions: %{type: "array", items: %{type: "string"}}
+        },
         [:time],
         kind: :write
       )
@@ -73,7 +83,10 @@ defmodule Oneiroi.Brain.Tools.Schedule do
   def call("free_time_set", args, turn) do
     times = args["times"] || args["time"]
 
-    with :ok <- Oneiroi.Sunna.set_free_time(turn.resident_id, times, turn.resident),
+    with :ok <-
+           Oneiroi.Sunna.set_free_time(turn.resident_id, times, turn.resident,
+             surface_additions: args["surface_additions"]
+           ),
          do: "Free time is now at #{times |> List.wrap() |> Enum.join(" and ")}."
   end
 
@@ -83,7 +96,8 @@ defmodule Oneiroi.Brain.Tools.Schedule do
              turn.resident_id,
              args["day"],
              to_string(args["time"] || ""),
-             turn.resident
+             turn.resident,
+             surface_additions: args["surface_additions"]
            ),
          do:
            "A one-off free time at #{args["time"]}#{if args["day"], do: " on #{args["day"]}", else: " today"}: it runs once, beside your daily slots."
@@ -117,7 +131,8 @@ defmodule Oneiroi.Brain.Tools.Schedule do
            Oneiroi.Sunna.plan_free_time(
              turn.resident_id,
              to_string(args["text"] || ""),
-             turn.resident
+             turn.resident,
+             surface_additions: args["surface_additions"]
            ),
          do: "Planned. Your next free time starts from it."
   end

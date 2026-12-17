@@ -275,7 +275,11 @@ defmodule OneiroiWeb.RunnerRoutesTest do
         for: id
       )
 
-      {:ok, _} = Brain.submit(id, ctx.key, "the same turn", ctx.witness, "ref-parity-001")
+      {:ok, _} =
+        Brain.submit(id, ctx.key, "the same turn", ctx.witness, "ref-parity-001",
+          surface_kind: :chat
+        )
+
       leased(ctx)
 
       context =
