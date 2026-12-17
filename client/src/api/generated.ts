@@ -1130,6 +1130,8 @@ export interface ProfileEntry {
 
 /** One activity of a task, as its row holds it, with whether its type is gated. */
 export interface QueueActivity {
+  surface_additions?: string[];
+  surface_additions_by?: string | null;
   act_id: string;
   action: string | null;
   approved_pin: string | null;
@@ -1527,6 +1529,7 @@ export interface QueueReset {
 
 /** One activity of a template's layers: a starter's as the platform ships it, a house template's as it was defined (each key present then). */
 export interface QueueSpec {
+  surface_additions?: string[];
   action?: string | null;
   artifact?: string | null;
   assignee?: string | null;

@@ -5,6 +5,7 @@ import { api } from '../../api/client';
 import type { CheckinPart, ScheduleCheckin, ScheduleToday } from '../../api/types';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
+import { surfaceAdditionLabel, surfaceAdditionNames } from '../state/surfaceAdditions';
 import { allZones, canAddSlot, deviceZone, isHours, isTime, isWindow, moveSlot, SLOTS, workInQuietWords } from './rules';
 import * as css from './time.css';
 import { timeKey } from './keys';
@@ -326,20 +327,10 @@ function Checkin({ c, today, catalog }: { c: ScheduleCheckin; today: string | nu
   );
 }
 
-function familyNames(value: string) {
-  return [...new Set(value.split(',').map((part) => part.trim()).filter(Boolean))];
-}
-
 function ExpandedForSlot({ names, by, resident }: { names?: string[]; by?: string | null; resident: string }) {
-  if (!names?.length) return null;
   const author = by === 'witness' ? 'you' : by === 'resident' ? resident : null;
-  return (
-    <span className={css.note}>
-      {' · Expands '}
-      {names.join(', ')}
-      {author ? ` (added by ${author})` : ''}
-    </span>
-  );
+  const label = surfaceAdditionLabel(names, author);
+  return label ? <span className={css.note}> · {label}</span> : null;
 }
 
 function FreeTime({ s }: { s: ScheduleToday }) {
@@ -390,7 +381,7 @@ function FreeTime({ s }: { s: ScheduleToday }) {
             className={css.addButton}
             disabled={!canAddSlot(times, adding) || set.busy}
             onClick={() => {
-              const names = familyNames(dailyFamilies);
+              const names = surfaceAdditionNames(dailyFamilies);
               set.write({ next: [...times, adding], additions: names.length ? { [adding]: names } : undefined }, () => {
                 setAdding('');
                 setDailyFamilies('');
@@ -434,7 +425,7 @@ function FreeTime({ s }: { s: ScheduleToday }) {
           className={css.addButton}
           disabled={!isTime(onceTime) || once.busy}
           onClick={() => {
-            const names = familyNames(onceFamilies);
+            const names = surfaceAdditionNames(onceFamilies);
             once.write({ time: onceTime, day: onceDay || null, additions: names.length ? names : undefined }, () => {
               setOnceTime('');
               setOnceDay('');

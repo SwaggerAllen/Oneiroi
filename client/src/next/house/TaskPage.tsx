@@ -18,6 +18,7 @@ import { CoderStep, hasCoderFacts } from './CoderStep';
 import { MergeFacts, RangeDiff, RemovedStep, Resets, ResetTask } from './MergePass';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { settingsKey } from '../settings/keys';
+import { surfaceAdditionLabel, surfaceAdditionNames } from '../state/surfaceAdditions';
 
 
 // A question is no activity (sunna#197): any question row an older server sends is kept out of the layers, and its questions come from `questions`.
@@ -38,6 +39,11 @@ export function Who({ assignee, names, me }: { assignee: string; names: Names; m
 
 // A waived review is done, never approved (sunna#180): its box says waived.
 const stateWord = (view: string, waived?: boolean) => (view === 'done' ? (waived ? 'waived' : 'done ✓') : view);
+
+function activityAdditions(names?: string[], by?: string | null) {
+  const author = by === 'witness' ? 'the witness' : by === 'resident' ? 'the resident' : null;
+  return surfaceAdditionLabel(names, author);
+}
 
 /**
  * The layers drawn (the queue mocks' Task page): each layer numbered on a
@@ -75,6 +81,7 @@ export function LayersDrawn({ layers, names, me, onOpen, hold }: { layers: Drawn
                     {a.gated && <span className={w.gated}>gated</span>}
                   </span>
                   <span className={w.boxName}>{a.name}</span>
+                  {a.surfaceAdditions?.length ? <span className={w.meta}>{activityAdditions(a.surfaceAdditions, a.surfaceAdditionsBy)}</span> : null}
                   <span className={w.boxFoot}>
                     {hold ? <span className={w.meta}>{hold(a)}</span> : <Who assignee={a.assignee} names={names} me={me} />}
                     {a.view && <span className={w.stateWord[a.view as keyof typeof w.stateWord] ?? w.meta}>{stateWord(a.view, a.waived)}</span>}
@@ -281,7 +288,7 @@ export function HolderOptions({ overview, names, type, current }: { overview: Qu
   );
 }
 
-type Fields = { type: string; assignee: string; artifact: string; destination: string; action: string; optional: boolean; throwback: string; layer: number };
+type Fields = { type: string; assignee: string; artifact: string; destination: string; action: string; optional: boolean; throwback: string; layer: number; surfaceAdditions: string };
 
 const fieldsOf = (a: QueueActivity, layer: number): Fields => ({
   type: a.type,
@@ -291,10 +298,11 @@ const fieldsOf = (a: QueueActivity, layer: number): Fields => ({
   action: a.action ?? '',
   optional: a.optional,
   throwback: a.throwback ?? '',
+  surfaceAdditions: (a.surface_additions ?? []).join(', '),
   layer,
 });
 
-const blank = (open: number): Fields => ({ type: '', assignee: '', artifact: '', destination: '', action: '', optional: false, throwback: '', layer: open });
+const blank = (open: number): Fields => ({ type: '', assignee: '', artifact: '', destination: '', action: '', optional: false, throwback: '', layer: open, surfaceAdditions: '' });
 
 /**
  * One activity (the queue mocks' Activity): where it stands and the
@@ -343,6 +351,7 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
         </p>
         {handoffLine(a, names) && <p className={css.note}>{handoffLine(a, names)}</p>}
         {stepWords(a) && <p className={css.note}>{stepWords(a)}</p>}
+        {a.surface_additions?.length ? <p className={css.note}>{activityAdditions(a.surface_additions, a.surface_additions_by)}</p> : null}
         {/* Its binding to her coder's conversation, a limit's block and its delegated runs (sunna#218, #219). */}
         <CoderStep a={a} />
         {/* Its close waits on its own open questions (sunna#197): Finish, Skip, Promote and decisions are held, naming each. */}
@@ -600,6 +609,9 @@ export function ActivityForm({ task, layers, a, layer, names, overview }: { task
   const review = f.type === 'review';
   const gatedType = GATED.includes(f.type);
   const entry = (): QueueEditEntry => {
+    const additions = surfaceAdditionNames(f.surfaceAdditions);
+    const existing = a?.surface_additions ?? [];
+    const changed = additions.length !== existing.length || additions.some((name, i) => name !== existing[i]);
     const fields = {
       type: f.type,
       assignee: f.assignee,
@@ -608,6 +620,7 @@ export function ActivityForm({ task, layers, a, layer, names, overview }: { task
       action: review ? f.action || null : null,
       optional: f.optional,
       throwback: review ? f.throwback || null : null,
+      ...(changed ? { surface_additions: additions } : {}),
     };
     return a ? { id: a.act_id, ...fields } : { name: name.trim(), ...fields };
   };
@@ -706,6 +719,12 @@ export function ActivityForm({ task, layers, a, layer, names, overview }: { task
             ))}
           </Select>
         )}
+        <Field
+          label="Families or selections to expand"
+          value={f.surfaceAdditions}
+          onChange={(e) => set({ surfaceAdditions: e.target.value })}
+          placeholder="Comma-separated, optional"
+        />
         {!a && !f.type && <p className={css.note}>A review asks what approving lets happen and where a refusal sends the work; a send, publish, merge or promote asks for its review in the layer before. Those fields appear once a type is chosen.</p>}
         <label className={css.check}>
           <input type="checkbox" checked={f.optional} onChange={(e) => set({ optional: e.target.checked })} /> Optional: whoever holds it may skip it
