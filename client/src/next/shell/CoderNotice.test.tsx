@@ -6,11 +6,11 @@ afterEach(cleanup);
 
 const entry = (kind: CoderEntry['kind'], about: Record<string, unknown>): CoderEntry => ({ kind, ref: `${kind}-1`, since: '2026-12-13T09:00:00Z', screen: 'queue', about });
 
-// Her coder's six bell kinds (contract §8; sunna#217 to #219), in words.
 describe("her coder's bell entries", () => {
-  it('has a label for each of the queue’s six kinds, and knows them from the rest', () => {
+  it('has a label for each of the queue’s coder kinds, and knows them from the rest', () => {
     expect(Object.keys(CODER_WORDS).sort()).toEqual([...CODER_KINDS].sort());
     expect(isCoderKind('binding_ended')).toBe(true);
+    expect(isCoderKind('coder_superseded')).toBe(true);
     expect(isCoderKind('coder_permission')).toBe(false);
   });
 
