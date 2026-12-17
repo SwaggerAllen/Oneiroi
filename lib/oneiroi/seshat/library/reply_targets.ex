@@ -38,7 +38,7 @@ defmodule Oneiroi.Seshat.ReplyTargets do
     thread = "threads/" <> id
     pin = c[:pin]
     write? = Followed.write?(opts)
-    cover = if write?, do: false, else: {:reply, n}
+    cover = if write? or Keyword.get(opts, :access_check, false), do: false, else: {:reply, n}
 
     with :ok <- at_pin(reader, house, thread, pin, n),
          {:ok, now} <- read(reader, %{house: house, path: thread, at: nil}, cover: cover),

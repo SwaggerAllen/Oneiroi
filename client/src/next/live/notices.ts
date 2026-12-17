@@ -72,7 +72,13 @@ export function keysFor(residentId: string, notice: Notice): unknown[][] {
   // A thread of hers on a document changes what its document screen says.
   if (prefix === 'threads') return [...keys, DOC_CONTEXT];
   // A conversation written changes the unread counts across her house.
-  if (prefix === 'conversation') return [...keys, unreadKey()];
+  if (prefix === 'conversation') {
+    if (notice.kind === 'RetrievalRecorded') {
+      // The resident's existing notice follows settlement and reveals no citation data.
+      return [...keys, unreadKey(), residentKey(residentId, 'records'), residentKey(residentId, 'threads'), residentKey(residentId, 'mail', 'letters')];
+    }
+    return [...keys, unreadKey()];
+  }
   return keys;
 }
 

@@ -106,7 +106,9 @@ defmodule Oneiroi.Kumbukumbu do
   alias Oneiroi.Kumbukumbu.Madeleine
   alias Oneiroi.Kumbukumbu.Memories
   alias Oneiroi.Kumbukumbu.Passages
+  alias Oneiroi.Kumbukumbu.ReachRecords
   alias Oneiroi.Kumbukumbu.Search
+  alias Oneiroi.Kumbukumbu.Traversal.Graph
   alias Oneiroi.Kumbukumbu.TurnReads
 
   @impl Oneiroi.Component
@@ -548,6 +550,12 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.turn_learning(scope, resident_id, turn_ref)
   )
 
+  @doc "Settled citation targets for an output whose own read check has already passed. Filter each target under the reader's access before rendering."
+  @spec output_targets(String.t(), String.t(), String.t() | nil) :: [String.t()]
+  defexport(output_targets(resident_id, turn_ref, session_key),
+    do: Memories.output_targets(resident_id, turn_ref, session_key)
+  )
+
   @doc "The cutover record of the refold (kumbukumbu#162) for one resident: what it replayed, what it counted as not given, and the weights it could not reconstruct."
   @spec cutover_record(String.t()) :: map()
   defexport(cutover_record(resident_id), do: Memories.cutover_record(resident_id))
@@ -987,10 +995,30 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(retrieval(scope, opts), do: Conversations.retrieval(scope, opts))
 
   @doc "Records what was put in front of the brain for a turn, each blob with its reason."
-  @spec record_context(String.t(), String.t(), String.t(), [map()], Oneiroi.Actor.t()) ::
-          :ok | {:error, term()}
-  defexport(record_context(resident_id, key, turn_ref, injections, actor),
-    do: Conversations.record_context(resident_id, key, turn_ref, injections, actor)
+  @spec record_context(String.t(), String.t(), String.t(), [map()], Oneiroi.Actor.t(), keyword()) ::
+          :ok | {:error, Error.t()}
+  defexport(record_context(resident_id, key, turn_ref, injections, actor, opts \\ []),
+    do: Conversations.record_context(resident_id, key, turn_ref, injections, actor, opts)
+  )
+
+  @doc "The turn's reaches under the caller's session and record rights."
+  defexport(reach_record(resident_id, turn_ref, scope, visible_target),
+    do: ReachRecords.record(resident_id, turn_ref, scope, visible_target)
+  )
+
+  @doc "Closed-field reach pattern counts under the caller's session and record rights."
+  defexport(retrieval_patterns(resident_id, scope, visible_target),
+    do: ReachRecords.counts(resident_id, scope, visible_target)
+  )
+
+  @doc "Names a resume section's turn references in the graph grain."
+  defexport(reach_turn_identities(resident_id, refs),
+    do: Conversations.reach_turn_identities(resident_id, refs)
+  )
+
+  @doc "Reads the fixed one-hop graph evidence at context build time."
+  defexport(reach_graph(resident_id, slug, anchors),
+    do: Graph.reach_snapshot(resident_id, slug, anchors)
   )
 
   @doc "Records a turn that could not be captured whole."

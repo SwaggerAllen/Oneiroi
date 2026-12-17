@@ -187,7 +187,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
     with :ok <- if(exempt?, do: :ok, else: Gate.gate(actor, w, view, thread, :post, sheet)),
          {:ok, spent} <- reply_token(exempt?, actor, w, thread),
          {:ok, written} <-
-           append_reply(actor, w.id, view, {thread, t}, by, {text, vote, in_reply_to, to}) do
+           append_reply(actor, view, {thread, t}, by, {text, vote, in_reply_to, to}, ref) do
       {:ok, Map.put(written, :rounds, if(vote == nil, do: {:write, spent}, else: :none))}
     end
   end
@@ -231,7 +231,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
 
   def rounds_after(other, _w, _actor, _attrs, _opts), do: other
 
-  defp append_reply(actor, _household_id, view, {thread, t}, by, {text, vote, in_reply_to, to}) do
+  defp append_reply(actor, view, {thread, t}, by, {text, vote, in_reply_to, to}, ref) do
     number = Files.next_reply(view, thread)
 
     # Sent to one resident (seshat#124): whom, by her party.
@@ -246,6 +246,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
         Files.optional("in_reply_to", in_reply_to && Integer.to_string(in_reply_to)) ++
         Files.optional("vote", vote) ++
         Files.optional("to", to && "resident:" <> to) ++
+        Files.optional("written_in", ref) ++
         stamp(view, t)
 
     body = if text == "", do: "Votes #{vote}.", else: text

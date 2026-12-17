@@ -1971,21 +1971,103 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   shared.
   """
   def turn_learning(scope, resident_id, turn_ref) do
-    case Scope.resident(resident_id, fn -> Store.turn_learning(turn_ref) end) do
+    {row, feedback, failure} =
+      Scope.resident(resident_id, fn ->
+        feedback = Store.settled_feedback(turn_ref)
+        failure = if is_nil(feedback), do: feedback_failure(Store.failure(resident_id, turn_ref))
+        {Store.turn_learning(turn_ref), feedback, failure}
+      end)
+
+    case feedback || failure || row do
       nil ->
         {:error, Error.new(:kumbukumbu_no_learning, :kumbukumbu_learning_absent, turn: turn_ref)}
 
-      row ->
-        with :ok <- turn_visible(scope, row.session_key),
-             do: {:ok, learning(row, Scope.resident(resident_id, fn -> cited(row) end))}
+      record ->
+        with :ok <- feedback_visible(scope, resident_id, record.session_key, turn_ref),
+             do: {:ok, feedback_view(row, feedback, failure, resident_id)}
     end
   end
 
-  defp turn_visible({:account, _} = scope, key) when is_binary(key) do
-    with {:ok, _session} <- Conversations.visible_session(scope, key), do: :ok
+  defp feedback_failure(%{feedback_settlement: true} = failure), do: failure
+  defp feedback_failure(_failure), do: nil
+
+  defp feedback_view(_row, nil, %{session_key: key, turn_ref: ref} = failure, _id) do
+    %{
+      session_key: key,
+      turn_ref: ref,
+      settlement_failure: Map.take(failure, [:reason, :failed_at, :resolved_at, :how])
+    }
   end
 
-  defp turn_visible(_scope, _key), do: :ok
+  defp feedback_view(row, feedback, _failure, resident_id),
+    do: with_feedback(learning_record(row, resident_id), feedback, resident_id)
+
+  defp learning_record(nil, _resident_id), do: nil
+
+  defp learning_record(row, resident_id),
+    do: learning(row, Scope.resident(resident_id, fn -> cited(row) end))
+
+  defp with_feedback(learning, nil, _resident_id), do: learning
+
+  defp with_feedback(learning, feedback, resident_id) do
+    used = used_sources(feedback)
+
+    delivered =
+      Scope.resident(resident_id, fn ->
+        Store.delivered_feedback_outputs(feedback.session_key, feedback.turn_ref)
+      end)
+
+    base =
+      learning ||
+        %{
+          turn_ref: feedback.turn_ref,
+          session_key: feedback.session_key,
+          identity: nil,
+          provenance: nil,
+          returned: %{},
+          paths: %{},
+          changes: [],
+          missing: [],
+          duplicates: 0
+        }
+
+    Map.merge(base, %{
+      cited: used,
+      used: used,
+      reading: feedback_reading(feedback),
+      feedback_given: not is_nil(feedback.reading),
+      refused: feedback.refused,
+      present: feedback.present,
+      returned_records: feedback.returned,
+      outputs: Enum.uniq(feedback.outputs ++ delivered)
+    })
+  end
+
+  defp feedback_reading(%{reading: "list", provenance: "historical"}), do: "list"
+  defp feedback_reading(%{reading: "list", list_used: [], refused: []}), do: "none"
+  defp feedback_reading(%{reading: reading}), do: reading || "no_call"
+
+  @doc "The settled targets of a known output's originating turn."
+  @spec output_targets(String.t(), String.t(), String.t() | nil) :: [String.t()]
+  def output_targets(resident_id, turn_ref, key) do
+    Scope.resident(resident_id, fn ->
+      case Store.settled_feedback(turn_ref, key) do
+        nil -> []
+        feedback -> Enum.map(used_sources(feedback), & &1.target)
+      end
+    end)
+  end
+
+  defp feedback_visible({:resident, id}, id, _key, _ref), do: :ok
+
+  defp feedback_visible({:account, _} = scope, _id, key, ref) do
+    if Conversations.turn_withheld?(scope, key, ref), do: hidden_feedback(ref), else: :ok
+  end
+
+  defp feedback_visible(_scope, _id, _key, ref), do: hidden_feedback(ref)
+
+  defp hidden_feedback(ref),
+    do: {:error, Error.new(:kumbukumbu_no_learning, :kumbukumbu_learning_hidden, turn: ref)}
 
   # What the turn cited as used (kumbukumbu#157): nothing until it has a
   # citable identity.
@@ -1996,30 +2078,31 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   defp cited(_row), do: []
 
-  defp learning(row, cited) do
+  defp used_sources(row) do
     list = MapSet.new(row.list_used)
     text = MapSet.new(row.text_used)
 
-    used =
-      for target <- Enum.uniq(row.list_used ++ row.text_used) do
-        source =
-          case {MapSet.member?(list, target), MapSet.member?(text, target)} do
-            {true, true} -> "both"
-            {true, false} -> "list"
-            {false, true} -> "text"
-          end
+    for target <- Enum.uniq(row.list_used ++ row.text_used) do
+      source =
+        case {MapSet.member?(list, target), MapSet.member?(text, target)} do
+          {true, true} -> "both"
+          {true, false} -> "list"
+          {false, true} -> "text"
+        end
 
-        %{target: target, source: source}
-      end
+      %{target: target, source: source}
+    end
+  end
 
+  defp learning(row, cited) do
     %{
       turn_ref: row.turn_ref,
       session_key: row.session_key,
       identity: row.identity,
       cited: cited,
-      reading: row.reading || "none",
+      reading: feedback_reading(row),
       provenance: row.provenance,
-      used: used,
+      used: used_sources(row),
       returned: row.returned,
       paths: row.paths,
       refused: row.refused,
@@ -2078,7 +2161,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   @doc "Whether a turn has given its feedback already (kumbukumbu#156)."
   def feedback_given?(resident_id, turn_ref),
-    do: Scope.resident(resident_id, fn -> Store.feedback_targets(turn_ref) end) != []
+    do: Scope.resident(resident_id, fn -> Store.feedback_given?(turn_ref) end)
 
   @doc "The bookmarks a turn's feedback said it used (kumbukumbu#112), by number."
   def feedback_used(resident_id, turn_ref) do

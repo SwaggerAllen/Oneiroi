@@ -41,7 +41,7 @@ const review = {
 function page(context: Partial<DocumentContext>) {
   vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], review, revision: null, ...context } as DocumentContext);
   vi.spyOn(api, 'queue').mockRejectedValue(new Error('no queue'));
-  vi.spyOn(api, 'householdRead').mockResolvedValue({ path: 'plans/week.md', title: 'Week', content: 'Plans.' } as never);
+  vi.spyOn(api, 'householdRead').mockResolvedValue({ path: 'plans/week.md', title: 'Week', content: 'Plans.', use_citations: ['lily:bookmark/12'] });
   const move = vi.spyOn(api, 'queueMove').mockResolvedValue({ ok: true });
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -56,6 +56,13 @@ describe('a review approved from the document screen (sunna#110)', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it('links a visible use-citation from the document to the cited record', async () => {
+    page({});
+    const chip = await screen.findByRole('link', { name: 'lily:bookmark/12' });
+    expect(chip.getAttribute('href')).toBe('#/r/lily/records/cite/bookmark/12');
+    expect(screen.getByText('Citations you can see')).toBeTruthy();
   });
 
   it('names the revision it shows as its pin', async () => {

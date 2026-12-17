@@ -54,7 +54,7 @@ defmodule OneiroiWeb.HouseholdController do
 
   def read(conn, params) do
     case Seshat.household_read(actor(conn), to_string(params["path"] || "")) do
-      {:ok, doc} -> json(conn, doc)
+      {:ok, doc} -> json(conn, OneiroiWeb.OutputCitations.household(actor(conn), doc))
       {:error, e} -> error(conn, 404, e)
     end
   end

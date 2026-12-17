@@ -15,6 +15,7 @@ defmodule Oneiroi.Brain.Tools.Traversal do
   """
 
   alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
@@ -129,9 +130,8 @@ defmodule Oneiroi.Brain.Tools.Traversal do
       "Not done: the expression is refused before it ran: #{reason}. Nothing was returned or counted."
 
   defp answer({:ok, %{number: n, view: view}}, turn, from) do
-    text = render(turn, n, view)
     note_reads(turn, view)
-    bounded(n, text, from)
+    bounded(turn, n, view, from)
   end
 
   defp page(turn, n, from) do
@@ -144,14 +144,42 @@ defmodule Oneiroi.Brain.Tools.Traversal do
 
       row ->
         view = Traversal.her_view(row)
-        bounded(n, render(turn, n, view), from)
+        bounded(turn, n, view, from)
     end
   end
 
-  defp bounded(n, text, from) do
+  defp bounded(turn, n, view, from) do
+    lines = render_lines(turn, n, view)
+    text = Enum.map_join(lines, "\n", &line_text/1)
     bound = Config.fetch!(:brain, :tool_result_chars)
-    Page.answer(@tool, [{"run", n}], text, if(from == 0, do: nil, else: from), bound)
+    from = if from == 0, do: nil, else: from
+    page = Page.answer_window(@tool, [{"run", n}], text, from, bound)
+    slug = Traversal.slug(turn.resident_id)
+
+    records =
+      lines
+      |> Enum.map_reduce(0, &line_interval/2)
+      |> elem(0)
+      |> Enum.flat_map(&line_records(&1, page, slug))
+      |> Enum.uniq_by(& &1.target)
+
+    ReachCapture.answer(page.text, records)
   end
+
+  defp line_text({text, _citation}), do: text
+  defp line_text(text), do: text
+
+  defp line_interval(line, at), do: {{line, at}, at + String.length(line_text(line)) + 1}
+
+  defp line_records({{text, citation}, at}, page, slug) do
+    if page.start <= at and at + String.length(text) <= page.start + page.length do
+      Enum.reject([ReachCapture.citation(citation, slug)], &is_nil/1)
+    else
+      []
+    end
+  end
+
+  defp line_records(_line, _page, _slug), do: []
 
   # What it returned joins her turn's reads, as a direct read's does
   # (kumbukumbu#80, #84, #152).
@@ -188,7 +216,10 @@ defmodule Oneiroi.Brain.Tools.Traversal do
   the tallies, and the documents (`=== <citation> ===`).
   """
   @spec render(map(), pos_integer() | nil, map()) :: String.t()
-  def render(turn, n, view) do
+  def render(turn, n, view),
+    do: turn |> render_lines(n, view) |> Enum.map_join("\n", &line_text/1)
+
+  defp render_lines(turn, n, view) do
     slug = Traversal.slug(turn.resident_id)
     total = length(returned(view))
     run = if n, do: " · run: #{n}", else: ""
@@ -209,16 +240,19 @@ defmodule Oneiroi.Brain.Tools.Traversal do
 
     documents =
       Enum.flat_map(view.documents, fn c ->
-        ["", "=== #{c} ===", Readback.document(turn.resident_id, slug, c) || "(no longer opens)"]
+        case Readback.document(turn.resident_id, slug, c) do
+          nil -> ["", {"=== #{c} ===", c}, "(no longer opens)"]
+          words -> ["", {"=== #{c} ===", c}, words]
+        end
       end)
 
-    Enum.join([head | start] ++ hops ++ cuts ++ tallies ++ notices ++ documents, "\n")
+    [head | start] ++ hops ++ cuts ++ tallies ++ notices ++ documents
   end
 
   defp start_lines([]), do: ["Start: nothing you can open."]
 
   defp start_lines(items),
-    do: ["Start:" | Enum.with_index(items, 1) |> Enum.map(fn {i, k} -> item_line(i, k) end)]
+    do: ["Start:" | Enum.with_index(items, 1) |> Enum.map(fn {i, k} -> item_entry(i, k) end)]
 
   defp hop_lines([]), do: ["  (nothing)"]
 
@@ -226,7 +260,7 @@ defmodule Oneiroi.Brain.Tools.Traversal do
     do:
       items
       |> Enum.with_index(1)
-      |> Enum.flat_map(fn {i, k} -> [item_line(i, k) | other_routes(i)] end)
+      |> Enum.flat_map(fn {i, k} -> [item_entry(i, k) | other_routes(i)] end)
 
   defp cut_lines([], _n), do: []
 
@@ -235,6 +269,8 @@ defmodule Oneiroi.Brain.Tools.Traversal do
       [""] ++
         Enum.map(cuts, &cut_line/1) ++
         if(n, do: ["Continue: #{@tool} with continue: #{n}."], else: [])
+
+  defp item_entry(item, k), do: {item_line(item, k), item.citation}
 
   defp item_line(i, k) do
     rating = if i.rating, do: " · rating #{fmt(i.rating)}", else: ""

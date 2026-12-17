@@ -6,7 +6,7 @@ import * as chat from '../chat/chat.css';
 import * as tabCss from '../chat/chatTab.css';
 import { Composer } from './Composer';
 import { useStuckToBottom } from './stuck';
-import { Markdown } from '../chat/Markdown';
+import { Markdown, UseCitations } from '../chat/Markdown';
 import { ScrollArea } from '../shell/ScrollArea';
 import { HOUSE, TURNS, WORKING, when } from './keys';
 import { HOUSE_SPACE, shelfKey, spaceApi, spaceRoot, threadKeyIn, useWorkspaceLive, type Space } from './space';
@@ -243,7 +243,8 @@ export type Work = { household: string };
 
 /** One thread, in place: its trunk, each reply as a message, a ballot's vote. */
 function Opened({ path, accountId, space, work, onJump }: { path: string; accountId?: string; space: Space; work?: Work; onJump?: (thread: string) => void }) {
-  const doc = useQuery({ queryKey: threadKeyIn(space, path), queryFn: () => spaceApi(space).read(path) });
+  // The author's session may settle use-citations after the thread's write notice.
+  const doc = useQuery({ queryKey: threadKeyIn(space, path), queryFn: () => spaceApi(space).read(path), refetchInterval: PUSHED_FALLBACK_MS });
   // A succession's step thread opens at its first entry: before it, nothing is there.
   if (doc.isError)
     return <p className={chat.system}>{doc.error instanceof RequestFailed && doc.error.status === 404 ? 'Nothing here yet.' : 'The thread could not be read.'}</p>;
@@ -321,7 +322,12 @@ function Body({ doc, path, accountId, house, work, onJump }: { doc: HouseDoc; pa
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {fresh === 'trunk' && <New at={start} />}
-      {doc.trunk && <Words body={doc.trunk.body} />}
+      {doc.trunk && (
+        <>
+          <Words body={doc.trunk.body} />
+          {byKind(doc.trunk) === 'resident' && <UseCitations citations={doc.trunk.use_citations} />}
+        </>
+      )}
       {doc.trunk && reactsUnder(doc.trunk, 'trunk')}
       {posted && <PostedDoc doc={posted} />}
       {latest && (
@@ -364,6 +370,7 @@ function Body({ doc, path, accountId, house, work, onJump }: { doc: HouseDoc; pa
                 {earlier(r) && <span>on an earlier draft</span>}
               </span>
               <Words body={r.body} />
+              {byKind(r) === 'resident' && <UseCitations citations={r.use_citations} />}
             </div>
           )}
           {byKind(r) !== 'link' && replyNumber(r) !== null && reactsUnder(r, replyNumber(r) as number)}
@@ -455,7 +462,12 @@ function PostedDoc({ doc }: { doc: NonNullable<HouseDoc['doc']> }) {
         {open ? '▾' : '▸'} {doc.path}
         {doc.commit ? `, draft ${doc.commit.slice(0, 12)}` : ''}
       </button>
-      {open && <Words body={doc.content} />}
+      {open && (
+        <>
+          <Words body={doc.content} />
+          <UseCitations citations={doc.use_citations} />
+        </>
+      )}
     </div>
   );
 }

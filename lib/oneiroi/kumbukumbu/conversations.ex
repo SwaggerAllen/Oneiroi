@@ -409,7 +409,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     end)
   end
 
-  def record_context(resident_id, key, turn_ref, injections, %Actor{} = actor)
+  def record_context(resident_id, key, turn_ref, injections, %Actor{} = actor, opts \\ [])
       when is_list(injections) do
     command = %Commands.RecordContext{
       actor: actor,
@@ -418,7 +418,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       resident_id: resident_id,
       session_key: key,
       turn_ref: turn_ref,
-      injections: Enum.map(injections, &ContextRecord.injection/1)
+      injections: Enum.map(injections, &ContextRecord.injection/1),
+      reach_evidence: opts[:reach_evidence]
     }
 
     with {:ok, _} <- Router.dispatch_sited(command),
@@ -466,7 +467,15 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   cite in it (kumbukumbu#156), and `feedback:` carries the feedback
   tool's reading, list and refusals on its own recording.
   """
-  def record_retrieval(resident_id, key, turn_ref, uses, %Actor{} = actor, opts \\ [])
+  def record_retrieval(
+        resident_id,
+        key,
+        turn_ref,
+        uses,
+        %Actor{} = actor,
+        opts \\ [],
+        dispatch \\ &Router.dispatch_sited/1
+      )
       when is_list(uses) do
     command = %Commands.RecordRetrieval{
       actor: actor,
@@ -480,17 +489,49 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       embedding_model: ranked_with(uses),
       outputs: outputs(uses),
       feedback: Keyword.get(opts, :feedback),
+      feedback_record: Keyword.get(opts, :feedback_record),
       paths: paths(uses),
       citation_paths: citation_paths(uses)
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    case dispatch.(command) do
+      {:ok, _} -> :ok
+      {:error, _} = failure -> remember_retrieval_failure(command, failure)
+    end
+  end
+
+  defp remember_retrieval_failure(%{feedback_record: nil}, failure), do: failure
+
+  defp remember_retrieval_failure(command, failure) do
+    payload =
+      Map.take(command, [
+        :ref,
+        :uses,
+        :embedding_model,
+        :outputs,
+        :feedback,
+        :feedback_record,
+        :paths,
+        :citation_paths
+      ])
+
+    with :ok <-
+           fail_capture(
+             command.resident_id,
+             command.session_key,
+             command.turn_ref,
+             "The turn was captured, but memory feedback could not be settled.",
+             command.actor,
+             retrieval: payload
+           ) do
+      failure
+    end
   end
 
   # The vias through which a turn's own outputs cite (kumbukumbu#156):
   # its reply, a document it writes and a letter it sends. What they
   # cite is used, whatever retrieval returned.
-  @output_vias ["reply", "document_write", "letter_send"]
+  @output_vias ["reply", "document_write", "letter_send", "output"]
 
   defp outputs(uses) do
     for %{stage: "used", via: via, target: target} <- uses,
@@ -578,7 +619,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       session_key: key,
       turn_ref: turn_ref,
       reason: reason,
-      surface_kind: Keyword.get(opts, :surface_kind)
+      surface_kind: Keyword.get(opts, :surface_kind),
+      retrieval: Keyword.get(opts, :retrieval)
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
@@ -1252,6 +1294,13 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       reason_missing: if(is_nil(reason), do: row.reason_digest),
       cites: row.cites || []
     })
+  end
+
+  @doc "Recorded conversational identities named by built resume sections."
+  def reach_turn_identities(_resident_id, []), do: []
+
+  def reach_turn_identities(resident_id, refs) do
+    Scope.resident(resident_id, fn -> Store.reach_turn_identities(refs) end)
   end
 
   @doc "A turn's input, fingerprinted (kumbukumbu#120): labels, lengths and SHA-256s, never words."

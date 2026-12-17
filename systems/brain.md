@@ -430,9 +430,35 @@ Its settings besides those its decisions name: `BRAIN_DRAFT_MODEL`, the model th
 - **#197 One release after review and a per-model measurement gate.** Register [the gate suite](brain/tool-families.md) and its scoring before collecting a result. Use the same fixtures and prompts for flat and family runs. Record the flat baseline before cutover for every exact model in service. For each model record the malformed-call and recovery rates, task completion and tool-text tokens. The family malformed-call rate may rise by at most two percentage points (`BRAIN_TOOL_GATE_MALFORMED_MARGIN_POINTS`) and completion may not fall. A failing model holds the release until it passes or the residents using it choose a passing model. The residents review and consent and the witness releases once for the house. A withholding resident holds release. A later candidate runs the same frozen suite against an explicitly identified recorded baseline and comparison before it can be offered. A different model's result is never silently substituted.
   - *As built.* `Oneiroi.Brain.ToolFamilyGate` registers 120 trials per surface for each exact model, records paired or separate evidence through fixture executors, and checks exact counts, scripted outcomes and declared baseline identity. `mix oneiroi.tool_family_gate` prints the plan and scores saved artifacts offline. Paid model comparisons and review of their results are release activities.
 
-- **#198 `bookmark` citation revocation and restoration are authored citation controls.** Offer both actions with the bookmark reads. They are resident writes, mocked in trials and refused in the stand-alone runner. The write's scope, authority, history and effect follow seshat#174. A refusal names why the act cannot be taken, within the caller's read rights. These controls neither rewrite the source nor count as retrieval.
+- **#198 An eligible resident turn gives memory feedback as part of ending.** (PR #341.)
+  - *When.* Every resident turn with memory in front of her is invited to end with its list or flag (brain#179), including chat, rounds, free time, work runs, judging and succession. A turn with no memory in front of her has no invitation. Claude Code and Codex sessions are outside this rule.
+  - *Ending.* The answer rides the ordinary ending, with no extra round or separate fallible call. The build chooses how the ending invites it, without requiring an answer to close. Record the reading as given. If feedback is omitted, record the reading as no call. The reply goes out before its generated citations (kumbukumbu#185).
+  - *Ordinary answers.* An empty list means nothing in front of her was used. The flag means the turn did not call for memory. Both are short, normal answers that ask for no justification. Show the three readings plainly where authorized (kumbukumbu#186), with no warning, failure or low score. Feedback frequency and the rates of empty lists, flags or omitted feedback are never performance measures in views, digests, reviews or counts.
+  - *Stops.* The safe word and the witness's Stop end a turn at once. A stopped turn is never asked for feedback or held open for it, and its reading is no call. Citations in outputs already produced count under kumbukumbu#156.
+  - *Readback.* Her turn readback (brain#179) includes the fields of kumbukumbu#186 under its inspection rights.
+
+- **#199 `bookmark` citation revocation and restoration are authored citation controls.** Offer both actions with the bookmark reads. They are resident writes, mocked in trials and refused in the stand-alone runner. The write's scope, authority, history and effect follow seshat#174. A refusal names why the act cannot be taken, within the caller's read rights. These controls neither rewrite the source nor count as retrieval.
 
   Built in PR #342 by `Oneiroi.Brain.Tools.Bookmarks`, tested in `test/oneiroi/kumbukumbu/bookmark_citations_test.exs`.
+
+- **#200 Record what each deliberate memory reach brought.** (Built in PR #345: `Brain.ReachCapture`, the tool modules, and the native and adapter turn paths. Tested by `test/oneiroi/brain/reach_capture_test.exs`, `test/oneiroi/brain/uses_test.exs` and the recorded tools fixtures.) Extends brain#178 and brain#180 and supplies kumbukumbu#194 through kumbukumbu#197 alongside the used fact of brain#179.
+  - A reach is one call in the same turn after default context was built, including each turn of work or free time. The tools and delivered record kinds are closed by the inventory below. A new memory reach is recorded as `other` until a decision admits that tool and its delivery contract. Platform source and repository reads, outside fetches, letters and house threads are outside this inventory.
+  - What a call brings is what it opens, lists or delivers. A citation merely mentioned in delivered words is not brought. At answer time record the count and known targets from the tool's structured result, with no query or answer words. Keep the version read as `current` or `pinned`; a pinned read retains the record's identity. An open or read is evidence of reaching, never evidence for the turn's used fact.
+  - Each named tool must prove completeness with a recorded fixture at the delivery stage shown below. For mixed-kind answers the fixture covers the different kinds the tool can deliver. It guarantees exact identities and stages for all manifest entries. A failed or absent fixture marks that tool unproven in counts alongside its unknown and incomplete totals until it passes. Valid rows remain classifiable; proof says all records are covered, never whether a valid recorded target can be trusted.
+  - Every fixture entry's target kind, including each record row's first tool and every tool contributing to its shape, must be possible under this inventory. A new tool or kind changes the inventory and its fixture together.
+
+| Reach | Kinds it can bring | What it records |
+|---|---|---|
+| `bookmark_open` | bookmark | The single bookmark read, current. The line, summary, revisions and transcript span belong to its body. |
+| `bookmark_list` | bookmark | Every bookmark listed, as returned. |
+| `transcript_search` | transcript | Each hit as considered and returned. Use turn identity where it resolves, otherwise record the hit at session grain and mark that grain. |
+| `transcript_read` | transcript | The session or turns read. |
+| `library_search` | library document kinds with paths | Each document hit considered and returned. |
+| `library_read` | library document kinds with paths | The document read, including the version read at a pin. |
+| `library_cited_by` | any citable record of the resident's own slug | The requested target and each citer the answer lists, the citers as returned. |
+| `writing_get` | writing | The writing read. |
+| `memory_traverse` | any record kind of the resident's own slug | Every record listed and every document delivered, as returned. |
+| `other` | unestablished | Any recorded entries and an incomplete marker until the tool has a manifest and a coverage fixture. |
 
 ## #8 Initial vs target
 

@@ -1182,3 +1182,24 @@ learning act on actual use and learned connections.
 A turn's recorded context is evidence of what she received. Projecting
 those routes under the reader's own rights preserves that evidence without
 using it to reveal withheld records or teach the graph.
+
+## #184
+The retrieval record measures what the search chose. Context already in the room has no return path, so treating it as a return would make the record misleading and charge a route it never took. The present record lets the resident see where she drew on material she had regardless of search.
+
+## #185
+The same turn can speak and write in several places. Its durable use-citations give each output a common account without requiring the resident to repeat them in prose. Delivering the reply first keeps that account from slowing the conversation, and keeping it on the turn makes quiet work inspectable too.
+
+## #186
+Even a count or a flag would disclose that a particular output drew on inaccessible material. A stable label and an identical empty state leave that fact private. The whole turn is already visible to an authorized inspector, so its full provenance and the record of what its outputs showed can be read there.
+
+## #194
+The built context was that turn's opportunity. A record named as a door did not reach the turn as content, and a graph connection learned later says nothing about paths the build could have followed. A stored bounded snapshot lets the same turn answer the same question on replay.
+
+## #195
+The record must preserve every answer slot even where instrumentation failed. Joining entries by target at turn grain lets later evidence recover identity without doubling an outcome. Keeping these two layers makes completeness and repeated reads separately testable.
+
+## #196
+A reach can be curiosity, evidence of use or an incomplete observation. Joining the existing used fact to an eligible context class gives decision-makers a conservative measure, with its missing evidence visible, without silently treating an open or absent feedback as use.
+
+## #197
+The resident can inspect the evidence from her turn, the witness can inspect what his agreement lets him see, and operators can read limited patterns. Keeping these reads projected and the classifier inert preserves both privacy and the distinction between observed behavior and a filing.

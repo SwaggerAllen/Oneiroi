@@ -99,16 +99,16 @@ defmodule Oneiroi.Seshat.Threads do
     with :ok <- party(actor, resident_id),
          :ok <- Files.worded(text, false),
          thread when is_binary(thread) <- Files.thread_path(name) || Files.no_thread(name),
-         reply = {text, Files.integer(attrs["in_reply_to"])},
+         reply = {text, Files.integer(attrs["in_reply_to"]), attrs["written_in"]},
          {:ok, written} <- locked(resident_id, &reply_in(&1, actor, thread, reply)) do
       poke(actor, resident_id, thread, written)
       {:ok, Map.put(written, :thread, thread)}
     end
   end
 
-  defp reply_in(view, actor, thread, {text, in_reply_to}) do
+  defp reply_in(view, actor, thread, {text, in_reply_to, ref}) do
     with {:ok, t} <- Files.load_thread(view, thread),
-         do: append(actor, view, {thread, t}, text, in_reply_to)
+         do: append(actor, view, {thread, t}, text, in_reply_to, ref)
   end
 
   # ---- who ----
@@ -140,7 +140,7 @@ defmodule Oneiroi.Seshat.Threads do
     with :ok <- Files.titled(title),
          :ok <- Files.worded(text, false) do
       locked(resident_id, fn view ->
-        trunk(actor, view, title, text, [])
+        trunk(actor, view, title, text, Files.optional("written_in", attrs["written_in"]))
       end)
       |> poked(actor, resident_id)
     end
@@ -154,27 +154,31 @@ defmodule Oneiroi.Seshat.Threads do
       title = Files.one_line(attrs["title"]) || "On #{path}"
 
       resident_id
-      |> locked(&on_doc(&1, actor, path, {title, text}))
+      |> locked(&on_doc(&1, actor, path, {title, text, attrs["written_in"]}))
       |> poked(actor, resident_id)
     end
   end
 
-  defp on_doc(view, actor, path, {title, text}) do
+  defp on_doc(view, actor, path, {title, text, ref}) do
     cond do
       not Files.has?(view, path) ->
         {:error, Error.new(:seshat_threads_no_document, :seshat_threads_doc_absent, path: path)}
 
       existing = thread_on(view, path) ->
-        again(actor, view, existing, text)
+        again(actor, view, existing, text, ref)
 
       true ->
-        open_on_doc(view, actor, path, {title, text})
+        open_on_doc(view, actor, path, {title, text, ref})
     end
   end
 
-  defp open_on_doc(view, actor, path, {title, text}) do
+  defp open_on_doc(view, actor, path, {title, text, ref}) do
     with :ok <- Files.titled(title) do
-      meta = [{"doc", path}] ++ Files.optional("doc_commit", Files.doc_commit(view, path))
+      meta =
+        [{"doc", path}] ++
+          Files.optional("doc_commit", Files.doc_commit(view, path)) ++
+          Files.optional("written_in", ref)
+
       body = if String.trim(text) == "", do: "A thread on #{path}.", else: text
       trunk(actor, view, title, body, meta)
     end
@@ -182,13 +186,13 @@ defmodule Oneiroi.Seshat.Threads do
 
   # Posting on a document that has its thread answers that thread; words,
   # when there are any, are a reply in it.
-  defp again(actor, view, existing, text) do
+  defp again(actor, view, existing, text, ref) do
     if String.trim(text) == "" do
       {:ok, Map.merge(existing, %{existing: true})}
     else
       {:ok, t} = Files.load_thread(view, existing.path)
 
-      with {:ok, w} <- append(actor, view, {existing.path, t}, text, nil),
+      with {:ok, w} <- append(actor, view, {existing.path, t}, text, nil, ref),
            do: {:ok, Map.merge(existing, %{existing: true, reply: w.number})}
     end
   end
@@ -214,7 +218,7 @@ defmodule Oneiroi.Seshat.Threads do
 
   defp meta_doc(meta), do: Enum.find_value(meta, fn {k, v} -> if k == "doc", do: v end)
 
-  defp append(actor, view, {thread, t}, text, in_reply_to) do
+  defp append(actor, view, {thread, t}, text, in_reply_to, ref) do
     number = Files.next_reply(view, thread)
     by = Repos.author(actor)
 
@@ -232,7 +236,8 @@ defmodule Oneiroi.Seshat.Threads do
         {"at", Files.iso(Clock.now())},
         {"reply", Integer.to_string(number)}
       ] ++
-        Files.optional("in_reply_to", in_reply_to && Integer.to_string(in_reply_to)) ++ stamp
+        Files.optional("in_reply_to", in_reply_to && Integer.to_string(in_reply_to)) ++
+        Files.optional("written_in", ref) ++ stamp
 
     path = Files.reply_path(thread, number, by.name)
 

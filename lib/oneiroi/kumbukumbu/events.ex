@@ -382,8 +382,9 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # (kumbukumbu#174). Inline legacy words survive only while folding
     # an old event or preparing its export.
     use Oneiroi.Event,
-      version: 2,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :injections]
+      version: 3,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :injections, :reach_evidence],
+      added: [:reach_evidence]
 
     alias Oneiroi.Kumbukumbu.ContextRecord
     alias Oneiroi.Kumbukumbu.ContextTexts
@@ -403,8 +404,10 @@ defmodule Oneiroi.Kumbukumbu.Events do
     end
 
     defimpl Commanded.Event.Upcaster do
-      def upcast(event, _metadata),
-        do: %{event | injections: Enum.map(event.injections, &ContextRecord.upcast/1)}
+      def upcast(%{injections: injections} = event, _metadata) when is_list(injections),
+        do: %{event | injections: Enum.map(injections, &ContextRecord.upcast/1)}
+
+      def upcast(event, _metadata), do: event
     end
   end
 
@@ -458,10 +461,11 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # citation without the slug, `transcript/<session>/<turn>`, when the
     # conversation knows the turn; nil when it does not, and on an older
     # event.
-    # Version 4 records each authored citation route alongside the return's
-    # original path. A key in `citation_paths` adds citation as an origin.
+    # Version 4 adds the typed final feedback record. Version 5 adds
+    # authored citation routes alongside each return's original path.
+    # A key in `citation_paths` adds citation as an origin.
     use Oneiroi.Event,
-      version: 4,
+      version: 5,
       fields: [
         :id,
         :resident_id,
@@ -473,10 +477,19 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :outputs,
         :feedback,
         :paths,
-        :citation_paths,
-        :turn
+        :turn,
+        :feedback_record,
+        :citation_paths
       ],
-      added: [:embedding_model, :outputs, :feedback, :paths, :citation_paths, :turn]
+      added: [
+        :embedding_model,
+        :outputs,
+        :feedback,
+        :paths,
+        :turn,
+        :feedback_record,
+        :citation_paths
+      ]
   end
 
   defmodule Compacted do
@@ -490,11 +503,13 @@ defmodule Oneiroi.Kumbukumbu.Events do
 
   defmodule CaptureFailed do
     # Loud on failure (spec §6.3): the turn the adapter could not deliver
-    # whole, with the reason and nothing of the content.
+    # whole, with the reason and nothing of the transcript. A turn
+    # already delivered can also owe settlement; its pending retrieval
+    # inputs stay in this stream so retry never needs to rerun the turn.
     use Oneiroi.Event,
-      version: 2,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :reason, :surface_kind],
-      added: [:surface_kind]
+      version: 3,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :reason, :surface_kind, :retrieval],
+      added: [:surface_kind, :retrieval]
   end
 
   defmodule CaptureFailureResolved do

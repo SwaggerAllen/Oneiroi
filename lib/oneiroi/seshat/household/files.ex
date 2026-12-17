@@ -582,12 +582,29 @@ defmodule Oneiroi.Seshat.Household.Files do
   # The document a document post is on (seshat#83), as it stands now:
   # its path, its latest draft and its words; nil for any other thread.
   def posted_doc(view, %{trunk: %{meta: %{"doc" => path}}}) do
-    text = file(view, path)
-    {_meta, body} = frontmatter(to_string(text))
-    %{path: path, commit: doc_commit(view, path), content: body, present: is_binary(text)}
+    posted_document(path, doc_commit(view, path), file(view, path))
   end
 
   def posted_doc(_view, _t), do: nil
+
+  @doc false
+  def posted_document(path, commit, text) do
+    {meta, body} = frontmatter(to_string(text))
+
+    %{
+      path: path,
+      commit: commit,
+      content: body,
+      present: is_binary(text),
+      writing_turn: writing_turn(meta)
+    }
+  end
+
+  @doc false
+  def writing_turn(%{"written_in" => ref, "by_id" => author} = meta),
+    do: %{resident_id: meta["edited_by_id"] || author, ref: ref}
+
+  def writing_turn(_meta), do: nil
 
   @doc false
   # The document posts on a document (seshat#83): where its feedback is.
