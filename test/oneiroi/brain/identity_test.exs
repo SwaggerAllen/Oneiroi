@@ -179,7 +179,9 @@ defmodule Oneiroi.Brain.IdentityTest do
              AgathosDaimon.soul_lines(id)
 
     # The turn evidenced a line: the line cites the turn (tags are citations).
-    Oneiroi.ToolCallFixture.calls([%{name: "soul_cite", arguments: %{number: 2}}], "Noted.", for: id)
+    Oneiroi.ToolCallFixture.calls([%{name: "soul_cite", arguments: %{number: 2}}], "Noted.",
+      for: id
+    )
 
     assert {:ok, %{turn_ref: ref2, messages: [_, cited, _]}} =
              Oneiroi.Brain.turn(id, ctx.key, "kind of you", ctx.actor)

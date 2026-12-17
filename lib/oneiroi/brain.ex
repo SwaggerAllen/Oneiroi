@@ -682,7 +682,9 @@ defmodule Oneiroi.Brain do
 
   @impl Oneiroi.Sunna.Wake
   @doc "One part of a check-in's note (sunna#28), read from records now; nil for a key the brain does not read."
-  defexport(checkin_part(resident_id, key), do: Checkin.part(resident_id, key, &Tools.receipt_action/2))
+  defexport(checkin_part(resident_id, key),
+    do: Checkin.part(resident_id, key, &Tools.receipt_action/2)
+  )
 
   @impl Oneiroi.Sunna.Wake
   @doc "Whether a digest is asked and not yet compiled or failed (sunna#61): the check-in that asked it waits on it."

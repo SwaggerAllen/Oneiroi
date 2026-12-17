@@ -87,7 +87,8 @@ defmodule Oneiroi.Janus.CheckTest do
     )
   end
 
-  defp answers(ctx, answer), do: Oneiroi.ToolCallFixture.script(fn _request -> answer end, for: ctx.id)
+  defp answers(ctx, answer),
+    do: Oneiroi.ToolCallFixture.script(fn _request -> answer end, for: ctx.id)
 
   defp key_now(model), do: Check.key(model).sha256
 

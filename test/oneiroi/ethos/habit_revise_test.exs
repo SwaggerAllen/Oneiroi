@@ -271,11 +271,15 @@ defmodule Oneiroi.Ethos.HabitReviseTest do
     before = Ethos.habits(ctx.id)
     args = Jason.encode!(%{number: h, name: "reads early"})
 
-    assert {"Done.", _turn} = Oneiroi.ToolCallFixture.execute("habit_revise", args, turn(ctx), mode: :trial)
+    assert {"Done.", _turn} =
+             Oneiroi.ToolCallFixture.execute("habit_revise", args, turn(ctx), mode: :trial)
+
     assert Ethos.habits(ctx.id) == before
 
     assert {"Not done: the oracle reads; it writes nothing but its answer.", _turn} =
-             Oneiroi.ToolCallFixture.execute("habit_revise", args, Map.put(turn(ctx), :trace, []), mode: :oracle)
+             Oneiroi.ToolCallFixture.execute("habit_revise", args, Map.put(turn(ctx), :trace, []),
+               mode: :oracle
+             )
 
     assert Ethos.habits(ctx.id) == before
   end
