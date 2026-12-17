@@ -282,7 +282,9 @@ defmodule Oneiroi.Kumbukumbu.HouseLetterDyadTest do
 
     Oneiroi.ToolCallFixture.calls(
       [%{name: "bookmark_open", arguments: %{number: b}}],
-      "Ninety days at noon.", for: ctx.lily.id)
+      "Ninety days at noon.",
+      for: ctx.lily.id
+    )
 
     :ok = WakeRoutes.wake_for_letters(ctx.lily.id, Clock.now(), nil, Actor.new(:job, "t"))
 
