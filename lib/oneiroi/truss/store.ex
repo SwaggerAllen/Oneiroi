@@ -195,6 +195,23 @@ defmodule Oneiroi.Truss.Store do
     n
   end
 
+  # Serialize the final send check with a daemon result that can park
+  # the pending bindings. Both callers hold the account transaction.
+  def lock_pending_wakes(resident_id) do
+    Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+      "truss:pending-wake:#{resident_id}"
+    ])
+  end
+
+  def pending_wake_count(resident_id, letter) do
+    Repo.aggregate(
+      from(w in Wake,
+        where: w.resident_id == ^resident_id and is_nil(w.session_key) and w.letter == ^letter
+      ),
+      :count
+    )
+  end
+
   # The wakes standing for a conversation's letters: unanswered, or typed
   # or started (the turn they began reads the letter).
   def standing_wakes(resident_id, session_key),
