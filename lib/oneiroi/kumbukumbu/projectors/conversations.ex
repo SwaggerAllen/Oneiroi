@@ -527,6 +527,31 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     |> record_feedback(e)
   end)
 
+  # Feedback outside the platform turn loop has no settled snapshot.
+  # Keep an empty answer's marker outside the running counts.
+  defp record_feedback(multi, %{feedback_record: nil, feedback: %{}, uses: []} = e) do
+    Multi.insert(
+      multi,
+      :feedback_answer,
+      fn %{party: party} ->
+        %RetrievalUse{
+          resident_id: e.resident_id,
+          ref: e.ref,
+          position: 0,
+          account_id: party,
+          session_key: e.session_key,
+          turn_ref: e.turn_ref,
+          target: "turn/" <> e.turn_ref,
+          stage: "answered",
+          via: "feedback",
+          at: e.at
+        }
+      end,
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :ref, :position]
+    )
+  end
+
   defp record_feedback(multi, %{feedback_record: nil}), do: multi
 
   defp record_feedback(multi, e) do

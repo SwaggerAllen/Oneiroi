@@ -2044,7 +2044,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   @doc "Whether a turn has given its feedback already (kumbukumbu#156)."
   def feedback_given?(resident_id, turn_ref),
-    do: Scope.resident(resident_id, fn -> Store.feedback_targets(turn_ref) end) != []
+    do: Scope.resident(resident_id, fn -> Store.feedback_given?(turn_ref) end)
 
   @doc "The bookmarks a turn's feedback said it used (kumbukumbu#112), by number."
   def feedback_used(resident_id, turn_ref) do

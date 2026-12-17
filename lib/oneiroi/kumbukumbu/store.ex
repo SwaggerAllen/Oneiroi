@@ -1581,6 +1581,16 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
+  @doc "Whether a turn has a stored feedback answer."
+  @spec feedback_given?(String.t()) :: boolean()
+  def feedback_given?(turn_ref) do
+    Repo.exists?(
+      from(u in RetrievalUse,
+        where: u.turn_ref == ^turn_ref and u.via == "feedback" and u.stage in ["used", "answered"]
+      )
+    ) or match?(%{reading: reading} when is_binary(reading), settled_feedback(turn_ref))
+  end
+
   @doc "The bookmarks a turn's feedback said it used (kumbukumbu#112): their targets, `bookmark/<n>`."
   def feedback_targets(turn_ref),
     do:
