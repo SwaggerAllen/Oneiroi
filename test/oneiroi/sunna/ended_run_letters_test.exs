@@ -495,7 +495,7 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
     assert back.text =~ "it is your last message in this chat"
 
     # Its head is the one every other kind keeps, word for word (sunna#185).
-    assert head(back.text) =~ "letter_send with in_reply_to: #{n} sends it yourself."
+    assert head(back.text) =~ "letter (action: send) with in_reply_to: #{n} sends it yourself."
     refute back.text =~ "queue_task_note"
 
     # It wakes her chat, as a refused reply always has.

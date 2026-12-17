@@ -1048,6 +1048,58 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
+  @doc "Count canonical calls as their existing report names without returning call arguments."
+  def canonical_tool_uses(_resident_id, [], _since), do: []
+
+  def canonical_tool_uses(resident_id, selectors, since) do
+    %{rows: rows} =
+      Repo.query!(
+        """
+        WITH selectors AS (
+          SELECT DISTINCT name, family, action
+          FROM jsonb_to_recordset($3::text::jsonb) AS selector(name text, family text, action text)
+        )
+        SELECT selector.name, date(message.sent_at), session.kind, count(*)
+        FROM kumbukumbu_message AS message
+        JOIN kumbukumbu_session AS session
+          ON session.resident_id = message.resident_id AND session.key = message.session_key
+        JOIN selectors AS selector ON selector.family = split_part(message.content, '(', 1)
+        JOIN LATERAL (
+          SELECT decoded.action
+          FROM (
+            SELECT CASE
+              WHEN pg_input_is_valid(candidate.args, 'jsonb') THEN candidate.args::jsonb ->> 'action'
+              WHEN length(candidate.args) % 2 = 0
+                AND left(candidate.args, length(candidate.args) / 2) =
+                    right(candidate.args, length(candidate.args) / 2)
+                AND pg_input_is_valid(left(candidate.args, length(candidate.args) / 2), 'jsonb')
+              THEN left(candidate.args, length(candidate.args) / 2)::jsonb ->> 'action'
+            END AS action, candidate.n
+            FROM (
+              SELECT array_to_string(parts[1:n], ') -> ') AS args, n
+              FROM LATERAL (
+                SELECT string_to_array(
+                  substr(message.content, strpos(message.content, '(') + 1), ') -> '
+                ) AS parts
+              ) AS call
+              CROSS JOIN LATERAL generate_subscripts(parts, 1) AS delimiter(n)
+              WHERE n < cardinality(parts)
+            ) AS candidate
+          ) AS decoded
+          WHERE decoded.action IS NOT NULL
+          ORDER BY decoded.n
+          LIMIT 1
+        ) AS call ON call.action = selector.action
+        WHERE message.resident_id = $1::text::uuid AND message.role = 'tool'
+          AND message.sent_at >= $2::timestamptz
+        GROUP BY selector.name, date(message.sent_at), session.kind
+        """,
+        [resident_id, since, Jason.encode!(selectors)]
+      )
+
+    for [name, day, kind, count] <- rows, do: %{name: name, day: day, kind: kind, count: count}
+  end
+
   defp search_pattern(text), do: "%" <> String.replace(text, ~r/[%_\\]/, &("\\" <> &1)) <> "%"
 
   @doc "The open capture failures the scope sees, oldest first."

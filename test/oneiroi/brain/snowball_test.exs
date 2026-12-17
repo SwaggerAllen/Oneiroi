@@ -31,7 +31,9 @@ defmodule Oneiroi.Brain.SnowballTest do
 
   defp search(ctx, reply) do
     # The first round calls the tool; the round after, its answer back, replies.
-    Fake.calls([%{name: "transcript_search", arguments: %{q: "astroturf"}}], reply,
+    Oneiroi.ToolCallFixture.calls(
+      [%{name: "transcript_search", arguments: %{q: "astroturf"}}],
+      reply,
       for: ctx.resident.id
     )
 

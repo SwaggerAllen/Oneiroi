@@ -166,19 +166,8 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # row.
   defp posted_doc(%{view: view}, t), do: Files.posted_doc(view, t)
 
-  defp posted_doc(%{now: now} = src, %{trunk: %{meta: %{"doc" => path}}}) do
-    text = text(src, path)
-    {_meta, body} = Files.frontmatter(to_string(text))
-    {meta, _body} = if is_binary(text), do: Files.frontmatter(text), else: {%{}, nil}
-
-    %{
-      path: path,
-      commit: Files.doc_commit(now, path),
-      content: body,
-      present: is_binary(text),
-      writing_turn: writing_turn(meta)
-    }
-  end
+  defp posted_doc(%{now: now} = src, %{trunk: %{meta: %{"doc" => path}}}),
+    do: Files.posted_document(path, Files.doc_commit(now, path), text(src, path))
 
   defp posted_doc(_src, _t), do: nil
 
@@ -523,7 +512,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
          kind: Kinds.kind_of(path).kind,
          title: meta["title"] || path,
          content: text,
-         writing_turn: writing_turn(meta),
+         writing_turn: Files.writing_turn(meta),
          sharing: Map.put(share, :owner, owner_name(w, share.owner_id)),
          discussed: discussed(src, path)
        }}
@@ -536,11 +525,6 @@ defmodule Oneiroi.Seshat.Household.Reading do
          Error.new(:seshat_household_no_such_document, :seshat_household_read_absent, path: name)}
     end
   end
-
-  defp writing_turn(%{"written_in" => ref, "by_id" => author} = meta),
-    do: %{resident_id: meta["edited_by_id"] || author, ref: ref}
-
-  defp writing_turn(_meta), do: nil
 
   # From the members the workspace was read with: the house's are its
   # household's.

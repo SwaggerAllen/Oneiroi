@@ -15,6 +15,7 @@ defmodule Oneiroi.Sunna.Schedule do
     :id,
     checkins: %{},
     free_times: nil,
+    free_time_surface_additions: %{},
     free_time_days: %{},
     free_time_once: MapSet.new(),
     quiet: nil,
@@ -289,19 +290,27 @@ defmodule Oneiroi.Sunna.Schedule do
   # the free-time line the only limit.
   def execute(%__MODULE__{free_time_once: once}, %Commands.AddFreeTimeOnce{} = c) do
     cond do
-      not time_ok?(c.time) or not day_ok?(c.day) ->
+      not time_ok?(c.time) or not day_ok?(c.day) or not surface_labels?(c.surface_additions || []) ->
         {:error, Error.new(:sunna_time_invalid, :sunna_free_time_once_invalid)}
 
       MapSet.member?(once, {c.day, c.time}) ->
         []
 
       true ->
-        %Events.FreeTimeOnceAdded{actor: c.actor, at: c.at, id: c.id, day: c.day, time: c.time}
+        %Events.FreeTimeOnceAdded{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          day: c.day,
+          time: c.time,
+          surface_additions: c.surface_additions
+        }
     end
   end
 
-  def execute(%__MODULE__{free_times: current}, %Commands.SetFreeTime{} = c) do
+  def execute(%__MODULE__{free_times: current} = state, %Commands.SetFreeTime{} = c) do
     times = List.wrap(c.times)
+    additions = free_time_additions(state, c, times)
 
     cond do
       # Free time moves and is never removed (sunna#21): at least one slot.
@@ -311,18 +320,27 @@ defmodule Oneiroi.Sunna.Schedule do
       not Enum.all?(times, &time_ok?/1) ->
         {:error, Error.new(:sunna_time_invalid, :sunna_free_time_time_invalid)}
 
-      length(times) > @free_time_slots or length(Enum.uniq(times)) != length(times) ->
+      invalid_free_time_count?(times) ->
         {:error,
          Error.new(:sunna_free_time_invalid, :sunna_free_time_slots_invalid,
            slots: length(times),
            bound: @free_time_slots
          )}
 
-      current == Enum.sort(times) ->
+      additions == :invalid ->
+        {:error, Error.new(:sunna_free_time_invalid, :sunna_free_time_surface_additions_invalid)}
+
+      unchanged_free_time?(state, current, times, additions) ->
         []
 
       true ->
-        %Events.FreeTimeScheduled{actor: c.actor, at: c.at, id: c.id, times: Enum.sort(times)}
+        %Events.FreeTimeScheduled{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          times: Enum.sort(times),
+          surface_additions: additions
+        }
     end
   end
 
@@ -657,7 +675,12 @@ defmodule Oneiroi.Sunna.Schedule do
   end
 
   def apply(%__MODULE__{} = s, %Events.FreeTimeScheduled{} = e),
-    do: %{s | id: e.id, free_times: e.times || List.wrap(e.time)}
+    do: %{
+      s
+      | id: e.id,
+        free_times: e.times || List.wrap(e.time),
+        free_time_surface_additions: e.surface_additions || %{}
+    }
 
   def apply(%__MODULE__{} = s, %Events.RoundStarted{} = e),
     do: %{s | id: e.id, rounds: MapSet.put(s.rounds, {e.day, e.slot})}
@@ -756,4 +779,45 @@ defmodule Oneiroi.Sunna.Schedule do
   defp quiet_of(%{from: from, to: to}), do: %{from: from, to: to}
 
   defp date_of(c), do: %{title: c.title, on: c.on, kind: c.kind}
+
+  defp invalid_free_time_count?(times),
+    do: length(times) > @free_time_slots or length(Enum.uniq(times)) != length(times)
+
+  defp unchanged_free_time?(state, current, times, additions),
+    do: current == Enum.sort(times) and additions == (state.free_time_surface_additions || %{})
+
+  defp free_time_additions(state, %{surface_additions: nil}, times),
+    do: kept_free_time_additions(state, times)
+
+  defp free_time_additions(state, %{surface_additions: additions, actor: actor}, times)
+       when is_map(additions) do
+    if Enum.all?(additions, fn {time, names} -> time in times and surface_labels?(names) end) do
+      additions =
+        Map.new(additions, fn {time, names} ->
+          {time, %{"names" => Enum.uniq(names), "added_by" => to_string(actor.kind)}}
+        end)
+
+      Map.merge(kept_free_time_additions(state, times), additions)
+    else
+      :invalid
+    end
+  end
+
+  defp free_time_additions(_state, _command, _times), do: :invalid
+
+  defp kept_free_time_additions(state, times) do
+    original = state.free_time_surface_additions || %{}
+    remaining = Map.take(original, times)
+    previous = state.free_times || []
+
+    case {previous -- times, times -- previous} do
+      {[from], [to]} when is_map_key(original, from) -> Map.put(remaining, to, original[from])
+      _other -> remaining
+    end
+  end
+
+  defp surface_labels?(names) when is_list(names),
+    do: Enum.all?(names, &(is_binary(&1) and String.trim(&1) != ""))
+
+  defp surface_labels?(_names), do: false
 end

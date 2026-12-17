@@ -186,7 +186,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert note.content =~
              "letters came for you here: ##{first} from your own conversation “Claude Code · Oneiroi”."
 
-    assert note.content =~ "letter_send with in_reply_to"
+    assert note.content =~ ~s|letter (action: "send") with in_reply_to|
     refute note.content =~ "secret words"
     assert reply.content == "Good morning."
     assert [%{key: "chat", calls: 1}] = Nisaba.spend(ctx.id, :witness, :purpose, @since)
@@ -297,7 +297,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
 
     assert notice =~ "Your answer to letter ##{first} could not be sent as its reply:"
     assert notice =~ "up to 20,000 characters"
-    assert notice =~ "letter_send with in_reply_to: #{first}"
+    assert notice =~ "letter (action: send) with in_reply_to: #{first}"
     assert notice =~ "it is your last message in this chat"
     assert List.last(transcript(ctx, main)).content == long
   end
@@ -309,7 +309,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     first = letter.("Can you look at the log?")
     Fake.clear(for: ctx.id)
 
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{
           name: "letter_send",
@@ -337,7 +337,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     first = letter.("The thread can rest.")
     Fake.clear(for: ctx.id)
 
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [%{name: "letter_rest", arguments: %{in_reply_to: first}}],
       "Read; nothing to add, Andrew.",
       for: ctx.id
@@ -346,7 +346,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert :ok = Sunna.tick(ctx.id)
     refute Enum.any?(Kumbukumbu.letters(ctx.id), &(&1.in_reply_to == first))
     assert [note | _] = transcript(ctx, main)
-    assert note.content =~ "letter_rest with in_reply_to: #{first}"
+    assert note.content =~ "letter (action: rest) with in_reply_to: #{first}"
     assert List.last(transcript(ctx, main)).content == "Read; nothing to add, Andrew."
   end
 

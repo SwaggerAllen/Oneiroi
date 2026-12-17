@@ -46,7 +46,9 @@ defmodule Oneiroi.Brain.SuccessionWake do
 
     case AgathosDaimon.admission(resident_id) do
       :open ->
-        resident_id |> Session.wake(key, note, :succession, late) |> answer()
+        resident_id
+        |> Session.wake(key, note, :succession, Keyword.put(late, :surface_kind, :succession))
+        |> answer()
 
       admission ->
         {:error,

@@ -129,7 +129,7 @@ defmodule OneiroiWeb.FeedbackTest do
              )
            end)
 
-    names = fn id -> for %{function: f} <- Tools.definitions_for(id), do: f.name end
+    names = &Oneiroi.ToolCallFixture.offered/1
     refute "triage_list" in names.(ctx.other.id)
     assert "triage_list" in names.(ctx.lily.id)
 
@@ -256,7 +256,7 @@ defmodule OneiroiWeb.FeedbackTest do
     other = ctx.turn.(ctx.other.id)
     lily = ctx.turn.(ctx.lily.id)
 
-    names = fn id -> for %{function: f} <- Tools.definitions_for(id), do: f.name end
+    names = &Oneiroi.ToolCallFixture.offered/1
     refute "triage_convert" in names.(ctx.other.id)
     assert "triage_convert" in names.(ctx.lily.id)
 

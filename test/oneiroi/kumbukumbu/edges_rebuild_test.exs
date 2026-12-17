@@ -185,11 +185,12 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
           s.brain
         )
 
-      # A turn with feedback: neither generation learns from it any more
-      # (kumbukumbu#160); the refold's generation does.
+      # A turn with feedback. Only the refold's generation learns from it
+      # (kumbukumbu#160).
       Fake.script(
         fn _request ->
-          {:calls, [%{name: "memory_feedback", arguments: %{used: [1, 2]}}], "The heron, yes."}
+          {:calls, [%{name: "memory", arguments: %{action: "feedback", used: [1, 2]}}],
+           "The heron, yes."}
         end,
         for: s.id
       )

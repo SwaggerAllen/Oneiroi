@@ -47,7 +47,7 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
     n = task!(h, me, resident.id, witness.id, "brief")
 
     # She records her step done with her queue tool, whichever it is.
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         last = to_string(List.last(request.messages)[:content] || "")
         found = Regex.run(~r/activity (\d+\.\d+)/, inspect(request.messages))
@@ -258,7 +258,7 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
       )
 
     # She reads the wake and has nothing new to say: no tool, no move.
-    Fake.script(fn _ -> {:ok, "Nothing new here."} end, for: ctx.id)
+    Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Nothing new here."} end, for: ctx.id)
     rows = Sunna.queue_task(ctx.h, n).history
     letters = chat_letters(ctx)
 

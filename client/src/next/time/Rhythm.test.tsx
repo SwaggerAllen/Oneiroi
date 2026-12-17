@@ -61,6 +61,30 @@ describe('Rhythm', () => {
     await waitFor(() => expect(set).toHaveBeenCalledWith('r1', ['15:00', '20:30']));
   });
 
+  it('shows who added families and submits additions only for the new slot', async () => {
+    vi.spyOn(api, 'schedule').mockResolvedValue({
+      ...today,
+      free_times: [{ ...today.free_times[0], surface_additions: ['book'], surface_additions_by: 'resident' }],
+      free_time_once: [{ day: today.day, time: '18:00', added_by: 'witness', surface_additions: ['substack'] }],
+    });
+    const set = vi.spyOn(api, 'setFreeTime').mockResolvedValue(undefined);
+    const once = vi.spyOn(api, 'addFreeTimeOnce').mockResolvedValue(undefined);
+    mount();
+
+    expect(await screen.findByText(/Expands book \(added by Mira\)/)).toBeTruthy();
+    expect(screen.getByText(/Expands substack \(added by you\)/)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('A new daily free-time slot'), { target: { value: '20:30' } });
+    fireEvent.change(screen.getByLabelText('Families or selections for the new daily slot'), { target: { value: 'book, substack, book' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a slot' }));
+    await waitFor(() => expect(set).toHaveBeenCalledWith('r1', ['15:00', '20:30'], { '20:30': ['book', 'substack'] }));
+
+    fireEvent.change(screen.getByLabelText('One-off free time at'), { target: { value: '21:30' } });
+    fireEvent.change(screen.getByLabelText('Families or selections for one-off free time'), { target: { value: 'journal' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add once' }));
+    await waitFor(() => expect(once).toHaveBeenCalledWith('r1', '21:30', null, ['journal']));
+  });
+
   it('sets rounds only with a whole number of hours and a window', async () => {
     vi.spyOn(api, 'schedule').mockResolvedValue(today);
     const set = vi.spyOn(api, 'setRounds').mockResolvedValue(undefined);

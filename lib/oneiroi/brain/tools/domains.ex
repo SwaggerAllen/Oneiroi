@@ -318,7 +318,8 @@ defmodule Oneiroi.Brain.Tools.Domains do
     {:ok, _pid} =
       Task.start(fn ->
         session.wake(turn.resident_id, turn.session_key, note, Map.get(turn, :purpose, :chat),
-          audience: audience
+          audience: audience,
+          surface_kind: Map.get(turn, :surface_kind, :unclassified)
         )
       end)
 

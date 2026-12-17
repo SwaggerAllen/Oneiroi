@@ -180,7 +180,7 @@ defmodule Oneiroi.Kumbukumbu.RevisionsTest do
         ctx.actor
       )
 
-    Model.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{
           name: "revision_add",

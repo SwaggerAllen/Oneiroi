@@ -431,7 +431,7 @@ defmodule OneiroiWeb.ContractTest do
              |> post("/v1/residents/#{id}/sessions", %{})
              |> json_response(201)
 
-    assert %{"turn_ref" => ref, "messages" => [_, %{"role" => "assistant"}], "drew_on" => 7} =
+    assert %{"turn_ref" => ref, "messages" => [_, %{"role" => "assistant"}], "drew_on" => 8} =
              sent =
              conn
              |> put_req_header("origin", origin())
@@ -498,7 +498,8 @@ defmodule OneiroiWeb.ContractTest do
              %{"label" => "budget"},
              %{"label" => "timeline"},
              %{"label" => "index", "text" => _},
-             %{"label" => "transcript"}
+             %{"label" => "transcript"},
+             %{"label" => "tool_surface"}
            ] =
              injections =
              conn |> get("/v1/residents/#{id}/turns/#{ref}/context") |> json_response(200)

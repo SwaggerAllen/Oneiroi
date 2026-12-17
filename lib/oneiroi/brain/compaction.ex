@@ -16,6 +16,7 @@ defmodule Oneiroi.Brain.Compaction do
 
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.History
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
@@ -26,9 +27,17 @@ defmodule Oneiroi.Brain.Compaction do
   @doc "Compacts the turn's session if it has outgrown its window; `:ok`, `:skipped`, or the failure."
   @spec maybe(map()) :: :ok | :skipped | {:error, term()}
   def maybe(turn) do
+    {result, _turn} = run_if_due(turn)
+    result
+  end
+
+  @doc "Compact before assembly and retain the tool families called in the flush."
+  def prepare(turn), do: elem(run_if_due(turn), 1)
+
+  defp run_if_due(turn) do
     case over_the_line(turn) do
       {:ok, session} -> compact(turn, session)
-      :no -> :skipped
+      :no -> {:skipped, turn}
     end
   end
 
@@ -59,38 +68,45 @@ defmodule Oneiroi.Brain.Compaction do
     zone = History.zone(turn.resident_id)
     transcript = History.messages(messages, zone)
 
-    with :ok <- flush(turn, transcript),
-         {:ok, summary} <- summarise(turn, session, History.words(messages, zone)) do
-      Kumbukumbu.compact(
-        turn.resident_id,
-        turn.session_key,
-        turn.turn_ref,
-        through,
-        summary,
-        turn.resident
-      )
-    end
+    {result, turn} = flush(turn, transcript)
+
+    result =
+      with :ok <- result,
+           {:ok, summary} <- summarise(turn, session, History.words(messages, zone)) do
+        Kumbukumbu.compact(
+          turn.resident_id,
+          turn.session_key,
+          turn.turn_ref,
+          through,
+          summary,
+          turn.resident
+        )
+      end
+
+    {result, turn}
   end
 
   # The flush is a tool round or two with the reply discarded: what it
   # produces is bookmarks, not words.
   defp flush(turn, transcript) do
     prompt = Prompt.message("memory_flush")
-    messages = transcript ++ [prompt]
+    notice = get_in(SurfaceKind.opened_of(turn) || %{}, [:notice])
+    context = if notice in [nil, ""], do: [], else: [%{role: :system, content: notice}]
+    messages = transcript ++ context ++ [prompt]
     rounds = Config.fetch!(:brain, :tool_rounds)
     loop(turn, messages, 0, rounds)
   end
 
   defp loop(turn, messages, round, rounds) do
     request =
-      Request.new(turn.model, messages, tools: Tools.definitions_for(turn.resident_id))
+      Request.new(turn.model, messages, tools: Tools.definitions_for(turn.resident_id, turn))
 
     case Nisaba.call(turn.resident_id, :chat, request, turn.resident) do
       {:ok, %Result{tool_calls: [_ | _] = calls}} when round < rounds ->
-        results =
-          Enum.map(calls, fn call ->
-            {output, _turn} = Tools.execute(call.name, call.arguments, turn)
-            %{role: :tool, tool_call_id: call.id, content: output}
+        {results, turn} =
+          Enum.map_reduce(calls, turn, fn call, turn ->
+            {output, turn} = Tools.execute(call.name, call.arguments, turn)
+            {%{role: :tool, tool_call_id: call.id, content: output}, turn}
           end)
 
         assistant = %{
@@ -110,10 +126,10 @@ defmodule Oneiroi.Brain.Compaction do
         loop(turn, messages ++ [assistant | results], round + 1, rounds)
 
       {:ok, %Result{}} ->
-        :ok
+        {:ok, turn}
 
       {:error, reason} ->
-        {:error, reason}
+        {{:error, reason}, turn}
     end
   end
 

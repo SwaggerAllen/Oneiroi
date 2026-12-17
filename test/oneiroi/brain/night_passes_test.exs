@@ -117,12 +117,19 @@ defmodule Oneiroi.Brain.NightPassesTest do
 
   test "seed_plant is any turn's, day or night (brain#176); a citation names the turn it cites",
        ctx do
-    assert "seed_plant" in (ctx.id |> Tools.definitions_for() |> Enum.map(& &1.function.name))
+    day_definitions = Tools.definitions_for(ctx.id, %{surface_kind: :chat})
+    night_definitions = Tools.definitions_for(ctx.id, %{surface_kind: :housekeeping})
+
+    assert Enum.find(day_definitions, &(&1.function.name == "seed")).function.description =~
+             "Call action: help"
+
+    assert Enum.find(night_definitions, &(&1.function.name == "seed")).function.description =~
+             "- plant:"
 
     day = turn(ctx, ctx.main, false)
 
-    assert Tools.run("seed_plant", ~s({"text":"a habit of early notes"}), day) ==
-             "Planted seed #1."
+    assert {"Planted seed #1.", _} =
+             Tools.execute("seed", ~s({"action":"plant","text":"a habit of early notes"}), day)
 
     assert [%{origin_turn: "t-now", origin_session: key, citations: 0, days: 0}] =
              Ethos.seeds(ctx.id)
@@ -327,6 +334,19 @@ defmodule Oneiroi.Brain.NightPassesTest do
         sent_at: at,
         actor: ctx.brain
       },
+      %{
+        role: :tool,
+        content:
+          ~s|seed({"note":"A delimiter ) -> inside arguments","action":"cite","number":2}) -> Done.|,
+        sent_at: at,
+        actor: ctx.brain
+      },
+      %{
+        role: :tool,
+        content: ~s|seed({"action":"plant","text":"another seed"}) -> Done.|,
+        sent_at: at,
+        actor: ctx.brain
+      },
       %{role: :assistant, content: "ok", sent_at: at, actor: ctx.brain}
     ]
 
@@ -336,9 +356,19 @@ defmodule Oneiroi.Brain.NightPassesTest do
     rows =
       Kumbukumbu.tool_uses({:resident, ctx.id}, ctx.id, ~w(seed_cite habit_cite soul_cite), since)
 
-    counts = Map.new(rows, &{&1.name, &1.count})
+    assert Map.new(rows, &{&1.name, &1.count}) == %{"seed_cite" => 2, "habit_cite" => 1}
 
-    assert counts == %{"seed_cite" => 2, "habit_cite" => 1}
-    assert Enum.all?(rows, &(&1.kind == "main" and &1.day == DateTime.to_date(at)))
+    names = ~w(seed_cite habit_cite soul_cite)
+
+    selectors =
+      for name <- names do
+        %{family: family, action: action} = Tools.previous_action(name)
+        %{name: name, family: family, action: action}
+      end
+
+    both = Kumbukumbu.tool_uses({:resident, ctx.id}, ctx.id, names, since, selectors)
+    assert Map.new(both, &{&1.name, &1.count}) == %{"seed_cite" => 3, "habit_cite" => 1}
+    assert Enum.all?(both, &(&1.kind == "main" and &1.day == DateTime.to_date(at)))
+    assert Enum.all?(both, &(Map.keys(&1) |> Enum.sort() == [:count, :day, :kind, :name]))
   end
 end

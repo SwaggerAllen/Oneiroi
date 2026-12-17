@@ -15,10 +15,10 @@ defmodule Oneiroi.Sunna.WakeCall do
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Ticks
 
-  def wake_main(resident_id, note, actor) do
+  def wake_main(resident_id, note, actor, opts \\ [surface_kind: :checkin]) do
     with {:ok, row} <- resident(resident_id),
          {:ok, key} <- Kumbukumbu.main_session(resident_id, row.account_id, actor),
-         {:ok, _} <- wake(resident_id, key, note, :chat) do
+         {:ok, _} <- wake(resident_id, key, note, :chat, opts) do
       :ok
     end
   end
@@ -32,7 +32,14 @@ defmodule Oneiroi.Sunna.WakeCall do
     # An audience, a seal, a late settle or a window (brain#166) rides
     # on `wake_for/5`.
     called =
-      if Keyword.take(opts, [:audience, :sealed, :late, :answer_by]) != [] &&
+      if Keyword.take(opts, [
+           :audience,
+           :sealed,
+           :late,
+           :answer_by,
+           :surface_kind,
+           :surface_additions
+         ]) != [] &&
            Code.ensure_loaded?(port) && function_exported?(port, :wake_for, 5),
          do: port.wake_for(resident_id, key, note, purpose, opts),
          else: port.wake(resident_id, key, note, purpose)

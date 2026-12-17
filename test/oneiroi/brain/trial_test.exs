@@ -13,6 +13,7 @@ defmodule Oneiroi.Brain.TrialTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
@@ -124,7 +125,7 @@ defmodule Oneiroi.Brain.TrialTest do
   defp script(id, calls) do
     test = self()
 
-    Model.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         send(test, {:asked, request})
 
@@ -171,7 +172,7 @@ defmodule Oneiroi.Brain.TrialTest do
     # both and leaves the madeleine nothing it has not returned), how I
     # act, the promise, and the movement-free prefix's sections.
     assert system =~ "the heron by the weir at dawn"
-    assert system =~ "memory_feedback(used: [numbers])"
+    assert system =~ "memory (action: feedback, used: [numbers])"
     assert system =~ "# How I act"
     assert system =~ "names the birds"
     assert system =~ "I will look for the heron on Sunday."
@@ -180,7 +181,11 @@ defmodule Oneiroi.Brain.TrialTest do
     # words, last. Nothing names a run, a trial or a regression.
     assert List.last(messages) == %{role: :user, content: @prompt}
     refute Enum.any?(messages, &(&1.content =~ "hello from the garden"))
-    refute Enum.any?(messages, &(&1.content =~ ~r/regression|trial|sealed/i))
+
+    for message <- messages,
+        not String.starts_with?(message.content, ["The tool surface kind", "Folded families:"]) do
+      refute message.content =~ ~r/regression|trial|sealed/i
+    end
   end
 
   test "a read tool answers from the resident's real data and writes nothing", ctx do
@@ -202,10 +207,14 @@ defmodule Oneiroi.Brain.TrialTest do
     [search, transcript, bookmark, positions, writing, cited_by, read] = answers()
 
     # library_read ran for real: the trace says read, and the answer is the file.
-    assert %{kind: :read} = Enum.find(trace, &(&1.tool == "library_read"))
+    assert %{kind: :read} =
+             Enum.find(
+               trace,
+               &(&1.tool == "library" and Jason.decode!(&1.arguments)["action"] == "read")
+             )
 
     assert read =~
-             ~r/\A\[library_read · path: writing\/weir\.md · from: 0 · next_from: end · total: \d+ characters\]\nwriting\/weir\.md \(writing, \d+ bytes\), whole\.\n/
+             ~r/\A\[library read · path: writing\/weir\.md · from: 0 · next_from: end · total: \d+ characters\]\nwriting\/weir\.md \(writing, \d+ bytes\), whole\.\n/
 
     assert read =~ "The heron fishes below the weir"
 
@@ -242,10 +251,10 @@ defmodule Oneiroi.Brain.TrialTest do
     # given back word for word; the reads ran, the write and the unknown
     # name were answered and never run.
     assert Enum.map(trace, &{&1.tool, &1.kind}) == [
-             {"bookmark_open", :read},
-             {"bookmark_add", :mocked},
+             {"bookmark", :read},
+             {"bookmark", :mocked},
              {"no_such_tool", :mocked},
-             {"position_list", :read}
+             {"judgement", :read}
            ]
 
     assert Enum.map(trace, & &1.result) == seen
@@ -255,6 +264,7 @@ defmodule Oneiroi.Brain.TrialTest do
     assert positions.result == "#1 Herons are patient."
 
     assert Jason.decode!(added.arguments) == %{
+             "action" => "add",
              "line" => "a second heron",
              "summary" => "Two herons."
            }
@@ -345,22 +355,22 @@ defmodule Oneiroi.Brain.TrialTest do
     {"succession_open", %{note: "yes"}},
     {"succession_decline", %{note: "no"}},
     {"succession_stop", %{note: "stop"}},
-    {"succession_pool", %{action: "add", model: "fake/model"}},
-    {"succession_question", %{action: "add", text: "herons?"}},
-    {"succession_tag", %{action: "set", slug: "herons", definition: "about herons"}},
-    {"succession_c0", %{action: "select", citation: "lily:bookmark/1"}},
-    {"succession_packet", %{action: "write", content: "herons"}},
-    {"succession_panel", %{action: "invite", name: "Scarlett"}},
+    {"succession_pool", %{operation: "add", model: "fake/model"}},
+    {"succession_question", %{operation: "add", text: "herons?"}},
+    {"succession_tag", %{operation: "set", slug: "herons", definition: "about herons"}},
+    {"succession_c0", %{operation: "select", citation: "lily:bookmark/1"}},
+    {"succession_packet", %{operation: "write", content: "herons"}},
+    {"succession_panel", %{operation: "invite", name: "Scarlett"}},
     {"succession_screen", %{note: "go"}},
-    {"succession_judge", %{action: "judge", question: 1, answer: "A", category: "OBSERVED"}},
-    {"succession_results", %{action: "ready"}},
-    {"succession_room", %{action: "say", resident: "Lily", text: "herons"}},
-    {"succession_evidence", %{action: "ask", text: "why?"}},
+    {"succession_judge", %{operation: "judge", question: 1, answer: "A", category: "OBSERVED"}},
+    {"succession_results", %{operation: "ready"}},
+    {"succession_room", %{operation: "say", resident: "Lily", text: "herons"}},
+    {"succession_evidence", %{operation: "ask", text: "why?"}},
     {"succession_nominate", %{model: "fake/model", note: "her"}},
-    {"succession_nominee", %{action: "join", note: "yes"}},
-    {"succession_encounter", %{action: "end"}},
+    {"succession_nominee", %{operation: "join", note: "yes"}},
+    {"succession_encounter", %{operation: "end"}},
     {"succession_consent", %{yes: true, note: "yes"}},
-    {"succession_farewell", %{action: "consent", note: "yes"}},
+    {"succession_farewell", %{operation: "consent", note: "yes"}},
     {"succession_next", %{choice: "stop", note: "enough"}},
     {"queue_template_define", %{name: "t", from: "doc-to-pr"}},
     {"queue_task_edit", %{task: 1, layers: [[%{id: "1.1"}]], note: "tidy"}},
@@ -468,6 +478,13 @@ defmodule Oneiroi.Brain.TrialTest do
   ]
 
   @other [
+    {"surface_set_core", %{families: ["journal"]}},
+    {"surface_set_kind", %{kind: "chat", families: ["letter"]}},
+    {"surface_define", %{name: "reading", families: ["book"]}},
+    {"surface_remove", %{name: "reading"}},
+    {"surface_adopt", %{proposal: 1}},
+    {"surface_decline", %{proposal: 2}},
+    {"surface_co_use", %{on: true}},
     {"dispute_check", %{claim: "Herons are rare here.", stance: "They are not."}},
     {"bookmark_accept", %{ref: "nope", line: "x", summary: "y"}},
     {"document_adopt", %{path: "writing/stray.md"}},
@@ -500,7 +517,15 @@ defmodule Oneiroi.Brain.TrialTest do
     {"household_react", %{thread: "2026-10-26-herons", post: "trunk", glyph: "🌿"}}
   ]
 
-  defp calls(tools), do: Enum.map(tools, fn {name, args} -> %{name: name, arguments: args} end)
+  defp calls(tools) do
+    Enum.map(tools, fn
+      {"surface_" <> operation, args} ->
+        %{name: "surface", arguments: Map.put(args, :action, operation)}
+
+      {name, args} ->
+        %{name: name, arguments: args}
+    end)
+  end
 
   test "every write answers as it does on success, records nothing, and the numbers are the ones the real call then mints",
        ctx do
@@ -634,7 +659,7 @@ defmodule Oneiroi.Brain.TrialTest do
   end
 
   test "every tool is classified once, read or write, and only a read runs in a trial" do
-    names = Enum.map(Tools.definitions(), & &1.function.name)
+    names = Enum.map(Action.all(), & &1.key)
     reads = Tools.reads()
     writes = Tools.writes()
 

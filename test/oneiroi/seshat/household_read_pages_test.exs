@@ -86,8 +86,8 @@ defmodule Oneiroi.Seshat.HouseholdReadPagesTest do
     end)
   end
 
-  @header ~r/\A\[household_read · path: (\S+) · at: ([0-9a-f]{40}) · from: (\d+) · next_from: (\d+|end) · total: (\d+) characters\]\n/
-  @cut ~r/\n\n\(Not the end: (\d+) characters remain\. The next page: household_read with path: "([^"]+)", at: "([0-9a-f]+)", from: (\d+)\.\)\z/
+  @header ~r/\A\[household read · path: (\S+) · at: ([0-9a-f]{40}) · from: (\d+) · next_from: (\d+|end) · total: (\d+) characters\]\n/
+  @cut ~r/\n\n\(Not the end: (\d+) characters remain\. The next page: household with action: \"read\", path: "([^"]+)", at: "([0-9a-f]+)", from: (\d+)\.\)\z/
 
   defp long_thread(ctx),
     do:
@@ -246,10 +246,10 @@ defmodule Oneiroi.Seshat.HouseholdReadPagesTest do
       })
 
     first = run("household_read", %{space: "mine", path: mine}, ctx.lily)
-    assert first =~ "[household_read · path: #{mine} · space: mine · from: 0 · next_from: "
+    assert first =~ "[household read · path: #{mine} · space: mine · from: 0 · next_from: "
 
     assert first =~
-             ~r/The next page: household_read with space: "mine", path: "#{mine}", from: \d+\.\)\z/
+             ~r/The next page: household with action: \"read\", space: "mine", path: "#{mine}", from: \d+\.\)\z/
 
     {:ok, _} = Seshat.thread_reply(ctx.lily.actor, ctx.lily.id, mine, %{"content" => "Later."})
 

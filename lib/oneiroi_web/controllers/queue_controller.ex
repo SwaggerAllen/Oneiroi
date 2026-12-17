@@ -1058,6 +1058,8 @@ defmodule OneiroiWeb.QueueController do
         :view,
         :artifact,
         :destination,
+        :surface_additions,
+        :surface_additions_by,
         :action,
         :optional,
         :throwback,

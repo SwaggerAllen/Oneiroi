@@ -180,8 +180,9 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
               {:calls,
                [
                  %{
-                   name: "queue_question",
+                   name: "queue",
                    arguments: %{
+                     action: "question",
                      task: n,
                      asks: act,
                      answerer: ctx.a_andrew,
@@ -273,7 +274,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
       assert {:started, ^act} = WorkLoop.check(ctx.id)
     end
 
-    test "queue_list and the waiting view list it by its question's citation, later and uncounted",
+    test "the queue list and the waiting view list it by its question's citation, later and uncounted",
          ctx do
       {n, act} = open_draft(ctx)
       run_asking(ctx, n, act, fn -> ask(ctx, n, act, ctx.me) end)
@@ -296,7 +297,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
         resident: ctx.me
       }
 
-      text = Tools.run("queue_list", "{}", turn)
+      {text, _turn} = Tools.execute("queue", ~s({"action":"list"}), turn)
       sections = String.split(text, "\n\n")
       waiting = Enum.find(sections, &String.starts_with?(&1, "Waiting on you"))
       later = Enum.find(sections, &String.starts_with?(&1, "Yours, not ready yet"))

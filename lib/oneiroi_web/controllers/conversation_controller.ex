@@ -3,6 +3,8 @@ defmodule OneiroiWeb.ConversationController do
 
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.SurfaceKind
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Gaia.Principal
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Traversal.Readback
@@ -331,7 +333,15 @@ defmodule OneiroiWeb.ConversationController do
          # A composer domain is a declared one (kumbukumbu#90), refused
          # before the message is taken, never after.
          :ok <- declared_domain(id, key, opts),
-         {:ok, taken} <- Oneiroi.Brain.submit(id, key, text, actor(conn), ref, opts) do
+         {:ok, taken} <-
+           Oneiroi.Brain.submit(
+             id,
+             key,
+             text,
+             actor(conn),
+             ref,
+             Keyword.put(opts, :surface_kind, opening_kind(id, key))
+           ) do
       conn |> put_status(202) |> json(taken)
     else
       false ->
@@ -355,8 +365,11 @@ defmodule OneiroiWeb.ConversationController do
     end
   end
 
+  defp opening_kind(id, key),
+    do: SurfaceKind.interactive(id, key)
+
   defp run_turn(conn, id, key, text) do
-    case Oneiroi.Brain.turn(id, key, text, actor(conn)) do
+    case Oneiroi.Brain.turn(id, key, text, actor(conn), surface_kind: opening_kind(id, key)) do
       {:ok, turn} ->
         conn |> put_status(201) |> json(turn)
 
@@ -407,10 +420,15 @@ defmodule OneiroiWeb.ConversationController do
 
     since = DateTime.add(Clock.now(), -days * 86_400)
 
+    selectors =
+      for name <- names,
+          %{family: family, action: action} <- [Tools.previous_action(name)],
+          do: %{name: name, family: family, action: action}
+
     json(
       conn,
       {:account, p.account_id}
-      |> Kumbukumbu.tool_uses(id, names, since)
+      |> Kumbukumbu.tool_uses(id, names, since, selectors)
       |> Enum.map(&%{&1 | day: Date.to_iso8601(&1.day)})
     )
   end
@@ -647,7 +665,8 @@ defmodule OneiroiWeb.ConversationController do
 
     with {:ok, %{resident_id: ^id}} <-
            Kumbukumbu.visible_session({:account, p.account_id}, key),
-         {:ok, preview} <- Oneiroi.Brain.preview(id, key, text, actor(conn)) do
+         {:ok, preview} <-
+           Oneiroi.Brain.preview(id, key, text, actor(conn), surface_kind: opening_kind(id, key)) do
       json(conn, preview)
     else
       {:ok, _elsewhere} ->

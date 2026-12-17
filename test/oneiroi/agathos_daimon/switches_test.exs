@@ -31,7 +31,7 @@ defmodule Oneiroi.AgathosDaimon.SwitchesTest do
      token: token}
   end
 
-  defp names(id), do: for(%{function: f} <- Tools.definitions_for(id), do: f.name)
+  defp names(id), do: Oneiroi.ToolCallFixture.offered(id)
 
   defp turn(ctx),
     do: %{

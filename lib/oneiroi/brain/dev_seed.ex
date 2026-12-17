@@ -65,10 +65,13 @@ defmodule Oneiroi.Brain.DevSeed do
     {:ok, id} = AgathosDaimon.create("Wren", "wren", account, witness)
     her = Actor.new(:resident, id)
     {:ok, key} = Kumbukumbu.main_session(id, account, witness)
-    for message <- messages(), do: {:ok, _} = Session.turn(id, key, message, witness)
+
+    for message <- messages(),
+        do: {:ok, _} = Session.turn(id, key, message, witness, surface_kind: :chat)
+
     # A wake's note shows as a system line, centred: a long link in one
     # widened the whole conversation (2026-11-11).
-    {:ok, _} = Session.wake(id, key, @wake_note, :chat)
+    {:ok, _} = Session.wake(id, key, @wake_note, :chat, surface_kind: :chat)
     for {kind, text} <- journal(), do: {:ok, _} = Seshat.journal_add(id, nil, kind, text, her)
     for {path, text} <- documents(), do: {:ok, _} = Seshat.write(id, path, text, her)
     # Her own folder for his pasted conversations, as Lily defined hers (seshat#65).

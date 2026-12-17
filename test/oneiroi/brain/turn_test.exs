@@ -233,7 +233,7 @@ defmodule Oneiroi.Brain.TurnTest do
   end
 
   test "a turn is answered, captured as user and assistant, recorded, and lands whole", ctx do
-    assert {:ok, %{turn_ref: ref, messages: [user, reply], drew_on: 7}} =
+    assert {:ok, %{turn_ref: ref, messages: [user, reply], drew_on: 8}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "hello there", ctx.actor)
 
     assert user.role == :user and user.actor.kind == :witness
@@ -250,7 +250,8 @@ defmodule Oneiroi.Brain.TurnTest do
              %{label: "budget"},
              %{label: "timeline"},
              %{label: "index"},
-             %{label: "transcript", tokens: 0}
+             %{label: "transcript", tokens: 0},
+             %{label: "tool_surface"}
            ] =
              Kumbukumbu.injections({:account, ctx.witness.id}, ref)
 
@@ -261,7 +262,7 @@ defmodule Oneiroi.Brain.TurnTest do
     assert {:turn_started, ^ref} = hd(payloads)
     # Her reply is not streamed (brain#111): no delta is broadcast.
     refute Enum.any?(payloads, &match?({:delta, ^ref, _}, &1))
-    assert [{:turn, ^ref, %{drew_on: 7}}, {:turn_settled, ^ref}] = Enum.take(payloads, -2)
+    assert [{:turn, ^ref, %{drew_on: 8}}, {:turn_settled, ^ref}] = Enum.take(payloads, -2)
 
     assert {:ok, %{reading: "none", outputs: [%{"kind" => "reply", "ref" => ^ref}]}} =
              Kumbukumbu.turn_learning({:account, ctx.witness.id}, ctx.resident.id, ref)
@@ -294,7 +295,8 @@ defmodule Oneiroi.Brain.TurnTest do
 
     Fake.script(
       fn _request ->
-        {:calls, [%{name: "memory_feedback", arguments: %{used: [public, private]}}], "A reply."}
+        {:calls, [%{name: "memory", arguments: %{action: "feedback", used: [public, private]}}],
+         "A reply."}
       end,
       for: id
     )
@@ -323,7 +325,16 @@ defmodule Oneiroi.Brain.TurnTest do
     assert {:ok, %{turn_ref: ref}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "second", ctx.actor)
 
-    assert [_, _, _, _, _, _, %{label: "transcript", tokens: tokens}] =
+    assert [
+             _,
+             _,
+             _,
+             _,
+             _,
+             _,
+             %{label: "transcript", tokens: tokens},
+             %{label: "tool_surface"}
+           ] =
              Kumbukumbu.injections({:account, ctx.witness.id}, ref)
 
     assert tokens > 0
@@ -576,12 +587,12 @@ defmodule Oneiroi.Brain.TurnTest do
   test "a tool call says its name before it runs", ctx do
     id = ctx.resident.id
 
-    Fake.calls([%{name: "position_list", arguments: %{}}], "Kept.", for: id)
+    Oneiroi.ToolCallFixture.calls([%{name: "position_list", arguments: %{}}], "Kept.", for: id)
 
     assert {:ok, %{turn_ref: ref}} =
              Oneiroi.Brain.turn(id, ctx.key, "what do you hold?", ctx.actor)
 
-    assert {:status, ref, "tool", %{name: "position_list"}} in events(id, ctx.key)
+    assert {:status, ref, "tool", %{name: "judgement"}} in events(id, ctx.key)
   end
 
   defp gone(id, key, pid, tries \\ 50) do

@@ -220,7 +220,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
     test "the pins are the prefix's and never the index's", ctx do
       test = self()
 
-      Fake.script(
+      Oneiroi.ToolCallFixture.script(
         fn %{messages: messages} ->
           send(test, {:request, messages})
           {:ok, "Yes."}
@@ -233,7 +233,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
       system = Enum.filter(messages, &(&1.role == :system))
       pins = Enum.find(system, &String.starts_with?(&1.content, "# Pinned"))
       assert pins.content =~ "#5 " and pins.content =~ "the day she was named"
-      index = Enum.find(system, &(&1.content =~ "memory_feedback(used: [numbers])"))
+      index = Enum.find(system, &(&1.content =~ "memory (action: feedback, used: [numbers])"))
       refute index.content =~ "the day she was named"
     end
 
@@ -241,7 +241,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
          ctx do
       test = self()
 
-      Fake.script(
+      Oneiroi.ToolCallFixture.script(
         fn _request ->
           send(test, :asked)
 
@@ -372,7 +372,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
         Enum.filter(lines, fn l -> Enum.any?(l["data"]["uses"], &(&1["stage"] == "seed")) end)
 
       assert ranked != []
-      assert Enum.all?(ranked, &(&1["version"] == 3 and &1["data"]["embedding_model"] == model))
+      assert Enum.all?(ranked, &(&1["version"] == 4 and &1["data"]["embedding_model"] == model))
     end
   end
 end

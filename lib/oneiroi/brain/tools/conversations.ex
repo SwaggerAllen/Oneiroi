@@ -537,7 +537,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
     case String.length(text) - @transcript_message_chars do
       over when over > 0 and is_binary(m.turn_ref) ->
         String.slice(text, 0, @transcript_message_chars) <>
-          "\n[cut: #{over} more characters; transcript_read with session: #{inspect(session.key)}, message: #{inspect(m.turn_ref)} reads it whole]"
+          "\n[cut: #{over} more characters; transcript with action: read, session: #{inspect(session.key)}, message: #{inspect(m.turn_ref)} reads it whole]"
 
       _whole ->
         Cut.cut(text, @transcript_message_chars)
@@ -591,7 +591,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   # Where a hit's turn opens in its conversation, for transcript_read.
   defp opens_at(turn, session_key, turn_ref) do
     case Kumbukumbu.turn_place({:resident, turn.resident_id}, session_key, turn_ref) do
-      {at, _n} -> "; transcript_read from: #{at} reads on from its turn"
+      {at, _n} -> "; transcript with action: read, from: #{at} reads on from its turn"
       _ -> ""
     end
   end

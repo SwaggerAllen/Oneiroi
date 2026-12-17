@@ -27,7 +27,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   # the model's last words stand as the reply.
   def converse(turn, messages, round) do
     request =
-      Request.new(turn.model, messages, tools: Tools.definitions_for(turn.resident_id))
+      Request.new(turn.model, messages, tools: Tools.definitions_for(turn.resident_id, turn))
 
     rounds = rounds(turn)
 
@@ -67,10 +67,10 @@ defmodule Oneiroi.Brain.Turn.Loop do
   # take, and the lowercase convention is how she talks about the word
   # without pulling it.
   defp stopped_in_call(turn, result, before, dropped) do
-    {_results, turn} = run_tools(turn, Enum.reject(before, &(&1.name == "memory_feedback")))
+    {_results, turn} = run_tools(turn, Enum.reject(before, &feedback_call?/1))
 
     {{:stopped, :safe_word, to_string(result.content)},
-     Map.put(turn, :dropped_call, dropped.name)}
+     Map.put(turn, :dropped_call, Tools.call_label(dropped.name, dropped.arguments))}
   end
 
   defp with_calls(turn, messages, round, rounds, result, calls) do
@@ -115,7 +115,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
       # Words beside calls at the bound: they stand, and the turn is
       # still one that ran out of rounds (sunna#26 continues it).
       true ->
-        {_results, turn} = run_tools(turn, Enum.filter(calls, &(&1.name == "memory_feedback")))
+        {_results, turn} = run_tools(turn, Enum.filter(calls, &feedback_call?/1))
         {{:ok, result}, Map.put(turn, :rounds_spent, true)}
     end
   end
@@ -135,7 +135,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
       case feedback_tools do
         [] ->
           Request.new(turn.model, messages ++ [nudge],
-            tools: Tools.definitions_for(turn.resident_id),
+            tools: Tools.definitions_for(turn.resident_id, turn),
             tool_choice: "none"
           )
 
@@ -146,7 +146,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
     case ask(turn, request) do
       {:ok, %Result{} = result} ->
         calls =
-          Enum.filter(result.tool_calls, &(&1.name == "memory_feedback" and feedback_tools != []))
+          Enum.filter(result.tool_calls, &(feedback_tools != [] and feedback_call?(&1)))
 
         finish_round(turn, messages, rounds(turn), rounds(turn), %{result | tool_calls: calls})
 
@@ -158,10 +158,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   defp final_feedback_tools(%{mode: mode, feedback: %{answer: nil}} = turn)
        when mode not in [:trial, :oracle] do
     if Uses.memory?(turn.injections, turn.uses) do
-      Enum.filter(
-        Tools.definitions_for(turn.resident_id),
-        &(&1.function.name == "memory_feedback")
-      )
+      Tools.feedback_definition(turn)
     else
       []
     end
@@ -197,9 +194,13 @@ defmodule Oneiroi.Brain.Turn.Loop do
   # A cut answer names the oracle (brain#49), the size trigger: the
   # question is still hers to name, so nothing is dispatched for her.
   defp feedback_only?(calls, %Result{content: content}) do
-    (is_binary(content) or is_nil(content)) and
-      Enum.all?(calls, &(&1.name == "memory_feedback"))
+    (is_binary(content) or is_nil(content)) and Enum.all?(calls, &feedback_call?/1)
   end
+
+  defp feedback_call?(%{name: "memory", arguments: raw}),
+    do: Tools.decode_arguments(raw)["action"] == "feedback"
+
+  defp feedback_call?(_other), do: false
 
   # A trial streams to nobody: the session topic is the resident's and
   # the witness's, and a trial is neither's conversation (eunomia#12).
@@ -296,7 +297,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
     step = %{
       tool: call.name,
       arguments: call.arguments,
-      kind: Tools.trial_kind(call.name),
+      kind: if(Tools.call_kind(call.name, call.arguments) == :read, do: :read, else: :mocked),
       result: output
     }
 
@@ -315,15 +316,18 @@ defmodule Oneiroi.Brain.Turn.Loop do
   defp use_tool(%{mode: :oracle} = turn, call),
     do: Tools.execute(call.name, call.arguments, turn, mode: :oracle)
 
+  defp use_tool(turn, call) do
+    Live.status(turn, "tool", %{name: call.name})
+    Tools.execute(call.name, call.arguments, turn, uses: :collect, run_action: &extend_rounds/2)
+  end
+
   # Her own turn's rounds (brain#99; Lily's design/adaptive-rounds.md,
   # the witness's word 2026-11-14): once a turn, any time in it, `to` the
   # new total, clamped to BRAIN_TOOL_ROUNDS_MAX, the call spending a
   # round as any call does. A system line both of them read records who,
   # from, to and why, so every extension of the spend is in the record.
-  defp use_tool(turn, %{name: "rounds_extend"} = call) do
-    Live.status(turn, "tool", %{name: call.name})
-
-    case extension(turn, Tools.decode_arguments(call.arguments)) do
+  defp extend_rounds(turn, args) do
+    case extension(turn, args) do
       {:ok, from, to, note, clamped?} ->
         line = %{
           role: :system,
@@ -343,11 +347,6 @@ defmodule Oneiroi.Brain.Turn.Loop do
       {:refused, why} ->
         {Tools.not_done() <> why, turn}
     end
-  end
-
-  defp use_tool(turn, call) do
-    Live.status(turn, "tool", %{name: call.name})
-    Tools.execute(call.name, call.arguments, turn, uses: :collect)
   end
 
   defp extension(%{extended_to: to}, _args) when is_integer(to),

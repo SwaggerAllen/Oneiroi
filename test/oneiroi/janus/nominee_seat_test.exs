@@ -70,7 +70,7 @@ defmodule Oneiroi.Janus.NomineeSeatTest do
     assert text =~ "Before anything is asked of you"
     assert text =~ @packet
     assert text =~ c0
-    assert text =~ "succession_nominee read"
+    assert text =~ "succession (action: nominee, operation: read)"
   end
 
   test "the encounter's first note to the nominee carries its reading again, in its own thread, served and logged" do
@@ -117,13 +117,13 @@ defmodule Oneiroi.Janus.NomineeSeatTest do
     assert Map.keys(answer) |> Enum.sort() == [:answer, :asked, :question]
 
     # succession_status at its seat answers with the succession it sits
-    # in, as succession_nominee read does.
+    # in, as succession (action: nominee, operation: read) does.
     turn = %{resident: ctx.nominee.actor, resident_id: copy}
     status = SuccessionTools.call("succession_status", %{}, turn)
     assert status =~ "Your seat: you are the nominee, #{row.nominee}, in Lily's succession"
     assert status =~ @packet
     assert status =~ "c0/#{row.episode}+packet/1"
-    assert SuccessionTools.call("succession_nominee", %{"action" => "read"}, turn) == status
+    assert SuccessionTools.call("succession_nominee", %{"operation" => "read"}, turn) == status
   end
 
   test "the seat is the nominee's alone, and only from its nomination until its attempt ends" do

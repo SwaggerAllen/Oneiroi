@@ -15,6 +15,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   alias Oneiroi.Brain.History
   alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Plugins
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
@@ -117,7 +118,13 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     # shown to the model on this same turn, after the history: a letter
     # to the incoming instance read a turn late is read by the instance
     # after the one it was for.
-    notices = turn |> Map.get(:notices, []) |> Enum.map(&%{role: :system, content: &1.content})
+    notices = Enum.map(Map.get(turn, :notices, []), &%{role: :system, content: &1.content})
+
+    notices =
+      case surface_notice(turn) do
+        nil -> notices
+        notice -> notices ++ [%{role: :system, content: notice}]
+      end
 
     # A batch's earlier messages (brain#66), each with its own time.
     batched =
@@ -155,6 +162,33 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   end
 
   defp feedback_invitation(_turn, _injections), do: []
+
+  @doc false
+  def surface_notice(turn) do
+    case SurfaceKind.opened_of(turn) do
+      %{notice: notice} when notice != "" -> notice
+      _empty -> nil
+    end
+  end
+
+  @doc false
+  def surface_injection(turn) do
+    case surface_notice(turn) do
+      nil ->
+        []
+
+      text ->
+        [
+          %{
+            label: "tool_surface",
+            tokens: Plugin.tokens(text),
+            reason: "The opened tool family surface",
+            text: text,
+            run: true
+          }
+        ]
+    end
+  end
 
   # Each piece's length and the SHA-256 of the exact words handed to the
   # model (kumbukumbu#120, #174).

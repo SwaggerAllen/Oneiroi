@@ -1545,8 +1545,8 @@ export const api = {
     call<FreeTimeRun[]>('GET', `/v1/residents/${residentId}/schedule/free-time${limit ? `?limit=${limit}` : ''}`),
   rounds: (residentId: string, limit?: number) =>
     call<FreeTimeRun[]>('GET', `/v1/residents/${residentId}/schedule/rounds${limit ? `?limit=${limit}` : ''}`),
-  addFreeTimeOnce: (residentId: string, time: string, day: string | null) =>
-    call<void>('POST', `/v1/residents/${residentId}/schedule/free-time/once`, { time, day }),
+  addFreeTimeOnce: (residentId: string, time: string, day: string | null, surface_additions?: string[]) =>
+    call<void>('POST', `/v1/residents/${residentId}/schedule/free-time/once`, { time, day, surface_additions }),
   // Her journal (seshat#11): the latest days with their deltas, and one day whole.
   journalDays: (residentId: string) => call<Array<{ day: string } & Record<string, unknown>>>('GET', `/v1/residents/${residentId}/journal`),
   journalDay: (residentId: string, day: string) =>
@@ -1554,8 +1554,8 @@ export const api = {
       day: string;
       entries: Array<{ number: number; kind: string; register: string | null; text: string; at: string; by: string; done_at: string | null }>;
     }>('GET', `/v1/residents/${residentId}/journal/${day}`),
-  setFreeTime: (residentId: string, times: string[]) =>
-    call<void>('PUT', `/v1/residents/${residentId}/schedule/free-time`, { times }),
+  setFreeTime: (residentId: string, times: string[], surface_additions?: Record<string, string[]>) =>
+    call<void>('PUT', `/v1/residents/${residentId}/schedule/free-time`, { times, surface_additions }),
   addCheckin: (residentId: string, label: string, time: string) =>
     call<{ key: string }>('POST', `/v1/residents/${residentId}/schedule/checkins`, { label, time }),
   // `note` left out keeps what the check-in carries (sunna#28).

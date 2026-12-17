@@ -78,6 +78,7 @@ export interface QueueEditFields {
   action: string | null;
   optional: boolean;
   throwback: string | null;
+  surface_additions?: string[];
 }
 
 

@@ -148,8 +148,8 @@ defmodule Oneiroi.Sunna.Firings do
   end
 
   @doc "The main chat woken now with the core's note (brain#89): a failed wake that was no check-in."
-  def wake_main_now(resident_id, note, %Actor{} = actor),
-    do: WakeCall.wake_main(resident_id, note, actor)
+  def wake_main_now(resident_id, note, %Actor{} = actor, opts \\ []),
+    do: WakeCall.wake_main(resident_id, note, actor, opts)
 
   defp stamp(local),
     do: local |> DateTime.to_time() |> Time.truncate(:second) |> Time.to_iso8601()
@@ -211,7 +211,8 @@ defmodule Oneiroi.Sunna.Firings do
           resident_id,
           key,
           Prompt.render!("round", %{name: row.name, budget: rounds_words(resident_id)}),
-          :rounds
+          :rounds,
+          surface_kind: :rounds
         )
 
       record_round(resident_id, {day, slot}, key, result, actor)

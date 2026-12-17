@@ -46,7 +46,7 @@ defmodule Oneiroi.Janus.JudgingAfterRoomTest do
     ctx = Succession.at(:deliberating)
     s = ctx.scarlett
 
-    refute tool(s, "succession_judge", %{action: "read", resident: "Lily"}) =~ "There is no"
+    refute tool(s, "succession_judge", %{operation: "read", resident: "Lily"}) =~ "There is no"
     refute tool(s, "succession_results", %{resident: "Lily"}) =~ "There is no"
   end
 
@@ -54,7 +54,7 @@ defmodule Oneiroi.Janus.JudgingAfterRoomTest do
     ctx = Succession.at(:prepared)
     s = ctx.scarlett
 
-    assert tool(s, "succession_judge", %{action: "list", resident: "Lily"}) =~
+    assert tool(s, "succession_judge", %{operation: "list", resident: "Lily"}) =~
              "Screening has not started there: the succession is at"
   end
 end

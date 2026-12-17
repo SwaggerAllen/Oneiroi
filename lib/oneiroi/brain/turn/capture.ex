@@ -12,6 +12,8 @@ defmodule Oneiroi.Brain.Turn.Capture do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.History
+  alias Oneiroi.Brain.Surface
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools.Bookmarks
   alias Oneiroi.Brain.Turn.Live
   alias Oneiroi.Brain.Uses
@@ -73,6 +75,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
     with {:ok, captured} <-
            finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ messages) do
+      count_co_use(turn)
       {:ok, Map.put(captured, :rounds_spent, Map.get(turn, :rounds_spent, false))}
     end
   end
@@ -117,7 +120,8 @@ defmodule Oneiroi.Brain.Turn.Capture do
           turn.turn_ref,
           turn.started_at,
           said(turn),
-          turn.resident
+          turn.resident,
+          surface_kind: surface_name(turn)
         )
 
     Kumbukumbu.fail_capture(
@@ -125,7 +129,8 @@ defmodule Oneiroi.Brain.Turn.Capture do
       turn.session_key,
       turn.turn_ref,
       reason,
-      turn.resident
+      turn.resident,
+      surface_kind: surface_name(turn)
     )
 
     Live.broadcast(turn.resident_id, turn.session_key, {:failed, turn.turn_ref, reason})
@@ -145,6 +150,18 @@ defmodule Oneiroi.Brain.Turn.Capture do
     )
 
     {:error, e}
+  end
+
+  defp count_co_use(turn) do
+    Surface.turn_end(turn.resident_id, %{
+      consent: SurfaceKind.consent_of(turn),
+      kind: SurfaceKind.kind_of(turn),
+      families: SurfaceKind.families_of(turn),
+      marker: turn.turn_ref,
+      opened_at: SurfaceKind.opened_at(turn),
+      ended_at: Clock.now(),
+      count?: Map.get(turn, :mode) in [:chat, :housekeeping]
+    })
   end
 
   defp stopped_how(:safe_word, %{dropped_call: name}) when is_binary(name),
@@ -246,7 +263,8 @@ defmodule Oneiroi.Brain.Turn.Capture do
         turn.started_at,
         messages,
         turn.resident,
-        sealed: parties
+        sealed: parties,
+        surface_kind: surface_name(turn)
       )
 
   defp capture(turn, messages),
@@ -257,8 +275,12 @@ defmodule Oneiroi.Brain.Turn.Capture do
         turn.turn_ref,
         turn.started_at,
         messages,
-        turn.resident
+        turn.resident,
+        surface_kind: surface_name(turn)
       )
+
+  defp surface_name(turn),
+    do: turn |> SurfaceKind.kind_of() |> Atom.to_string()
 
   # What the witness's channel is pushed (kumbukumbu#95): a sealed turn
   # lands without its words.
@@ -268,9 +290,9 @@ defmodule Oneiroi.Brain.Turn.Capture do
   defp witnessed(captured, _turn), do: captured
 
   # Her forward is the one line of a sealed turn he reads (kumbukumbu#98).
-  defp sealed_message(%{content: "mail_forward(" <> _} = m), do: m
-
-  defp sealed_message(m), do: Map.put(m, :content, Kumbukumbu.sealed_words())
+  defp sealed_message(m) do
+    if Kumbukumbu.public_forward?(m), do: m, else: Map.put(m, :content, Kumbukumbu.sealed_words())
+  end
 
   # The witness's devices are told when she writes in the chat without
   # being written to (gaia#15): a check-in, a letter that woke the chat, a

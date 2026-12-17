@@ -970,7 +970,7 @@ defmodule OneiroiWeb.SuccessionController do
              space: m.space
            ),
          {:ok, entry} <- Janus.workspace_entry(id, step, written.number, me) do
-      conn |> put_status(201) |> json(%{entry: entry})
+      conn |> put_status(201) |> json(%{entry: Map.delete(entry, :writing_turn)})
     else
       {:error, e} -> message_refused(conn, e)
     end

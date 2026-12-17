@@ -146,6 +146,28 @@ describe("Work's four tabs (client#33)", () => {
     expect(workBar()).toBeTruthy();
   });
 
+  it('shows an activity’s tool additions and submits only edited additions', async () => {
+    const page = {
+      ...taskPage,
+      layers: taskPage.layers.map((layer) =>
+        layer.map((a) => (a.act_id === '1.2' ? { ...a, surface_additions: ['book'], surface_additions_by: 'resident' } : a)),
+      ),
+    };
+    const queueEditLayers = vi.fn(async () => ({ ok: true as const }));
+    mount('#/work/task/1/act/1.2', { queueTask: page, queueEditLayers });
+
+    expect(await screen.findByText('Expands book (added by the resident)')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Families or selections to expand'), { target: { value: 'book, substack' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(queueEditLayers).toHaveBeenCalledTimes(1));
+    expect(queueEditLayers).toHaveBeenCalledWith(
+      1,
+      expect.arrayContaining([expect.arrayContaining([expect.objectContaining({ id: '1.2', surface_additions: ['book', 'substack'] })])]),
+      expect.any(String),
+    );
+  });
+
   it("puts Work's bar on the document screen opened from Work", async () => {
     mount('#/work/doc/house/rookery:doc/plans/week.md');
     expect((await screen.findAllByRole('heading', { name: 'The week' })).length).toBeGreaterThan(0);
