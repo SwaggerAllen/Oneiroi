@@ -85,6 +85,9 @@ defmodule OneiroiWeb.AdapterTest do
     assert %{"type" => "object"} = schemas["queue"]["properties"]["slots"]
     assert %{"type" => "object"} = schemas["queue"]["properties"]["roles"]
     assert %{"type" => "string"} = schemas["letter"]["properties"]["text"]
+    assert %{"type" => "string"} = schemas["household"]["properties"]["path"]
+    assert %{"type" => "string"} = schemas["household"]["properties"]["since"]
+    assert %{"type" => "string"} = schemas["research"]["properties"]["question"]
 
     edit =
       Enum.find(schemas["document"]["oneOf"], &(&1["properties"]["action"]["const"] == "edit"))
