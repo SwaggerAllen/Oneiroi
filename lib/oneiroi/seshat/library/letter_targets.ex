@@ -71,8 +71,9 @@ defmodule Oneiroi.Seshat.LetterTargets do
   # Her witness's follow is a read of the channel and leaves its receipt
   # (agathos-daimon#28); a citation is never a way round one.
   defp self_letter(reader, r, c, letter, opts, how) do
-    if how == :witness and not Followed.write?(opts) and not opts[:access_check],
-      do: AgathosDaimon.read_self_letters(r.id, reader.actor)
+    if how == :witness and not Followed.write?(opts) and
+         not Keyword.get(opts, :access_check, false),
+       do: AgathosDaimon.read_self_letters(r.id, reader.actor)
 
     written = Followed.day(letter.written_at)
 
@@ -96,7 +97,7 @@ defmodule Oneiroi.Seshat.LetterTargets do
         %{"resident_id" => _other} ->
           seen = Kumbukumbu.letter_for(letter, {:resident, me})
 
-          if opts[:access_check] and is_nil(seen.text) do
+          if Keyword.get(opts, :access_check, false) and is_nil(seen.text) do
             Followed.reason(:private_to_her)
           else
             Followed.ok(

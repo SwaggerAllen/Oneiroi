@@ -44,18 +44,12 @@ defmodule Oneiroi.Seshat.Provenance do
   def writing_turn(resident_id, path, words) do
     hash = Documents.hash(words)
 
-    Scope.resident(resident_id, fn ->
-      path
-      |> Store.versions()
-      |> Enum.find_value(fn
-        %{act: "written", hash: ^hash} = version -> {:version, version.turn_ref}
-        _other -> nil
-      end)
-      |> case do
-        {:version, ref} -> ref
-        nil -> nil
-      end
-    end)
+    versions = Scope.resident(resident_id, fn -> Store.versions(path) end)
+
+    case Enum.find(versions, &(&1.act == "written" and &1.hash == hash)) do
+      %{turn_ref: ref} -> ref
+      nil -> nil
+    end
   end
 
   @doc "The kept ledger of the version holding `content` at `path`, or nil: what reading those words adds to a turn (kumbukumbu#84)."
