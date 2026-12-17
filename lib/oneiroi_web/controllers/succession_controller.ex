@@ -920,6 +920,7 @@ defmodule OneiroiWeb.SuccessionController do
          # Who reads it, from the rule its read was just checked by (janus#120);
          # a step with no thread answers its reason alone (janus#139).
          {:ok, readers} <- readers(view, id, step, actor(conn)) do
+      view = OneiroiWeb.OutputCitations.succession_thread(actor(conn), view)
       json(conn, if(readers, do: Map.put(view, :readers, readers), else: view))
     else
       {:error, e} -> error(conn, 422, e)
@@ -969,7 +970,7 @@ defmodule OneiroiWeb.SuccessionController do
              space: m.space
            ),
          {:ok, entry} <- Janus.workspace_entry(id, step, written.number, me) do
-      conn |> put_status(201) |> json(%{entry: entry})
+      conn |> put_status(201) |> json(%{entry: Map.delete(entry, :writing_turn)})
     else
       {:error, e} -> message_refused(conn, e)
     end

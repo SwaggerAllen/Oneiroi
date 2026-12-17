@@ -116,6 +116,7 @@ defmodule Oneiroi.Kumbukumbu.Store.CaptureFailure do
     field(:session_key, :string)
     field(:reason, :string)
     field(:surface_kind, :string)
+    field(:feedback_settlement, :boolean, default: false)
     field(:failed_at, :utc_datetime_usec)
     field(:resolved_at, :utc_datetime_usec)
     field(:how, :string)

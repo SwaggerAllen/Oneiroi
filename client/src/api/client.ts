@@ -392,6 +392,7 @@ export interface HouseShelf {
 }
 
 export interface HousePost {
+  use_citations?: string[];
   path: string;
   meta: Record<string, string>;
   body: string;
@@ -401,6 +402,7 @@ export interface HousePost {
 }
 
 export interface HouseDoc {
+  use_citations?: string[];
   path: string;
   kind?: string;
   title: string;
@@ -413,7 +415,7 @@ export interface HouseDoc {
   /** A document's document posts, where its feedback is (seshat#83). */
   discussed?: { path: string; title: string; replies: number }[];
   /** A document post's document, at its latest draft (seshat#83). */
-  doc?: { path: string; commit: string | null; content: string; present: boolean } | null;
+  doc?: { path: string; commit: string | null; content: string; present: boolean; use_citations?: string[] } | null;
   /** Task #50 (hand-written; replaced by the generated shape): the thread's kind (seshat#128), its task and document. */
   thread_kind?: ThreadKind;
   task?: number | null;
@@ -1449,12 +1451,13 @@ export const api = {
   librarySearch: (residentId: string, q: string) =>
     call<LibraryHit[]>('GET', `/v1/residents/${residentId}/library/search?q=${encodeURIComponent(q)}`),
   document: (residentId: string, path: string) =>
-    call<{ content: string }>('GET', `/v1/residents/${residentId}/library/documents/${path}`),
+    call<{ content: string; use_citations?: string[] }>('GET', `/v1/residents/${residentId}/library/documents/${path}`),
   // The whole read (seshat): its row, references resolved now, discussions.
   documentRead: (residentId: string, path: string) =>
     call<{
       content: string;
       document: LibraryDocument & { origin?: string | null };
+      use_citations?: string[];
       lease?: Lease | null;
       references: Array<{ target: string; kind: string; ref: string; resolved: boolean; label: string | null; reason: string | null }>;
       discussions: Array<{ session_key: string; opened_at: string }>;

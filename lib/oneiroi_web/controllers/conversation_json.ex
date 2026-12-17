@@ -235,6 +235,7 @@ defmodule OneiroiWeb.ConversationJSON do
         },
         actor: ref("Actor"),
         refusal: %Schema{type: :boolean},
+        use_citations: %Schema{type: :array, items: %Schema{type: :string}},
         domain: %Schema{
           allOf: [ref("Domain")],
           nullable: true,

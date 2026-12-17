@@ -102,7 +102,8 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
              Oneiroi.Actor.new(:resident, turn.resident_id),
              turn.thread,
              %{"content" => text},
-             space: space
+             space: space,
+             turn_ref: ref
            ) do
       _ = HouseholdRounds.settle(household_id, turn.turn_id)
       _ = HouseholdRounds.mark_threaded(turn.resident_id, ref, posted)

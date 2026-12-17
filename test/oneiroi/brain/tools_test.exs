@@ -141,6 +141,7 @@ defmodule Oneiroi.Brain.ToolsTest do
              %{role: :tool, tool_call_id: b, content: "No figures yet."},
              %{role: :assistant, content: "Kept."},
              %{role: :system, content: "The tool surface kind was not named." <> _},
+             %{role: :system, content: "End this turn with one memory (action: " <> _},
              %{role: :user, content: "and now?"}
            ] = replayed
 

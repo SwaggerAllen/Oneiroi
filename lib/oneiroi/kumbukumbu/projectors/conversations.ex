@@ -526,8 +526,78 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     |> Multi.run(:counts, fn repo, %{party: party, uses: {_n, inserted}} ->
       {:ok, add_counts(repo, e.resident_id, party, inserted)}
     end)
+    |> record_feedback(e)
     |> put_reach_use(e)
   end)
+
+  # Feedback outside the platform turn loop has no settled snapshot.
+  # Keep an empty answer's marker outside the running counts.
+  defp record_feedback(multi, %{feedback_record: nil, feedback: %{}, uses: []} = e) do
+    Multi.insert(
+      multi,
+      :feedback_answer,
+      fn %{party: party} ->
+        %RetrievalUse{
+          resident_id: e.resident_id,
+          ref: e.ref,
+          position: 0,
+          account_id: party,
+          session_key: e.session_key,
+          turn_ref: e.turn_ref,
+          target: "turn/" <> e.turn_ref,
+          stage: "answered",
+          via: "feedback",
+          at: e.at
+        }
+      end,
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :ref, :position]
+    )
+  end
+
+  defp record_feedback(multi, %{feedback_record: nil}), do: multi
+
+  defp record_feedback(multi, e) do
+    Multi.insert(
+      multi,
+      :feedback_record,
+      %Store.TurnFeedback{
+        resident_id: e.resident_id,
+        session_key: e.session_key,
+        turn_ref: e.turn_ref,
+        present: field(e.feedback_record, :present) || [],
+        outputs: field(e.feedback_record, :outputs) || [],
+        reading: e.feedback && field(e.feedback, :reading),
+        list_used: (e.feedback && field(e.feedback, :used)) || [],
+        text_used: e.outputs || [],
+        returned: feedback_returns(e),
+        refused: (e.feedback && field(e.feedback, :refused)) || []
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :session_key, :turn_ref]
+    )
+  end
+
+  defp feedback_returns(e) do
+    for use <- e.uses, field(use, :stage) == "returned" do
+      target = field(use, :target)
+      via = field(use, :via)
+      Map.merge(use, return_provenance(via, target, e.paths))
+    end
+  end
+
+  defp return_provenance("explored", _target, _paths), do: %{origin: "random"}
+  defp return_provenance("madeleine", _target, _paths), do: %{origin: "similar"}
+  defp return_provenance("index", _target, nil), do: %{origin: "reached", paths: "missing"}
+
+  defp return_provenance("index", target, paths) do
+    case Map.fetch(paths, target) do
+      {:ok, path} -> %{origin: "reached", paths: path}
+      :error -> %{origin: "similar"}
+    end
+  end
+
+  defp return_provenance(via, _target, _paths), do: %{origin: via}
 
   defp add_counts(_repo, _resident_id, _party, []), do: 0
 
@@ -589,6 +659,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
           session_key: e.session_key,
           reason: e.reason,
           surface_kind: e.surface_kind,
+          feedback_settlement: is_map(e.retrieval),
           failed_at: e.at
         }
       end,
@@ -596,6 +667,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
         set: [
           reason: e.reason,
           surface_kind: e.surface_kind,
+          feedback_settlement: is_map(e.retrieval),
           failed_at: e.at,
           resolved_at: nil,
           how: nil

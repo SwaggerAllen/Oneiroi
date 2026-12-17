@@ -58,6 +58,9 @@ export function eventsFor(residentId: string, key: string, queries: QueryClient)
       void newest().then(() => patch(residentId, () => ({ stream: null })));
       setPresence({ residentId, state: 'idle', lastReply: new Date().toISOString() });
     },
+    settled: () => {
+      void queries.invalidateQueries({ queryKey: chatKey(residentId, key) });
+    },
     failed: (ref, reason) => {
       void queries.invalidateQueries({ queryKey: residentKey(residentId, 'capture-failures') });
       patch(residentId, (g) => ({ stream: null, outbox: update(g.outbox, ref, { state: 'failed', error: reason }) }));

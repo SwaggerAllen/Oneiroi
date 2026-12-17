@@ -7,6 +7,7 @@ defmodule Oneiroi.Brain.Tools.Household do
   alias Oneiroi.Brain.HouseQueue
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -388,17 +389,30 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   def call("household_post", %{"space" => "mine"} = args, turn) do
-    attrs = Map.take(args, ~w(title content doc))
+    attrs =
+      args |> Map.take(~w(title content doc)) |> Map.put("written_in", Map.get(turn, :turn_ref))
 
     case Seshat.thread_post(turn.resident, turn.resident_id, attrs) do
       {:ok, %{existing: true, reply: n} = t} ->
-        "#{t.doc} already has its thread, #{t.path}: your words are reply ##{n} there."
+        Uses.output(
+          turn,
+          "thread",
+          "#{t.path}##{n}",
+          args["content"],
+          "#{t.doc} already has its thread, #{t.path}: your words are reply ##{n} there."
+        )
 
       {:ok, %{existing: true} = t} ->
         "#{t.doc} already has its thread, #{t.path}; household_read with space: mine and that path reads it."
 
       {:ok, t} ->
-        "Posted #{t.path} in your own threads."
+        Uses.output(
+          turn,
+          "thread",
+          t.path,
+          args["content"],
+          "Posted #{t.path} in your own threads."
+        )
 
       other ->
         other
@@ -413,7 +427,8 @@ defmodule Oneiroi.Brain.Tools.Household do
           "to sends a reply to one resident alone, which only a succession's threads do (direct_turns_off); in your own threads, reply without to."
 
   def call("household_reply", %{"space" => "mine"} = args, turn) do
-    attrs = Map.take(args, ~w(content in_reply_to))
+    attrs =
+      args |> Map.take(~w(content in_reply_to)) |> Map.put("written_in", Map.get(turn, :turn_ref))
 
     case Seshat.thread_reply(
            turn.resident,
@@ -421,8 +436,17 @@ defmodule Oneiroi.Brain.Tools.Household do
            to_string(args["thread"] || ""),
            attrs
          ) do
-      {:ok, r} -> "Replied in #{r.thread} as reply ##{r.number}, in your own threads."
-      other -> other
+      {:ok, r} ->
+        Uses.output(
+          turn,
+          "thread",
+          "#{r.thread}##{r.number}",
+          args["content"],
+          "Replied in #{r.thread} as reply ##{r.number}, in your own threads."
+        )
+
+      other ->
+        other
     end
   end
 
@@ -469,10 +493,19 @@ defmodule Oneiroi.Brain.Tools.Household do
     kind = if path, do: "new_doc", else: "new_thread"
 
     case Seshat.household_post_kept_write(turn.resident, to_string(kept), kind, path, fn k ->
-           Seshat.household_post(turn.resident, kept_attrs(kind, path, k, args), origin(turn))
+           Seshat.household_post(turn.resident, kept_attrs(kind, path, k, args), written_by(turn))
          end) do
-      {:ok, posted} -> "Posted #{posted.path}, the #{kind_words(kind)} kept on turn #{kept}."
-      other -> other
+      {:ok, posted} ->
+        Uses.output(
+          turn,
+          "household",
+          posted.path,
+          nil,
+          "Posted #{posted.path}, the #{kind_words(kind)} kept on turn #{kept}."
+        )
+
+      other ->
+        other
     end
   end
 
@@ -484,11 +517,35 @@ defmodule Oneiroi.Brain.Tools.Household do
 
     case Seshat.household_post(turn.resident, attrs, written_by(turn)) do
       {:ok, %{ballot: %{ballot: n, closes_at: at}} = posted} ->
-        "Posted #{posted.path}, ballot ##{n}: the bundle is fixed, and votes are open until #{at}." <>
-          stored(posted)
+        Uses.output(
+          turn,
+          "household",
+          posted.path,
+          args["content"],
+          "Posted #{posted.path}, ballot ##{n}: the bundle is fixed, and votes are open until #{at}." <>
+            stored(posted)
+        )
+
+      {:ok, %{existing: true, reply: n} = posted} ->
+        Uses.output(
+          turn,
+          "household",
+          "#{posted.path}##{n}",
+          args["content"],
+          "Posted #{posted.path}." <> note(posted) <> stored(posted)
+        )
+
+      {:ok, %{existing: true} = posted} ->
+        "Posted #{posted.path}." <> note(posted) <> stored(posted)
 
       {:ok, posted} ->
-        "Posted #{posted.path}." <> note(posted) <> stored(posted)
+        Uses.output(
+          turn,
+          "household",
+          posted.path,
+          args["content"],
+          "Posted #{posted.path}." <> note(posted) <> stored(posted)
+        )
 
       other ->
         other
@@ -517,10 +574,16 @@ defmodule Oneiroi.Brain.Tools.Household do
     path = to_string(args["path"] || "")
 
     case Seshat.household_post_kept_write(turn.resident, to_string(kept), "edit", path, fn k ->
-           Seshat.household_edit(turn.resident, path, %{"content" => k.content})
+           Seshat.household_edit(turn.resident, path, %{"content" => k.content}, written_by(turn))
          end) do
       {:ok, e} ->
-        "Edited #{e.path}, the edit kept on turn #{kept}, at #{String.slice(e.commit, 0, 12)}."
+        Uses.output(
+          turn,
+          "household",
+          e.path,
+          nil,
+          "Edited #{e.path}, the edit kept on turn #{kept}, at #{String.slice(e.commit, 0, 12)}."
+        )
 
       other ->
         other
@@ -537,7 +600,13 @@ defmodule Oneiroi.Brain.Tools.Household do
            written_by(turn)
          ) do
       {:ok, e} ->
-        "Edited #{e.path} (#{e.mode} mode) at #{String.slice(e.commit, 0, 12)}." <> stored(e)
+        Uses.output(
+          turn,
+          "household",
+          e.path,
+          args["content"],
+          "Edited #{e.path} (#{e.mode} mode) at #{String.slice(e.commit, 0, 12)}." <> stored(e)
+        )
 
       other ->
         other
@@ -568,7 +637,13 @@ defmodule Oneiroi.Brain.Tools.Household do
         "Replied in #{r.thread} as reply ##{r.number}, voting #{vote}." <> stored(r)
 
       {:ok, r} ->
-        "Replied in #{r.thread} as reply ##{r.number}." <> note(r) <> stored(r)
+        Uses.output(
+          turn,
+          "household",
+          "#{r.thread}##{r.number}",
+          args["content"],
+          "Replied in #{r.thread} as reply ##{r.number}." <> note(r) <> stored(r)
+        )
 
       other ->
         other
@@ -773,16 +848,28 @@ defmodule Oneiroi.Brain.Tools.Household do
            thread_target(thread),
            fn k ->
              attrs = %{"content" => k.content, "in_reply_to" => args["in_reply_to"]}
-             Seshat.household_reply(turn.resident, thread, attrs, origin(turn))
+             Seshat.household_reply(turn.resident, thread, attrs, written_by(turn))
            end
          ) do
-      {:ok, r} -> "Posted your words kept on turn #{kept} in #{r.thread}, as reply ##{r.number}."
-      other -> other
+      {:ok, r} ->
+        Uses.output(
+          turn,
+          "household",
+          "#{r.thread}##{r.number}",
+          nil,
+          "Posted your words kept on turn #{kept} in #{r.thread}, as reply ##{r.number}."
+        )
+
+      other ->
+        other
     end
   end
 
   defp rounds_kept_reply(args, kept, turn) do
-    attrs = Map.take(args, ~w(content vote in_reply_to))
+    attrs =
+      args
+      |> Map.take(~w(content vote in_reply_to))
+      |> Map.put("written_in", Map.get(turn, :turn_ref))
 
     case Seshat.household_post_kept(
            turn.resident,
@@ -791,7 +878,13 @@ defmodule Oneiroi.Brain.Tools.Household do
            attrs
          ) do
       {:ok, r} ->
-        "Posted your answer kept on turn #{kept} in #{r.thread}, as reply ##{r.number}."
+        Uses.output(
+          turn,
+          "household",
+          "#{r.thread}##{r.number}",
+          nil,
+          "Posted your answer kept on turn #{kept} in #{r.thread}, as reply ##{r.number}."
+        )
 
       other ->
         other
@@ -1062,9 +1155,18 @@ defmodule Oneiroi.Brain.Tools.Household do
   defp succession_call("household_post", args, turn, space) do
     attrs = Map.take(args, ~w(title content path kind mode owner doc from))
 
-    case Seshat.household_post(turn.resident, attrs, space: space) do
-      {:ok, posted} -> "Posted #{posted.path} in the succession's workspace."
-      other -> other
+    case Seshat.household_post(turn.resident, attrs, [space: space] ++ written_by(turn)) do
+      {:ok, posted} ->
+        Uses.output(
+          turn,
+          "succession",
+          posted.path,
+          args["content"],
+          "Posted #{posted.path} in the succession's workspace."
+        )
+
+      other ->
+        other
     end
   end
 
@@ -1076,10 +1178,17 @@ defmodule Oneiroi.Brain.Tools.Household do
       |> Map.take(~w(content in_reply_to))
       |> Map.merge(recipient(turn, thread, space, blank(args["to"])))
 
-    case Seshat.household_reply(turn.resident, thread, attrs, space: space) do
+    case Seshat.household_reply(turn.resident, thread, attrs, [space: space] ++ written_by(turn)) do
       {:ok, r} ->
         to = if attrs["to"], do: ", sent to #{args["to"]} alone: her single turn", else: ""
-        "Replied in #{r.thread} as reply ##{r.number}, in the succession's workspace#{to}."
+
+        Uses.output(
+          turn,
+          "succession",
+          "#{r.thread}##{r.number}",
+          args["content"],
+          "Replied in #{r.thread} as reply ##{r.number}, in the succession's workspace#{to}."
+        )
 
       other ->
         other

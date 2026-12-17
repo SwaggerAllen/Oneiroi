@@ -71,8 +71,9 @@ defmodule Oneiroi.Seshat.LetterTargets do
   # Her witness's follow is a read of the channel and leaves its receipt
   # (agathos-daimon#28); a citation is never a way round one.
   defp self_letter(reader, r, c, letter, opts, how) do
-    if how == :witness and not Followed.write?(opts),
-      do: AgathosDaimon.read_self_letters(r.id, reader.actor)
+    if how == :witness and not Followed.write?(opts) and
+         not Keyword.get(opts, :access_check, false),
+       do: AgathosDaimon.read_self_letters(r.id, reader.actor)
 
     written = Followed.day(letter.written_at)
 
@@ -94,14 +95,7 @@ defmodule Oneiroi.Seshat.LetterTargets do
           own_copy(mine, owner, n, link, c, opts)
 
         %{"resident_id" => _other} ->
-          seen = Kumbukumbu.letter_for(letter, {:resident, me})
-
-          Followed.ok(
-            label(owner, seen),
-            Followed.opens(owner.slug, "letter", nil, number: n),
-            Followed.anchor_notices(c),
-            render(seen)
-          )
+          housemate_view(Kumbukumbu.letter_for(letter, {:resident, me}), owner, c, n, opts)
 
         # Between her own conversations, from her witness, or none at
         # all: no housemate sees it, and it reads as one that is not there.
@@ -112,6 +106,19 @@ defmodule Oneiroi.Seshat.LetterTargets do
   end
 
   def housemate(_reader, _owner, _c, _opts), do: Followed.reason(:not_published)
+
+  defp housemate_view(seen, owner, citation, number, opts) do
+    if Keyword.get(opts, :access_check, false) and is_nil(seen.text) do
+      Followed.reason(:private_to_her)
+    else
+      Followed.ok(
+        label(owner, seen),
+        Followed.opens(owner.slug, "letter", nil, number: number),
+        Followed.anchor_notices(citation),
+        render(seen)
+      )
+    end
+  end
 
   # The housemate's own copy (kumbukumbu#66): found by its link, followed
   # to her own number.

@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, RequestFailed, type DocThreadKind, type HouseDoc } from '../../api/client';
 import type { DocumentContext, QueueOverview, ResidentThread } from '../../api/types';
-import { Markdown } from '../chat/Markdown';
-import { DOC_CONTEXT } from '../live/notices';
+import { Markdown, UseCitations } from '../chat/Markdown';
+import { DOC_CONTEXT, PUSHED_FALLBACK_MS } from '../live/notices';
 import * as css from '../settings/settings.css';
 import { HOUSE, thread as houseThreadKey, when } from './keys';
 import { actName, heldByQuestions, isPrCitation, mergeGate, mergeWait, openQuestionsOn, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, workLayers, type Names, type Place } from './queueText';
@@ -52,18 +52,20 @@ export function DocumentScreen({ citation, onBack }: { citation: string; onBack:
     queryKey: houseThreadKey(place?.path ?? ''),
     queryFn: () => api.householdRead(place?.path ?? ''),
     enabled: !!place?.house,
+    // The author's session may settle use-citations after the document's write notice.
+    refetchInterval: PUSHED_FALLBACK_MS,
     retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
   });
   const hers = useQuery({
     queryKey: recordsKey(residentId, 'doc', withMd(place?.path ?? ''), 'full'),
     queryFn: () => api.documentRead(residentId as string, withMd(place?.path ?? '')),
     enabled: !!place && !place.house && !!residentId,
+    refetchInterval: PUSHED_FALLBACK_MS,
     retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
   });
   const read = place?.house ? house : hers;
-  const words = place?.house ? house.data && { title: house.data.title, content: house.data.content } : hers.data && { title: hers.data.document.title, content: hers.data.content };
+  const title = (place?.house ? house.data?.title : hers.data?.document.title) ?? place?.path.split('/').pop()?.replace(/\.md$/, '') ?? citation;
   const pin = pinOf(citation);
-  const title = words?.title ?? place?.path.split('/').pop()?.replace(/\.md$/, '') ?? citation;
   return (
     <div className={w.docScreen}>
       <WorkBack parent="" onPrevious={onBack} />
@@ -76,9 +78,10 @@ export function DocumentScreen({ citation, onBack }: { citation: string; onBack:
       {!place && <p className={css.refused}>This is not a document citation.</p>}
       {(read.isPending && read.fetchStatus !== 'idle') || context.isPending ? <p className={css.note}>Reading…</p> : null}
       {(read.isError || context.isError) && <p className={css.refused}>This document could not be read.</p>}
-      {words && (
+      {read.data && (
         <div className={w.body}>
-          <Markdown text={strip(words.content)} onCite={() => undefined} />
+          <Markdown text={strip(read.data.content)} onCite={() => undefined} />
+          <UseCitations citations={read.data.use_citations} />
         </div>
       )}
       <ThreadBar citation={citation} />
@@ -199,20 +202,21 @@ interface Post {
   at: string;
   body: string;
   meta: Record<string, string>;
+  useCitations?: string[];
 }
 
 function postsOfMine(t: ResidentThread | undefined): Post[] {
   if (!t) return [];
-  return [...(t.trunk ? [t.trunk] : []), ...t.replies].map((p, i) => ({ key: `${i}`, by: p.meta.by ?? '', at: p.meta.at ?? p.meta.posted_at ?? '', body: p.body, meta: p.meta }));
+  return [...(t.trunk ? [t.trunk] : []), ...t.replies].map((p, i) => ({ key: `${i}`, by: p.meta.by ?? '', at: p.meta.at ?? p.meta.posted_at ?? '', body: p.body, meta: p.meta, useCitations: p.use_citations }));
 }
 
 function postsOfHouse(d: HouseDoc | undefined): Post[] {
   if (!d) return [];
-  return [...(d.trunk ? [{ ...d.trunk, path: 'trunk' }] : []), ...(d.replies ?? [])].map((p) => ({ key: p.path, by: p.meta.by ?? '', at: p.meta.at ?? p.meta.posted_at ?? '', body: p.body, meta: p.meta }));
+  return [...(d.trunk ? [{ ...d.trunk, path: 'trunk' }] : []), ...(d.replies ?? [])].map((p) => ({ key: p.path, by: p.meta.by ?? '', at: p.meta.at ?? p.meta.posted_at ?? '', body: p.body, meta: p.meta, useCitations: p.use_citations }));
 }
 
-/** The threads a document has, each read whole while the screen is up; live through the channels, never polled. */
-function useThreads(citation: string) {
+/** The threads a document has, each read whole and kept current by the channels. */
+function useThreads(citation: string, readOpenThread = false) {
   const context = useDocContext(citation);
   const c = context.data;
   const residentId = c?.resident_id ?? null;
@@ -222,8 +226,10 @@ function useThreads(citation: string) {
     queryKey: residentKey(residentId, 'threads', minePath),
     queryFn: () => api.residentThread(residentId as string, minePath as string),
     enabled: !!residentId && !!minePath,
+    // Only an open thread needs to refresh its use-citations after the author's session settles.
+    refetchInterval: readOpenThread ? PUSHED_FALLBACK_MS : false,
   });
-  const house = useQuery({ queryKey: houseThreadKey(housePath ?? ''), queryFn: () => api.householdRead(housePath as string), enabled: !!housePath });
+  const house = useQuery({ queryKey: houseThreadKey(housePath ?? ''), queryFn: () => api.householdRead(housePath as string), enabled: !!housePath, refetchInterval: readOpenThread ? PUSHED_FALLBACK_MS : false });
   return { context: c, mine: postsOfMine(mine.data), house: postsOfHouse(house.data) };
 }
 
@@ -403,7 +409,7 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
  * shows as the channel says it was written.
  */
 export function ThreadSheet({ citation, onClose }: { citation: string; onClose: () => void }) {
-  const { context, mine, house } = useThreads(citation);
+  const { context, mine, house } = useThreads(citation, true);
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const place = placeOf(citation);
   const spaces: Space[] = place?.house ? ['house'] : context?.house ? ['mine', 'house'] : ['mine'];
@@ -456,7 +462,10 @@ export function ThreadSheet({ citation, onClose }: { citation: string; onClose: 
               );
             return (
               <div key={p.key} style={{ display: 'flex', flexDirection: 'column', alignItems: kind === 'mine' ? 'flex-end' : 'flex-start' }}>
-                <div className={kind === 'mine' ? w.bubbleMine : w.bubbleHers}>{p.body.trim()}</div>
+                <div className={kind === 'mine' ? w.bubbleMine : w.bubbleHers}>
+                  {p.body.trim()}
+                  {p.meta.by_kind === 'resident' && <UseCitations citations={p.useCitations} />}
+                </div>
                 <span className={w.byline}>
                   {kind === 'mine' ? 'you' : p.by} · {when(p.at)}
                 </span>

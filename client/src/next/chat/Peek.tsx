@@ -6,7 +6,8 @@ import type { CitationFollow } from '../../api/types';
 import { useWide } from '../shell/useWide';
 import { useTabHref } from '../state/nav';
 import { citationString, documentPath, type Citation } from './cite';
-import { Markdown } from './Markdown';
+import { PUSHED_FALLBACK_MS } from '../live/notices';
+import { Markdown, UseCitations } from './Markdown';
 import * as css from './peek.css';
 import { Retag } from './TurnTools';
 import { memoryKey, recordsKey } from '../records/keys';
@@ -61,6 +62,8 @@ function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekPr
   const doc = useQuery({
     queryKey: recordsKey(residentId, 'doc', path),
     queryFn: () => api.document(residentId, path as string),
+    // The author's session may settle use-citations after the document's write notice.
+    refetchInterval: PUSHED_FALLBACK_MS,
     enabled: path !== null,
   });
   const bookmark = useQuery({
@@ -96,7 +99,10 @@ function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekPr
           ) : doc.error ? (
             <p className={css.note}>This document couldn't be read here.</p>
           ) : (
-            <Markdown text={doc.data?.content ?? ''} onCite={onCite} />
+            <>
+              <Markdown text={doc.data?.content ?? ''} onCite={onCite} />
+              <UseCitations citations={doc.data?.use_citations} onCite={onCite} />
+            </>
           ))}
         {citation.kind === 'bookmark' &&
           (bookmark.isPending ? (

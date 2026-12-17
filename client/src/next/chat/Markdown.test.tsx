@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { LibraryIndex } from '../../api/types';
 import { SubjectContext, type Subject } from '../state/resident';
-import { Markdown } from './Markdown';
+import { Markdown, UseCitations } from './Markdown';
 
 afterEach(() => {
   cleanup();
@@ -25,6 +25,14 @@ const LILY: Subject = { id: 'r1', slug: 'lily', name: 'Lily' };
 
 // client#38: every citation the grammar reads is a chip, hers opening her peek.
 describe('citation chips', () => {
+  it('shows the same baseline with an absent or empty generated list', () => {
+    const { container, rerender } = render(<UseCitations />, { wrapper: frame(LILY) });
+    const baseline = container.innerHTML;
+    expect(container.textContent).toBe('Citations you can see');
+    rerender(<UseCitations citations={[]} />);
+    expect(container.innerHTML).toBe(baseline);
+  });
+
   it("opens hers in the peek, links the house's, a housemate's and code's, and shows the rest unfollowed", async () => {
     vi.spyOn(api, 'library').mockResolvedValue({ kinds: [{ kind: 'writing' }, { kind: 'design' }], documents: [], unadopted: [] } as unknown as LibraryIndex);
     const onCite = vi.fn();

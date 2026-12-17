@@ -37,7 +37,8 @@ defmodule OneiroiWeb.ThreadsJSON do
           properties: %{
             path: %Schema{type: :string},
             commit: %Schema{type: :string, nullable: true},
-            present: %Schema{type: :boolean}
+            present: %Schema{type: :boolean},
+            use_citations: %Schema{type: :array, items: %Schema{type: :string}}
           }
         },
         text: %Schema{type: :string, description: "the thread as her turn reads it"}
@@ -55,7 +56,8 @@ defmodule OneiroiWeb.ThreadsJSON do
       required: [:meta, :body],
       properties: %{
         meta: %Schema{type: :object, additionalProperties: %Schema{type: :string}},
-        body: %Schema{type: :string}
+        body: %Schema{type: :string},
+        use_citations: %Schema{type: :array, items: %Schema{type: :string}}
       }
     }
   end

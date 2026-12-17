@@ -40,6 +40,17 @@ describe('the generation watcher', () => {
     await vi.waitFor(() => expect(useGenerations.getState().by.lily.stream).toBeNull());
   });
 
+  it('refreshes a settled transcript without clearing a later generation', () => {
+    const invalidate = vi.spyOn(queries, 'invalidateQueries');
+    const events = eventsFor('lily', 'k', queries);
+    events.started('t2');
+    events.settled('t1');
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: chatKey('lily', 'k') });
+    expect(useGenerations.getState().by.lily.stream).toEqual({ turnRef: 't2' });
+    expect(useShell.getState().presences.lily.state).toBe('thinking');
+  });
+
   it("joined after the turn ended clears what was left running; one resident's events never touch another's", () => {
     eventsFor('scarlett', 'k2', queries).started('s1');
     const lily = eventsFor('lily', 'k', queries);
