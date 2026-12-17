@@ -1199,6 +1199,13 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     })
   end
 
+  @doc "Recorded conversational identities named by built resume sections."
+  def reach_turn_identities(_resident_id, []), do: []
+
+  def reach_turn_identities(resident_id, refs) do
+    Scope.resident(resident_id, fn -> Store.reach_turn_identities(refs) end)
+  end
+
   @doc "A turn's input, fingerprinted (kumbukumbu#120): labels, lengths and SHA-256s, never words."
   def fingerprints(scope, turn_ref), do: Scope.run(scope, fn -> Store.fingerprints(turn_ref) end)
 

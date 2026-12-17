@@ -987,6 +987,11 @@ defmodule Oneiroi.Kumbukumbu do
     do: ReachRecords.counts(resident_id, scope, visible_target)
   )
 
+  @doc "Names a resume section's turn references in the graph grain."
+  defexport(reach_turn_identities(resident_id, refs),
+    do: Conversations.reach_turn_identities(resident_id, refs)
+  )
+
   @doc "Reads the fixed one-hop graph evidence at context build time."
   defexport(reach_graph(resident_id, slug, anchors),
     do: Graph.reach_snapshot(resident_id, slug, anchors)

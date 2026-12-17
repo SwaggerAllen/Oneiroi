@@ -8,6 +8,7 @@ defmodule Oneiroi.Brain.ReachContext do
   def build(resident_id, slug, injections, index) do
     uses = Uses.from_injections(injections)
     carried = carried(injections, slug)
+    explicit = Enum.flat_map(injections, &(&1[:reach_refs] || []))
 
     seeds = targets(uses, "seed", ["index"])
     returned = targets(uses, "returned", ["index", "explored"])
@@ -16,8 +17,8 @@ defmodule Oneiroi.Brain.ReachContext do
       slug: slug,
       reaches: [],
       filing_numbers: [],
-      complete: true,
-      carried: carried,
+      complete: not Enum.any?(injections, &(&1[:reach_missing] == true)),
+      carried: Enum.uniq(carried ++ explicit),
       doors: Enum.map(Map.get(index, :doors, []), &"bookmark/#{&1}"),
       considered: targets(uses, "considered", ["index"]),
       returned: returned,
