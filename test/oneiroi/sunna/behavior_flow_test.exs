@@ -56,7 +56,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     {:ok, _code} =
       Kumbukumbu.open_adapter(
         lily.id,
-        "laptop",
+        "coder-claude-code",
         [witness.id],
         Actor.new(:resident, lily.id),
         runtime: "claude-code",
@@ -704,6 +704,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
           before: "",
           waiting: "",
           gap: "",
+          resting: "",
           turns: 3,
           left: "plenty",
           guidance: QueueGuidance.guidance(page, transfer),

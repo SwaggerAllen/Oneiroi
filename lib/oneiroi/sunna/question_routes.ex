@@ -117,6 +117,45 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
   end
 
   @doc """
+  Carries a question's withdrawal to its asking step's holder (sunna#225),
+  by the same channels as an answer, so a step resting on it is told:
+  unless the holder withdrew it. `by` the withdrawer as an assignee.
+  `{:ok, how}`.
+  """
+  @spec withdrawn(String.t(), pos_integer(), String.t(), String.t() | nil) ::
+          {:ok, atom()} | {:error, term()}
+  def withdrawn(household_id, task, question, by) do
+    with {:ok, page, q} <- question(household_id, task, question),
+         %{} = asking <- act(page, q.asks),
+         true <- asking.assignee != by do
+      names = names(household_id)
+
+      text =
+        Prompt.render!("queue_withdrawn", %{
+          question: q.citation,
+          task: task,
+          title: page.task.title,
+          asks: q.asks,
+          by: name_of(by, names),
+          decision: q.decision,
+          note: q.note || "(no words)",
+          lean: q.lean || "not recorded"
+        })
+
+      deliver(household_id, asking.assignee, text, %{
+        kind: "withdrawn",
+        task: task,
+        act: q.citation,
+        asks: q.asks
+      })
+    else
+      nil -> {:ok, :nobody}
+      false -> {:ok, :nobody}
+      other -> other
+    end
+  end
+
+  @doc """
   Tells a step's former holder that a document reset cancelled it
   (sunna#206): her Claude Code by letter, a resident by her chat's wake,
   a witness by his bell; `{:ok, how}`.

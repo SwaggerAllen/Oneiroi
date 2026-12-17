@@ -415,6 +415,71 @@ defmodule Oneiroi.Sunna.Queues do
   end
 
   @doc """
+  A run of a step ended (sunna#225): the platform rests it if one of its
+  own questions is open, so no line offers or wakes it again until they
+  close or something else arrives for it; nothing otherwise. `run` names
+  the run (a work run's id, or her coder's `<session key>/<turn ref>`).
+  `{:ok, :rested}` or `{:ok, :nothing}`.
+  """
+  def rest_step(household_id, task, act, run) do
+    command = %C.RestStep{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: household_id,
+      task: task,
+      act: act,
+      run: run
+    }
+
+    with :ok <- QueueRestream.ensure(household_id),
+         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+      {:ok, if(events == [], do: :nothing, else: :rested)}
+    end
+  end
+
+  @doc """
+  Something arrived for these steps from outside the task's stream
+  (sunna#225): `cause` `post`, `line`, `arrival`, `answer` or `letter`.
+  Each resting step is lifted, and the line of each resident whose step
+  it was checks at once; any other is nothing. `{:ok, lifted}`.
+  """
+  def lift_rest(household_id, task, acts, cause) do
+    command = %C.LiftRest{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: household_id,
+      task: task,
+      acts: acts,
+      cause: cause
+    }
+
+    with :ok <- QueueRestream.ensure(household_id),
+         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+      lifted_check(household_id, events)
+      {:ok, for(%E.RestLifted{act: act} <- events, do: act)}
+    end
+  end
+
+  # A rest lifted (sunna#225): the line of each resident whose step it was
+  # checks at once, so the step is offered again without waiting for the
+  # tick; her coder's steps are told by their own letters.
+  defp lifted_check(household_id, events) do
+    lifted = for %E.RestLifted{task: task, act: act} <- events, do: {task, act}
+
+    if lifted != [] do
+      for {task, _act} <- Enum.uniq_by(lifted, &elem(&1, 0)),
+          %{layers: layers} <- [QueueReads.task(household_id, task)],
+          a <- List.flatten(layers),
+          Enum.member?(lifted, {task, a.act_id}),
+          {:ok, %Assignee{kind: :resident, id: id}} <- [Assignee.parse(a.assignee)],
+          uniq: true,
+          do: work_worker().enqueue_check(id)
+    end
+
+    :ok
+  end
+
+  @doc """
   Blocks a step bound to a conversation whose turn settled on her
   primary's usage limit (sunna#219): the platform's move, idempotent on
   the step and the turn; a step no longer live is recorded as refused.
@@ -1062,6 +1127,7 @@ defmodule Oneiroi.Sunna.Queues do
       holders = holders(household_id, events)
       renew_runs(household_id, events, holders)
       end_decided_runs(events, holders)
+      lifted_check(household_id, events)
       outcome(events)
     end
   end

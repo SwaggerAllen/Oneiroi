@@ -16,11 +16,13 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
   alias Oneiroi.Brain.Tools.Common
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Events.TurnClosed
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Bindings
+  alias Oneiroi.Sunna.CoderReactions
   alias Oneiroi.Sunna.Coders
   alias Oneiroi.Sunna.QuestionRoutes
   alias Oneiroi.Sunna.QueueReads
@@ -226,6 +228,27 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
     assert Bindings.choices(ctx.id) =~ holder
     refute Bindings.choices(ctx.id) =~ old
     assert {:error, %{kind: :kumbukumbu_lease_stale}} = Kumbukumbu.lease_check(ctx.id, lease)
+
+    assert {:ok, _} =
+             Sunna.queue_add_question(
+               ctx.h,
+               n,
+               %{
+                 asks: act,
+                 answerer: "witness:#{ctx.witness_id}",
+                 decision: "Keep going?",
+                 lean: "Yes."
+               },
+               ctx.me
+             )
+
+    assert :ok =
+             CoderReactions.handle(
+               %TurnClosed{resident_id: ctx.id, session_key: old, turn_ref: old_ref, how: "stop"},
+               %{}
+             )
+
+    assert %{rested_at: nil} = row(ctx, n, act)
 
     {next, next_act} = step(ctx)
 
