@@ -15,7 +15,7 @@ defmodule Oneiroi.Sunna.TaskRouter do
     consistency_of: [{"ClearTaskWait", ["sunna_queue"]}],
     commands: "Oneiroi.Sunna.QueueCommands",
     dispatching:
-      ~w(OpenTask TakeActivity FinishActivity SkipActivity BlockActivity ReopenActivity HandOffActivity EndBinding ResumeBinding SettleBinding BlockForLimit SettleMerge FailActivity AssignActivity DecideReview DropTask ArchiveTask FillSlot AttachDocument DetachDocument EditLayers MoveToOwnLayer AttachPr RespellArtifacts SetTaskWait ClearTaskWait AddQuestion AnswerQuestion WithdrawQuestion RouteQuestion SettleRelease NoteTask SettleAutoMerge HoldAutoMerge StandWaiver WithdrawWaiver NoticeWitness ReturnPr HoldMergePass RecordRerun LapseApprovals ResetTask ListenActivity EndListen RestStep LiftRest)
+      ~w(OpenTask TakeActivity FinishActivity SkipActivity BlockActivity ReopenActivity HandOffActivity EndBinding ResumeBinding MoveBinding SettleBinding BlockForLimit SettleMerge FailActivity AssignActivity DecideReview DropTask ArchiveTask FillSlot AttachDocument DetachDocument EditLayers MoveToOwnLayer AttachPr RespellArtifacts SetTaskWait ClearTaskWait AddQuestion AnswerQuestion WithdrawQuestion RouteQuestion SettleRelease NoteTask SettleAutoMerge HoldAutoMerge StandWaiver WithdrawWaiver NoticeWitness ReturnPr HoldMergePass RecordRerun LapseApprovals ResetTask ListenActivity EndListen RestStep LiftRest)
 
   require Logger
 

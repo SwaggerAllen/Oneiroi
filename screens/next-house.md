@@ -762,6 +762,11 @@ it, straight to the list, unless the step back is already the list.
     questions close or anything else arrives for it. No client change:
     the card's `rest` is carried for a later use and read by nothing yet.
 
+**Built (sunna#227).** A step's delivery line follows
+the live binding when another conversation takes the primary coder's slot.
+The line names the new conversation and runtime. A limit settled on the
+superseded conversation's turn applies only to steps still bound to its key.
+
 ## The document screen
 
 One screen for a document (design/document-threads.md §5), reached from

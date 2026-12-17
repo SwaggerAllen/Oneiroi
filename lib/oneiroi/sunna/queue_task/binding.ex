@@ -3,13 +3,14 @@ defmodule Oneiroi.Sunna.QueueTask.Binding do
   A step's binding to her primary coder's conversation, a part of a
   task's aggregate (`Oneiroi.Sunna.QueueTask`, sunna#219). One binding at
   a time, its session key, runtime and state, `live`, `ended` or
-  `pending`, changed only by four transitions, each one event on the
+  `pending`, changed only by transitions recorded on the
   step's own stream: a handoff binds it (`StepBound`, decided with the
   handoff in `QueueTask.Holders`); the bound conversation's end marks it
   ended; a resume of the same session makes it live again, only while
   the binding is still to that key; and a reopen clears it (any move
   that clears the handoff, `Acts.put_act/3`). A pending binding settles
-  on the conversation that answered its wake.
+  on the conversation that answered its wake. A slot-taking moves a
+  live binding directly from its superseded key to the holder.
 
   And her primary's usage limit blocking a bound step once: idempotent on
   the step and the turn, a step no longer live recorded as refused, never
@@ -27,12 +28,20 @@ defmodule Oneiroi.Sunna.QueueTask.Binding do
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
-  def handles, do: [C.EndBinding, C.ResumeBinding, C.SettleBinding, C.BlockForLimit]
+  def handles,
+    do: [C.EndBinding, C.ResumeBinding, C.MoveBinding, C.SettleBinding, C.BlockForLimit]
 
   @doc "The events this part folds."
   @spec folds() :: [module()]
   def folds,
-    do: [E.StepBound, E.BindingSettled, E.BindingEnded, E.BindingResumed, E.LimitBlockRefused]
+    do: [
+      E.StepBound,
+      E.BindingSettled,
+      E.BindingEnded,
+      E.BindingResumed,
+      E.BindingMoved,
+      E.LimitBlockRefused
+    ]
 
   # ---- execute ----
 
@@ -66,6 +75,26 @@ defmodule Oneiroi.Sunna.QueueTask.Binding do
           task: c.task,
           act: c.act,
           session_key: key
+        }
+
+      _other ->
+        []
+    end
+  end
+
+  def execute(%{} = s, %C.MoveBinding{} = c) do
+    case bound(s, c) do
+      %{state: "live", session_key: key} when key == c.from_key and key != c.session_key ->
+        %E.BindingMoved{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          act: c.act,
+          from_key: c.from_key,
+          session_key: c.session_key,
+          title: c.title,
+          cause_id: c.cause_id
         }
 
       _other ->
@@ -166,6 +195,9 @@ defmodule Oneiroi.Sunna.QueueTask.Binding do
         title: e.title,
         letters: e.letters || []
       )
+
+  def apply(%{} = s, %E.BindingMoved{} = e),
+    do: rebind(s, e.act, session_key: e.session_key, title: e.title)
 
   def apply(%{} = s, %E.BindingEnded{} = e), do: rebind(s, e.act, state: "ended")
   def apply(%{} = s, %E.BindingResumed{} = e), do: rebind(s, e.act, state: "live")

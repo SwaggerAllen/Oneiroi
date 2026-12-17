@@ -117,6 +117,12 @@ defmodule Oneiroi.Truss do
   @spec consider_pending(String.t(), keyword()) :: {:sent, String.t()} | atom()
   defexport(consider_pending(resident_id, opts), do: Wakes.consider_pending(resident_id, opts))
 
+  @doc "Retires the daemon wakes standing at a superseded coder key (truss#12)."
+  @spec supersede_coder_wakes(String.t(), String.t()) :: :ok
+  defexport(supersede_coder_wakes(resident_id, key),
+    do: Wakes.supersede_coder_wakes(resident_id, key)
+  )
+
   @doc "A resident's held letters waiting on an offline daemon, for the bell."
   @spec offline_holds(String.t()) :: [map()]
   defexport(offline_holds(resident_id), do: Wakes.offline_holds(resident_id))

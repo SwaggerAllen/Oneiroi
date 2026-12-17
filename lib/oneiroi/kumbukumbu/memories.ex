@@ -22,6 +22,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Coders
+  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains
@@ -2075,12 +2076,21 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   defp reader(resident_id, session_key) do
     case Scope.resident(resident_id, fn -> Store.session(session_key) end) do
-      nil -> nil
-      %{kind: "work"} = s -> {:work, session_key, Conversation.title(s)}
+      nil ->
+        nil
+
+      %{kind: "work"} = s ->
+        {:work, session_key, Conversation.title(s)}
+
       # Her coder's conversation reads its step's letters by key
       # (kumbukumbu#169), every other by its name.
-      %{kind: "adapter"} = s -> {:coder, session_key, Conversation.title(s)}
-      s -> Conversation.title(s)
+      %{kind: "adapter"} = s ->
+        if CoderSlots.supersession(resident_id, session_key) == nil do
+          {:coder, session_key, Conversation.title(s)}
+        end
+
+      s ->
+        Conversation.title(s)
     end
   end
 

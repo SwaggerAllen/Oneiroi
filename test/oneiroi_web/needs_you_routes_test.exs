@@ -34,7 +34,7 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
   defp read(ctx),
     do: ctx.token |> as() |> get("/v1/residents/#{ctx.id}/needs_you") |> json_response(200)
 
-  # Her coder's six kinds (sunna#217 to #219) and the truss's three
+  # Her coder's notices (sunna#217 to #219, #227) and the truss's three
   # (truss#5, #6) as their sources build them, JSON-encoded as the route
   # sends them: the schema the client's types come from carries each.
   test "her coder's and the truss's entries fit the entry's schema" do
@@ -55,6 +55,12 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
       {"limit_reset_due", "queue", %{step: "123.8", task: 123, runtime: "codex", reset: at}},
       {"binding_ended", "queue", %{step: "123.8", task: 123, title: "The build"}},
       {"delegation_orphaned", "queue", %{step: "123.8", delegation_id: "d1", outcome: "ok"}},
+      {"coder_superseded", "queue",
+       %{
+         old_titles: ["The first build", "The second build"],
+         new_title: "The build",
+         steps: ["123.8", "123.9"]
+       }},
       {"truss_offline", "settings", %{machine: "studio", since: at, held_letters: 2}},
       {"truss_wrong_target", "settings",
        %{machine: nil, slug: "mira", runtime: "codex", session_key: "codex:abc"}},

@@ -239,7 +239,7 @@ defmodule Oneiroi.Sunna.Work do
   end
 
   def execute(%__MODULE__{}, %Commands.RecordCoderNotice{} = c)
-      when c.kind in ~w(coder_limit delegation_orphaned) and is_binary(c.ref),
+      when c.kind in ~w(coder_limit delegation_orphaned coder_superseded) and is_binary(c.ref),
       do: notice(c)
 
   def execute(%__MODULE__{}, %Commands.RecordCoderNotice{}),

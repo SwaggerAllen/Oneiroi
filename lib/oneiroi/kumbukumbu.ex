@@ -96,6 +96,7 @@ defmodule Oneiroi.Kumbukumbu do
 
   alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.Coders
+  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Days
   alias Oneiroi.Kumbukumbu.Domains
@@ -119,6 +120,10 @@ defmodule Oneiroi.Kumbukumbu do
   @impl Oneiroi.Component
   def config do
     [
+      {:coder_sweep_port, "KUMBUKUMBU_CODER_SWEEP_PORT",
+       cast: &__MODULE__.cast_coder_sweep_port/1,
+       default: "truss",
+       usage: "the integration that recovers coder slot sweeps (kumbukumbu#179)"},
       {:index_tokens, "KUMBUKUMBU_INDEX_TOKENS",
        cast: :integer,
        default: "1500",
@@ -357,6 +362,13 @@ defmodule Oneiroi.Kumbukumbu do
 
   @impl Oneiroi.Component
   def telemetry_events, do: [[:oneiroi, :kumbukumbu, :turn_attributed]]
+
+  @doc false
+  @spec cast_coder_sweep_port(String.t()) :: {:ok, module()} | {:error, String.t()}
+  def cast_coder_sweep_port("truss"), do: {:ok, :"Elixir.Oneiroi.Truss.CoderSweepPort"}
+
+  # oneiroi:allow error_site: config casts return a configuration report line
+  def cast_coder_sweep_port(other), do: {:error, "is #{inspect(other)}, expected \"truss\""}
 
   @doc false
   def cast_allow(v) when v in ["allow", "deny"], do: {:ok, v}
@@ -734,6 +746,57 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(open_coder_conversations(resident_id, runtime),
     do: Coders.open_coder_conversations(resident_id, runtime)
   )
+
+  @doc "Orders coder addressing edges with the resident's slot changes."
+  @spec with_coder_slot_lock(String.t(), (-> result)) :: result | :aborted when result: var
+  defexport(with_coder_slot_lock(resident_id, fun), do: CoderSlots.locked(resident_id, fun))
+
+  @doc "The replacement for a coder conversation displaced from the slot, or nil."
+  @spec coder_supersession(String.t(), String.t() | nil) :: map() | nil
+  defexport(coder_supersession(resident_id, key), do: CoderSlots.supersession(resident_id, key))
+
+  @doc "Recovers a slot-taking for the exact lifecycle event. The caller holds the slot lock."
+  @spec recover_coder_slot(String.t(), String.t(), String.t(), integer()) ::
+          :ok | {:error, term()}
+  defexport(recover_coder_slot(resident_id, key, cause, version),
+    do: CoderSlots.take(resident_id, key, cause, version)
+  )
+
+  @doc "The recorded holder in this runtime, including a holder whose conversation ended."
+  @spec coder_slot_key(String.t(), String.t()) :: String.t() | nil
+  defexport(coder_slot_key(resident_id, runtime),
+    do: CoderSlots.key(resident_id, runtime)
+  )
+
+  @doc "Whether a keyed wake was permanently superseded."
+  @spec superseded_coder_wake?(String.t(), String.t()) :: boolean()
+  defexport(superseded_coder_wake?(resident_id, wake_id),
+    do: CoderSlots.superseded_wake?(resident_id, wake_id)
+  )
+
+  @doc "Unfinished coder slot sweeps, oldest first."
+  @spec unfinished_coder_sweeps(String.t()) :: [map()]
+  defexport(unfinished_coder_sweeps(resident_id), do: CoderSlots.unfinished(resident_id))
+
+  @doc "Records completion of a coder slot sweep."
+  @spec complete_coder_sweep(String.t(), String.t()) :: :ok | {:error, term()}
+  defexport(complete_coder_sweep(resident_id, cause), do: CoderSlots.complete(resident_id, cause))
+
+  @doc "Marks a displaced coder's outstanding platform nonces."
+  @spec supersede_coder_wakes(String.t(), String.t(), String.t()) :: :ok | {:error, term()}
+  defexport(supersede_coder_wakes(resident_id, old, next),
+    do: CoderSlots.supersede_wakes(resident_id, old, next)
+  )
+
+  @doc "Moves a displaced coder's unread letters, including those with no step."
+  @spec move_coder_letters(String.t(), String.t(), String.t()) :: :ok | {:error, term()}
+  defexport(move_coder_letters(resident_id, old, next),
+    do: CoderSlots.move_letters(resident_id, old, next)
+  )
+
+  @doc "Recovers unfinished slot sweeps. The caller holds the resident's slot lock."
+  @spec recover_coder_sweeps(String.t()) :: :ok | {:error, term()}
+  defexport(recover_coder_sweeps(resident_id), do: CoderSlots.recover(resident_id))
 
   @doc "Records a secondary run registered against a lease (kumbukumbu#170); `attrs`: session_key, turn_ref, lease_id, household, task, act, runtime, worktree."
   @spec start_delegation(String.t(), map(), Oneiroi.Actor.t()) ::
