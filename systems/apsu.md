@@ -1,5 +1,8 @@
 ---
 paths:
+  - tests/staging/**
+  - .github/workflows/staging-journeys.yml
+  - .github/workflows/staging-performance.yml
   - lib/oneiroi_web/routes/apsu.ex
   - lib/oneiroi/apsu/**
   - lib/oneiroi/apsu.ex
@@ -297,6 +300,8 @@ Its tables besides those: `apsu_span` and `apsu_span_policy` (#26), `apsu_health
   - *Sessions stay host-local.* The session cookie's name and attributes (gaia#5) are unchanged, so a session belongs to the origin that set it: a session on an accepted origin survives every change of these settings, and a browser at another accepted origin signs in there once, by the usual password and second factor, and holds a separate session. Nothing copies or migrates a session between origins. An API token is a server-side credential and works on any accepted origin with its scope unchanged.
   - *One service.* Every accepted origin is the same service over the same data, so a change of these settings, a rollback included, moves no data and deletes nothing written through any origin.
   - *What it changes.* Amends apsu#19 (the endpoint answers as its primary, which `RENDER_EXTERNAL_URL` is only while no override is set), gaia#5 (the endpoint's own Origin is any accepted origin), gaia#9 (the contract's Origin cases cover each accepted origin and the refused near misses) and brain#6 (the socket checks the whole origin against the same set). Leaves apsu#64 as it is: the server's name in a citation is set apart from the primary and never follows it.
+
+- **#73 Staging journeys and performance probes run on demand outside the queue.** Only the verified release preview with an isolated synthetic dataset may receive test credentials and traffic. A change of deploy invalidates a measurement. Each size must prove the expected task and handoff state before its timing counts. Publish only bounded, nonidentifying evidence. These checks spend no model tokens and have no role in automatic release approval.
 
 ## #10 Initial vs target
 

@@ -1,0 +1,52 @@
+name: Staging journeys
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Optional full staging commit
+        type: string
+
+permissions:
+  contents: read
+  deployments: read
+  pull-requests: read
+concurrency:
+  group: isolated-staging-suites
+  cancel-in-progress: false
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main' && github.repository == 'SwaggerAllen/Oneiroi'
+    environment: staging-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: tests/staging
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.22.0'
+      - run: npm ci --ignore-scripts && npm run check && npm test
+      - run: ./node_modules/.bin/playwright install --with-deps chromium --only-shell
+      - name: Verify preview and run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          STAGING_FIXTURES: ${{ secrets.STAGING_FIXTURES }}
+          PROFILE: journeys
+        run: node run.mjs "$PROFILE"
+      - name: Publish bounded evidence
+        if: always() && hashFiles('tests/staging/report.json') != ''
+        run: |
+          echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
+          cat report.json >> "$GITHUB_STEP_SUMMARY"
+          printf '\n~~~\n' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && hashFiles('tests/staging/report.json') != ''
+        with:
+          name: staging-journeys
+          path: tests/staging/report.json
+          retention-days: 7
