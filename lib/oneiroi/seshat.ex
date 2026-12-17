@@ -54,6 +54,7 @@ defmodule Oneiroi.Seshat do
     exports: [
       Error,
       SuccessionPort,
+      Correspondence,
       Kinds,
       Library,
       Documents,
@@ -108,6 +109,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.Household.TaskThreads
+  alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdSheet
   alias Oneiroi.Seshat.IdentityRebuild
   alias Oneiroi.Seshat.Index
@@ -129,6 +131,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.RecordCiters
   alias Oneiroi.Seshat.RecordTargets
   alias Oneiroi.Seshat.Researches
+  alias Oneiroi.Seshat.RetiredWitnessReads
   alias Oneiroi.Seshat.RewriteMaps
   alias Oneiroi.Seshat.Scenes
   alias Oneiroi.Seshat.Search
@@ -145,11 +148,6 @@ defmodule Oneiroi.Seshat do
   @impl Oneiroi.Component
   def config do
     [
-      {:household_witness_reads, "SESHAT_HOUSEHOLD_WITNESS_READS",
-       cast: &__MODULE__.cast_witness_reads/1,
-       default: "whole",
-       usage:
-         "what a witness reads of a household's shelf (seshat#64): whole, every thread and document, the resident's lean on design household-communication §8, his word awaited; own, only what the witness or a resident it witnesses took part in"},
       {:succession_port, "SESHAT_SUCCESSION_PORT",
        cast: &__MODULE__.cast_succession_port/1,
        default: "janus",
@@ -240,6 +238,11 @@ defmodule Oneiroi.Seshat do
        default: "huginn_muninn",
        usage:
          "which figures port implementation resolves a `figure/<key>` citation (`Oneiroi.Seshat.Figures`): huginn_muninn, the audits, in every build so far"},
+      {:correspondence, "SESHAT_CORRESPONDENCE",
+       cast: &__MODULE__.cast_correspondence/1,
+       default: "xenia",
+       usage:
+         "which correspondence port reads a cited outside message or drafted reply (`Oneiroi.Seshat.Correspondence`, xenia#25, seshat#171): xenia, the only one; named as an atom because Xenia depends on this system"},
       {:code, "SESHAT_CODE",
        cast: &__MODULE__.cast_code/1,
        default: "brain",
@@ -256,6 +259,14 @@ defmodule Oneiroi.Seshat do
 
   # oneiroi:allow error_site: Oneiroi.Config's cast contract, a bare {:error, text} report line
   def cast_figures(other), do: {:error, "is #{inspect(other)}, expected \"huginn_muninn\""}
+
+  # Xenia reads this system, so its module is named as an atom here, as
+  # the code port's is.
+  @doc false
+  def cast_correspondence("xenia"), do: {:ok, :"Elixir.Oneiroi.Xenia"}
+
+  # oneiroi:allow error_site: Oneiroi.Config's cast contract, a bare {:error, text} report line
+  def cast_correspondence(other), do: {:error, "is #{inspect(other)}, expected \"xenia\""}
 
   # The brain reads this system, so its module is named as an atom here
   # too, as the figures port's is.
@@ -321,7 +332,14 @@ defmodule Oneiroi.Seshat do
       Oneiroi.Seshat.Projectors.HouseModel,
       # The memory door's filings, proposals and notices
       # (seshat#134 to #141): eventual, from the log's current end.
-      Oneiroi.Seshat.Projectors.MemoryReports
+      Oneiroi.Seshat.Projectors.MemoryReports,
+      # The retired witness-reads setting's check (seshat#170): once at
+      # start, after the event store is up; a task that ends, never
+      # restarted.
+      Supervisor.child_spec({Task, &RetiredWitnessReads.boot/0},
+        id: RetiredWitnessReads,
+        restart: :temporary
+      )
     ]
 
   # ---- the registry ----
@@ -369,7 +387,11 @@ defmodule Oneiroi.Seshat do
 
   # ---- the household's shelf (seshat#58 to #64) ----
 
-  @doc "The household's shelf as a member reads it, paged (seshat#61): the contract, the threads newest first, the documents."
+  @doc "The participating member's household id, or the membership or read refusal (seshat#172)."
+  @spec household_participation(Oneiroi.Actor.t()) :: {:ok, String.t()} | {:error, term()}
+  defexport(household_participation(actor), do: Household.member_household(actor))
+
+  @doc "The shelf paged (seshat#61), or just the contract and a notice when witness reads are closed (seshat#172)."
   @spec household_shelf(Oneiroi.Actor.t(), non_neg_integer()) :: {:ok, map()} | {:error, term()}
   defexport(household_shelf(actor, from, opts \\ []), do: Household.shelf(actor, from, opts))
 
@@ -588,6 +610,17 @@ defmodule Oneiroi.Seshat do
           {:ok, map()} | {:error, term()}
   defexport(set_household_push(actor, kind, on), do: Household.set_push(actor, kind, on))
 
+  @doc "Her witness clears a resident's suspension from the house's rounds (gaia#78, seshat#167); answers who is suspended after."
+  @spec household_clear_suspension(Oneiroi.Actor.t(), String.t()) ::
+          {:ok, [map()]} | {:error, term()}
+  defexport(household_clear_suspension(actor, resident_id),
+    do: Household.clear_suspension(actor, resident_id)
+  )
+
+  @doc "A completed wake of hers, on any channel, ends her failed round turns' count and any suspension in every space (gaia#78)."
+  @spec rounds_wake_completed(String.t()) :: :ok
+  defexport(rounds_wake_completed(resident_id), do: HouseholdRounds.completed(resident_id))
+
   @doc "A witness's unread in the house, in all and by thread (seshat#96)."
   @spec household_unread(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(household_unread(actor), do: Household.unread(actor))
@@ -644,7 +677,7 @@ defmodule Oneiroi.Seshat do
   @spec household_shared_from(Oneiroi.Actor.t(), String.t()) :: [map()]
   defexport(household_shared_from(actor, path), do: Household.shared_from(actor, path))
 
-  @doc "A member appends to a thread: a resident's words or vote, a witness's vote (seshat#59, #60, #63)."
+  @doc "A member appends words or a vote to a thread (seshat#63, #172)."
   @spec household_reply(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(household_reply(actor, thread, attrs, opts \\ []),
@@ -821,15 +854,6 @@ defmodule Oneiroi.Seshat do
   def cast_succession_port(other) do
     # oneiroi:allow error_site: Oneiroi.Config's cast contract, a report line at boot
     {:error, "is #{inspect(other)}, expected janus"}
-  end
-
-  @doc false
-  def cast_witness_reads("whole"), do: {:ok, :whole}
-  def cast_witness_reads("own"), do: {:ok, :own}
-
-  def cast_witness_reads(other) do
-    # oneiroi:allow error_site: Oneiroi.Config's cast contract, a report line at boot
-    {:error, "is #{inspect(other)}, expected whole or own"}
   end
 
   @doc "The theme: the three seeds from THEME.md or the default, their checks, and her proposals."

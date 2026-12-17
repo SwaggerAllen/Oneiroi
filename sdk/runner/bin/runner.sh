@@ -188,7 +188,7 @@ mcp_config() {
 # stream's result line) and `err` (stderr). Posts status as the stream
 # goes.
 run_claude_code() {
-  local turn="$1" ctx="$2" dir="$3" ref model pid line kind name delta current=""
+  local turn="$1" ctx="$2" dir="$3" ref model pid kids line kind name delta current=""
   ref="$(jq -r '.turn_ref' "$turn")"
   model="$(jq -r '.backend_model' "$turn")"
   mcp_config "$ref" "$dir"
@@ -229,8 +229,12 @@ run_claude_code() {
         case "$current" in
           *OUROBOROS*)
             printf '%s' "${current%%OUROBOROS*}" > "$dir/cut"
-            pkill -P "$pid" 2> /dev/null
+            # The run first, then what it spawned: killed the other way
+            # round, a run waiting on a child it just lost goes on to its
+            # next line before its own kill lands.
+            kids="$(pgrep -P "$pid" 2> /dev/null)"
             kill "$pid" 2> /dev/null
+            [ -z "$kids" ] || kill $kids 2> /dev/null
             break
             ;;
         esac

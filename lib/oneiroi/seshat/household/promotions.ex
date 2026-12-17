@@ -48,7 +48,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   def promote(%Actor{kind: :resident, id: id} = actor, from, attrs, opts) when is_map(attrs) do
     terms = attrs["terms"] || "workspace_only"
 
-    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
+    with {:ok, w} <- Core.participate(actor, Keyword.get(opts, :space, :house)),
          :ok <- Core.may_post(actor, w),
          :ok <- terms_ok(terms),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
@@ -94,7 +94,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
         words
       )
       when is_binary(path) do
-    with {:ok, w} <- Core.workspace(actor, space),
+    with {:ok, w} <- Core.participate(actor, space),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
          {:ok, text, at} <- source_text(id, path, words),
          copy = "shared/#{slug}/#{path}",
@@ -158,7 +158,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   # act. Under her shared folder, where the workspace's reads find it: the
   # house's paths host no `records/` at a workspace's root.
   def write_c0(%Actor{kind: :resident, id: id} = actor, {:succession, _} = space, bundle, digest) do
-    with {:ok, w} <- Core.workspace(actor, space),
+    with {:ok, w} <- Core.participate(actor, space),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
          {:ok, _view} <- Core.provision_for_write(w) do
       c0 = "shared/#{slug}/records/c0.md"
@@ -188,7 +188,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
 
   @doc false
   def unpromote(%Actor{kind: :resident, id: id} = actor, name) do
-    with {:ok, w} <- Core.workspace(actor),
+    with {:ok, w} <- Core.participate(actor),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
          copy = copy_path(slug, name),
          {:ok, _view} <- Core.provision_for_write(w) do

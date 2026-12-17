@@ -5,8 +5,8 @@ defmodule Oneiroi.Kumbukumbu.Ranking do
   learned edges out of the seed, and the exploration's draw, which are
   returned (R) and which rejected, with every score.
 
-  A candidate scores `similarity + λ · Σ w(seed → candidate)`, the
-  weights decayed to now; the seed is the top of C by similarity alone,
+  A candidate scores `similarity + λ · Σ w(seed → candidate)`, each
+  learned weight read as stored (kumbukumbu#160: no decay on read); the seed is the top of C by similarity alone,
   what the turn is about. R is the ranked candidates above the line,
   up to the ranked share of the lines and the token budget, then the
   explored ones drawn from outside the ranked set (the 20%). With every
@@ -21,7 +21,7 @@ defmodule Oneiroi.Kumbukumbu.Ranking do
   @doc """
   Each candidate's edge from the seeds, by today's arithmetic and only so
   (kumbukumbu#46, #53, #154): per seed and target, the learned weight
-  (decayed to now) plus the citations' contributions, bounded in
+  (as stored, kumbukumbu#160) plus the citations' contributions, bounded in
   [-1, 1], summed over the seeds. Read off what default context's hop
   gathered out of the seeds (`Oneiroi.Kumbukumbu.Traversal.default_context/3`),
   its learned and citation connections between bookmarks; the

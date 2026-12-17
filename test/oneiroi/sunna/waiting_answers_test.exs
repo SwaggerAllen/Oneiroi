@@ -73,8 +73,9 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
   # gap slot in the one, a gap slot in the other.
   @before %{
     "queue_work" => "b30bf53e6dbffd2e08b2153b0866f7e8bc054d5add0a0d4874682c6669ab2cec",
-    # Its coder words since sunna#217 (the rule's own text unchanged).
-    "queue_handoff" => "e36acc01cbe343b725b8bb7c8c0dde8a4f1da81b9432746fbf1c46483ac40f60",
+    # Its coder words since sunna#217, and its conversation choice since
+    # sunna#219's task #181 amendment (the rule's own text unchanged).
+    "queue_handoff" => "9a3682c9feb015786ce636e6599956f284390ad664ea62ad78c8ae0162a563d6",
     "queue_work_continue" => "4789b08c36da85f75bb5e8c1ba55e52b720eb6079bd09547582362b72389ab5e",
     "queue_work_wrap" => "eaa30bd031e39e262785a16a893b2ed9af7734a850da0110461a6a376605011e"
   }

@@ -47,7 +47,9 @@ jobs:
         # default when the blueprint is created and moves this line in
         # the same commit); a suite against another major says nothing
         # about production.
-        image: pgvector/pgvector:pg16
+        # Avoid Docker Hub token throttling on shared runners. The digest
+        # matches the upstream pg16 index across all test partitions.
+        image: mirror.gcr.io/pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
         env:
           POSTGRES_USER: oneiroi
           POSTGRES_PASSWORD: oneiroi

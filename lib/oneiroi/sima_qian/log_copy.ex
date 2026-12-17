@@ -408,6 +408,8 @@ defmodule Oneiroi.SimaQian.LogCopy do
         " AND (#{cols}) > (#{bound})"
       end
 
+    on_conflict = if table == "kumbukumbu_context_text", do: " ON CONFLICT DO NOTHING", else: ""
+
     # The names and types are the catalog's own, the size a setting.
     # sobelow_skip ["SQL.Query"]
     %{rows: [[n, next]]} =
@@ -417,8 +419,8 @@ defmodule Oneiroi.SimaQian.LogCopy do
           SELECT * FROM "#{table}" WHERE "#{key}" = $1::uuid#{after_cursor}
           ORDER BY #{cols} LIMIT #{Integer.to_string(size)}
         ),
-        ins AS (INSERT INTO "#{table}" (#{names}) SELECT #{exprs} FROM chunk RETURNING 1)
-        SELECT (SELECT count(*) FROM ins), (SELECT ARRAY[#{last}] FROM chunk ORDER BY #{desc} LIMIT 1)
+        ins AS (INSERT INTO "#{table}" (#{names}) SELECT #{exprs} FROM chunk#{on_conflict} RETURNING 1)
+        SELECT (SELECT count(*) FROM chunk), (SELECT ARRAY[#{last}] FROM chunk ORDER BY #{desc} LIMIT 1)
         """,
         [id, to_id | cursor || []]
       )

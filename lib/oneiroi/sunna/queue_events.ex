@@ -546,7 +546,7 @@ defmodule Oneiroi.Sunna.Events.Queue do
   # priority order, each a batch (`batch`, its `tasks` in order) or a task
   # in no batch (`task`), and whether it is `open`.
   defmodule BacklogArranged do
-    use Oneiroi.Event, version: 1, fields: [:id, :entries]
+    use Oneiroi.Event, version: 1, fields: [:id, :entries, :revision]
   end
 
   # The household's queue moved to a stream per task (sunna#126): the

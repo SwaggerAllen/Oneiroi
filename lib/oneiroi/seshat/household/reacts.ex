@@ -6,6 +6,7 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   after it; the sender's recent glyphs; and what an author is told
   (brain#189), the household's marker per author.
 
+  A witness needs effective write to react (seshat#172).
   Free to give: no token, no quota, no turn, no wake, no round. A react
   closes, approves, decides, marks read or moves nothing, and nothing in
   memory reads it.
@@ -29,7 +30,6 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Reading
   alias Oneiroi.Seshat.HouseReactRouter
   alias Oneiroi.Seshat.Store.HouseReact
   alias Oneiroi.Seshat.Store.HouseReactTold
@@ -42,7 +42,8 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   # `space:` anything but the house is refused as not a house thread.
   def react(%Actor{} = actor, thread_name, post, glyph, opts \\ []) do
     with :ok <- house_space(Keyword.get(opts, :space, :house)),
-         {:ok, w} <- Core.workspace(actor, :house),
+         {:ok, w} <- Core.participate(actor, :house),
+         :ok <- Core.may_post(actor, w),
          thread when is_binary(thread) <-
            Files.thread_path(to_string(thread_name || "")) || Files.no_thread(thread_name),
          {:ok, post} <- post_of(post),
@@ -61,7 +62,6 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   # ordered by (seshat#160).
   defp one_step(actor, w, view, {thread, post, glyph}, by) do
     with {:ok, t} <- Files.load_thread(view, thread),
-         true <- Reading.visible?(actor, w, Files.ids(t)) || Files.no_thread(thread),
          :ok <- house_thread(t),
          {:ok, author} <- post_author(t, post),
          :ok <- not_own(actor, author) do
@@ -271,7 +271,7 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   # The house ledger's highest number, 0 before the first: a trial's
   # answer numbers after it (brain#190).
   def highest(%Actor{} = actor) do
-    with {:ok, w} <- Core.workspace(actor, :house) do
+    with {:ok, w} <- Core.participate(actor, :house) do
       {:ok,
        Scope.platform(fn ->
          Repo.one(from(r in HouseReact, where: r.household_id == ^w.id, select: max(r.number)))
@@ -282,7 +282,7 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   @doc false
   # The member's own recent distinct glyphs in the house, newest first.
   def recent(%Actor{} = actor) do
-    with {:ok, w} <- Core.workspace(actor, :house) do
+    with {:ok, w} <- Core.participate(actor, :house) do
       glyphs =
         Scope.platform(fn ->
           Repo.all(

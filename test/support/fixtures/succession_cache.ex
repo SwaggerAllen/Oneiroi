@@ -16,6 +16,8 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
     * every row of every table the test's transaction inserted into
       (read under the platform scope; the test began pristine, so each
       row is the walk's);
+    * the resident context texts committed with its events, selected by
+      the resident ids written by the walk;
     * every stream it created in the event store (`eventstore`, which the
       sandbox does not cover), each event with its place in `$all` or
       its absence from it (a fork's copied lines are unlinked on
@@ -34,9 +36,10 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
   witness's email, the backup's path) is mapped to a fresh one, and the
   copy is written under the new ids:
 
-    * rows inserted into the test's own transaction, so the sandbox
-      rolls them back; a serial column takes its sequence's next value,
-      in the walk's order;
+    * projection rows inserted into the test's own transaction, so the
+      sandbox rolls them back; a serial column takes its sequence's next
+      value, in the walk's order. Context texts are committed with the
+      restored event streams, as they were on the walk;
     * streams written into the event store's tables beside the log, as
       `Oneiroi.SimaQian.LogCopy` writes a fork's. A linked event takes a
       place in `$all` below zero, behind every subscription's position,
@@ -385,9 +388,12 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
     end
   end
 
+  @context_table "kumbukumbu_context_text"
+
   # Every row of every table this transaction has inserted into (its
   # own statistics, `pg_stat_xact_user_tables`: the test began pristine,
-  # so a row it can see is one it wrote).
+  # so a row it can see is one it wrote). Context texts land with the
+  # event store, outside this transaction, and are picked by resident.
   defp capture_rows do
     written =
       q!(
@@ -395,15 +401,47 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
       ).rows
       |> List.flatten()
       |> MapSet.new()
+      |> MapSet.delete(@context_table)
 
     platform_keeping(fn ->
-      for {t, cols, serial} <- tables(),
-          MapSet.member?(written, t),
-          [[json]] = q!(~s|SELECT json_agg(x)::text FROM "#{t}" x|).rows,
-          json != nil do
-        {t, cols, serial, json}
-      end
+      tables = tables()
+
+      rows =
+        for {t, cols, serial} <- tables,
+            MapSet.member?(written, t),
+            [[json]] = q!(~s|SELECT json_agg(x)::text FROM "#{t}" x|).rows,
+            json != nil do
+          {t, cols, serial, json}
+        end
+
+      rows ++ capture_context(rows, tables)
     end)
+  end
+
+  defp capture_context(rows, tables) do
+    case List.keyfind(rows, "agathos_daimon_resident", 0) do
+      {_, _, _, json} ->
+        ids = json |> Jason.decode!() |> Enum.map(& &1["id"])
+        capture_context_rows(ids, List.keyfind(tables, @context_table, 0))
+
+      nil ->
+        []
+    end
+  end
+
+  defp capture_context_rows(ids, {table, cols, serial}) do
+    query = """
+    SELECT json_agg(x)::text FROM (
+      SELECT resident_id, digest, convert_from(text, 'UTF8') AS text, at
+      FROM kumbukumbu_context_text
+      WHERE resident_id::text = ANY($1)
+    ) x
+    """
+
+    case q!(query, [ids]).rows do
+      [[nil]] -> []
+      [[json]] -> [{table, cols, serial, json}]
+    end
   end
 
   # Every UUID the walk wrote. The test was pristine and no UUID is
@@ -848,7 +886,9 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
     restore_es(snap, rw)
 
     platform_keeping(fn ->
-      for {t, cols, serial, json} <- snap.rows, do: insert(t, cols, serial, rw.(json))
+      for {t, cols, serial, json} <- snap.rows,
+          t != @context_table,
+          do: insert(t, cols, serial, rw.(json))
     end)
 
     ctx = deep(snap.ctx, rw)
@@ -1053,6 +1093,26 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
     )
   end
 
+  # Commit texts with their events using the same connection a later
+  # context append will use. A sandbox row would hold the conflicting
+  # digest's lock until the test ended, while that append waits for it.
+  defp restore_context(_conn, nil, _rw), do: :ok
+
+  defp restore_context(conn, {@context_table, _cols, _serial, json}, rw) do
+    Postgrex.query!(conn, "SELECT set_config('oneiroi.scope', 'platform', true)", [])
+
+    Postgrex.query!(
+      conn,
+      """
+      INSERT INTO kumbukumbu_context_text (resident_id, digest, text, at)
+      SELECT resident_id, digest, convert_to(text, 'UTF8'), at
+      FROM json_to_recordset($1::text::json)
+        AS rows(resident_id uuid, digest text, text text, at timestamp)
+      """,
+      [rw.(json)]
+    )
+  end
+
   defp restore_es(snap, rw) do
     Postgrex.transaction(es_conn(), fn conn ->
       Postgrex.query!(
@@ -1061,6 +1121,7 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
         []
       )
 
+      restore_context(conn, List.keyfind(snap.rows, @context_table, 0), rw)
       ids = Map.new(snap.streams, &insert_stream(conn, &1, rw))
       events = Enum.map(snap.events, &event(&1, ids, rw))
       unless events == [], do: insert_events(conn, events)

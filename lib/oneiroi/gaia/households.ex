@@ -607,7 +607,7 @@ defmodule Oneiroi.Gaia.Households do
 
   @doc """
   Closes a ballot whose term has run (gaia#30, #31): the tally over the
-  members at the close, and a carried bundle recorded as the contract's
+  eligible members at the close, and a carried bundle recorded as the contract's
   next version. Answers the outcome; a ballot closed already answers
   `{:ok, :closed}`.
   """
@@ -644,7 +644,7 @@ defmodule Oneiroi.Gaia.Households do
 
   # ---- a witness's pushes for the house (gaia#57) ----
 
-  @doc "A witness sets one push for the house on or off: round_end or rounds_stopped."
+  @doc "A witness sets one push for the house on or off: round_end, rounds_stopped or wakes_failing (gaia#78)."
   def set_push(household_id, kind, on, %Actor{} = actor) do
     command = %Commands.SetHouseholdPush{
       actor: actor,
@@ -660,7 +660,7 @@ defmodule Oneiroi.Gaia.Households do
     end
   end
 
-  @doc "A witness's pushes for the house, round_end and rounds_stopped by name: each on unless set off."
+  @doc "A witness's pushes for the house, round_end, rounds_stopped and wakes_failing by name: each on unless set off."
   def pushes(household_id, member_id) do
     set =
       Scope.platform(fn ->
@@ -673,7 +673,7 @@ defmodule Oneiroi.Gaia.Households do
       end)
       |> Map.new()
 
-    Map.merge(%{"round_end" => true, "rounds_stopped" => true}, set)
+    Map.merge(%{"round_end" => true, "rounds_stopped" => true, "wakes_failing" => true}, set)
   end
 
   # ---- mentions (gaia#46) ----
@@ -760,20 +760,15 @@ defmodule Oneiroi.Gaia.Households do
   end
 
   @doc "The house's settings in force: its contract's over the defaults (gaia#69)."
-  def settings(household_id) do
-    settings =
-      Scope.platform(fn ->
-        Repo.one(
-          from(c in Store.HouseholdContract,
-            where: c.household_id == ^household_id,
-            order_by: [desc: c.version],
-            limit: 1,
-            select: c.settings
-          )
-        )
-      end)
+  def settings(household_id), do: HouseSettings.shape(state(household_id))
 
-    HouseSettings.shape(settings)
+  # The floor and the settings must come from the same household state.
+  defp state(household_id) do
+    Commanded.aggregate_state(
+      Oneiroi.Commanded,
+      :"Elixir.Oneiroi.Gaia.Household",
+      "household-" <> household_id
+    )
   end
 
   @doc "The Gitea instance the household's repositories are on (gaia#43), or nil for the primary."
@@ -823,6 +818,26 @@ defmodule Oneiroi.Gaia.Households do
           id: household_id,
           slug: slug
         })
+  end
+
+  @doc """
+  Records that the household's witnesses' reads widened from the retired
+  `own` to whole (seshat#170), as the platform: `{:ok, :widened}` the
+  first time, `{:ok, :already}` once its stream holds the record, which
+  is its own marker.
+  """
+  def widen_witness_reads(household_id) do
+    %Commands.WidenHouseholdWitnessReads{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: household_id
+    }
+    |> HouseholdRouter.dispatch_sited()
+    |> case do
+      {:ok, []} -> {:ok, :already}
+      {:ok, [_widened]} -> {:ok, :widened}
+      {:error, _} = refused -> refused
+    end
   end
 
   @doc "The house's slug, or nil while it is unnamed."

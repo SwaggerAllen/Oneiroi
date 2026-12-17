@@ -78,8 +78,11 @@ defmodule Oneiroi.Gaia.Events do
 
   defmodule PushSubscribed do
     # A device that will be told, content-free, when the resident writes
-    # unprompted (gaia#15): its push service's endpoint, nothing else.
-    use Oneiroi.Event, version: 1, fields: [:id, :endpoint]
+    # unprompted (gaia#15): its push service's endpoint. Version 2 adds
+    # `origin` (gaia#81): the accepted origin (apsu#72) the subscribing
+    # request carried; nil on version 1, read as not recorded, and on a
+    # request that carried none.
+    use Oneiroi.Event, version: 2, fields: [:id, :endpoint, :origin], added: [:origin]
   end
 
   defmodule PushUnsubscribed do
@@ -399,6 +402,15 @@ defmodule Oneiroi.Gaia.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :slug]
   end
 
+  defmodule HouseholdWitnessReadsWidened do
+    # The household's witnesses read the whole house from here
+    # (seshat#170): the retired witness-reads setting read
+    # `own` at a start, so their reads widened from `from` to `to`, by
+    # `decision`. Recorded by the platform once: the event is its own
+    # marker, so a later start records nothing.
+    use Oneiroi.Event, version: 1, fields: [:id, :from, :to, :decision]
+  end
+
   defmodule HouseholdClockSet do
     # The workspace's own clock: the zone its check-ins keep, whatever
     # any member's own.
@@ -459,12 +471,16 @@ defmodule Oneiroi.Gaia.Events do
   end
 
   # A token spent: posted, skipped, empty (the wake said nothing),
-  # expired (its window closed: a loss, never a decision; brain#149), or
-  # opted_out.
+  # expired (its window closed: a loss, never a decision; brain#149),
+  # opted_out, or wake_failed (gaia#78; version 2): its wake answered
+  # with an error other than outlasting the wait, `failed` its stage,
+  # the error's kind and the reason (string keys), nil on every other
+  # outcome.
   defmodule RoundTurnSpent do
     use Oneiroi.Event,
-      version: 1,
-      fields: [:id, :thread, :turn_id, :resident_id, :round, :outcome]
+      version: 2,
+      fields: [:id, :thread, :turn_id, :resident_id, :round, :outcome, :failed],
+      added: [:failed]
   end
 
   # A turn's wake ended after its window had closed it `expired`
@@ -472,10 +488,14 @@ defmodule Oneiroi.Gaia.Events do
   # posted, kept on the turn for her to post deliberately; nil when the
   # wake ended with nothing to post (a none the window closed under).
   # `ref`, the wake's turn, whose assembly a later post is checked against.
+  # `failed` (gaia#78; version 2): the wake answered with an error other
+  # than outlasting the wait after the window closed the turn, its stage,
+  # kind and reason (string keys); nothing is kept then.
   defmodule RoundWakeEndedLate do
     use Oneiroi.Event,
-      version: 1,
-      fields: [:id, :thread, :turn_id, :resident_id, :round, :kept, :ref]
+      version: 2,
+      fields: [:id, :thread, :turn_id, :resident_id, :round, :kept, :ref, :failed],
+      added: [:failed]
   end
 
   # A kept answer posted by her, deliberately (brain#149): `number`, the
@@ -487,9 +507,31 @@ defmodule Oneiroi.Gaia.Events do
   end
 
   # A round with no output from anyone: the thread stops, waking nobody
-  # until a member posts to it.
+  # until a member posts to it. `reason` (gaia#78; version 2):
+  # `wakes_failed` when no turn of the round was silent and its wakes
+  # failed; nil for silence (and for every stop recorded before).
   defmodule RoundsStopped do
-    use Oneiroi.Event, version: 1, fields: [:id, :thread, :round]
+    use Oneiroi.Event, version: 2, fields: [:id, :thread, :round, :reason], added: [:reason]
+  end
+
+  # A failed round turn of hers counted toward her suspension (gaia#78):
+  # `failures`, her consecutive failed round turns in the space now.
+  defmodule RoundWakeFailureCounted do
+    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :turn_id, :failures]
+  end
+
+  # The platform suspends her from every round's order in the space
+  # (gaia#78): her failed round turns reached the bound. The platform's
+  # act, never hers: her opt-outs stand as they were.
+  defmodule RoundsResidentSuspended do
+    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :failures]
+  end
+
+  # Her failed round turns no longer count, and any suspension ends
+  # (gaia#78): `how`, `completed` (a wake of hers completed, on any
+  # channel) or `cleared` (her witness, by hand).
+  defmodule RoundFailuresReset do
+    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :how, :suspended]
   end
 
   defmodule RoundsOptedOut do

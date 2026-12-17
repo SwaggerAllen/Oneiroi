@@ -1198,6 +1198,8 @@ One tool keeps the door one door for her. The turn's own record of what it read 
 ## #178
 One tool keeps the language one call, so she writes a traversal where she used to chain reads by hand. Keeping the read contract means a cut traversal reads on as every paged tool does, by the exact next call. Recording default context's run beside its injection gives the index its provenance without changing what the index says.
 
+## #179
+The list is her account of what influenced the turn, so the tool says plainly what counts and that an empty answer is normal; a feedback that reads as a test invites a rubber stamp. The flag gives a turn that needed no memory its own answer, so its returns are not charged as though they failed. What her outputs cite is use she has already stated, so the brain passes it on rather than asking her to repeat it.
 ## #180
 Her tools are where the citation rules meet her turn. A plain read that showed old bytes would put two revisions in front of her, so the pinned read has to be asked for. A write that rewrote or refused silently would leave her not knowing what she stored. A record nobody edits can't take an edit, so attaching is the only way to cite ahead there.
 

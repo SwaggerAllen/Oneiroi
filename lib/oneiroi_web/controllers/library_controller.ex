@@ -597,8 +597,39 @@ defmodule OneiroiWeb.LibraryController do
 
   defp opened(o) do
     Map.merge(
-      %{scope: nil, path: nil, commit: nil, session: nil, turn: nil, key: nil, ref: nil},
-      Map.take(o, [:scope, :kind, :path, :commit, :session, :turn, :key, :ref])
+      %{
+        scope: nil,
+        path: nil,
+        commit: nil,
+        session: nil,
+        turn: nil,
+        key: nil,
+        ref: nil,
+        number: nil,
+        act: nil,
+        question: nil,
+        respell: nil,
+        section: nil,
+        reply: nil
+      },
+      # The targets apsu#70 added: a letter's or a task's number, a step's
+      # id, a question's citation and the question an old alias names.
+      Map.take(o, [
+        :scope,
+        :kind,
+        :path,
+        :commit,
+        :session,
+        :turn,
+        :key,
+        :ref,
+        :number,
+        :act,
+        :question,
+        :respell,
+        :section,
+        :reply
+      ])
     )
   end
 

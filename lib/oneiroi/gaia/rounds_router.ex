@@ -6,7 +6,7 @@ defmodule Oneiroi.Gaia.RoundsRouter do
     prefix: "rounds-",
     commands: "Oneiroi.Gaia.Commands",
     dispatching:
-      ~w(StartRounds SpendTurn EndRoundTurn EndRoundWakeLate MarkKeptAnswerPosted IssueDirectTurn OptOutOfRounds OptIntoRounds)
+      ~w(StartRounds SpendTurn EndRoundTurn EndRoundWakeLate MarkKeptAnswerPosted IssueDirectTurn OptOutOfRounds OptIntoRounds ResetRoundFailures)
 
   alias Oneiroi.Gaia.Error
 

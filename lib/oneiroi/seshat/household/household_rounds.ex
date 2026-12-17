@@ -16,10 +16,21 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
   **Waking.** Every turn issued is two jobs on `HouseholdTurnWorker`:
   the wake, now, and the expiry, at the turn's window. The wake runs
-  only while the turn is live; a wake that ends with the turn unspent
-  (she said nothing, or the wake was declined) ends it `empty`; the
-  expiry ends a turn still live then `expired`. Each end issues the
-  next turn, which is woken in its turn.
+  only while the turn is live; a wake that ran and ends with the turn
+  unspent (she said nothing) ends it `empty`; the expiry ends a turn
+  still live then `expired`. Each end issues the next turn, which is
+  woken in its turn.
+
+  **A failed wake** (gaia#78, seshat#167). A wake that answers with an
+  error other than outlasting the wait is read here first, before any
+  closing text: the turn ends `wake_failed` with its stage, read off
+  the wake log's read mark (`undelivered` unread, `after_start` read,
+  `declined` for her quiet hours), and a reason claiming only what that
+  stage knows. A turn she spent herself keeps her spend; a turn its
+  window ended records the failure as its late end. The next resident
+  woken in the thread is told what failed; a completed wake of hers on
+  any channel (`completed/1`) or her witness (`clear/3`) ends a
+  suspension, restarting the threads it stopped.
 
   **The window closing under her wake** (brain#149). An expiry is a
   loss, never a decision: a wake that ends after its window has closed
@@ -58,6 +69,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   alias Oneiroi.Gaia.Events
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.SuccessionPort
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
@@ -66,10 +78,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   @turn_worker :"Elixir.Oneiroi.Seshat.HouseholdTurnWorker"
   @actor Actor.new(:job, "household_rounds")
 
-  @doc "The line every house wake's note ends with (seshat#93): an answer in the chat stays in the chat."
-  def post_line,
-    do:
-      "What you answer in this chat stays in this chat; nobody in the house reads it. If you have something to say to the house, post it: household_reply in the thread, or household_post for a new one."
+  defdelegate post_line(), to: Core
 
   @doc "Whether the space talks in round-robin threads: a house by its charter, a succession's always (seshat#121)."
   def on?(household_id) do
@@ -330,10 +339,19 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
             # How a turn the window closed ended (brain#149), never her
             # words: an answer kept for her, a none, or unknown.
             closed_under: closed_under(t),
-            kept_posted: t.kept_posted
+            kept_posted: t.kept_posted,
+            # A failed wake's stage, kind and reason (gaia#78), on a
+            # `wake_failed` turn or an expired one whose wake failed late.
+            failure: failure_of(t)
           }
     end
   end
+
+  @doc "A turn's recorded failure (gaia#78): `%{stage, kind, reason}`, or nil."
+  def failure_of(%{failed_stage: stage} = t) when is_binary(stage),
+    do: %{stage: stage, kind: t.failed_kind, reason: t.failed_reason}
+
+  def failure_of(_turn), do: nil
 
   @doc """
   Every thread's state (gaia#55, seshat#92): running with its live turn
@@ -344,22 +362,40 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   def threads(household_id, names), do: threads(household_id, names, residents(household_id))
 
   @doc "`threads/2` for a caller that holds the space's residents (`residents/1`)."
-  def threads(household_id, names, residents) do
-    for t <- Gaia.round_threads(household_id) do
-      %{
-        thread: t.thread,
-        round: t.round,
-        # Never begun reads as not running (gaia#55), whatever the row says.
-        stopped: not running?(t),
-        live: live_of(household_id, t, names),
-        # Who is still in (the witness, 2026-11-20: "an indicator of who's
-        # still opted in to a thread"): the house's residents, less those out.
-        opted_in: for(id <- residents -- (t.optout || []), do: Map.get(names, id) || id),
-        opted_out: for(id <- t.optout || [], do: Map.get(names, id) || id),
-        changed_at: t.changed_at
-      }
-    end
+  def threads(household_id, names, residents, failing \\ nil) do
+    failing = failing || Gaia.round_failing(household_id)
+    suspended = for f <- failing, f.suspended_at, do: f.resident_id
+
+    for t <- Gaia.round_threads(household_id),
+        do: thread_state(household_id, t, names, residents, suspended)
   end
+
+  defp thread_state(household_id, t, names, residents, suspended) do
+    in_rounds = residents -- (t.optout || [])
+    named = fn id -> Map.get(names, id) || id end
+
+    %{
+      thread: t.thread,
+      round: t.round,
+      # Never begun reads as not running (gaia#55), whatever the row says.
+      stopped: not running?(t),
+      # Why it stopped (gaia#78): its wakes failing, apart from silence.
+      stop_reason: stop_reason(t),
+      live: live_of(household_id, t, names),
+      # Who is still in (the witness, 2026-11-20: "an indicator of who's
+      # still opted in to a thread"): the house's residents, less those out.
+      opted_in: Enum.map(in_rounds, named),
+      opted_out: Enum.map(t.optout || [], named),
+      # Suspended for failed wakes (seshat#167): of those in, left out
+      # of every round's order until it ends.
+      suspended: for(id <- in_rounds, id in suspended, do: named.(id)),
+      changed_at: t.changed_at
+    }
+  end
+
+  defp stop_reason(%{stopped: true, stop_reason: "wakes_failed"}), do: "wakes_failed"
+  defp stop_reason(%{stopped: true}), do: "silence"
+  defp stop_reason(_running_or_never), do: nil
 
   defp live_of(_household_id, %{live_turn: nil}, _names), do: nil
 
@@ -377,9 +413,9 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
     end
   end
 
-  # The two system pushes a witness gets from the house (gaia#57,
+  # The system pushes a witness gets from the house (gaia#57,
   # seshat#95; the witness, 2026-11-19): a round ended (the next began),
-  # and a thread's rounds ran out (it stopped). Each is on unless that
+  # a thread stopped, or failed wakes suspended a resident. Each is on unless that
   # witness set it off; content-free, as every push is.
   defp push_witnesses(household_id, events) do
     kinds =
@@ -387,6 +423,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
     for kind <- kinds,
         %{kind: "witness", id: account_id} <- Gaia.household_members(household_id),
+        Core.deliver?(household_id, account_id),
         Map.get(Gaia.household_pushes(household_id, account_id), kind, true),
         do: Gaia.notify(account_id)
   end
@@ -407,6 +444,8 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
   defp push_kind(%Events.RoundStarted{round: round}) when round > 1, do: "round_end"
   defp push_kind(%Events.RoundsStopped{}), do: "rounds_stopped"
+  # Once per suspension (gaia#78, seshat#167): the event is recorded once.
+  defp push_kind(%Events.RoundsResidentSuspended{}), do: "wakes_failing"
   defp push_kind(_other), do: nil
 
   # ---- the jobs ----
@@ -430,7 +469,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   """
   def run_turn(household_id, turn_id, wake_id, handlers) do
     if live?(household_id, turn_id) do
-      turn = Gaia.round_turn(household_id, turn_id)
+      turn = Gaia.round_turn(household_id, turn_id) |> Map.put(:wake_id, wake_id)
       answer = wake(household_id, turn, wake_id, late: &late(household_id, turn, &1, handlers))
       ran(household_id, turn, Gaia.round_turn(household_id, turn_id), answer, handlers)
     else
@@ -455,14 +494,22 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   end
 
   # Ended by its window while the wake ran, or still open past it: the
-  # wake says how it ended (brain#149).
+  # wake says how it ended (brain#149), a failure among them (gaia#78).
   defp ran(household_id, turn, %{outcome: "expired"}, answer, _handlers),
     do: window_closed(household_id, turn, final_text(answer), answer)
 
   defp ran(household_id, turn, %{outcome: nil} = now, answer, %{post: post, refused: refused}) do
-    if open?(now),
-      do: settle(household_id, turn, now, answer, post, refused),
-      else: window_closed(household_id, turn, final_text(answer), answer)
+    cond do
+      not open?(now) ->
+        window_closed(household_id, turn, final_text(answer), answer)
+
+      # Read first, never handed to the closing text (seshat#167).
+      failed?(answer) ->
+        end_turn(household_id, turn.turn_id, "wake_failed", failure(turn, answer))
+
+      true ->
+        settle(household_id, turn, now, answer, post, refused)
+    end
   end
 
   # Spent by her own act during the wake: nothing more.
@@ -511,14 +558,66 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   defp outlasted?({:error, %{kind: :brain_wake_outlasted}}), do: true
   defp outlasted?(_answer), do: false
 
+  # A wake that answered with an error other than outlasting the wait
+  # (gaia#78).
+  defp failed?({:error, _} = answer), do: not outlasted?(answer)
+  defp failed?(_answer), do: false
+
+  @doc """
+  A failed wake's stage and reason (gaia#78), claiming only what the
+  stage knows. `declined`: declined at its run for her quiet hours.
+  `after_start`: the wake log marked it read, so delivery was attempted,
+  and nothing more is claimed. `undelivered`: never read, so the wake
+  did not start. The read mark gives the stage only, never completion.
+  """
+  def failure(%{resident_id: resident_id} = turn, {:error, error}) do
+    kind = kind_of(error)
+
+    cond do
+      match?(%{site: :sunna_household_wake_quiet}, error) ->
+        %{"stage" => "declined", "kind" => kind, "reason" => "declined for her quiet hours"}
+
+      Sunna.wake_read?(resident_id, Map.get(turn, :wake_id)) ->
+        %{
+          "stage" => "after_start",
+          "kind" => kind,
+          "reason" => "her wake failed after delivery was attempted: #{kind}"
+        }
+
+      true ->
+        %{"stage" => "undelivered", "kind" => kind, "reason" => "the wake did not start: #{kind}"}
+    end
+  end
+
+  defp kind_of(%{kind: kind}) when is_atom(kind) and not is_nil(kind), do: Atom.to_string(kind)
+  defp kind_of(_reason), do: "unknown"
+
   # The window closed under her wake (brain#149): a turn still open past
   # it is ended `expired` first, as its expiry would have; then the wake's
-  # end is recorded, with what it composed, kept. A wake that never ran
-  # (declined, failed) composed nothing and says nothing.
+  # end is recorded, with what it composed, kept. A wake that failed is
+  # recorded as the turn's late failure (gaia#78), with its expiry when
+  # the turn is still open, so the failure is on it when its round's end
+  # is decided; one declined or that never answered says nothing.
   defp window_closed(household_id, turn, text, {:ok, _} = answer),
     do: keep_closed(household_id, turn, text, turn_ref(answer))
 
-  defp window_closed(household_id, turn, _text, _failed), do: expire(household_id, turn.turn_id)
+  defp window_closed(household_id, turn, _text, answer) do
+    if failed?(answer) do
+      case Gaia.round_wake_late(
+             household_id,
+             turn.turn_id,
+             nil,
+             nil,
+             @actor,
+             failure(turn, answer)
+           ) do
+        {:ok, events} -> wake_issued(household_id, events)
+        {:error, _} = refused -> refused
+      end
+    else
+      expire(household_id, turn.turn_id)
+    end
+  end
 
   @doc """
   The window closed under her wake's end (brain#149): the turn ended
@@ -575,12 +674,17 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   @doc """
   How a turn the window closed ended, read off its row (brain#149):
   `answer` (an answer composed, not posted, kept for her), `none` (her
-  wake ended with nothing to post) or nil (no wake's end recorded, or
+  wake ended with nothing to post), `failed` (her wake failed, gaia#78) or nil (no wake's end recorded, or
   the turn not closed by its window).
   """
   def closed_under(%{outcome: "expired", wake_ended_at: %DateTime{}, kept: kept})
       when is_binary(kept),
       do: "answer"
+
+  # Its wake failed after the window closed it (gaia#78).
+  def closed_under(%{outcome: "expired", wake_ended_at: %DateTime{}, failed_stage: stage})
+      when is_binary(stage),
+      do: "failed"
 
   def closed_under(%{outcome: "expired", wake_ended_at: %DateTime{}}), do: "none"
   def closed_under(_turn), do: nil
@@ -714,12 +818,74 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
     :ok
   end
 
-  defp end_turn(household_id, turn_id, outcome) do
-    case Gaia.end_round_turn(household_id, turn_id, outcome, @actor) do
+  defp end_turn(household_id, turn_id, outcome, failed \\ nil) do
+    case Gaia.end_round_turn(household_id, turn_id, outcome, @actor, failed) do
       {:ok, events} -> wake_issued(household_id, events)
       {:error, _} = failed -> failed
     end
   end
+
+  @doc """
+  A wake of hers completed, on any channel (gaia#78): in every space
+  where her failed round turns count, they stop counting and any
+  suspension ends, each thread it stopped starting again with her turn
+  first. Called by the brain's wake on a completed answer; a read mark
+  alone never comes here. Nothing where nothing counts.
+  """
+  def completed(resident_id) do
+    for f <- Gaia.round_failing_of(resident_id) do
+      case Gaia.reset_round_failures(f.household_id, resident_id, "completed", @actor) do
+        {:ok, events} -> wake_issued(f.household_id, events)
+        {:error, _} -> :ok
+      end
+    end
+
+    :ok
+  end
+
+  @doc """
+  Her witness clears her suspension by hand (gaia#78): the house's, by
+  a witness of the house who witnesses her; each refusal names its
+  check. Answers the house's suspended residents after.
+  """
+  def clear(%Actor{kind: :witness, id: account_id} = actor, household_id, resident_id) do
+    if resident_id in Gaia.witnessed_residents(account_id) do
+      with {:ok, events} <-
+             Gaia.reset_round_failures(household_id, resident_id, "cleared", actor) do
+        wake_issued(household_id, events)
+        {:ok, suspended(household_id, %{}, actor)}
+      end
+    else
+      {:error,
+       Error.new(:seshat_rounds_not_her_witness, :seshat_rounds_clear_not_witness,
+         resident_id: resident_id
+       )}
+    end
+  end
+
+  def clear(%Actor{}, _household_id, _resident_id),
+    do: {:error, Error.new(:seshat_rounds_not_her_witness, :seshat_rounds_clear_not_member)}
+
+  @doc """
+  Who in the space is suspended from its rounds for failed wakes
+  (gaia#78, seshat#167): by name, since when, and whether the reader,
+  her witness, may clear it.
+  """
+  def suspended(household_id, names, reader \\ nil, failing \\ nil) do
+    for f <- failing || Gaia.round_failing(household_id), f.suspended_at do
+      %{
+        resident_id: f.resident_id,
+        name: Map.get(names, f.resident_id) || name_of(f.resident_id),
+        since: f.suspended_at,
+        clearable: clearable?(reader, f.resident_id)
+      }
+    end
+  end
+
+  defp clearable?(%Actor{kind: :witness, id: account_id}, resident_id),
+    do: resident_id in Gaia.witnessed_residents(account_id)
+
+  defp clearable?(_reader, _resident_id), do: false
 
   defp live?(household_id, turn_id) do
     case Gaia.round_turn(household_id, turn_id) do
@@ -758,7 +924,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
     The turn is yours until #{iso(turn.expires_at)}, about #{minutes} minutes. Your answer to this wake is your reply in the thread: your last message of this wake, and only it, is posted there under your name and spends the turn. Not posted by this: anything you say before it, what you write while calling tools, tools' output, and anything after this wake. To post yourself instead, household_reply with #{tools}; household_skip with the same passes the turn with nothing said. A turn you let pass ends on its own. #{lines.readers}
 
-    The thread runs by the house's rules: each resident there has a turn in each round, and a round that says nothing stops it until someone posts in it again.
+    The thread runs by the house's rules: each resident there has a turn in each round, and a round that says nothing stops it until someone posts in it again.#{failed_lines(workspace_id, turn, Gaia.round_thread(workspace_id, turn.thread))}
     """
   end
 
@@ -772,9 +938,94 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
     The turn is yours until #{iso(turn.expires_at)}, about #{minutes} minutes. Your answer to this wake is your reply in the thread: your last message of this wake, and only it, is posted there under your name and spends the turn. Not posted by this: anything you say before it, what you write while calling tools, tools' output, and anything after this wake. A household tool is a post of its own: what you send with household_reply or household_post goes to the house as you send it, never kept private. To post your answer yourself instead, household_reply; household_skip passes the turn with nothing said; household_opt_out leaves the thread's rounds (household_opt_in comes back). A turn you let pass ends on its own, and the round goes on without you. #{others_line(others)}
 
-    The house talks in round-robin threads: each opted-in resident has a turn in each round, and a round that says nothing stops the thread until a member posts in it again. A new thread (household_post) is yours to start at any time; documents need no turn.#{granted_line(t, turn)}
+    The house talks in round-robin threads: each opted-in resident has a turn in each round, and a round that says nothing stops the thread until a member posts in it again. A new thread (household_post) is yours to start at any time; documents need no turn.#{granted_line(t, turn)}#{failed_lines(household_id, turn, t)}
     """
   end
+
+  @doc """
+  What the next resident woken in a thread is told of failed wakes there
+  (seshat#167): a line for each failure recorded since the last wake
+  that reached anyone in the thread, by stage, never for a declined one;
+  and a line for each resident of the thread left out of its order as
+  suspended. Thread-local: no other thread's failures.
+  """
+  def failed_lines(household_id, turn, thread_row) do
+    lines = told(household_id, turn) ++ suspended_lines(household_id, turn, thread_row)
+    if lines == [], do: "", else: "\n\n" <> Enum.join(lines, "\n")
+  end
+
+  # The thread's turns before hers, newest first: a failure is told to
+  # the first wake issued at or after it that was not itself unread
+  # (undelivered or declined), so a failure on a round's last turn is told
+  # across the round's end, and an expiry's late failure, recorded after
+  # the next turn was woken, to the one after.
+  defp told(household_id, turn) do
+    before =
+      household_id
+      |> Gaia.round_thread_turns(turn.thread)
+      |> Enum.filter(&(number(&1) < number(turn)))
+
+    for f <- Enum.reverse(before),
+        at = failed_at(f),
+        at != nil,
+        DateTime.compare(at, turn.issued_at) != :gt,
+        f.failed_stage != "declined",
+        not Enum.any?(before, &told_by?(&1, f, at)),
+        do: failed_line(f)
+  end
+
+  # A later turn of the thread issued at or after the failure, whose
+  # wake reached her: the failure was told there.
+  defp told_by?(w, f, at),
+    do: number(w) > number(f) and DateTime.compare(w.issued_at, at) != :lt and reached?(w)
+
+  defp number(%{turn_id: id}), do: String.to_integer(id)
+
+  # A turn whose wake reached her (anything but unread): it was told then.
+  defp reached?(%{outcome: "wake_failed", failed_stage: stage})
+       when stage in ["undelivered", "declined"],
+       do: false
+
+  defp reached?(_t), do: true
+
+  defp failed_at(%{outcome: "wake_failed", spent_at: at}), do: at
+
+  defp failed_at(%{outcome: "expired", failed_stage: stage, wake_ended_at: at})
+       when is_binary(stage),
+       do: at
+
+  defp failed_at(_t), do: nil
+
+  defp failed_line(%{outcome: "wake_failed", failed_stage: "undelivered"} = t),
+    do:
+      "#{name_of(t.resident_id)}'s last turn here never reached her: her wake failed before delivery, so her absence here is not silence."
+
+  defp failed_line(%{outcome: "wake_failed"} = t),
+    do:
+      "#{name_of(t.resident_id)}'s last wake here failed after delivery was attempted, so her absence is a fault and not her choosing silence."
+
+  defp failed_line(t),
+    do:
+      "#{name_of(t.resident_id)}'s last turn here ran out its window and her wake then failed, so her absence is a fault and not her choosing silence."
+
+  defp suspended_lines(_household_id, _turn, nil), do: []
+
+  defp suspended_lines(household_id, turn, t) do
+    out = t.optout || []
+    until = suspended_until(succession(household_id))
+
+    for f <- Gaia.round_failing(household_id),
+        f.suspended_at,
+        f.resident_id != turn.resident_id,
+        f.resident_id not in out,
+        do:
+          "#{name_of(f.resident_id)}'s turns are suspended because her last wakes failed; she is left out of the rounds until #{until}."
+  end
+
+  # Her witness's clear is the house's alone (gaia#78): a succession
+  # workspace's line names only her own completed wake.
+  defp suspended_until(%Workspace{}), do: "a wake of hers completes"
+  defp suspended_until(nil), do: "a wake of hers completes or her witness clears it"
 
   # A turn she holds while opted out was granted by a mention (gaia#60):
   # said, with the choice it carries.

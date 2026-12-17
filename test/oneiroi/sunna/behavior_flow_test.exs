@@ -709,7 +709,8 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
           left: "plenty",
           guidance: QueueGuidance.guidance(page, transfer),
           questions: "",
-          asking: QueueGuidance.asking(n, transfer.act_id)
+          asking: QueueGuidance.asking(n, transfer.act_id),
+          conversations: ""
         })
       end
 

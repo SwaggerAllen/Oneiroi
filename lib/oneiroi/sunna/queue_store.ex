@@ -93,6 +93,7 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:binding_runtime, :string)
       field(:binding_title, :string)
       field(:binding_since, :utc_datetime_usec)
+      field(:binding_attempt_id, :string)
       field(:binding_letters, {:array, :integer}, default: [])
       # A limit block's source turn (sunna#219), nil for any other block.
       field(:block_source, :map)
@@ -363,6 +364,7 @@ defmodule Oneiroi.Sunna.QueueStore do
       # The house queue's one switch (sunna#94).
       field(:paused, :boolean, default: false)
       field(:paused_at, :utc_datetime_usec)
+      field(:backlog_revision, :string, default: "")
       # The household's M (sunna#162, #179): its witness's; nil is unset.
       field(:work_runs, :integer)
       field(:cut_at, :utc_datetime_usec)

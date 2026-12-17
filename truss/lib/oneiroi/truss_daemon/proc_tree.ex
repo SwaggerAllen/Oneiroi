@@ -2,7 +2,7 @@ defmodule Oneiroi.TrussDaemon.ProcTree do
   @moduledoc """
   The OS's process tree, as the daemon asks it: whether a process
   descends from (or is) another, whether a process is still alive, and
-  the command it runs. A behaviour so the wake's and the relay's checks are tested without
+  the command it runs. A behaviour so the wake's checks are tested without
   arranging real process trees.
   """
 

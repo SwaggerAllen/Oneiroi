@@ -5,6 +5,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
+  alias Oneiroi.Kumbukumbu.ContextRecord
+  alias Oneiroi.Kumbukumbu.ContextTexts
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Events
   alias Oneiroi.Kumbukumbu.Store
@@ -404,6 +406,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
   end)
 
   fold(%Events.ContextAssembled{} = e, _metadata, fn multi ->
+    multi = put_inline_context(multi, e)
+
     multi =
       Multi.run(multi, :party, fn repo, _changes ->
         {:ok,
@@ -430,8 +434,10 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
             session_key: e.session_key,
             label: field(inj, :label),
             tokens: field(inj, :tokens) || 0,
-            reason: field(inj, :reason),
-            text: field(inj, :text),
+            reason_digest: field(inj, :reason_digest),
+            cites: field(inj, :cites),
+            verified_only:
+              field(inj, :verified_only) == true or field(inj, :label) == "delegation_lease",
             chars: field(inj, :chars),
             digest: field(inj, :digest),
             at: e.at
@@ -674,6 +680,21 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
       )
     end)
   end)
+
+  defp put_inline_context(multi, event) do
+    legacy = Enum.filter(event.injections, &(field(&1, :legacy) == true))
+
+    case ContextRecord.texts(legacy) do
+      texts when map_size(texts) == 0 ->
+        multi
+
+      texts ->
+        Multi.run(multi, :legacy_context_texts, fn repo, _changes ->
+          :ok = ContextTexts.insert(repo, event.resident_id, texts, event.at)
+          {:ok, :stored}
+        end)
+    end
+  end
 
   # Whether a bookmark was in the index this turn is derived from the last
   # `ContextAssembled` (spec §6.3): the index injection carries the

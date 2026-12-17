@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
+  alias Oneiroi.Sunna.CoderAlias
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueGraph
@@ -27,6 +28,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     binding_runtime: nil,
     binding_title: nil,
     binding_since: nil,
+    binding_attempt_id: nil,
     binding_letters: []
   ]
 
@@ -113,7 +115,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
           name: Queue.get(spec, :name),
           slot: Queue.get(spec, :slot),
           type: Queue.get(spec, :type),
-          assignee: Queue.get(spec, :assignee),
+          assignee: coder(Queue.get(spec, :assignee)),
           status: if(imported, do: "done", else: "pending"),
           view: if(imported, do: "done", else: "waiting"),
           artifact: Queue.get(spec, :artifact),
@@ -192,7 +194,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   fold(%E.ActivityTaken{} = e, _metadata, fn multi ->
     on_activity(multi, e, fn multi ->
       multi
-      |> act(e, status: "active", assignee: e.assignee)
+      |> act(e, status: "active", assignee: coder(e.assignee))
       |> history(e, e.act, "taken", nil, nil, nil)
       |> refresh(e.id, e.task, e.at)
     end)
@@ -451,8 +453,8 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   fold(%E.ActivityAssigned{} = e, _metadata, fn multi ->
     on_activity(multi, e, fn multi ->
       multi
-      |> act(e, assignee: e.assignee, handed_off: false)
-      |> history(e, e.act, "assigned", e.assignee, nil, e.note)
+      |> act(e, assignee: coder(e.assignee), handed_off: false)
+      |> history(e, e.act, "assigned", coder(e.assignee), nil, e.note)
     end)
   end)
 
@@ -467,7 +469,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
 
   # The binding's transitions (sunna#219), each a line in the step's
   # history and its row's binding.
-  fold(%E.StepBound{} = e, _metadata, fn multi ->
+  fold(%E.StepBound{} = e, metadata, fn multi ->
     on_activity(multi, e, fn multi ->
       multi
       |> act(e,
@@ -476,6 +478,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         binding_runtime: e.runtime,
         binding_title: e.title,
         binding_since: e.at,
+        binding_attempt_id: metadata[:event_id],
         binding_letters: e.letters || []
       )
       |> history(e, e.act, "bound", e.runtime, nil, bound_note(e.session_key, e.title))
@@ -507,10 +510,14 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     end)
   end)
 
-  fold(%E.BindingResumed{} = e, _metadata, fn multi ->
+  fold(%E.BindingResumed{} = e, metadata, fn multi ->
     on_activity(multi, e, fn multi ->
       multi
-      |> act(e, binding_state: "live", binding_since: e.at)
+      |> act(e,
+        binding_state: "live",
+        binding_since: e.at,
+        binding_attempt_id: metadata[:event_id]
+      )
       |> history(e, e.act, "bound conversation resumed", nil, nil, nil)
       |> refresh(e.id, e.task, e.at)
     end)
@@ -1153,6 +1160,8 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   # The arrangement (sunna#103): each entry's rank its place; a batch's
   # tasks ranked within it; a task left out keeps where it was.
   fold(%E.BacklogArranged{} = e, _metadata, fn multi ->
+    multi = if e.revision, do: state(multi, e.id, backlog_revision: e.revision), else: multi
+
     e.entries
     |> Enum.map(&plain/1)
     |> Enum.with_index()
@@ -1336,7 +1345,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
           name: Queue.get(spec, :name),
           slot: Queue.get(spec, :slot),
           type: Queue.get(spec, :type),
-          assignee: Queue.get(spec, :assignee),
+          assignee: coder(Queue.get(spec, :assignee)),
           status: "pending",
           view: "waiting",
           artifact: Queue.get(spec, :artifact),
@@ -1519,7 +1528,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       name: Queue.get(spec, :name),
       slot: Queue.get(spec, :slot),
       type: Queue.get(spec, :type),
-      assignee: Queue.get(spec, :assignee),
+      assignee: coder(Queue.get(spec, :assignee)),
       artifact: Queue.get(spec, :artifact),
       destination: Queue.get(spec, :destination),
       action: Queue.get(spec, :action),
@@ -1754,4 +1763,10 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         from(x in S.Task, where: x.household_id == ^h and x.number == ^t),
         set: set
       )
+
+  # Her coder in its one spelling (sunna#217): an event built from an
+  # aggregate's state, or a snapshot taken before the rename, may still
+  # carry claude-code:<id>; the row always says coder:<id>, so a read
+  # comparing assignees finds it (sunna#226's handoffs among them).
+  defp coder(assignee), do: CoderAlias.upcast(assignee)
 end

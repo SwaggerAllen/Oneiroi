@@ -353,7 +353,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   turn, digest or mention wake ended.
   """
   def read(%Actor{kind: :resident, id: id} = actor, set_id, cursor, filter, budget) do
-    with {:ok, w} <- Core.workspace(actor),
+    with {:ok, w} <- Core.participate(actor),
          {:ok, view} <- Core.read_view(w),
          {:ok, set} <- open_set(w.id, id, set_id) do
       items = narrowed(set.items, filter)
@@ -446,7 +446,9 @@ defmodule Oneiroi.Seshat.Household.Changes do
   it showed, against her open change set; with none open, or past one
   page, nothing.
   """
-  def cover_read(household_id, resident_id, view, %{content: content} = doc) do
+  def cover_read(household_id, resident_id, view, doc, only \\ nil)
+
+  def cover_read(household_id, resident_id, view, %{content: content} = doc, only) do
     c = Gaia.coverage(household_id, resident_id)
 
     open =
@@ -455,14 +457,18 @@ defmodule Oneiroi.Seshat.Household.Changes do
       |> Enum.filter(& &1.open)
       |> Enum.max_by(&DateTime.to_unix(&1.taken_at, :microsecond), fn -> nil end)
 
-    items = read_items(view, resident_id, doc)
+    # `only`, a reply's number: a followed reply alone (seshat#171).
+    items =
+      view
+      |> read_items(resident_id, doc)
+      |> Enum.filter(&(is_nil(only) or (&1["k"] == "reply" and &1["n"] == only)))
 
     if open && items != [] && String.length(to_string(content)) <= budget(),
       do: Gaia.coverage_grow(household_id, resident_id, open.set_id, items, "read", @actor),
       else: :ok
   end
 
-  def cover_read(_household_id, _resident_id, _view, _doc), do: :ok
+  def cover_read(_household_id, _resident_id, _view, _doc, _only), do: :ok
 
   defp read_items(view, resident_id, %{kind: "thread", path: thread}) do
     case Files.load_thread(view, thread) do

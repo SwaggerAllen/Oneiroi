@@ -397,7 +397,8 @@ defmodule Oneiroi.Sunna do
       Oneiroi.Sunna.LateAnswerWakes,
       Oneiroi.Sunna.TaskSessions,
       Oneiroi.Sunna.ListenWakes,
-      Oneiroi.Sunna.CoderReactions
+      Oneiroi.Sunna.CoderReactions,
+      Oneiroi.Sunna.CoderEligibility
     ]
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
@@ -679,6 +680,14 @@ defmodule Oneiroi.Sunna do
   )
 
   @doc "Her steps bound pending, oldest first, each with when it was bound (sunna#219, truss#10)."
+  defexport(coder_wake_attempt(resident_id, key, step),
+    do: Bindings.wake_attempt(resident_id, key, step)
+  )
+
+  defexport(coder_attempt_id(household, act, since),
+    do: Bindings.attempt_id(household, act, since)
+  )
+
   @spec coder_pending_bindings(String.t()) :: [map()]
   defexport(coder_pending_bindings(resident_id), do: Bindings.pending_for(resident_id))
 
@@ -1305,8 +1314,8 @@ defmodule Oneiroi.Sunna do
 
   @doc "Arranges the backlog (sunna#103), a witness's: its entries in order, each open or closed."
   @spec queue_arrange(String.t(), [map()], Oneiroi.Actor.t()) :: :ok | {:error, term()}
-  defexport(queue_arrange(household_id, entries, actor),
-    do: Queues.arrange(household_id, entries, actor)
+  defexport(queue_arrange(household_id, entries, actor, revision \\ nil),
+    do: Queues.arrange(household_id, entries, actor, revision)
   )
 
   @doc "Pauses the house queue for every resident (sunna#94)."
@@ -1315,10 +1324,10 @@ defmodule Oneiroi.Sunna do
 
   @doc "Lets the house queue run again (sunna#94), and takes up each of its residents' lines a stopped run rested, where the actor may (sunna#111)."
   @spec queue_resume(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
-  defexport(queue_resume(household_id, note, actor),
+  defexport(queue_resume(household_id, note, actor, revision \\ nil),
     do:
       with(
-        :ok <- Queues.resume(household_id, note, actor),
+        :ok <- Queues.resume(household_id, note, actor, revision),
         do: WorkLoop.resume_stopped(QueueReads.members(household_id), note, actor)
       )
   )
@@ -1342,6 +1351,16 @@ defmodule Oneiroi.Sunna do
   @doc "One task's page: the task, its layers, its history and what waits on it; nil when none."
   @spec queue_task(String.t(), pos_integer()) :: map() | nil
   defexport(queue_task(household_id, number), do: QueueReads.task(household_id, number))
+
+  @doc """
+  The layer edit that removed a task's activity (sunna#85), read from the
+  task's own stream: `%{at, actor}`, or nil when no edit removed it (a
+  citation's follow says who and when, sunna#223).
+  """
+  @spec queue_removed_by_edit(String.t(), pos_integer(), String.t()) :: map() | nil
+  defexport(queue_removed_by_edit(household_id, task, act_id),
+    do: QueueReads.removed_by_edit(household_id, task, act_id)
+  )
 
   @doc "Activities by filter: who, views, project, type, task; each with its task and its blocker named."
   @spec queue_activities(String.t(), map()) :: [map()]
@@ -1550,6 +1569,10 @@ defmodule Oneiroi.Sunna do
   defexport(manifest_wake(resident_id, channel, causes, opts \\ []),
     do: Wakes.manifest(resident_id, channel, causes, opts)
   )
+
+  @doc "Whether a wake was marked read (sunna#71): its note went into her turn; the stage a failed round turn's wake reads (gaia#78)."
+  @spec wake_read?(String.t(), String.t() | nil) :: boolean()
+  defexport(wake_read?(resident_id, wake_id), do: Wakes.read?(resident_id, wake_id))
 
   @doc "The wake log of these residents (sunna#71), newest first: channel, causes, when manifested and read."
   @spec wakes([String.t()], pos_integer()) :: [map()]

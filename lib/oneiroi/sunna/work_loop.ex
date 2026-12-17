@@ -46,6 +46,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Bindings
+  alias Oneiroi.Sunna.Coders
   alias Oneiroi.Sunna.CodeSlots
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
@@ -603,7 +605,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
     case WorkDecision.decide(facts(resident_id, state, live, passed)) do
       {:start, card} ->
-        filled(resident_id, card, start_or_pass(resident_id, card), live, passed, started)
+        filled(resident_id, card, recheck_and_start(resident_id, card), live, passed, started)
 
       action ->
         settle(resident_id, action, live, started)
@@ -660,7 +662,56 @@ defmodule Oneiroi.Sunna.WorkLoop do
     :quiet
   end
 
+  # Nothing to run: rested, and a check that rests over a step the
+  # house shows as waiting on her recorded as a fault (sunna#224).
+  defp settle(resident_id, {:rest, reason}, [], [])
+       when reason == :nothing_ready or (is_tuple(reason) and elem(reason, 0) == :held_back) do
+    rested = rest(resident_id, reason)
+    _ = disagreed(resident_id, reason)
+    rested
+  end
+
   defp settle(resident_id, {:rest, reason}, [], []), do: rest(resident_id, reason)
+
+  @doc """
+  A check that rested for want of a step to run, with `reason` its rest,
+  held against her waiting view (sunna#224): each ready step of her
+  coder's the view's first group lists (sunna#191) that is offered (no
+  slot wait, #215; its task waiting on none, #144; its backlog entry
+  open, #143; no run of hers on its task, #163; not handed off, #117) is
+  recorded as the check's disagreement, naming the step and the rest,
+  once a step a day in her zone for her witness's bell; a second that
+  day is recorded and rings nothing new. It moves nothing. The steps
+  recorded, by act.
+  """
+  @spec disagreed(String.t(), WorkRest.reason()) :: [String.t()]
+  def disagreed(resident_id, reason) do
+    case Oneiroi.Gaia.resident_household(resident_id) do
+      %{id: h} -> disagreed(resident_id, h, reason)
+      _none -> []
+    end
+  end
+
+  defp disagreed(resident_id, h, reason) do
+    coder = Assignee.print(Assignee.coder(resident_id))
+    live = live_runs(resident_id)
+    day = resident_id |> Schedules.local_now() |> Ticks.local_day()
+
+    for c <- QueueReads.waiting_now(h, her(resident_id)),
+        c.assignee == coder and c.view == "ready" and Map.get(c, :handed_off) != true,
+        c.order.open and not live_task?(live, h, c.task) do
+      :ok =
+        Coders.notice(resident_id, "work_check_disagreed", "#{h}:#{c.act}@#{day}", %{
+          "household_id" => h,
+          "task" => c.task,
+          "step" => c.act,
+          "rest" => WorkRest.text(reason),
+          "day" => day
+        })
+
+      c.act
+    end
+  end
 
   # What the check reads for its decision (`WorkDecision`). The line
   # runs her house queue: her ready or active activities in Waiting-on-me
@@ -684,6 +735,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
       house_running?: house_running?(resident_id),
       household_full: if(is_integer(m) and household_live(h) >= m, do: m),
       card: card,
+      held: if(is_nil(card), do: held_back(resident_id, live, only)),
       spent: spent,
       resting: resting,
       line: budget(resident_id),
@@ -952,6 +1004,22 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # what it skips, refreshes or blocks is passed, and the line looks
   # again; one not hers to move, or on her own document, is started as
   # before.
+  defp recheck_and_start(resident_id, card) do
+    with %{} = fresh <-
+           Enum.find(
+             QueueReads.activities(card.household, %{task: card.task}),
+             &(&1.act == card.act)
+           ),
+         nil <- WorkDecision.step_hold(fresh),
+         true <- line_runs?(resident_id, fresh) and not settling?(fresh),
+         true <- QueueState.running?(card.household),
+         false <- live_task?(live_runs(resident_id), card.household, card.task) do
+      start_or_pass(resident_id, Map.put(fresh, :household, card.household))
+    else
+      _held -> :next
+    end
+  end
+
   defp start_or_pass(resident_id, %{type: "promote-to-house"} = card) do
     case decided(resident_id, card) do
       :ok ->
@@ -1119,6 +1187,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
         {spent, left} =
           order.scheduled
+          |> handoffs_first(resident_id)
           |> Enum.map(&Map.put(&1, :failed, failed_out(failures, &1.act, retries)))
           |> Enum.split_with(&(Map.get(runs, &1.act, 0) >= bound or &1.failed != nil))
 
@@ -1130,6 +1199,52 @@ defmodule Oneiroi.Sunna.WorkLoop do
       _none ->
         {nil, [], []}
     end
+  end
+
+  # What holds her ready steps back (sunna#94, task #181): of hers and
+  # her coder's steps ready in their tasks' open layers and offered to
+  # her line, those only held back, in the one order (sunna#143): a run
+  # of hers going on its task (#163), then a closed backlog entry (#143),
+  # then a task's wait (#144) or a coder class's slot (#215). The first,
+  # and how many more; nil when none is.
+  defp held_back(resident_id, live, only) do
+    case Oneiroi.Gaia.resident_household(resident_id) do
+      %{id: h} ->
+        order =
+          h
+          |> QueueReads.activities(%{
+            who: [her(resident_id), Assignee.print(Assignee.coder(resident_id))],
+            views: ["ready"]
+          })
+          |> Enum.reject(&(&1.type in @not_run or settling?(&1)))
+          |> Enum.filter(&(of_task?(&1, only) and line_runs?(resident_id, &1)))
+          |> QueueReads.queue_order()
+
+        running = for c <- order.scheduled, live_task?(live, h, c.task), do: {:live_run, c.act}
+        closed = for c <- order.not_scheduled, do: {:closed, c.act}
+
+        waiting =
+          order.waiting
+          |> Enum.reject(&QueueReads.resting?/1)
+          |> Enum.map(&WorkDecision.step_hold/1)
+
+        case running ++ closed ++ waiting do
+          [] -> nil
+          [first | rest] -> {first, length(rest)}
+        end
+
+      _none ->
+        nil
+    end
+  end
+
+  # Her coder's handoffs before her own steps (sunna#143, amended
+  # 2026-12-15): a handoff is one short turn that starts work on another
+  # worker, so it never waits behind her own runs; each part keeps the
+  # one order within it.
+  defp handoffs_first(cards, resident_id) do
+    {handoffs, hers} = Enum.split_with(cards, &handoff?(resident_id, &1))
+    handoffs ++ hers
   end
 
   # Every task's, or the one task's a post wakes her on (sunna#189).
@@ -1767,6 +1882,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
       guidance: QueueGuidance.guidance(page, a),
       questions: QueueGuidance.questions(page, a),
       asking: QueueGuidance.asking(task, act),
+      conversations: conversations(prompt, resident_id),
       turns: Config.fetch!(:sunna, :work_turns),
       left: left
     })
@@ -1788,6 +1904,22 @@ defmodule Oneiroi.Sunna.WorkLoop do
       waiting: WaitingAnswers.paragraph(resident_id, key)
     })
   end
+
+  # Her primary's open conversations, for her handoff to name one when
+  # several are open (sunna#219, task #181); a work run names none.
+  defp conversations("queue_handoff", resident_id) do
+    case Bindings.choices(resident_id) do
+      "" ->
+        ""
+
+      listed ->
+        "\n\n" <>
+          listed <>
+          " Name the one you choose by its `session_key` in the handoff, and say in its note which you chose and why."
+    end
+  end
+
+  defp conversations(_prompt, _resident_id), do: ""
 
   defp cut(%{cut_act: act, cut_key: key} = state) when is_binary(act),
     do: %{act: act, key: key, since: state.cut_since, at: state.cut_at}

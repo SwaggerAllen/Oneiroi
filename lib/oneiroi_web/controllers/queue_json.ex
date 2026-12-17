@@ -87,6 +87,7 @@ defmodule OneiroiWeb.QueueJSON do
           class: %Schema{type: :string, enum: ["code", "docs"]},
           count: %Schema{type: :integer},
           cap: %Schema{type: :integer},
+          holders: %Schema{type: :array, items: %Schema{type: :string}},
           words: %Schema{type: :string}
         }
       },
@@ -176,6 +177,7 @@ defmodule OneiroiWeb.QueueJSON do
     props =
       Map.merge(step_fields(), %{
         act_id: %Schema{type: :string},
+        scheduling_hold: %Schema{type: :string, nullable: true},
         slot: %Schema{
           type: :string,
           nullable: true,
@@ -187,11 +189,22 @@ defmodule OneiroiWeb.QueueJSON do
           type: :object,
           nullable: true,
           description:
-            "Its binding to one of her coder's conversations (sunna#219): live, ended or pending (handed off with none open), the runtime, the conversation's title and key, and where the handoff stands in words: `handed off; delivered to <conversation>, not yet read`, `read in turn <ref>`, `read in turn <ref>, not taken`, `bound conversation ended`. Null when unbound.",
+            "Its binding to one of her coder's conversations (sunna#219): live, ended or pending (handed off with none open), the runtime, the conversation's title and key, and where the handoff stands in words: `handed off; addressed to <conversation>, not yet read`, `read in turn <ref>`, `read in turn <ref>, not taken`, `bound conversation ended`. Null when unbound.",
           additionalProperties: false,
           required: [:state, :runtime, :title, :session_key, :words],
           properties: %{
             state: %Schema{type: :string, enum: ~w(live ended pending)},
+            attempt_id: %Schema{type: :string, nullable: true},
+            delivery: %Schema{
+              type: :object,
+              nullable: true,
+              required: [:status, :at],
+              properties: %{
+                status: %Schema{type: :string},
+                at: %Schema{type: :string, format: :"date-time", nullable: true}
+              },
+              additionalProperties: false
+            },
             runtime: %Schema{type: :string, nullable: true},
             title: %Schema{type: :string, nullable: true},
             session_key: %Schema{type: :string, nullable: true},
@@ -797,8 +810,9 @@ defmodule OneiroiWeb.QueueJSON do
         "The backlog (sunna#103): the open entries in priority order, and what finished, newest first.",
       type: :object,
       additionalProperties: false,
-      required: [:entries, :finished],
+      required: [:entries, :finished, :revision],
       properties: %{
+        revision: %Schema{type: :string},
         entries: %Schema{type: :array, items: ref("BacklogEntry")},
         finished: %Schema{type: :array, items: ref("BacklogFinished")}
       }

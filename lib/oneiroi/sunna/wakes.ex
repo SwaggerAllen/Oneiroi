@@ -55,6 +55,23 @@ defmodule Oneiroi.Sunna.Wakes do
     with {:ok, _} <- dispatch(command), do: :ok
   end
 
+  @doc """
+  Whether a wake was marked read (gaia#78): its note went into her turn,
+  so delivery was attempted. False for nil and for a wake never read, so
+  a turn's stage agrees with this log's read or not read.
+  """
+  def read?(_resident_id, nil), do: false
+
+  def read?(resident_id, wake_id) do
+    Scope.platform(fn ->
+      Repo.exists?(
+        from(w in Wake,
+          where: w.resident_id == ^resident_id and w.wake_id == ^wake_id and not is_nil(w.read_at)
+        )
+      )
+    end)
+  end
+
   @doc "Manifests a wake and marks it read at once: a wake that runs as it is made (a letter's, free time's)."
   def run(resident_id, channel, causes, opts \\ []) do
     with {:ok, wake_id} <- manifest(resident_id, channel, causes, opts),

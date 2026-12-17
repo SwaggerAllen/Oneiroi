@@ -10,10 +10,10 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   alias Oneiroi.Actor
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Seshat.Household.Contract
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Model
-  alias Oneiroi.Seshat.Household.Reading
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseWorking
   alias Oneiroi.Seshat.Kinds
@@ -29,10 +29,20 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   # `space:` names the workspace (seshat#118): the house, the default, or
   # `{:succession, id}`, whose shelf has no ballots and whose own file is
   # WORKSPACE.md.
-  def shelf(%Actor{} = actor, from \\ 0, opts \\ []),
-    do: Core.reading(actor, Keyword.get(opts, :space, :house), &shelf_of(actor, &1, from))
+  def shelf(%Actor{} = actor, from \\ 0, opts \\ []) do
+    case Core.reading(actor, Keyword.get(opts, :space, :house), &shelf_of(&1, from)) do
+      {:error, %{kind: :seshat_household_witness_reads_off}} when from == 0 ->
+        with {:ok, contract} <- Contract.contract(actor) do
+          {:ok,
+           %{contract: contract, notice: "Threads and documents are closed by witnesses_read."}}
+        end
 
-  defp shelf_of(actor, w, from) do
+      result ->
+        result
+    end
+  end
+
+  defp shelf_of(w, from) do
     household_id = w.id
 
     with {:ok, view} <- Core.read_view(w) do
@@ -41,8 +51,8 @@ defmodule Oneiroi.Seshat.Household.Shelf do
           do: Map.new(Gaia.household_ballots(household_id), &{&1.thread, &1}),
           else: %{}
 
-      seen? = Reading.visible_to(actor, w)
-      items = shelf_threads(view, seen?, w, ballots) ++ shelf_documents(view, seen?, w)
+      # Every participating member reads all of it (seshat#170).
+      items = shelf_threads(view, w, ballots) ++ shelf_documents(view, w)
       page = paged(view, Enum.drop(items, from))
 
       {:ok,
@@ -61,25 +71,21 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   end
 
   # An imported space's (seshat#162): its threads and documents as rows,
-  # each thread's posters on its row, so no file is read, whatever the
-  # house's size. Ordered as the repository's are below: the rows' own
-  # order breaks a tie the other way.
-  defp shelf_threads(%{model: %Workspace{}}, seen?, w, ballots) do
-    for(
-      t <- Model.threads(w, :house),
-      seen?.(t.posters),
-      do: t |> Map.drop([:by_id, :last_reply_number, :posters]) |> with_ballot(ballots)
-    )
+  # so no file is read, whatever the house's size. Ordered as the
+  # repository's are below: the rows' own order breaks a tie the other
+  # way.
+  defp shelf_threads(%{model: %Workspace{}}, w, ballots) do
+    w
+    |> Model.threads(:house)
+    |> Enum.map(&(&1 |> Map.drop([:by_id, :last_reply_number, :posters]) |> with_ballot(ballots)))
     |> by_last_update()
   end
 
   # The house's threads alone (seshat#128): a task's are Work's.
-  defp shelf_threads(view, seen?, _w, ballots) do
+  defp shelf_threads(view, _w, ballots) do
     view
     |> Files.house_thread_ids()
     |> then(&Files.summaries(view, &1, ballots))
-    |> Enum.filter(&seen?.(&1.ids))
-    |> Enum.map(&Map.delete(&1, :ids))
     |> by_last_update()
   end
 
@@ -94,16 +100,10 @@ defmodule Oneiroi.Seshat.Household.Shelf do
     Map.put(t, :ballot, ballot && Map.take(ballot, [:number, :closes_at, :closed_at, :passed]))
   end
 
-  defp shelf_documents(%{model: %Workspace{}}, seen?, w),
-    do: Enum.filter(Model.documents(w), &seen?.([&1.by_id]))
+  defp shelf_documents(%{model: %Workspace{}}, w), do: Model.documents(w)
 
-  # The documents as the tree lists them, read only for the page (or
-  # for a witness's `own` reads, which need each one's poster).
-  defp shelf_documents(view, seen?, _w) do
-    view
-    |> Files.document_entries()
-    |> Enum.filter(fn entry -> seen?.(fn -> [Files.document(view, entry).by_id] end) end)
-  end
+  # The documents as the tree lists them, read only for the page.
+  defp shelf_documents(view, _w), do: Files.document_entries(view)
 
   # The page, its documents read from the repository; an imported
   # space's are rows already.
@@ -122,11 +122,9 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   # `space:` names the workspace (seshat#114): the house, the default, or
   # `{:succession, id}`, its own file WORKSPACE.md.
   def files(%Actor{} = actor, opts \\ []),
-    do: Core.reading(actor, Keyword.get(opts, :space, :house), &files_of(actor, &1))
+    do: Core.reading(actor, Keyword.get(opts, :space, :house), &files_of(&1))
 
-  defp files_of(actor, w) do
-    household_id = w.id
-
+  defp files_of(w) do
     with {:ok, view} <- Core.read_view(w) do
       held = view |> Files.present(Enum.map(own_files(w), &elem(&1, 0))) |> MapSet.new()
 
@@ -135,8 +133,9 @@ defmodule Oneiroi.Seshat.Household.Shelf do
             MapSet.member?(held, path),
             do: file_row("house", path, title, nil, nil)
 
-      seen? = Reading.visible_to(actor, household_id)
-      rows = own ++ listed_threads(view, seen?) ++ listed_documents(view, seen?)
+      # Every participating member reads all of it, a succession's roster as a
+      # house's members (seshat#170, seshat#114).
+      rows = own ++ listed_threads(view) ++ listed_documents(view)
 
       present = rows |> Enum.map(& &1.kind) |> MapSet.new()
 
@@ -163,12 +162,11 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   # Every thread, the house's and a task's, by path (the repository's
   # came in its tree's hash order, which nothing read), and every
-  # document. An imported space's from its rows, each thread's posters on
-  # its row (seshat#162), so no file is read.
-  defp listed_threads(view, seen?) do
+  # document. An imported space's from its rows (seshat#162), so no file
+  # is read.
+  defp listed_threads(view) do
     view
     |> thread_summaries()
-    |> Enum.filter(&seen?.(posters(&1)))
     |> Enum.sort_by(& &1.path)
     |> Enum.map(
       &file_row("thread", &1.path, &1.title, &1.last_reply_at || &1.posted_at, &1.by,
@@ -183,13 +181,9 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   defp thread_summaries(view),
     do: view |> Files.thread_ids() |> then(&Files.summaries(view, &1, %{}))
 
-  defp posters(%{posters: posters}), do: posters
-  defp posters(%{ids: ids}), do: ids
-
-  defp listed_documents(view, seen?) do
+  defp listed_documents(view) do
     view
     |> documents()
-    |> Enum.filter(&seen?.([&1.by_id]))
     |> Enum.map(&file_row(&1.kind, &1.path, &1.title, &1.posted_at, &1.by))
   end
 
@@ -239,7 +233,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def working(%Actor{} = actor) do
-    with {:ok, %{id: household_id, members: members}} <- Core.workspace(actor) do
+    with {:ok, %{id: household_id, members: members}} <- Core.participate(actor) do
       names = Map.new(members, &{&1.id, &1.name})
 
       {:ok,
@@ -252,7 +246,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def activity(%Actor{} = actor, resident_id \\ nil) do
-    with {:ok, %{id: household_id, members: members}} <- Core.workspace(actor) do
+    with {:ok, %{id: household_id, members: members}} <- Core.participate(actor) do
       names = Map.new(members, &{&1.id, &1.name})
       residents = for %{kind: "resident", id: id} <- members, do: id
       ids = filtered(members, residents, resident_id)
@@ -330,7 +324,9 @@ defmodule Oneiroi.Seshat.Household.Shelf do
           # A turn the window closed (brain#149): how her wake ended
           # after it, never her words.
           closed_under: HouseholdRounds.closed_under(t),
-          kept_posted: t.kept_posted
+          kept_posted: t.kept_posted,
+          # A failed wake's stage, kind and reason (gaia#78), never words.
+          failure: HouseholdRounds.failure_of(t)
         }
   end
 
@@ -358,7 +354,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def name(%Actor{} = actor, slug) do
-    with {:ok, %{household_id: household_id}} <- Core.workspace(actor),
+    with {:ok, %{household_id: household_id}} <- Core.participate(actor),
          :ok <- Gaia.name_household(household_id, to_string(slug || ""), actor),
          do: shelf(actor)
   end

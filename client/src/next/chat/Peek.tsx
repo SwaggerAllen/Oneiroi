@@ -116,7 +116,10 @@ function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekPr
           ) : (
             <p className={css.note}>This bookmark couldn't be read here.</p>
           ))}
-        {path === null && citation.kind !== 'bookmark' && (
+        {/* A letter, a queue's task, step or question, or a decision (apsu#70):
+            no document to open, so the follow's own read is shown. */}
+        {path === null && citation.kind !== 'bookmark' && followed.data?.content && <p className={css.line} style={{ whiteSpace: 'pre-wrap' }}>{followed.data.content}</p>}
+        {path === null && citation.kind !== 'bookmark' && !followed.data?.content && (
           <p className={css.note}>This kind of record opens in Records.</p>
         )}
       </div>

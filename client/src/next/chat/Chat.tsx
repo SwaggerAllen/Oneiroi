@@ -548,7 +548,7 @@ export function MessageView({
     return <div className={css.tool} title={m.content.slice(0, 400)}>↳ {line}</div>;
   }
   const woke = wokeFor(m.content);
-  if (woke) return <WokeMail numbers={woke} fallback={m.content} />;
+  if (woke) return <WokeMail numbers={woke} fallback={m.content} onCite={onCite} />;
   return <div className={css.system}>{m.content.slice(0, 200)}</div>;
 }
 
@@ -557,7 +557,7 @@ export function MessageView({
  * grouped as in the mail tab): the same card, each letter saying plainly
  * who it is from, her answer in the thread under it.
  */
-function WokeMail({ numbers, fallback }: { numbers: number[]; fallback: string }) {
+function WokeMail({ numbers, fallback, onCite }: { numbers: number[]; fallback: string; onCite: (citation: Citation) => void }) {
   const { id } = useSubject();
   const letters = useQuery({ queryKey: mailKey(id, 'letters'), queryFn: () => api.letters(id) });
   if (!letters.data) return <div className={css.system}>{fallback.slice(0, 200)}</div>;
@@ -566,7 +566,7 @@ function WokeMail({ numbers, fallback }: { numbers: number[]; fallback: string }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} aria-label="Letters this wake carried">
       {threads.map((t) => (
-        <MailThreadCard key={t.root} thread={t} all={letters.data} classify />
+        <MailThreadCard key={t.root} thread={t} all={letters.data} classify onCite={onCite} />
       ))}
     </div>
   );

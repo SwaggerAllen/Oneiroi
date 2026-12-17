@@ -23,7 +23,67 @@ defmodule Oneiroi.EventStore.Adapter do
   defdelegate child_spec(application, config), to: Inner
 
   @impl true
-  defdelegate append_to_stream(meta, stream_uuid, expected_version, events, opts), to: Inner
+  def append_to_stream(meta, stream_uuid, expected_version, events, opts) do
+    {events, side_writes} = Enum.map_reduce(events, [], &prepare_append/2)
+
+    case side_writes do
+      [] ->
+        Inner.append_to_stream(meta, stream_uuid, expected_version, events, opts)
+
+      writes ->
+        atomically(meta, opts, Enum.reverse(writes), fn conn ->
+          Inner.append_to_stream(
+            meta,
+            stream_uuid,
+            expected_version,
+            events,
+            Keyword.put(opts, :conn, conn)
+          )
+        end)
+    end
+  end
+
+  # An event with dependent rows supplies a write for the same connection
+  # as its append, and a serializable event without the write's inputs.
+  defp prepare_append(event, writes) do
+    module = event.data.__struct__
+
+    if function_exported?(module, :prepare_append, 1) do
+      {data, write} = module.prepare_append(event.data)
+      {%{event | data: data}, if(write, do: [write | writes], else: writes)}
+    else
+      {event, writes}
+    end
+  end
+
+  defp atomically(meta, opts, writes, append) do
+    conn = Keyword.fetch!(EventStore.Config.lookup(meta.name), :conn)
+
+    transaction = fn connection -> write_and_append(connection, writes, append) end
+
+    case Postgrex.transaction(conn, transaction, Keyword.take(opts, [:timeout])) do
+      {:ok, :ok} -> :ok
+      {:error, _reason} = error -> error
+    end
+  end
+
+  defp write_and_append(conn, writes, append) do
+    with :ok <- write_all(writes, conn),
+         :ok <- append.(conn) do
+      :ok
+    else
+      {:error, reason} -> Postgrex.rollback(conn, reason)
+    end
+  end
+
+  defp write_all(writes, conn) do
+    Enum.reduce_while(writes, :ok, fn write, :ok ->
+      case write.(conn) do
+        :ok -> {:cont, :ok}
+        {:error, _reason} = error -> {:halt, error}
+      end
+    end)
+  end
 
   @impl true
   def stream_forward(meta, stream_uuid, start_version, read_batch_size),

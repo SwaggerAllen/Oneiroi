@@ -83,6 +83,8 @@ defmodule Oneiroi do
       Apsu.Docs.Features,
       # The decision graph's reader, for `mix oneiroi.decision` (apsu#56).
       Apsu.Docs.Graph,
+      # The one section reader, for a section citation (apsu#71, seshat#171).
+      Apsu.Docs.Tree,
       Apsu.HealthPlug,
       Apsu.Jobs,
       Apsu.Notices,

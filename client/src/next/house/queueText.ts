@@ -1,5 +1,5 @@
 import type { WorkThreads } from '../../api/client';
-import { canonical, parse, ROOT_KINDS, STORED, withExtension } from '../shell/citation';
+import { canonical, exactRef, parse, ROOT_KINDS, STORED, withExtension } from '../shell/citation';
 import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueResetSeen, QueueTask, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
@@ -7,12 +7,12 @@ export type Names = Record<string, string>;
 
 export const pin = (p: string | null) => (p ? `@${p.slice(0, 7)}` : '');
 
-/** A resident's Claude Code (`claude-code:<id>`) runs on her memories, so it is named as hers (§3). */
+/** A resident's coder (`coder:<id>`) runs on her memories, so it is named as hers (§3). */
 export const nameOf = (names: Names, a: string): string => {
   if (a === 'unknown') return 'holder not known yet';
-  if (a.startsWith('claude-code:')) {
-    const hers = names[`resident:${a.slice('claude-code:'.length)}`];
-    return hers ? `${hers}'s Claude Code` : 'Claude Code';
+  if (a.startsWith('coder:')) {
+    const hers = names[`resident:${a.slice('coder:'.length)}`];
+    return hers ? `${hers}'s coder` : 'coder';
   }
   return names[a] ?? a;
 };
@@ -165,7 +165,7 @@ export const GATED = ['send', 'publish', 'spend', 'merge'];
 /** The activity types that act on a named artifact, as the server's `artifact_types/0`. */
 export const ARTIFACT_BOUND = [...GATED, 'promote-to-house'];
 
-/** The types a resident's Claude Code builds (sunna#117, #121), resolve-conflicts with the implement (sunna#198): held by one, or nobody yet, never a member. */
+/** The types a resident's coder builds (sunna#117, #121), resolve-conflicts with the implement (sunna#198): held by one, or nobody yet, never a member. */
 export const BUILDS = ['implement', 'resolve-conflicts'];
 
 /** The roles a template's activity is held by, resolved to members when a task opens. */
@@ -176,7 +176,7 @@ export interface TemplateSpec {
   /** What every task made from the template calls it (sunna#90). */
   name: string;
   type: string;
-  /** Who holds it in every task made from the template (sunna#93): a member, a Claude Code, or unknown. */
+  /** Who holds it in every task made from the template (sunna#93): a member, a coder, or unknown. */
   assignee?: string | null;
   /** A holder by role (sunna#150): resolved from the task's roles as it opens. */
   role?: string | null;
@@ -207,8 +207,8 @@ export function templateProblems(layers: TemplateSpec[][]): string[] {
       if (!s.name.trim()) problems.push(`${at} needs a name.`);
       if (!s.type.trim()) problems.push(`${at} needs a verb.`);
       if (ARTIFACT_BOUND.includes(s.type) && !s.artifact) problems.push(`${at} (${s.type}) needs an artifact slot.`);
-      // Who builds (sunna#117, #121): an implement is held by a resident's Claude Code or nobody yet, never a member.
-      if (BUILDS.includes(s.type) && s.assignee && !s.assignee.startsWith('claude-code:') && s.assignee !== 'unknown') problems.push(`${at} (${s.type}) is held by a member; give it to a resident's Claude Code, or not known yet.`);
+      // Who builds (sunna#117, #121): an implement is held by a resident's coder or nobody yet, never a member.
+      if (BUILDS.includes(s.type) && s.assignee && !s.assignee.startsWith('coder:') && s.assignee !== 'unknown') problems.push(`${at} (${s.type}) is held by a member; give it to a resident's coder, or not known yet.`);
       if (GATED.includes(s.type)) {
         const before = i > 0 ? layers[i - 1] : [];
         const reviewed = before.some((r) => r.type === 'review' && (r.artifact ?? null) === (s.artifact ?? null) && (r.destination ?? null) === (s.destination ?? null) && r.action === s.type);
@@ -253,12 +253,12 @@ export const LETS: Record<string, string> = { 'promote-to-house': 'it be shared'
 /**
  * Who an activity can be held by (sunna#93, #117): each member, the Claude
  * Code of each resident who has one attached, and not known yet; an
- * implement only by such a Claude Code, or nobody yet. Fixed in a
+ * implement only by such a coder, or nobody yet. Fixed in a
  * template: never who opens the task.
  */
 export function holderChoices(members: { assignee: string; kind: string; name: string; builder?: boolean }[], type?: string): { value: string; label: string }[] {
   const people = type && BUILDS.includes(type) ? [] : members.map((m) => ({ value: m.assignee, label: m.name }));
-  const builders = members.filter((m) => m.kind === 'resident' && m.builder).map((m) => ({ value: `claude-code:${m.assignee.slice('resident:'.length)}`, label: `${m.name}'s Claude Code` }));
+  const builders = members.filter((m) => m.kind === 'resident' && m.builder).map((m) => ({ value: `coder:${m.assignee.slice('resident:'.length)}`, label: `${m.name}'s coder` }));
   return [...people, ...builders, { value: 'unknown', label: 'not known yet' }];
 }
 
@@ -273,7 +273,7 @@ export const ROLE_WORDS: Record<string, string> = {
   author: 'the task owner',
   witness: 'the witness',
   peer: 'a resident other than the author, chosen at opening',
-  builder: "the owner's attached Claude Code",
+  builder: "the owner's attached coder",
   unknown: 'not known yet',
 };
 
@@ -294,7 +294,7 @@ export function templateRoles(layers: { assignee?: string | null; role?: string 
  * (sunna#150, QueueTemplates.resolve): the author the owner; the witness
  * the household's first witness; the reviewing resident the one resident
  * other than the author, unknown when there are none or several; the
- * builder the owner's attached Claude Code, unknown otherwise. The server
+ * builder the owner's attached coder, unknown otherwise. The server
  * resolves; this only names its default on the form.
  */
 export function defaultHolders(members: Member[], owner: string): Record<OpeningRole, string> {
@@ -304,11 +304,11 @@ export function defaultHolders(members: Member[], owner: string): Record<Opening
     author: owner,
     peer: others.length === 1 ? others[0].assignee : 'unknown',
     witness: members.find((m) => m.kind === 'witness')?.assignee ?? 'unknown',
-    builder: own && own.kind === 'resident' && own.builder ? `claude-code:${own.assignee.slice('resident:'.length)}` : 'unknown',
+    builder: own && own.kind === 'resident' && own.builder ? `coder:${own.assignee.slice('resident:'.length)}` : 'unknown',
   };
 }
 
-/** The holders a role may be given at opening: members for the author, residents other than the author to review, the witnesses, and attached Claude Codes or nobody yet to build. */
+/** The holders a role may be given at opening: members for the author, residents other than the author to review, the witnesses, and attached coders or nobody yet to build. */
 export function openingChoices(role: OpeningRole, members: Member[], author: string): { value: string; label: string }[] {
   switch (role) {
     case 'author':
@@ -394,7 +394,7 @@ export type ShownEntry = { entry: BacklogEntry; i: number; rank: string; tasks: 
 
 /**
  * The backlog for one view (the witness, 2026-11-29): everyone's, or the
- * tasks a person holds unfinished work in (a resident's Claude Code
+ * tasks a person holds unfinished work in (a resident's coder
  * counting as hers), narrowed by project. Ranks stay the whole
  * backlog's, so 2.3 means the same in every view; a batch with nothing
  * shown is left out.
@@ -416,7 +416,7 @@ export function backlogFor(entries: BacklogEntry[], tasks: Map<number, QueueTask
  * Code too, whose work is hers.
  */
 export function holdersOf(assignee: string): string[] {
-  return assignee.startsWith('resident:') ? [assignee, `claude-code:${assignee.slice('resident:'.length)}`] : [assignee];
+  return assignee.startsWith('resident:') ? [assignee, `coder:${assignee.slice('resident:'.length)}`] : [assignee];
 }
 
 /** A blocked step's line: "Blocked: waiting on a word from Andrew". */
@@ -557,10 +557,10 @@ export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | '
   if (c.awaiting_release) return `waits on the release into main${ago(c.updated_at)}`;
   // Its task waits on another (sunna#144): information, never a lock.
   if (c.view === 'ready' && c.task_waits && c.task_waits.length > 0) return `waits on ${c.task_waits.map((t) => `task #${t.number}`).join(', ')}`;
-  // Past its class's cap, her Claude Code's step waits for a slot, neither ready nor blocked (sunna#215).
+  // Past its class's cap, her coder's step waits for a slot, neither ready nor blocked (sunna#215).
   if (c.view === 'ready' && c.slot_wait) return c.slot_wait.words;
-  // A Claude Code's step waits on its resident's handoff, then on it (sunna#117).
-  if (c.view === 'ready' && c.assignee?.startsWith('claude-code:')) return c.handed_off ? `handed over${ago(c.updated_at)}; waiting on her Claude Code` : `ready${ago(c.ready_at)} · waiting on her handoff`;
+  // A coder's step waits on its resident's handoff, then on it (sunna#117).
+  if (c.view === 'ready' && c.assignee?.startsWith('coder:')) return c.handed_off ? `handed over${ago(c.updated_at)}; waiting on her coder` : `ready${ago(c.ready_at)} · waiting on her handoff`;
   switch (c.view) {
     case 'blocked':
       return `blocked${c.reason ? `: ${c.reason}` : ''}`;
@@ -785,8 +785,8 @@ export function questionBy(questions: QueueQuestion[], id: string): QueueQuestio
   return questions.find((q) => q.citation === id) ?? questions.find((q) => q.alias === id);
 }
 
-/** Whether an id reads as a question's citation (`50.8/q1`). */
-export const isQuestionCitation = (id: string) => /\/q\d+$/.test(id);
+/** Whether an id reads as a question's citation (`50.8/q1`): the grammar's exact question ref, never a pattern of its own (client#38, apsu#70). */
+export const isQuestionCitation = (id: string) => exactRef('question', id);
 
 /** A question's decision, or that a migrated one recorded none: never written in. */
 export const decisionWords = (q: Pick<QueueQuestion, 'decision'>) => q.decision ?? 'decision not recorded';
@@ -824,9 +824,9 @@ export function heldByQuestions(open: QueueQuestion[], names: Names): string | n
   return `Its close waits on ${each}: Finish, Skip, Promote and its decisions wait until ${open.length === 1 ? 'it is' : 'each is'} answered, or withdrawn or superseded by its asker, the task's owner or a witness.`;
 }
 
-/** Whether the viewer may withdraw or supersede a question (sunna#197): its asker (her Claude Code's counting as hers), the task's owner or a witness. */
+/** Whether the viewer may withdraw or supersede a question (sunna#197): its asker (her coder's counting as hers), the task's owner or a witness. */
 export function mayCloseQuestion(q: Pick<QueueQuestion, 'asker'>, owner: string, me: string): boolean {
-  const hers = me.startsWith('resident:') ? `claude-code:${me.slice('resident:'.length)}` : null;
+  const hers = me.startsWith('resident:') ? `coder:${me.slice('resident:'.length)}` : null;
   return me.startsWith('witness:') || me === owner || (q.asker !== null && (me === q.asker || hers === q.asker));
 }
 
@@ -862,12 +862,12 @@ export function historyOfQuestion<H extends { act_id: string | null; what: strin
 
 /**
  * Who a new question goes to first (sunna#178): the asking step's
- * holder's resident (her Claude Code counting as her), else the task's
+ * holder's resident (her coder counting as her), else the task's
  * owner when a resident; '' when neither is a resident of the house.
  */
 export function preferredAnswerer(holder: string, owner: string, members: { assignee: string; kind: string }[]): string {
   const residents = new Set(members.filter((m) => m.kind === 'resident').map((m) => m.assignee));
-  const hers = holder.startsWith('claude-code:') ? `resident:${holder.slice('claude-code:'.length)}` : holder;
+  const hers = holder.startsWith('coder:') ? `resident:${holder.slice('coder:'.length)}` : holder;
   if (residents.has(hers)) return hers;
   if (residents.has(owner)) return owner;
   return '';
@@ -876,12 +876,12 @@ export function preferredAnswerer(holder: string, owner: string, members: { assi
 /**
  * Whether a question may be asked beside a step (sunna#157, #197), as the
  * server checks it: the step sits in the task's open layer, and
- * the asker holds it (her Claude Code's counting as hers), owns the task
+ * the asker holds it (her coder's counting as hers), owns the task
  * or is a witness.
  */
 export function mayAsk(a: { type: string; layer: number; assignee: string }, task: { status: string; owner: string; open_layer: number | null }, me: string): boolean {
   if (task.status !== 'open' || a.type === 'question' || a.layer !== task.open_layer) return false;
-  const hers = me.startsWith('resident:') ? `claude-code:${me.slice('resident:'.length)}` : null;
+  const hers = me.startsWith('resident:') ? `coder:${me.slice('resident:'.length)}` : null;
   return me.startsWith('witness:') || me === task.owner || me === a.assignee || hers === a.assignee;
 }
 

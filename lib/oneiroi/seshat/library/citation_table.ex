@@ -54,5 +54,6 @@ defmodule Oneiroi.Seshat.CitationTable do
 
   @doc "Every citation in a text, as `Citations.extract/1` gives them."
   @spec extract(String.t()) :: [map()]
-  def extract(text) when is_binary(text), do: Ref.extract(text, table())
+  def extract(text) when is_binary(text),
+    do: Ref.extract(text, table(), pulls_repo: Oneiroi.Config.fetch!(:seshat, :code).pulls_repo())
 end

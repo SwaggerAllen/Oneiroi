@@ -142,18 +142,24 @@ defmodule Oneiroi.Sunna.Coders do
   # Her primary's conversation is one opened with her primary runtime's
   # coder adapter's token, read against her roles as they are now; the
   # session's runtime alone never decides it (sunna#221): an adapter
-  # bound to no runtime records whichever runtime its request names.
+  # bound to no runtime records whichever runtime its request names. An
+  # opening or an answer handled after the conversation ended settles
+  # nothing: the bindings wait for her primary's next live one.
   defp settle_on(resident_id, key, adapter, wake_id) do
     primary = AgathosDaimon.coders(resident_id).primary
 
     if is_binary(primary) and is_binary(adapter) and
-         AgathosDaimon.adapter_runtime(adapter) == primary do
+         AgathosDaimon.adapter_runtime(adapter) == primary and
+         not ended?(resident_id, key) do
       for s <- Bindings.pending_for(resident_id),
           do: settled(Bindings.settle(resident_id, s, key, wake_id))
     end
 
     :ok
   end
+
+  defp ended?(resident_id, key),
+    do: match?(%{ended: true}, Kumbukumbu.conversation(resident_id, key))
 
   defp settled(:ok), do: :ok
   defp settled({:error, error}), do: log(error)

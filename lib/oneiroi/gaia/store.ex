@@ -72,6 +72,8 @@ defmodule Oneiroi.Gaia.Store do
     schema "gaia_push_subscription" do
       field(:account_id, :binary_id, primary_key: true)
       field(:endpoint, :string, primary_key: true)
+      # The accepted origin it was made from (gaia#81); nil when not recorded.
+      field(:origin, :string)
       field(:subscribed_at, :utc_datetime_usec)
     end
   end
@@ -290,6 +292,22 @@ defmodule Oneiroi.Gaia.Store do
       field(:optout, {:array, :binary_id})
       field(:live_turn, :string)
       field(:changed_at, :utc_datetime_usec)
+      # Why its rounds stopped (gaia#78): `wakes_failed`, or nil for
+      # silence.
+      field(:stop_reason, :string)
+    end
+  end
+
+  defmodule RoundFailing do
+    @moduledoc "A resident's consecutive failed round turns in a space, and her suspension from its rounds (gaia#78)."
+    use Ecto.Schema
+    @primary_key false
+    schema "gaia_round_failing" do
+      field(:household_id, :binary_id)
+      field(:resident_id, :binary_id)
+      field(:failures, :integer)
+      field(:suspended_at, :utc_datetime_usec)
+      field(:changed_at, :utc_datetime_usec)
     end
   end
 
@@ -318,6 +336,11 @@ defmodule Oneiroi.Gaia.Store do
       field(:kept_posted_at, :utc_datetime_usec)
       # A single turn, outside the thread's rounds (gaia#65).
       field(:direct, :boolean, default: false)
+      # Its wake's failure (gaia#78): on a `wake_failed` turn, or an
+      # expired one whose wake failed late.
+      field(:failed_stage, :string)
+      field(:failed_kind, :string)
+      field(:failed_reason, :string)
     end
   end
 

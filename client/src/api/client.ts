@@ -202,6 +202,13 @@ export interface CandidateRequest {
   note: string;
 }
 
+/** One of the account's push subscriptions (gaia#81): its endpoint, for turning off just this subscription, the origin it was turned on from (null: not recorded) and when. */
+export interface PushDevice {
+  endpoint: string;
+  origin: string | null;
+  subscribed_at: string;
+}
+
 export interface RemoteCheck {
   visibility: 'private' | 'public' | 'unknown';
   push: 'yes' | 'no' | 'unknown';
@@ -368,6 +375,8 @@ export interface HouseHit {
   at: string | null;
   snippet: string;
 }
+
+export type ShelfPage = HouseShelf | { contract: HouseContract; notice: string; slug?: never; next?: never };
 
 export interface HouseShelf {
   household_id: string;
@@ -580,6 +589,8 @@ export interface HouseTurns {
   rounds: HouseRoundTurn[] | null;
   /** Every thread's rounds (gaia#55): running with its live turn, or stopped; who opted out. */
   round_threads: HouseRoundThread[];
+  /** Residents of the house suspended from rounds for failed wakes (gaia#78, seshat#167). */
+  round_suspended?: HouseRoundSuspension[];
   /** Each member's wake profile (gaia#74): on_turn or self. */
   profiles: { kind: string; id: string; name: string; profile: string | null }[];
   you: {
@@ -607,7 +618,33 @@ export interface HouseRoundThread {
   opted_in?: string[];
   opted_out: string[];
   changed_at: string;
+  /** Why its rounds stopped (gaia#78): silence, or failed wakes; null while running or never begun. */
+  stop_reason?: 'silence' | 'wakes_failed' | null;
+  /** Who of its residents is suspended for failed wakes, by name (seshat#167). */
+  suspended?: string[];
 }
+
+/** A resident suspended from rounds for failed wakes (gaia#78, seshat#167); `clearable` for her witness. */
+export interface HouseRoundSuspension {
+  resident_id: string;
+  name: string | null;
+  since: string;
+  clearable: boolean;
+}
+
+/**
+ * How a turn's wake failed (gaia#78): never delivered, failed after it
+ * started, or declined; its kind and reason are the server's.
+ */
+export interface HouseWakeFailure {
+  stage: 'undelivered' | 'after_start' | 'declined';
+  kind: string;
+  reason: string;
+}
+
+export type HousePushKind = 'round_end' | 'rounds_stopped' | 'wakes_failing';
+/** A witness's pushes from the house; `wakes_failing` absent from an older server reads as on. */
+export type HousePushes = { round_end: boolean; rounds_stopped: boolean; wakes_failing?: boolean };
 
 /** One row of the house's activity (seshat#92): envelopes only, never words. */
 export type HouseActivity =
@@ -623,8 +660,9 @@ export type HouseActivity =
       until: string;
       outcome: string | null;
       spent_at: string | null;
-      closed_under?: 'answer' | 'none' | null;
+      closed_under?: 'answer' | 'none' | 'failed' | null;
       kept_posted?: number | null;
+      failure?: HouseWakeFailure | null;
     }
   | { kind: 'letter'; at: string; resident_id: string; name: string | null; number: number; from: string; to: string; in_reply_to: number | null; read_by: string[] };
 
@@ -644,16 +682,19 @@ export interface HouseRoundTurn {
   name: string | null;
   issued_at: string;
   expires_at: string;
-  outcome: 'posted' | 'skipped' | 'empty' | 'expired' | 'opted_out' | null;
+  outcome: 'posted' | 'skipped' | 'empty' | 'expired' | 'opted_out' | 'wake_failed' | null;
   spent_at: string | null;
   /**
    * A turn its window closed (brain#149): `answer`, her wake ended after
    * it with an answer composed and never posted, kept for her; `none`, it
-   * ended with nothing to post; null, no wake's end recorded. Never her words.
+   * ended with nothing to post; `failed`, its wake failed after the window
+   * closed (gaia#78); null, no wake's end recorded. Never her words.
    */
-  closed_under?: 'answer' | 'none' | null;
+  closed_under?: 'answer' | 'none' | 'failed' | null;
   /** The reply her kept answer became, once she posted it herself. */
   kept_posted?: number | null;
+  /** A `wake_failed` turn's failure, or an expired turn's late one (gaia#78). */
+  failure?: HouseWakeFailure | null;
 }
 
 export interface HouseCheckin {
@@ -822,7 +863,7 @@ export function queueRoutes(base: string) {
   return {
     queue: () => call<QueueOverview>('GET', base),
     queueBacklog: () => call<QueueBacklog>('GET', `${base}/backlog`),
-    queueArrange: (entries: BacklogArranged[]) => call<{ ok: true }>('PUT', `${base}/backlog`, { entries }),
+    queueArrange: (entries: BacklogArranged[], revision?: string) => call<{ ok: true }>('PUT', `${base}/backlog`, { entries, revision }),
     queueMakeBatch: (name: string | null) => call<{ number: number }>('POST', `${base}/batches`, { name }),
     queueActivities: (filter: { who?: string; view?: string[]; project?: string; type?: string; task?: number }) => {
       const q = new URLSearchParams();
@@ -911,7 +952,7 @@ export function queueRoutes(base: string) {
     /** A witness's document reset of one task (sunna#206): its generated documents detached and it rebuilt as not started. The house's queue alone. */
     queueResetDocuments: (task: number, reason: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/reset/documents`, resetBody(reason)),
     queuePause: (note: string) => call<{ ok: true }>('POST', `${base}/pause`, { note }),
-    queueResume: (note: string) => call<{ ok: true }>('POST', `${base}/resume`, { note }),
+    queueResume: (note: string, revision?: string) => call<{ ok: true }>('POST', `${base}/resume`, { note, revision }),
   };
 }
 
@@ -1166,7 +1207,7 @@ export const api = {
   },
   // The house as its own subject (screen:next-house): the shelf, the
   // charter (the household contract), its turns, and posting in it.
-  householdShelf: (from = 0) => read<HouseShelf>(`/v1/household?from=${from}`),
+  householdShelf: (from = 0) => read<ShelfPage>(`/v1/household?from=${from}`),
   householdSearch: (q: string, scope: string) =>
     call<{ q: string; scope: string; results: HouseHit[] }>('GET', `/v1/household/search?${new URLSearchParams({ q, scope }).toString()}`),
   householdFiles: () => read<LibraryIndex>('/v1/household/files'),
@@ -1182,10 +1223,12 @@ export const api = {
     read<{ residents: { id: string; count: number }[]; house: { count: number; threads: Record<string, number>; seen?: Record<string, string> } | null; work?: WorkUnread | null }>('/v1/unread'),
   /** Read up to an instant: a resident's chat (her id), or a house thread. */
   markRead: (subject: string, at: string, thread?: string) => call<void>('PUT', '/v1/unread', { subject, at, ...(thread ? { thread } : {}) }),
-  /** This witness's pushes from the house (seshat#95): a round's end, a thread's rounds running out. */
-  householdPushes: () => call<{ pushes: { round_end: boolean; rounds_stopped: boolean } }>('GET', '/v1/household/pushes'),
-  setHouseholdPush: (kind: 'round_end' | 'rounds_stopped', on: boolean) =>
-    call<{ pushes: { round_end: boolean; rounds_stopped: boolean } }>('PUT', '/v1/household/pushes', { kind, on }),
+  /** This witness's pushes from the house (seshat#95, gaia#78): a round's end, a thread's rounds running out, a resident's wakes failing. */
+  householdPushes: () => call<{ pushes: HousePushes }>('GET', '/v1/household/pushes'),
+  setHouseholdPush: (kind: HousePushKind, on: boolean) => call<{ pushes: HousePushes }>('PUT', '/v1/household/pushes', { kind, on }),
+  /** End a resident's suspension from rounds for failed wakes by hand, her witness's (gaia#78, seshat#167). */
+  clearRoundSuspension: (residentId: string) =>
+    call<{ round_suspended: HouseRoundSuspension[] }>('DELETE', `/v1/household/rounds/suspensions/${encodeURIComponent(residentId)}`),
   /** Who in the house is working now, and in which thread (seshat#90). */
   householdWorking: () => call<{ working: HouseWorking[] }>('GET', '/v1/household/working'),
   /** The house's activity, envelopes only (seshat#92); one resident, or all. */
@@ -1213,7 +1256,15 @@ export const api = {
   fileReport: (residentId: string, text: string) => call<{ number: number }>('POST', `/v1/residents/${residentId}/reports`, { text }),
   // Content-free pushes to this account's devices (gaia#15).
   pushConfig: () =>
-    call<{ enabled: boolean; public_key: string | null; devices: number; answered: 'subscribed' | 'declined' | null; answered_at: string | null }>('GET', '/v1/me/push'),
+    call<{
+      enabled: boolean;
+      public_key: string | null;
+      devices: number;
+      // Each of the account's subscriptions (gaia#81): the origin it was made from, null when not recorded.
+      subscriptions: PushDevice[];
+      answered: 'subscribed' | 'declined' | null;
+      answered_at: string | null;
+    }>('GET', '/v1/me/push'),
   // "No thanks", once for the account on every device (gaia#25).
   declinePush: () => call<{ answered: 'declined'; answered_at: string }>('POST', '/v1/me/push/decline'),
   subscribePush: (endpoint: string) => call<void>('POST', '/v1/me/push', { endpoint }),

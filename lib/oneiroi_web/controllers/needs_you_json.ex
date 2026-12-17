@@ -25,7 +25,7 @@ defmodule OneiroiWeb.NeedsYouJSON do
                       succession_judge succession_results succession_room succession_question
                       succession_goodbye succession_screening_failed runner task_post
                       memory_notice coder_limit secondary_limited secondary_reset
-                      limit_reset_due binding_ended delegation_orphaned coder_permission
+                      limit_reset_due binding_ended delegation_orphaned work_check_disagreed
                       truss_offline truss_wrong_target truss_start_needed)
   @needs_you_screens ~w(inbox agreement kinds theme settings chat queue succession work
                         records bell)
@@ -235,31 +235,6 @@ defmodule OneiroiWeb.NeedsYouJSON do
                 type: :string,
                 nullable: true,
                 description: "An orphaned delegation's: how its run ended."
-              },
-              request_id: %Schema{
-                type: :string,
-                description: "A permission prompt's (truss#6): its id, answered by it."
-              },
-              role: %Schema{
-                type: :string,
-                nullable: true,
-                description: "A permission prompt's: primary or secondary."
-              },
-              tool: %Schema{
-                type: :string,
-                nullable: true,
-                description: "A permission prompt's: the tool asking."
-              },
-              summary: %Schema{
-                type: :string,
-                nullable: true,
-                description: "A permission prompt's: what the tool would do."
-              },
-              expires_at: %Schema{
-                type: :string,
-                format: :"date-time",
-                nullable: true,
-                description: "A permission prompt's: when it is settled expired and denied."
               },
               machine: %Schema{
                 type: :string,

@@ -171,8 +171,8 @@ defmodule Oneiroi.Seshat.Household.Mentions do
     end
   end
 
-  defp wake_mentioned(_household_id, %{kind: "witness", id: id}, _note, _posted),
-    do: Gaia.notify(id)
+  defp wake_mentioned(household_id, %{kind: "witness", id: id}, _note, _posted),
+    do: if(Core.deliver?(household_id, id), do: Gaia.notify(id))
 
   # A muted mention wakes nobody and is banked (seshat#86): its manifest
   # says so, delivered false, so the log shows a choice, not an absence.
@@ -197,7 +197,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
 
   @doc false
   def mute(%Actor{} = actor, thread_name, muted) when is_boolean(muted) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, household_id} <- Core.member_household(actor),
          {:ok, thread} <- mute_target(thread_name),
          :ok <- Gaia.set_household_mentions(household_id, thread, muted, actor) do
       {:ok, mutes(household_id, actor)}
@@ -210,7 +210,8 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   @doc false
   def mutes(%Actor{} = actor) do
     Scope.batch(fn ->
-      with {:ok, household_id} <- Core.household(actor), do: {:ok, mutes(household_id, actor)}
+      with {:ok, household_id} <- Core.member_household(actor),
+           do: {:ok, mutes(household_id, actor)}
     end)
   end
 
@@ -265,6 +266,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
     w = Core.house(household_id)
 
     with %{} = member <- Enum.find(Gaia.household_members(household_id), &(&1.id == member_id)),
+         true <- member.kind != "witness" or Core.deliver?(household_id, member_id),
          {:ok, threads} <- house_threads(w, since) do
       for t <- threads,
           {post, at} <- [
@@ -318,7 +320,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
 
   @doc false
   def watch(%Actor{} = actor, thread_name, hours) do
-    with {:ok, w} <- Core.workspace(actor),
+    with {:ok, w} <- Core.participate(actor),
          household_id = w.id,
          {:ok, view} <- Core.read_view(w),
          thread when is_binary(thread) <-

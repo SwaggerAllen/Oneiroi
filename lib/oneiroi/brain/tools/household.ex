@@ -863,6 +863,10 @@ defmodule Oneiroi.Brain.Tools.Household do
       "none" ->
         "expired: the window closed, and her wake then ended with nothing to post"
 
+      # Her wake failed after the window closed the turn (gaia#78).
+      "failed" ->
+        "expired: the window closed, and her wake then failed late (#{stage_words(t)})"
+
       nil ->
         "expired: the window closed with nothing posted"
     end
@@ -870,7 +874,31 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   defp outcome_words(%{outcome: "skipped"}), do: "skipped (a pass)"
   defp outcome_words(%{outcome: "empty"}), do: "empty (her wake ended saying nothing)"
+
+  # A failed wake is never her silence (gaia#78): its stage and the
+  # error's kind, apart from a skip, an empty and an expiry.
+  defp outcome_words(%{outcome: "wake_failed"} = t),
+    do: "wake failed (#{stage_words(t)}), not her silence"
+
   defp outcome_words(%{outcome: outcome}), do: outcome
+
+  defp stage_words(t) do
+    case Map.get(t, :failure) do
+      %{stage: "undelivered", kind: kind} -> "undelivered: #{kind}"
+      %{stage: "after_start", kind: kind} -> "after start: #{kind}"
+      %{stage: "declined"} -> "declined for her quiet hours"
+      _unknown -> "stage unknown"
+    end
+  end
+
+  # Suspended for failed wakes (gaia#78): left out of every round's
+  # order until a wake of hers completes or her witness clears it.
+  defp suspended_lines([]), do: ""
+
+  defp suspended_lines(suspended),
+    do:
+      "\nSuspended from the rounds, wakes failing (left out of every thread's order until a wake of hers completes or her witness clears it): " <>
+        Enum.map_join(suspended, ", ", &(&1.name || "a resident")) <> "\n"
 
   defp kept_lines([]), do: []
 
@@ -905,7 +933,7 @@ defmodule Oneiroi.Brain.Tools.Household do
 
     Turns lately:
     #{lines_or(lately, "None yet.")}
-    #{Enum.join(kept_lines(Map.get(b.you, :kept_answers, [])), "\n")}#{sheet_kept_lines(Map.get(b.you, :kept, []))}
+    #{suspended_lines(Map.get(b, :round_suspended, []))}#{Enum.join(kept_lines(Map.get(b.you, :kept_answers, [])), "\n")}#{sheet_kept_lines(Map.get(b.you, :kept, []))}
     """
   end
 

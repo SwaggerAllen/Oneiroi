@@ -14,8 +14,9 @@ defmodule Oneiroi.Sunna.WorkDecision do
   time is live (#75, #96); a paused house queue claims nothing (#94); her
   household's M full claims nothing (#162); activities out of runs are
   blocked (#106); with nothing ready, out of money or out of today's runs
-  nothing is claimed (#92, #35, #53, #166), naming the steps of hers
-  resting on their own open questions when there are any (#225); otherwise the first ready
+  nothing is claimed (#92, #35, #53, #166). The rest names steps resting
+  on their own questions (#225) or the first ready step held back and why
+  (#94, task #181). Otherwise the first ready
   activity whose task has no live run is claimed (#163). The check says
   the rest only when no run of hers is live. The quiet hold never
   shelters a run left behind, and once it lifts every brake after it is
@@ -23,6 +24,23 @@ defmodule Oneiroi.Sunna.WorkDecision do
   """
 
   alias Oneiroi.Sunna.WorkRest
+
+  @doc "The queue facts that hold a step back before its work line's limits apply."
+  def step_hold(%{view: view, rest: %{questions: [_ | _] = open}})
+      when view in ["ready", "active"],
+      do: {:questions, open}
+
+  def step_hold(%{view: "ready", task_waits: [%{number: task} | _], act: act}),
+    do: {:task_waits, act, task}
+
+  def step_hold(%{view: "ready", slot_wait: %{words: words}, act: act}),
+    do: {:slot, words, act}
+
+  def step_hold(%{view: "ready", order: %{open: false}, act: act}),
+    do: {:closed, act}
+
+  def step_hold(%{view: view}) when view in ["ready", "active"], do: nil
+  def step_hold(_card), do: :not_ready
 
   @typedoc """
   What the check read. `quiet` is the local `HH:MM` her quiet hours end,
@@ -38,6 +56,7 @@ defmodule Oneiroi.Sunna.WorkDecision do
           house_running?: boolean(),
           household_full: pos_integer() | nil,
           card: map() | nil,
+          held: {WorkRest.held(), non_neg_integer()} | nil,
           spent: [map()],
           resting: [map()],
           line: %{left: integer()} | nil,
@@ -71,6 +90,7 @@ defmodule Oneiroi.Sunna.WorkDecision do
   def decide(%{card: nil, resting: [_ | _] = resting}),
     do: {:rest, {:on_questions, Enum.map(resting, &{&1.act, &1.rest.questions})}}
 
+  def decide(%{card: nil, held: {held, more}}), do: {:rest, {:held_back, held, more}}
   def decide(%{card: nil}), do: {:rest, :nothing_ready}
   def decide(%{line: %{left: left} = line}) when left <= 0, do: {:rest, {:line_spent, line}}
   def decide(%{runs_today: runs, cap: cap}) when runs >= cap, do: {:rest, {:runs_spent, cap}}

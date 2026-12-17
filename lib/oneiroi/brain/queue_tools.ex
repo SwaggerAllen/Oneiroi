@@ -592,7 +592,12 @@ defmodule Oneiroi.Brain.QueueTools do
       supersedes: trimmed(args["supersedes"])
     }
 
-    with {:ok, q} <- Sunna.queue_add_question(h, task, attrs, actor) do
+    # Its subject and discussion take citations as any write does
+    # (sunna#223, seshat#148): each resolves for its asker, stored
+    # canonical, or the question is refused naming it.
+    with {:ok, attrs, _rewrites} <-
+           Seshat.check_citations(actor, attrs, [:subject, :discussion]),
+         {:ok, q} <- Sunna.queue_add_question(h, task, attrs, actor) do
       replaced = if attrs.supersedes, do: " It supersedes #{attrs.supersedes}.", else: ""
 
       "Asked as #{q}, on #{attrs.asks}: #{attrs.answerer} is woken.#{replaced} #{attrs.asks}'s work goes on, on the lean; its close waits for the answer, which comes back to its holder and onto its record."

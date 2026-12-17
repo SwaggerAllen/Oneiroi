@@ -51,7 +51,9 @@ export function Threads({ space = HOUSE_SPACE }: { space?: Space } = {}) {
   // Live on the household's channel (seshat#109), or the succession's
   // workspace's (brain#145): a thread written reads the shelf, the open
   // thread and the unread counts again; nothing polls them.
-  useHouseLive(house ? shelf.data?.pages[0]?.household_id : null);
+  const first = shelf.data?.pages[0];
+  const closed = first && 'notice' in first ? first : null;
+  useHouseLive(house && first ? ('notice' in first ? first.contract.household_id : first.household_id) : null);
   useWorkspaceLive(space);
   const working = useWorking(house);
   // Unread by thread (seshat#96, #97): a count on each card, and a line
@@ -65,10 +67,11 @@ export function Threads({ space = HOUSE_SPACE }: { space?: Space } = {}) {
   const rounds = useQuery({ queryKey: TURNS, queryFn: api.householdTurns, refetchInterval: PUSHED_FALLBACK_MS, enabled: house }).data?.round_threads ?? [];
   const [open, setOpen] = useState<string | null>(null);
   const { scroll, list } = useStuckToBottom();
+  if (closed) return <p className={chat.system}>{closed.notice}</p>;
   // The shelf comes newest first; the conversation reads down to now.
   // A task's threads and its work document threads are Work's (seshat#128, client#34): the server leaves them out, and so does the house here.
   const threads = (shelf.data?.pages ?? [])
-    .flatMap((p) => p.threads)
+    .flatMap((p) => ('notice' in p ? [] : p.threads))
     .filter((t) => !house || !t.thread_kind || t.thread_kind === 'house')
     .reverse();
 
@@ -206,14 +209,20 @@ function ThreadCard({
   );
 }
 
-/** Who takes turns in a thread's rounds, and who opted out of them. */
+/**
+ * Who takes turns in a thread's rounds, who opted out of them, and who is
+ * suspended for failed wakes; a stop for failed wakes reads apart from
+ * one for silence (gaia#78, seshat#167).
+ */
 function InRounds({ rounds }: { rounds: HouseRoundThread }) {
   const inside = rounds.opted_in ?? [];
+  const suspended = rounds.suspended ?? [];
   return (
     <span className={chat.meta} aria-label="Who is in this thread's rounds">
       <span>{inside.length > 0 ? `in: ${inside.join(', ')}` : 'nobody in its rounds'}</span>
       {rounds.opted_out.length > 0 && <span>out: {rounds.opted_out.join(', ')}</span>}
-      {rounds.stopped && <span>rounds stopped</span>}
+      {suspended.length > 0 && <span>suspended: {suspended.join(', ')} (wakes failing)</span>}
+      {rounds.stopped && <span>{rounds.stop_reason === 'wakes_failed' ? 'stopped: wakes failing' : 'rounds stopped'}</span>}
     </span>
   );
 }

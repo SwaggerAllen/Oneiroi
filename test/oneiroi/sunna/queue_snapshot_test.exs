@@ -65,6 +65,7 @@ defmodule Oneiroi.Sunna.QueueSnapshotTest do
     state = state(ctx.h)
     assert Enum.sort(Map.keys(state.tasks)) == [ctx.a, ctx.b]
     assert %{1 => "First"} = state.batches
+    assert {:ok, _uuid} = Ecto.UUID.cast(state.backlog_revision)
 
     assert JsonSerializer.deserialize(JsonSerializer.serialize(state),
              type: "Elixir.Oneiroi.Sunna.Queue"
@@ -85,6 +86,19 @@ defmodule Oneiroi.Sunna.QueueSnapshotTest do
            ) == waiting
   end
 
+  test "a snapshot written before backlog revisions reads with an empty revision", ctx do
+    old =
+      ctx.h
+      |> state()
+      |> JsonSerializer.serialize()
+      |> Jason.decode!()
+      |> Map.delete("backlog_revision")
+      |> Jason.encode!()
+
+    assert %Queue{backlog_revision: ""} =
+             JsonSerializer.deserialize(old, type: Atom.to_string(Queue))
+  end
+
   test "a stopped aggregate starts again from its snapshot, in the state it had", ctx do
     before = state(ctx.h)
 
@@ -96,6 +110,11 @@ defmodule Oneiroi.Sunna.QueueSnapshotTest do
 
     :ok = Aggregate.shutdown(Oneiroi.Commanded, Queue, "queue-" <> ctx.h)
     assert state(ctx.h) == before
+
+    assert {:error, %{kind: :sunna_queue_invalid}} =
+             Queues.resume(ctx.h, "stale resume", ctx.andrew, "")
+
+    assert :ok = Queues.resume(ctx.h, "current resume", ctx.andrew, before.backlog_revision)
 
     task_before = task(ctx.h, ctx.a)
 

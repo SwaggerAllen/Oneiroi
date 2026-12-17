@@ -106,9 +106,9 @@ defmodule Oneiroi.AgathosDaimon.Errors do
        remedy:
          "name runtimes the platform knows (claude-code, codex), the secondary different from the primary, fallback true or false and the cap a whole number from 1 to 16"},
       {:agathos_daimon_coder_settings_invalid,
-       "her coder's settings for a runtime are permissions auto or ask, a model for the primary and for a secondary or none, and for Codex the network on or off (sunna#222); the field named is not",
+       "her coder's settings for a runtime are permissions auto, a model for the primary and for a secondary or none, and for Codex the network on or off (sunna#222); the field named is not",
        remedy:
-         "send permissions auto or ask, each model a model's name or null for the runtime's own default, and network true or false on Codex's"},
+         "send permissions auto, each model a model's name or null for the runtime's own default, and network true or false on Codex's"},
       {:agathos_daimon_coder_settings_not_her_coder,
        "her coder's settings are read only with the token of one of her own coder adapters (sunna#222)",
        remedy:

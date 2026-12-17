@@ -14,8 +14,8 @@ import { indexRun, refusedRun, toolRun, traversals } from './traversalData';
 // the witness (kumbukumbu#152). The client renders the record as given.
 
 const given: Injection[] = [
-  { label: 'SOUL.md', tokens: 2140, reason: 'Always given.', position: 1, text: 'Who she is.' },
-  { label: 'index', tokens: 380, reason: 'Ranked against the turn.', position: 2, text: '#3 The morning the river froze.' },
+  { chars: 10, cites: ['lily:root/SOUL.md'], digest: null, reason_missing: null, status: 'stored', label: 'SOUL.md', tokens: 2140, reason: 'Always given.', position: 1, text: 'Who she is.' },
+  { chars: 31, cites: ['lily:bookmark/3'], digest: null, reason_missing: null, status: 'stored', label: 'index', tokens: 380, reason: 'Ranked against the turn.', position: 2, text: '#3 The morning the river froze.' },
 ];
 
 function open() {

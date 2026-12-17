@@ -1,15 +1,16 @@
 import * as css from './overlays.css';
 
 /**
- * Her coder's six bell kinds (sunna#217 to #219; contract §8), the
- * queue's: a limit that blocked her primary's steps, a secondary limited
- * and usable again, a limit's reset time passed, a bound conversation
- * ended, and a delegated run that ended after its step's binding was
- * cleared. Each entry is `{kind, ref, since, screen, about}` as the bell
+ * Her coder's seven bell kinds (sunna#217 to #219, #224; contract §8),
+ * the queue's: a limit that blocked her primary's steps, a secondary
+ * limited and usable again, a limit's reset time passed, a bound
+ * conversation ended, a delegated run that ended after its step's
+ * binding was cleared, and her line passing over a step the house shows
+ * as waiting on her. Each entry is `{kind, ref, since, screen, about}` as the bell
  * reads it; the bell's own list dispatches on `kind` and renders these
  * with `CoderNoticeItem`.
  */
-export const CODER_KINDS = ['coder_limit', 'secondary_limited', 'secondary_reset', 'limit_reset_due', 'binding_ended', 'delegation_orphaned'] as const;
+export const CODER_KINDS = ['coder_limit', 'secondary_limited', 'secondary_reset', 'limit_reset_due', 'binding_ended', 'delegation_orphaned', 'work_check_disagreed'] as const;
 
 export type CoderKind = (typeof CODER_KINDS)[number];
 
@@ -31,6 +32,7 @@ export const CODER_WORDS: Record<CoderKind, string> = {
   limit_reset_due: 'Her coder · reset time passed',
   binding_ended: 'Her coder · conversation ended',
   delegation_orphaned: 'Her coder · delegation orphaned',
+  work_check_disagreed: 'Her line · passed over a step',
 };
 
 export const isCoderKind = (kind: string): kind is CoderKind => (CODER_KINDS as readonly string[]).includes(kind);
@@ -73,6 +75,8 @@ export function coderSentence(entry: CoderEntry): string {
       return text(a.title) ? `${step}: its bound conversation ${text(a.title)} ended` : `${step}: its bound conversation ended`;
     case 'delegation_orphaned':
       return `${step}: delegation ${text(a.delegation_id) ?? String(entry.ref)} ended ${text(a.outcome) ?? 'without an outcome'} after its step's binding was cleared`;
+    case 'work_check_disagreed':
+      return `Her line passed over ${step}, a step the house shows as waiting on her${text(a.rest) ? `; it rested: ${text(a.rest)}` : ''}`;
   }
 }
 

@@ -17,7 +17,7 @@ defmodule Oneiroi.Gaia.Household.Attention do
   # is the model, a week the most, so it always ends.
   @watch_hours_max 168
 
-  @push_kinds ~w(round_end rounds_stopped)
+  @push_kinds ~w(round_end rounds_stopped wakes_failing)
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]

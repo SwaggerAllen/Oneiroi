@@ -313,7 +313,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
 
     #{items}
 
-    Fixed when the ballot opened; nothing is added, changed or removed while it runs. Every member, witness or resident, votes once by replying with a vote of yes or no, until #{Files.iso(o.closes_at)}. A majority of the members carries the whole bundle into the contract; otherwise the whole of it fails.
+    Fixed when the ballot opened; nothing is added, changed or removed while it runs. Each eligible member may reply once with a vote of yes or no until #{Files.iso(o.closes_at)}. The whole bundle carries if more than half the members eligible at the close vote yes. Residents always count. Witnesses count while witnesses_vote is in effect.
     """
   end
 

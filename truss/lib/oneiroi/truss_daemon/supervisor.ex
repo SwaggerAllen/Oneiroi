@@ -30,19 +30,13 @@ defmodule Oneiroi.TrussDaemon.Supervisor do
 
     children = [
       {Registry, keys: :unique, name: @registry},
-      {Core,
-       name: core,
-       config: config,
-       transport: {Link, link},
-       wake_env: wake_env,
-       expiry_ms: Keyword.get(env, :permission_expiry_ms, 595_000)},
+      {Core, name: core, config: config, transport: {Link, link}, wake_env: wake_env},
       {Link, name: link, url: config.url, token: config.token, owner: core},
       {LocalSocket, path: Paths.socket_file(config.base), core: core},
       {Update,
        url: config.url,
        version: to_string(Application.spec(:oneiroi_truss, :vsn) || ""),
-       install_dir: Keyword.get(env, :install_dir),
-       busy?: fn -> Core.waiting?(core) end}
+       install_dir: Keyword.get(env, :install_dir)}
     ]
 
     Supervisor.init(children, strategy: :rest_for_one)

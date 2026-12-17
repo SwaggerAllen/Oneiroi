@@ -30,8 +30,33 @@ defmodule Oneiroi.Brain.HouseQueue do
   alias Oneiroi.Sunna
 
   @doc "Takes an activity, its artifact's head read now."
-  def take(household_id, task, act, %Actor{} = actor),
-    do: Sunna.queue_take(household_id, task, act, actor, head: head(household_id, task, act))
+  def take(household_id, task, act, %Actor{} = actor) do
+    with :ok <- review_access(household_id, task, act, actor),
+         do: Sunna.queue_take(household_id, task, act, actor, head: head(household_id, task, act))
+  end
+
+  # A review can outlive permission to read its artifact. Check again
+  # at decision, even for a pinned copy that needs no head lookup.
+  defp review_access(h, task, act, %Actor{kind: :witness} = actor) do
+    with :house <- space(h),
+         %{layers: layers} <- Sunna.queue_task(h, task),
+         %{type: "review", artifact: cite} when is_binary(cite) <-
+           Enum.find(List.flatten(layers), &(&1.act_id == act)),
+         true <- shelf_artifact?(h, cite) do
+      with {:ok, _} <- Seshat.household_participation(actor), do: :ok
+    else
+      _other -> :ok
+    end
+  end
+
+  defp review_access(_h, _task, _act, _actor), do: :ok
+
+  defp shelf_artifact?(h, cite) do
+    case Seshat.house_citation(cite) do
+      {:ok, %{path: path}} -> path != "CONTRACT.md"
+      :error -> QueueHeads.place(h, cite) == :resident
+    end
+  end
 
   @doc """
   Finishes an activity, its artifact's head read now; `pin` defaults to
@@ -228,7 +253,8 @@ defmodule Oneiroi.Brain.HouseQueue do
   @doc "Decides a review on what the reviewer read: `pin` (the head now when not named), the head read now beside it."
   def decide(household_id, task, act, attrs, %Actor{} = actor, opts \\ []) do
     # A decision's note cites as any write does (seshat#148).
-    with {:ok, attrs, rewrites} <- Seshat.check_citations(actor, attrs, [:note]),
+    with :ok <- review_access(household_id, task, act, actor),
+         {:ok, attrs, rewrites} <- Seshat.check_citations(actor, attrs, [:note]),
          :ok <- decide_checked(household_id, task, act, attrs, actor),
          at = DateTime.to_unix(Clock.now(), :microsecond),
          :ok <-

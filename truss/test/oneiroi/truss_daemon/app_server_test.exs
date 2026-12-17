@@ -91,6 +91,7 @@ defmodule Oneiroi.TrussDaemon.AppServerTest do
   test "a keyed Codex wake through the real client: typed, the line the turn's only input" do
     {home, _control} = serve(&codex/2)
     base = Fixture.base()
+    Fixture.session(base, "lily", "codex", "thr-1", "key-1")
 
     wake = %Message.Wake{
       msg_id: "6f1c3a52-1d2e-4b8a-9c3d-0e1f2a3b4c5d",
@@ -98,7 +99,7 @@ defmodule Oneiroi.TrussDaemon.AppServerTest do
       coder: "coder:0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
       slug: "lily",
       runtime: "codex",
-      session_key: "thr-1",
+      session_key: "key-1",
       letter: 7,
       nonce: "0123456789abcdef0123456789abcdef"
     }

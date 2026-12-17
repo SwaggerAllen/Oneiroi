@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAction, type Said } from '../state/useAction';
 import { useState } from 'react';
-import { api, type HouseActivity, type HouseCheckin, type HouseSheetTurn, type HouseTurns } from '../../api/client';
+import { api, type HouseActivity, type HouseCheckin, type HousePushKind, type HouseRoundSuspension, type HouseSheetTurn, type HouseTurns, type HouseWakeFailure } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { allZones, deviceZone, isTime } from '../time/rules';
 import * as css from '../time/time.css';
@@ -36,7 +36,7 @@ export function HouseTime() {
         )}
         {t && <Mode b={t} />}
         {t && (rr ? <Rounds b={t} /> : <Sheet b={t} />)}
-        {t && (t.round_threads ?? []).length > 0 && <ThreadStates b={t} />}
+        {t && ((t.round_threads ?? []).length > 0 || (t.round_suspended ?? []).length > 0) && <ThreadStates b={t} />}
         {t && <Activity b={t} />}
         {t && <Members b={t} />}
         {checkins.data && <Zone zone={zone} />}
@@ -209,21 +209,22 @@ function Mode({ b }: { b: HouseTurns }) {
 
 /**
  * Your pushes from the house (seshat#95; the witness, 2026-11-19): the
- * two things the house pushes you for on its own, each yours to switch
- * off. Everything else that pushes you, a resident sends on purpose.
+ * things the house pushes you for on its own, each yours to switch off;
+ * a resident's wakes failing (gaia#78) reads as on when an older server
+ * leaves it out. Everything else that pushes you, a resident sends on purpose.
  */
 function Pushes() {
   const queries = useQueryClient();
   const q = useQuery({ queryKey: [...HOUSE, 'pushes'], queryFn: api.householdPushes });
   const set = useMutation({
-    mutationFn: ({ kind, on }: { kind: 'round_end' | 'rounds_stopped'; on: boolean }) => api.setHouseholdPush(kind, on),
+    mutationFn: ({ kind, on }: { kind: HousePushKind; on: boolean }) => api.setHouseholdPush(kind, on),
     onSuccess: (r) => queries.setQueryData([...HOUSE, 'pushes'], r),
   });
   const p = q.data?.pushes;
   if (!p) return null;
-  const box = (kind: 'round_end' | 'rounds_stopped', label: string) => (
+  const box = (kind: HousePushKind, label: string) => (
     <label className={css.note} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-      <input type="checkbox" checked={p[kind]} disabled={set.isPending} onChange={(e) => set.mutate({ kind, on: e.target.checked })} />
+      <input type="checkbox" checked={p[kind] ?? true} disabled={set.isPending} onChange={(e) => set.mutate({ kind, on: e.target.checked })} />
       {label}
     </label>
   );
@@ -231,13 +232,17 @@ function Pushes() {
     <div>
       {box('round_end', 'Push me when a round ends')}
       {box('rounds_stopped', "Push me when a thread's rounds run out")}
+      {box('wakes_failing', "Push me when a resident's wakes are failing")}
     </div>
   );
 }
 
 /**
  * Every thread's rounds (gaia#55, Gap 6): running, with whose turn it is
- * and until when, or stopped until someone posts there; who opted out.
+ * and until when, or stopped until someone posts there, or stopped by
+ * failed wakes (gaia#78, seshat#167); who opted out and who is
+ * suspended. Then the house's residents suspended from rounds for failed
+ * wakes, each with a Clear for her witness.
  */
 function ThreadStates({ b }: { b: HouseTurns }) {
   return (
@@ -248,13 +253,43 @@ function ThreadStates({ b }: { b: HouseTurns }) {
           <span>
             {t.thread}, round {t.round}
             {t.opted_out.length > 0 ? ` · opted out: ${t.opted_out.join(', ')}` : ''}
+            {(t.suspended ?? []).length > 0 ? ` · suspended: ${(t.suspended ?? []).join(', ')}` : ''}
           </span>
           <span className={css.meta}>
-            {t.stopped ? 'stopped: a post there starts it again' : t.live ? `${t.live.name ?? 'a resident'}'s turn until ${when(t.live.until)}` : 'between turns'}
+            {t.stopped
+              ? t.stop_reason === 'wakes_failed'
+                ? 'stopped: wakes failing'
+                : 'stopped: a post there starts it again'
+              : t.live
+                ? `${t.live.name ?? 'a resident'}'s turn until ${when(t.live.until)}`
+                : 'between turns'}
           </span>
         </div>
       ))}
+      {(b.round_suspended ?? []).map((r) => (
+        <Suspended key={r.resident_id} r={r} />
+      ))}
     </section>
+  );
+}
+
+/** A resident suspended from rounds for failed wakes; her witness can Clear it by hand (gaia#78). */
+function Suspended({ r }: { r: HouseRoundSuspension }) {
+  const clear = useHouseWrite(() => api.clearRoundSuspension(r.resident_id));
+  return (
+    <>
+      <div className={css.row}>
+        <span>
+          {r.name ?? 'A resident'}: suspended, wakes failing since {when(r.since)}
+        </span>
+        {r.clearable && (
+          <button type="button" className={css.quiet} disabled={clear.busy} onClick={() => clear.write(undefined)} aria-label={`Clear ${r.name ?? 'her'} suspension`}>
+            Clear
+          </button>
+        )}
+      </div>
+      <Failed said={clear.said} />
+    </>
   );
 }
 
@@ -382,11 +417,27 @@ const OUTCOMES: Record<string, string> = {
   opted_out: 'opted out',
 };
 
+const STAGES: Record<HouseWakeFailure['stage'], string> = {
+  undelivered: 'undelivered',
+  after_start: 'after start',
+  declined: 'declined',
+};
+
+
 /**
  * How a turn went, in words (brain#149): a skip is her pass, an expiry the
- * window closing, and an expiry says how her wake ended after it.
+ * window closing, and an expiry says how her wake ended after it; a wake
+ * that failed says at which stage and of what kind (gaia#78).
  */
-function outcomeWords(t: { outcome: string | null; closed_under?: 'answer' | 'none' | null; kept_posted?: number | null }): string {
+function outcomeWords(t: {
+  outcome: string | null;
+  closed_under?: 'answer' | 'none' | 'failed' | null;
+  kept_posted?: number | null;
+  failure?: HouseWakeFailure | null;
+}): string {
+  const f = t.failure;
+  if (t.outcome === 'wake_failed') return f ? `wake failed (${STAGES[f.stage] ?? f.stage}: ${f.kind})` : 'wake failed';
+  if (t.outcome === 'expired' && t.closed_under === 'failed') return f ? `expired (wake failed late: ${STAGES[f.stage] ?? f.stage})` : 'expired (wake failed late)';
   if (t.outcome === 'expired' && t.closed_under === 'answer') {
     return `window closed before her answer was posted; kept for her${t.kept_posted ? `, posted later as reply #${t.kept_posted}` : ''}`;
   }

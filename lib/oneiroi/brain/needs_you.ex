@@ -59,8 +59,7 @@ defmodule Oneiroi.Brain.NeedsYou do
     # Her coder's limits, bindings and late delegations (sunna#218,
     # #219): the queue's source.
     Oneiroi.Brain.NeedsYou.Coder,
-    # A coder's permission prompt and the truss daemon's state (truss#6):
-    # truss's source.
+    # Truss daemon status and failed starts.
     Oneiroi.Brain.NeedsYou.Truss
   ]
 

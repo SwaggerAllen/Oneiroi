@@ -68,13 +68,13 @@ defmodule Oneiroi.Apsu.Policies.Docs do
 
   alias Oneiroi.Apsu.Docs.Glob
   alias Oneiroi.Apsu.Docs.Tree
+  alias Oneiroi.Ref.Grammar
 
   @readme "systems/README.md"
   @spec_path "design/oneiroi-spec.md"
   @text ~w(.md .ex .exs .ts .tsx .js .cjs .sh .py .yml .yaml .heex .eex)
   @setting_docs ["CLAUDE.md", "SETUP.md", @spec_path]
   @citation ~r/(?<![\w\/.:-])(?:(system|screen):)?([a-z][a-z0-9-]*[a-z0-9])#(\d+)\b/
-  @spec_citation ~r/\bspec\s+§\s?(\d+(?:\.\d+)*)/
   @setting ~r/(?<![A-Za-z0-9_])[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?![A-Za-z0-9_])/
   @deps_line ~r/^Boundary deps, as `[^`]+` declares them: (.*)\.$/m
 
@@ -328,7 +328,8 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   defp cited_kinds(kind, name, ids), do: if(Map.has_key?(ids[kind], name), do: [kind], else: [])
 
   defp spec_citations(line, sections) do
-    for [cited, number] <- Regex.scan(@spec_citation, line),
+    # The extractor's own pattern (apsu#71): one pattern, held by the grammar.
+    for [cited, number] <- Regex.scan(Grammar.spec_section_pattern(), line),
         not MapSet.member?(sections, number) do
       "#{cited} names no section of #{@spec_path}"
     end

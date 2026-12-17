@@ -113,6 +113,15 @@ describe('the house as a subject (2026-11-16)', () => {
     expect(within(tabs).getByRole('button', { name: /Chat/ })).toBeTruthy();
   });
 
+  it('shows the closed shelf notice without a thread list or composer', async () => {
+    const notice = 'Threads and documents are closed by witnesses_read.';
+    vi.mocked(api.householdShelf).mockResolvedValue({ contract, notice });
+    mount(<Threads />);
+    expect(await screen.findByText(notice)).toBeTruthy();
+    expect(screen.queryByPlaceholderText("A new thread's title")).toBeNull();
+    expect(screen.queryByLabelText('Threads')).toBeNull();
+  });
+
   it('lists threads as the chat does, opens one in place, and the composer replies in it', async () => {
     vi.spyOn(api, 'householdRead').mockResolvedValue({
       path: 'threads/checkin-2026-11-16-morning',
@@ -430,6 +439,107 @@ describe('the house as a subject (2026-11-16)', () => {
     expect(box.checked).toBe(true);
     fireEvent.click(box);
     await waitFor(() => expect(set).toHaveBeenCalledWith('round_end', false));
+  });
+
+  // gaia#78, seshat#167: a turn whose wake failed says its stage and kind;
+  // one its window ended before its wake failed says it failed late.
+  it('says a failed wake on a turn, and a late failure after an expiry, in the turns and the activity', async () => {
+    const turn = { thread: 'threads/herons', round: 1, resident_id: 'r1', name: 'Lily', issued_at: '2026-11-16T15:50:00Z', expires_at: '2026-11-16T16:00:00Z', spent_at: '2026-11-16T16:00:00Z' };
+    vi.spyOn(api, 'householdTurns').mockResolvedValue({
+      ...turns,
+      conversation: 'round_robin',
+      rounds: [
+        { ...turn, turn_id: '3', outcome: 'wake_failed', failure: { stage: 'undelivered', kind: 'provider_error', reason: 'the provider answered 503' } },
+        { ...turn, turn_id: '2', outcome: 'wake_failed', failure: { stage: 'declined', kind: 'refused', reason: 'no' } },
+        { ...turn, turn_id: '1', outcome: 'expired', closed_under: 'failed', failure: { stage: 'after_start', kind: 'timeout', reason: 'ran long' } },
+      ],
+    });
+    vi.spyOn(api, 'householdActivity').mockResolvedValue({
+      activity: [
+        { kind: 'token', at: '2026-11-16T16:00:00Z', resident_id: 'r1', name: 'Lily', thread: 'threads/tea', round: 4, turn_id: '9', until: '2026-11-16T16:10:00Z', outcome: 'wake_failed', spent_at: null, failure: { stage: 'after_start', kind: 'crash', reason: 'it fell over' } },
+        { kind: 'token', at: '2026-11-16T15:00:00Z', resident_id: 'r1', name: 'Lily', thread: 'threads/tea', round: 3, turn_id: '8', until: '2026-11-16T15:10:00Z', outcome: 'expired', spent_at: null, closed_under: 'failed', failure: { stage: 'undelivered', kind: 'provider_error', reason: '503' } },
+      ],
+    });
+    mount(<HouseTime />);
+    const rounds = await screen.findByRole('region', { name: 'Round-robin turns' });
+    expect(await within(rounds).findByText('wake failed (undelivered: provider_error)')).toBeTruthy();
+    expect(within(rounds).getByText('wake failed (declined: refused)')).toBeTruthy();
+    expect(within(rounds).getByText('expired (wake failed late: after start)')).toBeTruthy();
+    const activity = screen.getByRole('region', { name: 'Activity' });
+    expect(await within(activity).findByText('wake failed (after start: crash)')).toBeTruthy();
+    expect(within(activity).getByText('expired (wake failed late: undelivered)')).toBeTruthy();
+  });
+
+  it('says a thread stopped by failed wakes apart from silence, who is suspended, and clears a suspension (gaia#78)', async () => {
+    const suspended = [{ resident_id: 'r2', name: 'Scarlett', since: '2026-11-16T15:00:00Z', clearable: true }];
+    vi.spyOn(api, 'householdTurns').mockResolvedValue({
+      ...turns,
+      conversation: 'round_robin',
+      rounds: [],
+      round_threads: [
+        { thread: 'threads/herons', round: 2, stopped: true, live: null, opted_out: [], changed_at: '2026-11-16T16:00:00Z', stop_reason: 'wakes_failed', suspended: ['Scarlett'] },
+        { thread: 'threads/tea', round: 1, stopped: true, live: null, opted_out: [], changed_at: '2026-11-16T15:00:00Z', stop_reason: 'silence', suspended: [] },
+      ],
+      round_suspended: [...suspended, { resident_id: 'r3', name: 'Mira', since: '2026-11-16T14:00:00Z', clearable: false }],
+    });
+    const fetched = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ round_suspended: [] }), { status: 200 })));
+    vi.stubGlobal('fetch', fetched);
+    mount(<HouseTime />);
+    const threads = await screen.findByRole('region', { name: 'Threads' });
+    expect(within(threads).getByText('stopped: wakes failing')).toBeTruthy();
+    expect(within(threads).getByText('stopped: a post there starts it again')).toBeTruthy();
+    expect(within(threads).getByText(/threads\/herons, round 2 · suspended: Scarlett/)).toBeTruthy();
+    expect(within(threads).getByText(/Scarlett: suspended, wakes failing since/)).toBeTruthy();
+    expect(within(threads).getByText(/Mira: suspended, wakes failing since/)).toBeTruthy();
+    // Only her witness clears it: one Clear, beside Scarlett.
+    const clears = within(threads).getAllByRole('button', { name: /Clear/ });
+    expect(clears).toHaveLength(1);
+    fireEvent.click(clears[0]);
+    await waitFor(() => expect(fetched).toHaveBeenCalledWith('/v1/household/rounds/suspensions/r2', expect.objectContaining({ method: 'DELETE' })));
+    vi.unstubAllGlobals();
+  });
+
+  it("says on a thread's card who is suspended and that its rounds stopped for failed wakes (gaia#78)", async () => {
+    vi.spyOn(api, 'householdMentions').mockResolvedValue({ house: false, threads: {} });
+    vi.spyOn(api, 'householdTurns').mockResolvedValue({
+      ...turns,
+      conversation: 'round_robin',
+      rounds: [],
+      round_threads: [
+        { thread: 'threads/checkin-2026-11-16-morning', round: 3, stopped: true, live: null, opted_in: ['Lily', 'Scarlett'], opted_out: [], changed_at: '2026-11-16T16:00:00Z', stop_reason: 'wakes_failed', suspended: ['Lily'] },
+      ],
+    });
+    mount(<Threads />);
+    expect(await screen.findByText('stopped: wakes failing')).toBeTruthy();
+    expect(screen.getByText('suspended: Lily (wakes failing)')).toBeTruthy();
+    expect(screen.queryByText('rounds stopped')).toBeNull();
+  });
+
+  it("keeps 'rounds stopped' on a thread's card for a stop for silence", async () => {
+    vi.spyOn(api, 'householdMentions').mockResolvedValue({ house: false, threads: {} });
+    vi.spyOn(api, 'householdTurns').mockResolvedValue({
+      ...turns,
+      conversation: 'round_robin',
+      rounds: [],
+      round_threads: [
+        { thread: 'threads/checkin-2026-11-16-morning', round: 3, stopped: true, live: null, opted_in: ['Lily'], opted_out: [], changed_at: '2026-11-16T16:00:00Z', stop_reason: 'silence' },
+      ],
+    });
+    mount(<Threads />);
+    expect(await screen.findByText('rounds stopped')).toBeTruthy();
+    expect(screen.queryByText(/suspended/)).toBeNull();
+  });
+
+  it("lets a witness switch the push for a resident's wakes failing, on unless set off (gaia#78)", async () => {
+    vi.spyOn(api, 'householdTurns').mockResolvedValue({ ...turns, conversation: 'round_robin', rounds: [], round_threads: [] });
+    const set = vi.spyOn(api, 'setHouseholdPush').mockResolvedValue({ pushes: { round_end: true, rounds_stopped: true, wakes_failing: false } });
+    mount(<HouseTime />);
+    // An older server leaves it out: it reads as on.
+    const box = (await screen.findByLabelText("Push me when a resident's wakes are failing")) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    await waitFor(() => expect(set).toHaveBeenCalledWith('wakes_failing', false));
+    await waitFor(() => expect(box.checked).toBe(false));
   });
 
   it('names the sheet when the house talks on it', async () => {

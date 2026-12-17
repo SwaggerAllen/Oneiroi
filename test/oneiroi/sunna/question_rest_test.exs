@@ -283,6 +283,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
       refute Enum.any?(w.ready, &(&1.act == act))
       assert %{until: until, explanation: explanation} = Enum.find(w.later, &(&1.act == act))
       assert explanation == "waits on #{act}/q1"
+      assert %{scheduling_holds: %{^act => ^explanation}} = Sunna.queue_task(ctx.h, n)
       assert until =~ "#{act}/q1 is answered or withdrawn"
 
       {:ok, key} = Kumbukumbu.main_session(ctx.id, ctx.witness_id, ctx.andrew)

@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.QueueState
   alias Oneiroi.Sunna.WorkLoop
   alias Oneiroi.Sunna.WorkRouter
 
@@ -61,6 +62,32 @@ defmodule Oneiroi.Sunna.BacklogTest do
              ],
              finished: []
            } = Sunna.queue_backlog(ctx.h)
+  end
+
+  test "an old backlog revision can neither replace the order nor resume the queue", ctx do
+    a = ctx.open.("a")
+    b = ctx.open.("b")
+    before = Sunna.queue_backlog(ctx.h).revision
+    :ok = Sunna.queue_pause(ctx.h, "editing", ctx.andrew)
+    entries = [%{"task" => b, "open" => true}, %{"task" => a, "open" => false}]
+
+    assert :ok = Sunna.queue_arrange(ctx.h, entries, ctx.andrew, before)
+
+    assert %{revision: current, entries: [%{number: ^b}, %{number: ^a}]} =
+             Sunna.queue_backlog(ctx.h)
+
+    refute current == before
+
+    assert {:error, %{kind: :sunna_queue_invalid}} =
+             Sunna.queue_arrange(ctx.h, Enum.reverse(entries), ctx.andrew, before)
+
+    assert {:error, %{kind: :sunna_queue_invalid}} =
+             Sunna.queue_resume(ctx.h, "stale request", ctx.andrew, before)
+
+    refute QueueState.running?(ctx.h)
+
+    assert :ok = Sunna.queue_resume(ctx.h, "using the saved order", ctx.andrew, current)
+    assert QueueState.running?(ctx.h)
   end
 
   test "a witness makes numbered batches and arranges the backlog; she cannot", ctx do
@@ -135,6 +162,30 @@ defmodule Oneiroi.Sunna.BacklogTest do
     assert {:started, ^act} = WorkLoop.check(ctx.id)
   end
 
+  test "resuming after closing a lower batch starts none of its ready steps", ctx do
+    top = ctx.open.("top")
+    tasks = Enum.map(1..4, &ctx.open.("batch-task-#{&1}"))
+    {:ok, batch} = Sunna.queue_make_batch(ctx.h, nil, ctx.andrew)
+
+    :ok =
+      Sunna.queue_assign(ctx.h, top, "#{top}.1", "witness:#{ctx.andrew.id}", "his", ctx.andrew)
+
+    entries = fn open ->
+      [%{"task" => top, "open" => true}, %{"batch" => batch, "tasks" => tasks, "open" => open}]
+    end
+
+    :ok = Sunna.queue_pause(ctx.h, "hold changes", ctx.andrew)
+    :ok = Sunna.queue_arrange(ctx.h, entries.(true), ctx.andrew)
+    :ok = Sunna.queue_arrange(ctx.h, entries.(false), ctx.andrew)
+    :ok = Sunna.queue_resume(ctx.h, "resume checks", ctx.andrew)
+
+    assert {:rested, reason} = WorkLoop.check(ctx.id)
+    assert reason =~ "its backlog entry is closed"
+
+    assert %{entries: [%{number: ^top}, %{number: ^batch, open: false}]} =
+             Sunna.queue_backlog(ctx.h)
+  end
+
   test "a closed entry is never started; opening it lets the line reach it", ctx do
     a = ctx.open.("a")
     b = ctx.open.("b")
@@ -149,7 +200,8 @@ defmodule Oneiroi.Sunna.BacklogTest do
         ctx.andrew
       )
 
-    assert {:rested, "running, holding: nothing of yours is ready in what is open"} =
+    # The rest names the step held back and why (sunna#94).
+    assert {:rested, "running, holding: #{b}.1 is ready but its backlog entry is closed"} ==
              WorkLoop.check(ctx.id)
 
     :ok =

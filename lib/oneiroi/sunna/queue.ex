@@ -38,6 +38,7 @@ defmodule Oneiroi.Sunna.Queue do
             paused: false,
             batches: %{},
             next_batch: 1,
+            backlog_revision: "",
             opened_here: [],
             restreamed: false,
             work_runs: nil
@@ -184,10 +185,23 @@ defmodule Oneiroi.Sunna.Queue do
 
   # The whole arrangement at once, a witness's: every entry a known task
   # or a made batch, each task in it once.
+  def execute(%__MODULE__{backlog_revision: current}, %C.ArrangeBacklog{
+        actor: %{kind: :witness},
+        expected_revision: revision
+      })
+      when not is_nil(revision) and revision != current,
+      do: stale_backlog()
+
   def execute(%__MODULE__{} = s, %C.ArrangeBacklog{actor: %{kind: :witness}} = c) do
     case arranged(s, c.entries) do
       {:ok, entries} ->
-        %E.BacklogArranged{actor: c.actor, at: c.at, id: c.id, entries: entries}
+        %E.BacklogArranged{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          entries: entries,
+          revision: c.revision
+        }
 
       :error ->
         {:error, Error.new(:sunna_queue_invalid, :sunna_queue_backlog_entries)}
@@ -201,6 +215,13 @@ defmodule Oneiroi.Sunna.Queue do
   # pausing what is paused, or resuming what runs, is nothing.
   def execute(%__MODULE__{paused: false}, %C.PauseQueue{actor: %{kind: :witness}} = c),
     do: %E.QueuePaused{actor: c.actor, at: c.at, id: c.id, note: c.note}
+
+  def execute(%__MODULE__{backlog_revision: current}, %C.ResumeQueue{
+        actor: %{kind: :witness},
+        expected_revision: revision
+      })
+      when not is_nil(revision) and revision != current,
+      do: stale_backlog()
 
   def execute(%__MODULE__{paused: true}, %C.ResumeQueue{actor: %{kind: :witness}} = c),
     do: %E.QueueResumed{actor: c.actor, at: c.at, id: c.id, note: c.note}
@@ -266,7 +287,8 @@ defmodule Oneiroi.Sunna.Queue do
   def apply(%__MODULE__{} = s, %E.BatchMade{number: n, name: name}),
     do: %{s | batches: Map.put(s.batches, n, name), next_batch: n + 1}
 
-  def apply(%__MODULE__{} = s, %E.BacklogArranged{}), do: s
+  def apply(%__MODULE__{} = s, %E.BacklogArranged{revision: revision}),
+    do: %{s | backlog_revision: revision || s.backlog_revision}
 
   def apply(%__MODULE__{} = s, %E.QueuePaused{}), do: %{s | paused: true}
   def apply(%__MODULE__{} = s, %E.QueueResumed{}), do: %{s | paused: false}
@@ -362,6 +384,13 @@ defmodule Oneiroi.Sunna.Queue do
 
   # An arrangement's entries, read plainly: `%{"batch" => n, "tasks" =>
   # [n], "open" => bool}` or `%{"task" => n, "open" => bool}`.
+  defp stale_backlog do
+    {:error,
+     Error.new(:sunna_queue_invalid, :sunna_queue_stale_backlog,
+       named: "The backlog changed. Read the current order before trying again."
+     )}
+  end
+
   defp arranged(s, entries) when is_list(entries) do
     read = Enum.map(entries, &entry(s, &1))
     tasks = Enum.flat_map(read, &entry_tasks/1)

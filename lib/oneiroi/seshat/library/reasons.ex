@@ -42,6 +42,7 @@ defmodule Oneiroi.Seshat.Reasons do
     # Scopes.
     :not_published,
     :not_yours,
+    :witnesses_read_off,
     :no_house,
     :workspace_removed,
     :unknown_scope,
@@ -53,7 +54,39 @@ defmodule Oneiroi.Seshat.Reasons do
     :code_needs_pin,
     # Outside sources.
     :commissioned_no_copy,
-    :no_copy_at
+    :no_copy_at,
+    # A malformed ref of a kind whose refs are exact (apsu#70).
+    :malformed_ref,
+    # A queue's targets (sunna#223, seshat#168).
+    :no_such_task,
+    :no_such_step,
+    :no_such_question,
+    :step_removed_by_edit,
+    :step_removed_by_reset,
+    :no_before_record,
+    :asking_step_removed,
+    :question_withdrawn,
+    :task_archived,
+    :task_dropped,
+    # A platform decision (seshat#169).
+    :no_such_decision,
+    :decision_superseded,
+    :decision_retired,
+    :decision_proposed,
+    :decision_changed_since,
+    # A spec section (seshat#171).
+    :no_such_section,
+    :no_section_now,
+    :section_renamed,
+    :section_ambiguous,
+    :section_was_ambiguous,
+    # A thread's reply (seshat#171).
+    :no_such_reply,
+    :no_such_reply_at_pin,
+    # An outside message and a drafted reply (xenia#25): a blocked
+    # sender's number and a number never given read alike.
+    :no_such_message,
+    :no_such_reply_draft
   ]
 
   # The five answers the list keeps by their words and no reason's name
@@ -134,6 +167,7 @@ defmodule Oneiroi.Seshat.Reasons do
   def words(:unreachable_record, _), do: "unreachable record"
   def words(:not_published, _), do: "not published to you"
   def words(:not_yours, _), do: "not yours"
+  def words(:witnesses_read_off, _), do: "witnesses_read is off by household ballot (seshat#69)"
   def words(:no_house, _), do: "no house"
   def words(:workspace_removed, _), do: "removed"
   def words(:unknown_scope, _), do: "unknown scope"
@@ -144,6 +178,73 @@ defmodule Oneiroi.Seshat.Reasons do
   def words(:code_needs_pin, _), do: "a code citation needs a pin"
   def words(:commissioned_no_copy, _), do: "commissioned and has no copy yet"
   def words(:no_copy_at, f), do: "no copy at #{f[:pin]}"
+  def words(:malformed_ref, _), do: "malformed ref"
+  def words(:no_such_task, _), do: "no such task"
+  def words(:no_such_step, _), do: "no such step"
+  def words(:no_such_question, _), do: "no such question"
+
+  def words(:step_removed_by_edit, f),
+    do: "removed by a layer edit on #{day(f[:at])} by #{whom(f)}"
+
+  def words(:step_removed_by_reset, f) do
+    how =
+      case f[:how] do
+        "cancelled" ->
+          "cancelled" <> if(f[:holder], do: " with its holder #{f[:holder]}", else: "")
+
+        _replaced ->
+          "replaced"
+      end
+
+    "removed by the #{f[:reset]} reset on #{day(f[:at])} by #{whom(f)}, #{how}" <>
+      if(f[:reason], do: ": #{f[:reason]}", else: "")
+  end
+
+  def words(:no_before_record, _), do: "no before-record was kept"
+  def words(:asking_step_removed, f), do: "its asking step #{f[:step]} was removed (#{f[:line]})"
+
+  def words(:question_withdrawn, f),
+    do: "withdrawn by the platform at the #{f[:reset]} reset on #{day(f[:at])}"
+
+  def words(:task_archived, f), do: "archived on #{day(f[:at])} by #{whom(f)}"
+  def words(:task_dropped, f), do: "dropped on #{day(f[:at])}"
+  def words(:no_such_decision, _), do: "no such decision on the default branch"
+  def words(:decision_superseded, f), do: "superseded, by #{f[:by]}"
+  def words(:decision_retired, f), do: "retired, by #{f[:by]}"
+  def words(:decision_proposed, _), do: "proposed and not built"
+
+  def words(:decision_changed_since, f),
+    do: "cited at #{f[:pin]}; amended since; @#{f[:pin]} reads the cited version"
+
+  def words(:no_such_section, f),
+    do: "no such section: no heading carries §#{f[:number]}" <> at_pin(f[:pin])
+
+  def words(:no_section_now, f),
+    do: "no section #{f[:number]} on the default branch; at #{f[:pin]} it was #{f[:held]}"
+
+  def words(:section_renamed, f),
+    do:
+      "cited at #{f[:pin]} under “#{f[:then]}”; its heading now reads “#{f[:now]}”; @#{f[:pin]} reads the cited version"
+
+  def words(:section_ambiguous, f) do
+    "§#{f[:number]} is ambiguous at #{f[:at]}: #{length(f[:headings])} headings carry it, " <>
+      headings(f[:headings]) <> if(f[:held], do: "; #{f[:held]}", else: "")
+  end
+
+  def words(:section_was_ambiguous, f),
+    do:
+      "cited at #{f[:pin]}, where §#{f[:number]} was ambiguous: #{length(f[:headings])} headings carried it, " <>
+        headings(f[:headings])
+
+  def words(:no_such_reply, _), do: "no such reply"
+  def words(:no_such_reply_at_pin, f), do: "no such reply at #{f[:pin]}"
+  def words(:no_such_message, _), do: "no message you can read has that number"
+  def words(:no_such_reply_draft, _), do: "no such drafted reply"
+
+  defp at_pin(nil), do: " on the default branch"
+  defp at_pin(pin), do: " at #{pin}"
+
+  defp headings(hs), do: Enum.map_join(hs, ", ", &"“#{&1.words}” (line #{&1.line})")
 
   # By whom: a party's kind ("the witness"), or a house's author by name.
   defp whom(f), do: if(f[:who], do: f[:who], else: "the #{f[:by]}")

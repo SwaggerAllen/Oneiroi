@@ -46,18 +46,31 @@ defmodule Oneiroi.Seshat.Resolution do
   alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Binding
+  alias Oneiroi.Seshat.CorrespondenceTargets
+  alias Oneiroi.Seshat.DecisionTargets
   alias Oneiroi.Seshat.ExternalCopy
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.LetterTargets
   alias Oneiroi.Seshat.PathHistory
   alias Oneiroi.Seshat.Published
+  alias Oneiroi.Seshat.QueueTargets
   alias Oneiroi.Seshat.Reasons
   alias Oneiroi.Seshat.RebuildMark
+  alias Oneiroi.Seshat.ReplyTargets
+  alias Oneiroi.Seshat.SectionTargets
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna
 
   @records ~w(bookmark habit seed soul commitment position prediction date figure)
+  # The targets apsu#70 added: a letter and a letter to her next self
+  # (kumbukumbu#173), a queue's task, step and question (sunna#223).
+  @letters ~w(letter self_letter)
+  @queue_kinds ~w(task step question)
+  # The targets apsu#71 added: an outside message and a drafted reply
+  # (xenia#25).
+  @correspondence ~w(message reply_draft)
 
   @type notice :: %{reason: Reasons.reason(), words: String.t()}
   @type followed :: %{
@@ -176,12 +189,34 @@ defmodule Oneiroi.Seshat.Resolution do
   defp own_of(r), do: %{id: r.id, slug: r.slug}
 
   defp here(_reader, %{malformed: malformed}, _opts) when is_binary(malformed) do
-    if malformed == Reasons.words(:malformed_pin),
-      do: reason(:malformed_pin),
-      else: {:unresolved, %{reason: nil, words: malformed}}
+    cond do
+      malformed == Reasons.words(:malformed_pin) -> reason(:malformed_pin)
+      malformed == Reasons.words(:malformed_ref) -> reason(:malformed_ref)
+      true -> {:unresolved, %{reason: nil, words: malformed}}
+    end
   end
 
+  defp here(reader, %{form: :code, kind: "decision"} = c, opts),
+    do: DecisionTargets.follow(c, account_of(reader), opts)
+
+  defp here(reader, %{form: :code, kind: "section"} = c, opts),
+    do: SectionTargets.follow(c, account_of(reader), opts)
+
   defp here(reader, %{form: :code} = c, opts), do: code(reader, c, opts)
+
+  defp here(reader, %{slug: "house/" <> house, kind: kind} = c, opts)
+       when kind in @queue_kinds,
+       do: QueueTargets.follow(reader, c, opts, {:house, house})
+
+  defp here(reader, %{slug: "succession/" <> name, kind: kind} = c, opts)
+       when kind in @queue_kinds,
+       do: QueueTargets.follow(reader, c, opts, {:succession, name})
+
+  defp here(reader, %{slug: "house/" <> house, kind: "thread"} = c, opts) do
+    if ReplyTargets.reply?(c.ref),
+      do: ReplyTargets.house(reader, c, opts, house),
+      else: shared(reader, c, opts, {:house, house})
+  end
 
   defp here(reader, %{slug: "house/" <> house} = c, opts),
     do: shared(reader, c, opts, {:house, house})
@@ -193,7 +228,7 @@ defmodule Oneiroi.Seshat.Resolution do
     case relation(reader, slug) do
       {:own, r} -> own(reader, r, c, opts, :own)
       {:witness, r} -> own(reader, r, c, opts, :witness)
-      {:housemate, owner} -> housemates(owner, c, opts)
+      {:housemate, owner} -> housemates(reader, owner, c, opts)
       :unknown -> reason(:unknown_scope)
     end
   end
@@ -205,6 +240,18 @@ defmodule Oneiroi.Seshat.Resolution do
 
   defp own(_reader, r, %{kind: kind} = c, opts, _how) when kind in ["web", "doc"],
     do: external(r, c, opts)
+
+  defp own(reader, r, %{kind: kind} = c, opts, how) when kind in @letters,
+    do: LetterTargets.own(reader, r, c, opts, how)
+
+  defp own(reader, r, %{kind: kind} = c, opts, how) when kind in @correspondence,
+    do: CorrespondenceTargets.own(reader, r, c, opts, how)
+
+  defp own(reader, r, %{kind: "thread", ref: ref} = c, opts, how) do
+    if ReplyTargets.reply?(ref),
+      do: ReplyTargets.own(reader, r, c, opts, how),
+      else: document(r, c, opts)
+  end
 
   defp own(reader, r, %{kind: kind} = c, _opts, how) when kind in @records,
     do: record(reader, r, kind, anchored(c), how)
@@ -753,10 +800,16 @@ defmodule Oneiroi.Seshat.Resolution do
   # occurrence not bound to one); pinned, a commit she published of that
   # path. Anything else, existing or not, is "not published to you".
   # Records, transcripts and outside sources are never published.
-  defp housemates(owner, %{kind: kind} = c, opts) do
-    if kind in ["transcript", "web", "doc" | @records],
-      do: reason(:not_published),
-      else: housemate_document(owner, c, opts)
+  defp housemates(reader, owner, %{kind: "letter"} = c, opts),
+    do: LetterTargets.housemate(reader, owner, c, opts)
+
+  defp housemates(_reader, owner, %{kind: kind} = c, opts) do
+    # Her correspondence and her own threads' replies are hers and her
+    # witness's alone (xenia#25, seshat#171).
+    if kind in ["transcript", "web", "doc", "self_letter" | @correspondence ++ @records] or
+         (kind == "thread" and ReplyTargets.reply?(c.ref)),
+       do: reason(:not_published),
+       else: housemate_document(owner, c, opts)
   end
 
   defp housemate_document(owner, c, opts) do
@@ -986,6 +1039,9 @@ defmodule Oneiroi.Seshat.Resolution do
   # learn, a removed one "removed".
   defp shared_refused(%{site: :seshat_household_cited_house_unknown}, _form, _c),
     do: reason(:no_house)
+
+  defp shared_refused(%{kind: :seshat_household_witness_reads_off}, :house, _c),
+    do: reason(:witnesses_read_off)
 
   defp shared_refused(%{kind: :seshat_household_not_member}, :house, _c), do: reason(:not_yours)
 

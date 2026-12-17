@@ -31,6 +31,9 @@ defmodule Oneiroi.Ref do
 
   # A house's whole citation, for the readers that take one alone.
   @house_table Grammar.table([], [])
+  # The shelf's kinds, a thread and a document: a house's queue kinds
+  # (task, step, question; sunna#223) are citations but no shelf path.
+  @shelf_kinds ~w(thread doc)
   @bookmark_table Grammar.table(["bookmark"], [])
   @code_table Grammar.table([], [])
 
@@ -143,7 +146,7 @@ defmodule Oneiroi.Ref do
   @spec parse_house(term()) :: {:ok, map()} | :error
   def parse_house(text) when is_binary(text) do
     case Grammar.parse(text, @house_table) do
-      {:ok, %{form: :house, malformed: nil} = o} ->
+      {:ok, %{form: :house, malformed: nil, kind: kind} = o} when kind in @shelf_kinds ->
         "house/" <> house = o.scope
 
         {:ok,
@@ -171,7 +174,7 @@ defmodule Oneiroi.Ref do
   @spec parse_succession(term()) :: {:ok, map()} | :error
   def parse_succession(text) when is_binary(text) do
     case Grammar.parse(text, @house_table) do
-      {:ok, %{form: :succession, malformed: nil} = o} ->
+      {:ok, %{form: :succession, malformed: nil, kind: kind} = o} when kind in @shelf_kinds ->
         "succession/" <> name = o.scope
 
         {:ok,
@@ -274,4 +277,8 @@ defmodule Oneiroi.Ref do
   """
   @spec document_path(String.t(), String.t() | Date.t()) :: String.t()
   defdelegate document_path(kind, ref), to: Grammar
+
+  @doc "The decision documents a short form may name, `{dir, name}`, at the grammar's version (apsu#70)."
+  @spec decision_documents() :: [{String.t(), String.t()}]
+  defdelegate decision_documents, to: Grammar
 end

@@ -30,7 +30,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.View do
 
   A record's first route is its highest-scoring connection; equal scores
   fall to `citation` before `memory`, the table's order within
-  `citation` (*cites*, *cited by*, *co-cited by*, *spans*) and
+  `citation` (*cites*, *cited by*, *co-cited by*, *spans*, *used*, *used in*) and
   co-citations by the citing document, out before in within `memory`,
   and then the sources' order (kumbukumbu#150).
   """
@@ -40,8 +40,10 @@ defmodule Oneiroi.Kumbukumbu.Traversal.View do
     "cited by" => 1,
     "co-cited by" => 2,
     "spans" => 3,
-    "learned" => 4,
-    "learned (in)" => 5
+    "used" => 4,
+    "used in" => 5,
+    "learned" => 6,
+    "learned (in)" => 7
   }
 
   @doc "A record's rating over its surviving connections: the unclamped sum per array member, the highest member's (kumbukumbu#150)."

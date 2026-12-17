@@ -36,6 +36,20 @@ defmodule Oneiroi.Gaia.Rounds do
   moves no round on. Who may issue one is the space's policy
   (`direct_turns`, seshat#121), never this stream's.
 
+  **Failed wakes** (gaia#78). A turn whose wake answered with an error
+  other than outlasting the wait ends `wake_failed`, its stage and
+  reason on it: never silent, so a round with no output whose turns all
+  failed (or expired and then failed, that late failure recorded before
+  the round's end) stops with the reason `wakes_failed`, apart from a
+  stop for silence. Two consecutive failed round turns of one resident
+  (two is the bound, `suspend_at/0`, not a setting), across every thread of
+  the space, at stage `undelivered` or `after_start`, suspend her: every
+  round's order leaves her out until a wake of hers completes or her
+  witness clears it (`ResetRoundFailures`). A declined turn, a single
+  turn's failure and an expired turn neither count nor reset. When the
+  suspension ends, each thread stopped `wakes_failed` with a failed turn
+  of hers in the round that stopped it starts again, her turn first.
+
   Pure: every instant and the window arrive on the command.
   """
 
@@ -48,7 +62,27 @@ defmodule Oneiroi.Gaia.Rounds do
   # `closed`: turns the window ended `expired` whose wake has not yet
   # said how it ended; `kept`: answers kept from such a wake, whose, and
   # the reply each became once she posted it (brain#149).
-  defstruct id: nil, threads: %{}, live: %{}, next_turn: 1, closed: %{}, kept: %{}
+  # `failing`: each resident's consecutive failed round turns, and
+  # `suspended`: whose rounds are suspended, since when (gaia#78).
+  defstruct id: nil,
+            threads: %{},
+            live: %{},
+            next_turn: 1,
+            closed: %{},
+            kept: %{},
+            failing: %{},
+            suspended: %{}
+
+  # Two consecutive failed round turns suspend her (gaia#78): a constant,
+  # never a setting.
+  @suspend_at 2
+
+  # The stages that count toward a suspension; `declined` is her policy.
+  @counting ~w(undelivered after_start)
+  @stages ~w(undelivered after_start declined)
+
+  @doc "How many consecutive failed round turns suspend a resident (gaia#78)."
+  def suspend_at, do: @suspend_at
 
   @orders ~w(least_recent most_recent random given)
 
@@ -62,6 +96,7 @@ defmodule Oneiroi.Gaia.Rounds do
   def execute(%__MODULE__{} = r, %Commands.IssueDirectTurn{} = c), do: direct(r, c)
   def execute(%__MODULE__{} = r, %Commands.OptOutOfRounds{} = c), do: opt_out(r, c)
   def execute(%__MODULE__{} = r, %Commands.OptIntoRounds{} = c), do: opt_in(r, c)
+  def execute(%__MODULE__{} = r, %Commands.ResetRoundFailures{} = c), do: reset(r, c)
 
   defp start(r, c) do
     t = Map.get(r.threads, c.thread)
@@ -108,22 +143,35 @@ defmodule Oneiroi.Gaia.Rounds do
   # A single turn (gaia#65): one resident's token on one thread, its
   # round untouched.
   defp direct(r, c) do
-    if is_binary(c.thread) and c.thread != "" and is_binary(c.resident_id) and
-         is_integer(c.timeout) and c.timeout > 0 do
-      [
-        %Events.DirectTurnIssued{
-          actor: c.actor,
-          at: c.at,
-          id: r.id || c.id,
-          thread: c.thread,
-          turn_id: Integer.to_string(r.next_turn),
-          resident_id: c.resident_id,
-          expires_at: DateTime.add(c.at, c.timeout, :second)
-        }
-      ]
-    else
-      {:error, Error.new(:gaia_rounds_invalid, :gaia_rounds_direct_shape)}
+    valid? =
+      is_binary(c.thread) and c.thread != "" and is_binary(c.resident_id) and
+        is_integer(c.timeout) and c.timeout > 0
+
+    cond do
+      not valid? ->
+        {:error, Error.new(:gaia_rounds_invalid, :gaia_rounds_direct_shape)}
+
+      # Suspended for failed wakes (gaia#78): a single turn gives her none.
+      Map.has_key?(r.suspended, c.resident_id) ->
+        []
+
+      true ->
+        direct_issued(r, c)
     end
+  end
+
+  defp direct_issued(r, c) do
+    [
+      %Events.DirectTurnIssued{
+        actor: c.actor,
+        at: c.at,
+        id: r.id || c.id,
+        thread: c.thread,
+        turn_id: Integer.to_string(r.next_turn),
+        resident_id: c.resident_id,
+        expires_at: DateTime.add(c.at, c.timeout, :second)
+      }
+    ]
   end
 
   # Each refusal names the check that fired (gaia#53): whose the live
@@ -207,8 +255,12 @@ defmodule Oneiroi.Gaia.Rounds do
 
   defp end_turn(r, c) do
     cond do
-      c.outcome not in ["empty", "expired", "void"] ->
+      c.outcome not in ["empty", "expired", "void", "wake_failed"] ->
         {:error, Error.new(:gaia_rounds_invalid, :gaia_rounds_end_outcome)}
+
+      # A failed wake carries its stage and reason (gaia#78), nothing else does.
+      c.outcome == "wake_failed" != failed?(c.failed) ->
+        {:error, Error.new(:gaia_rounds_invalid, :gaia_rounds_end_failed)}
 
       # Spent already, or never issued: nothing (a late job is a no-op).
       not Map.has_key?(r.live, c.turn_id) ->
@@ -220,9 +272,24 @@ defmodule Oneiroi.Gaia.Rounds do
         r |> void(c, c.turn_id) |> events()
 
       true ->
-        r |> spend(c, c.turn_id, c.outcome) |> events()
+        r |> spend(c, c.turn_id, c.outcome, failed(c.failed)) |> events()
     end
   end
+
+  # A failure's stage, kind and reason, string-keyed as the log keeps
+  # them (gaia#78).
+  defp failed?(%{} = f), do: failed(f) != nil
+  defp failed?(_none), do: false
+
+  defp failed(%{} = f) do
+    f = Map.new(f, fn {k, v} -> {to_string(k), v} end)
+
+    if f["stage"] in @stages and is_binary(f["reason"]),
+      do: Map.take(f, ["stage", "kind", "reason"]),
+      else: nil
+  end
+
+  defp failed(_none), do: nil
 
   defp void(r, c, turn_id) do
     live = Map.fetch!(r.live, turn_id)
@@ -256,28 +323,106 @@ defmodule Oneiroi.Gaia.Rounds do
   # A wake that ended after its window closed the turn (brain#149): once
   # per turn, and only for a turn the window ended; anything else (a
   # turn she spent, one never issued, a second report) is nothing.
+  #
+  # A failed wake (gaia#78) records its failure, nothing kept. When the
+  # turn is still live past its window, its expiry and the late failure
+  # are recorded together, before its round's end is decided, so the
+  # failure is on the turn when it is.
   defp wake_late(r, c) do
-    case Map.get(r.closed, c.turn_id) do
-      nil ->
+    failed = failed(c.failed)
+    live = Map.get(r.live, c.turn_id)
+
+    cond do
+      Map.has_key?(r.closed, c.turn_id) ->
+        r |> late(c, failed) |> events()
+
+      failed && live && DateTime.compare(c.at, live.expires_at) != :lt ->
+        r =
+          r
+          |> Map.put(:id, r.id || c.id)
+          |> spent(c, c.turn_id, "expired", nil)
+          |> late(c, failed)
+
+        if Map.get(live, :direct, false),
+          do: events(r),
+          else: r |> next_turn(c, live.thread) |> events()
+
+      true ->
+        []
+    end
+  end
+
+  defp late(r, c, failed) do
+    closed = Map.fetch!(r.closed, c.turn_id)
+    kept = if is_nil(failed) and is_binary(c.kept) and String.trim(c.kept) != "", do: c.kept
+
+    emit(r, %Events.RoundWakeEndedLate{
+      actor: c.actor,
+      at: c.at,
+      id: r.id || c.id,
+      thread: closed.thread,
+      turn_id: c.turn_id,
+      resident_id: closed.resident_id,
+      round: closed.round,
+      kept: kept,
+      ref: if(is_nil(failed), do: c.ref),
+      failed: failed
+    })
+  end
+
+  # Her failed round turns stop counting, and a suspension ends
+  # (gaia#78): each thread stopped `wakes_failed` with a failed turn of
+  # hers in the round that stopped it starts again, her turn first (as
+  # a mention orders it, gaia#59). Nothing when nothing counts.
+  defp reset(_r, c) when c.how not in ["completed", "cleared"] or not is_binary(c.resident_id),
+    do: {:error, Error.new(:gaia_rounds_invalid, :gaia_rounds_reset_shape)}
+
+  defp reset(r, c) do
+    suspended? = Map.has_key?(r.suspended, c.resident_id)
+
+    cond do
+      c.how == "cleared" and not suspended? ->
+        {:error,
+         Error.new(:gaia_rounds_not_suspended, :gaia_rounds_reset_not_suspended,
+           resident_id: c.resident_id
+         )}
+
+      not suspended? and Map.get(r.failing, c.resident_id, 0) == 0 ->
         []
 
-      closed ->
-        kept = if is_binary(c.kept) and String.trim(c.kept) != "", do: c.kept
-
-        [
-          %Events.RoundWakeEndedLate{
-            actor: c.actor,
-            at: c.at,
-            id: r.id || c.id,
-            thread: closed.thread,
-            turn_id: c.turn_id,
-            resident_id: closed.resident_id,
-            round: closed.round,
-            kept: kept,
-            ref: c.ref
-          }
-        ]
+      true ->
+        r
+        |> Map.put(:id, r.id || c.id)
+        |> emit(%Events.RoundFailuresReset{
+          actor: c.actor,
+          at: c.at,
+          id: r.id || c.id,
+          resident_id: c.resident_id,
+          how: c.how,
+          suspended: suspended?
+        })
+        |> restart_failed(c, suspended?)
+        |> events()
     end
+  end
+
+  defp restart_failed(r, _c, false), do: r
+
+  defp restart_failed(r, c, true) do
+    who = c.resident_id
+
+    r.threads
+    |> Enum.filter(fn {_thread, t} ->
+      t.stopped and Map.get(t, :stop_reason) == "wakes_failed" and
+        MapSet.member?(Map.get(t, :failed, MapSet.new()), who)
+    end)
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.sort()
+    |> Enum.reduce(r, fn thread, r ->
+      t = r.threads[thread]
+      first = if MapSet.member?(t.optout, who), do: [], else: [who]
+      begin_round(r, c, thread, nil, nil, first)
+    end)
   end
 
   # Her kept answer posted, by her (brain#149): hers, kept and not
@@ -371,10 +516,22 @@ defmodule Oneiroi.Gaia.Rounds do
     t = Map.get(r.threads, thread) || new_thread(nil)
     setup = setup || %{residents: t.residents, timeout: t.timeout, ordering: t.ordering}
     t = Map.merge(t, setup)
-    members = Enum.reject(t.residents, &MapSet.member?(t.optout, &1))
+    # A suspended resident is left out of every round's order, as a held
+    # one is (gaia#78, agathos-daimon#51); a mention gives her no turn.
+    members =
+      Enum.reject(
+        t.residents,
+        &(MapSet.member?(t.optout, &1) or Map.has_key?(r.suspended, &1))
+      )
+
     # Named by the post but opted out of the thread (gaia#60): a turn in
     # this round alone, first with the rest the post named.
-    granted = Enum.filter(Enum.uniq(first), &(&1 in t.residents and MapSet.member?(t.optout, &1)))
+    granted =
+      Enum.filter(
+        Enum.uniq(first),
+        &(&1 in t.residents and MapSet.member?(t.optout, &1) and
+            not Map.has_key?(r.suspended, &1))
+      )
 
     started = %Events.RoundStarted{
       actor: c.actor,
@@ -407,9 +564,10 @@ defmodule Oneiroi.Gaia.Rounds do
 
   # Whose turn can come: not had this round, and opted in, or granted a
   # turn in this round by a mention (gaia#60).
-  defp due?(t, resident),
+  # A resident suspended mid-round is passed over (gaia#78).
+  defp due?(r, t, resident),
     do:
-      not MapSet.member?(t.had, resident) and
+      not MapSet.member?(t.had, resident) and not Map.has_key?(r.suspended, resident) and
         (not MapSet.member?(t.optout, resident) or MapSet.member?(granted(t), resident))
 
   defp granted(t), do: Map.get(t, :granted, MapSet.new())
@@ -419,7 +577,7 @@ defmodule Oneiroi.Gaia.Rounds do
   defp next_turn(r, c, thread) do
     t = r.threads[thread]
 
-    case Enum.find(t.order, &due?(t, &1)) do
+    case Enum.find(t.order, &due?(r, t, &1)) do
       nil ->
         if t.output,
           do: begin_round(r, c, thread, nil),
@@ -429,7 +587,8 @@ defmodule Oneiroi.Gaia.Rounds do
               at: c.at,
               id: r.id,
               thread: thread,
-              round: t.round
+              round: t.round,
+              reason: stop_reason(t)
             })
 
       resident ->
@@ -446,26 +605,75 @@ defmodule Oneiroi.Gaia.Rounds do
     end
   end
 
-  defp spend(r, c, turn_id, outcome) do
-    live = Map.fetch!(r.live, turn_id)
+  # A round with no output stops (gaia#53): for its wakes failing when
+  # no turn of it was silent (skipped, empty, opted out, or expired with
+  # no late failure on it now) and at least one failed; else for silence
+  # (gaia#78).
+  defp stop_reason(t) do
+    if not Map.get(t, :silent, false) and MapSet.size(Map.get(t, :expired, MapSet.new())) == 0 and
+         MapSet.size(Map.get(t, :failed, MapSet.new())) > 0,
+       do: "wakes_failed"
+  end
 
-    r =
-      r
-      |> Map.put(:id, r.id || c.id)
-      |> emit(%Events.RoundTurnSpent{
-        actor: c.actor,
-        at: c.at,
-        id: r.id || c.id,
-        thread: live.thread,
-        turn_id: turn_id,
-        resident_id: live.resident_id,
-        round: live.round,
-        outcome: outcome
-      })
+  defp spend(r, c, turn_id, outcome, failed \\ nil) do
+    live = Map.fetch!(r.live, turn_id)
+    r = r |> Map.put(:id, r.id || c.id) |> spent(c, turn_id, outcome, failed)
 
     # A single turn moves no round on (gaia#65).
     if Map.get(live, :direct, false), do: r, else: next_turn(r, c, live.thread)
   end
+
+  # The token spent, and a failed round turn counted toward her
+  # suspension (gaia#78): `undelivered` and `after_start` only, never a
+  # single turn's; the bound reached suspends her, once.
+  defp spent(r, c, turn_id, outcome, failed) do
+    live = Map.fetch!(r.live, turn_id)
+
+    r
+    |> emit(%Events.RoundTurnSpent{
+      actor: c.actor,
+      at: c.at,
+      id: r.id || c.id,
+      thread: live.thread,
+      turn_id: turn_id,
+      resident_id: live.resident_id,
+      round: live.round,
+      outcome: outcome,
+      failed: failed
+    })
+    |> count_failure(c, live, turn_id, failed)
+  end
+
+  defp count_failure(r, _c, %{direct: true}, _turn_id, _failed), do: r
+  defp count_failure(r, _c, _live, _turn_id, nil), do: r
+
+  defp count_failure(r, c, live, turn_id, %{"stage" => stage}) when stage in @counting do
+    who = live.resident_id
+    failures = Map.get(r.failing, who, 0) + 1
+
+    r =
+      emit(r, %Events.RoundWakeFailureCounted{
+        actor: c.actor,
+        at: c.at,
+        id: r.id,
+        resident_id: who,
+        turn_id: turn_id,
+        failures: failures
+      })
+
+    if failures >= @suspend_at and not Map.has_key?(r.suspended, who),
+      do:
+        emit(r, %Events.RoundsResidentSuspended{
+          actor: c.actor,
+          at: c.at,
+          id: r.id,
+          resident_id: who,
+          failures: failures
+        }),
+      else: r
+  end
+
+  defp count_failure(r, _c, _live, _turn_id, _declined), do: r
 
   # Least-recent post first (never posted, first of all), then by id;
   # most-recent the other way; random, a hash of the round, stable.
@@ -514,7 +722,11 @@ defmodule Oneiroi.Gaia.Rounds do
       residents: [],
       timeout: 300,
       ordering: order || "least_recent",
-      last_post: %{}
+      last_post: %{},
+      silent: false,
+      expired: MapSet.new(),
+      failed: MapSet.new(),
+      stop_reason: nil
     }
 
   defp put_thread(r, thread, t), do: %{r | threads: Map.put(r.threads, thread, t)}
@@ -540,6 +752,10 @@ defmodule Oneiroi.Gaia.Rounds do
           output: e.had != [],
           stopped: false,
           live: nil,
+          silent: false,
+          expired: MapSet.new(),
+          failed: MapSet.new(),
+          stop_reason: nil,
           last_post: Enum.reduce(e.had, t.last_post, &Map.put(&2, &1, e.at))
       }
     end)
@@ -599,6 +815,7 @@ defmodule Oneiroi.Gaia.Rounds do
 
   def apply(%__MODULE__{} = r, %Events.RoundWakeEndedLate{} = e) do
     r = %{r | closed: Map.delete(r.closed, e.turn_id)}
+    r = if e.failed, do: failed_late(r, e), else: r
 
     if e.kept,
       do: %{
@@ -622,7 +839,25 @@ defmodule Oneiroi.Gaia.Rounds do
     do: update_thread(r, e.thread, &Map.put(&1, :granted, MapSet.new(e.residents || [])))
 
   def apply(%__MODULE__{} = r, %Events.RoundsStopped{} = e),
-    do: update_thread(r, e.thread, &%{&1 | stopped: true, live: nil})
+    do:
+      update_thread(
+        r,
+        e.thread,
+        &Map.merge(&1, %{stopped: true, live: nil, stop_reason: e.reason})
+      )
+
+  def apply(%__MODULE__{} = r, %Events.RoundWakeFailureCounted{} = e),
+    do: %{r | id: r.id || e.id, failing: Map.put(r.failing, e.resident_id, e.failures)}
+
+  def apply(%__MODULE__{} = r, %Events.RoundsResidentSuspended{} = e),
+    do: %{r | suspended: Map.put(r.suspended, e.resident_id, e.at)}
+
+  def apply(%__MODULE__{} = r, %Events.RoundFailuresReset{} = e),
+    do: %{
+      r
+      | failing: Map.delete(r.failing, e.resident_id),
+        suspended: Map.delete(r.suspended, e.resident_id)
+    }
 
   def apply(%__MODULE__{} = r, %Events.RoundsOptedOut{} = e),
     do:
@@ -639,13 +874,49 @@ defmodule Oneiroi.Gaia.Rounds do
     update_thread(r, e.thread, fn t ->
       posted = e.outcome == "posted"
 
-      %{
-        t
-        | had: MapSet.put(t.had, e.resident_id),
-          output: t.output or posted,
-          live: if(t.live == e.turn_id, do: nil, else: t.live),
-          last_post: if(posted, do: Map.put(t.last_post, e.resident_id, e.at), else: t.last_post)
-      }
+      t
+      |> Map.merge(%{
+        had: MapSet.put(t.had, e.resident_id),
+        output: t.output or posted,
+        live: if(t.live == e.turn_id, do: nil, else: t.live),
+        last_post: if(posted, do: Map.put(t.last_post, e.resident_id, e.at), else: t.last_post)
+      })
+      |> heard(e)
     end)
+  end
+
+  # What the round's end reads (gaia#78): a silent turn, an expiry still
+  # without a late failure, or a failed wake, who failed.
+  defp heard(t, %{outcome: outcome}) when outcome in ["skipped", "empty", "opted_out"],
+    do: Map.put(t, :silent, true)
+
+  defp heard(t, %{outcome: "expired"} = e),
+    do: Map.put(t, :expired, MapSet.put(Map.get(t, :expired, MapSet.new()), e.turn_id))
+
+  defp heard(t, %{outcome: "wake_failed"} = e),
+    do: Map.put(t, :failed, MapSet.put(Map.get(t, :failed, MapSet.new()), e.resident_id))
+
+  defp heard(t, _posted_or_void), do: t
+
+  # A late failure on an expired turn of the round still running (or
+  # stopped by it) makes that turn round-neutral; one recorded after a
+  # later round began changes nothing there (gaia#78).
+  defp failed_late(r, e) do
+    case Map.get(r.threads, e.thread) do
+      %{round: round} = t when round == e.round ->
+        expired = Map.get(t, :expired, MapSet.new())
+
+        if MapSet.member?(expired, e.turn_id),
+          do:
+            put_thread(r, e.thread, %{
+              t
+              | expired: MapSet.delete(expired, e.turn_id),
+                failed: MapSet.put(Map.get(t, :failed, MapSet.new()), e.resident_id)
+            }),
+          else: r
+
+      _other ->
+        r
+    end
   end
 end
