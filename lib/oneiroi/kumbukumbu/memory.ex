@@ -12,6 +12,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   is harmless.
   """
 
+  alias Oneiroi.Kumbukumbu.BookmarkCitations
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
   alias Oneiroi.Kumbukumbu.MemoryCommands, as: Commands
@@ -108,6 +109,33 @@ defmodule Oneiroi.Kumbukumbu.Memory do
 
       true ->
         with_proposal(m, c)
+    end
+  end
+
+  def execute(%__MODULE__{bookmarks: bookmarks}, %Commands.ChangeBookmarkCitation{} = c) do
+    bookmark = Map.get(bookmarks, c.number)
+    occurrences = (bookmark && Map.get(bookmark, :authored_citations)) || []
+
+    if BookmarkCitations.bound?(occurrences, c.selector) do
+      case BookmarkCitations.change(occurrences, c.selector, c.revoked, c.at, c.note) do
+        {_occurrences, false} ->
+          []
+
+        {updated, true} ->
+          %Events.BookmarkCitationsChanged{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            number: c.number,
+            selector: c.selector,
+            revoked: c.revoked,
+            note: c.note,
+            authored_citations: updated
+          }
+      end
+    else
+      {:error,
+       Error.new(:kumbukumbu_citation_control_refused, :kumbukumbu_memory_citation_unbound)}
     end
   end
 
@@ -940,10 +968,22 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     %{
       m
       | id: e.id,
-        bookmarks: Map.put(m.bookmarks, e.number, %{turns_back: e.turns_back, pinned: false}),
+        bookmarks:
+          Map.put(m.bookmarks, e.number, %{
+            turns_back: e.turns_back,
+            pinned: false,
+            authored_citations: BookmarkCitations.normalize(e.authored_citations)
+          }),
         proposals: accept(m.proposals, e.proposal_ref)
     }
   end
+
+  def apply(%__MODULE__{} = m, %Events.BookmarkCitationsChanged{} = e),
+    do:
+      put_in(
+        m.bookmarks[e.number].authored_citations,
+        BookmarkCitations.normalize(e.authored_citations)
+      )
 
   def apply(%__MODULE__{} = m, %Events.BookmarkExtended{} = e),
     do: put_in(m.bookmarks[e.number].turns_back, e.turns_back)
@@ -1103,7 +1143,8 @@ defmodule Oneiroi.Kumbukumbu.Memory do
       summary: c.summary,
       proposal_ref: c.proposal_ref,
       proposed_by: proposal && proposal.by,
-      register: c.register
+      register: c.register,
+      authored_citations: c.authored_citations
     }
   end
 

@@ -1661,6 +1661,11 @@ defmodule Oneiroi.Seshat do
     do: AtWrite.check_fields(writer, fields, keys)
   )
 
+  @doc "Authored citation occurrences in the order used when binding a record."
+  @spec citation_occurrences(String.t()) :: [map()]
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(citation_occurrences(text), do: Citations.extract(text))
+
   @doc "Memory's records port, and the brain's: a record's citations kept as it is written, bound at the event's instant (seshat#145)."
   @spec record_citations(String.t(), String.t(), String.t(), String.t() | nil, DateTime.t()) ::
           :ok

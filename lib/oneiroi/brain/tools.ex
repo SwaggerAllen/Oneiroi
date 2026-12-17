@@ -84,7 +84,7 @@ defmodule Oneiroi.Brain.Tools do
   @shown ~w(
     position_take position_replace position_list rounds_extend dispute_check dispute_settle
     prediction_log prediction_list figure_list figure_increment bookmark_add bookmark_extend
-    bookmark_weigh bookmark_open memory_use memory_traverse bookmark_list bookmark_accept bookmark_decline
+    bookmark_weigh bookmark_open citation_revoke citation_restore memory_use memory_traverse bookmark_list bookmark_accept bookmark_decline
     platform_health domain_tag delivery_redo domain_review domain_recategorize record_classify
     tag_list tag_propose tag_apply transcript_search soul_annotate mail_forward disclosure_review
     identity_file_retire soul_edit wash_list wash_resolve soul_edit_list soul_edit_accept

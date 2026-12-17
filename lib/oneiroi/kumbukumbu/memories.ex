@@ -22,6 +22,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.BookmarkCitations
   alias Oneiroi.Kumbukumbu.CitationArrivals
   alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.CoderSlots
@@ -96,7 +97,13 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         line: attrs[:line],
         summary: attrs[:summary],
         proposal_ref: attrs[:proposal_ref],
-        register: attrs[:register]
+        register: attrs[:register],
+        authored_citations:
+          BookmarkCitations.authored(
+            resident_id,
+            attrs,
+            Keyword.get(opts, :writer_session_key, attrs[:session_key])
+          )
       }
 
       with {:ok, _} <- Router.dispatch_sited(command) do
@@ -124,6 +131,37 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         do: {:ok, %{number: number, rewrites: rewrites}},
         else: {:ok, number}
       )
+
+  @doc "Revokes or restores an authored occurrence in the resident's own bookmark."
+  def change_bookmark_citation(id, number, selector, revoked, note, %Actor{} = actor) do
+    with %Actor{kind: :resident, id: ^id} <- actor,
+         true <- is_integer(number) and number > 0,
+         true <- is_binary(selector) or (is_integer(selector) and selector > 0),
+         true <- valid_citation_note?(revoked, note) do
+      command = %Commands.ChangeBookmarkCitation{
+        actor: actor,
+        at: Clock.now(),
+        id: id,
+        number: number,
+        selector: selector,
+        revoked: revoked,
+        note: if(is_binary(note), do: String.trim(note))
+      }
+
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    else
+      _ ->
+        {:error,
+         Error.new(:kumbukumbu_citation_control_refused, :kumbukumbu_memories_citation_control)}
+    end
+  end
+
+  defp valid_citation_note?(false, nil), do: true
+
+  defp valid_citation_note?(revoked, note) when is_boolean(revoked) and is_binary(note),
+    do: String.trim(note) != ""
+
+  defp valid_citation_note?(_revoked, _note), do: false
 
   def extend_bookmark(resident_id, number, turns_back, %Actor{} = actor) do
     with :ok <- resident_only(actor) do

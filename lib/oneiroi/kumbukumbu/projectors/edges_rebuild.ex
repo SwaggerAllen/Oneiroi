@@ -44,4 +44,10 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgesRebuild do
       {:ok, EdgeFold.bookmark(repo, e, EdgeTables.of(3))}
     end)
   end)
+
+  fold(%MemoryEvents.BookmarkCitationsChanged{} = e, _metadata, fn multi ->
+    Multi.run(multi, :citations, fn repo, _changes ->
+      {:ok, EdgeFold.bookmark(repo, e, EdgeTables.of(3))}
+    end)
+  end)
 end

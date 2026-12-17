@@ -1,3 +1,4 @@
+import { BookmarkRevocations } from './BookmarkRevocations';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
@@ -105,6 +106,7 @@ function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekPr
             <>
               <p className={css.line}>{bookmark.data.private ? 'In a private session: its words are hers.' : bookmark.data.line}</p>
               {bookmark.data.summary && <p className={css.note}>{bookmark.data.summary}</p>}
+              {!bookmark.data.private && <BookmarkRevocations entries={bookmark.data.citation_revocations} />}
               <p className={css.meta}>
                 {new Date(bookmark.data.anchor_at).toLocaleString()} · {bookmark.data.tags.join(' · ')}
               </p>

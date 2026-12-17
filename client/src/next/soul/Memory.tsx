@@ -1,3 +1,4 @@
+import { BookmarkRevocations } from '../chat/BookmarkRevocations';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
@@ -214,6 +215,7 @@ export function BookmarkPage({ number, onBack }: { number: number; onBack: () =>
               <>
                 <p className={css.words}>{b.line}</p>
                 {b.summary && <p className={css.plain}>{b.summary}</p>}
+                <BookmarkRevocations entries={b.citation_revocations} />
               </>
             )}
             <p className={css.meta}>

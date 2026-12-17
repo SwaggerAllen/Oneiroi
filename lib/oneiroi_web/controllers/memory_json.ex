@@ -53,6 +53,21 @@ defmodule OneiroiWeb.MemoryJSON do
           description:
             "withheld (null) when it was made in a private session she hasn't shared (kumbukumbu#62)"
         },
+        citation_revocations: %Schema{
+          description:
+            "Revoked authored citations, on a readable bookmark's detail only (seshat#174).",
+          type: :array,
+          items: %Schema{
+            type: :object,
+            required: [:citation, :at, :note],
+            additionalProperties: false,
+            properties: %{
+              citation: %Schema{type: :string},
+              at: %Schema{type: :string, format: :"date-time"},
+              note: %Schema{type: :string}
+            }
+          }
+        },
         summary: %Schema{type: :string, nullable: true},
         session_key: %Schema{type: :string},
         anchor_ref: %Schema{type: :string},

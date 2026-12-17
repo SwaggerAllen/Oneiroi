@@ -1347,6 +1347,20 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.add_bookmark(resident_id, attrs, actor, opts)
   )
 
+  @doc "Changes whether an authored citation in the resident's own bookmark is revoked."
+  @spec change_bookmark_citation(
+          String.t(),
+          pos_integer(),
+          integer() | String.t(),
+          boolean(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) ::
+          :ok | {:error, term()}
+  defexport(change_bookmark_citation(resident_id, number, selector, revoked, note, actor),
+    do: Memories.change_bookmark_citation(resident_id, number, selector, revoked, note, actor)
+  )
+
   @doc "Grows a bookmark's span to `turns_back` turns."
   @spec extend_bookmark(String.t(), pos_integer(), pos_integer(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
