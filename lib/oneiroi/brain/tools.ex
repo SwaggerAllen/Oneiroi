@@ -303,17 +303,17 @@ defmodule Oneiroi.Brain.Tools do
   defp named(spec, _name), do: {:ok, spec}
 
   defp ran(name, arguments, turn, uses) do
-    {output, whole} = bounded(name, arguments, &run(name, &1, turn))
+    {output, _whole} = bounded(name, arguments, &run(name, &1, turn))
 
     case uses do
       :none ->
         {output, turn}
 
       :collect ->
-        {output, %{turn | uses: turn.uses ++ uses(name, arguments, whole, turn.slug)}}
+        {output, %{turn | uses: turn.uses ++ uses(name, arguments, output, turn.slug)}}
 
       :record ->
-        :ok = record_uses(name, arguments, whole, turn)
+        :ok = record_uses(name, arguments, output, turn)
         {output, turn}
     end
   end
@@ -326,7 +326,7 @@ defmodule Oneiroi.Brain.Tools do
   # before the tool runs. A read that pages by its own `from` keeps its
   # pages within the bound itself (`Oneiroi.Brain.Page.size/1`), and a
   # write's answer says what it did, short. Returns the text the caller
-  # gets and the whole answer, which what retrieval did is read off.
+  # gets and the whole answer. Retrieval facts come from what it received.
   defp bounded(name, arguments, run) do
     with %Spec{kind: :read, params: params} <- spec(name),
          false <- Map.has_key?(params, :from),

@@ -257,6 +257,31 @@ defmodule Oneiroi.Brain.UsesTest do
     end
 
     # 2026-11-16: three were parked for a target longer than varchar(255).
+    test "negative 20a: an offset past the end leaves no read or use", ctx do
+      brain = Actor.new(:resident, ctx.resident.id, "fake/model")
+
+      Fake.calls([%{name: "bookmark_add", arguments: %{line: "the shorter line"}}], "Kept.",
+        for: ctx.resident.id
+      )
+
+      {:ok, _} = Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "remember the line", ctx.actor)
+
+      turn = %{
+        resident_id: ctx.resident.id,
+        session_key: ctx.key,
+        resident: brain,
+        slug: ctx.resident.slug,
+        turn_ref: "t-live",
+        uses: []
+      }
+
+      {refused, turn} =
+        Tools.execute("bookmark_open", ~s({"number": 1, "from": 999999}), turn, uses: :collect)
+
+      assert refused =~ "past the end"
+      assert turn.uses == []
+    end
+
     test "a target of any length is recorded", ctx do
       id = ctx.resident.id
       long = "library/research/" <> String.duplicate("a-long-path-segment/", 20) <> "notes.md"
