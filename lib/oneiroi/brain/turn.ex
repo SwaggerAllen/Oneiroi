@@ -88,7 +88,6 @@ defmodule Oneiroi.Brain.Turn do
     :ledger,
     :c0,
     :extended_to,
-    :dropped_call,
     surface: %{},
     mode: :chat,
     guarded?: false,
