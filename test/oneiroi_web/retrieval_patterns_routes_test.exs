@@ -3,6 +3,7 @@ defmodule OneiroiWeb.RetrievalPatternsRoutesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Tools.Bookmarks
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Store
@@ -75,8 +76,10 @@ defmodule OneiroiWeb.RetrievalPatternsRoutesTest do
 
     :ok = Kumbukumbu.record_context(ctx.id, key, ref, [], ctx.resident, reach_evidence: evidence)
 
+    uses = Enum.map(used, &%{target: &1, stage: "used", via: "feedback"})
+
     :ok =
-      Kumbukumbu.record_retrieval(ctx.id, key, ref, [], ctx.resident,
+      Kumbukumbu.record_retrieval(ctx.id, key, ref, uses, ctx.resident,
         feedback: %{reading: "list", used: used, refused: []}
       )
   end
@@ -135,6 +138,14 @@ defmodule OneiroiWeb.RetrievalPatternsRoutesTest do
              end)
 
     assert Enum.any?(rows, &(&1.citation == "#{ctx.slug}:#{hidden}"))
+
+    resident_turn = %{resident_id: ctx.id, resident: ctx.resident, session_key: ctx.main}
+
+    assert Bookmarks.call("memory_use", %{"turn" => "visible-anchor"}, resident_turn) =~
+             "Separate not-found filing #271"
+
+    assert Bookmarks.call("memory_use", %{"patterns" => true}, resident_turn) =~
+             "At least 3 retrieval misses"
 
     first = ctx.viewer |> login() |> get(reach_path(ctx, "visible-anchor")) |> json_response(200)
 
