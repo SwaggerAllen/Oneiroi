@@ -20,7 +20,7 @@ defmodule Oneiroi.Brain.ContextCitations do
     do: Enum.uniq(Enum.map(refs, &"#{slug}:#{&1}"))
 
   defp record_cites(%{label: label, pieces: pieces}, slug)
-       when label in ["index", "timeline", "pins", "madeleine", "exploration"] do
+       when label in ["index", "timeline", "pins", "madeleine", "exploration", "cited_memories"] do
     for %{ref: "bookmark/" <> _ = ref} <- pieces, do: "#{slug}:#{ref}"
   end
 

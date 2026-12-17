@@ -15,10 +15,12 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Commands
+  alias Oneiroi.Kumbukumbu.CitationArrivals
   alias Oneiroi.Kumbukumbu.ContextRecord
   alias Oneiroi.Kumbukumbu.ContextTexts
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Domains
+  alias Oneiroi.Kumbukumbu.Index
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Reacts
   alias Oneiroi.Kumbukumbu.Router
@@ -390,7 +392,12 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     }
 
     with {:ok, _} <- Router.dispatch_sited(command),
-         do: record_default_run(resident_id, key, turn_ref, injections, actor)
+         :ok <- record_default_run(resident_id, key, turn_ref, injections, actor) do
+      case Enum.find_value(injections, &Map.get(&1, :citation_run)) do
+        nil -> :ok
+        run -> Traversal.record_citation_arrivals(resident_id, key, turn_ref, run, actor)
+      end
+    end
   end
 
   # Default context's run, recorded on the turn beside the index's
@@ -443,7 +450,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       embedding_model: ranked_with(uses),
       outputs: outputs(uses),
       feedback: Keyword.get(opts, :feedback),
-      paths: paths(uses)
+      paths: paths(uses),
+      citation_paths: citation_paths(uses)
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
@@ -476,6 +484,11 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         {u.target, if(path == :missing, do: "missing", else: path)}
       end
     end
+  end
+
+  defp citation_paths(uses) do
+    paths = Map.new(for %{target: target, citation_paths: paths} <- uses, do: {target, paths})
+    if map_size(paths) > 0, do: paths
   end
 
   # A recording whose index was ranked carries its seed; it is stamped
@@ -1010,7 +1023,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   defp sealed_injections(scope, turn_ref) do
     with [row | _] = rows <- Store.injections(turn_ref),
          {:ok, _session, _} <- visible(scope, row.session_key) do
-      Enum.map(rows, &Map.merge(Map.from_struct(&1), %{text: nil, reason: nil}))
+      rows
+      |> Enum.reject(&(&1.label == "cited_memories"))
+      |> Enum.map(&Map.merge(Map.from_struct(&1), %{text: nil, reason: nil}))
     else
       _unreadable -> []
     end
@@ -1036,10 +1051,51 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     else
       {visible, held} = Enum.split_with(rows, &context_account_visible?(&1, key))
       shown = Scope.platform(fn -> context_sections(visible) end)
+      shown = Enum.flat_map(shown, &account_citation_section(&1, turn_ref))
       held = Enum.map(held, &withheld_context/1)
-      {:ok, Enum.sort_by(shown ++ held, & &1.position)}
+
+      projected =
+        (shown ++ held)
+        |> Enum.sort_by(& &1.position)
+        |> Enum.with_index()
+        |> Enum.map(fn {row, position} -> %{row | position: position} end)
+
+      {:ok, projected}
     end
   end
+
+  defp account_citation_section(%{label: "cited_memories", status: :stored} = row, turn_ref) do
+    run =
+      row.resident_id
+      |> Traversal.on_turn(turn_ref)
+      |> Enum.find(&(&1.origin == "citation_arrivals"))
+
+    with %{record: record} <- run,
+         numbers = CitationArrivals.numbers(record),
+         visible <-
+           Scope.resident(row.resident_id, fn ->
+             Store.readable_citation_bookmarks(numbers, nil)
+           end),
+         %{text: text, cites: cites} when text != "" <-
+           CitationArrivals.project_text(record, row.text, visible) do
+      [
+        %{
+          row
+          | text: text,
+            cites: cites,
+            tokens: Index.tokens(text),
+            chars: String.length(text),
+            digest: nil,
+            reason_digest: nil
+        }
+      ]
+    else
+      _absent -> []
+    end
+  end
+
+  defp account_citation_section(%{label: "cited_memories"}, _turn_ref), do: []
+  defp account_citation_section(row, _turn_ref), do: [row]
 
   # kumbukumbu#176 makes the two refusals deliberately indistinguishable.
   # oneiroi:allow error_site

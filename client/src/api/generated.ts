@@ -2489,7 +2489,7 @@ export interface TraversalRun {
   hops: TraversalHop[];
   id: string;
   notices: string[];
-  origin: 'default_context' | 'tool';
+  origin: 'default_context' | 'citation_arrivals' | 'tool';
   reached: number;
   refused: string | null;
   revisits: number;

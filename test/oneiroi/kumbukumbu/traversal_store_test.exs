@@ -17,7 +17,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.{Audience, Edges, Memories, Ranking, Store, Traversal}
+  alias Oneiroi.Kumbukumbu.{Audience, Conversations, Edges, Memories, Ranking, Store, Traversal}
   alias Oneiroi.Kumbukumbu.Store.TraversalRun
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
@@ -106,6 +106,136 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
 
   defp b(ctx, n), do: "#{ctx.slug}:bookmark/#{n}"
   defp t(ctx, ref), do: "#{ctx.slug}:transcript/#{ctx.key}/#{ref}"
+
+  describe "default context's citation arrivals" do
+    test "one hop arrives despite a negative learned edge, is returned once, and reads back without a write",
+         ctx do
+      configure(%{
+        {:kumbukumbu, :index_lines} => 1,
+        {:kumbukumbu, :explore_lines} => 0,
+        {:kumbukumbu, :madeleine_distance_percent} => 0
+      })
+
+      downstream = bookmark(ctx, ctx.key, "t1", "the far end of the chain")
+      target = bookmark(ctx, ctx.key, "t2", "quiet orchard near #{b(ctx, downstream)}")
+      line = "A black heron crossed the water. See #{b(ctx, target)}"
+      source = bookmark(ctx, ctx.key, "t3", line)
+      learned(ctx, source, target, -0.8)
+
+      Fake.reply("The heron.", for: ctx.id)
+
+      {:ok, %{turn_ref: ref}} =
+        Oneiroi.Brain.turn(ctx.id, ctx.key, line <> " " <> line, ctx.actor)
+
+      assert {:ok, sections} = Conversations.context_of({:resident, ctx.id}, ref)
+      assert %{text: text} = Enum.find(sections, &(&1.label == "cited_memories"))
+      assert text =~ "##{target} "
+      assert text =~ "(cited by ##{source})"
+      refute text =~ "the far end of the chain"
+
+      before = runs(ctx)
+      counts_before = Kumbukumbu.retrieval({:resident, ctx.id}, [])
+      views = Traversal.Readback.witness_runs(ctx.account, ctx.id, ref)
+
+      assert %{hops: [%{items: [%{route: %{steps: [hop]}}]}]} =
+               Enum.find(views, &(&1.row.origin == "citation_arrivals"))
+
+      assert %{type: "citation", label: "cites", from: from, to: to} = hop
+      assert {from, to} == {b(ctx, source), b(ctx, target)}
+      assert runs(ctx) == before
+      assert Kumbukumbu.retrieval({:resident, ctx.id}, []) == counts_before
+
+      returns =
+        Scope.resident(ctx.id, fn ->
+          Repo.all(
+            from(u in Store.RetrievalUse,
+              where: u.turn_ref == ^ref and u.target == ^"bookmark/#{target}",
+              select: {u.stage, u.via}
+            )
+          )
+        end)
+
+      assert Enum.filter(returns, fn {stage, _via} -> stage == "returned" end) == [
+               {"returned", "citation"}
+             ]
+    end
+
+    test "a bound target stays dormant outside its current domain and arrives when it reopens",
+         ctx do
+      Fixtures.declare_domains!(ctx.id, ctx.account, ~w(duet))
+      capture(ctx.id, ctx.key, "common-source", "the source before the duet", ctx.brain)
+      :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "duet-target", nil, "duet", ctx.actor)
+      capture(ctx.id, ctx.key, "duet-target", "the target during the duet", ctx.brain)
+
+      target = bookmark(ctx, ctx.key, "duet-target", "our duet")
+      source = bookmark(ctx, ctx.key, "common-source", "Common source cites #{b(ctx, target)}")
+
+      assert %{refs: [^target]} = Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
+      :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "back-to-common", nil, nil, ctx.actor)
+      assert nil == Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
+      :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "back-to-duet", nil, "duet", ctx.actor)
+      assert %{refs: [^target]} = Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
+    end
+
+    test "the witness's context and traversal endpoints drop a saved private target and its cut count",
+         ctx do
+      {:ok, private_key} =
+        Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.account], ctx.brain,
+          private: true
+        )
+
+      capture(ctx.id, private_key, "private-anchor", "private words", ctx.brain)
+      private = bookmark(ctx, private_key, "private-anchor", "the private bookmark")
+      public = bookmark(ctx, ctx.key, "t1", "the public source")
+      visible = bookmark(ctx, ctx.key, "t2", "the public target")
+
+      # Saved routes can predate changes in read access. Here the saved record deliberately
+      # contains both edges, to exercise the replay independently of the current door.
+      run =
+        Oneiroi.Kumbukumbu.CitationArrivals.record(
+          %{
+            arrivals: [%{target: visible, line: "##{visible} the public target"}],
+            routes: [%{source: private, target: visible}, %{source: public, target: visible}],
+            cuts: [%{source: public, target: private}],
+            diagnostics: []
+          },
+          ctx.slug
+        )
+
+      text =
+        "# Cited memories\n##{visible} the public target (cited by ##{private} and 1 other)\n" <>
+          "Left out: 1 cited by ##{public}. Use memory_traverse from those sources to reach them."
+
+      assert :ok =
+               Kumbukumbu.record_context(
+                 ctx.id,
+                 ctx.key,
+                 "t4",
+                 [
+                   %{label: "cited_memories", text: text, citation_run: run}
+                 ],
+                 ctx.brain
+               )
+
+      before = runs(ctx)
+
+      assert {:ok, [%{label: "cited_memories", text: projected, digest: nil}]} =
+               Conversations.context_of({:account, ctx.account}, "t4")
+
+      assert projected == "# Cited memories\n##{visible} the public target (cited by ##{public})"
+
+      assert [
+               %{
+                 hops: [%{items: [%{route_count: 1, routes: [], route: %{start: start}}]}],
+                 notices: []
+               }
+             ] =
+               Traversal.Readback.witness_runs(ctx.account, ctx.id, "t4")
+
+      assert start == b(ctx, public)
+      assert runs(ctx) == before
+    end
+  end
 
   test "example 1: one call replaces a hand chain, the turns in transcript order, the run on her turn",
        ctx do
@@ -575,8 +705,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
 
       refute Enum.any?(rows, fn {_stage, via} -> via == "memory_traverse" end)
 
-      [run] = Traversal.on_turn(ctx.id, ref)
-      assert run.origin == "default_context"
+      [run] = Enum.filter(Traversal.on_turn(ctx.id, ref), &(&1.origin == "default_context"))
       assert run.expression =~ "{citation=all, memory=all}"
       view = Traversal.her_view(run)
       assert view.cuts == []

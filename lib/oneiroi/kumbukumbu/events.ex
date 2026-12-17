@@ -432,8 +432,10 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # citation without the slug, `transcript/<session>/<turn>`, when the
     # conversation knows the turn; nil when it does not, and on an older
     # event.
+    # Version 4 records each authored citation route alongside the return's
+    # original path. A key in `citation_paths` adds citation as an origin.
     use Oneiroi.Event,
-      version: 3,
+      version: 4,
       fields: [
         :id,
         :resident_id,
@@ -445,9 +447,10 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :outputs,
         :feedback,
         :paths,
+        :citation_paths,
         :turn
       ],
-      added: [:embedding_model, :outputs, :feedback, :paths, :turn]
+      added: [:embedding_model, :outputs, :feedback, :paths, :citation_paths, :turn]
   end
 
   defmodule Compacted do

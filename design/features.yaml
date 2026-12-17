@@ -58,7 +58,7 @@ features:
     system: "memory, brain"
   - id: F11c
     feature: "Default context follows one hop of authored citations from retrieved memories, in a section with its own budget"
-    today: "proposed and not built (kumbukumbu#178 to #181, seshat#173, #174, brain#192, screen:next-chat). Initially bookmark to bookmark, with write-time eligibility and current read doors, one line per arrival, recorded citation routes, limit disclosure, reversible revocation and witness read-back under his own rights."
+    today: "built in PR #342 (kumbukumbu#178 to #181, seshat#173, #174, brain#192, screen:next-chat). Bookmark to bookmark, with write-time eligibility and current read doors, one line per arrival, recorded citation routes, limit disclosure, reversible revocation and witness read-back under his own rights."
     system: "memory, library, brain, client"
   - id: F12
     feature: "Memory agent: silent, holds nothing, records every injection with a reason"

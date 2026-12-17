@@ -147,6 +147,24 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "the token budget the exploration's draws are listed under, apart from the index's (brain#68); a guess"},
+      {:citation_lines, "KUMBUKUMBU_CITATION_LINES",
+       cast: :integer,
+       default: "4",
+       tag: :bound,
+       usage:
+         "the line cap for default context's citation arrivals (kumbukumbu#179); an initial guess"},
+      {:citation_tokens, "KUMBUKUMBU_CITATION_TOKENS",
+       cast: :integer,
+       default: "200",
+       tag: :bound,
+       usage:
+         "the token allowance for default context's citation arrivals (kumbukumbu#179); an initial guess"},
+      {:citation_per_source, "KUMBUKUMBU_CITATION_PER_SOURCE",
+       cast: :integer,
+       default: "2",
+       tag: :bound,
+       usage:
+         "how many new citation arrivals one source can place (kumbukumbu#179); an initial guess"},
       {:index_considered, "KUMBUKUMBU_INDEX_CONSIDERED",
        cast: :integer,
        default: "40",
@@ -1558,6 +1576,11 @@ defmodule Oneiroi.Kumbukumbu do
   @spec ranked_index(String.t(), String.t() | nil, [float()] | nil) :: map()
   defexport(ranked_index(resident_id, session_key, vector),
     do: Memories.ranked_index(resident_id, session_key, vector)
+  )
+
+  @doc "The cited bookmark lines and saved routes from the index and draw actually shown."
+  defexport(citation_arrivals(resident_id, session_key, sources, carried, audience \\ nil),
+    do: Memories.citation_arrivals(resident_id, session_key, sources, carried, audience)
   )
 
   @doc "The pins within the current domain of `session_key`, oldest first: the stable prefix's, never the ranked index's (kumbukumbu#45)."

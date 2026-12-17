@@ -444,6 +444,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       outputs: c.outputs || [],
       feedback: c.feedback,
       paths: c.paths,
+      citation_paths: c.citation_paths,
       turn: turn_citation(s, c.session_key, c.turn_ref)
     }
   end

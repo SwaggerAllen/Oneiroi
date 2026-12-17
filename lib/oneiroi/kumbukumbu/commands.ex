@@ -201,7 +201,8 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :embedding_model,
         :outputs,
         :feedback,
-        :paths
+        :paths,
+        :citation_paths
       ]
   end
 

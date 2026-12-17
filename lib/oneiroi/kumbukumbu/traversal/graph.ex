@@ -53,7 +53,14 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
 
   @doc "A bookmark's citation."
   @spec bookmark(String.t(), pos_integer()) :: String.t()
+  def bookmark(nil, n), do: Ref.target("bookmark", n)
   def bookmark(slug, n), do: "#{slug}:bookmark/#{n}"
+
+  @doc "The outbound traversal connection for a bookmark's authored citation."
+  def authored_citation(slug, source, target, score) do
+    {label, via} = citation_label("bookmark/#{source}", source, target)
+    conn(slug, source, target, "citation", label, via, score, "out")
+  end
 
   @doc "A turn's citation."
   @spec turn(String.t(), String.t(), String.t()) :: String.t()

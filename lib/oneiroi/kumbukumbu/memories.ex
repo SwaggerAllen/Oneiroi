@@ -21,6 +21,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.CitationArrivals
   alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations
@@ -665,6 +667,79 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     |> Map.put(:traversal, run && Map.take(run, [:expression, :record]))
     |> Map.put(:paths, return_paths(run, seeds, ranking.ranked))
   end
+
+  @doc "Walks authored citations from the ranked and drawn bookmarks shown in this turn."
+  def citation_arrivals(_resident_id, _session_key, [], _carried, _audience), do: nil
+
+  def citation_arrivals(resident_id, session_key, numbers, carried, audience) do
+    books = resident_id |> with_domains() |> Map.new(&{&1.number, &1})
+    current = Domains.current(resident_id, session_key)
+    zone = Local.zone(resident_id)
+    sources = for n <- numbers, source = books[n], do: source
+
+    targets =
+      for source <- sources,
+          cite <- Map.get(source, :authored_citations) || [],
+          is_integer(cite["target"]),
+          uniq: true,
+          do: cite["target"]
+
+    readable =
+      Scope.resident(resident_id, fn ->
+        Store.readable_citation_bookmarks(targets, session_key)
+      end)
+
+    resolve = fn number ->
+      case books[number] do
+        nil ->
+          {:diagnostic, "no such bookmark"}
+
+        bookmark ->
+          if MapSet.member?(readable, number) and Domains.in_domain?(bookmark.domain_key, current) do
+            {:ok, bookmark |> Index.line(zone) |> String.replace(~r/[\r\n]+/, " ")}
+          else
+            :skip
+          end
+      end
+    end
+
+    result =
+      CitationArrivals.walk(sources, MapSet.new(numbers), MapSet.new(carried), resolve, %{
+        lines: Config.fetch!(:kumbukumbu, :citation_lines),
+        tokens: Config.fetch!(:kumbukumbu, :citation_tokens),
+        per_source: Config.fetch!(:kumbukumbu, :citation_per_source)
+      })
+
+    unless result == %{arrivals: [], routes: [], cuts: [], diagnostics: []} do
+      run = CitationArrivals.record(result, Traversal.slug(resident_id))
+
+      %{
+        text: CitationArrivals.text(result),
+        refs: Enum.map(result.arrivals, & &1.target),
+        label: CitationArrivals.label(),
+        reason: CitationArrivals.reason(),
+        run: run,
+        citation_paths: CitationArrivals.return_paths(run.record)
+      }
+    end
+  end
+
+  defp citation_audience(resident_id, %{kind: kind} = audience, books, numbers)
+       when kind not in ["dyad", "conversation"] do
+    inputs =
+      for number <- Enum.uniq(numbers),
+          book = books[number],
+          do: %{
+            id: number,
+            ref: Ref.target("bookmark", number),
+            labels: if(book.domain_key, do: [book.domain_key], else: :common_room)
+          }
+
+    decision = Audience.decide_for(resident_id, inputs, audience, :soft)
+    MapSet.new(decision.allowed)
+  end
+
+  defp citation_audience(_resident_id, _audience, _books, numbers), do: MapSet.new(numbers)
 
   # The path each ranked return came along (kumbukumbu#159): every
   # connection default context's hop followed into it out of a seed, a

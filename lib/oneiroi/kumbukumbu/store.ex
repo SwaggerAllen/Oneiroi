@@ -1538,6 +1538,32 @@ defmodule Oneiroi.Kumbukumbu.Store do
         from(p in BookmarkProposal, where: p.state in ^states, order_by: [asc: p.proposed_at])
       )
 
+  @doc "Bookmarks readable for citation following or witness read-back (kumbukumbu#178, #181)."
+  def readable_citation_bookmarks([], _session_key), do: MapSet.new()
+
+  def readable_citation_bookmarks(numbers, session_key) do
+    current_session? = is_binary(session_key)
+    session_key = session_key || ""
+
+    from(b in Bookmark,
+      left_join: s in Session,
+      on: s.resident_id == b.resident_id and s.key == b.session_key,
+      left_join: m in Message,
+      on:
+        m.resident_id == b.resident_id and m.session_key == b.session_key and
+          m.turn_ref == b.anchor_ref and m.sealed,
+      where: b.number in ^numbers,
+      where: is_nil(m.sequence) or (^current_session? and b.session_key == ^session_key),
+      where:
+        is_nil(s.key) or s.private == false or s.shared or
+          (^current_session? and s.key == ^session_key),
+      select: b.number,
+      distinct: true
+    )
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
   @doc "The keys of the private sessions she has not shared (kumbukumbu#28)."
   @spec locked_keys() :: [String.t()]
   def locked_keys,
