@@ -438,6 +438,36 @@ Its settings besides those its decisions name: `BRAIN_DRAFT_MODEL`, the model th
   - *Readback.* Her turn readback (brain#179) includes the fields of kumbukumbu#186 under its inspection rights.
 
 
+- **#206 Every resident tool call uses one safe-word predicate and a shared execution brake.** (Proposed by task #81, not built. Continues brain#61 and brain#98 and extends brain#137.)
+  - `Oneiroi.Brain.SafeWord.in?/1` replaces the separate loop and coder capture predicates. It matches the capitals form of the safe word as a whole word. Word characters are ASCII letters, digits and underscore. All other characters, including non-ASCII letters and surrogate code units, are boundaries.
+  - For JSON arguments, remove the top-level `turn` attribution and test the decoded strings, keys and values at every depth. A call's name is outside the scan. With malformed input, decode each complete, valid JSON escape left to right before matching. Leave an invalid or incomplete escape as its raw characters. An escaped newline therefore supplies the same boundary as a literal newline. The all-lowercase and mixed-case forms and a word joined to adjacent word characters continue normally.
+  - `Tools.execute` refuses a matching call before reach, dispatch or any tool read in run, trial and oracle. Its `Not done: ` response names the call and says the safe word stopped it. The caller owns batch order and turn ending. In the turn loop, earlier calls stand, the first matching call and every later call in the round are dropped, and brain#98's stopped outcome retains the first dropped label.
+
+- **#207 A safe word in a compaction flush call ends the turn before assembly.** (Proposed by task #81, not built. Applies brain#98 to compaction.)
+  - Before any call in a flush round runs, split the batch at the first call that carries the word under brain#206. Earlier calls run and stand. Drop the matching call and every later call in that round. End the turn with the safe-word stop line naming that first dropped call. There is no later flush round, summary call, `Compacted` event, assembly or model call for the turn's reply. The session stays due for compaction on its next turn.
+  - During a runner's start, the platform performs the same flush. A stop there concludes the turn and refuses start as stopped before the runner invokes its backend. The representation that carries the stop out of `Compaction.prepare/1` is delegated to the build, within the requirement to conclude before assembly or the reply call.
+
+- **#208 A runner call latches the safe-word cause on its own turn.** (Proposed by task #81, not built. Extends brain#157 through brain#160 and brain#172.)
+  - The runner's `/mcp` path checks brain#206 before dispatch and returns a tool error for the matching call. The board latches its label as the resident's safe-word cause, distinct from the witness's Stop under brain#61. Keep the first cause and, for a safe-word stop, the first dropped label. How the board represents the cause is delegated to the build.
+  - Apply the following to a safe-word-latched turn. The existing witness-stopped paths keep their current rules.
+
+    | Path | Safe-word-latched turn |
+    |---|---|
+    | Call pinned by header, or unpinned with `turn` naming it | Refuse on that turn, name the first dropped call and say the safe word stopped it. An explicitly named latched turn cannot fall through to another turn. |
+    | Unpinned call naming no turn | Use the newest eligible held turn, excluding every stopped turn. |
+    | Status and heartbeat | Admit and extend the lease so the runner's ending can arrive. |
+    | Complete | Admit and take the turn off the board. Conclude as safe-word-stopped regardless of the body's ending and keep the words returned. |
+    | Failed, whatever its reason | Admit and take the turn off the board. Conclude as safe-word-stopped without running the usual failure decision, counting a lapse, requeueing, applying a rate-limit hold, falling back or returning an ordinary failure refusal. |
+    | Lease expiry | Take the turn off the board and conclude as safe-word-stopped without lapsing or requeueing it. |
+    | Leasing, offline fallback and slot accounting | Never lease the latched turn again or fall it back to the platform. It counts against its slot until its task ends. |
+    | Witness Stop after the latch | End immediately, with the original safe-word cause and label. |
+
+  - Wait for complete, failure or lease expiry to conclude while calls are refused, unless the witness presses Stop first. Keep the calls already run on every ending. Use the board's first dropped label when present, otherwise label the kit's `dropped.name` from its input via `Tools.call_label/2`. An ending without the kit's cut words, including failure, expiry and a later witness Stop, says “(her words before the stop did not come back from her runner)”.
+  - The platform protects calls on deploy. The matching streamed-input brake in the runner kit reaches the machine with a kit release. An older kit can return words written after a refused call in its completion, because the platform cannot order those words against the call. The kit update cuts the reply there. The future matching kit catch under task #123 depends on this same rule, and the shared platform brake already applies to calls through that path when it is available.
+
+- **#209 The stopped turn has one stop-line renderer.** (Proposed by task #81, not built. Continues brain#61 and brain#98.)
+  - Move the existing `stopped_how/2` wording to `Oneiroi.Brain.SafeWord`. The loop, flush and runner use it through `Capture.conclude/2`, and coder capture calls it under kumbukumbu#202. Render through the existing `turn_stopped` prompt. A safe-word stop names the dropped call when known and says she said the word when it came in reply text alone. Preserve the first cause on runner endings and distinguish it from the witness's Stop in the stop line and tool refusals. The precise refusal wording remains a build choice within brain#206 and brain#208.
+
 ## #8 Initial vs target
 
 Initial (P1, slices 2 to 4): #1, over the main session, with the memory

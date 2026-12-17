@@ -1170,3 +1170,7 @@ The same turn can speak and write in several places. Its durable use-citations g
 
 ## #186
 Even a count or a flag would disclose that a particular output drew on inaccessible material. A stable label and an identical empty state leave that fact private. The whole turn is already visible to an authorized inspector, so its full provenance and the record of what its outputs showed can be read there.
+
+## #202
+
+A coder call uses the resident's actor and should honor her stop before it can write or send. A per-turn latch closes the remaining call path even while the external process is running. Carrying the first label into the event and using the common stop line makes the record describe what happened, including after a retry. Clearing the latch at capture or session end keeps the next turn independent.

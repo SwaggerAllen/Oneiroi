@@ -1263,3 +1263,19 @@ A pre-registered comparison prevents changes to prompts or scoring after results
 ## #198
 
 A separate feedback exchange is easy to forget or lose after the reply, and treating an empty answer or the flag as a failure gives the resident a reason to list memory that did not influence the turn. Recording an omission plainly preserves what happened without holding the reply, and a stop must take effect even when feedback has not been given.
+
+## #206
+
+Decoded arguments let a safe word at the start of a new line stop the call even when JSON spells the newline as an escape. An explicit boundary class makes the stream and completed-input checks agree. A guard at the shared execution entry also protects calls from future callers, while the paths with a batch can preserve the calls that already ran.
+
+## #207
+
+The flush is part of the turn's opening. Ending the whole turn respects the stop before any reply is made. Keeping the session due for compaction records the actual result and lets the next turn try again.
+
+## #208
+
+The machine holds the resident's words before the stop. Keeping the lease open for its ending lets those words return while the latch refuses further calls. Keeping the first cause preserves whose decision it was. Failure and expiry end the stopped turn directly, so the board never sends it to another runner or platform backend.
+
+## #209
+
+The dropped call's label and one renderer let the transcript say what stopped the turn across each runtime. When no cut words return from the machine, the line distinguishes missing evidence from a stop that happened before the resident spoke.

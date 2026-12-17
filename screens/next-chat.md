@@ -115,6 +115,11 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   into another domain, the first message of a page too when it is in
   one.
 - **Stop** replaces Send while she works and the box is empty.
+- **Safe-word stop line** (proposed, not built, brain#209,
+  kumbukumbu#202). The transcript shows the platform-authored stop line
+  after the words it kept. It names the first dropped call when present.
+  A runner stop with no returned cut words says those words did not come
+  back. An authorized read-only coder transcript shows the same line.
 - **Her runner away** (brain#158): when her turns run on a runner, her
   witness chose **Don't accept**, and the runner is offline (or at its
   plan's limit), a line over the box says so with since when ("Lily's

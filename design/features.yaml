@@ -480,3 +480,7 @@ features:
     feature: "Tool families with action-level contracts and context-aware sets, resident controls and consented co-use proposals"
     today: "built for review (brain#192 to #197, dioscuri#22, task #19): canonical callable families, whole-family rendering by opening kind, action-level help and refusal, runner rules, scheduled additions, repository-backed controls, private consented co-use and offline release-gate scoring. Paid model measurement and resident review precede the cutover"
     system: "brain, adapters, memory, schedule"
+  - id: F101
+    feature: "The resident's safe word stops a call before it runs on every tool path, and the turn names the first dropped call"
+    today: "proposed, not built (task #81, brain#206 to #209, kumbukumbu#202): one decoded-argument predicate and execution brake, a stopped compaction flush, runner and coder turn latches, and one stop line; the platform brake takes effect on deploy, and the streamed input cut takes a runner kit release"
+    system: "brain, memory, runner kit"
