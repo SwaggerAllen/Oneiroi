@@ -503,10 +503,7 @@ defmodule Oneiroi.Brain.Tools do
     turn = reach_runtime(uses, turn)
     execute = fn -> bounded(name, arguments, &run(name, &1, turn)) end
 
-    {{output, whole}, reach} =
-      if uses == :collect or (uses == :record and turn[:slug]),
-        do: ReachCapture.capture(name, execute),
-        else: {execute.(), nil}
+    {{output, whole}, reach} = answer_with_reach(uses, turn, name, execute)
 
     case uses do
       :none ->
@@ -523,6 +520,14 @@ defmodule Oneiroi.Brain.Tools do
         {output, turn}
     end
   end
+
+  defp answer_with_reach(:collect, _turn, name, execute),
+    do: ReachCapture.capture(name, execute)
+
+  defp answer_with_reach(:record, %{slug: slug}, name, execute) when is_binary(slug),
+    do: ReachCapture.capture(name, execute)
+
+  defp answer_with_reach(_uses, _turn, _name, execute), do: {execute.(), nil}
 
   defp reach_runtime(:record, %{session_key: key, turn_ref: ref} = turn)
        when is_binary(key) and is_binary(ref) do

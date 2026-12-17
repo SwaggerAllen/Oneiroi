@@ -15,6 +15,7 @@ defmodule Oneiroi.Brain.ReachContext do
 
     %{
       slug: slug,
+      coverage: ReachCapture.coverage(),
       reaches: [],
       filing_numbers: [],
       complete: not Enum.any?(injections, &(&1[:reach_missing] == true)),
@@ -40,6 +41,7 @@ defmodule Oneiroi.Brain.ReachContext do
       seeds: [],
       served_kinds: ["bookmark"],
       graph: nil,
+      coverage: ReachCapture.coverage(),
       reaches: [],
       filing_numbers: []
     }

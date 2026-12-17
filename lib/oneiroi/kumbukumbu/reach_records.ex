@@ -39,10 +39,8 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
             conversation_kind: row.kind
           })
 
-        missing =
-          for reach <- projected.reaches, is_nil(reach.manifest), do: reach.tool
-
-        {Enum.reverse(row_counts, counts), Enum.reduce(missing, unproven, &MapSet.put(&2, &1))}
+        unproven = Enum.reduce(record.unproven_tools, unproven, &MapSet.put(&2, &1))
+        {Enum.reverse(row_counts, counts), unproven}
       end)
 
     counts =
@@ -109,6 +107,7 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
       :graph,
       evidence["graph"] && Enum.map(evidence["graph"], &known(&1, ~w(from to type label)a))
     )
+    |> Map.put(:coverage, coverage(evidence))
     |> Map.put(:used, Enum.uniq((row.list_used || []) ++ (row.text_used || [])))
     |> Map.put(:reading, row.reading)
     |> Map.put(
@@ -118,6 +117,15 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
           Enum.map(evidence["filings"] || [], & &1["filing_number"])
       )
     )
+  end
+
+  defp coverage(evidence) do
+    evidence
+    |> Map.get("reaches", [])
+    |> Map.new(fn reach ->
+      tool = reach["tool"]
+      {tool, Map.get(evidence["coverage"] || %{}, tool, false)}
+    end)
   end
 
   defp reach(reach) do
@@ -183,12 +191,15 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
         &Map.update!(&2, &1, fn values -> Enum.filter(values, visible?) end)
       )
 
+    reaches = Enum.flat_map(evidence.reaches, &filter_reach(&1, visible?))
+
     %{
       evidence
       | graph:
           evidence.graph &&
             Enum.filter(evidence.graph, &(visible?.(&1.from) and visible?.(&1.to))),
-        reaches: Enum.flat_map(evidence.reaches, &filter_reach(&1, visible?)),
+        reaches: reaches,
+        coverage: Map.take(evidence.coverage, Enum.map(reaches, & &1.tool)),
         filing_numbers: []
     }
   end

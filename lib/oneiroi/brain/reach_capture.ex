@@ -10,6 +10,9 @@ defmodule Oneiroi.Brain.ReachCapture do
   @doc "The named reach tools with an answer manifest contract."
   def tools, do: @tools
 
+  @doc "The per-tool manifest proof carried by the build's real-tool boundary fixture."
+  def coverage, do: Map.new(@tools, &{&1, true})
+
   @doc "Records a tool's structured delivery, leaving its ordinary answer unchanged."
   def answer(text, records) do
     if Process.get(@key) == :capturing do
