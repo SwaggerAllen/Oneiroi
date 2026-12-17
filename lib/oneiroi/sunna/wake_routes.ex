@@ -66,6 +66,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
              key,
              letters_note(letters, numbers, answerable, target),
              :chat,
+             surface_kind: :letters,
              sealed: sealed_parties(letters, numbers),
              late: &answer_letters(resident_id, key, target, &1, since)
            ) do
@@ -159,7 +160,8 @@ defmodule Oneiroi.Sunna.WakeRoutes do
            resident_id,
            key,
            letters_note(letters, Enum.map(letters, & &1.number)),
-           :free_time
+           :free_time,
+           surface_kind: :free_time
          ) do
       {:ok, result} ->
         recorded = FreeTimes.record_free_time(resident_id, {day, label}, key, nil, actor)
@@ -601,7 +603,13 @@ defmodule Oneiroi.Sunna.WakeRoutes do
          _ <- Wakes.read(resident_id, wake_id),
          {:ok, row} <- WakeCall.resident(resident_id),
          {:ok, key} <- Kumbukumbu.main_session(resident_id, row.account_id, actor) do
-      WakeCall.wake(resident_id, key, note, :succession, [audience: audience] ++ opts)
+      WakeCall.wake(
+        resident_id,
+        key,
+        note,
+        :succession,
+        [audience: audience, surface_kind: :succession] ++ opts
+      )
     else
       {:error, _} = failed ->
         failed

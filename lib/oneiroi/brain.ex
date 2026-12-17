@@ -46,6 +46,7 @@ defmodule Oneiroi.Brain do
     exports: [
       Error,
       Session,
+      SurfaceKind,
       Turn,
       Tools,
       Compaction,
@@ -564,17 +565,17 @@ defmodule Oneiroi.Brain do
   defexport(working(resident_id, session_key), do: Session.working(resident_id, session_key))
 
   @doc "Runs one turn of a session: the witness's text in, the resident's reply captured and streamed."
-  @spec turn(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+  @spec turn(String.t(), String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
           {:ok, map()} | {:error, term()}
-  defexport(turn(resident_id, session_key, text, actor),
-    do: turn_admitted(resident_id, session_key, text, actor)
+  defexport(turn(resident_id, session_key, text, actor, opts \\ []),
+    do: turn_admitted(resident_id, session_key, text, actor, opts)
   )
 
   # A forming resident speaks only in the witness's regression sessions
   # (agathos-daimon#46); woken, the witness's own turns reach them.
-  defp turn_admitted(resident_id, session_key, text, actor) do
+  defp turn_admitted(resident_id, session_key, text, actor, opts) do
     with :ok <- admitted(resident_id, session_key, actor),
-         do: Session.turn(resident_id, session_key, text, actor)
+         do: Session.turn(resident_id, session_key, text, actor, opts)
   end
 
   # Whether a turn may run (agathos-daimon#46), by the chat's queue or
@@ -614,7 +615,7 @@ defmodule Oneiroi.Brain do
         session_key,
         note,
         purpose,
-        Keyword.take(opts, [:audience, :sealed, :late, :answer_by])
+        Keyword.take(opts, [:audience, :sealed, :late, :answer_by, :surface_kind])
       )
   )
 
@@ -719,7 +720,10 @@ defmodule Oneiroi.Brain do
         model,
         prompt,
         actor,
-        Keyword.merge([purpose: :succession], Keyword.take(opts, [:ledger, :c0]))
+        Keyword.merge(
+          [purpose: :succession, surface_kind: :succession],
+          Keyword.take(opts, [:ledger, :c0, :surface_kind])
+        )
       )
   )
 
@@ -789,10 +793,10 @@ defmodule Oneiroi.Brain do
   )
 
   @doc "The witness's preview of the next turn of a session (brain#41): the turn's own assembly as a dry run, every section in order with its tokens and reason and its words only where the witness already reads them elsewhere; nothing recorded, nothing billed, no model called."
-  @spec preview(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+  @spec preview(String.t(), String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
           {:ok, map()} | {:error, term()}
-  defexport(preview(resident_id, session_key, text, actor),
-    do: Preview.preview(resident_id, session_key, text, actor)
+  defexport(preview(resident_id, session_key, text, actor, opts \\ []),
+    do: Preview.preview(resident_id, session_key, text, actor, opts)
   )
 
   @doc "An adapter's session prefix (spec §8, brain#42): the prompt, the identity files and the contract, by the function the turn's assembly opens with, in parts the runtime can take; records nothing."

@@ -548,7 +548,13 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
         Sunna.wake_for_succession(turn.resident_id, note, audience, @actor, wake_id, opts)
 
       nil ->
-        Sunna.wake_for_household(turn.resident_id, note, @actor, wake_id, opts)
+        Sunna.wake_for_household(
+          turn.resident_id,
+          note,
+          @actor,
+          wake_id,
+          Keyword.put(opts, :surface_kind, :rounds)
+        )
     end
   end
 

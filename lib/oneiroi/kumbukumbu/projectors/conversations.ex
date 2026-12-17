@@ -132,7 +132,11 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     |> Multi.update_all(
       :open_turn,
       from(s in Session, where: s.resident_id == ^e.resident_id and s.key == ^e.session_key),
-      set: [open_turn_ref: e.turn_ref, open_turn_at: instant(e.at, e.at)]
+      set: [
+        open_turn_ref: e.turn_ref,
+        open_turn_at: instant(e.at, e.at),
+        open_turn_surface_kind: e.surface_kind
+      ]
     )
     # The turn itself (kumbukumbu#169, #170): what its runtime reported,
     # who spoke and the lease's hash; a version 1 turn reads none of them.
@@ -147,6 +151,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
         speaker: Map.get(e, :speaker),
         wake_id: Map.get(e, :wake_id),
         lease_id: Map.get(e, :lease_id),
+        surface_kind: e.surface_kind,
         started_at: instant(e.at, e.at)
       },
       on_conflict: :nothing,
@@ -344,6 +349,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
             hash: field(m, :hash),
             account_id: party,
             turn_ref: e.turn_ref,
+            surface_kind: e.surface_kind,
             sequence: sequence,
             position: i,
             role: field(m, :role),
@@ -376,7 +382,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
           s.resident_id == ^e.resident_id and s.key == ^e.session_key and
             s.open_turn_ref == ^e.turn_ref
       ),
-      set: [open_turn_ref: nil, open_turn_at: nil]
+      set: [open_turn_ref: nil, open_turn_at: nil, open_turn_surface_kind: nil]
     )
     # A coder's capture (kumbukumbu#169): how its turn ended.
     |> Multi.update_all(
@@ -554,10 +560,19 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
           account_id: party,
           session_key: e.session_key,
           reason: e.reason,
+          surface_kind: e.surface_kind,
           failed_at: e.at
         }
       end,
-      on_conflict: [set: [reason: e.reason, failed_at: e.at, resolved_at: nil, how: nil]],
+      on_conflict: [
+        set: [
+          reason: e.reason,
+          surface_kind: e.surface_kind,
+          failed_at: e.at,
+          resolved_at: nil,
+          how: nil
+        ]
+      ],
       conflict_target: [:resident_id, :turn_ref]
     )
   end)

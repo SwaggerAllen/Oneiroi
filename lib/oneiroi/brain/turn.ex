@@ -44,6 +44,8 @@ defmodule Oneiroi.Brain.Turn do
   alias Oneiroi.Brain.Plugins
   alias Oneiroi.Brain.Reactions
   alias Oneiroi.Brain.Runner
+  alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Surface
   alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Brain.Turn.Capture
   alias Oneiroi.Brain.Turn.Live
@@ -85,6 +87,10 @@ defmodule Oneiroi.Brain.Turn do
     :c0,
     :extended_to,
     :dropped_call,
+    :tool_surface,
+    :surface_consent,
+    tool_families: MapSet.new(),
+    surface_kind: :unclassified,
     mode: :chat,
     guarded?: false,
     as: :user,
@@ -219,6 +225,7 @@ defmodule Oneiroi.Brain.Turn do
       started_at: Clock.now(),
       model: model,
       resident: Actor.new(:resident, resident_id, model),
+      surface_kind: :oracle,
       mode: :oracle,
       as: :user,
       purpose: :oracle,
@@ -228,6 +235,7 @@ defmodule Oneiroi.Brain.Turn do
       trace: []
     }
 
+    turn = Tools.open_surface(turn)
     {messages, _injections} = assemble(row, turn, text)
 
     case Loop.converse(turn, messages, 0) do
@@ -258,6 +266,7 @@ defmodule Oneiroi.Brain.Turn do
       model: model,
       resident: Actor.new(:resident, resident_id, model),
       payer: payer,
+      surface_kind: Oneiroi.Brain.SurfaceKind.opened(opts, :trial),
       mode: :trial,
       minted: %{},
       as: :user,
@@ -270,6 +279,7 @@ defmodule Oneiroi.Brain.Turn do
       trace: []
     }
 
+    turn = Tools.open_surface(turn)
     {messages, _injections} = assemble(row, turn, prompt)
 
     case Loop.converse(turn, messages, 0) do
@@ -303,8 +313,13 @@ defmodule Oneiroi.Brain.Turn do
   # The turn opened: prepared, compacted when due, assembled, its notices
   # recorded, and said to have started. Everything up to the model.
   defp open(row, resident_id, session_key, text, actor, opts) do
-    turn = prepare(row, resident_id, session_key, text, actor, opts)
-    Compaction.maybe(turn)
+    turn =
+      row
+      |> prepare(resident_id, session_key, text, actor, opts)
+      |> Map.put(:surface_consent, Surface.turn_open(resident_id))
+      |> Tools.open_surface()
+      |> Compaction.prepare()
+
     {messages, injections} = assemble(row, turn, text)
     # Once-only notices join the recorded context of the turn that tells
     # them, after its other sections (brain#41, kumbukumbu#174).
@@ -387,6 +402,7 @@ defmodule Oneiroi.Brain.Turn do
       model: model,
       resident: Actor.new(:resident, resident_id, model),
       as: as,
+      surface_kind: Oneiroi.Brain.SurfaceKind.opened(opts, :session),
       purpose: Keyword.get(opts, :purpose, :chat),
       # Where the answer goes, when past the dyad (kumbukumbu#81): her
       # context is assembled for it.
@@ -455,15 +471,16 @@ defmodule Oneiroi.Brain.Turn do
   with the text the context would carry; what of it the witness may
   read is `Oneiroi.Brain.Preview`'s to decide, not this function's.
   """
-  @spec dry_run(map(), String.t(), String.t(), String.t(), Actor.t()) :: %{
+  @spec dry_run(map(), String.t(), String.t(), String.t(), Actor.t(), keyword()) :: %{
           entries: [map()],
           compacts_first: boolean()
         }
-  def dry_run(row, resident_id, session_key, text, %Actor{} = actor) do
+  def dry_run(row, resident_id, session_key, text, %Actor{} = actor, opts \\ []) do
     turn =
       row
-      |> prepare(resident_id, session_key, text, actor, [])
+      |> prepare(resident_id, session_key, text, actor, opts)
       |> Map.put(:mode, :preview)
+      |> Tools.open_surface()
 
     %{sections: sections, injections: injections} = Assembly.build(row, turn, text)
     contents = Map.new(sections, &{&1.label, &1.message && &1.message.content})
@@ -534,7 +551,9 @@ defmodule Oneiroi.Brain.Turn do
   def adapter_turn(row, resident_id, session_key, text, %Actor{} = actor, turn_ref, runtime) do
     turn =
       row
-      |> prepare(resident_id, session_key, text, actor, [])
+      |> prepare(resident_id, session_key, text, actor,
+        surface_kind: Map.get(runtime, :surface_kind, :unclassified)
+      )
       |> Map.merge(%{turn_ref: turn_ref, resident: Actor.new(:resident, resident_id)})
 
     prefix = Assembly.prefix_sections(row, turn)

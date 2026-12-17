@@ -67,6 +67,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
     # free-time pass that did is woken again (sunna#26).
     with {:ok, captured} <-
            finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ [reply | spoken(turn, reply)]) do
+      count_co_use(turn)
       {:ok, Map.put(captured, :rounds_spent, Map.get(turn, :rounds_spent, false))}
     end
   end
@@ -111,7 +112,8 @@ defmodule Oneiroi.Brain.Turn.Capture do
           turn.turn_ref,
           turn.started_at,
           said(turn),
-          turn.resident
+          turn.resident,
+          surface_kind: surface_name(turn)
         )
 
     Kumbukumbu.fail_capture(
@@ -119,7 +121,8 @@ defmodule Oneiroi.Brain.Turn.Capture do
       turn.session_key,
       turn.turn_ref,
       reason,
-      turn.resident
+      turn.resident,
+      surface_kind: surface_name(turn)
     )
 
     Live.broadcast(turn.resident_id, turn.session_key, {:failed, turn.turn_ref, reason})
@@ -139,6 +142,24 @@ defmodule Oneiroi.Brain.Turn.Capture do
     )
 
     {:error, e}
+  end
+
+  defp count_co_use(turn) do
+    case Oneiroi.Brain.Surface.turn_end(turn.resident_id, %{
+           consent: Map.get(turn, :surface_consent),
+           kind: Map.get(turn, :surface_kind, :unclassified),
+           families: Map.get(turn, :tool_families, MapSet.new()),
+           marker: turn.turn_ref,
+           opened_at: turn.started_at,
+           ended_at: Clock.now(),
+           count?: Map.get(turn, :mode) in [:chat, :housekeeping]
+         }) do
+      :ok ->
+        :ok
+
+      {:error, _reason} ->
+        Logger.warning("brain: tool co-use could not be counted", component: "brain")
+    end
   end
 
   defp stopped_how(:safe_word, %{dropped_call: name}) when is_binary(name),
@@ -206,7 +227,8 @@ defmodule Oneiroi.Brain.Turn.Capture do
         turn.started_at,
         messages,
         turn.resident,
-        sealed: parties
+        sealed: parties,
+        surface_kind: surface_name(turn)
       )
 
   defp capture(turn, messages),
@@ -217,8 +239,13 @@ defmodule Oneiroi.Brain.Turn.Capture do
         turn.turn_ref,
         turn.started_at,
         messages,
-        turn.resident
+        turn.resident,
+        surface_kind: surface_name(turn)
       )
+
+  defp surface_name(turn),
+    do:
+      turn |> Map.get(:surface_kind) |> Oneiroi.Brain.SurfaceKind.normalize() |> Atom.to_string()
 
   # What the witness's channel is pushed (kumbukumbu#95): a sealed turn
   # lands without its words.

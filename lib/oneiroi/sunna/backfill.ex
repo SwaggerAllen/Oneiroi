@@ -173,7 +173,8 @@ defmodule Oneiroi.Sunna.Backfill do
     with true <- Code.ensure_loaded?(port) and function_exported?(port, :backfill_note, 5),
          {:ok, note} <- port.backfill_note(id, pass, day, n, Map.take(args, ["his", "hers"])),
          {:ok, key} <- session(id, args["session_key"]),
-         {:ok, result} <- port.wake(id, key, note, :chat) do
+         {:ok, result} <-
+           Oneiroi.Sunna.WakeCall.wake(id, key, note, :chat, surface_kind: :housekeeping) do
       if (Map.get(result, :rounds_spent) || left?(port, id, pass, day)) && n < turns(pass),
         do: enqueue(%{args | "n" => n + 1, "session_key" => key}),
         else: next(args)

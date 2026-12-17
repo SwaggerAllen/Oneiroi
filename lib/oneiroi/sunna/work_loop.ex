@@ -2144,7 +2144,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   defp wake(resident_id, key, note, purpose) do
-    case Config.fetch!(:sunna, :wake).wake(resident_id, key, note, purpose) do
+    case Oneiroi.Sunna.WakeCall.wake(resident_id, key, note, purpose, surface_kind: :work_run) do
       {:error, %{site: _}} = failed ->
         failed
 

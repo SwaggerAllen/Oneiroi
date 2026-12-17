@@ -73,29 +73,19 @@ defmodule OneiroiWeb.MCPController do
 
   defp handle("ping", _params, _adapter, _pinned), do: {:ok, %{}}
 
-  defp handle("tools/list", _params, adapter, _pinned) do
-    coder? = coder?(adapter)
+  defp handle("tools/list", params, adapter, pinned) do
+    with {:ok, turn} <- listing_turn(adapter, ref(Map.get(arguments(params), "turn")), pinned) do
+      tools =
+        for %{function: f} <- Tools.definitions_for(adapter.resident_id, turn) do
+          %{name: f.name, description: f.description, inputSchema: with_turn(f.parameters)}
+        end
 
-    tools =
-      for %{function: f} <- Tools.definitions_for(adapter.resident_id),
-          tool_available?(coder?, f.name) do
-        %{name: f.name, description: f.description, inputSchema: with_turn(f.parameters)}
-      end
-
-    {:ok, %{tools: tools}}
-  end
-
-  defp handle("tools/call", %{"name" => name} = params, adapter, pinned) when is_binary(name) do
-    if tool_available?(coder?(adapter), name) do
-      call_tool(name, params, adapter, pinned)
-    else
-      {:ok,
-       %{
-         content: [%{type: "text", text: "#{name} is reserved for the resident's own workflow."}],
-         isError: true
-       }}
+      {:ok, %{tools: tools}}
     end
   end
+
+  defp handle("tools/call", %{"name" => name} = params, adapter, pinned) when is_binary(name),
+    do: call_tool(name, params, adapter, pinned)
 
   defp handle("tools/call", _params, _adapter, _pinned),
     do: {:error, -32_602, "tools/call needs a name"}
@@ -107,16 +97,18 @@ defmodule OneiroiWeb.MCPController do
 
   defp coder?(_adapter), do: false
 
-  defp tool_available?(false, _name), do: true
+  defp listing_turn(%AdapterPrincipal{role: "runner"} = adapter, named, pinned) do
+    case Brain.runner_turn(adapter.resident_id, adapter.adapter, named, pinned) do
+      {:ok, turn} -> {:ok, turn}
+      {:error, %{kind: kind}} -> {:error, -32_602, pinned_refused(kind, pinned)}
+      nil -> {:ok, %{surface_kind: :unclassified}}
+    end
+  end
 
-  defp tool_available?(true, "contract_" <> _), do: false
-
-  defp tool_available?(true, "succession_" <> _ = name),
-    do: match?(%{kind: :read}, Tools.spec(name))
-
-  defp tool_available?(true, name),
-    do:
-      name not in ~w(identity_file_retire soul_annotate soul_edit soul_edit_accept soul_edit_decline wash_resolve)
+  defp listing_turn(adapter, named, _pinned) do
+    attribution = Kumbukumbu.attribute(adapter.resident_id, adapter.adapter, named)
+    {:ok, turn_of(adapter, attribution)}
+  end
 
   # Her runner's turn (brain#155, #159, #172): the call lands on the
   # runner turn its adapter holds, the one its run's header pins, else the
@@ -132,23 +124,27 @@ defmodule OneiroiWeb.MCPController do
     encoded = Phoenix.json_library().encode!(arguments)
 
     case Brain.runner_turn(adapter.resident_id, adapter.adapter, ref(named), pinned) do
-      {:ok, %{turn_ref: turn_ref, session_key: key}} ->
+      {:ok, %{turn_ref: turn_ref, session_key: key} = held} ->
         turn = %{
+          surface_kind: Map.get(held, :surface_kind, :unclassified),
+          tool_surface: Map.get(held, :tool_surface),
+          mode: :chat,
           resident_id: adapter.resident_id,
           session_key: key,
           turn_ref: turn_ref,
-          started_at: Clock.now(),
+          started_at: Map.get(held, :started_at, Clock.now()),
           resident: Actor.new(:resident, adapter.resident_id)
         }
 
-        {output, _turn} = Tools.execute(name, encoded, turn, uses: :record)
+        {output, updated} = Tools.execute(name, encoded, turn, uses: :record)
 
         :ok =
           Brain.runner_tool_called(adapter.resident_id, turn_ref, %{
             role: :tool,
             content: "#{name}(#{encoded}) -> #{output}",
             sent_at: Clock.now(),
-            actor: turn.resident
+            actor: turn.resident,
+            surface_families: Map.get(updated, :tool_families, [])
           })
 
         {:ok,
@@ -183,7 +179,7 @@ defmodule OneiroiWeb.MCPController do
     encoded = Phoenix.json_library().encode!(arguments)
 
     text =
-      if match?(%{needs_turn: true}, Tools.spec(name)) and turn.turn_ref == nil do
+      if match?(%{needs_turn: true}, Tools.action_spec(name, encoded)) and turn.turn_ref == nil do
         "No turn is open: report turn-start first, then call this."
       else
         # What the call did with retrieval's targets is recorded against
@@ -210,9 +206,17 @@ defmodule OneiroiWeb.MCPController do
 
   # The turn the tool runs in, as `Kumbukumbu.attribute/3` chose it,
   # with the resident's actor; the instant stands in for the turn's start.
-  defp turn_of(%AdapterPrincipal{resident_id: id}, attribution) do
+  defp turn_of(%AdapterPrincipal{resident_id: id} = adapter, attribution) do
+    coder = coder?(adapter)
+
     %{
       resident_id: id,
+      coder: coder,
+      surface_kind:
+        if(coder,
+          do: :runner,
+          else: Brain.SurfaceKind.normalize(Map.get(attribution, :surface_kind))
+        ),
       session_key: attribution.session_key,
       turn_ref: attribution.turn_ref,
       started_at: Clock.now(),

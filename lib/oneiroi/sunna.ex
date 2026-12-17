@@ -499,9 +499,10 @@ defmodule Oneiroi.Sunna do
   defexport(retry_round(resident_id, actor), do: Firings.retry_round(resident_id, actor))
 
   @doc "The main chat woken now with the core's note (brain#89)."
-  @spec wake_main_now(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
-  defexport(wake_main_now(resident_id, note, actor),
-    do: Firings.wake_main_now(resident_id, note, actor)
+  @spec wake_main_now(String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
+          :ok | {:error, term()}
+  defexport(wake_main_now(resident_id, note, actor, opts \\ []),
+    do: Firings.wake_main_now(resident_id, note, actor, opts)
   )
 
   @doc "Records her plan for the next free-time slot (sunna#31), written in the planning turn."

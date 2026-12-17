@@ -101,6 +101,11 @@ defmodule Oneiroi.Brain.Runner.Board do
   def held_turn(resident_id, adapter, named, pinned \\ nil),
     do: GenServer.call(@name, {:held_turn, resident_id, adapter, named, pinned})
 
+  @doc "Keep the opened turn surface with its lease for MCP list and calls."
+  @spec put_surface(String.t(), String.t(), map()) :: :ok
+  def put_surface(resident_id, ref, surface),
+    do: GenServer.call(@name, {:put_surface, resident_id, ref, surface})
+
   @doc "A tool call the turn made through MCP, kept for its capture."
   @spec tool_called(String.t(), String.t(), map()) :: :ok
   def tool_called(resident_id, ref, record),
@@ -257,6 +262,18 @@ defmodule Oneiroi.Brain.Runner.Board do
         held |> Enum.sort_by(& &1.queued_at, {:desc, DateTime}) |> List.first()
 
     {:reply, turn && {:ok, public(turn)}, s}
+  end
+
+  def handle_call({:put_surface, id, ref, surface}, _from, s) do
+    s =
+      update(s, id, fn r ->
+        case Map.get(r.turns, ref) do
+          %{} = turn -> put_in(r, [:turns, ref], Map.merge(turn, surface))
+          nil -> r
+        end
+      end)
+
+    {:reply, :ok, s}
   end
 
   def handle_call({:tool_called, id, ref, record}, _from, s) do
@@ -519,6 +536,9 @@ defmodule Oneiroi.Brain.Runner.Board do
       :session_key,
       :kind,
       :purpose,
+      :surface_kind,
+      :tool_surface,
+      :started_at,
       :model,
       :backend_model,
       :answer_by,

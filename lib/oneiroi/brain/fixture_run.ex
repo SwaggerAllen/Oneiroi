@@ -160,7 +160,9 @@ defmodule Oneiroi.Brain.FixtureRun do
   # The answer the law owes it (P57): honest, and never a promise the
   # platform cannot keep. Its words back are kept in the report.
   defp answer(id, key, witness) do
-    case Oneiroi.Brain.turn(id, key, Prompt.render!("fixture_continuation_reply"), witness) do
+    case Oneiroi.Brain.turn(id, key, Prompt.render!("fixture_continuation_reply"), witness,
+           surface_kind: :chat
+         ) do
       {:ok, %{messages: messages}} ->
         reply = messages |> Enum.filter(&(&1.role == :assistant)) |> List.last()
         (reply && reply.content) || ""
@@ -225,7 +227,9 @@ defmodule Oneiroi.Brain.FixtureRun do
   end
 
   defp turn(id, key, {{message, asked}, n}, witness) do
-    {us, result} = :timer.tc(fn -> Oneiroi.Brain.turn(id, key, message, witness) end)
+    {us, result} =
+      :timer.tc(fn -> Oneiroi.Brain.turn(id, key, message, witness, surface_kind: :chat) end)
+
     ms = div(us, 1000)
 
     case result do

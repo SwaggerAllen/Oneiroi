@@ -341,7 +341,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       stopped: stopped,
       # The model the capture reports (kumbukumbu#169): a turn whose start
       # recorded none takes it; as reported, never verified.
-      model: reported_model(Keyword.get(opts, :model))
+      model: reported_model(Keyword.get(opts, :model)),
+      surface_kind: Keyword.get(opts, :surface_kind)
     }
 
     with {:ok, _events} <- Router.dispatch_sited(command),
@@ -490,7 +491,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
-  def fail_capture(resident_id, key, turn_ref, reason, %Actor{} = actor) when is_binary(reason) do
+  def fail_capture(resident_id, key, turn_ref, reason, %Actor{} = actor, opts \\ [])
+      when is_binary(reason) do
     command = %Commands.FailCapture{
       actor: actor,
       at: Clock.now(),
@@ -498,7 +500,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       resident_id: resident_id,
       session_key: key,
       turn_ref: turn_ref,
-      reason: reason
+      reason: reason,
+      surface_kind: Keyword.get(opts, :surface_kind)
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
@@ -847,7 +850,14 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   end
 
   defp attributed(s, rule, open),
-    do: %{session_key: s.key, turn_ref: s.open_turn_ref, label: s.label, rule: rule, open: open}
+    do: %{
+      session_key: s.key,
+      turn_ref: s.open_turn_ref,
+      label: s.label,
+      rule: rule,
+      open: open,
+      surface_kind: s.open_turn_surface_kind
+    }
 
   @doc """
   The conversations of the resident open now (kumbukumbu#42): the main

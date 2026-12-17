@@ -74,7 +74,8 @@ defmodule Oneiroi.Kumbukumbu.Coders do
       model: reported(attrs[:model]),
       speaker: if(wake, do: "platform", else: "witness"),
       wake_id: wake && wake.wake_id,
-      lease_id: lease && sha(lease)
+      lease_id: lease && sha(lease),
+      surface_kind: attrs[:surface_kind]
     }
 
     with {:ok, _} <- Router.dispatch_sited(command),

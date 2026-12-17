@@ -862,10 +862,10 @@ defmodule Oneiroi.Kumbukumbu do
   )
 
   @doc "Records a turn that could not be captured whole."
-  @spec fail_capture(String.t(), String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+  @spec fail_capture(String.t(), String.t(), String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
           :ok | {:error, term()}
-  defexport(fail_capture(resident_id, key, turn_ref, reason, actor),
-    do: Conversations.fail_capture(resident_id, key, turn_ref, reason, actor)
+  defexport(fail_capture(resident_id, key, turn_ref, reason, actor, opts \\ []),
+    do: Conversations.fail_capture(resident_id, key, turn_ref, reason, actor, opts)
   )
 
   @doc "Resolves a capture failure: retried or marked lost, with the actor's note."

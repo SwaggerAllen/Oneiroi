@@ -40,7 +40,10 @@ defmodule OneiroiWeb.SessionChannel do
     # the topic like every other event of the turn.
     ref = params["client_ref"] || Oneiroi.Kumbukumbu.turn_ref()
 
-    case Oneiroi.Brain.submit(resident_id, key, text, actor, ref) do
+    kind =
+      Oneiroi.Brain.SurfaceKind.conversation(Oneiroi.Kumbukumbu.session_kind(resident_id, key))
+
+    case Oneiroi.Brain.submit(resident_id, key, text, actor, ref, surface_kind: kind) do
       {:ok, taken} ->
         {:reply, {:ok, taken}, socket}
 

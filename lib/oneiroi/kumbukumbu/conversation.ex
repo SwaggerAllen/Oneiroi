@@ -197,7 +197,8 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
               model: c.model,
               speaker: c.speaker,
               wake_id: c.wake_id,
-              lease_id: c.lease_id
+              lease_id: c.lease_id,
+              surface_kind: c.surface_kind
             }
           ]
   end
@@ -235,7 +236,8 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
           ending: c.ending,
           reply_unavailable: c.reply_unavailable,
           stopped: c.stopped,
-          model: c.model
+          model: c.model,
+          surface_kind: c.surface_kind
         }
 
         # A capture at Stop or an interruption ends a coder's turn
@@ -479,7 +481,8 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       resident_id: c.resident_id,
       session_key: c.session_key,
       turn_ref: c.turn_ref,
-      reason: c.reason
+      reason: c.reason,
+      surface_kind: c.surface_kind
     }
   end
 

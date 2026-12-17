@@ -40,7 +40,8 @@ defmodule Oneiroi.Sunna.FreeTimes do
                resident_id,
                key,
                Prompt.render!("free_time_plan", %{goals: String.upcase(row.slug) <> "-GOALS.md"}),
-               :planning
+               :planning,
+               surface_kind: :free_time
              )
            ) do
       # Its own receipt (sunna#32): what the closing turn cost, beside the
@@ -136,7 +137,9 @@ defmodule Oneiroi.Sunna.FreeTimes do
              %{kind: "pass", pass: "scene", day: day, turn: n}
            ]),
          {:ok, result} <-
-           WakeCall.wake(resident_id, key, scene_note(resident_id, row, day, n), :chat) do
+           WakeCall.wake(resident_id, key, scene_note(resident_id, row, day, n), :chat,
+             surface_kind: :housekeeping
+           ) do
       if Map.get(result, :rounds_spent) && n < Config.fetch!(:sunna, :scene_turns),
         do: free_time_worker().enqueue_scene(resident_id, day, slot, key, n + 1),
         else: after_pass(resident_id, day, slot, "scene")
@@ -179,7 +182,8 @@ defmodule Oneiroi.Sunna.FreeTimes do
          {:ok, key} <- scene_session(resident_id, row, key),
          _ <-
            Wakes.run(resident_id, "night_pass", [%{kind: "pass", pass: pass, day: day, turn: n}]),
-         {:ok, result} <- WakeCall.wake(resident_id, key, note, :chat) do
+         {:ok, result} <-
+           WakeCall.wake(resident_id, key, note, :chat, surface_kind: :housekeeping) do
       if Map.get(result, :rounds_spent) && n < night_turns(pass),
         do: free_time_worker().enqueue_night(resident_id, pass, day, slot, key, n + 1),
         else: after_pass(resident_id, day, slot, pass)
@@ -269,7 +273,8 @@ defmodule Oneiroi.Sunna.FreeTimes do
                resident_id,
                key,
                Prompt.render!("free_time", %{name: row.name, budget: budget_words(resident_id)}),
-               :free_time
+               :free_time,
+               surface_kind: :free_time
              )
            ) do
       recorded = record_free_time(resident_id, {day, slot}, key, nil, actor)
@@ -302,7 +307,8 @@ defmodule Oneiroi.Sunna.FreeTimes do
                turns: Config.fetch!(:sunna, :free_time_turns),
                left: dollars(left)
              }),
-             :free_time
+             :free_time,
+             surface_kind: :free_time
            ) do
       carry_on(resident_id, key, result, n + 1, run)
       :ok
