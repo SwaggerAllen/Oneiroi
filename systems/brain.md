@@ -431,6 +431,25 @@ Its settings besides those its decisions name: `BRAIN_DRAFT_MODEL`, the model th
   - *As built.* `Oneiroi.Brain.ToolFamilyGate` registers 120 trials per surface for each exact model, records paired or separate evidence through fixture executors, and checks exact counts, scripted outcomes and declared baseline identity. `mix oneiroi.tool_family_gate` prints the plan and scores saved artifacts offline. Paid model comparisons and review of their results are release activities.
 
 
+- **#200 Record what each deliberate memory reach brought.** (Proposed and not built.) Extends brain#178 and brain#180 and supplies kumbukumbu#194 through kumbukumbu#197 alongside the used fact of brain#179.
+  - A reach is one call in the same turn after default context was built, including each turn of work or free time. The tools and delivered record kinds are closed by the inventory below. A new memory reach is recorded as `other` until a decision admits that tool and its delivery contract. Platform source and repository reads, outside fetches, letters and house threads are outside this inventory.
+  - What a call brings is what it opens, lists or delivers. A citation merely mentioned in delivered words is not brought. At answer time record the count and known targets from the tool's structured result, with no query or answer words. Keep the version read as `current` or `pinned`; a pinned read retains the record's identity. An open or read is evidence of reaching, never evidence for the turn's used fact.
+  - Each named tool must prove completeness with a recorded fixture at the delivery stage shown below. For mixed-kind answers the fixture covers the different kinds the tool can deliver. It guarantees exact identities and stages for all manifest entries. A failed or absent fixture marks that tool unproven in counts alongside its unknown and incomplete totals until it passes. Valid rows remain classifiable; proof says all records are covered, never whether a valid recorded target can be trusted.
+  - Every fixture entry's target kind, including each record row's first tool and every tool contributing to its shape, must be possible under this inventory. A new tool or kind changes the inventory and its fixture together.
+
+| Reach | Kinds it can bring | What it records |
+|---|---|---|
+| `bookmark_open` | bookmark | The single bookmark read, current. The line, summary, revisions and transcript span belong to its body. |
+| `bookmark_list` | bookmark | Every bookmark listed, as returned. |
+| `transcript_search` | transcript | Each hit as considered and returned. Use turn identity where it resolves, otherwise record the hit at session grain and mark that grain. |
+| `transcript_read` | transcript | The session or turns read. |
+| `library_search` | library document kinds with paths | Each document hit considered and returned. |
+| `library_read` | library document kinds with paths | The document read, including the version read at a pin. |
+| `library_cited_by` | any citable record of the resident's own slug | The requested target and each citer the answer lists, the citers as returned. |
+| `writing_get` | writing | The writing read. |
+| `memory_traverse` | any record kind of the resident's own slug | Every record listed and every document delivered, as returned. |
+| `other` | unestablished | Any recorded entries and an incomplete marker until the tool has a manifest and a coverage fixture. |
+
 ## #8 Initial vs target
 
 Initial (P1, slices 2 to 4): #1, over the main session, with the memory

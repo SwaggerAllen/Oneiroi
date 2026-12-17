@@ -215,3 +215,12 @@ Not built:
   Settings;
 - Records' virtual folders for positions, predictions, seeds, habits
   and commitments (ui-structures.md D); for now they are pages here.
+
+## Retrieval patterns
+
+Proposed and not built (kumbukumbu#196 through kumbukumbu#197). The resident can see her
+retrieval pattern counts. The witness sees the counts under his existing
+turn and record read rights. Show the miss lower bound together with
+unknowns by reason, incomplete reaches by tool and the tools whose
+coverage is unproven. Counts use the closed fields only. The per-turn
+reach record is on the chat turn (screen:next-chat).

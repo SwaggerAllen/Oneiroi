@@ -56,6 +56,10 @@ features:
     feature: "Learning from use: what a turn used is cited on it for good, a turn is a place memory walks through, and a connection ages only when it brought something back"
     today: "built: used is one fact, the feedback list joined with the citations in the turn's outputs, never compared with what retrieval returned, with no helped mark, and no call, a list and the flag three different readings (kumbukumbu#156); a turn's use-citations, history that no weight change erases (kumbukumbu#157); the turn connections a traversal walks through (kumbukumbu#158); every returned item's origin and a reached one's path recorded (kumbukumbu#159); the tick r, the bonus B, co-use D, the turn connections at A, the charge E and the floor at ε, at the witness's values (kumbukumbu#160); the learning record read back by whoever can read the turn (kumbukumbu#161); the cutover refold, off until the operator starts it (kumbukumbu#162); her feedback tool (brain#179)"
     system: "memory, brain"
+  - id: F11f
+    feature: "Retrieval miss patterns: classify deliberate memory reaches against the context and graph at build time, and count a miss only when the reached record was used"
+    today: "proposed and not built (brain#200, kumbukumbu#194 through kumbukumbu#197): answer manifests and proven per-tool coverage, one record row per target per turn, separate incomplete and empty reaches, reader-projected readback and wordless counts, no automatic tuning or filing"
+    system: "memory, brain"
   - id: F12
     feature: "Memory agent: silent, holds nothing, records every injection with a reason"
     today: "built (brain#3); the record by citation, every section's words stored once per resident by their digest and read back through one reader, carried by the export (kumbukumbu#174 to #177, sima-qian#92)"

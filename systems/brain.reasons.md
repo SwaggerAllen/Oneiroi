@@ -1259,3 +1259,6 @@ Her actor and the place of the call decide who can change her defaults and expos
 ## #197
 
 A pre-registered comparison prevents changes to prompts or scoring after results are seen. Comparing per exact model prevents an aggregate gain from hiding damage to a resident on another model. The release requires both performance evidence and the residents' approval.
+
+## #200
+The shape of a tool's answer is the evidence for what reached the resident. Structured manifests preserve delivery without reading private answer words. Proving each tool against the kinds it can actually deliver catches lost or impossible records and leaves correctly recorded identities usable while coverage is being repaired.

@@ -1161,3 +1161,15 @@ The writing room reports the same runtime as a Claude Code coder, so a runtime a
 
 ## #179
 A wake already issued to an old key can come back after its letter moved. Recording supersession preserves the meaning of an answer as a turn that took the wake and prevents the old nonce being used again after a resume. The fixed line corrects the delivery the old prompt promised. A prompt with no turn reference can still be spooled, so the refused platform prompt itself must be dropped.
+
+## #194
+The built context was that turn's opportunity. A record named as a door did not reach the turn as content, and a graph connection learned later says nothing about paths the build could have followed. A stored bounded snapshot lets the same turn answer the same question on replay.
+
+## #195
+The record must preserve every answer slot even where instrumentation failed. Joining entries by target at turn grain lets later evidence recover identity without doubling an outcome. Keeping these two layers makes completeness and repeated reads separately testable.
+
+## #196
+A reach can be curiosity, evidence of use or an incomplete observation. Joining the existing used fact to an eligible context class gives decision-makers a conservative measure, with its missing evidence visible, without silently treating an open or absent feedback as use.
+
+## #197
+The resident can inspect the evidence from her turn, the witness can inspect what his agreement lets him see, and operators can read limited patterns. Keeping these reads projected and the classifier inert preserves both privacy and the distinction between observed behavior and a filing.

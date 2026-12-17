@@ -92,6 +92,12 @@ own (client#30), over the last resident (its heartbeats are hers);
   opened, the same line and the text the platform got in place of the
   reporter's words.
 
+- **Retrieval pattern counts** (proposed and not built; kumbukumbu#196 through kumbukumbu#197).
+  The memory-report operator surface can read closed-field counts by kind
+  per resident. Show the miss lower bound beside unknowns by reason,
+  incomplete reaches by tool and unproven tool coverage. Per-turn records
+  and filings remain separate from these counts.
+
 Every change shows what it did, or the server's refusal, on its card,
 and keeps what was typed when refused.
 
