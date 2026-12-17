@@ -24,11 +24,17 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitations do
     occurrences = Enum.map(raw_occurrences, &describe(&1, slug))
     targets = for %{"target" => number} <- occurrences, is_integer(number), do: number
 
+    books =
+      Scope.resident(id, fn ->
+        targets
+        |> Store.readable_citation_bookmarks(writer_session_key)
+        |> Enum.map(&Store.bookmark/1)
+        |> Enum.reject(&is_nil/1)
+      end)
+
     readable =
       id
-      |> Scope.resident(fn -> Enum.map(Enum.uniq(targets), &Store.bookmark/1) end)
-      |> Enum.reject(&is_nil/1)
-      |> then(&Domains.attach(id, &1))
+      |> Domains.attach(books)
       |> Enum.filter(&Domains.in_domain?(&1.domain_key, current))
       |> MapSet.new(& &1.number)
 
