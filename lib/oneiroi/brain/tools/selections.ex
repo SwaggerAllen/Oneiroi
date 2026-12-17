@@ -20,8 +20,6 @@ defmodule Oneiroi.Brain.Tools.Selections do
 
   @shipped %{"substack" => ~w(presence digest correspondence)}
 
-  alias Oneiroi.Brain.Surface
-
   def defaults, do: %{core: @core, kinds: @kinds, selections: @shipped}
 
   def known_kind?(name) when is_binary(name),
@@ -41,11 +39,7 @@ defmodule Oneiroi.Brain.Tools.Selections do
   def kind(_other), do: :unclassified
 
   def expanded(kind, turn) do
-    state =
-      Map.get_lazy(turn, :surface_state, fn ->
-        if id = Map.get(turn, :resident_id), do: Surface.settings(id), else: %{}
-      end)
-
+    state = Map.get(turn, :surface_state) || %{}
     core = state["core"] || @core
     custom = Map.get(state, "selections", %{})
     named = Map.get(turn, :surface_additions, [])

@@ -52,23 +52,13 @@ defmodule Oneiroi.Brain.Surface do
     kind = to_string(kind)
 
     unless kind in @excluded do
-      Scope.resident(id, fn ->
-        current = locked_state(id)
-        week = week_of(ended)
-        floor = retention_floor(Clock.now())
-
-        if eligible?(current, consent, opened) and Date.compare(week, floor) != :lt and
-             uncounted?(id, marker, week) do
-          prune(id, floor)
-          count_week(id, current, kind, families, week, ended)
-        end
-      end)
+      Scope.resident(id, fn -> count_end(id, kind, families, marker, consent, opened, ended) end)
     end
 
     :ok
   rescue
-    error ->
-      Logger.warning("brain: co-use accounting could not finish", error_class: error.__struct__)
+    _error ->
+      Logger.warning("brain: co-use accounting could not finish")
       :ok
   end
 
@@ -107,16 +97,7 @@ defmodule Oneiroi.Brain.Surface do
             select: %{week: w.week, kind: w.kind, counts: w.data}
           )
         )
-        |> Enum.flat_map(fn %{week: week, kind: kind, counts: data} ->
-          rows =
-            data["pairs"]
-            |> Enum.sort()
-            |> Enum.map(fn {pair, count} ->
-              %{kind: kind, week: week, pair: String.split(pair, "/"), count: count}
-            end)
-
-          [%{kind: kind, week: week, turns: data["turns"]} | rows]
-        end)
+        |> Enum.flat_map(&co_use_rows/1)
       end)
     else
       {:error, "Co-use rows require your own private solo session under the current agreement."}
@@ -130,44 +111,7 @@ defmodule Oneiroi.Brain.Surface do
       )
       when action in @actions do
     if resident_turn?(id, turn) do
-      Scope.resident(id, fn ->
-        current = locked_state(id)
-        now = Clock.now()
-
-        case change(action, args, current, now) do
-          {:ok, next, before, after_state} ->
-            number = current["event"] + 1
-            next = Map.put(next, "event", number)
-
-            event = %{
-              "type" => "SurfaceChanged",
-              "number" => number,
-              "actor" => actor |> Jason.encode!() |> Jason.decode!(),
-              "action" => action,
-              "before" => before,
-              "after" => after_state,
-              "at" => DateTime.to_iso8601(now)
-            }
-
-            if action == "co_use" and next["co_use"] == false, do: delete_counts(id)
-            persist(id, next)
-
-            Repo.insert_all(Change, [
-              %{resident_id: id, number: number, data: event}
-            ])
-
-            publish(id, "changes", number, event, actor)
-
-            if action == "co_use" and before == true and after_state == false do
-              publish_withdrawals(id, current["proposals"], next["proposals"])
-            end
-
-            event
-
-          {:error, _} = error ->
-            error
-        end
-      end)
+      Scope.resident(id, fn -> record_change(id, actor, action, args) end)
     else
       own_turn_error()
     end
@@ -175,6 +119,57 @@ defmodule Oneiroi.Brain.Surface do
 
   def execute(action, _args, _turn) when action in @actions, do: own_turn_error()
   def execute(_action, _args, _turn), do: {:error, "That surface action is unknown."}
+
+  defp count_end(id, kind, families, marker, consent, opened, ended) do
+    current = locked_state(id)
+    week = week_of(ended)
+    floor = retention_floor(Clock.now())
+
+    if eligible?(current, consent, opened) and Date.compare(week, floor) != :lt and
+         uncounted?(id, marker, week) do
+      prune(id, floor)
+      count_week(id, current, kind, families, week, ended)
+    end
+  end
+
+  defp co_use_rows(%{week: week, kind: kind, counts: data}) do
+    rows =
+      for {pair, count} <- Enum.sort(data["pairs"]) do
+        %{kind: kind, week: week, pair: String.split(pair, "/"), count: count}
+      end
+
+    [%{kind: kind, week: week, turns: data["turns"]} | rows]
+  end
+
+  defp record_change(id, actor, action, args) do
+    current = locked_state(id)
+    now = Clock.now()
+
+    with {:ok, next, before, after_state} <- change(action, args, current, now) do
+      number = current["event"] + 1
+      next = Map.put(next, "event", number)
+
+      event = %{
+        "type" => "SurfaceChanged",
+        "number" => number,
+        "actor" => actor |> Jason.encode!() |> Jason.decode!(),
+        "action" => action,
+        "before" => before,
+        "after" => after_state,
+        "at" => DateTime.to_iso8601(now)
+      }
+
+      if action == "co_use" and next["co_use"] == false, do: delete_counts(id)
+      persist(id, next)
+      Repo.insert_all(Change, [%{resident_id: id, number: number, data: event}])
+      publish(id, "changes", number, event, actor)
+
+      if action == "co_use" and before == true and after_state == false,
+        do: publish_withdrawals(id, current["proposals"], next["proposals"])
+
+      event
+    end
+  end
 
   defp own_turn_error, do: {:error, "The surface is yours to change from your own turn."}
 
@@ -209,24 +204,17 @@ defmodule Oneiroi.Brain.Surface do
   end
 
   defp change("set_kind", %{"kind" => kind} = args, state, _now) do
-    if Selections.known_kind?(kind) do
-      existing = state["overrides"]
-      before = existing[kind]
+    with true <- Selections.known_kind?(kind),
+         {:ok, next} <- override(args) do
+      overrides = state["overrides"]
 
-      case args do
-        %{"clear" => true} when not is_map_key(args, "families") ->
-          {:ok, %{state | "overrides" => Map.delete(existing, kind)}, before, nil}
+      updated =
+        if is_nil(next), do: Map.delete(overrides, kind), else: Map.put(overrides, kind, next)
 
-        %{"families" => names} when not is_map_key(args, "clear") ->
-          with {:ok, names} <- families(names) do
-            {:ok, %{state | "overrides" => Map.put(existing, kind, names)}, before, names}
-          end
-
-        _ ->
-          {:error, "Give families or clear the kind, one at a time."}
-      end
+      {:ok, %{state | "overrides" => updated}, overrides[kind], next}
     else
-      {:error, "That surface kind is unknown."}
+      false -> {:error, "That surface kind is unknown."}
+      {:error, _} = error -> error
     end
   end
 
@@ -333,6 +321,13 @@ defmodule Oneiroi.Brain.Surface do
   defp change(_action, _args, _state, _now),
     do: {:error, "Give the arguments named in surface help."}
 
+  defp override(%{"clear" => true} = args) when not is_map_key(args, "families"), do: {:ok, nil}
+
+  defp override(%{"families" => names} = args) when not is_map_key(args, "clear"),
+    do: families(names)
+
+  defp override(_), do: {:error, "Give families or clear the kind, one at a time."}
+
   defp open_proposal(state, number) when is_integer(number) do
     case state["proposals"][to_string(number)] do
       %{"status" => "open"} = proposal -> {:ok, proposal}
@@ -364,21 +359,22 @@ defmodule Oneiroi.Brain.Surface do
   defp families(names) when is_list(names) do
     known = Action.all() |> Enum.map(& &1.family) |> MapSet.new()
 
-    case Enum.find(names, &(not MapSet.member?(known, &1))) do
-      nil ->
-        if Enum.all?(names, &is_binary/1),
-          do: {:ok, Enum.uniq(names)},
-          else: {:error, "Use whole family names."}
-
-      other ->
-        case if(is_binary(other), do: Action.previous(other)) do
-          %{family: family} -> {:error, "Use the whole family #{family}."}
-          _ -> {:error, "Use whole family names from surface help."}
-        end
+    case Enum.reject(names, &MapSet.member?(known, &1)) do
+      [] -> {:ok, Enum.uniq(names)}
+      [name | _] -> invalid_family(name)
     end
   end
 
   defp families(_), do: {:error, "Use a list of whole family names."}
+
+  defp invalid_family(name) when is_binary(name) do
+    case Action.previous(name) do
+      %{family: family} -> {:error, "Use the whole family #{family}."}
+      _ -> {:error, "Use whole family names from surface help."}
+    end
+  end
+
+  defp invalid_family(_), do: {:error, "Use whole family names from surface help."}
 
   defp state(id) do
     Repo.one(from(s in State, where: s.resident_id == ^id, select: s.state)) ||
