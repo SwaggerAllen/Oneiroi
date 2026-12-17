@@ -5,7 +5,6 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitations do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Ref
   alias Oneiroi.Scope
 
   @doc "Captures authored occurrences and eligibility in the writing context."
@@ -21,7 +20,12 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitations do
   defp bind(raw_occurrences, id, writer_session_key) do
     {:ok, %{slug: slug}} = AgathosDaimon.fetch(id)
     current = Domains.current(id, writer_session_key)
-    occurrences = Enum.map(raw_occurrences, &describe(&1, slug))
+    server = Config.fetch!(:apsu, :server_name)
+
+    occurrences =
+      Enum.with_index(raw_occurrences, 1)
+      |> Enum.map(fn {occurrence, ordinal} -> describe(occurrence, ordinal, slug, server) end)
+
     targets = for %{"target" => number} <- occurrences, is_integer(number), do: number
 
     books =
@@ -43,6 +47,25 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitations do
     end)
   end
 
+  @doc "Resolves a control's selection by occurrence number or canonical bookmark identity."
+  def selector(_id, ordinal) when is_integer(ordinal) and ordinal > 0,
+    do: {:ok, %{ordinal: ordinal}}
+
+  def selector(id, citation) when is_binary(citation) do
+    records = Config.fetch!(:kumbukumbu, :records)
+    server = Config.fetch!(:apsu, :server_name)
+
+    with [%{string: ^citation} = occurrence] <- records.citation_occurrences(citation),
+         {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id),
+         number when is_integer(number) <- bookmark_number(occurrence, slug, server) do
+      {:ok, %{target: number}}
+    else
+      _invalid -> :unknown
+    end
+  end
+
+  def selector(_id, _invalid), do: :unknown
+
   @doc "Restores the external occurrence shape after an event is decoded."
   @spec normalize([map()] | nil) :: [map()] | nil
   def normalize(nil), do: nil
@@ -52,7 +75,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitations do
   end
 
   @doc "Applies the selected revocation or restoration to the occurrences that can change."
-  @spec change([map()], integer() | String.t(), boolean(), DateTime.t(), String.t()) ::
+  @spec change([map()], map(), boolean(), DateTime.t(), String.t() | nil) ::
           {[map()], boolean()}
   def change(occurrences, selector, revoke?, at, note) do
     date = DateTime.to_iso8601(at)
@@ -75,29 +98,12 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitations do
   end
 
   @doc "Whether the selector names any bound occurrence in the source."
-  @spec bound?([map()], integer() | String.t()) :: boolean()
+  @spec bound?([map()], map()) :: boolean()
   def bound?(occurrences, selector),
     do: Enum.any?(occurrences, &(&1["bound"] and matches?(&1, selector)))
 
-  defp matches?(occurrence, ordinal) when is_integer(ordinal),
-    do: occurrence["ordinal"] == ordinal
-
-  defp matches?(occurrence, citation) when is_binary(citation) do
-    case Ref.split(citation) do
-      {:ok, slug, "bookmark/" <> number} ->
-        case Integer.parse(number) do
-          {n, ""} ->
-            occurrence["target"] == n and
-              match?({:ok, ^slug, "bookmark/" <> _}, Ref.split(occurrence["citation"]))
-
-          _other ->
-            false
-        end
-
-      _other ->
-        false
-    end
-  end
+  defp matches?(occurrence, %{ordinal: ordinal}), do: occurrence["ordinal"] == ordinal
+  defp matches?(occurrence, %{target: target}), do: occurrence["target"] == target
 
   @doc "The active authored bookmark targets contributing to the existing citation score."
   @spec scored([map()]) :: [pos_integer()]
@@ -107,26 +113,31 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitations do
         do: number
   end
 
-  defp describe(occurrence, slug) do
+  defp describe(occurrence, ordinal, slug, server) do
     %{
-      "ordinal" => occurrence.ordinal,
+      "ordinal" => ordinal,
       "kind" => occurrence.kind,
-      "citation" => occurrence.target,
-      "target" => bookmark_number(occurrence, slug),
+      "citation" => occurrence.string,
+      "target" => bookmark_number(occurrence, slug, server),
       "pin" => occurrence.pin,
       "bound" => is_nil(occurrence.malformed),
       "revoked" => false
     }
   end
 
-  defp bookmark_number(%{slug: slug, kind: "bookmark", ref: ref}, slug) do
+  defp bookmark_number(
+         %{scope: slug, kind: "bookmark", ref: ref, server: named, malformed: nil},
+         slug,
+         server
+       )
+       when is_nil(named) or named == server do
     case Integer.parse(ref) do
       {n, ""} when n > 0 -> n
       _other -> nil
     end
   end
 
-  defp bookmark_number(_occurrence, _slug), do: nil
+  defp bookmark_number(_occurrence, _slug, _server), do: nil
 
   defp words(attrs),
     do: [attrs[:line], attrs[:summary]] |> Enum.filter(&is_binary/1) |> Enum.join("\n")

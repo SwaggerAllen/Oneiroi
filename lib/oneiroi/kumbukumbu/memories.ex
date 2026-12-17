@@ -136,14 +136,14 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def change_bookmark_citation(id, number, selector, revoked, note, %Actor{} = actor) do
     with %Actor{kind: :resident, id: ^id} <- actor,
          true <- is_integer(number) and number > 0,
-         true <- is_binary(selector) or (is_integer(selector) and selector > 0),
+         {:ok, selection} <- BookmarkCitations.selector(id, selector),
          true <- valid_citation_note?(revoked, note) do
       command = %Commands.ChangeBookmarkCitation{
         actor: actor,
         at: Clock.now(),
         id: id,
         number: number,
-        selector: selector,
+        selector: selection,
         revoked: revoked,
         note: if(is_binary(note), do: String.trim(note))
       }

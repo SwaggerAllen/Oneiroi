@@ -67,7 +67,7 @@ export interface Bookmark {
   anchor_at: string;
   anchor_ref: string;
   /** Revoked authored citations, on a readable bookmark's detail only (seshat#174). */
-  citation_revocations?: ({ at: string; citation: string; note: string; })[];
+  citation_revocations?: ({ at: string; citation: string; note: string; ordinal: number; })[];
   created_at: string;
   last_indexed_at: string | null;
   /** withheld (null) when it was made in a private session she hasn't shared (kumbukumbu#62) */

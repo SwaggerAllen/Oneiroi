@@ -99,6 +99,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Seshat.AtWrite
   alias Oneiroi.Seshat.Books
+  alias Oneiroi.Seshat.Canonical
   alias Oneiroi.Seshat.CitationIdentity
   alias Oneiroi.Seshat.CitationMigration
   alias Oneiroi.Seshat.Citations
@@ -1661,10 +1662,10 @@ defmodule Oneiroi.Seshat do
     do: AtWrite.check_fields(writer, fields, keys)
   )
 
-  @doc "Authored citation occurrences in the order used when binding a record."
+  @doc "Every written citation in order, each with its own position."
   @spec citation_occurrences(String.t()) :: [map()]
   @impl Oneiroi.Kumbukumbu.Records
-  defexport(citation_occurrences(text), do: Citations.extract(text))
+  defexport(citation_occurrences(text), do: Canonical.spans(text))
 
   @doc "Memory's records port, and the brain's: a record's citations kept as it is written, bound at the event's instant (seshat#145)."
   @spec record_citations(String.t(), String.t(), String.t(), String.t() | nil, DateTime.t()) ::

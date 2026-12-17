@@ -801,12 +801,13 @@ defmodule OneiroiWeb.MemoryController do
     revocations =
       for %{
             "revoked" => true,
+            "ordinal" => ordinal,
             "citation" => citation,
             "revoked_at" => at,
             "revocation_note" => note
           } <-
             b.authored_citations || [],
-          do: %{citation: citation, at: at, note: note}
+          do: %{ordinal: ordinal, citation: citation, at: at, note: note}
 
     Map.put(bookmark(b), :citation_revocations, revocations)
   end

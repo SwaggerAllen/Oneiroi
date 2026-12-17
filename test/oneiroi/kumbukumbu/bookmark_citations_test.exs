@@ -3,6 +3,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Tools.Bookmarks
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Store
@@ -31,13 +32,28 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
 
   test "revoking the last citation removes only its contribution and restoration adds it back",
        ctx do
+    configure(%{{:apsu, :server_name} => "home.example"})
     target = add(ctx, "Target")
     citation = "#{ctx.slug}:bookmark/#{target}"
     source = add(ctx, "Read #{citation}", "Again #{citation}")
 
     assert {:ok, row, _span} = Kumbukumbu.bookmark(ctx.id, source)
     assert row.line == "Read #{citation}"
-    assert [%{"ordinal" => 1, "target" => ^target, "bound" => true}] = row.authored_citations
+
+    assert [
+             %{"ordinal" => 1, "target" => ^target, "bound" => true},
+             %{"ordinal" => 2, "target" => ^target, "bound" => true}
+           ] = row.authored_citations
+
+    opened =
+      Bookmarks.call("bookmark_open", %{"number" => source}, %{
+        resident_id: ctx.id,
+        session_key: ctx.key,
+        resident: ctx.author
+      })
+
+    assert opened =~ "Citation 1: #{citation}"
+    assert opened =~ "Citation 2: #{citation}"
     before = edges(ctx, source)
     assert [%{to_number: ^target, w: w}] = before
     assert w > 0
@@ -62,21 +78,44 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
                ctx.author
              )
 
-    assert edges(ctx, source) == []
+    assert edges(ctx, source) == before
+    assert %{refs: [^target]} = Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
     assert {:ok, after_revoke, _span} = Kumbukumbu.bookmark(ctx.id, source)
     assert after_revoke.line == row.line
 
-    assert [%{"revoked" => true, "revoked_at" => date, "revocation_note" => "Wrong memory"}] =
-             after_revoke.authored_citations
+    assert [
+             %{"revoked" => true, "revoked_at" => date, "revocation_note" => "Wrong memory"},
+             %{"revoked" => false}
+           ] = after_revoke.authored_citations
 
     assert {:ok, _, _} = DateTime.from_iso8601(date)
+
+    canonical = "#{ctx.slug}@home.example:bookmark/#{target}"
+
+    assert :ok =
+             Kumbukumbu.change_bookmark_citation(
+               ctx.id,
+               source,
+               canonical,
+               true,
+               "Both",
+               ctx.author
+             )
+
+    assert edges(ctx, source) == []
+    assert nil == Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
 
     assert :ok =
              Kumbukumbu.change_bookmark_citation(ctx.id, source, citation, false, nil, ctx.author)
 
     assert edges(ctx, source) == before
+    assert %{refs: [^target]} = Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
     assert {:ok, restored, _span} = Kumbukumbu.bookmark(ctx.id, source)
-    assert [%{"revoked" => false, "revoked_at" => nil}] = restored.authored_citations
+
+    assert [
+             %{"revoked" => false, "revoked_at" => nil},
+             %{"revoked" => false, "revoked_at" => nil}
+           ] = restored.authored_citations
   end
 
   test "an accepted citation to an absent target cannot become bound after the target is made",
@@ -89,6 +128,19 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
 
     assert [%{"citation" => ^citation, "target" => 2, "bound" => false}] =
              source.authored_citations
+  end
+
+  test "an occurrence that names another server cannot bind a local bookmark number", ctx do
+    target = add(ctx, "The local bookmark")
+    citation = "#{ctx.slug}@other.example:bookmark/#{target}"
+    source = add(ctx, "See #{citation}")
+
+    assert {:ok, row, _span} = Kumbukumbu.bookmark(ctx.id, source)
+
+    assert [%{"citation" => ^citation, "target" => nil, "bound" => false}] =
+             row.authored_citations
+
+    assert edges(ctx, source) == []
   end
 
   defp add(ctx, line, summary \\ "") do

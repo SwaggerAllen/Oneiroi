@@ -59,9 +59,10 @@ defmodule OneiroiWeb.MemoryJSON do
           type: :array,
           items: %Schema{
             type: :object,
-            required: [:citation, :at, :note],
+            required: [:ordinal, :citation, :at, :note],
             additionalProperties: false,
             properties: %{
+              ordinal: %Schema{type: :integer, minimum: 1},
               citation: %Schema{type: :string},
               at: %Schema{type: :string, format: :"date-time"},
               note: %Schema{type: :string}
