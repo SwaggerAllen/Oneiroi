@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { citationHref } from '../shell/paths';
+import { useSubject } from '../state/resident';
 import { useNav } from '../state/nav';
 import { chatPath, chatView, type ChatView } from '../state/sections';
 import { Mail } from '../inbox/Mail';
 import { Chat } from './Chat';
 import * as css from './chatTab.css';
-import { documentPath, type Citation } from './cite';
+import { citationString, documentPath, type Citation } from './cite';
+import { screenOf } from './citeKinds';
 import { Peek } from './Peek';
 import { Sessions } from './Sessions';
 import { SuccessionBanner } from '../succession/Touches';
@@ -19,7 +22,8 @@ import { SuccessionBanner } from '../succession/Touches';
 export function ChatTab({ residentId, residentName, path }: { residentId: string; residentName: string; path: string }) {
   const view = chatView(path);
   const [peek, setPeek] = useState<Citation | null>(null);
-  const { go } = useNav();
+  const { go, open } = useNav();
+  const subject = useSubject();
   const setView = (v: ChatView) => go({ tab: 'chat', path: chatPath(v) });
   // `turn/<session>/<turn>` (from search): the conversation, at that turn.
   const [, session, turn] = path.startsWith('turn/') ? path.split('/') : [];
@@ -27,8 +31,12 @@ export function ChatTab({ residentId, residentName, path }: { residentId: string
 
   const openFully = (c: Citation) => {
     setPeek(null);
-    const path = documentPath(c);
-    go({ tab: 'records', path: path ? `doc/${path}` : `cite/${c.kind}/${c.ref}` });
+    if (documentPath(c)) {
+      const href = citationHref(screenOf(subject), { doc: citationString(c) });
+      if (href) open(href.slice(1));
+    } else {
+      go({ tab: 'records', path: `cite/${c.kind}/${c.ref}` });
+    }
   };
 
   return (
@@ -57,14 +65,14 @@ export function ChatTab({ residentId, residentName, path }: { residentId: string
         {/* Both stay mounted: the conversation keeps its place and its draft. */}
         <div className={css.pane} hidden={view !== 'conversation'}>
           <Chat residentId={residentId} residentName={residentName} onCite={setPeek} jump={jump} />
-          <Peek residentId={residentId} citation={peek} onClose={() => setPeek(null)} onOpenFully={openFully} onCite={setPeek} />
         </div>
         <div className={css.pane} hidden={view !== 'sessions'}>
           <Sessions residentId={residentId} onConversation={() => setView('conversation')} />
         </div>
         <div className={css.pane} hidden={view !== 'mail'}>
-          {view === 'mail' && <Mail />}
+          {view === 'mail' && <Mail onCite={setPeek} />}
         </div>
+        <Peek residentId={residentId} citation={peek} onClose={() => setPeek(null)} onOpenFully={openFully} onCite={setPeek} />
       </div>
     </div>
   );

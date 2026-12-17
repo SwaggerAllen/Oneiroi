@@ -1,19 +1,68 @@
+import type { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { citationLink } from '../shell/paths';
+import { isResidentRecord, type Occurrence } from '../shell/citation';
+import { citationLink, type ScreenKind } from '../shell/paths';
 import { isResident, useSubject } from '../state/resident';
 import { hardBreaks } from './breaks';
-import { CITE_SCHEME, isOwn, linkCitations, readCite, toCitation, type Citation } from './cite';
+import { CITE_SCHEME, citationLabel, citationMatches, isOwn, linkCitations, readCite, toCitation, type Citation } from './cite';
 import { screenOf, useCiteKinds } from './citeKinds';
 import * as css from './chat.css';
 
-/**
- * Her words, rendered: markdown with no raw HTML (react-markdown's
- * default), and every citation the grammar reads as a chip (client#38):
- * her own opens a peek; a house's, a succession's, a housemate's, a
- * server-qualified one and code's link where the app has a route (code
- * to its host), and are shown, unfollowed, where it has none.
- */
+function CitationChip({ cite, screen, onCite, children }: {
+  cite: Omit<Occurrence, 'count'>;
+  screen: ScreenKind;
+  onCite: (c: Citation) => void;
+  children: ReactNode;
+}) {
+  const own = !cite.malformed && screen.kind === 'resident' && isOwn(cite, screen.slug);
+  if (own && isResidentRecord(cite)) {
+    return (
+      <button type="button" className={css.chip} onClick={() => onCite(toCitation(cite))}>
+        {children}
+      </button>
+    );
+  }
+  const link = citationLink(screen, cite.string);
+  if (!link) return <span className={css.chipInert}>{children}</span>;
+  if (own) {
+    return (
+      <a
+        className={css.chip}
+        href={link.href}
+        onClick={(event) => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          onCite(toCitation(cite));
+        }}
+      >
+        {children}
+      </a>
+    );
+  }
+  return (
+    <a className={css.chipElsewhere} href={link.href} {...(link.external ? { target: '_blank', rel: 'noreferrer noopener' } : {})}>
+      {children}
+    </a>
+  );
+}
+
+/** Text and citation chips for a letter body, whose prose is rendered verbatim. */
+export function CitedText({ text, onCite }: { text: string; onCite: (c: Citation) => void }) {
+  const screen = screenOf(useSubject());
+  const kinds = useCiteKinds();
+  const slug = screen.kind === 'resident' ? screen.slug : '';
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const cite of citationMatches(text, kinds)) {
+    parts.push(text.slice(last, cite.at));
+    parts.push(<CitationChip key={cite.at} cite={cite} screen={screen} onCite={onCite}>{citationLabel(cite, slug)}</CitationChip>);
+    last = cite.end;
+  }
+  return <>{parts}{text.slice(last)}</>;
+}
+
+/** Her words as markdown, with each citation the grammar reads rendered as a chip (client#38, client#39). */
 export function Markdown({ text, onCite, breaks = false }: { text: string; onCite: (c: Citation) => void; breaks?: boolean }) {
   const subject = useSubject();
   const kinds = useCiteKinds();
@@ -27,22 +76,7 @@ export function Markdown({ text, onCite, breaks = false }: { text: string; onCit
         components={{
           a: ({ href, children }) => {
             const cite = href ? readCite(href) : null;
-            if (cite && isOwn(cite, slug)) {
-              return (
-                <button type="button" className={css.chip} onClick={() => onCite(toCitation(cite))}>
-                  {children}
-                </button>
-              );
-            }
-            if (cite) {
-              const link = citationLink(screen, cite.string);
-              if (!link) return <span className={css.chipInert}>{children}</span>;
-              return (
-                <a className={css.chipElsewhere} href={link.href} {...(link.external ? { target: '_blank', rel: 'noreferrer noopener' } : {})}>
-                  {children}
-                </a>
-              );
-            }
+            if (cite) return <CitationChip cite={cite} screen={screen} onCite={onCite}>{children}</CitationChip>;
             return (
               <a href={href} target="_blank" rel="noreferrer noopener">
                 {children}
