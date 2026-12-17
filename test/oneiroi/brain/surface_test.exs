@@ -45,7 +45,7 @@ defmodule Oneiroi.Brain.SurfaceTest do
   end
 
   test "unclassified expands only the resident's core", ctx do
-    assert {:error, "The unclassified fallback always expands your core."} =
+    assert {:error, %{site: :brain_surface_unclassified_override}} =
              Surface.execute(
                "set_kind",
                %{"kind" => "unclassified", "families" => ["letter"]},
