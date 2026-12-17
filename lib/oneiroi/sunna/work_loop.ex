@@ -722,7 +722,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # is no reason to stop (sunna#92, #94): the house's work arrives any
   # time, and the tick starts it once it is ready.
   defp facts(resident_id, state, live, passed, only \\ nil) do
-    {card, spent} = activities(resident_id, live, passed, only)
+    {card, spent, resting} = activities(resident_id, live, passed, only)
     h = home(resident_id)
     m = QueueState.work_runs(h)
 
@@ -737,6 +737,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
       card: card,
       held: if(is_nil(card), do: held_back(resident_id, live, only)),
       spent: spent,
+      resting: resting,
       line: budget(resident_id),
       runs_today: runs_today(resident_id, state),
       cap: Config.fetch!(:sunna, :work_runs_a_day)
@@ -1174,22 +1175,29 @@ defmodule Oneiroi.Sunna.WorkLoop do
         # A release is the platform's to settle (sunna#161): it is not
         # run; nor a review approved and awaiting its merge (sunna#171), which
         # the platform settles too.
-        {spent, left} =
+        # A step resting on its own open questions (sunna#225) is in
+        # the order's waiting group, offered to no line: kept apart, for
+        # the rest's words.
+        order =
           cards
           |> Enum.reject(&(&1.type in @not_run or settling?(&1)))
           |> Enum.filter(&(of_task?(&1, only) and line_runs?(resident_id, &1)))
           |> Enum.reject(&(live_task?(live, h, &1.task) or MapSet.member?(passed, &1.act)))
           |> QueueReads.queue_order()
-          |> Map.fetch!(:scheduled)
+
+        {spent, left} =
+          order.scheduled
           |> handoffs_first(resident_id)
           |> Enum.map(&Map.put(&1, :failed, failed_out(failures, &1.act, retries)))
           |> Enum.split_with(&(Map.get(runs, &1.act, 0) >= bound or &1.failed != nil))
 
         card = List.first(left)
-        {card && Map.put(card, :household, h), Enum.map(spent, &Map.put(&1, :household, h))}
+
+        {card && Map.put(card, :household, h), Enum.map(spent, &Map.put(&1, :household, h)),
+         Enum.filter(order.waiting, &QueueReads.resting?/1)}
 
       _none ->
-        {nil, []}
+        {nil, [], []}
     end
   end
 
@@ -1214,7 +1222,11 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
         running = for c <- order.scheduled, live_task?(live, h, c.task), do: {:live_run, c.act}
         closed = for c <- order.not_scheduled, do: {:closed, c.act}
-        waiting = Enum.map(order.waiting, &WorkDecision.step_hold/1)
+
+        waiting =
+          order.waiting
+          |> Enum.reject(&QueueReads.resting?/1)
+          |> Enum.map(&WorkDecision.step_hold/1)
 
         case running ++ closed ++ waiting do
           [] -> nil
@@ -1248,7 +1260,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   handoff, ready or active, with runs left; nil when none.
   """
   def task_card(resident_id, task) do
-    {card, _spent} = activities(resident_id, [], MapSet.new(), task)
+    {card, _spent, _resting} = activities(resident_id, [], MapSet.new(), task)
     card
   end
 
@@ -1665,11 +1677,11 @@ defmodule Oneiroi.Sunna.WorkLoop do
         Map.get(a, :handed_off) != true
 
   @doc "An activity run's closing turn (sunna#86): she records where it stands with her queue tools; then the run ends and the next check comes. On the planning line, so a wrap never deepens the work line's overrun (sunna#166)."
-  def activity_wrap(resident_id, id, _h, task, act) do
+  def activity_wrap(resident_id, id, h, task, act) do
     case live_run_at(resident_id, id) do
       %{act: ^act, run_id: run_id, key: key} ->
         case hold(resident_id, run_id, "wrap") do
-          :not_held -> wrap(resident_id, {run_id, key}, task, act)
+          :not_held -> wrap(resident_id, {run_id, key}, {h, task, act})
           held_or_failed -> held_or_failed
         end
 
@@ -1678,11 +1690,17 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  defp wrap(resident_id, {run_id, key}, task, act) do
+  defp wrap(resident_id, {run_id, key}, {h, task, act}) do
     case hold_wait(resident_id, run_id, act) do
       nil ->
         _ = turned(resident_id, run_id, "wrap")
         _ = Wakes.run(resident_id, "work", [%{kind: "activity_wrap", act: act, task: task}])
+        facts = WorkGap.wrap(resident_id, run_id, act)
+        # Hers alone to end (sunna#225): a run rests its step only when
+        # its last turn ended as she ended it, never cut by its rounds,
+        # the turn cap or the platform's wait.
+        hers? = facts.cause == "other"
+        open = if hers?, do: open_questions(resident_id, h, task, act), else: []
 
         result =
           case wake(
@@ -1691,9 +1709,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
                  Prompt.render!("queue_work_wrap", %{
                    act: act,
                    task: task,
-                   gap: WorkGap.gap_words(WorkGap.wrap(resident_id, run_id, act).gaps),
+                   gap: WorkGap.gap_words(facts.gaps),
                    asking: QueueGuidance.asking(task, act),
-                   waiting: WaitingAnswers.paragraph(resident_id, key)
+                   waiting: WaitingAnswers.paragraph(resident_id, key),
+                   resting: resting_words(act, open)
                  }),
                  :planning
                ) do
@@ -1701,15 +1720,52 @@ defmodule Oneiroi.Sunna.WorkLoop do
             other -> other
           end
 
-        activity_close(resident_id, run_id, act, result)
+        activity_close(resident_id, run_id, act, result, hers? and not waits?(result))
 
       wait ->
         {:snooze, wait}
     end
   end
 
+  # The step's own open questions as the wrap begins (sunna#225): a
+  # house task's, on her household's queue; none elsewhere.
+  defp open_questions(resident_id, h, task, act) when is_binary(h) and is_integer(task) do
+    if h == home(resident_id),
+      do:
+        h
+        |> QueueReads.questions(%{task: task, status: ["open"]})
+        |> Enum.filter(&(&1.asks == act))
+        |> Enum.map(& &1.citation),
+      else: []
+  end
+
+  defp open_questions(_resident_id, _h, _task, _act), do: []
+
+  # The wrap's words on the rest to come (sunna#225), or "".
+  defp resting_words(_act, []), do: ""
+
+  defp resting_words(act, [one]),
+    do:
+      "\n\n" <>
+        Prompt.render!("queue_resting", %{questions: one, verb: "is", act: act, them: "it is"})
+
+  defp resting_words(act, many),
+    do:
+      "\n\n" <>
+        Prompt.render!("queue_resting", %{
+          questions: Enum.join(many, " and "),
+          verb: "are",
+          act: act,
+          them: "they are"
+        })
+
   # The run's end, by its run id (sunna#163): once; a second is nothing.
-  defp activity_close(resident_id, key, act, result) do
+  # Only an end she made herself, her last turn ended and then her wrap,
+  # rests its step on an open question (sunna#225); a crash, a cut, an
+  # error or the turn cap never does.
+  defp activity_close(resident_id, key, act, result, rest? \\ false) do
+    run = live_run(resident_id, key)
+
     ended =
       WorkRouter.dispatch_sited(%Commands.EndActivityRun{
         actor: @actor,
@@ -1722,6 +1778,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
         failure: failure_words(result)
       })
 
+    _ = if rest?, do: rest_on_question(resident_id, run, ended)
+
     if waits?(result),
       do: worker().enqueue_check(resident_id, Config.fetch!(:sunna, :work_retry_seconds)),
       else: worker().enqueue_check(resident_id)
@@ -1732,6 +1790,24 @@ defmodule Oneiroi.Sunna.WorkLoop do
       {_ok, failed} -> failed
     end
   end
+
+  # A run that ended with one of its step's own questions open rests the
+  # step (sunna#225), before the next check is asked for, so the check
+  # never offers it again on the words the run already said: a house
+  # task's step, on her household's queue; nothing when the end recorded
+  # nothing or no question of its is open.
+  defp rest_on_question(
+         resident_id,
+         %{household: h, task: task, act: act, run_id: run_id},
+         {:ok, [_ | _]}
+       )
+       when is_binary(h) and is_integer(task) do
+    if h == home(resident_id),
+      do: Queues.rest_step(h, task, act, run_id),
+      else: {:ok, :nothing}
+  end
+
+  defp rest_on_question(_resident_id, _run, _ended), do: {:ok, :nothing}
 
   @doc """
   A turn of an activity's run raised (sunna#172): the run ends at once,

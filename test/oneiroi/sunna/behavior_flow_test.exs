@@ -704,6 +704,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
           before: "",
           waiting: "",
           gap: "",
+          resting: "",
           turns: 3,
           left: "plenty",
           guidance: QueueGuidance.guidance(page, transfer),
