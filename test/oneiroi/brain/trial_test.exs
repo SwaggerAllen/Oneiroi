@@ -205,7 +205,7 @@ defmodule Oneiroi.Brain.TrialTest do
     assert %{kind: :read} = Enum.find(trace, &(&1.tool == "library_read"))
 
     assert read =~
-             ~r/\A\[library_read · path: writing\/weir\.md · from: 0 · next_from: end · total: \d+ characters\]\nwriting\/weir\.md \(writing, \d+ bytes\), whole\.\n/
+             ~r/\A\[library read · path: writing\/weir\.md · from: 0 · next_from: end · total: \d+ characters\]\nwriting\/weir\.md \(writing, \d+ bytes\), whole\.\n/
 
     assert read =~ "The heron fishes below the weir"
 

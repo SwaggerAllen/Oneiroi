@@ -437,11 +437,13 @@ defmodule Oneiroi.Seshat.SectionReplyTargetsTest do
     cite = section(ctx, "9")
 
     first = run(ctx.lily, "library_read", %{path: cite})
-    assert first =~ "[library_read · path: #{cite} · from: 0 · next_from: "
+    assert first =~ "[library read · path: #{cite} · from: 0 · next_from: "
     assert first =~ "Line 1 of"
     refute first =~ "Line 60 of"
     [_, next] = Regex.run(~r/next_from: (\d+)/, first)
-    assert first =~ "The next page: library_read with path: #{inspect(cite)}, from: #{next}."
+
+    assert first =~
+             "The next page: library with action: \"read\", path: #{inspect(cite)}, from: #{next}."
 
     # Read on by each page's own next call to the end: every line once.
     pages =

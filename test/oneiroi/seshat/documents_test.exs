@@ -435,7 +435,7 @@ defmodule Oneiroi.Seshat.DocumentsTest do
     [_whole, named] = Regex.run(~r/^\[([^\]]+)\]/, hits)
 
     assert read(turn, %{path: named}) ==
-             "[library_read · path: #{path} · from: 0 · next_from: end · total: #{String.length(letter)} characters]\n" <>
+             "[library read · path: #{path} · from: 0 · next_from: end · total: #{String.length(letter)} characters]\n" <>
                "#{path} (correspondence, #{byte_size(letter)} bytes), whole.\n" <> letter
 
     # The old hit form, with its passage anchor, reads the same.
@@ -512,7 +512,7 @@ defmodule Oneiroi.Seshat.DocumentsTest do
           # next_from (or end) and the total.
           [_, said_from, said_next] =
             Regex.run(
-              ~r/\A\[library_read · path: #{Regex.escape(path)} · from: (\d+) · next_from: (\d+|end) · total: #{String.length(letter)} characters\]\z/,
+              ~r/\A\[library read · path: #{Regex.escape(path)} · from: (\d+) · next_from: (\d+|end) · total: #{String.length(letter)} characters\]\z/,
               page_line
             )
 
@@ -526,7 +526,7 @@ defmodule Oneiroi.Seshat.DocumentsTest do
           # A page that is not the last says so again where it ends, with
           # the whole next call (brain#57, #135).
           footer =
-            ~r/\n\n\(Not the end: \d+ characters remain\. The next page: library_read with path: "#{Regex.escape(path)}", from: (\d+)\.\)\z/
+            ~r/\n\n\(Not the end: \d+ characters remain\. The next page: library with action: \"read\", path: "#{Regex.escape(path)}", from: (\d+)\.\)\z/
 
           if next, do: assert([_, said] = Regex.run(footer, text)) && assert(said == "#{next}")
           text = Regex.replace(footer, text, "")

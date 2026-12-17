@@ -123,7 +123,7 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
       out
       |> String.split("\n")
       |> Enum.filter(
-        &(String.starts_with?(&1, "[") and not String.starts_with?(&1, "[transcript_search ·"))
+        &(String.starts_with?(&1, "[") and not String.starts_with?(&1, "[transcript search ·"))
       )
 
   # kumbukumbu#96 (the witness, 2026-11-21): a meaning search answers ten

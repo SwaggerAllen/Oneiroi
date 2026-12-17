@@ -139,11 +139,35 @@ defmodule Oneiroi.Brain.ToolsTest do
              },
              %{role: :tool, tool_call_id: b, content: "No figures yet."},
              %{role: :assistant, content: "Kept."},
+             %{role: :system, content: "The tool surface kind was not named." <> _},
              %{role: :user, content: "and now?"}
            ] = replayed
 
     assert a != b
     assert f.arguments == wire
+  end
+
+  test "folded actions remain callable and share refusal detail with help", ctx do
+    turn =
+      Tools.open_surface(%{
+        resident_id: ctx.resident.id,
+        resident: Actor.new(:resident, ctx.resident.id),
+        surface_kind: :free_time
+      })
+
+    judgement = Enum.find(turn.tool_surface.definitions, &(&1.function.name == "judgement"))
+    assert judgement.function.parameters.properties == %{action: %{type: "string"}}
+    assert turn.tool_surface.notice =~ "judgement"
+
+    assert {"No figures yet.", _turn} =
+             Tools.execute("judgement", ~s({"action":"figure_list"}), turn)
+
+    assert {help, _turn} =
+             Tools.execute("judgement", ~s({"action":"help","for_action":"position_take"}), turn)
+
+    assert {refusal, _turn} = Tools.execute("judgement", ~s({"action":"position_take"}), turn)
+    [detail] = help |> String.split("\n") |> Enum.filter(&String.contains?(&1, " accepts "))
+    assert refusal =~ detail
   end
 
   test "a flat name teaches the canonical call and writes nothing", ctx do
@@ -366,7 +390,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     # One read contract (brain#138): the header, by `before`, since her
     # `from` is a day; the room holds all but the intimate one.
     [header | lines] = String.split(first, "\n")
-    assert header == "[bookmark_list · next_before: #{oldest} · total: #{total - 1} bookmarks]"
+    assert header == "[bookmark list · next_before: #{oldest} · total: #{total - 1} bookmarks]"
     assert length(lines) == size + 2
     [top | _] = lines
     assert top == Kumbukumbu.Index.line(hd(Kumbukumbu.bookmarks(id)))
@@ -376,20 +400,20 @@ defmodule Oneiroi.Brain.ToolsTest do
     last = List.last(lines)
 
     assert last ==
-             "(Not the end: 2 bookmarks remain. The next page: bookmark_list with before: #{oldest}.)"
+             "(Not the end: 2 bookmarks remain. The next page: bookmark with action: \"list\", before: #{oldest}.)"
 
     rest = Tools.run("bookmark_list", ~s({"before": #{oldest}}), turn)
     assert rest =~ "#3 " and rest =~ "#1 "
     refute rest =~ "kept to the room"
 
     assert rest =~
-             "[bookmark_list · before: #{oldest} · next_before: end · total: #{total - 1} bookmarks]"
+             "[bookmark list · before: #{oldest} · next_before: end · total: #{total - 1} bookmarks]"
 
     refute rest =~ "Not the end"
 
     pinned = Tools.run("bookmark_list", ~s({"pinned": true}), turn)
 
-    assert ["[bookmark_list · next_before: end · total: 1 bookmarks]", line] =
+    assert ["[bookmark list · next_before: end · total: 1 bookmarks]", line] =
              String.split(pinned, "\n")
 
     assert line =~ "#3 " and line =~ "(pinned)"
@@ -397,7 +421,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     assert Tools.run("bookmark_list", ~s({"text": "MOMENT 1"}), turn) =~ "#1 "
 
     assert Tools.run("bookmark_list", ~s({"text": "nowhere"}), turn) ==
-             "[bookmark_list · next_before: end · total: 0 bookmarks]\nNo bookmark matches."
+             "[bookmark list · next_before: end · total: 0 bookmarks]\nNo bookmark matches."
 
     assert Tools.run("bookmark_list", ~s({"from": "the first of May"}), turn) ==
              "Not done: from is a day written YYYY-MM-DD."

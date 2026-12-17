@@ -68,7 +68,7 @@ defmodule Oneiroi.Brain.ArchiveTest do
     # The read contract (brain#135): the header, and offsets refused by name.
     [_, total] =
       Regex.run(
-        ~r/\A\[correspondence_read · thread: substack-dm-jack · from: 0 · next_from: end · total: (\d+) characters\]\n/,
+        ~r/\A\[correspondence read · thread: substack-dm-jack · from: 0 · next_from: end · total: (\d+) characters\]\n/,
         read
       )
 

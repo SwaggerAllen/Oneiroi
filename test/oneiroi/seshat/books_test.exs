@@ -141,7 +141,7 @@ defmodule Oneiroi.Seshat.BooksTest do
     # The read contract's header (brain#135), first, and a from past the
     # chapter's end refused with the offset and its length.
     assert first =~
-             ~r/\A\[book_read · path: books\/the-long-field\/chapters\/001\.md · from: 0 · next_from: end · total: \d+ characters\]\n/
+             ~r/\A\[book read · path: books\/the-long-field\/chapters\/001\.md · from: 0 · next_from: end · total: \d+ characters\]\n/
 
     assert run(ctx, "book_read", %{slug: "the-long-field", unit: "001", from: 9_999_999}) =~
              "Not done: from 9999999 is past the end of chapter 001 (books/the-long-field/chapters/001.md): it has "
@@ -252,7 +252,7 @@ defmodule Oneiroi.Seshat.BooksTest do
     [_, next] = Regex.run(~r/next_from: (\d+)/, first)
 
     assert first =~
-             ~s(The next page: book_read with slug: "the-long-field", unit: "001", advance: true, from: #{next}.)
+             ~s(The next page: book with action: \"read\", slug: "the-long-field", unit: "001", advance: true, from: #{next}.)
 
     {:ok, %{book: book, chapters: chapters}} = Seshat.book_contents(ctx.id, "the-long-field")
     assert book.current == nil
@@ -295,7 +295,7 @@ defmodule Oneiroi.Seshat.BooksTest do
     refute page =~ "Contents ("
     refute page =~ "Letter 7: from the long field"
     [header, rest] = String.split(page, "\n", parts: 2)
-    assert header =~ ~r/\A\[book_read · path: books\/the-long-field\/chapters\/001\.md · /
+    assert header =~ ~r/\A\[book read · path: books\/the-long-field\/chapters\/001\.md · /
     assert rest =~ ~r/\A# I\. The Walk\n\nParagraph 1 of the long field/
 
     assert page =~
