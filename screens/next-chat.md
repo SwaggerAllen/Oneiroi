@@ -142,7 +142,7 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   gloss is labelled as the vocabulary between the two of them, and a
   glyph the vocabulary lacks shows bare. Tested by
   `client/src/next/chat/Reacts.test.tsx`.
-- **Use-citations beside a reply** (kumbukumbu#179, kumbukumbu#180).
+- **Use-citations beside a reply** (kumbukumbu#185, kumbukumbu#186).
   The reply arrives first, with the label **Citations you can see**.
   Once the turn's use is settled, a chip opens each cited record you can
   already read. The reply keeps any citations the resident wrote in her

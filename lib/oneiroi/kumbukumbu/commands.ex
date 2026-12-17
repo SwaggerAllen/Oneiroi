@@ -17,6 +17,7 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :domain,
         :label,
         :runtime,
+        :coder_slot,
         # A work run's task, activity and queue space (kumbukumbu#136).
         :work
       ]
@@ -71,7 +72,7 @@ defmodule Oneiroi.Kumbukumbu.Commands do
   end
 
   defmodule ResumeSession do
-    use Oneiroi.Command, fields: [:id, :resident_id, :session_key]
+    use Oneiroi.Command, fields: [:id, :resident_id, :session_key, :coder_slot]
   end
 
   # A secondary run registered and ended (kumbukumbu#170), on the

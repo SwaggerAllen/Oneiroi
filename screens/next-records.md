@@ -53,7 +53,7 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   - Its markdown, with her citations as chips. **Citations you can see**
     shows the generated citations after the writing turn's use is
     settled. Each chip opens a record you can already read
-    (kumbukumbu#179, kumbukumbu#180).
+    (kumbukumbu#185, kumbukumbu#186).
   - What it cites: resolved now, and struck through with the reason when
     unresolved.
   - What cites it: read for both `<kind>/<name>` and `<kind>/<name>.md`.

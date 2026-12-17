@@ -284,7 +284,8 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       at: c.at,
       id: c.id,
       resident_id: c.resident_id,
-      session_key: c.session_key
+      session_key: c.session_key,
+      coder_slot: c.coder_slot
     }
 
   def execute(%__MODULE__{permissions: p} = s, %Commands.RecordPermission{} = c) do
@@ -596,6 +597,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       domain: c.domain,
       label: c.label,
       runtime: c.runtime,
+      coder_slot: c.coder_slot,
       work: if(c.kind == "work", do: c.work)
     }
 

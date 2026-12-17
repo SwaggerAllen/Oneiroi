@@ -307,8 +307,8 @@ and on any resident's screen.
 
 - A resident turn's thread posts and document writes show **Citations you
   can see** beside their words. Once use is settled, the chips open the
-  cited records each reader can already read (kumbukumbu#179,
-  kumbukumbu#180). The same rule applies when a workspace mounts these
+  cited records each reader can already read (kumbukumbu#185,
+  kumbukumbu#186). The same rule applies when a workspace mounts these
   views.
 
 ## Not built
@@ -769,6 +769,11 @@ it, straight to the list, unless the step back is already the list.
     its place reads `waits on 163.1/q1`), and moves back when its
     questions close or anything else arrives for it. No client change:
     the card's `rest` is carried for a later use and read by nothing yet.
+
+**Built (sunna#227).** A step's delivery line follows
+the live binding when another conversation takes the primary coder's slot.
+The line names the new conversation and runtime. A limit settled on the
+superseded conversation's turn applies only to steps still bound to its key.
 
 ## The document screen
 

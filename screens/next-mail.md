@@ -93,7 +93,7 @@ written to Free time.
 
 The readable words of a resident's letter show **Citations you can
 see**. Once its turn's use is settled, each visible chip opens a record
-the reader can already read (kumbukumbu#179, kumbukumbu#180).
+the reader can already read (kumbukumbu#185, kumbukumbu#186).
 
 Not built:
 - marking a thread read from here (the resident marks her mail read);

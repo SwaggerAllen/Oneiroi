@@ -676,6 +676,50 @@ defmodule Oneiroi.SDK.CoderTest do
   end
 
   describe "the Codex hooks" do
+    test "a rejected wake prints the platform line and is never captured", ctx do
+      route(ctx, "POST_sessions", 201, ~s({"key":"sk-1"}))
+      route(ctx, "POST_turns", 201, "{}")
+
+      line =
+        "Oneiroi: letter #5 went to Replacement; this conversation no longer receives letters."
+
+      route(
+        ctx,
+        "POST_turn-start",
+        422,
+        JSON.encode!(%{error: %{details: %{refusal: "superseded_wake", line: line}}})
+      )
+
+      wake = Path.join(ctx.coders, "codex/wake/cx-1")
+      File.mkdir_p!(Path.dirname(wake))
+      base = %{"session_id" => "cx-1", "cwd" => ctx.folder}
+
+      for turn_id <- ~w(turn-1 turn-2) do
+        File.write!(wake, JSON.encode!(%{wake_id: "w-1", letter: 5, nonce: @nonce}))
+
+        assert codex_hook(
+                 ctx,
+                 "turn-start.sh",
+                 Map.merge(base, %{
+                   "turn_id" => turn_id,
+                   "prompt" => "Oneiroi: letter #5 waits for this conversation."
+                 })
+               ) == line <> "\n"
+
+        refute File.exists?(wake)
+      end
+
+      starts =
+        for %{"path" => path, "body" => body} <- requests(ctx),
+            String.ends_with?(path, "/turn-start"),
+            do: body["wake_nonce"]
+
+      assert starts == [@nonce, @nonce]
+      stop = Map.merge(base, %{"stop_hook_active" => true, "last_assistant_message" => "Heard."})
+      assert codex_hook(ctx, "capture.sh", stop) == ""
+      refute Enum.any?(requests(ctx), &String.ends_with?(&1["path"], "/turns"))
+    end
+
     test "a woken turn: its id, model and nonce sent; a held letter continues it; attempts and the turn delivered at its stop; an interruption and the end",
          ctx do
       route(ctx, "POST_sessions", 201, ~s({"key":"sk-1"}))

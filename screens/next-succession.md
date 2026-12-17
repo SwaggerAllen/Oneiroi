@@ -569,7 +569,7 @@ channel does not reach. Its workspace's pages join its own channel,
 and records again on its notices; nothing there polls.
 
 Resident messages in a step’s thread show the citations the reader can
-open once the turn settles (kumbukumbu#179, kumbukumbu#180).
+open once the turn settles (kumbukumbu#185, kumbukumbu#186).
 
 ## Not built
 

@@ -1157,10 +1157,16 @@ A reader that showed a re-render or an unverified text would put words in front 
 The event log is immutable and a rewrite of every conversation stream is close to irreversible, so old events are upcast, never migrated; their size stays, bounded on load by #172 and apsu#68. The injection rows' text is the only copy of what version 1 events carried inline once the column goes, so it is copied first and counted, in the same transaction, and a rebuild from the events writes the same rows so a rebuilt projection and a migrated one agree. A row whose words do not match its digest is kept under its actual hash rather than its recorded one, so the reader says `missing` instead of showing words that were not what was sent, and the evidence survives for whoever looks.
 
 ## #178
-The retrieval record measures what the search chose. Context already in the room has no return path, so treating it as a return would make the record misleading and charge a route it never took. The present record lets the resident see where she drew on material she had regardless of search.
+The writing room reports the same runtime as a Claude Code coder, so a runtime alone cannot identify who can carry a queue step or delegate it. Old conversation records keep their adapter names after a rename. One recorded holder makes a new opening or deliberate resume the place to reach her coder even if moving the traffic takes several writes. Capturing the witness's prompts preserves the record if the displaced runtime is still running. Keep the two hand-off callers on the existing `open_coder_conversations/2` read. It can filter in the query or after it as long as both callers and lease eligibility use the same criterion.
 
 ## #179
+A wake already issued to an old key can come back after its letter moved. Recording supersession preserves the meaning of an answer as a turn that took the wake and prevents the old nonce being used again after a resume. The fixed line corrects the delivery the old prompt promised. A prompt with no turn reference can still be spooled, so the refused platform prompt itself must be dropped.
+
+## #184
+The retrieval record measures what the search chose. Context already in the room has no return path, so treating it as a return would make the record misleading and charge a route it never took. The present record lets the resident see where she drew on material she had regardless of search.
+
+## #185
 The same turn can speak and write in several places. Its durable use-citations give each output a common account without requiring the resident to repeat them in prose. Delivering the reply first keeps that account from slowing the conversation, and keeping it on the turn makes quiet work inspectable too.
 
-## #180
+## #186
 Even a count or a flag would disclose that a particular output drew on inaccessible material. A stable label and an identical empty state leave that fact private. The whole turn is already visible to an authorized inspector, so its full provenance and the record of what its outputs showed can be read there.

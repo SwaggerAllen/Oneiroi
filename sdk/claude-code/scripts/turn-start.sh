@@ -88,9 +88,7 @@ main() {
   fi
 
   digest=""
-  if [ -f "$state/prefix.failed" ]; then
-    rm -f "$state/prefix.failed"
-  else
+  if [ ! -f "$state/prefix.failed" ]; then
     digest="$(cat "$state/digest" 2>/dev/null)"
   fi
 
@@ -106,11 +104,16 @@ main() {
   status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/turn-start" "$body" "$out")"
 
   if [ "$status" = 201 ]; then
+    rm -f "$state/prefix.failed"
     jq -j '.turn_ref' "$out" > "$state/turn"
     jq -j '.started_at' "$out" > "$state/started"
     jq -j '.digest' "$out" > "$state/digest"
     jq -j '.text' "$out"
     oneiroi_deliver_attempts "$state"
+  elif [ -n "$nonce" ] && [ "$status" = 422 ] &&
+    jq -e '.error.details | .refusal == "superseded_wake" and (.line | type == "string")' "$out" >/dev/null 2>&1; then
+    rm -f "$state/prompt" "$state/started" "$state/turn_id" "$state/reply.partial"
+    jq -r '.error.details.line' "$out"
   else
     : > "$state/prefix.failed"
     echo "(Oneiroi did not answer this turn's request (status $status), so this turn carries nothing of the resident's memory from the platform. The witness's words are kept and captured when it answers again.)"

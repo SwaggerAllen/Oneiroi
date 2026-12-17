@@ -402,10 +402,10 @@ Its settings besides those its decisions name: `BRAIN_DRAFT_MODEL`, the model th
 
 - **#192 An eligible resident turn gives memory feedback as part of ending.** (PR #341.)
   - *When.* Every resident turn with memory in front of her is invited to end with its list or flag (brain#179), including chat, rounds, free time, work runs, judging and succession. A turn with no memory in front of her has no invitation. Claude Code and Codex sessions are outside this rule.
-  - *Ending.* The answer rides the ordinary ending, with no extra round or separate fallible call. The build chooses how the ending invites it, without requiring an answer to close. Record the reading as given. If feedback is omitted, record the reading as no call. The reply goes out before its generated citations (kumbukumbu#179).
-  - *Ordinary answers.* An empty list means nothing in front of her was used. The flag means the turn did not call for memory. Both are short, normal answers that ask for no justification. Show the three readings plainly where authorized (kumbukumbu#180), with no warning, failure or low score. Feedback frequency and the rates of empty lists, flags or omitted feedback are never performance measures in views, digests, reviews or counts.
+  - *Ending.* The answer rides the ordinary ending, with no extra round or separate fallible call. The build chooses how the ending invites it, without requiring an answer to close. Record the reading as given. If feedback is omitted, record the reading as no call. The reply goes out before its generated citations (kumbukumbu#185).
+  - *Ordinary answers.* An empty list means nothing in front of her was used. The flag means the turn did not call for memory. Both are short, normal answers that ask for no justification. Show the three readings plainly where authorized (kumbukumbu#186), with no warning, failure or low score. Feedback frequency and the rates of empty lists, flags or omitted feedback are never performance measures in views, digests, reviews or counts.
   - *Stops.* The safe word and the witness's Stop end a turn at once. A stopped turn is never asked for feedback or held open for it, and its reading is no call. Citations in outputs already produced count under kumbukumbu#156.
-  - *Readback.* Her turn readback (brain#179) includes the fields of kumbukumbu#180 under its inspection rights.
+  - *Readback.* Her turn readback (brain#179) includes the fields of kumbukumbu#186 under its inspection rights.
 
 ## #8 Initial vs target
 
