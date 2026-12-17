@@ -10,6 +10,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   The brain reads under the resident's scope and sees everything.
   """
 
+  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -108,7 +109,11 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       runtime: opts |> Keyword.get(:runtime) |> runtime()
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, key}
+    CoderSlots.locked(resident_id, fn ->
+      with {:ok, _} <- Router.dispatch_sited(command),
+           :ok <- CoderSlots.take(resident_id, key, "opened"),
+           do: {:ok, key}
+    end)
   end
 
   @doc "Whether a resident has a session another runtime opened as `runtime` (sunna#117)."

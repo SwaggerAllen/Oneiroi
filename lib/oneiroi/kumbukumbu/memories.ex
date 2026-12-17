@@ -16,6 +16,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   checks at the edge (`witnessed`), not a party to a conversation.
   """
 
+  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Local
@@ -2079,7 +2080,10 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       %{kind: "work"} = s -> {:work, session_key, Conversation.title(s)}
       # Her coder's conversation reads its step's letters by key
       # (kumbukumbu#169), every other by its name.
-      %{kind: "adapter"} = s -> {:coder, session_key, Conversation.title(s)}
+      %{kind: "adapter"} = s ->
+        if CoderSlots.supersession(resident_id, session_key) == nil do
+          {:coder, session_key, Conversation.title(s)}
+        end
       s -> Conversation.title(s)
     end
   end

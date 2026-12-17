@@ -100,7 +100,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     )
   end)
 
-  fold(%Events.SessionOpened{} = e, _metadata, fn multi ->
+  fold(%Events.SessionOpened{} = e, metadata, fn multi ->
     Multi.insert(
       multi,
       :session,
@@ -118,7 +118,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
         act: work_field(e, "act"),
         space: work_field(e, "space"),
         space_name: work_field(e, "space_name"),
-        opened_at: e.at
+        opened_at: e.at,
+        lifecycle_sequence: Map.get(metadata, :event_number)
       },
       on_conflict: :nothing,
       conflict_target: [:resident_id, :key]
@@ -177,12 +178,12 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     )
   end)
 
-  fold(%Events.SessionResumed{} = e, _metadata, fn multi ->
+  fold(%Events.SessionResumed{} = e, metadata, fn multi ->
     Multi.update_all(
       multi,
       :session_resumed,
       from(s in Session, where: s.resident_id == ^e.resident_id and s.key == ^e.session_key),
-      set: [ended_at: nil, end_reason: nil]
+      set: [ended_at: nil, end_reason: nil, lifecycle_sequence: Map.get(metadata, :event_number)]
     )
   end)
 

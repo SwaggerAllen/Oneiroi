@@ -41,7 +41,10 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     citations: %{},
     # Wakes and Stop continuations issued, by id, true once answered
     # (kumbukumbu#169).
-    wakes: %{}
+    wakes: %{},
+    coder_holders: %{},
+    coder_sweeps: %{},
+    superseded_coders: %{}
   ]
 
   # A house letter's bounds (kumbukumbu#44): a name is a conversation's
@@ -481,6 +484,63 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     end)
   end
 
+  def execute(%__MODULE__{} = m, %Commands.TakeCoderSlot{} = c) do
+    case Map.get(m.coder_holders, c.runtime) do
+      %{cause_id: prior} when prior >= c.cause_id ->
+        []
+
+      _ ->
+        %Events.CoderSlotTaken{
+          id: c.id,
+          actor: c.actor,
+          at: c.at,
+          resident_id: c.id,
+          runtime: c.runtime,
+          session_key: c.session_key,
+          superseded_keys: c.superseded_keys,
+          cause: c.cause,
+          cause_id: c.cause_id
+        }
+    end
+  end
+
+  def execute(%__MODULE__{} = m, %Commands.CompleteCoderSweep{} = c) do
+    if Map.get(m.coder_sweeps, c.cause_id) == :pending do
+      %Events.CoderSweepCompleted{id: c.id, actor: c.actor, at: c.at, cause_id: c.cause_id}
+    else
+      []
+    end
+  end
+
+  def execute(%__MODULE__{} = m, %Commands.SupersedeCoderWakes{} = c) do
+    for {id, %{session_key: key, outcome: :unanswered}} <- Enum.sort(m.wakes),
+        key == c.session_key do
+      %Events.WakeSuperseded{
+        id: c.id,
+        actor: c.actor,
+        at: c.at,
+        wake_id: id,
+        replacement: c.replacement
+      }
+    end
+  end
+
+  def execute(%__MODULE__{} = m, %Commands.MoveCoderLetters{} = c) do
+    for {number, %{to: "coder", to_session: key} = letter} <- Enum.sort(m.letters),
+        key == c.from_session,
+        letter.from_session != key,
+        not MapSet.member?(m.letter_reads, {number, {:session, key}}) do
+      %Events.LetterRouted{
+        id: c.id,
+        actor: c.actor,
+        at: c.at,
+        number: number,
+        to_session: c.to_session,
+        step: Map.get(letter, :step)
+      }
+    end
+  end
+
   def execute(%__MODULE__{wakes: wakes} = m, %Commands.IssueWake{} = c) do
     cond do
       Map.has_key?(wakes, c.wake_id) ->
@@ -509,7 +569,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
 
   # A wake is answered once, by the first turn that carried its nonce.
   def execute(%__MODULE__{wakes: wakes}, %Commands.AnswerWake{} = c) do
-    if Map.get(wakes, c.wake_id) == false,
+    if match?(%{outcome: :unanswered}, Map.get(wakes, c.wake_id)),
       do: %Events.WakeAnswered{
         actor: c.actor,
         at: c.at,
@@ -530,7 +590,11 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     wanted = c.numbers |> List.wrap() |> Enum.uniq() |> Enum.sort()
 
     keyed =
-      unread(m, wanted, key, {:session, key}, &(&1.to == "coder" and &1.to_session == key))
+      if active_coder_key(m, key) == key do
+        unread(m, wanted, key, {:session, key}, &(&1.to == "coder" and &1.to_session == key))
+      else
+        []
+      end
 
     named =
       Enum.reject(wanted, fn n -> match?(%{to: "coder"}, Map.get(m.letters, n)) end)
@@ -826,7 +890,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   end
 
   # A letter's event (kumbukumbu#44), once the notice's key is passed.
-  defp letter_sent(%__MODULE__{letters: letters}, %Commands.SendHouseLetter{} = c) do
+  defp letter_sent(%__MODULE__{letters: letters} = m, %Commands.SendHouseLetter{} = c) do
     cond do
       not name_ok?(c.from) or not name_ok?(c.to) ->
         {:error, Error.new(:kumbukumbu_letter_invalid, :kumbukumbu_memory_send_letter_name)}
@@ -853,7 +917,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
           from: String.trim(c.from),
           from_session: c.from_session,
           to: String.trim(c.to),
-          to_session: c.to_session,
+          to_session: if(String.trim(c.to) == "coder", do: active_coder_key(m, c.to_session), else: c.to_session),
           in_reply_to: c.in_reply_to,
           text: c.text,
           keepsake: c.keepsake,
@@ -927,6 +991,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
           Map.put(m.letters, e.number, %{
             to: e.to,
             from: e.from,
+            step: e.step,
             to_session: Map.get(e, :to_session),
             from_session: Map.get(e, :from_session)
           }),
@@ -949,11 +1014,30 @@ defmodule Oneiroi.Kumbukumbu.Memory do
           )
     }
 
+  def apply(%__MODULE__{} = m, %Events.CoderSlotTaken{} = e) do
+    superseded =
+      Enum.reduce(e.superseded_keys, m.superseded_coders, &Map.put(&2, &1, e.runtime))
+
+    %{
+      m
+      | id: e.id,
+        coder_holders: Map.put(m.coder_holders, e.runtime, e),
+        coder_sweeps: Map.put(m.coder_sweeps, e.cause_id, :pending),
+        superseded_coders: superseded
+    }
+  end
+
+  def apply(%__MODULE__{} = m, %Events.CoderSweepCompleted{} = e),
+    do: %{m | coder_sweeps: Map.put(m.coder_sweeps, e.cause_id, :complete)}
+
   def apply(%__MODULE__{} = m, %Events.WakeIssued{} = e),
-    do: %{m | id: e.id, wakes: Map.put(m.wakes, e.wake_id, false)}
+    do: %{m | id: e.id, wakes: Map.put(m.wakes, e.wake_id, %{session_key: e.session_key, outcome: :unanswered})}
 
   def apply(%__MODULE__{} = m, %Events.WakeAnswered{} = e),
-    do: %{m | wakes: Map.put(m.wakes, e.wake_id, true)}
+    do: %{m | wakes: Map.update!(m.wakes, e.wake_id, &%{&1 | outcome: :answered})}
+
+  def apply(%__MODULE__{} = m, %Events.WakeSuperseded{} = e),
+    do: %{m | wakes: Map.update!(m.wakes, e.wake_id, &%{&1 | outcome: :superseded})}
 
   def apply(%__MODULE__{} = m, %Events.HouseLettersRead{} = e),
     do: %{
@@ -1187,6 +1271,13 @@ defmodule Oneiroi.Kumbukumbu.Memory do
 
   # Of `numbers`, the letters `read?` takes that the run `key` did not
   # send and that are not yet read under `mark`.
+  defp active_coder_key(m, key) do
+    case Map.get(m.superseded_coders, key) do
+      nil -> key
+      runtime -> Map.fetch!(m.coder_holders, runtime).session_key
+    end
+  end
+
   defp unread(m, numbers, key, mark, read?) do
     Enum.filter(numbers, fn n ->
       l = Map.get(m.letters, n)
