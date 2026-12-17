@@ -189,7 +189,8 @@ defmodule OneiroiWeb.ClaudeCodeHooksTest do
     prefix = ctx |> hook("SessionStart", start) |> Enum.join("\n")
     assert prefix =~ "You are Lily"
     assert prefix =~ "Curious about herons."
-    assert prefix =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
+    assert prefix =~ "mcp__plugin_oneiroi_oneiroi__bookmark"
+    refute prefix =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
     refute prefix =~ "the heron at the weir"
 
     prompt =

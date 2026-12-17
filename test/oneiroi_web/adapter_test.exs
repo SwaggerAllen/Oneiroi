@@ -41,7 +41,9 @@ defmodule OneiroiWeb.AdapterTest do
       assert "queue" in names
       assert "bookmark" in names
       assert "soul" in names
-      refute "contract" in names
+      agreement = Enum.find(tools, &(&1["name"] == "contract"))
+      assert agreement["description"] =~ "custody_receipts"
+      refute agreement["description"] =~ "- propose:"
 
       for {family, action} <- [
             {"soul", "edit"},
@@ -130,7 +132,8 @@ defmodule OneiroiWeb.AdapterTest do
              |> json_response(200)
 
     assert prefix =~ "You are Lily"
-    assert prefix =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
+    assert prefix =~ "mcp__plugin_oneiroi_oneiroi__bookmark"
+    refute prefix =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
     refute prefix =~ "she asked"
     # The writing room runs Claude Code but is no coder's adapter: its
     # token's adapter rides the request, so no coder's identity (brain#191).

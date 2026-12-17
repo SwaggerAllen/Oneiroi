@@ -51,6 +51,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Sunna.CodeSlots
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.WakeCall
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.FreeTimeRuns
   alias Oneiroi.Sunna.Projectors
@@ -2146,7 +2147,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   defp wake(resident_id, key, note, purpose, additions) do
-    case Oneiroi.Sunna.WakeCall.wake(resident_id, key, note, purpose,
+    case WakeCall.wake(resident_id, key, note, purpose,
            surface_kind: :work_run,
            surface_additions: additions
          ) do

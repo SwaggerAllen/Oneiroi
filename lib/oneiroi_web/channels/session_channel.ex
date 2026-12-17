@@ -11,6 +11,7 @@ defmodule OneiroiWeb.SessionChannel do
   use Phoenix.Channel
 
   alias Oneiroi.Apsu.PubSub
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Gaia.Principal
 
   @impl Phoenix.Channel
@@ -40,7 +41,7 @@ defmodule OneiroiWeb.SessionChannel do
     # the topic like every other event of the turn.
     ref = params["client_ref"] || Oneiroi.Kumbukumbu.turn_ref()
 
-    kind = Oneiroi.Brain.SurfaceKind.interactive(resident_id, key)
+    kind = SurfaceKind.interactive(resident_id, key)
 
     case Oneiroi.Brain.submit(resident_id, key, text, actor, ref, surface_kind: kind) do
       {:ok, taken} ->

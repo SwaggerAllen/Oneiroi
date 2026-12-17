@@ -32,6 +32,7 @@ defmodule OneiroiWeb.MCPController do
   alias Oneiroi.AgathosDaimon.AdapterPrincipal
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Kumbukumbu
 
@@ -127,7 +128,7 @@ defmodule OneiroiWeb.MCPController do
       {:ok, %{turn_ref: turn_ref, session_key: key} = held} ->
         turn = %{
           surface_kind: Map.get(held, :surface_kind, :unclassified),
-          tool_surface: Map.get(held, :tool_surface),
+          surface: Map.get(held, :surface),
           mode: :chat,
           resident_id: adapter.resident_id,
           session_key: key,
@@ -144,7 +145,7 @@ defmodule OneiroiWeb.MCPController do
             content: "#{name}(#{encoded}) -> #{output}",
             sent_at: Clock.now(),
             actor: turn.resident,
-            surface_families: Map.get(updated, :tool_families, [])
+            surface_families: SurfaceKind.families_of(updated)
           })
 
         {:ok,
@@ -215,7 +216,7 @@ defmodule OneiroiWeb.MCPController do
       surface_kind:
         if(coder,
           do: :runner,
-          else: Brain.SurfaceKind.normalize(Map.get(attribution, :surface_kind))
+          else: SurfaceKind.normalize(Map.get(attribution, :surface_kind))
         ),
       session_key: attribution.session_key,
       turn_ref: attribution.turn_ref,

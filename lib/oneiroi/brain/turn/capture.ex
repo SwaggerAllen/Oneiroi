@@ -12,6 +12,8 @@ defmodule Oneiroi.Brain.Turn.Capture do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.History
+  alias Oneiroi.Brain.Surface
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Turn.Live
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
@@ -145,10 +147,10 @@ defmodule Oneiroi.Brain.Turn.Capture do
   end
 
   defp count_co_use(turn) do
-    Oneiroi.Brain.Surface.turn_end(turn.resident_id, %{
-      consent: Map.get(turn, :surface_consent),
-      kind: Map.get(turn, :surface_kind, :unclassified),
-      families: Map.get(turn, :tool_families, MapSet.new()),
+    Surface.turn_end(turn.resident_id, %{
+      consent: SurfaceKind.consent_of(turn),
+      kind: SurfaceKind.kind_of(turn),
+      families: SurfaceKind.families_of(turn),
       marker: turn.turn_ref,
       opened_at: turn.started_at,
       ended_at: Clock.now(),
@@ -238,8 +240,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
       )
 
   defp surface_name(turn),
-    do:
-      turn |> Map.get(:surface_kind) |> Oneiroi.Brain.SurfaceKind.normalize() |> Atom.to_string()
+    do: turn |> SurfaceKind.kind_of() |> Atom.to_string()
 
   # What the witness's channel is pushed (kumbukumbu#95): a sealed turn
   # lands without its words.

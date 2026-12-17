@@ -3,6 +3,7 @@ defmodule OneiroiWeb.ConversationController do
 
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Traversal.Readback
   alias OneiroiWeb.{ConversationJSON, Params, TraversalJSON}
@@ -363,7 +364,7 @@ defmodule OneiroiWeb.ConversationController do
   end
 
   defp opening_kind(id, key),
-    do: Oneiroi.Brain.SurfaceKind.interactive(id, key)
+    do: SurfaceKind.interactive(id, key)
 
   defp run_turn(conn, id, key, text) do
     case Oneiroi.Brain.turn(id, key, text, actor(conn), surface_kind: opening_kind(id, key)) do

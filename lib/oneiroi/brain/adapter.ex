@@ -38,6 +38,7 @@ defmodule Oneiroi.Brain.Adapter do
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Plugin
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Brain.Uses
@@ -139,7 +140,7 @@ defmodule Oneiroi.Brain.Adapter do
     kind =
       if runtime.coder,
         do: :runner,
-        else: Oneiroi.Brain.SurfaceKind.normalize(opts[:surface_kind])
+        else: SurfaceKind.normalize(opts[:surface_kind])
 
     with {:ok, row} <- fetch(resident_id),
          {:ok, %{lease: lease, speaker: speaker}} <-

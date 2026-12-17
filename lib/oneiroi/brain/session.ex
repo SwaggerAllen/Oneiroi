@@ -24,6 +24,7 @@ defmodule Oneiroi.Brain.Session do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Error
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
@@ -555,6 +556,6 @@ defmodule Oneiroi.Brain.Session do
     do:
       item.opts
       |> Keyword.get(:surface_kind)
-      |> Oneiroi.Brain.SurfaceKind.normalize()
+      |> SurfaceKind.normalize()
       |> Atom.to_string()
 end

@@ -26,6 +26,7 @@ defmodule Oneiroi.Brain.Runner do
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Runner.Board
   alias Oneiroi.Brain.Runner.Models
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Turn.Capture
   alias Oneiroi.Brain.Turn.Live
   alias Oneiroi.Config
@@ -71,7 +72,7 @@ defmodule Oneiroi.Brain.Runner do
          resident_id: resident_id,
          kind: if(Keyword.get(opts, :as) == :note, do: "wake", else: "chat"),
          purpose: to_string(Keyword.get(opts, :purpose, :chat)),
-         surface_kind: Oneiroi.Brain.SurfaceKind.normalize(opts[:surface_kind]),
+         surface_kind: SurfaceKind.normalize(opts[:surface_kind]),
          model: resolved.model,
          backend_model: resolved.backend_model,
          prices: Map.take(resolved, [:input_nanos, :output_nanos]),
@@ -153,7 +154,7 @@ defmodule Oneiroi.Brain.Runner do
       Board.put_surface(
         turn.resident_id,
         turn.turn_ref,
-        Map.take(turn, [:surface_kind, :tool_surface, :started_at])
+        Map.take(turn, [:surface, :started_at])
       )
 
     %{s | opened: {turn, messages}}
@@ -233,7 +234,7 @@ defmodule Oneiroi.Brain.Runner do
     calls = Map.get(done, :tools, [])
 
     families =
-      Enum.reduce(calls, turn.tool_families, fn call, families ->
+      Enum.reduce(calls, SurfaceKind.families_of(turn), fn call, families ->
         Enum.reduce(Map.get(call, :surface_families, []), families, &MapSet.put(&2, &1))
       end)
 
@@ -242,10 +243,10 @@ defmodule Oneiroi.Brain.Runner do
     turn = %{
       turn
       | tools: turn.tools ++ tools ++ said,
-        model: entry.model,
-        tool_families: families
+        model: entry.model
     }
 
+    turn = SurfaceKind.put_families(turn, families)
     text = done.reply
     usage = Map.get(done, :usage) || %{}
 

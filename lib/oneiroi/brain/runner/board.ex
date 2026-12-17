@@ -537,7 +537,7 @@ defmodule Oneiroi.Brain.Runner.Board do
       :kind,
       :purpose,
       :surface_kind,
-      :tool_surface,
+      :surface,
       :started_at,
       :model,
       :backend_model,

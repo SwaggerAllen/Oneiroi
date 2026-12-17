@@ -42,11 +42,13 @@ defmodule Oneiroi.Brain.Turn do
   alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Compaction
   alias Oneiroi.Brain.Error
+  alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Plugins
   alias Oneiroi.Brain.Reactions
   alias Oneiroi.Brain.Runner
-  alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Surface
+  alias Oneiroi.Brain.SurfaceKind
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Brain.Turn.Capture
   alias Oneiroi.Brain.Turn.Live
@@ -88,11 +90,7 @@ defmodule Oneiroi.Brain.Turn do
     :c0,
     :extended_to,
     :dropped_call,
-    :tool_surface,
-    :surface_consent,
-    surface_additions: [],
-    tool_families: MapSet.new(),
-    surface_kind: :unclassified,
+    surface: %{},
     mode: :chat,
     guarded?: false,
     as: :user,
@@ -227,7 +225,7 @@ defmodule Oneiroi.Brain.Turn do
       started_at: Clock.now(),
       model: model,
       resident: Actor.new(:resident, resident_id, model),
-      surface_kind: :oracle,
+      surface: SurfaceKind.state(:oracle),
       mode: :oracle,
       as: :user,
       purpose: :oracle,
@@ -268,7 +266,7 @@ defmodule Oneiroi.Brain.Turn do
       model: model,
       resident: Actor.new(:resident, resident_id, model),
       payer: payer,
-      surface_kind: Oneiroi.Brain.SurfaceKind.opened(opts, :trial),
+      surface: SurfaceKind.state(SurfaceKind.opened(opts, :trial)),
       mode: :trial,
       minted: %{},
       as: :user,
@@ -318,7 +316,7 @@ defmodule Oneiroi.Brain.Turn do
     turn =
       row
       |> prepare(resident_id, session_key, text, actor, opts)
-      |> Map.put(:surface_consent, Surface.turn_open(resident_id))
+      |> SurfaceKind.put_consent(Surface.turn_open(resident_id))
       |> Tools.open_surface()
       |> Compaction.prepare()
 
@@ -404,8 +402,11 @@ defmodule Oneiroi.Brain.Turn do
       model: model,
       resident: Actor.new(:resident, resident_id, model),
       as: as,
-      surface_kind: Oneiroi.Brain.SurfaceKind.opened(opts, :session),
-      surface_additions: Keyword.get(opts, :surface_additions, []),
+      surface:
+        SurfaceKind.state(
+          SurfaceKind.opened(opts, :session),
+          Keyword.get(opts, :surface_additions, [])
+        ),
       purpose: Keyword.get(opts, :purpose, :chat),
       # Where the answer goes, when past the dyad (kumbukumbu#81): her
       # context is assembled for it.
