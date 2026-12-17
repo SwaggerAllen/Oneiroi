@@ -7,7 +7,7 @@ on:
         type: string
       profile:
         type: choice
-        options: [probe, history]
+        options: [probe, history, mixed]
         default: probe
         required: true
 

@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Blocked, checkManifest, github, resolveTarget, unchanged } from './target.mjs';
 import { matches } from './performance/check.js';
+import { mixedVerdict } from './performance/mixed-profile.js';
 import { performanceVerdict, journeyVerdict } from './verdict.mjs';
 
 const profile = process.argv[2];
@@ -83,7 +84,8 @@ async function measure(size, row) {
     if (!first.ok || !matches(await first.json(), row)) throw new Error();
     const firstMs = Math.round(performance.now() - start);
     stage = size + ' measurement';
-    const result = await child('k6', ['run', '--quiet', '--no-usage-report', 'performance/task.js'], {
+    const script = profile === 'mixed' ? 'performance/mixed.js' : 'performance/task.js';
+    const result = await child('k6', ['run', '--quiet', '--no-usage-report', script], {
       PROFILE: profile,
       SESSION: cookie,
       ROW: JSON.stringify(expected),
@@ -91,7 +93,7 @@ async function measure(size, row) {
     if (result.code !== 0) throw new Error();
     const stats = JSON.parse(result.stdout);
     report.results.push({ size, firstMs, ...stats });
-    return performanceVerdict(stats, profile);
+    return profile === 'mixed' ? mixedVerdict(stats) : performanceVerdict(stats, profile);
   } finally {
     const logout = await request('/v1/session', {
       method: 'DELETE',
@@ -102,7 +104,7 @@ async function measure(size, row) {
 }
 
 async function run() {
-  if (!['journeys', 'history', 'probe'].includes(profile)) throw new Blocked('unknown suite');
+  if (!['journeys', 'history', 'probe', 'mixed'].includes(profile)) throw new Blocked('unknown suite');
   report.profile = profile;
   target = await resolveTarget(github, process.env.EXPECTED_SHA);
   report.sha = target.sha;
@@ -138,7 +140,8 @@ async function run() {
     await checkDeploy();
     const verdict = await measure(size, data[size]);
     if (verdict !== 'PASS') return verdict;
-    if (profile === 'history') await delay(60000, undefined, { signal: abort.signal });
+    if (profile === 'history' || (profile === 'mixed' && size === 'small'))
+      await delay(60000, undefined, { signal: abort.signal });
   }
   return 'PASS';
 }

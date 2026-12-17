@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveTarget, checkManifest, unchanged, Blocked } from './target.mjs';
 import { matches } from './performance/check.js';
+import { cycle, mixedVerdict } from './performance/mixed-profile.js';
 import { performanceVerdict, journeyVerdict } from './verdict.mjs';
 
 const sha = 'a'.repeat(40);
@@ -100,4 +101,36 @@ test('short samples, dropped traffic, slow reads and missing journeys', () => {
   assert.equal(journeyVerdict(browser), 'PASS');
   browser[2].status = 'failed';
   assert.equal(journeyVerdict(browser), 'FAIL');
+});
+
+test('mixed load checks the queued task and requires each route sample independently', () => {
+  assert.ok(cycle[1].matches({ paused: true, tasks: [row] }, row));
+  assert.ok(
+    cycle[3].matches(
+      { revision: '', entries: [{ kind: 'task', number: row.number, open: true }], finished: [] },
+      row,
+    ),
+  );
+  assert.ok(!cycle[1].matches({ paused: true, tasks: [{ ...row, title: 'wrong' }] }, row));
+  assert.ok(!cycle[3].matches({ revision: '', entries: [], finished: [] }, row));
+
+  const summary = {
+    low: {
+      dropped: 0,
+      task: { count: 100, median: 50, max: 60 },
+      queue: { count: 50, median: 25, max: 40 },
+      backlog: { count: 50, median: 25, max: 40 },
+    },
+    high: {
+      dropped: 0,
+      task: { count: 200, median: 50, max: 60, p95: 55 },
+      queue: { count: 100, median: 25, max: 40 },
+      backlog: { count: 100, median: 25, max: 40 },
+    },
+  };
+  assert.equal(mixedVerdict(summary), 'PASS');
+  summary.high.task.p95 = 800;
+  assert.equal(mixedVerdict(summary), 'FAIL');
+  summary.high.queue.count -= 1;
+  assert.equal(mixedVerdict(summary), 'INVALID');
 });

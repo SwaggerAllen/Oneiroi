@@ -33,6 +33,7 @@ dispatching another. A newer pending GitHub run may replace a pending one.
 gh workflow run staging-journeys.yml --ref main
 gh workflow run staging-performance.yml --ref main -f profile=probe
 gh workflow run staging-performance.yml --ref main -f profile=history
+gh workflow run staging-performance.yml --ref main -f profile=mixed
 ```
 
 The runner only accepts a successful Render deployment of this repo's
@@ -50,9 +51,16 @@ After forced cancellation retire sessions or discard the isolated preview.
 | J06 | Switch accounts in the same browser | Positive access first, then refused task, journal and socket join. Watch for the old title in API responses, incoming frames, rendering and browser storage. |
 | probe | First read then ten sequential k6 reads per size | Exact task and live binding on every response, five-second timeout, no dropped iterations |
 | history | First read, one minute warmup, six seconds drain, five minutes at one arrival per second, one minute recovery per size | 300 measured reads per size, zero drops and p95 at most 750 ms |
+| mixed | For each size, 100 seconds at 2 reads/s and 100 seconds at 4 reads/s, with a gap between stages | 600 reads per size, half task detail and one quarter each queue overview and backlog. No dropped reads. Every response must match the fixture. |
+
+The mixed profile uses authenticated reads only. It reports counts, medians
+and maxima per route and rate. The higher-rate task detail has 200 samples
+and a provisional p95 budget of 750 ms. The other route and rate combinations
+have too few samples for a percentile verdict. This profile uses one
+session per size, with one minute of recovery between sizes.
 
 The short probe reports median and maximum. Its sample is too small
-for a percentile verdict. Both profiles run small first. The history
+for a percentile verdict. All profiles run small first. The history
 target is provisional. Results describe this build and this runner's path,
 including network effects. They cannot establish production capacity.
 Use the UTC interval and deploy ID to find corresponding Render and
