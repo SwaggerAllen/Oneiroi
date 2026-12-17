@@ -74,8 +74,8 @@ defmodule Oneiroi.Brain.Tools.Surface do
     end
   end
 
-  def trial("surface_" <> action, args, _turn) do
-    Jason.encode!(%{action: action, after: args, event: 1})
+  def answered("surface_" <> action, args, turn) do
+    {Jason.encode!(%{action: action, after: args, event: 1}), turn}
   end
 
   defp spec(name, description, params, required, kind, opts \\ []) do
