@@ -197,7 +197,18 @@ defmodule Oneiroi.Kumbukumbu.Commands do
 
   defmodule RecordRetrieval do
     use Oneiroi.Command,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :ref, :uses, :embedding_model]
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :turn_ref,
+        :ref,
+        :uses,
+        :embedding_model,
+        :outputs,
+        :feedback,
+        :paths
+      ]
   end
 
   defmodule CompactSession do

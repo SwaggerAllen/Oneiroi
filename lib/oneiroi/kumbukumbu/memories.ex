@@ -25,6 +25,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains
+  alias Oneiroi.Kumbukumbu.EdgeTables
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
   alias Oneiroi.Kumbukumbu.Index
@@ -34,6 +35,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.Ranking
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Traversal
+  alias Oneiroi.Kumbukumbu.Traversal.Graph
+  alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds
   alias Oneiroi.Scope
 
@@ -587,7 +590,14 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     do:
       resident_id
       |> index(session_key)
-      |> Map.merge(%{seeds: [], explored: [], considered: nil, exploration: "", scores: %{}})
+      |> Map.merge(%{
+        seeds: [],
+        explored: [],
+        considered: nil,
+        exploration: "",
+        scores: %{},
+        paths: %{}
+      })
 
   def ranked_index(resident_id, session_key, vector) do
     unpinned = resident_id |> with_domains() |> Enum.reject(& &1.pinned_at)
@@ -653,6 +663,43 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     |> ranked_index_built(length(in_room), Local.zone(resident_id))
     |> with_doors(doors(resident_id, current, approached))
     |> Map.put(:traversal, run && Map.take(run, [:expression, :record]))
+    |> Map.put(:paths, return_paths(run, seeds, ranking.ranked))
+  end
+
+  # The path each ranked return came along (kumbukumbu#159): every
+  # connection default context's hop followed into it out of a seed, a
+  # one-hop path each, with its kind and identity, in citation form
+  # without the slug. A return none brought came by similarity: its path
+  # is empty and it is not named.
+  defp return_paths(nil, _seeds, _ranked), do: %{}
+
+  defp return_paths(run, seeds, ranked) do
+    seeds = MapSet.new(seeds, &Graph.bookmark(run.slug, &1))
+    prefix = run.slug <> ":"
+
+    by_target =
+      run.gathered
+      |> Enum.filter(&(MapSet.member?(seeds, &1.from) and &1.from != &1.to))
+      |> Enum.group_by(& &1.to)
+
+    for r <- ranked,
+        conns = Map.get(by_target, Graph.bookmark(run.slug, r.bookmark.number), []),
+        conns != [],
+        into: %{} do
+      {Ref.target("bookmark", r.bookmark.number),
+       conns
+       |> Enum.sort_by(&{&1.from, &1.type, &1.label, &1.via || ""})
+       |> Enum.map(fn c ->
+         [
+           %{
+             "from" => String.replace_prefix(c.from, prefix, ""),
+             "to" => String.replace_prefix(c.to, prefix, ""),
+             "type" => c.type,
+             "label" => c.label
+           }
+         ]
+       end)}
+    end
   end
 
   defp ranked_index_built(ranking, in_room, zone) do
@@ -673,7 +720,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
     footer =
       "#{max(in_room - shown, 0)} more not shown; bookmark (action: open, number) reads any, bookmark (action: list) pages back through the rest, and transcript (action: search) reaches past the index. " <>
-        "When you reply, memory (action: feedback, used: [numbers]) says which of these helped."
+        "When you reply, memory (action: feedback, used: [numbers]) says which of these the turn used. Give no_memory: true alone if the turn called for none."
 
     text = Enum.join(ranked_lines ++ ["", footer], "\n")
 
@@ -1797,6 +1844,124 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   end
 
   defp blank_note(_none), do: nil
+
+  @doc """
+  One turn's learning record (kumbukumbu#161): its feedback's reading and
+  provenance, what it used with each source, the names refused, every
+  connection it changed by step, and the missing instrumentation it met.
+  Read under the reader's own rights to the turn: the resident reads
+  every turn of hers, the witness none of a private session she has not
+  shared.
+  """
+  def turn_learning(scope, resident_id, turn_ref) do
+    case Scope.resident(resident_id, fn -> Store.turn_learning(turn_ref) end) do
+      nil ->
+        {:error, Error.new(:kumbukumbu_no_learning, :kumbukumbu_learning_absent, turn: turn_ref)}
+
+      row ->
+        with :ok <- turn_visible(scope, row.session_key),
+             do: {:ok, learning(row, Scope.resident(resident_id, fn -> cited(row) end))}
+    end
+  end
+
+  defp turn_visible({:account, _} = scope, key) when is_binary(key) do
+    with {:ok, _session} <- Conversations.visible_session(scope, key), do: :ok
+  end
+
+  defp turn_visible(_scope, _key), do: :ok
+
+  # What the turn cited as used (kumbukumbu#157): nothing until it has a
+  # citable identity.
+  defp cited(%{identity: "transcript/" <> rest}) do
+    [ref | session] = rest |> String.split("/") |> Enum.reverse()
+    Store.use_citations(session |> Enum.reverse() |> Enum.join("/"), ref)
+  end
+
+  defp cited(_row), do: []
+
+  defp learning(row, cited) do
+    list = MapSet.new(row.list_used)
+    text = MapSet.new(row.text_used)
+
+    used =
+      for target <- Enum.uniq(row.list_used ++ row.text_used) do
+        source =
+          case {MapSet.member?(list, target), MapSet.member?(text, target)} do
+            {true, true} -> "both"
+            {true, false} -> "list"
+            {false, true} -> "text"
+          end
+
+        %{target: target, source: source}
+      end
+
+    %{
+      turn_ref: row.turn_ref,
+      session_key: row.session_key,
+      identity: row.identity,
+      cited: cited,
+      reading: row.reading || "none",
+      provenance: row.provenance,
+      used: used,
+      returned: row.returned,
+      paths: row.paths,
+      refused: row.refused,
+      changes: row.changes,
+      missing: row.missing,
+      duplicates: row.duplicates,
+      at: row.at
+    }
+  end
+
+  @doc """
+  The cutover record (kumbukumbu#162), read off the refold's tables for
+  one resident: the turns it replayed by provenance, the turns with no
+  feedback counted as not given, the duplicate feedback skipped, the
+  turns whose used records wait on a citable turn, the returns with
+  their path missing, the use-citations and turn connections written,
+  and the named loss: every learned weight of the
+  generation set aside that the refold did not reconstruct, with its
+  old weight.
+  """
+  def cutover_record(resident_id) do
+    Scope.resident(resident_id, fn ->
+      rows = Store.turn_learnings()
+      old = Store.learned_edges(EdgeTables.read_generation())
+      new = MapSet.new(Store.learned_edges(4), fn {from, to, _w} -> {from, to} end)
+      given = Enum.filter(rows, &(&1.reading != nil or &1.text_used != []))
+
+      %{
+        turns: length(rows),
+        replayed: length(given),
+        live: Enum.count(given, &(&1.provenance == "live")),
+        historical: Enum.count(given, &(&1.provenance == "historical")),
+        outputs_only: Enum.count(given, &is_nil(&1.reading)),
+        not_given: length(rows) - length(given),
+        duplicates_skipped: rows |> Enum.map(& &1.duplicates) |> Enum.sum(),
+        use_citations: Store.count_generation_4(:use_citation),
+        turn_connections: Store.count_generation_4(:turn_edge),
+        unresolved_identity:
+          Enum.count(rows, fn r ->
+            Enum.any?(r.missing, &(&1["kind"] == "turn_identity_unresolved"))
+          end),
+        path_missing:
+          rows
+          |> Enum.flat_map(& &1.missing)
+          |> Enum.count(&(&1["kind"] == "path_missing")),
+        set_aside: length(old),
+        not_reconstructed:
+          for(
+            {from, to, w} <- old,
+            not MapSet.member?(new, {from, to}),
+            do: %{from: from, to: to, w: w}
+          )
+      }
+    end)
+  end
+
+  @doc "Whether a turn has given its feedback already (kumbukumbu#156)."
+  def feedback_given?(resident_id, turn_ref),
+    do: Scope.resident(resident_id, fn -> Store.feedback_targets(turn_ref) end) != []
 
   @doc "The bookmarks a turn's feedback said it used (kumbukumbu#112), by number."
   def feedback_used(resident_id, turn_ref) do
