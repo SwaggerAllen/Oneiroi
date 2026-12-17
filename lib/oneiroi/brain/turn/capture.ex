@@ -124,7 +124,9 @@ defmodule Oneiroi.Brain.Turn.Capture do
         turn.session_key,
         turn.turn_ref,
         [],
-        turn.resident, reach_evidence: %{evidence | complete: false})
+        turn.resident,
+        reach_evidence: %{evidence | complete: false}
+      )
     end
 
     Kumbukumbu.fail_capture(
