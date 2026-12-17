@@ -16,8 +16,8 @@ defmodule Oneiroi.Brain.Uses do
     bookmark, near-misses included; each search hit).
   - `returned`: it was put in front of the brain (injected, or handed
     back by a search or a list).
-  - `used`: the brain acted on it (opened or read it, or cited it in a
-    reply or a document it wrote).
+  - `read`: a deliberate open delivered the record’s words.
+  - `used`: a citation in an output or explicit feedback established use.
 
   Measurement only. Nothing here weighs anything, and the counts are the
   resident's to read before any weighting is tuned from them.
@@ -87,7 +87,7 @@ defmodule Oneiroi.Brain.Uses do
   def from_call("bookmark_open", args, _output, _slug) do
     case Args.integer(args["number"]) do
       nil -> []
-      n -> [use(Ref.target("bookmark", n), "used", "bookmark_open")]
+      n -> [use(Ref.target("bookmark", n), "read", "bookmark_open")]
     end
   end
 
@@ -96,21 +96,14 @@ defmodule Oneiroi.Brain.Uses do
       args["path"]
       |> document_target(slug)
       |> List.wrap()
-      |> Enum.map(&use(&1, "used", "library_read"))
+      |> Enum.map(&use(&1, "read", "library_read"))
 
   def from_call("writing_get", args, _output, _slug) do
     case to_string(args["slug"] || "") do
       "" -> []
-      s -> [use(Ref.target("writing", Path.rootname(s, ".md")), "used", "writing_get")]
+      s -> [use(Ref.target("writing", Path.rootname(s, ".md")), "read", "writing_get")]
     end
   end
-
-  def from_call("library_cited_by", args, _output, slug),
-    do:
-      args["target"]
-      |> cited_target(slug)
-      |> List.wrap()
-      |> Enum.map(&use(&1, "used", "library_cited_by"))
 
   # Each line of the list is an index line, `#<number> ...`.
   def from_call("bookmark_list", _args, output, _slug) do
@@ -161,7 +154,7 @@ defmodule Oneiroi.Brain.Uses do
   def from_call("letter_send", args, _output, slug),
     do: cited(to_string(args["text"] || ""), slug, "letter_send")
 
-  # The platform's own files and her repository's, read whole: used, as
+  # The platform's own files and her repository's, read whole, as
   # library_read's are (kumbukumbu#52). Neither is a ranked node; this is
   # measurement, so a design doc read through source_read is seen read.
   def from_call("source_read", args, _output, _slug), do: read_use("source", args["path"])
@@ -172,7 +165,7 @@ defmodule Oneiroi.Brain.Uses do
   defp read_use(kind, path) do
     case path |> to_string() |> String.trim() |> String.trim_leading("/") do
       "" -> []
-      path -> [use(Ref.target(kind, path), "used", "#{kind}_read")]
+      path -> [use(Ref.target(kind, path), "read", "#{kind}_read")]
     end
   end
 

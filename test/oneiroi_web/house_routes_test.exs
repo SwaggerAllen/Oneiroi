@@ -43,7 +43,15 @@ defmodule OneiroiWeb.HouseRoutesTest do
            ] =
              ctx.conn |> get("/v1/residents/#{ctx.id}/letters") |> json_response(200)
 
-    assert [%{"target" => "bookmark/1", "used" => 1, "returned" => 0, "considered" => 0} = count] =
+    assert [
+             %{
+               "target" => "bookmark/1",
+               "read" => 1,
+               "used" => 0,
+               "returned" => 0,
+               "considered" => 0
+             } = count
+           ] =
              ctx.conn |> get("/v1/residents/#{ctx.id}/retrieval") |> json_response(200)
 
     OpenApiSpex.TestAssertions.assert_schema(count, "RetrievalCount", OneiroiWeb.ApiSpec.spec())

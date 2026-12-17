@@ -38,20 +38,21 @@ defmodule Oneiroi.Brain.UsesTest do
              ]
     end
 
-    test "a tool's reads are used, its searches and lists returned, and a call not done is nothing" do
+    test "a tool records delivered reads separately, its searches and lists returned, and a call not done is nothing" do
       used = &[%{target: &1, stage: "used", via: &2}]
+      read = &[%{target: &1, stage: "read", via: &2}]
 
       assert Uses.from_call("bookmark_open", %{"number" => 42}, "#42 the line", "lily") ==
-               used.("bookmark/42", "bookmark_open")
+               read.("bookmark/42", "bookmark_open")
 
       assert Uses.from_call("library_read", %{"path" => "writing/the-bake-off.md"}, "x", "lily") ==
-               used.("writing/the-bake-off", "library_read")
+               read.("writing/the-bake-off", "library_read")
 
       assert Uses.from_call("library_read", %{"path" => "research/task/source.md#3"}, "x", "lily") ==
-               used.("research/task/source", "library_read")
+               read.("research/task/source", "library_read")
 
       assert Uses.from_call("library_read", %{"path" => "pocket-andrew.md"}, "x", "lily") ==
-               used.("root/pocket-andrew", "library_read")
+               read.("root/pocket-andrew", "library_read")
 
       assert Uses.from_call(
                "library_read",
@@ -59,10 +60,10 @@ defmodule Oneiroi.Brain.UsesTest do
                "x",
                "lily"
              ) ==
-               used.("keepsake/pocket-andrew", "library_read")
+               read.("keepsake/pocket-andrew", "library_read")
 
       assert Uses.from_call("writing_get", %{"slug" => "pond"}, "x", "lily") ==
-               used.("writing/pond", "writing_get")
+               read.("writing/pond", "writing_get")
 
       assert Uses.from_call(
                "bookmark_open",
@@ -167,7 +168,9 @@ defmodule Oneiroi.Brain.UsesTest do
                  # madeleine reaches past what the index returned.
                  considered: 1,
                  returned: 1,
-                 used: 2,
+                 used: 1,
+                 read: 1,
+                 last_read_at: %DateTime{},
                  last_used_at: %DateTime{},
                  last_returned_at: %DateTime{}
                }
@@ -182,7 +185,7 @@ defmodule Oneiroi.Brain.UsesTest do
       }
 
       assert Tools.run("memory_use", ~s({}), turn) =~
-               ~r/^bookmark\/1: considered 1, returned 1, used 2; last used \d{4}-\d\d-\d\d; last returned \d{4}-\d\d-\d\d\n1 of 1 targets shown\.$/
+               ~r/^bookmark\/1: considered 1, returned 1, read 1, used 1; last read \d{4}-\d\d-\d\d; last used \d{4}-\d\d-\d\d; last returned \d{4}-\d\d-\d\d\n1 of 1 targets shown\.$/
 
       assert Tools.run("memory_use", ~s({"order":"unused"}), turn) ==
                "Nothing is counted there yet."
@@ -190,14 +193,14 @@ defmodule Oneiroi.Brain.UsesTest do
       assert Tools.run("memory_use", ~s({"kind":"writing"}), turn) ==
                "Nothing is counted there yet."
 
-      assert [%{target: "bookmark/1", used: 2}] =
+      assert [%{target: "bookmark/1", used: 1, read: 1}] =
                Kumbukumbu.retrieval({:account, ctx.witness.id}, [])
     end
 
     # kumbukumbu#52: a section loaded whole every turn was never chosen,
     # so it is carried, never considered or returned, and never a miss;
     # a file read whole with source_read or repo_read is used.
-    test "promises are carried, not missed, and a source or repository read is used", ctx do
+    test "promises are carried, not missed, and a source or repository read is separate", ctx do
       id = ctx.resident.id
       brain = Actor.new(:resident, id, "fake/model")
       {:ok, 1} = Oneiroi.Ethos.make_commitment(id, "witness", "I will look for the heron.", brain)
@@ -215,10 +218,10 @@ defmodule Oneiroi.Brain.UsesTest do
                "carried 2 (loaded every turn, never chosen)"
 
       assert Uses.from_call("source_read", %{"path" => "design/oneiroi-spec.md"}, "x", "lily") ==
-               [%{target: "source/design/oneiroi-spec.md", stage: "used", via: "source_read"}]
+               [%{target: "source/design/oneiroi-spec.md", stage: "read", via: "source_read"}]
 
       assert Uses.from_call("repo_read", %{"path" => "/SOUL.md"}, "x", "lily") ==
-               [%{target: "repo/SOUL.md", stage: "used", via: "repo_read"}]
+               [%{target: "repo/SOUL.md", stage: "read", via: "repo_read"}]
 
       assert Uses.from_call("source_read", %{"path" => ""}, "x", "lily") == []
     end
@@ -249,7 +252,7 @@ defmodule Oneiroi.Brain.UsesTest do
           turn
         )
 
-      assert [%{target: "bookmark/7", used: 1, returned: 0}] =
+      assert [%{target: "bookmark/7", used: 0, read: 1, returned: 0}] =
                Kumbukumbu.retrieval({:resident, id}, [])
     end
 
@@ -269,7 +272,7 @@ defmodule Oneiroi.Brain.UsesTest do
           Actor.new(:resident, id)
         )
 
-      assert [%{target: ^long, used: 1}] = Kumbukumbu.retrieval({:resident, id}, [])
+      assert [%{target: ^long, used: 0, read: 1}] = Kumbukumbu.retrieval({:resident, id}, [])
     end
   end
 end

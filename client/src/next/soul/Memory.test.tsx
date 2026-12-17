@@ -49,7 +49,7 @@ function mockReads() {
     { slug: 'music', state: 'active', note: null, proposed_by: null, created_at: '2026-11-01T00:00:00Z', decided_at: null },
     { slug: 'gone', state: 'retired', note: null, proposed_by: null, created_at: '2026-11-01T00:00:00Z', decided_at: null },
   ]);
-  vi.spyOn(api, 'retrieval').mockResolvedValue([{ target: 'bookmark/1', considered: 4, returned: 2, used: 1, last_returned_at: null, last_used_at: null }]);
+  vi.spyOn(api, 'retrieval').mockResolvedValue([{ target: 'bookmark/1', considered: 4, returned: 2, read: 1, used: 1, last_read_at: null, last_returned_at: null, last_used_at: null }]);
   return vi.spyOn(api, 'bookmarksPage').mockResolvedValue({ bookmarks: [loose, pinned], more: false });
 }
 
@@ -99,7 +99,7 @@ describe('Soul › Memory', () => {
     render(wrap(<Memory onBack={() => undefined} />));
     fireEvent.click(await screen.findByRole('button', { name: 'Use' }));
     expect(screen.getByText('bookmark/1')).toBeTruthy();
-    expect(screen.getByText(/4 CONSIDERED · 2 RETURNED · 1 USED/)).toBeTruthy();
+    expect(screen.getByText(/4 CONSIDERED · 2 RETURNED · 1 READ · 1 USED/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Every turn/ }));
   });
 

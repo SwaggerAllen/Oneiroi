@@ -56,7 +56,7 @@ turn.
     bookmarks** (`GET /bookmarks?limit=&before=`).
   - **Pinned:** every pin, newest first.
   - **Use:** how retrieval has used each target (considered, returned,
-    used, last used; `GET /retrieval`), shown only when the server
+    read, used, last used; `GET /retrieval`), shown only when the server
     answers it, as before.
   - A search over the line and summary, and a filter by each active tag
     (`GET /tags`), over the view's rows; on All they read the pages

@@ -1804,11 +1804,13 @@ export interface ResidentThread {
   trunk: ThreadPost;
 }
 
-/** What retrieval did with one target (kumbukumbu#43): the target in citation form, how often it was considered, returned and used, and when last returned and used. The resident reads the same numbers. */
+/** What retrieval did with one target (kumbukumbu#43): the target in citation form, how often it was considered, returned, read and used, and when last returned, read and used. The resident reads the same numbers. */
 export interface RetrievalCount {
   considered: number;
+  last_read_at: string | null;
   last_returned_at: string | null;
   last_used_at: string | null;
+  read: number;
   returned: number;
   target: string;
   used: number;

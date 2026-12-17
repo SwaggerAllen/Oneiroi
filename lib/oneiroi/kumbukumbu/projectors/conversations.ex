@@ -480,7 +480,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
             session_key: e.session_key,
             turn_ref: e.turn_ref,
             target: field(use, :target),
-            stage: field(use, :stage),
+            stage: retrieval_stage(use),
             via: field(use, :via),
             at: e.at
           }
@@ -494,6 +494,15 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
       {:ok, add_counts(repo, e.resident_id, party, inserted)}
     end)
   end)
+
+  # Older events sometimes named a deliberate open as use. Preserve its
+  # provable read, without treating a list of citations as an open.
+  defp retrieval_stage(use) do
+    if field(use, :stage) == "used" and
+         field(use, :via) in ~w(bookmark_open library_read writing_get source_read repo_read),
+       do: "read",
+       else: field(use, :stage)
+  end
 
   defp add_counts(_repo, _resident_id, _party, []), do: 0
 
@@ -514,6 +523,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
                 returned: fragment("? + EXCLUDED.returned", c.returned),
                 carried: fragment("? + EXCLUDED.carried", c.carried),
                 used: fragment("? + EXCLUDED.used", c.used),
+                read: fragment("? + EXCLUDED.read", c.read),
+                last_read_at: fragment("GREATEST(?, EXCLUDED.last_read_at)", c.last_read_at),
                 last_returned_at:
                   fragment("GREATEST(?, EXCLUDED.last_returned_at)", c.last_returned_at),
                 last_used_at: fragment("GREATEST(?, EXCLUDED.last_used_at)", c.last_used_at)

@@ -11,6 +11,28 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
     kind_window: 2
   }
 
+  test "positive 17 selection fixture: the known target of each pooled kind passes the same budget" do
+    known = [
+      candidate("bookmark", "1"),
+      candidate("journal", "2026-01-04/1"),
+      candidate("scene", "2026-01-04/1"),
+      candidate("position", "1"),
+      candidate("transcript", "session/answer"),
+      candidate("letter", "1"),
+      candidate("writing", "garden")
+    ]
+
+    noise =
+      for n <- 1..20,
+          do: candidate("transcript", "session/noise-#{n}", "mechanics of patio repair")
+
+    limits = %{@limits | ranked: %{lines: 8, tokens: 1500}, kind_window: 7}
+    result = CommonRecall.select("garden flowers today", noise ++ known, [], MapSet.new(), limits)
+    assert MapSet.new(result.ranked, & &1.candidate.citation) == MapSet.new(known, & &1.citation)
+    assert result.ranked_tokens <= limits.ranked.tokens
+    assert Enum.all?(result.near_misses, &(&1.reason == :below_threshold))
+  end
+
   test "positive 13: canonical ties and duplicate origins survive reordered inputs" do
     lexical = candidate("journal", "2026-01-04/1")
     another = candidate("journal", "2026-01-04/2")

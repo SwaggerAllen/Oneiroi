@@ -123,15 +123,26 @@ defmodule OneiroiWeb.MemoryJSON do
     %Schema{
       title: "RetrievalCount",
       description:
-        "What retrieval did with one target (kumbukumbu#43): the target in citation form, how often it was considered, returned and used, and when last returned and used. The resident reads the same numbers.",
+        "What retrieval did with one target (kumbukumbu#43): the target in citation form, how often it was considered, returned, read and used, and when last returned, read and used. The resident reads the same numbers.",
       type: :object,
       additionalProperties: false,
-      required: [:target, :considered, :returned, :used, :last_returned_at, :last_used_at],
+      required: [
+        :target,
+        :considered,
+        :returned,
+        :read,
+        :used,
+        :last_returned_at,
+        :last_read_at,
+        :last_used_at
+      ],
       properties: %{
         target: %Schema{type: :string},
         considered: %Schema{type: :integer},
         returned: %Schema{type: :integer},
         used: %Schema{type: :integer},
+        read: %Schema{type: :integer},
+        last_read_at: %Schema{type: :string, format: :"date-time", nullable: true},
         last_returned_at: %Schema{type: :string, format: :"date-time", nullable: true},
         last_used_at: %Schema{type: :string, format: :"date-time", nullable: true}
       }

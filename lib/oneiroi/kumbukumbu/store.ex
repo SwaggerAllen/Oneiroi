@@ -250,6 +250,8 @@ defmodule Oneiroi.Kumbukumbu.Store do
           returned: type(sum(c.returned), :integer),
           carried: type(sum(c.carried), :integer),
           used: type(sum(c.used), :integer),
+          read: type(sum(c.read), :integer),
+          last_read_at: max(c.last_read_at),
           last_returned_at: max(c.last_returned_at),
           last_used_at: max(c.last_used_at)
         }
@@ -289,6 +291,8 @@ defmodule Oneiroi.Kumbukumbu.Store do
         returned: Enum.count(rows, &(&1.stage == "returned" and &1.via not in @carried)),
         carried: Enum.count(rows, &(&1.stage == "returned" and &1.via in @carried)),
         used: Enum.count(rows, &(&1.stage == "used")),
+        read: Enum.count(rows, &(&1.stage == "read")),
+        last_read_at: latest(rows, "read"),
         last_returned_at: latest(rows, "returned"),
         last_used_at: latest(rows, "used")
       }

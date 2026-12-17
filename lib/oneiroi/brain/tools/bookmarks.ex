@@ -66,7 +66,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
       ),
       spec(
         "memory_use",
-        "How your retrieval has been used, target by target: how often each bookmark, document, transcript, habit or commitment was considered (ranked by the memory agent), returned (put in front of you, or handed back by a search or list) and used (opened, read or cited by you, or read whole with source_read or repo_read), and when last returned and used; a section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind narrows to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted. turn (a turn's ref) reads instead what that turn learned: what it used and from where (your list, your text, or both), the names refused, each connection it changed with its weight before and after, and what was missing.",
+        "How your retrieval has been used, target by target: how often each bookmark, document, transcript, habit or commitment was considered (ranked by the memory agent), returned (put in front of you, or handed back by a search or list), read (an open delivered words), or used (you named it in feedback or cited it in an output), and when last returned, read and used; a section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind narrows to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted. turn (a turn's ref) reads instead what that turn learned: what it used and from where (your list, your text, or both), the names refused, each connection it changed with its weight before and after, and what was missing.",
         %{
           turn: %{type: "string"},
           kind: %{type: "string"},
@@ -486,7 +486,11 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     carried =
       if carried > 0, do: ", carried #{carried} (loaded every turn, never chosen)", else: ""
 
-    "#{r.target}: considered #{r.considered}, returned #{r.returned}, used #{r.used}#{carried}" <>
+    "#{r.target}: considered #{r.considered}, returned #{r.returned}, read #{r.read}, used #{r.used}#{carried}" <>
+      if(r.last_read_at,
+        do: "; last read #{local_day(r.last_read_at)}",
+        else: ""
+      ) <>
       if(r.last_used_at,
         do: "; last used #{local_day(r.last_used_at)}",
         else: ""

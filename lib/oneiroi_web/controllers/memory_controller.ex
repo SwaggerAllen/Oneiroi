@@ -298,6 +298,8 @@ defmodule OneiroiWeb.MemoryController do
           :considered,
           :returned,
           :used,
+          :read,
+          :last_read_at,
           :last_returned_at,
           :last_used_at
         ])
