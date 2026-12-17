@@ -11,6 +11,7 @@ defmodule Oneiroi.Brain.ToolFamilyGate do
   family build.
   """
 
+  alias Oneiroi.Brain.Error
   alias Oneiroi.Config
 
   @suite "tool-families-v1"
@@ -186,12 +187,23 @@ defmodule Oneiroi.Brain.ToolFamilyGate do
          true <- counts.calls > 0 and counts.requests > 0 and counts.recovery_requested > 0 do
       {:ok, counts}
     else
-      false -> {:error, "missing registered metadata or zero required denominator"}
-      {:error, _} = error -> error
+      false ->
+        {:error,
+         Error.new(:brain_tool_gate_invalid, :brain_tool_gate_incomplete,
+           reason: "missing registered metadata or zero required denominator"
+         )}
+
+      {:error, _} = error ->
+        error
     end
   end
 
-  def score(_), do: {:error, "unrecognized tool-family gate artifact"}
+  def score(_),
+    do:
+      {:error,
+       Error.new(:brain_tool_gate_invalid, :brain_tool_gate_unrecognized,
+         reason: "unrecognized tool-family gate artifact"
+       )}
 
   @doc "Compares registered evidence without rounding rates before the decision."
   def compare(flat, family) do
@@ -217,12 +229,23 @@ defmodule Oneiroi.Brain.ToolFamilyGate do
              family_counts.completed >= flat_counts.completed
        }}
     else
-      false -> {:error, "baseline or fixture registration differs from the recorded comparison"}
-      {:error, _} = error -> error
+      false ->
+        {:error,
+         Error.new(:brain_tool_gate_invalid, :brain_tool_gate_comparator,
+           reason: "baseline or fixture registration differs from the recorded comparison"
+         )}
+
+      {:error, _} = error ->
+        error
     end
   end
 
-  def compare(_, _, _), do: {:error, "expected flat and family evidence with an allowed margin"}
+  def compare(_, _, _),
+    do:
+      {:error,
+       Error.new(:brain_tool_gate_invalid, :brain_tool_gate_comparison_shape,
+         reason: "expected flat and family evidence with an allowed margin"
+       )}
 
   defp report_identity(registration) do
     %{identity: Map.take(registration, ~w(model model_revision provider recorded_as))}
@@ -265,9 +288,16 @@ defmodule Oneiroi.Brain.ToolFamilyGate do
 
       if map_size(indexed) == size,
         do: {:ok, indexed},
-        else: {:error, "duplicate gate cases"}
+        else:
+          {:error,
+           Error.new(:brain_tool_gate_invalid, :brain_tool_gate_duplicate,
+             reason: "duplicate gate cases"
+           )}
     else
-      {:error, "missing, invalid or extra gate cases"}
+      {:error,
+       Error.new(:brain_tool_gate_invalid, :brain_tool_gate_case_count,
+         reason: "missing, invalid or extra gate cases"
+       )}
     end
   end
 
@@ -298,7 +328,10 @@ defmodule Oneiroi.Brain.ToolFamilyGate do
         :error ->
           {:halt,
            {:error,
-            "missing or invalid evidence for #{entry["case"]}, repetition #{entry["repetition"]}"}}
+            Error.new(:brain_tool_gate_invalid, :brain_tool_gate_evidence,
+              reason:
+                "missing or invalid evidence for #{entry["case"]}, repetition #{entry["repetition"]}"
+            )}}
       end
     end)
   end

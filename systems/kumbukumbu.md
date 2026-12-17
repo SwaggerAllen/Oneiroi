@@ -80,6 +80,7 @@ for a coder's conversation, #169-#171: `TurnStarted` (version 2),
 `WakeAnswered`); the
 `kumbukumbu_session`, `kumbukumbu_message`,
 `kumbukumbu_capture_failure`, `kumbukumbu_context_injection`,
+`kumbukumbu_turn_surface` (the initial tool surface of a resident turn),
 `kumbukumbu_retrieval_use`, `kumbukumbu_retrieval_count` and `kumbukumbu_thread_reply` (#146) projections, scoped by the resident and by
 the account party to the session, and the `kumbukumbu_bookmark`,
 `kumbukumbu_bookmark_proposal`, `kumbukumbu_revision`,

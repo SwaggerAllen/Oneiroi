@@ -10,6 +10,10 @@ defmodule Oneiroi.Brain.Errors do
   @spec all() :: [tuple()]
   def all do
     [
+      {:brain_tool_gate_invalid,
+       "the tool-family comparison is missing valid registered evidence (brain#197)",
+       remedy:
+         "check the exact model, fixture revision, and complete scored records for both surfaces"},
       {:brain_queue_document_absent,
        "a document named to the house queue is one that exists: no file is at that citation (sunna#95)",
        remedy:

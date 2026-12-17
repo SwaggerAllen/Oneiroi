@@ -26,13 +26,13 @@ defmodule Mix.Tasks.Oneiroi.ToolFamilyGate do
     Mix.Task.run("compile")
     Oneiroi.Boot.load!()
 
-    with {:ok, flat} <- read_report(flat_path),
-         {:ok, family} <- read_report(family_path),
-         {:ok, result} <- ToolFamilyGate.compare(flat, family) do
-      print(result)
-      if not result.passed, do: exit({:shutdown, 1})
-    else
-      {:error, reason} -> Mix.raise(reason)
+    case ToolFamilyGate.compare(read_report(flat_path), read_report(family_path)) do
+      {:ok, result} ->
+        print(result)
+        if not result.passed, do: exit({:shutdown, 1})
+
+      {:error, error} ->
+        Mix.raise(error.details[:reason])
     end
   end
 
@@ -43,12 +43,12 @@ defmodule Mix.Tasks.Oneiroi.ToolFamilyGate do
     case File.read(path) do
       {:ok, data} ->
         case JSON.decode(data) do
-          {:ok, report} -> {:ok, report}
-          {:error, _} -> {:error, "invalid JSON artifact at #{path}"}
+          {:ok, report} -> report
+          {:error, _} -> Mix.raise("invalid JSON artifact at #{path}")
         end
 
       {:error, reason} ->
-        {:error, "cannot read #{path}: #{:file.format_error(reason)}"}
+        Mix.raise("cannot read #{path}: #{:file.format_error(reason)}")
     end
   end
 
