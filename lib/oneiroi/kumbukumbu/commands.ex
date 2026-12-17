@@ -208,6 +208,7 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :embedding_model,
         :outputs,
         :feedback,
+        :feedback_record,
         :paths
       ]
   end
@@ -219,7 +220,7 @@ defmodule Oneiroi.Kumbukumbu.Commands do
 
   defmodule FailCapture do
     use Oneiroi.Command,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :reason, :surface_kind]
+      fields: [:id, :resident_id, :session_key, :turn_ref, :reason, :surface_kind, :retrieval]
   end
 
   defmodule ResolveCaptureFailure do

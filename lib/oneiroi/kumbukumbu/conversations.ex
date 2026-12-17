@@ -459,7 +459,15 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   cite in it (kumbukumbu#156), and `feedback:` carries the feedback
   tool's reading, list and refusals on its own recording.
   """
-  def record_retrieval(resident_id, key, turn_ref, uses, %Actor{} = actor, opts \\ [])
+  def record_retrieval(
+        resident_id,
+        key,
+        turn_ref,
+        uses,
+        %Actor{} = actor,
+        opts \\ [],
+        dispatch \\ &Router.dispatch_sited/1
+      )
       when is_list(uses) do
     command = %Commands.RecordRetrieval{
       actor: actor,
@@ -473,16 +481,47 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       embedding_model: ranked_with(uses),
       outputs: outputs(uses),
       feedback: Keyword.get(opts, :feedback),
+      feedback_record: Keyword.get(opts, :feedback_record),
       paths: paths(uses)
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    case dispatch.(command) do
+      {:ok, _} -> :ok
+      {:error, _} = failure -> remember_retrieval_failure(command, failure)
+    end
+  end
+
+  defp remember_retrieval_failure(%{feedback_record: nil}, failure), do: failure
+
+  defp remember_retrieval_failure(command, failure) do
+    payload =
+      Map.take(command, [
+        :ref,
+        :uses,
+        :embedding_model,
+        :outputs,
+        :feedback,
+        :feedback_record,
+        :paths
+      ])
+
+    with :ok <-
+           fail_capture(
+             command.resident_id,
+             command.session_key,
+             command.turn_ref,
+             "The turn was captured, but memory feedback could not be settled.",
+             command.actor,
+             retrieval: payload
+           ) do
+      failure
+    end
   end
 
   # The vias through which a turn's own outputs cite (kumbukumbu#156):
   # its reply, a document it writes and a letter it sends. What they
   # cite is used, whatever retrieval returned.
-  @output_vias ["reply", "document_write", "letter_send"]
+  @output_vias ["reply", "document_write", "letter_send", "output"]
 
   defp outputs(uses) do
     for %{stage: "used", via: via, target: target} <- uses,
@@ -565,7 +604,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       session_key: key,
       turn_ref: turn_ref,
       reason: reason,
-      surface_kind: Keyword.get(opts, :surface_kind)
+      surface_kind: Keyword.get(opts, :surface_kind),
+      retrieval: Keyword.get(opts, :retrieval)
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok

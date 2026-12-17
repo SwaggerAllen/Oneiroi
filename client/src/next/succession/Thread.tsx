@@ -4,7 +4,7 @@ import { api } from '../../api/client';
 import type { Preparation, Seat, StepEntry, Succession, ThreadRead, ThreadStep } from '../../api/types';
 import * as chat from '../chat/chat.css';
 import * as tabCss from '../chat/chatTab.css';
-import { Markdown } from '../chat/Markdown';
+import { Markdown, UseCitations } from '../chat/Markdown';
 import { Composer } from '../house/Composer';
 import { useWorkspaceLive } from '../house/space';
 import { useStuckToBottom } from '../house/stuck';
@@ -133,6 +133,7 @@ function Entry({ e, me }: { e: StepEntry; me: string | undefined }) {
   const mine = !!e.party && isMine(e.party, me);
   const who = mine ? 'You' : (e.by ?? 'Someone');
   const at = when(e.at);
+  const citations = e.party?.startsWith('resident:') && <UseCitations citations={e.use_citations} />;
   switch (e.kind) {
     case 'event':
       return <p className={chat.system}>{`${e.text} · ${at}`}</p>;
@@ -140,7 +141,12 @@ function Entry({ e, me }: { e: StepEntry; me: string | undefined }) {
       return <p className={chat.system}>{`${who} passed · ${at}`}</p>;
     case 'turn':
       // A turn given to one (an old private one says only that it was given).
-      return <p className={chat.system}>{`${who} gave ${e.to ?? 'someone'} a turn${e.text ? `: ${e.text}` : ''} · ${at}`}</p>;
+      return (
+        <div>
+          <p className={chat.system}>{`${who} gave ${e.to ?? 'someone'} a turn${e.text ? `: ${e.text}` : ''} · ${at}`}</p>
+          {e.text && citations}
+        </div>
+      );
     default:
       return mine ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
@@ -149,6 +155,7 @@ function Entry({ e, me }: { e: StepEntry; me: string | undefined }) {
             <span>You</span>
           </span>
           <div className={chat.mine}>{e.text.trim()}</div>
+          {citations}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -158,6 +165,7 @@ function Entry({ e, me }: { e: StepEntry; me: string | undefined }) {
           </span>
           <div className={chat.prose}>
             <Markdown text={e.text.trim()} onCite={() => undefined} />
+            {citations}
           </div>
         </div>
       );

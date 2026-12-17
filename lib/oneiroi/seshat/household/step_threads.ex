@@ -142,6 +142,7 @@ defmodule Oneiroi.Seshat.Household.StepThreads do
       party: party(meta),
       to_party: blank(meta["to"]),
       withheld: false,
+      writing_turn: meta["written_in"],
       by: meta["by"],
       text: String.trim(body),
       at: meta["at"]

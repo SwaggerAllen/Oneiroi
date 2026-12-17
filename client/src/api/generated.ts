@@ -469,6 +469,7 @@ export interface HouseLetter {
   /** Null on a sealed letter's envelope (kumbukumbu#93): from, to and when alone. */
   text: string | null;
   to: string;
+  use_citations?: string[];
 }
 
 /** What the index holds now (kumbukumbu#38): the numbers listed, in the index's order, and the server's own words for the rule. The client renders these and restates nothing of how the index is built. */
@@ -931,6 +932,7 @@ export interface Message {
   /** the thread its turn is a reply in (kumbukumbu#146), unread there alone: her chat shows it read, minimized to one line; null, or absent outside a conversation's transcript, for a message that is no thread reply */
   thread?: { reply?: number | null; thread: string; } | null;
   turn_ref: string;
+  use_citations?: string[];
 }
 
 export interface ModelCounts {
@@ -1809,7 +1811,7 @@ export interface ResidentRuntimeSet {
 /** One of her own threads whole (seshat#106): its trunk, every reply in order, the document it is on as it stands, and the text her turn reads. */
 export interface ResidentThread {
   /** the document it is on: its path, latest commit, and whether it is still there */
-  doc: { commit: string | null; path: string; present: boolean; } | null;
+  doc: { commit: string | null; path: string; present: boolean; use_citations?: string[]; } | null;
   path: string;
   replies: ThreadPost[];
   /** the thread as her turn reads it */
@@ -2407,12 +2409,14 @@ export interface ThreadEntry {
   seq: number;
   text: string;
   to: string | null;
+  use_citations?: string[];
 }
 
 /** One post of a resident's own thread (seshat#106): its front matter (`by`, `by_kind`: witness, resident, platform or job, `posted_at` or `at`, …) and its body. */
 export interface ThreadPost {
   body: string;
   meta: Record<string, string>;
+  use_citations?: string[];
 }
 
 /** A resident a message in a step's thread may be sent to alone (janus#129, seshat#124): her (`resident`) first, then her resident judges (`judge`). */

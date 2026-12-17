@@ -287,7 +287,11 @@ defmodule Oneiroi.Kumbukumbu.Store do
         target: target,
         considered: Enum.count(rows, &(&1.stage == "considered" and &1.via not in @carried)),
         returned: Enum.count(rows, &(&1.stage == "returned" and &1.via not in @carried)),
-        carried: Enum.count(rows, &(&1.stage == "returned" and &1.via in @carried)),
+        carried:
+          Enum.count(
+            rows,
+            &(&1.stage == "carried" or (&1.stage == "returned" and &1.via in @carried))
+          ),
         used: Enum.count(rows, &(&1.stage == "used")),
         last_returned_at: latest(rows, "returned"),
         last_used_at: latest(rows, "used")
@@ -1211,6 +1215,39 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
+  @doc "The completed feedback record of a turn, under the current resident scope."
+  @spec settled_feedback(String.t(), String.t() | nil) :: struct() | nil
+  def settled_feedback(turn_ref, session_key \\ nil) do
+    query = from(f in Oneiroi.Kumbukumbu.Store.TurnFeedback, where: f.turn_ref == ^turn_ref)
+
+    query =
+      if session_key, do: from(f in query, where: f.session_key == ^session_key), else: query
+
+    Repo.one(from(f in query, limit: 1))
+  end
+
+  @doc "The outputs dispatched after a captured reply, under its resident scope."
+  @spec delivered_feedback_outputs(String.t(), String.t()) :: [map()]
+  def delivered_feedback_outputs(key, turn_ref) do
+    numbers =
+      Repo.all(
+        from(l in HouseLetter,
+          where: l.turn_ref == ^turn_ref and l.from_session == ^key,
+          select: l.number
+        )
+      )
+
+    letters = Enum.map(numbers, &%{"kind" => "letter", "ref" => to_string(&1)})
+
+    case Map.get(thread_replies(key, [turn_ref]), turn_ref) do
+      %{thread: thread, reply: n} ->
+        letters ++ [%{"kind" => "household", "ref" => "#{thread}##{n}"}]
+
+      nil ->
+        letters
+    end
+  end
+
   @doc "How many use-citations (`:use_citation`) or turn connections (`:turn_edge`) the refold's generation holds (kumbukumbu#162)."
   @spec count_generation_4(:use_citation | :turn_edge) :: non_neg_integer()
   def count_generation_4(table) do
@@ -1542,6 +1579,16 @@ defmodule Oneiroi.Kumbukumbu.Store do
         }
       )
     )
+  end
+
+  @doc "Whether a turn has a stored feedback answer."
+  @spec feedback_given?(String.t()) :: boolean()
+  def feedback_given?(turn_ref) do
+    Repo.exists?(
+      from(u in RetrievalUse,
+        where: u.turn_ref == ^turn_ref and u.via == "feedback" and u.stage in ["used", "answered"]
+      )
+    ) or match?(%{reading: reading} when is_binary(reading), settled_feedback(turn_ref))
   end
 
   @doc "The bookmarks a turn's feedback said it used (kumbukumbu#112): their targets, `bookmark/<n>`."

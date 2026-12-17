@@ -39,6 +39,19 @@ defmodule Oneiroi.Seshat.Provenance do
     end
   end
 
+  @doc "The turn that wrote the exact words already read from a document."
+  @spec writing_turn(String.t(), String.t(), String.t()) :: String.t() | nil
+  def writing_turn(resident_id, path, words) do
+    hash = Documents.hash(words)
+
+    versions = Scope.resident(resident_id, fn -> Store.versions(path) end)
+
+    case Enum.find(versions, &(&1.act == "written" and &1.hash == hash)) do
+      %{turn_ref: ref} -> ref
+      nil -> nil
+    end
+  end
+
   @doc "The kept ledger of the version holding `content` at `path`, or nil: what reading those words adds to a turn (kumbukumbu#84)."
   def ledger_of(resident_id, path, content) when is_binary(content) do
     case written(resident_id, path, Documents.hash(content)) do

@@ -26,6 +26,12 @@ describe('notices', () => {
     expect(keysFor('r1', n('journal'))).toEqual([timeKey('r1')]);
   });
 
+  it('refreshes the resident’s visible outputs when the turn’s retrieval is recorded', () => {
+    expect(keysFor('r1', { ...n('conversation-main'), kind: 'RetrievalRecorded' })).toContainEqual(residentKey('r1', 'records'));
+    expect(keysFor('r1', { ...n('conversation-main'), kind: 'RetrievalRecorded' })).toContainEqual(residentKey('r1', 'threads'));
+    expect(keysFor('r1', { ...n('conversation-main'), kind: 'RetrievalRecorded' })).toContainEqual(residentKey('r1', 'mail', 'letters'));
+  });
+
   it('never reads the bell again for a notice: its list is pushed (brain#94)', () => {
     expect(keysFor('r1', n('work'))).toEqual([
       sessionsKey('r1'),

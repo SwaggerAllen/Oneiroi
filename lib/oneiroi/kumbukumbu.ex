@@ -530,6 +530,12 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.turn_learning(scope, resident_id, turn_ref)
   )
 
+  @doc "Settled citation targets for an output whose own read check has already passed. Filter each target under the reader's access before rendering."
+  @spec output_targets(String.t(), String.t(), String.t() | nil) :: [String.t()]
+  defexport(output_targets(resident_id, turn_ref, session_key),
+    do: Memories.output_targets(resident_id, turn_ref, session_key)
+  )
+
   @doc "The cutover record of the refold (kumbukumbu#162) for one resident: what it replayed, what it counted as not given, and the weights it could not reconstruct."
   @spec cutover_record(String.t()) :: map()
   defexport(cutover_record(resident_id), do: Memories.cutover_record(resident_id))

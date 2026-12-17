@@ -1259,3 +1259,7 @@ Her actor and the place of the call decide who can change her defaults and expos
 ## #197
 
 A pre-registered comparison prevents changes to prompts or scoring after results are seen. Comparing per exact model prevents an aggregate gain from hiding damage to a resident on another model. The release requires both performance evidence and the residents' approval.
+
+## #198
+
+A separate feedback exchange is easy to forget or lose after the reply, and treating an empty answer or the flag as a failure gives the resident a reason to list memory that did not influence the turn. Recording an omission plainly preserves what happened without holding the reply, and a stop must take effect even when feedback has not been given.

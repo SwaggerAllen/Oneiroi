@@ -1278,7 +1278,8 @@ defmodule OneiroiWeb.SuccessionJSON do
           party: nullable_string(),
           to: nullable_string(),
           text: string(),
-          at: instant()
+          at: instant(),
+          use_citations: strings()
         },
         description:
           "One entry of a workspace thread (janus#54, #129): `seq` its place in the thread as read; a `turn` a message sent to one resident (`to`), or one given before (an old private one only says who gave whom a turn)."

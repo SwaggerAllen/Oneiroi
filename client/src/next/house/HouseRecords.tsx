@@ -1,7 +1,7 @@
 import { draftKey, useDrafts } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { api, RequestFailed, type HouseDoc as HouseDocument } from '../../api/client';
-import { Markdown } from '../chat/Markdown';
+import { Markdown, UseCitations } from '../chat/Markdown';
 import { AddDocument } from '../records/AddDocument';
 import * as css from '../records/records.css';
 import { Tree } from '../records/Tree';
@@ -13,6 +13,7 @@ import { HOUSE } from './keys';
 import { filesKey, HOUSE_SPACE, spaceApi, threadKeyIn, useWorkspaceLive, type Space } from './space';
 import { meKey } from '../state/keys';
 import { useAction } from '../state/useAction';
+import { PUSHED_FALLBACK_MS } from '../live/notices';
 
 /**
  * The house's Records (screen:next-house; the witness, 2026-11-16: "almost
@@ -75,6 +76,8 @@ function SpaceDoc({ path, onBack, space }: { path: string; onBack: () => void; s
   const read = useQuery({
     queryKey: threadKeyIn(space, path),
     queryFn: () => spaceApi(space).read(path),
+    // The author's session may settle use-citations after the document's write notice.
+    refetchInterval: PUSHED_FALLBACK_MS,
     retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
   });
   const folder = path.includes('/') ? path.split('/')[0] : 'the workspace';
@@ -90,7 +93,12 @@ function SpaceDoc({ path, onBack, space }: { path: string; onBack: () => void; s
         {source && <p className={css.note}>A copy of {source}, promoted by her for C0.</p>}
         {read.isPending && <p className={css.note}>Reading…</p>}
         {read.error && <p className={css.note}>This record couldn't be read.</p>}
-        {read.data && <Markdown text={strip(read.data.content)} onCite={() => undefined} breaks={path.startsWith('threads/')} />}
+        {read.data && (
+          <>
+            <Markdown text={strip(read.data.content)} onCite={() => undefined} breaks={path.startsWith('threads/')} />
+            <UseCitations citations={read.data.use_citations} />
+          </>
+        )}
       </div>
     </ScrollArea>
   );
@@ -100,6 +108,8 @@ function HouseDoc({ path, onBack }: { path: string; onBack: () => void }) {
   const read = useQuery({
     queryKey: threadKeyIn(HOUSE_SPACE, path),
     queryFn: () => api.householdRead(path),
+    // The author's session may settle use-citations after the document's write notice.
+    refetchInterval: PUSHED_FALLBACK_MS,
     retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
   });
   const folder = path.includes('/') ? path.split('/')[0] : 'the house';
@@ -119,7 +129,12 @@ function HouseDoc({ path, onBack }: { path: string; onBack: () => void }) {
         {read.isPending && <p className={css.note}>Reading…</p>}
         {read.error && <p className={css.note}>This record couldn't be read.</p>}
         {read.data?.sharing && <Sharing path={path} doc={read.data} />}
-        {read.data && !read.data.sharing && <Markdown text={strip(read.data.content)} onCite={() => undefined} breaks={path.startsWith('threads/')} />}
+        {read.data && !read.data.sharing && (
+          <>
+            <Markdown text={strip(read.data.content)} onCite={() => undefined} breaks={path.startsWith('threads/')} />
+            <UseCitations citations={read.data.use_citations} />
+          </>
+        )}
         {citation && <ThreadBar citation={citation} />}
       </div>
     </ScrollArea>
@@ -154,6 +169,7 @@ function Sharing({ path, doc }: { path: string; doc: HouseDocument }) {
       {draft === null ? (
         <>
           <Markdown text={strip(doc.content)} onCite={() => undefined} />
+          <UseCitations citations={doc.use_citations} />
           {editable && (
             <div className={css.restore}>
               <button type="button" className={css.action} onClick={() => setDraft(strip(doc.content))}>

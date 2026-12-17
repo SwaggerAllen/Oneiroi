@@ -69,6 +69,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
          meta =
            thread_meta(title, by, actor) ++
              work_meta(task) ++
+             Files.optional("written_in", ref) ++
              [{"doc", path}] ++ Files.optional("doc_commit", commit),
          body =
            "A document post on #{path}#{Files.draft_at(commit)}." <>
@@ -352,7 +353,11 @@ defmodule Oneiroi.Seshat.Household.Documents do
 
   defp write_document(actor, w, view, {path, title, text, sharing}, ref) do
     by = Core.author(w, actor)
-    meta = thread_meta(title || Path.basename(path, ".md"), by, actor) ++ sharing
+
+    meta =
+      thread_meta(title || Path.basename(path, ".md"), by, actor) ++
+        sharing ++
+        Files.optional("written_in", ref)
 
     with false <- Files.has?(view, path),
          :ok <-

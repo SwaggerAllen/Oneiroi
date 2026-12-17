@@ -30,6 +30,7 @@ export interface SessionEvents {
   started: (turnRef: string) => void;
   status: (turnRef: string, state: string, detail: { name?: string; ahead?: number; into?: string } | null) => void;
   turn: (turnRef: string) => void;
+  settled: (turnRef: string) => void;
   failed: (turnRef: string, reason: string) => void;
 }
 
@@ -166,7 +167,7 @@ export class Live {
 
   /**
    * Joins a session's stream (spec §5, brain#45) on the same socket:
-   * turn_started, status, turn, failed (no deltas: her reply lands whole,
+   * turn_started, status, turn, turn_settled, failed (no deltas: her reply lands whole,
    * the witness, 2026-11-21). Returns a leave function.
    */
   session(residentId: string, key: string, on: SessionEvents): () => void {
@@ -189,6 +190,7 @@ export class Live {
       on.status(p.turn_ref, p.state, p.detail),
     );
     channel.on('turn', (p: { turn_ref: string }) => on.turn(p.turn_ref));
+    channel.on('turn_settled', (p: { turn_ref: string }) => on.settled(p.turn_ref));
     channel.on('failed', (p: { turn_ref: string; reason: string }) => on.failed(p.turn_ref, p.reason));
     // A rejoin after an outage: what landed meanwhile is read again.
     channel.join().receive('ok', (working?: { running?: string | null; queued?: string[] }) => on.joined({ running: working?.running ?? null, queued: working?.queued ?? [] }));
