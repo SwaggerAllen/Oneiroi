@@ -164,6 +164,45 @@ defmodule Oneiroi.Sunna.Coders do
   defp settled(:ok), do: :ok
   defp settled({:error, error}), do: log(error)
 
+  # ---- a step resting on its question (sunna#225) ----
+
+  @doc """
+  A turn of her coder's conversation ended, other than by the next turn
+  starting (sunna#225): each step of her coder's bound live to it and in
+  play (active, or handed off) rests if one of its own questions is
+  open. Nothing for any other step.
+  """
+  @spec turn_closed(String.t(), String.t(), String.t() | nil) :: :ok
+  def turn_closed(resident_id, key, turn) do
+    coder = Assignee.print(Assignee.coder(resident_id))
+
+    for s <- Bindings.bound_to(key, ["live"]), s.assignee == coder, in_play?(s) do
+      case Queues.rest_step(s.household_id, s.task, s.act, "#{key}/#{turn}") do
+        {:ok, _} -> :ok
+        {:error, error} -> log(error)
+      end
+    end
+
+    :ok
+  end
+
+  @doc """
+  A letter to her coder citing a step (sunna#219), from her or her
+  witness: the step's rest on its question lifted (sunna#225). The
+  platform's own letters (a question's answer or withdrawal) lift
+  nothing by themselves: what they carry closes the question.
+  """
+  @spec letter_for_step(map(), map() | nil) :: :ok
+  def letter_for_step(%{"household" => h, "task" => task, "act" => act}, %{kind: kind})
+      when kind in [:resident, :witness] and is_binary(h) and is_integer(task) do
+    case Queues.lift_rest(h, task, [act], "letter") do
+      {:ok, _} -> :ok
+      {:error, error} -> log(error)
+    end
+  end
+
+  def letter_for_step(_step, _actor), do: :ok
+
   # ---- the sweep ----
 
   @doc "Every limited secondary whose reset time came, cleared (`reset`); each clear rings its bell."
