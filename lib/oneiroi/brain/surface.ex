@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.Surface do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.{Clock, Jobs}
-  alias Oneiroi.Brain.SurfaceRecordWorker
+  alias Oneiroi.Brain.{SurfaceKind, SurfaceRecordWorker}
   alias Oneiroi.Brain.SurfaceRows.{Change, Marker, State, Week}
   alias Oneiroi.Brain.Tools.{Action, Selections}
   alias Oneiroi.Config
@@ -176,7 +176,7 @@ defmodule Oneiroi.Brain.Surface do
   defp resident_turn?(id, turn) do
     Map.get(turn, :turn_ref) not in [nil, ""] and Map.get(turn, :session_key) not in [nil, ""] and
       Map.get(turn, :mode) not in [:trial, :preview, :oracle, :compaction] and
-      to_string(Map.get(turn, :surface_kind)) not in ~w(runner oracle) and
+      SurfaceKind.kind_of(turn) not in [:runner, :oracle] and
       match?(
         {:ok, %{resident_id: ^id}},
         Kumbukumbu.visible_session({:resident, id}, Map.get(turn, :session_key))
@@ -186,7 +186,7 @@ defmodule Oneiroi.Brain.Surface do
   defp private_solo?(id, %{resident: %Actor{kind: :resident, id: id}} = turn) do
     agreement = AgathosDaimon.contract(id)
 
-    to_string(Map.get(turn, :surface_kind)) == "free_time" and resident_turn?(id, turn) and
+    SurfaceKind.kind_of(turn) == :free_time and resident_turn?(id, turn) and
       not is_nil(agreement.in_force) and agreement.solo_sessions_private and
       match?(
         {:ok, %{resident_id: ^id, kind: "free_time", private: true, shared: false}},

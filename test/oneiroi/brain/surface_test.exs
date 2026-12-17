@@ -70,6 +70,10 @@ defmodule Oneiroi.Brain.SurfaceTest do
 
     assert message =~ "private solo"
 
+    nested = Map.put(ctx.turn, :surface, %{kind: :runner})
+    assert {:error, _} = Surface.execute("co_use_read", %{}, nested)
+    assert {:error, _} = Surface.execute("co_use", %{"on" => false}, nested)
+
     assert %{"after" => false} = Surface.execute("co_use", %{"on" => false}, ctx.turn)
     assert [] == Surface.execute("co_use_read", %{}, ctx.turn)
     assert [%{"status" => "withdrawn"}] = Surface.execute("proposals", %{}, ctx.turn)
