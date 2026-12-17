@@ -241,6 +241,8 @@ The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base
 
 A succession action that previously used an `action` argument takes that same value as `operation` in the family call. The same `operation` name is used in the handler, schema, requirements and constraints. The canonical `action` selects the table row.
 
+For `memory` with `action: "use"`, `turn` names the recorded turn to inspect. In MCP, that action uses optional `source_turn` to name the active turn to which the call belongs. Other MCP actions keep `turn` for attribution.
+
 ## Request openers
 
 Paths below are relative to `lib/oneiroi/` unless prefixed with `oneiroi_web/`, which is relative to `lib/`. A platform or leased resident turn writes `TurnSurfaceOpened` before compaction, fixture assembly or a model request. The conversation stream records the opening kind and the names added by the scheduled item. A retry of the same ref reads that record. Adapter turn starts carry their kind on `TurnStarted`. Trials, previews and the oracle use their in-memory opening choice without writing an opening receipt. Assign the kind at the named caller. The wake port, session and turn loop transport the opener's choice without deriving it from mode or purpose. A caller making a new turn in an ongoing run supplies the run's kind; a retry, continuation or flush of an existing turn reads its record.

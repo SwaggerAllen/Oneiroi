@@ -65,6 +65,37 @@ defmodule OneiroiWeb.AdapterTest do
     end
   end
 
+  test "memory use keeps the learning subject apart from MCP turn attribution", ctx do
+    id = ctx.resident.id
+
+    %{"key" => key} =
+      ctx.conn
+      |> as_adapter(ctx.token)
+      |> post("/v1/residents/#{id}/sessions", %{kind: "main"})
+      |> json_response(201)
+
+    %{"turn_ref" => source} =
+      ctx.conn
+      |> as_adapter(ctx.token)
+      |> post("/v1/residents/#{id}/turn-start", %{session_key: key})
+      |> json_response(201)
+
+    assert %{
+             "result" => %{
+               "content" => [%{"text" => text}],
+               "_meta" => %{"oneiroi/turn" => %{"ref" => ^source, "rule" => "named"}}
+             }
+           } =
+             ctx.conn
+             |> rpc(ctx.token, "tools/call", %{
+               name: "memory",
+               arguments: %{action: "use", turn: "no-learning-here", source_turn: source}
+             })
+             |> json_response(200)
+
+    assert text =~ "no learning is recorded for turn no-learning-here"
+  end
+
   test "an adapter opens its session, starts a turn, bookmarks over MCP against it, and captures the turn",
        ctx do
     id = ctx.resident.id

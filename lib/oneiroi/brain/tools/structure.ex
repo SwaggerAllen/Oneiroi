@@ -6,8 +6,9 @@ defmodule Oneiroi.Brain.Tools.Structure do
   declares, and refusing a call with any of four faults before anything
   of it runs:
 
-  1. an unknown key: one the offered definition does not name (`turn`
-     reserved on every path, brain#183);
+  1. an unknown key: one the offered definition does not name (`turn` is
+     reserved for runtime attribution when the action has no argument of
+     that name, brain#183);
   2. a missing required key: absent, null, or text that is blank;
   3. a broken constraint (`together`, `one_of`, `when`, brain#184);
   4. a wrong shape: a type or enum the coercion table (brain#186)
@@ -114,10 +115,10 @@ defmodule Oneiroi.Brain.Tools.Structure do
   # One key of an object: its value as normalized, and the faults in it.
   defp key_value(key, value, props, required, ctx) do
     cond do
-      # `turn` is every runtime's own, reserved on every path and never
-      # checked for its shape (brain#183); the bound's `from` is the
+      # `turn` is reserved for the runtime except when the action declares
+      # it as an argument (brain#183); the bound's `from` is the
       # offset reader's.
-      reserved?(key, ctx) ->
+      reserved?(key, ctx, props) ->
         {value, []}
 
       # Reported once, with the required names absent.
@@ -133,9 +134,9 @@ defmodule Oneiroi.Brain.Tools.Structure do
     end
   end
 
-  defp reserved?("turn", %{top: top}) when top != nil, do: true
-  defp reserved?("from", %{top: :bound}), do: true
-  defp reserved?(_key, _ctx), do: false
+  defp reserved?("turn", %{top: top}, props) when top != nil, do: not is_map_key(props, "turn")
+  defp reserved?("from", %{top: :bound}, _props), do: true
+  defp reserved?(_key, _ctx, _props), do: false
 
   defp child(ctx, key), do: %{ctx | schema: join(ctx.schema, key), top: nil}
 

@@ -540,22 +540,22 @@ defmodule Oneiroi.Brain.Tools do
          false <- Map.has_key?(params, :from),
          {:ok, args} <- arguments(arguments) do
       {from, args} = Map.pop(args, "from")
-      paged(name, args, from, arguments, run)
+      paged(name, call_args(args, params), args, from, arguments, run)
     else
       _whole -> run.(arguments) |> then(&{&1, &1})
     end
   end
 
-  defp paged(name, args, nil, arguments, run) do
+  defp paged(name, call, _args, nil, arguments, run) do
     whole = run.(arguments)
-    {Page.answer(name, call_args(args), whole, nil, bound()), whole}
+    {Page.answer(name, call, whole, nil, bound()), whole}
   end
 
-  defp paged(name, args, from, _arguments, run) do
+  defp paged(name, call, args, from, _arguments, run) do
     case offset(from) do
       {:ok, at} ->
         whole = run.(Jason.encode!(args))
-        {Page.answer(name, call_args(args), whole, at, bound()), whole}
+        {Page.answer(name, call, whole, at, bound()), whole}
 
       refused ->
         {refused, refused}
@@ -564,10 +564,12 @@ defmodule Oneiroi.Brain.Tools do
 
   defp bound, do: Oneiroi.Config.fetch!(:brain, :tool_result_chars)
 
-  # The call's own arguments, for the next page's call: as sent, in
-  # order, the runtime's `turn` left out.
-  defp call_args(args),
-    do: for({k, v} <- Enum.sort(args), k != "turn", v != nil, do: {k, v})
+  # Omit the runtime's attribution unless the action declares a turn
+  # argument of its own, such as the subject of a memory learning read.
+  defp call_args(args, params) do
+    args = if Map.has_key?(params, :turn), do: args, else: Map.delete(args, "turn")
+    for {k, v} <- Enum.sort(args), v != nil, do: {k, v}
+  end
 
   # The oracle reads everything she can read and writes nothing but its
   # answer (brain#49): a write is refused in words, never pretended.

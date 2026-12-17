@@ -18,8 +18,9 @@ defmodule OneiroiWeb.MCPController do
   started by the daemon, which writes each run an MCP config of its own
   carrying the `x-oneiroi-turn` header (brain#172): that header comes
   first, so a runner running several turns at once never relies on the
-  model to keep a call on its turn, and a header naming a turn this
-  adapter does not hold is refused by its check, never sent elsewhere. A tool that needs a
+  model to keep a call on its turn. A header naming a turn this adapter
+  does not hold is refused by its check. Memory/use uses `turn` for the
+  learning subject and `source_turn` for attribution. A tool that needs a
   turn with none open answers in words, as the brain's own tools do on
   misuse. Responses are plain JSON rather than an event stream, which
   the streamable-HTTP transport allows for a request that needs no
@@ -78,7 +79,11 @@ defmodule OneiroiWeb.MCPController do
     with {:ok, turn} <- listing_turn(adapter, ref(Map.get(arguments(params), "turn")), pinned) do
       tools =
         for %{function: f} <- Tools.definitions_for(adapter.resident_id, turn) do
-          %{name: f.name, description: f.description, inputSchema: with_turn(f.parameters)}
+          %{
+            name: f.name,
+            description: f.description,
+            inputSchema: with_turn(f.parameters, f.name)
+          }
         end
 
       {:ok, %{tools: tools}}
@@ -121,7 +126,7 @@ defmodule OneiroiWeb.MCPController do
          %AdapterPrincipal{role: "runner"} = adapter,
          pinned
        ) do
-    {named, arguments} = params |> Map.get("arguments", %{}) |> arguments() |> Map.pop("turn")
+    {named, arguments} = tool_arguments(name, params)
     encoded = Phoenix.json_library().encode!(arguments)
 
     case Brain.runner_turn(adapter.resident_id, adapter.adapter, ref(named), pinned) do
@@ -173,7 +178,7 @@ defmodule OneiroiWeb.MCPController do
          %AdapterPrincipal{} = adapter,
          _pinned
        ) do
-    {named, arguments} = params |> Map.get("arguments", %{}) |> arguments() |> Map.pop("turn")
+    {named, arguments} = tool_arguments(name, params)
     attribution = Kumbukumbu.attribute(adapter.resident_id, adapter.adapter, ref(named))
     turn = turn_of(adapter, attribution)
 
@@ -198,6 +203,12 @@ defmodule OneiroiWeb.MCPController do
          "oneiroi/turn" => %{ref: attribution.turn_ref, rule: Atom.to_string(attribution.rule)}
        }
      }}
+  end
+
+  defp tool_arguments(name, params) do
+    args = params |> Map.get("arguments", %{}) |> arguments()
+    attribution = if name == "memory" and args["action"] == "use", do: "source_turn", else: "turn"
+    Map.pop(args, attribution)
   end
 
   defp response(id, {:ok, result}), do: %{jsonrpc: "2.0", id: id, result: result}
@@ -258,10 +269,41 @@ defmodule OneiroiWeb.MCPController do
       "The turn this call belongs to, exactly as this turn's context names it. With two conversations open at once, it is what keeps this call on this conversation."
   }
 
-  defp with_turn(%{properties: properties} = schema),
+  defp with_turn(%{properties: properties} = schema, "memory") do
+    turn = %{
+      @turn_property
+      | description:
+          "For action use, the recorded turn to inspect. For other actions, the open turn this call belongs to."
+    }
+
+    source = %{
+      @turn_property
+      | description: "For action use, the open turn this call belongs to, if needed."
+    }
+
+    schema = %{schema | properties: Map.merge(properties, %{turn: turn, source_turn: source})}
+
+    case schema do
+      %{oneOf: variants} ->
+        %{schema | oneOf: Enum.map(variants, &memory_attribution(&1, source))}
+
+      _folded ->
+        schema
+    end
+  end
+
+  defp with_turn(%{properties: properties} = schema, _family),
     do: %{schema | properties: Map.put(properties, :turn, @turn_property)}
 
-  defp with_turn(schema), do: schema
+  defp with_turn(schema, _family), do: schema
+
+  defp memory_attribution(
+         %{properties: %{action: %{const: "use"}} = properties} = schema,
+         source
+       ),
+       do: %{schema | properties: Map.put(properties, :source_turn, source)}
+
+  defp memory_attribution(schema, _source), do: schema
 
   # Said only when the call wrote something somewhere it did not name
   # and there was more than one place it could have gone: the resident
