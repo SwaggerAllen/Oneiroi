@@ -68,7 +68,7 @@ defmodule Oneiroi.Truss.Wakes do
       # Offline first: what the daemon last reported of the coder is
       # stale once it is gone, and the letter waits on the bell.
       cond do
-        not daemon.online -> at_addressable_key(resident_id, key, fn -> offline(resident) end)
+        not daemon.online -> offline(resident, key)
         (refused = wakeable(coder, conversation.runtime, key)) != :ok -> elem(refused, 1)
         target_rejected?(resident, coder, key, attempts) -> :wrong_target
         true -> send_wake(resident, coder, key, letter, attempts)
@@ -391,12 +391,9 @@ defmodule Oneiroi.Truss.Wakes do
         keyed =
           resident
           |> offline_coders()
+          |> Enum.filter(fn {_daemon, _coder, key} -> addressable(resident_id, key) == :ok end)
           |> Enum.flat_map(fn {d, c, key} ->
-            letters =
-              if addressable(resident_id, key) == :ok,
-                do: Kumbukumbu.held_letters(resident_id, key),
-                else: []
-
+            letters = Kumbukumbu.held_letters(resident_id, key)
             Enum.map(letters, &%{daemon: d, coder: c, letter: &1, held: length(letters)})
           end)
 
@@ -601,6 +598,9 @@ defmodule Oneiroi.Truss.Wakes do
     Gaia.notify(resident.account_id)
     :offline
   end
+
+  defp offline(resident, key),
+    do: at_addressable_key(resident.id, key, fn -> offline(resident) end)
 
   defp ring(resident_id) do
     PubSub.broadcast(
