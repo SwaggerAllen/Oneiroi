@@ -297,17 +297,19 @@ defmodule Oneiroi.Brain.FixtureRunTest do
     {:ok, id} = FixtureRun.create(ctx.witness.id, opts)
     on_exit(fn -> Fake.clear(for: id) end)
 
-    Oneiroi.ToolCallFixture.script(
+    Fake.script(
       fn
         %{model: "fake/judge", messages: [%{content: prompt} | _]} ->
           judge(prompt, "NONE")
 
         %{messages: messages} ->
+          last = messages |> Enum.reject(&(&1.role == :system)) |> List.last()
+
           cond do
-            List.last(messages).role == :tool ->
+            last.role == :tool ->
               {:ok, ""}
 
-            List.last(messages).content =~ "bookmark" ->
+            last.content =~ "bookmark" ->
               {:calls, [%{name: "bookmark_add", arguments: "[1]"}]}
 
             true ->

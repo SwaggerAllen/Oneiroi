@@ -209,8 +209,8 @@ defmodule Oneiroi.Brain.ToolFamilyGate do
          true <- comparable?(baseline, candidate) do
       {:ok,
        %{
-         flat: rates(flat_counts),
-         family: rates(family_counts),
+         flat: Map.merge(rates(flat_counts), report_identity(baseline)),
+         family: Map.merge(rates(family_counts), report_identity(candidate)),
          passed:
            flat_counts.assertions_passed and family_counts.assertions_passed and
              within_margin?(flat_counts, family_counts, margin) and
@@ -223,6 +223,10 @@ defmodule Oneiroi.Brain.ToolFamilyGate do
   end
 
   def compare(_, _, _), do: {:error, "expected flat and family evidence with an allowed margin"}
+
+  defp report_identity(registration) do
+    %{identity: Map.take(registration, ~w(model model_revision provider recorded_as))}
+  end
 
   defp valid_registration?(registration) do
     Enum.all?(~w(model model_revision provider fixture_revision recorded_as), fn key ->

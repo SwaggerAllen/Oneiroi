@@ -51,9 +51,9 @@ refused" is never a feedback option. The client says Lily, you, your
 agreement with Lily, who looks after Lily; the schema's words appear
 only in settings and contract copy or not at all.
 
-## Proposed tool-family release gate
+## Tool-family release gate
 
-Proposed, not built (brain#197). The review reads the recorded flat
+Evidence collection and scoring are built (brain#197). The review reads the recorded flat
 baseline and family comparison by exact model, with malformed-call rate,
 same-turn recovery, completion and tool-text tokens. The witness and
 both residents review the results. A later candidate's result names its
