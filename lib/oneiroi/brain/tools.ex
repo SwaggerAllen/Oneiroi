@@ -36,6 +36,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.Tools.Selections
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Structure
+  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -498,14 +499,19 @@ defmodule Oneiroi.Brain.Tools do
   defp object(:error), do: {:refused, Args.not_done() <> "the arguments were not a JSON object."}
 
   defp ran(name, arguments, turn, uses) do
-    {output, whole} = bounded(name, arguments, &run(name, &1, turn))
+    execute = fn -> bounded(name, arguments, &run(name, &1, turn)) end
+
+    {{output, whole}, reach} =
+      if uses == :collect, do: ReachCapture.capture(name, execute), else: {execute.(), nil}
 
     case uses do
       :none ->
         {output, turn}
 
       :collect ->
-        {output, %{turn | uses: turn.uses ++ uses(name, arguments, whole, turn.slug)}}
+        turn = %{turn | uses: turn.uses ++ uses(name, arguments, whole, turn.slug)}
+        turn = if reach, do: Map.update(turn, :reaches, [reach], &[reach | &1]), else: turn
+        {output, turn}
 
       :record ->
         :ok = record_uses(name, arguments, whole, turn)

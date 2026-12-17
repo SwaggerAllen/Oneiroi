@@ -166,11 +166,26 @@ defmodule Oneiroi.Brain.Turn.Capture do
   defp stopped_how(_witness, _turn),
     do: "by the person who looks after you, with the Stop button"
 
+  defp reach_evidence(%{reaches: [], reach_context: _context}), do: nil
+
+  defp reach_evidence(%{reaches: actions, reach_context: context}) when is_map(context) do
+    {filings, reaches} = actions |> Enum.reverse() |> Enum.split_with(&Map.has_key?(&1, :filing_number))
+
+    context
+    |> Map.put(:reaches, reaches)
+    |> Map.put(:filing_numbers, Enum.map(filings, & &1.filing_number))
+  end
+
+  defp reach_evidence(_turn), do: nil
+
   defp finish(turn, messages) do
     %{resident_id: resident_id, session_key: key, turn_ref: ref, resident: resident} = turn
 
     with :ok <- capture(turn, messages),
-         :ok <- Kumbukumbu.record_context(resident_id, key, ref, turn.injections, resident),
+         :ok <-
+           Kumbukumbu.record_context(resident_id, key, ref, turn.injections, resident,
+             reach_evidence: reach_evidence(turn)
+           ),
          :ok <- Kumbukumbu.record_retrieval(resident_id, key, ref, uses(turn, messages), resident) do
       captured = %{
         turn_ref: ref,

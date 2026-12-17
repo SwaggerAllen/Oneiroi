@@ -89,6 +89,7 @@ defmodule Oneiroi.Brain.Turn do
     :c0,
     :extended_to,
     :dropped_call,
+    :reach_context,
     surface: %{},
     mode: :chat,
     guarded?: false,
@@ -113,6 +114,7 @@ defmodule Oneiroi.Brain.Turn do
     injections: [],
     tools: [],
     uses: [],
+    reaches: [],
     trace: []
   ]
 
@@ -320,12 +322,15 @@ defmodule Oneiroi.Brain.Turn do
       |> Tools.open_surface()
       |> Compaction.prepare()
 
-    {messages, injections} = assemble(row, turn, text)
+    %{messages: messages, injections: injections, reach_context: reach_context} =
+      Assembly.build(row, turn, text)
+
     # Once-only notices join the recorded context of the turn that tells
     # them, after its other sections (brain#41, kumbukumbu#174).
     turn = %{
       turn
-      | injections:
+      | reach_context: reach_context,
+        injections:
           injections ++ Notices.notice_injections(turn) ++ Assembly.surface_injection(turn)
     }
 
@@ -456,6 +461,7 @@ defmodule Oneiroi.Brain.Turn do
       # What retrieval did this turn, and the slug a citation of the
       # resident's own records carries (`Oneiroi.Brain.Uses`).
       uses: [],
+      reaches: [],
       slug: row.slug,
       # A night pass's turn (brain#91); its tools are every turn's (brain#176).
       mode:

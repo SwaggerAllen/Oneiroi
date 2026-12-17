@@ -479,6 +479,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
       )
     end)
     |> mark_indexed(e)
+    |> put_reach_evidence(e)
   end)
 
   fold(%Events.RetrievalRecorded{} = e, _metadata, fn multi ->
@@ -748,6 +749,24 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     |> mark(e, "index", :indexed, :last_indexed_at)
     |> mark(e, "madeleine", :recalled, :last_recalled_at)
   end
+
+  defp put_reach_evidence(multi, %{reach_evidence: evidence} = e) when is_map(evidence) do
+    Multi.insert(
+      multi,
+      :reach_evidence,
+      %Oneiroi.Kumbukumbu.Store.ReachEvidence{
+        resident_id: e.resident_id,
+        turn_ref: e.turn_ref,
+        session_key: e.session_key,
+        evidence: evidence,
+        at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :turn_ref]
+    )
+  end
+
+  defp put_reach_evidence(multi, _event), do: multi
 
   defp mark(multi, e, label, name, column) do
     refs =

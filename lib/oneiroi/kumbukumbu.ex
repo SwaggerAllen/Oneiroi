@@ -969,10 +969,15 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(retrieval(scope, opts), do: Conversations.retrieval(scope, opts))
 
   @doc "Records what was put in front of the brain for a turn, each blob with its reason."
-  @spec record_context(String.t(), String.t(), String.t(), [map()], Oneiroi.Actor.t()) ::
-          :ok | {:error, term()}
-  defexport(record_context(resident_id, key, turn_ref, injections, actor),
-    do: Conversations.record_context(resident_id, key, turn_ref, injections, actor)
+  @spec record_context(String.t(), String.t(), String.t(), [map()], Oneiroi.Actor.t(), keyword()) ::
+          :ok | {:error, Error.t()}
+  defexport(record_context(resident_id, key, turn_ref, injections, actor, opts \\ []),
+    do: Conversations.record_context(resident_id, key, turn_ref, injections, actor, opts)
+  )
+
+  @doc "Reads the fixed one-hop graph evidence at context build time."
+  defexport(reach_graph(resident_id, slug, anchors),
+    do: Oneiroi.Kumbukumbu.Traversal.Graph.reach_snapshot(resident_id, slug, anchors)
   )
 
   @doc "Records a turn that could not be captured whole."

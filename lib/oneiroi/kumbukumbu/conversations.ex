@@ -407,7 +407,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     end)
   end
 
-  def record_context(resident_id, key, turn_ref, injections, %Actor{} = actor)
+  def record_context(resident_id, key, turn_ref, injections, %Actor{} = actor, opts \\ [])
       when is_list(injections) do
     command = %Commands.RecordContext{
       actor: actor,
@@ -416,7 +416,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       resident_id: resident_id,
       session_key: key,
       turn_ref: turn_ref,
-      injections: Enum.map(injections, &ContextRecord.injection/1)
+      injections: Enum.map(injections, &ContextRecord.injection/1),
+      reach_evidence: opts[:reach_evidence]
     }
 
     with {:ok, _} <- Router.dispatch_sited(command),

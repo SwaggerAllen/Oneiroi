@@ -5,6 +5,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   turn's own extension of its rounds (brain#62, #99).
   """
 
+  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Cut
   alias Oneiroi.Brain.Page
@@ -99,13 +100,16 @@ defmodule Oneiroi.Brain.Tools.Conversations do
         across? = Keyword.get(opts, :across_domains, false)
         text = phrase_text(turn, phrase, q, page)
 
-        {body, nearer?} =
+        {body, nearer?, semantic} =
           turn
           |> Map.put(:across_domains?, across?)
           |> Map.put(:meaning, meaning_opts(args, opts, page))
           |> transcript_search_text(q, by, phrase, text)
 
-        searched(args, q, page, body, more or nearer?)
+        ReachCapture.answer(
+          searched(args, q, page, body, more or nearer?),
+          Enum.map(phrase ++ semantic, &reach_hit(turn, &1))
+        )
 
       {:refused, why} ->
         not_done() <> why
@@ -221,16 +225,27 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   defp transcript_search_text(turn, q, by, phrase, phrase_text) do
     case by do
       "phrase" ->
-        {phrase_text, false}
+        {phrase_text, false, []}
 
       "meaning" ->
         meaning_text(turn, q, [])
 
       "both" ->
         seen = if turn.meaning.page > 1, do: [], else: phrase
-        {near, more} = meaning_text(turn, q, seen)
-        {"By phrase:\n" <> phrase_text <> "\n\nBy meaning:\n" <> near, more}
+        {near, more, records} = meaning_text(turn, q, seen)
+        {"By phrase:\n" <> phrase_text <> "\n\nBy meaning:\n" <> near, more, records}
     end
+  end
+
+  defp reach_hit(turn, hit) do
+    key = hit.session_key
+
+    ref =
+      if is_binary(hit.turn_ref) and
+           match?({_, _}, Kumbukumbu.turn_place({:resident, turn.resident_id}, key, hit.turn_ref)),
+         do: hit.turn_ref
+
+    ReachCapture.transcript(key, ref)
   end
 
   # One read contract (brain#135, #138): her `from` is a day, so the
@@ -457,8 +472,16 @@ defmodule Oneiroi.Brain.Tools.Conversations do
 
         shown_messages(turn, session, messages, ref)
 
-        transcript_answer(session, messages, offset, total, ref, from) <>
-          annotated(turn, key, messages)
+        answer =
+          transcript_answer(session, messages, offset, total, ref, from) <>
+            annotated(turn, key, messages)
+
+        records =
+          if from > 0 and from >= total and is_nil(ref),
+            do: [],
+            else: [ReachCapture.transcript(session.key, ref)]
+
+        ReachCapture.answer(answer, records)
 
       :no_turn ->
         "Not done: conversation #{key} has no message #{args["message"]}; a search hit's [session/turn] names one."
@@ -569,16 +592,15 @@ defmodule Oneiroi.Brain.Tools.Conversations do
           |> Enum.reject(&MapSet.member?(seen, &1.turn_ref))
           |> Enum.uniq_by(&{&1.session_key, &1.turn_ref, &1.role})
 
-        text =
+        shown =
           near
           |> Enum.slice((m.page - 1) * @meaning_page, @meaning_page)
           |> meaning_sorted(m.sort)
-          |> near_text(turn, m.page)
 
-        {text, length(near) > want}
+        {near_text(shown, turn, m.page), length(near) > want, shown}
 
       {:error, _reason} ->
-        {"Not searched by meaning: the embedding did not answer.", false}
+        {"Not searched by meaning: the embedding did not answer.", false, []}
     end
   end
 

@@ -4,6 +4,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   ranked (kumbukumbu).
   """
 
+  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.LabelPropagation
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Tools.Spec
@@ -230,7 +231,13 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
           |> Kumbukumbu.revisions_of("bookmark", b.number)
           |> Enum.map(&revision_line/1)
 
-        Enum.join(["##{b.number} #{b.line}", b.summary || ""] ++ revisions ++ ["" | lines], "\n")
+        answer =
+          Enum.join(
+            ["##{b.number} #{b.line}", b.summary || ""] ++ revisions ++ ["" | lines],
+            "\n"
+          )
+
+        ReachCapture.answer(answer, [ReachCapture.record("bookmark", b.number)])
 
       other ->
         other
@@ -326,7 +333,10 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
           do: "No bookmark matches.",
           else: Enum.map_join(rows, "\n", &Kumbukumbu.Index.line(&1, zone))
 
-      Page.header(page) <> "\n" <> lines <> Page.cut(page)
+      ReachCapture.answer(
+        Page.header(page) <> "\n" <> lines <> Page.cut(page),
+        Enum.map(rows, &ReachCapture.record("bookmark", &1.number))
+      )
     end
   end
 

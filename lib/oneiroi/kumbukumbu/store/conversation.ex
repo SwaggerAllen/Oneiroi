@@ -291,3 +291,16 @@ defmodule Oneiroi.Kumbukumbu.Store.TurnSurface do
     field(:additions, {:array, :string}, default: [])
   end
 end
+
+defmodule Oneiroi.Kumbukumbu.Store.ReachEvidence do
+  @moduledoc "Structured reach and build facts recorded for one captured turn."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_reach_evidence" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:turn_ref, :string, primary_key: true)
+    field(:session_key, :string)
+    field(:evidence, :map)
+    field(:at, :utc_datetime_usec)
+  end
+end

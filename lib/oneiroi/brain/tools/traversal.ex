@@ -15,6 +15,7 @@ defmodule Oneiroi.Brain.Tools.Traversal do
   """
 
   alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
@@ -131,7 +132,7 @@ defmodule Oneiroi.Brain.Tools.Traversal do
   defp answer({:ok, %{number: n, view: view}}, turn, from) do
     text = render(turn, n, view)
     note_reads(turn, view)
-    bounded(n, text, from)
+    reach(turn, view, bounded(n, text, from))
   end
 
   defp page(turn, n, from) do
@@ -144,8 +145,13 @@ defmodule Oneiroi.Brain.Tools.Traversal do
 
       row ->
         view = Traversal.her_view(row)
-        bounded(n, render(turn, n, view), from)
+        reach(turn, view, bounded(n, render(turn, n, view), from))
     end
+  end
+
+  defp reach(turn, view, answer) do
+    slug = Traversal.slug(turn.resident_id)
+    ReachCapture.answer(answer, Enum.map(returned(view), &ReachCapture.citation(&1, slug)))
   end
 
   defp bounded(n, text, from) do
