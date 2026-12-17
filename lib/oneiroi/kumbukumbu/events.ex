@@ -412,10 +412,42 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # ranking is deterministic given its embeddings" holds across an
     # export and a move. Nil on every other recording, and on a version 1
     # event, which predates the ranking.
+    #
+    # Version 3 adds two fields learning from use reads (kumbukumbu#156,
+    # #160, #162). `outputs`: the targets the turn's own outputs cite on
+    # this recording (its reply, a letter, a document it writes), always a
+    # list on a version 3 event, so a recording from before it (nil) is
+    # never read for citations. `feedback`: on the feedback tool's
+    # recording alone, `%{reading, used, refused}`: the reading `list` or
+    # `flag`, the targets the list named, and each name refused with its
+    # reason; nil elsewhere, and on an older event, whose feedback uses
+    # replay as a list from before feedback every turn. `paths` (kumbukumbu
+    # #159): on a recording carrying the index's returns, a map of each
+    # return some connection brought to the paths it came along, each a
+    # list of hops `%{from, to, type, label}`, or `"missing"` when its
+    # caller did not know them; a return it does not name came by
+    # similarity, with an empty path; nil on every other
+    # recording, and on an older event, whose index returns are reached
+    # with their path missing. `turn` (kumbukumbu#163): the turn's
+    # citation without the slug, `transcript/<session>/<turn>`, when the
+    # conversation knows the turn; nil when it does not, and on an older
+    # event.
     use Oneiroi.Event,
-      version: 2,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :ref, :uses, :embedding_model],
-      added: [:embedding_model]
+      version: 3,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :turn_ref,
+        :ref,
+        :uses,
+        :embedding_model,
+        :outputs,
+        :feedback,
+        :paths,
+        :turn
+      ],
+      added: [:embedding_model, :outputs, :feedback, :paths, :turn]
   end
 
   defmodule Compacted do

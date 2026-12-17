@@ -430,7 +430,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
   def execute(%__MODULE__{}, %Commands.RecordRetrieval{uses: []}), do: []
 
-  def execute(%__MODULE__{}, %Commands.RecordRetrieval{} = c) do
+  def execute(%__MODULE__{} = s, %Commands.RecordRetrieval{} = c) do
     %Events.RetrievalRecorded{
       actor: c.actor,
       at: c.at,
@@ -440,7 +440,11 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       turn_ref: c.turn_ref,
       ref: c.ref,
       uses: c.uses,
-      embedding_model: c.embedding_model
+      embedding_model: c.embedding_model,
+      outputs: c.outputs || [],
+      feedback: c.feedback,
+      paths: c.paths,
+      turn: turn_citation(s, c.session_key, c.turn_ref)
     }
   end
 
@@ -880,6 +884,17 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       _other -> :none
     end
   end
+
+  # A turn this conversation knows, started, claimed or captured, has a
+  # citable identity (kumbukumbu#163); any other ref has none, and none is
+  # guessed.
+  defp turn_citation(s, key, ref) when is_binary(key) and is_binary(ref) do
+    if MapSet.member?(s.started, ref) or MapSet.member?(s.captured, ref) or
+         Map.has_key?(s.claims, ref),
+       do: "transcript/#{key}/#{ref}"
+  end
+
+  defp turn_citation(_s, _key, _ref), do: nil
 
   @doc "The idempotency key of a turn: when it started and the hash of its messages' hashes, in order."
   @spec turn_key(DateTime.t(), [map()]) :: {String.t(), String.t()}
