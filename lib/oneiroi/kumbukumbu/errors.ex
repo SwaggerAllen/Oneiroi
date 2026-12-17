@@ -55,7 +55,7 @@ defmodule Oneiroi.Kumbukumbu.Errors do
        remedy: "say it in a line; the summary holds the rest"},
       {:kumbukumbu_citation_control_refused,
        "the citation control could not change that occurrence",
-       remedy: "in your own bookmark, name a bound occurrence or its target and give a note"},
+       remedy: "in your own bookmark, name an eligible occurrence or its target and give a note"},
       {:kumbukumbu_no_such_bookmark, "no bookmark has that number", remedy: "read the index"},
       {:kumbukumbu_no_learning,
        "no learning is recorded for that turn: it gave no feedback and its outputs cited nothing, or the refold that records it has not been started (kumbukumbu#161, #162)",

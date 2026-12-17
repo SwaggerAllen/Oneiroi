@@ -81,7 +81,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitations do
     date = DateTime.to_iso8601(at)
 
     Enum.map_reduce(occurrences, false, fn occurrence, changed ->
-      if occurrence["bound"] and matches?(occurrence, selector) and
+      if controllable?(occurrence) and matches?(occurrence, selector) and
            occurrence["revoked"] != revoke? do
         {
           Map.merge(occurrence, %{
@@ -97,10 +97,14 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitations do
     end)
   end
 
-  @doc "Whether the selector names any bound occurrence in the source."
-  @spec bound?([map()], map()) :: boolean()
-  def bound?(occurrences, selector),
-    do: Enum.any?(occurrences, &(&1["bound"] and matches?(&1, selector)))
+  @doc "Whether the selector names a bound or score-contributing occurrence."
+  @spec selectable?([map()], map()) :: boolean()
+  def selectable?(occurrences, selector),
+    do: Enum.any?(occurrences, &(controllable?(&1) and matches?(&1, selector)))
+
+  defp controllable?(occurrence), do: occurrence["bound"] or scores?(occurrence)
+
+  defp scores?(%{"target" => target}), do: is_integer(target)
 
   defp matches?(occurrence, %{ordinal: ordinal}), do: occurrence["ordinal"] == ordinal
   defp matches?(occurrence, %{target: target}), do: occurrence["target"] == target
@@ -108,8 +112,8 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitations do
   @doc "The active authored bookmark targets contributing to the existing citation score."
   @spec scored([map()]) :: [pos_integer()]
   def scored(occurrences) do
-    for %{"target" => number, "revoked" => false} <- normalize(occurrences),
-        is_integer(number),
+    for %{"target" => number, "revoked" => false} = occurrence <- normalize(occurrences),
+        scores?(occurrence),
         do: number
   end
 

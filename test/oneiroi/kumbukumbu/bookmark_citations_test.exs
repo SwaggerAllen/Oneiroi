@@ -130,6 +130,61 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
              source.authored_citations
   end
 
+  test "a target outside the writer's door keeps its score until revoked and never becomes a route",
+       ctx do
+    {:ok, private_key} =
+      Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.witness.id], ctx.author,
+        private: true
+      )
+
+    at = Clock.now()
+
+    assert :ok =
+             Kumbukumbu.capture(
+               ctx.id,
+               private_key,
+               "private-anchor",
+               at,
+               [%{role: :assistant, content: "Private", sent_at: at, actor: ctx.author}],
+               ctx.author
+             )
+
+    assert {:ok, target} =
+             Kumbukumbu.add_bookmark(
+               ctx.id,
+               %{session_key: private_key, anchor_ref: "private-anchor", line: "Private target"},
+               ctx.author
+             )
+
+    citation = "#{ctx.slug}:bookmark/#{target}"
+    source = add(ctx, "See #{citation}")
+
+    assert {:ok, %{authored_citations: [%{"bound" => false}]}, _} =
+             Kumbukumbu.bookmark(ctx.id, source)
+
+    assert [%{to_number: ^target, w: weight}] = original = edges(ctx, source)
+    assert weight > 0
+
+    assert :ok =
+             Kumbukumbu.change_bookmark_citation(ctx.id, source, 1, true, "Quiet it", ctx.author)
+
+    assert [] == edges(ctx, source)
+
+    assert :ok =
+             Kumbukumbu.change_bookmark_citation(ctx.id, source, citation, false, nil, ctx.author)
+
+    assert original == edges(ctx, source)
+
+    assert %{refs: [], run: %{record: %{"routes" => [], "diagnostics" => [_]}}} =
+             Kumbukumbu.citation_arrivals(ctx.id, private_key, [source], [])
+  end
+
+  test "a source contributes no citation score to itself", ctx do
+    source = add(ctx, "See #{ctx.slug}:bookmark/1")
+    assert source == 1
+    assert edges(ctx, source) == []
+  end
+
   test "an occurrence that names another server cannot bind a local bookmark number", ctx do
     target = add(ctx, "The local bookmark")
     citation = "#{ctx.slug}@other.example:bookmark/#{target}"

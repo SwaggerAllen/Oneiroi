@@ -50,6 +50,28 @@ defmodule Oneiroi.Kumbukumbu.CitationArrivalsTest do
                "Left out: 1 cited by #212, 1 cited by #301. Use memory with action traverse from those sources to reach them."
   end
 
+  test "a later placement restores earlier cut routes in walk order" do
+    result = walk([source(212, [40, 41, 42]), source(300, [42, 50]), source(301, [60])])
+    assert Enum.map(result.arrivals, & &1.target) == [40, 41, 42, 50]
+
+    assert result.routes == [
+             %{source: 212, target: 40},
+             %{source: 212, target: 41},
+             %{source: 212, target: 42},
+             %{source: 300, target: 42},
+             %{source: 300, target: 50}
+           ]
+
+    assert result.cuts == [%{source: 301, target: 60}]
+
+    assert CitationArrivals.text(result) =~ "#42 the bookmark (cited by #212 and 1 other)"
+    assert CitationArrivals.text(result) =~ "Left out: 1 cited by #301"
+
+    assert %{
+             "bookmark/42" => [[%{from: "bookmark/212"}], [%{from: "bookmark/300"}]]
+           } = CitationArrivals.return_paths(CitationArrivals.record(result, "lily").record)
+  end
+
   test "carried, unbound, revoked, unreadable and unsupported targets do not spend room" do
     from = %{
       number: 212,

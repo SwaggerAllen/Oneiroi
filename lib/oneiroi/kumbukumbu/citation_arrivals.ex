@@ -33,8 +33,22 @@ defmodule Oneiroi.Kumbukumbu.CitationArrivals do
         |> elem(0)
       end)
 
-    fit_tokens(result, limits.tokens)
+    result
+    |> sort_hops()
+    |> fit_tokens(limits.tokens)
+    |> Map.update!(:routes, &without_order/1)
+    |> Map.update!(:cuts, &without_order/1)
   end
+
+  defp sort_hops(result) do
+    %{
+      result
+      | routes: Enum.sort_by(result.routes, & &1.order),
+        cuts: Enum.sort_by(result.cuts, & &1.order)
+    }
+  end
+
+  defp without_order(hops), do: Enum.map(hops, &Map.delete(&1, :order))
 
   defp occurrences(source) do
     source
@@ -81,10 +95,10 @@ defmodule Oneiroi.Kumbukumbu.CitationArrivals do
   end
 
   defp place(source, target, line, state, count, returned, limits) do
-    hop = %{source: source, target: target}
+    hop = %{source: source, target: target, order: length(state.routes) + length(state.cuts)}
 
     cond do
-      hop in state.routes ->
+      Enum.any?(state.routes, &(&1.source == source and &1.target == target)) ->
         {state, count}
 
       MapSet.member?(returned, target) or Enum.any?(state.arrivals, &(&1.target == target)) ->
@@ -95,12 +109,12 @@ defmodule Oneiroi.Kumbukumbu.CitationArrivals do
 
       true ->
         arrival = %{target: target, line: line}
-        cuts = Enum.reject(state.cuts, &(&1.target == target))
+        {recovered, cuts} = Enum.split_with(state.cuts, &(&1.target == target))
 
         {%{
            state
            | arrivals: state.arrivals ++ [arrival],
-             routes: state.routes ++ [hop],
+             routes: state.routes ++ recovered ++ [hop],
              cuts: cuts
          }, count + 1}
     end
@@ -116,7 +130,11 @@ defmodule Oneiroi.Kumbukumbu.CitationArrivals do
     else
       {last, kept} = List.pop_at(result.arrivals, -1)
       {cut, routes} = Enum.split_with(result.routes, &(&1.target == last.target))
-      fit_tokens(%{result | arrivals: kept, routes: routes, cuts: cut ++ result.cuts}, budget)
+
+      fit_tokens(
+        sort_hops(%{result | arrivals: kept, routes: routes, cuts: cut ++ result.cuts}),
+        budget
+      )
     end
   end
 

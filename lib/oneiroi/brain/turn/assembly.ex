@@ -461,7 +461,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   @citation_sources ["index", "exploration"]
   @carried_bookmarks ["timeline", "madeleine"]
 
-  defp with_citation_arrivals(%{mode: mode}, sections) when mode in [:trial, :oracle, :preview],
+  defp with_citation_arrivals(%{mode: mode}, sections) when mode in [:trial, :oracle],
     do: sections
 
   defp with_citation_arrivals(turn, sections) do
@@ -489,18 +489,20 @@ defmodule Oneiroi.Brain.Turn.Assembly do
             sections
 
           arrivals ->
-            first =
-              update_in(
-                first.injection,
-                &Map.merge(&1, %{
-                  citation_run: arrivals.run,
-                  citation_paths: arrivals.citation_paths
-                })
-              )
+            first = with_citation_evidence(first, arrivals, turn.mode)
 
             before ++ [first | others] ++ citation_section(turn, arrivals) ++ after_retrieval
         end
     end
+  end
+
+  defp with_citation_evidence(first, _arrivals, :preview), do: first
+
+  defp with_citation_evidence(first, arrivals, _mode) do
+    update_in(
+      first.injection,
+      &Map.merge(&1, %{citation_run: arrivals.run, citation_paths: arrivals.citation_paths})
+    )
   end
 
   defp bookmark_refs(sections, labels) do

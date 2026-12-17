@@ -116,7 +116,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     bookmark = Map.get(bookmarks, c.number)
     occurrences = (bookmark && Map.get(bookmark, :authored_citations)) || []
 
-    if BookmarkCitations.bound?(occurrences, c.selector) do
+    if BookmarkCitations.selectable?(occurrences, c.selector) do
       case BookmarkCitations.change(occurrences, c.selector, c.revoked, c.at, c.note) do
         {_occurrences, false} ->
           []
@@ -135,7 +135,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
       end
     else
       {:error,
-       Error.new(:kumbukumbu_citation_control_refused, :kumbukumbu_memory_citation_unbound)}
+       Error.new(:kumbukumbu_citation_control_refused, :kumbukumbu_memory_citation_ineligible)}
     end
   end
 
