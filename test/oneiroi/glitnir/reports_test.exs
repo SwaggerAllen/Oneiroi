@@ -154,7 +154,9 @@ defmodule Oneiroi.Glitnir.ReportsTest do
 
     Oneiroi.ToolCallFixture.calls(
       [%{name: "report_file", arguments: %{text: "He shouts."}}],
-      "Filed.", for: id)
+      "Filed.",
+      for: id
+    )
 
     assert {:ok, %{messages: messages}} =
              Oneiroi.Brain.turn(id, ctx.key, "I need to say something", ctx.actor)
