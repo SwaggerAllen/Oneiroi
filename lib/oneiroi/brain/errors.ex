@@ -77,7 +77,7 @@ defmodule Oneiroi.Brain.Errors do
       {:brain_runner_lease_lapsed,
        "the turn's lease is not this runner's: it lapsed and the turn went back to the queue, or another runner holds it (brain#157)",
        remedy: "drop the run and ask for the next turn"},
-      {:brain_runner_turn_stopped, "her witness stopped the turn (brain#61)",
+      {:brain_runner_turn_stopped, "the turn was stopped (brain#61, brain#207)",
        remedy: "end the run; the stop is already captured"},
       {:brain_runner_lapsed,
        "the turn's lease lapsed more times than the bound allows, so the turn failed (brain#157)",

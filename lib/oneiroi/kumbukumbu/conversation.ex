@@ -236,6 +236,9 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
            endings: @endings
          )}
 
+      c.coder == true and MapSet.member?(s.captured, c.turn_ref) ->
+        []
+
       MapSet.member?(turns, turn_key(c.started_at, c.messages)) ->
         []
 
@@ -254,6 +257,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
           ending: c.ending,
           reply_unavailable: c.reply_unavailable,
           stopped: c.stopped,
+          dropped_call: c.dropped_call,
           model: c.model,
           surface_kind: c.surface_kind
         }

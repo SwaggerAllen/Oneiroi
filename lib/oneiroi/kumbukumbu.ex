@@ -20,6 +20,7 @@ defmodule Oneiroi.Kumbukumbu do
     top_level?: true,
     deps: [
       Oneiroi,
+      Oneiroi.Brain.SafeWord,
       # For the bookmark numbers: minted by the resident aggregate so a
       # citation survives a rebuild (agathos-daimon#4); and the contract
       # text, the limits the madeleine keeps clear of (P2, P10).

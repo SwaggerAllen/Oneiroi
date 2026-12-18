@@ -794,7 +794,7 @@ defmodule OneiroiWeb.ConversationController do
              started_at,
              built,
              actor(conn),
-             capture_opts(conn, params, runtime_turn_id)
+             capture_opts(conn, params, {runtime_turn_id, turn_ref})
            ) do
       conn |> put_status(201) |> json(%{turn_ref: turn_ref})
     else
@@ -838,7 +838,7 @@ defmodule OneiroiWeb.ConversationController do
   # A coder adapter's capture (kumbukumbu#169): how its turn ended, the
   # model its runtime reported, and the reply cut at the safe word by the
   # platform.
-  defp capture_opts(conn, params, runtime_turn_id) do
+  defp capture_opts(conn, params, {runtime_turn_id, turn_ref}) do
     coder? =
       case adapter(conn) do
         %{adapter: name} -> Oneiroi.AgathosDaimon.adapter_runtime(name) != nil
@@ -848,6 +848,13 @@ defmodule OneiroiWeb.ConversationController do
     if coder?,
       do: [
         coder: true,
+        dropped_call:
+          Kumbukumbu.Conversations.coder_dropped(
+            params["id"],
+            params["session_key"],
+            turn_ref,
+            nil
+          ),
         runtime_turn_id: runtime_turn_id,
         ending: string(params["ending"]),
         reply_unavailable: params["reply_unavailable"] == true,

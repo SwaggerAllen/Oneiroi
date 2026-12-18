@@ -115,7 +115,7 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   into another domain, the first message of a page too when it is in
   one.
 - **Stop** replaces Send while she works and the box is empty.
-- **Safe-word stop line** (proposed, not built, brain#209,
+- **Safe-word stop line** (brain#209,
   kumbukumbu#202). The transcript shows the platform-authored stop line
   after the words it kept. It names the first dropped call when present.
   A runner stop with no returned cut words says those words did not come

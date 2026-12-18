@@ -482,5 +482,5 @@ features:
     system: "brain, adapters, memory, schedule"
   - id: F101
     feature: "The resident's safe word stops a call before it runs on every tool path, and the turn names the first dropped call"
-    today: "proposed, not built (task #81, brain#206 to #209, kumbukumbu#202): one decoded-argument predicate and execution brake, a stopped compaction flush, runner and coder turn latches, and one stop line; the platform brake takes effect on deploy, and the streamed input cut takes a runner kit release"
+    today: "Built (brain#206 to #209, kumbukumbu#202). The platform checks decoded arguments, stops a compaction flush, latches runner and coder turns and records one stop line. The streamed input cut takes a runner kit release."
     system: "brain, memory, runner kit"

@@ -324,8 +324,9 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # none), as reported and never verified; it fills the turn's model
     # only where its start recorded none. Nil on earlier versions and on
     # every capture that reported none.
+    # Version 6 adds the first dropped call on a coder stop (kumbukumbu#202).
     use Oneiroi.Event,
-      version: 5,
+      version: 6,
       fields: [
         :id,
         :resident_id,
@@ -339,7 +340,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :reply_unavailable,
         :stopped,
         :model,
-        :surface_kind
+        :surface_kind,
+        :dropped_call
       ],
       added: [
         :sealed,
@@ -348,7 +350,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :reply_unavailable,
         :stopped,
         :model,
-        :surface_kind
+        :surface_kind,
+        :dropped_call
       ],
       instants: [:started_at]
   end

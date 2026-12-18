@@ -62,6 +62,8 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :ending,
         :reply_unavailable,
         :stopped,
+        :coder,
+        :dropped_call,
         :model,
         :surface_kind
       ]

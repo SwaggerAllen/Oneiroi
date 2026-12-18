@@ -33,6 +33,7 @@ defmodule OneiroiWeb.MCPController do
   alias Oneiroi.AgathosDaimon.AdapterPrincipal
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
+  alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Kumbukumbu
@@ -106,6 +107,7 @@ defmodule OneiroiWeb.MCPController do
   defp listing_turn(%AdapterPrincipal{role: "runner"} = adapter, named, pinned) do
     case Brain.runner_turn(adapter.resident_id, adapter.adapter, named, pinned) do
       {:ok, turn} -> {:ok, turn}
+      {:safe_word, label} -> {:error, -32_602, SafeWord.refusal(label)}
       {:error, %{kind: kind}} -> {:error, -32_602, pinned_refused(kind, pinned)}
       nil -> {:ok, %{surface_kind: :unclassified}}
     end
@@ -127,9 +129,13 @@ defmodule OneiroiWeb.MCPController do
          pinned
        ) do
     {named, arguments} = tool_arguments(name, params)
-    encoded = Phoenix.json_library().encode!(arguments)
+    encoded = encode(arguments)
+    label = dropped_label(name, encoded)
 
-    case Brain.runner_turn(adapter.resident_id, adapter.adapter, ref(named), pinned) do
+    case Brain.runner_turn(adapter.resident_id, adapter.adapter, ref(named), pinned, label) do
+      {:safe_word, first} ->
+        stopped(first)
+
       {:ok, %{turn_ref: turn_ref, session_key: key} = held} ->
         turn = %{
           surface_kind: Map.get(held, :surface_kind, :unclassified),
@@ -182,7 +188,36 @@ defmodule OneiroiWeb.MCPController do
     attribution = Kumbukumbu.attribute(adapter.resident_id, adapter.adapter, ref(named))
     turn = turn_of(adapter, attribution)
 
-    encoded = Phoenix.json_library().encode!(arguments)
+    encoded = encode(arguments)
+    label = dropped_label(name, encoded)
+
+    first =
+      if turn.coder do
+        Kumbukumbu.Conversations.coder_dropped(
+          turn.resident_id,
+          turn.session_key,
+          turn.turn_ref,
+          label
+        )
+      else
+        label
+      end
+
+    if first do
+      stopped(first)
+    else
+      execute(name, encoded, turn, attribution, named, arguments)
+    end
+  end
+
+  defp stopped(label),
+    do: {:ok, %{content: [%{type: "text", text: SafeWord.refusal(label)}], isError: true}}
+
+  defp dropped_label(name, encoded) do
+    if SafeWord.in?(encoded), do: Tools.call_label(name, encoded)
+  end
+
+  defp execute(name, encoded, turn, attribution, named, arguments) do
     action = Tools.action_spec(name, encoded)
 
     text =
@@ -212,6 +247,14 @@ defmodule OneiroiWeb.MCPController do
        }
      }}
   end
+
+  # Scan malformed MCP strings as received, without promoting them to
+  # executable argument objects. Ordinary non-objects still supply no args.
+  defp encode(raw) when is_binary(raw), do: if(SafeWord.in?(raw), do: raw, else: "{}")
+  defp encode(args), do: Phoenix.json_library().encode!(args)
+
+  defp tool_arguments(_name, %{"arguments" => raw}) when is_binary(raw) or is_list(raw),
+    do: {nil, raw}
 
   defp tool_arguments(name, params) do
     args = params |> Map.get("arguments", %{}) |> arguments()

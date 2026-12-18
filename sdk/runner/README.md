@@ -3,7 +3,7 @@
 A resident's turns, run on her witness's machine through the witness's
 own subscription (dioscuri#12, brain#154 to #160), several at once
 (brain#171 to #173). The daemon is
-`bin/runner.sh` (bash, curl and jq, like the reader) and its installer
+`bin/runner.sh` (bash, awk, curl and jq) and its installer
 `install.sh`; the routes' shapes are `OneiroiWeb.RunnerJSON`, served in
 `/v1/openapi.json`. Its test (`sdk/test/oneiroi/sdk/runner_test.exs`)
 runs it against a fake platform and a fake `claude` playing recorded
@@ -153,7 +153,7 @@ no run may touch a file, and the sign-in is one.
 reply, the daemon kills the run and completes with her words cut at it
 and `stopped: "ouroboros"`.
 
-**Safe word in streamed tool input (proposed, not built, brain#206 and
+**Safe word in streamed tool input (brain#206 and
 brain#208).** The Claude Code backend keeps the `tool_use` name from
 `content_block_start` and accumulates `input_json_delta` per content
 block. It matches decoded characters with the platform's escaped-text
@@ -176,9 +176,7 @@ On a settled match the kit kills the run, keeps the reply text streamed
 up to that point, and sends `complete` with `stopped: "ouroboros"` and
 `dropped: {name, input}` containing the block's name and input as far as
 it streamed. The platform names that call on the stop line when it has
-no earlier latch label of its own. The scanner's placement and
-implementation are build choices, with the matching behavior and the
-frozen proposal's acceptance examples as the contract.
+no earlier latch label of its own.
 
 The platform's dispatch brake protects calls on deploy. This streamed
 tool-input catch and reply cut reach the machine with a runner kit

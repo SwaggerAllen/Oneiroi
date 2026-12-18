@@ -12,6 +12,7 @@ defmodule OneiroiWeb.AttemptRoutesTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Nisaba.Prompt
 
   setup %{conn: conn} do
     witness = Fixtures.account!()
@@ -29,6 +30,131 @@ defmodule OneiroiWeb.AttemptRoutesTest do
 
   defp open(ctx, body \\ %{label: "/home/w/Oneiroi/lily-code"}) do
     ctx.codex |> post("/v1/residents/#{ctx.id}/sessions", body) |> json_response(201)
+  end
+
+  @word String.upcase("ouroboros")
+  @label ~s|document (action: "write")|
+
+  defp begin_turn(ctx, key) do
+    ref = Kumbukumbu.turn_ref()
+
+    {:ok, _} =
+      Kumbukumbu.start_turn(ctx.id, key, ref, Actor.new(:resident, ctx.id), %{
+        runtime_turn_id: ref
+      })
+
+    ref
+  end
+
+  defp tool(ctx, name, args) do
+    ctx.codex
+    |> post("/mcp", %{
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: %{name: name, arguments: args}
+    })
+    |> json_response(200)
+    |> Map.fetch!("result")
+  end
+
+  defp drop_write(ctx, ref) do
+    assert %{"isError" => true, "content" => [%{"text" => text}]} =
+             tool(ctx, "document", %{turn: ref, action: "write", path: "brake.md", content: @word})
+
+    assert text =~ @label
+    assert {:error, _} = Oneiroi.Seshat.document(ctx.id, "brake.md")
+  end
+
+  defp capture_reply(ctx, key, ref, text) do
+    ctx.codex
+    |> post("/v1/residents/#{ctx.id}/turns", %{
+      session_key: key,
+      runtime_turn_id: ref,
+      started_at: "2026-12-13T10:00:00Z",
+      ending: "stop",
+      messages: [%{role: "assistant", content: text}]
+    })
+    |> json_response(201)
+  end
+
+  defp read_back(ctx, ref) do
+    assert %{"isError" => false} =
+             tool(ctx, "document", %{
+               turn: ref,
+               action: "write",
+               path: "brake.md",
+               content: "ouroboros"
+             })
+
+    assert %{"isError" => false, "content" => [%{"text" => read}]} =
+             tool(ctx, "library", %{turn: ref, action: "read", path: "brake.md"})
+
+    assert read =~ "ouroboros"
+  end
+
+  test "E10 coder capture persists the first label and one platform line across retries", ctx do
+    %{"key" => key} = open(ctx)
+    ref = begin_turn(ctx, key)
+    drop_write(ctx, ref)
+
+    assert %{"isError" => true, "content" => [%{"text" => text}]} =
+             tool(ctx, "library", %{turn: ref, action: "read", path: "brake.md"})
+
+    assert text =~ "your safe word"
+    assert text =~ @label
+    capture_reply(ctx, key, ref, "Here.")
+    refute Kumbukumbu.Conversations.coder_dropped(ctx.id, key, ref, nil)
+    capture_reply(ctx, key, ref, "Here.")
+
+    assert %{stopped: "ouroboros", dropped_call: @label} =
+             Kumbukumbu.turn_record(ctx.id, key, ref)
+
+    assert {:ok, _, [%{content: "Here."}, note]} = Kumbukumbu.transcript({:resident, ctx.id}, key)
+    assert note.role == "system"
+    assert note.actor_kind == "platform"
+
+    assert note.content ==
+             Prompt.render!("turn_stopped", %{
+               how:
+                 "by you: you wrote #{@word} inside a call to #{@label}, which was dropped and never ran"
+             })
+
+    read_back(ctx, begin_turn(ctx, key))
+  end
+
+  test "E22 reply alone is cut and followed by the stop line", ctx do
+    %{"key" => key} = open(ctx)
+    ref = begin_turn(ctx, key)
+    capture_reply(ctx, key, ref, "Here. #{@word} later")
+    assert %{stopped: "ouroboros", dropped_call: nil} = Kumbukumbu.turn_record(ctx.id, key, ref)
+    assert {:ok, _, [said, note]} = Kumbukumbu.transcript({:resident, ctx.id}, key)
+    assert said.content == "Here. #{@word}"
+    assert note.content =~ "by you: you said #{@word}"
+  end
+
+  test "E23 session end clears an uncaptured latch before resume", ctx do
+    %{"key" => key} = open(ctx)
+    ref = begin_turn(ctx, key)
+    drop_write(ctx, ref)
+    assert @label == Kumbukumbu.Conversations.coder_dropped(ctx.id, key, ref, nil)
+
+    for action <- ["end", "resume"] do
+      ctx.codex
+      |> post("/v1/residents/#{ctx.id}/sessions/#{key}/#{action}", %{})
+      |> json_response(200)
+    end
+
+    refute Kumbukumbu.Conversations.coder_dropped(ctx.id, key, ref, nil)
+    read_back(ctx, begin_turn(ctx, key))
+  end
+
+  test "E28 malformed input with an incomplete escape is dropped on MCP", ctx do
+    %{"key" => key} = open(ctx)
+    ref = begin_turn(ctx, key)
+    assert %{"isError" => true} = tool(ctx, "document", ~s|{"body":"#{@word}\\u00|)
+    assert Kumbukumbu.Conversations.coder_dropped(ctx.id, key, ref, nil) == "document"
+    capture_reply(ctx, key, ref, "Here.")
   end
 
   test "a coder token's runtime is the bound one: another is refused, none records it", ctx do

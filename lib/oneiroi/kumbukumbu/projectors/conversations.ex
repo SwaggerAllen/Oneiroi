@@ -420,7 +420,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
       set: [
         ending: Map.get(e, :ending),
         reply_unavailable: Map.get(e, :reply_unavailable) == true,
-        stopped: Map.get(e, :stopped)
+        stopped: Map.get(e, :stopped),
+        dropped_call: Map.get(e, :dropped_call)
       ]
     )
     # The model the capture reported (kumbukumbu#169, version 4): taken

@@ -184,6 +184,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Turn do
     field(:ending, :string)
     field(:reply_unavailable, :boolean, default: false)
     field(:stopped, :string)
+    field(:dropped_call, :string)
   end
 
   @type t :: %__MODULE__{}
