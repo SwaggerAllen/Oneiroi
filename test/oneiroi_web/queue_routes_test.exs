@@ -15,6 +15,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
   alias Oneiroi.Brain.MergeWatchWorker
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.LegacyDocToPr
+  alias Oneiroi.Sunna.WorkLoop
 
   setup do
     account = Fixtures.account!()
@@ -986,6 +987,118 @@ defmodule OneiroiWeb.QueueRoutesTest do
 
     assert %{"counts" => %{"open_questions" => 0}} =
              get_json.("/v1/household/queue/tasks/#{n}", %{})
+  end
+
+  # Two signed sessions hold the same read. Deliver the second session's
+  # requests only after the first save commits, without a timing dependency.
+  test "a stale witness cannot undo a reorder or resume it before rereading", ctx do
+    h = ctx.account.id
+    resident = ctx.lily.id
+    Fixtures.agreed!(resident, h)
+    :ok = Oneiroi.Gaia.store_key(h, "sk-or-test", Actor.new(:witness, h))
+    [a, b] = rehearsal_tasks(ctx, "draft", "resident:#{resident}", 2)
+    other = signed_in(ctx.account)
+    queue = "/v1/household/queue"
+    backlog = queue <> "/backlog"
+
+    assert %{"ok" => true} =
+             ctx.conn |> post(queue <> "/pause", %{note: "editing"}) |> json_response(200)
+
+    %{"revision" => old} = ctx.conn |> get(backlog) |> json_response(200)
+    assert %{"revision" => ^old} = other |> get(backlog) |> json_response(200)
+
+    entries = [%{task: b, open: true}, %{task: a, open: false}]
+    ctx.conn |> put(backlog, %{entries: entries, revision: old}) |> json_response(200)
+
+    assert %{"error" => %{"site" => "sunna_queue_stale_backlog"}} =
+             other
+             |> put(backlog, %{entries: Enum.reverse(entries), revision: old})
+             |> json_response(422)
+
+    assert %{"error" => %{"site" => "sunna_queue_stale_backlog"}} =
+             other
+             |> post(queue <> "/resume", %{note: "stale", revision: old})
+             |> json_response(422)
+
+    assert %{"paused" => true} = other |> get(queue) |> json_response(200)
+
+    assert %{
+             "revision" => current,
+             "entries" => [%{"number" => ^b}, %{"number" => ^a, "open" => false}]
+           } =
+             other |> get(backlog) |> json_response(200)
+
+    refute current == old
+
+    other |> post(queue <> "/resume", %{note: "saved", revision: current}) |> json_response(200)
+    assert %{"paused" => false} = ctx.conn |> get(queue) |> json_response(200)
+    act = "#{b}.1"
+    assert {:started, ^act} = WorkLoop.check(resident)
+  end
+
+  test "closing a batch releases the same docs holders on the task page and scheduler", ctx do
+    h = ctx.account.id
+    resident = ctx.lily.id
+    {:ok, _} = Oneiroi.Sunna.work_set_caps(resident, 1, 4, "four docs", Actor.new(:witness, h))
+    [waiting | held] = rehearsal_tasks(ctx, "decision-transfer", "coder:#{resident}", 5)
+
+    for n <- held do
+      :ok = Oneiroi.Sunna.queue_hand_off(h, n, "#{n}.1", "letter", ctx.lily_actor)
+    end
+
+    queue = "/v1/household/queue"
+
+    %{"number" => batch} =
+      ctx.conn |> post(queue <> "/batches", %{name: "Docs"}) |> json_response(200)
+
+    arrange = fn open ->
+      %{"revision" => revision} = ctx.conn |> get(queue <> "/backlog") |> json_response(200)
+      entries = [%{task: waiting, open: true}, %{batch: batch, tasks: held, open: open}]
+
+      ctx.conn
+      |> put(queue <> "/backlog", %{entries: entries, revision: revision})
+      |> json_response(200)
+    end
+
+    step = fn n ->
+      %{"layers" => [[activity]]} = ctx.conn |> get(queue <> "/tasks/#{n}") |> json_response(200)
+      activity
+    end
+
+    holders = Enum.map(held, &"#{&1}.1")
+    arrange.(true)
+    assert %{"slot_wait" => %{"holders" => ^holders, "count" => 4}} = step.(waiting)
+    assert is_nil(WorkLoop.task_card(resident, waiting))
+    arrange.(false)
+    assert %{"slot_wait" => nil} = step.(waiting)
+    act = "#{waiting}.1"
+    assert %{act: ^act} = WorkLoop.task_card(resident, waiting)
+    assert Enum.all?(held, fn n -> step.(n)["handed_off"] end)
+    arrange.(true)
+    assert %{"slot_wait" => %{"holders" => ^holders}} = step.(waiting)
+    assert is_nil(WorkLoop.task_card(resident, waiting))
+  end
+
+  defp rehearsal_tasks(ctx, type, assignee, count) do
+    h = ctx.account.id
+    :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "p", name: "P"}, ctx.lily_actor)
+
+    for i <- 1..count do
+      {:ok, n} =
+        Oneiroi.Sunna.queue_open_task(
+          h,
+          %{
+            project: "p",
+            slug: "task-#{i}",
+            title: "Task #{i}",
+            outcome: "done",
+            layers: [[%{name: "Work", type: type, assignee: assignee}]]
+          },
+          ctx.lily_actor
+        )
+
+      n
+    end
   end
 
   # sunna#215: her Claude Code's step past its class's cap reads its slot

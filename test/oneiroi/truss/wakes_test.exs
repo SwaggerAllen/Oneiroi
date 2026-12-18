@@ -19,17 +19,27 @@ defmodule Oneiroi.Truss.WakesTest do
   alias Oneiroi.Truss.Wakes
   alias Oneiroi.TrussContract.Message
 
-  setup do
+  setup context do
+    runtime = Map.get(context, :runtime, "codex")
+    adapter = "coder-" <> runtime
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     actor = Actor.new(:witness, account.id)
-    {:ok, _token} = AgathosDaimon.register_adapter(resident.id, "coder-codex", "brain", actor)
+    {:ok, _token} = AgathosDaimon.register_adapter(resident.id, adapter, "brain", actor)
+
+    :ok =
+      AgathosDaimon.set_coders(
+        resident.id,
+        %{primary: runtime, secondaries: [], fallback: true, cap: 4},
+        actor
+      )
+
     {:ok, chat} = Kumbukumbu.main_session(resident.id, account.id, actor)
 
     {:ok, key} =
-      Kumbukumbu.open_adapter(resident.id, "coder-codex", [account.id], actor,
+      Kumbukumbu.open_adapter(resident.id, adapter, [account.id], actor,
         label: "/home/andre/Oneiroi",
-        runtime: "codex"
+        runtime: runtime
       )
 
     {:ok, _} =
@@ -48,7 +58,14 @@ defmodule Oneiroi.Truss.WakesTest do
     {:ok, token, _} = Truss.register_daemon(account.id, "andre-pc", actor)
     {:ok, link} = Truss.authenticate(token)
     :ok = PubSub.subscribe(:truss, :daemons)
-    {:ok, account: account, resident: resident, key: key, link: link}
+
+    {:ok,
+     account: account,
+     resident: resident,
+     key: key,
+     link: link,
+     runtime: runtime,
+     adapter: adapter}
   end
 
   defp hello(ctx, idle) do
@@ -62,7 +79,7 @@ defmodule Oneiroi.Truss.WakesTest do
         "coders" => [
           %{
             "slug" => ctx.resident.slug,
-            "runtime" => "codex",
+            "runtime" => ctx.runtime,
             "session_key" => ctx.key,
             "idle" => idle
           }
@@ -79,7 +96,7 @@ defmodule Oneiroi.Truss.WakesTest do
         "type" => "state",
         "msg_id" => Ecto.UUID.generate(),
         "slug" => ctx.resident.slug,
-        "runtime" => "codex",
+        "runtime" => ctx.runtime,
         "session_key" => ctx.key,
         "idle" => idle
       }),
@@ -132,13 +149,22 @@ defmodule Oneiroi.Truss.WakesTest do
              Enum.filter(Bell.entries(ctx.resident.id), &(&1.kind == "truss_offline"))
   end
 
-  test "the bump retires the old wake and ignores its late result; the holder gets a fresh wake",
-       ctx do
+  for runtime <- ["codex", "claude-code"] do
+    @tag runtime: runtime
+    test "#{runtime} replaces a retired wake and ignores its late results", ctx do
+      replace_wake(ctx)
+    end
+  end
+
+  defp replace_wake(ctx) do
     :ok = Truss.connected(ctx.link)
-    {[%Message.Ack{}], link, :ok} = hello(ctx, true)
+    # A running Claude Code conversation wakes itself (kumbukumbu#48).
+    # Exercise daemon delivery while that runtime has no open conversation.
+    reported = if ctx.runtime == "claude-code", do: nil, else: ctx.key
+    {[%Message.Ack{}], link, :ok} = hello(%{ctx | key: reported}, true)
     hash = link.token_hash
     old_key = ctx.key
-    Wakes.consider(ctx.resident.id, old_key)
+    _ = Wakes.consider(ctx.resident.id, old_key)
 
     assert_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{session_key: ^old_key} = wake}, _},
                    1_000
@@ -148,9 +174,9 @@ defmodule Oneiroi.Truss.WakesTest do
     actor = Actor.new(:witness, ctx.account.id)
 
     assert {:ok, current} =
-             Kumbukumbu.open_adapter(ctx.resident.id, "coder-codex", [ctx.account.id], actor,
+             Kumbukumbu.open_adapter(ctx.resident.id, ctx.adapter, [ctx.account.id], actor,
                label: "Replacement",
-               runtime: "codex"
+               runtime: ctx.runtime
              )
 
     assert :superseded = Wakes.consider(ctx.resident.id, old_key)
@@ -175,17 +201,42 @@ defmodule Oneiroi.Truss.WakesTest do
     assert [] = Truss.offline_holds(ctx.resident.id)
     :ok = Truss.connected(link)
 
-    {[%Message.Ack{}], link, :ok} = state(%{ctx | key: current}, link, true)
-    assert_receive {:truss_idle, [%Message.State{session_key: ^current, idle: true}] = coders}
-    :ok = Truss.idle(link, coders)
+    link =
+      if ctx.runtime == "claude-code" do
+        {[%Message.Ack{}], link, :ok} = state(%{ctx | key: old_key}, link, true)
+        _ = Wakes.consider(ctx.resident.id, current)
+        link
+      else
+        {[%Message.Ack{}], link, :ok} = state(%{ctx | key: current}, link, true)
+        assert_receive {:truss_idle, [%Message.State{session_key: ^current, idle: true}] = coders}
+        :ok = Truss.idle(link, coders)
+        link
+      end
 
     assert_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{session_key: ^current} = fresh}, _},
                    1_000
 
+    assert fresh.runtime == ctx.runtime
+    refute fresh.wake_id == wake_id
     assert fresh.letter == wake.letter
     refute fresh.nonce == wake.nonce
 
-    :ok = Truss.idle(link, coders)
+    # Even after the replacement reaches the daemon, a delayed success
+    # belongs to the retired conversation.
+    :ok =
+      Wakes.answered(ctx.account.id, hash, %Message.WakeResult{
+        msg_id: Ecto.UUID.generate(),
+        wake_id: wake_id,
+        outcome: "typed"
+      })
+
+    assert %{outcome: "superseded", answered_at: nil} = stored_wake.()
+
+    assert %{answered_at: nil, outcome: nil} =
+             Scope.account(ctx.account.id, fn -> Store.wake(fresh.wake_id) end)
+
+    assert :standing = Wakes.consider(ctx.resident.id, current)
     refute_receive {:oneiroi, _, {:send, ^hash, %Message.Wake{}}, _}, 50
+    :ok = Truss.disconnected(link)
   end
 end

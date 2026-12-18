@@ -161,15 +161,20 @@ defmodule Oneiroi.Brain.Tools do
 
   @doc "Open the definitions and notices once for a turn (brain#193)."
   def open_surface(turn) do
+    {definitions, notice} = render_surface(turn, :native)
+    SurfaceKind.put_opened(turn, %{definitions: definitions, notice: notice})
+  end
+
+  @doc "The same family selection and action contracts, with MCP argument schemas."
+  def mcp_definitions_for(turn), do: turn |> render_surface(:mcp) |> elem(0)
+
+  defp render_surface(turn, transport) do
     kind = SurfaceKind.kind_of(turn)
     turn = Map.put_new_lazy(turn, :surface_state, fn -> Surface.settings(turn.resident_id) end)
 
-    {definitions, notice} =
-      turn
-      |> family_rows()
-      |> Family.render(Selections.expanded(kind, turn), kind)
-
-    SurfaceKind.put_opened(turn, %{definitions: definitions, notice: notice})
+    turn
+    |> family_rows()
+    |> Family.render(Selections.expanded(kind, turn), kind, transport)
   end
 
   @doc "The opened tool list for a resident request."

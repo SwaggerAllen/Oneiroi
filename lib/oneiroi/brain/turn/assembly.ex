@@ -63,6 +63,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # turn records, the messages the model is sent. A real turn, a trial
   # and the witness's preview all come through here (brain#41).
   def build(row, turn, text) do
+    turn = with_bookmarks(turn)
     count = Config.fetch!(:brain, :transcript_messages)
     {rest, index} = turn_sections(row, turn, text)
     sections = prefix_sections(row, turn) ++ rest ++ c0_section(turn)
@@ -410,6 +411,18 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     end
   end
 
+  @doc """
+  The turn with its bookmarks read once (kumbukumbu#198): the pins in
+  the prefix and the ranked index and the madeleine after it each read
+  every bookmark with its domain, and a turn's three reads were the same
+  read, so it is taken here and handed to each. A turn map that already
+  holds them keeps them.
+  """
+  def with_bookmarks(%{resident_id: resident_id} = turn) when is_binary(resident_id),
+    do: Map.put_new_lazy(turn, :bookmark_rows, fn -> Kumbukumbu.turn_bookmarks(resident_id) end)
+
+  def with_bookmarks(turn), do: turn
+
   # The always-loaded prefix (brain#12, #27): the prompt, the identity
   # files and the contract, the same for every turn of a session until a
   # file or the contract changes. An adapter's session gives it once, at
@@ -452,7 +465,15 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     # Ranked memory off (agathos-daimon#34): no vector, so the index falls
     # back to time order; the madeleine still reads the turn's words.
     ranked = Oneiroi.AgathosDaimon.switch_on?(turn.resident_id, "ranked_memory")
-    index = Kumbukumbu.ranked_index(turn.resident_id, turn.session_key, ranked && vector)
+
+    index =
+      Kumbukumbu.ranked_index(
+        turn.resident_id,
+        turn.session_key,
+        ranked && vector,
+        Map.get(turn, :bookmark_rows)
+      )
+
     {session, _count} = session_of(turn)
     summary = session && session.summary
     ctx = %{text: text, vector: vector, index: index, session: session}
@@ -507,7 +528,8 @@ defmodule Oneiroi.Brain.Turn.Assembly do
                turn.session_key,
                sources,
                carried,
-               audience
+               audience,
+               Map.get(turn, :bookmark_rows)
              ) do
           nil ->
             sections
@@ -539,7 +561,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
   defp citation_pins(turn) do
     if Plugins.Pins in Plugins.active(Plugins.prefix(), turn) do
-      turn.resident_id |> Kumbukumbu.pins(turn.session_key) |> Enum.map(& &1.number)
+      turn.resident_id
+      |> Kumbukumbu.pins(turn.session_key, Map.get(turn, :bookmark_rows))
+      |> Enum.map(& &1.number)
     else
       []
     end

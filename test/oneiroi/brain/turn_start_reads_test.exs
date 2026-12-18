@@ -1,0 +1,115 @@
+defmodule Oneiroi.Brain.TurnStartReadsTest do
+  @moduledoc """
+  What a coder's turn-start reads (kumbukumbu#198, sima-qian#93): every
+  bookmark with its domain once, handed to the pins, the ranked index
+  and the madeleine; each anchor turn's domain off one of its messages;
+  the vector indexes compared and probed without loading an embedding;
+  every budget's spend in one read. In production on 2026-12-18 the hook
+  took 20 to 23 seconds and timed out its client, 760 to 870 statements
+  a turn, the bookmarks and their domains read three times over and each
+  read reaching every message of every anchor turn.
+  """
+  # Sync: the probe counts the node's statements from this process, and
+  # the turn folds on the test's connection.
+  use Oneiroi.DataCase, async: false
+
+  import Oneiroi.StatementBudget
+
+  alias Oneiroi.Actor
+  alias Oneiroi.Fixtures
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Nisaba.Provider.Fake, as: Model
+
+  # Measured at 454 with kumbukumbu#198 on this seed, and at 474 with
+  # the citation walk (kumbukumbu#181) added: its readable-bookmark,
+  # domain and audience reads, a fixed set per turn that takes the
+  # turn's bookmark read. The bound leaves room for a read or two, not
+  # for a read per bookmark.
+  @budget 490
+
+  setup do
+    witness = Fixtures.account!()
+    resident = Fixtures.resident!(witness)
+    id = resident.id
+    actor = Actor.new(:witness, witness.id)
+    brain = Actor.new(:resident, id)
+    :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", actor)
+    {:ok, main} = Kumbukumbu.main_session(id, witness.id, actor)
+    Model.clear()
+    on_exit(fn -> Model.clear(for: id) end)
+    Model.reply("I hear you.", for: id)
+    {:ok, %{turn_ref: ref}} = Oneiroi.Brain.turn(id, main, "hello from the garden", actor)
+
+    for n <- 1..30 do
+      attrs = %{
+        session_key: main,
+        anchor_ref: ref,
+        line: "bookmark #{n} " <> String.duplicate("heron ", 12)
+      }
+
+      {:ok, ^n} = Kumbukumbu.add_bookmark(id, attrs, Actor.new(:resident, id, "fake/model"))
+      if rem(n, 10) == 0, do: :ok = Kumbukumbu.pin_bookmark(id, n, brain)
+    end
+
+    {:ok, key} =
+      Kumbukumbu.open_adapter(id, "coder-claude", [witness.id], brain,
+        runtime: "claude-code",
+        label: "lily-code"
+      )
+
+    # The first turn embeds the bookmarks; the one measured embeds nothing new.
+    {:ok, _turn} = Oneiroi.Brain.adapter_turn(id, key, "the heron", brain, runtime: "claude-code")
+    {:ok, id: id, brain: brain, key: key}
+  end
+
+  defp turn(ctx),
+    do:
+      Oneiroi.Brain.adapter_turn(ctx.id, ctx.key, "the heron by the water", ctx.brain,
+        runtime: "claude-code"
+      )
+
+  test "the turn reads the bookmarks with their domains once, and each anchor's domain off one message",
+       ctx do
+    {{:ok, turn}, statements} = statements(fn -> turn(ctx) end)
+
+    assert turn.text =~ "# Pinned"
+
+    # Once for every bookmark (the turn's read), and once for each section
+    # whose pieces label the lines it shows: the pins, the index, the
+    # exploration and the madeleine, the last two drawn at random.
+    domain_reads = Enum.filter(statements, &(&1 =~ "FROM unnest" and &1 =~ "kumbukumbu_message"))
+    assert length(domain_reads) <= 5, "the bookmarks' domains read #{length(domain_reads)} times"
+
+    refute Enum.any?(statements, &(&1 =~ "DISTINCT ON" and &1 =~ "kumbukumbu_message")),
+           "an anchor turn's every message was read for its domain"
+
+    whole =
+      Enum.filter(
+        statements,
+        &(&1 =~ ~r/FROM "kumbukumbu_bookmark" AS k0 ORDER BY k0."number" DESC/)
+      )
+
+    # The turn's read, the madeleine's refresh of what to embed, and the
+    # habits' read of the pins; six before the turn read them once
+    # (kumbukumbu#198).
+    assert length(whole) == 3, "every bookmark read #{length(whole)} times"
+  end
+
+  test "the vector indexes are compared and probed without loading their embeddings, and the budgets are one read",
+       ctx do
+    {{:ok, _turn}, statements} = statements(fn -> turn(ctx) end)
+
+    refute Enum.any?(
+             statements,
+             &(&1 =~ ~r/"embedding".* FROM "(kumbukumbu|ethos)_vector" AS [ek]0 ORDER BY/)
+           ),
+           "a whole vector index was loaded with its embeddings"
+
+    spent = Enum.filter(statements, &(&1 =~ "nisaba_usage" and &1 =~ "sum("))
+    assert length(spent) <= 1, "the budgets' spend read #{length(spent)} times"
+  end
+
+  test "the turn stays under its statement budget", ctx do
+    assert_statements(@budget, fn -> {:ok, _turn} = turn(ctx) end)
+  end
+end

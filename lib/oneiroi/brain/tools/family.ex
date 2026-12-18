@@ -6,14 +6,14 @@ defmodule Oneiroi.Brain.Tools.Family do
   alias Oneiroi.Brain.Tools.Structure
 
   @doc "Render the available families and the turn notices from an action snapshot."
-  def render(rows, expanded, kind) do
+  def render(rows, expanded, kind, transport \\ :native) do
     {held, available} = Enum.split_with(rows, &held_family?/1)
 
     {definitions, folded} =
       Enum.map_reduce(available, [], fn {family, entries}, folded ->
         expanded? = expanded?(expanded, kind, family, entries)
         folded = if expanded?, do: folded, else: [family | folded]
-        {definition(family, entries, expanded?), folded}
+        {definition(family, entries, expanded?, transport), folded}
       end)
 
     held = held |> Enum.reverse() |> Enum.map(&held_notice/1)
@@ -25,13 +25,13 @@ defmodule Oneiroi.Brain.Tools.Family do
 
   defp held_notice({family, [{_, _, reason} | _]}), do: family <> " — " <> reason
 
-  defp definition(family, entries, expanded?) do
+  defp definition(family, entries, expanded?, transport) do
     %{
       type: "function",
       function: %{
         name: family,
         description: description(family, entries, expanded?),
-        parameters: schema(entries, expanded?)
+        parameters: schema(entries, expanded?, transport)
       }
     }
   end
@@ -48,7 +48,35 @@ defmodule Oneiroi.Brain.Tools.Family do
   defp description(family, _entries, false),
     do: family <> " tools. Call action: help to list actions."
 
-  defp schema(entries, true) do
+  defp schema(entries, _expanded?, :mcp) do
+    schema = action_schema(entries)
+
+    # MCP clients may build their argument fields from root properties alone.
+    # Keep the action-specific branches for the complete contract.
+    properties =
+      schema.oneOf
+      |> Enum.flat_map(fn variant -> Map.delete(variant.properties, :action) |> Map.to_list() end)
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+      |> Map.new(fn {field, schemas} -> {field, property_union(Enum.uniq(schemas))} end)
+
+    %{schema | properties: Map.merge(schema.properties, properties)}
+  end
+
+  defp schema(entries, true, :native), do: action_schema(entries)
+
+  defp schema(_entries, false, :native),
+    do: %{type: "object", properties: %{action: %{type: "string"}}, required: [:action]}
+
+  defp property_union([one]), do: one
+
+  defp property_union(schemas) do
+    case schemas |> Enum.map(&Map.get(&1, :type)) |> Enum.uniq() do
+      [type] when is_binary(type) -> %{type: type, anyOf: schemas}
+      _ -> %{anyOf: schemas}
+    end
+  end
+
+  defp action_schema(entries) do
     variants = for {action, spec, _status} <- entries, do: variant(action.action, spec)
 
     help = %{
@@ -67,9 +95,6 @@ defmodule Oneiroi.Brain.Tools.Family do
       oneOf: [help | variants]
     }
   end
-
-  defp schema(_entries, false),
-    do: %{type: "object", properties: %{action: %{type: "string"}}, required: [:action]}
 
   defp variant(action, spec) do
     params = Spec.definition(spec).function.parameters

@@ -601,8 +601,11 @@ defmodule Oneiroi.Brain.Turn do
         coder: runtime.coder
       })
       |> Tools.open_surface()
+      |> Assembly.with_bookmarks()
 
-    prefix = Assembly.prefix_sections(row, turn)
+    # The prefix reads and writes nothing else meanwhile, so its reads
+    # share one transaction and set the scope once (apsu#69).
+    prefix = Oneiroi.Scope.batch(fn -> Assembly.prefix_sections(row, turn) end)
     {sections, index} = Assembly.turn_sections(row, turn, text)
     sections = sections ++ adapter_surface(turn)
 

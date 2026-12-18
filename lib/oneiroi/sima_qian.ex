@@ -524,6 +524,12 @@ defmodule Oneiroi.SimaQian do
     do: Repos.text_at({:resident, resident_id}, commit, path)
   )
 
+  @doc "Several files of the resident's repository as they stood at one commit (sima-qian#93): `%{path => bytes}`, one tree read and the blobs together; a path the commit lacks is left out."
+  @spec repository_texts_at(String.t(), [String.t()], String.t()) :: %{String.t() => binary()}
+  defexport(repository_texts_at(resident_id, paths, commit),
+    do: Repos.texts_at({:resident, resident_id}, commit, paths)
+  )
+
   @doc """
   A push Gitea reports (sima-qian#59), its signature checked over the
   bytes as they arrived: `{:ok, {:resident, id}}` when it came from

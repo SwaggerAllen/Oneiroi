@@ -37,7 +37,10 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
   def refresh(resident_id, %Actor{} = actor) do
     model = Config.fetch!(:kumbukumbu, :embedding_model)
     limits = AgathosDaimon.contract_text(resident_id)
-    {wanted, existing} = Scope.resident(resident_id, fn -> {wanted(limits), Store.vectors()} end)
+
+    {wanted, existing} =
+      Scope.resident(resident_id, fn -> {wanted(limits), Store.vector_keys()} end)
+
     current = MapSet.new(existing, &{&1.kind, &1.number, &1.hash, &1.model})
     stale = Enum.reject(wanted, &MapSet.member?(current, {&1.kind, &1.number, &1.hash, model}))
     keep = MapSet.new(wanted, &{&1.kind, &1.number})
@@ -81,13 +84,13 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
         nil
 
       not Scope.resident(resident_id, fn ->
-        Enum.any?(Store.vectors(), &(&1.kind == "bookmark"))
+        Store.any_vector?("bookmark")
       end) ->
         nil
 
       true ->
         case embed(resident_id, model, [text], actor, purpose) do
-          {:ok, [vector]} -> choose(resident_id, vector, allowed)
+          {:ok, [vector]} -> choose(resident_id, vector, allowed, [], nil)
           _failed -> nil
         end
     end
@@ -110,7 +113,7 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
         nil
 
       not Scope.resident(resident_id, fn ->
-        Enum.any?(Store.vectors(), &(&1.kind == "bookmark"))
+        Store.any_vector?("bookmark")
       end) ->
         nil
 
@@ -128,18 +131,24 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
   by nearness now (kumbukumbu#46), so what it returned this turn is not
   unheard, and the madeleine reaches past it.
   """
-  @spec recall_near(String.t(), [float()] | nil, MapSet.t() | nil, [pos_integer()]) ::
+  @spec recall_near(
+          String.t(),
+          [float()] | nil,
+          MapSet.t() | nil,
+          [pos_integer()],
+          [map()] | nil
+        ) ::
           recall() | nil
-  def recall_near(resident_id, vector, allowed, exclude \\ [])
-  def recall_near(_resident_id, nil, _allowed, _exclude), do: nil
+  def recall_near(resident_id, vector, allowed, exclude \\ [], bookmarks \\ nil)
+  def recall_near(_resident_id, nil, _allowed, _exclude, _bookmarks), do: nil
 
-  def recall_near(resident_id, vector, allowed, exclude),
-    do: choose(resident_id, vector, allowed, exclude)
+  def recall_near(resident_id, vector, allowed, exclude, bookmarks),
+    do: choose(resident_id, vector, allowed, exclude, bookmarks)
 
   # `allowed` is the bookmarks of the current domain and the common room
   # (P23-R1 §2, kumbukumbu#72), by number, or nil for every one: the
   # madeleine never crosses a domain line uninvited.
-  defp choose(resident_id, vector, allowed, exclude \\ []) do
+  defp choose(resident_id, vector, allowed, exclude, bookmarks) do
     bound = Config.fetch!(:kumbukumbu, :madeleine_distance_percent) / 100
     now = Clock.now()
     unheard = DateTime.add(now, -Config.fetch!(:kumbukumbu, :madeleine_unheard_days), :day)
@@ -149,7 +158,7 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
       limits = Store.vector("limits", 0)
 
       rows =
-        Store.bookmarks()
+        (bookmarks || Store.bookmarks())
         |> Enum.filter(&(is_nil(allowed) or MapSet.member?(allowed, &1.number)))
         |> Enum.reject(&(&1.number in exclude))
         |> Map.new(&{&1.number, &1})

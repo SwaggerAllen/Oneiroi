@@ -2944,7 +2944,7 @@ compile-connected ratchet at zero, its number living only in the two
 author-owned files; `mix oneiroi.audit`, the check registry (conventions
 §13); `mix test` with no network; the client's lint, typecheck, tests and
 Storybook build; the SDK's own full block. CI runs on pull requests into
-main only, against a Postgres pinned to production's major, with an exact-
+main and staging, against a Postgres pinned to production's major, with an exact-
 key dependency cache and a self-arming pipeline audit that says "skipped"
 rather than passing on an author branch.
 
@@ -2967,6 +2967,8 @@ Cheapest layer first; nothing below the live layer calls a paid model.
 | Cost | Statements per captured turn, per index fetch, per re-index with nothing changed, per needs-you read; budget checks per call | The core layer with every statement recorded |
 | Rebuild | Export, rebuild into a fresh store, export again: byte-identical; the attestation root recomputed; the migration's transfer list; fixture logs of every historical event shape | Throwaway Postgres and a temporary git repository |
 | Integration | One real turn through the brain with Honcho's mock provider; a hands runtime provisioned, woken, capturing, suspended and woken again; a check-in fired; an approval woken; the nightly jobs | The compose stack, Honcho's mock, a scripted model as judge and embedder |
+| Queue rehearsal (on demand, apsu#73) | Batch slot release, stale backlog writes, scheduler claims and late wake replies for both coder runtimes | Staging checkout, disposable Postgres and simulated daemon frames |
+| Staging (on demand, apsu#73) | Witness journeys including correspondence, simulated chat recovery and keyboard-accessible settings, plus bounded task detail, queue and backlog reads at two history sizes, with synthetic data and no inference | Isolated release preview |
 | Manual (judged) | Seams the diff touches, per PR; the full set at a milestone boundary | A Render preview, orchestration's gate |
 | Live | The resident's judgement: the regression suite, graded blind | OpenRouter, by hand, on the witness's key |
 
