@@ -65,6 +65,77 @@ defmodule OneiroiWeb.AdapterTest do
     end
   end
 
+  test "MCP lists typed family arguments even for folded families", ctx do
+    Fixtures.agreed!(ctx.resident.id, ctx.account.id)
+
+    assert %{"result" => %{"tools" => tools}} =
+             ctx.conn |> rpc(ctx.token, "tools/list", %{}) |> json_response(200)
+
+    assert %{"description" => "letter tools. Call action: help to list actions."} =
+             Enum.find(tools, &(&1["name"] == "letter"))
+
+    schemas = Map.new(tools, &{&1["name"], &1["inputSchema"]})
+
+    assert %{"type" => "array", "items" => %{"type" => "object"}} =
+             schemas["document"]["properties"]["edits"]
+
+    assert %{"type" => "array", "items" => %{"type" => "array"}} =
+             schemas["queue"]["properties"]["layers"]
+
+    assert %{"type" => "object"} = schemas["queue"]["properties"]["slots"]
+    assert %{"type" => "object"} = schemas["queue"]["properties"]["roles"]
+    assert %{"type" => "string"} = schemas["letter"]["properties"]["text"]
+    assert %{"type" => "string"} = schemas["household"]["properties"]["path"]
+    assert %{"type" => "string"} = schemas["household"]["properties"]["since"]
+    assert %{"type" => "string"} = schemas["research"]["properties"]["question"]
+
+    edit =
+      Enum.find(schemas["document"]["oneOf"], &(&1["properties"]["action"]["const"] == "edit"))
+
+    assert "edits" in edit["required"]
+    assert "new" in edit["properties"]["edits"]["items"]["required"]
+  end
+
+  test "MCP applies structured document edits and names malformed nested fields", ctx do
+    id = ctx.resident.id
+    path = "design/note.md"
+
+    %{"key" => key} =
+      ctx.conn
+      |> as_adapter(ctx.token)
+      |> post("/v1/residents/#{id}/sessions", %{kind: "main"})
+      |> json_response(201)
+
+    %{"turn_ref" => turn} =
+      ctx.conn
+      |> as_adapter(ctx.token)
+      |> post("/v1/residents/#{id}/turn-start", %{session_key: key})
+      |> json_response(201)
+
+    document = fn args ->
+      assert %{"result" => %{"content" => [%{"text" => text}]}} =
+               ctx.conn
+               |> rpc(ctx.token, "tools/call", %{
+                 name: "document",
+                 arguments: Map.merge(args, %{path: path, turn: turn})
+               })
+               |> json_response(200)
+
+      text
+    end
+
+    assert document.(%{action: "write", content: "# Note\n\nOld words once."}) =~ path
+    assert document.(%{action: "edit", edits: [%{old: "Old", new: "New"}]}) =~ path
+    assert {:ok, %{content: content}} = Oneiroi.Seshat.read(id, path)
+    assert content =~ "New words once."
+
+    for {edits, field} <- [{[%{old: "New"}], "edits[1].new"}, {["New"], "edits[1]"}] do
+      assert "Not done" <> reason = document.(%{action: "edit", edits: edits})
+      assert reason =~ field
+      assert {:ok, %{content: ^content}} = Oneiroi.Seshat.read(id, path)
+    end
+  end
+
   test "memory use keeps the learning subject apart from MCP turn attribution", ctx do
     id = ctx.resident.id
 
