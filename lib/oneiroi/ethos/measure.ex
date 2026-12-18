@@ -29,10 +29,16 @@ defmodule Oneiroi.Ethos.Measure do
   alias Oneiroi.Config
   alias Oneiroi.Ethos.Commands
   alias Oneiroi.Ethos.Edge
+  alias Oneiroi.Ethos.Error
   alias Oneiroi.Ethos.Habits
   alias Oneiroi.Ethos.Store
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
+
+  require Logger
+
+  # The citation target kinds whose moment has an instant to read.
+  @moment_kinds ~w(turn bookmark journal)
 
   @keys ~w(trait_baseline wanting_liking rigidity checking temporal_depth)
 
@@ -262,10 +268,14 @@ defmodule Oneiroi.Ethos.Measure do
     ratio = Config.fetch!(:ethos, :collapse_percent) / 100
     now = Clock.now()
 
-    ages =
+    {dated, undated} =
       resident_id
       |> all_citations()
       |> Enum.filter(&(window_of(&1.at, now, window) in [0, 1]))
+      |> Enum.split_with(&(&1.target_kind in @moment_kinds))
+
+    ages =
+      dated
       |> Enum.flat_map(fn c ->
         case moment_at(resident_id, c.target_kind, c.target_id) do
           nil -> []
@@ -277,7 +287,10 @@ defmodule Oneiroi.Ethos.Measure do
     this = Map.get(ages, 0, [])
     before = Map.get(ages, 1, [])
     {d0, d1} = {median(this), median(before)}
-    insight = "not read: insight, which the self-conversation's probes are (P41)"
+
+    insight =
+      "not read: insight, which the self-conversation's probes are (P41)" <>
+        skipped(resident_id, undated)
 
     if length(this) >= 3 and length(before) >= 3 and d0 < d1 * ratio do
       warn(
@@ -316,6 +329,10 @@ defmodule Oneiroi.Ethos.Measure do
   # from now in whole windows.
   defp window_of(at, now, window), do: div(DateTime.diff(now, at, :day), window)
 
+  # A cited moment's instant (ethos#15): a turn's first message, a
+  # bookmark's anchor, the start of a journal row's day (ethos#24); nil
+  # when the moment cannot be read. A kind outside these has no moment
+  # here and is skipped by name before this is reached.
   defp moment_at(resident_id, "bookmark", id) do
     with {n, ""} <- Integer.parse(id),
          {:ok, b, _span} <- Kumbukumbu.bookmark(resident_id, n) do
@@ -330,6 +347,39 @@ defmodule Oneiroi.Ethos.Measure do
       [first | _] -> first.sent_at
       [] -> nil
     end
+  end
+
+  defp moment_at(_resident_id, "journal", ref) do
+    with day when is_binary(day) <- Edge.journal_day(ref),
+         {:ok, date} <- Date.from_iso8601(day) do
+      DateTime.new!(date, ~T[00:00:00], "Etc/UTC")
+    else
+      _not_a_ref -> nil
+    end
+  end
+
+  # The citations whose kind has no moment to read, each logged as the
+  # refusal it is and named in the finding rather than given a guessed
+  # instant; "" when there are none.
+  defp skipped(_resident_id, []), do: ""
+
+  defp skipped(resident_id, undated) do
+    for c <- undated do
+      e =
+        Error.new(:ethos_target_invalid, :ethos_measure_target_kind_unknown,
+          kind: c.target_kind,
+          id: c.target_id,
+          resident_id: resident_id
+        )
+
+      Logger.warning(
+        "ethos: temporal depth skipped a citation of kind #{inspect(c.target_kind)}, which has no moment to read",
+        Oneiroi.Error.metadata(e)
+      )
+    end
+
+    kinds = undated |> Enum.map(& &1.target_kind) |> Enum.uniq() |> Enum.join(", ")
+    "; skipped: #{length(undated)} cited moments of a kind with no moment to read (#{kinds})"
   end
 
   # ---- figures ----
