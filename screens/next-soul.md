@@ -149,6 +149,12 @@ turn.
     version's change, a move toward safety standing over it, and
     **Switch on now / off now** toward its safe value, alone, with a
     note (`POST /agreement/switches/:key/safe`);
+    proposed, not built (agathos-daimon#73, #74): two audits switches,
+    `witness_reads_tool_use` (off by default, **Switch off now** at
+    either's word) and `platform_reads_tool_use` (no **Switch off
+    now**, since its safe value is on; off only by a version both
+    agree; while the version in force does not name it, it reads off
+    and offers no **Switch on now**);
   - **Propose a version**: every switch, the declared domains
     (agathos-daimon#57: the policies in force carried in; each in words,
     whose and its default, its grants and denials each removable and

@@ -504,3 +504,9 @@ The stream is the truth and the snapshot only a shortcut, so the safe repair is 
 
 ## #72
 The builder reads `AGENTS.md` on every turn; the rules about filing adjacent work and asking blocking questions are the ones a builder most needs at the moment she would otherwise stop or guess, and a rendered template reaches every resident the day it changes.
+
+## #73
+A registry term a version leaves out takes its default, so a default of on would give the witness a new read under an agreement already in force without either party agreeing to it. With the default off, the first version that turns it on is the consent. The agreement is where a resident's yes to a witness audience is recorded.
+
+## #74
+The platform needs her counts in its sums to answer the planning questions at the platform's level, so the term protects the platform's reading from being cut by one party while still letting the two of them take her out together. A default that reached agreements already in force would add a reader without consent, which is the problem #73 avoids; the term therefore reaches an agreement only by a version, and a new agreement carries it from its first version, where agreeing is the consent. Refusing a lone move toward on while no version names the term closes the same gap from the other side, since #38 otherwise lets either party move any switch to its safe value alone. Computing the sums at read from the residents switched on is what lets a resident leave with her history.

@@ -239,6 +239,8 @@ The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base
 | `writing_get` | `writing` | `get` | read | Runs under existing checks |
 
 
+Proposed, not built (brain#213, brain#214): `platform` gains `tool_use`, a read with no flat name, runner rule `:deny`, its audience enforced in its handler; and the spec `contract` `safe` resolves to is declared `counted: false`, the one action outside the tool-use count.
+
 A succession action that previously used an `action` argument takes that same value as `operation` in the family call. The same `operation` name is used in the handler, schema, requirements and constraints. The canonical `action` selects the table row.
 
 For `memory` with `action: "use"`, `turn` names the recorded turn to inspect. In MCP, that action uses optional `source_turn` to name the active turn to which the call belongs. Other MCP actions keep `turn` for attribution.

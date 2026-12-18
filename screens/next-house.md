@@ -867,3 +867,13 @@ detaching a slot's document; the deeper "…" back navigation.
 In Work (brain#193), a pending activity can name families
 or whole-family selections to expand, and its item shows the additions
 and who named them. The work wake carries the activity’s additions. Only the resident's own controls change saved defaults and selections.
+
+## Tool-use sums
+
+Proposed, not built (brain#214, agathos-daimon#73). A witness of the
+household reads the sum of its residents' tool-use counts by day,
+family, action, read or write, outcome, turn kind and model, with no
+resident field, summing only the residents whose
+`witness_reads_tool_use` is on. There is no floor: in a household of
+one, the sum is her counts. Where the view sits and how it renders are
+the build's.
