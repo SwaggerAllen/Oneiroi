@@ -204,6 +204,24 @@ defmodule Oneiroi.SimaQian.Repos do
     end
   end
 
+  @doc """
+  Several files' bytes as they stood at one `commit` (sima-qian#93):
+  `%{path => bytes}`, the tree read once and the blobs together, a path
+  the commit lacks or whose blob could not be read left out; `%{}` when
+  the commit is absent.
+  """
+  def texts_at(repo, commit, paths) do
+    case snapshot_at(repo, commit) do
+      {:ok, files} ->
+        wanted = for path <- Enum.uniq(paths), sha = Map.get(files, path), do: {path, sha}
+        read = blobs(repo, Enum.map(wanted, &elem(&1, 1)))
+        for {path, sha} <- wanted, Map.has_key?(read, sha), into: %{}, do: {path, read[sha]}
+
+      _absent ->
+        %{}
+    end
+  end
+
   @doc "A file's bytes in a snapshot, through the cache; nil when the snapshot has no such file."
   def at(repo, snapshot, path) do
     case Map.get(snapshot, path) do

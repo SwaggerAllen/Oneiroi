@@ -468,7 +468,10 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   """
   def madeleine(resident_id, text, %Actor{} = actor, session_key \\ nil, opts \\ []) do
     if Keyword.get(opts, :refresh, true), do: _ = Madeleine.refresh(resident_id, actor)
-    allowed = session_key && in_domain_numbers(resident_id, session_key)
+
+    allowed =
+      session_key && in_domain_numbers(resident_id, session_key, with_domains(resident_id))
+
     Madeleine.recall(resident_id, text, actor, allowed, Keyword.get(opts, :purpose, :embeddings))
   end
 
@@ -486,23 +489,31 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   end
 
   @doc "The madeleine for a vector already embedded, within the current domain of `session_key`, past what the index returned."
-  def madeleine_near(resident_id, vector, session_key, exclude \\ []) do
-    allowed = session_key && in_domain_numbers(resident_id, session_key)
-    Madeleine.recall_near(resident_id, vector, allowed, exclude)
+  def madeleine_near(resident_id, vector, session_key, exclude \\ [], rows \\ nil)
+
+  def madeleine_near(_resident_id, nil, _session_key, _exclude, _rows), do: nil
+
+  def madeleine_near(resident_id, vector, session_key, exclude, rows) do
+    rows = rows || (session_key && with_domains(resident_id))
+    allowed = session_key && in_domain_numbers(resident_id, session_key, rows)
+    Madeleine.recall_near(resident_id, vector, allowed, exclude, rows)
   end
 
   # The numbers of the bookmarks a turn in the current domain of
   # `session_key` may be put in front of (kumbukumbu#72).
-  defp in_domain_numbers(resident_id, session_key) do
+  defp in_domain_numbers(resident_id, session_key, rows) do
     current = Domains.current(resident_id, session_key)
 
-    resident_id
-    |> with_domains()
+    rows
     |> Enum.filter(&Domains.in_domain?(&1.domain_key, current))
     |> MapSet.new(& &1.number)
   end
 
-  @doc "Every bookmark with its domain (`Domains.attach/2`): the one its anchor turn carries."
+  @doc """
+  Every bookmark with its domain (`Domains.attach/2`): the one its anchor
+  turn carries. A turn reads it once and hands it to the pins, the ranked
+  index and the madeleine (kumbukumbu#198).
+  """
   @spec with_domains(String.t()) :: [map()]
   def with_domains(resident_id), do: Domains.attach(resident_id, bookmarks(resident_id))
 
@@ -564,11 +575,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   `session_key` no session has, nil included, is the common room.
   """
   @spec index(String.t(), String.t() | nil) :: Index.built()
-  def index(resident_id, session_key) do
+  def index(resident_id, session_key, rows \\ nil) do
     budget = Config.fetch!(:kumbukumbu, :index_tokens)
     # The pins are in the stable prefix (`pins/2`, kumbukumbu#45): they
     # are decisions, not measurements, and are never ranked here.
-    all = resident_id |> with_domains() |> Enum.reject(& &1.pinned_at)
+    all = (rows || with_domains(resident_id)) |> Enum.reject(& &1.pinned_at)
     {current, in_domain, other} = split(resident_id, session_key, all)
     zone = Local.zone(resident_id)
     built = Index.build(in_domain, budget, zone)
@@ -586,11 +597,13 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   carries `seeds` and `explored` beside the usual fields, so the turn
   records what it considered, returned and drew.
   """
-  @spec ranked_index(String.t(), String.t() | nil, [float()] | nil) :: map()
-  def ranked_index(resident_id, session_key, nil),
+  @spec ranked_index(String.t(), String.t() | nil, [float()] | nil, [map()] | nil) :: map()
+  def ranked_index(resident_id, session_key, vector, rows \\ nil)
+
+  def ranked_index(resident_id, session_key, nil, rows),
     do:
       resident_id
-      |> index(session_key)
+      |> index(session_key, rows)
       |> Map.merge(%{
         seeds: [],
         explored: [],
@@ -600,8 +613,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         paths: %{}
       })
 
-  def ranked_index(resident_id, session_key, vector) do
-    unpinned = resident_id |> with_domains() |> Enum.reject(& &1.pinned_at)
+  def ranked_index(resident_id, session_key, vector, rows) do
+    unpinned = (rows || with_domains(resident_id)) |> Enum.reject(& &1.pinned_at)
     {current, in_room, held} = split(resident_id, session_key, unpinned)
     by_number = Map.new(in_room, &{&1.number, &1})
     held_by_number = Map.new(held, &{&1.number, &1})
@@ -760,10 +773,10 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   the ranked index, so they are cached with the identity files and never
   crowd the index or are measured against it.
   """
-  @spec pins(String.t(), String.t() | nil) :: [map()]
-  def pins(resident_id, session_key) do
-    {_current, in_domain, _other} =
-      split(resident_id, session_key, Enum.filter(with_domains(resident_id), & &1.pinned_at))
+  @spec pins(String.t(), String.t() | nil, [map()] | nil) :: [map()]
+  def pins(resident_id, session_key, rows \\ nil) do
+    pinned = Enum.filter(rows || with_domains(resident_id), & &1.pinned_at)
+    {_current, in_domain, _other} = split(resident_id, session_key, pinned)
 
     Enum.sort_by(in_domain, & &1.number)
   end

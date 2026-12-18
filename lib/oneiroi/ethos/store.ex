@@ -204,6 +204,19 @@ defmodule Oneiroi.Ethos.Store do
   @spec vectors() :: [Vector.t()]
   def vectors, do: Repo.all(from(v in Vector, order_by: [v.kind, v.number]))
 
+  @doc "Each row of the lane without its embedding: what a refresh compares (kind, number, hash, model)."
+  def vector_keys,
+    do:
+      Repo.all(
+        from(v in Vector,
+          order_by: [v.kind, v.number],
+          select: %{kind: v.kind, number: v.number, hash: v.hash, model: v.model}
+        )
+      )
+
+  @doc "Whether the lane holds any row, read without loading one."
+  def any_vectors?, do: Repo.exists?(Vector)
+
   @doc "Writes lane rows, replacing any with the same kind and number."
   def put_vectors([]), do: :ok
 

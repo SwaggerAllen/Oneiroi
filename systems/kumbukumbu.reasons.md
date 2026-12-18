@@ -1182,3 +1182,6 @@ A reach can be curiosity, evidence of use or an incomplete observation. Joining 
 
 ## #197
 The resident can inspect the evidence from her turn, the witness can inspect what his agreement lets him see, and operators can read limited patterns. Keeping these reads projected and the classifier inert preserves both privacy and the distinction between observed behavior and a filing.
+
+## #198
+A coder's turn-start, which waits on the whole assembly before its runtime is given anything, took 20 to 23 seconds in production on 2026-12-18 and its client gave up at 20, so the coder got no context and no delegation lease. The pins, the madeleine and the ranked index were each three to four and a half seconds: each read every bookmark and its domain on its own, the madeleine twice, and each domain read reached every message of every anchor turn, sorted and thinned to one a turn, so it grew with the length of the turns bookmarked rather than with the bookmarks. Bookmarks do not change between a turn's prefix and its sections, so one read serves all three. One message answers for its turn because the turn's messages carry its domain together. The refresh needs only each row's hash and model, and the check before a query only whether a row exists, yet both loaded every embedding.

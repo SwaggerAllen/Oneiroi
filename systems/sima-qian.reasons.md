@@ -569,3 +569,6 @@ States where the household's per-request reads went once its files became events
 
 ## #92
 Once a turn's record carries citations and digests instead of its words, the event lines alone no longer hold what the turn saw, so an export of the lines alone would carry digests nothing resolves and break the round trip the export exists for. One file per digest keeps a repeated text a single file, as the store keeps it a single row. The incremental nights write only what is new and remove owned paths the run did not write, so a text first cited on an earlier night would be deleted by the next unless it is kept as an owned path. A fork re-appends her events under a new id and the store is keyed by the resident, so without its rows the fork's every turn would read `missing`.
+
+## #93
+A turn's identity citations read each identity file at the last backup's commit, and each read walked the commit's whole tree, paged, from Gitea before reading one blob: four trees a turn, five to six seconds of every coder's turn-start in production on 2026-12-18, the same tree each time until the next backup. A full commit's tree never changes, so keeping it is as safe as keeping the head's (sima-qian#90); a short sha could come to name another commit, and an empty answer is how an absent commit reads, so neither is kept.

@@ -1457,6 +1457,19 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @spec vectors() :: [Vector.t()]
   def vectors, do: Repo.all(from(v in Vector, order_by: [v.kind, v.number]))
 
+  @doc "Each row of the madeleine's index without its embedding: what a refresh compares (kind, number, hash, model)."
+  def vector_keys,
+    do:
+      Repo.all(
+        from(v in Vector,
+          order_by: [v.kind, v.number],
+          select: %{kind: v.kind, number: v.number, hash: v.hash, model: v.model}
+        )
+      )
+
+  @doc "Whether the madeleine's index holds any row of `kind`, read without loading one."
+  def any_vector?(kind), do: Repo.exists?(from(v in Vector, where: v.kind == ^kind))
+
   @doc "One row of the madeleine's index."
   def vector(kind, number),
     do: Repo.one(from(v in Vector, where: v.kind == ^kind and v.number == ^number))
