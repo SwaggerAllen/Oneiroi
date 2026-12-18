@@ -43,6 +43,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Edges
   alias Oneiroi.Kumbukumbu.EdgeTables
+  alias Oneiroi.Kumbukumbu.Events.RetrievalRecorded
   alias Oneiroi.Kumbukumbu.Learning
 
   alias Oneiroi.Kumbukumbu.Store.{
@@ -350,16 +351,11 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
   defp weight(repo, tables, resident_id, key) do
     case place(key) do
       {:record, source, destination} ->
-        repo.one(from(x in record_edge(resident_id, source, destination), select: x.w))
+        edge = repo.one(record_edge(resident_id, source, destination))
+        edge && edge.w
 
       {:edge, from, to} ->
-        repo.one(
-          from(x in {tables.edge, LearnedEdge},
-            where:
-              x.resident_id == ^resident_id and x.from_number == ^from and x.to_number == ^to,
-            select: x.w
-          )
-        )
+        read_bookmark(repo, tables, resident_id, from, to)
 
       {:turn_edge, number, session, ref, toward} ->
         repo.one(
@@ -373,18 +369,22 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
     end
   end
 
+  defp read_bookmark(repo, tables, resident_id, from, to) do
+    repo.one(
+      from(x in {tables.edge, LearnedEdge},
+        where: x.resident_id == ^resident_id and x.from_number == ^from and x.to_number == ^to,
+        select: x.w
+      )
+    )
+  end
+
   defp put(repo, tables, e, key, nil) do
     case place(key) do
       {:record, source, destination} ->
         repo.delete_all(record_edge(e.resident_id, source, destination))
 
       {:edge, from, to} ->
-        repo.delete_all(
-          from(x in {tables.edge, LearnedEdge},
-            where:
-              x.resident_id == ^e.resident_id and x.from_number == ^from and x.to_number == ^to
-          )
-        )
+        delete_bookmark(repo, tables, e, from, to)
 
       {:turn_edge, number, session, ref, toward} ->
         repo.delete_all(
@@ -450,6 +450,14 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
 
   # Where a connection is stored: between two bookmarks, or a bookmark's
   # turn connection, toward the turn or toward the record.
+  defp delete_bookmark(repo, tables, e, from, to) do
+    repo.delete_all(
+      from(x in {tables.edge, LearnedEdge},
+        where: x.resident_id == ^e.resident_id and x.from_number == ^from and x.to_number == ^to
+      )
+    )
+  end
+
   defp record_edge(id, source, destination),
     do:
       from(x in RecordEdge,
@@ -556,7 +564,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
 
   defp normal(use) do
     %{
-      target: field(use, :target),
+      target: RetrievalRecorded.canonical(field(use, :target), field(use, :via)),
       stage: field(use, :stage),
       via: field(use, :via)
     }
@@ -565,7 +573,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
   defp normal_feedback(given) do
     %{
       reading: field(given, :reading),
-      used: List.wrap(field(given, :used)),
+      used:
+        Enum.map(List.wrap(field(given, :used)), &RetrievalRecorded.canonical(&1, "feedback")),
       refused: given |> field(:refused) |> List.wrap() |> Enum.map(&stringify/1)
     }
   end

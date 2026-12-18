@@ -31,6 +31,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.EdgeTables
   alias Oneiroi.Kumbukumbu.Events
+  alias Oneiroi.Kumbukumbu.Projectors.EdgeLearn
   alias Oneiroi.Kumbukumbu.Projectors.EdgesRefold
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Traversal
@@ -346,6 +347,171 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
         }
       ])
     end)
+  end
+
+  @journal "journal/2020-02-01/5"
+
+  test "positive 20 a read later cited has no invented return", c do
+    spoken(c, "cite")
+    returned(c, "cite", [use(@journal, "read", "journal_read")])
+    returned(c, "cite", [use(@journal, "used", "reply")])
+    replay(c)
+    assert [{"cite", @journal, "text"}] == cited(c)
+
+    assert [%{read: 1, used: 1, returned: 0, considered: 0}] =
+             Kumbukumbu.retrieval({:resident, c.id}, target: @journal)
+  end
+
+  test "negative 20a empty feedback after an open teaches nothing", c do
+    spoken(c, "read")
+    returned(c, "read", [use(@journal, "read", "journal_read")])
+    given(c, "read", "list", [])
+    replay(c)
+    assert [%{read: 1, used: 0}] = Kumbukumbu.retrieval({:resident, c.id}, target: @journal)
+    assert cited(c) == []
+    assert record(c, "read").changes == []
+  end
+
+  test "positive 21 correcting a returned stance counts as use", c do
+    spoken(c, "correct")
+
+    returned(c, "correct", [
+      Map.put(use("position/3", "returned", "index"), :paths, []),
+      use("position/3", "used", "document_write")
+    ])
+
+    replay(c)
+    assert [{"correct", "position/3", "text"}] == cited(c)
+    assert Enum.map(record(c, "correct").changes, & &1["step"]) == ["turn", "turn"]
+  end
+
+  test "positive 22 flag and absence suppress unused charges while an empty list permits them",
+       c do
+    for {n, turn} <- [{@x, "flag"}, {@y, "absent"}, {@z, "empty"}] do
+      put(c, @s, n, 0.4)
+      spoken(c, turn)
+      returned(c, turn, along(n, [[{@s, n}]]))
+    end
+
+    flagged(c, "flag")
+    listed(c, "empty", [])
+    replay(c)
+    assert Enum.map(record(c, "empty").changes, & &1["step"]) == ["tick", "charge"]
+    assert Enum.map(record(c, "flag").changes, & &1["step"]) == ["tick"]
+    assert record(c, "absent").changes == []
+    assert tool(c, "invalid", %{used: [1], no_memory: true}) =~ "Not done"
+  end
+
+  test "negative 23 one bad name preserves valid list and output evidence", c do
+    spoken(c, "mixed")
+    assert tool(c, "mixed", %{used: [1, 1, "bookmark/97531"]}) =~ "97531"
+    replied(c, "mixed", [1, 1])
+    replay(c)
+    assert cited(c) == [{"mixed", "bookmark/1", "both"}]
+    assert length(record(c, "mixed").refused) == 1
+    assert [%{used: 1}] = Kumbukumbu.retrieval({:resident, c.id}, target: "bookmark/1")
+  end
+
+  test "positive 25 walked typed edges tick once before pay or charge", c do
+    spoken(c, "walk")
+    put_turn(c, @s, "unused", "turn", 0.3)
+
+    for target <- [@journal, "position/8"] do
+      Scope.resident(c.id, fn ->
+        Repo.insert!(%Store.RecordEdge{
+          resident_id: c.id,
+          source: b(@s),
+          destination: target,
+          w: 0.4,
+          touched_at: Clock.now()
+        })
+      end)
+
+      path = [hop({@s, target})]
+      returned(c, "walk", [Map.put(use(target, "returned", "index"), :paths, [path, path])])
+    end
+
+    given(c, "walk", "list", [@journal])
+    replay(c)
+    changes = record(c, "walk").changes
+
+    assert for(%{"from" => @s, "to" => @journal, "step" => s} <- changes, do: s) == [
+             "tick",
+             "bonus"
+           ]
+
+    assert for(%{"from" => @s, "to" => "position/8", "step" => s} <- changes, do: s) == [
+             "tick",
+             "charge"
+           ]
+
+    assert turn_edges(c)[{@s, "unused", "turn"}] == 0.3
+  end
+
+  test "negative 26 missing path and identity are explicit and neutral", c do
+    returned(c, "missing", [use(@journal, "returned", "index")])
+    given(c, "missing", "list", [@journal])
+    replay(c)
+    row = record(c, "missing")
+
+    assert Enum.sort(Enum.map(row.missing, & &1["kind"])) == [
+             "path_missing",
+             "turn_identity_unresolved"
+           ]
+
+    assert row.changes == []
+    assert cited(c) == []
+  end
+
+  test "positive 28 journal provenance and deltas agree for both parties", c do
+    spoken(c, "view")
+    given(c, "view", "list", [@journal, b(@s)])
+    replay(c)
+    row = record(c, "view")
+    assert {:ok, ^row} = Kumbukumbu.turn_learning({:account, c.witness}, c.id, "view")
+    assert %{target: @journal, source: "list"} in row.cited
+
+    assert Enum.any?(
+             row.changes,
+             &match?(%{"from" => @journal, "before" => nil, "after" => 0.1}, &1)
+           )
+
+    citations_untouched(c)
+  end
+
+  test "negative 35 disabled learning stamps no effects for later refolds", c do
+    event = %Events.RetrievalRecorded{
+      learning: false,
+      at: Clock.now(),
+      actor: c.brain,
+      resident_id: c.id,
+      turn_ref: "off",
+      uses: [use(@journal, "used", "reply")],
+      outputs: [@journal]
+    }
+
+    assert :ok = EdgeLearn.retrieval(Repo, event, EdgeTables.of(4))
+    assert cited(c) == []
+    assert edges(c) == %{}
+    citations_untouched(c)
+  end
+
+  test "positive 45a lexical read remains an unused reach", c do
+    spoken(c, "reach")
+
+    returned(c, "reach", [
+      Map.put(use(@journal, "returned", "index"), :paths, []),
+      use(@journal, "read", "journal_read")
+    ])
+
+    given(c, "reach", "list", [])
+    replay(c)
+
+    assert %{returned: %{@journal => "similar"}, reading: "list", changes: []} =
+             record(c, "reach")
+
+    assert [%{returned: 1, read: 1, used: 0}] =
+             Kumbukumbu.retrieval({:account, c.witness}, target: @journal)
   end
 
   # ---- examples ----
@@ -1204,6 +1370,21 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
     end
 
     defp base(ctx), do: Notices.head() + 1_000_000 + ctx.head
+
+    test "positive 41 legacy numeric feedback upcasts once and opens never teach", c do
+      n = base(c)
+      historical(c, "old", [use(5, "used", "feedback"), use("bookmark/5", "used", "feedback")], n)
+      assert [%{target: "bookmark/5"}] = record(c, "old").used
+
+      opens =
+        for via <- ~w(bookmark_open library_read source_read repo_read),
+            do: use("bookmark/1", "used", via)
+
+      historical(c, "opened", opens, n + 1)
+      assert record(c, "opened").used == []
+      assert cited(c) == []
+      assert edges(c) == %{}
+    end
 
     test "example 28: a historical list replays as used, path missing, D only, identity unresolved",
          ctx do

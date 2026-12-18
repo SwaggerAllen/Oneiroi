@@ -663,7 +663,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     |> ranked_index_built(length(in_room), Local.zone(resident_id))
     |> with_doors(doors(resident_id, current, approached))
     |> Map.put(:traversal, run && Map.take(run, [:expression, :record]))
-    |> Map.put(:paths, return_paths(run, seeds, ranking.ranked))
+    |> Map.put(:paths, return_paths(run, seeds, ranking.ranked ++ ranking.rejected))
+    |> Map.put(
+      :rank_scores,
+      Map.new(ranking.ranked ++ ranking.rejected, &{&1.bookmark.number, &1.score})
+    )
   end
 
   # The path each ranked return came along (kumbukumbu#159): every
@@ -1856,19 +1860,29 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def turn_learning(scope, resident_id, turn_ref) do
     case Scope.resident(resident_id, fn -> Store.turn_learning(turn_ref) end) do
       nil ->
-        {:error, Error.new(:kumbukumbu_no_learning, :kumbukumbu_learning_absent, turn: turn_ref)}
+        absent_learning(turn_ref)
 
       row ->
-        with :ok <- turn_visible(scope, row.session_key),
-             do: {:ok, learning(row, Scope.resident(resident_id, fn -> cited(row) end))}
+        with :ok <- turn_visible(scope, row), do: visible_learning(row, scope, resident_id)
     end
   end
 
-  defp turn_visible({:account, _} = scope, key) when is_binary(key) do
-    with {:ok, _session} <- Conversations.visible_session(scope, key), do: :ok
+  defp visible_learning(row, scope, resident_id) do
+    facts = Scope.run(scope, fn -> Store.retrieval_evidence(resident_id, row.turn_ref) end)
+    learned = learning(row, Scope.resident(resident_id, fn -> cited(row) end))
+    {:ok, Map.put(learned, :facts, facts)}
   end
 
-  defp turn_visible(_scope, _key), do: :ok
+  defp turn_visible({:account, _} = scope, row) do
+    if Conversations.turn_withheld?(scope, row.session_key, row.turn_ref),
+      do: absent_learning(row.turn_ref),
+      else: :ok
+  end
+
+  defp turn_visible(_, _), do: :ok
+
+  defp absent_learning(turn_ref),
+    do: {:error, Error.new(:kumbukumbu_no_learning, :kumbukumbu_learning_absent, turn: turn_ref)}
 
   # What the turn cited as used (kumbukumbu#157): nothing until it has a
   # citable identity.

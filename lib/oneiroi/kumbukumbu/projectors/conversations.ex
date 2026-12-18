@@ -410,13 +410,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
 
     multi =
       Multi.run(multi, :party, fn repo, _changes ->
-        {:ok,
-         repo.one(
-           from(s in Session,
-             where: s.resident_id == ^e.resident_id and s.key == ^e.session_key,
-             select: s.account_id
-           )
-         )}
+        {:ok, retrieval_party(repo, e)}
       end)
 
     e.injections
@@ -453,13 +447,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
   fold(%Events.RetrievalRecorded{} = e, _metadata, fn multi ->
     multi =
       Multi.run(multi, :party, fn repo, _changes ->
-        {:ok,
-         repo.one(
-           from(s in Session,
-             where: s.resident_id == ^e.resident_id and s.key == ^e.session_key,
-             select: s.account_id
-           )
-         )}
+        {:ok, retrieval_party(repo, e)}
       end)
 
     # The uses in one statement, and the running counts (kumbukumbu#123)
@@ -479,7 +467,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
             account_id: party,
             session_key: e.session_key,
             turn_ref: e.turn_ref,
-            target: field(use, :target),
+            target: Events.RetrievalRecorded.canonical(field(use, :target), field(use, :via)),
             stage: retrieval_stage(use),
             evidence: if(is_boolean(e.learning), do: field(use, :evidence) || %{}),
             via: field(use, :via),
@@ -494,6 +482,19 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
       {:ok, add_counts(repo, e.resident_id, party, inserted)}
     end)
   end)
+
+  defp retrieval_party(repo, e) do
+    sealed =
+      repo.exists?(
+        from(m in Message,
+          where:
+            m.resident_id == ^e.resident_id and m.session_key == ^e.session_key and
+              m.turn_ref == ^e.turn_ref and m.sealed == true
+        )
+      )
+
+    if sealed, do: e.resident_id, else: party_of(repo, e.session_key, e.resident_id)
+  end
 
   # Older events sometimes named a deliberate open as use. Preserve its
   # provable read, without treating a list of citations as an open.

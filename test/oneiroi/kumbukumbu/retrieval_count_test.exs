@@ -11,6 +11,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalCountTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Store.{RetrievalCount, RetrievalUse}
@@ -152,6 +153,45 @@ defmodule Oneiroi.Kumbukumbu.RetrievalCountTest do
 
     assert before == same(ctx.id, [])
     assert [_] = same(ctx.other, [])
+  end
+
+  test "negative 37 an unshared session contributes no account facts or totals", ctx do
+    {:ok, key} =
+      Kumbukumbu.open_session(
+        ctx.id,
+        "free_time",
+        "brain",
+        [ctx.witness],
+        Actor.new(:resident, ctx.id),
+        private: true
+      )
+
+    record(ctx.id, key, "solo", [
+      %{target: "journal/2026-10-01/9", stage: "read", via: "journal_read"}
+    ])
+
+    assert [%{read: 1}] = same(ctx.id, [])
+    assert [] = Kumbukumbu.retrieval({:account, ctx.witness}, [])
+    Scope.run({:account, ctx.witness}, fn -> assert Repo.all(RetrievalUse) == [] end)
+  end
+
+  test "positive 5 three transcript hits and a redelivered one-turn page", ctx do
+    hits =
+      Uses.from_call(
+        "transcript_search",
+        %{},
+        "[s/t1] user: a\n[s/t2] user: b\n[q/t3] user: c",
+        nil
+      )
+
+    page = Uses.from_call("transcript_read", %{"session" => "s"}, "[t2] user, today: b", nil)
+    for _ <- 1..2, do: record(ctx.id, ctx.key, "paged", hits ++ page)
+
+    assert [
+             %{target: "transcript/q/t3", returned: 1, read: 0, used: 0},
+             %{target: "transcript/s/t1", returned: 1, read: 0, used: 0},
+             %{target: "transcript/s/t2", returned: 1, read: 1, used: 0}
+           ] = same(ctx.id, [])
   end
 
   test "positive 5: repeated opens and multiple evidence routes count once in a turn", ctx do

@@ -15,8 +15,10 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   alias Oneiroi.Brain.History
   alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Plugins
+  alias Oneiroi.Brain.Recall
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Nisaba.Prompt
 
   @summary_header "# Compaction summary: machine-state in the machinery's register, not your words\n\n"
@@ -386,14 +388,17 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # What is assembled against this turn's words in this session's room:
   # where this conversation is, the index and every section after the
   # prefix, with the index itself for its near-misses.
-  def turn_sections(_row, turn, text) do
+  def turn_sections(row, turn, text) do
     # The turn's words are embedded once, for the ranked index and the
     # madeleine both (kumbukumbu#46).
     vector = memory_query(turn, text)
     # Ranked memory off (agathos-daimon#34): no vector, so the index falls
     # back to time order; the madeleine still reads the turn's words.
     ranked = Oneiroi.AgathosDaimon.switch_on?(turn.resident_id, "ranked_memory")
-    index = Kumbukumbu.ranked_index(turn.resident_id, turn.session_key, ranked && vector)
+    active = Plugins.active(Plugins.layout(), turn)
+    timeline = if Plugins.Timeline in active, do: Plugins.Timeline.sections(turn, %{}), else: []
+    index = memory_index(turn, row.slug, text, vector, ranked, active, timeline)
+
     {session, _count} = session_of(turn)
     summary = session && session.summary
     ctx = %{text: text, vector: vector, index: index, session: session}
@@ -402,9 +407,11 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     # sealed sections that sit among them, where this conversation is
     # and a compaction summary.
     sections =
-      Plugins.layout()
-      |> Plugins.active(turn)
+      active
       |> Enum.flat_map(fn
+        Plugins.Timeline ->
+          timeline
+
         :where ->
           where_section(turn, session) ++ domain_section(turn, session)
 
@@ -420,6 +427,22 @@ defmodule Oneiroi.Brain.Turn.Assembly do
       end)
 
     {sections, index}
+  end
+
+  defp memory_index(turn, slug, text, vector, ranked, active, timeline) do
+    base = Kumbukumbu.ranked_index(turn.resident_id, turn.session_key, if(ranked, do: vector))
+
+    cond do
+      Plugins.Index not in active ->
+        %{base | near_misses: []}
+
+      not ranked or CommonRecall.limits().ranked.lines == 0 ->
+        base
+
+      true ->
+        carried = for section <- timeline, p <- section.pieces, do: p.ref
+        Recall.build(turn, slug, text, base, carried)
+    end
   end
 
   # The domain this conversation is in now (P23-R1, kumbukumbu#72), so

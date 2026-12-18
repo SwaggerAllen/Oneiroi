@@ -9,6 +9,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Citations
 
@@ -1141,6 +1142,9 @@ defmodule Oneiroi.Brain.Tools.Library do
     trimmed = String.trim(asked)
 
     case Citations.extract(trimmed) do
+      [%{kind: kind, ref: ref, target: ^trimmed}] when kind in ["journal", "scenes"] ->
+        if Regex.match?(~r|^\d{4}-\d{2}-\d{2}/\d+$|, ref), do: kind
+
       [%{kind: kind, target: ^trimmed}] when kind in @targets ->
         kind
 
@@ -1170,8 +1174,26 @@ defmodule Oneiroi.Brain.Tools.Library do
 
   defp follow_target(turn, asked, opts) do
     case Seshat.follow(turn.resident, String.trim(asked), opts) do
-      {:ok, f} -> {:ok, f}
-      {:unresolved, u} -> {:unresolved, not_done() <> "#{asked} does not resolve: #{u.words}."}
+      {:ok, %{opens: %{kind: kind, labels: labels}} = f} when kind in ["journal", "scenes"] ->
+        authorize_row(turn, f, labels)
+
+      {:ok, f} ->
+        {:ok, f}
+
+      {:unresolved, u} ->
+        {:unresolved, not_done() <> "#{asked} does not resolve: #{u.words}."}
+    end
+  end
+
+  defp authorize_row(turn, f, labels) do
+    id = turn.resident_id
+    room = Kumbukumbu.domain_now(id, turn.session_key)
+    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+    row = %{citation: f.opens.ref, labels: labels}
+
+    case CommonRecall.admit(id, [row], room, audience) do
+      [] -> {:unresolved, not_done() <> "Record unavailable."}
+      [_] -> {:ok, f}
     end
   end
 
@@ -1268,6 +1290,20 @@ defmodule Oneiroi.Brain.Tools.Library do
           if(o[:commit], do: "@#{o.commit}", else: ""),
         content
       )
+
+  defp ledger(turn, %{kind: kind, ref: ref, labels: labels}, content)
+       when kind in ["journal", "scenes"] do
+    target = "#{kind}/#{ref}"
+
+    Kumbukumbu.note_read_labelled(
+      turn.resident_id,
+      Map.get(turn, :turn_ref),
+      target,
+      target,
+      labels,
+      content
+    )
+  end
 
   defp ledger(_turn, _opens, _content), do: :ok
 

@@ -7,6 +7,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   alias Oneiroi.Brain.LabelPropagation
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds
@@ -432,6 +433,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         "Cited: #{used_text(r.cited)}.",
         "Learned: #{changes_text(r.changes)}."
       ] ++
+        Enum.map(r.facts, &Jason.encode!/1) ++
         refused_lines(r.refused) ++
         Enum.map(r.missing, &missing_line/1) ++
         if(r.duplicates > 0, do: ["#{r.duplicates} later feedback skipped."], else: [])
@@ -601,7 +603,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
   defp exists(name, kind, ref, resident_id) do
     case Oneiroi.Seshat.exists(resident_id, kind, ref) do
-      :ok -> {:ok, Ref.target(kind, ref)}
+      :ok -> {:ok, Uses.target(kind, ref)}
       :absent -> {:refused, to_string(name), "no #{kind} #{ref} of yours to open"}
     end
   end

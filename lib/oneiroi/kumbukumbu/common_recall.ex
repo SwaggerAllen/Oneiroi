@@ -5,7 +5,12 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   words. It neither writes retrieval facts nor learns from them.
   """
 
+  alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.EdgeTables
   alias Oneiroi.Kumbukumbu.Index
+  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Scope
 
   defmodule Candidate do
     @moduledoc false
@@ -25,6 +30,132 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
           }
   end
 
+  @doc "Join owner-resolved aliases and topic evidence only onto currently admitted canonical rows."
+  def supplied(rows, origins) do
+    Enum.map(rows, fn row ->
+      added =
+        for %{target: t, origin: origin} = route <- origins,
+            t == row.citation,
+            origin in ["topic", "workspace", "people", "authored"],
+            do: Map.drop(route, [:target])
+
+      %{row | evidence: Enum.uniq(row.evidence ++ added)}
+    end)
+  end
+
+  @doc "Bounded guesses within the existing ranked allocation (kumbukumbu#179)."
+  def limits do
+    %{
+      ranked: %{
+        lines:
+          min(
+            Config.fetch!(:kumbukumbu, :common_memory_lines),
+            Config.fetch!(:kumbukumbu, :index_lines)
+          ),
+        tokens:
+          min(
+            Config.fetch!(:kumbukumbu, :common_memory_tokens),
+            Config.fetch!(:kumbukumbu, :index_tokens)
+          )
+      },
+      explored: %{
+        lines: Config.fetch!(:kumbukumbu, :explore_lines),
+        tokens: Config.fetch!(:kumbukumbu, :explore_tokens)
+      },
+      min_score: Config.fetch!(:kumbukumbu, :common_memory_relevance_threshold) / 100,
+      kind_window: 7
+    }
+  end
+
+  @doc "Source turns, with no texts, read in one resident-scoped batch."
+  def labels(id, refs) do
+    Scope.resident(id, fn ->
+      Store.recall_labels(Enum.uniq(refs -- [nil]) |> Enum.reject(&is_nil/1))
+    end)
+    |> Enum.group_by(&elem(&1, 0), &label/1)
+    |> Map.new(fn {ref, labels} -> {ref, Enum.uniq(labels)} end)
+  end
+
+  @doc "A scene inherits every turn in its range. Unresolved ranges receive no labels."
+  def scene_labels(id, scenes) do
+    pairs = Enum.uniq(for s <- scenes, do: {s.from_turn, s.to_turn})
+
+    Scope.resident(id, fn -> Store.scene_labels(pairs) end)
+    |> Enum.group_by(fn [a, b | _] -> {a, b} end, fn [_, _, key, account, sealed, person, domain] ->
+      label({nil, key, account, sealed, person, domain, nil})
+    end)
+    |> Map.new(fn {range, labels} -> {range, Enum.uniq(labels)} end)
+  end
+
+  defp label({_, _, account, sealed, _, _, _}) when is_nil(account) or sealed,
+    do: %{"kind" => "private"}
+
+  defp label({_, _, _, _, nil, nil, _}), do: %{"kind" => "common_room"}
+  defp label({_, _, _, _, person, domain, _}), do: %{"domain" => domain, "person" => person}
+
+  @doc "Reject missing labels and out-of-room words before ranking. Recheck all sources against the receiving audience."
+  def admit(id, rows, room, audience) do
+    rows = Enum.filter(rows, &in_room?(&1.labels, room))
+    inputs = for row <- rows, do: %{id: row.citation, labels: audience_labels(row.labels)}
+    allowed = Audience.decide_for(id, inputs, audience, :hard).allowed |> MapSet.new()
+    Enum.filter(rows, &MapSet.member?(allowed, &1.citation))
+  end
+
+  def in_room?([_ | _] = labels, room) do
+    Enum.all?(labels, fn
+      %{"kind" => "common_room"} ->
+        true
+
+      %{"person" => p, "domain" => d} when is_binary(p) and is_binary(d) ->
+        room == %{person: p, domain: d}
+
+      _ ->
+        false
+    end)
+  end
+
+  def in_room?(_, _), do: false
+
+  defp audience_labels(labels) do
+    case for(%{"person" => p, "domain" => d} <- labels, do: %{person: p, domain: d}) do
+      [] -> :common_room
+      pairs -> pairs
+    end
+  end
+
+  @doc "Read only learned connections between admitted endpoints, after the established cutover."
+  def connect(id, slug, rows, seeds) do
+    if EdgeTables.refold_swapped?() and seeds != [] do
+      edges = Scope.resident(id, fn -> Store.record_edges(seeds) end)
+      links = Enum.group_by(edges, & &1.destination)
+
+      Enum.map(rows, &linked(&1, slug, links))
+    else
+      rows
+    end
+  end
+
+  defp linked(row, slug, links) do
+    target = String.replace_prefix(row.citation, slug <> ":", "")
+
+    paths =
+      for edge <- Map.get(links, target, []),
+          do: %{
+            origin: "learned",
+            weight: edge.w,
+            path: [
+              %{
+                "type" => "memory",
+                "label" => "learned",
+                "from" => edge.source,
+                "to" => target
+              }
+            ]
+          }
+
+    %{row | evidence: row.evidence ++ paths}
+  end
+
   @type budget :: %{lines: non_neg_integer(), tokens: non_neg_integer()}
   @type limits :: %{
           ranked: budget(),
@@ -39,7 +170,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   """
   @spec select(String.t(), [Candidate.t()], [Candidate.t()], MapSet.t(), limits()) :: map()
   def select(query, candidates, draw, carried, limits) do
-    terms = terms(query)
+    terms = {terms(query), String.downcase(String.trim(query))}
 
     scored =
       candidates
@@ -102,10 +233,26 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     %{canonical | evidence: evidence, semantic: semantic}
   end
 
-  defp score(candidate, query) do
+  defp score(candidate, {query, phrase}) do
     matches = MapSet.intersection(terms(candidate.excerpt), query)
-    lexical = MapSet.size(matches) / max(MapSet.size(query), 1)
-    explicit = if Enum.any?(candidate.evidence, &(&1.origin == "cited")), do: 1.0, else: 0.0
+    coverage = MapSet.size(matches) / max(MapSet.size(query), 1)
+
+    lexical =
+      if coverage == 1 and not String.contains?(String.downcase(candidate.excerpt), phrase),
+        do: 0.95,
+        else: coverage
+
+    explicit =
+      Enum.reduce(candidate.evidence, 0.0, fn
+        %{origin: "cited"}, _ ->
+          1.0
+
+        %{origin: "topic", score: score}, best when is_number(score) and score <= 1 ->
+          max(score, best)
+
+        _, best ->
+          best
+      end)
 
     origins =
       if lexical > 0 or is_number(candidate.semantic),
@@ -114,9 +261,16 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
     %{
       candidate: candidate,
-      score: max(lexical, max(candidate.semantic || 0, explicit)),
+      score: max(lexical, max(candidate.semantic || 0, explicit)) + pull(candidate.evidence),
       origins: origins
     }
+  end
+
+  defp pull(evidence) do
+    case for(%{weight: w} <- evidence, do: w) do
+      [] -> 0.0
+      weights -> Enum.sum(weights) * Config.fetch!(:kumbukumbu, :edge_lambda_percent) / 100
+    end
   end
 
   defp terms(text) do
@@ -135,7 +289,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   defp take(scored, budget) do
     {kept, over, spent, _lines} =
       Enum.reduce(scored, {[], [], 0, 0}, fn entry, {kept, over, spent, lines} ->
-        cost = entry.candidate |> line() |> Index.tokens()
+        cost = Index.tokens(line(entry.candidate) <> if(lines == 0, do: "", else: "\n"))
 
         if lines < budget.lines and spent + cost <= budget.tokens,
           do: {[entry | kept], over, spent + cost, lines + 1},

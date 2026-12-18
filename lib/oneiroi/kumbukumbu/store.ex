@@ -258,6 +258,12 @@ defmodule Oneiroi.Kumbukumbu.Store do
       )
 
     query =
+      case opts[:resident_id] do
+        nil -> query
+        id -> from(c in query, where: c.resident_id == ^id)
+      end
+
+    query =
       case opts[:kind] do
         nil -> query
         kind -> from(c in query, where: like(c.target, ^"#{kind}/%"))
@@ -1120,6 +1126,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
+  @doc "Retrieval facts visible to the current scope for one turn."
+  def retrieval_evidence(id, turn_ref) do
+    Repo.all(
+      from(u in RetrievalUse,
+        where: u.resident_id == ^id and u.turn_ref == ^turn_ref and u.stage != "feedback",
+        order_by: [u.at, u.position],
+        select: map(u, [:target, :stage, :via, :at, :evidence])
+      )
+    )
+  end
+
   @doc "Whether a turn was captured sealed (kumbukumbu#95)."
   @spec turn_sealed?(String.t()) :: boolean()
   def turn_sealed?(turn_ref),
@@ -1659,4 +1676,45 @@ defmodule Oneiroi.Kumbukumbu.Store do
               (s.runtime == ^runtime or (is_nil(s.runtime) and s.kind == "adapter"))
         )
       )
+
+  def scene_labels([]), do: []
+
+  def scene_labels(pairs) do
+    {first, last} = Enum.unzip(pairs)
+
+    Repo.query!(
+      """
+      SELECT DISTINCT bounds.a, bounds.b, m.session_key, m.account_id, m.sealed,
+                      m.domain_person, m.domain
+      FROM unnest($1::text[], $2::text[]) AS bounds(a,b)
+      JOIN kumbukumbu_message lo ON lo.turn_ref = bounds.a
+      JOIN kumbukumbu_message hi ON hi.turn_ref = bounds.b AND hi.session_key = lo.session_key
+      JOIN kumbukumbu_message m ON m.session_key = lo.session_key
+        AND m.sequence BETWEEN lo.sequence AND hi.sequence
+      """,
+      [first, last]
+    ).rows
+  end
+
+  def recall_labels([]), do: []
+
+  def recall_labels(refs) do
+    Repo.all(
+      from(m in Message,
+        where: m.turn_ref in ^refs,
+        select:
+          {m.turn_ref, m.session_key, m.account_id, m.sealed, m.domain_person, m.domain,
+           m.sent_at}
+      )
+    )
+  end
+
+  def record_edges(seeds) do
+    Repo.all(
+      from(e in Oneiroi.Kumbukumbu.Store.RecordEdge,
+        where: e.source in ^seeds,
+        order_by: [e.source, e.destination]
+      )
+    )
+  end
 end

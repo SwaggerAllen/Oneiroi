@@ -432,6 +432,18 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # citation without the slug, `transcript/<session>/<turn>`, when the
     # conversation knows the turn; nil when it does not, and on an older
     # event.
+    @doc "Numeric historical feedback is always a bookmark, never another kind with the same number."
+    def canonical(n, "feedback") when is_integer(n) and n > 0, do: "bookmark/#{n}"
+
+    def canonical(name, "feedback") when is_binary(name) do
+      case Integer.parse(name) do
+        {n, ""} when n > 0 -> "bookmark/#{n}"
+        _ -> name
+      end
+    end
+
+    def canonical(target, _), do: target
+
     # Version 4 stamps learning consent and canonical evidence. Nil on
     # older events preserves their original bookmark-only learning fold.
     use Oneiroi.Event,

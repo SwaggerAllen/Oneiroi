@@ -184,4 +184,73 @@ defmodule Oneiroi.Kumbukumbu.AudienceTest do
     assert {:error, %{site: :kumbukumbu_audience_unwrap_hard}} =
              Audience.unwrap(hard, "1", "anything")
   end
+
+  test "positive and negative 29 household grant does not carry to publication or processor" do
+    policy = %{domain: @work, default: "deny", allow: [%{kind: "household", id: "h1"}], deny: []}
+    snapshot = %{@v1 | policies: [policy | Enum.take(@policies, 2)]}
+    rows = [input("journal", [@work]), input("dyad", [@recovery])]
+    assert Audience.decide(rows, @house, snapshot, :hard).allowed == ["journal"]
+
+    for audience <- [@public, Audience.audience("processor", "embed")] do
+      assert Audience.decide(rows, audience, snapshot, :hard).allowed == []
+    end
+  end
+
+  test "positive 38 a pinned private use grants no delivery rights" do
+    pin = input("pin", [@winter])
+    assert Audience.decide([pin], @dyad, @v1, :hard).allowed == ["pin"]
+
+    for audience <- [@house, @public] do
+      assert Audience.decide([pin], audience, @v1, :hard).allowed == []
+    end
+  end
+
+  test "positive 43 simulated authorization records scope and estimate before local measurement" do
+    processor = Audience.audience("processor", "local-model")
+
+    grant = %{
+      domain: @work,
+      default: "deny",
+      allow: [%{kind: "processor", id: "local-model"}],
+      deny: []
+    }
+
+    snapshot = %{@v1 | policies: [grant | Enum.take(@policies, 2)]}
+
+    sources = [
+      input("row", [@work]),
+      input("sealed", :private),
+      input("solo", :private),
+      input("unknown", :unclassified),
+      input("denied", [@winter])
+    ]
+
+    approved = Audience.decide(sources, processor, snapshot, :hard)
+
+    plan = %{
+      sources: approved.allowed,
+      policy: approved.id,
+      processor: processor.id,
+      payer: @lily,
+      purpose: "embeddings",
+      model: "local-model/v1",
+      estimate: 2,
+      retention: "delete at fixture close"
+    }
+
+    assert plan.sources == ["row"]
+    assert plan.estimate == 2
+
+    measure = fn enabled, query ->
+      if enabled and Audience.decide([query], processor, snapshot, :hard).allowed != [] do
+        Map.merge(plan, %{actual: length(plan.sources) + 1, calls: 2})
+      else
+        Map.merge(plan, %{actual: 0, calls: 0})
+      end
+    end
+
+    assert %{actual: 2, calls: 2} = measure.(true, input("query", [@work]))
+    assert %{actual: 0, calls: 0} = measure.(false, input("query", [@work]))
+    assert %{actual: 0, calls: 0} = measure.(true, input("query", [@winter]))
+  end
 end

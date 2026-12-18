@@ -50,6 +50,21 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
     journal = candidate("journal", "2026-01-04/1", "garden flowers")
     transcripts = for n <- 1..20, do: candidate("transcript", "session/turn-#{n}")
 
+    rows = transcripts ++ [journal]
+    limits = %{CommonRecall.limits() | ranked: %{lines: 8, tokens: 1500}}
+
+    plain =
+      CommonRecall.select("garden flowers today", rows, [], MapSet.new(), %{
+        limits
+        | kind_window: 0
+      })
+
+    shared = CommonRecall.select("garden flowers today", rows, [], MapSet.new(), limits)
+    assert length(plain.ranked) == 8
+    assert length(shared.ranked) == 8
+    refute Enum.any?(plain.ranked, &(&1.candidate == journal))
+    assert Enum.any?(shared.ranked, &(&1.candidate == journal))
+
     assert [%{candidate: %{kind: "transcript"}}, %{candidate: ^journal}] =
              select(transcripts ++ [journal]).ranked
 
@@ -94,6 +109,14 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
     assert [%{candidate: ^small}] = result.ranked
     assert [%{candidate: ^big, reason: :budget}] = result.near_misses
     assert result.ranked_tokens <= @limits.ranked.tokens
+  end
+
+  test "negative 18 repeated out-of-order terms do not outrank the exact journal answer" do
+    noise =
+      for n <- 1..30, do: candidate("transcript", "other/#{n}", "flowers today garden garden")
+
+    answer = candidate("journal", "2020-02-01/1")
+    assert [%{candidate: ^answer} | _] = select(noise ++ [answer]).ranked
   end
 
   defp candidate(kind, id, excerpt \\ "garden flowers today"),

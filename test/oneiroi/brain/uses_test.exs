@@ -82,6 +82,15 @@ defmodule Oneiroi.Brain.UsesTest do
                %{target: "wiki/bread", stage: "returned", via: "library_search"}
              ]
 
+      day =
+        "[journal/2026-11-01.md] passage 1 of Day: - (4) water\n[journal/2026-11-02.md] passage 1 of Day: ambiguous"
+
+      assert [
+               %{target: "journal/2026-11-01/4", stage: "considered"},
+               %{target: "journal/2026-11-01/4", stage: "returned"}
+             ] =
+               Uses.from_call("library_search", %{}, day, "lily")
+
       found = "[s1/t1] user: hello\n[s1/t2] assistant: hi\n[s2/t9] user: hello again"
 
       assert Uses.from_call("transcript_search", %{"q" => "hello"}, found, "lily")
