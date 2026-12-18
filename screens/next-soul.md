@@ -151,10 +151,10 @@ turn.
     note (`POST /agreement/switches/:key/safe`);
     proposed, not built (agathos-daimon#73, #74): two audits switches,
     `witness_reads_tool_use` (off by default, **Switch off now** at
-    either's word) and `platform_reads_tool_use` (no **Switch off
-    now**, since its safe value is on; off only by a version both
-    agree; while the version in force does not name it, it reads off
-    and offers no **Switch on now**);
+    either's word) and `platform_reads_tool_use` (no **Switch on now**
+    or **Switch off now** at all, since neither party moves it alone;
+    it changes only by a version both agree; while the version in
+    force does not name it, or no version is in force, it reads off);
   - **Propose a version**: every switch, the declared domains
     (agathos-daimon#57: the policies in force carried in; each in words,
     whose and its default, its grants and denials each removable and
@@ -165,7 +165,12 @@ turn.
     life, its slug, what it covers and its default, "Declare the domain"; the only place
     a domain is typed; the common room's line, its default in words until
     "Write the common room's policy" adds one to edit, kumbukumbu#97;
-    walls are retired, agathos-daimon#58), your vows
+    walls are retired, agathos-daimon#58;
+    proposed, not built, agathos-daimon#74: in an agreement's first
+    version `platform_reads_tool_use` appears on and can be set off
+    before proposing, the version then naming it off; in a later
+    version it appears as the version in force has it, off when that
+    one does not name it), your vows
     in prose and a required note, the switches it changes named;
     refused while a version is open; once proposed, the form gives way
     to the version's number and that the one in force stays until she
