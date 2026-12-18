@@ -114,4 +114,6 @@ above (apsu#66). The transfer adds each entry, and the
 build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
+KUMBUKUMBU_NOUN_GROWTH_DAYS kumbukumbu#204
+KUMBUKUMBU_NOUN_PLACEHOLDER_LINES kumbukumbu#204
 ```

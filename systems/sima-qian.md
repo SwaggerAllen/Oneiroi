@@ -166,6 +166,8 @@ the `mix oneiroi.sima_qian.rebuild` task. Each household's repository (`Oneiroi.
   - *Night by night.* The backup's incremental nights (sima-qian#82) write a text's file once, on the night its first citing event is exported, and never remove it on a later night, though no event of that night names it: it is an owned path every run keeps. A whole export and a run of incremental nights end with the same files, and an import of either reproduces each turn's reading (kumbukumbu#176) exactly.
   - *Import.* An import stores the texts under the resident, insert-or-nothing, before it folds her conversation streams.
   - *Fork.* A succession's fork (sima-qian#67) copies her context store's rows under the new id with her events, insert-or-nothing, so the fork's turns read as hers do and never `missing`.
+- **#94 Noun documents are ordinary records in her repository, with their history.** (Proposed by the decision transfer for task #61, not built.) Every noun document, observation, alias, merge, split, retirement and summary is in her repository as readable files with its history, each event with its actor (spec §6.10), and an export carries them whole: they can be read, diffed and taken elsewhere with the rest of her life. What a reader other than her sees of them through the platform is kumbukumbu#207's projection; the repository is hers.
+
 ## #11 Initial vs target
 
 Initial (P0, then P4 slice 3 for #15 to #17): the event log only, under

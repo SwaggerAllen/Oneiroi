@@ -1268,3 +1268,7 @@ A separate feedback exchange is easy to forget or lose after the reply, and trea
 
 ## #200
 The shape of a tool's answer is the evidence for what reached the resident. Structured manifests preserve delivery without reading private answer words. Proving each tool against the kinds it can actually deliver catches lost or impossible records and leaves correctly recorded identities usable while coverage is being repaired.
+
+## #210
+
+Nouns come up in every kind of turn and the night passes already tend people for her; giving the passes the same records, named as theirs, keeps their work visible without letting them make the decisions that are hers.

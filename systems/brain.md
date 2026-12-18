@@ -458,6 +458,11 @@ Its settings besides those its decisions name: `BRAIN_DRAFT_MODEL`, the model th
 | `memory_traverse` | any record kind of the resident's own slug | Every record listed and every document delivered, as returned. |
 | `other` | unestablished | Any recorded entries and an incomplete marker until the tool has a manifest and a coverage fixture. |
 
+- **#210 Her noun tools are offered in every turn, and the people pass records nouns as her, named.** (Proposed by the decision transfer for task #61, not built. Amends brain#91, brain#100 and brain#176.)
+  - *Her tools.* Making a placeholder, adding an observation or an alias, growing, marking ephemeral, retiring and un-retiring, merging and splitting, writing a summary and proposing a kind (kumbukumbu#203 to #211) are offered in every kind of her turns, as planting is (#176). A merge or a growth offer the platform makes reaches her as a proposal she answers.
+  - *The passes.* The people pass, the backfill's included, makes placeholders and adds observations where it planted person-seeds and checked portrait claims, each naming the pass as recorder, and proposes merges; it never merges, splits, retires or writes a summary. A group, place, project or idea that recurs gets a placeholder as a person does.
+  - *The portrait gate.* Once portraits migrate (kumbukumbu#213), a person is written through the noun tools, and #91's refusal of a `portraits/` path no seed graduated toward gives way to them.
+
 ## #8 Initial vs target
 
 Initial (P1, slices 2 to 4): #1, over the main session, with the memory

@@ -533,3 +533,7 @@ The contact in a VAPID token is how a push service reaches whoever sends the pus
 
 ## #81
 A subscription arrives with an endpoint and nothing that ties it to the same browser's subscription on another origin: each origin has its own service worker and its own session, so any link the server drew would be a guess, and a wrong guess silently switches off a working device. Recording the origin and giving each subscription its own off switch keeps a duplicate visible and one tap from fixed, and nothing is removed unless the witness removes it. The change is additive so that the release before it can still run against the same database, which is what makes rolling back a release safe in the middle of a move.
+
+## #82
+
+A report about a noun must tell triage what kind of thing went wrong without carrying the private words, so the noun joins the record kinds a report may name and nothing else changes.
