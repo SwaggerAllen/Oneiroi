@@ -582,6 +582,18 @@ Decided in the build:
   - *Not touched.* A succession's workspace runs no ballots, and none of the three applies there (#114). The dyad's witness-reads switch over her private records (agathos-daimon#34), journals, bookmarks, correspondence and membership (who joins or leaves) are other rules. A witness with every setting off is still a member, signs the contract and reads the charter.
   - *What it changes.* Amends #69 (three settings in place of one, write and vote contingent on read, reacts under write), #170 in part (a house witness reads whole only while read is on; *Reading alone* no longer holds in a house), #80 (search refused whole while read is off), #63 (a ballot's thread closed whole while read is off), #160 and #161 (reacts under write, the reacts read gated) and #165 (the contract read and `CONTRACT.md` the read-off surface).
 
+- **#175 Noun documents and their observations are citation targets, and a merged, split, retired or migrated noun's citations keep resolving.** (Proposed by the decision transfer for task #61, not built. Amends seshat#14.)
+  - *Citeable.* The citeable set gains a noun document and an observation of one (kumbukumbu#203, #205), in the one grammar (apsu#63); their spelling is the build's.
+  - *Per reader.* A noun's citation resolves for each reader as kumbukumbu#207 projects the noun for that reader, and as a target that never existed when no name of it reaches that reader (#147).
+  - *Merged and split.* A citation of either side of a merge opens the merged document and says it was merged, when and by whom, for a reader who can see the merge; for a reader who can reach only that side, it opens that side as it stood before the merge, with no mention of a merge (kumbukumbu#208). After a split each citation opens its own side again.
+  - *Retired.* A retired noun's citation resolves, saying it is retired, for a reader who could read it.
+  - *Migrated.* A citation of a file under `portraits/`, written before the migration (kumbukumbu#213), opens its person noun document, whatever spelling it was written in.
+- **#176 The one door takes a report on how a noun was handled, and his corrections to her nouns are hers to record.** (Proposed by the decision transfer for task #61, not built. Amends seshat#134, #136, #137 and #138.)
+  - *A noun's handling.* A filing may name a noun document, an observation, an alias or a merge as its subject (#175). Beside the correction and the not-found, a filing about a noun may report its handling, with a reason from its own closed list: wrong noun matched, should have been merged, alias wrongly applied, wrong domain, or other (#138's rule for other). It is otherwise a filing like any: one private part, one platform report (gaia#82), inert, one at a time, read back by #141. It changes nothing: a domain is still changed only by her narrowing (kumbukumbu#207), and a merge only by her (kumbukumbu#208).
+  - *Facts in a noun.* A fact in a noun document is corrected by a superseding observation (kumbukumbu#206), not in place; once migrated, a portrait leaves #136's in-place list.
+  - *His corrections.* A correction of his to her noun document is not a proposal under #137: it is refused, naming that she records it as an observation citing what he said (kumbukumbu#211).
+  - *What stands.* #134's two kinds stand for every subject that is not a noun; #138's refusal of a domain given as a correction's reason stands.
+
 ## #7 Initial vs target
 
 Initial (P3, slices 1 and 2, then P4 slice 3 for #25): #12 to #25 over the API and the brain's

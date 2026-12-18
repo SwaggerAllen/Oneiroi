@@ -572,3 +572,7 @@ Once a turn's record carries citations and digests instead of its words, the eve
 
 ## #93
 A turn's identity citations read each identity file at the last backup's commit, and each read walked the commit's whole tree, paged, from Gitea before reading one blob: four trees a turn, five to six seconds of every coder's turn-start in production on 2026-12-18, the same tree each time until the next backup. A full commit's tree never changes, so keeping it is as safe as keeping the head's (sima-qian#90); a short sha could come to name another commit, and an empty answer is how an absent commit reads, so neither is kept.
+
+## #94
+
+A resident's model of the people and things in her life is part of her life's record and has to travel with it; keeping it as files with their history makes it readable and portable without the platform.

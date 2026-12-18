@@ -247,6 +247,8 @@ Its tables besides those: `gaia_gate` and `gaia_role` (#16), `gaia_household`, `
   - *Additive.* The origin is recorded by an additive change the preceding release reads past, with no destructive down migration, so rolling the release back keeps the recorded origins and loses no subscription.
   - *What it changes.* Amends gaia#15 (the account's subscriptions are listed by origin and turned off one by one).
 
+- **#82 A memory report about a noun names it as such.** (Proposed by the decision transfer for task #61, not built. Amends gaia#67.) The kinds of record a memory report's subject may be gain the noun document, and its content may be a noun's handling with its reason (seshat#176). Everything else in #67 and #68 holds for it: the account alone, previewed, never the private part's words, a path, a citation or a traversal.
+
 ## #10 Initial vs target
 
 Initial (P0.4): everything in #1 for one account kind, the witness, with

@@ -1185,3 +1185,47 @@ The resident can inspect the evidence from her turn, the witness can inspect wha
 
 ## #198
 A coder's turn-start, which waits on the whole assembly before its runtime is given anything, took 20 to 23 seconds in production on 2026-12-18 and its client gave up at 20, so the coder got no context and no delegation lease. The pins, the madeleine and the ranked index were each three to four and a half seconds: each read every bookmark and its domain on its own, the madeleine twice, and each domain read reached every message of every anchor turn, sorted and thinned to one a turn, so it grew with the length of the turns bookmarked rather than with the bookmarks. Bookmarks do not change between a turn's prefix and its sections, so one read serves all three. One message answers for its turn because the turn's messages carry its domain together. The refresh needs only each row's hash and model, and the check before a query only whether a row exists, yet both loaded every embedding.
+
+## #203
+
+A noun that matters had nowhere to live but scattered mentions, so it could not be gathered, corrected or cited as one thing. Keeping the document her model, never the thing's own account, keeps it a way of finding and revising what she has noticed rather than a verdict on what a person or thing is. Kinds by her proposal and his decision reuse the gate the house already trusts for tags, and aliases are where identity leaks first, so each carries its own domain.
+
+## #204
+
+The choice between a full portrait and nothing left a passing mention without a cheap home. A placeholder that grows in place keeps every citation already made. Offering growth by distinct days carries the portraits' earned-by-recurrence rule, while her own decision to grow is never blocked. Retirement keeps history and citations because the record is hers and the repository's history guarantees what was written; erasure crosses those guarantees and the agreement, so it is not decided here.
+
+## #205
+
+A fact with no source cannot be checked or corrected, so the refusal is at the write. Two dates keep when something was true apart from when it was noted. Inferences are often the most useful thing she knows; marking them keeps them from passing as what was said, as portraits already keep behaviour apart from evaluation.
+
+## #206
+
+A model of a person or thing is a history, not a definition: correcting by supersession keeps what was believed and when, and letting contradictions stand shows uncertainty honestly instead of forcing a verdict.
+
+## #207
+
+A document's privacy decided as a whole either hides everything for one private fact or exposes everything for one public one. The structure around the observations reveals as much as their contents: a first-seen line, a history event or a backlink can name a private source or person. A gap, a count or a withheld marker is itself a disclosure that something exists, so the only safe shape is absence with one label for every reader. A fact cannot reach an audience its source could not, so a domain narrows and never widens.
+
+## #208
+
+Two documents turn out to be one thing often, and a merge that drops history or that one side's audience could read through would make merging unsafe to use. Giving identity the narrowest domain of the two sides' names means a merge teaches no reader that two names are one person. Only she merges, because a wrong merge is exactly the loss this rule forbids, and a split is its undo.
+
+## #209
+
+A summary is interpretation; citing its observations and labelling it as her current reading keeps it from rewriting the evidence it rests on.
+
+## #210
+
+Citation already connects records across the memory, and a typed relation would be a second vocabulary before any retrieval needs it. A link shown with its endpoint blanked tells the reader that something was cited and invites guessing, so the observation is absent whole, and she can still reach a wider audience by recording the fact without the link.
+
+## #211
+
+Nouns come up in every kind of turn, and making her wait for housekeeping loses them. A pass names itself so its work is never mistaken for hers. Noun documents are her model, as portraits are, and his word already reaches them as a cited source.
+
+## #212
+
+Noun documents are memory and are held to the same check as every memory surface: why something came back, correcting it, seeing how a report was handled and whether it mattered. One shared door keeps nouns from becoming the special case with a second door that would later need migrating; the cost is that the build waits for the door and for whatever gives a report an effect.
+
+## #213
+
+Two systems for people would split the graph exactly where duplicates are most costly. Migrating every portrait, with sources kept and citations still resolving, keeps every earlier record of a person reachable under the new kind.
