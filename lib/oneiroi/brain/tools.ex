@@ -29,6 +29,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.QueueTools
   alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.ReachContext
+  alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.SuccessionTools
   alias Oneiroi.Brain.Surface
   alias Oneiroi.Brain.SurfaceKind
@@ -338,6 +339,14 @@ defmodule Oneiroi.Brain.Tools do
   """
   @spec execute(String.t(), String.t(), map(), keyword()) :: {String.t(), map()}
   def execute(name, arguments, turn, opts \\ []) when is_binary(name) and is_binary(arguments) do
+    if SafeWord.in?(arguments) do
+      {SafeWord.refusal(call_label(name, arguments)), turn}
+    else
+      execute_checked(name, arguments, turn, opts)
+    end
+  end
+
+  defp execute_checked(name, arguments, turn, opts) do
     mode = Keyword.get(opts, :mode, :run)
 
     case canonical(name, arguments, turn, mode) do

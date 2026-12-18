@@ -3,7 +3,7 @@
 A resident's turns, run on her witness's machine through the witness's
 own subscription (dioscuri#12, brain#154 to #160), several at once
 (brain#171 to #173). The daemon is
-`bin/runner.sh` (bash, curl and jq, like the reader) and its installer
+`bin/runner.sh` (bash, awk, curl and jq) and its installer
 `install.sh`; the routes' shapes are `OneiroiWeb.RunnerJSON`, served in
 `/v1/openapi.json`. Its test (`sdk/test/oneiroi/sdk/runner_test.exs`)
 runs it against a fake platform and a fake `claude` playing recorded
@@ -149,11 +149,40 @@ adapter turn), else the runner's newest held turn. Runs side by side
 share the empty work folder and the runner's Claude Code configuration:
 no run may touch a file, and the sign-in is one.
 
-**The safe word.** When `OUROBOROS` appears in capitals in her streamed
-words, the daemon kills the run at once and completes with her words
-cut at it and `stopped: "ouroboros"`. A tool call carrying it in
-capitals is never run: the platform's MCP server refuses it, as it does
-for any turn.
+**The safe word.** When the safe word appears in capitals in her streamed
+reply, the daemon kills the run and completes with her words cut at it
+and `stopped: "ouroboros"`.
+
+**Safe word in streamed tool input (brain#206 and
+brain#208).** The Claude Code backend keeps the `tool_use` name from
+`content_block_start` and accumulates `input_json_delta` per content
+block. It matches decoded characters with the platform's escaped-text
+rule and its ASCII letter, digit and underscore boundary class. The
+transport's `turn` attribution is outside the scan. The scanner reads
+text incrementally and never evaluates or executes a partial input.
+
+A completed escape emits its decoded character. An escape still waiting
+for characters settles no right edge. A candidate ending at the last
+emitted character waits for the next emitted character or for
+`content_block_stop`. A word character cancels the candidate. A
+delimiter settles the match, including a complete escape for a space,
+newline, quote or surrogate code unit. The block's end settles a match
+at the end of the text. If an escape is still incomplete there, its raw
+backslash supplies the boundary. Letters of the safe word written as
+Unicode escapes are read as letters under the same rule. Either an
+escape or the word may span deltas.
+
+On a settled match the kit kills the run, keeps the reply text streamed
+up to that point, and sends `complete` with `stopped: "ouroboros"` and
+`dropped: {name, input}` containing the block's name and input as far as
+it streamed. The platform names that call on the stop line when it has
+no earlier latch label of its own.
+
+The platform's dispatch brake protects calls on deploy. This streamed
+tool-input catch and reply cut reach the machine with a runner kit
+release. An older kit may send words written after a platform refusal
+because it lacks the cut at streamed tool input. The matching Codex
+kit catch is a task #123 dependency.
 
 **Failures.** A run that ends without a successful result is posted to
 `…/failed`, its reason read from what the backend said: `rate_limited`

@@ -205,6 +205,130 @@ defmodule Oneiroi.SDK.RunnerTest do
     refute File.exists?(Path.join(ctx.out, "finished"))
   end
 
+  @word String.upcase("ouroboros")
+
+  defp stream_input(ctx, chunks, expected) do
+    File.rm(ctx.log)
+    finished = Path.join(ctx.out, "finished")
+    File.rm(finished)
+    path = Path.join(ctx.root, "input.jsonl")
+
+    events =
+      [
+        %{type: "content_block_delta", index: 0, delta: %{type: "text_delta", text: "Here."}},
+        %{
+          type: "content_block_start",
+          index: 1,
+          content_block: %{type: "tool_use", name: "document"}
+        }
+      ] ++
+        Enum.map(chunks, fn chunk ->
+          %{
+            type: "content_block_delta",
+            index: 1,
+            delta: %{type: "input_json_delta", partial_json: chunk}
+          }
+        end) ++ [%{type: "content_block_stop", index: 1}]
+
+    lines =
+      Enum.map(events, fn event -> [:json.encode(%{type: "stream_event", event: event}), "\n"] end)
+
+    File.write!(path, [
+      lines,
+      if(expected, do: "#sleep 3\n", else: ""),
+      ~s({"type":"result","subtype":"success","result":"Done."}\n)
+    ])
+
+    once(ctx, "stream_ok.jsonl", [{"FAKE_CLAUDE_STREAM", path}])
+    done = body(ctx, base("turns/tr-1/complete"))
+
+    if expected do
+      assert %{
+               "reply" => "Here.",
+               "stopped" => "ouroboros",
+               "dropped" => %{"name" => "document", "input" => ^expected}
+             } = done
+
+      refute File.exists?(finished)
+    else
+      assert done
+      refute done["stopped"]
+      assert File.exists?(finished)
+    end
+  end
+
+  @prefix ~S({"body":")
+  @candidate @prefix <> @word
+
+  test "E8 split input kills the run and returns the cut and call", ctx do
+    {a, b} = String.split_at(@candidate, -4)
+    stream_input(ctx, [a, b <> ~S("}), "later"], @candidate <> ~S("}))
+  end
+
+  test "E9 a longer token continues", ctx do
+    stream_input(ctx, [@prefix <> "a" <> @word <> "b" <> ~S("})], nil)
+    stream_input(ctx, [@prefix <> "ouroboros" <> ~S("})], nil)
+  end
+
+  test "only the top-level transport ref is excluded", ctx do
+    stream_input(ctx, [~S({"tu), ~S(rn":") <> @word <> ~S(","body":"ok"})], nil)
+    raw = ~S({"body":{"turn":") <> @word <> ~S("}})
+    stream_input(ctx, [raw], raw)
+  end
+
+  test "E18 a letter in the next delta cancels the candidate", ctx do
+    stream_input(ctx, [@candidate, ~S(a"})], nil)
+  end
+
+  test "E19 a quote in the next delta settles the catch", ctx do
+    stream_input(ctx, [@candidate, ~S("}), "later"], @candidate <> ~S("}))
+  end
+
+  test "E20 the block end settles the catch", ctx do
+    stream_input(ctx, [@candidate], @candidate)
+  end
+
+  test "E21 a newline escape separates the word", ctx do
+    raw = @prefix <> "line one\\n" <> @word <> ~S("})
+    stream_input(ctx, [raw], raw)
+    stream_input(ctx, [String.replace(raw, "\\n", "")], nil)
+  end
+
+  test "E24 an escaped letter continues the token", ctx do
+    stream_input(ctx, [@candidate <> ~S(\u0041"})], nil)
+  end
+
+  test "E25 a split escaped letter continues the token", ctx do
+    for n <- [0, 1, 4] do
+      {a, b} = String.split_at(~S(\u0041"}), n)
+      stream_input(ctx, [@candidate <> a, b], nil)
+    end
+  end
+
+  test "E26 only the completed delimiter settles the catch", ctx do
+    for escape <- [~S(\u0020), ~S(\n)] do
+      stream_input(ctx, [@candidate <> escape, "later"], @candidate <> escape)
+    end
+
+    for escape <- [~S(\u0020), ~S(\n), ~S(\uD800), ~S(\")],
+        n <- [0, 1, 4],
+        n < byte_size(escape) do
+      {a, b} = String.split_at(escape, n)
+      stream_input(ctx, [@candidate <> a, b, "later"], @candidate <> escape)
+    end
+  end
+
+  test "E27 a letter of the word can itself be escaped", ctx do
+    raw = @prefix <> ~S(\u004F) <> String.slice(@word, 1..-1//1) <> ~S("})
+    stream_input(ctx, [raw], raw)
+    stream_input(ctx, Tuple.to_list(String.split_at(raw, byte_size(@prefix) + 3)), raw)
+  end
+
+  test "E28 the block end leaves an incomplete escape raw", ctx do
+    raw = @candidate <> ~S(\u00)
+    stream_input(ctx, [raw], raw)
+  end
+
   test "a rate limit fails the turn with when the backend said it resets", ctx do
     once(ctx, "stream_limit.jsonl")
 

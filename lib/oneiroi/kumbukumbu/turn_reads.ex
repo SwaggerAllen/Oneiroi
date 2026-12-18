@@ -17,6 +17,8 @@ defmodule Oneiroi.Kumbukumbu.TurnReads do
 
   @impl GenServer
   def init(_opts) do
+    # Coder stops live until capture or session end, never aged out with reads.
+    :ets.new(:kumbukumbu_coder_stops, [:named_table, :public, :set])
     table = :ets.new(@table, [:named_table, :public, :bag, read_concurrency: true])
     {:ok, table}
   end

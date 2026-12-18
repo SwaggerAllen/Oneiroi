@@ -323,6 +323,12 @@ defmodule Oneiroi.Brain.Turn do
       |> Tools.open_surface()
       |> Compaction.prepare()
 
+    finish_open(turn, row, text)
+  end
+
+  defp finish_open(%{dropped_call: _} = turn, _row, _text), do: {turn, []}
+
+  defp finish_open(turn, row, text) do
     %{messages: messages, injections: injections, reach_context: reach_context} =
       Assembly.build(row, turn, text)
 
@@ -335,7 +341,7 @@ defmodule Oneiroi.Brain.Turn do
           injections ++ Notices.notice_injections(turn) ++ Assembly.surface_injection(turn)
     }
 
-    Live.broadcast(resident_id, session_key, {:turn_started, turn.turn_ref})
+    Live.broadcast(turn.resident_id, turn.session_key, {:turn_started, turn.turn_ref})
     {turn, messages}
   end
 
@@ -360,6 +366,9 @@ defmodule Oneiroi.Brain.Turn do
 
     %{turn | surface: surface}
   end
+
+  defp converse({%{dropped_call: _} = turn, []}),
+    do: Capture.conclude({{:stopped, :safe_word, ""}, turn}, turn)
 
   defp converse({turn, messages}) do
     turn

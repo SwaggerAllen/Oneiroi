@@ -13,6 +13,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.CitationArrivals
   alias Oneiroi.Kumbukumbu.CoderSlots
@@ -352,8 +353,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
     # A coder's reply cut at the safe word in capitals (kumbukumbu#169,
     # brain#61): the platform's at capture, never the kit's.
+    dropped = opts[:dropped_call]
+
     {messages, stopped} =
-      if Keyword.get(opts, :coder, false), do: safe_word_cut(messages), else: {messages, nil}
+      if opts[:coder], do: coder_stop(messages, dropped), else: {messages, nil}
 
     command = %Commands.CaptureTurn{
       actor: actor,
@@ -370,14 +373,18 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       ending: Keyword.get(opts, :ending),
       reply_unavailable: Keyword.get(opts, :reply_unavailable),
       stopped: stopped,
+      dropped_call: dropped,
+      coder: opts[:coder],
       # The model the capture reports (kumbukumbu#169): a turn whose start
       # recorded none takes it; as reported, never verified.
       model: reported_model(Keyword.get(opts, :model)),
       surface_kind: Keyword.get(opts, :surface_kind)
     }
 
-    with {:ok, _events} <- Router.dispatch_sited(command),
-         do: Reacts.record_lifted(resident_id, lifted)
+    with {:ok, _events} <- Router.dispatch_sited(command) do
+      if opts[:coder], do: :ets.delete(:kumbukumbu_coder_stops, {resident_id, key, turn_ref})
+      Reacts.record_lifted(resident_id, lifted)
+    end
   end
 
   defp reported_model(model) when is_binary(model) do
@@ -389,25 +396,45 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
   defp reported_model(_none), do: nil
 
-  @safe_word ~r/\bOUROBOROS\b/
+  @doc "Latch the first dropped call, or read the latch (kumbukumbu#202)."
+  def coder_dropped(id, key, ref, label) do
+    turn = {id, key, ref}
 
-  # Her reply up to and including the safe word, the rest dropped, and
-  # the turn marked `ouroboros`; a reply without it stands whole.
-  defp safe_word_cut(messages) do
-    Enum.map_reduce(messages, nil, fn
-      %{role: :assistant, content: content} = m, stopped when is_binary(content) ->
-        case Regex.run(@safe_word, content, return: :index) do
-          [{start, length}] ->
-            {%{m | content: binary_part(content, 0, start + length)}, "ouroboros"}
+    if is_binary(label) and is_binary(ref) do
+      :ets.insert_new(:kumbukumbu_coder_stops, {turn, label})
+    end
 
-          nil ->
-            {m, stopped}
-        end
-
-      m, stopped ->
-        {m, stopped}
-    end)
+    :ets.lookup_element(:kumbukumbu_coder_stops, turn, 2, label)
   end
+
+  def clear_stops(id, key) do
+    :ets.match_delete(:kumbukumbu_coder_stops, {{id, key, :_}, :_})
+    :ok
+  end
+
+  defp coder_stop(messages, dropped) do
+    {messages, stopped} = Enum.map_reduce(messages, is_binary(dropped), &cut_reply/2)
+
+    if stopped and messages != [] do
+      note = %{
+        role: :system,
+        actor: Actor.platform(),
+        content: SafeWord.line(:safe_word, %{dropped_call: dropped})
+      }
+
+      {messages ++ [note], "ouroboros"}
+    else
+      {messages, nil}
+    end
+  end
+
+  defp cut_reply(%{role: :assistant, content: content} = m, stopped) when is_binary(content) do
+    if SafeWord.in?({:text, content}),
+      do: {%{m | content: SafeWord.cut(content)}, true},
+      else: {m, stopped}
+  end
+
+  defp cut_reply(m, stopped), do: {m, stopped}
 
   def record_context(resident_id, key, turn_ref, injections, %Actor{} = actor, opts \\ [])
       when is_list(injections) do

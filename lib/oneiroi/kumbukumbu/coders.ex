@@ -332,7 +332,8 @@ defmodule Oneiroi.Kumbukumbu.Coders do
       reason: if(is_binary(reason), do: String.slice(reason, 0, 200))
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command),
+         do: Conversations.clear_stops(resident_id, key)
   end
 
   @doc "Records an ended conversation resumed under its key; nothing when it never ended."
