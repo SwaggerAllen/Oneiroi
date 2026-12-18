@@ -110,6 +110,26 @@ describe('next Operator', () => {
     vi.restoreAllMocks();
   });
 
+  it('reads retrieval pattern counts only after the operator chooses a resident', async () => {
+    const residents = vi.spyOn(api, 'opsResidents').mockResolvedValue({
+      residents: [{ id: 'r1', name: 'Mira', household: 'strut', witness: 'Andrew', snapshotted: true }],
+    });
+    const counts = vi.spyOn(api, 'opsRetrievalPatterns').mockResolvedValue({
+      counts: [],
+      summary: { misses: 0, unknown_by_reason: [], incomplete_by_tool: [] },
+      unproven_tools: [],
+    });
+    mount();
+    tab('Triage');
+    expect(residents).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'View counts by resident' }));
+    const choice = await screen.findByRole('combobox', { name: 'Resident' });
+    expect(counts).not.toHaveBeenCalled();
+    fireEvent.change(choice, { target: { value: 'r1' } });
+    expect(await screen.findByText('Misses (lower bound) · 0')).toBeTruthy();
+    expect(counts).toHaveBeenCalledWith('r1');
+  });
+
   it('issues a code from the defaults with a note, and shows it once with Copy', async () => {
     const issue = vi.spyOn(api, 'issueInvite').mockResolvedValue({ id: 'i2', code: 'ABCD-EFGH' });
     mount();

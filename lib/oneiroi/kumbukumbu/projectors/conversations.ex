@@ -18,6 +18,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     ContextInjection,
     Delegation,
     Message,
+    ReachEvidence,
     RetrievalCount,
     RetrievalUse,
     Session,
@@ -479,6 +480,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
       )
     end)
     |> mark_indexed(e)
+    |> put_reach_evidence(e)
   end)
 
   fold(%Events.RetrievalRecorded{} = e, _metadata, fn multi ->
@@ -524,7 +526,78 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     |> Multi.run(:counts, fn repo, %{party: party, uses: {_n, inserted}} ->
       {:ok, add_counts(repo, e.resident_id, party, inserted)}
     end)
+    |> record_feedback(e)
+    |> put_reach_use(e)
   end)
+
+  # Feedback outside the platform turn loop has no settled snapshot.
+  # Keep an empty answer's marker outside the running counts.
+  defp record_feedback(multi, %{feedback_record: nil, feedback: %{}, uses: []} = e) do
+    Multi.insert(
+      multi,
+      :feedback_answer,
+      fn %{party: party} ->
+        %RetrievalUse{
+          resident_id: e.resident_id,
+          ref: e.ref,
+          position: 0,
+          account_id: party,
+          session_key: e.session_key,
+          turn_ref: e.turn_ref,
+          target: "turn/" <> e.turn_ref,
+          stage: "answered",
+          via: "feedback",
+          at: e.at
+        }
+      end,
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :ref, :position]
+    )
+  end
+
+  defp record_feedback(multi, %{feedback_record: nil}), do: multi
+
+  defp record_feedback(multi, e) do
+    Multi.insert(
+      multi,
+      :feedback_record,
+      %Store.TurnFeedback{
+        resident_id: e.resident_id,
+        session_key: e.session_key,
+        turn_ref: e.turn_ref,
+        present: field(e.feedback_record, :present) || [],
+        outputs: field(e.feedback_record, :outputs) || [],
+        reading: e.feedback && field(e.feedback, :reading),
+        list_used: (e.feedback && field(e.feedback, :used)) || [],
+        text_used: e.outputs || [],
+        returned: feedback_returns(e),
+        refused: (e.feedback && field(e.feedback, :refused)) || []
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :session_key, :turn_ref]
+    )
+  end
+
+  defp feedback_returns(e) do
+    for use <- e.uses, field(use, :stage) == "returned" do
+      target = field(use, :target)
+      via = field(use, :via)
+      Map.merge(use, return_provenance(via, target, e.paths))
+    end
+  end
+
+  defp return_provenance("explored", _target, _paths), do: %{origin: "random"}
+  defp return_provenance("madeleine", _target, _paths), do: %{origin: "similar"}
+  defp return_provenance("index", _target, nil), do: %{origin: "reached", paths: "missing"}
+
+  defp return_provenance("index", target, paths) do
+    case Map.fetch(paths, target) do
+      {:ok, path} -> %{origin: "reached", paths: path}
+      :error -> %{origin: "similar"}
+    end
+  end
+
+  defp return_provenance(via, _target, _paths), do: %{origin: via}
 
   defp add_counts(_repo, _resident_id, _party, []), do: 0
 
@@ -586,6 +659,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
           session_key: e.session_key,
           reason: e.reason,
           surface_kind: e.surface_kind,
+          feedback_settlement: is_map(e.retrieval),
           failed_at: e.at
         }
       end,
@@ -593,6 +667,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
         set: [
           reason: e.reason,
           surface_kind: e.surface_kind,
+          feedback_settlement: is_map(e.retrieval),
           failed_at: e.at,
           resolved_at: nil,
           how: nil
@@ -748,6 +823,120 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     |> mark(e, "index", :indexed, :last_indexed_at)
     |> mark(e, "madeleine", :recalled, :last_recalled_at)
   end
+
+  defp put_reach_evidence(multi, %{reach_evidence: evidence} = e) when is_map(evidence) do
+    case field(evidence, :append) do
+      action when is_map(action) ->
+        append_reach(multi, e, action, field(evidence, :fallback))
+
+      _snapshot ->
+        put_reach_snapshot(multi, e, evidence)
+    end
+  end
+
+  defp put_reach_evidence(multi, _event), do: multi
+
+  defp append_reach(multi, e, action, fallback) do
+    key = if field(action, :filing_number), do: "filings", else: "reaches"
+    inserted = Map.put(fallback, key, [action])
+
+    Multi.insert(
+      multi,
+      :reach_evidence,
+      %ReachEvidence{
+        resident_id: e.resident_id,
+        turn_ref: e.turn_ref,
+        session_key: e.session_key,
+        evidence: inserted,
+        at: e.at
+      },
+      on_conflict:
+        from(r in ReachEvidence,
+          where: r.resident_id == ^e.resident_id,
+          update: [
+            set: [
+              evidence:
+                fragment(
+                  """
+                  jsonb_set(coalesce(?, EXCLUDED.evidence), ARRAY[?],
+                    CASE WHEN coalesce(?->?, '[]'::jsonb) @> (EXCLUDED.evidence->?)
+                      THEN coalesce(?->?, '[]'::jsonb)
+                      ELSE coalesce(?->?, '[]'::jsonb) || (EXCLUDED.evidence->?)
+                    END)
+                  """,
+                  r.evidence,
+                  ^key,
+                  r.evidence,
+                  ^key,
+                  ^key,
+                  r.evidence,
+                  ^key,
+                  r.evidence,
+                  ^key,
+                  ^key
+                )
+            ]
+          ]
+        ),
+      conflict_target: [:resident_id, :turn_ref]
+    )
+  end
+
+  defp put_reach_snapshot(multi, e, evidence) do
+    Multi.insert(
+      multi,
+      :reach_evidence,
+      %ReachEvidence{
+        resident_id: e.resident_id,
+        turn_ref: e.turn_ref,
+        session_key: e.session_key,
+        evidence: evidence,
+        at: e.at
+      },
+      on_conflict: {:replace, [:evidence, :at]},
+      conflict_target: [:resident_id, :turn_ref]
+    )
+  end
+
+  defp put_reach_use(multi, %{outputs: outputs, feedback: feedback} = e)
+       when (is_list(outputs) and outputs != []) or is_map(feedback) do
+    reading = feedback && field(feedback, :reading)
+    list = if reading == "list", do: field(feedback, :used) || [], else: []
+
+    Multi.insert(
+      multi,
+      :reach_use,
+      %ReachEvidence{
+        resident_id: e.resident_id,
+        turn_ref: e.turn_ref,
+        session_key: e.session_key,
+        reading: reading,
+        list_used: list,
+        text_used: outputs || [],
+        at: e.at
+      },
+      on_conflict:
+        from(r in ReachEvidence,
+          where: r.resident_id == ^e.resident_id,
+          update: [
+            set: [
+              reading: fragment("coalesce(?, EXCLUDED.reading)", r.reading),
+              list_used:
+                fragment(
+                  "CASE WHEN ? IS NULL THEN EXCLUDED.list_used ELSE ? END",
+                  r.reading,
+                  r.list_used
+                ),
+              text_used:
+                fragment("ARRAY(SELECT DISTINCT unnest(? || EXCLUDED.text_used))", r.text_used)
+            ]
+          ]
+        ),
+      conflict_target: [:resident_id, :turn_ref]
+    )
+  end
+
+  defp put_reach_use(multi, _event), do: multi
 
   defp mark(multi, e, label, name, column) do
     refs =

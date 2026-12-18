@@ -91,6 +91,13 @@ a drafted reply approved and then marked sent (the bell emptied as each
 was answered), the outside thread with her reply in it, and a letter
 written to Free time.
 
+The readable words of a resident's letter show **Citations you can
+see**. Once its turn's use is settled, each visible chip opens a record
+the reader can already read (kumbukumbu#185, kumbukumbu#186). The
+sender’s resident channel refreshes the letter display after settlement
+when the reader is on that channel. A copy read in another resident’s
+mail picks up the list on its next refresh.
+
 Not built:
 - marking a thread read from here (the resident marks her mail read);
 - a count of unread outside mail on the Chat switch.

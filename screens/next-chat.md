@@ -142,6 +142,11 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   gloss is labelled as the vocabulary between the two of them, and a
   glyph the vocabulary lacks shows bare. Tested by
   `client/src/next/chat/Reacts.test.tsx`.
+- **Use-citations beside a reply** (kumbukumbu#185, kumbukumbu#186).
+  The reply arrives first, with the label **Citations you can see**.
+  Once the turn's use is settled, a chip opens each cited record you can
+  already read. The reply keeps any citations the resident wrote in her
+  prose.
 - **Peek:**
   - A citation chip opens a sheet over the chat on a phone, or a side
     panel at desktop width. The panel stays open while the witness
@@ -216,6 +221,15 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   or refusal; with no index part, the index's run reads among hers. All
   of it is rendered as the server projected it, never filtered or
   recounted. Tested by `client/src/next/chat/Traversals.test.tsx`.
+- **Memory reaches** (kumbukumbu#195 through kumbukumbu#197).
+  The authorized turn reader can open its reach record from the reply, beside
+  the context and traversal controls. Show each visible record once, with its citation,
+  class, outcome, version, first tool and ordered shape, and show the empty
+  and incomplete reach markers. The resident's own view alone can name a
+  not-found filed in that turn. Render the server's reader-projected rows
+  and counts as supplied, including the miss lower bound with unknowns by
+  reason and incomplete reaches by tool.
+
 - **Mail**, the third view beside Conversation and Sessions: letters,
   outside mail and blocks (`screens/next-mail.md`).
 

@@ -1,0 +1,15 @@
+{
+  "name": "oneiroi-staging",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test *.test.mjs",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  }
+}

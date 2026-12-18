@@ -158,7 +158,24 @@ defmodule Oneiroi.Brain.UsesTest do
         for: id
       )
 
-      {:ok, _} = Oneiroi.Brain.turn(id, ctx.key, "what did we say about the garden?", ctx.actor)
+      {:ok, %{turn_ref: current}} =
+        Oneiroi.Brain.turn(id, ctx.key, "what did we say about the garden?", ctx.actor)
+
+      assert %{
+               rows: [
+                 %{
+                   citation: citation,
+                   class: "deepened",
+                   outcome: "used",
+                   via: "bookmark_open",
+                   shape: ["open"]
+                 }
+               ],
+               markers: [],
+               misses: 0
+             } = Kumbukumbu.reach_record(id, current, {:resident, id}, fn _, _ -> true end)
+
+      assert citation == "#{slug}:bookmark/1"
 
       assert [
                %{
@@ -254,6 +271,34 @@ defmodule Oneiroi.Brain.UsesTest do
     end
 
     # 2026-11-16: three were parked for a target longer than varchar(255).
+    test "an adapter turn appends structured reaches in call order against its kept build", ctx do
+      id = ctx.resident.id
+      brain = Actor.new(:resident, id)
+
+      Oneiroi.ToolCallFixture.calls(
+        [%{name: "bookmark_add", arguments: %{line: "the heron", summary: "s"}}],
+        "Kept.",
+        for: id
+      )
+
+      assert {:ok, _} = Oneiroi.Brain.turn(id, ctx.key, "remember the heron", ctx.actor)
+
+      assert {:ok, %{turn_ref: ref}} =
+               Oneiroi.Brain.adapter_turn(id, ctx.key, "the heron", brain, [])
+
+      turn = %{resident_id: id, session_key: ctx.key, turn_ref: ref, resident: brain}
+      assert {_, _} = Tools.execute("bookmark", ~s({"action":"list"}), turn, uses: :record)
+
+      assert {_, _} =
+               Tools.execute("bookmark", ~s({"action":"open","number":1}), turn, uses: :record)
+
+      assert {_, _} =
+               Tools.execute("bookmark", ~s({"action":"open","number":1}), turn, uses: :record)
+
+      assert %{rows: [%{via: "bookmark_list", class: "deepened", shape: ["list", "open"]}]} =
+               Kumbukumbu.reach_record(id, ref, {:resident, id}, fn _, _ -> true end)
+    end
+
     test "a target of any length is recorded", ctx do
       id = ctx.resident.id
       long = "library/research/" <> String.duplicate("a-long-path-segment/", 20) <> "notes.md"

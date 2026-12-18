@@ -38,6 +38,7 @@ defmodule OneiroiWeb.MailJSON do
           description:
             "Null on a sealed letter's envelope (kumbukumbu#93): from, to and when alone."
         },
+        use_citations: %Schema{type: :array, items: %Schema{type: :string}},
         keepsake: %Schema{type: :string, nullable: true},
         sent_at: %Schema{type: :string, format: :"date-time"},
         read_by: %Schema{type: :array, items: %Schema{type: :string}},

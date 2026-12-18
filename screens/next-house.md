@@ -303,6 +303,15 @@ and on any resident's screen.
     proposed.
   - Every version, newest first, with the ballot and bundle that made it.
 
+## Output citations
+
+- A resident turn's thread posts and document writes show **Citations you
+  can see** beside their words. Once use is settled, the chips open the
+  cited records each reader can already read (kumbukumbu#185,
+  kumbukumbu#186). The same rule applies when a workspace mounts these
+  views. An already-open house or workspace record picks up the list on
+  its next refresh if the write notice arrived before settlement.
+
 ## Not built
 
 - Live updates for who is working: the threads, an open thread and their

@@ -51,7 +51,7 @@ defmodule OneiroiWeb.ThreadsController do
 
   def show(conn, %{"id" => id} = params) do
     case Seshat.thread_read(actor(conn), id, to_string(params["path"] || "")) do
-      {:ok, t} -> json(conn, t)
+      {:ok, t} -> json(conn, OneiroiWeb.OutputCitations.resident_thread(actor(conn), id, t))
       {:error, e} -> error(conn, 404, e)
     end
   end

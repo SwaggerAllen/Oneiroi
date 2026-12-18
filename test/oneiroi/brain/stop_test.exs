@@ -34,12 +34,20 @@ defmodule Oneiroi.Brain.StopTest do
       for: ctx.id
     )
 
-    assert {:ok, %{stopped: :safe_word, rounds_spent: false, messages: [_, said, note]}} =
+    assert {:ok,
+            %{turn_ref: ref, stopped: :safe_word, rounds_spent: false, messages: [_, said, note]}} =
              Oneiroi.Brain.turn(ctx.id, ctx.key, "how are you?", ctx.actor)
 
     assert said.content == "It's too much. OUROBOROS"
     assert note.role == :system
     assert note.content =~ "This turn was stopped by you: you said OUROBOROS"
+
+    assert {:ok, %{reading: "no_call", feedback_given: false}} =
+             Kumbukumbu.turn_learning({:resident, ctx.id}, ctx.id, ref)
+
+    turn = %{resident_id: ctx.id, resident: Actor.new(:resident, ctx.id)}
+    assert {text, _} = Tools.execute("memory", Jason.encode!(%{action: "use", turn: ref}), turn)
+    assert text =~ "Turn #{ref}: no feedback call."
   end
 
   # The 2026-11-13 shape (brain#98): one write stands, the next ends in

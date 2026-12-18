@@ -2,8 +2,7 @@
 
 Judged tests against a running preview, in `Checks`, before reconcile
 (orchestration's DESIGN §9). One file per test: `tests/manual/<id>.md`.
-None exist yet: the first screen with a story is P1's, and a manual test
-without a preview to run against is a claim nothing checks.
+This catalog has no judged cases yet. The independent [staging suites](../staging/README.md) run only on demand (apsu#73).
 
 **They replace the brittle integration layer, not the unit suite.** The
 fast deterministic tests under `test/` stay exactly as they are. These

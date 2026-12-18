@@ -4,28 +4,30 @@ import remarkGfm from 'remark-gfm';
 import { isResidentRecord, type Occurrence } from '../shell/citation';
 import { citationLink, type ScreenKind } from '../shell/paths';
 import { isResident, useSubject } from '../state/resident';
+import { placeHref } from '../state/routes';
 import { hardBreaks } from './breaks';
 import { CITE_SCHEME, citationLabel, citationMatches, isOwn, linkCitations, readCite, toCitation, type Citation } from './cite';
 import { screenOf, useCiteKinds } from './citeKinds';
 import * as css from './chat.css';
 
-function CitationChip({ cite, screen, onCite, children }: {
+function CitationChip({ cite, screen, onCite, children, fallback }: {
   cite: Omit<Occurrence, 'count'>;
   screen: ScreenKind;
-  onCite: (c: Citation) => void;
+  onCite?: (c: Citation) => void;
   children: ReactNode;
+  fallback?: string;
 }) {
   const own = !cite.malformed && screen.kind === 'resident' && isOwn(cite, screen.slug);
-  if (own && isResidentRecord(cite)) {
+  if (own && onCite && isResidentRecord(cite)) {
     return (
       <button type="button" className={css.chip} onClick={() => onCite(toCitation(cite))}>
         {children}
       </button>
     );
   }
-  const link = citationLink(screen, cite.string);
+  const link = citationLink(screen, cite.string) ?? (fallback ? { href: fallback, external: false } : null);
   if (!link) return <span className={css.chipInert}>{children}</span>;
-  if (own) {
+  if (own && onCite) {
     return (
       <a
         className={css.chip}
@@ -44,6 +46,29 @@ function CitationChip({ cite, screen, onCite, children }: {
     <a className={css.chipElsewhere} href={link.href} {...(link.external ? { target: '_blank', rel: 'noreferrer noopener' } : {})}>
       {children}
     </a>
+  );
+}
+
+/** Generated use-citations contain only the records this reader may open. */
+export function UseCitations({ citations, onCite }: { citations?: string[]; onCite?: (c: Citation) => void }) {
+  const screen = screenOf(useSubject());
+  const slug = screen.kind === 'resident' ? screen.slug : '';
+  return (
+    <div className={css.useCitations}>
+      <span>Citations you can see</span>
+      {citations?.map((value) => {
+        const cite = readCite(`${CITE_SCHEME}${value}`);
+        if (!cite || cite.malformed) return null;
+        const fallback = cite.form === 'resident' && cite.scope && !cite.server && isResidentRecord(cite)
+          ? placeHref({ at: 'resident', slug: cite.scope, tab: 'records', path: `cite/${cite.kind}/${toCitation(cite).ref}` })
+          : undefined;
+        return (
+          <CitationChip key={value} cite={cite} screen={screen} onCite={onCite} fallback={fallback}>
+            {citationLabel(cite, slug)}
+          </CitationChip>
+        );
+      })}
+    </div>
   );
 }
 

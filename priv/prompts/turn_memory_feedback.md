@@ -1,0 +1,1 @@
+End this turn with one memory (action: "feedback") call alongside your final words, or on its own if you have nothing to say. Name only the records that influenced what you did or wrote. An empty list means you used none of the memory in front of you. Use the no_memory flag when the turn did not call for memory. Either answer is ordinary and needs no explanation.

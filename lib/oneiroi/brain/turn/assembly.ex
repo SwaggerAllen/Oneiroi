@@ -15,7 +15,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   alias Oneiroi.Brain.History
   alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Plugins
+  alias Oneiroi.Brain.ReachContext
   alias Oneiroi.Brain.SurfaceKind
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
@@ -132,7 +134,8 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
     messages =
       (sections |> Enum.map(& &1.message) |> Enum.reject(&is_nil/1)) ++
-        history ++ notices ++ withheld ++ batched ++ [opening]
+        history ++
+        notices ++ withheld ++ feedback_invitation(turn, injections) ++ batched ++ [opening]
 
     # What sat between the sections and the history, and the whole of
     # what the model was sent, fingerprinted as the sections are
@@ -148,8 +151,29 @@ defmodule Oneiroi.Brain.Turn.Assembly do
           digest_of("context", messages, "everything the model was sent for this turn, in order")
         ]
 
-    %{sections: sections, injections: injections, messages: messages}
+    %{
+      sections: sections,
+      injections: injections,
+      messages: messages,
+      reach_context: reach_context(row, turn, injections, index)
+    }
   end
+
+  defp reach_context(row, turn, injections, index) do
+    if Map.get(turn, :mode) not in [:preview, :trial, :oracle] and
+         is_binary(Map.get(turn, :turn_ref)),
+       do: ReachContext.build(row.id, row.slug, injections, index)
+  end
+
+  defp feedback_invitation(%{mode: mode, resident_id: resident_id}, injections)
+       when mode in [:chat, :housekeeping] do
+    if Uses.memory?(injections) and
+         Oneiroi.AgathosDaimon.switch_on?(resident_id, "memory_learning"),
+       do: [%{role: :system, content: Prompt.render!("turn_memory_feedback")}],
+       else: []
+  end
+
+  defp feedback_invitation(_turn, _injections), do: []
 
   @doc false
   def surface_notice(turn) do

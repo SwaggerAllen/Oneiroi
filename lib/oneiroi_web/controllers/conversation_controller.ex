@@ -5,6 +5,7 @@ defmodule OneiroiWeb.ConversationController do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Gaia.Principal
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Traversal.Readback
   alias OneiroiWeb.{ConversationJSON, Params, TraversalJSON}
@@ -1270,7 +1271,23 @@ defmodule OneiroiWeb.ConversationController do
         messages |> Enum.map(& &1.turn_ref) |> Enum.uniq()
       )
 
-    Enum.map(messages, &Map.put(message(&1), :thread, Map.get(threads, &1.turn_ref)))
+    reader = Principal.actor(p)
+
+    Enum.map(messages, fn m ->
+      view = Map.put(message(m), :thread, Map.get(threads, m.turn_ref))
+
+      case m do
+        %{role: "assistant", sealed: false} ->
+          Map.put(
+            view,
+            :use_citations,
+            OneiroiWeb.OutputCitations.for_turn(reader, m.resident_id, m.turn_ref, key)
+          )
+
+        _other ->
+          view
+      end
+    end)
   end
 
   defp message(m) do

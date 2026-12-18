@@ -51,6 +51,25 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
     }
   end
 
+  @doc "The build-time one-hop evidence around the records the index used or returned."
+  def reach_snapshot(resident_id, slug, anchors) do
+    prefix = slug <> ":"
+    sources = anchors |> Enum.uniq() |> Enum.map(&(prefix <> &1))
+
+    resident_id
+    |> conns(slug, sources, :both)
+    |> Enum.map(fn conn ->
+      %{
+        from: String.replace_prefix(conn.from, prefix, ""),
+        to: String.replace_prefix(conn.to, prefix, ""),
+        type: conn.type,
+        label: conn.label
+      }
+    end)
+    |> Enum.uniq()
+    |> Enum.sort_by(&{&1.from, &1.to, &1.type, &1.label})
+  end
+
   @doc "A bookmark's citation."
   @spec bookmark(String.t(), pos_integer()) :: String.t()
   def bookmark(slug, n), do: "#{slug}:bookmark/#{n}"
