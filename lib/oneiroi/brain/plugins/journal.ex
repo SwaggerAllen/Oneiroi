@@ -30,7 +30,7 @@ defmodule Oneiroi.Brain.Plugins.Journal do
     |> section(
       text,
       "today's journal rows (spec §6.5, F29): the plan, notes, todos and wrap so far, rendered on this read",
-      %{cites: cites(turn, rows, text)}
+      %{cites: cites(turn, rows, text), source_refs: Enum.map(rows, & &1.ref)}
     )
     |> Pieces.put(Pieces.rows(turn.resident_id, rows))
   end

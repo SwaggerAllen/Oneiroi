@@ -144,6 +144,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalCountTest do
     # As production stood before the migration: uses, and no counts.
     Scope.platform(fn ->
       Repo.delete_all(RetrievalCount)
+      Repo.update_all(RetrievalUse, set: [evidence: nil])
       Repo.update_all(from(u in RetrievalUse, where: u.stage == "read"), set: [stage: "used"])
       Repo.query!(migration().backfill(), [])
       Enum.each(reads_migration().backfill(), &Repo.query!(&1, []))
@@ -151,6 +152,17 @@ defmodule Oneiroi.Kumbukumbu.RetrievalCountTest do
 
     assert before == same(ctx.id, [])
     assert [_] = same(ctx.other, [])
+  end
+
+  test "positive 5: repeated opens and multiple evidence routes count once in a turn", ctx do
+    for via <- ["reply", "feedback"] do
+      record(ctx.id, ctx.key, "same", [
+        %{target: "transcript/s/t", stage: "read", via: "transcript_read"},
+        %{target: "transcript/s/t", stage: "used", via: via}
+      ])
+    end
+
+    assert [%{read: 1, used: 1, returned: 0}] = same(ctx.id, [])
   end
 
   test "an event folded twice adds nothing", ctx do

@@ -49,6 +49,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
     Bookmark,
     LearnedEdge,
     Message,
+    RecordEdge,
     TurnEdge,
     TurnLearning,
     UseCitation
@@ -60,6 +61,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
 
   @doc "A turn's retrieval recorded: gathered on its learning record, then what it teaches."
   @spec retrieval(Ecto.Repo.t(), struct(), EdgeTables.t()) :: :ok
+  def retrieval(_repo, %{learning: false}, _tables), do: :ok
+
   def retrieval(repo, e, tables) do
     uses = Enum.map(e.uses || [], &normal/1)
 
@@ -114,7 +117,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
     {returned, kept} =
       for %{stage: "returned", via: via, target: target} <- uses,
           via in ["index", "explored", "madeleine"],
-          bookmark(target),
+          is_binary(target),
           reduce: {row.returned, row.paths} do
         {acc, kept} ->
           {origin, path} = origin(via, target, paths)
@@ -221,6 +224,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
 
   defp learn(repo, tables, e, row) do
     used = used(repo, e.resident_id, row)
+    used = if field(e, :learning) == true, do: used, else: Enum.filter(used, &bookmark/1)
 
     desired =
       Learning.steps(%{
@@ -345,6 +349,9 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
 
   defp weight(repo, tables, resident_id, key) do
     case place(key) do
+      {:record, source, destination} ->
+        repo.one(from(x in record_edge(resident_id, source, destination), select: x.w))
+
       {:edge, from, to} ->
         repo.one(
           from(x in {tables.edge, LearnedEdge},
@@ -368,6 +375,9 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
 
   defp put(repo, tables, e, key, nil) do
     case place(key) do
+      {:record, source, destination} ->
+        repo.delete_all(record_edge(e.resident_id, source, destination))
+
       {:edge, from, to} ->
         repo.delete_all(
           from(x in {tables.edge, LearnedEdge},
@@ -389,6 +399,19 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
 
   defp put(repo, tables, e, key, w) do
     case place(key) do
+      {:record, source, destination} ->
+        repo.insert!(
+          %RecordEdge{
+            resident_id: e.resident_id,
+            source: source,
+            destination: destination,
+            w: w,
+            touched_at: e.at
+          },
+          on_conflict: {:replace, [:w, :touched_at]},
+          conflict_target: [:resident_id, :source, :destination]
+        )
+
       {:edge, from, to} ->
         repo.insert!(
           Ecto.put_meta(
@@ -427,18 +450,27 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
 
   # Where a connection is stored: between two bookmarks, or a bookmark's
   # turn connection, toward the turn or toward the record.
+  defp record_edge(id, source, destination),
+    do:
+      from(x in RecordEdge,
+        where: x.resident_id == ^id and x.source == ^source and x.destination == ^destination
+      )
+
   defp place(key) do
     case Learning.ends(key) do
       {"bookmark/" <> _ = from, "bookmark/" <> _ = to} ->
         {:edge, bookmark(from), bookmark(to)}
 
-      {"bookmark/" <> _ = from, turn} ->
+      {"bookmark/" <> _ = from, "transcript/" <> _ = turn} ->
         {session, ref} = turn_of(turn)
         {:turn_edge, bookmark(from), session, ref, "turn"}
 
-      {turn, to} ->
+      {"transcript/" <> _ = turn, "bookmark/" <> _ = to} ->
         {session, ref} = turn_of(turn)
         {:turn_edge, bookmark(to), session, ref, "record"}
+
+      {source, destination} ->
+        {:record, source, destination}
     end
   end
 

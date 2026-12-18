@@ -432,8 +432,10 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # citation without the slug, `transcript/<session>/<turn>`, when the
     # conversation knows the turn; nil when it does not, and on an older
     # event.
+    # Version 4 stamps learning consent and canonical evidence. Nil on
+    # older events preserves their original bookmark-only learning fold.
     use Oneiroi.Event,
-      version: 3,
+      version: 4,
       fields: [
         :id,
         :resident_id,
@@ -441,13 +443,14 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :turn_ref,
         :ref,
         :uses,
+        :learning,
         :embedding_model,
         :outputs,
         :feedback,
         :paths,
         :turn
       ],
-      added: [:embedding_model, :outputs, :feedback, :paths, :turn]
+      added: [:embedding_model, :outputs, :feedback, :paths, :turn, :learning]
   end
 
   defmodule Compacted do

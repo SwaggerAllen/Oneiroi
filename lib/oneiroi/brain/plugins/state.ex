@@ -5,7 +5,7 @@ defmodule Oneiroi.Brain.Plugins.State do
   """
   @behaviour Oneiroi.Brain.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 3]
+  import Oneiroi.Brain.Plugin, only: [section: 4]
 
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
@@ -61,7 +61,8 @@ defmodule Oneiroi.Brain.Plugins.State do
     section(
       "state",
       text,
-      "the state store (agathos-daimon#32): #{length(lines)} line(s) of the resident's present, read fresh, overwritten in place"
+      "the state store (agathos-daimon#32): #{length(lines)} line(s) of the resident's present, read fresh, overwritten in place",
+      %{source_refs: Enum.map(lines, &"state/#{&1.key}")}
     )
   end
 

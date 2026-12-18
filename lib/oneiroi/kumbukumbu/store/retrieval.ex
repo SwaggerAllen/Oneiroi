@@ -16,6 +16,7 @@ defmodule Oneiroi.Kumbukumbu.Store.RetrievalUse do
     field(:target, :string)
     field(:stage, :string)
     field(:via, :string)
+    field(:evidence, :map)
     field(:at, :utc_datetime_usec)
   end
 
@@ -240,4 +241,17 @@ defmodule Oneiroi.Kumbukumbu.Store.UseCitation do
   end
 
   @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.RecordEdge do
+  @moduledoc "A learned edge with typed ends outside the original bookmark tables."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_record_edge" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:source, :string, primary_key: true)
+    field(:destination, :string, primary_key: true)
+    field(:w, :float)
+    field(:touched_at, :utc_datetime_usec)
+  end
 end

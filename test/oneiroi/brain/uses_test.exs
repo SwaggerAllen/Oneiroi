@@ -33,8 +33,7 @@ defmodule Oneiroi.Brain.UsesTest do
                %{target: "bookmark/9", stage: "returned", via: "madeleine"},
                %{target: "habit/4", stage: "considered", via: "character"},
                %{target: "habit/4", stage: "returned", via: "character"},
-               %{target: "commitment/1", stage: "considered", via: "promised"},
-               %{target: "commitment/1", stage: "returned", via: "promised"}
+               %{target: "commitment/1", stage: "carried", via: "promised"}
              ]
     end
 
@@ -87,7 +86,11 @@ defmodule Oneiroi.Brain.UsesTest do
 
       assert Uses.from_call("transcript_search", %{"q" => "hello"}, found, "lily")
              |> Enum.filter(&(&1.stage == "returned"))
-             |> Enum.map(& &1.target) == ["transcript/s1", "transcript/s2"]
+             |> Enum.map(& &1.target) == [
+               "transcript/s1/t1",
+               "transcript/s1/t2",
+               "transcript/s2/t9"
+             ]
 
       listed =
         "#5 2026-10-30 a line\n#4 2026-10-29 (pinned) another\nNothing further back matches."

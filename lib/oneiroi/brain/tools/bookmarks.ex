@@ -610,12 +610,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
   defp feedback(turn, reading, used, refused) do
     uses = Enum.map(used, &%{target: &1, stage: "used", via: "feedback"})
-    # A list with nothing in it, and the flag, still say the feedback came.
-    uses =
-      if uses == [],
-        do: [%{target: "turn/#{turn.turn_ref}", stage: "used", via: "feedback"}],
-        else: uses
-
+    uses = [%{target: "turn/#{turn.turn_ref}", stage: "feedback", via: "feedback"} | uses]
     given = %{reading: reading, used: used, refused: refused}
 
     case Kumbukumbu.record_retrieval(

@@ -283,13 +283,18 @@ defmodule Oneiroi.Kumbukumbu.Store do
           [map()]
   def count_uses(uses) do
     uses
+    |> Enum.reject(&(&1.stage == "feedback"))
     |> Enum.group_by(& &1.target)
     |> Enum.map(fn {target, rows} ->
       %{
         target: target,
         considered: Enum.count(rows, &(&1.stage == "considered" and &1.via not in @carried)),
         returned: Enum.count(rows, &(&1.stage == "returned" and &1.via not in @carried)),
-        carried: Enum.count(rows, &(&1.stage == "returned" and &1.via in @carried)),
+        carried:
+          Enum.count(
+            rows,
+            &(&1.stage == "carried" or (&1.stage == "returned" and &1.via in @carried))
+          ),
         used: Enum.count(rows, &(&1.stage == "used")),
         read: Enum.count(rows, &(&1.stage == "read")),
         last_read_at: latest(rows, "read"),
@@ -1501,7 +1506,8 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(u in RetrievalUse,
-          where: u.turn_ref == ^turn_ref and u.via == "feedback" and u.stage == "used",
+          where:
+            u.turn_ref == ^turn_ref and u.via == "feedback" and u.stage in ["used", "feedback"],
           distinct: true,
           select: u.target
         )

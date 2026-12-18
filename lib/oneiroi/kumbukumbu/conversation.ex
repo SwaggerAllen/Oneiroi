@@ -428,7 +428,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
     end
   end
 
-  def execute(%__MODULE__{}, %Commands.RecordRetrieval{uses: []}), do: []
+  def execute(%__MODULE__{}, %Commands.RecordRetrieval{uses: [], feedback: nil}), do: []
 
   def execute(%__MODULE__{} = s, %Commands.RecordRetrieval{} = c) do
     %Events.RetrievalRecorded{
@@ -441,6 +441,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       ref: c.ref,
       uses: c.uses,
       embedding_model: c.embedding_model,
+      learning: c.learning,
       outputs: c.outputs || [],
       feedback: c.feedback,
       paths: c.paths,

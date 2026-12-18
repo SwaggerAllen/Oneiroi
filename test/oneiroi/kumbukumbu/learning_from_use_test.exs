@@ -204,6 +204,27 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
         resident: ctx.brain
       })
 
+  test "positive 24: journal and bookmark co-use survives refold with both citation routes",
+       ctx do
+    turn = spoken(ctx, "garden")
+    journal = "journal/2026-01-01/1"
+    given(ctx, "garden", "list", [b(@u), journal])
+    returned(ctx, "garden", [use(journal, "used", "reply")])
+    replay(ctx)
+    assert {"garden", journal, "both"} in cited(ctx)
+    assert {"garden", b(@u), "list"} in cited(ctx)
+
+    pairs =
+      Scope.resident(ctx.id, fn ->
+        Repo.all(from(e in Store.RecordEdge, select: {e.source, e.destination}))
+      end)
+
+    assert Enum.sort(pairs) ==
+             Enum.sort([{journal, b(@u)}, {b(@u), journal}, {turn, journal}, {journal, turn}])
+
+    citations_untouched(ctx)
+  end
+
   # ---- the refold ----
 
   defp replay(ctx) do

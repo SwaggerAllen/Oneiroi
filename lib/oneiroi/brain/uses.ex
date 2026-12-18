@@ -33,7 +33,7 @@ defmodule Oneiroi.Brain.Uses do
   # A section's refs, by its label, as the kind they number; the index's
   # are counted with its near-misses below. `movement`'s refs are turn
   # refs, which have no citation form of their own yet.
-  @section_kinds %{"madeleine" => "bookmark", "character" => "habit", "promised" => "commitment"}
+  @section_kinds %{"madeleine" => "bookmark", "character" => "habit"}
 
   @doc "The uses a turn's sections record: what the index ranked and listed, and what each other section carried."
   @spec from_injections([map()]) :: [use()]
@@ -67,6 +67,15 @@ defmodule Oneiroi.Brain.Uses do
           |> List.wrap()
           |> Enum.map(&use(Ref.target("bookmark", &1), "considered", "index"))
 
+        "promised" ->
+          Enum.map(refs, &use("commitment/#{&1}", "carried", label))
+
+        carried when carried in ["state", "journal"] ->
+          Enum.map(field(inj, :source_refs) || [], &use(&1, "carried", label))
+
+        "character" when is_map_key(inj, :source_refs) ->
+          Enum.flat_map(Enum.uniq(inj.source_refs), &both(&1, label))
+
         label when is_map_key(@section_kinds, label) ->
           kind = @section_kinds[label]
           Enum.flat_map(refs, &both(Ref.target(kind, &1), label))
@@ -89,6 +98,10 @@ defmodule Oneiroi.Brain.Uses do
       nil -> []
       n -> [use(Ref.target("bookmark", n), "read", "bookmark_open")]
     end
+  end
+
+  def from_call("library_read", %{"path" => "journal/" <> file}, output, _) do
+    journal(String.slice(file, 0, 10), output, "library_read")
   end
 
   def from_call("library_read", args, _output, slug),
@@ -123,9 +136,33 @@ defmodule Oneiroi.Brain.Uses do
     |> Enum.flat_map(&both(&1, "library_search"))
   end
 
-  # Each hit is `[<session>/<turn>] role: ...`; a session is the target.
+  def from_call("transcript_read", %{"session" => key}, output, _) when is_binary(key) do
+    delivered(
+      ~r/^\[([^\]\s]+)\] (?:user|assistant|system|tool), [^\n]+:\s*\S/m,
+      output,
+      "transcript/#{key}",
+      "read",
+      "transcript_read"
+    )
+  end
+
+  def from_call("journal_read", %{"day" => day}, output, _) do
+    journal(day, output, "journal_read")
+  end
+
+  def from_call("letter_list", %{"number" => n}, output, _) when not is_nil(n) do
+    if String.contains?(output, ":\n"), do: [use("letter/#{n}", "read", "letter_list")], else: []
+  end
+
+  def from_call(tool, _, output, _)
+      when tool in ~w(letter_list letter_inbox habit_list commitment_list position_list prediction_list seed_list figure_list) do
+    kind = tool |> String.split("_") |> hd()
+    delivered(~r/^#(\d+) /m, output, kind, "returned", tool)
+  end
+
+  # Each hit is `[<session>/<turn>] role: ...`; a turn is the target.
   def from_call("transcript_search", _args, output, _slug) do
-    ~r/^\[([^\/\]]+)\/[^\]]+\] /m
+    ~r/^\[([^\]\s]+\/[^\]\s]+)\] /m
     |> Regex.scan(output, capture: :all_but_first)
     |> Enum.map(fn [key] -> Ref.target("transcript", key) end)
     |> Enum.uniq()
@@ -161,6 +198,16 @@ defmodule Oneiroi.Brain.Uses do
   def from_call("repo_read", args, _output, _slug), do: read_use("repo", args["path"])
 
   def from_call(_name, _args, _output, _slug), do: []
+
+  defp journal(day, output, via) do
+    delivered(~r/^- (?:\[[ x]\] )?\((\d+)\) \S/m, output, "journal/#{day}", "read", via)
+  end
+
+  defp delivered(pattern, output, prefix, stage, via) do
+    for [ref] <- Regex.scan(pattern, output, capture: :all_but_first),
+        uniq: true,
+        do: use("#{prefix}/#{ref}", stage, via)
+  end
 
   defp read_use(kind, path) do
     case path |> to_string() |> String.trim() |> String.trim_leading("/") do
@@ -214,6 +261,9 @@ defmodule Oneiroi.Brain.Uses do
         nil
     end
   end
+
+  defp target(kind, ref) when kind in ~w(transcript journal scene),
+    do: Ref.target(kind, String.replace(ref, "#", "/", global: false))
 
   defp target(kind, ref),
     do: Ref.target(kind, ref |> String.split("#", parts: 2) |> hd() |> strip_text())

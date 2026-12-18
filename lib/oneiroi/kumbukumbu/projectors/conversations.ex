@@ -481,13 +481,13 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
             turn_ref: e.turn_ref,
             target: field(use, :target),
             stage: retrieval_stage(use),
+            evidence: if(is_boolean(e.learning), do: field(use, :evidence) || %{}),
             via: field(use, :via),
             at: e.at
           }
         end)
       end,
       on_conflict: :nothing,
-      conflict_target: [:resident_id, :ref, :position],
       returning: [:target, :stage, :via, :at]
     )
     |> Multi.run(:counts, fn repo, %{party: party, uses: {_n, inserted}} ->
