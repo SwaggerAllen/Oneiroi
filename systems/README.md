@@ -114,10 +114,4 @@ above (apsu#66). The transfer adds each entry, and the
 build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
-BRAIN_RESIDENT_PRIVATE_MEMORY_ENABLED brain#193
-BRAIN_RESIDENT_PRIVATE_MEMORY_LINES brain#193
-BRAIN_RESIDENT_PRIVATE_MEMORY_TOKENS brain#193
-KUMBUKUMBU_COMMON_MEMORY_LINES kumbukumbu#179
-KUMBUKUMBU_COMMON_MEMORY_RELEVANCE_THRESHOLD kumbukumbu#179
-KUMBUKUMBU_COMMON_MEMORY_TOKENS kumbukumbu#179
 ```

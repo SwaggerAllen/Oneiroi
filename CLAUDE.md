@@ -329,18 +329,18 @@ way before trusting a local green.
   Oneiroi, or a socket that cannot be had), and keep a slow poll as the
   fallback for a dropped socket.
 
-## Proposed whole-record recall
+## Whole-record recall
 
 The canonical target, separate read and used facts, raw carried-only
 events and release acceptance belong to kumbukumbu#178 through
-kumbukumbu#184. Keep current behavior until built. The initial provider
+kumbukumbu#184. Keep the common allocation within the previous ranked bounds. The initial provider
 scope and separate authorization for later egress belong to janus#153.
 Record implementation guesses for common lines, tokens, threshold and
 evaluation window and for private lines and tokens against the unchanged
 context ceilings. Preserve the existing feedback, character and carried
 rules, and use structured relations only.
 
-For the proposed private lane, brain#193 requires an effective
+For the fixture-only private lane, brain#193 requires an effective
 agreement with an express full-preview exception and a disabled-by-default
 gate. Verify both states with local fixtures, including serialized payloads
 and account-scoped storage. Common recall can ship independently.
