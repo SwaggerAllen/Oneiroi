@@ -154,6 +154,24 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "the token budget the exploration's draws are listed under, apart from the index's (brain#68); a guess"},
+      {:citation_lines, "KUMBUKUMBU_CITATION_LINES",
+       cast: :integer,
+       default: "4",
+       tag: :bound,
+       usage:
+         "the line cap for default context's citation arrivals (kumbukumbu#181); an initial guess"},
+      {:citation_tokens, "KUMBUKUMBU_CITATION_TOKENS",
+       cast: :integer,
+       default: "200",
+       tag: :bound,
+       usage:
+         "the token allowance for default context's citation arrivals (kumbukumbu#181); an initial guess"},
+      {:citation_per_source, "KUMBUKUMBU_CITATION_PER_SOURCE",
+       cast: :integer,
+       default: "2",
+       tag: :bound,
+       usage:
+         "how many new citation arrivals one source can place (kumbukumbu#181); an initial guess"},
       {:index_considered, "KUMBUKUMBU_INDEX_CONSIDERED",
        cast: :integer,
        default: "40",
@@ -1380,6 +1398,20 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.add_bookmark(resident_id, attrs, actor, opts)
   )
 
+  @doc "Changes whether an authored citation in the resident's own bookmark is revoked."
+  @spec change_bookmark_citation(
+          String.t(),
+          pos_integer(),
+          integer() | String.t(),
+          boolean(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) ::
+          :ok | {:error, term()}
+  defexport(change_bookmark_citation(resident_id, number, selector, revoked, note, actor),
+    do: Memories.change_bookmark_citation(resident_id, number, selector, revoked, note, actor)
+  )
+
   @doc "Grows a bookmark's span to `turns_back` turns."
   @spec extend_bookmark(String.t(), pos_integer(), pos_integer(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -1682,6 +1714,12 @@ defmodule Oneiroi.Kumbukumbu do
   @spec ranked_index(String.t(), String.t() | nil, [float()] | nil, [map()] | nil) :: map()
   defexport(ranked_index(resident_id, session_key, vector, rows \\ nil),
     do: Memories.ranked_index(resident_id, session_key, vector, rows)
+  )
+
+  @doc "The cited bookmark lines and saved routes from the index and draw actually shown; `rows` the turn's `turn_bookmarks/1`, or nil to read them."
+  defexport(
+    citation_arrivals(resident_id, session_key, sources, carried, audience \\ nil, rows \\ nil),
+    do: Memories.citation_arrivals(resident_id, session_key, sources, carried, audience, rows)
   )
 
   @doc "The pins within the current domain of `session_key`, oldest first: the stable prefix's, never the ranked index's (kumbukumbu#45); `rows` the turn's `turn_bookmarks/1`, or nil to read them."

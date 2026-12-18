@@ -657,7 +657,16 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
   defp retry_retrieval(c, payload) do
     Enum.reduce(
-      [:ref, :uses, :embedding_model, :outputs, :feedback, :feedback_record, :paths],
+      [
+        :ref,
+        :uses,
+        :embedding_model,
+        :outputs,
+        :feedback,
+        :feedback_record,
+        :paths,
+        :citation_paths
+      ],
       Map.from_struct(c),
       fn key, acc ->
         Map.put(acc, key, Map.get(payload, key, Map.get(payload, to_string(key))))
@@ -680,6 +689,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       feedback: c.feedback,
       feedback_record: c.feedback_record,
       paths: c.paths,
+      citation_paths: c.citation_paths,
       turn: turn_citation(s, c.session_key, c.turn_ref)
     }
   end

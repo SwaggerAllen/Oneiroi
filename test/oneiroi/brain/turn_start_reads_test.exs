@@ -20,9 +20,12 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
 
-  # Measured at 454 with kumbukumbu#198 on this seed; the bound leaves
-  # room for a read or two, not for a read per bookmark.
-  @budget 470
+  # Measured at 454 with kumbukumbu#198 on this seed, and at 474 with
+  # the citation walk (kumbukumbu#181) added: its readable-bookmark,
+  # domain and audience reads, a fixed set per turn that takes the
+  # turn's bookmark read. The bound leaves room for a read or two, not
+  # for a read per bookmark.
+  @budget 490
 
   setup do
     witness = Fixtures.account!()

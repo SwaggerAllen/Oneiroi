@@ -357,8 +357,11 @@ defmodule OneiroiWeb.MemoryController do
 
   def bookmark(conn, %{"id" => id, "number" => number}) do
     case Kumbukumbu.witness_bookmark(id, integer(number)) do
-      {:ok, b, span} -> json(conn, %{bookmark: bookmark(b), span: Enum.map(span, &message/1)})
-      {:error, %Kumbukumbu.Error{} = e} -> error(conn, 404, e)
+      {:ok, b, span} ->
+        json(conn, %{bookmark: bookmark_detail(b), span: Enum.map(span, &message/1)})
+
+      {:error, %Kumbukumbu.Error{} = e} ->
+        error(conn, 404, e)
     end
   end
 
@@ -792,6 +795,23 @@ defmodule OneiroiWeb.MemoryController do
   defp positive(value), do: Params.positive(value)
 
   defp integer(value), do: Params.integer(value, 0)
+
+  defp bookmark_detail(%{private: true} = b), do: bookmark(b)
+
+  defp bookmark_detail(b) do
+    revocations =
+      for %{
+            "revoked" => true,
+            "ordinal" => ordinal,
+            "citation" => citation,
+            "revoked_at" => at,
+            "revocation_note" => note
+          } <-
+            b.authored_citations || [],
+          do: %{ordinal: ordinal, citation: citation, at: at, note: note}
+
+    Map.put(bookmark(b), :citation_revocations, revocations)
+  end
 
   defp bookmark(b) do
     %{

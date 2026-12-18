@@ -4,7 +4,7 @@ These tables carry brain#192 through brain#197.
 
 ## Rename and runner rules
 
-The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base, including restricted tools and the loop's round extension. There are 229 names, including 154 writes, in 33 canonical families, plus the new `surface` family below. Distinct topics keep their own family even where their implementation lives in one module. Library reads explore holdings, documents change the archive, and book actions concern reading. Household actions concern membership and shared posts, while queue actions concern the work line. Writes in the document and queue families support the coder's document and assigned work, under existing authorization. The other write rows name the resident-owned action, external effect or authority that keeps them with her. In particular `presence_read` records a presence read, so its existing kind is write. Current coder exclusions for identity, soul and wash actions, contract actions and succession writes retain their existing listing and execution restrictions (dioscuri#21).
+The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base, including restricted tools and the loop's round extension. That inventory has 229 names, including 154 writes, in 33 canonical families, plus the new `surface` family below. Distinct topics keep their own family even where their implementation lives in one module. Library reads explore holdings, documents change the archive, and book actions concern reading. Household actions concern membership and shared posts, while queue actions concern the work line. Writes in the document and queue families support the coder's document and assigned work, under existing authorization. The other write rows name the resident-owned action, external effect or authority that keeps them with her. In particular `presence_read` records a presence read, so its existing kind is write. PR #342 adds the two bookmark citation controls to the table. Current coder exclusions for identity, soul and wash actions, contract actions and succession writes retain their existing listing and execution restrictions (dioscuri#21).
 
 | Flat name | Family | Action | Existing kind | Stand-alone runner rule |
 |---|---|---|---|---|
@@ -21,6 +21,8 @@ The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base
 | `bookmark_weigh` | `bookmark` | `weigh` | write | Refused. Resident memory |
 | `budget_read` | `platform` | `budget_read` | read | Runs under existing checks |
 | `citation_attach` | `memory` | `citation_attach` | write | Refused. Resident memory |
+| `citation_restore` | `bookmark` | `citation_restore` | write | Refused. Resident memory |
+| `citation_revoke` | `bookmark` | `citation_revoke` | write | Refused. Resident memory |
 | `citation_migration_answer` | `memory` | `citation_migration_answer` | write | Refused. Resident memory |
 | `classification_answer` | `memory` | `classification_answer` | write | Refused. Resident memory |
 | `classification_list` | `memory` | `classifications` | read | Runs under existing checks |

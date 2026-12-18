@@ -1162,6 +1162,27 @@ The writing room reports the same runtime as a Claude Code coder, so a runtime a
 ## #179
 A wake already issued to an old key can come back after its letter moved. Recording supersession preserves the meaning of an answer as a turn that took the wake and prevents the old nonce being used again after a resume. The fixed line corrects the delivery the old prompt promised. A prompt with no turn reference can still be spooled, so the refused platform prompt itself must be dropped.
 
+## #180
+Authorship supplies an intentional connection even when the learned graph
+has yet to find it. Only following from retrieved sources keeps carried
+material from filling the section on every turn. The target's own doors
+protect it on every build.
+
+## #181
+A fixed walk and an independent budget keep ranking and citation arrivals
+from displacing each other. The disclosure lets her pick up a cut path
+deliberately without revealing a target the current context cannot read.
+
+## #182
+One return with all its actual routes preserves why the record appeared
+without counting a use twice. Keeping the authored hop distinct lets
+learning act on actual use and learned connections.
+
+## #183
+A turn's recorded context is evidence of what she received. Projecting
+those routes under the reader's own rights preserves that evidence without
+using it to reveal withheld records or teach the graph.
+
 ## #184
 The retrieval record measures what the search chose. Context already in the room has no return path, so treating it as a return would make the record misleading and charge a route it never took. The present record lets the resident see where she drew on material she had regardless of search.
 

@@ -221,6 +221,14 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   or refusal; with no index part, the index's run reads among hers. All
   of it is rendered as the server projected it, never filtered or
   recounted. Tested by `client/src/next/chat/Traversals.test.tsx`.
+  *As built (kumbukumbu#183, PR #342).* The Cited memories part
+  and its recorded routes read back under the witness's own rights.
+  A route through an unreadable source or to an unreadable target is
+  absent. A line reached only by those routes is absent; source marks
+  and counts are rendered from the visible projection. The read-back
+  changes no record. Open Citation routes beneath the part to see the
+  server's projected paths. Tested by `client/src/next/chat/Traversals.test.tsx`.
+
 - **Memory reaches** (kumbukumbu#195 through kumbukumbu#197).
   The authorized turn reader can open its reach record from the reply, beside
   the context and traversal controls. Show each visible record once, with its citation,

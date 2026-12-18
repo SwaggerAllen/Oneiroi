@@ -1266,5 +1266,11 @@ A pre-registered comparison prevents changes to prompts or scoring after results
 
 A separate feedback exchange is easy to forget or lose after the reply, and treating an empty answer or the flag as a failure gives the resident a reason to list memory that did not influence the turn. Recording an omission plainly preserves what happened without holding the reply, and a stop must take effect even when feedback has not been given.
 
+## #199
+
+An explicit act gives the author the same correction path for citations in
+mutable and immutable words without implying that opening the record
+changes it.
+
 ## #200
 The shape of a tool's answer is the evidence for what reached the resident. Structured manifests preserve delivery without reading private answer words. Proving each tool against the kinds it can actually deliver catches lost or impossible records and leaves correctly recorded identities usable while coverage is being repaired.

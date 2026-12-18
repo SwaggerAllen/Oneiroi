@@ -438,6 +438,9 @@ Its settings besides those its decisions name: `BRAIN_DRAFT_MODEL`, the model th
   - *Stops.* The safe word and the witness's Stop end a turn at once. A stopped turn is never asked for feedback or held open for it, and its reading is no call. Citations in outputs already produced count under kumbukumbu#156.
   - *Readback.* Her turn readback (brain#179) includes the fields of kumbukumbu#186 under its inspection rights.
 
+- **#199 `bookmark` citation revocation and restoration are authored citation controls.** Offer both actions with the bookmark reads. They are resident writes, mocked in trials and refused in the stand-alone runner. The write's scope, authority, history and effect follow seshat#174. A refusal names why the act cannot be taken, within the caller's read rights. These controls neither rewrite the source nor count as retrieval.
+
+  Built in PR #342 by `Oneiroi.Brain.Tools.Bookmarks`, tested in `test/oneiroi/kumbukumbu/bookmark_citations_test.exs`.
 
 - **#200 Record what each deliberate memory reach brought.** (Built in PR #345: `Brain.ReachCapture`, the tool modules, and the native and adapter turn paths. Tested by `test/oneiroi/brain/reach_capture_test.exs`, `test/oneiroi/brain/uses_test.exs` and the recorded tools fixtures.) Extends brain#178 and brain#180 and supplies kumbukumbu#194 through kumbukumbu#197 alongside the used fact of brain#179.
   - A reach is one call in the same turn after default context was built, including each turn of work or free time. The tools and delivered record kinds are closed by the inventory below. A new memory reach is recorded as `other` until a decision admits that tool and its delivery contract. Platform source and repository reads, outside fetches, letters and house threads are outside this inventory.

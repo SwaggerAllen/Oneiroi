@@ -113,7 +113,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
   defp returned(row, uses, paths) do
     {returned, kept} =
       for %{stage: "returned", via: via, target: target} <- uses,
-          via in ["index", "explored", "madeleine"],
+          via in ["index", "explored", "madeleine", "citation"],
           bookmark(target),
           reduce: {row.returned, row.paths} do
         {acc, kept} ->
@@ -127,11 +127,12 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
       end
 
     indexed? =
-      Enum.any?(uses, &(&1.stage == "seed" or &1.via in ["index", "explored"]))
+      Enum.any?(uses, &(&1.stage == "seed" or &1.via in ["index", "explored", "citation"]))
 
     %{row | returned: returned, paths: kept, indexed: row.indexed || indexed?}
   end
 
+  defp origin("citation", _target, _paths), do: {"citation", nil}
   defp origin("explored", _target, _paths), do: {"random", nil}
   defp origin("madeleine", _target, _paths), do: {"similar", nil}
   # A recording from before paths were recorded: reached, path missing.

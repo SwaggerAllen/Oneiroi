@@ -478,6 +478,8 @@ defmodule Oneiroi.Brain.TrialTest do
   ]
 
   @other [
+    {"citation_revoke", %{source: 1, occurrence: 1, note: "Wrong target"}},
+    {"citation_restore", %{source: 1, occurrence: 1}},
     {"surface_set_core", %{families: ["journal"]}},
     {"surface_set_kind", %{kind: "chat", families: ["letter"]}},
     {"surface_define", %{name: "reading", families: ["book"]}},
@@ -564,6 +566,11 @@ defmodule Oneiroi.Brain.TrialTest do
 
     assert ref =~ ~r/^[A-Za-z0-9_-]{12}\.$/
     assert {_, "Accepted as #4."} = List.keyfind(answered, "bookmark_accept", 0)
+
+    assert {"citation_revoke", "Citation revoked."} = List.keyfind(answered, "citation_revoke", 0)
+
+    assert {"citation_restore", "Citation restored."} =
+             List.keyfind(answered, "citation_restore", 0)
 
     assert {_, "Your no is recorded" <> _} =
              List.keyfind(answered, "citation_migration_answer", 0)
