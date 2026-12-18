@@ -1806,6 +1806,7 @@ export interface ResidentThread {
 
 /** What retrieval did with one target (kumbukumbu#43): the target in citation form, how often it was considered, returned, read and used, and when last returned, read and used. The resident reads the same numbers. */
 export interface RetrievalCount {
+  carried: number;
   considered: number;
   last_read_at: string | null;
   last_returned_at: string | null;

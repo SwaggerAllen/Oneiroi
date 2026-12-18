@@ -285,8 +285,8 @@ defmodule OneiroiWeb.MemoryController do
     ]
   )
 
-  def retrieval(conn, %{"id" => id} = params) do
-    rows = Kumbukumbu.retrieval({:resident, id}, kind: params["kind"])
+  def retrieval(%{assigns: %{principal: p}} = conn, %{"id" => id} = params) do
+    rows = Kumbukumbu.retrieval({:account, p.account_id}, resident_id: id, kind: params["kind"])
 
     json(
       conn,
@@ -296,6 +296,7 @@ defmodule OneiroiWeb.MemoryController do
         &Map.take(&1, [
           :target,
           :considered,
+          :carried,
           :returned,
           :used,
           :read,

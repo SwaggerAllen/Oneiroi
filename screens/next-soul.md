@@ -216,8 +216,8 @@ Not built:
 - Records' virtual folders for positions, predictions, seeds, habits
   and commitments (ui-structures.md D); for now they are pages here.
 
-**Whole-record memory evidence (proposed, not built).** The learning
-record can show considered, returned, read, used and carried separately
+**Whole-record memory evidence.** The Use tab shows carried and last read separately.
+The full learning record is intended to show considered, returned, read, used and carried separately
 at canonical grain, with actual provenance, pin status and learned
 effects under kumbukumbu#180 and kumbukumbu#181. An open alone gives
 read evidence. Show carried separately from unused ranked choices, and

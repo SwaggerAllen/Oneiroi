@@ -129,6 +129,7 @@ defmodule OneiroiWeb.MemoryJSON do
       required: [
         :target,
         :considered,
+        :carried,
         :returned,
         :read,
         :used,
@@ -139,6 +140,7 @@ defmodule OneiroiWeb.MemoryJSON do
       properties: %{
         target: %Schema{type: :string},
         considered: %Schema{type: :integer},
+        carried: %Schema{type: :integer},
         returned: %Schema{type: :integer},
         used: %Schema{type: :integer},
         read: %Schema{type: :integer},

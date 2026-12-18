@@ -247,14 +247,14 @@ function Use({ name, rows }: { name: string; rows: RetrievalCount[] }) {
     <section className={css.section} aria-label="How retrieval was used">
       <p className={css.note}>
         Considered means the memory agent ranked it. Returned means {name} received it in context or as a result. Read means an open delivered
-        its words. Used means {name} named it in feedback or cited it in an output.
+        its words. Carried means a standing section included it. Used means {name} named it in feedback or cited it in an output.
       </p>
       {rows.length === 0 && <p className={css.note}>Nothing is counted yet.</p>}
       {rows.map((r) => (
         <div key={r.target} className={css.card}>
           <span className={mcss.target}>{r.target}</span>
           <span className={css.meta}>
-            {r.considered} CONSIDERED · {r.returned} RETURNED · {r.read} READ · {r.used} USED · LAST USED {r.last_used_at ? day(r.last_used_at) : 'NEVER'}
+            {r.considered} CONSIDERED · {r.returned} RETURNED · {r.read} READ · {r.used} USED · {r.carried} CARRIED · LAST READ {r.last_read_at ? day(r.last_read_at) : 'NEVER'} · LAST USED {r.last_used_at ? day(r.last_used_at) : 'NEVER'}
           </span>
         </div>
       ))}

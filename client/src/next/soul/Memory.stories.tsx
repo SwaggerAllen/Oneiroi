@@ -16,7 +16,7 @@ const reads: ApiMocks = {
   bookmarks,
   bookmarksPage: { bookmarks, more: false },
   tags,
-  retrieval: [{ target: 'bookmark/1', considered: 4, returned: 2, read: 1, used: 1, last_read_at: null, last_returned_at: '2026-11-29T10:00:00Z', last_used_at: '2026-11-29T10:00:00Z' }],
+  retrieval: [{ target: 'bookmark/1', considered: 4, carried: 0, returned: 2, read: 1, used: 1, last_read_at: null, last_returned_at: '2026-11-29T10:00:00Z', last_used_at: '2026-11-29T10:00:00Z' }],
 };
 
 export const Typical: Story = { parameters: env({ api: reads }) };
