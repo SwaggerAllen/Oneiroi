@@ -252,6 +252,7 @@ defmodule OneiroiWeb.MCPController do
   # Scan malformed MCP strings as received, without promoting them to
   # executable argument objects. Ordinary non-objects still supply no args.
   defp encode(raw) when is_binary(raw), do: if(SafeWord.in?(raw), do: raw, else: "{}")
+  defp encode(args) when is_list(args), do: encode(Phoenix.json_library().encode!(args))
   defp encode(args), do: Phoenix.json_library().encode!(args)
 
   defp tool_arguments(_name, %{"arguments" => raw}) when is_binary(raw) or is_list(raw),

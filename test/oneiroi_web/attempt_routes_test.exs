@@ -149,6 +149,14 @@ defmodule OneiroiWeb.AttemptRoutesTest do
     read_back(ctx, begin_turn(ctx, key))
   end
 
+  test "MCP scans arrays before treating non-object arguments as empty", ctx do
+    %{"key" => key} = open(ctx)
+    ref = begin_turn(ctx, key)
+    assert %{"isError" => true} = tool(ctx, "document", [%{body: @word}])
+    assert Kumbukumbu.Conversations.coder_dropped(ctx.id, key, ref, nil) == "document"
+    capture_reply(ctx, key, ref, "Here.")
+  end
+
   test "E28 malformed input with an incomplete escape is dropped on MCP", ctx do
     %{"key" => key} = open(ctx)
     ref = begin_turn(ctx, key)

@@ -251,12 +251,16 @@ defmodule OneiroiWeb.RunnerRoutesTest do
 
   test "E16 explicitly named latch never falls through to the other lease", ctx do
     ctx = ctx |> on_runner("dont_accept") |> latch()
+
+    {:ok, other} =
+      Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.witness.id], ctx.witness)
+
     second = Kumbukumbu.turn_ref()
     now = DateTime.add(Clock.now(), 1)
 
     :ok =
       Board.post(
-        %{resident_id: ctx.id, turn_ref: second, session_key: "other", offline: "dont_accept"},
+        %{resident_id: ctx.id, turn_ref: second, session_key: other, offline: "dont_accept"},
         self(),
         now
       )
