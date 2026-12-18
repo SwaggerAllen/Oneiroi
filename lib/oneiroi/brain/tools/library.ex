@@ -6,6 +6,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   """
 
   alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
@@ -281,18 +282,24 @@ defmodule Oneiroi.Brain.Tools.Library do
 
     case Seshat.search(turn.resident_id, to_string(args["q"] || ""), actor, purpose) do
       {:ok, []} ->
-        "Nothing in the library is near that."
+        ReachCapture.answer("Nothing in the library is near that.", [])
 
       # The path in the brackets alone, exactly as library_read takes it;
       # it read `[<path>#<n>]` until a resident copied a hit's path to
       # the one whole-document read there was and was told no such
       # document.
       {:ok, hits} ->
-        Enum.map_join(
-          hits,
-          "\n",
-          &"[#{&1.path}] passage #{&1.ordinal} of #{&1.title}#{imported(&1, " (", ")")}: #{&1.text}"
-        )
+        hits
+        |> Enum.map(fn hit ->
+          identity = "[#{hit.path}]"
+
+          text =
+            "#{identity} passage #{hit.ordinal} of #{hit.title}#{imported(hit, " (", ")")}: #{hit.text}"
+
+          {text, identity, [ReachCapture.document(hit.path)]}
+        end)
+        |> Enum.intersperse({"\n", "", []})
+        |> ReachCapture.fragments()
 
       other ->
         other
@@ -361,7 +368,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   def call("library_cited_by", args, turn) do
     case Seshat.cited_by(turn.resident_id, to_string(args["target"] || ""), marks(turn)) do
       [] ->
-        "Nothing cites that."
+        ReachCapture.answer("Nothing cites that.", [])
 
       refs ->
         {turns, rest} = Enum.split_with(refs, &is_binary(&1[:turn]))
@@ -369,12 +376,12 @@ defmodule Oneiroi.Brain.Tools.Library do
         {parts, citers} = Enum.split_with(rest, &is_binary(&1[:part]))
         # A thread's replies apart from its own citers (seshat#171).
         {replies, parts} = Enum.split_with(parts, &String.starts_with?(&1.part, "reply "))
-        lines = Enum.map_join(citers, "\n", &citer_line(&1, turn))
 
-        lines <>
-          apart("Its turns, cited:", turns, turn) <>
-          apart("Its steps and questions, cited:", parts, turn) <>
-          apart("Its replies, cited:", replies, turn)
+        (citer_fragments(citers, turn) ++
+           apart("Its turns, cited:", turns, turn) ++
+           apart("Its steps and questions, cited:", parts, turn) ++
+           apart("Its replies, cited:", replies, turn))
+        |> ReachCapture.fragments()
     end
   end
 
@@ -423,7 +430,7 @@ defmodule Oneiroi.Brain.Tools.Library do
       _writing ->
         case Seshat.review(turn.resident_id, "writing/#{slug}.md", marks(turn)) do
           {:ok, review} ->
-            review.rendered
+            ReachCapture.answer(review.rendered, [ReachCapture.record("writing", slug)])
 
           {:error, %Seshat.Error{kind: kind}} = refused
           when kind in [:seshat_no_such_document, :seshat_path_invalid] ->
@@ -730,10 +737,23 @@ defmodule Oneiroi.Brain.Tools.Library do
         end) <>
         ". household_read reads the feedback; household_edit with from: this path copies this draft over as its next."
 
-  defp apart(_head, [], _turn), do: ""
+  defp apart(_head, [], _turn), do: []
 
   defp apart(head, rows, turn),
-    do: "\n\n#{head}\n" <> Enum.map_join(rows, "\n", &citer_line(&1, turn))
+    do: [{"\n\n#{head}\n", "", []} | citer_fragments(rows, turn)]
+
+  defp citer_fragments(rows, turn) do
+    rows
+    |> Enum.map(&citer_line(&1, turn))
+    |> Enum.intersperse([{"\n", "", []}])
+    |> Enum.concat()
+  end
+
+  defp reach_citer(%{scope: scope}, _slug) when is_binary(scope), do: nil
+
+  defp reach_citer(%{from_path: path}, slug),
+    do:
+      ReachCapture.document(path) || ReachCapture.citation(path, slug) || ReachCapture.local(path)
 
   defp citer_line(r, turn) do
     where = if r[:scope], do: "#{r.scope}: #{r.from_path}", else: r.from_path
@@ -749,8 +769,14 @@ defmodule Oneiroi.Brain.Tools.Library do
       ]
       |> Enum.filter(&is_binary/1)
 
-    "#{where} cites #{r.target}" <>
-      if(facts == [], do: "", else: " (" <> Enum.join(facts, "; ") <> ")")
+    suffix = if facts == [], do: "", else: " (" <> Enum.join(facts, "; ") <> ")"
+    slug = Map.get(turn, :slug)
+
+    [
+      {"#{where} cites ", where, [reach_citer(r, slug)]},
+      {r.target <> suffix, r.target,
+       [ReachCapture.citation(r.target, slug, resolves: r.resolved != false)]}
+    ]
   end
 
   defp attached(%{attached_by: by, at: at}, turn) when is_binary(by),
@@ -1160,7 +1186,11 @@ defmodule Oneiroi.Brain.Tools.Library do
          {:ok, text, read} <- followed_text(f, asked, args, from) do
       ledger(turn, f.opens, read)
       mark_read(turn, f.opens)
-      text <> followed_notices(asked, f.notices) <> respelled_line(f.opens)
+      result = text <> followed_notices(asked, f.notices) <> respelled_line(f.opens)
+
+      ReachCapture.answer(result, [
+        ReachCapture.citation(asked, Map.get(turn, :slug), pinned: opts[:pinned])
+      ])
     else
       {:past_end, refused} -> refused
       {:unresolved, words} when is_binary(words) -> words
@@ -1303,14 +1333,22 @@ defmodule Oneiroi.Brain.Tools.Library do
       content = read_file(turn, row.path, raw)
       shown(turn, row.path, raw, content, from)
 
-      library_page(row, content, from, name) <>
-        annotated(turn, row) <>
-        pinned_line(read[:pinned]) <>
-        follow_line(asked, notices) <>
-        peeked(turn, row) <>
-        leased(Seshat.lease(turn.resident_id, row.path)) <>
-        shared_line(Seshat.household_shared_from(turn.resident, row.path)) <>
-        housemates_line(Seshat.household_published_by_housemates(turn.resident, row.path), true)
+      result =
+        library_page(row, content, from, name) <>
+          annotated(turn, row) <>
+          pinned_line(read[:pinned]) <>
+          follow_line(asked, notices) <>
+          peeked(turn, row) <>
+          leased(Seshat.lease(turn.resident_id, row.path)) <>
+          shared_line(Seshat.household_shared_from(turn.resident, row.path)) <>
+          housemates_line(Seshat.household_published_by_housemates(turn.resident, row.path), true)
+
+      records =
+        if Page.past_end?(from, String.length(content)),
+          do: [],
+          else: [ReachCapture.document(row.path, pinned: not is_nil(read[:pinned]))]
+
+      ReachCapture.answer(result, records)
     else
       {:error, %Seshat.Error{} = e} ->
         unreadable(e) <>

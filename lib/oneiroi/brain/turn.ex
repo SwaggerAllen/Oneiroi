@@ -72,6 +72,8 @@ defmodule Oneiroi.Brain.Turn do
   # witness's dry run (brain#41), assembled and never sent. `guarded?`
   # is apart from the mode: a resident not yet agreed (agathos-daimon#46)
   # has chat and housekeeping turns both.
+  # Reach evidence has independent build and action lifetimes within a turn.
+  # credo:disable-for-next-line Credo.Check.Warning.StructFieldAmount
   defstruct [
     :resident_id,
     :session_key,
@@ -113,6 +115,7 @@ defmodule Oneiroi.Brain.Turn do
     tools: [],
     uses: [],
     feedback: %{answer: nil, outputs: []},
+    reach: %{context: nil, actions: []},
     trace: []
   ]
 
@@ -326,12 +329,15 @@ defmodule Oneiroi.Brain.Turn do
   defp finish_open(%{dropped_call: _} = turn, _row, _text), do: {turn, []}
 
   defp finish_open(turn, row, text) do
-    {messages, injections} = assemble(row, turn, text)
+    %{messages: messages, injections: injections, reach_context: reach_context} =
+      Assembly.build(row, turn, text)
+
     # Once-only notices join the recorded context of the turn that tells
     # them, after its other sections (brain#41, kumbukumbu#174).
     turn = %{
       turn
-      | injections:
+      | reach: %{turn.reach | context: reach_context},
+        injections:
           injections ++ Notices.notice_injections(turn) ++ Assembly.surface_injection(turn)
     }
 
@@ -465,6 +471,7 @@ defmodule Oneiroi.Brain.Turn do
       # What retrieval did this turn, and the slug a citation of the
       # resident's own records carries (`Oneiroi.Brain.Uses`).
       uses: [],
+      reach: %{context: nil, actions: []},
       slug: row.slug,
       # A night pass's turn (brain#91); its tools are every turn's (brain#176).
       mode:
@@ -603,8 +610,11 @@ defmodule Oneiroi.Brain.Turn do
         coder: runtime.coder
       })
       |> Tools.open_surface()
+      |> Assembly.with_bookmarks()
 
-    prefix = Assembly.prefix_sections(row, turn)
+    # The prefix reads and writes nothing else meanwhile, so its reads
+    # share one transaction and set the scope once (apsu#69).
+    prefix = Oneiroi.Scope.batch(fn -> Assembly.prefix_sections(row, turn) end)
     {sections, index} = Assembly.turn_sections(row, turn, text)
     sections = sections ++ adapter_surface(turn)
 
@@ -621,6 +631,7 @@ defmodule Oneiroi.Brain.Turn do
       prefix: prefix ++ Assembly.adapter_sections(row, runtime),
       sections: sections,
       near_misses: Plugins.Index.near_misses(index, row.slug),
+      reach_doors: Map.get(index, :doors, []),
       capacity: Assembly.capacity_alarm(prefix),
       notices: notices
     }

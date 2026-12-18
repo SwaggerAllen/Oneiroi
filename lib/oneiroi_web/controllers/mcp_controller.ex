@@ -79,7 +79,8 @@ defmodule OneiroiWeb.MCPController do
   defp handle("tools/list", params, adapter, pinned) do
     with {:ok, turn} <- listing_turn(adapter, ref(Map.get(arguments(params), "turn")), pinned) do
       tools =
-        for %{function: f} <- Tools.definitions_for(adapter.resident_id, turn) do
+        for %{function: f} <-
+              Tools.mcp_definitions_for(Map.put_new(turn, :resident_id, adapter.resident_id)) do
           %{
             name: f.name,
             description: f.description,

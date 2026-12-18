@@ -321,3 +321,14 @@ Spec sections, outside messages and thread replies are cited in prose all the ti
 
 ## #72
 One origin was all the endpoint could answer as, so a second host could not be added without refusing every browser still on the first: the browser check compared the whole origin and the socket compared the host alone. A host alone also admitted a different scheme or port. A primary the platform hands out, with a short list it also accepts, lets a new host be proved while the old one keeps working, and makes the move between them a change of settings rather than a deploy of new code. The override leaves `RENDER_EXTERNAL_URL` alone because that name is the host platform's and the preview rule rests on it, and leaving both settings empty keeps each deployment on its own address. The list is a CSRF defence, so it is exact and strict: read at boot, so a mistake stops the boot instead of quietly trusting the wrong host or quietly dropping the right one; whole origins only, because a prefix or suffix match is how a lookalike host gets in; and short, because every entry is trusted with every mutation. One set for mutations and the socket keeps the two defences from drifting apart. Sessions stay on their host because the cookie's host binding is part of what makes it safe, and signing in once at a new host costs less than weakening it; a socket with no Origin is a script's, whose token already proves it, so the missing and the foreign case are different questions.
+
+## #73
+
+The cost of finding a letter can grow with unrelated history while its
+statement count holds steady. Compare equivalent task pages at two history
+sizes through the deployed API and the browser. Binding the test to a
+specific isolated deployment protects real households and keeps a rollout
+from turning a timing comparison into a comparison between builds.
+Queue edits need a complete event history. A disposable database lets
+the scheduler claim work and exercise recovery without exposing a real
+household to those writes or relying on fabricated read projections.

@@ -38,6 +38,7 @@ defmodule Oneiroi.Brain.Adapter do
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Plugin
+  alias Oneiroi.Brain.ReachContext
   alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.Turn.Assembly
@@ -193,8 +194,12 @@ defmodule Oneiroi.Brain.Adapter do
           t.capacity ++
           if("notice" in given, do: t.notices, else: [])
 
+      reach_context = reach_context(runtime, row, injections, t.reach_doors, given)
+
       with :ok <-
-             Kumbukumbu.record_context(resident_id, session_key, turn_ref, injections, actor),
+             Kumbukumbu.record_context(resident_id, session_key, turn_ref, injections, actor,
+               reach_evidence: reach_context
+             ),
            :ok <-
              Kumbukumbu.record_retrieval(
                resident_id,
@@ -239,6 +244,13 @@ defmodule Oneiroi.Brain.Adapter do
   # its runtime one of the coder runtimes and, when the token's adapter
   # is named, that adapter a coder's (a writing room runs Claude Code
   # too, and carries no coder's identity).
+  defp reach_context(%{coder: true}, _row, _injections, _doors, _given), do: nil
+
+  defp reach_context(_runtime, row, injections, doors, given) do
+    visible_doors = if "index" in given, do: doors, else: []
+    ReachContext.build(row.id, row.slug, injections, %{doors: visible_doors})
+  end
+
   defp runtime(opts) do
     name = Keyword.get(opts, :runtime)
 

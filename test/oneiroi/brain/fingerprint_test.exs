@@ -109,7 +109,7 @@ defmodule Oneiroi.Brain.FingerprintTest do
              Kumbukumbu.Conversations.context_of(scope, next)
   end
 
-  test "v2 event size excludes section and reason text", ctx do
+  test "the context event excludes section and reason text", ctx do
     words = String.duplicate("representative recurring context words ", 500)
     reason = String.duplicate("reason ", 20)
     fields = %{label: "demo", tokens: 1000, reason: reason, text: words}
@@ -121,7 +121,7 @@ defmodule Oneiroi.Brain.FingerprintTest do
     {:ok, events} = Oneiroi.EventStore.read_stream_forward(uuid, 0, 10)
     event = Enum.find(events, &match?(%Oneiroi.Kumbukumbu.Events.ContextAssembled{}, &1.data))
     wire = Jason.encode!(event.data)
-    assert event.data.__struct__.__version__() == 2
+    assert event.data.__struct__.__version__() == 3
     assert [%{cites: ["sha256:" <> _], digest: _}] = event.data.injections
     refute wire =~ words
     refute wire =~ reason

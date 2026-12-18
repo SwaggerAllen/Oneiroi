@@ -1132,6 +1132,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
+  @doc "Turn identities for the bounded list of source refs carried by a resume section."
+  def reach_turn_identities(refs) do
+    from(m in Message,
+      where: m.turn_ref in ^refs,
+      distinct: true,
+      select: {m.session_key, m.turn_ref}
+    )
+    |> Repo.all()
+    |> Enum.map(fn {session, ref} -> "transcript/#{session}/#{ref}" end)
+  end
+
   @doc "The session of a visible turn with no context injections."
   def context_session(turn_ref) do
     Repo.one(from(t in Turn, where: t.turn_ref == ^turn_ref, select: t.session_key, limit: 1)) ||
@@ -1445,6 +1456,19 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc "The madeleine's rows, by kind and number."
   @spec vectors() :: [Vector.t()]
   def vectors, do: Repo.all(from(v in Vector, order_by: [v.kind, v.number]))
+
+  @doc "Each row of the madeleine's index without its embedding: what a refresh compares (kind, number, hash, model)."
+  def vector_keys,
+    do:
+      Repo.all(
+        from(v in Vector,
+          order_by: [v.kind, v.number],
+          select: %{kind: v.kind, number: v.number, hash: v.hash, model: v.model}
+        )
+      )
+
+  @doc "Whether the madeleine's index holds any row of `kind`, read without loading one."
+  def any_vector?(kind), do: Repo.exists?(from(v in Vector, where: v.kind == ^kind))
 
   @doc "One row of the madeleine's index."
   def vector(kind, number),

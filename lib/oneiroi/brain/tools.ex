@@ -27,6 +27,8 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.QueueTools
+  alias Oneiroi.Brain.ReachCapture
+  alias Oneiroi.Brain.ReachContext
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.SuccessionTools
   alias Oneiroi.Brain.Surface
@@ -160,15 +162,20 @@ defmodule Oneiroi.Brain.Tools do
 
   @doc "Open the definitions and notices once for a turn (brain#193)."
   def open_surface(turn) do
+    {definitions, notice} = render_surface(turn, :native)
+    SurfaceKind.put_opened(turn, %{definitions: definitions, notice: notice})
+  end
+
+  @doc "The same family selection and action contracts, with MCP argument schemas."
+  def mcp_definitions_for(turn), do: turn |> render_surface(:mcp) |> elem(0)
+
+  defp render_surface(turn, transport) do
     kind = SurfaceKind.kind_of(turn)
     turn = Map.put_new_lazy(turn, :surface_state, fn -> Surface.settings(turn.resident_id) end)
 
-    {definitions, notice} =
-      turn
-      |> family_rows()
-      |> Family.render(Selections.expanded(kind, turn), kind)
-
-    SurfaceKind.put_opened(turn, %{definitions: definitions, notice: notice})
+    turn
+    |> family_rows()
+    |> Family.render(Selections.expanded(kind, turn), kind, transport)
   end
 
   @doc "The opened tool list for a resident request."
@@ -527,7 +534,9 @@ defmodule Oneiroi.Brain.Tools do
   defp object(:error), do: {:refused, Args.not_done() <> "the arguments were not a JSON object."}
 
   defp ran(name, arguments, turn, uses) do
-    {output, whole} = bounded(name, arguments, &run_with_updates(name, &1, turn))
+    turn = reach_runtime(uses, turn)
+    execute = fn -> bounded(name, arguments, &run_with_updates(name, &1, turn)) end
+    {{output, whole}, reach} = answer_with_reach(uses, turn, name, execute)
     {output, whole, turn} = apply_turn_update(output, whole, turn)
 
     case uses do
@@ -538,12 +547,53 @@ defmodule Oneiroi.Brain.Tools do
         {output, turn}
 
       :collect ->
-        {output, %{turn | uses: turn.uses ++ uses(name, arguments, whole, turn.slug)}}
+        turn = %{turn | uses: turn.uses ++ uses(name, arguments, whole, turn.slug)}
+        turn = if reach, do: update_in(turn.reach.actions, &[reach | &1]), else: turn
+        {output, turn}
 
       :record ->
         :ok = record_uses(name, arguments, whole, turn)
+        :ok = record_reach(turn, reach)
         {output, turn}
     end
+  end
+
+  defp answer_with_reach(:collect, _turn, name, execute),
+    do: ReachCapture.capture(name, execute)
+
+  defp answer_with_reach(:record, %{slug: slug}, name, execute) when is_binary(slug),
+    do: ReachCapture.capture(name, execute)
+
+  defp answer_with_reach(_uses, _turn, _name, execute), do: {execute.(), nil}
+
+  defp reach_runtime(:record, %{session_key: key, turn_ref: ref} = turn)
+       when is_binary(key) and is_binary(ref) do
+    with false <- Map.get(turn, :coder, false),
+         {:ok, row} <- AgathosDaimon.fetch(turn.resident_id) do
+      Map.put(turn, :slug, row.slug)
+    else
+      _skip -> turn
+    end
+  end
+
+  defp reach_runtime(_uses, turn), do: turn
+
+  defp record_reach(_turn, nil), do: :ok
+
+  defp record_reach(turn, action) do
+    ref = Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
+
+    Kumbukumbu.record_context(
+      turn.resident_id,
+      turn.session_key,
+      turn.turn_ref,
+      [],
+      turn.resident,
+      reach_evidence: %{
+        append: Map.put(action, :capture_id, ref),
+        fallback: ReachContext.incomplete(turn.slug)
+      }
+    )
   end
 
   defp apply_turn_update({:turn_update, words, turn}, _whole, _original),
@@ -586,18 +636,24 @@ defmodule Oneiroi.Brain.Tools do
 
   defp paged(name, call, _args, nil, arguments, run) do
     whole = run.(arguments)
-    {Page.answer(name, call, whole, nil, bound()), whole}
+    {page_answer(name, call, whole, nil), whole}
   end
 
   defp paged(name, call, args, from, _arguments, run) do
     case offset(from) do
       {:ok, at} ->
         whole = run.(Jason.encode!(args))
-        {Page.answer(name, call, whole, at, bound()), whole}
+        {page_answer(name, call, whole, at), whole}
 
       refused ->
         {refused, refused}
     end
+  end
+
+  defp page_answer(name, call, whole, from) do
+    name
+    |> Page.answer_window(call, whole, from, bound())
+    |> ReachCapture.page()
   end
 
   defp bound, do: Oneiroi.Config.fetch!(:brain, :tool_result_chars)

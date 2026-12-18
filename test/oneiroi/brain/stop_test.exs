@@ -171,7 +171,7 @@ defmodule Oneiroi.Brain.StopTest do
   end
 
   test "only the top-level attribution is exempt and only ASCII joins the token" do
-    for value <- ["a#{@word}", "#{@word}_", "#{@word}9", "Ouroboros", "ouroboros"] do
+    for value <- ["a#{@word}", "#{@word}_", "#{@word}9", String.capitalize(@word), "ouroboros"] do
       refute SafeWord.in?(Jason.encode!(%{turn: @word, text: value}))
     end
 

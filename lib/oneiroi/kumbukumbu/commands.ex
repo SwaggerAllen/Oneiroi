@@ -188,7 +188,8 @@ defmodule Oneiroi.Kumbukumbu.Commands do
   end
 
   defmodule RecordContext do
-    use Oneiroi.Command, fields: [:id, :resident_id, :session_key, :turn_ref, :injections]
+    use Oneiroi.Command,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :injections, :reach_evidence]
   end
 
   # A submitted message's ref claimed before its turn runs (kumbukumbu

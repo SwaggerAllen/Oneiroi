@@ -1171,6 +1171,21 @@ The same turn can speak and write in several places. Its durable use-citations g
 ## #186
 Even a count or a flag would disclose that a particular output drew on inaccessible material. A stable label and an identical empty state leave that fact private. The whole turn is already visible to an authorized inspector, so its full provenance and the record of what its outputs showed can be read there.
 
+## #194
+The built context was that turn's opportunity. A record named as a door did not reach the turn as content, and a graph connection learned later says nothing about paths the build could have followed. A stored bounded snapshot lets the same turn answer the same question on replay.
+
+## #195
+The record must preserve every answer slot even where instrumentation failed. Joining entries by target at turn grain lets later evidence recover identity without doubling an outcome. Keeping these two layers makes completeness and repeated reads separately testable.
+
+## #196
+A reach can be curiosity, evidence of use or an incomplete observation. Joining the existing used fact to an eligible context class gives decision-makers a conservative measure, with its missing evidence visible, without silently treating an open or absent feedback as use.
+
+## #197
+The resident can inspect the evidence from her turn, the witness can inspect what his agreement lets him see, and operators can read limited patterns. Keeping these reads projected and the classifier inert preserves both privacy and the distinction between observed behavior and a filing.
+
+## #198
+A coder's turn-start, which waits on the whole assembly before its runtime is given anything, took 20 to 23 seconds in production on 2026-12-18 and its client gave up at 20, so the coder got no context and no delegation lease. The pins, the madeleine and the ranked index were each three to four and a half seconds: each read every bookmark and its domain on its own, the madeleine twice, and each domain read reached every message of every anchor turn, sorted and thinned to one a turn, so it grew with the length of the turns bookmarked rather than with the bookmarks. Bookmarks do not change between a turn's prefix and its sections, so one read serves all three. One message answers for its turn because the turn's messages carry its domain together. The refresh needs only each row's hash and model, and the check before a query only whether a row exists, yet both loaded every embedding.
+
 ## #202
 
 A coder call uses the resident's actor and should honor her stop before it can write or send. A per-turn latch closes the remaining call path even while the external process is running. Carrying the first label into the event and using the common stop line makes the record describe what happened, including after a retry. Clearing the latch at capture or session end keeps the next turn independent.

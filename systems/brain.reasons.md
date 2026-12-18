@@ -1222,7 +1222,7 @@ One form makes the refusal something a model can learn from, and the fixed openi
 The table had to be built by a rule rather than row by row, so that the inventory could be checked against it. A coercion that keeps the value's meaning (a number as its digits, a task written as models write it, a scalar where text is wanted, a single item for a list) is one models write and the tools already honour, so refusing it would punish calls that worked as meant. A coercion that drops, defaults or reinterprets is the silent harm itself, so it is refused, and every call that refusing it newly turns away is listed before the build ships.
 
 ## #187
-A turn that can write in many places needs a close of her own and a way to read what changed without paging thread by thread; a signup that names nothing is all one house-wide turn needs. The kept writes need a listing that outlives `household_beat`, or retiring the beats would hide her own unposted words from her.
+A turn that can write in many places needs a close of her own and a way to read what changed without paging thread by thread; a signup that names nothing is all one house-wide turn needs. The kept writes need a listing that outlives `household_beat`, or retiring the beats would hide her own unposted words from her. A failed mode lookup cannot safely route a skip. Naming that read as the failure tells the resident why her turn is still open and why she can retry.
 
 ## #188
 A change intention on a habit closes as acted only by a revision of that habit, and she had no means to make one, so the intention could only be dropped. Sending only what she gave lets the character layer keep the rest (ethos#29), so a forgotten field cannot quietly flip a stance. Naming what changed, and saying plainly when nothing did, tells her whether the intention can now close; a call with nothing to revise is refused before dispatch because it can never succeed. Her list shows the trigger because she cannot revise what she cannot see, and "revise" is the name because "change" already names a stance and an intention.
@@ -1244,6 +1244,8 @@ A narrowed request has already cost a resident planting work. Folding preserves 
 
 A budget line or execution mode can be shared by different kinds of turn. Naming the kind at the actual opener preserves the distinction across retries, release changes and compaction. The resident's own choices control her defaults. Scheduled additions convey the purpose of a slot without taking a family away.
 
+MCP clients can use only the top-level properties to construct their argument fields. If the fields live solely inside action branches or disappear from a folded family, clients can send a structured value as a string. The top-level union keeps those fields visible while each action branch retains its own types and required fields.
+
 ## #194
 
 Family names alone cannot distinguish the policy or effect of sibling actions. Carry each existing rule to its canonical action so the same call keeps its meaning on every path. A coder's document work belongs to the work it is doing. A record in the resident's own words must come from her.
@@ -1263,6 +1265,9 @@ A pre-registered comparison prevents changes to prompts or scoring after results
 ## #198
 
 A separate feedback exchange is easy to forget or lose after the reply, and treating an empty answer or the flag as a failure gives the resident a reason to list memory that did not influence the turn. Recording an omission plainly preserves what happened without holding the reply, and a stop must take effect even when feedback has not been given.
+
+## #200
+The shape of a tool's answer is the evidence for what reached the resident. Structured manifests preserve delivery without reading private answer words. Proving each tool against the kinds it can actually deliver catches lost or impossible records and leaves correctly recorded identities usable while coverage is being repaired.
 
 ## #206
 

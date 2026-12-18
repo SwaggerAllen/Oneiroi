@@ -20,12 +20,18 @@ defmodule Oneiroi.Brain.Plugins.Movement do
   @impl Oneiroi.Brain.Plugin
   def sections(turn, _ctx) do
     resumable = Oneiroi.Eunomia.resumable(turn.resident_id)
+    sources = Oneiroi.Kumbukumbu.reach_turn_identities(turn.resident_id, resumable.refs)
 
     section(
       "movement",
       resumable.text,
       "where things can resume (spec §6.4, P34): #{resumable.shown} of #{resumable.total} resume points from the nightly pass, newest first, loaded every turn because dormant is not abandoned",
-      %{text: resumable.text, refs: resumable.refs}
+      %{
+        text: resumable.text,
+        refs: resumable.refs,
+        reach_refs: sources,
+        reach_missing: length(sources) != length(resumable.refs)
+      }
     )
   end
 end

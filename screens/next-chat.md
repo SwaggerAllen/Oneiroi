@@ -226,6 +226,15 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   or refusal; with no index part, the index's run reads among hers. All
   of it is rendered as the server projected it, never filtered or
   recounted. Tested by `client/src/next/chat/Traversals.test.tsx`.
+- **Memory reaches** (kumbukumbu#195 through kumbukumbu#197).
+  The authorized turn reader can open its reach record from the reply, beside
+  the context and traversal controls. Show each visible record once, with its citation,
+  class, outcome, version, first tool and ordered shape, and show the empty
+  and incomplete reach markers. The resident's own view alone can name a
+  not-found filed in that turn. Render the server's reader-projected rows
+  and counts as supplied, including the miss lower bound with unknowns by
+  reason and incomplete reaches by tool.
+
 - **Mail**, the third view beside Conversation and Sessions: letters,
   outside mail and blocks (`screens/next-mail.md`).
 
