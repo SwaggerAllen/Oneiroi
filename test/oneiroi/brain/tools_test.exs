@@ -67,7 +67,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     Fake.clear(for: ctx.resident.id)
 
     assert {:ok, %{turn_ref: ref2}} =
-             Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "and now?", ctx.actor)
+             Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "remember", ctx.actor)
 
     assert [
              %{label: "prompt"},
@@ -76,11 +76,13 @@ defmodule Oneiroi.Brain.ToolsTest do
              %{label: "budget"},
              %{label: "timeline"},
              %{label: "index", text: text},
+             %{label: "near-miss", reason: reason},
              %{label: "transcript"}
            ] =
              Kumbukumbu.injections({:account, ctx.witness.id}, ref2)
 
-    assert text =~ "#1 2026-10-26 she asked me to remember"
+    assert text =~ "#{ctx.resident.slug}:bookmark/1 — she asked me to remember"
+    assert reason in ["Existing semantic evidence", "Semantic evidence unavailable"]
     assert [%{last_indexed_at: %DateTime{}}] = Kumbukumbu.bookmarks(ctx.resident.id)
     assert {:ok, _b, span} = Kumbukumbu.bookmark(ctx.resident.id, 1)
 
@@ -504,8 +506,9 @@ defmodule Oneiroi.Brain.ToolsTest do
              "state",
              "budget",
              "timeline",
-             "index",
              "summary",
+             "near-miss",
+             "near-miss",
              "transcript"
            ] = labels
 

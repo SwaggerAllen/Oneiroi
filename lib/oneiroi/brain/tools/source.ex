@@ -5,6 +5,7 @@ defmodule Oneiroi.Brain.Tools.Source do
   """
 
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Introspection
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Pulls
@@ -108,9 +109,22 @@ defmodule Oneiroi.Brain.Tools.Source do
 
   def call("source_search", args, _turn) do
     case Introspection.search(:source, to_string(args["q"] || "")) do
-      {:ok, []} -> "Nothing in the source matches."
-      {:ok, hits} -> Enum.map_join(hits, "\n", &"#{&1.path}:#{&1.line}: #{&1.text}")
-      {:error, _} -> not_done() <> "say what to search for."
+      {:ok, []} ->
+        "Nothing in the source matches."
+
+      {:ok, hits} ->
+        Delivery.join(
+          Enum.map(
+            hits,
+            &Delivery.unit("#{&1.path}:#{&1.line}: #{&1.text}", "source/#{&1.path}", :hit, %{
+              line: &1.line
+            })
+          ),
+          "\n"
+        )
+
+      {:error, _} ->
+        not_done() <> "say what to search for."
     end
   end
 
@@ -174,7 +188,8 @@ defmodule Oneiroi.Brain.Tools.Source do
   # it does not read, the header, the text, the whole next call.
   defp reading(scope, args) do
     path = to_string(args["path"] || "")
-    tool = if scope == :source, do: "source_read", else: "repo_read"
+    kind = if scope == :source, do: "source", else: "repo"
+    tool = kind <> "_read"
 
     with {:ok, from} <- offset(args["from"]) do
       case Introspection.read(scope, path, from) do
@@ -191,7 +206,14 @@ defmodule Oneiroi.Brain.Tools.Source do
             call: [{"path", path}]
           }
 
-          Page.header(page) <> "\n" <> text <> Page.cut(page)
+          target = kind <> "/" <> (path |> String.trim() |> String.trim_leading("/"))
+
+          Delivery.join([
+            Page.header(page),
+            "\n",
+            Delivery.unit(text, target, :read, %{from: from}),
+            Page.cut(page)
+          ])
 
         other ->
           reading_refused(other, path)

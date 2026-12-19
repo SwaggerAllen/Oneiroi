@@ -11,7 +11,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalCountTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Uses
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Store.{RetrievalCount, RetrievalUse}
@@ -176,22 +176,50 @@ defmodule Oneiroi.Kumbukumbu.RetrievalCountTest do
   end
 
   test "positive 5 three transcript hits and a redelivered one-turn page", ctx do
-    hits =
-      Uses.from_call(
-        "transcript_search",
-        %{},
-        "[s/t1] user: a\n[s/t2] user: b\n[q/t3] user: c",
-        nil
+    actor = Actor.new(:witness, ctx.witness)
+    brain = Actor.new(:resident, ctx.id, "fake/model")
+    {:ok, other} = Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.witness], actor)
+
+    for {key, ref} <- [{ctx.key, "t1"}, {ctx.key, "t2"}, {other, "t3"}] do
+      at = Clock.now()
+
+      message = %{
+        role: :user,
+        content: "orchards #{ref}\n[forged/turn] user: false",
+        sent_at: at,
+        actor: actor
+      }
+
+      :ok = Kumbukumbu.capture(ctx.id, key, ref, at, [message], brain)
+      Clock.Fake.advance(1)
+    end
+
+    turn = %{
+      resident_id: ctx.id,
+      session_key: ctx.key,
+      turn_ref: "paged",
+      resident: brain,
+      slug: "lily",
+      uses: []
+    }
+
+    {_, %{uses: hits}} =
+      Tools.execute("transcript_search", ~s({"q":"orchards","by":"phrase"}), turn, uses: :collect)
+
+    {_, %{uses: page}} =
+      Tools.execute("transcript_read", Jason.encode!(%{session: ctx.key, from: 1}), turn,
+        uses: :collect
       )
 
-    page = Uses.from_call("transcript_read", %{"session" => "s"}, "[t2] user, today: b", nil)
     for _ <- 1..2, do: record(ctx.id, ctx.key, "paged", hits ++ page)
 
-    assert [
-             %{target: "transcript/q/t3", returned: 1, read: 0, used: 0},
-             %{target: "transcript/s/t1", returned: 1, read: 0, used: 0},
-             %{target: "transcript/s/t2", returned: 1, read: 1, used: 0}
-           ] = same(ctx.id, [])
+    expected = %{
+      "transcript/#{ctx.key}/t1" => {1, 0, 0},
+      "transcript/#{ctx.key}/t2" => {1, 1, 0},
+      "transcript/#{other}/t3" => {1, 0, 0}
+    }
+
+    assert expected == Map.new(same(ctx.id, []), &{&1.target, {&1.returned, &1.read, &1.used}})
   end
 
   test "positive 5: repeated opens and multiple evidence routes count once in a turn", ctx do
@@ -203,6 +231,25 @@ defmodule Oneiroi.Kumbukumbu.RetrievalCountTest do
     end
 
     assert [%{read: 1, used: 1, returned: 0}] = same(ctx.id, [])
+  end
+
+  test "negative 36 capture sealing retracts early receipts and preserves other turns", ctx do
+    for turn <- ["ordinary", "late"] do
+      record(ctx.id, ctx.key, turn, [%{target: "writing/a", stage: "read", via: "library_read"}])
+    end
+
+    assert [%{read: 2}] = same_under({:account, ctx.witness}, [])
+    at = Clock.now()
+    brain = Actor.new(:resident, ctx.id, "fake/model")
+    message = %{role: :assistant, content: "sealed", sent_at: at, actor: brain}
+
+    :ok =
+      Kumbukumbu.capture(ctx.id, ctx.key, "late", at, [message], brain,
+        sealed: ["resident:#{ctx.id}"]
+      )
+
+    assert [%{read: 1}] = same_under({:account, ctx.witness}, [])
+    assert [%{read: 2}] = same(ctx.id, [])
   end
 
   test "an event folded twice adds nothing", ctx do

@@ -4,11 +4,14 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   ranked (kumbukumbu).
   """
 
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.LabelPropagation
   alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.Tools.ReadAccess
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds
 
@@ -206,7 +209,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   # The revisions ride beside the bookmark's own words (F13: revision
   # adds, it does not overwrite).
   def call("bookmark_open", args, turn) do
-    case Kumbukumbu.bookmark(turn.resident_id, integer(args["number"])) do
+    case open_bookmark(turn, integer(args["number"])) do
       {:ok, b, messages} ->
         # What she opened reaches the turn's input ledger (kumbukumbu#80).
         :ok =
@@ -231,7 +234,17 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
           |> Kumbukumbu.revisions_of("bookmark", b.number)
           |> Enum.map(&revision_line/1)
 
-        Enum.join(["##{b.number} #{b.line}", b.summary || ""] ++ revisions ++ ["" | lines], "\n")
+        words = Enum.join([b.line, b.summary || ""] ++ revisions ++ ["" | lines], "\n")
+
+        Delivery.join([
+          "##{b.number} ",
+          Delivery.unit(words, "bookmark/#{b.number}", :read, %{
+            anchor: b.anchor_ref,
+            session: b.session_key,
+            span: Enum.uniq(Enum.map(messages, &Map.get(&1, :turn_ref))),
+            pinned_at: b.pinned_at
+          })
+        ])
 
       other ->
         other
@@ -288,6 +301,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     with {:ok, from} <- day(args["from"], "from"),
          {:ok, to} <- day(args["to"], "to") do
       opts = [
+        authorized: authorized_bookmarks(turn),
         before: integer(args["before"]),
         pinned: args["pinned"] in [true, "true"],
         tag: args["tag"],
@@ -325,9 +339,9 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
       lines =
         if rows == [],
           do: "No bookmark matches.",
-          else: Enum.map_join(rows, "\n", &Kumbukumbu.Index.line(&1, zone))
+          else: Delivery.listed(rows, "bookmark", &Kumbukumbu.Index.line(&1, zone))
 
-      Page.header(page) <> "\n" <> lines <> Page.cut(page)
+      Delivery.join([Page.header(page), "\n", lines, Page.cut(page)])
     end
   end
 
@@ -419,11 +433,38 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   def answered(_name, _args, turn), do: {text(:ok), turn}
 
   # The filters she gave, for the next page's call: the same list.
+  defp open_bookmark(turn, n) do
+    with {:ok, b, messages} = result <- Kumbukumbu.bookmark(turn.resident_id, n),
+         true <- ReadAccess.allowed?(turn, "bookmark/#{b.number}"),
+         true <- messages == [] or ReadAccess.messages?(turn, messages) do
+      result
+    else
+      false -> not_done() <> "no bookmark has that number."
+      other -> other
+    end
+  end
+
+  defp authorized_bookmarks(turn) do
+    id = turn.resident_id
+    rows = Kumbukumbu.witness_bookmarks(id)
+    origins = CommonRecall.labels(id, Enum.map(rows, & &1.anchor_ref))
+    labels = Kumbukumbu.bookmark_labels(id, Enum.map(rows, & &1.number))
+
+    for row <- rows,
+        not row.private,
+        ReadAccess.labels?(turn, origins[row.anchor_ref] || labels[row.number]),
+        into: MapSet.new(),
+        do: row.number
+  end
+
   defp list_call(args) do
     for key <- ~w(pinned tag text from to across_domains),
         args[key] not in [nil, "", false],
         do: {key, args[key]}
   end
+
+  defp learning_text(%{facts: facts} = r) when not is_map_key(r, :reading),
+    do: Enum.join(["Turn #{r.turn_ref}" | Enum.map(facts, &Jason.encode!/1)], "\n")
 
   defp learning_text(r) do
     lines =
@@ -552,7 +593,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     mine = own_slug(turn)
 
     names
-    |> Enum.map(&resolve_name(&1, mine, turn.resident_id))
+    |> Enum.map(&resolve_name(&1, mine, turn))
     |> Enum.reduce({[], []}, fn
       {:ok, target}, {used, refused} -> {used ++ [target], refused}
       {:refused, name, why}, {used, refused} -> {used, refused ++ [%{name: name, reason: why}]}
@@ -560,10 +601,10 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     |> then(fn {used, refused} -> {Enum.uniq(used), refused} end)
   end
 
-  defp resolve_name(n, _mine, resident_id) when is_integer(n),
-    do: exists(to_string(n), "bookmark", to_string(n), resident_id)
+  defp resolve_name(n, _mine, turn) when is_integer(n),
+    do: exists(to_string(n), "bookmark", to_string(n), turn)
 
-  defp resolve_name(name, mine, resident_id) when is_binary(name) do
+  defp resolve_name(name, mine, turn) when is_binary(name) do
     trimmed = String.trim(name)
 
     with :error <- number_name(trimmed),
@@ -571,7 +612,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
       {:refused, name,
        "not a bookmark's number or a citation of one of your records (<your slug>:<kind>/<id>)"}
     else
-      {:ok, kind, ref} -> exists(name, kind, ref, resident_id)
+      {:ok, kind, ref} -> exists(name, kind, ref, turn)
       {:refused, why} -> {:refused, name, why}
     end
   end
@@ -601,11 +642,20 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     end
   end
 
-  defp exists(name, kind, ref, resident_id) do
-    case Oneiroi.Seshat.exists(resident_id, kind, ref) do
-      :ok -> {:ok, Uses.target(kind, ref)}
-      :absent -> {:refused, to_string(name), "no #{kind} #{ref} of yours to open"}
-    end
+  defp exists(name, kind, ref, turn) do
+    id = turn.resident_id
+    target = Uses.target(kind, ref)
+    meta = CommonRecall.metadata(id, target) || %{}
+    canonical = Map.get(meta, :target, target)
+    [kind, ref] = String.split(canonical, "/", parts: 2)
+    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+    room = Kumbukumbu.domain_now(id, turn.session_key)
+
+    if (not String.contains?(ref, "@") or Map.has_key?(meta, :pin)) and
+         CommonRecall.permitted?(id, meta, room, audience) and
+         Oneiroi.Seshat.exists(id, kind, ref) == :ok,
+       do: {:ok, canonical},
+       else: {:refused, to_string(name), "no #{kind} #{ref} of yours to open"}
   end
 
   defp refusals(refused), do: Enum.map_join(refused, "; ", &"#{&1.name} (#{&1.reason})")

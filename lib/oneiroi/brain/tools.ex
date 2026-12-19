@@ -24,6 +24,7 @@ defmodule Oneiroi.Brain.Tools do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.QueueTools
@@ -31,6 +32,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.Tools.Args
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Structure
+  alias Oneiroi.Brain.Tools.Traversal
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -303,17 +305,18 @@ defmodule Oneiroi.Brain.Tools do
   defp named(spec, _name), do: {:ok, spec}
 
   defp ran(name, arguments, turn, uses) do
-    {output, _whole} = bounded(name, arguments, &run(name, &1, turn))
+    {answer, _whole} = bounded(name, arguments, &answer(name, &1, turn))
+    output = Delivery.text(answer)
 
     case uses do
       :none ->
         {output, turn}
 
       :collect ->
-        {output, %{turn | uses: turn.uses ++ uses(name, arguments, output, turn.slug)}}
+        {output, %{turn | uses: turn.uses ++ uses(name, arguments, answer, turn.slug)}}
 
       :record ->
-        :ok = record_uses(name, arguments, output, turn)
+        :ok = record_uses(name, arguments, answer, turn)
         {output, turn}
     end
   end
@@ -365,9 +368,16 @@ defmodule Oneiroi.Brain.Tools do
   # answer (brain#49): a write is refused in words, never pretended.
   defp oracle(name, arguments, turn) do
     if trial_kind(name) == :read do
-      {output, _whole} = bounded(name, arguments, &run(name, &1, turn))
+      {answer, _whole} = bounded(name, arguments, &answer(name, &1, turn))
+      output = Delivery.text(answer)
       # What it read, for the oracle's read set (brain#49).
       step = %{tool: name, arguments: arguments, result: output}
+
+      step =
+        if is_struct(answer, Delivery),
+          do: Map.put(step, :facts, Delivery.facts(answer, name)),
+          else: step
+
       {output, %{turn | trace: turn.trace ++ [step]}}
     else
       {@oracle_refusal, turn}
@@ -381,6 +391,10 @@ defmodule Oneiroi.Brain.Tools do
   """
   @spec run(String.t(), String.t(), turn()) :: String.t()
   def run(name, arguments, turn) when is_binary(name) and is_binary(arguments) do
+    Delivery.text(answer(name, arguments, turn))
+  end
+
+  defp answer(name, arguments, turn) do
     run_guarded(name, arguments, turn)
   rescue
     # The call's own reads before `guarded/3` (her zone, the contract's
@@ -713,7 +727,8 @@ defmodule Oneiroi.Brain.Tools do
   defp switched_off(_spec, _resident_id), do: nil
 
   @doc "What a call did with retrieval's targets (`Oneiroi.Brain.Uses.from_call/4`), from its arguments as sent and the text it answered."
-  @spec uses(String.t(), String.t(), String.t(), String.t() | nil) :: [Uses.use()]
+  @spec uses(String.t(), String.t(), String.t() | Delivery.t(), String.t() | nil) :: [Uses.use()]
+
   def uses(name, arguments, output, slug) when is_binary(arguments) do
     case arguments(arguments) do
       {:ok, args} -> Uses.from_call(name, args, output, slug)
@@ -727,7 +742,7 @@ defmodule Oneiroi.Brain.Tools do
   turn it opened. A call outside a turn records nothing, since a use is
   counted against the turn it served.
   """
-  @spec record_uses(String.t(), String.t(), String.t(), turn()) :: :ok
+  @spec record_uses(String.t(), String.t(), String.t() | Delivery.t(), turn()) :: :ok
   def record_uses(_name, _arguments, _output, %{turn_ref: nil}), do: :ok
   def record_uses(_name, _arguments, _output, %{session_key: nil}), do: :ok
 
@@ -881,6 +896,8 @@ defmodule Oneiroi.Brain.Tools do
 
   # One dispatch for every tool (brain#136): the family whose specs name
   # it runs it, and a trial's answer to a write is that family's too.
+  defp call("memory_traverse", args, turn), do: Traversal.deliver(args, turn)
+
   defp call(name, args, turn) do
     case family(name) do
       nil -> Args.not_done() <> "there is no tool named #{name}."
@@ -894,7 +911,10 @@ defmodule Oneiroi.Brain.Tools do
   # one broken tool must not end the turn, and with it a work run, which
   # the loop would start again (sunna#52).
   defp guarded(name, args, turn) do
-    name |> call(args, turn) |> text()
+    case call(name, args, turn) do
+      %Delivery{} = answer -> answer
+      result -> text(result)
+    end
   rescue
     exception ->
       failure = Error.caught(:brain_tool_raised, :brain_tools_tool_raised, exception, tool: name)

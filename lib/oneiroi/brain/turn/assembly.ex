@@ -430,18 +430,12 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   end
 
   defp memory_index(turn, slug, text, vector, ranked, active, timeline) do
-    base = Kumbukumbu.ranked_index(turn.resident_id, turn.session_key, if(ranked, do: vector))
-
-    cond do
-      Plugins.Index not in active ->
-        %{base | near_misses: []}
-
-      not ranked or CommonRecall.limits().ranked.lines == 0 ->
-        base
-
-      true ->
-        carried = for section <- timeline, p <- section.pieces, do: p.ref
-        Recall.build(turn, slug, text, base, carried)
+    if ranked and Plugins.Index in active and CommonRecall.limits().ranked.lines > 0 do
+      carried = for section <- timeline, p <- section.pieces, do: p.ref
+      Recall.assemble(turn, slug, text, vector, carried)
+    else
+      base = Kumbukumbu.ranked_index(turn.resident_id, turn.session_key, if(ranked, do: vector))
+      if Plugins.Index in active, do: base, else: %{base | near_misses: []}
     end
   end
 

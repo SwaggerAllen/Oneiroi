@@ -1649,6 +1649,10 @@ defmodule Oneiroi.Seshat do
     do: Lineage.journal_row(resident_id, day, number)
   )
 
+  @doc "Current identity, revision and labels for retrieval and its inspection."
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(recall_metadata(id, target), do: RecordTargets.metadata(id, target))
+
   @doc "Memory's records port: whether the row a tag or a revision targets exists (kumbukumbu#127)."
   @spec exists(String.t(), String.t(), String.t()) :: :ok | :absent
   @impl Oneiroi.Kumbukumbu.Records

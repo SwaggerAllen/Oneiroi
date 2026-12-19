@@ -7,6 +7,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.EdgeTables
   alias Oneiroi.Kumbukumbu.Index
   alias Oneiroi.Kumbukumbu.Store
@@ -15,7 +16,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   defmodule Candidate do
     @moduledoc false
     @enforce_keys [:citation, :kind, :excerpt, :revision, :labels]
-    defstruct @enforce_keys ++ [evidence: [], semantic: nil]
+    defstruct @enforce_keys ++ [evidence: [], semantic: nil, lineage: nil, source: nil]
 
     @type origin :: %{origin: String.t(), path: [map()] | nil}
 
@@ -23,6 +24,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
             citation: String.t(),
             kind: String.t(),
             excerpt: String.t(),
+            source: String.t() | nil,
             revision: term(),
             labels: term(),
             evidence: [origin()],
@@ -77,14 +79,34 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   end
 
   @doc "A scene inherits every turn in its range. Unresolved ranges receive no labels."
-  def scene_labels(id, scenes) do
+  def scene_labels(id, scenes),
+    do: Map.new(scene_sources(id, scenes), fn {key, v} -> {key, v.labels} end)
+
+  def transcript_hits(id, text, targets) do
+    patterns = Enum.map(terms(text), &"%#{&1}%")
+    Scope.resident(id, fn -> Store.recall_turns(patterns, targets) end)
+  end
+
+  def scene_sources(id, scenes) do
     pairs = Enum.uniq(for s <- scenes, do: {s.from_turn, s.to_turn})
 
     Scope.resident(id, fn -> Store.scene_labels(pairs) end)
-    |> Enum.group_by(fn [a, b | _] -> {a, b} end, fn [_, _, key, account, sealed, person, domain] ->
-      label({nil, key, account, sealed, person, domain, nil})
+    |> Enum.group_by(fn [a, b | _] -> {a, b} end, fn [
+                                                       _,
+                                                       _,
+                                                       key,
+                                                       account,
+                                                       sealed,
+                                                       person,
+                                                       domain,
+                                                       words
+                                                     ] ->
+      {label({nil, key, account, sealed, person, domain, nil}), words}
     end)
-    |> Map.new(fn {range, labels} -> {range, Enum.uniq(labels)} end)
+    |> Map.new(fn {range, rows} ->
+      {labels, texts} = Enum.unzip(rows)
+      {range, %{labels: Enum.uniq(labels), words: texts}}
+    end)
   end
 
   defp label({_, _, account, sealed, _, _, _}) when is_nil(account) or sealed,
@@ -95,11 +117,35 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
   @doc "Reject missing labels and out-of-room words before ranking. Recheck all sources against the receiving audience."
   def admit(id, rows, room, audience) do
-    rows = Enum.filter(rows, &in_room?(&1.labels, room))
+    rows = Enum.filter(rows, &classified?(&1.labels))
     inputs = for row <- rows, do: %{id: row.citation, labels: audience_labels(row.labels)}
-    allowed = Audience.decide_for(id, inputs, audience, :hard).allowed |> MapSet.new()
-    Enum.filter(rows, &MapSet.member?(allowed, &1.citation))
+    authorized(rows, room, Audience.decide_for(id, inputs, audience, :hard))
   end
+
+  defp classified?([_ | _] = labels) do
+    Enum.all?(labels, fn
+      %{"kind" => "common_room"} -> true
+      %{"person" => p, "domain" => d} -> is_binary(p) and is_binary(d)
+      _ -> false
+    end)
+  end
+
+  defp classified?(_), do: false
+
+  @doc "Keep only allowed rows whose every off-room domain has an explicit grant."
+  def authorized(rows, room, decision) do
+    allowed = MapSet.new(decision.allowed)
+
+    Enum.filter(rows, fn row ->
+      MapSet.member?(allowed, row.citation) and classified?(row.labels) and
+        Enum.all?(row.labels, fn label ->
+          in_room?([label], room) or granted?(label, decision)
+        end)
+    end)
+  end
+
+  defp granted?(%{"person" => p, "domain" => d}, decision),
+    do: Audience.explicit_grant?(decision, %{person: p, domain: d})
 
   def in_room?([_ | _] = labels, room) do
     Enum.all?(labels, fn
@@ -122,6 +168,74 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
       pairs -> pairs
     end
   end
+
+  def inventory(id), do: Scope.resident(id, &Store.recall_inventory/0)
+
+  def metadata(id, target) do
+    owner = Config.fetch!(:kumbukumbu, :records)
+
+    if Code.ensure_loaded?(owner) and function_exported?(owner, :recall_metadata, 2),
+      do: owner.recall_metadata(id, target)
+  end
+
+  def permitted?(id, %{labels: labels}, room, audience) do
+    admit(id, [%{citation: "target", labels: labels}], room, audience) != []
+  end
+
+  def permitted?(_, _, _, _), do: true
+
+  defp reference(%{target: target, stage: "used", evidence: %{pin: pin}}) when is_binary(pin),
+    do: target <> "@" <> pin
+
+  defp reference(use), do: use.target
+
+  def prepare(id, key, turn, uses) do
+    room = Domains.current(id, key)
+    audience = Audience.audience("dyad", id)
+    # The selector has already batched the policy and revision for scored
+    # candidates. Only deliberate routes need resolution here.
+    lookup =
+      uses
+      |> Enum.reject(&(&1.via == "index" or &1.stage == "feedback"))
+      |> Enum.map(&reference/1)
+      |> Enum.uniq()
+      |> Enum.filter(&is_binary/1)
+      |> Map.new(&{&1, metadata(id, &1)})
+
+    prior =
+      if Enum.any?(Map.values(lookup), &(&1 && &1[:lineage])) or
+           Enum.any?(uses, &get_in(&1, [:evidence, :lineage])) do
+        Scope.resident(id, fn -> Store.turn_lineages(id, key, turn) end)
+      else
+        %{}
+      end
+
+    for u <- uses,
+        meta = Map.get(lookup, reference(u)) || %{},
+        permitted?(id, meta, room, audience) do
+      evidence = Map.merge(Map.delete(meta, :target), Map.get(u, :evidence) || %{})
+      current = Map.get(meta, :target, u.target)
+      target = Map.get(prior, evidence[:lineage], current)
+
+      evidence =
+        if evidence[:lineage],
+          do: Map.merge(evidence, %{resolved: current, requested: u.target}),
+          else: evidence
+
+      u |> Map.put(:target, target) |> Map.put(:evidence, evidence)
+    end
+  end
+
+  def visible({:account, _}, id, rows) when is_binary(id) do
+    audience = Audience.audience("dyad", id)
+
+    Enum.filter(rows, fn row ->
+      current = metadata(id, row.target)
+      permitted?(id, current, nil, audience)
+    end)
+  end
+
+  def visible(_, _, rows), do: rows
 
   @doc "Read only learned connections between admitted endpoints, after the established cutover."
   def connect(id, slug, rows, seeds) do
@@ -234,11 +348,12 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   end
 
   defp score(candidate, {query, phrase}) do
-    matches = MapSet.intersection(terms(candidate.excerpt), query)
+    text = candidate.source || candidate.excerpt
+    matches = MapSet.intersection(terms(text), query)
     coverage = MapSet.size(matches) / max(MapSet.size(query), 1)
 
     lexical =
-      if coverage == 1 and not String.contains?(String.downcase(candidate.excerpt), phrase),
+      if coverage == 1 and not String.contains?(String.downcase(text), phrase),
         do: 0.95,
         else: coverage
 
@@ -260,10 +375,30 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
         else: candidate.evidence
 
     %{
-      candidate: candidate,
+      candidate: passage(candidate, matches),
       score: max(lexical, max(candidate.semantic || 0, explicit)) + pull(candidate.evidence),
       origins: origins
     }
+  end
+
+  # Search complete authorized words. Bound only the displayed passage,
+  # preserving the citation outside it and keeping offsets in original bytes.
+  defp passage(%{source: nil} = row, _matches), do: row
+
+  defp passage(row, matches) do
+    hit =
+      Regex.scan(~r/[\p{L}\p{N}]{2,}/u, row.source, return: :index)
+      |> Enum.find_value(fn [{start, length}] ->
+        word = binary_part(row.source, start, length)
+        if MapSet.member?(matches, String.downcase(word)), do: start
+      end)
+
+    if hit && hit >= byte_size(row.excerpt) do
+      tail = binary_part(row.source, hit, byte_size(row.source) - hit)
+      %{row | excerpt: String.slice(tail, 0, 480), source: nil}
+    else
+      %{row | source: nil}
+    end
   end
 
   defp pull(evidence) do
@@ -282,9 +417,13 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   # Give a bounded share of the first opportunities to distinct kinds
   # that cleared the same relevance bar. The rest stay in score order.
   defp opportunities(above, window) do
-    firsts = above |> Enum.uniq_by(& &1.candidate.kind) |> Enum.take(window)
+    firsts = above |> Enum.uniq_by(&family/1) |> Enum.take(window)
     firsts ++ (above -- firsts)
   end
+
+  # User-defined file kinds share the document opportunity.
+  defp family(%{candidate: %{lineage: id}}) when is_binary(id), do: :document
+  defp family(entry), do: entry.candidate.kind
 
   defp take(scored, budget) do
     {kept, over, spent, _lines} =

@@ -397,6 +397,8 @@ defmodule Oneiroi.Brain.Oracle do
     (Enum.map(sources, &cite/1) ++ Enum.map(touched, & &1.target)) |> Enum.uniq()
   end
 
+  defp touched(%{facts: facts}, _slug), do: facts
+
   defp touched(step, slug) do
     case Jason.decode(step.arguments || "{}") do
       {:ok, args} when is_map(args) -> Uses.from_call(step.tool, args, step.result, slug)

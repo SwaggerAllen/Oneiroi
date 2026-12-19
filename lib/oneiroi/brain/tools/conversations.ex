@@ -7,10 +7,13 @@ defmodule Oneiroi.Brain.Tools.Conversations do
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Cut
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.Tools.ReadAccess
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Seshat
 
   import Oneiroi.Brain.Tools.Args
@@ -117,13 +120,21 @@ defmodule Oneiroi.Brain.Tools.Conversations do
     {rows, total} = Kumbukumbu.latest(turn.resident_id, turn.session_key, limit)
 
     lines =
-      Enum.map_join(rows, "\n", fn m ->
+      Enum.map(Enum.reject(rows, & &1.sealed), fn m ->
         words = m.content |> to_string() |> String.replace(~r/\s+/, " ") |> String.slice(0, 80)
-        "#{when_said(m)} · #{m.role} · [#{m.turn_ref}] #{words}"
+
+        message_unit(
+          turn.session_key,
+          m,
+          "#{when_said(m)} · #{m.role} · [#{m.turn_ref}] #{words}",
+          :returned
+        )
       end)
 
-    "Now: #{local_stamp(Clock.now())}. The last #{length(rows)} of this conversation's #{total} messages:\n" <>
-      lines
+    Delivery.join([
+      "Now: #{local_stamp(Clock.now())}. The last #{length(lines)} of this conversation's #{total} messages:\n",
+      Delivery.join(lines, "\n")
+    ])
   end
 
   def call("transcript_read", args, turn) do
@@ -192,6 +203,18 @@ defmodule Oneiroi.Brain.Tools.Conversations do
          do: {:ok, session, messages, from, total, nil}
   end
 
+  defp authorized_window(turn, key, ref, from) do
+    with {:ok, session, messages, _, _, _} = result <-
+           transcript_window(turn.resident_id, key, ref, from),
+         false <- session.private and not session.shared and key != turn.session_key,
+         true <- messages == [] or ReadAccess.messages?(turn, messages) do
+      result
+    else
+      :no_turn -> :no_turn
+      _ -> :unavailable
+    end
+  end
+
   defp transcript_answer(session, messages, offset, total, ref, from) when is_binary(ref),
     do: transcript_message(session, messages, offset, total, ref, from)
 
@@ -204,7 +227,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
 
     {kept, _used} =
       Enum.reduce_while(messages, {[], 0}, fn m, {kept, used} ->
-        size = String.length(page_line(session, m)) + 2
+        size = String.length(Delivery.text(page_line(session, m))) + 2
 
         if kept != [] and used + size > budget,
           do: {:halt, {kept, used}},
@@ -215,7 +238,27 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   end
 
   defp page_line(session, m),
-    do: "[#{m.turn_ref}] #{m.role}, #{when_said(m)}: " <> message_cut(session, m)
+    do:
+      Delivery.join(["[#{m.turn_ref}] #{m.role}, #{when_said(m)}: ", clipped_message(session, m)])
+
+  defp clipped_message(session, m) do
+    words = String.slice(m.content || "", 0, @transcript_message_chars)
+    cut = message_cut(session, m)
+
+    Delivery.join([
+      message_unit(session.key, m, words, :read),
+      String.replace_prefix(cut, words, "")
+    ])
+  end
+
+  defp message_unit(key, %{turn_ref: ref} = m, words, stage) when is_binary(ref) do
+    Delivery.unit(words, "transcript/#{key}/#{ref}", stage, %{
+      revision: Map.get(m, :sequence) || m.sent_at,
+      role: m.role
+    })
+  end
+
+  defp message_unit(_, _, words, _), do: words
 
   # Each leg's text, and whether either has a page after this one.
   defp transcript_search_text(turn, q, by, phrase, phrase_text) do
@@ -229,7 +272,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
       "both" ->
         seen = if turn.meaning.page > 1, do: [], else: phrase
         {near, more} = meaning_text(turn, q, seen)
-        {"By phrase:\n" <> phrase_text <> "\n\nBy meaning:\n" <> near, more}
+        {Delivery.join(["By phrase:\n", phrase_text, "\n\nBy meaning:\n", near]), more}
     end
   end
 
@@ -255,11 +298,10 @@ defmodule Oneiroi.Brain.Tools.Conversations do
       ]
     }
 
-    Page.header(paged) <> "\n" <> body <> Page.cut(paged)
+    Delivery.join([Page.header(paged), "\n", body, Page.cut(paged)])
   end
 
-  # Her room's messages, the page asked for (kumbukumbu#67). Her own
-  # reads are whole: a private session of hers is hers to search.
+  # Both search legs exclude sealed and unshared private records at source.
   defp phrase_page(turn, q, opts, page) do
     {across?, opts} = Keyword.pop(opts, :across_domains, false)
     within = Kumbukumbu.within(turn.resident_id, turn.session_key, across?)
@@ -269,10 +311,18 @@ defmodule Oneiroi.Brain.Tools.Conversations do
         {:resident, turn.resident_id},
         turn.resident_id,
         q,
-        [within: within, limit: @phrase_page, offset: (page - 1) * @phrase_page] ++ opts
+        [witness: true, within: within, limit: @phrase_page, offset: (page - 1) * @phrase_page] ++
+          opts
       )
 
-    {Enum.map(rows, &elem(&1, 0)), more}
+    {visible_hits(Enum.map(rows, &elem(&1, 0)), turn), more}
+  end
+
+  defp visible_hits([], _), do: []
+
+  defp visible_hits(rows, turn) do
+    labels = CommonRecall.labels(turn.resident_id, Enum.map(rows, & &1.turn_ref))
+    Enum.filter(rows, &ReadAccess.labels?(turn, labels[&1.turn_ref]))
   end
 
   defp phrase_paging(args) do
@@ -350,14 +400,15 @@ defmodule Oneiroi.Brain.Tools.Conversations do
 
   defp phrase_text(turn, rows, q, page) do
     lines =
-      Enum.map_join(
-        rows,
-        "\n",
-        &("[#{&1.session_key}/#{&1.turn_ref}] #{&1.role}, #{local_day(&1.sent_at)}#{opens_at(turn, &1.session_key, &1.turn_ref)}: " <>
-            Cut.around(&1.content || "", q, 160))
-      )
+      Enum.map(rows, fn m ->
+        line =
+          "[#{m.session_key}/#{m.turn_ref}] #{m.role}, #{local_day(m.sent_at)}#{opens_at(turn, m.session_key, m.turn_ref)}: " <>
+            Cut.around(m.content || "", q, 160)
 
-    "Page #{page}:\n" <> lines
+        message_unit(m.session_key, m, line, :hit)
+      end)
+
+    Delivery.join(["Page #{page}:\n", Delivery.join(lines, "\n")])
   end
 
   defp near_text([], _turn, 1), do: "Nothing embedded comes near that yet."
@@ -366,11 +417,14 @@ defmodule Oneiroi.Brain.Tools.Conversations do
 
   defp near_text(near, turn, page) do
     lines =
-      Enum.map_join(near, "\n", fn p ->
-        "[#{p.session_key}/#{p.turn_ref}] #{p.role}, #{local_day(p.sent_at)}, score #{score(p.distance)}#{opens_at(turn, p.session_key, p.turn_ref)}: #{opening(p.text, 280)}"
+      Enum.map(near, fn p ->
+        line =
+          "[#{p.session_key}/#{p.turn_ref}] #{p.role}, #{local_day(p.sent_at)}, score #{score(p.distance)}#{opens_at(turn, p.session_key, p.turn_ref)}: #{opening(p.text, 280)}"
+
+        message_unit(p.session_key, p, line, :hit)
       end)
 
-    "Page #{page}, nearest first unless sorted:\n" <> lines
+    Delivery.join(["Page #{page}, nearest first unless sorted:\n", Delivery.join(lines, "\n")])
   end
 
   # How near, from the cosine distance: 1 the same direction, 0 unrelated.
@@ -412,8 +466,10 @@ defmodule Oneiroi.Brain.Tools.Conversations do
           for i <- at do
             m = Enum.at(messages, i)
 
-            "[#{m.turn_ref}] #{m.role}, #{when_said(m)}, message #{offset + i + 1} of #{total}, whole:\n" <>
-              (m.content || "")
+            Delivery.join([
+              "[#{m.turn_ref}] #{m.role}, #{when_said(m)}, message #{offset + i + 1} of #{total}, whole:\n",
+              message_unit(session.key, m, m.content || "", :read)
+            ])
           end
 
         # Past the bound on one answer, the turn's words a page at a time,
@@ -422,7 +478,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
         Page.answer(
           "transcript_read",
           [{"session", session.key}, {"message", ref}],
-          Enum.join(
+          Delivery.join(
             ["Conversation #{session.key} (#{session.kind})"] ++ before ++ whole ++ after_,
             "\n\n"
           ),
@@ -433,7 +489,11 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   end
 
   defp context_line(session, side, m),
-    do: "(#{side}) [#{m.turn_ref}] #{m.role}, #{when_said(m)}: " <> message_cut(session, m)
+    do:
+      Delivery.join([
+        "(#{side}) [#{m.turn_ref}] #{m.role}, #{when_said(m)}: ",
+        clipped_message(session, m)
+      ])
 
   # Paged by the read contract (brain#135): from counts messages, and a
   # from past the last is refused with the count.
@@ -442,7 +502,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
     # of hers, in any domain. A page is read in the database, never the
     # whole conversation (kumbukumbu#94): a long one is held a page at a
     # time, and only what the page shows joins the turn's ledger.
-    case transcript_window(turn.resident_id, key, args["message"], from) do
+    case authorized_window(turn, key, args["message"], from) do
       {:ok, session, messages, offset, total, ref} ->
         # A page holds what fits the bound on one answer (brain#139), and
         # only what it shows joins the ledger.
@@ -457,8 +517,10 @@ defmodule Oneiroi.Brain.Tools.Conversations do
 
         shown_messages(turn, session, messages, ref)
 
-        transcript_answer(session, messages, offset, total, ref, from) <>
+        Delivery.join([
+          transcript_answer(session, messages, offset, total, ref, from),
           annotated(turn, key, messages)
+        ])
 
       :no_turn ->
         "Not done: conversation #{key} has no message #{args["message"]}; a search hit's [session/turn] names one."
@@ -475,7 +537,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
     upto = from + length(page)
 
     lines =
-      Enum.map_join(page, "\n\n", &page_line(session, &1))
+      Delivery.join(Enum.map(page, &page_line(session, &1)), "\n\n")
 
     paged = %{
       tool: "transcript_read",
@@ -487,9 +549,12 @@ defmodule Oneiroi.Brain.Tools.Conversations do
       call: [{"session", session.key}]
     }
 
-    Page.header(paged) <>
-      "\nConversation #{session.key} (#{session.kind}), messages #{from + 1}–#{upto} of #{total}:\n\n" <>
-      lines <> Page.cut(paged)
+    Delivery.join([
+      Page.header(paged),
+      "\nConversation #{session.key} (#{session.kind}), messages #{from + 1}–#{upto} of #{total}:\n\n",
+      lines,
+      Page.cut(paged)
+    ])
   end
 
   # Each message as shown, for the memory door's read check (brain#177):
@@ -561,11 +626,12 @@ defmodule Oneiroi.Brain.Tools.Conversations do
            q,
            min(want * 3, 300),
            turn.resident,
-           [across_domains: Map.get(turn, :across_domains?, false)] ++ m.narrow
+           [witness: true, across_domains: Map.get(turn, :across_domains?, false)] ++ m.narrow
          ) do
       {:ok, rows} ->
         near =
           rows
+          |> visible_hits(turn)
           |> Enum.reject(&MapSet.member?(seen, &1.turn_ref))
           |> Enum.uniq_by(&{&1.session_key, &1.turn_ref, &1.role})
 

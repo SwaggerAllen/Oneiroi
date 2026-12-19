@@ -22,6 +22,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Coders
+  alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains
@@ -599,9 +600,23 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         paths: %{}
       })
 
-  def ranked_index(resident_id, session_key, vector) do
+  def ranked_index(resident_id, session_key, vector),
+    do: common_index(resident_id, session_key, vector, nil)
+
+  def common_index(id, key, nil, _numbers), do: ranked_index(id, key, nil)
+
+  def common_index(resident_id, session_key, vector, numbers) do
     unpinned = resident_id |> with_domains() |> Enum.reject(& &1.pinned_at)
     {current, in_room, held} = split(resident_id, session_key, unpinned)
+
+    {in_room, held} =
+      if numbers do
+        allowed = MapSet.new(numbers)
+        {Enum.filter(in_room, &MapSet.member?(allowed, &1.number)), []}
+      else
+        {in_room, held}
+      end
+
     by_number = Map.new(in_room, &{&1.number, &1})
     held_by_number = Map.new(held, &{&1.number, &1})
     considered = Config.fetch!(:kumbukumbu, :index_considered)
@@ -610,7 +625,17 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
     {candidates, approached, seeds} =
       Scope.resident(resident_id, fn ->
-        nearest = Store.nearest_vectors(vector, "bookmark", considered * 3)
+        nearest =
+          if numbers do
+            Store.admitted_vectors(
+              vector,
+              Map.keys(by_number),
+              Config.fetch!(:kumbukumbu, :embedding_model),
+              considered
+            )
+          else
+            Store.nearest_vectors(vector, "bookmark", considered * 3)
+          end
 
         near =
           nearest
@@ -638,8 +663,13 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     # the turn's context (kumbukumbu#154): `<seeds> | {citation=all,
     # memory=all} [<candidates>]`, uncapped. The index reads today's
     # arithmetic off what the hop gathered, and nothing else of it.
-    run =
-      Traversal.default_context(resident_id, seeds, Enum.map(candidates, & &1.bookmark.number))
+    destinations =
+      if numbers,
+        do: Enum.sort(Map.keys(by_number)),
+        else: Enum.map(candidates, & &1.bookmark.number)
+
+    run = Traversal.default_context(resident_id, seeds, destinations)
+    path_rows = if numbers, do: Enum.map(in_room, &%{bookmark: &1}), else: candidates
 
     pull = if run, do: Ranking.pull(run.gathered, seeds, run.slug), else: %{}
 
@@ -663,7 +693,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     |> ranked_index_built(length(in_room), Local.zone(resident_id))
     |> with_doors(doors(resident_id, current, approached))
     |> Map.put(:traversal, run && Map.take(run, [:expression, :record]))
-    |> Map.put(:paths, return_paths(run, seeds, ranking.ranked ++ ranking.rejected))
+    |> Map.put(:paths, return_paths(run, seeds, path_rows))
     |> Map.put(
       :rank_scores,
       Map.new(ranking.ranked ++ ranking.rejected, &{&1.bookmark.number, &1.score})
@@ -855,6 +885,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   defp page_match?(b, opts) do
     Enum.all?(opts, fn
+      {:authorized, numbers} -> MapSet.member?(numbers, b.number)
       {:before, n} when is_integer(n) -> b.number < n
       {:pinned, true} -> b.pinned_at != nil
       {:tag, tag} when is_binary(tag) and tag != "" -> tag in b.tags
@@ -1860,17 +1891,31 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def turn_learning(scope, resident_id, turn_ref) do
     case Scope.resident(resident_id, fn -> Store.turn_learning(turn_ref) end) do
       nil ->
-        absent_learning(turn_ref)
+        facts_only(scope, resident_id, turn_ref)
 
       row ->
         with :ok <- turn_visible(scope, row), do: visible_learning(row, scope, resident_id)
     end
   end
 
+  defp facts_only(scope, id, turn_ref) do
+    rows = Scope.run(scope, fn -> Store.retrieval_evidence(id, turn_ref) end)
+
+    case CommonRecall.visible(scope, id, rows) do
+      [] -> absent_learning(turn_ref)
+      facts -> {:ok, %{turn_ref: turn_ref, facts: facts}}
+    end
+  end
+
   defp visible_learning(row, scope, resident_id) do
     facts = Scope.run(scope, fn -> Store.retrieval_evidence(resident_id, row.turn_ref) end)
-    learned = learning(row, Scope.resident(resident_id, fn -> cited(row) end))
-    {:ok, Map.put(learned, :facts, facts)}
+
+    if CommonRecall.visible(scope, resident_id, facts) == facts do
+      learned = learning(row, Scope.resident(resident_id, fn -> cited(row) end))
+      {:ok, Map.put(learned, :facts, facts)}
+    else
+      absent_learning(row.turn_ref)
+    end
   end
 
   defp turn_visible({:account, _} = scope, row) do

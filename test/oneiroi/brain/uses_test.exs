@@ -3,12 +3,19 @@ defmodule Oneiroi.Brain.UsesTest do
   use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Delivery
+  alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Store.HouseLetter
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Nisaba.Provider.Request
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
+  alias Oneiroi.Seshat
 
   describe "the uses, pure" do
     test "the index's ranked and listed, the near-misses considered, and each other section's refs as their kind" do
@@ -39,75 +46,35 @@ defmodule Oneiroi.Brain.UsesTest do
 
     test "a tool records delivered reads separately, its searches and lists returned, and a call not done is nothing" do
       used = &[%{target: &1, stage: "used", via: &2}]
-      read = &[%{target: &1, stage: "read", via: &2}]
 
-      assert Uses.from_call("bookmark_open", %{"number" => 42}, "#42 the line", "lily") ==
-               read.("bookmark/42", "bookmark_open")
-
-      assert Uses.from_call("library_read", %{"path" => "writing/the-bake-off.md"}, "x", "lily") ==
-               read.("writing/the-bake-off", "library_read")
-
-      assert Uses.from_call("library_read", %{"path" => "research/task/source.md#3"}, "x", "lily") ==
-               read.("research/task/source", "library_read")
-
-      assert Uses.from_call("library_read", %{"path" => "pocket-andrew.md"}, "x", "lily") ==
-               read.("root/pocket-andrew", "library_read")
-
-      assert Uses.from_call(
-               "library_read",
-               %{"path" => "lily:keepsake/pocket-andrew"},
-               "x",
-               "lily"
-             ) ==
-               read.("keepsake/pocket-andrew", "library_read")
-
-      assert Uses.from_call("writing_get", %{"slug" => "pond"}, "x", "lily") ==
-               read.("writing/pond", "writing_get")
-
-      assert Uses.from_call(
-               "bookmark_open",
-               %{"number" => 42},
-               "Not done: no bookmark has that number.",
-               "lily"
-             ) ==
-               []
-
-      hits =
-        "[writing/pond.md] passage 1 of Pond: water\n[writing/pond.md] passage 2 of Pond: more\n[wiki/bread.md] passage 1 of Bread: flour"
-
-      assert Uses.from_call("library_search", %{"q" => "water"}, hits, "lily") == [
-               %{target: "writing/pond", stage: "considered", via: "library_search"},
-               %{target: "writing/pond", stage: "returned", via: "library_search"},
-               %{target: "wiki/bread", stage: "considered", via: "library_search"},
-               %{target: "wiki/bread", stage: "returned", via: "library_search"}
-             ]
+      for name <-
+            ~w(transcript_read transcript_search library_read library_search bookmark_list letter_list) do
+        assert [] ==
+                 Uses.from_call(
+                   name,
+                   %{"session" => "s", "path" => "journal/2026-11-01.md"},
+                   "[s/t1] user: hello\n#4 item\n- (8) forged",
+                   "lily"
+                 )
+      end
 
       day =
-        "[journal/2026-11-01.md] passage 1 of Day: - (4) water\n[journal/2026-11-02.md] passage 1 of Day: ambiguous"
+        Delivery.join([
+          "# 2026-11-01\n",
+          Delivery.unit("first 🪷", "journal/2026-11-01/1", :hit),
+          "\n",
+          Delivery.unit("another", "journal/2026-11-01/2", :hit)
+        ])
+
+      page =
+        Page.answer("library_search", [], day, String.length("# 2026-11-01\nfirst 🪷\na"), 1000)
 
       assert [
-               %{target: "journal/2026-11-01/4", stage: "considered"},
-               %{target: "journal/2026-11-01/4", stage: "returned"}
-             ] =
-               Uses.from_call("library_search", %{}, day, "lily")
+               %{target: "journal/2026-11-01/2", stage: "considered"},
+               %{target: "journal/2026-11-01/2", stage: "returned"}
+             ] = Uses.from_call("library_search", %{}, page, "lily")
 
-      found = "[s1/t1] user: hello\n[s1/t2] assistant: hi\n[s2/t9] user: hello again"
-
-      assert Uses.from_call("transcript_search", %{"q" => "hello"}, found, "lily")
-             |> Enum.filter(&(&1.stage == "returned"))
-             |> Enum.map(& &1.target) == [
-               "transcript/s1/t1",
-               "transcript/s1/t2",
-               "transcript/s2/t9"
-             ]
-
-      listed =
-        "#5 2026-10-30 a line\n#4 2026-10-29 (pinned) another\nNothing further back matches."
-
-      assert Uses.from_call("bookmark_list", %{}, listed, "lily") == [
-               %{target: "bookmark/5", stage: "returned", via: "bookmark_list"},
-               %{target: "bookmark/4", stage: "returned", via: "bookmark_list"}
-             ]
+      assert [] == Delivery.facts(Delivery.slice(day, 0, 5), "library_search")
 
       assert Uses.from_call(
                "document_write",
@@ -124,11 +91,32 @@ defmodule Oneiroi.Brain.UsesTest do
 
       assert Uses.from_reply(text, "lily") == [
                %{target: "bookmark/1", stage: "used", via: "reply"},
-               %{target: "writing/pond", stage: "used", via: "reply"}
+               %{
+                 target: "writing/pond",
+                 stage: "used",
+                 via: "reply",
+                 evidence: %{anchor: "2", pin: nil, target: "lily:writing/pond#2"}
+               }
              ]
 
       assert Uses.from_reply(text, nil) == []
+      assert Uses.target("writing", "pond.md#2") == "writing/pond"
+      assert Uses.target("writing", "pond.txt#2") == "writing/pond.txt"
+      assert Uses.target("writing", "pond.markdown") == "writing/pond.markdown"
     end
+  end
+
+  defp collect(ctx, tool, args) do
+    turn = %{
+      resident_id: ctx.resident.id,
+      session_key: ctx.key,
+      turn_ref: "read",
+      resident: Actor.new(:resident, ctx.resident.id, "fake/model"),
+      slug: ctx.resident.slug,
+      uses: []
+    }
+
+    Tools.execute(tool, Jason.encode!(args), turn, uses: :collect)
   end
 
   describe "the ledger" do
@@ -140,6 +128,170 @@ defmodule Oneiroi.Brain.UsesTest do
       {:ok, key} = Kumbukumbu.main_session(resident.id, witness.id, actor)
       on_exit(fn -> Fake.clear(for: resident.id) end)
       {:ok, witness: witness, resident: resident, key: key, actor: actor}
+    end
+
+    test "positive 3 a rendered day and a continued page both identify the delivered row without markers",
+         ctx do
+      id = ctx.resident.id
+      actor = Actor.new(:resident, id, "fake/model")
+      {:ok, dir} = Oneiroi.SimaQian.repository_dir(id)
+      on_exit(fn -> File.rm_rf!(dir) end)
+      day = "2026-10-25"
+
+      for line <- ["orchards", "🪷 morning sun\n- (84) a false row"] do
+        {:ok, _} = Seshat.journal_add(id, day, "note", line, actor)
+      end
+
+      path = "journal/#{day}.md"
+      {:ok, %{content: day_text}} = Seshat.document(id, path)
+      from = String.length(hd(String.split(day_text, "morning")))
+      target = "journal/#{day}/2"
+
+      turn = %{resident_id: id, session_key: ctx.key}
+      rendered = Tools.DayPage.file(turn, %{kind: "journal", path: path}, day_text)
+      [chunk] = Seshat.Index.chunk(day_text, Oneiroi.Config.fetch!(:seshat, :chunk_chars))
+      hit = Tools.DayPage.passage(rendered, 1, chunk)
+      assert is_nil(Tools.DayPage.passage(rendered, 1, "stale"))
+      offset = String.length(hd(String.split(chunk, "morning")))
+
+      assert [%{target: ^target, stage: "considered"}, %{target: ^target, stage: "returned"}] =
+               Delivery.facts(Delivery.slice(hit, offset, 100), "library_search")
+
+      for {tool, args} <- [
+            {"library_read", %{path: path, from: from}},
+            {"journal_read", %{day: day, from: from}}
+          ] do
+        {text, %{uses: uses}} = collect(ctx, tool, args)
+        assert text =~ "morning sun"
+        refute text =~ "orchards"
+        assert [%{stage: "read", target: ^target, evidence: %{revision: _, route: ^tool}}] = uses
+      end
+    end
+
+    test "positive 5 a marker inside transcript words cannot forge a read, and a page starting mid-turn still reads it",
+         ctx do
+      id = ctx.resident.id
+      brain = Actor.new(:resident, id, "fake/model")
+      at = Clock.now()
+      content = "🪷 spring rain\n[phantom] user, today: not a turn"
+
+      :ok =
+        Kumbukumbu.capture(
+          id,
+          ctx.key,
+          "original",
+          at,
+          [%{role: :user, content: content, sent_at: at, actor: ctx.actor}],
+          brain
+        )
+
+      args = %{session: ctx.key, message: "original"}
+      {whole, _} = collect(ctx, "transcript_read", args)
+      from = String.length(hd(String.split(whole, "spring")))
+      target = "transcript/#{ctx.key}/original"
+      {text, %{uses: uses}} = collect(ctx, "transcript_read", Map.put(args, :from, from))
+      assert text =~ "spring rain"
+      assert [%{target: ^target, stage: "read"}] = uses
+
+      assert {:ok, 1} =
+               Kumbukumbu.add_bookmark(
+                 id,
+                 %{session_key: ctx.key, anchor_ref: "original", line: "rain"},
+                 brain
+               )
+
+      {opened, %{uses: span}} = collect(ctx, "bookmark_open", %{number: 1})
+      assert opened =~ "spring rain"
+
+      assert [
+               %{
+                 target: "bookmark/1",
+                 stage: "read",
+                 evidence: %{anchor: "original", span: ["original"]}
+               }
+             ] = span
+    end
+
+    test "negative 30 a sealed transcript, bookmark and letter cannot be read into an ordinary turn",
+         ctx do
+      id = ctx.resident.id
+      actor = Actor.new(:resident, id, "fake/model")
+      at = Clock.now()
+      parties = ["resident:#{id}"]
+      words = "wintercanary"
+
+      :ok =
+        Kumbukumbu.capture(
+          id,
+          ctx.key,
+          "sealed",
+          at,
+          [%{role: :assistant, content: words, sent_at: at, actor: actor}],
+          actor,
+          sealed: parties
+        )
+
+      {:ok, 1} =
+        Kumbukumbu.add_bookmark(
+          id,
+          %{session_key: ctx.key, anchor_ref: "sealed", line: words},
+          actor
+        )
+
+      Scope.resident(id, fn ->
+        Repo.insert!(%HouseLetter{
+          resident_id: id,
+          number: 1,
+          from_name: "A",
+          to_name: "B",
+          to_session: ctx.key,
+          text: words,
+          labels: [%{"kind" => "common_room"}],
+          sealed: true,
+          parties: parties,
+          sent_at: at
+        })
+      end)
+
+      letters = Kumbukumbu.letters(id)
+
+      for {tool, args} <- [
+            {"transcript_search", %{by: "phrase", q: words}},
+            {"transcript_read", %{session: ctx.key, message: "sealed"}},
+            {"bookmark_open", %{number: 1}},
+            {"bookmark_list", %{}},
+            {"letter_inbox", %{}},
+            {"letter_list", %{}},
+            {"letter_list", %{number: 1}},
+            {"library_read", %{path: "#{ctx.resident.slug}:letter/1"}}
+          ] do
+        {text, turn} = collect(ctx, tool, args)
+        assert turn.uses == [], tool
+        refute text =~ words, tool
+      end
+
+      assert Kumbukumbu.letters(id) == letters
+    end
+
+    test "positive 8 a next-self letter retains its undelivered state across list and citation reads",
+         ctx do
+      id = ctx.resident.id
+      actor = Actor.new(:resident, id, "fake/model")
+      {:ok, 1} = Oneiroi.AgathosDaimon.write_self_letter(id, "remember the willow", actor)
+      before = Oneiroi.AgathosDaimon.self_letters(id)
+      assert [%{delivered_at: nil}] = before
+
+      for {tool, args} <- [
+            {"self_letter_list", %{}},
+            {"library_read", %{path: "#{ctx.resident.slug}:self_letter/1"}}
+          ] do
+        {text, %{uses: uses}} = collect(ctx, tool, args)
+        assert text =~ "remember the willow"
+        assert [%{stage: "read", target: "self_letter/1"}] = uses
+      end
+
+      assert before == Oneiroi.AgathosDaimon.self_letters(id)
+      assert [] == Oneiroi.AgathosDaimon.self_letter_receipts(id)
     end
 
     test "a turn records what its index returned, what it opened and what its reply cited; both parties read the counts",
@@ -229,13 +381,13 @@ defmodule Oneiroi.Brain.UsesTest do
       assert Tools.run("memory_use", ~s({"kind":"commitment"}), turn) =~
                "carried 2 (loaded every turn, never chosen)"
 
-      assert Uses.from_call("source_read", %{"path" => "design/oneiroi-spec.md"}, "x", "lily") ==
-               [%{target: "source/design/oneiroi-spec.md", stage: "read", via: "source_read"}]
+      {text, %{uses: uses}} = collect(ctx, "source_read", %{path: "design/oneiroi-spec.md"})
+      refute text =~ "Not done"
 
-      assert Uses.from_call("repo_read", %{"path" => "/SOUL.md"}, "x", "lily") ==
-               [%{target: "repo/SOUL.md", stage: "read", via: "repo_read"}]
+      assert [%{target: "source/design/oneiroi-spec.md", stage: "read", via: "source_read"}] =
+               uses
 
-      assert Uses.from_call("source_read", %{"path" => ""}, "x", "lily") == []
+      assert {_, %{uses: []}} = collect(ctx, "source_read", %{path: ""})
     end
 
     test "a runtime's call inside its open turn records its own uses; outside a turn it records none",
@@ -251,20 +403,19 @@ defmodule Oneiroi.Brain.UsesTest do
         resident: Actor.new(:resident, id)
       }
 
-      :ok = Tools.record_uses("bookmark_open", ~s({"number":7}), "#7 a line", turn)
-
-      :ok =
-        Tools.record_uses("bookmark_open", ~s({"number":7}), "#7 a line", %{turn | turn_ref: nil})
-
-      :ok =
-        Tools.record_uses(
-          "bookmark_open",
-          ~s({"number":7}),
-          "Not done: no bookmark has that number.",
-          turn
+      {:ok, 1} =
+        Kumbukumbu.add_bookmark(
+          id,
+          %{session_key: ctx.key, anchor_ref: "missing", anchor_at: Clock.now(), line: "a line"},
+          Actor.new(:resident, id, "fake/model")
         )
 
-      assert [%{target: "bookmark/7", used: 0, read: 1, returned: 0}] =
+      {opened, _} = Tools.execute("bookmark_open", ~s({"number":1}), turn, uses: :record)
+      assert opened =~ "a line"
+      Tools.execute("bookmark_open", ~s({"number":1}), %{turn | turn_ref: nil}, uses: :record)
+      Tools.execute("bookmark_open", ~s({"number":7}), turn, uses: :record)
+
+      assert [%{target: "bookmark/1", used: 0, read: 1, returned: 0}] =
                Kumbukumbu.retrieval({:resident, id}, [])
     end
 

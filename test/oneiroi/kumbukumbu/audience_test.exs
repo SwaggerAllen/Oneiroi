@@ -8,6 +8,7 @@ defmodule Oneiroi.Kumbukumbu.AudienceTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.CommonRecall
 
   @andrew "account:00000000-0000-0000-0000-00000000000a"
   @lily "resident:00000000-0000-0000-0000-00000000000b"
@@ -189,11 +190,33 @@ defmodule Oneiroi.Kumbukumbu.AudienceTest do
     policy = %{domain: @work, default: "deny", allow: [%{kind: "household", id: "h1"}], deny: []}
     snapshot = %{@v1 | policies: [policy | Enum.take(@policies, 2)]}
     rows = [input("journal", [@work]), input("dyad", [@recovery])]
-    assert Audience.decide(rows, @house, snapshot, :hard).allowed == ["journal"]
+
+    sources =
+      for row <- rows, [label] = row.labels do
+        %{
+          citation: row.id,
+          labels: [%{"person" => label.person, "domain" => label.domain}],
+          excerpt: "words for #{row.id}",
+          revision: "sensitive revision",
+          semantic: 1.0
+        }
+      end
+
+    deliver = fn audience, policies ->
+      decision = Audience.decide(rows, audience, policies, :hard)
+      CommonRecall.authorized(sources, nil, decision)
+    end
+
+    assert [%{excerpt: "words for journal"}] = original = deliver.(@house, snapshot)
 
     for audience <- [@public, Audience.audience("processor", "embed")] do
-      assert Audience.decide(rows, audience, snapshot, :hard).allowed == []
+      assert Jason.encode!(deliver.(audience, snapshot)) == "[]"
     end
+
+    revoked = %{policy | deny: policy.allow}
+    assert [] == deliver.(@house, %{snapshot | policies: [revoked]})
+    assert [] == deliver.(@house, @v1)
+    assert original == deliver.(@house, snapshot)
   end
 
   test "positive 38 a pinned private use grants no delivery rights" do

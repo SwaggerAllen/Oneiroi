@@ -64,7 +64,7 @@ defmodule Oneiroi.Seshat.Resolution do
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna
 
-  @records ~w(bookmark habit seed soul commitment position prediction date figure)
+  @records ~w(bookmark habit seed soul state commitment position prediction date figure)
   # The targets apsu#70 added: a letter and a letter to her next self
   # (kumbukumbu#173), a queue's task, step and question (sunna#223).
   @letters ~w(letter self_letter)
@@ -236,6 +236,10 @@ defmodule Oneiroi.Seshat.Resolution do
 
   # ---- her own scope (and her witness's reading of it) ----
 
+  defp own(reader, r, %{kind: "root", ref: name, anchor: key, pin: nil}, _opts, how)
+       when name in ["STATE", "STATE.md"] and is_binary(key),
+       do: record(reader, r, "state", key, how)
+
   defp own(reader, r, %{kind: "transcript"} = c, opts, how),
     do: transcript(reader, r, c, how, opts)
 
@@ -362,12 +366,27 @@ defmodule Oneiroi.Seshat.Resolution do
     end
   end
 
+  defp record(_reader, r, "state", key, _how) do
+    case Enum.find(AgathosDaimon.state_lines(r.id), &(&1.key == key)) do
+      nil ->
+        unnamed(:missing_row, kind: "state", ref: key)
+
+      line ->
+        ok(
+          "#{line.text} (verified #{line.verified_at})",
+          opens(r.slug, "state", nil, ref: key),
+          [],
+          line.text
+        )
+    end
+  end
+
   defp record(_reader, r, "position", ref, _how) do
     with {:ok, number} <- integer(ref),
          %{} = p <- Enum.find(Eunomia.positions(r.id), &(&1.number == number)) do
       label =
         if p.replaced_by,
-          do: "#{p.statement} (replaced by position #{p.replaced_by})",
+          do: "#{p.statement} (historical, replaced by position #{p.replaced_by})",
           else: p.statement
 
       ok(label, opens(r.slug, "position", nil, ref: ref))

@@ -275,7 +275,24 @@ defmodule Oneiroi.Kumbukumbu.Store do
         target -> from(c in query, where: c.target == ^target)
       end
 
-    Repo.all(query)
+    rows = Repo.all(query)
+    if opts[:last_turn], do: last_turn(rows, opts[:resident_id]), else: rows
+  end
+
+  defp last_turn(rows, id) do
+    names = Enum.map(rows, & &1.target)
+
+    query =
+      from(u in RetrievalUse,
+        where: u.target in ^names and u.stage != "feedback",
+        distinct: u.target,
+        order_by: [asc: u.target, desc: u.at, desc: u.turn_ref],
+        select: {u.target, u.turn_ref}
+      )
+
+    scoped = if id, do: from(u in query, where: u.resident_id == ^id), else: query
+    latest = Map.new(Repo.all(scoped))
+    Enum.map(rows, &Map.put(&1, :last_turn_ref, latest[&1.target]))
   end
 
   @doc """
@@ -1126,6 +1143,20 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
+  @doc "Document identities already recorded in this session and turn."
+  def turn_lineages(id, key, turn) do
+    Repo.all(
+      from(u in RetrievalUse,
+        where:
+          u.resident_id == ^id and u.session_key == ^key and u.turn_ref == ^turn and
+            not is_nil(fragment("?->>'lineage'", u.evidence)),
+        order_by: [desc: u.at, desc: u.position],
+        select: {fragment("?->>'lineage'", u.evidence), u.target}
+      )
+    )
+    |> Map.new()
+  end
+
   @doc "Retrieval facts visible to the current scope for one turn."
   def retrieval_evidence(id, turn_ref) do
     Repo.all(
@@ -1427,6 +1458,21 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
+  def admitted_vectors(vector, numbers, model, limit) do
+    Repo.all(
+      from(v in Vector,
+        join: b in Bookmark,
+        on: b.resident_id == v.resident_id and b.number == v.number,
+        where: v.kind == "bookmark" and v.number in ^numbers and v.model == ^model,
+        where:
+          v.text == fragment("concat_ws(' ', nullif(?, ''), nullif(?, ''))", b.line, b.summary),
+        order_by: [asc: cosine_distance(v.embedding, ^vector), asc: v.number],
+        limit: ^limit,
+        select: %{number: v.number, distance: cosine_distance(v.embedding, ^vector)}
+      )
+    )
+  end
+
   @doc "The resident's bookmarks, newest first, each with its tags."
   @spec bookmarks() :: [Bookmark.t()]
   def bookmarks do
@@ -1524,7 +1570,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
       Repo.all(
         from(u in RetrievalUse,
           where:
-            u.turn_ref == ^turn_ref and u.via == "feedback" and u.stage in ["used", "feedback"],
+            u.turn_ref == ^turn_ref and
+              (u.via == "feedback" or
+                 fragment(~S|?->'routes' @> '[{"via":"feedback"}]'::jsonb|, u.evidence)) and
+              u.stage in ["used", "feedback"],
           distinct: true,
           select: u.target
         )
@@ -1677,6 +1726,34 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
+  # Direct and supplied references are independent of lexical hits. Match
+  # all query terms in one pass and fetch whole matching turns in order.
+  def recall_turns(patterns, targets) do
+    hits =
+      from(m in Message,
+        where: not is_nil(m.turn_ref) and m.role in ["user", "assistant"],
+        where:
+          fragment("? ILIKE ANY(?)", m.content, ^patterns) or
+            fragment("concat('transcript/', ?, '/', ?)", m.session_key, m.turn_ref) in ^targets,
+        distinct: true,
+        select: %{session: m.session_key, ref: m.turn_ref}
+      )
+
+    Repo.all(
+      from(m in Message,
+        join: h in subquery(hits),
+        on: m.session_key == h.session and m.turn_ref == h.ref,
+        join: s in Session,
+        on: s.key == m.session_key and s.resident_id == m.resident_id,
+        where:
+          not s.private and not m.sealed and not is_nil(m.account_id) and
+            m.role in ["user", "assistant"],
+        order_by: [m.session_key, m.sequence, m.position],
+        select: map(m, [:turn_ref, :session_key, :sequence, :content])
+      )
+    )
+  end
+
   def scene_labels([]), do: []
 
   def scene_labels(pairs) do
@@ -1685,7 +1762,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     Repo.query!(
       """
       SELECT DISTINCT bounds.a, bounds.b, m.session_key, m.account_id, m.sealed,
-                      m.domain_person, m.domain
+                      m.domain_person, m.domain, m.content
       FROM unnest($1::text[], $2::text[]) AS bounds(a,b)
       JOIN kumbukumbu_message lo ON lo.turn_ref = bounds.a
       JOIN kumbukumbu_message hi ON hi.turn_ref = bounds.b AND hi.session_key = lo.session_key
@@ -1708,6 +1785,42 @@ defmodule Oneiroi.Kumbukumbu.Store do
       )
     )
   end
+
+  @doc "Resident-only cutover totals at original grain, without source words."
+  def recall_inventory do
+    turns =
+      Repo.all(
+        from(m in Message,
+          join: s in Session,
+          on: s.key == m.session_key and s.resident_id == m.resident_id,
+          where: not is_nil(m.turn_ref),
+          group_by: [m.session_key, m.turn_ref],
+          select:
+            {fragment("bool_or(? OR ? OR ? IS NULL)", s.private, m.sealed, m.account_id),
+             fragment("bool_or(? IS NOT NULL)", m.domain)}
+        )
+      )
+
+    %{
+      turns: Enum.frequencies_by(turns, &turn_class/1),
+      vectors:
+        Repo.all(
+          from(v in Vector, group_by: [v.kind, v.model], select: {v.kind, v.model, count()})
+        ),
+      passages: Repo.all(from(p in Passage, group_by: p.model, select: {p.model, count()})),
+      evidence:
+        Repo.all(
+          from(u in RetrievalUse,
+            group_by: [u.target, u.stage],
+            select: {u.target, u.stage, count()}
+          )
+        )
+    }
+  end
+
+  defp turn_class({true, _}), do: :protected
+  defp turn_class({_, true}), do: :domain
+  defp turn_class(_), do: :common
 
   def record_edges(seeds) do
     Repo.all(

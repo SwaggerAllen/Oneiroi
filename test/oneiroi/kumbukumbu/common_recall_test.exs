@@ -15,7 +15,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
     known = [
       candidate("bookmark", "1"),
       candidate("journal", "2026-01-04/1"),
-      candidate("scene", "2026-01-04/1"),
+      candidate("scenes", "2026-01-04/1"),
       candidate("position", "1"),
       candidate("transcript", "session/answer"),
       candidate("letter", "1"),
@@ -60,6 +60,30 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
       })
 
     shared = CommonRecall.select("garden flowers today", rows, [], MapSet.new(), limits)
+    strong = candidate("bookmark", "1")
+    weak = candidate("letter", "1", "unrelated")
+    equal = candidate("journal", "2026-01-04/2")
+
+    mixed =
+      CommonRecall.select(
+        "garden flowers today",
+        transcripts ++ [strong, weak, equal],
+        [],
+        MapSet.new(),
+        limits
+      )
+
+    assert length(mixed.ranked) == 8
+
+    assert Enum.frequencies_by(mixed.ranked, & &1.candidate.kind) == %{
+             "bookmark" => 1,
+             "journal" => 1,
+             "transcript" => 6
+           }
+
+    assert [%{candidate: ^weak, reason: :below_threshold}] =
+             mixed.near_misses |> Enum.filter(&(&1.candidate == weak))
+
     assert length(plain.ranked) == 8
     assert length(shared.ranked) == 8
     refute Enum.any?(plain.ranked, &(&1.candidate == journal))
@@ -97,6 +121,17 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
 
     result = CommonRecall.select("", [], [first, second], MapSet.new(), @limits)
 
+    cited = %{second | evidence: [%{origin: "cited", path: []}]}
+
+    mixed =
+      CommonRecall.select("garden flowers today", [cited], [first, second], MapSet.new(), @limits)
+
+    assert mixed.considered == [second.citation]
+
+    assert [%{origins: [%{origin: "similarity", path: []}, %{origin: "cited", path: []}]}] =
+             mixed.ranked
+
+    assert mixed.explored == result.explored
     assert result.considered == []
     assert [%{candidate: ^first, origins: [%{origin: "random", path: []}]}] = result.explored
   end

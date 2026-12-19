@@ -24,6 +24,8 @@ defmodule Oneiroi.Brain.Page do
   total less the next offset (a cursor), the page says so as `remain`.
   """
 
+  alias Oneiroi.Brain.Delivery
+
   @type t :: %{
           required(:tool) => String.t(),
           required(:from) => non_neg_integer() | nil,
@@ -130,7 +132,7 @@ defmodule Oneiroi.Brain.Page do
         ) ::
           String.t()
   def answer(tool, call, text, from, bound) do
-    total = String.length(text)
+    total = String.length(Delivery.text(text))
     start = from || 0
 
     cond do
@@ -151,7 +153,14 @@ defmodule Oneiroi.Brain.Page do
 
         size = max(room, 1)
         page = %{page | next: next_from(start, size, total)}
-        header(page) <> "\n" <> String.slice(text, start, size) <> cut(page)
+
+        case text do
+          %Delivery{} ->
+            Delivery.join([header(page), "\n", Delivery.slice(text, start, size), cut(page)])
+
+          _ ->
+            header(page) <> "\n" <> String.slice(text, start, size) <> cut(page)
+        end
     end
   end
 

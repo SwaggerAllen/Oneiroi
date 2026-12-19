@@ -5,7 +5,11 @@ defmodule Oneiroi.Brain.Tools.Library do
   (seshat).
   """
 
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.Tools.DayPage
+  alias Oneiroi.Brain.Tools.Letters
+  alias Oneiroi.Brain.Tools.ReadAccess
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
@@ -289,11 +293,7 @@ defmodule Oneiroi.Brain.Tools.Library do
       # the one whole-document read there was and was told no such
       # document.
       {:ok, hits} ->
-        Enum.map_join(
-          hits,
-          "\n",
-          &"[#{&1.path}] passage #{&1.ordinal} of #{&1.title}#{imported(&1, " (", ")")}: #{&1.text}"
-        )
+        hit_lines(turn, hits)
 
       other ->
         other
@@ -422,9 +422,10 @@ defmodule Oneiroi.Brain.Tools.Library do
           "#{slug} is #{kind}, not a writing piece; library_read with that path reads it whole."
 
       _writing ->
-        case Seshat.review(turn.resident_id, "writing/#{slug}.md", marks(turn)) do
+        case writing_review(turn, slug) do
           {:ok, review} ->
-            review.rendered
+            body = Delivery.unit(review.content, "writing/#{slug}", :read)
+            Delivery.join([body, String.replace_prefix(review.rendered, review.content, "")])
 
           {:error, %Seshat.Error{kind: kind}} = refused
           when kind in [:seshat_no_such_document, :seshat_path_invalid] ->
@@ -511,6 +512,12 @@ defmodule Oneiroi.Brain.Tools.Library do
         "name what you answer: path for a document, or kind and id for a record, as classification_list names it."
 
   # Her answer to the citation migration, as the call and a trial say it.
+  defp writing_review(turn, slug) do
+    if ReadAccess.allowed?(turn, "writing/#{slug}", true),
+      do: Seshat.review(turn.resident_id, "writing/#{slug}.md", marks(turn)),
+      else: not_done() <> "no writing by that name."
+  end
+
   defp migration_answered("yes"),
     do: "Your yes is recorded; the migration rewrites the citations it listed when it next runs."
 
@@ -929,7 +936,8 @@ defmodule Oneiroi.Brain.Tools.Library do
       |> Enum.map(&marked_line(Map.put(read, :marked, &1)))
       |> Enum.max_by(&String.length/1)
 
-    String.length(frame(read, p, marked, total)) + String.length(Integer.to_string(total))
+    String.length(Delivery.text(frame(read, p, marked, total))) +
+      String.length(Integer.to_string(total))
   end
 
   defp chapter_page(%{page: p} = r) do
@@ -944,11 +952,15 @@ defmodule Oneiroi.Brain.Tools.Library do
     page = contract(r, p, next)
     title = unit_title(r.book, r.unit)
 
-    Page.header(page) <>
-      "\n" <>
-      p.text <>
-      "\n\n#{book_head(r.book)} Chapter #{r.unit}, #{title} (#{r.path}), characters #{p.from} to #{p.from + p.size} of #{p.total}. #{marked}" <>
+    Delivery.join([
+      Page.header(page),
+      "\n",
+      Delivery.unit(p.text, document_target(%{kind: "books", path: r.path}), :read, %{
+        from: p.from
+      }),
+      "\n\n#{book_head(r.book)} Chapter #{r.unit}, #{title} (#{r.path}), characters #{p.from} to #{p.from + p.size} of #{p.total}. #{marked}",
       Page.cut(page)
+    ])
   end
 
   defp contract(r, p, next) do
@@ -1002,7 +1014,43 @@ defmodule Oneiroi.Brain.Tools.Library do
   # A page by the read contract (brain#135): the header, the document's
   # own line, its text, and a cut ending in the whole next call, by the
   # name it was read by (a citation stays one).
-  defp library_page(row, content, from, name) do
+  defp hit_lines(turn, hits) do
+    case for(hit <- hits, body = hit_body(turn, hit), do: hit_line(hit, body)) do
+      [] -> "Nothing in the library is near that."
+      lines -> Delivery.join(lines, "\n")
+    end
+  end
+
+  defp hit_line(hit, body) do
+    prefix = "[#{hit.path}] passage #{hit.ordinal} of #{hit.title}#{imported(hit, " (", ")")}: "
+    Delivery.join([prefix, body])
+  end
+
+  defp hit_body(turn, %{kind: kind} = hit) when kind in ~w(journal scenes) do
+    with {:ok, %{content: raw}} <- Seshat.document(turn.resident_id, hit.path),
+         %Delivery{} = day <- DayPage.file(turn, hit, raw) do
+      DayPage.passage(day, hit.ordinal, hit.text)
+    else
+      _ -> nil
+    end
+  end
+
+  defp hit_body(turn, hit) do
+    target = document_target(hit)
+
+    if ReadAccess.allowed?(turn, target),
+      do: Delivery.unit(hit.text, target, :hit, %{passage: hit.ordinal})
+  end
+
+  defp document_target(row) do
+    ref =
+      row.path |> String.replace_prefix(row.kind <> "/", "") |> String.replace_suffix(".md", "")
+
+    "#{row.kind}/#{ref}"
+  end
+
+  defp library_page(row, answer, from, name) do
+    content = answer.text
     total = String.length(content)
 
     cond do
@@ -1014,7 +1062,7 @@ defmodule Oneiroi.Brain.Tools.Library do
         Page.past_end(from, row.path, total)
 
       true ->
-        {chunk, size} = page_cut(content, from, total)
+        {_, size} = page_cut(content, from, total)
 
         page = %{
           tool: "library_read",
@@ -1025,10 +1073,14 @@ defmodule Oneiroi.Brain.Tools.Library do
           call: [{"path", if(name in ["", nil], do: row.path, else: name)}]
         }
 
-        Page.header(page) <>
-          "\n" <>
-          page_header(row, content, from, from + size, total) <>
-          "\n" <> String.slice(chunk, 0, size) <> Page.cut(page)
+        Delivery.join([
+          Page.header(page),
+          "\n",
+          page_header(row, content, from, from + size, total),
+          "\n",
+          Delivery.slice(answer, from, size),
+          Page.cut(page)
+        ])
     end
   end
 
@@ -1157,14 +1209,15 @@ defmodule Oneiroi.Brain.Tools.Library do
   end
 
   defp target_read(asked, args, turn) do
-    opts = [pinned: args["pinned"] == true, session_key: Map.get(turn, :session_key)]
+    opts = [pinned: args["pinned"] == true]
 
     with {:ok, from} <- offset(args["from"]),
          {:ok, f} <- follow_target(turn, asked, opts),
          {:ok, text, read} <- followed_text(f, asked, args, from) do
       ledger(turn, f.opens, read)
       mark_read(turn, f.opens)
-      text <> followed_notices(asked, f.notices) <> respelled_line(f.opens)
+      answer = followed_answer(turn, f.opens, text, asked)
+      Delivery.join([answer, followed_notices(asked, f.notices), respelled_line(f.opens)])
     else
       {:past_end, refused} -> refused
       {:unresolved, words} when is_binary(words) -> words
@@ -1172,16 +1225,50 @@ defmodule Oneiroi.Brain.Tools.Library do
     end
   end
 
+  defp followed_answer(_turn, %{kind: kind, ref: ref, labels: labels}, text, asked)
+       when kind in ~w(journal scenes),
+       do: Delivery.unit(text, "#{kind}/#{ref}", :read, %{labels: labels, requested: asked})
+
+  defp followed_answer(turn, %{kind: kind, number: n, scope: scope}, text, asked)
+       when kind in ~w(letter self_letter message reply_draft) do
+    if scope == (Map.get(turn, :slug) || own_slug(turn)),
+      do: Delivery.unit(text, "#{kind}/#{n}", :read, %{requested: asked}),
+      else: text
+  end
+
+  defp followed_answer(_, _, text, _), do: text
+
   defp follow_target(turn, asked, opts) do
     case Seshat.follow(turn.resident, String.trim(asked), opts) do
       {:ok, %{opens: %{kind: kind, labels: labels}} = f} when kind in ["journal", "scenes"] ->
         authorize_row(turn, f, labels)
+
+      {:ok, %{opens: %{kind: "letter", scope: scope, number: number}} = f} ->
+        authorize_letter(turn, scope, number, f)
+
+      {:ok, %{opens: %{kind: "self_letter", number: number}} = f} ->
+        if Enum.any?(Letters.authorized_self(turn), &(&1.number == number)),
+          do: {:ok, f},
+          else: {:unresolved, not_done() <> "Record unavailable."}
 
       {:ok, f} ->
         {:ok, f}
 
       {:unresolved, u} ->
         {:unresolved, not_done() <> "#{asked} does not resolve: #{u.words}."}
+    end
+  end
+
+  defp authorize_letter(turn, scope, number, f) do
+    if scope == (Map.get(turn, :slug) || own_slug(turn)) do
+      letter = Kumbukumbu.letter(turn.resident_id, number)
+
+      case Letters.authorized(turn, List.wrap(letter)) do
+        [_] -> {:ok, f}
+        [] -> {:unresolved, not_done() <> "Record unavailable."}
+      end
+    else
+      {:ok, f}
     end
   end
 
@@ -1322,6 +1409,12 @@ defmodule Oneiroi.Brain.Tools.Library do
   # her alone, never in a trial; her witness's follow marks nothing.
   defp mark_read(%{mode: :trial}, _opens), do: :ok
 
+  defp mark_read(turn, %{kind: "letter", scope: scope, number: n}) do
+    if scope == (Map.get(turn, :slug) || own_slug(turn)) and
+         is_binary(Map.get(turn, :session_key)),
+       do: Kumbukumbu.read_letters(turn.resident_id, turn.session_key, [n], turn.resident)
+  end
+
   defp mark_read(turn, %{kind: "message", number: n, read: true}),
     do: Oneiroi.Xenia.mark(turn.resident_id, [n], turn.resident)
 
@@ -1332,22 +1425,44 @@ defmodule Oneiroi.Brain.Tools.Library do
 
   defp respelled_line(_opens), do: ""
 
+  defp document_answer(turn, %{document: %{kind: kind} = row, content: raw}, _asked)
+       when kind in ~w(journal scenes), do: DayPage.file(turn, row, raw)
+
+  defp document_answer(turn, %{document: row, content: raw} = read, asked) do
+    if ReadAccess.allowed?(turn, document_target(row), true) do
+      words = read_file(turn, row.path, raw)
+
+      Delivery.unit(words, document_target(row), :read, %{
+        requested: asked,
+        path: row.path,
+        pin: read[:pinned],
+        lineage: row.lineage,
+        revision: Seshat.Documents.hash(raw)
+      })
+    end
+  end
+
   defp document_read(asked, args, turn) do
     with {:ok, from} <- offset(args["from"]),
          {:ok, name, notices} <- followed(turn, asked, args["pinned"] == true),
-         {:ok, %{document: row, content: raw} = read} <- Seshat.read(turn.resident_id, name) do
-      content = read_file(turn, row.path, raw)
-      shown(turn, row.path, raw, content, from)
+         {:ok, %{document: row, content: raw} = read} <- Seshat.read(turn.resident_id, name),
+         %Delivery{} = answer <- document_answer(turn, read, asked) do
+      shown(turn, row.path, raw, answer.text, from)
 
-      library_page(row, content, from, name) <>
+      Delivery.join([
+        library_page(row, answer, from, name),
         annotated(turn, row) <>
-        pinned_line(read[:pinned]) <>
-        follow_line(asked, notices) <>
-        peeked(turn, row) <>
-        leased(Seshat.lease(turn.resident_id, row.path)) <>
-        shared_line(Seshat.household_shared_from(turn.resident, row.path)) <>
-        housemates_line(Seshat.household_published_by_housemates(turn.resident, row.path), true)
+          pinned_line(read[:pinned]) <>
+          follow_line(asked, notices) <>
+          peeked(turn, row) <>
+          leased(Seshat.lease(turn.resident_id, row.path)) <>
+          shared_line(Seshat.household_shared_from(turn.resident, row.path)) <>
+          housemates_line(Seshat.household_published_by_housemates(turn.resident, row.path), true)
+      ])
     else
+      nil ->
+        not_done() <> "Record unavailable."
+
       {:error, %Seshat.Error{} = e} ->
         unreadable(e) <>
           housemates_line(Seshat.household_published_by_housemates(turn.resident, asked), false)

@@ -15,6 +15,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Commands
+  alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Kumbukumbu.ContextRecord
   alias Oneiroi.Kumbukumbu.ContextTexts
   alias Oneiroi.Kumbukumbu.Conversation
@@ -431,6 +432,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   """
   def record_retrieval(resident_id, key, turn_ref, uses, %Actor{} = actor, opts \\ [])
       when is_list(uses) do
+    uses = CommonRecall.prepare(resident_id, key, turn_ref, uses)
+
     command = %Commands.RecordRetrieval{
       actor: actor,
       at: Clock.now(),
@@ -443,12 +446,21 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       uses: Enum.map(uses, &Map.take(&1, [:target, :stage, :via, :evidence])),
       embedding_model: ranked_with(uses),
       outputs: outputs(uses),
-      feedback: Keyword.get(opts, :feedback),
+      feedback: admitted_feedback(Keyword.get(opts, :feedback), uses),
       paths: paths(uses)
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
+
+  # Feed the learner the very same admitted canonical identities as the
+  # durable receipts, even if a document moved during the turn.
+  defp admitted_feedback(%{used: [_ | _]} = feedback, uses) do
+    targets = for %{via: "feedback", stage: "used", target: t} <- uses, uniq: true, do: t
+    %{feedback | used: targets}
+  end
+
+  defp admitted_feedback(feedback, _), do: feedback
 
   # The vias through which a turn's own outputs cite (kumbukumbu#156):
   # its reply, a document it writes and a letter it sends. What they
@@ -508,7 +520,13 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   end
 
   @doc "Each target retrieval touched, with its counts by stage, under the scope (`Store.retrieval_counts/1`)."
-  def retrieval(scope, opts \\ []), do: Scope.run(scope, fn -> Store.retrieval_counts(opts) end)
+  def retrieval(scope, opts \\ []),
+    do:
+      CommonRecall.visible(
+        scope,
+        opts[:resident_id],
+        Scope.run(scope, fn -> Store.retrieval_counts(opts) end)
+      )
 
   @doc "Records a compaction: the summary covering the session's messages through a store sequence (spec §5)."
   def compact(resident_id, key, turn_ref, through_sequence, summary, %Actor{} = actor) do
