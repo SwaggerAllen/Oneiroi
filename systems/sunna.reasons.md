@@ -696,6 +696,8 @@ Nothing ran on the old queue any more: the one household had cut over, so retiri
 ## #103
 Blockers say what cannot start; nothing said what should start first, so every line picked by how much a step unblocked and the witness could only steer by blocking. A ranked list says it directly, and open or closed says how much of it may run at once: the top alone keeps the design from getting too far ahead of the build, more opened lets idle residents help. The whole arrangement is sent at once because the list is one decision a witness makes by eye, and a partial move that raced another would leave an order neither meant. Closing drains rather than stops, because a run cut off mid-step costs more than the step it would have finished.
 
+Proposed, not built (task #146's decision transfer, sunna#232 and sunna#234): a batch that left the order when its last task finished could not be kept for later work, and a rule batch must stay to catch the next task that matches; so no batch finishes, and only a witness's deletion removes one. The top's hold moves to the first entry with a live task so an empty batch at the top never stalls the line.
+
 ## #104
 A promotion is one call with nothing to decide: the document, the revision its review approved, the house's default terms. Spending an agent run on it cost a conversation, turns and a disclosure review of the run's whole context, and the runs failed on exactly the gate the call itself passes cleanly. Doing it as the platform, in her name and through the same library checks, keeps every guard and drops the agent; taking it for her when the library refuses keeps a refusal from being retried every minute and leaves the judgment to her.
 
@@ -825,6 +827,8 @@ The throwback is the template's answer to "back to where", and a review without 
 
 ## #143
 The backlog is the house's priority, set by the witness by eye, and each resident should work her highest-priority step that nothing holds back. The weight it replaces counted the next layer's rows and the steps waiting on the task: an accident of how a task was laid out, its second half nearly always zero, and a second order every surface could grow from. Reading only fields that are already there leaves nothing to explain but the fields. Closing an entry is the witness's judgment about what should start, and taking a step is a person's; neither waits on the other, so active work in a closed entry happens, and finishing it costs less than stopping it (#103's drain).
+
+Proposed, not built (task #146's decision transfer, sunna#230, sunna#232 and sunna#234): a rule batch is one more entry, so the one order needs no second key; a questionable task's steps are held as a waiting task's are, from the same decision; an empty batch has nothing to offer and is passed over.
 
 ## #144
 A dependency means the whole task cannot start: one step blocked on another task while its siblings ran was never what waiting meant (#81's reason already called it one bit). The wait is information for the order and the selection, not a lock: the people and agents working the queue know things the wait does not, and a move refused because of a wait would turn a priority into a gate nobody chose.
@@ -1025,6 +1029,8 @@ Onto another template: a task opened from no template, or from the wrong one, ha
 ## #206
 A task that has started can only reach the current flow by setting its generated work aside. Everything is kept, nothing is deleted, active work is cancelled openly so no holder loses a step without being told, and the reset event is the inventory a later reader rebuilds from.
 
+Proposed, not built (task #146's decision transfer, sunna#231): a change answer makes earlier work work on a different outcome, which is what this reset exists to set aside openly; it keeps the documents and holders because the task's outcome changed, not its generated work's ownership, and the draft is redone against the new wording.
+
 ## #207
 Two flows running side by side over the same pull requests would leave some tasks half in each. Keeping the old version's open pull requests out of the pass, handling them by hand from one written list, and resetting the rest accounts for every task once.
 
@@ -1132,3 +1138,24 @@ A queue prompt, a refusal and a successful hand-off must agree about which conve
 ## #228
 
 A task can look ready while a closed batch or a full coder class keeps it off the line. The card and line use the same reasons so a witness can see what opens a place. A revision check on the queue stream keeps a stale save or resume from running against a different order.
+
+## #229
+Proposed, not built (task #146's decision transfer). The house had one way to classify a task, its project, and no way to say what kind of work it is across projects. A short set read by everyone keeps the words shared, and a retired label that stays on its tasks keeps the history true. Labelling is given to the people already working the task, because the witness alone would make him the bottleneck for classification; it stays attributed on the history because a label can move a task in the order. A label grants nothing so that classifying a task never becomes a way to change who may act or which gate applies.
+
+## #230
+Proposed, not built (task #146's decision transfer). Some tasks ask, in effect, whether their own outcome is right, and should not be worked until someone looks closely; a block on a step said the step was stuck, not that the task's outcome was in doubt. A mark on the task stops every start, close and release, because work that finishes on a doubtful outcome is the cost the mark exists to avoid, while the administrative moves that close nothing stay open so the task can be tidied while it waits. A running step is let end its turn rather than cut off, since nothing is done by side effect. One mark per task keeps one answerer and one thread instead of several answers all needed before work resumes. It is kept apart from a step question because a question lets work go on, on its lean, and this must not.
+
+## #231
+Proposed, not built (task #146's decision transfer). Clearing a mark without saying why would let the doubt vanish without an answer, so the only ways out are an answer, the marker's own withdrawal, or the task ending. Each answer that changes the task is given only by someone who could already make that change, and refer carries the recommendation to the witness otherwise, so answering never enlarges anyone's authority. A revision that changes the behaviour asked for makes earlier approvals approvals of a different outcome, so the task is reset openly as the document reset does; a clarification changes nothing approved, so work resumes. The decider classes it because only the decider knows which was meant, and reviews can contest the class. A change after merge is refused because a reset cannot unship what shipped.
+
+## #232
+Proposed, not built (task #146's decision transfer). Batches placed by hand went stale as tasks were opened and relabelled, and the witness had to sort each new task himself. A rule makes membership follow the facts, and a batch that is a real scheduled entry is what an ordering and an automatic sort mean anything on. Precedence keeps a task in exactly one place; a closed rule batch still claims what it matches so that closing it never releases its members into a lower batch to start running. A finished task keeps the batch it finished in so the finished list does not rewrite itself when a rule changes. The order inside is kept apart from membership so that rearranging a batch never changes who is in it.
+
+## #233
+Proposed, not built (task #146's decision transfer). A rule must be read the same way by everyone who sees it, so the grammar is small and mixing AND with OR without brackets is refused rather than given a precedence nobody remembers. Unknown names are refused because a misspelt label would silently match nothing. A retired label keeps its meaning in a saved rule so retiring a label never moves tasks by side effect. A save that binds to every input of its preview means the membership the witness saw is the one saved, or nothing is.
+
+## #234
+Proposed, not built (task #146's decision transfer). A batch that disappeared once its last task finished took its name, rank and place with it, so a batch meant for future work could not be kept ready, and a rule batch that emptied for a month could not catch the next matching task. Keeping every batch until it is deleted makes the witness's act the only thing that removes one. The top's hold moves to the first entry with a live task so an empty batch never stalls the work line. A deleted hand batch's tasks stay where it stood, so deleting a grouping never reorders the work in it.
+
+## #235
+Proposed, not built (task #146's decision transfer). Only the Work screen read the backlog, so a resident or her coder could not see the order her work line follows or what a batch holds. A paged read keeps a long backlog within one call's reach, and reading exactly the order the line sees keeps the tool from becoming a second order.

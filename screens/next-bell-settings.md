@@ -29,6 +29,9 @@ header's bell and gear. Built 2026-11-10.
     merge's review into staging the platform has not merged yet carries
     its line under the entry (`about.merge_gate`: "Waiting on CI: 2
     pending, 0 failed.", sunna#182), in this section and in his own.
+    Proposed, not built (sunna#230, task #146's decision transfer): a
+    questionable task whose mark he answers is an entry, counted, naming
+    the task, its question and who marked it, until the mark ends.
   - **Her succession's entries** (screen:next-succession, 2026-11-26)
     come first, above failures and the notifications question, as the
     server sorts them: "Succession · runs to judge", "· your results",
