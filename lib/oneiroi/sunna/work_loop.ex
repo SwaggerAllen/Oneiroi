@@ -1493,7 +1493,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
              key,
              activity_note(resident_id, {run_id, key}, {h, task, act}, n, left),
              :work,
-             QueueReads.activity_surface_additions(h, act)
+             QueueReads.activity_surface_additions(h, act),
+             %{task: task, act: act, space: space(resident_id, h)}
            ) do
       activity_carry_on(resident_id, run_id, {h, task, act}, n, result)
     else
@@ -1717,7 +1718,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
                    resting: resting_words(act, open)
                  }),
                  :planning,
-                 QueueReads.activity_surface_additions(h, act)
+                 QueueReads.activity_surface_additions(h, act),
+                 %{task: task, act: act, space: space(resident_id, h)}
                ) do
             {:error, %{kind: :brain_wake_outlasted}} -> {:ok, :outlasted}
             other -> other
@@ -2222,9 +2224,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  defp wake(resident_id, key, note, purpose, additions) do
+  defp wake(resident_id, key, note, purpose, additions, refs) do
     case WakeCall.wake(resident_id, key, note, purpose,
            surface_kind: :work_run,
+           wake_refs: refs,
            surface_additions: additions
          ) do
       {:error, %{site: _}} = failed ->

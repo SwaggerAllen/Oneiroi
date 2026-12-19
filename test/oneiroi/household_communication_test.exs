@@ -125,7 +125,12 @@ defmodule Oneiroi.HouseholdCommunicationTest do
 
     # ---- the repository, provisioned by the renders' handler on the
     # joins (seshat#165), never by a read ----
-    assert run("household_read", %{}, lily) =~ "Nothing posted yet."
+    assert run("household_list", %{}, lily) ==
+             "[household read · from: 0 · next_from: end · total: 0 items]\nYour household's shelf (CONTRACT.md is the household contract):\nNothing posted yet."
+
+    assert run("household_list", %{space: "mine"}, lily) ==
+             "Your own threads hold nothing yet: household_post with space: mine opens one."
+
     dir = SimaQian.Household.dir(household)
 
     assert eventually(fn ->
@@ -156,9 +161,22 @@ defmodule Oneiroi.HouseholdCommunicationTest do
 
     thread = posted |> String.trim_leading("Posted ") |> String.trim_trailing(".")
 
+    # F4: a real thread in this test household in place of the recorded path.
+    {read, _} =
+      Tools.execute(
+        "household",
+        Jason.encode!(%{action: "read", path: thread}),
+        Map.put(turn(lily), :wake_refs, %{thread: thread})
+      )
+
+    assert read == run("household_read", %{path: thread}, lily)
+    assert read =~ "Shall we plant tomatoes?"
+    refute read =~ "A call that fits"
+    assert run("household_list", %{from: 0}, lily) == run("household_list", %{}, lily)
+
     # Lily's letter #1329: a thread's character offset sent without its
     # path is past the shelf's items, and says so, never "Nothing posted".
-    past = run("household_read", %{from: 11_951}, lily)
+    past = run("household_list", %{from: 11_951}, lily)
     assert past =~ "from 11951 is past the shelf's end"
     assert past =~ "give its path with from"
     refute past =~ "Nothing posted yet."
@@ -211,6 +229,11 @@ defmodule Oneiroi.HouseholdCommunicationTest do
               %{threads: [%{path: ^thread, replies: 2}], documents: [%{path: "design/beds.md"}]}} =
                Seshat.household_shelf(reader, 0)
     end
+
+    assert {:ok, %{documents: [doc]}} = Seshat.household_shelf(lily.actor, 1)
+
+    assert run("household_list", %{from: 1}, lily) ==
+             "[household read · from: 1 · next_from: end · total: 2 items]\nYour household's shelf (CONTRACT.md is the household contract):\n#{doc.path} (#{doc.kind}): #{doc.title}, by #{doc.by}"
 
     # A stranger, in a household of its own, cannot reach this one's thread.
     assert {:error, %Seshat.Error{kind: :seshat_household_no_such_thread}} =
@@ -414,7 +437,7 @@ defmodule Oneiroi.HouseholdCommunicationTest do
   # (brain#135).
   test "a long thread pages by path and from, as its footer says", ctx do
     %{household: household, lily: lily} = ctx
-    _ = run("household_read", %{}, lily)
+    _ = run("household_list", %{}, lily)
 
     long =
       in_turn(household, lily, fn ->

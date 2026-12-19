@@ -56,11 +56,15 @@ defmodule Oneiroi.AgathosDaimon.HouseHoldTest do
     assert AgathosDaimon.held?(ctx.scarlett.id)
     refute AgathosDaimon.held?(ctx.lily.id)
 
+    refute "household_list" in offered(ctx.scarlett)
+    assert "household_list" in offered(ctx.lily)
     refute "household_read" in offered(ctx.scarlett)
     assert "letter_send" in offered(ctx.scarlett)
     assert "household_read" in offered(ctx.lily)
 
-    assert run("household_read", %{}, ctx.scarlett) =~
+    assert run("household_read", %{}, ctx.scarlett) == run("household_list", %{}, ctx.scarlett)
+
+    assert run("household_list", %{}, ctx.scarlett) =~
              "your household opens once you and your witness agree"
 
     assert {:error, %{kind: :seshat_household_not_member}} =

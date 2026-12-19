@@ -108,9 +108,9 @@ defmodule Oneiroi.Brain.Tools do
     state_set state_clear self_letter_write self_letter_list seed_plant seed_cite
     soul_cite seed_wilt seed_graduate presence_read presence_stage seed_list seed_open seed_search
     intention_record intention_list intention_close library_search
-    library_read book_read book_unread library_cited_by citation_attach citation_migration_answer writing_get writing_discuss document_write
+    library_read book_list book_read book_unread library_cited_by citation_attach citation_migration_answer writing_get writing_discuss document_write
     document_edit document_publish document_remove document_move document_classify
-    classification_list classification_answer household_read household_search household_mute household_edit
+    classification_list classification_answer household_list household_read household_search household_mute household_edit
     household_post household_reply household_react household_promote household_unpromote household_watch
     wake_log_read household_skip household_opt_out household_opt_in household_sign household_turns
     household_register turn_end household_profile source_list source_read source_search pr_meta pr_diffs
@@ -350,6 +350,9 @@ defmodule Oneiroi.Brain.Tools do
     mode = Keyword.get(opts, :mode, :run)
 
     case canonical(name, arguments, turn, mode) do
+      {:structural, words, updated} ->
+        {words, updated}
+
       {:refused, words} ->
         {words, turn}
 
@@ -418,14 +421,46 @@ defmodule Oneiroi.Brain.Tools do
     with %{} = action <- Action.resolve(name, operation),
          %Spec{} = spec <- spec(action.key),
          :ok <- action_admitted(action, spec, turn, mode) do
-      case Structure.check(Family.action_spec(action, spec), args) do
-        {:ok, normalized} -> {:ok, action, normalized}
-        {:refused, words} -> {:refused, words <> "\n" <> Family.details(action, spec)}
+      context = %{action: action, wake_refs: Map.get(turn, :wake_refs, %{})}
+
+      case Structure.validate(Family.action_spec(action, spec), args, context) do
+        {:ok, normalized} ->
+          {:ok, action, normalized}
+
+        {:refused, words, normalized} ->
+          repeated_refusal(action, spec, turn, words, normalized)
       end
     else
       nil -> invalid_action(name, operation, turn)
       {:refused, _} = refused -> refused
     end
+  end
+
+  defp repeated_refusal(action, spec, turn, words, args) do
+    args = if Map.has_key?(spec.params, :turn), do: args, else: Map.delete(args, "turn")
+    key = {action.family, action.action, canonical_args(args)}
+    {first, updated} = remember_refusal(turn, key)
+
+    warning =
+      if first,
+        do:
+          "\nThis is the same call refused in round #{first}; sent unchanged it will be refused again.",
+        else: ""
+
+    {:structural, words <> warning <> "\n" <> Family.details(action, spec), updated}
+  end
+
+  defp canonical_args(map) when is_map(map),
+    do: {:object, Enum.sort(Enum.map(map, fn {k, v} -> {k, canonical_args(v)} end))}
+
+  defp canonical_args(list) when is_list(list), do: Enum.map(list, &canonical_args/1)
+  defp canonical_args(value), do: value
+
+  defp remember_refusal(%{runner_refusal: remember} = turn, key), do: {remember.(key), turn}
+
+  defp remember_refusal(turn, key) do
+    seen = Map.get(turn, :refused, %{})
+    {seen[key], Map.put(turn, :refused, Map.put_new(seen, key, Map.get(turn, :tool_round, 1)))}
   end
 
   defp invalid_action(name, operation, turn) do
