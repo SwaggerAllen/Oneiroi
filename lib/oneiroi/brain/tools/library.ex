@@ -104,9 +104,10 @@ defmodule Oneiroi.Brain.Tools.Library do
         [:path],
         kind: :read
       ),
+      spec("book_list", "List your books.", %{}, [], kind: :read),
       spec(
         "book_read",
-        "Read a book in your library (books/<slug>/, imported by your witness), one chapter a call. With no slug: your books. With a slug and contents: true: the contents alone, each chapter's state, your place and the next chapter you have not read, marking nothing. With a slug and no unit: the next chapter you have not read, your place moved to it (advance: false keeps your place). With a unit: that chapter; your place moves only with advance: true, so rereading never moves it. A chapter's page opens with its words and ends with the book, the chapter and whether the page marked it; the contents come only with contents: true. A chapter is marked read when its last page reaches you: a long chapter comes in pages, from reads on. Out of order is fine: reading a chapter marks that chapter only. A chapter you have not read is out of every search until you read it here; library_read on its path shows it too, and is recorded as a peek, not a read. A chapter marked read whose words did not reach you: book_unread.",
+        "Read a book in your library (books/<slug>/, imported by your witness), one chapter a call. Give the slug. book_list lists your books. With a slug and contents: true: the contents alone, each chapter's state, your place and the next chapter you have not read, marking nothing. With a slug and no unit: the next chapter you have not read, your place moved to it (advance: false keeps your place). With a unit: that chapter; your place moves only with advance: true, so rereading never moves it. A chapter's page opens with its words and ends with the book, the chapter and whether the page marked it; the contents come only with contents: true. A chapter is marked read when its last page reaches you: a long chapter comes in pages, from reads on. Out of order is fine: reading a chapter marks that chapter only. A chapter you have not read is out of every search until you read it here; library_read on its path shows it too, and is recorded as a peek, not a read. A chapter marked read whose words did not reach you: book_unread.",
         %{
           slug: %{type: "string"},
           unit: %{
@@ -117,7 +118,7 @@ defmodule Oneiroi.Brain.Tools.Library do
           contents: %{type: "boolean"},
           from: %{type: "integer", minimum: 0}
         },
-        [],
+        [:slug],
         kind: :read
       ),
       spec(
@@ -313,15 +314,14 @@ defmodule Oneiroi.Brain.Tools.Library do
     end
   end
 
+  def call("book_list", _args, turn), do: shelf_of_books(turn)
+
   def call("book_read", args, turn) do
     slug = blank(args["slug"])
     unit = blank(args["unit"])
 
     with {:ok, from} <- offset(args["from"]) do
       cond do
-        is_nil(slug) ->
-          shelf_of_books(turn)
-
         args["contents"] == true and not is_nil(unit) ->
           not_done() <>
             "contents: true reads the contents alone; leave unit out, or leave contents out to read the chapter."

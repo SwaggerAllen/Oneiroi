@@ -15,6 +15,8 @@ Open: (Superseded: the current account of opening the moment is `screens/next-so
 
 ## #1 Shows
 
+A refused feedback attempt leaves the answer open for one final correction when the turn would otherwise end (brain#198).
+
 (Superseded: the current account is `screens/next-soul.md`, its Memory section; this section is the first client's, kept as the record.)
 
 Rows: pin or every-turn marker (what is in front of every turn as it stands now), the line, when, who bookmarked, who pinned, the span, tags, and when a turn last listed it; tabs Every turn (with the server's description as a caption), All, Pinned, and one per tag; search. A Use tab, once the server has counted, lists every target retrieval touched, every kind of edge, with how often it was considered, returned and used and when last used (kumbukumbu#43): the same numbers the resident reads with `memory_use`, under a caption saying nothing is reweighted from them until both have looked.

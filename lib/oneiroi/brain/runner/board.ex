@@ -150,6 +150,7 @@ defmodule Oneiroi.Brain.Runner.Board do
         lapses: 0,
         not_before: nil,
         stopped: nil,
+        refused: %{},
         tools: []
       })
 
@@ -261,10 +262,33 @@ defmodule Oneiroi.Brain.Runner.Board do
         {:reply, cause, s}
 
       {:ok, turn} ->
-        {:reply, {:ok, public(turn)}, s}
+        # Only MCP needs these. The board serializes refusals even when
+        # two requests on the same lease overlap.
+        ref = turn.turn_ref
+        remember = fn key -> GenServer.call(@name, {:refusal, id, ref, key}) end
+
+        held =
+          Map.merge(public(turn), %{
+            wake_refs: Map.get(turn, :wake_refs, %{}),
+            runner_refusal: remember
+          })
+
+        {:reply, {:ok, held}, s}
 
       other ->
         {:reply, other, s}
+    end
+  end
+
+  def handle_call({:refusal, id, ref, key}, _from, s) do
+    case Map.get(resident(s, id).turns, ref) do
+      nil ->
+        {:reply, nil, s}
+
+      turn ->
+        # MCP has no provider round counter. One held turn is one batch.
+        seen = Map.put_new(turn.refused, key, 1)
+        {:reply, turn.refused[key], update(s, id, &put_in(&1, [:turns, ref, :refused], seen))}
     end
   end
 

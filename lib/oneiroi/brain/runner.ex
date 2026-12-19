@@ -199,7 +199,7 @@ defmodule Oneiroi.Brain.Runner do
       Board.put_surface(
         turn.resident_id,
         turn.turn_ref,
-        Map.take(turn, [:surface, :started_at, :dropped_call])
+        Map.take(turn, [:surface, :started_at, :dropped_call, :wake_refs])
       )
 
     %{s | opened: {turn, messages}}

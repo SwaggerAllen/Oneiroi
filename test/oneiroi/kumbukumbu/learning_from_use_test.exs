@@ -197,13 +197,14 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
 
   defp tool(ctx, turn, args),
     do:
-      Tools.run("memory_feedback", Jason.encode!(args), %{
+      Oneiroi.ToolCallFixture.execute("memory_feedback", Jason.encode!(args), %{
         resident_id: ctx.id,
         session_key: ctx.key,
         turn_ref: turn,
         started_at: Clock.now(),
         resident: ctx.brain
       })
+      |> elem(0)
 
   test "positive 24: journal and bookmark co-use survives refold with both citation routes",
        ctx do
@@ -904,9 +905,9 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
     test "a second call is refused, and a malformed argument is named back", ctx do
       assert tool(ctx, "t", %{used: []}) =~ "nothing in front of you was used"
       assert tool(ctx, "t", %{used: [to_string(@u)]}) =~ "given already"
-      assert tool(ctx, "t-2", %{used: "2"}) =~ "used is \"2\""
-      assert tool(ctx, "t-2", %{no_memory: "yes"}) =~ "no_memory is \"yes\""
-      assert tool(ctx, "t-2", %{}) =~ "give used"
+      assert tool(ctx, "t-2", %{used: [%{}]}) =~ "used[1]"
+      assert tool(ctx, "t-2", %{no_memory: "yes"}) =~ "no_memory"
+      assert tool(ctx, "t-2", %{}) =~ "at least one of used and no_memory"
       assert tool(ctx, "t-2", %{no_memory: true}) =~ "called for no memory"
       citations_untouched(ctx)
     end

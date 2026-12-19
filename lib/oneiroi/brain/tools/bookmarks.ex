@@ -160,6 +160,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         [],
         kind: :write,
         switch: "memory_learning",
+        constraints: [%{at_least_one: ~w(used no_memory)}],
         coerce: %{"used" => :wrap, "used[]" => :hash}
       )
     ]
@@ -459,10 +460,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   # naming its check. Recorded as `used` through `feedback` for the
   # counts, with the reading, the list and the refusals for the learner.
   def call("memory_feedback", args, turn) do
-    with {:ok, names, flag} <- feedback_args(args),
-         :ok <- feedback_once(turn) do
-      given(turn, flag, names)
-    else
+    case feedback_once(turn) do
+      :ok -> given(turn, args["no_memory"] == true, Enum.uniq(args["used"] || []))
       {:refused, text} -> not_done() <> text
     end
   end
@@ -744,26 +743,6 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
       {used, refused} ->
         feedback(turn, "list", used, refused)
-    end
-  end
-
-  defp feedback_args(args) do
-    used = Map.get(args, "used")
-    flag = Map.get(args, "no_memory")
-
-    cond do
-      not is_nil(flag) and not is_boolean(flag) ->
-        {:refused, "no_memory is #{inspect(flag)}: it is true or false."}
-
-      not is_nil(used) and not is_list(used) ->
-        {:refused, "used is #{inspect(used)}: it is a list of names, empty if nothing was used."}
-
-      is_nil(used) and flag != true ->
-        {:refused,
-         "give used, a list of what the turn used (empty if nothing was), or no_memory: true."}
-
-      true ->
-        {:ok, Enum.uniq(used || []), flag == true}
     end
   end
 
