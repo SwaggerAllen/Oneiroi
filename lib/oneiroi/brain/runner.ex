@@ -75,6 +75,8 @@ defmodule Oneiroi.Brain.Runner do
          kind: if(Keyword.get(opts, :as) == :note, do: "wake", else: "chat"),
          purpose: to_string(Keyword.get(opts, :purpose, :chat)),
          surface_kind: SurfaceKind.normalize(opts[:surface_kind]),
+         surface_additions: Keyword.get(opts, :surface_additions, []),
+         wake_refs: Keyword.get(opts, :wake_refs, %{}),
          model: resolved.model,
          backend_model: resolved.backend_model,
          prices: Map.take(resolved, [:input_nanos, :output_nanos]),

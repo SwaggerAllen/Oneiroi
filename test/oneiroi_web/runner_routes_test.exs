@@ -156,13 +156,14 @@ defmodule OneiroiWeb.RunnerRoutesTest do
     assert response(request(ctx, "complete", body), 204)
   end
 
-  defp listing(ctx) do
+  defp listing_response(ctx) do
     as(ctx.runner)
     |> put_req_header("x-oneiroi-turn", ctx.ref)
     |> post("/mcp", %{jsonrpc: "2.0", id: 1, method: "tools/list"})
-    |> json_response(200)
-    |> get_in(["result", "tools"])
   end
+
+  defp listing(ctx),
+    do: ctx |> listing_response() |> json_response(200) |> get_in(["result", "tools"])
 
   defp canonical(map) when is_map(map) do
     fields = for {k, v} <- Enum.sort(map), do: [Jason.encode!(k), ":", canonical(v)]
@@ -220,6 +221,40 @@ defmodule OneiroiWeb.RunnerRoutesTest do
 
     assert surface.surface_digest ==
              :crypto.hash(:sha256, canonical(tools)) |> Base.encode16(case: :lower)
+  end
+
+  test "a wake lists its opening families before start and keeps those bytes and digest", ctx do
+    ctx = on_runner(ctx, "dont_accept")
+    beat(ctx)
+
+    wake =
+      Task.async(fn ->
+        Brain.wake_for(ctx.id, ctx.key, "A letter.", :chat,
+          surface_kind: :checkin,
+          wake_refs: %{letter: "letters/reference"},
+          surface_additions: ["seed"]
+        )
+      end)
+
+    assert %{"turn_ref" => ref} = leased(ctx)
+    ctx = Map.put(ctx, :ref, ref)
+    first = listing_response(ctx)
+    assert %{"result" => %{"tools" => tools}} = json_response(first, 200)
+    assert %{"system" => _} = request(ctx, "start", %{}) |> json_response(200)
+    assert {:ok, opened} = Brain.runner_turn(ctx.id, "runner", nil, ref)
+    assert tools == opened |> Brain.Tools.mcp_listing() |> Jason.encode!() |> Jason.decode!()
+
+    assert %{"isError" => false} =
+             call(ctx, "surface", %{action: "set_core", families: ["journal"]})
+
+    assert response(listing_response(ctx), 200) == first.resp_body
+    complete(ctx, %{reply: "Here."})
+    assert {:ok, _} = Task.await(wake)
+
+    digest = :crypto.hash(:sha256, canonical(tools)) |> Base.encode16(case: :lower)
+    surface = Kumbukumbu.turn_surface(ctx.id, ctx.key, ref)
+    assert [%{"role" => "opened", "digest" => ^digest}] = surface.presentations
+    assert surface.surface_digest == digest
   end
 
   test "a replacement lease that never lists tools does not inherit the previous listing", ctx do
