@@ -451,11 +451,22 @@ defmodule Oneiroi.Brain.TurnTest do
       for: ctx.resident.id
     )
 
-    assert {:error, %Oneiroi.Brain.Error{details: details}} =
-             Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "hello", ctx.actor)
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:error, %Oneiroi.Brain.Error{details: details}} =
+                 Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "hello", ctx.actor)
 
+        send(self(), {:details, details})
+      end)
+
+    assert_received {:details, details}
     said = "nisaba_request_refused: 400 tool message answers no call"
     assert details[:reason] == said
+    # The operator's log line carries the provider's status and words too,
+    # never the turn's own words.
+    assert log =~ "a turn failed"
+    assert log =~ said
+    refute log =~ "hello"
     assert [%{reason: ^said}] = Kumbukumbu.failures({:account, ctx.witness.id})
   end
 

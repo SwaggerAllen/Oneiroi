@@ -524,7 +524,11 @@ read it back, so that is the fix rather than a new channel. A task that
 died recorded nothing at all, and neither ending reached the log, so the
 operator's one view of production showed requests answered 202 and
 nothing after. The timer is there because "thinking" for ten seconds and
-for ten minutes read the same, and only one of them is fine.
+for ten minutes read the same, and only one of them is fine. The
+provider's status and message joined the warning when a run of work
+turns failed on OpenRouter's mid-stream errors and the log showed only
+the kind, so its cause (credits, a refused model, an outage) could not
+be read without the failure rows.
 
 ## #55
 Free time was a slot shaped like a task-runner: each one began cold,
