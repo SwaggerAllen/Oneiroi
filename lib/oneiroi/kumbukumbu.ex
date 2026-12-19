@@ -745,7 +745,7 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.open_turn_surface(resident_id, key, turn_ref, kind, additions, actor)
   )
 
-  @doc "The open turn a lease names, or `unknown_lease` / `stale_lease` (kumbukumbu#170)."
+  @doc "The turn a lease names while its conversation lives, or `unknown_lease` / `stale_lease` (kumbukumbu#170)."
   @spec lease_check(String.t(), String.t() | nil) ::
           {:ok, %{lease_id: String.t(), session_key: String.t(), turn_ref: String.t()}}
           | {:error, term()}

@@ -76,7 +76,7 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
     with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- ready(s, task, act),
          :ok <- may_work(task, act, c.actor) do
-      unless_lapsed(lapsed(s, task, act, c.head, c), fn -> taken(act, c) end)
+      unless_lapsed(lapsed(s, task, act, c.head, c), fn -> taken_binding(act, c) end)
     end
   end
 
@@ -220,6 +220,41 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
     do: put_act(s, e.act, status: "failed")
 
   # ---- the moves ----
+
+  # Her primary coder's take from one of its conversations binds the step
+  # there, live, when it is unbound or its binding has ended (sunna#219):
+  # the same event a handoff binds by. A step bound live, or pending on
+  # the conversation the daemon starts, keeps its binding.
+  defp taken_binding(act, c) do
+    if take_binds?(act, c),
+      do: [
+        taken(act, c),
+        %E.StepBound{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          act: c.act,
+          resident_id: c.resident_id,
+          runtime: c.runtime,
+          session_key: c.session_key,
+          title: c.title,
+          letters: c.letters || []
+        }
+      ],
+      else: taken(act, c)
+  end
+
+  defp take_binds?(act, c) do
+    hers = coder_of(act.assignee)
+
+    is_binary(c.session_key) and is_binary(c.runtime) and is_binary(hers) and
+      hers == me(c.actor) and unbound?(Map.get(act, :binding))
+  end
+
+  defp unbound?(nil), do: true
+  defp unbound?(%{state: "ended"}), do: true
+  defp unbound?(_bound), do: false
 
   defp taken(act, c) do
     assignee = if Assignee.unknown?(act.assignee), do: me(c.actor), else: act.assignee
