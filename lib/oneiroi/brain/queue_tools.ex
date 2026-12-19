@@ -872,7 +872,7 @@ defmodule Oneiroi.Brain.QueueTools do
     names = names(h)
 
     [
-      section("Questionable tasks you answer", w.marks, &Jason.encode!/1),
+      if(w.marks != [], do: section("Questionable tasks you answer", w.marks, &Jason.encode!/1)),
       section("Waiting on you", ready, &card_line(&1, names, h)),
       section("Ready, not scheduled", Map.get(w, :not_scheduled, []), &card_line(&1, names, h)),
       # sunna#191's later group holds a review waiting on its merge,
@@ -886,6 +886,7 @@ defmodule Oneiroi.Brain.QueueTools do
         "##{t.number} #{t.title} (#{t.project})#{classification(t)}: next #{next_text(next, names)}"
       end)
     ]
+    |> Enum.reject(&is_nil/1)
     |> Enum.join("\n\n")
   end
 
