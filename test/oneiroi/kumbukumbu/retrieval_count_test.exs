@@ -200,14 +200,23 @@ defmodule Oneiroi.Kumbukumbu.RetrievalCountTest do
       turn_ref: "paged",
       resident: brain,
       slug: "lily",
-      uses: []
+      uses: [],
+      reach: %{actions: []}
     }
 
     {_, %{uses: hits}} =
-      Tools.execute("transcript_search", ~s({"q":"orchards","by":"phrase"}), turn, uses: :collect)
+      Tools.execute(
+        "transcript",
+        ~s({"action":"search","q":"orchards","by":"phrase"}),
+        turn,
+        uses: :collect
+      )
 
     {_, %{uses: page}} =
-      Tools.execute("transcript_read", Jason.encode!(%{session: ctx.key, from: 1}), turn,
+      Tools.execute(
+        "transcript",
+        Jason.encode!(%{action: "read", session: ctx.key, from: 1}),
+        turn,
         uses: :collect
       )
 

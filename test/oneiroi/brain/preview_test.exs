@@ -160,7 +160,11 @@ defmodule Oneiroi.Brain.PreviewTest do
   test "by default every section's words ride the preview, the self-conversation as counts and receipts and never the letters",
        ctx do
     seed_private_parts(ctx)
-    {:ok, preview} = Oneiroi.Brain.preview(ctx.id, ctx.key, "the heron", ctx.actor)
+    # Words the bookmarks share: common recall returns only what passes
+    # its relevance bar (kumbukumbu#217).
+    {:ok, preview} =
+      Oneiroi.Brain.preview(ctx.id, ctx.key, "the heron, bookmark number 5", ctx.actor)
+
     by = Map.new(preview.sections, &{&1.label, &1})
 
     for label <- ~w(prompt SOUL.md AGENTS.md index character promised self-conversation) do
@@ -210,9 +214,11 @@ defmodule Oneiroi.Brain.PreviewTest do
     assert by["promised"].text =~ "I will look for the heron."
     assert by["contract"].text =~ "shows its words only where they read them elsewhere"
 
+    # Common recall's near-misses name their canonical citation; its
+    # empty-result row carries no words (kumbukumbu#217).
     assert Enum.all?(
-             Enum.filter(preview.sections, &(&1.label == "near-miss")),
-             &(&1.text =~ "bookmark number")
+             Enum.filter(preview.sections, &(&1.label == "near-miss" and &1.text != "")),
+             &(&1.text =~ "bookmark/")
            )
 
     words = Enum.map_join(preview.sections, "\n", &(&1.text || ""))

@@ -234,7 +234,10 @@ defmodule Oneiroi.Brain.TurnTest do
   end
 
   test "a turn is answered, captured as user and assistant, recorded, and lands whole", ctx do
-    assert {:ok, %{turn_ref: ref, messages: [user, reply], drew_on: 8}} =
+    # The index keeps its footer, and the honest empty result beside it
+    # says no candidate passed and whether semantic evidence ran
+    # (kumbukumbu#217): one section more than before common recall.
+    assert {:ok, %{turn_ref: ref, messages: [user, reply], drew_on: 9}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "hello there", ctx.actor)
 
     assert user.role == :user and user.actor.kind == :witness
@@ -250,6 +253,7 @@ defmodule Oneiroi.Brain.TurnTest do
              %{label: "state"},
              %{label: "budget"},
              %{label: "timeline"},
+             %{label: "index"},
              %{label: "near-miss", reason: "No suitable candidate." <> _},
              %{label: "transcript", tokens: 0},
              %{label: "tool_surface"}
@@ -263,7 +267,7 @@ defmodule Oneiroi.Brain.TurnTest do
     assert {:turn_started, ^ref} = hd(payloads)
     # Her reply is not streamed (brain#111): no delta is broadcast.
     refute Enum.any?(payloads, &match?({:delta, ^ref, _}, &1))
-    assert [{:turn, ^ref, %{drew_on: 8}}, {:turn_settled, ^ref}] = Enum.take(payloads, -2)
+    assert [{:turn, ^ref, %{drew_on: 9}}, {:turn_settled, ^ref}] = Enum.take(payloads, -2)
 
     assert {:ok,
             %{
@@ -358,6 +362,7 @@ defmodule Oneiroi.Brain.TurnTest do
     assert {:ok, %{turn_ref: ref}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "second", ctx.actor)
 
+    # The index and common recall's honest empty result (kumbukumbu#217).
     assert [
              _,
              _,
@@ -365,6 +370,7 @@ defmodule Oneiroi.Brain.TurnTest do
              _,
              _,
              _,
+             %{label: "near-miss"},
              %{label: "transcript", tokens: tokens},
              %{label: "tool_surface"}
            ] =

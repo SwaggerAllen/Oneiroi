@@ -38,7 +38,9 @@ defmodule Oneiroi.Brain.ToolsTest do
       for: ctx.resident.id
     )
 
-    assert {:ok, %{turn_ref: ref, messages: messages, drew_on: 8}} =
+    # Nine: the index and common recall's honest empty result beside it
+    # (kumbukumbu#217).
+    assert {:ok, %{turn_ref: ref, messages: messages, drew_on: 9}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "remember this", ctx.actor)
 
     assert [:user, :tool, :assistant] = Enum.map(messages, & &1.role)
@@ -547,6 +549,7 @@ defmodule Oneiroi.Brain.ToolsTest do
              "state",
              "budget",
              "timeline",
+             "index",
              "summary",
              "near-miss",
              "near-miss",

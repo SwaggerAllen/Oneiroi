@@ -431,7 +431,9 @@ defmodule OneiroiWeb.ContractTest do
              |> post("/v1/residents/#{id}/sessions", %{})
              |> json_response(201)
 
-    assert %{"turn_ref" => ref, "messages" => [_, %{"role" => "assistant"}], "drew_on" => 8} =
+    # Nine: the index and common recall's honest empty result beside it
+    # (kumbukumbu#217).
+    assert %{"turn_ref" => ref, "messages" => [_, %{"role" => "assistant"}], "drew_on" => 9} =
              sent =
              conn
              |> put_req_header("origin", origin())
@@ -498,6 +500,7 @@ defmodule OneiroiWeb.ContractTest do
              %{"label" => "budget"},
              %{"label" => "timeline"},
              %{"label" => "index", "text" => _},
+             %{"label" => "near-miss"},
              %{"label" => "transcript"},
              %{"label" => "tool_surface"}
            ] =

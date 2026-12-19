@@ -80,9 +80,9 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
     # No message holds the phrase; the heron turn is nearest the meaning.
     {out, %{uses: facts}} =
       Tools.execute(
-        "transcript_search",
-        Jason.encode!(%{q: "heron fishing at the weir"}),
-        Map.merge(turn, %{slug: "lily", uses: []}),
+        "transcript",
+        Jason.encode!(%{action: "search", q: "heron fishing at the weir"}),
+        Map.merge(turn, %{slug: "lily", uses: [], reach: %{actions: []}}),
         uses: :collect
       )
 
