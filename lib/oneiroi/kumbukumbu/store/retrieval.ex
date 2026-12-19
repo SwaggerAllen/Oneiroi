@@ -36,6 +36,7 @@ defmodule Oneiroi.Kumbukumbu.Store.RetrievalUse do
     field(:stage, :string)
     field(:reports, {:array, :map})
     field(:via, :string)
+    field(:evidence, :map)
     field(:at, :utc_datetime_usec)
   end
 
@@ -55,6 +56,8 @@ defmodule Oneiroi.Kumbukumbu.Store.RetrievalCount do
     field(:returned, :integer)
     field(:carried, :integer)
     field(:used, :integer)
+    field(:read, :integer)
+    field(:last_read_at, :utc_datetime_usec)
     field(:last_returned_at, :utc_datetime_usec)
     field(:last_used_at, :utc_datetime_usec)
   end
@@ -258,4 +261,30 @@ defmodule Oneiroi.Kumbukumbu.Store.UseCitation do
   end
 
   @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.RecordEdge do
+  @moduledoc "A learned edge with typed ends outside the original bookmark tables."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_record_edge" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:source, :string, primary_key: true)
+    field(:destination, :string, primary_key: true)
+    field(:w, :float)
+    field(:touched_at, :utc_datetime_usec)
+  end
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.ReportAct do
+  @moduledoc "The first delivery of a filing in a turn, independent of canonical fact deduplication."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_report_act" do
+    field(:resident_id, :binary_id)
+    field(:turn_ref, :string)
+    field(:filing, :integer)
+    field(:record, :map, redact: true)
+    field(:at, :utc_datetime_usec)
+  end
 end

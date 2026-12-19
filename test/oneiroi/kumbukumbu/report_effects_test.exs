@@ -7,6 +7,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Notices
   alias Oneiroi.Brain.Plugins.Index
+  alias Oneiroi.Brain.Recall
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Fixtures
@@ -255,6 +256,30 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
            ] = Kumbukumbu.report_acts(c.id, 1)
 
     assert read(c).count == 1
+  end
+
+  test "common recall credits only the winning face and never a direct citation", c do
+    book(c)
+    face(c, "bookmark/1")
+    vector = Madeleine.query(c.id, @face, c.me)
+    t = turn(c, "common")
+    index = Recall.assemble(t, c.slug, @face, vector, [])
+    assert index.reports == %{"bookmark/1" => 1}
+
+    uses =
+      Index.sections(t, %{index: index})
+      |> Enum.map(&Map.put(&1.injection, :label, &1.label))
+      |> Uses.from_injections()
+
+    assert [%{paths: [], reports: [%{"filing" => 1}]}] =
+             Enum.filter(uses, &(&1.stage == "returned" and &1.target == "bookmark/1"))
+
+    :ok = Kumbukumbu.record_retrieval(c.id, c.key, t.turn_ref, uses, c.me)
+    assert read(c).count == 1
+
+    cited = Recall.assemble(t, c.slug, "#{c.slug}:bookmark/1", vector, [])
+    assert cited.reports == %{}
+    assert Enum.any?(cited.common, &(&1.target == "bookmark/1"))
   end
 
   test "R7 a face changes neither seeds nor the traversal record", c do
@@ -601,6 +626,30 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     refute day =~ "Correction"
     shared_citation(c, reader, [])
     shared_citation(c, reader, succession(c, reader))
+
+    # Publication needs a grant even for the common room (janus#151).
+    public = Map.put(c, :audience, %{kind: "publication", id: "outside"})
+
+    assert Tools.run("bookmark_open", Jason.encode!(%{number: 1}), turn(public, "before")) =~
+             "Not done"
+
+    policy = %{
+      "domain" => %{"person" => "*", "domain" => "common-room"},
+      "default" => "allow",
+      "deny" => [],
+      "allow" => []
+    }
+
+    {:ok, version} =
+      Oneiroi.AgathosDaimon.propose_contract(
+        c.id,
+        %{"domain_policies" => [policy]},
+        "",
+        "Allow common records",
+        c.witness
+      )
+
+    :ok = Oneiroi.AgathosDaimon.agree_contract(c.id, version, "agreed", c.me)
 
     for kind <- ~w(person household publication workspace) do
       other = Map.put(c, :audience, %{kind: kind, id: "outside"})

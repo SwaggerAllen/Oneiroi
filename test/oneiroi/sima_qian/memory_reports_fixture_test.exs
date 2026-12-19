@@ -14,7 +14,8 @@ defmodule Oneiroi.SimaQian.MemoryReportsFixtureTest do
              {5, %RetrievalRecorded{reports: nil}},
              {1, %MemoryEffectMoved{move: "activate", number: 1, at: %DateTime{}}},
              {2, %MemoryFiled{effect: effect}},
-             {6, %RetrievalRecorded{reports: reports}}
+             {6, %RetrievalRecorded{learning: true, reports: nil}},
+             {7, %RetrievalRecorded{learning: true, reports: reports}}
            ] = Enum.map(File.stream!(@fixture), &decode/1)
 
     assert %{"family" => "face"} = Jason.decode!(Jason.encode!(effect))

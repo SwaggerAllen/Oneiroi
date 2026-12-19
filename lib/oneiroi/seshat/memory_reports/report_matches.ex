@@ -41,9 +41,13 @@ defmodule Oneiroi.Seshat.ReportMatches do
     end)
   end
 
-  def bookmarks(id, current, vector, floor, mode) do
+  def bookmarks(id, current, vector, floor, mode, numbers) do
     model = Config.fetch!(:kumbukumbu, :embedding_model)
+    allowed = numbers && MapSet.new(numbers, &"bookmark/#{&1}")
     rows = visible(id, Effect.room(current), ["bookmark"])
+
+    rows =
+      if allowed, do: Enum.filter(rows, &MapSet.member?(allowed, &1.effect["target"])), else: rows
 
     for {f, d} <- distances(rows, vector, model, Actor.new(:resident, id), :embeddings, mode),
         1 - d >= floor,
@@ -100,9 +104,15 @@ defmodule Oneiroi.Seshat.ReportMatches do
       distance: d,
       ordinal: doc.chunks + 1,
       text: passage_words(f),
+      row_target: row_target(Effect.of(f)),
       filing: unless(annotation?(f), do: f.number)
     })
   end
+
+  defp row_target(%{"kind" => kind, "target" => target}) when kind in ~w(scene journal_row),
+    do: String.replace(target, "#", "/")
+
+  defp row_target(_), do: nil
 
   defp passage_words(f) do
     effect = Effect.of(f)

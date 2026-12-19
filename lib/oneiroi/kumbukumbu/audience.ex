@@ -289,6 +289,14 @@ defmodule Oneiroi.Kumbukumbu.Audience do
 
   defp matches?(_grant, _audience), do: false
 
+  @doc "A named off-room grant in the same decision snapshot. Defaults never widen common recall."
+  def explicit_grant?(%{audience: audience, snapshot: snapshot}, label) do
+    case policy(label, snapshot.policies) do
+      nil -> false
+      p -> Enum.any?(p.allow, &matches?(&1, audience)) and evaluate(p, audience) == nil
+    end
+  end
+
   defp policy(label, policies),
     do:
       Enum.find(policies, fn p ->

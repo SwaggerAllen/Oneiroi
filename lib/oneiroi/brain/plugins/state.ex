@@ -62,7 +62,12 @@ defmodule Oneiroi.Brain.Plugins.State do
       "state",
       text,
       "the state store (agathos-daimon#32): #{length(lines)} line(s) of the resident's present, read fresh, overwritten in place",
-      %{refs: Enum.map(lines, & &1.key), reach_refs: Enum.map(lines, &"state/#{&1.key}")}
+      %{
+        refs: Enum.map(lines, & &1.key),
+        reach_refs: Enum.map(lines, &"state/#{&1.key}"),
+        revisions: Map.new(lines, &{"state/#{&1.key}", to_string(&1.verified_at)}),
+        source_refs: Enum.map(lines, &"state/#{&1.key}")
+      }
     )
   end
 

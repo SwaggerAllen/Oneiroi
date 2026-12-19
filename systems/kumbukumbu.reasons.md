@@ -1225,6 +1225,27 @@ If a source's relabelling could widen its copies, a label changed for one reason
 
 The opening precedes the requests. Recording the references at capture preserves what was offered through replay without repeating definitions in the conversation stream.
 
+## #217
+A live record can matter without a landmark. Its own unit lets retrieval acknowledge that influence while preserving source history and deliberate surfaces.
+
+## #218
+A large corpus can crowd out precise recall and a plausible-looking guess can hide missing evidence. Bounded opportunities, explicit rejection and recorded routes make those outcomes measurable against the established budget.
+
+## #219
+A delivery, a deliberate reach and a statement of influence answer different questions. Counting what was actually received at its source grain keeps the ledger honest; counting carried obligations as ranked misses would penalize a policy choice.
+
+## #220
+Only the resident's account and what she deliberately cites establish influence. Recorded walk opportunities can teach without inferring connections from an open or an accidental co-return.
+
+## #221
+A derived cache can be lost, and an ambiguous historic count cannot recover precision it never recorded. A replay and a reversible cutover protect source records and evidence as coverage grows.
+
+## #222
+A topic query, a workspace reference and an unused reach can refer to the same memory. The shared contract keeps their records comparable while leaving each interface's owner responsible for its own behavior.
+
+## #223
+Hiding UI text leaves counts, messages, hashes and learned paths behind. Direct storage and routing by audience keep replay and inspection from becoming alternate ways to infer private recall.
+
 ## #226
 A found-later is the clearest evidence of a miss: the words she used and the record that should have answered them. Making those words a second text the record is matched by teaches her retrieval exactly that and nothing more. Taking the larger of the record's own similarity and its faces' changes nothing for a bookmark whose words already match, and the floor keeps a face from bringing a record on a faint likeness. In library search a face is one more passage because that is the unit search already ranks. Other kinds get no face rather than a new index, because adding a surface is a larger change than this decision makes.
 

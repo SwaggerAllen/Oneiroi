@@ -9,6 +9,8 @@ defmodule Oneiroi.Apsu.SpansTest do
   # Sync: the span collector is one process for the whole node, owned by no test.
   use OneiroiWeb.ConnCase, async: false
 
+  import ExUnit.CaptureLog
+
   alias Commanded.Middleware.Pipeline
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Spans
@@ -123,5 +125,51 @@ defmodule Oneiroi.Apsu.SpansTest do
     assert text =~ "oneiroi_prom_ex_ecto_repo_query_total_time_milliseconds_bucket"
 
     assert conn |> get("/metrics") |> response(404)
+  end
+
+  test "negative 32a common delivery reports survive the ops read without words or identifiers" do
+    secret = "secret-canary-8812"
+
+    section = %{
+      label: "index",
+      text: secret,
+      common: [%{target: secret <> "/1", origins: [secret]}]
+    }
+
+    for runtime <- ["codex", "claude-code", "openclaw", secret] do
+      Spans.root([:phoenix, :router_dispatch, :start], %{}, %{route: "/recall-check"}, :http)
+      :ok = Oneiroi.Apsu.common_delivery(secret, :adapter, secret, runtime, 123, [section])
+      Spans.root([:phoenix, :router_dispatch, :stop], %{duration: native(1200)}, %{}, :http)
+    end
+
+    flush()
+    rows = Oneiroi.Apsu.spans(%{name: "/recall-check"})
+    assert length(rows) == 4
+    refute Jason.encode!(rows) =~ secret
+    reports = Enum.map(rows, & &1.exports["recall"])
+    assert [_] = Enum.uniq_by(reports, & &1["digest"])
+
+    for report <- reports do
+      assert %{"us" => 123, "lane" => "common", "count" => 1, "kinds" => %{"document" => 1}} =
+               report
+
+      assert byte_size(report["digest"]) == 64
+      refute Map.has_key?(report, "private")
+    end
+  end
+
+  test "negative 32a a malformed section cannot leak through measurement failures" do
+    canary = "measurement-secret-8812"
+
+    log =
+      capture_log(fn ->
+        assert :ok =
+                 Oneiroi.Apsu.common_delivery(canary, :runner, canary, canary, 9, [
+                   %{text: canary}
+                 ])
+      end)
+
+    assert log =~ "common delivery measurement unavailable"
+    refute log =~ canary
   end
 end

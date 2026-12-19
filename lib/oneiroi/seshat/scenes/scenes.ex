@@ -329,6 +329,13 @@ defmodule Oneiroi.Seshat.Scenes do
   """
   @spec render(String.t(), [map()], boolean(), String.t()) :: String.t()
   def render(day, rows, complete, zone) do
+    Enum.map_join(layout(day, rows, complete, zone), fn
+      {_, words} -> words
+      text -> text
+    end)
+  end
+
+  defp layout(day, rows, complete, zone) do
     {scenes, corrections} = Enum.split_with(rows, &(&1.kind == "scene"))
     corrections = Enum.group_by(corrections, & &1.corrects)
 
@@ -339,14 +346,12 @@ defmodule Oneiroi.Seshat.Scenes do
           "# Scenes of #{day}\n\n_Not finished: the scene pass has not closed this day, so it may hold more than these scenes._\n"
 
     body =
-      Enum.map_join(scenes, "", fn s ->
-        "\n" <>
-          scene_text(s, zone) <>
-          Enum.map_join(Map.get(corrections, s.number, []), "", &correction_text/1) <>
-          annotated(s)
+      Enum.flat_map(scenes, fn s ->
+        corrections = for c <- Map.get(corrections, s.number, []), do: {c, correction_text(c)}
+        ["\n", {s, scene_text(s, zone)}] ++ corrections ++ [{s, annotated(s)}]
       end)
 
-    head <> body
+    [head | body]
   end
 
   defp scene_text(s, zone) do
@@ -402,7 +407,13 @@ defmodule Oneiroi.Seshat.Scenes do
 
   defp clock(at, zone), do: at |> DateTime.shift_zone!(zone) |> Calendar.strftime("%H:%M")
 
-  defp render_day(resident_id, day, actor) do
+  @doc "The exact day file grouped by owner row, including appended corrections."
+  def file_parts(resident_id, day) do
+    {rows, complete, zone} = annotated_day(resident_id, day)
+    layout(day, rows, complete, zone)
+  end
+
+  defp annotated_day(resident_id, day) do
     zone = Local.zone(resident_id)
 
     {rows, complete} =
@@ -419,6 +430,12 @@ defmodule Oneiroi.Seshat.Scenes do
           found -> r |> Map.delete(:__struct__) |> Map.put(:annotations, found)
         end
       end)
+
+    {rows, complete, zone}
+  end
+
+  defp render_day(resident_id, day, actor) do
+    {rows, complete, zone} = annotated_day(resident_id, day)
 
     if rows == [] and not complete do
       :ok

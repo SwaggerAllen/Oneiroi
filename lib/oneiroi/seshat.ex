@@ -109,6 +109,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Externals
   alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
+  alias Oneiroi.Seshat.Household.Edits
   alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.HouseholdRounds
@@ -685,6 +686,12 @@ defmodule Oneiroi.Seshat do
     do: Published.latest(resident_id, path)
   )
 
+  @doc "Current promoted mirrors for a resident participating in this household."
+  @spec recall_mirrors(Oneiroi.Actor.t(), String.t()) :: list()
+  defexport(recall_mirrors(actor, house),
+    do: Edits.recall_mirrors(actor, house)
+  )
+
   @doc "The household documents shared from a file of the resident's own, with the posts on each (seshat#84)."
   @spec household_shared_from(Oneiroi.Actor.t(), String.t()) :: [map()]
   defexport(household_shared_from(actor, path), do: Household.shared_from(actor, path))
@@ -931,9 +938,9 @@ defmodule Oneiroi.Seshat do
   )
 
   @impl Oneiroi.Kumbukumbu.Records
-  @spec bookmark_faces(String.t(), map() | nil, list(), float(), atom()) :: [map()]
-  defexport(bookmark_faces(id, current, vector, floor, mode \\ nil),
-    do: ReportMatches.bookmarks(id, current, vector, floor, mode)
+  @spec bookmark_faces(String.t(), map() | nil, list(), float(), atom(), list() | nil) :: [map()]
+  defexport(bookmark_faces(id, current, vector, floor, mode \\ nil, numbers \\ nil),
+    do: ReportMatches.bookmarks(id, current, vector, floor, mode, numbers)
   )
 
   @spec annotation_room(map()) :: list() | :outside
@@ -941,6 +948,9 @@ defmodule Oneiroi.Seshat do
 
   @spec transcript_corrections(map()) :: [map()]
   defexport(transcript_corrections(turn), do: ReportMatches.transcripts(turn))
+
+  @spec day_index_passage(String.t(), String.t(), String.t()) :: String.t()
+  defexport(day_index_passage(id, path, text), do: MemoryAnnotations.strip(id, path, text))
 
   @spec day_passage(map(), String.t(), String.t()) :: String.t()
   defexport(day_passage(turn, path, text),
@@ -1553,6 +1563,7 @@ defmodule Oneiroi.Seshat do
   defexport(unadopted(resident_id), do: Documents.unadopted(resident_id))
 
   @doc "The registered documents, by kind then path."
+  @impl Oneiroi.SimaQian.Library
   @spec documents(String.t()) :: [Oneiroi.Seshat.Store.Document.t()]
   defexport(documents(resident_id), do: Documents.list(resident_id))
 
@@ -1786,6 +1797,18 @@ defmodule Oneiroi.Seshat do
   defexport(lineage_journal_row(resident_id, day, number),
     do: Lineage.journal_row(resident_id, day, number)
   )
+
+  @doc "Holding intervals for paths named in the historical retrieval ledger."
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(recall_history(id, targets), do: RecordTargets.history(id, targets))
+
+  @doc "Current identity, revision and labels for retrieval and its inspection."
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(recall_metadata(id, target), do: RecordTargets.metadata(id, target))
+
+  @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(recall_metadata_many(id, targets), do: RecordTargets.metadata_many(id, targets))
 
   @doc "Memory's records port: whether the row a tag or a revision targets exists (kumbukumbu#127)."
   @spec exists(String.t(), String.t(), String.t()) :: :ok | :absent

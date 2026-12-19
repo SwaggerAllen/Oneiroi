@@ -105,8 +105,11 @@ defmodule OneiroiWeb.ContextPreviewTest do
 
     bookmark!(ctx, ctx.key, ref, 1, "the heron")
 
+    # Words the bookmark shares: common recall returns only what passes
+    # its relevance bar (kumbukumbu#218).
     response =
-      ctx.conn |> post("/v1/residents/#{ctx.id}/sessions/#{ctx.key}/preview", %{text: "hi"})
+      ctx.conn
+      |> post("/v1/residents/#{ctx.id}/sessions/#{ctx.key}/preview", %{text: "hi, heron"})
 
     body = response.resp_body
 
@@ -119,7 +122,8 @@ defmodule OneiroiWeb.ContextPreviewTest do
     # By default the preview is whole (the author's decision, round 44).
     by = Map.new(sections, &{&1["label"], &1})
     refute Map.has_key?(by, "honcho")
-    assert %{"text" => "#1 " <> _, "shown" => true} = by["index"]
+    assert %{"text" => "bookmark " <> index, "shown" => true} = by["index"]
+    assert index =~ "bookmark/1 — the heron"
     assert %{"text" => "# SOUL.md" <> _, "shown" => true} = by["SOUL.md"]
 
     # Under the contract's term, withheld words are not on the wire.
@@ -135,7 +139,8 @@ defmodule OneiroiWeb.ContextPreviewTest do
     :ok = AgathosDaimon.agree_contract(ctx.id, version, "agreed", ctx.brain)
 
     response =
-      ctx.conn |> post("/v1/residents/#{ctx.id}/sessions/#{ctx.key}/preview", %{text: "hi"})
+      ctx.conn
+      |> post("/v1/residents/#{ctx.id}/sessions/#{ctx.key}/preview", %{text: "hi, heron"})
 
     refute response.resp_body =~ "the heron"
     withheld = json_response(response, 200)
@@ -156,9 +161,18 @@ defmodule OneiroiWeb.ContextPreviewTest do
     configure(%{{:kumbukumbu, :index_tokens} => Index.tokens(Index.line(source))})
     assert %{included: [2]} = Kumbukumbu.index(ctx.id, ctx.key)
 
+    # Common recall's line is its canonical citation and excerpt
+    # (kumbukumbu#218): the budget holds that line of #2's alone.
+    line = "bookmark #{slug}:bookmark/2 — See #{slug}:bookmark/1"
+    configure(%{{:kumbukumbu, :index_tokens} => Index.tokens(line)})
+
     preview =
       ctx.conn
-      |> post("/v1/residents/#{ctx.id}/sessions/#{ctx.key}/preview", %{text: "hello"})
+      # The draft names #2, so common recall returns it by its direct
+      # evidence (kumbukumbu#218) and its citation reaches #1.
+      |> post("/v1/residents/#{ctx.id}/sessions/#{ctx.key}/preview", %{
+        text: "hello, #{slug}:bookmark/2"
+      })
       |> json_response(200)
 
     assert %{"text" => text, "shown" => true} =

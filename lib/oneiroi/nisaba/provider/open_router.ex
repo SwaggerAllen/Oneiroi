@@ -26,6 +26,7 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
   alias Oneiroi.Nisaba.Halt
   alias Oneiroi.Nisaba.Money
   alias Oneiroi.Nisaba.Provider.{Embedding, Model, Request, Result, Usage}
+  alias Oneiroi.Nisaba.Provider.OpenRouter.SSE
 
   require Logger
 
@@ -53,43 +54,118 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
   @impl Oneiroi.Nisaba.Provider
   def stream(%Request{} = request, key, sink) when is_binary(key) and is_function(sink, 1) do
     trace? = Config.fetch!(:nisaba, :trace_tool_deltas)
+    retrying(fn -> attempt(request, key, sink, trace?) end, request.model)
+  end
 
-    case Req.post(url(),
-           json: body(request, true),
-           headers: headers(key),
-           receive_timeout: timeout(),
-           into: collector(sink, trace?)
-         ) do
+  @typedoc "One streamed attempt: its outcome, the absorbed stream (nil when none) and the milliseconds it took."
+  @type attempt :: {{:ok, Result.t()} | {:error, Error.t()}, SSE.state() | nil, non_neg_integer()}
+
+  @doc """
+  Runs `attempt` and asks it once more when its stream stalled upstream
+  before anything was delivered (`SSE.upstream_stall?/1`, nisaba#32),
+  never after a stop was asked (nisaba#22). The second outcome is the
+  call's, whatever it is. A failure carries the upstream's liveness in
+  its `upstream:` detail. Public so the decision is testable without a
+  network: `attempt` is what `stream/3` passes, one request each call.
+  """
+  @spec retrying((-> attempt()), String.t() | nil) :: {:ok, Result.t()} | {:error, Error.t()}
+  def retrying(attempt, model) when is_function(attempt, 0) do
+    {outcome, state, waited} = attempt.()
+
+    if match?({:error, _}, outcome) and __MODULE__.SSE.upstream_stall?(state) and
+         not Halt.halted?() do
+      Logger.warning(
+        "nisaba: an upstream stalled before answering; asking once more: " <>
+          stall_line(model, state, waited),
+        component: "nisaba"
+      )
+
+      {outcome, state, waited} = attempt.()
+      upstream(outcome, state, waited, true)
+    else
+      upstream(outcome, state, waited, false)
+    end
+  end
+
+  # A failed call's upstream liveness, beside its reason: which provider
+  # OpenRouter named, when the first data came and how long the call ran,
+  # and whether it was the retry's. Never content.
+  defp upstream({:error, %Error{details: details} = e}, %{} = state, waited, retried?) do
+    {:error,
+     %{
+       e
+       | details:
+           (details || []) ++
+             [
+               upstream: %{
+                 provider: state.provider,
+                 first_data_ms: state.first_data_ms,
+                 waited_ms: waited,
+                 liveness: __MODULE__.SSE.liveness(state),
+                 retried: retried?
+               }
+             ]
+     }}
+  end
+
+  defp upstream(outcome, _state, _waited, _retried?), do: outcome
+
+  defp stall_line(model, state, waited) do
+    {code, _message} = state.error
+
+    "model=#{model} provider=#{state.provider || "unnamed"} code=#{code} " <>
+      "after=#{Float.round(waited / 1000, 1)}s, " <>
+      Error.liveness_text(__MODULE__.SSE.liveness(state), state.first_data_ms)
+  end
+
+  defp attempt(request, key, sink, trace?) do
+    started = System.monotonic_time(:millisecond)
+
+    result =
+      Req.post(url(),
+        json: body(request, true),
+        headers: headers(key),
+        receive_timeout: timeout(),
+        into: collector(sink, trace?, started)
+      )
+
+    waited = System.monotonic_time(:millisecond) - started
+
+    case result do
       {:ok, %Req.Response{status: 200, private: %{sse_state: state}}} ->
         trace_assembled(state, trace?)
-        __MODULE__.SSE.outcome(state)
+        {__MODULE__.SSE.outcome(state), state, waited}
 
       {:ok, %Req.Response{status: 200}} ->
-        {:error,
-         Error.new(:nisaba_request_refused, :nisaba_open_router_stream_empty,
-           reason: :empty_stream
-         )}
+        {{:error,
+          Error.new(:nisaba_request_refused, :nisaba_open_router_stream_empty,
+            reason: :empty_stream
+          )}, nil, waited}
 
       {:ok, %Req.Response{status: status, private: private}} ->
-        classify(status, Map.get(private, :raw, ""))
+        {classify(status, Map.get(private, :raw, "")), nil, waited}
 
       {:error, reason} ->
-        {:error,
-         Error.caught(:nisaba_provider_failed, :nisaba_open_router_stream_transport, reason)}
+        {{:error,
+          Error.caught(:nisaba_provider_failed, :nisaba_open_router_stream_transport, reason)},
+         nil, waited}
     end
   end
 
   # The stream's collector: each chunk's events fed through the SSE
-  # parser into the state the response carries, the raw text beside it.
-  defp collector(sink, trace?) do
+  # parser into the state the response carries, the raw text beside it,
+  # and the first data's arrival stamped against the call's start.
+  defp collector(sink, trace?, started) do
     fn {:data, data}, {req, resp} ->
       {events, rest} = __MODULE__.SSE.feed((resp.private[:sse_buffer] || "") <> data)
       trace_events(events, trace?)
 
       state =
-        Enum.reduce(events, resp.private[:sse_state] || __MODULE__.SSE.initial(), fn event, acc ->
+        events
+        |> Enum.reduce(resp.private[:sse_state] || __MODULE__.SSE.initial(), fn event, acc ->
           __MODULE__.SSE.absorb(acc, event, sink)
         end)
+        |> __MODULE__.SSE.stamp(System.monotonic_time(:millisecond) - started)
 
       resp =
         resp
@@ -426,7 +502,12 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
             refusal: iodata(),
             usage: Usage.t() | nil,
             tool_calls: %{non_neg_integer() => map()},
-            error: {term(), String.t() | :unparseable} | nil
+            error: {term(), String.t() | :unparseable} | nil,
+            data_events: non_neg_integer(),
+            keepalives: non_neg_integer(),
+            reasoning?: boolean(),
+            provider: String.t() | nil,
+            first_data_ms: non_neg_integer() | nil
           }
 
     @doc "An empty accumulator."
@@ -439,7 +520,12 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
         refusal: [],
         usage: nil,
         tool_calls: %{},
-        error: nil
+        error: nil,
+        data_events: 0,
+        keepalives: 0,
+        reasoning?: false,
+        provider: nil,
+        first_data_ms: nil
       }
 
     @doc "Complete events in `buffer`, decoded, and the unterminated rest."
@@ -460,7 +546,10 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
       |> Enum.flat_map(fn
         "data: [DONE]" -> [:done]
         "data: " <> json -> decode_json(json)
-        _comment_or_other -> []
+        # A comment line, OpenRouter's ": OPENROUTER PROCESSING" among
+        # them: no data, but the router alive (nisaba#32).
+        ":" <> _comment -> [:keepalive]
+        _other -> []
       end)
     end
 
@@ -474,8 +563,16 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
     @doc "Folds one decoded event into the state, calling `sink` with any content delta."
     @spec absorb(state(), term(), (String.t() -> any())) :: state()
     def absorb(state, :done, _sink), do: state
+    def absorb(state, :keepalive, _sink), do: %{state | keepalives: state.keepalives + 1}
 
     def absorb(state, %{} = chunk, sink) do
+      # The error event itself is no sign of life (nisaba#32).
+      state = %{
+        state
+        | data_events: state.data_events + if(Map.has_key?(chunk, "error"), do: 0, else: 1),
+          provider: state.provider || string_or_nil(Map.get(chunk, "provider"))
+      }
+
       state =
         if u = Map.get(chunk, "usage"),
           do: %{state | usage: OpenRouter.usage(u)},
@@ -496,13 +593,14 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
     end
 
     defp choice(state, choice, sink) do
-      delta = Map.get(choice, "delta", %{})
+      delta = Map.get(choice, "delta") || %{}
       content = Map.get(delta, "content")
       if is_binary(content) and content != "", do: sink.(content)
 
       %{
         state
-        | content: if(is_binary(content), do: [state.content, content], else: state.content),
+        | reasoning?: state.reasoning? or reasoning?(delta),
+          content: if(is_binary(content), do: [state.content, content], else: state.content),
           refusal:
             if(is_binary(delta["refusal"]),
               do: [state.refusal, delta["refusal"]],
@@ -512,6 +610,74 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
           tool_calls: tool_deltas(state.tool_calls, Map.get(delta, "tool_calls"))
       }
     end
+
+    # Reasoning tokens, as OpenRouter passes them (`reasoning`) and as
+    # some providers do (`reasoning_content`, `reasoning_details`): seen
+    # as a sign the upstream is alive, never sent on or kept as words.
+    defp reasoning?(delta) do
+      Enum.any?(["reasoning", "reasoning_content"], &(is_binary(delta[&1]) and delta[&1] != "")) or
+        match?([_ | _], delta["reasoning_details"])
+    end
+
+    defp string_or_nil(value) when is_binary(value), do: value
+    defp string_or_nil(_other), do: nil
+
+    @doc "The state with the first data's arrival, `ms` after the call began, if it has just come."
+    @spec stamp(state(), non_neg_integer()) :: state()
+    def stamp(%{first_data_ms: nil, data_events: n} = state, ms) when n > 0,
+      do: %{state | first_data_ms: ms}
+
+    def stamp(state, _ms), do: state
+
+    @doc """
+    How alive the upstream was before the stream ended: no data at all
+    (OpenRouter's keep-alive comments are not data), reasoning and no
+    more, or data that carried none of the reply.
+    """
+    @spec liveness(state()) ::
+            :no_data | :reasoning_then_stalled | :data_then_stalled | :delivered
+    def liveness(state) do
+      cond do
+        delivered?(state) -> :delivered
+        state.data_events == 0 -> :no_data
+        state.reasoning? -> :reasoning_then_stalled
+        true -> :data_then_stalled
+      end
+    end
+
+    @stall_codes [408, 502, 504]
+
+    @doc """
+    Whether the stream ended in an error event that says its upstream
+    stalled, with nothing of the reply delivered and nothing charged:
+    the one stream a second ask cannot duplicate or double-bill
+    (nisaba#32). A stall is an error code of 408, 502 or 504 (a number
+    or its digits), or a message naming an idle or upstream timeout.
+    Nothing delivered is no words, no refusal and no tool-call piece;
+    nothing charged is no usage. Every other stream is not one.
+    """
+    @spec upstream_stall?(state() | nil) :: boolean()
+    def upstream_stall?(%{error: {code, message}, usage: nil} = state),
+      do: (stall_code?(code) or stall_message?(message)) and not delivered?(state)
+
+    def upstream_stall?(_other), do: false
+
+    defp stall_code?(code) when is_integer(code), do: code in @stall_codes
+
+    defp stall_code?(code) when is_binary(code),
+      do: match?({n, ""} when n in @stall_codes, Integer.parse(code))
+
+    defp stall_code?(_other), do: false
+
+    defp stall_message?(message) when is_binary(message),
+      do: message =~ ~r/\b(idle|upstream)\b.*\btime(d)?[ -]?out\b/i
+
+    defp stall_message?(_other), do: false
+
+    defp delivered?(state),
+      do:
+        IO.iodata_length(state.content) > 0 or IO.iodata_length(state.refusal) > 0 or
+          map_size(state.tool_calls) > 0
 
     defp tool_deltas(calls, nil), do: calls
 

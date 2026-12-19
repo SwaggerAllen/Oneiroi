@@ -457,6 +457,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
   def execute(%__MODULE__{}, %Commands.RecordRetrieval{
         uses: [],
+        reports: nil,
         feedback_record: nil,
         feedback: nil
       }) do
@@ -666,6 +667,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
         :ref,
         :uses,
         :embedding_model,
+        :learning,
         :outputs,
         :feedback,
         :feedback_record,
@@ -691,6 +693,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       ref: c.ref,
       uses: c.uses,
       embedding_model: c.embedding_model,
+      learning: c.learning,
       outputs: c.outputs || [],
       feedback: c.feedback,
       feedback_record: c.feedback_record,

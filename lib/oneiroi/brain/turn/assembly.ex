@@ -17,11 +17,15 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Plugins
   alias Oneiroi.Brain.ReachContext
+  alias Oneiroi.Brain.Recall
   alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Nisaba.Prompt
+
+  @refreshed ~w(timeline journal pins madeleine)
 
   @summary_header "# Compaction summary: machine-state in the machinery's register, not your words\n\n"
 
@@ -157,7 +161,8 @@ defmodule Oneiroi.Brain.Turn.Assembly do
       sections: sections,
       injections: injections,
       messages: messages,
-      reach_context: reach_context(row, turn, injections, index)
+      reach_context: reach_context(row, turn, injections, index),
+      common_us: index.common_us
     }
   end
 
@@ -374,7 +379,23 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     {held, kept} = Enum.split_with(pieces, &(&1.ref in refs))
     text = Enum.reduce(held, text, &String.replace(&2, &1.text <> "\n", "", global: false))
     text = Enum.reduce(held, text, &String.replace(&2, &1.text, "", global: false))
-    %{section | pieces: kept, message: %{message | content: text}}
+    injection = cut_injection(section.injection, refs, text)
+    %{section | pieces: kept, injection: injection, message: %{message | content: text}}
+  end
+
+  defp cut_injection(inj, refs, text) do
+    held = for "bookmark/" <> number <- refs, do: String.to_integer(number)
+    inj = if inj[:reports], do: Map.update!(inj, :reports, &Map.drop(&1, refs)), else: inj
+    inj = Map.put(inj, :tokens, Plugin.tokens(text))
+    inj = if inj[:text], do: Map.put(inj, :text, text), else: inj
+
+    inj =
+      if inj[:common],
+        do: Map.update!(inj, :common, &Enum.reject(&1, fn row -> row.target in refs end)),
+        else: inj
+
+    inj = if inj[:source_refs], do: Map.update!(inj, :source_refs, &(&1 -- refs)), else: inj
+    if inj[:refs], do: Map.update!(inj, :refs, &(&1 -- held)), else: inj
   end
 
   # The transcript's window. Compacted (brain#60's `on`): the messages
@@ -458,23 +479,24 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # What is assembled against this turn's words in this session's room:
   # where this conversation is, the index and every section after the
   # prefix, with the index itself for its near-misses.
-  def turn_sections(_row, turn, text) do
+  def turn_sections(row, turn, text) do
     # The turn's words are embedded once, for the ranked index and the
     # madeleine both (kumbukumbu#46).
     vector = memory_query(turn, text)
     # Ranked memory off (agathos-daimon#34): no vector, so the index falls
     # back to time order; the madeleine still reads the turn's words.
     ranked = Oneiroi.AgathosDaimon.switch_on?(turn.resident_id, "ranked_memory")
+    active = Plugins.active(Plugins.layout(), turn)
+    # The timeline only reads: its reads share one transaction (apsu#69).
+    timeline =
+      if Plugins.Timeline in active,
+        do: Oneiroi.Scope.batch(fn -> Plugins.Timeline.sections(turn, %{}) end),
+        else: []
 
-    index =
-      Kumbukumbu.ranked_index(
-        turn.resident_id,
-        turn.session_key,
-        ranked && vector,
-        Map.get(turn, :bookmark_rows),
-        Map.get(turn, :audience),
-        Map.get(turn, :mode)
-      )
+    {us, index} =
+      :timer.tc(fn ->
+        memory_index(turn, row.slug, text, vector, ranked, active, timeline)
+      end)
 
     {session, _count} = session_of(turn)
     summary = session && session.summary
@@ -484,9 +506,11 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     # sealed sections that sit among them, where this conversation is
     # and a compaction summary.
     sections =
-      Plugins.layout()
-      |> Plugins.active(turn)
+      active
       |> Enum.flat_map(fn
+        Plugins.Timeline ->
+          timeline
+
         :where ->
           where_section(turn, session) ++ domain_section(turn, session)
 
@@ -501,6 +525,17 @@ defmodule Oneiroi.Brain.Turn.Assembly do
           Plugins.sections(plugin, turn, ctx)
       end)
 
+    timing =
+      if match?(%{private: false}, session) and Map.get(turn, :sealed) in [nil, []] and
+           Map.has_key?(index, :common),
+         do: us
+
+    {sections, index} = Oneiroi.Scope.batch(fn -> recheck(turn, sections, index) end)
+    index = Map.put(index, :common_us, timing)
+    citation_sections(turn, sections, index)
+  end
+
+  defp citation_sections(turn, sections, index) do
     # A face is not a traversal source. With no citations in the turn's
     # bookmark snapshot there are no endpoints or pins to check.
     rows = Map.get(turn, :bookmark_rows)
@@ -509,6 +544,98 @@ defmodule Oneiroi.Brain.Turn.Assembly do
       {sections, index}
     else
       {with_citation_arrivals(turn, sections, Map.get(index, :reports, %{})), index}
+    end
+  end
+
+  # A plugin may have run between selection and rendering. Drop a stale
+  # allocation whole so reasons, traversal and spending cannot describe a
+  # record the receiving turn no longer gets.
+  def recheck(turn, sections, index) do
+    id = turn.resident_id
+    room = Kumbukumbu.domain_now(id, turn.session_key)
+    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+
+    rows =
+      if Map.has_key?(index, :common),
+        do: index.common ++ index.draws ++ index.near_misses,
+        else: []
+
+    # Every record the rows and carried pieces name, and every endpoint of
+    # their routes, read in one batch and decided in one audience decision
+    # (kumbukumbu#198's budget): never a read or a decision per record.
+    pieces =
+      for %{label: l, pieces: [_ | _] = ps} <- sections, l in @refreshed, p <- ps, do: p.ref
+
+    keys = Enum.flat_map(rows, &[row_key(&1) | CommonRecall.route_endpoints(&1.origins)])
+    metas = CommonRecall.metadata_many(id, keys ++ pieces)
+    allowed = CommonRecall.permitted_keys(id, metas, room, audience)
+
+    sections = Enum.map(sections, &refresh_pieces(&1, metas, allowed))
+
+    if Enum.all?(rows, &fresh?(&1, metas, allowed)) do
+      {sections, index}
+    else
+      {Enum.reject(sections, &(&1.label in ~w(index exploration))),
+       Map.merge(index, %{
+         common: [],
+         draws: [],
+         near_misses: [],
+         scored: [],
+         semantic: false,
+         reports: %{}
+       })}
+    end
+  end
+
+  defp row_key(row), do: if(row.lineage, do: "lineage:" <> row.lineage, else: row.target)
+
+  defp fresh?(row, metas, allowed) do
+    key = row_key(row)
+    meta = metas[key]
+
+    meta != nil and Map.get(meta, :target, row.target) == row.target and
+      MapSet.member?(allowed, key) and
+      Enum.all?(CommonRecall.route_endpoints(row.origins), &MapSet.member?(allowed, &1))
+  end
+
+  defp refresh_pieces(%{label: label, pieces: pieces} = section, metas, allowed)
+       when label in @refreshed and is_list(pieces) do
+    pieces = Enum.map(pieces, &refresh_piece(&1, metas, allowed))
+
+    denied = for p <- pieces, p[:revoked] || %{"kind" => "private"} in p.labels, do: p.ref
+    cut(%{section | pieces: pieces}, denied)
+  end
+
+  defp refresh_pieces(section, _, _), do: section
+
+  defp refresh_piece(piece, metas, allowed) do
+    case metas[piece.ref] do
+      %{labels: current} when current != piece.labels ->
+        if MapSet.member?(allowed, piece.ref),
+          do: %{piece | labels: Enum.uniq(current ++ piece.labels)},
+          else: Map.put(piece, :revoked, true)
+
+      _ ->
+        piece
+    end
+  end
+
+  defp memory_index(turn, slug, text, vector, ranked, active, timeline) do
+    if ranked and Plugins.Index in active and CommonRecall.limits().ranked.lines > 0 do
+      carried = for section <- timeline, p <- section.pieces, do: p.ref
+      Recall.assemble(turn, slug, text, vector, carried)
+    else
+      base =
+        Kumbukumbu.ranked_index(
+          turn.resident_id,
+          turn.session_key,
+          if(ranked, do: vector),
+          Map.get(turn, :bookmark_rows),
+          Map.get(turn, :audience),
+          Map.get(turn, :mode)
+        )
+
+      if Plugins.Index in active, do: base, else: %{base | near_misses: []}
     end
   end
 

@@ -447,3 +447,12 @@ An answer that says "recorded" when nothing was recorded is worse than a refusal
 
 ## #150
 Step 1 touches nothing of hers: it exports, commits and pushes to a remote. Refusing its failure as partway left a real succession rolling with no way forward but an operator, which is what happened to Lily's on 2026-12-04, when a dry run's commit on the backup's `main` made the push a non-fast-forward. Naming the step's failure as its own site makes the decision exact for every failure after this build. The old reason cannot be read that way alone, because step 4 grafts her repository with git too; but step 4 runs only after step 2 moved the fork's own events into her, and that move empties the copy of them, so a copy still holding one proves step 2 never ran. The fact is read where the retry is asked, not taken from the request, and a copy with nothing to show is refused, so the doubt falls on the side of a person reading it. The log line carries git's words because the 06:33Z line said only the kind and site, and the cause had to be inferred from the remote.
+
+## #151
+The reader of a citation, the receiving turn and the recipient of a later composition can hold different grants. Immediate independent checks protect both content and the existence of denied records.
+
+## #152
+A wider folder label can conceal a narrow source behind a derived document. Authority follows the actual words and their provenance, preserving the resident's own act of authorship.
+
+## #153
+A local relevance change need not widen what a processor receives. Establishing scope and cost before any separately authorized run makes spending and processor access inspectable.

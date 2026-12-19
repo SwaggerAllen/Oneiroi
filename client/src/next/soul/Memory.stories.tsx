@@ -1,3 +1,5 @@
+import { turnLearning } from '../chat/evidenceData';
+import { userEvent, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Message } from '../../api/types';
 import { LONG } from '../../stories/data';
@@ -12,14 +14,24 @@ type Story = StoryObj<typeof meta>;
 
 const index = { listed: [1, 2], private: [], left_out: 1, elsewhere: 0, description: 'One pin and one bookmark in front of every turn.' };
 const reads: ApiMocks = {
+  turnLearning,
   indexNow: index,
   bookmarks,
   bookmarksPage: { bookmarks, more: false },
   tags,
-  retrieval: [{ target: 'bookmark/1', considered: 4, returned: 2, used: 1, last_returned_at: '2026-11-29T10:00:00Z', last_used_at: '2026-11-29T10:00:00Z' }],
+  retrieval: [{ target: 'bookmark/1', considered: 4, carried: 0, returned: 2, read: 1, used: 1, last_turn_ref: 't-2', last_read_at: null, last_returned_at: '2026-11-29T10:00:00Z', last_used_at: '2026-11-29T10:00:00Z' }],
 };
 
 export const Typical: Story = { parameters: env({ api: reads }) };
+
+export const Use: Story = {
+  parameters: env({ api: reads }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Use' }));
+    await userEvent.click(await canvas.findByText('Latest turn evidence'));
+  },
+};
 
 export const Empty: Story = {
   parameters: env({ api: { indexNow: { listed: [], private: [], left_out: 0, elsewhere: 0, description: 'Nothing yet.' }, bookmarks: [], bookmarksPage: { bookmarks: [], more: false }, tags: [], retrieval: [] } }),

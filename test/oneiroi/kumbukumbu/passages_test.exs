@@ -12,7 +12,6 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Passages
@@ -79,7 +78,14 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
     turn = %{resident_id: ctx.id, session_key: ctx.key, turn_ref: "t-ask", resident: ctx.brain}
 
     # No message holds the phrase; the heron turn is nearest the meaning.
-    out = Tools.run("transcript_search", Jason.encode!(%{q: "heron fishing at the weir"}), turn)
+    {out, %{uses: facts}} =
+      Tools.execute(
+        "transcript",
+        Jason.encode!(%{action: "search", q: "heron fishing at the weir"}),
+        Map.merge(turn, %{slug: "lily", uses: [], reach: %{actions: []}}),
+        uses: :collect
+      )
+
     assert out =~ "By phrase:\nNo message holds that phrase."
     [_, meaning] = String.split(out, "By meaning:\n")
     assert ["Page 1, nearest first unless sorted:", first | _] = String.split(meaning, "\n")
@@ -87,7 +93,10 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
     assert first =~ "a heron fished."
 
     # Retrieval counts a meaning hit as it counts a phrase hit.
-    assert [_ | _] = Uses.from_call("transcript_search", %{}, out, "lily")
+    assert Enum.any?(
+             facts,
+             &(&1.target == "transcript/#{ctx.key}/t-heron" and &1.stage == "returned")
+           )
 
     # A phrase hit is not repeated by meaning; `by` narrows.
     both = Tools.run("transcript_search", Jason.encode!(%{q: "quarterly estimate"}), turn)
