@@ -50,10 +50,6 @@ defmodule Oneiroi.SimaQian.Export do
 
   @self "$self"
   @backup Oneiroi.AgathosDaimon.Events.BackupCommitted
-  # A read's size in events: a turn can carry megabytes (Lily's largest
-  # captured turn is 2.5 MB), so a chunk is small enough that a run holds
-  # a few of them, never a stream (sima-qian#54).
-  @chunk 100
   # Her house's sign-up sheet, as the export names it (gaia#75).
   @house_sheet "sheet-house"
   @page 200
@@ -374,6 +370,7 @@ defmodule Oneiroi.SimaQian.Export do
       stream_uuid: recorded.stream_uuid,
       stream_version: recorded.stream_version,
       name: name,
+      type: type(module),
       at: recorded.data.at,
       day: Date.to_iso8601(DateTime.to_date(recorded.data.at)),
       exported?: exported?,
@@ -401,54 +398,97 @@ defmodule Oneiroi.SimaQian.Export do
   # One day's lines, read back from the store by stream and version, in
   # sequence order: its file written whole, unless only its conversations
   # are this run's to write (sima-qian#82), and its conversations rendered.
+  # A batch at a time (sima-qian#94): at most `SIMA_QIAN_EXPORT_BATCH`
+  # events are read and held at once, each batch's lines are appended to
+  # the day's file, and only the lines a conversation copy shows are
+  # decoded, into its spool, so a day's memory is a batch's, never the
+  # day's.
   # sobelow_skip ["Traversal.FileModule"]
   defp write_day(resident_id, dir, {day, events?}, entries, opened, private) do
-    recorded =
-      entries
-      |> Enum.group_by(fn {e, _} -> e.stream_uuid end, fn {e, _} -> e.stream_version end)
-      |> Enum.flat_map(fn {uuid, versions} -> read_versions(uuid, versions) end)
-      |> Map.new(&{{&1.stream_uuid, &1.stream_version}, &1})
-
-    lines =
-      for {e, ordinal} <- entries,
-          do: line(Map.fetch!(recorded, {e.stream_uuid, e.stream_version}), ordinal, resident_id)
-
     path = if events?, do: day_path(day)
-    if path, do: File.write!(Path.join(dir, path), Enum.map(lines, &[&1, "\n"]))
+    out = if path, do: File.open!(Path.join(dir, path), [:write, :binary])
+    spool = Readable.spool(day, opened, private)
 
-    conversation =
-      with {conversation_path, content} <-
-             Readable.conversation_day(day, Enum.map(lines, &Jason.decode!/1), opened, private) do
-        full = Path.join(dir, conversation_path)
-        File.mkdir_p!(Path.dirname(full))
-        File.write!(full, content)
-        conversation_path
-      end
+    try do
+      spool =
+        entries
+        |> Stream.chunk_every(batch())
+        |> Enum.reduce(spool, fn part, spool ->
+          recorded = read_part(part)
 
-    {path, conversation}
+          :telemetry.execute([:oneiroi, :sima_qian, :export, :day_batch], %{
+            events: map_size(recorded)
+          })
+
+          Enum.reduce(part, spool, fn {e, ordinal}, spool ->
+            recorded
+            |> Map.fetch!({e.stream_uuid, e.stream_version})
+            |> line(ordinal, resident_id)
+            |> written(out, e, spool)
+          end)
+        end)
+
+      {path, Readable.spooled(spool, dir)}
+    after
+      if out, do: File.close(out)
+      Readable.discard(spool)
+    end
   end
 
-  # The named versions of one stream, read in chunks over their range and
-  # kept only where named: an imported stream's days need not be
-  # contiguous in its versions.
-  defp read_versions(uuid, versions) do
-    wanted = MapSet.new(versions)
-    {first, last} = Enum.min_max(versions)
+  defp written(line, out, e, spool) do
+    if out, do: IO.binwrite(out, [line, "\n"])
+    if Readable.shown?(e.type, e.name), do: Readable.feed(spool, Jason.decode!(line)), else: spool
+  end
 
-    Stream.unfold(first, fn
-      from when from > last ->
-        nil
-
-      from ->
-        case Oneiroi.EventStore.read_stream_forward(uuid, from, min(@chunk, last - from + 1)) do
-          {:ok, []} -> nil
-          {:ok, events} -> {events, List.last(events).stream_version + 1}
-          {:error, :stream_not_found} -> nil
-        end
+  # The events of one batch, each stream's read in runs of consecutive
+  # versions: an imported stream's days need not be contiguous in its
+  # versions, and a run is never longer than the batch.
+  defp read_part(part) do
+    part
+    |> Enum.group_by(fn {e, _} -> e.stream_uuid end, fn {e, _} -> e.stream_version end)
+    |> Enum.flat_map(fn {uuid, versions} ->
+      versions |> Enum.sort() |> runs() |> Enum.flat_map(&read_run(uuid, &1))
     end)
-    |> Stream.flat_map(& &1)
-    |> Enum.filter(&MapSet.member?(wanted, &1.stream_version))
+    |> Map.new(&{{&1.stream_uuid, &1.stream_version}, &1})
   end
+
+  defp runs(sorted) do
+    Enum.chunk_while(
+      sorted,
+      nil,
+      fn
+        v, nil -> {:cont, {v, v}}
+        v, {first, last} when v == last + 1 -> {:cont, {first, v}}
+        v, run -> {:cont, run, {v, v}}
+      end,
+      fn
+        nil -> {:cont, nil}
+        run -> {:cont, run, nil}
+      end
+    )
+  end
+
+  defp read_run(uuid, {first, last}) do
+    case read(uuid, first, last - first + 1) do
+      {:ok, events} -> events
+      {:error, :stream_not_found} -> []
+    end
+  end
+
+  # Every read of the store the export makes, at most a batch of events
+  # (sima-qian#94), each one counted.
+  defp read(uuid, from, count) do
+    result = Oneiroi.EventStore.read_stream_forward(uuid, from, count)
+
+    with {:ok, events} <- result,
+         do: :telemetry.execute([:oneiroi, :sima_qian, :export, :read], %{events: length(events)})
+
+    result
+  end
+
+  @doc "How many events one read of the export decodes, and one batch of a day holds (sima-qian#94)."
+  @spec batch() :: pos_integer()
+  def batch, do: max(Config.fetch!(:sima_qian, :export_batch), 1)
 
   # The reading copies (sima-qian#41), rewritten whole like the day
   # files; a copy this run did not render is one no line supports any
@@ -722,9 +762,11 @@ defmodule Oneiroi.SimaQian.Export do
           {:halt, :done}
 
         from ->
-          case Oneiroi.EventStore.read_stream_forward(stream_uuid, from, @chunk) do
+          size = batch()
+
+          case read(stream_uuid, from, size) do
             {:ok, []} -> {:halt, :done}
-            {:ok, events} when length(events) < @chunk -> {events, :done}
+            {:ok, events} when length(events) < size -> {events, :done}
             {:ok, events} -> {events, List.last(events).stream_version + 1}
             {:error, :stream_not_found} -> {:halt, :done}
           end

@@ -9,6 +9,7 @@ defmodule Oneiroi.Brain.Tools.Household do
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.HouseQueue
   alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.Tools.Citable
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Config
@@ -101,7 +102,8 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_edit",
-        "Edit a household document (never a thread, which grows by replies): content rewrites its words, and the history keeps every version. A document has a mode: owner (the default), only its owner edits it, and anyone else's edit is feedback to reply with in a thread on it; open, every member edits it. mode changes it, and only the owner may. On the house's sign-up sheet a resident edits in her live turn, once to each document; a witness at any time. kept: a turn's number posts your edit kept on it when its window closed, re-applied only if the document has not changed since.",
+        "Edit a household document (never a thread, which grows by replies): content rewrites its words, and the history keeps every version. A document has a mode: owner (the default), only its owner edits it, and anyone else's edit is feedback to reply with in a thread on it; open, every member edits it. mode changes it, and only the owner may. On the house's sign-up sheet a resident edits in her live turn, once to each document; a witness at any time. kept: a turn's number posts your edit kept on it when its window closed, re-applied only if the document has not changed since. " <>
+          Citable.from_sentence(),
         %{
           path: %{type: "string"},
           content: %{type: "string"},
@@ -111,23 +113,21 @@ defmodule Oneiroi.Brain.Tools.Household do
               "a sheet turn's number: posts the edit (or the draft) kept on it for this document, as that turn's one edit here"
           },
           mode: %{type: "string", enum: ["owner", "open"]},
-          from: %{
-            type: "string",
-            description:
-              "a path in your own records: its words become the document's next draft, the source named with its commit"
-          }
+          from: Citable.from_param()
         },
         [:path],
         kind: :write,
         holds: :house,
         audience: :house,
         constraints: [
-          %{at_least_one: ~w(content mode from)}
+          %{at_least_one: ~w(content mode from)},
+          %{at_most_one: ~w(content from)}
         ]
       ),
       spec(
         "household_post",
-        "Post to your household's shelf, under your own name in its history: a thread (title and content), or a document of a household kind at a path of its own (path, as design/<name>.md, and content). A document is yours by default (mode owner: you alone edit it, with household_edit, and the others reply with feedback); mode open lets every member edit it, and owner false posts it with no owner, open, for a flow you automate. A thread grows by replies. With doc (a household document's path) it is a document post: a thread on that document, which reads as the document itself at its latest draft; feedback on a document is a reply there, each reply stamped with the draft it answers, and an edit of the document adds a line saying its draft changed. To put rules or settings to the household, post a thread with ballot: bundle (one or more items, each {rule: text} or {setting: key, value: text, number or true/false}), term_days (how many days the vote runs: yours to set, there is no default) and note (why). The bundle is fixed when the ballot opens and voted on as a unit; every member, witness or resident, has one vote; a majority of the members carries it into the household contract when its term ends, and if every member votes yes it carries at once, the rest of the term waived. With space: mine it posts in your own threads, yours and your witness's alone, kept in your own records and never seen by the house: a thread (title and content), or with doc (a path in your records, as design/<name>.md) that document's one thread there, opened the first time and found again after, your words a reply in it. With space: succession it posts in a succession's workspace (resident naming whose, for a judge), a thread or a document, under your own name; no ballot or turn runs there. On the house's sign-up sheet a resident posts in her live turn: one new thread and one new document a turn; kept: a turn's number posts the new thread, new document or draft kept on it when its window closed.",
+        "Post to your household's shelf, under your own name in its history: a thread (title and content), or a document of a household kind at a path of its own (path, as design/<name>.md, and content). A document is yours by default (mode owner: you alone edit it, with household_edit, and the others reply with feedback); mode open lets every member edit it, and owner false posts it with no owner, open, for a flow you automate. A thread grows by replies. With doc (a household document's path) it is a document post: a thread on that document, which reads as the document itself at its latest draft; feedback on a document is a reply there, each reply stamped with the draft it answers, and an edit of the document adds a line saying its draft changed. To put rules or settings to the household, post a thread with ballot: bundle (one or more items, each {rule: text} or {setting: key, value: text, number or true/false}), term_days (how many days the vote runs: yours to set, there is no default) and note (why). The bundle is fixed when the ballot opens and voted on as a unit; every member, witness or resident, has one vote; a majority of the members carries it into the household contract when its term ends, and if every member votes yes it carries at once, the rest of the term waived. With space: mine it posts in your own threads, yours and your witness's alone, kept in your own records and never seen by the house: a thread (title and content), or with doc (a path in your records, as design/<name>.md) that document's one thread there, opened the first time and found again after, your words a reply in it. With space: succession it posts in a succession's workspace (resident naming whose, for a judge), a thread or a document, under your own name; no ballot or turn runs there. On the house's sign-up sheet a resident posts in her live turn: one new thread and one new document a turn; kept: a turn's number posts the new thread, new document or draft kept on it when its window closed. " <>
+          Citable.from_sentence(),
         %{
           space: %{
             type: "string",
@@ -154,11 +154,7 @@ defmodule Oneiroi.Brain.Tools.Household do
             description:
               "a household document's path: posts a document post on it, a thread whose feedback is its replies"
           },
-          from: %{
-            type: "string",
-            description:
-              "a path in your own records: the document's words are copied from it, and it names that file and its commit as its source"
-          },
+          from: Citable.from_param(),
           ballot: %{
             type: "object",
             properties: %{
@@ -176,7 +172,8 @@ defmodule Oneiroi.Brain.Tools.Household do
         [],
         kind: :write,
         holds: :house,
-        audience: :house
+        audience: :house,
+        constraints: [%{at_most_one: ~w(content from)}]
       ),
       spec(
         "household_reply",
@@ -544,7 +541,7 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   def call("household_post", args, turn) do
-    attrs = Map.take(args, ~w(title content path kind ballot mode owner doc from))
+    attrs = Map.take(args, ~w(title content path kind ballot mode owner doc from copied))
     # On a document from inside a task's work session: that task's work
     # document thread on it (seshat#129).
     attrs = if is_binary(attrs["doc"]), do: promoting_task(attrs, turn), else: attrs
@@ -625,7 +622,7 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   def call("household_edit", args, turn) do
-    attrs = Map.take(args, ~w(content mode from))
+    attrs = Map.take(args, ~w(content mode from copied))
 
     case Seshat.household_edit(
            turn.resident,
@@ -1190,7 +1187,7 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   defp succession_call("household_post", args, turn, space) do
-    attrs = Map.take(args, ~w(title content path kind mode owner doc from))
+    attrs = Map.take(args, ~w(title content path kind mode owner doc from copied))
 
     case Seshat.household_post(turn.resident, attrs, [space: space] ++ written_by(turn)) do
       {:ok, posted} ->

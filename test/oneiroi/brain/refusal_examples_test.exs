@@ -225,11 +225,12 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       {defs, _} = Family.render(rows, expanded, :chat)
       actual = Jason.decode!(Jason.encode!(defs))
 
-      # Task #20 changed contract's switch list and platform's actions
-      # (tool_use) after the rebuilt release; definitions_golden pins them.
+      # Tasks #20 (contract switches and platform tool_use) and #82
+      # (document and household from) changed these after the rebuilt
+      # release. definitions_golden pins their current bytes.
       for original <- rebuilt[style],
           name = original["function"]["name"],
-          name not in ~w(contract platform),
+          name not in ~w(contract platform document household),
           style == "folded" or name not in ~w(book household) do
         old =
           if style == "expanded" and name == "bookmark", do: staging_bookmark(), else: original

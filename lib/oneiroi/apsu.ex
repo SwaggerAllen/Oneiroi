@@ -173,7 +173,8 @@ defmodule Oneiroi.Apsu do
        cast: :integer,
        default: "25",
        tag: :bound,
-       usage: "the most events one forward read of a stream decodes at once"},
+       usage:
+         "the most events one forward read of a stream, or one batch of a missed-notices replay (apsu#24), decodes at once"},
       {:queue_concurrency, "APSU_QUEUE_CONCURRENCY",
        cast: :integer,
        default: "2",
@@ -195,6 +196,19 @@ defmodule Oneiroi.Apsu do
        tag: :bound,
        usage:
          "how long a job may stay executing before Oban's Lifeline takes it for orphaned and rescues it; a guess derived from the longest regression run the bounds allow at the request timeout, not a measured run, and it must stay above that product"},
+      # A job Lifeline has rescued this many times is discarded when it
+      # next starts, before it runs (apsu#75). A rescue means its node
+      # stopped mid-run, a deploy or a kill; a job that is itself what
+      # kills the node (the nightly backup, 2026-12-15 to 12-18) would
+      # otherwise run again after every rescue until max_attempts, taking
+      # the service down each time. Two lets a job survive a deploy and
+      # one more stop; a bound, not measured.
+      {:lifeline_rescues_max, "APSU_LIFELINE_RESCUES_MAX",
+       cast: :integer,
+       default: "2",
+       tag: :bound,
+       usage:
+         "how many times Oban's Lifeline may rescue a job orphaned by its node before the job is discarded at its next start rather than run again (apsu#75)"},
       # Oban's finished jobs (completed, cancelled, discarded) are moved
       # to the job archive after this long (apsu#74): the archive keeps
       # each one's worker, queue, state, attempts, instants and last
@@ -473,7 +487,9 @@ defmodule Oneiroi.Apsu do
   # It rescues every queue's orphans, not only the one that asked for
   # it; a rescued job with attempts left runs again, which every worker
   # must survive (conventions §7), and one that must not run twice
-  # declares a single attempt and is discarded instead.
+  # declares a single attempt and is discarded instead. A job rescued
+  # `APSU_LIFELINE_RESCUES_MAX` times is discarded at its next start
+  # (`Oneiroi.Apsu.Jobs.orphaned/1`, apsu#75).
   defp plugins(crontab) do
     lifeline =
       {Oban.Lifeline,

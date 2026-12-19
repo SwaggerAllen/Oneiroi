@@ -112,6 +112,13 @@ defmodule Oneiroi.Seshat.Errors do
        "missing: path. A household document needs a path of its own, as <kind>/<name>.md under a household kind's folder (design/, or a witness's human/<name>/)",
        remedy:
          "add path, e.g. design/<name>.md; with from: <a path of yours>, its words are copied from your own records"},
+      {:seshat_copy_refused,
+       "a copy by reference holds only what your own read of its citation opens, whole (seshat#177, #178)",
+       remedy: "follow the citation to see what it opens for you, or give the words as content"},
+      {:seshat_copy_past_source,
+       "a record- or code-sourced copy is classified no wider than its source's labels as they stand (kumbukumbu#215)",
+       remedy:
+         "relabel the source first, by an act on the source; narrowing the copy is always allowed"},
       {:seshat_household_invalid,
        "a household post is a thread with a one-line title (at most 200 characters) and words (at most 64,000), or a document of a household kind at a path of its own; a ballot carries its bundle and its term",
        remedy:
