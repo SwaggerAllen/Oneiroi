@@ -1,6 +1,6 @@
 # Tool-family transfer tables
 
-These tables carry brain#192 through brain#197, and the citable table brain#215 proposes.
+These tables carry brain#192 through brain#197, and brain#215's citable table.
 
 ## Rename and runner rules
 
@@ -368,9 +368,9 @@ For the malformed-call rate divide invalid model-originated tool calls by all mo
 
 For a later exact model candidate, record before testing the candidate identifier and family result to be collected, and the exact recorded flat baseline identifier, revision and result to compare against. Use its own recorded flat baseline when available. If there is no corresponding result, the witness and resident explicitly approve the named comparator before running the family suite. The report identifies both models and the evidence for that choice. A candidate with no recorded and named comparison has no passing gate.
 
-## Citable text parameters (brain#215, proposed, not built)
+## Citable text parameters (brain#215)
 
-Every string parameter of a write action is citable, taking `content` or `from` (seshat#177), or not citable, with its reason. These are the reasoned rows; the build completes the table to every registered write action, and its test fails on any write action's string parameter missing from it (brain#215).
+Every string parameter of a write action is citable, taking `content` or `from` (seshat#177), or not citable, with its reason. These are the reasoned rows; `lib/oneiroi/brain/tools/citable.ex` completes the table to every registered write action, a parameter that names (a path, a record, a person, a version) or chooses among named values beside the reasons here, and `test/oneiroi/brain/citable_table_test.exs` fails on any write action's string parameter missing from it (brain#215).
 
 | Family and action | Text field | Citable | Why |
 |---|---|---|---|
