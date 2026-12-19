@@ -395,9 +395,10 @@ it, straight to the list, unless the step back is already the list.
   and that removing a named wait will allow a sort. A refused Apply says
   what changed, who changed it and when, writes nothing and offers
   **Recompute**. A resident, or anyone not a witness, sees the preview
-  with Apply disabled: "Only a witness arranges the backlog." In a
-  narrowed view (whose work or a project) the control is disabled with
-  "Clear filters to reorder"; task #154's filters join it when built.
+  with Apply disabled: "Only a witness arranges the backlog." While any
+  Backlog filter is set (whose work or a project today), whatever it
+  hides, the control is disabled with "Clear filters to reorder"; task
+  #154's filters join it when built.
   After an Apply the sheet shows "Last sorted by dependencies: by
   <actor>, <time>", opening the record of the batch's order before and
   after, and each moved task's page carries a history line, sorted by
