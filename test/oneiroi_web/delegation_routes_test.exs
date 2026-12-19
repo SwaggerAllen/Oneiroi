@@ -111,15 +111,8 @@ defmodule OneiroiWeb.DelegationRoutesTest do
              ctx.account |> login() |> post(path, body) |> json_response(404)
   end
 
-  test "a stale lease is refused with its word", ctx do
-    :ok =
-      Kumbukumbu.close_turn(
-        ctx.lily.id,
-        key(ctx),
-        ctx.turn,
-        "stop",
-        Actor.new(:resident, ctx.lily.id)
-      )
+  test "a stale lease, its conversation ended, is refused with its word", ctx do
+    :ok = Kumbukumbu.end_session(ctx.lily.id, key(ctx), "exit", Actor.new(:resident, ctx.lily.id))
 
     path = "/v1/residents/#{ctx.lily.id}/delegations"
     body = %{step: ctx.step, lease: ctx.lease, worktree: "/home/w/Oneiroi/lily-code/wt-a"}
