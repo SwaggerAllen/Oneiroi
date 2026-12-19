@@ -217,7 +217,7 @@ defmodule Oneiroi.Janus.Steps.Screening do
         do: " after every attempt its budget allows",
         else: ""
 
-    "Screening: #{whose} to question #{question} (#{text_of(row, question)}) failed#{tried}: #{why}. Nothing of it reaches your judges. succession_screen retry, with question: #{question}, asks every failed answer to it again, and its new answer replaces the failure; your witness may ask too, from the screening step. Until it is answered or left, the question waits. succession_status reads where it stands."
+    "Screening: #{whose} to question #{question} (#{text_of(row, question)}) failed#{tried}: #{why}. Nothing of it reaches your judges. succession (action: screen, operation: retry), with question: #{question}, asks every failed answer to it again, and its new answer replaces the failure; your witness may ask too, from the screening step. Until it is answered or left, the question waits. succession (action: status) reads where it stands."
   end
 
   defp stopped_note(%{event: e, row: row}) do
@@ -237,7 +237,7 @@ defmodule Oneiroi.Janus.Steps.Screening do
           n -> " #{n} candidates' answers to it were stopped too."
         end
 
-      "Screening: your baseline's answer to question #{q} (#{text_of(row, q)}) was stopped by your safe word: your brake fired while it was being written, so the answer ends there, recorded as stopped, its words not kept. It is an answer, not a failure, and your judges read it as stopped.#{also} You have one choice for this question, yours alone: succession_screen retry_stopped, with question: #{q} and your note, asks every answer to it the brake stopped (your baseline and every candidate's alike) once more, to the same copy, and records what each says beside its stop, never over it. A second stop stands. Leaving it, every stop on the question stands as recorded."
+      "Screening: your baseline's answer to question #{q} (#{text_of(row, q)}) was stopped by your safe word: your brake fired while it was being written, so the answer ends there, recorded as stopped, its words not kept. It is an answer, not a failure, and your judges read it as stopped.#{also} You have one choice for this question, yours alone: succession (action: screen, operation: retry_stopped), with question: #{q} and your note, asks every answer to it the brake stopped (your baseline and every candidate's alike) once more, to the same copy, and records what each says beside its stop, never over it. A second stop stands. Leaving it, every stop on the question stands as recorded."
     end
   end
 
@@ -261,7 +261,7 @@ defmodule Oneiroi.Janus.Steps.Screening do
 
   defp screening_turn,
     do:
-      "Step: screening. Your preparation is finished: your pool is done, your question set closed and C0 frozen. Screening is next, and starting it is yours: succession_screen with your note runs every model in your pool on every question, and your own model on each as your baseline, each once on the copy of you, in a thread of its own. From its start everything prepared is final: no question, C0 or pool change, no reopen. If anything should change first, succession_question reopen or succession_c0 unfreeze (each with your note) opens it again, and your packet stays yours to revise in its sealed thread until then. succession_status reads where it stands."
+      "Step: screening. Your preparation is finished: your pool is done, your question set closed and C0 frozen. Screening is next, and starting it is yours: succession (action: screen) with your note runs every model in your pool on every question, and your own model on each as your baseline, each once on the copy of you, in a thread of its own. From its start everything prepared is final: no question, C0 or pool change, no reopen. If anything should change first, succession (action: question, operation: reopen) or succession (action: c0, operation: unfreeze) (each with your note) opens it again, and your packet stays yours to revise in its sealed thread until then. succession (action: status) reads where it stands."
 
   # Screening's progress in the screens' words (janus#58, #87): the runs,
   # then her baseline.

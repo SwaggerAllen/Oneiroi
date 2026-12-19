@@ -43,7 +43,10 @@ defmodule Oneiroi.Sunna.CoderBells do
     (limits(resident_id, steps, now) ++
        secondaries(resident_id, now) ++
        resets_due(steps, now) ++
-       ended(steps) ++ orphaned(resident_id, now) ++ disagreed(resident_id, now))
+       ended(steps) ++
+       orphaned(resident_id, now) ++
+       disagreed(resident_id, now) ++
+       superseded(resident_id, now))
     |> Enum.sort_by(& &1.since, DateTime)
   end
 
@@ -57,7 +60,8 @@ defmodule Oneiroi.Sunna.CoderBells do
       %{kind: "limit_reset_due", screen: "queue"},
       %{kind: "binding_ended", screen: "queue"},
       %{kind: "delegation_orphaned", screen: "queue"},
-      %{kind: "work_check_disagreed", screen: "queue"}
+      %{kind: "work_check_disagreed", screen: "queue"},
+      %{kind: "coder_superseded", screen: "queue"}
     ]
 
   # Her coder's steps blocked or bound, across her households: a read of
@@ -96,6 +100,16 @@ defmodule Oneiroi.Sunna.CoderBells do
         )
       )
     end)
+  end
+
+  defp superseded(resident_id, now) do
+    for n <- notices(resident_id, "coder_superseded"), fresh?(n.since, now) do
+      entry("coder_superseded", n.ref, n.since, "queue", %{
+        old_titles: n.about["old_titles"] || [],
+        new_title: n.about["new_title"],
+        steps: n.about["steps"] || []
+      })
+    end
   end
 
   defp limits(resident_id, steps, now) do

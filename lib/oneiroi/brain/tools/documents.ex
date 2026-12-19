@@ -8,6 +8,7 @@ defmodule Oneiroi.Brain.Tools.Documents do
   alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Tools.DayPage
   alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
@@ -556,14 +557,22 @@ defmodule Oneiroi.Brain.Tools.Documents do
   end
 
   defp write_document(args, turn) do
-    turn.resident_id
-    |> Seshat.write(
-      to_string(args["path"] || ""),
-      to_string(args["content"] || ""),
-      turn.resident,
-      provenance: provenance(turn, args["content"])
-    )
-    |> written(turn)
+    result =
+      Seshat.write(
+        turn.resident_id,
+        to_string(args["path"] || ""),
+        to_string(args["content"] || ""),
+        turn.resident,
+        provenance: provenance(turn, args["content"])
+      )
+
+    case result do
+      {:ok, %{path: path, changed: true}} ->
+        Uses.output(turn, "document", path, args["content"], written(result, turn))
+
+      other ->
+        written(other, turn)
+    end
   end
 
   # The writing turn and its labels as a kept ledger (seshat#100,

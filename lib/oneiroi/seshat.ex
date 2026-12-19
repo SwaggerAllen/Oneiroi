@@ -99,6 +99,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Seshat.AtWrite
   alias Oneiroi.Seshat.Books
+  alias Oneiroi.Seshat.Canonical
   alias Oneiroi.Seshat.CitationIdentity
   alias Oneiroi.Seshat.CitationMigration
   alias Oneiroi.Seshat.Citations
@@ -986,6 +987,12 @@ defmodule Oneiroi.Seshat do
     do: Provenance.of(resident_id, path, commit)
   )
 
+  @doc "The originating turn of a version matching the authorized reader's document bytes."
+  @spec writing_turn(String.t(), String.t(), String.t()) :: String.t() | nil
+  defexport(writing_turn(resident_id, path, words),
+    do: Provenance.writing_turn(resident_id, path, words)
+  )
+
   @doc "The kept ledger of the version of `path` holding `content` (seshat#100), or nil when none was kept."
   @spec written_ledger(String.t(), String.t(), String.t()) :: [map()] | nil
   defexport(written_ledger(resident_id, path, content),
@@ -1676,6 +1683,11 @@ defmodule Oneiroi.Seshat do
   defexport(check_citations(writer, fields, keys),
     do: AtWrite.check_fields(writer, fields, keys)
   )
+
+  @doc "Every written citation in order, each with its own position."
+  @spec citation_occurrences(String.t()) :: [map()]
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(citation_occurrences(text), do: Canonical.spans(text))
 
   @doc "Memory's records port, and the brain's: a record's citations kept as it is written, bound at the event's instant (seshat#145)."
   @spec record_citations(String.t(), String.t(), String.t(), String.t() | nil, DateTime.t()) ::

@@ -17,6 +17,7 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :domain,
         :label,
         :runtime,
+        :coder_slot,
         # A work run's task, activity and queue space (kumbukumbu#136).
         :work
       ]
@@ -35,8 +36,13 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :model,
         :speaker,
         :wake_id,
-        :lease_id
+        :lease_id,
+        :surface_kind
       ]
+  end
+
+  defmodule OpenTurnSurface do
+    use Oneiroi.Command, fields: [:id, :resident_id, :session_key, :turn_ref, :kind, :additions]
   end
 
   defmodule CaptureTurn do
@@ -56,7 +62,10 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :ending,
         :reply_unavailable,
         :stopped,
-        :model
+        :coder,
+        :dropped_call,
+        :model,
+        :surface_kind
       ]
   end
 
@@ -71,7 +80,7 @@ defmodule Oneiroi.Kumbukumbu.Commands do
   end
 
   defmodule ResumeSession do
-    use Oneiroi.Command, fields: [:id, :resident_id, :session_key]
+    use Oneiroi.Command, fields: [:id, :resident_id, :session_key, :coder_slot]
   end
 
   # A secondary run registered and ended (kumbukumbu#170), on the
@@ -179,7 +188,8 @@ defmodule Oneiroi.Kumbukumbu.Commands do
   end
 
   defmodule RecordContext do
-    use Oneiroi.Command, fields: [:id, :resident_id, :session_key, :turn_ref, :injections]
+    use Oneiroi.Command,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :injections, :reach_evidence]
   end
 
   # A submitted message's ref claimed before its turn runs (kumbukumbu
@@ -202,7 +212,9 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :learning,
         :outputs,
         :feedback,
-        :paths
+        :feedback_record,
+        :paths,
+        :citation_paths
       ]
   end
 
@@ -212,7 +224,8 @@ defmodule Oneiroi.Kumbukumbu.Commands do
   end
 
   defmodule FailCapture do
-    use Oneiroi.Command, fields: [:id, :resident_id, :session_key, :turn_ref, :reason]
+    use Oneiroi.Command,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :reason, :surface_kind, :retrieval]
   end
 
   defmodule ResolveCaptureFailure do

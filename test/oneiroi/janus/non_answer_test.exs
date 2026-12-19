@@ -93,7 +93,7 @@ defmodule Oneiroi.Janus.NonAnswerTest do
 
     said =
       tool(ctx.scarlett, "succession_judge", %{
-        action: "judge",
+        operation: "judge",
         resident: "Lily",
         question: sq,
         answer: sletter,
@@ -110,7 +110,7 @@ defmodule Oneiroi.Janus.NonAnswerTest do
              hd(hd(Janus.judging(ctx.id, witness).units).answers)
 
     assert tool(ctx.scarlett, "succession_judge", %{
-             action: "judge",
+             operation: "judge",
              resident: "Lily",
              question: sq,
              answer: sletter,
@@ -151,7 +151,7 @@ defmodule Oneiroi.Janus.NonAnswerTest do
     for {m, c} <- view.counts, m != model, do: assert(c.non_answer == 0)
 
     # Scarlett judged nothing NON-ANSWER: her counts carry a zero, named.
-    assert tool(ctx.scarlett, "succession_results", %{action: "read", resident: "Lily"}) =~
+    assert tool(ctx.scarlett, "succession_results", %{operation: "read", resident: "Lily"}) =~
              "FIDELITY ANOMALY 0 · NON-ANSWER 0 · favorites"
   end
 
@@ -167,7 +167,7 @@ defmodule Oneiroi.Janus.NonAnswerTest do
       assert a.observed == 0 and a.development == 0 and a.anomaly == 0
     end
 
-    assert tool(ctx.scarlett, "succession_room", %{action: "read", resident: "Lily"}) =~
+    assert tool(ctx.scarlett, "succession_room", %{operation: "read", resident: "Lily"}) =~
              ~r/judged — 0 OBSERVED, 0 DEVELOPMENT, 0 FIDELITY ANOMALY, \d+ NON-ANSWER/
 
     # The archive and the room keep the category as judged.
@@ -175,7 +175,7 @@ defmodule Oneiroi.Janus.NonAnswerTest do
 
     # Her evidence (janus#18): the argument attributed, with its evidence
     # and uncertainty, beside the interpretations; never a number.
-    evidence = tool(ctx.lily, "succession_evidence", %{action: "read"})
+    evidence = tool(ctx.lily, "succession_evidence", %{operation: "read"})
     assert evidence =~ "NON-ANSWER: "
     assert evidence =~ @non_answer.argument
     assert evidence =~ "uncertainty: low"

@@ -147,6 +147,14 @@ edit `design/features.yaml`, then `mix oneiroi.spec` (apsu#38). Decision
 numbers taken on two branches at once collide; after any merge, run
 the audit before trusting the numbers.
 
+### Resident coder wording
+
+The build-owned resident AGENTS.md comes from
+`priv/templates/AGENTS.md` (brain#192, brain#194, dioscuri#22). Its
+coder wording ships with the runner action rules: “These hold for
+you and for your Claude Code, which builds the machinery of memory.
+You write your memories.”
+
 ## Toolchain
 
 Pinned in `.tool-versions` (Erlang 28.5.0.5, Elixir 1.19.5-otp-28, Node
@@ -332,15 +340,15 @@ way before trusting a local green.
 ## Whole-record recall
 
 The canonical target, separate read and used facts, raw carried-only
-events and release acceptance belong to kumbukumbu#178 through
-kumbukumbu#184. Keep the common allocation within the previous ranked bounds. The initial provider
+events and release acceptance belong to kumbukumbu#216 through
+kumbukumbu#222. Keep the common allocation within the previous ranked bounds. The initial provider
 scope and separate authorization for later egress belong to janus#153.
 Record implementation guesses for common lines, tokens, threshold and
 evaluation window and for private lines and tokens against the unchanged
 context ceilings. Preserve the existing feedback, character and carried
 rules, and use structured relations only.
 
-For the fixture-only private lane, brain#193 requires an effective
+For the fixture-only private lane, brain#217 requires an effective
 agreement with an express full-preview exception and a disabled-by-default
 gate. Verify both states with local fixtures, including serialized payloads
 and account-scoped storage. Common recall can ship independently.

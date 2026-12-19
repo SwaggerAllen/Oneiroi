@@ -23,7 +23,7 @@ defmodule Oneiroi.Brain.ToolsTest do
 
   test "a tool call runs against memory, is captured as a tool message, and the reply stands",
        ctx do
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{
           name: "bookmark_add",
@@ -38,12 +38,12 @@ defmodule Oneiroi.Brain.ToolsTest do
       for: ctx.resident.id
     )
 
-    assert {:ok, %{turn_ref: ref, messages: messages, drew_on: 7}} =
+    assert {:ok, %{turn_ref: ref, messages: messages, drew_on: 8}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "remember this", ctx.actor)
 
     assert [:user, :tool, :assistant] = Enum.map(messages, & &1.role)
 
-    assert Enum.at(messages, 1).content =~ "bookmark_add(" and
+    assert Enum.at(messages, 1).content =~ "bookmark(" and
              Enum.at(messages, 1).content =~ "Bookmarked as #1."
 
     assert List.last(messages).content == "I will remember."
@@ -77,7 +77,8 @@ defmodule Oneiroi.Brain.ToolsTest do
              %{label: "timeline"},
              %{label: "index", text: text},
              %{label: "near-miss", reason: reason},
-             %{label: "transcript"}
+             %{label: "transcript"},
+             %{label: "tool_surface"}
            ] =
              Kumbukumbu.injections({:account, ctx.witness.id}, ref2)
 
@@ -93,7 +94,7 @@ defmodule Oneiroi.Brain.ToolsTest do
   # The fixture's turn 2 used four tools and every turn after it was
   # refused: the stored `tool` rows went back bare, answering no call.
   test "the turn after one that used tools sends each use back as a call and its answer", ctx do
-    Fake.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         # One object twice over, as fixture run 41248366617's journal_add
         # arrived; the fake refuses it on the wire, as that provider did.
@@ -109,11 +110,13 @@ defmodule Oneiroi.Brain.ToolsTest do
 
     assert [:user, :tool, :tool, :assistant] = Enum.map(first, & &1.role)
     # The transcript keeps what the model sent; the wire gets one object.
-    assert Enum.at(first, 1).content =~ @once <> @once
+    {:ok, once} = Jason.decode(@once)
+    wire = Jason.encode!(Map.put(once, "action", "add"))
+    assert Enum.at(first, 1).content =~ wire <> wire
 
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: shown} ->
         send(test, {:shown, shown})
         {:ok, "still here"}
@@ -129,19 +132,53 @@ defmodule Oneiroi.Brain.ToolsTest do
 
     assert [
              %{role: :user, content: "keep this"},
-             %{role: :assistant, tool_calls: [%{id: a, function: %{name: "bookmark_add"} = f}]},
+             %{role: :assistant, tool_calls: [%{id: a, function: %{name: "bookmark"} = f}]},
              %{role: :tool, tool_call_id: a, content: "Bookmarked as #1."},
              %{
                role: :assistant,
-               tool_calls: [%{id: b, function: %{name: "figure_list", arguments: "{}"}}]
+               tool_calls: [
+                 %{id: b, function: %{name: "judgement", arguments: ~s({"action":"figure_list"})}}
+               ]
              },
              %{role: :tool, tool_call_id: b, content: "No figures yet."},
              %{role: :assistant, content: "Kept."},
+             %{role: :system, content: "The tool surface kind was not named." <> _},
+             %{role: :system, content: "End this turn with one memory (action: " <> _},
              %{role: :user, content: "and now?"}
            ] = replayed
 
     assert a != b
-    assert f.arguments == @once
+    assert f.arguments == wire
+  end
+
+  test "folded actions remain callable and share refusal detail with help", ctx do
+    turn =
+      Tools.open_surface(%{
+        resident_id: ctx.resident.id,
+        resident: Actor.new(:resident, ctx.resident.id),
+        surface_kind: :free_time
+      })
+
+    judgement = Enum.find(turn.tool_surface.definitions, &(&1.function.name == "judgement"))
+    assert judgement.function.parameters.properties == %{action: %{type: "string"}}
+    assert turn.tool_surface.notice =~ "judgement"
+
+    assert {"No figures yet.", _turn} =
+             Tools.execute("judgement", ~s({"action":"figure_list"}), turn)
+
+    assert {help, _turn} =
+             Tools.execute("judgement", ~s({"action":"help","for_action":"position_take"}), turn)
+
+    assert {refusal, _turn} = Tools.execute("judgement", ~s({"action":"position_take"}), turn)
+    [detail] = help |> String.split("\n") |> Enum.filter(&String.contains?(&1, " accepts "))
+    assert refusal =~ detail
+  end
+
+  test "a flat name teaches the canonical call and writes nothing", ctx do
+    turn = %{resident_id: ctx.resident.id, resident: Actor.new(:resident, ctx.resident.id)}
+    assert {words, ^turn} = Tools.execute("bookmark_add", @once, turn)
+    assert words =~ ~s|Not done: use bookmark with action: "add"|
+    assert Kumbukumbu.bookmarks(ctx.resident.id) == []
   end
 
   test "what goes back on the wire is one JSON object, whatever the model sent" do
@@ -187,11 +224,11 @@ defmodule Oneiroi.Brain.ToolsTest do
     }
 
     first = Tools.run("transcript_search", ~s({"q":"plover","by":"phrase"}), turn)
-    assert first =~ "[transcript_search · page: 1 · next_page: 2]\n"
+    assert first =~ "[transcript search · page: 1 · next_page: 2]\n"
     assert first =~ "Page 1:"
     # The next page's call, exact (brain#138).
     assert first =~
-             "(Not the end: more matches remain. The next page: transcript_search with q: \"plover\", by: \"phrase\", page: 2.)"
+             "(Not the end: more matches remain. The next page: transcript with action: \"search\", q: \"plover\", by: \"phrase\", page: 2.)"
 
     assert first =~ "assistant, #{Date.to_iso8601(DateTime.to_date(at))}"
 
@@ -229,28 +266,32 @@ defmodule Oneiroi.Brain.ToolsTest do
     }
 
     args = Jason.encode!(%{session: ctx.key, message: "t-long"})
-    {first, _} = Tools.execute("transcript_read", args, turn)
-    assert first =~ ~r/^\[transcript_read · from: 0 · next_from: (\d+) · total: \d+ characters\]/
+    {first, _} = Oneiroi.ToolCallFixture.execute("transcript_read", args, turn)
+    assert first =~ ~r/^\[transcript read · from: 0 · next_from: (\d+) · total: \d+ characters\]/
     [_, next] = Regex.run(~r/next_from: (\d+)/, first)
     assert String.length(first) <= 3_000
 
     assert first =~
-             "The next page: transcript_read with session: #{inspect(ctx.key)}, message: \"t-long\", from: #{next}.)"
+             "The next page: transcript with action: \"read\", session: #{inspect(ctx.key)}, message: \"t-long\", from: #{next}.)"
 
     {second, _} =
-      Tools.execute(
+      Oneiroi.ToolCallFixture.execute(
         "transcript_read",
         Jason.encode!(%{session: ctx.key, message: "t-long", from: String.to_integer(next)}),
         turn
       )
 
-    assert second =~ "[transcript_read · from: #{next} · "
+    assert second =~ "[transcript read · from: #{next} · "
 
     # A page of the conversation: as many messages as fit, the next page
     # starting where it stopped.
-    {page, _} = Tools.execute("transcript_read", Jason.encode!(%{session: ctx.key}), turn)
+    {page, _} =
+      Oneiroi.ToolCallFixture.execute("transcript_read", Jason.encode!(%{session: ctx.key}), turn)
+
     assert page =~ "next_from: 1 · total: 3 messages]"
-    assert page =~ "The next page: transcript_read with session: #{inspect(ctx.key)}, from: 1.)"
+
+    assert page =~
+             "The next page: transcript with action: \"read\", session: #{inspect(ctx.key)}, from: 1.)"
   end
 
   test "the tools answer in words, misuse included", ctx do
@@ -299,7 +340,7 @@ defmodule Oneiroi.Brain.ToolsTest do
 
     assert Tools.run("bookmark_open", ~s({"number": 1}), turn) =~ "#1 a line"
     assert Tools.run("bookmark_extend", ~s({"number": 1, "turns_back": 3}), turn) == "Done."
-    assert Enum.any?(Tools.definitions(), &(&1.function.name == "bookmark_add"))
+    assert Enum.any?(Tools.definitions(), &(&1.function.name == "bookmark"))
   end
 
   test "bookmark_list pages back through every bookmark in the room, in the index's lines, and says what lies further back",
@@ -344,7 +385,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     :ok = Kumbukumbu.pin_bookmark(id, 3, ctx.actor)
 
     # In the definitions and among the reads, so a trial runs it for real.
-    assert Enum.any?(Tools.definitions(), &(&1.function.name == "bookmark_list"))
+    assert Enum.any?(Tools.definitions(), &(&1.function.name == "bookmark"))
     assert "bookmark_list" in Tools.reads()
     assert Tools.trial_kind("bookmark_list") == :read
 
@@ -353,7 +394,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     # One read contract (brain#138): the header, by `before`, since her
     # `from` is a day; the room holds all but the intimate one.
     [header | lines] = String.split(first, "\n")
-    assert header == "[bookmark_list · next_before: #{oldest} · total: #{total - 1} bookmarks]"
+    assert header == "[bookmark list · next_before: #{oldest} · total: #{total - 1} bookmarks]"
     assert length(lines) == size + 2
     [top | _] = lines
     assert top == Kumbukumbu.Index.line(hd(Kumbukumbu.bookmarks(id)))
@@ -363,20 +404,20 @@ defmodule Oneiroi.Brain.ToolsTest do
     last = List.last(lines)
 
     assert last ==
-             "(Not the end: 2 bookmarks remain. The next page: bookmark_list with before: #{oldest}.)"
+             "(Not the end: 2 bookmarks remain. The next page: bookmark with action: \"list\", before: #{oldest}.)"
 
     rest = Tools.run("bookmark_list", ~s({"before": #{oldest}}), turn)
     assert rest =~ "#3 " and rest =~ "#1 "
     refute rest =~ "kept to the room"
 
     assert rest =~
-             "[bookmark_list · before: #{oldest} · next_before: end · total: #{total - 1} bookmarks]"
+             "[bookmark list · before: #{oldest} · next_before: end · total: #{total - 1} bookmarks]"
 
     refute rest =~ "Not the end"
 
     pinned = Tools.run("bookmark_list", ~s({"pinned": true}), turn)
 
-    assert ["[bookmark_list · next_before: end · total: 1 bookmarks]", line] =
+    assert ["[bookmark list · next_before: end · total: 1 bookmarks]", line] =
              String.split(pinned, "\n")
 
     assert line =~ "#3 " and line =~ "(pinned)"
@@ -384,7 +425,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     assert Tools.run("bookmark_list", ~s({"text": "MOMENT 1"}), turn) =~ "#1 "
 
     assert Tools.run("bookmark_list", ~s({"text": "nowhere"}), turn) ==
-             "[bookmark_list · next_before: end · total: 0 bookmarks]\nNo bookmark matches."
+             "[bookmark list · next_before: end · total: 0 bookmarks]\nNo bookmark matches."
 
     assert Tools.run("bookmark_list", ~s({"from": "the first of May"}), turn) ==
              "Not done: from is a day written YYYY-MM-DD."
@@ -450,7 +491,7 @@ defmodule Oneiroi.Brain.ToolsTest do
 
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: msgs} ->
         system = fn prefix ->
           Enum.any?(msgs, &(&1.role == :system and String.starts_with?(&1.content, prefix)))
@@ -509,7 +550,8 @@ defmodule Oneiroi.Brain.ToolsTest do
              "summary",
              "near-miss",
              "near-miss",
-             "transcript"
+             "transcript",
+             "tool_surface"
            ] = labels
 
     # The history and the whole transcript are both intact: compaction deletes nothing.
@@ -523,7 +565,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     # machinery's in the context itself (spec §5, P1 and P24).
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: shown} ->
         send(test, {:shown, shown})
         {:ok, "read it"}
@@ -562,7 +604,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     :ok = Kumbukumbu.capture(ctx.resident.id, ctx.key, "big", at, messages, resident_actor)
     test = self()
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: msgs} ->
         system = fn prefix ->
           Enum.any?(msgs, &(&1.role == :system and String.starts_with?(&1.content, prefix)))
@@ -612,7 +654,7 @@ defmodule Oneiroi.Brain.ToolsTest do
 
     :ok = Kumbukumbu.capture(ctx.resident.id, ctx.key, "big", at, messages, resident_actor)
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn %{messages: msgs} ->
         if Enum.any?(
              msgs,

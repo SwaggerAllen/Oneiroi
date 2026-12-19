@@ -12,7 +12,8 @@ defmodule Oneiroi.Brain.Runner.Board do
 
   A turn is leased to one runner adapter for `runner_lease_seconds`;
   starting it, every status and a heartbeat naming it extend the lease. A
-  lease that lapses puts the turn back where it was and counts a lapse;
+  safe-word stop keeps the lease for the reply but refuses further calls.
+  Expiry then concludes the stop. An ordinary lapse requeues the turn;
   past `runner_lapses` the turn's task is told to fail it. A runner that
   is heard from (a heartbeat, a poll) is online until `runner_silence_seconds`
   pass without a word. One adapter holds at most `slots` turns at once
@@ -96,10 +97,15 @@ defmodule Oneiroi.Brain.Runner.Board do
   without it, the turn `named` in the call when this adapter holds it,
   else its newest held, nil when it holds none.
   """
-  @spec held_turn(String.t(), String.t(), String.t() | nil, String.t() | nil) ::
-          {:ok, map()} | {:error, Error.t()} | nil
-  def held_turn(resident_id, adapter, named, pinned \\ nil),
-    do: GenServer.call(@name, {:held_turn, resident_id, adapter, named, pinned})
+  @spec held_turn(String.t(), String.t(), String.t() | nil, String.t() | nil, String.t() | nil) ::
+          {:ok, map()} | {:error, Error.t()} | {:safe_word, String.t()} | nil
+  def held_turn(resident_id, adapter, named, pinned \\ nil, label \\ nil),
+    do: GenServer.call(@name, {:held_turn, resident_id, adapter, named, pinned, label})
+
+  @doc "Keep the opened turn surface with its lease for MCP list and calls."
+  @spec put_surface(String.t(), String.t(), map()) :: :ok
+  def put_surface(resident_id, ref, surface),
+    do: GenServer.call(@name, {:put_surface, resident_id, ref, surface})
 
   @doc "A tool call the turn made through MCP, kept for its capture."
   @spec tool_called(String.t(), String.t(), map()) :: :ok
@@ -107,7 +113,7 @@ defmodule Oneiroi.Brain.Runner.Board do
     do: GenServer.call(@name, {:tool_called, resident_id, ref, record})
 
   @doc "Her turn was stopped (brain#61): off the board, and a runner holding it is refused by name."
-  @spec stop(String.t(), String.t()) :: :ok
+  @spec stop(String.t(), String.t()) :: :ok | {:safe_word, map()}
   def stop(resident_id, ref), do: GenServer.call(@name, {:stop, resident_id, ref})
 
   @doc "What the platform last heard of her runner, and the turns waiting for it."
@@ -143,7 +149,7 @@ defmodule Oneiroi.Brain.Runner.Board do
         lease: nil,
         lapses: 0,
         not_before: nil,
-        stopped: false,
+        stopped: nil,
         tools: []
       })
 
@@ -195,6 +201,9 @@ defmodule Oneiroi.Brain.Runner.Board do
 
   def handle_call({:failed, id, ref, adapter, reason, reset_at, now}, _from, s) do
     case held(s, id, ref, adapter) do
+      {:ok, %{stopped: {:safe_word, _}} = turn} ->
+        {:reply, {:ok, "stopped", turn.pid, {:safe_word, public(turn)}}, drop(s, id, ref)}
+
       {:ok, turn} ->
         {outcome, tell, s} = decide(s, id, turn, reason, reset_at, now)
         {:reply, {:ok, outcome, turn.pid, tell}, dispatch(s, id, now)}
@@ -224,39 +233,57 @@ defmodule Oneiroi.Brain.Runner.Board do
   end
 
   def handle_call({:stop, id, ref}, _from, s) do
-    s =
-      update(s, id, fn r ->
-        case Map.get(r.turns, ref) do
-          %{} = turn -> put_in(r, [:turns, ref], %{turn | stopped: true})
-          nil -> r
-        end
-      end)
+    r = resident(s, id)
 
-    {:reply, :ok, s}
+    case r.turns[ref] || r.ending[ref] do
+      %{stopped: {:safe_word, _}} = turn ->
+        {:reply, {:safe_word, public(turn)}, drop(s, id, ref)}
+
+      %{} = turn ->
+        {:reply, :ok, update(s, id, &put_in(&1, [:turns, ref], %{turn | stopped: :witness}))}
+
+      nil ->
+        {:reply, :ok, s}
+    end
   end
 
   def handle_call({:state, id, now}, _from, s), do: {:reply, view(resident(s, id), now), s}
 
-  # Pinned by its run's own MCP config (brain#172): that turn or a
-  # refusal naming why, never a fallback to another.
-  def handle_call({:held_turn, id, adapter, _named, pinned}, _from, s) when is_binary(pinned) do
-    case held(s, id, pinned, adapter) do
-      {:ok, turn} -> {:reply, {:ok, public(turn)}, s}
-      refused -> {:reply, refused, s}
+  # Attribution and the first refusal are one board operation (brain#208).
+  def handle_call({:held_turn, id, adapter, named, pinned, label}, _from, s) do
+    case attributed(s, id, adapter, named, pinned) do
+      {:ok, %{stopped: {:safe_word, _} = cause}} ->
+        {:reply, cause, s}
+
+      {:ok, turn} when is_binary(label) ->
+        cause = {:safe_word, label}
+        s = update(s, id, &put_in(&1, [:turns, turn.turn_ref, :stopped], cause))
+        {:reply, cause, s}
+
+      {:ok, turn} ->
+        {:reply, {:ok, public(turn)}, s}
+
+      other ->
+        {:reply, other, s}
     end
   end
 
-  def handle_call({:held_turn, id, adapter, named, nil}, _from, s) do
-    held =
-      resident(s, id).turns
-      |> Map.values()
-      |> Enum.filter(&match?(%{lease: %{adapter: ^adapter}, stopped: false}, &1))
+  def handle_call({:put_surface, id, ref, surface}, _from, s) do
+    s =
+      update(s, id, fn r ->
+        case Map.get(r.turns, ref) do
+          %{stopped: nil} = turn when is_map_key(surface, :dropped_call) ->
+            put_in(r, [:turns, ref], %{turn | stopped: {:safe_word, surface.dropped_call}})
 
-    turn =
-      Enum.find(held, &(&1.turn_ref == named)) ||
-        held |> Enum.sort_by(& &1.queued_at, {:desc, DateTime}) |> List.first()
+          %{} = turn ->
+            put_in(r, [:turns, ref], Map.merge(turn, surface))
 
-    {:reply, turn && {:ok, public(turn)}, s}
+          nil ->
+            r
+        end
+      end)
+
+    {:reply, :ok, if(Map.has_key?(surface, :dropped_call), do: drop(s, id, ref), else: s)}
   end
 
   def handle_call({:tool_called, id, ref, record}, _from, s) do
@@ -290,7 +317,8 @@ defmodule Oneiroi.Brain.Runner.Board do
   def handle_info({:DOWN, monitor, :process, _pid, _reason}, s) do
     residents =
       Map.new(s.residents, fn {id, r} ->
-        {id, %{r | turns: Map.reject(r.turns, fn {_ref, t} -> t.monitor == monitor end)}}
+        ended = fn {_ref, t} -> t.monitor == monitor end
+        {id, %{r | turns: Map.reject(r.turns, ended), ending: Map.reject(r.ending, ended)}}
       end)
 
     s = %{s | residents: residents}
@@ -299,6 +327,31 @@ defmodule Oneiroi.Brain.Runner.Board do
   end
 
   def handle_info(_other, s), do: {:noreply, s}
+
+  defp attributed(s, id, adapter, named, pinned) do
+    r = resident(s, id)
+    ref = pinned || named
+
+    case r.turns[ref] || r.ending[ref] do
+      %{stopped: {:safe_word, _}} = turn ->
+        {:ok, turn}
+
+      _ when is_binary(pinned) ->
+        held(s, id, pinned, adapter)
+
+      _ ->
+        eligible =
+          r.turns
+          |> Map.values()
+          |> Enum.filter(&match?(%{lease: %{adapter: ^adapter}, stopped: nil}, &1))
+
+        turn =
+          Enum.find(eligible, &(&1.turn_ref == named)) ||
+            Enum.max_by(eligible, & &1.queued_at, DateTime, fn -> nil end)
+
+        turn && {:ok, turn}
+    end
+  end
 
   # ---- deciding ----
 
@@ -358,6 +411,15 @@ defmodule Oneiroi.Brain.Runner.Board do
     |> dispatch(id, now)
   end
 
+  defp sweep_turn(s, id, %{stopped: {:safe_word, _}} = turn, _online, now) do
+    if DateTime.before?(turn.lease.until, now) do
+      send(turn.pid, {:runner, {:safe_word, public(turn)}, nil})
+      drop(s, id, turn.turn_ref)
+    else
+      s
+    end
+  end
+
   defp sweep_turn(s, id, turn, online, now) do
     cond do
       turn.lease != nil and DateTime.compare(turn.lease.until, now) == :lt ->
@@ -405,7 +467,14 @@ defmodule Oneiroi.Brain.Runner.Board do
   # Whether `adapter` holds fewer turns than its places (brain#173): a
   # stopped turn still counts until its task ends, its run not yet ended.
   defp room?(s, id, adapter, slots) do
-    held = Enum.count(resident(s, id).turns, &match?({_ref, %{lease: %{adapter: ^adapter}}}, &1))
+    r = resident(s, id)
+
+    held =
+      Enum.count(
+        Map.merge(r.turns, r.ending),
+        &match?({_ref, %{lease: %{adapter: ^adapter}}}, &1)
+      )
+
     held < slots
   end
 
@@ -413,7 +482,7 @@ defmodule Oneiroi.Brain.Runner.Board do
     r.turns
     |> Map.values()
     |> Enum.filter(fn t ->
-      t.lease == nil and not t.stopped and
+      t.lease == nil and is_nil(t.stopped) and
         (t.not_before == nil or DateTime.compare(t.not_before, now) != :gt)
     end)
     |> Enum.sort_by(& &1.queued_at, DateTime)
@@ -439,7 +508,7 @@ defmodule Oneiroi.Brain.Runner.Board do
       nil ->
         {:error, Error.new(:brain_runner_no_such_turn, :brain_runner_no_such_turn, turn_ref: ref)}
 
-      %{stopped: true} ->
+      %{stopped: :witness} ->
         {:error, Error.new(:brain_runner_turn_stopped, :brain_runner_turn_stopped, turn_ref: ref)}
 
       %{lease: %{adapter: ^adapter}} = turn ->
@@ -473,6 +542,11 @@ defmodule Oneiroi.Brain.Runner.Board do
   defp drop(s, id, ref) do
     update(s, id, fn r ->
       case Map.get(r.turns, ref) do
+        # No longer leased or answerable, but keep the slot and cause
+        # until DOWN, including for a witness Stop racing the answer.
+        %{stopped: {:safe_word, _}} = turn ->
+          %{r | turns: Map.delete(r.turns, ref), ending: Map.put(r.ending, ref, turn)}
+
         %{monitor: monitor} ->
           Process.demonitor(monitor, [:flush])
           %{r | turns: Map.delete(r.turns, ref)}
@@ -487,6 +561,7 @@ defmodule Oneiroi.Brain.Runner.Board do
     do:
       Map.get(s.residents, id, %{
         turns: %{},
+        ending: %{},
         seen_at: nil,
         backend: nil,
         version: nil,
@@ -519,11 +594,15 @@ defmodule Oneiroi.Brain.Runner.Board do
       :session_key,
       :kind,
       :purpose,
+      :surface_kind,
+      :surface,
+      :started_at,
       :model,
       :backend_model,
       :answer_by,
       :offline,
-      :tools
+      :tools,
+      :stopped
     ])
     |> Map.put(:lease_expires_at, turn.lease && turn.lease.until)
   end

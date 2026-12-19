@@ -12,10 +12,12 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.CitationArrivals
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Ledger
   alias Oneiroi.Kumbukumbu.Memories
+  alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.{Bookmark, Message, TraversalRun}
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Kumbukumbu.Traversal.{Graph, View}
@@ -41,6 +43,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
     |> Enum.flat_map(&elem(&1, 1))
     |> Enum.sort_by(& &1.number)
     |> Enum.map(&witness_view(resident_id, &1))
+    |> Enum.reject(&is_nil/1)
   end
 
   @doc """
@@ -52,6 +55,17 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
   withheld whole, its hops' terms with it, never redacted in part.
   """
   @spec witness_view(String.t(), TraversalRun.t()) :: map()
+  def witness_view(resident_id, %{origin: "citation_arrivals"} = row) do
+    numbers = CitationArrivals.numbers(row.record)
+
+    visible =
+      Scope.resident(resident_id, fn -> Store.readable_citation_bookmarks(numbers, nil) end)
+
+    result = CitationArrivals.view(row, visible, :other)
+
+    if result.reached > 0 or result.notices != [], do: %{result | row: %{row | record: nil}}
+  end
+
   def witness_view(resident_id, row) do
     named = Traversal.expression_citations(Traversal.slug(resident_id), row.expression)
     cits = Traversal.citations(Traversal.load(row.record))

@@ -30,6 +30,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Session do
     field(:summary, :string)
     field(:compacted_through, :integer, default: 0)
     field(:open_turn_ref, :string)
+    field(:open_turn_surface_kind, :string)
     field(:open_turn_at, :utc_datetime_usec)
     # The conversation's current domain (kumbukumbu#72): the last one a
     # party named (`current_set`), which every untagged message after it
@@ -40,6 +41,8 @@ defmodule Oneiroi.Kumbukumbu.Store.Session do
     field(:current_turn_ref, :string)
     # A coder's conversation ended by its runtime (kumbukumbu#169,
     # sunna#219), nil while open or once resumed.
+    field(:lifecycle_version, :integer)
+    field(:lifecycle_position, :integer)
     field(:ended_at, :utc_datetime_usec)
     field(:end_reason, :string)
   end
@@ -58,6 +61,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Message do
     field(:hash, :string, primary_key: true)
     field(:account_id, :binary_id)
     field(:turn_ref, :string)
+    field(:surface_kind, :string)
     field(:sequence, :integer)
     field(:position, :integer)
     field(:role, :string)
@@ -111,6 +115,8 @@ defmodule Oneiroi.Kumbukumbu.Store.CaptureFailure do
     field(:account_id, :binary_id)
     field(:session_key, :string)
     field(:reason, :string)
+    field(:surface_kind, :string)
+    field(:feedback_settlement, :boolean, default: false)
     field(:failed_at, :utc_datetime_usec)
     field(:resolved_at, :utc_datetime_usec)
     field(:how, :string)
@@ -171,12 +177,14 @@ defmodule Oneiroi.Kumbukumbu.Store.Turn do
     field(:speaker, :string)
     field(:wake_id, :string)
     field(:lease_id, :string)
+    field(:surface_kind, :string)
     field(:started_at, :utc_datetime_usec)
     field(:closed_how, :string)
     field(:closed_at, :utc_datetime_usec)
     field(:ending, :string)
     field(:reply_unavailable, :boolean, default: false)
     field(:stopped, :string)
+    field(:dropped_call, :string)
   end
 
   @type t :: %__MODULE__{}
@@ -266,7 +274,38 @@ defmodule Oneiroi.Kumbukumbu.Store.Wake do
     field(:answered_turn_ref, :string)
     field(:answered_session_key, :string)
     field(:answered_at, :utc_datetime_usec)
+    field(:superseded_by, :string)
   end
 
   @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.TurnSurface do
+  @moduledoc "A resident turn's opening kind and scheduled tool additions, fixed by its ref."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_turn_surface" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:session_key, :string, primary_key: true)
+    field(:turn_ref, :string, primary_key: true)
+    field(:kind, :string)
+    field(:opened_at, :utc_datetime_usec)
+    field(:additions, {:array, :string}, default: [])
+  end
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.ReachEvidence do
+  @moduledoc "Structured reach and build facts recorded for one captured turn."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_reach_evidence" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:turn_ref, :string, primary_key: true)
+    field(:session_key, :string)
+    field(:evidence, :map)
+    field(:reading, :string)
+    field(:list_used, {:array, :string}, default: [])
+    field(:text_used, {:array, :string}, default: [])
+    field(:at, :utc_datetime_usec)
+  end
 end

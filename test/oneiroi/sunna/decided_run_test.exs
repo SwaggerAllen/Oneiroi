@@ -69,7 +69,7 @@ defmodule Oneiroi.Sunna.DecidedRunTest do
     test = self()
     rev = "#{n}.2"
 
-    Fake.script(
+    Oneiroi.ToolCallFixture.script(
       fn request ->
         last = List.last(request.messages)[:content] || ""
 

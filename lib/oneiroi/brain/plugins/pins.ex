@@ -29,7 +29,11 @@ defmodule Oneiroi.Brain.Plugins.Pins do
   # ranked index. They change rarely; an adapter's session sees a new one
   # at its next prefix.
   defp pins_section(turn) do
-    case Kumbukumbu.pins(turn.resident_id, Map.get(turn, :session_key)) do
+    case Kumbukumbu.pins(
+           turn.resident_id,
+           Map.get(turn, :session_key),
+           Map.get(turn, :bookmark_rows)
+         ) do
       [] ->
         []
 
@@ -38,7 +42,7 @@ defmodule Oneiroi.Brain.Plugins.Pins do
         lines = for p <- pins, do: {p.number, Kumbukumbu.Index.line(p, zone)}
 
         text =
-          "# Pinned\n\nThe moments you pinned: decisions, kept in front of you always and never ranked. bookmark_open(number) reads any.\n\n" <>
+          "# Pinned\n\nThe moments you pinned: decisions, kept in front of you always and never ranked. bookmark (action: open, number) reads any.\n\n" <>
             Enum.map_join(lines, "\n", &elem(&1, 1))
 
         # Each pin its own piece, by its bookmark's domain (kumbukumbu#111).

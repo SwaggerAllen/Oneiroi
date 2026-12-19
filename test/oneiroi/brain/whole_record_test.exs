@@ -144,7 +144,12 @@ defmodule Oneiroi.Brain.WholeRecordTest do
 
   defp run(c, name, args) do
     {text, turn} =
-      Tools.execute(name, Jason.encode!(args), Map.put(c.turn, :uses, []), uses: :collect)
+      Oneiroi.ToolCallFixture.execute(
+        name,
+        Jason.encode!(args),
+        Map.merge(c.turn, %{uses: [], reach: %{context: nil, actions: []}}),
+        uses: :collect
+      )
 
     {text, turn.uses}
   end

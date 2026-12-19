@@ -35,9 +35,14 @@ defmodule Oneiroi.Brain.Uses do
   @section_kinds %{"madeleine" => "bookmark", "character" => "habit"}
 
   @doc "The uses a turn's sections record: what the index ranked and listed, and what each other section carried."
-  @spec from_injections([map()]) :: [use()]
-  def from_injections(injections) when is_list(injections) do
-    Enum.flat_map(injections, fn inj ->
+  @spec from_injections([map()], keyword()) :: [use()]
+  # A carried section is carried whatever the caller, so present: true
+  # and the default read the same.
+  def from_injections(injections, _opts \\ []) when is_list(injections) do
+    citation_paths = Enum.find_value(injections, %{}, &field(&1, :citation_paths))
+
+    injections
+    |> Enum.flat_map(fn inj ->
       label = field(inj, :label)
       refs = inj |> field(:refs) |> List.wrap()
 
@@ -70,6 +75,9 @@ defmodule Oneiroi.Brain.Uses do
         "near-miss" when is_map_key(inj, :scored) ->
           Enum.map(inj.scored, &Map.put(use(&1.target, "considered", "index"), :evidence, &1))
 
+        "cited_memories" ->
+          Enum.map(refs, &use(Ref.target("bookmark", &1), "returned", "citation"))
+
         "near-miss" ->
           inj
           |> field(:considered)
@@ -80,6 +88,7 @@ defmodule Oneiroi.Brain.Uses do
           section_uses(label, inj, refs)
       end
     end)
+    |> Enum.map(&put_citation_paths(&1, citation_paths))
   end
 
   defp carried(target, label, inj) do
@@ -111,6 +120,63 @@ defmodule Oneiroi.Brain.Uses do
     end
   end
 
+  defp put_citation_paths(%{stage: "returned", target: target} = use, paths)
+       when is_map_key(paths, target), do: Map.put(use, :citation_paths, paths[target])
+
+  defp put_citation_paths(use, _paths), do: use
+
+  @doc "Whether the platform turn has context or tool returns to give feedback on."
+  @spec memory?([map()], [use()]) :: boolean()
+  def memory?(injections, uses \\ []) do
+    present(injections) != [] or
+      Enum.any?(from_injections(injections, present: true) ++ uses, &(&1.stage == "returned"))
+  end
+
+  @doc "What a turn was independently given, from the context actually sent."
+  @spec present([map()]) :: [map()]
+  def present(injections) do
+    Enum.flat_map(injections, fn injection ->
+      label = field(injection, :label)
+
+      citations = field(injection, :cites) || []
+      refs = field(injection, :refs) || []
+
+      cond do
+        label == "state" and refs != [] ->
+          [%{section: label, citations: [], records: refs}]
+
+        present_section?(label) and citations != [] ->
+          [%{section: label, citations: citations, records: refs}]
+
+        true ->
+          []
+      end
+    end)
+  end
+
+  defp present_section?(label),
+    do:
+      label in ["pins", "promised", "journal", "timeline", "transcript"] or
+        label in Oneiroi.AgathosDaimon.identity_files()
+
+  @doc "Retrieval measurements for a feedback answer, including an explicitly empty answer."
+  @spec feedback(map() | nil, String.t()) :: [use()]
+  def feedback(nil, _ref), do: []
+
+  def feedback(%{used: targets} = answer, ref) do
+    evidence = Map.get(answer, :evidence, %{})
+
+    uses =
+      for target <- targets do
+        case evidence[target] do
+          nil -> use(target, "used", "feedback")
+          given -> Map.put(use(target, "used", "feedback"), :evidence, given)
+        end
+      end
+
+    [%{target: "turn/#{ref}", stage: "feedback", via: "feedback"} | uses]
+  end
+
   @doc """
   The uses a tool call records, from its name, its arguments and what it
   answered. A call that did not do it ("Not done: ...") records nothing.
@@ -134,6 +200,17 @@ defmodule Oneiroi.Brain.Uses do
     do: cited(to_string(args["text"] || ""), slug, "letter_send")
 
   def from_call(_name, _args, _output, _slug), do: []
+
+  @doc "Keep a successful output's receipt on the platform turn that produced it."
+  @spec output(map(), String.t(), String.t(), String.t() | nil, String.t()) :: term()
+  def output(%{feedback: %{outputs: outputs}, slug: slug} = turn, kind, ref, body, words) do
+    uses = if is_binary(body), do: cited(body, slug, "output"), else: []
+    turn = put_in(turn.feedback.outputs, outputs ++ [%{kind: kind, ref: ref}])
+
+    {:turn_update, words, %{turn | uses: turn.uses ++ uses}}
+  end
+
+  def output(_turn, _kind, _ref, _body, words), do: words
 
   @doc "What a reply cites of the resident's own records: each one used, through the reply."
   @spec from_reply(String.t(), String.t() | nil) :: [use()]

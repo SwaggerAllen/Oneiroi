@@ -24,7 +24,7 @@ defmodule Oneiroi.Kumbukumbu.Domains do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Oneiroi.Kumbukumbu.Store.{Message, Session}
+  alias Oneiroi.Kumbukumbu.Store.Session
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
@@ -85,21 +85,18 @@ defmodule Oneiroi.Kumbukumbu.Domains do
   def attach(_resident_id, []), do: []
 
   def attach(resident_id, memories) do
-    refs = memories |> Enum.map(& &1.anchor_ref) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+    pairs =
+      memories
+      |> Enum.filter(&(is_binary(&1.session_key) and is_binary(&1.anchor_ref)))
+      |> Enum.map(&{&1.session_key, &1.anchor_ref})
+      |> Enum.uniq()
+
     keys = memories |> Enum.map(& &1.session_key) |> Enum.reject(&is_nil/1) |> Enum.uniq()
 
     {by_turn, sessions} =
       Scope.resident(resident_id, fn ->
-        turns =
-          from(m in Message,
-            where: m.turn_ref in ^refs and m.session_key in ^keys,
-            distinct: [m.session_key, m.turn_ref],
-            select: {{m.session_key, m.turn_ref}, {m.domain_person, m.domain}}
-          )
-          |> Repo.all()
-          |> Map.new()
-
-        {turns, Map.new(Repo.all(from(s in Session, where: s.key in ^keys)), &{&1.key, &1})}
+        {anchor_domains(resident_id, pairs),
+         Map.new(Repo.all(from(s in Session, where: s.key in ^keys)), &{&1.key, &1})}
       end)
 
     Enum.map(memories, fn m ->
@@ -111,6 +108,34 @@ defmodule Oneiroi.Kumbukumbu.Domains do
 
       Map.put(m, :domain_key, key)
     end)
+  end
+
+  # Each anchor turn's domain off any one of its messages: a turn's
+  # messages share its domain, so one row answers for the turn. Read by
+  # the resident's own index on (resident_id, turn_ref), one probe per
+  # anchor, rather than every message of every anchor turn sorted and
+  # thinned, which grew with the turns' length.
+  @anchor_domains """
+  SELECT p.k, p.r, m.domain_person, m.domain
+  FROM unnest($1::text[], $2::text[]) AS p(k, r)
+  CROSS JOIN LATERAL (
+    SELECT k0.domain_person, k0.domain
+    FROM kumbukumbu_message AS k0
+    WHERE k0.resident_id = $3 AND k0.turn_ref = p.r AND k0.session_key = p.k
+    LIMIT 1
+  ) AS m
+  """
+
+  defp anchor_domains(_resident_id, []), do: %{}
+
+  # sobelow_skip ["SQL.Query"]
+  defp anchor_domains(resident_id, pairs) do
+    {keys, refs} = Enum.unzip(pairs)
+
+    @anchor_domains
+    |> Repo.query!([keys, refs, Ecto.UUID.dump!(resident_id)])
+    |> Map.get(:rows)
+    |> Map.new(fn [key, ref, person, domain] -> {{key, ref}, {person, domain}} end)
   end
 
   @doc "Whether a memory of `key` may be put in front of a turn in `current`: its own domain, or the common room."

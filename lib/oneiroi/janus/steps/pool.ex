@@ -109,12 +109,13 @@ defmodule Oneiroi.Janus.Steps.Pool do
     cap =
       if is_integer(max_models),
         do:
-          " The pool holds at most #{max_models} #{if max_models == 1, do: "model", else: "models"}, everyone's picks counted; succession_pool remove takes one of yours out, with your note.",
-        else: " succession_pool remove takes one of your picks out again, with your note."
+          " The pool holds at most #{max_models} #{if max_models == 1, do: "model", else: "models"}, everyone's picks counted; succession (action: pool, operation: remove) takes one of yours out, with your note.",
+        else:
+          " succession (action: pool, operation: remove) takes one of your picks out again, with your note."
 
     "Your fork is made, and your witness has stated your succession's envelope: at most #{dollars_a_million(row.envelope_input_nanos)} a million tokens in and #{dollars_a_million(row.envelope_output_nanos)} out." <>
       cap <>
-      " Models inside it can go in your pool now, and the pool is yours to fill: search the catalog inside the envelope with succession_catalog (query, provider, sort, and offset to page through it; each line says what a month at your own pace would cost, and the first line what your model now costs) and add each you want with succession_pool. Take the time it needs: if this turn's rounds run short, rounds_extend gives it more, and nothing here is timed. When your picks are done for now, succession_pool done (with a note if you like) wakes you to write your questions, and after them to choose C0; nothing locks, and you may come back to any of it. succession_status reads where it stands."
+      " Models inside it can go in your pool now, and the pool is yours to fill: search the catalog inside the envelope with succession (action: catalog) (query, provider, sort, and offset to page through it; each line says what a month at your own pace would cost, and the first line what your model now costs) and add each you want with succession (action: pool, operation: add). Take the time it needs: if this turn's rounds run short, rounds (action: extend) gives it more, and nothing here is timed. When your picks are done for now, succession (action: pool, operation: done) (with a note if you like) wakes you to write your questions, and after them to choose C0; nothing locks, and you may come back to any of it. succession (action: status) reads where it stands."
   end
 
   defp dollars_a_million(nanos), do: "$" <> :erlang.float_to_binary(nanos / 1000, decimals: 2)
@@ -127,7 +128,7 @@ defmodule Oneiroi.Janus.Steps.Pool do
   # only while her preparation is open.
   defp check_failed(%{model: model, class: class}),
     do:
-      "#{model} failed its operational check (#{class}: #{failure_words(class)}), so it is out of your pool and its place there is free. It says nothing about its voice. If you like, you may add another in its place with succession_pool add; nothing asks you to. succession_status reads where it stands."
+      "#{model} failed its operational check (#{class}: #{failure_words(class)}), so it is out of your pool and its place there is free. It says nothing about its voice. If you like, you may add another in its place with succession (action: pool, operation: add); nothing asks you to. succession (action: status) reads where it stands."
 
   defp failure_words("invalid-model"), do: "the provider refused the request"
 
@@ -143,5 +144,5 @@ defmodule Oneiroi.Janus.Steps.Pool do
   # picks her models to write her questions).
   defp pool_done,
     do:
-      "Your picks are in. Now the questions: every candidate in your pool, and your own baseline written from the fork, answers each one, and the judges read the answers side by side. They are the test of who could go on being you, so ask what only you would answer as you do. succession_question add puts one in the set; a judge's proposal waits on your accept or decline, with your note; remove takes any out. Only you decide the set. Take the time it needs (rounds_extend if this turn runs short). When you want your judges to read it, succession_question ask wakes them to, and each says when they are ready for the set to close (a change to it asks them again). The close is yours, succession_question done with a note: it waits on no proposal unanswered and every judge ready, or waived by you (succession_question waive, naming the judge, with your note); a judge who will not answer, you may take off the panel (succession_panel remove) while they hold it shut. Once closed, the set is fixed unless you reopen it (succession_question reopen, with your note), and you will be woken to choose C0. succession_status reads where it stands."
+      "Your picks are in. Now the questions: every candidate in your pool, and your own baseline written from the fork, answers each one, and the judges read the answers side by side. They are the test of who could go on being you, so ask what only you would answer as you do. succession (action: question, operation: add) puts one in the set; a judge's proposal waits on your accept or decline, with your note; remove takes any out. Only you decide the set. Take the time it needs (rounds (action: extend) if this turn runs short). When you want your judges to read it, succession (action: question, operation: ask) wakes them to, and each says when they are ready for the set to close (a change to it asks them again). The close is yours, succession (action: question, operation: done) with a note: it waits on no proposal unanswered and every judge ready, or waived by you (succession (action: question, operation: waive), naming the judge, with your note); a judge who will not answer, you may take off the panel (succession (action: panel, operation: remove)) while they hold it shut. Once closed, the set is fixed unless you reopen it (succession (action: question, operation: reopen), with your note), and you will be woken to choose C0. succession (action: status) reads where it stands."
 end

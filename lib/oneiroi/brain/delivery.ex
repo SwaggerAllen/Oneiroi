@@ -3,7 +3,7 @@ defmodule Oneiroi.Brain.Delivery do
   Text with source intervals, produced while the canonical rows are still
   available. Headings, footers and paging instructions carry no evidence.
   Intervals use byte offsets into the exact UTF-8 answer. A character page
-  cuts them at the same grapheme boundaries as the words (kumbukumbu#180).
+  cuts them at the same grapheme boundaries as the words (kumbukumbu#218).
   """
 
   alias Oneiroi.Seshat.Documents

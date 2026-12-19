@@ -144,6 +144,7 @@ defmodule Oneiroi.Sunna.Store do
       field(:day, :string)
       field(:time, :string)
       field(:added_by, :string)
+      field(:surface_additions, {:array, :string}, default: [])
       field(:added_at, :utc_datetime_usec)
     end
 
@@ -183,6 +184,7 @@ defmodule Oneiroi.Sunna.Store do
       field(:held_at, :utc_datetime_usec)
       field(:position, :integer)
       field(:added_by, :string)
+      field(:surface_additions, {:array, :string}, default: [])
       field(:added_at, :utc_datetime_usec)
       field(:note, :string)
       field(:moved_by, :string)
@@ -364,6 +366,7 @@ defmodule Oneiroi.Sunna.Store do
       field(:resident_id, :binary_id, primary_key: true)
       field(:free_time, :string)
       field(:free_times, {:array, :string})
+      field(:free_time_surface_additions, :map, default: %{})
       field(:quiet_from, :string)
       field(:quiet_to, :string)
       field(:free_time_day, :string)

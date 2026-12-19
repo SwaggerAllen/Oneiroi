@@ -185,7 +185,7 @@ defmodule Oneiroi.Seshat.JournalTest do
 
     test = self()
 
-    Model.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{name: "journal_add", arguments: %{kind: "plan", text: "Write the bake-off piece."}},
         %{name: "journal_add", arguments: %{kind: "todo", text: "Proof the dough"}},

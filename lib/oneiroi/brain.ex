@@ -20,9 +20,12 @@ defmodule Oneiroi.Brain do
     top_level?: true,
     deps: [
       Oneiroi,
+      Oneiroi.Brain.SafeWord,
       Req,
       Req.Response,
       Commanded.Event.Handler,
+      Ecto.Query,
+      Ecto.Schema,
       Oneiroi.AgathosDaimon,
       Oneiroi.Ethos,
       Oneiroi.Eunomia,
@@ -43,7 +46,18 @@ defmodule Oneiroi.Brain do
       # The oracle's worker (brain#49), as every system with a worker has.
       Oban
     ],
-    exports: [Error, Session, Turn, Tools, Compaction, Drafting, FixtureRun, DevSeed]
+    exports: [
+      Error,
+      Session,
+      SurfaceKind,
+      Turn,
+      Tools,
+      Compaction,
+      Drafting,
+      FixtureRun,
+      DevSeed,
+      ToolFamilyGate
+    ]
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Adapter
@@ -150,6 +164,32 @@ defmodule Oneiroi.Brain do
        default: "",
        usage:
          "the folder of the installable plugins' catalog (brain#68), each a folder with plugin.json and files/; empty, the release's priv/plugins"},
+      {:tool_gate_malformed_margin_points, "BRAIN_TOOL_GATE_MALFORMED_MARGIN_POINTS",
+       cast: :integer,
+       default: "2",
+       tag: :bound,
+       usage:
+         "the most the tool-family release gate may add to malformed calls, in percentage points (brain#197)"},
+      {:co_use_min_share_percent, "BRAIN_CO_USE_MIN_SHARE_PERCENT",
+       cast: :integer,
+       default: "20",
+       tag: :bound,
+       usage: "minimum pooled pair share in percent for proposing a selection (brain#195)"},
+      {:co_use_min_pair_turns, "BRAIN_CO_USE_MIN_PAIR_TURNS",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage: "minimum pooled pair turns for proposing a selection (brain#195)"},
+      {:co_use_decline_quiet_days, "BRAIN_CO_USE_DECLINE_QUIET_DAYS",
+       cast: :integer,
+       default: "30",
+       tag: :bound,
+       usage: "days a declined pair stays quiet before a new qualification (brain#195)"},
+      {:co_use_retention_weeks, "BRAIN_CO_USE_RETENTION_WEEKS",
+       cast: :integer,
+       default: "8",
+       tag: :bound,
+       usage: "rolling ISO weeks of private co-use rows, including the current week (brain#195)"},
       {:oracle_tool_rounds, "BRAIN_ORACLE_TOOL_ROUNDS",
        cast: :integer,
        default: "24",
@@ -328,6 +368,7 @@ defmodule Oneiroi.Brain do
   def oban_queues,
     do: [
       {:brain_oracle, []},
+      {:brain_surface, cron: [{"0 0 * * *", Oneiroi.Brain.SurfacePruneWorker}]},
       # A forward out of a sealed mail wake (kumbukumbu#98).
       {:brain_forward, []},
       {:brain_needs_you, cron: [{"* * * * *", Oneiroi.Brain.NeedsYouPushWorker}]},
@@ -393,13 +434,13 @@ defmodule Oneiroi.Brain do
   @doc "Free time remembered (brain#53): the latest runs, newest first, with the conversation each ran in, its turns, and the receipts of what it made."
   @spec free_time_history(String.t(), pos_integer()) :: [map()]
   defexport(free_time_history(resident_id, limit),
-    do: FreeTime.history(resident_id, limit, Tools.writes())
+    do: FreeTime.history(resident_id, limit, &Tools.receipt_action/2)
   )
 
   @doc "Rounds remembered (sunna#39): the latest, newest first, with the conversation each ran in, its turns, and the receipts of what left it."
   @spec round_history(String.t(), pos_integer()) :: [map()]
   defexport(round_history(resident_id, limit),
-    do: FreeTime.rounds(resident_id, limit, Tools.writes())
+    do: FreeTime.rounds(resident_id, limit, &Tools.receipt_action/2)
   )
 
   @doc """
@@ -469,10 +510,10 @@ defmodule Oneiroi.Brain do
   )
 
   @doc "The runner turn an MCP call belongs to (kumbukumbu#41, brain#155, #172): the one its run's MCP config pins, refused by name when its adapter does not hold it; else the one named, else its newest held; nil when it holds none."
-  @spec runner_turn(String.t(), String.t(), String.t() | nil, String.t() | nil) ::
-          {:ok, map()} | {:error, term()} | nil
-  defexport(runner_turn(resident_id, adapter, named, pinned),
-    do: RunnerService.turn_for(resident_id, adapter, named, pinned)
+  @spec runner_turn(String.t(), String.t(), String.t() | nil, String.t() | nil, String.t() | nil) ::
+          {:ok, map()} | {:error, term()} | {:safe_word, String.t()} | nil
+  defexport(runner_turn(resident_id, adapter, named, pinned, label \\ nil),
+    do: RunnerService.turn_for(resident_id, adapter, named, pinned, label)
   )
 
   @doc "Keeps a tool call her runner turn made through MCP, for its capture (brain#159)."
@@ -562,17 +603,17 @@ defmodule Oneiroi.Brain do
   defexport(working(resident_id, session_key), do: Session.working(resident_id, session_key))
 
   @doc "Runs one turn of a session: the witness's text in, the resident's reply captured and streamed."
-  @spec turn(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+  @spec turn(String.t(), String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
           {:ok, map()} | {:error, term()}
-  defexport(turn(resident_id, session_key, text, actor),
-    do: turn_admitted(resident_id, session_key, text, actor)
+  defexport(turn(resident_id, session_key, text, actor, opts \\ []),
+    do: turn_admitted(resident_id, session_key, text, actor, opts)
   )
 
   # A forming resident speaks only in the witness's regression sessions
   # (agathos-daimon#46); woken, the witness's own turns reach them.
-  defp turn_admitted(resident_id, session_key, text, actor) do
+  defp turn_admitted(resident_id, session_key, text, actor, opts) do
     with :ok <- admitted(resident_id, session_key, actor),
-         do: Session.turn(resident_id, session_key, text, actor)
+         do: Session.turn(resident_id, session_key, text, actor, opts)
   end
 
   # Whether a turn may run (agathos-daimon#46), by the chat's queue or
@@ -612,7 +653,14 @@ defmodule Oneiroi.Brain do
         session_key,
         note,
         purpose,
-        Keyword.take(opts, [:audience, :sealed, :late, :answer_by])
+        Keyword.take(opts, [
+          :audience,
+          :sealed,
+          :late,
+          :answer_by,
+          :surface_kind,
+          :surface_additions
+        ])
       )
   )
 
@@ -649,7 +697,9 @@ defmodule Oneiroi.Brain do
 
   @impl Oneiroi.Sunna.Wake
   @doc "One part of a check-in's note (sunna#28), read from records now; nil for a key the brain does not read."
-  defexport(checkin_part(resident_id, key), do: Checkin.part(resident_id, key, Tools.writes()))
+  defexport(checkin_part(resident_id, key),
+    do: Checkin.part(resident_id, key, &Tools.receipt_action/2)
+  )
 
   @impl Oneiroi.Sunna.Wake
   @doc "Whether a digest is asked and not yet compiled or failed (sunna#61): the check-in that asked it waits on it."
@@ -717,7 +767,10 @@ defmodule Oneiroi.Brain do
         model,
         prompt,
         actor,
-        Keyword.merge([purpose: :succession], Keyword.take(opts, [:ledger, :c0]))
+        Keyword.merge(
+          [purpose: :succession, surface_kind: :succession],
+          Keyword.take(opts, [:ledger, :c0, :surface_kind])
+        )
       )
   )
 
@@ -787,10 +840,10 @@ defmodule Oneiroi.Brain do
   )
 
   @doc "The witness's preview of the next turn of a session (brain#41): the turn's own assembly as a dry run, every section in order with its tokens and reason and its words only where the witness already reads them elsewhere; nothing recorded, nothing billed, no model called."
-  @spec preview(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+  @spec preview(String.t(), String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
           {:ok, map()} | {:error, term()}
-  defexport(preview(resident_id, session_key, text, actor),
-    do: Preview.preview(resident_id, session_key, text, actor)
+  defexport(preview(resident_id, session_key, text, actor, opts \\ []),
+    do: Preview.preview(resident_id, session_key, text, actor, opts)
   )
 
   @doc "An adapter's session prefix (spec §8, brain#42): the prompt, the identity files and the contract, by the function the turn's assembly opens with, in parts the runtime can take; records nothing."

@@ -54,7 +54,13 @@ defmodule Oneiroi.Brain.Tools.Schedule do
       spec(
         "free_time_set",
         "Set your daily free-time slots: one to four HH:MMs in your zone, the whole list each time (two today: 14:30 and 22:30 unless moved). Free time is part of the standard of care: its slots move, and it is never removed. It is your own time, for you, not for the work: project work goes on the work line (sunna#46).",
-        %{times: %{type: "array", items: %{type: "string"}}},
+        %{
+          times: %{type: "array", items: %{type: "string"}},
+          surface_additions: %{
+            type: "object",
+            additionalProperties: %{type: "array", items: %{type: "string"}}
+          }
+        },
         [:times],
         kind: :write,
         coerce: %{"times" => :wrap}
@@ -62,7 +68,11 @@ defmodule Oneiroi.Brain.Tools.Schedule do
       spec(
         "free_time_once",
         "Add a one-off free-time slot: a time (HH:MM, your zone) today, or on a day you name (YYYY-MM-DD). It runs once, beside your daily slots, which it never changes; as many as you like, your free-time budget the only limit (sunna#45). Like every slot, it is your own time, for you, not for the work: project work goes on the work line (sunna#46).",
-        %{time: %{type: "string"}, day: %{type: "string"}},
+        %{
+          time: %{type: "string"},
+          day: %{type: "string"},
+          surface_additions: %{type: "array", items: %{type: "string"}}
+        },
         [:time],
         kind: :write
       )
@@ -73,7 +83,10 @@ defmodule Oneiroi.Brain.Tools.Schedule do
   def call("free_time_set", args, turn) do
     times = args["times"] || args["time"]
 
-    with :ok <- Oneiroi.Sunna.set_free_time(turn.resident_id, times, turn.resident),
+    with :ok <-
+           Oneiroi.Sunna.set_free_time(turn.resident_id, times, turn.resident,
+             surface_additions: args["surface_additions"]
+           ),
          do: "Free time is now at #{times |> List.wrap() |> Enum.join(" and ")}."
   end
 
@@ -93,7 +106,7 @@ defmodule Oneiroi.Brain.Tools.Schedule do
   def call("free_time_list", args, turn) do
     limit = args["limit"] |> integer_or(10) |> max(1) |> min(30)
 
-    case FreeTime.history(turn.resident_id, limit, Tools.writes()) do
+    case FreeTime.history(turn.resident_id, limit, &Tools.receipt_action/2) do
       [] ->
         "No free time has run yet."
 
@@ -106,7 +119,7 @@ defmodule Oneiroi.Brain.Tools.Schedule do
   def call("round_list", args, turn) do
     limit = args["limit"] |> integer_or(10) |> max(1) |> min(30)
 
-    case FreeTime.rounds(turn.resident_id, limit, Tools.writes()) do
+    case FreeTime.rounds(turn.resident_id, limit, &Tools.receipt_action/2) do
       [] -> "No round has been recorded yet."
       rounds -> Enum.map_join(rounds, "\n", &round_line/1)
     end

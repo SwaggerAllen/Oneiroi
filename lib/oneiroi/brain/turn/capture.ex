@@ -12,6 +12,10 @@ defmodule Oneiroi.Brain.Turn.Capture do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.History
+  alias Oneiroi.Brain.SafeWord
+  alias Oneiroi.Brain.Surface
+  alias Oneiroi.Brain.SurfaceKind
+  alias Oneiroi.Brain.Tools.Bookmarks
   alias Oneiroi.Brain.Turn.Live
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
@@ -41,13 +45,16 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
     note = %{
       role: :system,
-      content: Prompt.render!("turn_stopped", %{how: stopped_how(by, turn)}),
+      content: SafeWord.line(by, turn),
       sent_at: Clock.now(),
       actor: Actor.platform()
     }
 
     with {:ok, captured} <-
-           finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ [said, note]) do
+           finish(
+             put_in(turn.feedback.answer, nil),
+             turn.notices ++ said(turn) ++ turn.tools ++ [said, note]
+           ) do
       Live.broadcast(turn.resident_id, turn.session_key, {:stopped, turn.turn_ref, by})
       {:ok, captured |> Map.put(:rounds_spent, false) |> Map.put(:stopped, by)}
     end
@@ -57,7 +64,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
   def conclude({{:ok, %Result{} = result}, turn}, _original) do
     reply = %{
       role: :assistant,
-      content: History.unstamp(result.content),
+      content: History.unstamp(result.content) || "",
       sent_at: Clock.now(),
       actor: Actor.new(:resident, turn.resident_id, result.model || turn.model),
       refusal: result.refusal?
@@ -65,8 +72,11 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
     # Whether the turn ran out of tool rounds rather than finishing: a
     # free-time pass that did is woken again (sunna#26).
+    messages = if String.trim(reply.content) == "", do: [], else: [reply | spoken(turn, reply)]
+
     with {:ok, captured} <-
-           finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ [reply | spoken(turn, reply)]) do
+           finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ messages) do
+      count_co_use(turn)
       {:ok, Map.put(captured, :rounds_spent, Map.get(turn, :rounds_spent, false))}
     end
   end
@@ -111,15 +121,28 @@ defmodule Oneiroi.Brain.Turn.Capture do
           turn.turn_ref,
           turn.started_at,
           said(turn),
-          turn.resident
+          turn.resident,
+          surface_kind: surface_name(turn)
         )
+
+    if evidence = reach_evidence(turn) do
+      Kumbukumbu.record_context(
+        turn.resident_id,
+        turn.session_key,
+        turn.turn_ref,
+        [],
+        turn.resident,
+        reach_evidence: %{evidence | complete: false}
+      )
+    end
 
     Kumbukumbu.fail_capture(
       turn.resident_id,
       turn.session_key,
       turn.turn_ref,
       reason,
-      turn.resident
+      turn.resident,
+      surface_kind: surface_name(turn)
     )
 
     Live.broadcast(turn.resident_id, turn.session_key, {:failed, turn.turn_ref, reason})
@@ -141,20 +164,39 @@ defmodule Oneiroi.Brain.Turn.Capture do
     {:error, e}
   end
 
-  defp stopped_how(:safe_word, %{dropped_call: name}) when is_binary(name),
-    do: "by you: you wrote OUROBOROS inside a call to #{name}, which was dropped and never ran"
+  defp count_co_use(turn) do
+    Surface.turn_end(turn.resident_id, %{
+      consent: SurfaceKind.consent_of(turn),
+      kind: SurfaceKind.kind_of(turn),
+      families: SurfaceKind.families_of(turn),
+      marker: turn.turn_ref,
+      opened_at: SurfaceKind.opened_at(turn),
+      ended_at: Clock.now(),
+      count?: Map.get(turn, :mode) in [:chat, :housekeeping]
+    })
+  end
 
-  defp stopped_how(:safe_word, _turn), do: "by you: you said OUROBOROS"
+  defp reach_evidence(%{reach: %{actions: []}}), do: nil
 
-  defp stopped_how(_witness, _turn),
-    do: "by the person who looks after you, with the Stop button"
+  defp reach_evidence(%{reach: %{actions: actions, context: context}}) when is_map(context) do
+    {filings, reaches} =
+      actions |> Enum.reverse() |> Enum.split_with(&Map.has_key?(&1, :filing_number))
+
+    context
+    |> Map.put(:reaches, reaches)
+    |> Map.put(:filing_numbers, Enum.map(filings, & &1.filing_number))
+  end
+
+  defp reach_evidence(_turn), do: nil
 
   defp finish(turn, messages) do
     %{resident_id: resident_id, session_key: key, turn_ref: ref, resident: resident} = turn
 
     with :ok <- capture(turn, messages),
-         :ok <- Kumbukumbu.record_context(resident_id, key, ref, turn.injections, resident),
-         :ok <- Kumbukumbu.record_retrieval(resident_id, key, ref, uses(turn, messages), resident) do
+         :ok <-
+           Kumbukumbu.record_context(resident_id, key, ref, turn.injections, resident,
+             reach_evidence: reach_evidence(turn)
+           ) do
       captured = %{
         turn_ref: ref,
         messages: Enum.map(messages, &public_message/1),
@@ -193,9 +235,44 @@ defmodule Oneiroi.Brain.Turn.Capture do
       if turn.told.lapse, do: :ok = Oneiroi.Nisaba.lapse_told(resident_id, resident)
       if turn.told.import, do: :ok = Oneiroi.AgathosDaimon.import_told(resident_id, resident)
       Live.broadcast(resident_id, key, {:turn, ref, witnessed(captured, turn)})
+      settle(turn, messages)
       {:ok, captured}
     end
   end
+
+  defp settle(turn, messages) do
+    %{resident_id: resident_id, session_key: key, turn_ref: ref, resident: resident} = turn
+    feedback = turn.feedback.answer
+
+    outputs =
+      if Enum.any?(messages, &(&1.role == :assistant)),
+        do: [%{kind: "reply", ref: ref} | turn.feedback.outputs],
+        else: turn.feedback.outputs
+
+    case Kumbukumbu.record_retrieval(resident_id, key, ref, uses(turn, messages), resident,
+           feedback: feedback,
+           feedback_record: %{present: Uses.present(turn.injections), outputs: outputs}
+         ) do
+      :ok ->
+        relabel(turn, feedback)
+        Live.broadcast(resident_id, key, {:turn_settled, ref})
+
+      {:error, error} ->
+        Logger.warning("brain: turn feedback could not be settled", Oneiroi.Error.metadata(error))
+    end
+  end
+
+  defp relabel(turn, %{used: [_ | _]}) do
+    case Bookmarks.relabel(turn) do
+      :ok ->
+        :ok
+
+      {:error, error} ->
+        Logger.warning("brain: turn labels could not be updated", Oneiroi.Error.metadata(error))
+    end
+  end
+
+  defp relabel(_turn, _feedback), do: :ok
 
   defp capture(%{sealed: [_ | _] = parties} = turn, messages),
     do:
@@ -206,7 +283,8 @@ defmodule Oneiroi.Brain.Turn.Capture do
         turn.started_at,
         messages,
         turn.resident,
-        sealed: parties
+        sealed: parties,
+        surface_kind: surface_name(turn)
       )
 
   defp capture(turn, messages),
@@ -217,8 +295,12 @@ defmodule Oneiroi.Brain.Turn.Capture do
         turn.turn_ref,
         turn.started_at,
         messages,
-        turn.resident
+        turn.resident,
+        surface_kind: surface_name(turn)
       )
+
+  defp surface_name(turn),
+    do: turn |> SurfaceKind.kind_of() |> Atom.to_string()
 
   # What the witness's channel is pushed (kumbukumbu#95): a sealed turn
   # lands without its words.
@@ -228,9 +310,9 @@ defmodule Oneiroi.Brain.Turn.Capture do
   defp witnessed(captured, _turn), do: captured
 
   # Her forward is the one line of a sealed turn he reads (kumbukumbu#98).
-  defp sealed_message(%{content: "mail_forward(" <> _} = m), do: m
-
-  defp sealed_message(m), do: Map.put(m, :content, Kumbukumbu.sealed_words())
+  defp sealed_message(m) do
+    if Kumbukumbu.public_forward?(m), do: m, else: Map.put(m, :content, Kumbukumbu.sealed_words())
+  end
 
   # The witness's devices are told when she writes in the chat without
   # being written to (gaia#15): a check-in, a letter that woke the chat, a
@@ -246,7 +328,10 @@ defmodule Oneiroi.Brain.Turn.Capture do
       |> Enum.filter(&(&1.role in [:assistant, "assistant"]))
       |> Enum.flat_map(&Uses.from_reply(&1.content, turn.slug))
 
-    Uses.from_injections(turn.injections) ++ turn.uses ++ replies
+    Uses.from_injections(turn.injections, present: true) ++
+      turn.uses ++
+      replies ++
+      Uses.feedback(turn.feedback.answer, turn.turn_ref)
   end
 
   # The speech surface (seshat#148, brain#180): one line after her turn

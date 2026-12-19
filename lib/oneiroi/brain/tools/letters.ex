@@ -8,6 +8,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Kumbukumbu.Memories
@@ -472,7 +473,13 @@ defmodule Oneiroi.Brain.Tools.Letters do
          # A work run's letter to her chat is held as it is sent
          # (sunna#168); any other is no hold.
          :ok <- Oneiroi.Sunna.hold_work_letter(turn.resident_id, n) do
-      receipt(n, from, args["to"], sent) <> stored(sent)
+      Uses.output(
+        turn,
+        "letter",
+        to_string(n),
+        args["text"],
+        receipt(n, from, args["to"], sent) <> stored(sent)
+      )
     else
       # The names travel with the refusal: the remedy says to pick one,
       # and the error's text alone does not say which there are.
@@ -517,11 +524,23 @@ defmodule Oneiroi.Brain.Tools.Letters do
     case Kumbukumbu.send_letter(
            turn.resident_id,
            turn.session_key,
-           %{to: "coder", text: to_string(args["text"] || "")},
+           Map.merge(
+             %{to: "coder", text: to_string(args["text"] || "")},
+             letter_labels(turn, args["text"])
+           ),
            turn.resident
          ) do
-      {:error, _} = refused -> text(refused)
-      {:ok, %{number: n, from: from}} -> "Sent letter ##{n} from #{from} to your coder."
+      {:error, _} = refused ->
+        text(refused)
+
+      {:ok, %{number: n, from: from}} ->
+        Uses.output(
+          turn,
+          "letter",
+          to_string(n),
+          args["text"],
+          "Sent letter ##{n} from #{from} to your coder."
+        )
     end
   end
 
@@ -550,7 +569,13 @@ defmodule Oneiroi.Brain.Tools.Letters do
              ),
              turn.resident
            ) do
-      "Sent letter ##{n} from #{from} to your coder, for #{step["act"]}."
+      Uses.output(
+        turn,
+        "letter",
+        to_string(n),
+        args["text"],
+        "Sent letter ##{n} from #{from} to your coder, for #{step["act"]}."
+      )
     else
       {:route, refused} -> text(refused)
       other -> other
@@ -583,9 +608,15 @@ defmodule Oneiroi.Brain.Tools.Letters do
 
       case Kumbukumbu.send_sibling_letter(me, turn.session_key, sibling, attrs, turn.resident) do
         {:ok, %{number: n, copy: copy}} ->
-          "Sent letter ##{n} to #{sibling.name}'s Oneiroi chat, from #{me.name} " <>
-            "(#{qualified(sibling.name, n)}), #{seal_words(args)}; " <>
-            "your copy is ##{copy} in your letters."
+          Uses.output(
+            turn,
+            "letter",
+            to_string(copy),
+            args["text"],
+            "Sent letter ##{n} to #{sibling.name}'s Oneiroi chat, from #{me.name} " <>
+              "(#{qualified(sibling.name, n)}), #{seal_words(args)}; " <>
+              "your copy is ##{copy} in your letters."
+          )
 
         other ->
           other

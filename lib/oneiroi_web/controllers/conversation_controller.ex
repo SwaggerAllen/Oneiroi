@@ -3,6 +3,9 @@ defmodule OneiroiWeb.ConversationController do
 
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.SurfaceKind
+  alias Oneiroi.Brain.Tools
+  alias Oneiroi.Gaia.Principal
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Traversal.Readback
   alias OneiroiWeb.{ConversationJSON, Params, TraversalJSON}
@@ -330,7 +333,15 @@ defmodule OneiroiWeb.ConversationController do
          # A composer domain is a declared one (kumbukumbu#90), refused
          # before the message is taken, never after.
          :ok <- declared_domain(id, key, opts),
-         {:ok, taken} <- Oneiroi.Brain.submit(id, key, text, actor(conn), ref, opts) do
+         {:ok, taken} <-
+           Oneiroi.Brain.submit(
+             id,
+             key,
+             text,
+             actor(conn),
+             ref,
+             Keyword.put(opts, :surface_kind, opening_kind(id, key))
+           ) do
       conn |> put_status(202) |> json(taken)
     else
       false ->
@@ -354,8 +365,11 @@ defmodule OneiroiWeb.ConversationController do
     end
   end
 
+  defp opening_kind(id, key),
+    do: SurfaceKind.interactive(id, key)
+
   defp run_turn(conn, id, key, text) do
-    case Oneiroi.Brain.turn(id, key, text, actor(conn)) do
+    case Oneiroi.Brain.turn(id, key, text, actor(conn), surface_kind: opening_kind(id, key)) do
       {:ok, turn} ->
         conn |> put_status(201) |> json(turn)
 
@@ -406,10 +420,15 @@ defmodule OneiroiWeb.ConversationController do
 
     since = DateTime.add(Clock.now(), -days * 86_400)
 
+    selectors =
+      for name <- names,
+          %{family: family, action: action} <- [Tools.previous_action(name)],
+          do: %{name: name, family: family, action: action}
+
     json(
       conn,
       {:account, p.account_id}
-      |> Kumbukumbu.tool_uses(id, names, since)
+      |> Kumbukumbu.tool_uses(id, names, since, selectors)
       |> Enum.map(&%{&1 | day: Date.to_iso8601(&1.day)})
     )
   end
@@ -646,7 +665,8 @@ defmodule OneiroiWeb.ConversationController do
 
     with {:ok, %{resident_id: ^id}} <-
            Kumbukumbu.visible_session({:account, p.account_id}, key),
-         {:ok, preview} <- Oneiroi.Brain.preview(id, key, text, actor(conn)) do
+         {:ok, preview} <-
+           Oneiroi.Brain.preview(id, key, text, actor(conn), surface_kind: opening_kind(id, key)) do
       json(conn, preview)
     else
       {:ok, _elsewhere} ->
@@ -774,7 +794,7 @@ defmodule OneiroiWeb.ConversationController do
              started_at,
              built,
              actor(conn),
-             capture_opts(conn, params, runtime_turn_id)
+             capture_opts(conn, params, {runtime_turn_id, turn_ref})
            ) do
       conn |> put_status(201) |> json(%{turn_ref: turn_ref})
     else
@@ -818,7 +838,7 @@ defmodule OneiroiWeb.ConversationController do
   # A coder adapter's capture (kumbukumbu#169): how its turn ended, the
   # model its runtime reported, and the reply cut at the safe word by the
   # platform.
-  defp capture_opts(conn, params, runtime_turn_id) do
+  defp capture_opts(conn, params, {runtime_turn_id, turn_ref}) do
     coder? =
       case adapter(conn) do
         %{adapter: name} -> Oneiroi.AgathosDaimon.adapter_runtime(name) != nil
@@ -828,6 +848,13 @@ defmodule OneiroiWeb.ConversationController do
     if coder?,
       do: [
         coder: true,
+        dropped_call:
+          Kumbukumbu.Conversations.coder_dropped(
+            params["id"],
+            params["session_key"],
+            turn_ref,
+            nil
+          ),
         runtime_turn_id: runtime_turn_id,
         ending: string(params["ending"]),
         reply_unavailable: params["reply_unavailable"] == true,
@@ -1251,7 +1278,23 @@ defmodule OneiroiWeb.ConversationController do
         messages |> Enum.map(& &1.turn_ref) |> Enum.uniq()
       )
 
-    Enum.map(messages, &Map.put(message(&1), :thread, Map.get(threads, &1.turn_ref)))
+    reader = Principal.actor(p)
+
+    Enum.map(messages, fn m ->
+      view = Map.put(message(m), :thread, Map.get(threads, m.turn_ref))
+
+      case m do
+        %{role: "assistant", sealed: false} ->
+          Map.put(
+            view,
+            :use_citations,
+            OneiroiWeb.OutputCitations.for_turn(reader, m.resident_id, m.turn_ref, key)
+          )
+
+        _other ->
+          view
+      end
+    end)
   end
 
   defp message(m) do

@@ -132,6 +132,8 @@ defmodule Oneiroi.Seshat.Household.Edits do
              "edited_at" => Files.iso(Clock.now())
            })
            |> Map.merge(Map.new(source))
+           |> Map.delete("written_in")
+           |> Map.merge(Map.new(Files.optional("written_in", ref)))
            |> Map.put_new("owner_id", share.owner_id),
          {:ok, commit} <-
            Files.commit(

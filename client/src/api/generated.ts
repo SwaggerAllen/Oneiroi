@@ -66,6 +66,8 @@ export interface Bookmark {
   added_by: Actor;
   anchor_at: string;
   anchor_ref: string;
+  /** Revoked authored citations, on a readable bookmark's detail only (seshat#174). */
+  citation_revocations?: ({ at: string; citation: string; note: string; ordinal: number; })[];
   created_at: string;
   last_indexed_at: string | null;
   /** withheld (null) when it was made in a private session she hasn't shared (kumbukumbu#62) */
@@ -424,6 +426,8 @@ export interface FreeTimeRun {
 
 /** One free-time slot and what it did today (sunna#22). */
 export interface FreeTimeSlot {
+  surface_additions?: string[];
+  surface_additions_by?: string | null;
   time: string;
   /** "ran", "failed: <kind>", or null when it has not come yet */
   today: string | null;
@@ -467,6 +471,7 @@ export interface HouseLetter {
   /** Null on a sealed letter's envelope (kumbukumbu#93): from, to and when alone. */
   text: string | null;
   to: string;
+  use_citations?: string[];
 }
 
 /** What the index holds now (kumbukumbu#38): the numbers listed, in the index's order, and the server's own words for the rule. The client renders these and restates nothing of how the index is built. */
@@ -929,6 +934,7 @@ export interface Message {
   /** the thread its turn is a reply in (kumbukumbu#146), unread there alone: her chat shows it read, minimized to one line; null, or absent outside a conversation's transcript, for a message that is no thread reply */
   thread?: { reply?: number | null; thread: string; } | null;
   turn_ref: string;
+  use_citations?: string[];
 }
 
 export interface ModelCounts {
@@ -943,10 +949,10 @@ export interface ModelCounts {
 /** One entry of what waits on the witness (spec §5 `needs_you`, brain#65): oldest first from the server, a succession's first, each naming the screen it is decided on. It only shows; `long` is a mark past two days, and nothing more. */
 export interface NeedsYouEntry {
   /** What its kind's source says of it; each key on some kinds alone. */
-  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; blocked?: string[]; by?: string | null; change?: string; command?: string; conversation?: string | null; delegation_id?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; held_letters?: number; household?: string | null; key?: string; kind?: string; line?: string; machine?: string | null; merge_gate?: string | null; note?: string | null; outcome?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; refused?: ({ reason?: string | null; step?: string; })[]; reply?: number; reset?: string | null; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; runtime?: string | null; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; since?: string | null; slug?: string | null; step?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; turn_ref?: string | null; type?: string; what?: string; words?: string; };
+  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; blocked?: string[]; by?: string | null; change?: string; command?: string; conversation?: string | null; delegation_id?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; held_letters?: number; household?: string | null; key?: string; kind?: string; line?: string; machine?: string | null; merge_gate?: string | null; new_title?: string; note?: string | null; old_titles?: string[]; outcome?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; refused?: ({ reason?: string | null; step?: string; })[]; reply?: number; reset?: string | null; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; runtime?: string | null; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; since?: string | null; slug?: string | null; step?: string | null; steps?: string[]; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; turn_ref?: string | null; type?: string; what?: string; words?: string; };
   /** Whether it counts toward the bell's badge (brain#174): false for a post's or platform line's notice on a task (sunna#189, #190), which is pushed and listed but never counted. */
   counted: boolean;
-  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice' | 'coder_limit' | 'secondary_limited' | 'secondary_reset' | 'limit_reset_due' | 'binding_ended' | 'delegation_orphaned' | 'work_check_disagreed' | 'truss_offline' | 'truss_wrong_target' | 'truss_start_needed';
+  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice' | 'coder_limit' | 'secondary_limited' | 'secondary_reset' | 'limit_reset_due' | 'binding_ended' | 'delegation_orphaned' | 'work_check_disagreed' | 'coder_superseded' | 'truss_offline' | 'truss_wrong_target' | 'truss_start_needed';
   long: boolean;
   ref: number | string;
   screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work' | 'records' | 'bell';
@@ -1172,6 +1178,8 @@ export interface QueueActivity {
   /** A block's source (sunna#219): for a block by her coder's usage limit, kind `limit`, the conversation's key, the turn, the runtime and its reset; null otherwise. */
   source: unknown | null;
   status: string;
+  surface_additions: string[];
+  surface_additions_by: string | null;
   task: number;
   throwback: string | null;
   type: string;
@@ -1208,7 +1216,7 @@ export interface QueueCard {
   /** The exact decision a question needs (sunna#157); null otherwise. */
   decision: string | null;
   destination: string | null;
-  /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4` or `waiting for a code slot (4 of 4)` (sunna#215); null for a step not ready or active. */
+  /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4`, `waiting for a code slot (4 of 4)` (sunna#215) or `waits on 163.1/q1` (sunna#225); null for a step not ready or active. */
   explanation: string | null;
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
@@ -1232,11 +1240,15 @@ export interface QueueCard {
   project: string;
   ready_at: string | null;
   reason: string | null;
+  /** A ready or active step resting on its own open questions (sunna#225): its run ended with them open, so no line offers or wakes it until they are answered or withdrawn, or something else arrives for it. Since when, and the open questions by citation. Null for every other step. */
+  rest: { questions: string[]; since: string; } | null;
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
   slot_wait: { cap: number; class: 'code' | 'docs'; count: number; holders?: string[]; words: string; } | null;
   status: string;
+  surface_additions: string[];
+  surface_additions_by: string | null;
   /** When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active. */
   taken_at: string | null;
   task: number;
@@ -1279,7 +1291,7 @@ export interface QueueLaterCard {
   /** The exact decision a question needs (sunna#157); null otherwise. */
   decision: string | null;
   destination: string | null;
-  /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4` or `waiting for a code slot (4 of 4)` (sunna#215); null for a step not ready or active. */
+  /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4`, `waiting for a code slot (4 of 4)` (sunna#215) or `waits on 163.1/q1` (sunna#225); null for a step not ready or active. */
   explanation: string | null;
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
@@ -1303,11 +1315,15 @@ export interface QueueLaterCard {
   project: string;
   ready_at: string | null;
   reason: string | null;
+  /** A ready or active step resting on its own open questions (sunna#225): its run ended with them open, so no line offers or wakes it until they are answered or withdrawn, or something else arrives for it. Since when, and the open questions by citation. Null for every other step. */
+  rest: { questions: string[]; since: string; } | null;
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
   slot_wait: { cap: number; class: 'code' | 'docs'; count: number; holders?: string[]; words: string; } | null;
   status: string;
+  surface_additions: string[];
+  surface_additions_by: string | null;
   /** When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active. */
   taken_at: string | null;
   task: number;
@@ -1316,7 +1332,7 @@ export interface QueueLaterCard {
   task_waits: ({ number: number; title: string; })[];
   throwback: string | null;
   type: string;
-  /** What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `a code slot frees: waiting for a code slot (4 of 4)` (sunna#215), `its pull request merges`, `it is unblocked: <reason>`, `research #12 arrives, or its deadline passes at <instant>` (sunna#216). */
+  /** What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `a code slot frees: waiting for a code slot (4 of 4)` (sunna#215), `its pull request merges`, `it is unblocked: <reason>`, `research #12 arrives, or its deadline passes at <instant>` (sunna#216), `163.1/q1 is answered or withdrawn, or something else arrives for it (sunna#225)`. */
   until: string;
   updated_at: string;
   view: QueueView;
@@ -1532,6 +1548,8 @@ export interface QueueSpec {
   name?: string | null;
   optional?: boolean;
   role?: string | null;
+  surface_additions?: string[];
+  surface_additions_by?: string | null;
   throwback?: string | null;
   type: string;
 }
@@ -1795,7 +1813,7 @@ export interface ResidentRuntimeSet {
 /** One of her own threads whole (seshat#106): its trunk, every reply in order, the document it is on as it stands, and the text her turn reads. */
 export interface ResidentThread {
   /** the document it is on: its path, latest commit, and whether it is still there */
-  doc: { commit: string | null; path: string; present: boolean; } | null;
+  doc: { commit: string | null; path: string; present: boolean; use_citations?: string[]; } | null;
   path: string;
   replies: ThreadPost[];
   /** the thread as her turn reads it */
@@ -1985,7 +2003,8 @@ export interface RunnerAlive {
 
 /** The turn's end (brain#159): her closing words, captured into the turn's conversation and settled by the closing-text rule (sunna#137) as the platform's turn is. Her tool calls were recorded by the MCP server as they ran. */
 export interface RunnerComplete {
-  /** her last message's text, cut at OUROBOROS when she said it */
+  dropped?: { input: string; name: string; };
+  /** her last message's text, cut at her safe word when she said it */
   reply: string;
   /** her earlier texts in the turn, between tool rounds, in order, each captured as a message of its own before the reply (brain#159) */
   said?: string[];
@@ -2023,9 +2042,9 @@ export interface RunnerHeartbeat {
   turn_ref?: string | null;
 }
 
-/** What the platform did with a failed turn (brain#157, #158): leased again, held for the runner, run on the platform's API, or refused and recorded as a failed turn. */
+/** What the platform did with a failed turn (brain#157, #158): leased again, held for the runner, run on the platform's API, stopped at her safe word, or refused and recorded as a failed turn. */
 export interface RunnerOutcome {
-  outcome: 'requeued' | 'held' | 'fell_back' | 'refused';
+  outcome: 'requeued' | 'held' | 'fell_back' | 'refused' | 'stopped';
   turn_ref: string;
 }
 
@@ -2098,7 +2117,7 @@ export interface ScheduleToday {
   firings: ScheduleFiring[];
   free_time_last: { day: string; outcome: string; } | null;
   /** one-off slots still ahead (sunna#45), beside the standing list */
-  free_time_once: ({ added_by: string | null; day: string; time: string; })[];
+  free_time_once: ({ added_by: string | null; day: string; surface_additions?: string[]; time: string; })[];
   free_times: FreeTimeSlot[];
   /** the last check-in that fired today, or null */
   last: { at: string; label: string; time: string; } | null;
@@ -2397,12 +2416,14 @@ export interface ThreadEntry {
   seq: number;
   text: string;
   to: string | null;
+  use_citations?: string[];
 }
 
 /** One post of a resident's own thread (seshat#106): its front matter (`by`, `by_kind`: witness, resident, platform or job, `posted_at` or `at`, …) and its body. */
 export interface ThreadPost {
   body: string;
   meta: Record<string, string>;
+  use_citations?: string[];
 }
 
 /** A resident a message in a step's thread may be sent to alone (janus#129, seshat#124): her (`resident`) first, then her resident judges (`judge`). */
@@ -2489,7 +2510,7 @@ export interface TraversalRun {
   hops: TraversalHop[];
   id: string;
   notices: string[];
-  origin: 'default_context' | 'tool';
+  origin: 'default_context' | 'citation_arrivals' | 'tool';
   reached: number;
   refused: string | null;
   revisits: number;

@@ -146,7 +146,8 @@ defmodule Oneiroi.Seshat.Household.Posts do
       with {:ok, r} <-
              Replies.reply(actor, t.path, %{"content" => text},
                space: Workspace.space(w),
-               origin: Keyword.get(opts, :origin)
+               origin: Keyword.get(opts, :origin),
+               turn_ref: Keyword.get(opts, :turn_ref)
              ),
            do:
              {:ok,
@@ -179,7 +180,10 @@ defmodule Oneiroi.Seshat.Household.Posts do
              ref: ref
            }),
          {:ok, opened} <- Documents.open_ballot(w.id, thread, ballot, actor),
-         meta = Documents.thread_meta(title, by, actor) ++ Documents.ballot_meta(opened),
+         meta =
+           Documents.thread_meta(title, by, actor) ++
+             Documents.ballot_meta(opened) ++
+             Files.optional("written_in", ref),
          path = Path.join(thread, @trunk),
          changes = [
            {:create, path, Files.render(meta, text <> Documents.bundle_text(opened))}

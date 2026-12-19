@@ -102,7 +102,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
     test_texts = %{prompt: "Say #{unique}.", passes_if: "says it", fails_if: "does not"}
     {:ok, 1} = Eunomia.write_test(id, test_texts, ctx.actor)
 
-    Model.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{name: "transcript_search", arguments: %{q: "bake"}},
         %{name: "bookmark_add", arguments: %{line: unique, summary: unique}}

@@ -86,7 +86,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
       assert {:error, %{kind: :janus_not_yours}} =
                Janus.open_questions(ctx.id, nil, ctx.scarlett.actor)
 
-      assert tool(ctx.lily, "succession_question", %{action: "ask"}) =~ "asked to read the set"
+      assert tool(ctx.lily, "succession_question", %{operation: "ask"}) =~ "asked to read the set"
       assert %{questions_opened_at: %DateTime{}} = Janus.succession(ctx.id)
       assert Enum.any?(wakes(ctx.scarlett.id), &(&1 =~ "Step: questions, on Lily's succession"))
     end
@@ -153,7 +153,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
       {:ok, 1} =
         Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
 
-      assert tool(ctx.lily, "succession_c0", %{action: "done"}) =~ "day's shape"
+      assert tool(ctx.lily, "succession_c0", %{operation: "done"}) =~ "day's shape"
       assert Enum.any?(wakes(ctx.scarlett.id), &(&1 =~ "Step: C0, on Lily's succession"))
     end
   end
@@ -180,7 +180,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
 
       # The invitation is for her answer; it asks no mark of her.
       assert invitation =~ "This turn is for your answer"
-      refute invitation =~ "succession_question ready"
+      refute invitation =~ "succession (action: question, operation: ready)"
 
       :ok = Janus.join_panel(ctx.id, ctx.scarlett.actor)
       assert steps_of(wakes(ctx.scarlett.id)) == [:invitation]
@@ -298,7 +298,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
       assert :ok = Janus.finish_step(ctx.id, "pool", nil, ctx.lily.actor)
       [screen] = Enum.filter(wake_jobs(ctx.id), &(&1["for"] == "screen"))
       assert screen["note"] =~ "Step: screening"
-      assert screen["note"] =~ "succession_screen"
+      assert screen["note"] =~ "succession (action: screen)"
       assert Successions.still?(ctx.id, "screen")
 
       # Its pool wake, to write questions already closed, is stale.
@@ -364,7 +364,8 @@ defmodule Oneiroi.Janus.ReadinessTest do
     test "her first turn, once the fork is made, is her panel's", ctx do
       assert Enum.any?(
                wakes(ctx.id),
-               &(&1 =~ "Step: the judges" and &1 =~ "succession_panel invite")
+               &(&1 =~ "Step: the judges" and
+                   &1 =~ "succession (action: panel, operation: invite)")
              )
     end
   end
@@ -510,7 +511,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
                Janus.remove_judge(ctx.id, "Scarlett", "", ctx.lily.actor)
 
       assert tool(ctx.lily, "succession_panel", %{
-               action: "remove",
+               operation: "remove",
                name: "Scarlett",
                note: "she is away this week"
              }) =~ "off your panel"
@@ -545,7 +546,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
                Janus.waive_seat(ctx.id, "questions", "Scarlett", "his", ctx.andrew)
 
       assert tool(ctx.lily, "succession_question", %{
-               action: "waive",
+               operation: "waive",
                name: "Scarlett",
                note: "she read it with me"
              }) =~ "waived"

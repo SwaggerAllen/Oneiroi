@@ -88,6 +88,11 @@ The coefficient of variation rather than a standard deviation because
 every strength decays under the same half-life: a quiet week would
 otherwise read as collapse. Every threshold here is a guess and says
 so in its usage line (conventions §9).
+A journal row's moment is the start of its day because the day is all
+its ref holds (#24) and the age is counted in whole days. A citation of
+a kind the measure cannot date is skipped and named rather than read,
+because one such row once failed the whole nightly pass for its
+resident, every night, and a guessed instant would move the median.
 
 ## #16
 Spec §6.17's load question: "the character layer is NOT loaded whole...

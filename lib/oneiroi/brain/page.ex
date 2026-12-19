@@ -25,6 +25,7 @@ defmodule Oneiroi.Brain.Page do
   """
 
   alias Oneiroi.Brain.Delivery
+  alias Oneiroi.Brain.Tools.Action
 
   @type t :: %{
           required(:tool) => String.t(),
@@ -59,7 +60,7 @@ defmodule Oneiroi.Brain.Page do
         ]
 
     shown = for {k, v} <- fields, v not in [nil, ""], do: "#{k}: #{v}"
-    "[" <> Enum.join([page.tool | shown], " · ") <> "]"
+    "[" <> Enum.join([display_tool(page.tool) | shown], " · ") <> "]"
   end
 
   @doc """
@@ -75,8 +76,30 @@ defmodule Oneiroi.Brain.Page do
   @doc "The call that reads the next page, every argument it needs spelled."
   @spec next_call(t()) :: String.t()
   def next_call(%{tool: tool, call: args, next: next} = page) do
-    args = args ++ [{key(page), next}]
+    {tool, args} = page_call(tool, args ++ [{key(page), next}])
     "#{tool} with " <> Enum.map_join(args, ", ", fn {k, v} -> "#{k}: #{value(v)}" end)
+  end
+
+  defp display_tool(key) do
+    case Action.handler(key) do
+      nil -> key
+      action -> action.family <> " " <> action.action
+    end
+  end
+
+  defp page_call(key, args) do
+    case Action.handler(key) do
+      nil ->
+        {key, args}
+
+      action ->
+        args =
+          Enum.map(args, fn {name, value} ->
+            {if(name == "action", do: "operation", else: name), value}
+          end)
+
+        {action.family, [{"action", action.action} | args]}
+    end
   end
 
   @doc """
@@ -131,22 +154,24 @@ defmodule Oneiroi.Brain.Page do
           pos_integer()
         ) ::
           String.t()
-  def answer(tool, call, text, from, bound) do
+  def answer(tool, call, text, from, bound),
+    do: answer_window(tool, call, text, from, bound).text
+
+  @doc "The rendered answer and the source character interval it delivered."
+  def answer_window(tool, call, text, from, bound) do
     total = String.length(Delivery.text(text))
     start = from || 0
 
     cond do
       is_nil(from) and total <= bound ->
-        text
+        %{text: text, start: 0, length: total}
 
       past_end?(start, total) ->
-        past_end(start, "this answer of #{tool}", total)
+        %{text: past_end(start, "this answer of #{tool}", total), start: start, length: 0}
 
       true ->
         page = %{tool: tool, from: start, next: nil, total: total, call: call}
 
-        # The cut line's next offset is not known before the size is:
-        # room for its digits is kept, as many as the total has.
         room =
           bound - String.length(header(%{page | next: total})) -
             String.length(cut(%{page | next: start})) - 1 - String.length(to_string(total))
@@ -154,15 +179,21 @@ defmodule Oneiroi.Brain.Page do
         size = max(room, 1)
         page = %{page | next: next_from(start, size, total)}
 
-        case text do
-          %Delivery{} ->
-            Delivery.join([header(page), "\n", Delivery.slice(text, start, size), cut(page)])
+        body = slice(text, start, size)
 
-          _ ->
-            header(page) <> "\n" <> String.slice(text, start, size) <> cut(page)
-        end
+        %{
+          text: framed(page, body),
+          start: start,
+          length: String.length(Delivery.text(body))
+        }
     end
   end
+
+  defp slice(%Delivery{} = text, start, size), do: Delivery.slice(text, start, size)
+  defp slice(text, start, size), do: String.slice(text, start, size)
+
+  defp framed(page, %Delivery{} = body), do: Delivery.join([header(page), "\n", body, cut(page)])
+  defp framed(page, body), do: header(page) <> "\n" <> body <> cut(page)
 
   defp unit(page), do: Map.get(page, :unit, "characters")
 

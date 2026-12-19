@@ -1,3 +1,4 @@
+import type { ReachRecord, RetrievalPatterns } from './retrievalPatterns';
 import type { Gift } from '../next/onboarding/gift';
 import type {
   CatalogModel,
@@ -392,6 +393,7 @@ export interface HouseShelf {
 }
 
 export interface HousePost {
+  use_citations?: string[];
   path: string;
   meta: Record<string, string>;
   body: string;
@@ -401,6 +403,7 @@ export interface HousePost {
 }
 
 export interface HouseDoc {
+  use_citations?: string[];
   path: string;
   kind?: string;
   title: string;
@@ -413,7 +416,7 @@ export interface HouseDoc {
   /** A document's document posts, where its feedback is (seshat#83). */
   discussed?: { path: string; title: string; replies: number }[];
   /** A document post's document, at its latest draft (seshat#83). */
-  doc?: { path: string; commit: string | null; content: string; present: boolean } | null;
+  doc?: { path: string; commit: string | null; content: string; present: boolean; use_citations?: string[] } | null;
   /** Task #50 (hand-written; replaced by the generated shape): the thread's kind (seshat#128), its task and document. */
   thread_kind?: ThreadKind;
   task?: number | null;
@@ -1326,6 +1329,13 @@ export const api = {
   traversals: (residentId: string, turnRef: string) =>
     call<TraversalRuns>('GET', `/v1/residents/${residentId}/turns/${turnRef}/traversals`),
 
+  turnReaches: (residentId: string, turnRef: string) =>
+    call<{ record: ReachRecord | null }>('GET', `/v1/residents/${residentId}/turns/${encodeURIComponent(turnRef)}/reaches`),
+  retrievalPatterns: (residentId: string) =>
+    call<RetrievalPatterns>('GET', `/v1/residents/${residentId}/retrieval-patterns`),
+  opsRetrievalPatterns: (residentId: string) =>
+    call<RetrievalPatterns>('GET', `/v1/ops/residents/${residentId}/retrieval-patterns`),
+
   // A POST that writes nothing: the draft rides the body, never the URL.
   preview: (residentId: string, key: string, text: string) =>
     call<ContextPreview>('POST', `/v1/residents/${residentId}/sessions/${key}/preview`, { text }),
@@ -1444,12 +1454,13 @@ export const api = {
   librarySearch: (residentId: string, q: string) =>
     call<LibraryHit[]>('GET', `/v1/residents/${residentId}/library/search?q=${encodeURIComponent(q)}`),
   document: (residentId: string, path: string) =>
-    call<{ content: string }>('GET', `/v1/residents/${residentId}/library/documents/${path}`),
+    call<{ content: string; use_citations?: string[] }>('GET', `/v1/residents/${residentId}/library/documents/${path}`),
   // The whole read (seshat): its row, references resolved now, discussions.
   documentRead: (residentId: string, path: string) =>
     call<{
       content: string;
       document: LibraryDocument & { origin?: string | null };
+      use_citations?: string[];
       lease?: Lease | null;
       references: Array<{ target: string; kind: string; ref: string; resolved: boolean; label: string | null; reason: string | null }>;
       discussions: Array<{ session_key: string; opened_at: string }>;
@@ -1545,8 +1556,8 @@ export const api = {
     call<FreeTimeRun[]>('GET', `/v1/residents/${residentId}/schedule/free-time${limit ? `?limit=${limit}` : ''}`),
   rounds: (residentId: string, limit?: number) =>
     call<FreeTimeRun[]>('GET', `/v1/residents/${residentId}/schedule/rounds${limit ? `?limit=${limit}` : ''}`),
-  addFreeTimeOnce: (residentId: string, time: string, day: string | null) =>
-    call<void>('POST', `/v1/residents/${residentId}/schedule/free-time/once`, { time, day }),
+  addFreeTimeOnce: (residentId: string, time: string, day: string | null, surface_additions?: string[]) =>
+    call<void>('POST', `/v1/residents/${residentId}/schedule/free-time/once`, { time, day, surface_additions }),
   // Her journal (seshat#11): the latest days with their deltas, and one day whole.
   journalDays: (residentId: string) => call<Array<{ day: string } & Record<string, unknown>>>('GET', `/v1/residents/${residentId}/journal`),
   journalDay: (residentId: string, day: string) =>
@@ -1554,8 +1565,8 @@ export const api = {
       day: string;
       entries: Array<{ number: number; kind: string; register: string | null; text: string; at: string; by: string; done_at: string | null }>;
     }>('GET', `/v1/residents/${residentId}/journal/${day}`),
-  setFreeTime: (residentId: string, times: string[]) =>
-    call<void>('PUT', `/v1/residents/${residentId}/schedule/free-time`, { times }),
+  setFreeTime: (residentId: string, times: string[], surface_additions?: Record<string, string[]>) =>
+    call<void>('PUT', `/v1/residents/${residentId}/schedule/free-time`, { times, surface_additions }),
   addCheckin: (residentId: string, label: string, time: string) =>
     call<{ key: string }>('POST', `/v1/residents/${residentId}/schedule/checkins`, { label, time }),
   // `note` left out keeps what the check-in carries (sunna#28).

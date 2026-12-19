@@ -103,7 +103,11 @@ defmodule Oneiroi.Brain.PrivateRecallTest do
     {:ok, prefix} = Brain.adapter_prefix(id, runtime: "claude-code")
 
     conn =
-      Phoenix.ConnTest.build_conn() |> Plug.Conn.assign(:principal, %{account_id: c.witness.id})
+      Phoenix.ConnTest.build_conn()
+      |> Plug.Conn.assign(:principal, %Oneiroi.Gaia.Principal{
+        account_id: c.witness.id,
+        via: :session
+      })
 
     api = ConversationController.show(conn, %{"key" => c.key}).resp_body
     {:ok, events} = Oneiroi.EventStore.read_stream_forward("conversation-#{id}-#{c.key}")

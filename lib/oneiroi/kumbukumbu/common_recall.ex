@@ -45,7 +45,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     end)
   end
 
-  @doc "Bounded guesses within the existing ranked allocation (kumbukumbu#179)."
+  @doc "Bounded guesses within the existing ranked allocation (kumbukumbu#217)."
   def limits do
     %{
       ranked: %{

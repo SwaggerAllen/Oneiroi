@@ -128,8 +128,8 @@ describe('the house as a subject (2026-11-16)', () => {
       kind: 'thread',
       title: 'Morning, 2026-11-16',
       content: '',
-      trunk: { path: 't', meta: { by: 'the platform', posted_at: '2026-11-16T15:30:00Z' }, body: 'The house checks in: Morning.' },
-      replies: [{ path: 'r', meta: { reply: '1', by: 'Lily', by_kind: 'resident', by_id: 'r1', at: '2026-11-16T15:40:00Z' }, body: 'The writing moved.' }],
+      trunk: { path: 't', meta: { by: 'Lily', by_kind: 'resident', posted_at: '2026-11-16T15:30:00Z' }, body: 'The house checks in: Morning.', use_citations: ['lily:bookmark/7'] },
+      replies: [{ path: 'r', meta: { reply: '1', by: 'Lily', by_kind: 'resident', by_id: 'r1', at: '2026-11-16T15:40:00Z' }, body: 'The writing moved.', use_citations: ['lily:bookmark/8'] }],
       ballot: null,
     });
     const reply = vi.spyOn(api, 'householdReply').mockResolvedValue({ number: 2 });
@@ -138,6 +138,8 @@ describe('the house as a subject (2026-11-16)', () => {
     expect(await screen.findByPlaceholderText("A new thread's title")).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: /Morning, 2026-11-16/ }));
     expect(await screen.findByText('The writing moved.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'lily:bookmark/7' }).getAttribute('href')).toBe('#/r/lily/records/cite/bookmark/7');
+    expect(screen.getByRole('link', { name: 'lily:bookmark/8' }).getAttribute('href')).toBe('#/r/lily/records/cite/bookmark/8');
     // One open: the title field is gone, and the words reply in it.
     expect(screen.queryByPlaceholderText("A new thread's title")).toBeNull();
     fireEvent.change(screen.getByPlaceholderText('Reply in “Morning, 2026-11-16”'), { target: { value: 'Good work.' } });

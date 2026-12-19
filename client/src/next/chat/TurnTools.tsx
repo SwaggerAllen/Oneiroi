@@ -7,11 +7,13 @@ import { chatKey } from './keys';
 import { soulKey } from '../soul/keys';
 import { useAction } from '../state/useAction';
 import { TurnEvidence } from './TurnEvidence';
+import { TurnReachRecord } from '../records/RetrievalPatterns';
 import { TraversalList, TraversalRunView } from './Traversals';
 
 // The index's part of the context (the index plugin's section key), which
 // carries default context's run (brain#178).
 const INDEX = 'index';
+const CITED_MEMORIES = 'cited_memories';
 
 /**
  * On her reply: what she was given that turn (brain#, the context's parts
@@ -33,11 +35,14 @@ export function TurnTools({
   domain?: string | null;
   onRetag?: (turnRef: string, domain: string | null) => Promise<void>;
 }) {
-  const [open, setOpen] = useState<'given' | 'bookmark' | 'domain' | null>(null);
+  const [open, setOpen] = useState<'given' | 'bookmark' | 'domain' | 'reaches' | null>(null);
   return (
     <span style={{ display: 'contents' }}>
       <button type="button" className={css.link} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }} aria-expanded={open === 'given'} onClick={() => setOpen(open === 'given' ? null : 'given')}>
         What she was given
+      </button>
+      <button type="button" className={css.link} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }} aria-expanded={open === 'reaches'} onClick={() => setOpen(open === 'reaches' ? null : 'reaches')}>
+        Memory reaches
       </button>
       <button type="button" className={css.link} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }} aria-expanded={open === 'bookmark'} onClick={() => setOpen(open === 'bookmark' ? null : 'bookmark')}>
         Suggest a bookmark
@@ -47,10 +52,28 @@ export function TurnTools({
           Domain: {domain ?? 'common room'}
         </button>
       )}
+      {open === 'reaches' && <Reaches residentId={residentId} turnRef={turnRef} />}
       {open === 'given' && <Given residentId={residentId} turnRef={turnRef} />}
       {open === 'domain' && onRetag && <Retag residentId={residentId} turnRef={turnRef} domain={domain ?? null} onRetag={onRetag} onDone={() => setOpen(null)} />}
       {open === 'bookmark' && <Suggest residentId={residentId} sessionKey={sessionKey} turnRef={turnRef} residentName={residentName} onDone={() => setOpen(null)} />}
     </span>
+  );
+}
+
+function Reaches({ residentId, turnRef }: { residentId: string; turnRef: string }) {
+  const reach = useQuery({
+    queryKey: chatKey(residentId, 'reaches', turnRef),
+    queryFn: () => api.turnReaches(residentId, turnRef),
+    retry: false,
+  });
+  return (
+    <div className={css.panel} style={{ flexBasis: '100%' }}>
+      {reach.isPending && <p className={css.note} role="status">Reading memory reaches…</p>}
+      {reach.isError && <p className={css.note} role="status">Memory reaches could not be read.</p>}
+      {reach.data && (
+        reach.data.record ? <TurnReachRecord record={reach.data.record} /> : <p className={css.note}>No reaches recorded for this turn.</p>
+      )}
+    </div>
   );
 }
 
@@ -63,11 +86,17 @@ function Given({ residentId, turnRef }: { residentId: string; turnRef: string })
   const records = traversals.isSuccess && !traversals.isFetching ? traversals.data : undefined;
   const total = (visible ?? []).reduce((n, p) => n + p.tokens, 0);
   const runs = records?.runs ?? [];
-  const hasIndex = (visible ?? []).some((p) => p.label === INDEX);
-  // Default context's run rides the index part it explains; with no index
-  // part to carry it, it reads among the rest.
-  const indexRuns = hasIndex ? runs.filter((r) => r.origin === 'default_context') : [];
-  const others = runs.filter((r) => !indexRuns.includes(r));
+  const runsForPart = {
+    [INDEX]: runs.filter((r) => r.origin === 'default_context'),
+    [CITED_MEMORIES]: runs.filter((r) => r.origin === 'citation_arrivals'),
+  };
+  // Default context's run rides the index part it explains, and the
+  // citation routes the cited memories part; with no part to carry them,
+  // they read among the rest.
+  const attached = (visible ?? []).flatMap((part) =>
+    part.label === INDEX || part.label === CITED_MEMORIES ? runsForPart[part.label] : [],
+  );
+  const others = runs.filter((r) => !attached.includes(r));
   return (
     <div className={css.panel} style={{ flexBasis: '100%' }}>
       {parts.isPending && <p className={css.note}>Reading what she was given…</p>}
@@ -78,7 +107,7 @@ function Given({ residentId, turnRef }: { residentId: string; turnRef: string })
         .map((p) => (
           <details key={`${p.position}-${p.label}`}>
             <summary className={css.summary}>
-              {p.label} · {p.tokens.toLocaleString()} tokens
+              {p.label === CITED_MEMORIES ? 'Cited memories' : p.label} · {p.tokens.toLocaleString()} tokens
             </summary>
             {p.reason && <p className={css.note}>{p.reason}</p>}
             {p.reason_missing && <p className={css.note}>The reason could not be verified ({p.reason_missing}).</p>}
@@ -90,10 +119,12 @@ function Given({ residentId, turnRef }: { residentId: string; turnRef: string })
             {p.status === 'missing' && <p className={css.note}>The stored words are missing ({p.digest}).</p>}
             {p.status === 'differs' && <p className={css.note}>The stored words differ from the recorded fingerprint ({p.digest}).</p>}
             {p.status === 'withheld' && <p className={css.note}>This history includes a sealed turn.</p>}
-            {p.label === INDEX &&
-              indexRuns.map((r) => (
+            {(p.label === INDEX || p.label === CITED_MEMORIES) &&
+              runsForPart[p.label].map((r) => (
                 <details key={r.id}>
-                  <summary className={css.summary}>Why each line came</summary>
+                  <summary className={css.summary}>
+                    {p.label === INDEX ? 'Why each line came' : 'Citation routes'}
+                  </summary>
                   <TraversalRunView run={r} />
                 </details>
               ))}

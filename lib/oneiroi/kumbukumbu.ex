@@ -20,6 +20,7 @@ defmodule Oneiroi.Kumbukumbu do
     top_level?: true,
     deps: [
       Oneiroi,
+      Oneiroi.Brain.SafeWord,
       # For the bookmark numbers: minted by the resident aggregate so a
       # citation survives a rebuild (agathos-daimon#4); and the contract
       # text, the limits the madeleine keeps clear of (P2, P10).
@@ -100,6 +101,7 @@ defmodule Oneiroi.Kumbukumbu do
 
   alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.Coders
+  alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Days
   alias Oneiroi.Kumbukumbu.Domains
@@ -109,7 +111,9 @@ defmodule Oneiroi.Kumbukumbu do
   alias Oneiroi.Kumbukumbu.Madeleine
   alias Oneiroi.Kumbukumbu.Memories
   alias Oneiroi.Kumbukumbu.Passages
+  alias Oneiroi.Kumbukumbu.ReachRecords
   alias Oneiroi.Kumbukumbu.Search
+  alias Oneiroi.Kumbukumbu.Traversal.Graph
   alias Oneiroi.Kumbukumbu.TurnReads
 
   @impl Oneiroi.Component
@@ -138,6 +142,10 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        default: "35",
        usage: "minimum relevance as an integer percent"},
+      {:coder_sweep_port, "KUMBUKUMBU_CODER_SWEEP_PORT",
+       cast: &__MODULE__.cast_coder_sweep_port/1,
+       default: "truss",
+       usage: "the integration that recovers coder slot sweeps (kumbukumbu#179)"},
       {:index_tokens, "KUMBUKUMBU_INDEX_TOKENS",
        cast: :integer,
        default: "1500",
@@ -166,6 +174,24 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "the token budget the exploration's draws are listed under, apart from the index's (brain#68); a guess"},
+      {:citation_lines, "KUMBUKUMBU_CITATION_LINES",
+       cast: :integer,
+       default: "4",
+       tag: :bound,
+       usage:
+         "the line cap for default context's citation arrivals (kumbukumbu#181); an initial guess"},
+      {:citation_tokens, "KUMBUKUMBU_CITATION_TOKENS",
+       cast: :integer,
+       default: "200",
+       tag: :bound,
+       usage:
+         "the token allowance for default context's citation arrivals (kumbukumbu#181); an initial guess"},
+      {:citation_per_source, "KUMBUKUMBU_CITATION_PER_SOURCE",
+       cast: :integer,
+       default: "2",
+       tag: :bound,
+       usage:
+         "how many new citation arrivals one source can place (kumbukumbu#181); an initial guess"},
       {:index_considered, "KUMBUKUMBU_INDEX_CONSIDERED",
        cast: :integer,
        default: "40",
@@ -378,6 +404,13 @@ defmodule Oneiroi.Kumbukumbu do
   def telemetry_events, do: [[:oneiroi, :kumbukumbu, :turn_attributed]]
 
   @doc false
+  @spec cast_coder_sweep_port(String.t()) :: {:ok, module()} | {:error, String.t()}
+  def cast_coder_sweep_port("truss"), do: {:ok, :"Elixir.Oneiroi.Truss.CoderSweepPort"}
+
+  # oneiroi:allow error_site: config casts return a configuration report line
+  def cast_coder_sweep_port(other), do: {:error, "is #{inspect(other)}, expected \"truss\""}
+
+  @doc false
   def cast_allow(v) when v in ["allow", "deny"], do: {:ok, v}
 
   # oneiroi:allow error_site: a config cast's contract is {:error, report_line}, printed at boot (Oneiroi.Config)
@@ -535,6 +568,20 @@ defmodule Oneiroi.Kumbukumbu do
           {:ok, map()} | {:error, term()}
   defexport(turn_learning(scope, resident_id, turn_ref),
     do: Memories.turn_learning(scope, resident_id, turn_ref)
+  )
+
+  @doc "Settled citation targets for an output whose own read check has already passed. Filter each target under the reader's access before rendering."
+  @spec output_targets(String.t(), String.t(), String.t() | nil) :: [String.t()]
+  defexport(output_targets(resident_id, turn_ref, session_key),
+    do: Memories.output_targets(resident_id, turn_ref, session_key)
+  )
+
+  @doc "`output_targets/3` for many `{turn_ref, session_key}` pairs of one resident in one read: a map from each pair to its targets. Filter each target under the reader's access before rendering."
+  @spec outputs_targets(String.t(), [{String.t(), String.t() | nil}]) :: %{
+          {String.t(), String.t() | nil} => [String.t()]
+        }
+  defexport(outputs_targets(resident_id, pairs),
+    do: Memories.outputs_targets(resident_id, pairs)
   )
 
   @doc "The cutover record of the refold (kumbukumbu#162) for one resident: what it replayed, what it counted as not given, and the weights it could not reconstruct."
@@ -703,6 +750,20 @@ defmodule Oneiroi.Kumbukumbu do
     do: Coders.close_turn(resident_id, key, turn_ref, how, actor)
   )
 
+  @doc "Records a platform resident turn's opening surface before model calls. The same ref reads the original choice."
+  @spec open_turn_surface(
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t(),
+          [String.t()],
+          Oneiroi.Actor.t()
+        ) ::
+          {:ok, map()} | {:error, term()}
+  defexport(open_turn_surface(resident_id, key, turn_ref, kind, additions, actor),
+    do: Conversations.open_turn_surface(resident_id, key, turn_ref, kind, additions, actor)
+  )
+
   @doc "The open turn a lease names, or `unknown_lease` / `stale_lease` (kumbukumbu#170)."
   @spec lease_check(String.t(), String.t() | nil) ::
           {:ok, %{lease_id: String.t(), session_key: String.t(), turn_ref: String.t()}}
@@ -753,6 +814,57 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(open_coder_conversations(resident_id, runtime),
     do: Coders.open_coder_conversations(resident_id, runtime)
   )
+
+  @doc "Orders coder addressing edges with the resident's slot changes."
+  @spec with_coder_slot_lock(String.t(), (-> result)) :: result | :aborted when result: var
+  defexport(with_coder_slot_lock(resident_id, fun), do: CoderSlots.locked(resident_id, fun))
+
+  @doc "The replacement for a coder conversation displaced from the slot, or nil."
+  @spec coder_supersession(String.t(), String.t() | nil) :: map() | nil
+  defexport(coder_supersession(resident_id, key), do: CoderSlots.supersession(resident_id, key))
+
+  @doc "Recovers a slot-taking for the exact lifecycle event. The caller holds the slot lock."
+  @spec recover_coder_slot(String.t(), String.t(), String.t(), integer()) ::
+          :ok | {:error, term()}
+  defexport(recover_coder_slot(resident_id, key, cause, version),
+    do: CoderSlots.take(resident_id, key, cause, version)
+  )
+
+  @doc "The recorded holder in this runtime, including a holder whose conversation ended."
+  @spec coder_slot_key(String.t(), String.t()) :: String.t() | nil
+  defexport(coder_slot_key(resident_id, runtime),
+    do: CoderSlots.key(resident_id, runtime)
+  )
+
+  @doc "Whether a keyed wake was permanently superseded."
+  @spec superseded_coder_wake?(String.t(), String.t()) :: boolean()
+  defexport(superseded_coder_wake?(resident_id, wake_id),
+    do: CoderSlots.superseded_wake?(resident_id, wake_id)
+  )
+
+  @doc "Unfinished coder slot sweeps, oldest first."
+  @spec unfinished_coder_sweeps(String.t()) :: [map()]
+  defexport(unfinished_coder_sweeps(resident_id), do: CoderSlots.unfinished(resident_id))
+
+  @doc "Records completion of a coder slot sweep."
+  @spec complete_coder_sweep(String.t(), String.t()) :: :ok | {:error, term()}
+  defexport(complete_coder_sweep(resident_id, cause), do: CoderSlots.complete(resident_id, cause))
+
+  @doc "Marks a displaced coder's outstanding platform nonces."
+  @spec supersede_coder_wakes(String.t(), String.t(), String.t()) :: :ok | {:error, term()}
+  defexport(supersede_coder_wakes(resident_id, old, next),
+    do: CoderSlots.supersede_wakes(resident_id, old, next)
+  )
+
+  @doc "Moves a displaced coder's unread letters, including those with no step."
+  @spec move_coder_letters(String.t(), String.t(), String.t()) :: :ok | {:error, term()}
+  defexport(move_coder_letters(resident_id, old, next),
+    do: CoderSlots.move_letters(resident_id, old, next)
+  )
+
+  @doc "Recovers unfinished slot sweeps. The caller holds the resident's slot lock."
+  @spec recover_coder_sweeps(String.t()) :: :ok | {:error, term()}
+  defexport(recover_coder_sweeps(resident_id), do: CoderSlots.recover(resident_id))
 
   @doc "Records a secondary run registered against a lease (kumbukumbu#170); `attrs`: session_key, turn_ref, lease_id, household, task, act, runtime, worktree."
   @spec start_delegation(String.t(), map(), Oneiroi.Actor.t()) ::
@@ -873,6 +985,9 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "What a witness reads in place of a sealed turn's words (kumbukumbu#95)."
   defexport(sealed_words(), do: Conversations.sealed_words())
 
+  @doc "Whether a sealed message is a forward receipt the witness may read."
+  defexport(public_forward?(message), do: Conversations.public_forward?(message))
+
   @doc "A turn captured sealed to a letter's parties (kumbukumbu#95): `sealed:` the parties, its words theirs."
   defexport(capture(resident_id, key, turn_ref, started_at, messages, actor, opts),
     do: Conversations.capture(resident_id, key, turn_ref, started_at, messages, actor, opts)
@@ -908,17 +1023,37 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(retrieval(scope, opts), do: Conversations.retrieval(scope, opts))
 
   @doc "Records what was put in front of the brain for a turn, each blob with its reason."
-  @spec record_context(String.t(), String.t(), String.t(), [map()], Oneiroi.Actor.t()) ::
-          :ok | {:error, term()}
-  defexport(record_context(resident_id, key, turn_ref, injections, actor),
-    do: Conversations.record_context(resident_id, key, turn_ref, injections, actor)
+  @spec record_context(String.t(), String.t(), String.t(), [map()], Oneiroi.Actor.t(), keyword()) ::
+          :ok | {:error, Error.t()}
+  defexport(record_context(resident_id, key, turn_ref, injections, actor, opts \\ []),
+    do: Conversations.record_context(resident_id, key, turn_ref, injections, actor, opts)
+  )
+
+  @doc "The turn's reaches under the caller's session and record rights."
+  defexport(reach_record(resident_id, turn_ref, scope, visible_target),
+    do: ReachRecords.record(resident_id, turn_ref, scope, visible_target)
+  )
+
+  @doc "Closed-field reach pattern counts under the caller's session and record rights."
+  defexport(retrieval_patterns(resident_id, scope, visible_target),
+    do: ReachRecords.counts(resident_id, scope, visible_target)
+  )
+
+  @doc "Names a resume section's turn references in the graph grain."
+  defexport(reach_turn_identities(resident_id, refs),
+    do: Conversations.reach_turn_identities(resident_id, refs)
+  )
+
+  @doc "Reads the fixed one-hop graph evidence at context build time."
+  defexport(reach_graph(resident_id, slug, anchors),
+    do: Graph.reach_snapshot(resident_id, slug, anchors)
   )
 
   @doc "Records a turn that could not be captured whole."
-  @spec fail_capture(String.t(), String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+  @spec fail_capture(String.t(), String.t(), String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
           :ok | {:error, term()}
-  defexport(fail_capture(resident_id, key, turn_ref, reason, actor),
-    do: Conversations.fail_capture(resident_id, key, turn_ref, reason, actor)
+  defexport(fail_capture(resident_id, key, turn_ref, reason, actor, opts \\ []),
+    do: Conversations.fail_capture(resident_id, key, turn_ref, reason, actor, opts)
   )
 
   @doc "Resolves a capture failure: retried or marked lost, with the actor's note."
@@ -995,6 +1130,12 @@ defmodule Oneiroi.Kumbukumbu do
   @spec tool_uses(term(), String.t(), [String.t()], DateTime.t()) :: [map()]
   defexport(tool_uses(scope, resident_id, names, since),
     do: Conversations.tool_uses(scope, resident_id, names, since)
+  )
+
+  @doc "Count historical names and their canonical action equivalents."
+  @spec tool_uses(term(), String.t(), [String.t()], DateTime.t(), [map()]) :: [map()]
+  defexport(tool_uses(scope, resident_id, names, since, selectors),
+    do: Conversations.tool_uses(scope, resident_id, names, since, selectors)
   )
 
   @doc "The session as `transcript/2` opens or refuses it, without its messages (kumbukumbu#132)."
@@ -1285,6 +1426,20 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.add_bookmark(resident_id, attrs, actor, opts)
   )
 
+  @doc "Changes whether an authored citation in the resident's own bookmark is revoked."
+  @spec change_bookmark_citation(
+          String.t(),
+          pos_integer(),
+          integer() | String.t(),
+          boolean(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) ::
+          :ok | {:error, term()}
+  defexport(change_bookmark_citation(resident_id, number, selector, revoked, note, actor),
+    do: Memories.change_bookmark_citation(resident_id, number, selector, revoked, note, actor)
+  )
+
   @doc "Grows a bookmark's span to `turns_back` turns."
   @spec extend_bookmark(String.t(), pos_integer(), pos_integer(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -1566,22 +1721,40 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.memory_query(resident_id, text, actor, opts)
   )
 
-  @doc "The madeleine for a vector already embedded, within the current domain of `session_key` (kumbukumbu#46)."
-  @spec madeleine_near(String.t(), [float()] | nil, String.t() | nil, [pos_integer()]) ::
+  @doc "Every bookmark with its domain, read once for a turn: the pins, the ranked index and the madeleine are each handed it rather than reading it again (kumbukumbu#198)."
+  @spec turn_bookmarks(String.t()) :: [map()]
+  defexport(turn_bookmarks(resident_id), do: Memories.with_domains(resident_id))
+
+  @doc "The madeleine for a vector already embedded, within the current domain of `session_key` (kumbukumbu#46); `rows` the turn's `turn_bookmarks/1`, or nil to read them."
+  @spec madeleine_near(
+          String.t(),
+          [float()] | nil,
+          String.t() | nil,
+          [pos_integer()],
+          [map()] | nil
+        ) ::
           map() | nil
-  defexport(madeleine_near(resident_id, vector, session_key, exclude),
-    do: Memories.madeleine_near(resident_id, vector, session_key, exclude)
+  defexport(madeleine_near(resident_id, vector, session_key, exclude, rows \\ nil),
+    do: Memories.madeleine_near(resident_id, vector, session_key, exclude, rows)
   )
 
-  @doc "The ranked index for this turn's vector within the current domain of `session_key` (kumbukumbu#46); by recency without one."
-  @spec ranked_index(String.t(), String.t() | nil, [float()] | nil) :: map()
-  defexport(ranked_index(resident_id, session_key, vector),
-    do: Memories.ranked_index(resident_id, session_key, vector)
+  @doc "The ranked index for this turn's vector within the current domain of `session_key` (kumbukumbu#46); by recency without one; `rows` the turn's `turn_bookmarks/1`, or nil to read them."
+  @spec ranked_index(String.t(), String.t() | nil, [float()] | nil, [map()] | nil) :: map()
+  defexport(ranked_index(resident_id, session_key, vector, rows \\ nil),
+    do: Memories.ranked_index(resident_id, session_key, vector, rows)
   )
 
-  @doc "The pins within the current domain of `session_key`, oldest first: the stable prefix's, never the ranked index's (kumbukumbu#45)."
-  @spec pins(String.t(), String.t() | nil) :: [map()]
-  defexport(pins(resident_id, session_key), do: Memories.pins(resident_id, session_key))
+  @doc "The cited bookmark lines and saved routes from the index and draw actually shown; `rows` the turn's `turn_bookmarks/1`, or nil to read them."
+  defexport(
+    citation_arrivals(resident_id, session_key, sources, carried, audience \\ nil, rows \\ nil),
+    do: Memories.citation_arrivals(resident_id, session_key, sources, carried, audience, rows)
+  )
+
+  @doc "The pins within the current domain of `session_key`, oldest first: the stable prefix's, never the ranked index's (kumbukumbu#45); `rows` the turn's `turn_bookmarks/1`, or nil to read them."
+  @spec pins(String.t(), String.t() | nil, [map()] | nil) :: [map()]
+  defexport(pins(resident_id, session_key, rows \\ nil),
+    do: Memories.pins(resident_id, session_key, rows)
+  )
 
   @doc "What the index holds now in the common room, for the Memory screen (kumbukumbu#38): the numbers listed in order, those of them made in a private, unshared session (kumbukumbu#62), the left-out count, the count in named rooms, the budget and a sentence saying it."
   @spec index_now(String.t()) :: map()
@@ -1718,6 +1891,12 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "Every house letter, oldest first, with the conversations that read each."
   @spec letters(String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
   defexport(letters(resident_id), do: Memories.letters(resident_id))
+
+  @doc "The writing turn of each of her letters among `numbers`, in one read: `%{number => {turn_ref, from_session}}`."
+  @spec letter_turns(String.t(), [integer()]) :: %{
+          integer() => {String.t() | nil, String.t() | nil}
+        }
+  defexport(letter_turns(resident_id, numbers), do: Memories.letter_turns(resident_id, numbers))
 
   @doc "The late answers at an ended work run's key (kumbukumbu#140): the four kinds' answers to it, unread for it and not yet noticed."
   @spec late_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]

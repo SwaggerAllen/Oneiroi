@@ -59,6 +59,7 @@ defmodule Oneiroi.Truss.Wakes do
   @spec consider(String.t(), String.t()) :: {:sent, String.t()} | atom()
   def consider(resident_id, key) when is_binary(resident_id) and is_binary(key) do
     with {:ok, resident} <- resident(resident_id),
+         :ok <- addressable(resident_id, key),
          {:ok, conversation} <- idle_conversation(resident_id, key),
          [{letter, _} | _] = routes <- wake_routes(resident_id, key),
          attempts = route_attempts(routes),
@@ -67,10 +68,10 @@ defmodule Oneiroi.Truss.Wakes do
       # Offline first: what the daemon last reported of the coder is
       # stale once it is gone, and the letter waits on the bell.
       cond do
-        not daemon.online -> offline(resident)
+        not daemon.online -> offline(resident, key)
         (refused = wakeable(coder, conversation.runtime, key)) != :ok -> elem(refused, 1)
         target_rejected?(resident, coder, key, attempts) -> :wrong_target
-        true -> send_wake(resident, coder, key, letter, attempts)
+        true -> send_wake(resident, coder, key, letter, attempts, nil)
       end
     else
       [] -> :nothing_held
@@ -96,23 +97,23 @@ defmodule Oneiroi.Truss.Wakes do
          {:ok, runtime} <- primary(resident_id),
          [_ | _] = pending <- Sunna.coder_pending_bindings(resident_id),
          [letter | _] <- Kumbukumbu.pending_letters(resident_id, pending),
-         :ok <- not_standing(resident),
-         :ok <- if(lift or not parked?(resident, pending), do: :ok, else: :parked),
+         sent_count <-
+           scoped(resident.account_id, fn -> Store.pending_wake_count(resident_id, letter) end),
+         :ok <- pending_available(resident, pending, lift),
          {:ok, coder, daemon} <- coder(resident, runtime) do
-      cond do
-        not daemon.online ->
-          offline(resident)
-
-        lift ->
-          unparked(resident, send_wake(resident, coder, nil, letter, pending_attempts(pending)))
-
-        true ->
-          send_wake(resident, coder, nil, letter, pending_attempts(pending))
-      end
+      if daemon.online,
+        do: send_wake(resident, coder, nil, letter, [], {sent_count, lift}),
+        else: offline(resident)
     else
       [] -> :nothing_pending
       reason when is_atom(reason) -> reason
       {:skip, reason} -> reason
+    end
+  end
+
+  defp pending_available(resident, pending, lift) do
+    with :ok <- not_standing(resident) do
+      if lift or not parked?(resident, pending), do: :ok, else: :parked
     end
   end
 
@@ -135,15 +136,6 @@ defmodule Oneiroi.Truss.Wakes do
     scoped(resident.account_id, fn -> Store.parked_null_wakes(resident.id) end)
     |> Enum.find(fn w -> Enum.any?(w.parked_steps, &MapSet.member?(waiting, &1)) end)
   end
-
-  # A consideration the hello or Try again lifted: its new wake stands,
-  # and no earlier park holds behind it.
-  defp unparked(resident, {:sent, _} = sent) do
-    scoped(resident.account_id, fn -> Store.unpark(resident.id) end)
-    sent
-  end
-
-  defp unparked(_resident, other), do: other
 
   defp pending_attempt(%{attempt_id: id}) when is_binary(id), do: id
 
@@ -171,7 +163,8 @@ defmodule Oneiroi.Truss.Wakes do
 
       match?(%Wake{outcome: "wrong_target"}, latest) and
         latest.token_hash == coder.token_hash and latest.session_key == key and
-        latest.reported_key == coder.session_key
+        latest.reported_key == coder.session_key and
+        not superseded_wake?(latest)
     end)
   end
 
@@ -311,6 +304,17 @@ defmodule Oneiroi.Truss.Wakes do
     end)
   end
 
+  @doc "Retires standing daemon wakes at the key the coder slot superseded."
+  def supersede_coder_wakes(resident_id, key) when is_binary(key) do
+    case resident(resident_id) do
+      {:ok, resident} ->
+        scoped(resident.account_id, fn -> Store.supersede_keyed_wakes(resident_id, key) end)
+
+      {:skip, :no_resident} ->
+        :ok
+    end
+  end
+
   @doc "A daemon acknowledged a wake."
   def acked(account_id, token_hash, msg_id),
     do: scoped(account_id, fn -> Store.mark_wake_acked(token_hash, msg_id) end)
@@ -319,21 +323,9 @@ defmodule Oneiroi.Truss.Wakes do
   def answered(account_id, token_hash, %Message.WakeResult{wake_id: id, outcome: outcome}) do
     case scoped(account_id, fn -> Store.wake(id) end) do
       %Wake{token_hash: ^token_hash} = w ->
-        updated =
-          scoped(account_id, fn ->
-            Store.update_wake(id,
-              outcome: outcome,
-              answered_at: Clock.now(),
-              acked: true,
-              parked_steps: parks(w, outcome)
-            )
-          end)
-
-        if updated == 1 and outcome in ["wrong_target", "no_session"] do
-          ring(w.resident_id)
-        end
-
-        if updated == 1, do: Gaia.notify(account_id)
+        at_addressable_key(w.resident_id, w.session_key, fn ->
+          record_answer(account_id, w, outcome)
+        end)
 
         :ok
 
@@ -341,6 +333,23 @@ defmodule Oneiroi.Truss.Wakes do
         Logger.warning("truss: a wake_result named no wake of this daemon", component: "truss")
         :ok
     end
+  end
+
+  defp record_answer(account_id, w, outcome) do
+    updated =
+      scoped(account_id, fn ->
+        if is_nil(w.session_key), do: Store.lock_pending_wakes(w.resident_id)
+
+        Store.update_wake(w.wake_id,
+          outcome: outcome,
+          answered_at: Clock.now(),
+          acked: true,
+          parked_steps: parks(w, outcome)
+        )
+      end)
+
+    if updated == 1 and outcome in ["wrong_target", "no_session"], do: ring(w.resident_id)
+    if updated == 1, do: Gaia.notify(account_id)
   end
 
   # A null-key wake answered `no_session` parks on the steps pending now
@@ -375,6 +384,7 @@ defmodule Oneiroi.Truss.Wakes do
         keyed =
           resident
           |> offline_coders()
+          |> Enum.filter(fn {_daemon, _coder, key} -> addressable(resident_id, key) == :ok end)
           |> Enum.flat_map(fn {d, c, key} ->
             letters = Kumbukumbu.held_letters(resident_id, key)
             Enum.map(letters, &%{daemon: d, coder: c, letter: &1, held: length(letters)})
@@ -416,17 +426,23 @@ defmodule Oneiroi.Truss.Wakes do
   def wrong_targets(resident_id) do
     case resident(resident_id) do
       {:ok, resident} ->
-        scoped(resident.account_id, fn ->
-          Store.latest_wakes(resident_id)
-          |> Enum.filter(&is_binary(&1.session_key))
-          |> Enum.uniq_by(& &1.session_key)
-          |> Enum.filter(&(&1.outcome in ["wrong_target", "no_session"] and current_attempt?(&1)))
-          |> Enum.map(&{&1, Store.daemon(&1.token_hash)})
-        end)
+        scoped(resident.account_id, fn -> wrong_targets_for(resident_id) end)
 
       _other ->
         []
     end
+  end
+
+  defp wrong_targets_for(resident_id) do
+    wakes = Store.latest_wakes(resident_id)
+
+    for %Wake{session_key: key} = wake <- Enum.uniq_by(wakes, & &1.session_key),
+        is_binary(key),
+        wake.outcome in ["wrong_target", "no_session"],
+        addressable(resident_id, key) == :ok,
+        not superseded_wake?(wake),
+        current_attempt?(wake),
+        do: {wake, Store.daemon(wake.token_hash)}
   end
 
   defp current_attempt?(%Wake{attempts: []}), do: true
@@ -494,7 +510,7 @@ defmodule Oneiroi.Truss.Wakes do
   defp parked(base, daemon, w),
     do: Map.merge(base, %{reason: :parked, daemon: daemon, since: w.answered_at || w.sent_at})
 
-  defp send_wake(resident, coder, key, letter, attempts) do
+  defp send_wake(resident, coder, key, letter, attempts, pending_send) do
     case Kumbukumbu.issue_wake(resident.id, key, letter, :daemon) do
       {:ok, %{wake_id: wake_id, nonce: nonce}} ->
         wake = %Wake{
@@ -512,10 +528,9 @@ defmodule Oneiroi.Truss.Wakes do
           sent_at: Clock.now()
         }
 
-        # A null-key wake that lost the race to another stands not: the
-        # nonce issued for it is never sent, so no turn can claim it.
-        scoped(resident.account_id, fn -> Store.insert_wake(wake) end)
-        |> sent(resident, wake, nonce)
+        at_addressable_key(resident.id, key, fn ->
+          send_issued_wake(resident, wake, nonce, pending_send)
+        end)
 
       {:error, e} ->
         Logger.warning("truss: a wake was not issued", Oneiroi.Error.metadata(e))
@@ -523,7 +538,61 @@ defmodule Oneiroi.Truss.Wakes do
     end
   end
 
-  defp sent(:standing, _resident, _wake, _nonce), do: :standing
+  defp send_issued_wake(resident, %Wake{session_key: nil} = wake, nonce, pending_send) do
+    scoped(resident.account_id, fn -> insert_pending_wake(resident, wake, pending_send) end)
+    |> sent(resident, wake, nonce)
+  end
+
+  defp send_issued_wake(resident, wake, nonce, nil) do
+    # A deliberate resume can make the key addressable again while a
+    # send issued under the previous slot holder is still in flight.
+    if superseded_wake?(wake) do
+      :superseded
+    else
+      scoped(resident.account_id, fn -> Store.insert_wake(wake) end)
+      |> sent(resident, wake, nonce)
+    end
+  end
+
+  defp insert_pending_wake(resident, %Wake{letter: letter} = wake, {sent_count, lift}) do
+    Store.lock_pending_wakes(resident.id)
+    pending = Sunna.coder_pending_bindings(resident.id)
+
+    # Another consideration may have sent and received an answer while
+    # this one issued its nonce. Even a busy wake that left no park wins.
+    with [^letter | _] <- Kumbukumbu.pending_letters(resident.id, pending),
+         :ok <- pending_available(resident, pending, lift),
+         ^sent_count <- Store.pending_wake_count(resident.id, letter),
+         :ok <- Store.insert_wake(%{wake | attempts: pending_attempts(pending)}) do
+      if lift, do: Store.unpark(resident.id)
+      :ok
+    else
+      letters when is_list(letters) -> :nothing_pending
+      count when is_integer(count) -> :standing
+      reason when is_atom(reason) -> reason
+    end
+  end
+
+  defp superseded_wake?(%Wake{session_key: nil}), do: false
+
+  defp superseded_wake?(%Wake{resident_id: resident_id, wake_id: wake_id}),
+    do: Kumbukumbu.superseded_coder_wake?(resident_id, wake_id)
+
+  defp addressable(resident_id, key) do
+    if Kumbukumbu.coder_supersession(resident_id, key), do: :superseded, else: :ok
+  end
+
+  defp at_addressable_key(_resident_id, nil, fun), do: fun.()
+
+  defp at_addressable_key(resident_id, key, fun) do
+    Kumbukumbu.with_coder_slot_lock(resident_id, fn ->
+      with :ok <- addressable(resident_id, key), do: fun.()
+    end)
+  end
+
+  defp sent(reason, _resident, _wake, _nonce)
+       when reason in [:nothing_pending, :parked, :standing],
+       do: reason
 
   defp sent(:ok, resident, %Wake{} = w, nonce) do
     message = %Message.Wake{
@@ -546,6 +615,9 @@ defmodule Oneiroi.Truss.Wakes do
     Gaia.notify(resident.account_id)
     :offline
   end
+
+  defp offline(resident, key),
+    do: at_addressable_key(resident.id, key, fn -> offline(resident) end)
 
   defp ring(resident_id) do
     PubSub.broadcast(

@@ -195,6 +195,23 @@ defmodule Oneiroi.Truss.Store do
     n
   end
 
+  # Serialize the final send check with a daemon result that can park
+  # the pending bindings. Both callers hold the account transaction.
+  def lock_pending_wakes(resident_id) do
+    Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+      "truss:pending-wake:#{resident_id}"
+    ])
+  end
+
+  def pending_wake_count(resident_id, letter) do
+    Repo.aggregate(
+      from(w in Wake,
+        where: w.resident_id == ^resident_id and is_nil(w.session_key) and w.letter == ^letter
+      ),
+      :count
+    )
+  end
+
   # The wakes standing for a conversation's letters: unanswered, or typed
   # or started (the turn they began reads the letter).
   def standing_wakes(resident_id, session_key),
@@ -216,6 +233,22 @@ defmodule Oneiroi.Truss.Store do
       ),
       set: [outcome: "superseded"]
     )
+  end
+
+  # The daemon can report typed or started before the platform accepts
+  # the nonce. Retire those standing wakes too, so they cannot suppress a
+  # fresh wake if the same conversation takes the slot again.
+  def supersede_keyed_wakes(resident_id, key) when is_binary(key) do
+    Repo.update_all(
+      from(w in Wake,
+        where:
+          w.resident_id == ^resident_id and w.session_key == ^key and
+            (is_nil(w.outcome) or w.outcome in ["typed", "started"])
+      ),
+      set: [outcome: "superseded"]
+    )
+
+    :ok
   end
 
   def keyed_standing?(resident_id, key, letter, attempts) do
@@ -347,13 +380,14 @@ defmodule Oneiroi.Truss.Store do
     )
   end
 
-  # A conversation's latest answered wake, for the wrong-target bell.
+  # A conversation's latest outcome, for the wrong-target bell. A
+  # superseded wake with no answer instant still has a place in this order.
   def latest_wakes(resident_id),
     do:
       Repo.all(
         from(w in Wake,
           where: w.resident_id == ^resident_id and not is_nil(w.outcome),
-          order_by: [desc: w.answered_at]
+          order_by: [desc: w.sent_at, desc: w.wake_id]
         )
       )
 

@@ -507,7 +507,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
     given(c, "reach", "list", [])
     replay(c)
 
-    assert %{returned: %{@journal => "similar"}, reading: "list", changes: []} =
+    assert %{returned: %{@journal => "similar"}, reading: "none", changes: []} =
              record(c, "reach")
 
     assert [%{returned: 1, read: 1, used: 0}] =
@@ -526,9 +526,9 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
       flagged(ctx, "t-flag")
       replay(ctx)
 
-      assert record(ctx, "t-empty").reading == "list"
+      assert record(ctx, "t-empty").reading == "none"
       assert record(ctx, "t-flag").reading == "flag"
-      assert record(ctx, "t-none").reading == "none"
+      assert record(ctx, "t-none").reading == "no_call"
       assert edges(ctx) == %{}
       citations_untouched(ctx)
     end
@@ -547,7 +547,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
 
     # Example 4, as reworded at 69.8/q2: a turn with no feedback call
     # (and nothing cited) gets a bookkeeping row and nothing else.
-    test "example 4: no learning record: no weight, charge or opportunity change, except co-use D from citations in her own outputs (#156); a bookkeeping row reading 'none' (not given) may be written",
+    test "example 4: no learning record: no weight, charge or opportunity change, except co-use D from citations in her own outputs (#156); a bookkeeping row reading 'no_call' may be written",
          ctx do
       put(ctx, @s, @x, 0.50)
       put(ctx, @s, @y, -0.40)
@@ -567,7 +567,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
         r = record(ctx, turn)
         # The bookkeeping row: not given, nothing used, no step of any kind,
         # so no E charged.
-        assert %{reading: "none", used: [], refused: [], changes: []} = r
+        assert %{reading: "no_call", used: [], refused: [], changes: []} = r
         refute Enum.any?(r.changes, &(&1["step"] in ["charged", "tick", "co-use", "floor"]))
       end
 
@@ -665,7 +665,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
       replay(ctx)
 
       assert_w(ctx, @s, @x, 0.50)
-      assert %{reading: "none", changes: []} = record(ctx, "t")
+      assert %{reading: "no_call", changes: []} = record(ctx, "t")
       assert %{not_given: 1, replayed: 0} = Kumbukumbu.cutover_record(ctx.id)
       citations_untouched(ctx)
     end
@@ -807,7 +807,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
       returned(ctx, "t-2", seed(@s) ++ reached(@x))
       replied(ctx, "t-2", [@cited])
       replay(ctx)
-      assert %{reading: "none", used: [%{source: "text"}]} = record(ctx, "t-2")
+      assert %{reading: "no_call", used: [%{source: "text"}]} = record(ctx, "t-2")
       assert_w(ctx, @s, @x, 0.50)
       citations_untouched(ctx)
     end
@@ -854,7 +854,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
 
       for turn <- ~w(t t-2) do
         r = record(ctx, turn)
-        assert r.reading == "none"
+        assert r.reading == "no_call"
         assert Enum.all?(r.used, &(&1.source == "text"))
         assert Enum.all?(r.changes, &(&1["step"] == "co-use"))
       end
@@ -1433,7 +1433,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
       n = base(ctx)
       historical(ctx, "old", [use(b(@u), "used", "reply"), use(b(@x), "used", "reply")], n)
       assert edges(ctx) == %{}
-      assert %{reading: "none", used: []} = record(ctx, "old")
+      assert %{reading: "no_call", used: []} = record(ctx, "old")
     end
 
     test "example 29: run twice, the refold gives identical weights and records; a duplicate is skipped",

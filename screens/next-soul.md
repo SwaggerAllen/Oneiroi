@@ -216,6 +216,15 @@ Not built:
 - Records' virtual folders for positions, predictions, seeds, habits
   and commitments (ui-structures.md D); for now they are pages here.
 
+## Retrieval patterns
+
+Memory’s Retrieval patterns view (kumbukumbu#196 through kumbukumbu#197) shows
+the resident her retrieval pattern counts. The witness sees the counts under his existing
+turn and record read rights. Show the miss lower bound together with
+unknowns by reason, incomplete reaches by tool and the tools whose
+coverage is unproven. Counts use the closed fields only. The per-turn
+reach record is on the chat turn (screen:next-chat).
+
 **Whole-record memory evidence.** The Use tab shows considered, returned,
 read, used and carried separately, with the dates last returned, read and
 used. An open alone gives read evidence. A day or session total keeps its
@@ -223,8 +232,8 @@ original grain. Latest turn evidence opens that target's most recent
 recorded turn with its routes, timing, revision, pin, budget outcome and
 origin paths where recorded. When the turn has a learning record it shows
 the feedback reading, the target's use citation and the before and after
-weights of the connections it changed (kumbukumbu#180 and kumbukumbu#181).
+weights of the connections it changed (kumbukumbu#218 and kumbukumbu#219).
 Witness views follow ordinary metadata rights and exclude every
-resident-private target, count, path and delta under brain#193. Existing
+resident-private target, count, path and delta under brain#217. Existing
 learning presentation work owns its UI. This transfer supplies its data
 and authorization contract.

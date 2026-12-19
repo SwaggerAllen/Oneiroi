@@ -422,9 +422,26 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
-  @doc "Every house letter, oldest first (kumbukumbu#44)."
-  @spec house_letters() :: [HouseLetter.t()]
-  def house_letters, do: Repo.all(from(l in HouseLetter, order_by: l.number))
+  # The row policy is a three-way OR and never an index condition
+  # (20261201000200), so a read that names only its resident names it
+  # here, or Postgres walks every resident's letters.
+  @doc "Every house letter of `resident_id`, oldest first (kumbukumbu#44)."
+  @spec house_letters(String.t()) :: [HouseLetter.t()]
+  def house_letters(resident_id),
+    do: Repo.all(from(l in HouseLetter, where: l.resident_id == ^resident_id, order_by: l.number))
+
+  @doc "The writing turn of each of `resident_id`'s letters among `numbers`: `{number, turn_ref, from_session}`."
+  @spec house_letter_turns(String.t(), [integer()]) :: [
+          {integer(), String.t() | nil, String.t() | nil}
+        ]
+  def house_letter_turns(resident_id, numbers),
+    do:
+      Repo.all(
+        from(l in HouseLetter,
+          where: l.resident_id == ^resident_id and l.number in ^numbers,
+          select: {l.number, l.turn_ref, l.from_session}
+        )
+      )
 
   @doc "The house letters addressed to exactly the session `key`, oldest first (kumbukumbu#137, #143)."
   @spec house_letters_to(String.t()) :: [HouseLetter.t()]
@@ -1076,6 +1093,58 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
+  @doc "Count canonical calls as their existing report names without returning call arguments."
+  def canonical_tool_uses(_resident_id, [], _since), do: []
+
+  def canonical_tool_uses(resident_id, selectors, since) do
+    %{rows: rows} =
+      Repo.query!(
+        """
+        WITH selectors AS (
+          SELECT DISTINCT name, family, action
+          FROM jsonb_to_recordset($3::text::jsonb) AS selector(name text, family text, action text)
+        )
+        SELECT selector.name, date(message.sent_at), session.kind, count(*)
+        FROM kumbukumbu_message AS message
+        JOIN kumbukumbu_session AS session
+          ON session.resident_id = message.resident_id AND session.key = message.session_key
+        JOIN selectors AS selector ON selector.family = split_part(message.content, '(', 1)
+        JOIN LATERAL (
+          SELECT decoded.action
+          FROM (
+            SELECT CASE
+              WHEN pg_input_is_valid(candidate.args, 'jsonb') THEN candidate.args::jsonb ->> 'action'
+              WHEN length(candidate.args) % 2 = 0
+                AND left(candidate.args, length(candidate.args) / 2) =
+                    right(candidate.args, length(candidate.args) / 2)
+                AND pg_input_is_valid(left(candidate.args, length(candidate.args) / 2), 'jsonb')
+              THEN left(candidate.args, length(candidate.args) / 2)::jsonb ->> 'action'
+            END AS action, candidate.n
+            FROM (
+              SELECT array_to_string(parts[1:n], ') -> ') AS args, n
+              FROM LATERAL (
+                SELECT string_to_array(
+                  substr(message.content, strpos(message.content, '(') + 1), ') -> '
+                ) AS parts
+              ) AS call
+              CROSS JOIN LATERAL generate_subscripts(parts, 1) AS delimiter(n)
+              WHERE n < cardinality(parts)
+            ) AS candidate
+          ) AS decoded
+          WHERE decoded.action IS NOT NULL
+          ORDER BY decoded.n
+          LIMIT 1
+        ) AS call ON call.action = selector.action
+        WHERE message.resident_id = $1::text::uuid AND message.role = 'tool'
+          AND message.sent_at >= $2::timestamptz
+        GROUP BY selector.name, date(message.sent_at), session.kind
+        """,
+        [resident_id, since, Jason.encode!(selectors)]
+      )
+
+    for [name, day, kind, count] <- rows, do: %{name: name, day: day, kind: kind, count: count}
+  end
+
   defp search_pattern(text), do: "%" <> String.replace(text, ~r/[%_\\]/, &("\\" <> &1)) <> "%"
 
   @doc "The open capture failures the scope sees, oldest first."
@@ -1107,6 +1176,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
           order_by: i.position
         )
       )
+
+  @doc "Turn identities for the bounded list of source refs carried by a resume section."
+  def reach_turn_identities(refs) do
+    from(m in Message,
+      where: m.turn_ref in ^refs,
+      distinct: true,
+      select: {m.session_key, m.turn_ref}
+    )
+    |> Repo.all()
+    |> Enum.map(fn {session, ref} -> "transcript/#{session}/#{ref}" end)
+  end
 
   @doc "The session of a visible turn with no context injections."
   def context_session(turn_ref) do
@@ -1214,6 +1294,56 @@ defmodule Oneiroi.Kumbukumbu.Store do
         select: %{target: c.target, source: c.source}
       )
     )
+  end
+
+  @doc "The completed feedback record of a turn, under the current resident scope."
+  @spec settled_feedback(String.t(), String.t() | nil) :: struct() | nil
+  def settled_feedback(turn_ref, session_key \\ nil) do
+    query = from(f in Oneiroi.Kumbukumbu.Store.TurnFeedback, where: f.turn_ref == ^turn_ref)
+
+    query =
+      if session_key, do: from(f in query, where: f.session_key == ^session_key), else: query
+
+    Repo.one(from(f in query, limit: 1))
+  end
+
+  @doc """
+  The settled feedback of `resident_id`'s turns among `turn_refs`, in
+  one read (a letter page's citations): every row, ordered by turn and
+  conversation, for the caller to pick from as `settled_feedback/2` does.
+  """
+  @spec settled_feedbacks(String.t(), [String.t()]) :: [struct()]
+  def settled_feedbacks(_resident_id, []), do: []
+
+  def settled_feedbacks(resident_id, turn_refs),
+    do:
+      Repo.all(
+        from(f in Oneiroi.Kumbukumbu.Store.TurnFeedback,
+          where: f.resident_id == ^resident_id and f.turn_ref in ^turn_refs,
+          order_by: [f.turn_ref, f.session_key]
+        )
+      )
+
+  @doc "The outputs dispatched after a captured reply, under its resident scope."
+  @spec delivered_feedback_outputs(String.t(), String.t()) :: [map()]
+  def delivered_feedback_outputs(key, turn_ref) do
+    numbers =
+      Repo.all(
+        from(l in HouseLetter,
+          where: l.turn_ref == ^turn_ref and l.from_session == ^key,
+          select: l.number
+        )
+      )
+
+    letters = Enum.map(numbers, &%{"kind" => "letter", "ref" => to_string(&1)})
+
+    case Map.get(thread_replies(key, [turn_ref]), turn_ref) do
+      %{thread: thread, reply: n} ->
+        letters ++ [%{"kind" => "household", "ref" => "#{thread}##{n}"}]
+
+      nil ->
+        letters
+    end
   end
 
   @doc "How many use-citations (`:use_citation`) or turn connections (`:turn_edge`) the refold's generation holds (kumbukumbu#162)."
@@ -1414,6 +1544,19 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @spec vectors() :: [Vector.t()]
   def vectors, do: Repo.all(from(v in Vector, order_by: [v.kind, v.number]))
 
+  @doc "Each row of the madeleine's index without its embedding: what a refresh compares (kind, number, hash, model)."
+  def vector_keys,
+    do:
+      Repo.all(
+        from(v in Vector,
+          order_by: [v.kind, v.number],
+          select: %{kind: v.kind, number: v.number, hash: v.hash, model: v.model}
+        )
+      )
+
+  @doc "Whether the madeleine's index holds any row of `kind`, read without loading one."
+  def any_vector?(kind), do: Repo.exists?(from(v in Vector, where: v.kind == ^kind))
+
   @doc "One row of the madeleine's index."
   def vector(kind, number),
     do: Repo.one(from(v in Vector, where: v.kind == ^kind and v.number == ^number))
@@ -1564,6 +1707,18 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
+  @doc "Whether a turn has a stored feedback answer."
+  @spec feedback_given?(String.t()) :: boolean()
+  def feedback_given?(turn_ref) do
+    Repo.exists?(
+      from(u in RetrievalUse,
+        where:
+          u.turn_ref == ^turn_ref and u.via == "feedback" and
+            u.stage in ["used", "answered", "feedback"]
+      )
+    ) or match?(%{reading: reading} when is_binary(reading), settled_feedback(turn_ref))
+  end
+
   @doc "The bookmarks a turn's feedback said it used (kumbukumbu#112): their targets, `bookmark/<n>`."
   def feedback_targets(turn_ref),
     do:
@@ -1613,6 +1768,41 @@ defmodule Oneiroi.Kumbukumbu.Store do
       Repo.all(
         from(p in BookmarkProposal, where: p.state in ^states, order_by: [asc: p.proposed_at])
       )
+
+  @doc "Bookmarks readable for citation following or witness read-back (kumbukumbu#180, #181)."
+  def readable_citation_bookmarks([], _session_key), do: MapSet.new()
+
+  def readable_citation_bookmarks(numbers, session_key) do
+    numbers
+    |> citation_bookmarks()
+    |> citation_bookmark_door(session_key)
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
+  defp citation_bookmarks(numbers) do
+    from(b in Bookmark,
+      left_join: s in Session,
+      on: s.resident_id == b.resident_id and s.key == b.session_key,
+      left_join: m in Message,
+      on:
+        m.resident_id == b.resident_id and m.session_key == b.session_key and
+          m.turn_ref == b.anchor_ref and m.sealed,
+      where: b.number in ^numbers and is_nil(m.sequence),
+      select: b.number,
+      distinct: true
+    )
+  end
+
+  defp citation_bookmark_door(query, nil) do
+    from([_b, s] in query, where: is_nil(s.key) or s.private == false or s.shared)
+  end
+
+  defp citation_bookmark_door(query, key) do
+    from([_b, s] in query,
+      where: is_nil(s.key) or s.private == false or s.shared or s.key == ^key
+    )
+  end
 
   @doc "The keys of the private sessions she has not shared (kumbukumbu#28)."
   @spec locked_keys() :: [String.t()]

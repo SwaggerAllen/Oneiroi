@@ -195,6 +195,18 @@ defmodule Oneiroi.Apsu do
        tag: :bound,
        usage:
          "how long a job may stay executing before Oban's Lifeline takes it for orphaned and rescues it; a guess derived from the longest regression run the bounds allow at the request timeout, not a measured run, and it must stay above that product"},
+      # Oban's finished jobs (completed, cancelled, discarded) are moved
+      # to the job archive after this long (apsu#74): the archive keeps
+      # each one's worker, queue, state, attempts, instants and last
+      # error, never its args or meta. Without it the job table only grew,
+      # and every unique insert's check grew with it. Ninety days is the
+      # witness's choice; a bound, not measured.
+      {:job_retention_days, "APSU_JOB_RETENTION_DAYS",
+       cast: :integer,
+       default: "90",
+       tag: :bound,
+       usage:
+         "how long Oban keeps a finished job (completed, cancelled or discarded) before the archive pass moves it to the job archive, which keeps no arguments (apsu#74)"},
       {:vault_key, "APSU_VAULT_KEY",
        cast: &Vault.cast_key/1,
        secret: true,
@@ -343,9 +355,15 @@ defmodule Oneiroi.Apsu do
   @impl Oneiroi.Component
   def pubsub_topics, do: [:notices, :handled]
 
-  # The span rows' nightly prune (apsu#26).
+  # The span rows' nightly prune (apsu#26), and the archive pass over
+  # Oban's finished jobs (apsu#74), one at a time: Oban's Cron inserts it
+  # on the leader alone, and two at once would only skip each other's rows.
   @impl Oneiroi.Component
-  def oban_queues, do: [{:apsu_spans, cron: [{"23 4 * * *", Oneiroi.Apsu.SpanPruneWorker}]}]
+  def oban_queues,
+    do: [
+      {:apsu_spans, cron: [{"23 4 * * *", Oneiroi.Apsu.SpanPruneWorker}]},
+      {:apsu_jobs, concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Apsu.JobArchiveWorker}]}
+    ]
 
   @impl Oneiroi.Component
   def telemetry_events do
@@ -425,7 +443,8 @@ defmodule Oneiroi.Apsu do
   Oban's configuration, composed from every system's `oban_queues/0`:
   the queues at the declared concurrency (a queue's own `concurrency:`,
   else `APSU_QUEUE_CONCURRENCY`) and the crontab from the
-  queues' `cron:` entries, and Lifeline's rescue of orphaned jobs. A
+  queues' `cron:` entries (the archive pass over finished jobs among
+  them, apsu#74), and Lifeline's rescue of orphaned jobs. A
   root artifact composed from declarations, never edited (conventions
   §4). In test Oban runs in manual mode and starts no queue and no
   plugin.

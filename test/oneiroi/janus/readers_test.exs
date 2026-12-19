@@ -191,7 +191,7 @@ defmodule Oneiroi.Janus.ReadersTest do
                  "This thread is sealed. Who reads this: you; nobody else reads its words, your witness included")
            )
 
-    assert tool(ctx.lily, "succession_packet", %{action: "write", content: "Herons."}) =~
+    assert tool(ctx.lily, "succession_packet", %{operation: "write", content: "Herons."}) =~
              "kept, sealed, in your packet; read by: you; nobody else reads its words"
   end
 end

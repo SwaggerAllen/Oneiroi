@@ -1,3 +1,4 @@
+import { BookmarkRevocations } from '../chat/BookmarkRevocations';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
@@ -11,6 +12,7 @@ import * as mcss from './memory.css';
 import { PageHead } from './NoteAction';
 import { day } from './soul';
 import * as css from './soul.css';
+import { PatternCounts } from '../records/RetrievalPatterns';
 import { memoryKey } from '../records/keys';
 import { soulKey } from './keys';
 import { useAction } from '../state/useAction';
@@ -67,6 +69,7 @@ export function Memory({ onBack }: { onBack: () => void }) {
     { v: 'index', label: `Every turn${index.data ? ` · ${index.data.listed.length}` : ''}` },
     { v: 'all', label: `All${all.data ? ` · ${all.data.length}` : ''}` },
     { v: 'pinned', label: 'Pinned' },
+    { v: 'patterns', label: 'Retrieval patterns' },
     ...(retrieval.data ? [{ v: 'use' as MemoryView, label: 'Use' }] : []),
   ];
   const tagSlugs = activeTags(tags.data ?? []);
@@ -83,7 +86,9 @@ export function Memory({ onBack }: { onBack: () => void }) {
           ))}
         </div>
 
-        {view === 'use' && retrieval.data ? (
+        {view === 'patterns' ? (
+          <PatternCounts residentId={id} />
+        ) : view === 'use' && retrieval.data ? (
           <Use name={name} rows={retrieval.data} />
         ) : (
           <>
@@ -215,6 +220,7 @@ export function BookmarkPage({ number, onBack }: { number: number; onBack: () =>
               <>
                 <p className={css.words}>{b.line}</p>
                 {b.summary && <p className={css.plain}>{b.summary}</p>}
+                <BookmarkRevocations entries={b.citation_revocations} />
               </>
             )}
             <p className={css.meta}>

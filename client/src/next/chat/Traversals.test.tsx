@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, RequestFailed } from '../../api/client';
-import type { Injection } from '../../api/types';
+import type { Injection, TraversalRun } from '../../api/types';
 import { TraversalRunView } from './Traversals';
 import { cutLine, routeLine } from './traversalLines';
 import { TurnTools } from './TurnTools';
@@ -71,6 +71,25 @@ describe('traversal runs under "What she was given"', () => {
     fireEvent.click(toggle);
     expect(await screen.findByText('No record available.')).toBeTruthy();
     expect(screen.queryByText(/tick ·/)).toBeNull();
+  });
+
+  it('shows the saved citation routes under the displayed cited memories section', async () => {
+    const citedMemories = { ...given[1], label: 'cited_memories', position: 3, text: '#3 The morning the river froze. (cited by #7)' };
+    const citationRun: TraversalRun = {
+      ...indexRun,
+      id: 'citation-run',
+      origin: 'citation_arrivals',
+      expression: 'Authored citations from the bookmark index and random draw',
+      hops: [{ hop: 1, term: 'Authored citations', items: [indexRun.hops[0].items[0]] }],
+    };
+    vi.spyOn(api, 'injections').mockResolvedValue([...given, citedMemories]);
+    vi.spyOn(api, 'traversals').mockResolvedValue({ runs: [citationRun] });
+
+    open();
+    const cited = await screen.findByText(/^Cited memories ·/);
+    expect(cited.closest('details')?.textContent).toContain(citedMemories.text);
+    expect(cited.closest('details')?.textContent).toContain('Citation routes');
+    expect(cited.closest('details')?.textContent).toContain(citationRun.expression);
   });
 
   it('reads the runs only when it opens, beside the context, for that turn', async () => {

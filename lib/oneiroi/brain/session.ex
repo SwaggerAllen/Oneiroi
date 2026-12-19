@@ -24,6 +24,7 @@ defmodule Oneiroi.Brain.Session do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Error
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
@@ -37,11 +38,17 @@ defmodule Oneiroi.Brain.Session do
   @recent 200
 
   @doc "Runs a turn on the session's process and answers when it is done, starting the process if it is not running."
-  @spec turn(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+  @spec turn(String.t(), String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
           {:ok, map()} | {:error, term()}
-  def turn(resident_id, session_key, text, actor) do
+  def turn(resident_id, session_key, text, actor, opts \\ []) do
     with {:ok, pid} <- ensure(resident_id, session_key) do
-      item = %{ref: nil, text: text, actor: actor, opts: []}
+      item = %{
+        ref: nil,
+        text: text,
+        actor: actor,
+        opts: Keyword.take(opts, [:surface_kind, :surface_additions])
+      }
+
       GenServer.call(pid, {:run, item}, Config.fetch!(:brain, :turn_timeout_ms))
     end
   end
@@ -57,7 +64,7 @@ defmodule Oneiroi.Brain.Session do
     # The composer's domain (kumbukumbu#72), carried on the item and
     # named when its turn starts, never when it is queued: a message
     # waiting behind a running turn must not move that turn's domain.
-    opts = Keyword.take(opts, [:domain])
+    opts = Keyword.take(opts, [:domain, :surface_kind, :surface_additions])
 
     with {:ok, pid} <- ensure(resident_id, session_key) do
       GenServer.call(
@@ -111,7 +118,8 @@ defmodule Oneiroi.Brain.Session do
         text: note,
         actor: Actor.platform(),
         opts:
-          [as: :note, purpose: purpose] ++ Keyword.take(opts, [:audience, :sealed, :answer_by])
+          [as: :note, purpose: purpose] ++
+            Keyword.take(opts, [:audience, :sealed, :answer_by, :surface_kind, :surface_additions])
       }
 
       late =
@@ -418,10 +426,11 @@ defmodule Oneiroi.Brain.Session do
               actor: m.actor
             }
           ),
-          resident
+          resident,
+          surface_kind: surface_name(item)
         )
 
-    Kumbukumbu.fail_capture(id, key, item.ref, reason, resident)
+    Kumbukumbu.fail_capture(id, key, item.ref, reason, resident, surface_kind: surface_name(item))
     Turn.broadcast(id, key, {:failed, item.ref, reason})
 
     Logger.error(
@@ -542,4 +551,11 @@ defmodule Oneiroi.Brain.Session do
 
   defp via(resident_id, session_key),
     do: {:via, Registry, {@registry, {resident_id, session_key}}}
+
+  defp surface_name(item),
+    do:
+      item.opts
+      |> Keyword.get(:surface_kind)
+      |> SurfaceKind.normalize()
+      |> Atom.to_string()
 end

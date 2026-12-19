@@ -13,8 +13,13 @@ defmodule Oneiroi.Kumbukumbu.MemoryCommands do
         :line,
         :summary,
         :proposal_ref,
-        :register
+        :register,
+        :authored_citations
       ]
+  end
+
+  defmodule ChangeBookmarkCitation do
+    use Oneiroi.Command, fields: [:id, :number, :selector, :revoked, :note]
   end
 
   defmodule ExtendBookmark do
@@ -133,6 +138,23 @@ defmodule Oneiroi.Kumbukumbu.MemoryCommands do
   # Letters for a step routed to its binding's key (kumbukumbu#169).
   defmodule RouteLetters do
     use Oneiroi.Command, fields: [:id, :numbers, :to_session, :step]
+  end
+
+  defmodule TakeCoderSlot do
+    use Oneiroi.Command,
+      fields: [:id, :runtime, :session_key, :superseded_keys, :cause, :cause_id]
+  end
+
+  defmodule CompleteCoderSweep do
+    use Oneiroi.Command, fields: [:id, :cause_id]
+  end
+
+  defmodule SupersedeCoderWakes do
+    use Oneiroi.Command, fields: [:id, :session_key, :replacement]
+  end
+
+  defmodule MoveCoderLetters do
+    use Oneiroi.Command, fields: [:id, :from_session, :to_session]
   end
 
   # A wake or continuation issued, and the turn that answered it

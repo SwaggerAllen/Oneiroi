@@ -113,10 +113,11 @@ defmodule Oneiroi.Brain.UsesTest do
       turn_ref: "read",
       resident: Actor.new(:resident, ctx.resident.id, "fake/model"),
       slug: ctx.resident.slug,
-      uses: []
+      uses: [],
+      reach: %{context: nil, actions: []}
     }
 
-    Tools.execute(tool, Jason.encode!(args), turn, uses: :collect)
+    Oneiroi.ToolCallFixture.execute(tool, Jason.encode!(args), turn, uses: :collect)
   end
 
   describe "the ledger" do
@@ -299,7 +300,7 @@ defmodule Oneiroi.Brain.UsesTest do
       id = ctx.resident.id
       slug = ctx.resident.slug
 
-      Fake.calls(
+      Oneiroi.ToolCallFixture.calls(
         [%{name: "bookmark_add", arguments: %{line: "the garden", summary: "s"}}],
         "Kept.",
         for: id
@@ -314,7 +315,7 @@ defmodule Oneiroi.Brain.UsesTest do
       # `Fake.calls/3` answers in words once any tool message is in the
       # request, and the first turn's is in this one's history: this
       # turn calls while its own last message is not a tool's answer.
-      Fake.script(
+      Oneiroi.ToolCallFixture.script(
         fn %Request{messages: messages} ->
           if List.last(messages)[:role] == :tool,
             do: {:ok, "The garden, as #{slug}:bookmark/1 has it."},
@@ -323,7 +324,24 @@ defmodule Oneiroi.Brain.UsesTest do
         for: id
       )
 
-      {:ok, _} = Oneiroi.Brain.turn(id, ctx.key, "what did we say about the garden?", ctx.actor)
+      {:ok, %{turn_ref: current}} =
+        Oneiroi.Brain.turn(id, ctx.key, "what did we say about the garden?", ctx.actor)
+
+      assert %{
+               rows: [
+                 %{
+                   citation: citation,
+                   class: "deepened",
+                   outcome: "used",
+                   via: "bookmark_open",
+                   shape: ["open"]
+                 }
+               ],
+               markers: [],
+               misses: 0
+             } = Kumbukumbu.reach_record(id, current, {:resident, id}, fn _, _ -> true end)
+
+      assert citation == "#{slug}:bookmark/1"
 
       assert [
                %{
@@ -410,10 +428,16 @@ defmodule Oneiroi.Brain.UsesTest do
           Actor.new(:resident, id, "fake/model")
         )
 
-      {opened, _} = Tools.execute("bookmark_open", ~s({"number":1}), turn, uses: :record)
+      {opened, _} =
+        Oneiroi.ToolCallFixture.execute("bookmark_open", ~s({"number":1}), turn, uses: :record)
+
       assert opened =~ "a line"
-      Tools.execute("bookmark_open", ~s({"number":1}), %{turn | turn_ref: nil}, uses: :record)
-      Tools.execute("bookmark_open", ~s({"number":7}), turn, uses: :record)
+
+      Oneiroi.ToolCallFixture.execute("bookmark_open", ~s({"number":1}), %{turn | turn_ref: nil},
+        uses: :record
+      )
+
+      Oneiroi.ToolCallFixture.execute("bookmark_open", ~s({"number":7}), turn, uses: :record)
 
       assert [%{target: "bookmark/1", used: 0, read: 1, returned: 0}] =
                Kumbukumbu.retrieval({:resident, id}, [])
@@ -435,14 +459,53 @@ defmodule Oneiroi.Brain.UsesTest do
         resident: brain,
         slug: ctx.resident.slug,
         turn_ref: "t-live",
-        uses: []
+        uses: [],
+        reach: %{context: nil, actions: []}
       }
 
       {refused, turn} =
-        Tools.execute("bookmark_open", ~s({"number": 1, "from": 999999}), turn, uses: :collect)
+        Oneiroi.ToolCallFixture.execute("bookmark_open", ~s({"number": 1, "from": 999999}), turn,
+          uses: :collect
+        )
 
       assert refused =~ "past the end"
       assert turn.uses == []
+    end
+
+    test "an adapter turn appends structured reaches in call order against its kept build", ctx do
+      id = ctx.resident.id
+      brain = Actor.new(:resident, id)
+
+      Oneiroi.ToolCallFixture.calls(
+        [%{name: "bookmark_add", arguments: %{line: "the heron", summary: "s"}}],
+        "Kept.",
+        for: id
+      )
+
+      assert {:ok, _} = Oneiroi.Brain.turn(id, ctx.key, "remember the heron", ctx.actor)
+
+      assert {:ok, %{turn_ref: ref}} =
+               Oneiroi.Brain.adapter_turn(id, ctx.key, "the heron", brain, [])
+
+      turn = %{resident_id: id, session_key: ctx.key, turn_ref: ref, resident: brain}
+
+      assert {_, _} =
+               Oneiroi.ToolCallFixture.execute("bookmark", ~s({"action":"list"}), turn,
+                 uses: :record
+               )
+
+      assert {_, _} =
+               Oneiroi.ToolCallFixture.execute("bookmark", ~s({"action":"open","number":1}), turn,
+                 uses: :record
+               )
+
+      assert {_, _} =
+               Oneiroi.ToolCallFixture.execute("bookmark", ~s({"action":"open","number":1}), turn,
+                 uses: :record
+               )
+
+      assert %{rows: [%{via: "bookmark_list", class: "deepened", shape: ["list", "open"]}]} =
+               Kumbukumbu.reach_record(id, ref, {:resident, id}, fn _, _ -> true end)
     end
 
     test "a target of any length is recorded", ctx do

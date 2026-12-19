@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.RecallInventory do
   @moduledoc """
-  Resident-only cutover inspection (kumbukumbu#182). This is an inventory
+  Resident-only cutover inspection (kumbukumbu#220). This is an inventory
   of source classes, including exclusions, never a grant for a turn or a
   witness. It is not part of context, inspector responses or telemetry.
   """

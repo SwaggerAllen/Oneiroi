@@ -74,6 +74,8 @@ export const chip = style({
 
 export const meta = style({ display: 'flex', gap: 10, alignItems: 'center', font: `500 11px ${font.mono}`, color: vars.color.textFaint });
 
+export const useCitations = style([meta, { flexWrap: 'wrap', gap: 4, marginBlock: 6, overflowWrap: 'anywhere' }]);
+
 export const tool = style({
   alignSelf: 'flex-start',
   maxWidth: '100%',

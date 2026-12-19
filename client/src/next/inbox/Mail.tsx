@@ -1,7 +1,7 @@
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { CitedText } from '../chat/Markdown';
+import { CitedText, UseCitations } from '../chat/Markdown';
 import type { Citation } from '../chat/cite';
 import { api } from '../../api/client';
 import type { Block, CorrespondenceMessage, HouseLetter } from '../../api/types';
@@ -14,6 +14,7 @@ import { RecordClass } from '../records/ProposeClass';
 import * as css from './inbox.css';
 import { mailKey } from './keys';
 import { useAction } from '../state/useAction';
+import { PUSHED_FALLBACK_MS } from '../live/notices';
 
 const when = (at: string) => new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const firstLine = (text: string) => {
@@ -29,7 +30,8 @@ const firstLine = (text: string) => {
  */
 export function Mail({ onCite }: { onCite?: (citation: Citation) => void }) {
   const { id, name } = useSubject();
-  const letters = useQuery({ queryKey: mailKey(id, 'letters'), queryFn: () => api.letters(id) });
+  // A sender's session settles use-citations after the letter's write notice.
+  const letters = useQuery({ queryKey: mailKey(id, 'letters'), queryFn: () => api.letters(id), refetchInterval: PUSHED_FALLBACK_MS });
   const messages = useQuery({ queryKey: mailKey(id, 'correspondence'), queryFn: () => api.correspondence(id) });
   const replies = useQuery({ queryKey: mailKey(id, 'replies'), queryFn: () => api.replies(id) });
   const blocks = useQuery({ queryKey: mailKey(id, 'blocks'), queryFn: () => api.blocks(id) });
@@ -110,6 +112,7 @@ export function MailThreadCard({ thread, all, open: startOpen = false, classify 
               ) : (
                 <p className={css.text}>{onCite ? <CitedText text={l.text} onCite={onCite} /> : l.text}</p>
               )}
+              {l.text !== null && (l.origin === 'own' || l.origin === 'housemate') && <UseCitations citations={l.use_citations} onCite={onCite} />}
               {l.keepsake && <p className={css.note}>With a keepsake: {l.keepsake}</p>}
               {proposes && l.text !== null && <RecordClass residentId={subject.id} kind="letter" id={String(l.number)} name={subject.name} />}
             </div>

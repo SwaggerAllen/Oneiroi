@@ -603,11 +603,34 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :session_key]
   end
 
+  # A recorded slot-taking moved a live handoff to its new holder.
+  defmodule BindingMoved do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :from_key, :session_key, :title, :cause_id]
+  end
+
   # Her primary's usage limit could not block this step (its task closed
   # meanwhile, or the step no longer live; sunna#219): recorded on the
   # settlement, the step left as it is.
   defmodule LimitBlockRefused do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :turn_ref, :reason]
+  end
+
+  # A step whose run ended with one of its own questions open rests
+  # (sunna#225): no line offers or wakes it again until those questions
+  # close or something else arrives for it. `questions` the citations
+  # open as it rests; `run` the run whose end it was (a work run's id, or
+  # her coder's turn as `<session key>/<turn ref>`).
+  defmodule StepRested do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :questions, :run]
+  end
+
+  # A step's rest lifted (sunna#225): `cause` what arrived, `questions
+  # closed`, `move` (a move on the step), `post`, `line`, `letter`,
+  # `arrival` or `answer`.
+  defmodule RestLifted do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :cause]
   end
 
   # Once on the household's stream, nothing that does not know it can
@@ -818,6 +841,7 @@ defmodule Oneiroi.Sunna.CoderAlias do
       E.BindingSettled,
       E.BindingEnded,
       E.BindingResumed,
+      E.BindingMoved,
       E.LimitBlockRefused,
       E.QueueRestreamed
     ]

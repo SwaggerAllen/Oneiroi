@@ -22,7 +22,7 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
     # register the resident wrote the moment down in, or nil; the
     # identity upcaster is the shape the store's restart for v0.2 allows.
     use Oneiroi.Event,
-      version: 2,
+      version: 3,
       fields: [
         :id,
         :number,
@@ -34,10 +34,17 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
         :summary,
         :proposal_ref,
         :proposed_by,
-        :register
+        :register,
+        :authored_citations
       ],
       instants: [:anchor_at],
-      added: [:register]
+      added: [:register, :authored_citations]
+  end
+
+  defmodule BookmarkCitationsChanged do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :number, :selector, :revoked, :note, :authored_citations]
   end
 
   defmodule BookmarkExtended do
@@ -329,6 +336,20 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
     use Oneiroi.Event,
       version: 1,
       fields: [:id, :resident_id, :session_key, :wake_id, :nonce_hash, :letter, :via]
+  end
+
+  defmodule CoderSlotTaken do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :resident_id, :runtime, :session_key, :superseded_keys, :cause, :cause_id]
+  end
+
+  defmodule CoderSweepCompleted do
+    use Oneiroi.Event, version: 1, fields: [:id, :cause_id]
+  end
+
+  defmodule WakeSuperseded do
+    use Oneiroi.Event, version: 1, fields: [:id, :wake_id, :replacement]
   end
 
   defmodule WakeAnswered do

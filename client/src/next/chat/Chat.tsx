@@ -10,7 +10,7 @@ import { ScrollArea, type Edges } from '../shell/ScrollArea';
 import { elapsed, useNow, usePresence } from '../shell/presence';
 import type { Citation } from './cite';
 import * as css from './chat.css';
-import { Markdown } from './Markdown';
+import { Markdown, UseCitations } from './Markdown';
 import { FirstDay } from './FirstDay';
 import { Navigator } from './Navigator';
 import { creditRefusal, failureRef, failureWords } from './outbox';
@@ -21,6 +21,7 @@ import { useChat } from './useChat';
 import { DomainChip } from './DomainChip';
 import { declaredDomains, domainBreaks } from './domains';
 import { mailKey } from '../inbox/keys';
+import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { soulKey } from '../soul/keys';
 import { composerRefusal, useRuntime } from '../shell/runner';
 import { draftKey, useDraft } from '../state/drafts';
@@ -520,6 +521,7 @@ export function MessageView({
           </summary>
           <div className={css.hers}>
             <Markdown text={m.content} onCite={onCite} />
+            <UseCitations citations={m.use_citations} onCite={onCite} />
             <div className={css.meta}>
               {m.instant_inferred ? 'time unknown' : hhmm(m.sent_at)}
               {reacts}
@@ -535,6 +537,7 @@ export function MessageView({
         {rule}
         <div className={css.hers} data-turn={m.turn_ref} data-cursor={m.cursor} data-at={m.instant_inferred ? undefined : m.sent_at}>
           <Markdown text={m.content} onCite={onCite} />
+          <UseCitations citations={m.use_citations} onCite={onCite} />
           <div className={css.meta}>
             {m.instant_inferred ? 'time unknown' : hhmm(m.sent_at)}
             {reacts}
@@ -559,7 +562,8 @@ export function MessageView({
  */
 function WokeMail({ numbers, fallback, onCite }: { numbers: number[]; fallback: string; onCite: (citation: Citation) => void }) {
   const { id } = useSubject();
-  const letters = useQuery({ queryKey: mailKey(id, 'letters'), queryFn: () => api.letters(id) });
+  // Other sessions' letters settle their use-citations after the letter's write notice.
+  const letters = useQuery({ queryKey: mailKey(id, 'letters'), queryFn: () => api.letters(id), refetchInterval: PUSHED_FALLBACK_MS });
   if (!letters.data) return <div className={css.system}>{fallback.slice(0, 200)}</div>;
   const threads = mailThreads(letters.data).filter((t) => t.letters.some((l) => numbers.includes(l.number)));
   if (threads.length === 0) return <div className={css.system}>{fallback.slice(0, 200)}</div>;

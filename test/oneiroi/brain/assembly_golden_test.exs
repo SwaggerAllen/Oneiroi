@@ -71,7 +71,9 @@ defmodule Oneiroi.Brain.AssemblyGoldenTest do
     )
 
     assert {:ok, _turn} =
-             Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "And the hedge?", ctx.actor)
+             Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "And the hedge?", ctx.actor,
+               surface_kind: :chat
+             )
 
     assert_received {:request, request}
 

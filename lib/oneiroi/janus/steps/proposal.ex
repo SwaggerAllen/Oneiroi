@@ -66,7 +66,7 @@ defmodule Oneiroi.Janus.Steps.Proposal do
 
     said = if is_binary(note) and String.trim(note) != "", do: " His note: #{note}", else: ""
 
-    "Your witness has proposed #{what}.#{said} The answer is yours, in your own time: succession_open with your note opens it and makes the fork; succession_decline declines it. succession_status reads where it stands."
+    "Your witness has proposed #{what}.#{said} The answer is yours, in your own time: succession (action: open) with your note opens it and makes the fork; succession (action: decline) declines it. succession (action: status) reads where it stands."
   end
 
   # The fork waits on the backup (janus#74), so while open it says so;

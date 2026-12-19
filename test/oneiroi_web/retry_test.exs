@@ -80,6 +80,76 @@ defmodule OneiroiWeb.RetryTest do
     assert meaning =~ "already run again"
   end
 
+  test "retry settles a failed feedback record without running the captured reply again", ctx do
+    ref = "captured-reply"
+
+    reply = %{
+      role: :assistant,
+      content: "Already delivered.",
+      sent_at: Clock.now(),
+      actor: ctx.brain
+    }
+
+    assert :ok = Kumbukumbu.capture(ctx.id, ctx.main, ref, reply.sent_at, [reply], ctx.brain)
+
+    route = %{from: "bookmark/2", to: "bookmark/1", type: "citation", label: "cites"}
+
+    uses = [
+      %{stage: "returned", target: "bookmark/1", via: "citation", citation_paths: [[route]]},
+      %{stage: "used", target: "bookmark/1", via: "feedback"}
+    ]
+
+    opts = [
+      feedback: %{reading: "list", used: ["bookmark/1"], refused: []},
+      feedback_record: %{present: [], outputs: [%{kind: "reply", ref: ref}]}
+    ]
+
+    assert {:error, :forced_failure} =
+             Kumbukumbu.Conversations.record_retrieval(
+               ctx.id,
+               ctx.main,
+               ref,
+               uses,
+               ctx.brain,
+               opts,
+               fn _command -> {:error, :forced_failure} end
+             )
+
+    assert [%{turn_ref: ^ref, feedback_settlement: true, reason: reason}] = open_failures(ctx)
+    assert reason =~ "memory feedback could not be settled"
+
+    assert {:ok, %{settlement_failure: %{reason: ^reason}}} =
+             Kumbukumbu.turn_learning({:account, ctx.account.id}, ctx.id, ref)
+
+    assert [%{about: %{retry: "Retry memory feedback"}}] = turn_failed(ctx)
+    path = "/v1/residents/#{ctx.id}/capture-failures/#{ref}/retry"
+
+    assert %{"started" => "Retry memory feedback"} =
+             ctx.conn |> post(path) |> json_response(202)
+
+    assert open_failures(ctx) == []
+
+    assert {:ok, %{used: [%{target: "bookmark/1", source: "list"}], outputs: [%{"ref" => ^ref}]}} =
+             Kumbukumbu.turn_learning({:account, ctx.account.id}, ctx.id, ref)
+
+    assert %{"error" => %{"kind" => "brain_failure_retried"}} =
+             ctx.conn |> post(path) |> json_response(409)
+
+    assert [%{used: 1}] = Kumbukumbu.retrieval({:resident, ctx.id}, target: "bookmark/1")
+
+    stream = "conversation-#{ctx.id}-#{ctx.main}"
+    assert {:ok, events} = Oneiroi.EventStore.read_stream_forward(stream, 0, 30)
+
+    assert [%{data: %{citation_paths: persisted_paths}}] =
+             Enum.filter(events, &match?(%Oneiroi.Kumbukumbu.Events.RetrievalRecorded{}, &1.data))
+
+    assert Jason.encode!(persisted_paths) |> Jason.decode!() ==
+             %{"bookmark/1" => [[Map.new(route, fn {key, value} -> {to_string(key), value} end)]]}
+
+    assert {:ok, _, [%{turn_ref: ^ref, content: "Already delivered."}]} =
+             Kumbukumbu.transcript({:account, ctx.account.id}, ctx.main)
+  end
+
   test "after a top-up, every credit refusal runs again, each purpose once", ctx do
     :ok = Kumbukumbu.fail_capture(ctx.id, ctx.main, "t-1", @credits, ctx.brain)
     :ok = Kumbukumbu.fail_capture(ctx.id, ctx.main, "t-2", @credits, ctx.brain)

@@ -241,11 +241,20 @@ defmodule OneiroiWeb.MemoryController do
   def letters(conn, %{"id" => id}) do
     viewer = viewer(conn)
 
+    letters =
+      Enum.map(Kumbukumbu.letters(id), fn l ->
+        {Kumbukumbu.letter_view(l, viewer) == :envelope, Kumbukumbu.letter_for(l, viewer)}
+      end)
+
+    # Every letter's citations in a bounded number of reads, not a
+    # resident and a turn per letter.
+    citations =
+      OneiroiWeb.OutputCitations.for_letters(actor(conn), id, Enum.map(letters, &elem(&1, 1)))
+
     json(
       conn,
-      Enum.map(Kumbukumbu.letters(id), fn l ->
-        sealed = Kumbukumbu.letter_view(l, viewer) == :envelope
-        l = Kumbukumbu.letter_for(l, viewer)
+      Enum.zip_with(letters, citations, fn {sealed, l}, use_citations ->
+        {origin, origin_words} = Kumbukumbu.letter_origin(l)
 
         %{
           sealed: sealed,
@@ -254,6 +263,7 @@ defmodule OneiroiWeb.MemoryController do
           to: l.to_name,
           in_reply_to: l.in_reply_to,
           text: l.text,
+          use_citations: use_citations,
           keepsake: l.keepsake,
           sent_at: l.sent_at,
           read_by: Enum.uniq(l.read_by),
@@ -267,8 +277,8 @@ defmodule OneiroiWeb.MemoryController do
           # the run's key.
           meant_for: Kumbukumbu.letter_meant_for(l),
           # Who it is from, said plainly (kumbukumbu#76; report #22).
-          origin: elem(Kumbukumbu.letter_origin(l), 0),
-          origin_words: elem(Kumbukumbu.letter_origin(l), 1)
+          origin: origin,
+          origin_words: origin_words
         }
       end)
     )
@@ -316,7 +326,7 @@ defmodule OneiroiWeb.MemoryController do
 
   operation(:learning,
     summary:
-      "What one turn learned (kumbukumbu#161): its feedback's reading (list, flag or none) and provenance, what it used with each source (list, text or both), the names refused with their reasons, every learned connection it changed with the step and its weight before and after, and the missing instrumentation it met. The same record the resident reads with memory_use; a turn of a private session she has not shared is refused, as its transcript is",
+      "What one turn learned (kumbukumbu#161): its feedback's reading (no_call, list, none for an empty list, or flag) and provenance, what it used with each source (list, text or both), the names refused with their reasons, every learned connection it changed with the step and its weight before and after, and the missing instrumentation it met. The same record the resident reads with memory_use; a turn of a private session she has not shared is refused, as its transcript is",
     parameters: [id: [in: :path, type: :string], turn: [in: :path, type: :string]],
     responses: [
       ok:
@@ -367,8 +377,11 @@ defmodule OneiroiWeb.MemoryController do
 
   def bookmark(conn, %{"id" => id, "number" => number}) do
     case Kumbukumbu.witness_bookmark(id, integer(number)) do
-      {:ok, b, span} -> json(conn, %{bookmark: bookmark(b), span: Enum.map(span, &message/1)})
-      {:error, %Kumbukumbu.Error{} = e} -> error(conn, 404, e)
+      {:ok, b, span} ->
+        json(conn, %{bookmark: bookmark_detail(b), span: Enum.map(span, &message/1)})
+
+      {:error, %Kumbukumbu.Error{} = e} ->
+        error(conn, 404, e)
     end
   end
 
@@ -802,6 +815,23 @@ defmodule OneiroiWeb.MemoryController do
   defp positive(value), do: Params.positive(value)
 
   defp integer(value), do: Params.integer(value, 0)
+
+  defp bookmark_detail(%{private: true} = b), do: bookmark(b)
+
+  defp bookmark_detail(b) do
+    revocations =
+      for %{
+            "revoked" => true,
+            "ordinal" => ordinal,
+            "citation" => citation,
+            "revoked_at" => at,
+            "revocation_note" => note
+          } <-
+            b.authored_citations || [],
+          do: %{ordinal: ordinal, citation: citation, at: at, note: note}
+
+    Map.put(bookmark(b), :citation_revocations, revocations)
+  end
 
   defp bookmark(b) do
     %{

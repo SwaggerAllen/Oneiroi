@@ -1157,22 +1157,77 @@ A reader that showed a re-render or an unverified text would put words in front 
 The event log is immutable and a rewrite of every conversation stream is close to irreversible, so old events are upcast, never migrated; their size stays, bounded on load by #172 and apsu#68. The injection rows' text is the only copy of what version 1 events carried inline once the column goes, so it is copied first and counted, in the same transaction, and a rebuild from the events writes the same rows so a rebuilt projection and a migrated one agree. A row whose words do not match its digest is kept under its actual hash rather than its recorded one, so the reader says `missing` instead of showing words that were not what was sent, and the evidence survives for whoever looks.
 
 ## #178
-A live record can matter without a landmark. Its own unit lets retrieval acknowledge that influence while preserving source history and deliberate surfaces.
+The writing room reports the same runtime as a Claude Code coder, so a runtime alone cannot identify who can carry a queue step or delegate it. Old conversation records keep their adapter names after a rename. One recorded holder makes a new opening or deliberate resume the place to reach her coder even if moving the traffic takes several writes. Capturing the witness's prompts preserves the record if the displaced runtime is still running. Keep the two hand-off callers on the existing `open_coder_conversations/2` read. It can filter in the query or after it as long as both callers and lease eligibility use the same criterion.
 
 ## #179
-A large corpus can crowd out precise recall and a plausible-looking guess can hide missing evidence. Bounded opportunities, explicit rejection and recorded routes make those outcomes measurable against the established budget.
+A wake already issued to an old key can come back after its letter moved. Recording supersession preserves the meaning of an answer as a turn that took the wake and prevents the old nonce being used again after a resume. The fixed line corrects the delivery the old prompt promised. A prompt with no turn reference can still be spooled, so the refused platform prompt itself must be dropped.
 
 ## #180
-A delivery, a deliberate reach and a statement of influence answer different questions. Counting what was actually received at its source grain keeps the ledger honest; counting carried obligations as ranked misses would penalize a policy choice.
+Authorship supplies an intentional connection even when the learned graph
+has yet to find it. Only following from retrieved sources keeps carried
+material from filling the section on every turn. The target's own doors
+protect it on every build.
 
 ## #181
-Only the resident's account and what she deliberately cites establish influence. Recorded walk opportunities can teach without inferring connections from an open or an accidental co-return.
+A fixed walk and an independent budget keep ranking and citation arrivals
+from displacing each other. The disclosure lets her pick up a cut path
+deliberately without revealing a target the current context cannot read.
 
 ## #182
-A derived cache can be lost, and an ambiguous historic count cannot recover precision it never recorded. A replay and a reversible cutover protect source records and evidence as coverage grows.
+One return with all its actual routes preserves why the record appeared
+without counting a use twice. Keeping the authored hop distinct lets
+learning act on actual use and learned connections.
 
 ## #183
-A topic query, a workspace reference and an unused reach can refer to the same memory. The shared contract keeps their records comparable while leaving each interface's owner responsible for its own behavior.
+A turn's recorded context is evidence of what she received. Projecting
+those routes under the reader's own rights preserves that evidence without
+using it to reveal withheld records or teach the graph.
 
 ## #184
+The retrieval record measures what the search chose. Context already in the room has no return path, so treating it as a return would make the record misleading and charge a route it never took. The present record lets the resident see where she drew on material she had regardless of search.
+
+## #185
+The same turn can speak and write in several places. Its durable use-citations give each output a common account without requiring the resident to repeat them in prose. Delivering the reply first keeps that account from slowing the conversation, and keeping it on the turn makes quiet work inspectable too.
+
+## #186
+Even a count or a flag would disclose that a particular output drew on inaccessible material. A stable label and an identical empty state leave that fact private. The whole turn is already visible to an authorized inspector, so its full provenance and the record of what its outputs showed can be read there.
+
+## #194
+The built context was that turn's opportunity. A record named as a door did not reach the turn as content, and a graph connection learned later says nothing about paths the build could have followed. A stored bounded snapshot lets the same turn answer the same question on replay.
+
+## #195
+The record must preserve every answer slot even where instrumentation failed. Joining entries by target at turn grain lets later evidence recover identity without doubling an outcome. Keeping these two layers makes completeness and repeated reads separately testable.
+
+## #196
+A reach can be curiosity, evidence of use or an incomplete observation. Joining the existing used fact to an eligible context class gives decision-makers a conservative measure, with its missing evidence visible, without silently treating an open or absent feedback as use.
+
+## #197
+The resident can inspect the evidence from her turn, the witness can inspect what his agreement lets him see, and operators can read limited patterns. Keeping these reads projected and the classifier inert preserves both privacy and the distinction between observed behavior and a filing.
+
+## #198
+A coder's turn-start, which waits on the whole assembly before its runtime is given anything, took 20 to 23 seconds in production on 2026-12-18 and its client gave up at 20, so the coder got no context and no delegation lease. The pins, the madeleine and the ranked index were each three to four and a half seconds: each read every bookmark and its domain on its own, the madeleine twice, and each domain read reached every message of every anchor turn, sorted and thinned to one a turn, so it grew with the length of the turns bookmarked rather than with the bookmarks. Bookmarks do not change between a turn's prefix and its sections, so one read serves all three. One message answers for its turn because the turn's messages carry its domain together. The refresh needs only each row's hash and model, and the check before a query only whether a row exists, yet both loaded every embedding.
+
+## #202
+
+A coder call uses the resident's actor and should honor her stop before it can write or send. A per-turn latch closes the remaining call path even while the external process is running. Carrying the first label into the event and using the common stop line makes the record describe what happened, including after a retry. Clearing the latch at capture or session end keeps the next turn independent.
+
+## #216
+A live record can matter without a landmark. Its own unit lets retrieval acknowledge that influence while preserving source history and deliberate surfaces.
+
+## #217
+A large corpus can crowd out precise recall and a plausible-looking guess can hide missing evidence. Bounded opportunities, explicit rejection and recorded routes make those outcomes measurable against the established budget.
+
+## #218
+A delivery, a deliberate reach and a statement of influence answer different questions. Counting what was actually received at its source grain keeps the ledger honest; counting carried obligations as ranked misses would penalize a policy choice.
+
+## #219
+Only the resident's account and what she deliberately cites establish influence. Recorded walk opportunities can teach without inferring connections from an open or an accidental co-return.
+
+## #220
+A derived cache can be lost, and an ambiguous historic count cannot recover precision it never recorded. A replay and a reversible cutover protect source records and evidence as coverage grows.
+
+## #221
+A topic query, a workspace reference and an unused reach can refer to the same memory. The shared contract keeps their records comparable while leaving each interface's owner responsible for its own behavior.
+
+## #222
 Hiding UI text leaves counts, messages, hashes and learned paths behind. Direct storage and routing by audience keep replay and inspection from becoming alternate ways to infer private recall.

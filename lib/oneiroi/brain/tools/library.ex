@@ -7,6 +7,7 @@ defmodule Oneiroi.Brain.Tools.Library do
 
   alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Tools.DayPage
   alias Oneiroi.Brain.Tools.Letters
   alias Oneiroi.Brain.Tools.ReadAccess
@@ -286,7 +287,7 @@ defmodule Oneiroi.Brain.Tools.Library do
 
     case Seshat.search(turn.resident_id, to_string(args["q"] || ""), actor, purpose) do
       {:ok, []} ->
-        "Nothing in the library is near that."
+        ReachCapture.answer("Nothing in the library is near that.", [])
 
       # The path in the brackets alone, exactly as library_read takes it;
       # it read `[<path>#<n>]` until a resident copied a hit's path to
@@ -362,7 +363,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   def call("library_cited_by", args, turn) do
     case Seshat.cited_by(turn.resident_id, to_string(args["target"] || ""), marks(turn)) do
       [] ->
-        "Nothing cites that."
+        ReachCapture.answer("Nothing cites that.", [])
 
       refs ->
         {turns, rest} = Enum.split_with(refs, &is_binary(&1[:turn]))
@@ -370,12 +371,12 @@ defmodule Oneiroi.Brain.Tools.Library do
         {parts, citers} = Enum.split_with(rest, &is_binary(&1[:part]))
         # A thread's replies apart from its own citers (seshat#171).
         {replies, parts} = Enum.split_with(parts, &String.starts_with?(&1.part, "reply "))
-        lines = Enum.map_join(citers, "\n", &citer_line(&1, turn))
 
-        lines <>
-          apart("Its turns, cited:", turns, turn) <>
-          apart("Its steps and questions, cited:", parts, turn) <>
-          apart("Its replies, cited:", replies, turn)
+        (citer_fragments(citers, turn) ++
+           apart("Its turns, cited:", turns, turn) ++
+           apart("Its steps and questions, cited:", parts, turn) ++
+           apart("Its replies, cited:", replies, turn))
+        |> ReachCapture.fragments()
     end
   end
 
@@ -425,7 +426,11 @@ defmodule Oneiroi.Brain.Tools.Library do
         case writing_review(turn, slug) do
           {:ok, review} ->
             body = Delivery.unit(review.content, "writing/#{slug}", :read)
-            Delivery.join([body, String.replace_prefix(review.rendered, review.content, "")])
+
+            answer =
+              Delivery.join([body, String.replace_prefix(review.rendered, review.content, "")])
+
+            ReachCapture.answer(answer, [ReachCapture.record("writing", slug)])
 
           {:error, %Seshat.Error{kind: kind}} = refused
           when kind in [:seshat_no_such_document, :seshat_path_invalid] ->
@@ -738,10 +743,23 @@ defmodule Oneiroi.Brain.Tools.Library do
         end) <>
         ". household_read reads the feedback; household_edit with from: this path copies this draft over as its next."
 
-  defp apart(_head, [], _turn), do: ""
+  defp apart(_head, [], _turn), do: []
 
   defp apart(head, rows, turn),
-    do: "\n\n#{head}\n" <> Enum.map_join(rows, "\n", &citer_line(&1, turn))
+    do: [{"\n\n#{head}\n", "", []} | citer_fragments(rows, turn)]
+
+  defp citer_fragments(rows, turn) do
+    rows
+    |> Enum.map(&citer_line(&1, turn))
+    |> Enum.intersperse([{"\n", "", []}])
+    |> Enum.concat()
+  end
+
+  defp reach_citer(%{scope: scope}, _slug) when is_binary(scope), do: nil
+
+  defp reach_citer(%{from_path: path}, slug),
+    do:
+      ReachCapture.document(path) || ReachCapture.citation(path, slug) || ReachCapture.local(path)
 
   defp citer_line(r, turn) do
     where = if r[:scope], do: "#{r.scope}: #{r.from_path}", else: r.from_path
@@ -757,8 +775,14 @@ defmodule Oneiroi.Brain.Tools.Library do
       ]
       |> Enum.filter(&is_binary/1)
 
-    "#{where} cites #{r.target}" <>
-      if(facts == [], do: "", else: " (" <> Enum.join(facts, "; ") <> ")")
+    suffix = if facts == [], do: "", else: " (" <> Enum.join(facts, "; ") <> ")"
+    slug = Map.get(turn, :slug)
+
+    [
+      {"#{where} cites ", where, [reach_citer(r, slug)]},
+      {r.target <> suffix, r.target,
+       [ReachCapture.citation(r.target, slug, resolves: r.resolved != false)]}
+    ]
   end
 
   defp attached(%{attached_by: by, at: at}, turn) when is_binary(by),
@@ -1014,10 +1038,22 @@ defmodule Oneiroi.Brain.Tools.Library do
   # A page by the read contract (brain#135): the header, the document's
   # own line, its text, and a cut ending in the whole next call, by the
   # name it was read by (a citation stays one).
+  # The capture's identities sit at each delivered line's own position,
+  # so a page keeps only the hits it showed.
   defp hit_lines(turn, hits) do
-    case for(hit <- hits, body = hit_body(turn, hit), do: hit_line(hit, body)) do
-      [] -> "Nothing in the library is near that."
-      lines -> Delivery.join(lines, "\n")
+    case for(hit <- hits, body = hit_body(turn, hit), do: {hit, hit_line(hit, body)}) do
+      [] ->
+        ReachCapture.answer("Nothing in the library is near that.", [])
+
+      lines ->
+        lines
+        |> Enum.map(fn {hit, line} ->
+          {Delivery.text(line), "[#{hit.path}]", [ReachCapture.document(hit.path)]}
+        end)
+        |> Enum.intersperse({"\n", "", []})
+        |> ReachCapture.fragments()
+
+        Delivery.join(Enum.map(lines, &elem(&1, 1)), "\n")
     end
   end
 
@@ -1219,7 +1255,11 @@ defmodule Oneiroi.Brain.Tools.Library do
       ledger(turn, f.opens, read)
       mark_read(turn, f.opens)
       answer = followed_answer(turn, f.opens, text, asked)
-      Delivery.join([answer, followed_notices(asked, f.notices), respelled_line(f.opens)])
+
+      ReachCapture.answer(
+        Delivery.join([answer, followed_notices(asked, f.notices), respelled_line(f.opens)]),
+        [ReachCapture.citation(asked, Map.get(turn, :slug), pinned: opts[:pinned])]
+      )
     else
       {:past_end, refused} -> refused
       {:unresolved, words} when is_binary(words) -> words
@@ -1488,16 +1528,27 @@ defmodule Oneiroi.Brain.Tools.Library do
          %Delivery{} = answer <- document_answer(turn, read, asked) do
       shown(turn, row.path, raw, answer.text, from)
 
-      Delivery.join([
-        library_page(row, answer, from, name),
-        annotated(turn, row) <>
-          pinned_line(read[:pinned]) <>
-          follow_line(asked, notices) <>
-          peeked(turn, row) <>
-          leased(Seshat.lease(turn.resident_id, row.path)) <>
-          shared_line(Seshat.household_shared_from(turn.resident, row.path)) <>
-          housemates_line(Seshat.household_published_by_housemates(turn.resident, row.path), true)
-      ])
+      result =
+        Delivery.join([
+          library_page(row, answer, from, name),
+          annotated(turn, row) <>
+            pinned_line(read[:pinned]) <>
+            follow_line(asked, notices) <>
+            peeked(turn, row) <>
+            leased(Seshat.lease(turn.resident_id, row.path)) <>
+            shared_line(Seshat.household_shared_from(turn.resident, row.path)) <>
+            housemates_line(
+              Seshat.household_published_by_housemates(turn.resident, row.path),
+              true
+            )
+        ])
+
+      records =
+        if Page.past_end?(from, String.length(answer.text)),
+          do: [],
+          else: [ReachCapture.document(row.path, pinned: not is_nil(read[:pinned]))]
+
+      ReachCapture.answer(result, records)
     else
       nil ->
         not_done() <> "Record unavailable."

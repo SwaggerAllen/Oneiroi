@@ -189,7 +189,7 @@ defmodule Oneiroi.Eunomia.WashTest do
     assert {:ok, _} = Eunomia.run_wash(id, ctx.actor)
     [%{ref: ref}] = Eunomia.washes(id).open
 
-    Model.calls(
+    Oneiroi.ToolCallFixture.calls(
       [
         %{name: "wash_list", arguments: %{}},
         %{

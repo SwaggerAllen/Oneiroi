@@ -1,7 +1,7 @@
 defmodule Oneiroi.Kumbukumbu.RecallReceipts do
   @moduledoc """
   Contentless verification in the same resident scope as the protected
-  record (kumbukumbu#184). Even the existence of a receipt is private.
+  record (kumbukumbu#222). Even the existence of a receipt is private.
   Never emit to a shared telemetry handler, span, metric or failure log.
   """
   use Ecto.Schema

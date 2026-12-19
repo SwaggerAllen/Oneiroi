@@ -10,6 +10,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
   alias Oneiroi.Kumbukumbu.Store.{
     Bookmark,
     BookmarkProposal,
+    CoderSlot,
     DerivedLabel,
     HouseLetter,
     RecordProposal,
@@ -33,6 +34,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
         line: e.line,
         summary: e.summary,
         register: e.register,
+        authored_citations: e.authored_citations,
         added_by_kind: actor_field(e.actor, :kind),
         added_by_id: actor_field(e.actor, :id),
         added_by_model: actor_field(e.actor, :model),
@@ -44,6 +46,10 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
       conflict_target: [:resident_id, :number]
     )
     |> accept_proposal(e)
+  end)
+
+  fold(%Events.BookmarkCitationsChanged{} = e, _metadata, fn multi ->
+    set_bookmark(multi, e.id, e.number, authored_citations: e.authored_citations)
   end)
 
   fold(%Events.BookmarkExtended{} = e, _metadata, fn multi ->
@@ -235,6 +241,42 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
       },
       on_conflict: :nothing,
       conflict_target: [:resident_id, :wake_id]
+    )
+  end)
+
+  fold(%Events.CoderSlotTaken{} = e, metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :coder_slot,
+      %CoderSlot{
+        resident_id: e.resident_id,
+        cause_id: e.cause_id,
+        sequence: Map.fetch!(metadata, :stream_version),
+        runtime: e.runtime,
+        session_key: e.session_key,
+        superseded_keys: e.superseded_keys,
+        taken_at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:cause_id]
+    )
+  end)
+
+  fold(%Events.CoderSweepCompleted{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :coder_sweep_completed,
+      from(s in CoderSlot, where: s.resident_id == ^e.id and s.cause_id == ^e.cause_id),
+      set: [completed_at: e.at]
+    )
+  end)
+
+  fold(%Events.WakeSuperseded{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :wake_superseded,
+      from(w in Wake, where: w.resident_id == ^e.id and w.wake_id == ^e.wake_id),
+      set: [superseded_by: e.replacement]
     )
   end)
 

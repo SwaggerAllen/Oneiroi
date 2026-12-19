@@ -96,7 +96,12 @@ defmodule Oneiroi.Sunna.Projectors.Schedules do
 
   fold(%Events.FreeTimeScheduled{} = e, _metadata, fn multi ->
     times = e.times || List.wrap(e.time)
-    settings(multi, e.id, free_times: times, free_time: List.last(times))
+
+    settings(multi, e.id,
+      free_times: times,
+      free_time: List.last(times),
+      free_time_surface_additions: e.surface_additions || %{}
+    )
   end)
 
   # The settings row keeps the last run of any slot (what the schedule
@@ -149,6 +154,7 @@ defmodule Oneiroi.Sunna.Projectors.Schedules do
         day: e.day,
         time: e.time,
         added_by: to_string(Map.get(e.actor || %{}, :kind)),
+        surface_additions: e.surface_additions || [],
         added_at: e.at
       },
       on_conflict: :nothing

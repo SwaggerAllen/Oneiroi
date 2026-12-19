@@ -28,6 +28,9 @@ defmodule Oneiroi.Brain.Retry do
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Error
+  alias Oneiroi.Brain.SurfaceKind
+  alias Oneiroi.Brain.Tools.Bookmarks
+  alias Oneiroi.Brain.Turn.Live
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
 
@@ -39,6 +42,9 @@ defmodule Oneiroi.Brain.Retry do
   `{:chat, label}`.
   """
   @spec action(String.t(), map(), %{optional(String.t()) => String.t()}) :: tuple()
+  def action(_resident_id, %{feedback_settlement: true}, _kinds),
+    do: {:feedback, "Retry memory feedback"}
+
   def action(resident_id, failure, kinds) do
     case Map.get(kinds, failure.session_key) do
       "free_time" ->
@@ -58,10 +64,25 @@ defmodule Oneiroi.Brain.Retry do
   @doc "Runs one failed turn again: settled as retried, then started; `{:ok, label}`."
   @spec one(String.t(), String.t(), Actor.t()) :: {:ok, String.t()} | {:error, term()}
   def one(resident_id, turn_ref, %Actor{} = actor) do
-    with {:ok, failure} <- open_failure(resident_id, turn_ref),
-         kinds = kinds(resident_id),
-         what = action(resident_id, failure, kinds),
-         :ok <- settle_one(failure, actor, "run again") do
+    with {:ok, failure} <- open_failure(resident_id, turn_ref), do: retry(failure, actor)
+  end
+
+  defp retry(%{feedback_settlement: true} = failure, actor) do
+    %{resident_id: id, session_key: key, turn_ref: ref} = failure
+
+    with :ok <- settle_one(failure, actor, "retry memory feedback", "retry_feedback") do
+      relabel_feedback(id, ref)
+      Live.broadcast(id, key, {:turn_settled, ref})
+      {:ok, label(action(id, failure, %{}))}
+    end
+  end
+
+  defp retry(failure, actor) do
+    %{resident_id: resident_id, turn_ref: turn_ref} = failure
+    kinds = kinds(resident_id)
+    what = action(resident_id, failure, kinds)
+
+    with :ok <- settle_one(failure, actor, "run again") do
       # The others the same turn answers, settled with it (brain#143).
       # One another click settled first is passed over: it is settled.
       for other <- open_failures(resident_id),
@@ -69,8 +90,15 @@ defmodule Oneiroi.Brain.Retry do
           purpose(action(resident_id, other, kinds)) == purpose(what),
           do: settle_one(other, actor, "answered by the run again of #{turn_ref}")
 
-      start(resident_id, what, failure.reason, actor)
+      start(resident_id, what, failure, actor)
       {:ok, label(what)}
+    end
+  end
+
+  defp relabel_feedback(id, ref) do
+    with {:ok, %{used: used}} <- Kumbukumbu.turn_learning({:resident, id}, id, ref),
+         true <- Enum.any?(used, &(&1.source in ["list", "both"])) do
+      Bookmarks.relabel(%{resident_id: id, turn_ref: ref})
     end
   end
 
@@ -84,10 +112,10 @@ defmodule Oneiroi.Brain.Retry do
 
       whats =
         failures
-        |> Enum.map(&{action(resident_id, &1, kinds), &1.reason})
+        |> Enum.map(&{action(resident_id, &1, kinds), &1})
         |> Enum.uniq_by(fn {what, _reason} -> purpose(what) end)
 
-      for {what, reason} <- whats, do: start(resident_id, what, reason, actor)
+      for {what, failure} <- whats, do: start(resident_id, what, failure, actor)
       {:ok, Enum.map(whats, fn {what, _} -> label(what) end)}
     end
   end
@@ -98,8 +126,8 @@ defmodule Oneiroi.Brain.Retry do
   defp label({:checkin, _key, label}), do: label
   defp label({_kind, label}), do: label
 
-  defp start(resident_id, what, reason, actor) do
-    Task.Supervisor.start_child(@tasks, fn -> run(resident_id, what, reason, actor) end)
+  defp start(resident_id, what, failure, actor) do
+    Task.Supervisor.start_child(@tasks, fn -> run(resident_id, what, failure, actor) end)
   end
 
   defp run(resident_id, {:free_time, _}, _reason, actor),
@@ -110,12 +138,13 @@ defmodule Oneiroi.Brain.Retry do
   defp run(resident_id, {:checkin, key, _}, _reason, actor),
     do: Sunna.retry_checkin(resident_id, key, actor)
 
-  defp run(resident_id, {:chat, _}, reason, actor),
+  defp run(resident_id, {:chat, _}, failure, actor),
     do:
       Sunna.wake_main_now(
         resident_id,
-        "A turn here failed earlier and your witness asked for it again (the failure: #{String.slice(reason || "unknown", 0, 200)}). Pick up where it left off.",
-        actor
+        "A turn here failed earlier and your witness asked for it again (the failure: #{String.slice(failure.reason || "unknown", 0, 200)}). Pick up where it left off.",
+        actor,
+        surface_kind: SurfaceKind.normalize(Map.get(failure, :surface_kind))
       )
 
   defp settle(failures, actor) do
@@ -128,12 +157,12 @@ defmodule Oneiroi.Brain.Retry do
   end
 
   # Settled as retried, or refused in words when it already was.
-  defp settle_one(f, actor, note) do
+  defp settle_one(f, actor, note, how \\ "retried") do
     case Kumbukumbu.resolve_failure(
            f.resident_id,
            f.session_key,
            f.turn_ref,
-           "retried",
+           how,
            note,
            actor
          ) do

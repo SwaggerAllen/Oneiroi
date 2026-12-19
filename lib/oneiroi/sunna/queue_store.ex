@@ -97,10 +97,14 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:binding_letters, {:array, :integer}, default: [])
       # A limit block's source turn (sunna#219), nil for any other block.
       field(:block_source, :map)
+      # Resting on its own open questions since (sunna#225), nil otherwise.
+      field(:rested_at, :utc_datetime_usec)
       field(:status, :string)
       field(:view, :string)
       field(:artifact, :string)
       field(:destination, :string)
+      field(:surface_additions, {:array, :string}, default: [])
+      field(:surface_additions_by, :string)
       field(:action, :string)
       field(:optional, :boolean, default: false)
       field(:throwback, :string)
@@ -191,6 +195,7 @@ defmodule Oneiroi.Sunna.QueueStore do
     @primary_key {:id, :id, autogenerate: true}
     schema "sunna_queue_history" do
       field(:household_id, :binary_id)
+      field(:cause_id, :string)
       field(:act_id, :string)
       field(:task, :integer)
       field(:what, :string)

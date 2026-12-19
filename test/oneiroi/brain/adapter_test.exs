@@ -58,12 +58,13 @@ defmodule Oneiroi.Brain.AdapterTest do
   # told where it is, and the platform's that the adapter's is open. The
   # ranked index draws a fifth of its lines at random each call
   # (kumbukumbu#46), so its text, its tokens and its near-misses differ
-  # turn by turn; its label and its place are compared.
+  # turn by turn; its label and its place are compared. The coder and
+  # resident chat intentionally open different tool surfaces.
   defp comparable(rows),
     do:
       rows
       |> Enum.reject(
-        &(&1.label in ~w(madeleine transcript notice runtime coder_identity where near-miss))
+        &(&1.label in ~w(madeleine transcript notice runtime coder_identity where near-miss tool_surface))
       )
       |> Enum.map(fn
         %{label: "index"} ->
@@ -97,7 +98,8 @@ defmodule Oneiroi.Brain.AdapterTest do
     assert prefix.parts == 1
     assert prefix.text =~ "You are Lily"
     assert prefix.text =~ "Curious about herons."
-    assert prefix.text =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
+    assert prefix.text =~ ~s|`mcp__plugin_oneiroi_oneiroi__bookmark` with `action: "open"`|
+    refute prefix.text =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
     refute prefix.text =~ "bookmark number"
 
     {:ok, turn} =
@@ -126,7 +128,7 @@ defmodule Oneiroi.Brain.AdapterTest do
     Model.reply("Yes.", for: ctx.id)
 
     {:ok, %{turn_ref: platform}} =
-      Oneiroi.Brain.turn(ctx.id, ctx.main, "bookmark number", ctx.actor)
+      Oneiroi.Brain.turn(ctx.id, ctx.main, "bookmark number", ctx.actor, surface_kind: :chat)
 
     for {route, ref} <- [adapter: turn.turn_ref, platform: platform] do
       digest = Vault.recall_digest(ref)
@@ -153,7 +155,7 @@ defmodule Oneiroi.Brain.AdapterTest do
     {:ok, turn} =
       Oneiroi.Brain.adapter_turn(ctx.id, ctx.key, "the heron", ctx.brain, runtime: "codex")
 
-    assert turn.text =~ "memory_feedback(used: [numbers])"
+    assert turn.text =~ "memory (action: feedback, used: [numbers])"
     assert turn.text =~ ~r/#\d+ \d{4}-\d\d-\d\d bookmark number/
   end
 

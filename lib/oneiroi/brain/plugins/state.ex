@@ -53,9 +53,9 @@ defmodule Oneiroi.Brain.Plugins.State do
 
     text =
       "# Where things stand\n\nYour present, in your words, one line per key, each with when you last verified it. " <>
-        "When a line changes, or you confirm it still holds, rewrite it with state_set; it is overwritten, " <>
+        "When a line changes, or you confirm it still holds, rewrite it with state (action: set). It is overwritten, " <>
         "and the transcript and your repository keep every version. Add a key of your own when one earns it; " <>
-        "clear it with state_clear when it stops. Keep it small: this is the present, not the archive.\n\n" <>
+        "clear it with state (action: clear) when it stops. Keep it small: this is the present, not the archive.\n\n" <>
         body
 
     section(
@@ -63,6 +63,8 @@ defmodule Oneiroi.Brain.Plugins.State do
       text,
       "the state store (agathos-daimon#32): #{length(lines)} line(s) of the resident's present, read fresh, overwritten in place",
       %{
+        refs: Enum.map(lines, & &1.key),
+        reach_refs: Enum.map(lines, &"state/#{&1.key}"),
         revisions: Map.new(lines, &{"state/#{&1.key}", to_string(&1.verified_at)}),
         source_refs: Enum.map(lines, &"state/#{&1.key}")
       }

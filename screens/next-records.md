@@ -50,7 +50,10 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
     when a review of it is open for you, **Review** with Approve, Ask for
     changes and Decline. The house's records show the same on a house
     document.
-  - Its markdown, with her citations as chips.
+  - Its markdown, with her citations as chips. **Citations you can see**
+    shows the generated citations after the writing turn's use is
+    settled. Each chip opens a record you can already read
+    (kumbukumbu#185, kumbukumbu#186).
   - What it cites: resolved now, and struck through with the reason when
     unresolved.
   - What cites it: read for both `<kind>/<name>` and `<kind>/<name>.md`.
@@ -214,3 +217,12 @@ Not built:
   records-in-repo.md);
 - ballots;
 - proposing a kind change from the settings.
+
+## Tool-surface records
+
+Her witness can read surface changes and proposals under `surface/` in
+her resident repository (brain#195, brain#196). These show action
+and change provenance, or a proposal's kind, pair, weeks and disposition.
+Private co-use rows can appear only in a qualifying free-time session's
+words and in the copy she chooses to share. Surface defaults, selections
+and consent are changed by her tool calls.

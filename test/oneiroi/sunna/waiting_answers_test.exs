@@ -67,17 +67,17 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     end
   end
 
-  # The four prompts as they were before this rule, by sha256: each file
-  # with its one `{{waiting}}` slot taken out is exactly that file. The
+  # These checksums pin the four prompts without the `{{waiting}}` slot,
+  # including the tool-family wording (brain#192). The
   # continuing note and the wrap as sunna#210 changed them: a cause and a
   # gap slot in the one, a gap slot in the other.
   @before %{
-    "queue_work" => "b30bf53e6dbffd2e08b2153b0866f7e8bc054d5add0a0d4874682c6669ab2cec",
+    "queue_work" => "d75935aa5b7db4fbf51580c6c147c48097ea871c18c1cad22073235de1613a8c",
     # Its coder words since sunna#217, and its conversation choice since
     # sunna#219's task #181 amendment (the rule's own text unchanged).
-    "queue_handoff" => "9a3682c9feb015786ce636e6599956f284390ad664ea62ad78c8ae0162a563d6",
-    "queue_work_continue" => "4789b08c36da85f75bb5e8c1ba55e52b720eb6079bd09547582362b72389ab5e",
-    "queue_work_wrap" => "eaa30bd031e39e262785a16a893b2ed9af7734a850da0110461a6a376605011e"
+    "queue_handoff" => "96853d60da29b3d00d5b3d63193f887f45210445d06935d9a0cc31099f42db82",
+    "queue_work_continue" => "a7066d92ee04c0e78873137440ad2898252a23d43699928eb6f439bd68da0cfd",
+    "queue_work_wrap" => "dae8e53c823cafa810ba6d254c749af2770841460f3cf35a2465c484ef9491de"
   }
 
   # The paragraph's opening, one answer or several.
@@ -588,7 +588,8 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     for {name, hash} <- @before do
       text = File.read!(Prompt.path(name))
       assert length(String.split(text, "{{waiting}}")) == 2, name
-      stripped = String.replace(text, "{{waiting}}", "")
+      # The wrap's `{{resting}}` slot is sunna#225's, taken out too.
+      stripped = text |> String.replace("{{waiting}}", "") |> String.replace("{{resting}}", "")
       assert Base.encode16(:crypto.hash(:sha256, stripped), case: :lower) == hash, name
     end
 
@@ -631,7 +632,8 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
                task: ctx.n,
                asking: QueueGuidance.asking(ctx.n, act),
                gap: "",
-               waiting: ""
+               waiting: "",
+               resting: ""
              })
   end
 

@@ -31,9 +31,10 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # and queue space (`task`, `act`, `space`, and `space_name`, the
     # succession workspace's name for a title, nil for the house), so its
     # title names its task; nil on every other session and on earlier
-    # versions, whose work sessions keep the title `Work`.
+    # versions, whose work sessions keep the title `Work`. Version 5
+    # identifies openings whose lost slot command can be recovered.
     use Oneiroi.Event,
-      version: 4,
+      version: 5,
       fields: [
         :id,
         :resident_id,
@@ -44,6 +45,7 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :domain,
         :label,
         :runtime,
+        :coder_slot,
         :work
       ]
   end
@@ -51,7 +53,11 @@ defmodule Oneiroi.Kumbukumbu.Events do
   defimpl Commanded.Event.Upcaster, for: SessionOpened do
     alias Oneiroi.Kumbukumbu.Kinds
 
-    def upcast(event, _metadata), do: %{event | kind: Kinds.kind_for(event.kind, event.adapter)}
+    def upcast(event, _metadata) do
+      event
+      |> Map.put(:kind, Kinds.kind_for(event.kind, event.adapter))
+      |> Map.put_new(:coder_slot, nil)
+    end
   end
 
   defmodule SessionMadePrivate do
@@ -76,7 +82,7 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # minted for her primary coder's turn, the lease itself never stored.
     # Nil on every other turn and on version 1, which is the truth about it.
     use Oneiroi.Event,
-      version: 2,
+      version: 3,
       fields: [
         :id,
         :resident_id,
@@ -86,9 +92,16 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :model,
         :speaker,
         :wake_id,
-        :lease_id
+        :lease_id,
+        :surface_kind
       ],
-      added: [:runtime_turn_id, :model, :speaker, :wake_id, :lease_id]
+      added: [:runtime_turn_id, :model, :speaker, :wake_id, :lease_id, :surface_kind]
+  end
+
+  defmodule TurnSurfaceOpened do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :kind, :additions]
   end
 
   defmodule TurnClosed do
@@ -112,8 +125,12 @@ defmodule Oneiroi.Kumbukumbu.Events do
 
   defmodule SessionResumed do
     # An ended coder's conversation resumed under the same key (sunna#219,
-    # D8.8): only after a `SessionEnded`.
-    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :session_key]
+    # D8.8): only after a `SessionEnded`. Version 2 identifies a resume
+    # whose lost slot command can be recovered.
+    use Oneiroi.Event,
+      version: 2,
+      fields: [:id, :resident_id, :session_key, :coder_slot],
+      added: [:coder_slot]
   end
 
   defmodule DelegationStarted do
@@ -307,8 +324,9 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # none), as reported and never verified; it fills the turn's model
     # only where its start recorded none. Nil on earlier versions and on
     # every capture that reported none.
+    # Version 6 adds the first dropped call on a coder stop (kumbukumbu#202).
     use Oneiroi.Event,
-      version: 4,
+      version: 6,
       fields: [
         :id,
         :resident_id,
@@ -321,9 +339,20 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :ending,
         :reply_unavailable,
         :stopped,
-        :model
+        :model,
+        :surface_kind,
+        :dropped_call
       ],
-      added: [:sealed, :runtime_turn_id, :ending, :reply_unavailable, :stopped, :model],
+      added: [
+        :sealed,
+        :runtime_turn_id,
+        :ending,
+        :reply_unavailable,
+        :stopped,
+        :model,
+        :surface_kind,
+        :dropped_call
+      ],
       instants: [:started_at]
   end
 
@@ -356,8 +385,9 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # (kumbukumbu#174). Inline legacy words survive only while folding
     # an old event or preparing its export.
     use Oneiroi.Event,
-      version: 2,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :injections]
+      version: 3,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :injections, :reach_evidence],
+      added: [:reach_evidence]
 
     alias Oneiroi.Kumbukumbu.ContextRecord
     alias Oneiroi.Kumbukumbu.ContextTexts
@@ -377,8 +407,10 @@ defmodule Oneiroi.Kumbukumbu.Events do
     end
 
     defimpl Commanded.Event.Upcaster do
-      def upcast(event, _metadata),
-        do: %{event | injections: Enum.map(event.injections, &ContextRecord.upcast/1)}
+      def upcast(%{injections: injections} = event, _metadata) when is_list(injections),
+        do: %{event | injections: Enum.map(injections, &ContextRecord.upcast/1)}
+
+      def upcast(event, _metadata), do: event
     end
   end
 
@@ -444,10 +476,13 @@ defmodule Oneiroi.Kumbukumbu.Events do
 
     def canonical(target, _), do: target
 
-    # Version 4 stamps learning consent and canonical evidence. Nil on
-    # older events preserves their original bookmark-only learning fold.
+    # Version 4 adds the typed final feedback record. Version 5 adds
+    # authored citation routes alongside each return's original path.
+    # A key in `citation_paths` adds citation as an origin. Version 6
+    # stamps learning consent and canonical evidence. Nil on older events
+    # preserves their original bookmark-only learning fold.
     use Oneiroi.Event,
-      version: 4,
+      version: 6,
       fields: [
         :id,
         :resident_id,
@@ -460,9 +495,20 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :outputs,
         :feedback,
         :paths,
-        :turn
+        :turn,
+        :feedback_record,
+        :citation_paths
       ],
-      added: [:embedding_model, :outputs, :feedback, :paths, :turn, :learning]
+      added: [
+        :embedding_model,
+        :outputs,
+        :feedback,
+        :paths,
+        :turn,
+        :feedback_record,
+        :citation_paths,
+        :learning
+      ]
   end
 
   defmodule Compacted do
@@ -476,8 +522,13 @@ defmodule Oneiroi.Kumbukumbu.Events do
 
   defmodule CaptureFailed do
     # Loud on failure (spec §6.3): the turn the adapter could not deliver
-    # whole, with the reason and nothing of the content.
-    use Oneiroi.Event, version: 1, fields: [:id, :resident_id, :session_key, :turn_ref, :reason]
+    # whole, with the reason and nothing of the transcript. A turn
+    # already delivered can also owe settlement; its pending retrieval
+    # inputs stay in this stream so retry never needs to rerun the turn.
+    use Oneiroi.Event,
+      version: 3,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :reason, :surface_kind, :retrieval],
+      added: [:surface_kind, :retrieval]
   end
 
   defmodule CaptureFailureResolved do

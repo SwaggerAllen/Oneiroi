@@ -464,6 +464,7 @@ defmodule Oneiroi.Janus.Workspace do
       text: entry_text(e, names),
       at: e.at
     }
+    |> Map.merge(Map.take(e, [:writing_turn]))
   end
 
   # A turn given before private turns were retired (janus#128), its words

@@ -1,5 +1,8 @@
 ---
 paths:
+  - tests/staging/**
+  - .github/workflows/staging-journeys.yml
+  - .github/workflows/staging-performance.yml
   - lib/oneiroi_web/routes/apsu.ex
   - lib/oneiroi/apsu/**
   - lib/oneiroi/apsu.ex
@@ -106,7 +109,7 @@ The public hour's controller (`HourController`, #29), the served client's build 
 
 Its settings besides those its decisions name (`APSU_SERVER_NAME` among those, #64): `DATABASE_URL` (the Repo's, the migrator's and the event store's connection), `RENDER_EXTERNAL_URL` (the origin the endpoint answers as), `APSU_SECRET_KEY_BASE` (signs the session cookie and the endpoint's tokens), `APSU_POOL_SIZE` and `APSU_EVENT_STORE_POOL_SIZE` (the Repo's and the event store's pools), `APSU_QUEUE_CONCURRENCY` (Oban's per queue, unless a queue declares its own, daedalus#13) and `APSU_CLOCK` (the injected clock, system or fake).
 
-Its tables besides those: `apsu_span` and `apsu_span_policy` (#26), `apsu_health` (#29), `apsu_operator_item` (#31), `apsu_ops_action` (#52) and `apsu_server_key` (#64).
+Its tables besides those: `apsu_span` and `apsu_span_policy` (#26), `apsu_health` (#29), `apsu_operator_item` (#31), `apsu_ops_action` (#52), `apsu_server_key` (#64) and `apsu_job_archive` (#74).
 
 ## #2 Standing decisions
 
@@ -297,6 +300,13 @@ Its tables besides those: `apsu_span` and `apsu_span_policy` (#26), `apsu_health
   - *Sessions stay host-local.* The session cookie's name and attributes (gaia#5) are unchanged, so a session belongs to the origin that set it: a session on an accepted origin survives every change of these settings, and a browser at another accepted origin signs in there once, by the usual password and second factor, and holds a separate session. Nothing copies or migrates a session between origins. An API token is a server-side credential and works on any accepted origin with its scope unchanged.
   - *One service.* Every accepted origin is the same service over the same data, so a change of these settings, a rollback included, moves no data and deletes nothing written through any origin.
   - *What it changes.* Amends apsu#19 (the endpoint answers as its primary, which `RENDER_EXTERNAL_URL` is only while no override is set), gaia#5 (the endpoint's own Origin is any accepted origin), gaia#9 (the contract's Origin cases cover each accepted origin and the refused near misses) and brain#6 (the socket checks the whole origin against the same set). Leaves apsu#64 as it is: the server's name in a citation is set apart from the primary and never follows it.
+
+- **#73 Staging journeys and performance probes run on demand outside the queue.** Only the verified release preview with an isolated synthetic dataset may receive remote test credentials and traffic. Queue write rehearsals run against the staging checkout with disposable local storage and simulated runtimes. A change of deploy invalidates a measurement. Each size must prove the expected task and handoff state before its timing counts. Publish only bounded, nonidentifying evidence. These checks spend no model tokens and have no role in automatic release approval.
+
+- **#74 Oban's finished jobs are kept `APSU_JOB_RETENTION_DAYS` (90), then moved to the job archive, which keeps no arguments.** Every ten minutes a pass, a cross-tenant job under the platform scope named here, moves jobs completed, cancelled or discarded longer ago than the retention out of Oban's table into the archive, a bounded batch a transaction, each job deleted and archived in the same transaction and archived once; a waiting, scheduled, executing or retrying job is never touched. An archive row keeps the job's id, worker, queue, final state, attempt and attempts allowed, when it was inserted, last attempted and finished, its count of errors and its last error, scrubbed and cut short; never its arguments or meta. The archive is the platform's own and is never pruned. Every reader of job history reads Oban's table alone, so an archived job reads as gone:
+  - *Unchanged.* A regression run's sweep (eunomia#30) fails a running run whose job is gone as it fails one whose job finished; a work run's liveness check (sunna#70, sunna#100) counts a gone job as carrying nothing, as it counts a finished one; the memory backfill (sunna#59), the operator's discarded jobs and the health bucket's pressure read only waiting, running or recent jobs.
+  - *A judge's thread.* A resident judge whose last judging wake finished longer ago than the retention has no last thread: her next judging wake opens a new sealed judging thread (janus#59), a judgment of hers no longer brings her next batch by itself and waits on a wake or a turn given by hand, and the panel's progress shows no time she was last woken.
+  - *Unbounded uniqueness.* A unique job whose period is unbounded and whose states count completed jobs is unique within the retention only: the same keys enqueued after its job is archived run again.
 
 ## #10 Initial vs target
 

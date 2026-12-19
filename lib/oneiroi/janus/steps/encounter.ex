@@ -310,7 +310,7 @@ defmodule Oneiroi.Janus.Steps.Encounter do
         Readers.who_reads(id, "encounter", "nominee:#{row.nominee}") <>
         "\n\nWhat you read before you chose to meet her, set before you again here:\n\n" <>
         Seat.text(Seat.reading(id, row)) <>
-        "\n\nYour seat (succession_nominee read) shows it again, with her succession as it stands and what was served to you and when."
+        "\n\nYour seat (succession (action: nominee, operation: read)) shows it again, with her succession as it stands and what was served to you and when."
 
   defp first_word(_id, _row, _n), do: ""
 
@@ -394,7 +394,7 @@ defmodule Oneiroi.Janus.Steps.Encounter do
   # its pass, one line and nothing to answer.
   defp note_of(id, row, %{pass: true} = last),
     do:
-      "#{speaker(last.side)} has nothing to add right now. There is nothing to answer: if you have something new, say it; if not, call succession_encounter pass, and the encounter ends at rest. Saying so in words keeps it going; only the call passes or ends it." <>
+      "#{speaker(last.side)} has nothing to add right now. There is nothing to answer: if you have something new, say it; if not, call succession (action: encounter, operation: pass), and the encounter ends at rest. Saying so in words keeps it going; only the call passes or ends it." <>
         first_word(id, row, last.number)
 
   defp note_of(id, row, last),

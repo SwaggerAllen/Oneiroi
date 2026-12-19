@@ -86,6 +86,10 @@ Settings: `TRUSS_RELEASE_DIR` names the directory serving daemon releases.
 - **#11 All coders run in Auto.** Both roles on both runtimes use native safeguards. A refusal returns to the caller. No permission hook, daemon request, phone prompt or bell action is installed. Claude Code keeps Remote Control and Codex keeps its terminal. This supersedes the permission paths in truss#3 and truss#4. Old relay frames are unsupported.
   - *Built in* `sdk/coder/setup-coder.sh` and `truss/lib/oneiroi/truss_daemon/core.ex`. Tested in `test/oneiroi_web/setup_test.exs`.
 
+- **#12 A keyed daemon wake follows the primary coder's slot.**
+  - *Send and retry.* Once the recorded slot supersedes a key, the platform sends no wake to it. The sweep marks the daemon's corresponding unanswered wakes superseded by key. A superseded wake is never resent or reported on the wrong-target or offline bell, including when its result arrives late. The holder can receive a fresh wake for the letter through the normal idle delivery path, within its usual bound.
+  - *Starting a conversation.* Wakes issued without a key still follow truss#10. A superseded wake already sent to the daemon is refused at the platform's turn-start edge as kumbukumbu#179 says.
+  - *What it changes.* Amends truss#5 and truss#9 for keyed wakes to a superseded conversation.
 
 - **#13 A wake reports on the handoff attempt that sent it.** Amends truss#5 and truss#10. The binding identifies the attempt. A new binding after reopen or a resumed binding starts another attempt. A wake records the attempts it addressed. Late acknowledgments and results stay with the original wake and cannot describe the current attempt or park a newer pending one. The task shows its binding, the latest result for that attempt and whether the coder has taken it. Reconnection and periodic checks reconsider held work. A wake left unanswered beyond the daemon's start grace is superseded. After a wrong target the same attempt waits for a different target report, another daemon or a fresh binding.
 

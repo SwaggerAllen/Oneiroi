@@ -270,6 +270,30 @@ defmodule Oneiroi.HouseholdSheetTest do
     assert Map.fetch!(sheet(ctx.household).turns, turn_id).ending == "skipped"
   end
 
+  test "a timed-out household settings read leaves the skip unattempted", ctx do
+    {:ok, %{turn: %{turn_id: turn_id}}} = register(ctx.jun)
+
+    [{aggregate, _}] =
+      Registry.lookup(
+        Oneiroi.Commanded.LocalRegistry,
+        {Oneiroi.Commanded, Oneiroi.Gaia.Household, "household-" <> ctx.household}
+      )
+
+    :ok = :sys.suspend(aggregate)
+
+    try do
+      refusal = run("household_skip", %{}, ctx.jun)
+      assert refusal =~ "Not done: the household settings lookup timed out."
+      assert refusal =~ "No skip was attempted."
+    after
+      :ok = :sys.resume(aggregate)
+    end
+
+    assert live(ctx.household).turn_id == turn_id
+    run("household_skip", %{}, ctx.jun)
+    assert Map.fetch!(sheet(ctx.household).turns, turn_id).ending == "skipped"
+  end
+
   test "16: her wake ending without turn_end ends her turn ended, the next issued then", ctx do
     t = seed_thread(ctx, "Winter rota")
     {:ok, _} = register(ctx.mira)

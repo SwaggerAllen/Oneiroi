@@ -34,6 +34,9 @@ defmodule Oneiroi.Kumbukumbu.Records do
   @callback check_citations(writer :: term(), fields :: map(), keys :: [term()]) ::
               {:ok, map(), [map()]} | {:error, term()}
 
+  @doc "Authored citation occurrences from the library's canonical grammar, in word order."
+  @callback citation_occurrences(String.t()) :: [map()]
+
   @doc """
   A record's citations kept as it is written (seshat#145): the library
   records each occurrence in `text` against the record (`kind` bookmark

@@ -15,8 +15,13 @@ defmodule Oneiroi.SimaQian.ContextFiles do
 
   def references(%ContextAssembled{injections: injections}), do: references(injections)
 
-  def references(%{"type" => @event, "version" => 2, "data" => %{"injections" => injections}}),
-    do: references(injections)
+  def references(%{
+        "type" => @event,
+        "version" => version,
+        "data" => %{"injections" => injections}
+      })
+      when version in [2, 3],
+      do: references(injections)
 
   def references(injections) when is_list(injections) do
     injections

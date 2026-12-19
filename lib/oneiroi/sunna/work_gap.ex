@@ -45,7 +45,12 @@ defmodule Oneiroi.Sunna.WorkGap do
   def continuing(resident_id, run_id, act, n) when is_integer(n),
     do: continuing_facts(events(resident_id), run_id, act, n)
 
-  @doc "The wrap's facts: its gaps alone, anchored on the run's last turn end (sunna#210)."
+  @doc """
+  The wrap's facts: its gaps, anchored on the run's last turn end
+  (sunna#210), and that end's `cause` (nil when no turn end was
+  recorded), which tells a run she ended herself (`"other"`) from one cut
+  by its rounds or the platform's wait (sunna#225).
+  """
   def wrap(resident_id, run_id, act), do: wrap_facts(events(resident_id), run_id, act)
 
   @doc "The continuing note's facts from a list of her work events, oldest first."
@@ -63,8 +68,8 @@ defmodule Oneiroi.Sunna.WorkGap do
     indexed = Enum.with_index(events)
 
     case last(indexed, &turn_ended?(&1, run_id, :any)) do
-      nil -> %{gaps: []}
-      {anchor, at} -> %{gaps: gaps(indexed, run_id, act, anchor, at)}
+      nil -> %{cause: nil, gaps: []}
+      {anchor, at} -> %{cause: anchor.cause, gaps: gaps(indexed, run_id, act, anchor, at)}
     end
   end
 

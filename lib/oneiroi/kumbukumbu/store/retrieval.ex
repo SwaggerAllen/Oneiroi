@@ -2,6 +2,25 @@
 # streams: the uses and their counts, the learned and cited edges, the
 # madeleine's vectors and the passages.
 
+defmodule Oneiroi.Kumbukumbu.Store.TurnFeedback do
+  @moduledoc "The feedback and output record for a captured resident turn."
+  use Ecto.Schema
+
+  @primary_key false
+  schema "kumbukumbu_turn_feedback" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:session_key, :string, primary_key: true)
+    field(:turn_ref, :string, primary_key: true)
+    field(:present, {:array, :map})
+    field(:outputs, {:array, :map})
+    field(:reading, :string)
+    field(:list_used, {:array, :string})
+    field(:text_used, {:array, :string})
+    field(:returned, {:array, :map})
+    field(:refused, {:array, :map})
+  end
+end
+
 defmodule Oneiroi.Kumbukumbu.Store.RetrievalUse do
   @moduledoc "One thing retrieval did with one target in a turn: considered, returned or used, and through what (the resident's work order, 2026-11-02)."
   use Ecto.Schema

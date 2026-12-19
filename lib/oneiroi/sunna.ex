@@ -103,6 +103,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.ClosingText
   alias Oneiroi.Sunna.CoderAlias
   alias Oneiroi.Sunna.CoderBells
+  alias Oneiroi.Sunna.CoderSweeps
   alias Oneiroi.Sunna.Delegations
   alias Oneiroi.Sunna.Firings
   alias Oneiroi.Sunna.QueueAutoMerge
@@ -459,17 +460,17 @@ defmodule Oneiroi.Sunna do
   )
 
   @doc "Sets free time's slots, HH:MMs (one as a string is a list of one); it is never removed (sunna#21, #22), and either party may move it."
-  @spec set_free_time(String.t(), [String.t()] | String.t() | nil, Oneiroi.Actor.t()) ::
+  @spec set_free_time(String.t(), [String.t()] | String.t() | nil, Oneiroi.Actor.t(), keyword()) ::
           :ok | {:error, term()}
-  defexport(set_free_time(resident_id, time, actor),
-    do: Schedules.set_free_time(resident_id, time, actor)
+  defexport(set_free_time(resident_id, time, actor, opts \\ []),
+    do: Schedules.set_free_time(resident_id, time, actor, opts)
   )
 
   @doc "Adds a one-off free-time slot (sunna#45): a time today or a day and time ahead, in her zone; either party; no cap."
-  @spec add_free_time_once(String.t(), String.t() | nil, String.t(), Oneiroi.Actor.t()) ::
+  @spec add_free_time_once(String.t(), String.t() | nil, String.t(), Oneiroi.Actor.t(), keyword()) ::
           :ok | {:error, term()}
-  defexport(add_free_time_once(resident_id, day, time, actor),
-    do: Schedules.add_free_time_once(resident_id, day, time, actor)
+  defexport(add_free_time_once(resident_id, day, time, actor, opts \\ []),
+    do: Schedules.add_free_time_once(resident_id, day, time, actor, opts)
   )
 
   @doc "The one-off free-time slots still ahead, in order (sunna#45)."
@@ -499,9 +500,10 @@ defmodule Oneiroi.Sunna do
   defexport(retry_round(resident_id, actor), do: Firings.retry_round(resident_id, actor))
 
   @doc "The main chat woken now with the core's note (brain#89)."
-  @spec wake_main_now(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
-  defexport(wake_main_now(resident_id, note, actor),
-    do: Firings.wake_main_now(resident_id, note, actor)
+  @spec wake_main_now(String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
+          :ok | {:error, term()}
+  defexport(wake_main_now(resident_id, note, actor, opts \\ []),
+    do: Firings.wake_main_now(resident_id, note, actor, opts)
   )
 
   @doc "Records her plan for the next free-time slot (sunna#31), written in the planning turn."
@@ -672,6 +674,13 @@ defmodule Oneiroi.Sunna do
   """
   @spec binding(String.t(), pos_integer(), String.t()) :: Bindings.t() | nil
   defexport(binding(household_id, task, act), do: Bindings.binding(household_id, task, act))
+
+  @doc "Runs each unfinished primary coder sweep through its recorded completion."
+  @spec recover_coder_sweeps(String.t(), (String.t(), String.t() -> :ok | {:error, term()})) ::
+          :ok | {:error, term()}
+  defexport(recover_coder_sweeps(resident_id, supersede_truss_wakes),
+    do: CoderSweeps.recover(resident_id, supersede_truss_wakes)
+  )
 
   @doc "The step her coder holds bound live to a conversation, in play; nil when none (truss#6)."
   @spec coder_step(String.t(), String.t()) :: map() | nil
