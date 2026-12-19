@@ -49,7 +49,7 @@ function mockReads() {
     { slug: 'music', state: 'active', note: null, proposed_by: null, created_at: '2026-11-01T00:00:00Z', decided_at: null },
     { slug: 'gone', state: 'retired', note: null, proposed_by: null, created_at: '2026-11-01T00:00:00Z', decided_at: null },
   ]);
-  vi.spyOn(api, 'retrieval').mockResolvedValue([{ target: 'bookmark/1', considered: 4, returned: 2, used: 1, last_returned_at: null, last_used_at: null }]);
+  vi.spyOn(api, 'retrieval').mockResolvedValue([{ target: 'bookmark/1', considered: 4, carried: 0, returned: 2, read: 1, used: 1, last_turn_ref: 't-2', last_read_at: null, last_returned_at: null, last_used_at: null }]);
   return vi.spyOn(api, 'bookmarksPage').mockResolvedValue({ bookmarks: [loose, pinned], more: false });
 }
 
@@ -99,7 +99,40 @@ describe('Soul › Memory', () => {
     render(wrap(<Memory onBack={() => undefined} />));
     fireEvent.click(await screen.findByRole('button', { name: 'Use' }));
     expect(screen.getByText('bookmark/1')).toBeTruthy();
-    expect(screen.getByText(/4 CONSIDERED · 2 RETURNED · 1 USED/)).toBeTruthy();
+    expect(screen.getByText(/4 CONSIDERED · 2 RETURNED · 1 READ · 1 USED/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Every turn/ }));
+  });
+
+  it('45a · separates a read from influence and missing paths from empty ones', async () => {
+    mockReads();
+    const row = { considered: 1, carried: 0, returned: 1, read: 1, used: 0, last_read_at: null, last_turn_ref: null, last_returned_at: null, last_used_at: null };
+    const target = 'journal/2026-12-10/1';
+    vi.mocked(api.retrieval).mockResolvedValue([
+      { ...row, target: 'journal/2026-12-10' },
+      { ...row, target: 'transcript/main' },
+      { ...row, target, last_turn_ref: 't-2' },
+    ]);
+    vi.spyOn(api, 'turnLearning').mockResolvedValue({
+      turn_ref: 't-2',
+      reading: 'list',
+      facts: [
+        { target, stage: 'returned', via: 'index', at: '2026-12-11T20:24:00Z', evidence: { origins: [{ origin: 'similarity', path: [] }, { origin: 'topic' }] } },
+        { target, stage: 'read', via: 'journal_read', at: '2026-12-11T20:24:01Z', evidence: null },
+      ],
+      changes: [],
+      cited: [],
+    });
+    render(wrap(<Memory onBack={() => undefined} />));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use' }));
+    expect(screen.getByText(/Day total/)).toBeTruthy();
+    expect(screen.getByText(/Session total/)).toBeTruthy();
+    expect(screen.getAllByText(/1 READ · 0 USED/)).toHaveLength(3);
+    fireEvent.click(screen.getByText('Latest turn evidence'));
+    expect(await screen.findByText('No weight changes recorded.')).toBeTruthy();
+    expect(screen.getByText('similarity · empty path')).toBeTruthy();
+    expect(screen.getByText('topic · path not recorded')).toBeTruthy();
+    expect(screen.getByText(/via journal_read/)).toBeTruthy();
+    expect(screen.queryByText(/Use citation/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Every turn/ }));
   });
 

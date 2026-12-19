@@ -115,6 +115,20 @@ defmodule Oneiroi.Brain do
   @impl Oneiroi.Component
   def config do
     [
+      {:resident_private_memory_enabled, "BRAIN_RESIDENT_PRIVATE_MEMORY_ENABLED",
+       cast: &__MODULE__.cast_on_off/1,
+       default: "off",
+       usage: "disabled agreement gate for protected local recall"},
+      {:resident_private_memory_lines, "BRAIN_RESIDENT_PRIVATE_MEMORY_LINES",
+       cast: :integer,
+       tag: :bound,
+       default: "2",
+       usage: "maximum protected lines inside the context ceiling"},
+      {:resident_private_memory_tokens, "BRAIN_RESIDENT_PRIVATE_MEMORY_TOKENS",
+       cast: :integer,
+       tag: :bound,
+       default: "300",
+       usage: "maximum estimated tokens inside remaining context"},
       {:chat_model, "BRAIN_CHAT_MODEL",
        default: "openai/gpt-4o-mini",
        usage:

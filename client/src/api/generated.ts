@@ -1822,11 +1822,15 @@ export interface ResidentThread {
   trunk: ThreadPost;
 }
 
-/** What retrieval did with one target (kumbukumbu#43): the target in citation form, how often it was considered, returned and used, and when last returned and used. The resident reads the same numbers. */
+/** What retrieval did with one target (kumbukumbu#43): the target in citation form, how often it was considered, returned, read and used, and when last returned, read and used. The resident reads the same numbers. */
 export interface RetrievalCount {
+  carried: number;
   considered: number;
+  last_read_at: string | null;
   last_returned_at: string | null;
+  last_turn_ref: string | null;
   last_used_at: string | null;
+  read: number;
   returned: number;
   target: string;
   used: number;
@@ -2605,6 +2609,24 @@ export interface Turn {
   /** a budget's stop (402): what stopped it and what to do */
   stopped?: { kind: string; meaning: string; remedy: string; };
   turn_ref: string;
+}
+
+export interface TurnLearning {
+  at?: string;
+  changes?: ({ after: number | null; before: number | null; from: string | number; step: string; to: string | number; })[];
+  cited?: ({ source: string; target: string; })[];
+  duplicates?: number;
+  facts: ({ at: string; evidence: { anchor?: string | null; budget?: { lines: number; outcome: string; spent: number; tokens: number; }; deduplicated?: boolean; lineage?: string | null; origins?: ({ alias?: string | null; anchor?: string | null; origin: string; path?: ({ from?: number | string; label?: string; to?: number | string; type?: string; })[] | null; person?: string; pin?: string | null; target?: string | null; topic?: string | null; weight?: number; })[]; path?: string | null; pin?: string | null; pinned?: boolean; pinned_at?: string | null; requested?: string | null; revision?: number | string; routes?: ({ at: string; evidence: { anchor?: string | null; budget?: { lines: number; outcome: string; spent: number; tokens: number; }; deduplicated?: boolean; lineage?: string | null; origins?: ({ alias?: string | null; anchor?: string | null; origin: string; path?: ({ from?: number | string; label?: string; to?: number | string; type?: string; })[] | null; person?: string; pin?: string | null; target?: string | null; topic?: string | null; weight?: number; })[]; path?: string | null; pin?: string | null; pinned?: boolean; pinned_at?: string | null; requested?: string | null; revision?: number | string; score?: number | null; span?: (string | null)[]; } | null; via: string; })[]; score?: number | null; span?: (string | null)[]; } | null; stage: string; target: string; via: string; })[];
+  identity?: string | null;
+  missing?: ({ kind: string; target?: string; targets?: string[]; })[];
+  paths?: Record<string, (({ from?: number | string; label?: string; to?: number | string; type?: string; })[])[]>;
+  provenance?: string | null;
+  reading?: string;
+  refused?: unknown[];
+  returned?: Record<string, string>;
+  session_key?: string;
+  turn_ref: string;
+  used?: ({ source: string; target: string; })[];
 }
 
 export type Uncertainty = 'low' | 'medium' | 'high';

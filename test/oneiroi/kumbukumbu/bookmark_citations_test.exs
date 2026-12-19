@@ -3,6 +3,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Tools.Bookmarks
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
@@ -51,6 +52,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
         session_key: ctx.key,
         resident: ctx.author
       })
+      |> Delivery.text()
 
     assert opened =~ "Citation 1: #{citation}"
     assert opened =~ "Citation 2: #{citation}"
