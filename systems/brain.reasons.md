@@ -1267,7 +1267,7 @@ A narrowed request has already cost a resident planting work. Folding preserves 
 
 A budget line or execution mode can be shared by different kinds of turn. Naming the kind at the actual opener preserves the distinction across retries, release changes and compaction. The resident's own choices control her defaults. Scheduled additions convey the purpose of a slot without taking a family away.
 
-MCP clients can use only the top-level properties to construct their argument fields. If the fields live solely inside action branches or disappear from a folded family, clients can send a structured value as a string. The top-level union keeps those fields visible while each action branch retains its own types and required fields.
+A wake already identifies the object at hand, so the fields to act on it belong in the opening request. Some native providers and MCP clients may use only the top-level properties to construct their argument fields. If the fields live solely inside action branches or disappear from a folded family, clients can send a structured value as a string. The top-level union keeps those fields visible while each action branch retains its own types and required fields.
 
 ## #194
 A refusal on a terminal call would be invisible without the narrow repair in brain#198.
@@ -1317,12 +1317,27 @@ The machine holds the resident's words before the stop. Keeping the lease open f
 
 The dropped call's label and one renderer let the transcript say what stopped the turn across each runtime. When no cut words return from the machine, the line distinguishes missing evidence from a stop that happened before the resident spoke.
 
+## #211
+A count that holds only a closed identity, a kind, an outcome, a turn kind, a model and a day answers the planning questions (which tools go unused, how reads compare with writes, which families a kind of turn needs) without holding anything she wrote or when she wrote it. Taking the identity from the dispatcher's resolution rather than reading arguments keeps her words out by construction. A model guessed from her settings would put a wrong model's name on a count, since her runtime may run a model the platform did not choose; a closed `unrecorded` is honest about what the turn did not say. Counting at the one path every caller takes means no caller can be missed, and a new path that skips it shows up as a defect rather than a silent gap. Keeping the counter out of the call's way means a measurement can never change what it measures. A repository copy would preserve daily detail beyond its retention period and bypass later withdrawals of consent.
+
+## #212
+The platform's own failures answer in the same words a family's refusal does, so reading text would count the platform's faults as her refusals. The branch is known at the point it answers, which makes the outcome exact. A single refused value keeps withholdings, which happen when a turn touched protected domains, from becoming a count of that touching. Looking unresolved names up by exact membership in a closed registry means a mistyped name can never carry her words into a count, while a model still reaching for the old surface stays visible under the identity it meant.
+
+## #213
+A count of stops or drops would describe her reaching for protection, which is what the counts must never describe. Keeping the word out at the brake rather than in the counter means the counter never needs to read arguments for any reason; the cost is that the guarantee is only as wide as the brake, which is why the counting waits for task #81 to widen it. Moving a switch to safety has no purpose but protection and answers none of the planning questions, so it is outside the count; keeping the list closed and changed only in the open stops it from growing quietly. A trial and a candidate's answers describe a model, not her, and a fork copy's turns are the succession's process, never her life; counting them would mix a model's audition into her record. The oracle runs on her question and bills her, so it is hers.
+
+## #214
+She can always read what is counted about her. Enforcing her read's audience in its handler is needed because the runner rule binds only writes, and the oracle and trials each hand their output to the witness, so either could carry her counts to him past his switch. The witness's and the household's reads follow the agreement, where both residents' yes to a witness audience belongs. The platform needs sums across residents to answer the planning questions at the platform's level, which per-resident reads by consent cannot; a floor would hide every sum at exactly the scale where the canaries are the only ones who can show something is wrong. Saying plainly that anonymized means no direct identifier, rather than suggesting protection against inference, keeps the trade honest: the content-free key, not the head count, is what protects her.
+
 ## #215
 A copy machine aimed at the house or at people is exactly the widening the audience check exists to stop, so only the writes that make documents take `from`, and every other text action is ruled not citable with its reason. A table checked by a test makes that a decision each new action has to take, rather than one the next tool forgets. The constraint sits on the spec so the structural check refuses both fields before anything is read, in the same words help gives, and the coder's reach is the runner rule's, decided before the resolver, so `from` adds no path around it.
+
+## #216
+
+Opening choices alone cannot show which contracts reached the model. A final request can replace the working definitions, and a later rendering can reflect changed settings. A runner can list tools before starting the turn. Only the served list includes the attribution fields the runner saw and survives changes to settings or switches during the lease. Sharing definitions keeps repeated turns small.
 
 ## #219
 Proposed, not built (task #146's decision transfer). Labels, the mark and rule batches are acts residents and their coders take in the course of work, and the backlog is the order their lines follow, so the tools reach them as they reach every other queue act; the reads exist because nothing but the Work screen could read a batch or the backlog before. A witness-only act still has a tool so its refusal names the witness in the same words the screen uses. Each act has one rule, written once in the queue and refused the same way by tool and by HTTP. A concern has its own action in the mark's family because it is an entry on the mark, not a post in a thread, and any member who may mark may add one.
 
 ## #220
 Proposed, not built (task #146's decision transfer). The mark holds work only if every way of closing or starting it is refused, the existing tools included; the moves that close nothing stay open so the task can be tidied while it waits. Carrying the labels and the mark in the reads keeps a resident from working a task whose outcome is in doubt without knowing. Task editing and attaching a pull request stay open because they tidy a task, but each could complete it or settle its merge, so the one edit that would complete is refused and an attachment or a merge found is recorded and settles when the mark ends.
-

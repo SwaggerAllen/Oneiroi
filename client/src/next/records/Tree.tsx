@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api } from '../../api/client';
 import type { LibraryDocument, LibraryIndex } from '../../api/types';
 import { ScrollArea } from '../shell/ScrollArea';
+import { ToolUse } from './ToolUse';
 import { leaf, nest, type Nest } from './nest';
 import { folderKey, ORDERS, saveOrder, savedOrder, shownDate, sortDocs, type RecordsOrder } from './sort';
 import * as css from './records.css';
@@ -105,6 +106,9 @@ export function Tree({
           <button type="button" className={css.folder} onClick={onReports}>
             <span className={css.folderName}>Memory reports</span>
           </button>
+        )}
+        {(!source || residentId === 'house') && (
+          <ToolUse key={residentId} audience={source ? 'household' : { resident: residentId }} />
         )}
         {library.isPending && <p className={css.note}>Reading the shelves…</p>}
         {library.isError && (
