@@ -135,6 +135,7 @@ defmodule OneiroiWeb.MCPController do
         turn = %{
           surface_kind: Map.get(held, :surface_kind, :unclassified),
           surface: Map.get(held, :surface),
+          model: Map.get(held, :model),
           mode: :chat,
           resident_id: adapter.resident_id,
           session_key: key,
@@ -162,9 +163,21 @@ defmodule OneiroiWeb.MCPController do
          }}
 
       {:error, %{kind: kind}} ->
+        Tools.refused_before_execute(
+          %{resident_id: adapter.resident_id},
+          name,
+          arguments["action"]
+        )
+
         {:ok, %{content: [%{type: "text", text: pinned_refused(kind, pinned)}], isError: true}}
 
       nil ->
+        Tools.refused_before_execute(
+          %{resident_id: adapter.resident_id},
+          name,
+          arguments["action"]
+        )
+
         {:ok,
          %{
            content: [%{type: "text", text: "No turn of yours is leased to this runner."}],
@@ -188,6 +201,7 @@ defmodule OneiroiWeb.MCPController do
 
     text =
       if match?(%{needs_turn: true}, action) and turn.turn_ref == nil do
+        Tools.refused_before_execute(turn, name, arguments["action"])
         "No turn is open: report turn-start first, then call this."
       else
         # What the call did with retrieval's targets is recorded against

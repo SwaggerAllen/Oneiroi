@@ -69,7 +69,10 @@ defmodule Oneiroi.AgathosDaimon.Resident.Contract do
          )}
 
       true ->
-        contract_proposed(c, contract.version + 1)
+        contract_proposed(
+          %{c | terms: Switches.draft(c.terms, contract.in_force)},
+          contract.version + 1
+        )
     end
   end
 
@@ -80,6 +83,9 @@ defmodule Oneiroi.AgathosDaimon.Resident.Contract do
       not Parties.party?(r, c.actor) ->
         {:error,
          Error.new(:agathos_daimon_not_a_party, :agathos_daimon_resident_switch_safe_not_a_party)}
+
+      Switches.mutual_only?(c.key) ->
+        {:error, Error.new(:agathos_daimon_mutual_only, :agathos_daimon_resident_mutual_switch)}
 
       is_nil(Switches.safe(c.key)) ->
         {:error,

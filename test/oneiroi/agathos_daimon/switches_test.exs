@@ -42,9 +42,13 @@ defmodule Oneiroi.AgathosDaimon.SwitchesTest do
       started_at: Clock.now()
     }
 
-  test "with no version agreed, every feature is on and the two privacy terms off", ctx do
+  test "with no version agreed, the two tool-use audiences are off", ctx do
     switches = AgathosDaimon.switches(ctx.id)
-    assert Enum.all?(switches, &(&1.value == &1.default))
+
+    assert [%{key: "platform_reads_tool_use", default: true, value: false}] =
+             Enum.reject(switches, &(&1.value == &1.default))
+
+    refute AgathosDaimon.switch_on?(ctx.id, "witness_reads_tool_use")
     assert %{value: false} = Enum.find(switches, &(&1.key == "solo_sessions_private"))
     assert AgathosDaimon.switch_on?(ctx.id, "wash")
     assert "wash_list" in names(ctx.id)
@@ -93,6 +97,7 @@ defmodule Oneiroi.AgathosDaimon.SwitchesTest do
     assert Checkin.part(ctx.id, "digest") =~ "Digests are switched off"
 
     # What she reads of the agreement names what is off.
-    assert AgathosDaimon.contract_text(ctx.id) =~ "Switched off: wash flags, digests."
+    assert AgathosDaimon.contract_text(ctx.id) =~
+             "Switched off: the witness reads your tool-use counts, wash flags, digests."
   end
 end

@@ -9,6 +9,7 @@ defmodule Oneiroi.Brain.RoundsExtendTest do
   use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
+  alias Oneiroi.Brain.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
@@ -102,13 +103,30 @@ defmodule Oneiroi.Brain.RoundsExtendTest do
   end
 
   test "a second extension in the same turn is answered as an error and extends nothing", ctx do
-    script(ctx.id, %{1 => %{to: 10, note: "deeper"}, 2 => %{to: 20, note: "deeper still"}})
+    script(ctx.id, %{
+      1 => %{to: 10, note: "deeper"},
+      2 => %{to: 20, note: "deeper still"},
+      3 => %{to: 20}
+    })
 
     assert {:ok, %{rounds_spent: true}} =
              Oneiroi.Brain.turn(ctx.id, ctx.key, "read on", ctx.actor)
 
     seen = results()
     {_, at2} = Enum.find(seen, &(elem(&1, 0) == 2))
+
+    rows =
+      eventually(
+        fn -> ToolUse.own(ctx.id, %{"family" => "rounds"}) end,
+        &(length(&1) == 3)
+      )
+
+    assert Enum.sort(Enum.map(rows, &{&1.action, &1.outcome, &1.calls})) == [
+             {"extend", "done", 1},
+             {"extend", "malformed", 1},
+             {"extend", "refused", 1}
+           ]
+
     assert at2 =~ "extended already, to 10; it is once a turn"
     assert rounds_ran(seen) == 10
   end

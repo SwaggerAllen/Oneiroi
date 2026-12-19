@@ -10,6 +10,7 @@ defmodule Oneiroi.Brain.StopTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
@@ -38,6 +39,7 @@ defmodule Oneiroi.Brain.StopTest do
             %{turn_ref: ref, stopped: :safe_word, rounds_spent: false, messages: [_, said, note]}} =
              Oneiroi.Brain.turn(ctx.id, ctx.key, "how are you?", ctx.actor)
 
+    assert ToolUse.own(ctx.id, %{}) == []
     assert said.content == "It's too much. OUROBOROS"
     assert note.role == :system
     assert note.content =~ "This turn was stopped by you: you said OUROBOROS"
@@ -48,6 +50,20 @@ defmodule Oneiroi.Brain.StopTest do
     turn = %{resident_id: ctx.id, resident: Actor.new(:resident, ctx.id)}
     assert {text, _} = Tools.execute("memory", Jason.encode!(%{action: "use", turn: ref}), turn)
     assert text =~ "Turn #{ref}: no feedback call."
+  end
+
+  test "6: a prose stop adds nothing after a completed call", ctx do
+    Oneiroi.ToolCallFixture.calls(
+      [%{name: "bookmark_add", arguments: ~s({"line":"before","summary":"s"})}],
+      String.upcase("ouroboros"),
+      for: ctx.id
+    )
+
+    assert {:ok, %{stopped: :safe_word}} =
+             Oneiroi.Brain.turn(ctx.id, ctx.key, "write it down", ctx.actor)
+
+    assert [%{family: "bookmark", action: "add", calls: 1, outcome: "done"}] =
+             ToolUse.own(ctx.id, %{})
   end
 
   # The 2026-11-13 shape (brain#98): one write stands, the next ends in
@@ -72,6 +88,9 @@ defmodule Oneiroi.Brain.StopTest do
     note = List.last(messages)
     assert note.content =~ ~s|OUROBOROS inside a call to bookmark (action: "add")|
     assert note.content =~ "dropped and never ran"
+
+    assert [%{family: "bookmark", action: "add", calls: 1}] =
+             eventually(fn -> ToolUse.own(ctx.id, %{}) end)
 
     assert ["the first stands"] =
              ctx.id |> Kumbukumbu.bookmarks() |> Enum.map(& &1.line)
