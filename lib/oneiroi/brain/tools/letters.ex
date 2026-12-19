@@ -181,7 +181,11 @@ defmodule Oneiroi.Brain.Tools.Letters do
         read_letters(turn, [letter])
 
         letter_whole(letter) <>
-          case Oneiroi.Seshat.memory_annotations(turn.resident_id, "letter/#{letter.number}") do
+          case Oneiroi.Seshat.memory_annotations(
+                 turn.resident_id,
+                 "letter/#{letter.number}",
+                 turn
+               ) do
             [] ->
               ""
 

@@ -35,6 +35,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
         # along (kumbukumbu#159); a line it does not name came by
         # similarity.
         paths: index[:paths] || %{},
+        reports: index[:reports] || %{},
         # Default context's run (kumbukumbu#154, brain#178): recorded on
         # the turn beside this injection, never on its row.
         traversal: index[:traversal]

@@ -506,6 +506,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
   end)
 
   fold(%Events.RetrievalRecorded{} = e, _metadata, fn multi ->
+    e = %{e | reports: report_map(e.reports)}
+
     multi =
       Multi.run(multi, :party, fn repo, _changes ->
         {:ok,
@@ -537,6 +539,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
             target: field(use, :target),
             stage: field(use, :stage),
             via: field(use, :via),
+            reports: reports(e, use),
             at: e.at
           }
         end)
@@ -600,11 +603,29 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     )
   end
 
+  defp report_map(map) when is_map(map),
+    do: Map.new(map, fn {k, v} -> {to_string(k), report_map(v)} end)
+
+  defp report_map(list) when is_list(list), do: Enum.map(list, &report_map/1)
+  defp report_map(value), do: value
+
+  defp reports(e, use) do
+    if e.reports && field(use, :stage) == "returned",
+      do: e.reports[field(use, :via) <> ":" <> field(use, :target)]
+  end
+
   defp feedback_returns(e) do
     for use <- e.uses, field(use, :stage) == "returned" do
       target = field(use, :target)
       via = field(use, :via)
-      Map.merge(use, return_provenance(via, target, e.paths))
+
+      case reports(e, use) do
+        [r | _] = all ->
+          Map.merge(use, %{origin: "report", filing: r["filing"], paths: [], reports: all})
+
+        nil ->
+          Map.merge(use, return_provenance(via, target, e.paths))
+      end
     end
   end
 

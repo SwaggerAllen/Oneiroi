@@ -184,6 +184,12 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "how many of the nearest are the turn's seed, what it is about: the edges read from them and learned from them; a guess"},
+      {:report_face_similarity, "KUMBUKUMBU_REPORT_FACE_SIMILARITY",
+       cast: &__MODULE__.cast_similarity/1,
+       tag: :bound,
+       required: false,
+       usage:
+         "minimum cosine similarity for a bookmark face, set by the witness. Unset disables all faces."},
       {:index_min_similarity_percent, "KUMBUKUMBU_INDEX_MIN_SIMILARITY_PERCENT",
        cast: :integer,
        default: "0",
@@ -990,6 +996,9 @@ defmodule Oneiroi.Kumbukumbu do
   )
 
   @doc "Records what retrieval did in a turn: each use `%{target, stage, via}`, stage considered, returned or used; `feedback:` the feedback tool's reading, list and refusals (kumbukumbu#156)."
+  @spec report_acts(String.t(), pos_integer()) :: [map()]
+  defexport(report_acts(id, number), do: Conversations.report_acts(id, number))
+
   @spec record_retrieval(
           String.t(),
           String.t(),
@@ -1726,8 +1735,8 @@ defmodule Oneiroi.Kumbukumbu do
 
   @doc "The ranked index for this turn's vector within the current domain of `session_key` (kumbukumbu#46); by recency without one; `rows` the turn's `turn_bookmarks/1`, or nil to read them."
   @spec ranked_index(String.t(), String.t() | nil, [float()] | nil, [map()] | nil) :: map()
-  defexport(ranked_index(resident_id, session_key, vector, rows \\ nil),
-    do: Memories.ranked_index(resident_id, session_key, vector, rows)
+  defexport(ranked_index(resident_id, session_key, vector, rows \\ nil, audience \\ nil),
+    do: Memories.ranked_index(resident_id, session_key, vector, rows, audience)
   )
 
   @doc "The cited bookmark lines and saved routes from the index and draw actually shown; `rows` the turn's `turn_bookmarks/1`, or nil to read them."
@@ -2111,4 +2120,13 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(tell_reacts(resident_id, through, session_key),
     do: Oneiroi.Kumbukumbu.Reacts.tell(resident_id, through, session_key)
   )
+
+  @doc false
+  def cast_similarity(value) do
+    case Float.parse(value) do
+      {n, ""} when n >= -1 and n <= 1 -> {:ok, n}
+      # oneiroi:allow error_site: a configuration cast returns the reason at boot
+      _ -> {:error, "expected a cosine similarity between -1 and 1"}
+    end
+  end
 end

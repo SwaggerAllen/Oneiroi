@@ -471,7 +471,8 @@ defmodule Oneiroi.Brain.Turn.Assembly do
         turn.resident_id,
         turn.session_key,
         ranked && vector,
-        Map.get(turn, :bookmark_rows)
+        Map.get(turn, :bookmark_rows),
+        Map.get(turn, :audience)
       )
 
     {session, _count} = session_of(turn)

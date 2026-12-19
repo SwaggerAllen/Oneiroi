@@ -57,7 +57,10 @@ defmodule Oneiroi.Brain.Uses do
           seeds = inj |> field(:seeds) |> List.wrap()
           paths = field(inj, :paths)
 
-          Enum.flat_map(refs -- explored, &index_return(Ref.target("bookmark", &1), paths)) ++
+          Enum.flat_map(
+            refs -- explored,
+            &index_return(Ref.target("bookmark", &1), paths, field(inj, :reports) || %{})
+          ) ++
             Enum.map(explored, &use(Ref.target("bookmark", &1), "returned", "explored")) ++
             Enum.map(seeds, &use(Ref.target("bookmark", &1), "seed", "index"))
 
@@ -302,12 +305,20 @@ defmodule Oneiroi.Brain.Uses do
   # recorded them (kumbukumbu#159): `[]` when it came by similarity, and
   # no `paths` at all from an index that recorded none, so the learner
   # reads it as reached with its path missing.
-  defp index_return(target, nil), do: both(target, "index")
+  defp index_return(target, nil, _), do: both(target, "index")
 
-  defp index_return(target, paths) do
+  defp index_return(target, paths, reports) do
     [considered, returned] = both(target, "index")
-    [considered, Map.put(returned, :paths, field(paths, target) || [])]
+    returned = Map.put(returned, :paths, field(paths, target) || [])
+
+    case reports[target] do
+      nil -> [considered, returned]
+      n -> [considered, Map.put(returned, :reports, [report(n, target, "returned")])]
+    end
   end
+
+  def report(n, target, how),
+    do: %{"filing" => n, "origin" => "report", "paths" => [], "target" => target, "how" => how}
 
   defp use(target, stage, via), do: %{target: target, stage: stage, via: via}
 

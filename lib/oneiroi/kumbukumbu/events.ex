@@ -471,7 +471,7 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # authored citation routes alongside each return's original path.
     # A key in `citation_paths` adds citation as an origin.
     use Oneiroi.Event,
-      version: 5,
+      version: 6,
       fields: [
         :id,
         :resident_id,
@@ -485,7 +485,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :paths,
         :turn,
         :feedback_record,
-        :citation_paths
+        :citation_paths,
+        :reports
       ],
       added: [
         :embedding_model,
@@ -494,7 +495,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :paths,
         :turn,
         :feedback_record,
-        :citation_paths
+        :citation_paths,
+        :reports
       ]
   end
 

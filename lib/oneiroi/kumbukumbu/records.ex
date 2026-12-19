@@ -17,6 +17,7 @@ defmodule Oneiroi.Kumbukumbu.Records do
   """
 
   @doc "`:ok` when the row exists for the resident, `:absent` when it does not."
+  @callback bookmark_faces(String.t(), map() | nil, list(), float()) :: [map()]
   @callback exists(resident_id :: String.t(), kind :: String.t(), id :: String.t()) ::
               :ok | :absent
 

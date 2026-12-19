@@ -519,7 +519,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       feedback: Keyword.get(opts, :feedback),
       feedback_record: Keyword.get(opts, :feedback_record),
       paths: paths(uses),
-      citation_paths: citation_paths(uses)
+      citation_paths: citation_paths(uses),
+      reports: reports(uses)
     }
 
     case dispatch.(command) do
@@ -540,7 +541,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         :feedback,
         :feedback_record,
         :paths,
-        :citation_paths
+        :citation_paths,
+        :reports
       ])
 
     with :ok <-
@@ -584,6 +586,17 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       end
     end
   end
+
+  defp reports(uses) do
+    by_return =
+      for %{stage: "returned", target: t, via: via, reports: reports} <- uses,
+          into: %{},
+          do: {via <> ":" <> t, reports}
+
+    if map_size(by_return) > 0, do: by_return
+  end
+
+  def report_acts(id, n), do: Scope.resident(id, fn -> Store.report_acts(id, n) end)
 
   defp citation_paths(uses) do
     paths = Map.new(for %{target: target, citation_paths: paths} <- uses, do: {target, paths})

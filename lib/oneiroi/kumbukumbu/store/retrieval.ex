@@ -34,6 +34,7 @@ defmodule Oneiroi.Kumbukumbu.Store.RetrievalUse do
     field(:turn_ref, :string)
     field(:target, :string)
     field(:stage, :string)
+    field(:reports, {:array, :map})
     field(:via, :string)
     field(:at, :utc_datetime_usec)
   end

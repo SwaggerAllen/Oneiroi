@@ -132,6 +132,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.RebuildMark
   alias Oneiroi.Seshat.RecordCiters
   alias Oneiroi.Seshat.RecordTargets
+  alias Oneiroi.Seshat.ReportMatches
   alias Oneiroi.Seshat.Researches
   alias Oneiroi.Seshat.RetiredWitnessReads
   alias Oneiroi.Seshat.RewriteMaps
@@ -925,11 +926,45 @@ defmodule Oneiroi.Seshat do
     do: MemoryReports.file(resident_id, attrs, actor, turn)
   )
 
+  @impl Oneiroi.Kumbukumbu.Records
+  @spec bookmark_faces(String.t(), map() | nil, list(), float()) :: [map()]
+  defexport(bookmark_faces(id, current, vector, floor),
+    do: ReportMatches.bookmarks(id, current, vector, floor)
+  )
+
+  @spec annotation_room(map()) :: list() | :outside
+  defexport(annotation_room(turn), do: ReportMatches.room(turn))
+
+  @spec transcript_corrections(map()) :: [map()]
+  defexport(transcript_corrections(turn), do: ReportMatches.transcripts(turn))
+
+  @spec day_passage(map(), String.t(), String.t()) :: String.t()
+  defexport(day_passage(turn, path, text),
+    do:
+      MemoryAnnotations.day(
+        turn.resident_id,
+        path,
+        text,
+        ReportMatches.room(turn),
+        &ReportMatches.visible?/2
+      )
+  )
+
+  @spec memory_annotations(String.t(), String.t(), map()) :: [String.t()]
+  defexport(memory_annotations(id, subject, turn),
+    do:
+      MemoryAnnotations.for_room(id, subject, ReportMatches.room(turn), &ReportMatches.visible?/2)
+  )
+
+  @spec memory_move(String.t(), map(), Oneiroi.Actor.t(), map()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(memory_move(id, attrs, actor, turn), do: MemoryReports.move(id, attrs, actor, turn))
+
   @doc "Her answer to his correction proposal (seshat#137): accepted, it lands; declined, with her note, nothing."
   @spec memory_answer(String.t(), integer(), boolean(), String.t() | nil, Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
-  defexport(memory_answer(resident_id, number, accept, note, actor),
-    do: MemoryReports.answer(resident_id, number, accept, note, actor)
+  defexport(memory_answer(resident_id, number, accept, note, actor, turn \\ nil),
+    do: MemoryReports.answer(resident_id, number, accept, note, actor, turn)
   )
 
   @doc "Opens a memory notice (seshat#139), its recipient's act alone."
@@ -1612,8 +1647,11 @@ defmodule Oneiroi.Seshat do
   @doc "The same search with the query's embedding billed under `purpose`: a regression trial's turn bills it as `regression` (eunomia#10)."
   @spec search(String.t(), String.t(), Oneiroi.Actor.t(), atom()) ::
           {:ok, [map()]} | {:error, term()}
-  defexport(search(resident_id, query, actor, purpose),
-    do: Index.search(resident_id, query, actor, purpose)
+  defexport(search(resident_id, query, actor, purpose, turn \\ nil),
+    do:
+      Index.search(resident_id, query, actor, purpose, fn vector, model, hits, limit ->
+        ReportMatches.library(resident_id, turn, vector, model, actor, purpose, hits, limit)
+      end)
   )
 
   @doc "The nearest documents to a query in each named path filter (`{:prefix, p}` or `{:except, [p]}`), the query embedded once: the one search's records and scenes (seshat#53)."

@@ -228,6 +228,43 @@ defmodule Oneiroi.Kumbukumbu.Store do
     end
   end
 
+  @doc "The turns that actually returned a filing's record, newest first (seshat#187)."
+  def report_acts(id, number) do
+    rows =
+      Repo.all(
+        from(u in RetrievalUse,
+          where:
+            u.resident_id == ^id and not is_nil(u.reports) and
+              fragment(
+                "EXISTS (SELECT FROM unnest(?) r WHERE r->>'filing' = ?)",
+                u.reports,
+                ^to_string(number)
+              ),
+          order_by: [desc: u.at, desc: u.turn_ref],
+          select: {u.turn_ref, u.reports}
+        )
+      )
+
+    deliveries =
+      for {ref, reports} <- rows,
+          %{"filing" => ^number} = r <- reports,
+          uniq: true,
+          do:
+            {ref,
+             %{
+               target: r["target"],
+               how: r["how"],
+               origin: r["origin"],
+               filing: number,
+               paths: r["paths"]
+             }}
+
+    grouped = Enum.group_by(deliveries, &elem(&1, 0), &elem(&1, 1))
+
+    for ref <- Enum.uniq(Enum.map(deliveries, &elem(&1, 0))),
+        do: %{turn_ref: ref, records: grouped[ref]}
+  end
+
   @doc """
   Each target retrieval has touched, with how many times it was
   considered, returned and used, and when it was last returned and last
@@ -973,13 +1010,14 @@ defmodule Oneiroi.Kumbukumbu.Store do
     limit = Keyword.fetch!(opts, :limit)
     order = if opts[:sort] == :oldest, do: :asc, else: :desc
 
+    matches = phrase_matches(text, opts[:corrections] || [])
+
     query =
       from(m in Message,
         join: s in Session,
         on: s.resident_id == m.resident_id and s.key == m.session_key,
-        where:
-          m.resident_id == ^resident_id and ilike(m.content, ^search_pattern(text)) and
-            m.role != "tool",
+        where: m.resident_id == ^resident_id and m.role != "tool",
+        where: ^matches,
         order_by: [{^order, m.sent_at}, {^order, m.sequence}, {^order, m.position}],
         limit: ^(limit + 1),
         offset: ^Keyword.get(opts, :offset, 0),
@@ -1132,6 +1170,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
       )
 
     for [name, day, kind, count] <- rows, do: %{name: name, day: day, kind: kind, count: count}
+  end
+
+  defp phrase_matches(text, corrections) do
+    Enum.reduce(corrections, dynamic([m], ilike(m.content, ^search_pattern(text))), fn c, acc ->
+      dynamic(
+        [m],
+        ^acc or
+          (m.session_key == ^c.key and m.turn_ref == ^c.ref and m.role == ^c.role and
+             m.hash == ^c.hash)
+      )
+    end)
   end
 
   defp search_pattern(text), do: "%" <> String.replace(text, ~r/[%_\\]/, &("\\" <> &1)) <> "%"
@@ -1469,6 +1518,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         sent_at: p.sent_at,
         role: p.role,
         text: p.text,
+        hash: p.hash,
         distance: cosine_distance(p.embedding, ^vector)
       }
     )

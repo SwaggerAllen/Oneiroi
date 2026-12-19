@@ -11,6 +11,7 @@ defmodule Oneiroi.Seshat.MemoryAnnotations do
 
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.Effect
   alias Oneiroi.Seshat.Store.MemoryFiling
 
   @doc "Every correction filed on `subject`, oldest first."
@@ -48,6 +49,57 @@ defmodule Oneiroi.Seshat.MemoryAnnotations do
   @doc "A line for each correction of `subject`."
   @spec lines(String.t(), String.t()) :: [String.t()]
   def lines(resident_id, subject), do: Enum.map(of(resident_id, subject), &line/1)
+
+  def rendered(f) do
+    line(f)
+    |> String.replace_prefix(
+      "Correction #{f.number} ",
+      "Correction [#{Effect.domain(Effect.of(f))}] "
+    )
+    |> String.replace(~r/[\r\n]+/, " ")
+  end
+
+  def strip(path, text) do
+    if String.starts_with?(path, ["journal/", "scenes/"]),
+      do: String.replace(text, ~r/^(?:  - )?_Annotated: Correction [^\n]*_\n?/m, ""),
+      else: text
+  end
+
+  def for_room(id, subject, room, visible) do
+    for f <- of(id, subject), room != :outside, visible.(f, room), do: line(f)
+  end
+
+  def day(id, path, text, room, visible) do
+    if String.starts_with?(path, ["journal/", "scenes/"]) and
+         String.contains?(text, "_Annotated: Correction ") do
+      prefix =
+        String.replace(
+          Path.rootname(path),
+          ~r/^(journal|scenes)\/(\d{4}-\d{2}-\d{2})-\d+$/,
+          "\\1/\\2"
+        )
+
+      notes =
+        under(id, prefix <> "#")
+        |> Map.values()
+        |> List.flatten()
+
+      Enum.reduce(notes, text, fn f, body ->
+        show(f, body, room != :outside and visible.(f, room))
+      end)
+    else
+      text
+    end
+  end
+
+  defp show(f, body, true),
+    do: String.replace(body, "_Annotated: #{rendered(f)}_", "_Annotated: #{line(f)}_")
+
+  defp show(f, acc, false) do
+    Enum.reduce([rendered(f), line(f)], acc, fn words, body ->
+      String.replace(body, ["  - _Annotated: #{words}_\n", "_Annotated: #{words}_\n"], "")
+    end)
+  end
 
   @doc "One correction as a line beside the record: when, why, and the words it corrects."
   @spec line(map()) :: String.t()

@@ -178,7 +178,7 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   day or scenes day document carries them in its own text, from the
   server. Not built: annotations beside a message or a letter she sent,
   which live in Chat and Mail rather than this tab.
-- **A filing's effect** (proposed, not built: seshat#185 to #188,
+- **A filing's effect** (seshat#185 to #188,
   kumbukumbu#226 to #228). The preview of **Propose a correction** and
   of **Correct** shows the server's effect line beside the platform
   report: the family (`applied`, `shown_beside` or none), what will

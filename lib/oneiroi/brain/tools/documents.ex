@@ -350,7 +350,11 @@ defmodule Oneiroi.Brain.Tools.Documents do
       %{entries: entries, delta: delta} = d ->
         read_journal(turn, d.day, entries)
 
-        Seshat.journal_render(turn.resident_id, d.day, entries) <>
+        Seshat.day_passage(
+          turn,
+          "journal/#{d.day}.md",
+          Seshat.journal_render(turn.resident_id, d.day, entries)
+        ) <>
           "\nDelta: #{delta.plan} planned, #{delta.done} of #{delta.todo} todos done, #{delta.wrap} wrap " <>
           if(delta.unwrapped, do: "(planned and not wrapped).", else: "lines.")
     end

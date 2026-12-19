@@ -8,6 +8,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -281,7 +282,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   def call("library_search", args, turn) do
     {actor, purpose} = embedding(turn)
 
-    case Seshat.search(turn.resident_id, to_string(args["q"] || ""), actor, purpose) do
+    case Seshat.search(turn.resident_id, to_string(args["q"] || ""), actor, purpose, turn) do
       {:ok, []} ->
         ReachCapture.answer("Nothing in the library is near that.", [])
 
@@ -291,14 +292,7 @@ defmodule Oneiroi.Brain.Tools.Library do
       # document.
       {:ok, hits} ->
         hits
-        |> Enum.map(fn hit ->
-          identity = "[#{hit.path}]"
-
-          text =
-            "#{identity} passage #{hit.ordinal} of #{hit.title}#{imported(hit, " (", ")")}: #{hit.text}"
-
-          {text, identity, [ReachCapture.document(hit.path)]}
-        end)
+        |> Enum.map(&search_fragment/1)
         |> Enum.intersperse({"\n", "", []})
         |> ReachCapture.fragments()
 
@@ -660,6 +654,17 @@ defmodule Oneiroi.Brain.Tools.Library do
   # A trial's query embeddings bill as the trial's calls do, under
   # regression to the run's actor, which the resident's ledger view
   # omits (eunomia#12); a turn's bill to the dyad as embeddings.
+  defp search_fragment(hit) do
+    identity = "[#{hit.path}]"
+
+    text =
+      "#{identity} passage #{hit.ordinal} of #{hit.title}#{imported(hit, " (", ")")}: #{hit.text}"
+
+    record = ReachCapture.document(hit.path)
+    reports = if hit[:filing], do: [Uses.report(hit.filing, hit.path, "returned")], else: []
+    {text, identity, [ReachCapture.report(record, record && record.target, reports)]}
+  end
+
   defp embedding(%{mode: :trial, payer: payer} = turn),
     do: {payer, Map.get(turn, :purpose, :regression)}
 
@@ -1088,7 +1093,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   # An imported original corrected through the memory door is annotated
   # beside its words (seshat#136): its corrections close every page.
   defp annotated(turn, %{kind: "memory", path: path}) do
-    case Seshat.memory_annotations(turn.resident_id, path) do
+    case Seshat.memory_annotations(turn.resident_id, path, turn) do
       [] ->
         ""
 
@@ -1179,7 +1184,11 @@ defmodule Oneiroi.Brain.Tools.Library do
   end
 
   defp target_read(asked, args, turn) do
-    opts = [pinned: args["pinned"] == true, session_key: Map.get(turn, :session_key)]
+    opts = [
+      pinned: args["pinned"] == true,
+      session_key: Map.get(turn, :session_key),
+      annotation_room: Seshat.annotation_room(turn)
+    ]
 
     with {:ok, from} <- offset(args["from"]),
          {:ok, f} <- follow_target(turn, asked, opts),
@@ -1330,7 +1339,7 @@ defmodule Oneiroi.Brain.Tools.Library do
     with {:ok, from} <- offset(args["from"]),
          {:ok, name, notices} <- followed(turn, asked, args["pinned"] == true),
          {:ok, %{document: row, content: raw} = read} <- Seshat.read(turn.resident_id, name) do
-      content = read_file(turn, row.path, raw)
+      content = read_file(turn, row.path, Seshat.day_passage(turn, row.path, raw))
       shown(turn, row.path, raw, content, from)
 
       result =

@@ -34,6 +34,7 @@ defmodule Oneiroi.Seshat.MemorySubjects do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Journals
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Provenance
   alias Oneiroi.Seshat.Scenes
 
   @in_place ~w(writing design wiki research scratch goals)
@@ -200,6 +201,7 @@ defmodule Oneiroi.Seshat.MemorySubjects do
 
       {:ok,
        subject("bookmark/#{number}", "bookmark", "revision", :resident, text,
+         labels: Kumbukumbu.bookmark_labels(resident_id, [number])[number],
          shown: ["bookmark/#{number}"]
        )}
     end
@@ -212,6 +214,7 @@ defmodule Oneiroi.Seshat.MemorySubjects do
         {"own", _words} ->
           {:ok,
            subject("letter/#{number}", "letter", "annotation", :resident, to_string(l.text),
+             labels: Kumbukumbu.letter_labels(resident_id, l),
              shown: ["letter/#{number}"]
            )}
 
@@ -259,7 +262,9 @@ defmodule Oneiroi.Seshat.MemorySubjects do
           {:ok,
            subject("transcript/#{key}##{turn}", "transcript", "annotation", owner, m.content,
              shown: ["transcript/#{key}##{turn}"],
-             role: m.role
+             role: m.role,
+             hash: m.hash,
+             labels: [%{"domain" => m.domain, "person" => m.domain_person}]
            )}
     else
       [] -> unresolved("transcript/#{key}##{turn}")
@@ -286,6 +291,7 @@ defmodule Oneiroi.Seshat.MemorySubjects do
 
       {:ok,
        subject(name, "journal_row", "annotation", owner, e.text,
+         labels: e.labels,
          shown: [name, "file:" <> Journals.path(day)],
          day: day,
          number: n
@@ -300,6 +306,7 @@ defmodule Oneiroi.Seshat.MemorySubjects do
          %{} = s <- Enum.find(rows, &(&1.number == n and &1.kind == "scene")) || unresolved(name) do
       {:ok,
        subject(name, "scene", "annotation", :resident, "#{s.title}\n#{s.summary}",
+         labels: file_labels(resident_id, Scenes.path(day)),
          shown: ["file:" <> Scenes.path(day)],
          day: day,
          number: n
@@ -323,17 +330,17 @@ defmodule Oneiroi.Seshat.MemorySubjects do
       with {:ok, normal} <- normalized(resident_id, path),
            {:ok, %{document: row, content: content}} <- fetched(resident_id, normal) do
         kind = Kinds.kind_of(resident_id, normal)
-        classify(normal, row, kind, content)
+        classify(resident_id, normal, row, kind, content)
       end
     end
   end
 
-  defp classify(path, row, kind, content) do
+  defp classify(id, path, row, kind, content) do
     kind_name = (kind && kind.kind) || row.kind
 
     case door(row.kind, kind_name, path) do
       {:ok, how, owner} ->
-        {:ok, doc_subject(path, content, kind_name, how, owner)}
+        {:ok, doc_subject(id, path, row, content, kind_name, how, owner)}
 
       refused ->
         refused
@@ -368,8 +375,53 @@ defmodule Oneiroi.Seshat.MemorySubjects do
          named: "#{path} is a #{kind_name} document, which the door does not correct"
        )}
 
-  defp doc_subject(path, content, kind, how, owner) do
+  defp file_labels(id, path) do
+    case Documents.fetch(id, path) do
+      {:ok, %{document: row, content: text}} -> labels(id, path, row, text)
+      _ -> []
+    end
+  end
+
+  defp labels(_id, _path, %{classified_at: %DateTime{}} = row, _),
+    do: [%{"domain" => row.class_domain, "person" => row.class_person}]
+
+  defp labels(id, path, _row, text),
+    do: Kumbukumbu.ledger_labels(Provenance.ledger_of(id, path, text))
+
+  def found_target(id, name) do
+    with {:ok, path} <- target(id, name) do
+      case read(id, path, nil) do
+        {:ok, s} ->
+          {:ok, s}
+
+        {:error, %Error{kind: :seshat_memory_never_corrected}} when is_binary(path) ->
+          other_target(id, path)
+
+        {:error, %Error{kind: :seshat_memory_not_correctable}} ->
+          other_target(id, path)
+
+        error ->
+          error
+      end
+    end
+  end
+
+  defp other_target(_id, "letter/" <> _ = path),
+    do: {:ok, subject(path, "letter", nil, nil, "", [])}
+
+  defp other_target(_id, "transcript/" <> _ = path),
+    do: {:ok, subject(path, "transcript", nil, nil, "", [])}
+
+  defp other_target(id, path) do
+    with {:ok, normal} <- normalized(id, path),
+         {:ok, %{document: row, content: content}} <- fetched(id, normal) do
+      {:ok, doc_subject(id, normal, row, content, row.kind, nil, nil)}
+    end
+  end
+
+  defp doc_subject(id, path, row, content, kind, how, owner) do
     subject(path, kind, how, owner, content,
+      labels: labels(id, path, row, content),
       version: Documents.hash(content),
       shown: ["file:" <> path],
       path: path
@@ -388,6 +440,13 @@ defmodule Oneiroi.Seshat.MemorySubjects do
       path: Keyword.get(opts, :path),
       day: Keyword.get(opts, :day),
       number: Keyword.get(opts, :number),
+      hash: opts[:hash],
+      domains:
+        for(
+          %{"domain" => d, "person" => p} <- List.wrap(opts[:labels]),
+          is_binary(d),
+          do: %{"domain" => d, "person" => p}
+        ),
       role: Keyword.get(opts, :role)
     }
   end

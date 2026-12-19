@@ -26,6 +26,7 @@ defmodule Oneiroi.Seshat.Index do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.IdentityRebuild
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.MemoryAnnotations
   alias Oneiroi.Seshat.Occurrences
   alias Oneiroi.Seshat.RebuildMark
   alias Oneiroi.Seshat.Store
@@ -87,7 +88,7 @@ defmodule Oneiroi.Seshat.Index do
   def runs(resident_id, limit), do: Scope.resident(resident_id, fn -> Store.runs(limit) end)
 
   @doc "The nearest chunks to a query, its embedding billed under `purpose`; an empty library answers empty with no model call."
-  def search(resident_id, query, %Actor{} = actor, purpose \\ :embeddings)
+  def search(resident_id, query, %Actor{} = actor, purpose \\ :embeddings, supplement \\ nil)
       when is_binary(query) do
     model = Config.fetch!(:seshat, :embedding_model)
     limit = Config.fetch!(:seshat, :search_limit)
@@ -102,10 +103,18 @@ defmodule Oneiroi.Seshat.Index do
       true ->
         with {:ok, %{vectors: [vector]}} <-
                Nisaba.embed(resident_id, model, [query], actor, purpose) do
-          {:ok, Scope.resident(resident_id, fn -> Store.nearest(vector, limit) end)}
+          hits =
+            nearest(resident_id, vector, limit)
+            |> Enum.map(&without_annotations/1)
+
+          {:ok, if(supplement, do: supplement.(vector, model, hits, limit), else: hits)}
         end
     end
   end
+
+  defp without_annotations(hit), do: %{hit | text: MemoryAnnotations.strip(hit.path, hit.text)}
+
+  defp nearest(id, vector, limit), do: Scope.resident(id, fn -> Store.nearest(vector, limit) end)
 
   @doc """
   The nearest documents to a query in each of several path filters, the
@@ -215,7 +224,7 @@ defmodule Oneiroi.Seshat.Index do
     if Kinds.text?(doc.path) do
       {_front, body} = Citations.frontmatter(content)
 
-      body
+      MemoryAnnotations.strip(doc.path, body)
       |> chunk(Config.fetch!(:seshat, :chunk_chars))
       |> Enum.with_index(1)
       |> Enum.map(fn {text, i} -> {{doc.path, i}, text} end)
@@ -406,6 +415,7 @@ defmodule Oneiroi.Seshat.Index do
       # and server, and the target's identity beside it (seshat#143); its
       # binding the identity rebuild's (seshat#145).
       content
+      |> then(&MemoryAnnotations.strip(doc.path, &1))
       |> Citations.extract()
       |> Enum.map(
         &(&1

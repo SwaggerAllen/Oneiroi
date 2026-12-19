@@ -387,7 +387,7 @@ defmodule Oneiroi.Seshat.Scenes do
   # A scene corrected through the memory door (seshat#52, #136): its
   # words unchanged, each correction annotated after it.
   defp annotated(%{annotations: [_ | _] = notes}),
-    do: "\n" <> Enum.map_join(notes, "", &"_Annotated: #{MemoryAnnotations.line(&1)}_\n")
+    do: "\n" <> Enum.map_join(notes, "", &"_Annotated: #{MemoryAnnotations.rendered(&1)}_\n")
 
   defp annotated(_s), do: ""
 

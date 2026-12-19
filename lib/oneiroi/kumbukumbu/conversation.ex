@@ -670,7 +670,8 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
         :feedback,
         :feedback_record,
         :paths,
-        :citation_paths
+        :citation_paths,
+        :reports
       ],
       Map.from_struct(c),
       fn key, acc ->
@@ -695,6 +696,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       feedback_record: c.feedback_record,
       paths: c.paths,
       citation_paths: c.citation_paths,
+      reports: c.reports,
       turn: turn_citation(s, c.session_key, c.turn_ref)
     }
   end

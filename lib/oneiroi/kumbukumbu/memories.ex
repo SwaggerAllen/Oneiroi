@@ -638,9 +638,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   records what it considered, returned and drew.
   """
   @spec ranked_index(String.t(), String.t() | nil, [float()] | nil, [map()] | nil) :: map()
-  def ranked_index(resident_id, session_key, vector, rows \\ nil)
+  def ranked_index(resident_id, session_key, vector, rows \\ nil, audience \\ nil)
 
-  def ranked_index(resident_id, session_key, nil, rows),
+  def ranked_index(resident_id, session_key, nil, rows, _private?),
     do:
       resident_id
       |> index(session_key, rows)
@@ -653,7 +653,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         paths: %{}
       })
 
-  def ranked_index(resident_id, session_key, vector, rows) do
+  def ranked_index(resident_id, session_key, vector, rows, audience) do
     unpinned = (rows || with_domains(resident_id)) |> Enum.reject(& &1.pinned_at)
     {current, in_room, held} = split(resident_id, session_key, unpinned)
     by_number = Map.new(in_room, &{&1.number, &1})
@@ -662,6 +662,13 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     lines = Config.fetch!(:kumbukumbu, :index_lines)
     explore = Config.fetch!(:kumbukumbu, :explore_lines)
 
+    floor = Config.fetch!(:kumbukumbu, :report_face_similarity)
+
+    faces =
+      if own_context?(audience) and is_number(floor),
+        do: records().bookmark_faces(resident_id, current, vector, floor),
+        else: []
+
     {candidates, approached, seeds} =
       Scope.resident(resident_id, fn ->
         nearest = Store.nearest_vectors(vector, "bookmark", considered * 3)
@@ -669,8 +676,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         near =
           nearest
           |> Enum.filter(&Map.has_key?(by_number, &1.number))
+          |> face_candidates(faces, by_number)
           |> Enum.take(considered)
-          |> Enum.map(&%{bookmark: by_number[&1.number], distance: &1.distance})
 
         # Another domain's bookmark that would have ranked in is a door
         # (P23-R1 §2): named, never shown.
@@ -713,11 +720,41 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         draw: draw
       )
 
+    returned = MapSet.new(ranking.ranked, & &1.bookmark.number)
+
+    reports =
+      for %{bookmark: b, filing: n} <- candidates,
+          MapSet.member?(returned, b.number),
+          into: %{},
+          do: {Ref.target("bookmark", b.number), n}
+
     ranking
     |> ranked_index_built(length(in_room), Local.zone(resident_id))
     |> with_doors(doors(resident_id, current, approached))
     |> Map.put(:traversal, run && Map.take(run, [:expression, :record]))
-    |> Map.put(:paths, return_paths(run, seeds, ranking.ranked))
+    |> Map.put(:paths, Map.drop(return_paths(run, seeds, ranking.ranked), Map.keys(reports)))
+    |> Map.put(:reports, reports)
+  end
+
+  defp own_context?(nil), do: true
+  defp own_context?(%{kind: kind}), do: kind in ["conversation", "dyad"]
+  defp own_context?(_), do: false
+
+  defp face_candidates(near, [], books),
+    do: Enum.map(near, &%{bookmark: books[&1.number], distance: &1.distance})
+
+  defp face_candidates(near, faces, books) do
+    own = Map.new(near, &{&1.number, &1.distance})
+
+    winners =
+      for f <- faces,
+          books[f.number],
+          f.distance < Map.get(own, f.number, 3),
+          do: %{bookmark: books[f.number], distance: f.distance, filing: f.filing}
+
+    (face_candidates(near, [], books) ++ winners)
+    |> Enum.sort_by(& &1.distance)
+    |> Enum.uniq_by(& &1.bookmark.number)
   end
 
   @doc "Walks authored citations from the ranked and drawn bookmarks shown in this turn."

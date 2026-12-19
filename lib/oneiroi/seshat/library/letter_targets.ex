@@ -27,6 +27,7 @@ defmodule Oneiroi.Seshat.LetterTargets do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Seshat.Effect
   alias Oneiroi.Seshat.Followed
   alias Oneiroi.Seshat.MemoryAnnotations
 
@@ -64,7 +65,7 @@ defmodule Oneiroi.Seshat.LetterTargets do
 
       _whole ->
         read(how, reader, r, letter, opts)
-        whole(r, c, letter)
+        whole(r, c, letter, opts)
     end
   end
 
@@ -148,14 +149,32 @@ defmodule Oneiroi.Seshat.LetterTargets do
       copy ->
         reader = %{actor: Actor.new(:resident, mine.id), own: mine}
         read(:own, reader, mine, copy, opts)
-        {:ok, followed} = whole(mine, %{c | ref: Integer.to_string(number)}, copy)
+        {:ok, followed} = whole(mine, %{c | ref: Integer.to_string(number)}, copy, opts)
         {:ok, %{followed | label: "your own letter ##{number}: " <> followed.label}}
     end
   end
 
-  defp whole(r, c, letter) do
+  defp visible?(f, room, id, letter) do
+    effect = Effect.of(f)
+
+    if effect["legacy"] do
+      Kumbukumbu.letter_labels(id, letter)
+      |> Enum.all?(fn label ->
+        is_nil(label["domain"]) or Map.take(label, ~w(domain person)) in room
+      end)
+    else
+      Effect.visible?(effect, room)
+    end
+  end
+
+  defp whole(r, c, letter, opts) do
     notes =
-      case MemoryAnnotations.lines(r.id, "letter/#{letter.number}") do
+      case MemoryAnnotations.for_room(
+             r.id,
+             "letter/#{letter.number}",
+             Keyword.get(opts, :annotation_room, []),
+             &visible?(&1, &2, r.id, letter)
+           ) do
         [] ->
           ""
 

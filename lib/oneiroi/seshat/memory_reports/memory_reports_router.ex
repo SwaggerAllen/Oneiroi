@@ -6,7 +6,7 @@ defmodule Oneiroi.Seshat.MemoryReportsRouter do
     prefix: "memory-reports-",
     commands: "Oneiroi.Seshat.MemoryReportCommands",
     dispatching:
-      ~w(FileMemory ProposeMemoryCorrection AcceptMemoryProposal DeclineMemoryProposal OpenMemoryNotice NoticeWitnessWrite),
+      ~w(MoveMemoryEffect FileMemory ProposeMemoryCorrection AcceptMemoryProposal DeclineMemoryProposal OpenMemoryNotice NoticeWitnessWrite),
     # Each waits on the eventual `seshat_memory_reports` projection by
     # name (apsu#41): the caller reads the filing or the notice back
     # next, and a projection new to the log is never strong
@@ -14,7 +14,7 @@ defmodule Oneiroi.Seshat.MemoryReportsRouter do
     awaiting:
       for(
         name <-
-          ~w(FileMemory ProposeMemoryCorrection AcceptMemoryProposal DeclineMemoryProposal OpenMemoryNotice NoticeWitnessWrite),
+          ~w(MoveMemoryEffect FileMemory ProposeMemoryCorrection AcceptMemoryProposal DeclineMemoryProposal OpenMemoryNotice NoticeWitnessWrite),
         do: {name, ["seshat_memory_reports"]}
       )
 

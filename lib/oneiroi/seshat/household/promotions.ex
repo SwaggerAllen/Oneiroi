@@ -34,6 +34,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   alias Oneiroi.Seshat.Household.Documents
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Posts
+  alias Oneiroi.Seshat.MemoryAnnotations
   alias Oneiroi.Seshat.Published
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
@@ -103,7 +104,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
       snapshot = %{
         copy: copy,
         title: meta["title"] || Path.basename(path, ".md"),
-        words: body,
+        words: MemoryAnnotations.strip(path, body),
         source: "#{slug}:#{path}#{at}",
         audience: "#{w.audience.kind}:#{w.audience.id}",
         terms: "workspace_only"
@@ -240,7 +241,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
     with {:ok, files} <- Repos.snapshot_at(repo, sha),
          text when is_binary(text) <- Repos.at(repo, files, path) do
       {meta, body} = Files.frontmatter(text)
-      {:ok, meta["title"] || Path.basename(path, ".md"), body}
+      {:ok, meta["title"] || Path.basename(path, ".md"), MemoryAnnotations.strip(path, body)}
     else
       _absent ->
         {:error,
