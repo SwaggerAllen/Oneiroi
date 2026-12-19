@@ -155,9 +155,11 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
     # Said in the log as well as to the stream (brain#54): a witness away
     # from the page misses the broadcast, and the log is where the
-    # operator looks. The class and the ref, never the words.
+    # operator looks. The class, the ref and the provider's own status and
+    # message as the stream has them (Nisaba.Error.text/1: its message
+    # only, cut, never its metadata), never the turn's words.
     Logger.warning(
-      "brain: a turn failed (#{turn.purpose}, #{turn.turn_ref})",
+      "brain: a turn failed (#{turn.purpose}, #{turn.turn_ref}): #{reason}",
       [component: "brain"] ++ Oneiroi.Error.metadata(e)
     )
 

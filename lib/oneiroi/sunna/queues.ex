@@ -206,17 +206,51 @@ defmodule Oneiroi.Sunna.Queues do
 
   defp inserted?(layer), do: Enum.all?(layer, &(&1[:inserted] == true))
 
-  @doc "Takes an activity (§2.3): it goes active, an `unknown` one becoming the taker's. `head:` the artifact's head read now."
-  def take(household_id, task, act, %Actor{} = actor, opts \\ []),
-    do:
-      on_task(household_id, actor, %C.TakeActivity{
-        actor: actor,
-        at: Clock.now(),
-        id: household_id,
-        task: task,
-        act: act,
-        head: opts[:head]
-      })
+  @doc """
+  Takes an activity (§2.3): it goes active, an `unknown` one becoming the
+  taker's. `head:` the artifact's head read now. `from_session:` the
+  session key of her primary coder's conversation the take came from:
+  a step of her coder's that is unbound or whose binding has ended is
+  bound there, live, as a handoff binds it (sunna#219).
+  """
+  def take(household_id, task, act, %Actor{} = actor, opts \\ []) do
+    case opts[:from_session] do
+      key when is_binary(key) ->
+        Bindings.with_handoff_slot(household_id, task, act, fn ->
+          take_bound(household_id, task, act, actor, opts[:head], key)
+        end)
+
+      _none ->
+        take_bound(household_id, task, act, actor, opts[:head], nil)
+    end
+  end
+
+  defp take_bound(household_id, task, act, actor, head, key) do
+    bind =
+      case key && Bindings.for_take(household_id, task, act, key, actor) do
+        {:ok, bind} -> bind
+        _none -> %{}
+      end
+
+    letters =
+      if is_binary(bind[:session_key]),
+        do: Bindings.route(bind.resident_id, household_id, task, act, bind.session_key, actor),
+        else: nil
+
+    on_task(household_id, actor, %C.TakeActivity{
+      actor: actor,
+      at: Clock.now(),
+      id: household_id,
+      task: task,
+      act: act,
+      head: head,
+      resident_id: bind[:resident_id],
+      runtime: bind[:runtime],
+      session_key: bind[:session_key],
+      title: bind[:title],
+      letters: letters
+    })
+  end
 
   @doc "Finishes an activity: `pin` the revision acted on, `head` the artifact's head now, `result` a citation of what it made, `note`."
   def finish(household_id, task, act, attrs, %Actor{} = actor),

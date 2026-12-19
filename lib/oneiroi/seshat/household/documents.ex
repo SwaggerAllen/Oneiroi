@@ -10,7 +10,6 @@ defmodule Oneiroi.Seshat.Household.Documents do
   """
 
   alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Gaia
@@ -22,7 +21,6 @@ defmodule Oneiroi.Seshat.Household.Documents do
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
@@ -404,28 +402,19 @@ defmodule Oneiroi.Seshat.Household.Documents do
   # <commit>`, so her local draft never becomes a quiet competing
   # edition; her own front matter stays behind.
   # A book and her reading of it stay hers (seshat#98).
-  def words_from(%Actor{kind: :resident}, %{"from" => "books/" <> _ = from}),
-    do: {:error, Error.new(:seshat_book_private, :seshat_household_source_book, path: from)}
+  # Every citation form seshat#177 opens is resolved before the house is
+  # reached, by the one resolver (`Oneiroi.Seshat.CopySource`, at the boundary), and
+  # comes here as `copied`: its words and its provenance lines.
+  def words_from(_actor, %{"copied" => %{text: text, front: front}}), do: {:ok, text, front}
 
-  def words_from(%Actor{kind: :resident, id: id}, %{"from" => from}) when is_binary(from) do
-    repo = {:resident, id}
-
-    with {:ok, text, _blob} <- Repos.read(repo, from),
-         {:ok, [%{commit: commit} | _]} <- Repos.history(repo, from, 1),
-         {:ok, r} <- AgathosDaimon.fetch(id) do
-      {_meta, body} = Files.frontmatter(text)
-      {:ok, body, [{"source", "#{r.slug}:#{from}@#{Files.short(commit)}"}]}
-    else
-      _absent ->
-        {:error,
-         Error.new(:seshat_household_no_such_document, :seshat_household_source_absent,
-           path: from
-         )}
-    end
-  end
-
+  # Never reached through the boundary, which resolves every `from`;
+  # refused rather than read past the resolver.
   def words_from(%Actor{}, %{"from" => from}) when is_binary(from),
-    do: {:error, Error.new(:seshat_household_invalid, :seshat_household_source_residents)}
+    do:
+      {:error,
+       Error.new(:seshat_copy_refused, :seshat_household_source_unresolved,
+         named: "from #{from}: not resolved; nothing was written"
+       )}
 
   def words_from(_actor, attrs) do
     if is_binary(attrs["content"]), do: {:ok, attrs["content"], []}, else: {:ok, nil, []}

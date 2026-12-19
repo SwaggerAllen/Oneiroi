@@ -205,12 +205,12 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   end
 
   # The platform merged the task's pull request into staging (sunna#182):
-  # the merge's review settles as sunna#118 settles one seen merged,
-  # approved, waived or undecided, naming the gate that let it.
+  # only a review already approved or waived can settle.
   def execute(%{} = s, %C.SettleAutoMerge{} = c) do
     with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- platform_merges(c.actor),
-         :ok <- staging_merge(s, task, act) do
+         :ok <- staging_merge(s, task, act),
+         :ok <- awaiting_merge(act) do
       completing(
         s,
         [

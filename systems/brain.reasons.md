@@ -524,7 +524,11 @@ read it back, so that is the fix rather than a new channel. A task that
 died recorded nothing at all, and neither ending reached the log, so the
 operator's one view of production showed requests answered 202 and
 nothing after. The timer is there because "thinking" for ten seconds and
-for ten minutes read the same, and only one of them is fine.
+for ten minutes read the same, and only one of them is fine. The
+provider's status and message joined the warning when a run of work
+turns failed on OpenRouter's mid-stream errors and the log showed only
+the kind, so its cause (credits, a refused model, an outage) could not
+be read without the failure rows.
 
 ## #55
 Free time was a slot shaped like a task-runner: each one began cold,
@@ -1233,7 +1237,7 @@ A missing target must be visible even when a listing would succeed. The empty li
 A co-traveller missing, a one-of broken, or a field an action needs absent are structural faults the definition alone cannot state, and the tools each refused them, or did not, in their own way. Declared once in the spec, the rule cannot drift from its refusal. Constraints stay out of the definition because rendering them would change every request's prompt and its cache; the words belong in the refusal. The scope is every tool that refuses or misbehaves on one today, so the build fixes what is wrong and adds nothing where a tool already does what the call asked.
 
 ## #185
-A type alone leaves her to reconstruct the whole call. A checked example shows how fields fit together. A reference from another space can direct a write to the wrong thread, and repeating an unchanged call consumes a turn without progress.
+A type alone leaves her to reconstruct the whole call. A checked example shows how fields fit together. A faulty sample must fail CI without costing her the refusal. One warning identifies the broken definition without repeating it or exposing call contents. A reference from another space can direct a write to the wrong thread, and repeating an unchanged call consumes a turn without progress.
 
 One form makes the refusal something a model can learn from, and the fixed opening makes it countable, which is what the model's failure counts read. The prefix is kept because metering, the succession dry-run mark and the counts already read it. Naming every fault at once, with the one hint, spares the model a round trip a fault. One renderer for every tool is what keeps the form one; the succession check's words, written for one family, become the platform's. Counting by resident and showing the lesson back are left out because they need a store and their own decision, beside tool-use counting.
 
@@ -1283,7 +1287,7 @@ Her actor and the place of the call decide who can change her defaults and expos
 A pre-registered comparison prevents changes to prompts or scoring after results are seen. Comparing per exact model prevents an aggregate gain from hiding damage to a resident on another model. The release requires both performance evidence and the residents' approval.
 
 ## #198
-A discarded refusal gives her no way to correct an answer. Keeping the repair to feedback alone protects the work bound and preserves the reply if the provider fails.
+A discarded refusal gives her no way to correct an answer. Keeping the repair to feedback alone protects the work bound and preserves the reply if the provider fails. A stop can follow words of its own, and a repair must leave the same record of calls as the ending it repairs.
 
 
 A separate feedback exchange is easy to forget or lose after the reply, and treating an empty answer or the flag as a failure gives the resident a reason to list memory that did not influence the turn. Recording an omission plainly preserves what happened without holding the reply, and a stop must take effect even when feedback has not been given.
@@ -1312,3 +1316,6 @@ The machine holds the resident's words before the stop. Keeping the lease open f
 ## #209
 
 The dropped call's label and one renderer let the transcript say what stopped the turn across each runtime. When no cut words return from the machine, the line distinguishes missing evidence from a stop that happened before the resident spoke.
+
+## #215
+A copy machine aimed at the house or at people is exactly the widening the audience check exists to stop, so only the writes that make documents take `from`, and every other text action is ruled not citable with its reason. A table checked by a test makes that a decision each new action has to take, rather than one the next tool forgets. The constraint sits on the spec so the structural check refuses both fields before anything is read, in the same words help gives, and the coder's reach is the runner rule's, decided before the resolver, so `from` adds no path around it.

@@ -143,6 +143,35 @@ defmodule Oneiroi.Sunna.DelegationsTest do
     end
   end
 
+  describe "the lease lives as long as its conversation (kumbukumbu#170)" do
+    test "an earlier turn's lease registers while its conversation lives; the run is the minting turn's",
+         ctx do
+      {lease, minted} = lease(ctx)
+      {_later, now} = lease(ctx)
+      refute Kumbukumbu.turn_open?(ctx.id, ctx.key, minted)
+      :ok = Kumbukumbu.close_turn(ctx.id, ctx.key, now, "stop", ctx.me)
+
+      assert {:ok, %{delegation_id: id, turn_ref: ^minted}} = register(ctx, lease)
+      assert [%{delegation_id: ^id, turn_ref: ^minted}] = Kumbukumbu.open_delegations(ctx.id)
+
+      # Its late outcome goes by letter, naming the minting turn, not the open one.
+      assert {:ok, %{letter: "sent"}} =
+               Delegations.finish(ctx.id, id, %{"outcome" => "done"}, ctx.me)
+
+      assert [%{text: text}] =
+               Enum.filter(Kumbukumbu.letters(ctx.id), &(&1.text =~ "delegation #{id}"))
+
+      assert text =~ "started in turn #{minted}"
+      refute text =~ now
+    end
+
+    test "a lease whose conversation ended is refused stale_lease", ctx do
+      {lease, _turn} = lease(ctx)
+      :ok = Kumbukumbu.end_session(ctx.id, ctx.key, "exit", ctx.me)
+      assert refusal(register(ctx, lease)) == "stale_lease"
+    end
+  end
+
   describe "the end (sunna#218)" do
     test "66, 81: done, once; the brief and final message on the record and the task page", ctx do
       {lease, turn} = lease(ctx)
