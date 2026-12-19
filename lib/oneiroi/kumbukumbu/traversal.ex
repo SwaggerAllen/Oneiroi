@@ -35,6 +35,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.CitationArrivals
   alias Oneiroi.Kumbukumbu.Commands
   alias Oneiroi.Kumbukumbu.Store.TraversalRun
   alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, Graph, View}
@@ -129,6 +130,10 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
     case Scope.resident(resident_id, fn -> Repo.get_by(TraversalRun, number: number) end) do
       nil ->
         {:refused, "no run #{number} of yours: a traversal's answer names its run"}
+
+      %{origin: "citation_arrivals"} ->
+        {:refused,
+         "Use memory with action traverse from a citing bookmark to reach its other citations."}
 
       %{refused: reason} when is_binary(reason) ->
         {:refused,
@@ -496,6 +501,16 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
     end
   end
 
+  @doc "Records default context's authored citation walk beside the index run."
+  def record_citation_arrivals(resident_id, key, turn_ref, run, %Actor{} = actor) do
+    ctx = %{session_key: key, turn_ref: turn_ref, actor: actor}
+
+    case record(resident_id, ctx, Map.put(run, :origin, CitationArrivals.origin())) do
+      {:ok, _n} -> :ok
+      other -> other
+    end
+  end
+
   # ---- the record ----
 
   defp record(_resident_id, %{record: false}, _attrs), do: {:ok, nil}
@@ -549,6 +564,9 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
 
   def row_view(%{refused: reason} = row, _withheld, _reader) when is_binary(reason),
     do: %{number: row.number, refused: reason, expression: row.expression, row: row}
+
+  def row_view(%{origin: "citation_arrivals"} = row, _withheld, :her),
+    do: CitationArrivals.view(row, nil, :her)
 
   def row_view(row, withheld, reader),
     do:

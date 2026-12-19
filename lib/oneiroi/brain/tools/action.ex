@@ -10,6 +10,8 @@ defmodule Oneiroi.Brain.Tools.Action do
     {"book", "unread", "book_unread", :deny},
     {"bookmark", "accept", "bookmark_accept", :deny},
     {"bookmark", "add", "bookmark_add", :deny},
+    {"bookmark", "citation_restore", "citation_restore", :deny},
+    {"bookmark", "citation_revoke", "citation_revoke", :deny},
     {"bookmark", "decline", "bookmark_decline", :deny},
     {"bookmark", "extend", "bookmark_extend", :deny},
     {"bookmark", "list", "bookmark_list", :deny},

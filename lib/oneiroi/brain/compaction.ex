@@ -16,6 +16,7 @@ defmodule Oneiroi.Brain.Compaction do
 
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.History
+  alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Config
@@ -24,8 +25,8 @@ defmodule Oneiroi.Brain.Compaction do
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Nisaba.Provider.{Request, Result}
 
-  @doc "Compacts the turn's session if it has outgrown its window; `:ok`, `:skipped`, or the failure."
-  @spec maybe(map()) :: :ok | :skipped | {:error, term()}
+  @doc "Compacts the turn's session if due. A dropped call stops the turn. Otherwise returns `:ok`, `:skipped`, or the failure."
+  @spec maybe(map()) :: :ok | :stopped | :skipped | {:error, term()}
   def maybe(turn) do
     {result, _turn} = run_if_due(turn)
     result
@@ -102,28 +103,19 @@ defmodule Oneiroi.Brain.Compaction do
       Request.new(turn.model, messages, tools: Tools.definitions_for(turn.resident_id, turn))
 
     case Nisaba.call(turn.resident_id, :chat, request, turn.resident) do
-      {:ok, %Result{tool_calls: [_ | _] = calls}} when round < rounds ->
-        {results, turn} =
-          Enum.map_reduce(calls, turn, fn call, turn ->
-            {output, turn} = Tools.execute(call.name, call.arguments, turn)
-            {%{role: :tool, tool_call_id: call.id, content: output}, turn}
-          end)
+      {:ok, %Result{tool_calls: [_ | _] = calls}} ->
+        case SafeWord.split(calls) do
+          {before, [call | _]} ->
+            {_results, turn} = run_calls(before, turn)
+            {:stopped, Map.put(turn, :dropped_call, Tools.call_label(call.name, call.arguments))}
 
-        assistant = %{
-          role: :assistant,
-          content: "",
-          tool_calls:
-            Enum.map(
-              calls,
-              &%{
-                id: &1.id,
-                type: "function",
-                function: %{name: &1.name, arguments: Tools.wire_arguments(&1.arguments)}
-              }
-            )
-        }
+          {_, []} when round < rounds ->
+            {results, turn} = run_calls(calls, turn)
+            loop(turn, messages ++ [assistant(calls) | results], round + 1, rounds)
 
-        loop(turn, messages ++ [assistant | results], round + 1, rounds)
+          {_, []} ->
+            {:ok, turn}
+        end
 
       {:ok, %Result{}} ->
         {:ok, turn}
@@ -131,6 +123,29 @@ defmodule Oneiroi.Brain.Compaction do
       {:error, reason} ->
         {{:error, reason}, turn}
     end
+  end
+
+  defp run_calls(calls, turn) do
+    Enum.map_reduce(calls, turn, fn call, turn ->
+      {output, turn} = Tools.execute(call.name, call.arguments, turn)
+      {%{role: :tool, tool_call_id: call.id, content: output}, turn}
+    end)
+  end
+
+  defp assistant(calls) do
+    %{
+      role: :assistant,
+      content: "",
+      tool_calls:
+        Enum.map(
+          calls,
+          &%{
+            id: &1.id,
+            type: "function",
+            function: %{name: &1.name, arguments: Tools.wire_arguments(&1.arguments)}
+          }
+        )
+    }
   end
 
   defp summarise(turn, session, transcript) do

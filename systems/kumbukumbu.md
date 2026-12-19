@@ -37,6 +37,7 @@ paths:
   - test/oneiroi_web/house_routes_test.exs
   - test/oneiroi_web/mail_seal_routes_test.exs
   - test/oneiroi_web/mail_meant_for_test.exs
+  - test/oneiroi_web/letter_citations_test.exs
   - test/oneiroi_web/record_classification_proposal_test.exs
   - test/oneiroi_web/navigator_test.exs
   - test/oneiroi_web/retry_test.exs
@@ -67,7 +68,7 @@ Its code is `lib/oneiroi/kumbukumbu.ex` and `lib/oneiroi/kumbukumbu/`, with its 
 The conversation aggregate on `conversation-<resident_id>-<session_key>`
 and its events (`SessionOpened` (version 3), `SessionMadePrivate`,
 `TurnStarted`, `TurnClaimed`, `TurnCaptured`, `ContextAssembled` (version 3, #174 and #194),
-`RetrievalRecorded` (version 4), `Compacted`, `CaptureFailed`,
+`RetrievalRecorded` (version 5), `Compacted`, `CaptureFailed`,
 `CaptureFailureResolved`, `SessionShared`, `MessageThreaded` (#146); and
 for a coder's conversation, #169-#171: `TurnStarted` (version 2),
 `TurnCaptured` (version 4), `TurnClosed`, `SessionEnded`,
@@ -638,6 +639,34 @@ Carried from spec §6.3; the reason for each is there.
   - *Recovery integration.* `KUMBUKUMBU_CODER_SWEEP_PORT` names the queue and Truss integration that applies the recorded sweep.
   - *What it changes.* Amends kumbukumbu#48 and kumbukumbu#169 for a superseded conversation's wakes and letters. The sweep and continuation guard read kumbukumbu#178 and sunna#227.
 
+- **#180 Default context follows one hop of authored citations from retrieved memories.**
+  - *Sources and targets.* Sources are the common memory section's ranked lines and the random draw. Pins, the timeline, other carried items and the citation arrivals themselves supply no sources. The source and target must be of kinds common retrieval already admits, within her own records. The initial scope is bookmark to bookmark. When common retrieval admits witness-written documents in her records, following their authored citations under the same rule remains proposed.
+  - *Eligible hop.* Follow only the outgoing direction of an active occurrence from the source's own words, of a kind that can contribute citations (seshat#4), bound for following (seshat#173, seshat#174). Attached occurrences, use-citations (kumbukumbu#157) and external text supply no hop. A target must exist, be readable, pass the current context's domain door (kumbukumbu#72), seals and private-session rules, and belong to an admitted kind. A bound target outside this context's doors can still arrive in a context that admits it.
+  - *Independence from ranking.* The hop works without a similarity candidate or a learned connection and at any learned weight. The ranking keeps its edge-pull rule (kumbukumbu#154). An occurrence revoked under seshat#174 contributes nothing to the citation score in kumbukumbu#53 while revoked.
+
+  Built in PR #342 by `Oneiroi.Kumbukumbu.Memories` and `Oneiroi.Brain.Turn.Assembly`, tested in `test/oneiroi/kumbukumbu/traversal_store_test.exs`.
+
+- **#181 Citation arrivals have their own section, filled in one deterministic walk.**
+  - *Order.* Visit ranked sources in rank order, then drawn sources in draw order. As common retrieval admits other kinds, use its render order for sources. Within a source visit eligible occurrences in word order, for bookmarks the line and then the summary, each by character position. At a source's first occurrence of a canonical target (seshat#143), consider it once. Store, map and timestamp order do not determine the walk.
+  - *Projection.* At the first qualifying encounter, place the target's canonical citation and identifying line in that kind's common single-line projection. A pin can supply a line when the ordinary read supports the record at that pin. Bookmarks have no historical pinned-revision read, so a citation naming such a pin brings nothing. A line names the first citing source reached by the walk and counts any other citing sources; the record keeps each route (kumbukumbu#182). An ordinary read opens the whole record.
+  - *Limits.* The section has its own budget, independent of ranked, drawn and carried lines. Its initial values are `KUMBUKUMBU_CITATION_LINES` (4), `KUMBUKUMBU_CITATION_TOKENS` (200) and `KUMBUKUMBU_CITATION_PER_SOURCE` (2). These are initial guesses to measure before and after the change. A skipped or already-present target spends no space or per-source slot. A prior arrival still gains this source's route. When a cap prevents placement, keep walking to record the otherwise eligible omissions. Placement by a later source restores earlier cut routes in walk order and removes the target from the omissions. A context preview renders the same walk over the lines selected for preview under its agreement, with no recorded run, return or route.
+  - *Cuts and failures.* The section ends with the count of admitted targets omitted by the limits, attributed to their sources, and points to deliberate traversal from those sources. Out-of-door, unreadable or unbound targets, including unreadable pins, produce no line or count and cannot fail the turn. The resident's run diagnostics report what her direct read could disclose, or that the occurrence is unbound for following or the kind is outside common retrieval.
+
+  Built in PR #342 by `Oneiroi.Kumbukumbu.CitationArrivals`, tested in `test/oneiroi/kumbukumbu/citation_arrivals_test.exs`.
+
+- **#182 A citation arrival returns one target with a recorded hop from each source that reached it.**
+  - *Paths and origins.* Record origin `citation` with the actual one-hop traversal path from source to target, using connection type `citation` and label *cites* (kumbukumbu#149). The turn's run records every qualifying source's path (kumbukumbu#155). This adds a path-bearing origin to kumbukumbu#159; the empty path of a citation in the turn's own words is a separate case.
+  - *One return.* A target appears only at its first placement. For a ranked or drawn target, keep its ranked or drawn line and record its original origin and path together with all qualifying authored citation routes on the same return. The draw's own random origin keeps its empty path. Carried targets gain neither a return nor a route; a target omitted by a cap gains only the truncation and run diagnostics.
+  - *Use and learning.* Uses are decided by kumbukumbu#156, once per target in the turn. The usual learning for actual uses, including co-use and the random draw, still applies (kumbukumbu#157, kumbukumbu#158, kumbukumbu#160). A citation hop alone cannot tick, pay, charge or decay, and neither the citation nor the co-arrival creates a learned connection.
+
+  Built in PR #342 by `Oneiroi.Brain.Uses`, `Oneiroi.Kumbukumbu.Conversations` and `Oneiroi.Kumbukumbu.Traversal`, tested in `test/oneiroi/kumbukumbu/citation_arrivals_test.exs` and `test/oneiroi/kumbukumbu/traversal_store_test.exs`.
+
+- **#183 Citation read-back projects the recorded routes under the reader's own rights.**
+  - *Witness projection.* Apply kumbukumbu#152 and kumbukumbu#155 to the saved routes. Drop any route whose source or target the witness cannot open. An arrival with no visible route disappears; select the first visible source and recompute the other-source count and truncation disclosure from visible records. No placeholder, citation, count or identifying detail about a withheld target is added; a readable source retains its own words.
+  - *Read only.* Read-back never reruns retrieval, records a return or use, adds or revokes a citation, changes a learned edge or increments a count.
+
+  Built in PR #342 by `Oneiroi.Kumbukumbu.Conversations` and `Oneiroi.Kumbukumbu.Traversal.Readback`, tested in `test/oneiroi/kumbukumbu/traversal_store_test.exs` and `client/src/next/chat/Traversals.test.tsx`.
+
 - **#184 Context present on a turn is recorded apart from retrieval.** (PR #341.)
   - If settlement fails after delivery, record the fault and the pending settlement in the conversation stream. An authorized retry settles that record once, preserving the reply already delivered. The failure is visible in turn readback and the existing capture-failure views.
   - The settled turn's record is kept in `kumbukumbu_turn_feedback`, folded from the conversation stream independently of the learning refold.
@@ -672,6 +701,12 @@ Carried from spec §6.3; the reason for each is there.
   - A witness may read per-turn reach records and counts only from turns he may open, projected under his rights. Omit every withheld target and recompute over visible rows and evidence. An operator can see counts by kind per resident through the memory-report operator surface, with only the closed count fields. There is no household or cross-resident aggregate.
   - The projection reads recorded targets, structured manifest facts, the build snapshot and the used fact. It never reads the turn's words or the arguments, text or query of its tools. It refolds idempotently over events. The only writes are reach records and counts; no use, weights, citations, ranking, tags, seeds, domain or report changes. Nothing tunes, files, learns or triages from those counts automatically.
 - **#198 A turn reads every bookmark with its domain once, and an anchor turn's domain off one of its messages.** Amends kumbukumbu#45, kumbukumbu#46 and kumbukumbu#72 for how their reads are made; what each puts in front of her is unchanged. The pins in the prefix, the ranked index and the madeleine are handed the one read the turn took of every bookmark with its domain, rather than each reading it again; a caller that holds none reads it as before. A bookmark's domain is its anchor turn's, read off one message of that turn, since a turn's messages share its domain, never off every message of it. The madeleine's index is compared for its refresh, and asked whether it holds anything, without loading an embedding.
+
+- **#202 A coder turn that drops a safe-word call keeps its first dropped label and stop line.** (Extends kumbukumbu#169 and uses brain#206 and brain#209.)
+  - Before dispatch, the coder-adapter `/mcp` path checks attributed calls by brain#206. The first matching call is refused and latches its own turn with that first label. Every later call attributed to that turn is refused before dispatch with the same safe-word cause and label. The platform guards calls. The coder's process remains under the runtime's control.
+  - Coder capture reads the latch by turn ref and passes `dropped_call` with `coder: true`. A latch or the safe word in the reply marks the turn stopped. Preserve the existing cut at the word in the reply. `CaptureTurn` and `TurnCaptured` carry the optional dropped label. Older events read the absent field as nil, preserving their original records.
+  - After the cut or kept reply, append one platform-authored `system` message using brain#209, including for a reply-only stop. Clear the latch when capture is recorded or when `end_session` closes an uncaptured turn. The next turn begins with a fresh latch. A coder capture is idempotent by turn ref, so a retry cannot add a second, unnamed stop record.
+  - The latch lives in memory on the one web instance until capture or session end. A platform restart during an open turn may forget this in-memory guard, as it may forget the runner board.
 
 ## #8 Initial vs target
 

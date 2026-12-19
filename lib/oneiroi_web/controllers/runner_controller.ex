@@ -158,7 +158,14 @@ defmodule OneiroiWeb.RunnerController do
          said when is_list(said) <- params["said"] || [],
          true <- Enum.all?(said, &is_binary/1),
          stopped when stopped in [nil, "ouroboros"] <- params["stopped"] do
-      done = %{reply: reply, said: said, stopped: stopped, usage: usage(params["usage"])}
+      done = %{
+        reply: reply,
+        said: said,
+        stopped: stopped,
+        dropped: params["dropped"],
+        usage: usage(params["usage"])
+      }
+
       respond(conn, Brain.runner_complete(id, ref, name(conn), done))
     else
       _invalid ->

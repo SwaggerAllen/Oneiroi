@@ -1162,6 +1162,27 @@ The writing room reports the same runtime as a Claude Code coder, so a runtime a
 ## #179
 A wake already issued to an old key can come back after its letter moved. Recording supersession preserves the meaning of an answer as a turn that took the wake and prevents the old nonce being used again after a resume. The fixed line corrects the delivery the old prompt promised. A prompt with no turn reference can still be spooled, so the refused platform prompt itself must be dropped.
 
+## #180
+Authorship supplies an intentional connection even when the learned graph
+has yet to find it. Only following from retrieved sources keeps carried
+material from filling the section on every turn. The target's own doors
+protect it on every build.
+
+## #181
+A fixed walk and an independent budget keep ranking and citation arrivals
+from displacing each other. The disclosure lets her pick up a cut path
+deliberately without revealing a target the current context cannot read.
+
+## #182
+One return with all its actual routes preserves why the record appeared
+without counting a use twice. Keeping the authored hop distinct lets
+learning act on actual use and learned connections.
+
+## #183
+A turn's recorded context is evidence of what she received. Projecting
+those routes under the reader's own rights preserves that evidence without
+using it to reveal withheld records or teach the graph.
+
 ## #184
 The retrieval record measures what the search chose. Context already in the room has no return path, so treating it as a return would make the record misleading and charge a route it never took. The present record lets the resident see where she drew on material she had regardless of search.
 
@@ -1185,3 +1206,7 @@ The resident can inspect the evidence from her turn, the witness can inspect wha
 
 ## #198
 A coder's turn-start, which waits on the whole assembly before its runtime is given anything, took 20 to 23 seconds in production on 2026-12-18 and its client gave up at 20, so the coder got no context and no delegation lease. The pins, the madeleine and the ranked index were each three to four and a half seconds: each read every bookmark and its domain on its own, the madeleine twice, and each domain read reached every message of every anchor turn, sorted and thinned to one a turn, so it grew with the length of the turns bookmarked rather than with the bookmarks. Bookmarks do not change between a turn's prefix and its sections, so one read serves all three. One message answers for its turn because the turn's messages carry its domain together. The refresh needs only each row's hash and model, and the check before a query only whether a row exists, yet both loaded every embedding.
+
+## #202
+
+A coder call uses the resident's actor and should honor her stop before it can write or send. A per-turn latch closes the remaining call path even while the external process is running. Carrying the first label into the event and using the common stop line makes the record describe what happened, including after a retry. Clearing the latch at capture or session end keeps the next turn independent.

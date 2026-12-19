@@ -115,6 +115,11 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   into another domain, the first message of a page too when it is in
   one.
 - **Stop** replaces Send while she works and the box is empty.
+- **Safe-word stop line** (brain#209,
+  kumbukumbu#202). The transcript shows the platform-authored stop line
+  after the words it kept. It names the first dropped call when present.
+  A runner stop with no returned cut words says those words did not come
+  back. An authorized read-only coder transcript shows the same line.
 - **Her runner away** (brain#158): when her turns run on a runner, her
   witness chose **Don't accept**, and the runner is offline (or at its
   plan's limit), a line over the box says so with since when ("Lily's
@@ -221,6 +226,14 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   or refusal; with no index part, the index's run reads among hers. All
   of it is rendered as the server projected it, never filtered or
   recounted. Tested by `client/src/next/chat/Traversals.test.tsx`.
+  *As built (kumbukumbu#183, PR #342).* The Cited memories part
+  and its recorded routes read back under the witness's own rights.
+  A route through an unreadable source or to an unreadable target is
+  absent. A line reached only by those routes is absent; source marks
+  and counts are rendered from the visible projection. The read-back
+  changes no record. Open Citation routes beneath the part to see the
+  server's projected paths. Tested by `client/src/next/chat/Traversals.test.tsx`.
+
 - **Memory reaches** (kumbukumbu#195 through kumbukumbu#197).
   The authorized turn reader can open its reach record from the reply, beside
   the context and traversal controls. Show each visible record once, with its citation,

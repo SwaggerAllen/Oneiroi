@@ -32,18 +32,26 @@ defmodule Oneiroi.Seshat.Index do
   alias Oneiroi.Seshat.Store.IndexRun
   alias Oneiroi.SimaQian.Repos
 
+  # The documents whose files one `Repos.blobs/2` call reads.
+  @read_batch 250
+
   @doc "Runs the index for a resident; returns the run's figures or the failure, recorded either way."
   def run(resident_id, %Actor{} = actor) do
     model = Config.fetch!(:seshat, :embedding_model)
     repo = {:resident, resident_id}
 
-    # One tree call, then each file through the blob cache (sima-qian#57):
-    # a document unchanged since the last run costs no read.
+    # One tree call, then the files through the blob cache (sima-qian#57),
+    # read together a batch at a time (sima-qian#90): a document unchanged
+    # since the last run costs no read, and those the cache does not hold
+    # cost one locate a batch, not one a file. Read one by one, a library
+    # of 2,400 files located its repository 2,400 times, about 32,000
+    # statements and three minutes a write (2026-12-18).
     with {:ok, files} <- Repos.snapshot(repo) do
       plan =
         resident_id
         |> Scope.resident(fn -> Store.documents() end)
-        |> Enum.map(&plan(&1, Repos.at(repo, files, &1.path), model))
+        |> Enum.chunk_every(@read_batch)
+        |> Enum.flat_map(&plan_batch(&1, repo, files, model))
 
       changed = for {:changed, doc, content} <- plan, do: {doc, content}
       # The unread floor (seshat#98): a chapter she has not read is
@@ -164,6 +172,16 @@ defmodule Oneiroi.Seshat.Index do
   end
 
   # ---- the plan ----
+
+  # A batch's files read together, then each planned as `Repos.at/3`
+  # would have read it: a path the tree lacks, or a blob that could not be
+  # read, is nil. Held a batch at a time, so a large library's bytes are
+  # never all in memory at once.
+  defp plan_batch(docs, repo, files, model) do
+    shas = for doc <- docs, sha = Map.get(files, doc.path), do: sha
+    read = Repos.blobs(repo, shas)
+    Enum.map(docs, &plan(&1, Map.get(read, Map.get(files, &1.path)), model))
+  end
 
   defp plan(doc, content, model) do
     case content do

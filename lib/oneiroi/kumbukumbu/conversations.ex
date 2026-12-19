@@ -13,7 +13,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.CitationArrivals
   alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.Commands
   alias Oneiroi.Kumbukumbu.ContextRecord
@@ -21,6 +23,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Error
+  alias Oneiroi.Kumbukumbu.Index
   alias Oneiroi.Kumbukumbu.Reacts
   alias Oneiroi.Kumbukumbu.Router
   alias Oneiroi.Kumbukumbu.Store
@@ -350,8 +353,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
     # A coder's reply cut at the safe word in capitals (kumbukumbu#169,
     # brain#61): the platform's at capture, never the kit's.
+    dropped = opts[:dropped_call]
+
     {messages, stopped} =
-      if Keyword.get(opts, :coder, false), do: safe_word_cut(messages), else: {messages, nil}
+      if opts[:coder], do: coder_stop(messages, dropped), else: {messages, nil}
 
     command = %Commands.CaptureTurn{
       actor: actor,
@@ -368,14 +373,18 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       ending: Keyword.get(opts, :ending),
       reply_unavailable: Keyword.get(opts, :reply_unavailable),
       stopped: stopped,
+      dropped_call: dropped,
+      coder: opts[:coder],
       # The model the capture reports (kumbukumbu#169): a turn whose start
       # recorded none takes it; as reported, never verified.
       model: reported_model(Keyword.get(opts, :model)),
       surface_kind: Keyword.get(opts, :surface_kind)
     }
 
-    with {:ok, _events} <- Router.dispatch_sited(command),
-         do: Reacts.record_lifted(resident_id, lifted)
+    with {:ok, _events} <- Router.dispatch_sited(command) do
+      if opts[:coder], do: :ets.delete(:kumbukumbu_coder_stops, {resident_id, key, turn_ref})
+      Reacts.record_lifted(resident_id, lifted)
+    end
   end
 
   defp reported_model(model) when is_binary(model) do
@@ -387,25 +396,45 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
   defp reported_model(_none), do: nil
 
-  @safe_word ~r/\bOUROBOROS\b/
+  @doc "Latch the first dropped call, or read the latch (kumbukumbu#202)."
+  def coder_dropped(id, key, ref, label) do
+    turn = {id, key, ref}
 
-  # Her reply up to and including the safe word, the rest dropped, and
-  # the turn marked `ouroboros`; a reply without it stands whole.
-  defp safe_word_cut(messages) do
-    Enum.map_reduce(messages, nil, fn
-      %{role: :assistant, content: content} = m, stopped when is_binary(content) ->
-        case Regex.run(@safe_word, content, return: :index) do
-          [{start, length}] ->
-            {%{m | content: binary_part(content, 0, start + length)}, "ouroboros"}
+    if is_binary(label) and is_binary(ref) do
+      :ets.insert_new(:kumbukumbu_coder_stops, {turn, label})
+    end
 
-          nil ->
-            {m, stopped}
-        end
-
-      m, stopped ->
-        {m, stopped}
-    end)
+    :ets.lookup_element(:kumbukumbu_coder_stops, turn, 2, label)
   end
+
+  def clear_stops(id, key) do
+    :ets.match_delete(:kumbukumbu_coder_stops, {{id, key, :_}, :_})
+    :ok
+  end
+
+  defp coder_stop(messages, dropped) do
+    {messages, stopped} = Enum.map_reduce(messages, is_binary(dropped), &cut_reply/2)
+
+    if stopped and messages != [] do
+      note = %{
+        role: :system,
+        actor: Actor.platform(),
+        content: SafeWord.line(:safe_word, %{dropped_call: dropped})
+      }
+
+      {messages ++ [note], "ouroboros"}
+    else
+      {messages, nil}
+    end
+  end
+
+  defp cut_reply(%{role: :assistant, content: content} = m, stopped) when is_binary(content) do
+    if SafeWord.in?({:text, content}),
+      do: {%{m | content: SafeWord.cut(content)}, true},
+      else: {m, stopped}
+  end
+
+  defp cut_reply(m, stopped), do: {m, stopped}
 
   def record_context(resident_id, key, turn_ref, injections, %Actor{} = actor, opts \\ [])
       when is_list(injections) do
@@ -421,7 +450,12 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     }
 
     with {:ok, _} <- Router.dispatch_sited(command),
-         do: record_default_run(resident_id, key, turn_ref, injections, actor)
+         :ok <- record_default_run(resident_id, key, turn_ref, injections, actor) do
+      case Enum.find_value(injections, &Map.get(&1, :citation_run)) do
+        nil -> :ok
+        run -> Traversal.record_citation_arrivals(resident_id, key, turn_ref, run, actor)
+      end
+    end
   end
 
   # Default context's run, recorded on the turn beside the index's
@@ -483,7 +517,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       outputs: outputs(uses),
       feedback: Keyword.get(opts, :feedback),
       feedback_record: Keyword.get(opts, :feedback_record),
-      paths: paths(uses)
+      paths: paths(uses),
+      citation_paths: citation_paths(uses)
     }
 
     case dispatch.(command) do
@@ -503,7 +538,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         :outputs,
         :feedback,
         :feedback_record,
-        :paths
+        :paths,
+        :citation_paths
       ])
 
     with :ok <-
@@ -546,6 +582,11 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         {u.target, if(path == :missing, do: "missing", else: path)}
       end
     end
+  end
+
+  defp citation_paths(uses) do
+    paths = Map.new(for %{target: target, citation_paths: paths} <- uses, do: {target, paths})
+    if map_size(paths) > 0, do: paths
   end
 
   # A recording whose index was ranked carries its seed; it is stamped
@@ -1147,7 +1188,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   defp sealed_injections(scope, turn_ref) do
     with [row | _] = rows <- Store.injections(turn_ref),
          {:ok, _session, _} <- visible(scope, row.session_key) do
-      Enum.map(rows, &Map.merge(Map.from_struct(&1), %{text: nil, reason: nil}))
+      rows
+      |> Enum.reject(&(&1.label == "cited_memories"))
+      |> Enum.map(&Map.merge(Map.from_struct(&1), %{text: nil, reason: nil}))
     else
       _unreadable -> []
     end
@@ -1173,10 +1216,51 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     else
       {visible, held} = Enum.split_with(rows, &context_account_visible?(&1, key))
       shown = Scope.platform(fn -> context_sections(visible) end)
+      shown = Enum.flat_map(shown, &account_citation_section(&1, turn_ref))
       held = Enum.map(held, &withheld_context/1)
-      {:ok, Enum.sort_by(shown ++ held, & &1.position)}
+
+      projected =
+        (shown ++ held)
+        |> Enum.sort_by(& &1.position)
+        |> Enum.with_index()
+        |> Enum.map(fn {row, position} -> %{row | position: position} end)
+
+      {:ok, projected}
     end
   end
+
+  defp account_citation_section(%{label: "cited_memories", status: :stored} = row, turn_ref) do
+    run =
+      row.resident_id
+      |> Traversal.on_turn(turn_ref)
+      |> Enum.find(&(&1.origin == "citation_arrivals"))
+
+    with %{record: record} <- run,
+         numbers = CitationArrivals.numbers(record),
+         visible <-
+           Scope.resident(row.resident_id, fn ->
+             Store.readable_citation_bookmarks(numbers, nil)
+           end),
+         %{text: text, cites: cites} when text != "" <-
+           CitationArrivals.project_text(record, row.text, visible) do
+      [
+        %{
+          row
+          | text: text,
+            cites: cites,
+            tokens: Index.tokens(text),
+            chars: String.length(text),
+            digest: nil,
+            reason_digest: nil
+        }
+      ]
+    else
+      _absent -> []
+    end
+  end
+
+  defp account_citation_section(%{label: "cited_memories"}, _turn_ref), do: []
+  defp account_citation_section(row, _turn_ref), do: [row]
 
   # kumbukumbu#176 makes the two refusals deliberately indistinguishable.
   # oneiroi:allow error_site

@@ -7,6 +7,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   """
 
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Turn.Live
   alias Oneiroi.Brain.Uses
@@ -18,8 +19,6 @@ defmodule Oneiroi.Brain.Turn.Loop do
   @said {__MODULE__, :said}
 
   @stopped {__MODULE__, :stopped}
-
-  @safe_word ~r/\bOUROBOROS\b/
 
   # The tool loop (spec §5): a round is one streamed call; tool calls run
   # against the core and go back as `tool` messages for the next round,
@@ -49,7 +48,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
         {{:ok, result}, turn}
 
       {nil, calls} ->
-        case Enum.split_while(calls, &(not safe_word?(to_string(&1.arguments)))) do
+        case SafeWord.split(calls) do
           {_before, []} -> with_calls(turn, messages, round, rounds, result, calls)
           {before, [dropped | _rest]} -> stopped_in_call(turn, result, before, dropped)
         end
@@ -236,7 +235,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
       said = Process.get(@said, "") <> delta
       Process.put(@said, said)
 
-      by = if safe_word?(said), do: :safe_word, else: stop_asked()
+      by = if SafeWord.in?({:text, said}), do: :safe_word, else: stop_asked()
 
       if by && is_nil(Process.get(@stopped)) do
         Process.put(@stopped, by)
@@ -252,15 +251,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
     end
   end
 
-  defp safe_word?(text), do: Regex.match?(@safe_word, text)
-
-  # Her words up to and including the safe word; the witness's stop keeps
-  # everything that arrived.
-  defp up_to_stop(text, :safe_word) do
-    [{start, length}] = Regex.run(@safe_word, text, return: :index)
-    binary_part(text, 0, start + length)
-  end
-
+  defp up_to_stop(text, :safe_word), do: SafeWord.cut(text)
   defp up_to_stop(text, _by), do: text
 
   defp stop_asked do

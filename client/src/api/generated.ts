@@ -66,6 +66,8 @@ export interface Bookmark {
   added_by: Actor;
   anchor_at: string;
   anchor_ref: string;
+  /** Revoked authored citations, on a readable bookmark's detail only (seshat#174). */
+  citation_revocations?: ({ at: string; citation: string; note: string; ordinal: number; })[];
   created_at: string;
   last_indexed_at: string | null;
   /** withheld (null) when it was made in a private session she hasn't shared (kumbukumbu#62) */
@@ -1997,7 +1999,8 @@ export interface RunnerAlive {
 
 /** The turn's end (brain#159): her closing words, captured into the turn's conversation and settled by the closing-text rule (sunna#137) as the platform's turn is. Her tool calls were recorded by the MCP server as they ran. */
 export interface RunnerComplete {
-  /** her last message's text, cut at OUROBOROS when she said it */
+  dropped?: { input: string; name: string; };
+  /** her last message's text, cut at her safe word when she said it */
   reply: string;
   /** her earlier texts in the turn, between tool rounds, in order, each captured as a message of its own before the reply (brain#159) */
   said?: string[];
@@ -2035,9 +2038,9 @@ export interface RunnerHeartbeat {
   turn_ref?: string | null;
 }
 
-/** What the platform did with a failed turn (brain#157, #158): leased again, held for the runner, run on the platform's API, or refused and recorded as a failed turn. */
+/** What the platform did with a failed turn (brain#157, #158): leased again, held for the runner, run on the platform's API, stopped at her safe word, or refused and recorded as a failed turn. */
 export interface RunnerOutcome {
-  outcome: 'requeued' | 'held' | 'fell_back' | 'refused';
+  outcome: 'requeued' | 'held' | 'fell_back' | 'refused' | 'stopped';
   turn_ref: string;
 }
 
@@ -2503,7 +2506,7 @@ export interface TraversalRun {
   hops: TraversalHop[];
   id: string;
   notices: string[];
-  origin: 'default_context' | 'tool';
+  origin: 'default_context' | 'citation_arrivals' | 'tool';
   reached: number;
   refused: string | null;
   revisits: number;

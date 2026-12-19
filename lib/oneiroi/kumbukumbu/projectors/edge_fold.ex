@@ -17,6 +17,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeFold do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.BookmarkCitations
   alias Oneiroi.Kumbukumbu.Edges
   alias Oneiroi.Kumbukumbu.EdgeTables
   alias Oneiroi.Kumbukumbu.Store.CitationEdge
@@ -34,9 +35,13 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeFold do
   # alone (kumbukumbu#126).
   @doc "A bookmark added: its citations of her own bookmarks, `B` each way."
   @spec bookmark(Ecto.Repo.t(), struct(), EdgeTables.t()) :: :ok
-  def bookmark(repo, e, tables) do
-    cited = cited_bookmarks("#{e.line} #{e.summary}", e.id)
+  def bookmark(repo, %{authored_citations: occurrences} = e, tables) when is_list(occurrences),
+    do: cite_bookmark(repo, e, tables, BookmarkCitations.scored(occurrences))
 
+  def bookmark(repo, e, tables),
+    do: cite_bookmark(repo, e, tables, cited_bookmarks("#{e.line} #{e.summary}", e.id))
+
+  defp cite_bookmark(repo, e, tables, cited) do
     cite(
       repo,
       tables,

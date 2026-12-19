@@ -131,16 +131,18 @@ defmodule Oneiroi.SimaQian.Gitea do
       {:ok, %{state: "fork", slug: slug}} ->
         {:ok, {GiteaQueue.primary(), fork_org(resident_id), slug}}
 
-      _housed ->
-        locate_housed(resident_id)
+      fetched ->
+        locate_housed(resident_id, fetched)
     end
   end
 
   # A fork joins no household (sima-qian#67), so it is never located under
   # one: that left the first production fork with nowhere to put its
   # repository (2026-11-26).
-  defp locate_housed(resident_id) do
-    with {:ok, resident} <- AgathosDaimon.fetch(resident_id),
+  # The resident read once, by `locate/1`: it was read again here, a
+  # second statement for every repository call.
+  defp locate_housed(resident_id, fetched) do
+    with {:ok, resident} <- fetched,
          household_id when is_binary(household_id) <-
            Gaia.resident_household(resident_id) |> id_of() do
       {:ok, {instance(household_id), org(household_id), resident.slug}}

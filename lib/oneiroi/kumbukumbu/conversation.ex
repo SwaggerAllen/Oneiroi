@@ -236,6 +236,9 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
            endings: @endings
          )}
 
+      c.coder == true and MapSet.member?(s.captured, c.turn_ref) ->
+        []
+
       MapSet.member?(turns, turn_key(c.started_at, c.messages)) ->
         []
 
@@ -254,6 +257,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
           ending: c.ending,
           reply_unavailable: c.reply_unavailable,
           stopped: c.stopped,
+          dropped_call: c.dropped_call,
           model: c.model,
           surface_kind: c.surface_kind
         }
@@ -657,7 +661,16 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
   defp retry_retrieval(c, payload) do
     Enum.reduce(
-      [:ref, :uses, :embedding_model, :outputs, :feedback, :feedback_record, :paths],
+      [
+        :ref,
+        :uses,
+        :embedding_model,
+        :outputs,
+        :feedback,
+        :feedback_record,
+        :paths,
+        :citation_paths
+      ],
       Map.from_struct(c),
       fn key, acc ->
         Map.put(acc, key, Map.get(payload, key, Map.get(payload, to_string(key))))
@@ -680,6 +693,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       feedback: c.feedback,
       feedback_record: c.feedback_record,
       paths: c.paths,
+      citation_paths: c.citation_paths,
       turn: turn_citation(s, c.session_key, c.turn_ref)
     }
   end

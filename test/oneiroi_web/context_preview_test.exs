@@ -15,6 +15,8 @@ defmodule OneiroiWeb.ContextPreviewTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Index
+  alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
 
   setup do
@@ -143,6 +145,28 @@ defmodule OneiroiWeb.ContextPreviewTest do
     assert %{"text" => "# SOUL.md" <> _, "shown" => true} = by["SOUL.md"]
     assert body =~ "the heron"
     assert %{"run" => false, "text" => nil} = by["madeleine"]
+  end
+
+  test "preview renders cited memories without committing a run or a return", ctx do
+    capture!(ctx, ctx.key, "preview-anchor")
+    {:ok, %{slug: slug}} = AgathosDaimon.fetch(ctx.id)
+    bookmark!(ctx, ctx.key, "preview-anchor", 1, "The memory reached by citation")
+    bookmark!(ctx, ctx.key, "preview-anchor", 2, "See #{slug}:bookmark/1")
+    assert {:ok, source, _} = Kumbukumbu.bookmark(ctx.id, 2)
+    configure(%{{:kumbukumbu, :index_tokens} => Index.tokens(Index.line(source))})
+    assert %{included: [2]} = Kumbukumbu.index(ctx.id, ctx.key)
+
+    preview =
+      ctx.conn
+      |> post("/v1/residents/#{ctx.id}/sessions/#{ctx.key}/preview", %{text: "hello"})
+      |> json_response(200)
+
+    assert %{"text" => text, "shown" => true} =
+             Enum.find(preview["sections"], &(&1["label"] == "cited_memories"))
+
+    assert text =~ "The memory reached by citation (cited by #2)"
+    assert Traversal.get(ctx.id, 1) == nil
+    assert Kumbukumbu.retrieval({:resident, ctx.id}, target: "bookmark/1") == []
   end
 
   test "the preview is the witness's: another account, another resident's session and a private session get 404, an adapter's token is refused",

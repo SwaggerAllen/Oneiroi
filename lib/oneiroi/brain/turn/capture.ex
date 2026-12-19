@@ -12,6 +12,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.History
+  alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Surface
   alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools.Bookmarks
@@ -44,7 +45,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
     note = %{
       role: :system,
-      content: Prompt.render!("turn_stopped", %{how: stopped_how(by, turn)}),
+      content: SafeWord.line(by, turn),
       sent_at: Clock.now(),
       actor: Actor.platform()
     }
@@ -174,14 +175,6 @@ defmodule Oneiroi.Brain.Turn.Capture do
       count?: Map.get(turn, :mode) in [:chat, :housekeeping]
     })
   end
-
-  defp stopped_how(:safe_word, %{dropped_call: name}) when is_binary(name),
-    do: "by you: you wrote OUROBOROS inside a call to #{name}, which was dropped and never ran"
-
-  defp stopped_how(:safe_word, _turn), do: "by you: you said OUROBOROS"
-
-  defp stopped_how(_witness, _turn),
-    do: "by the person who looks after you, with the Stop button"
 
   defp reach_evidence(%{reach: %{actions: []}}), do: nil
 

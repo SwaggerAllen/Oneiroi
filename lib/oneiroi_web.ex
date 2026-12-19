@@ -7,6 +7,7 @@ defmodule OneiroiWeb do
   use Boundary,
     deps: [
       Oneiroi,
+      Oneiroi.Brain.SafeWord,
       Oneiroi.Gaia,
       Oneiroi.SimaQian,
       Oneiroi.AgathosDaimon,

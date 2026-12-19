@@ -40,7 +40,10 @@ defmodule Oneiroi.Brain.Uses do
   def from_injections(injections, opts \\ []) when is_list(injections) do
     separate_present? = Keyword.get(opts, :present, false)
 
-    Enum.flat_map(injections, fn inj ->
+    citation_paths = Enum.find_value(injections, %{}, &field(&1, :citation_paths))
+
+    injections
+    |> Enum.flat_map(fn inj ->
       label = field(inj, :label)
       refs = inj |> field(:refs) |> List.wrap()
 
@@ -63,6 +66,9 @@ defmodule Oneiroi.Brain.Uses do
         "exploration" ->
           Enum.map(refs, &use(Ref.target("bookmark", &1), "returned", "explored"))
 
+        "cited_memories" ->
+          Enum.map(refs, &use(Ref.target("bookmark", &1), "returned", "citation"))
+
         "near-miss" ->
           inj
           |> field(:considered)
@@ -80,7 +86,13 @@ defmodule Oneiroi.Brain.Uses do
           []
       end
     end)
+    |> Enum.map(&put_citation_paths(&1, citation_paths))
   end
+
+  defp put_citation_paths(%{stage: "returned", target: target} = use, paths)
+       when is_map_key(paths, target), do: Map.put(use, :citation_paths, paths[target])
+
+  defp put_citation_paths(use, _paths), do: use
 
   @doc "Whether the platform turn has context or tool returns to give feedback on."
   @spec memory?([map()], [use()]) :: boolean()

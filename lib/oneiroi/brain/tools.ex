@@ -29,6 +29,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.QueueTools
   alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.ReachContext
+  alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.SuccessionTools
   alias Oneiroi.Brain.Surface
   alias Oneiroi.Brain.SurfaceKind
@@ -94,7 +95,7 @@ defmodule Oneiroi.Brain.Tools do
   @shown ~w(
     position_take position_replace position_list rounds_extend dispute_check dispute_settle
     prediction_log prediction_list figure_list figure_increment bookmark_add bookmark_extend
-    bookmark_weigh bookmark_open memory_use memory_traverse bookmark_list bookmark_accept bookmark_decline
+    bookmark_weigh bookmark_open citation_revoke citation_restore memory_use memory_traverse bookmark_list bookmark_accept bookmark_decline
     platform_health platform_tool_use domain_tag delivery_redo domain_review domain_recategorize record_classify
     tag_list tag_propose tag_apply transcript_search soul_annotate mail_forward disclosure_review
     identity_file_retire soul_edit wash_list wash_resolve soul_edit_list soul_edit_accept
@@ -340,6 +341,14 @@ defmodule Oneiroi.Brain.Tools do
   """
   @spec execute(String.t(), String.t(), map(), keyword()) :: {String.t(), map()}
   def execute(name, arguments, turn, opts \\ []) when is_binary(name) and is_binary(arguments) do
+    if SafeWord.in?(arguments) do
+      {SafeWord.refusal(call_label(name, arguments)), turn}
+    else
+      execute_checked(name, arguments, turn, opts)
+    end
+  end
+
+  defp execute_checked(name, arguments, turn, opts) do
     mode = Keyword.get(opts, :mode, :run)
 
     previous = Process.put(@measurement, {fallback(name), :malformed})
