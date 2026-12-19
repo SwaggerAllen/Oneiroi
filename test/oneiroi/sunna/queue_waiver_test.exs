@@ -292,7 +292,7 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
       assert {[%E.MergeSettled{}, %E.ReleaseAwaited{act: "30.3"}], _s} = run(s, settle)
     end
 
-    test "the platform's merge settles it, approved, waived or undecided, naming the gate" do
+    test "platform settlement refuses an undecided review and accepts its own waiver" do
       {_e, s} = decide(merge_task(), "30.1", scarlett(), "approved")
 
       settle = %C.SettleAutoMerge{
@@ -302,11 +302,16 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
         task: 30,
         act: "30.2",
         sha: "feed601",
-        gate: "approved by Scarlett"
+        gate: "signed off by 30.2, waived by the witness"
       }
 
-      assert {[%E.MergedByPlatform{gate: "approved by Scarlett", pr: @pr}, %E.ReleaseAwaited{}],
-              s2} =
+      assert {{:error, %{site: :sunna_queue_merge_not_awaited}}, ^s} = run(s, settle)
+      {_events, s} = decide(s, "30.2", andrew(), "waived")
+
+      assert {[
+                %E.MergedByPlatform{gate: "signed off by 30.2, waived by the witness", pr: @pr},
+                %E.ReleaseAwaited{}
+              ], s2} =
                run(s, settle)
 
       assert s2.acts["30.2"].status == "done"

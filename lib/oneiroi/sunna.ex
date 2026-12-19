@@ -1027,9 +1027,9 @@ defmodule Oneiroi.Sunna do
   defexport(queue_auto_merge_candidates(), do: QueueAutoMerge.candidates())
 
   @doc """
-  A merge's review into staging read against sunna#182's gate (a) and
-  (b): `{:ok, gate}` with the pull request and the pins its approvals
-  hold, `{:held, kind, line}`, or `:none` when it is not one.
+  A merge's review into staging read against sunna#182's gate (a):
+  `{:ok, gate}` with the pull request, sign-off and its layer's pins,
+  `{:held, kind, line}`, or `:none` when it is not one.
   """
   @spec queue_auto_merge_gate(String.t(), pos_integer(), String.t()) ::
           {:ok, map()} | {:held, String.t(), String.t()} | :none
