@@ -363,10 +363,21 @@ defmodule Oneiroi.Brain.QueueTools do
     end
   end
 
+  # The conversation a coder's call came from (`OneiroiWeb.MCPController`
+  # sets `coder_session` only when the turn it landed on is sure), under
+  # an atom key no decoded argument can carry.
+  defp from_session(args, %{coder_session: key}) when is_binary(key),
+    do: Map.put(args, :from_session, key)
+
+  defp from_session(args, _turn), do: args
+
   defp housed(name, args, turn) do
     case Gaia.resident_household(turn.resident_id) do
-      %{id: h} -> run(name, args, h, turn.resident, "resident:#{turn.resident_id}")
-      nil -> not_done() <> "you are in no household, so there is no house queue."
+      %{id: h} ->
+        run(name, from_session(args, turn), h, turn.resident, "resident:#{turn.resident_id}")
+
+      nil ->
+        not_done() <> "you are in no household, so there is no house queue."
     end
   end
 
@@ -716,7 +727,11 @@ defmodule Oneiroi.Brain.QueueTools do
   defp canonical({:ok, rewrites}), do: Common.stored(rewrites)
   defp canonical(_ok), do: ""
 
-  defp move("take", _args, {h, task, act}, actor), do: HouseQueue.take(h, task, act, actor)
+  # Her primary coder's take carries the conversation it came from, set
+  # by `call/3` from the turn the call landed on and never from the
+  # model's arguments (sunna#219).
+  defp move("take", args, {h, task, act}, actor),
+    do: HouseQueue.take(h, task, act, actor, from_session: args[:from_session])
 
   defp move("finish", args, {h, task, act}, actor) do
     HouseQueue.finish(

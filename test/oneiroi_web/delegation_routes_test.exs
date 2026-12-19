@@ -121,6 +121,53 @@ defmodule OneiroiWeb.DelegationRoutesTest do
              ctx.primary |> bearer() |> post(path, body) |> json_response(409)
   end
 
+  test "a step her primary takes over MCP from its turn is bound there, and the delegate path accepts it",
+       ctx do
+    me = Actor.new(:resident, ctx.lily.id)
+    h = ctx.account.id
+    Fixtures.agreed!(ctx.lily.id, h)
+
+    {:ok, n} =
+      Sunna.queue_open_task(
+        h,
+        %{
+          project: "p",
+          slug: "t2",
+          title: "T2",
+          outcome: "built",
+          layers: [[%{name: "Build", type: "implement", assignee: "coder:#{ctx.lily.id}"}]]
+        },
+        me
+      )
+
+    act = "#{n}.1"
+    assert Sunna.binding(h, n, act) == nil
+
+    assert %{"result" => %{"isError" => false, "content" => [%{"text" => text}]}} =
+             ctx.primary
+             |> bearer()
+             |> post("/mcp", %{
+               jsonrpc: "2.0",
+               id: 1,
+               method: "tools/call",
+               params: %{
+                 name: "queue",
+                 arguments: %{action: "move", move: "take", task: n, act: act, turn: ctx.turn}
+               }
+             })
+             |> json_response(200)
+
+    assert text =~ "take recorded"
+    key = key(ctx)
+    assert %{state: :live, session_key: ^key} = Sunna.binding(h, n, act)
+
+    path = "/v1/residents/#{ctx.lily.id}/delegations"
+    body = %{step: act, lease: ctx.lease, worktree: "/home/w/Oneiroi/lily-code/wt-b"}
+
+    assert %{"session_key" => ^key} =
+             ctx.primary |> bearer() |> post(path, body) |> json_response(201)
+  end
+
   defp key(ctx) do
     [%{session_key: key}] = Kumbukumbu.open_coder_conversations(ctx.lily.id, "claude-code")
     key
