@@ -1267,7 +1267,7 @@ A narrowed request has already cost a resident planting work. Folding preserves 
 
 A budget line or execution mode can be shared by different kinds of turn. Naming the kind at the actual opener preserves the distinction across retries, release changes and compaction. The resident's own choices control her defaults. Scheduled additions convey the purpose of a slot without taking a family away.
 
-MCP clients can use only the top-level properties to construct their argument fields. If the fields live solely inside action branches or disappear from a folded family, clients can send a structured value as a string. The top-level union keeps those fields visible while each action branch retains its own types and required fields.
+A wake already identifies the object at hand, so the fields to act on it belong in the opening request. Some native providers and MCP clients may use only the top-level properties to construct their argument fields. If the fields live solely inside action branches or disappear from a folded family, clients can send a structured value as a string. The top-level union keeps those fields visible while each action branch retains its own types and required fields.
 
 ## #194
 A refusal on a terminal call would be invisible without the narrow repair in brain#198.
@@ -1319,6 +1319,10 @@ The dropped call's label and one renderer let the transcript say what stopped th
 
 ## #215
 A copy machine aimed at the house or at people is exactly the widening the audience check exists to stop, so only the writes that make documents take `from`, and every other text action is ruled not citable with its reason. A table checked by a test makes that a decision each new action has to take, rather than one the next tool forgets. The constraint sits on the spec so the structural check refuses both fields before anything is read, in the same words help gives, and the coder's reach is the runner rule's, decided before the resolver, so `from` adds no path around it.
+
+## #216
+
+Opening choices alone cannot show which contracts reached the model. A final request can replace the working definitions, and a later rendering can reflect changed settings. A runner can list tools before starting the turn. Only the served list includes the attribution fields the runner saw and survives changes to settings or switches during the lease. Sharing definitions keeps repeated turns small.
 
 ## #218
 

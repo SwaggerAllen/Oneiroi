@@ -102,7 +102,11 @@ defmodule Oneiroi.Brain.Runner.Board do
   def held_turn(resident_id, adapter, named, pinned \\ nil, label \\ nil),
     do: GenServer.call(@name, {:held_turn, resident_id, adapter, named, pinned, label})
 
-  @doc "Keep the opened turn surface with its lease for MCP list and calls."
+  @doc "Resolve tools/list by the same rules as tools/call, even before start."
+  def listing_target(id, adapter, named, pinned),
+    do: GenServer.call(@name, {:listing_target, id, adapter, named, pinned})
+
+  @doc "Keep the opened turn surface with its lease for MCP calls."
   @spec put_surface(String.t(), String.t(), map()) :: :ok
   def put_surface(resident_id, ref, surface),
     do: GenServer.call(@name, {:put_surface, resident_id, ref, surface})
@@ -249,6 +253,14 @@ defmodule Oneiroi.Brain.Runner.Board do
   end
 
   def handle_call({:state, id, now}, _from, s), do: {:reply, view(resident(s, id), now), s}
+
+  def handle_call({:listing_target, id, adapter, named, pinned}, _from, s) do
+    case attributed(s, id, adapter, named, pinned) do
+      {:ok, %{stopped: {:safe_word, _} = cause}} -> {:reply, cause, s}
+      {:ok, turn} -> {:reply, {:ok, turn.pid, turn.lease_ref}, s}
+      other -> {:reply, other, s}
+    end
+  end
 
   # Attribution and the first refusal are one board operation (brain#208).
   def handle_call({:held_turn, id, adapter, named, pinned, label}, _from, s) do
@@ -514,7 +526,10 @@ defmodule Oneiroi.Brain.Runner.Board do
   end
 
   defp lease(s, id, turn, adapter, now) do
-    turn = %{turn | lease: lease_until(now, adapter)}
+    # A heartbeat extends the same lease. A requeue gives the next runner a fresh list.
+    ref = make_ref()
+    send(turn.pid, {:runner_lease, ref})
+    turn = Map.merge(turn, %{lease: lease_until(now, adapter), lease_ref: ref})
     {turn, update(s, id, &put_in(&1, [:turns, turn.turn_ref], turn))}
   end
 

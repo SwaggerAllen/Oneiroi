@@ -17,6 +17,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
   alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools.Bookmarks
   alias Oneiroi.Brain.Turn.Live
+  alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
@@ -75,7 +76,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
     messages = if String.trim(reply.content) == "", do: [], else: [reply | spoken(turn, reply)]
 
     with {:ok, captured} <-
-           finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ messages) do
+           finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ messages, reply.actor.model) do
       count_co_use(turn)
       {:ok, Map.put(captured, :rounds_spent, Map.get(turn, :rounds_spent, false))}
     end
@@ -113,17 +114,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
   def conclude({{:error, failure}, turn}, _original) do
     reason = failure_reason(failure)
 
-    if turn.as == :user,
-      do:
-        Kumbukumbu.capture(
-          turn.resident_id,
-          turn.session_key,
-          turn.turn_ref,
-          turn.started_at,
-          said(turn),
-          turn.resident,
-          surface_kind: surface_name(turn)
-        )
+    if turn.as == :user, do: capture(turn, said(turn), turn.model)
 
     if evidence = reach_evidence(turn) do
       Kumbukumbu.record_context(
@@ -191,10 +182,10 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
   defp reach_evidence(_turn), do: nil
 
-  defp finish(turn, messages) do
+  defp finish(turn, messages, model \\ nil) do
     %{resident_id: resident_id, session_key: key, turn_ref: ref, resident: resident} = turn
 
-    with :ok <- capture(turn, messages),
+    with :ok <- capture(turn, messages, model || turn.model),
          :ok <-
            Kumbukumbu.record_context(resident_id, key, ref, turn.injections, resident,
              reach_evidence: reach_evidence(turn)
@@ -276,30 +267,20 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
   defp relabel(_turn, _feedback), do: :ok
 
-  defp capture(%{sealed: [_ | _] = parties} = turn, messages),
-    do:
-      Kumbukumbu.capture(
-        turn.resident_id,
-        turn.session_key,
-        turn.turn_ref,
-        turn.started_at,
-        messages,
-        turn.resident,
-        sealed: parties,
-        surface_kind: surface_name(turn)
-      )
-
-  defp capture(turn, messages),
-    do:
-      Kumbukumbu.capture(
-        turn.resident_id,
-        turn.session_key,
-        turn.turn_ref,
-        turn.started_at,
-        messages,
-        turn.resident,
-        surface_kind: surface_name(turn)
-      )
+  defp capture(turn, messages, model) do
+    Kumbukumbu.capture(
+      turn.resident_id,
+      turn.session_key,
+      turn.turn_ref,
+      turn.started_at,
+      messages,
+      turn.resident,
+      sealed: turn.sealed,
+      model: model,
+      presentations: Presentations.store(turn),
+      surface_kind: surface_name(turn)
+    )
+  end
 
   defp surface_name(turn),
     do: turn |> SurfaceKind.kind_of() |> Atom.to_string()
