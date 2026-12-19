@@ -51,7 +51,8 @@ defmodule Oneiroi.Kumbukumbu.CoderTurnsTest do
     assert %{model: nil} = Kumbukumbu.turn_record(ctx.id, ctx.key, ref2)
   end
 
-  test "the lease is 32 hex, stored only as its hash, and stale once its turn closes", ctx do
+  test "the lease is 32 hex, stored only as its hash, and lives as long as its conversation",
+       ctx do
     {t1, %{lease: l1}} = start(ctx)
     assert l1 =~ ~r/\A[0-9a-f]{32}\z/
     refute Kumbukumbu.turn_record(ctx.id, ctx.key, t1).lease_id == l1
@@ -59,14 +60,25 @@ defmodule Oneiroi.Kumbukumbu.CoderTurnsTest do
     assert {:ok, %{turn_ref: ^t1, session_key: key}} = Kumbukumbu.lease_check(ctx.id, l1)
     assert key == ctx.key
 
-    # The next turn start closes T1 (`next_turn`): L1 is stale from then.
+    # The next turn start closes T1 (`next_turn`); L1 still names T1, and
+    # the newer L2 does not make it stale.
     {t2, %{lease: l2}} = start(ctx)
-    assert {:error, %{kind: :kumbukumbu_lease_stale} = e} = Kumbukumbu.lease_check(ctx.id, l1)
-    assert e.details[:refusal] == "stale_lease"
     assert %{closed_how: "next_turn"} = Kumbukumbu.turn_record(ctx.id, ctx.key, t1)
+    assert {:ok, %{turn_ref: ^t1}} = Kumbukumbu.lease_check(ctx.id, l1)
     assert {:ok, %{turn_ref: ^t2}} = Kumbukumbu.lease_check(ctx.id, l2)
     assert Kumbukumbu.turn_open?(ctx.id, ctx.key, t2)
     refute Kumbukumbu.turn_open?(ctx.id, ctx.key, t1)
+
+    # The conversation's end makes every lease of it stale.
+    :ok = Kumbukumbu.end_session(ctx.id, ctx.key, "exit", ctx.me)
+
+    for lease <- [l1, l2] do
+      assert {:error, %{kind: :kumbukumbu_lease_stale} = e} =
+               Kumbukumbu.lease_check(ctx.id, lease)
+
+      assert e.details[:refusal] == "stale_lease"
+      assert e.details[:closed] == "session_end"
+    end
   end
 
   test "only her primary's conversations carry a lease", ctx do

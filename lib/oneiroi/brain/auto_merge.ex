@@ -4,7 +4,7 @@ defmodule Oneiroi.Brain.AutoMerge do
   holds (sunna#182, brain#169), and keeps a release pull request open
   while staging is ahead of main (brain#170).
 
-  The queue reads parts (a) and (b) of the gate off the task's rows
+  The queue reads part (a) of the gate off the task's rows
   (`Sunna.queue_auto_merge_gate/3`); here the rest is read off GitHub,
   with the household's witness's stored token (gaia#24) and no other:
   (c) CI green on the pull request's head, (d) the pull request open,
@@ -18,7 +18,6 @@ defmodule Oneiroi.Brain.AutoMerge do
   require Logger
 
   alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Pulls
   alias Oneiroi.Gaia
@@ -85,7 +84,7 @@ defmodule Oneiroi.Brain.AutoMerge do
 
   defp merged(household_id, task, act, gate, pr, token) do
     words =
-      "Merged into staging by the platform at #{short(pr.head)} with a merge commit (sunna#182): approved by #{names(gate.approvers)}, not its author; CI green on that head; every review before it approved or waived."
+      "Merged into staging by the platform at #{short(pr.head)} with a merge commit (sunna#182): signed off by #{act}, #{sign_off(gate.sign_off)}; CI green on that head; every review before it decided."
 
     case Sunna.queue_settle_auto_merge(household_id, task, act, pr.head, words, @actor) do
       :ok ->
@@ -269,16 +268,8 @@ defmodule Oneiroi.Brain.AutoMerge do
 
   # ---- words ----
 
-  defp names(assignees), do: Enum.map_join(assignees, " and ", &name/1)
-
-  defp name("resident:" <> id) do
-    case AgathosDaimon.fetch(id) do
-      {:ok, %{name: name}} when is_binary(name) -> name
-      _other -> "resident #{id}"
-    end
-  end
-
-  defp name(other), do: other
+  defp sign_off({:approved, reviewer, pin}), do: "#{reviewer}'s approval at #{short(pin)}"
+  defp sign_off({:waived, reviewer}), do: "waived by #{reviewer}"
 
   defp same?(a, b), do: String.starts_with?(a, b) or String.starts_with?(b, a)
 

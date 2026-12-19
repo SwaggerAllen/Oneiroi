@@ -38,6 +38,23 @@ defmodule Oneiroi.SimaQian.Merkle do
   @spec leaf(String.t(), binary()) :: {String.t(), binary()}
   def leaf(rel, bytes), do: {rel, hash(rel <> <<0>> <> bytes)}
 
+  @doc "`leaf/2` of a file's bytes, read in pieces and never held whole (sima-qian#94)."
+  @spec file_leaf(String.t(), Path.t()) :: {String.t(), binary()}
+  # The path is a file the backup staged under its own directory.
+  # sobelow_skip ["Traversal.FileModule"]
+  def file_leaf(rel, full) do
+    leaf =
+      full
+      |> File.stream!(65_536)
+      |> Enum.reduce(
+        :crypto.hash_update(:crypto.hash_init(:sha256), [rel, <<0>>]),
+        &:crypto.hash_update(&2, &1)
+      )
+      |> :crypto.hash_final()
+
+    {rel, leaf}
+  end
+
   @doc "The root over leaves made by `leaf/2`, in any order: the same root `root_of/1` gives for their files."
   @spec root_of_leaves([{String.t(), binary()}]) :: String.t()
   def root_of_leaves(leaves) do

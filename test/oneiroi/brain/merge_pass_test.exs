@@ -198,6 +198,62 @@ defmodule Oneiroi.Brain.MergePassTest do
     assert act(ctx, t, "Resolve").status == "active" or act(ctx, t, "Resolve").view == "ready"
   end
 
+  test "E9: a transfer approval cannot put a taken as-built merge review in the pass", ctx do
+    [build, resolve, _, _] = layers(true)
+    transfer = [%{name: "Transfer", type: "review", role: "peer", artifact: "pr"}]
+
+    merge = [
+      %{
+        name: "As built review",
+        type: "review",
+        role: "author",
+        artifact: "pr",
+        destination: "staging",
+        action: "merge"
+      }
+    ]
+
+    :ok =
+      Queues.define_template(
+        ctx.h,
+        "transfer",
+        %{title: "Transfer then build", layers: [transfer, build, resolve, merge]},
+        ctx.andrew
+      )
+
+    pull(347, "65d1f4a")
+
+    {:ok, t} =
+      Queues.open_task(
+        ctx.h,
+        %{
+          project: "q",
+          slug: "transfer",
+          title: "Build",
+          outcome: "merged",
+          owner: ctx.a_lily,
+          template: "transfer",
+          slots: %{"pr" => pr(347)}
+        },
+        ctx.lily
+      )
+
+    :ok = decide(ctx, t, "Transfer", "approved", ctx.scarlett)
+    assert act(ctx, t, "Transfer").approved_pin == "65d1f4a"
+    pull(347, "69915ea")
+    id = act(ctx, t, "Build it").act_id
+    :ok = Brain.queue_take(ctx.h, t, id, ctx.lily)
+    :ok = Brain.queue_finish(ctx.h, t, id, %{note: "Built", result: pr(347)}, ctx.lily)
+    finish_resolve(ctx, t)
+    review = act(ctx, t, "As built review")
+    :ok = Brain.queue_take(ctx.h, t, review.act_id, ctx.lily)
+    assert act(ctx, t, "As built review").view == "active"
+    assert [] = Sunna.queue_merge_pass_eligible(ctx.h)
+
+    :ok = decide(ctx, t, "As built review", "approved", ctx.lily)
+    assert [%{task: ^t, pins: ["69915ea"]}] = Sunna.queue_merge_pass_eligible(ctx.h)
+  end
+
   test "example 1: two pull requests, no conflict, merge in order at their approved heads, each settling its review and setting the dirty flag",
        ctx do
     a = ready(ctx, 11, "ha")

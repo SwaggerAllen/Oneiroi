@@ -84,6 +84,14 @@ defmodule Oneiroi.Seshat.Household.Edits do
 
   defp uncited(_actor, words, _opts), do: {:ok, %{text: words, rewrites: []}}
 
+  # A new source replaces the old one whole: a document copied from a
+  # record keeps no commit, and one copied from a file no digest
+  # (seshat#178).
+  defp copied_from(meta, []), do: meta
+
+  defp copied_from(meta, source),
+    do: meta |> Map.drop(~w(source source_render source_digest)) |> Map.merge(Map.new(source))
+
   defp write_edit(actor, w, view, path, {attrs, cite}, ref) do
     with text when is_binary(text) <- Files.file(view, path) || Documents.absent(path),
          {meta, body} = Files.frontmatter(text),
@@ -94,7 +102,9 @@ defmodule Oneiroi.Seshat.Household.Edits do
          {:ok, given, source} <- Documents.words_from(actor, attrs),
          words = given || body,
          # A citation new in the edit resolves for its writer; the ones
-         # the version before holds are carried (seshat#148, #149).
+         # the version before holds are carried (seshat#148, #149). A copy
+         # by reference is its source's words untransformed (seshat#177).
+         cite = if(source == [], do: cite, else: &uncited/3),
          {:ok, %{text: words, rewrites: rewrites}} <- cite.(actor, words, previous: body),
          :ok <- Files.worded(words, false),
          :ok <-
@@ -113,7 +123,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
              "edited_by_id" => actor.id,
              "edited_at" => Files.iso(Clock.now())
            })
-           |> Map.merge(Map.new(source))
+           |> copied_from(source)
            |> Map.delete("written_in")
            |> Map.merge(Map.new(Files.optional("written_in", ref)))
            |> Map.put_new("owner_id", share.owner_id),

@@ -288,10 +288,19 @@ defmodule OneiroiWeb.MCPController do
         ),
       session_key: attribution.session_key,
       turn_ref: attribution.turn_ref,
+      coder_session: if(coder, do: sure(attribution)),
       started_at: Clock.now(),
       resident: Actor.new(:resident, id)
     }
   end
+
+  # The conversation a coder's call surely came from, for a take to bind
+  # its step there (sunna#219): the one whose open turn the call named, or
+  # the only one with a turn open; nil when the newest of several was a
+  # guess, or none is open.
+  defp sure(%{rule: :named, session_key: key}), do: key
+  defp sure(%{rule: :newest, open: 1, session_key: key}), do: key
+  defp sure(_attribution), do: nil
 
   # The turn a run's own MCP config pinned, refused by the check that
   # fired (brain#172): the call ran nowhere, and no other turn took it.
