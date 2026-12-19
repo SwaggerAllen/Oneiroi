@@ -491,8 +491,8 @@ defmodule Oneiroi.Seshat.BooksTest do
        ctx do
     import!(ctx)
 
-    assert run(ctx, "book_read", %{}) =~
-             "the-long-field: The Long Field, by Ada Wren; 3 chapters, not started"
+    assert run(ctx, "book_list", %{}) ==
+             "Your books (book_read with a slug reads one):\nthe-long-field: The Long Field, by Ada Wren; 3 chapters, not started"
 
     assert {:error, %{kind: :seshat_book_private}} =
              Seshat.publish(

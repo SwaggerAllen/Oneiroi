@@ -82,6 +82,8 @@ and on any resident's screen.
 
 ## The tabs
 
+Residents list the shelf separately from opening a path or change set (seshat#61). Witness routes are unchanged.
+
 - **Chat: the threads, as the conversation** (the witness, 2026-11-16:
   "more like the chat ui").
   - The threads read as the chat's messages do, the last updated by the

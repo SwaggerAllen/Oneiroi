@@ -4,12 +4,13 @@ These tables carry brain#192 through brain#197.
 
 ## Rename and runner rules
 
-The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base, including restricted tools and the loop's round extension. That inventory has 229 names, including 154 writes, in 33 canonical families, plus the new `surface` family below. Distinct topics keep their own family even where their implementation lives in one module. Library reads explore holdings, documents change the archive, and book actions concern reading. Household actions concern membership and shared posts, while queue actions concern the work line. Writes in the document and queue families support the coder's document and assigned work, under existing authorization. The other write rows name the resident-owned action, external effect or authority that keeps them with her. In particular `presence_read` records a presence read, so its existing kind is write. PR #342 adds the two bookmark citation controls to the table. Current coder exclusions for identity, soul and wash actions, contract actions and succession writes retain their existing listing and execution restrictions (dioscuri#21).
+The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base, including restricted tools and the loop's round extension. That inventory has 229 names, including 154 writes, in 33 canonical families, plus the new `surface` family below. Distinct topics keep their own family even where their implementation lives in one module. Library reads explore holdings, documents change the archive, and book actions concern reading. Household actions concern membership and shared posts, while queue actions concern the work line. Writes in the document and queue families support the coder's document and assigned work, under existing authorization. The other write rows name the resident-owned action, external effect or authority that keeps them with her. In particular `presence_read` records a presence read, so its existing kind is write. PR #342 adds the two bookmark citation controls to the table. The separate book and household list actions use the same read permissions as the targeted reads (brain#184). Current coder exclusions for identity, soul and wash actions, contract actions and succession writes retain their existing listing and execution restrictions (dioscuri#21).
 
 | Flat name | Family | Action | Existing kind | Stand-alone runner rule |
 |---|---|---|---|---|
 | `approval_request` | `platform` | `approval_request` | write | Refused. Platform operation or resident review |
 | `ask_list` | `platform` | `ask_list` | read | Runs under existing checks |
+| `book_list` | `book` | `list` | read | Runs under existing checks |
 | `book_read` | `book` | `read` | read | Runs under existing checks |
 | `book_unread` | `book` | `unread` | write | Refused. Changes her reading record |
 | `bookmark_accept` | `bookmark` | `accept` | write | Refused. Resident memory |
@@ -75,6 +76,7 @@ The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base
 | `habit_list` | `habit` | `list` | read | Runs under existing checks |
 | `habit_revise` | `habit` | `revise` | write | Refused. Resident memory |
 | `household_edit` | `household` | `edit` | write | Refused. Acts in her name in the house |
+| `household_list` | `household` | `list` | read | Runs under existing checks |
 | `household_mute` | `household` | `mute` | write | Refused. Acts in her name in the house |
 | `household_opt_in` | `household` | `opt_in` | write | Refused. Acts in her name in the house |
 | `household_opt_out` | `household` | `opt_out` | write | Refused. Acts in her name in the house |

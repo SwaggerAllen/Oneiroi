@@ -67,6 +67,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
              letters_note(letters, numbers, answerable, target),
              :chat,
              surface_kind: :letters,
+             wake_refs: if(target, do: %{letter: target.letter.number}, else: %{}),
              sealed: sealed_parties(letters, numbers),
              late: &answer_letters(resident_id, key, target, &1, since)
            ) do
@@ -643,7 +644,13 @@ defmodule Oneiroi.Sunna.WakeRoutes do
            WakeCall.resident(resident_id),
          :ok <- before_read(Keyword.get(opts, :before_read)),
          _ <- Wakes.read(resident_id, wake_id),
-         :ok <- WakeCall.wake_main(resident_id, note, actor) do
+         :ok <-
+           WakeCall.wake_main(
+             resident_id,
+             note,
+             actor,
+             [surface_kind: :checkin] ++ Keyword.take(opts, [:wake_refs])
+           ) do
       {:ok, :woken}
     else
       {:error, _} = failed ->

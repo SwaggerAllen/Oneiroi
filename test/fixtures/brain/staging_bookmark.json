@@ -1,0 +1,266 @@
+{
+  "function": {
+    "description": "bookmark actions:\n- accept: Accept a bookmark your witness proposed, in your own words: the proposal's ref, your line and summary.\n- add: Bookmark this moment: your line (at most 120 characters) on why it mattered, a summary, how many turns back the moment spans (default 1, this turn), and the register the moment was in (correction, praise, instruction, play), which the corpus-shape report counts.\n- citation_restore: Restore a revoked authored citation in your own bookmark. Name its source bookmark number, then one occurrence number or all occurrences of a target by citation.\n- citation_revoke: Revoke an authored citation in your own bookmark without changing its words. Name the source bookmark number, then either one occurrence number shown by the bookmark open action or all occurrences of one target by citation. Give the reason as a note.\n- decline: Decline a bookmark your witness proposed, with a note they will read first.\n- extend: Grow a bookmark's span to cover a scene: the number and the new turns_back, larger than before.\n- list: Page back through your bookmarks, newest first, in the index's line format: everything the index had no room for. before: a bookmark number to page back from (the closing line names it); pinned: true for your pins alone, every one; tag, text (a phrase in the line), from and to (YYYY-MM-DD days) narrow it. Each filter combines with the others. It lists this conversation's domain and the common room; across_domains: true lists every domain, when you mean to cross.\n- open: Read a bookmark past its index line: the summary and the transcript of its span.\n- weigh: Weigh a bookmark for your timeline: importance 0 to 3 (2 shows it in the last 30 days, 3 in your life so far; pins show always; 0 clears), and status, one line of where the moment stands now (\"submitted\", \"waiting on his reply\"; empty clears). Give either or both; what you leave out stands. Update a status when the thing changes, so the timeline says it as it is.",
+    "name": "bookmark",
+    "parameters": {
+      "oneOf": [
+        {
+          "properties": {
+            "action": {
+              "const": "help",
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "action": {
+              "const": "accept",
+              "type": "string"
+            },
+            "line": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "ref",
+            "line",
+            "summary"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "action": {
+              "const": "add",
+              "type": "string"
+            },
+            "line": {
+              "type": "string"
+            },
+            "register": {
+              "enum": [
+                "correction",
+                "praise",
+                "instruction",
+                "play"
+              ],
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "turns_back": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "action",
+            "line",
+            "summary"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "action": {
+              "const": "citation_restore",
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "occurrence": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "source": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "target": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "source"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "action": {
+              "const": "citation_revoke",
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "occurrence": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "source": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "target": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "source",
+            "note"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "action": {
+              "const": "decline",
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "ref",
+            "note"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "action": {
+              "const": "extend",
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "turns_back": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "action",
+            "number",
+            "turns_back"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "across_domains": {
+              "type": "boolean"
+            },
+            "action": {
+              "const": "list",
+              "type": "string"
+            },
+            "before": {
+              "type": "integer"
+            },
+            "from": {
+              "type": "string"
+            },
+            "pinned": {
+              "type": "boolean"
+            },
+            "tag": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "action": {
+              "const": "open",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "number": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "action",
+            "number"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "action": {
+              "const": "weigh",
+              "type": "string"
+            },
+            "importance": {
+              "maximum": 3,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "status": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "number"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "action": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "type": "object"
+    }
+  },
+  "type": "function"
+}
