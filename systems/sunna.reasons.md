@@ -1147,6 +1147,8 @@ A crash between handing a wake over and recording its result is the one place a 
 
 One key reused across attempts cannot by itself tell a legitimate retry from a delayed copy of the attempt before it: one turn per key would forbid the retry after a failed turn, and a turn per submission would let a late original and its retry both run. The attempt number on each send, under a turn key, lets the port admit each attempt once and keep every earlier one from starting after it, while the delivery key stays the one history the ledger reads. A turn that started and failed is known not to have succeeded and can never start again, so it is failed and retryable like a failure before any turn; reading it as uncertain would refuse a retry nothing argues against. A refusal as superseded is recorded but moves nothing, since the attempt that superseded it carries the delivery. A job re-run submits the same turn key because a new attempt number there would be a retry nobody asked for, slipping past the fence.
 
+Answers come back out of order as sends do. A no-start answer is safe to act on only for the attempt it ruled out; about an earlier attempt it says nothing of the later one, which may be running, so moving the delivery to failed on it would authorize a second send beside a live turn. Comparing the answer's attempt with the delivery's current one, in the same write that moves the state, keeps a stale answer as evidence without letting it act, and the brain's own refusal to change its record on a stale question means the two sides agree without either trusting the other's timing.
+
 ## #262
 
 The resident's contract is the rules she already has, written as one contract beside the house's so the difference between the two is visible in one place.
