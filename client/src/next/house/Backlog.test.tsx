@@ -171,7 +171,7 @@ describe('Sort by dependencies (sunna#244)', () => {
     fireEvent.click(await apply());
     expect(await screen.findByText('Order applied.')).toBeTruthy();
     expect(read).toHaveBeenCalledTimes(2);
-    fireEvent.click(screen.getByText(/Last sorted by dependencies: by you/));
+    fireEvent.click(await screen.findByText(/Last sorted by dependencies: by you/));
     expect(screen.getByText('Before: #1, #2')).toBeTruthy();
     expect(screen.getByText('After: #2, #1')).toBeTruthy();
     expect(screen.queryByText('Apply this order')).toBeNull();
