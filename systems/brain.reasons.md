@@ -1320,9 +1320,9 @@ The dropped call's label and one renderer let the transcript say what stopped th
 ## #215
 A copy machine aimed at the house or at people is exactly the widening the audience check exists to stop, so only the writes that make documents take `from`, and every other text action is ruled not citable with its reason. A table checked by a test makes that a decision each new action has to take, rather than one the next tool forgets. The constraint sits on the spec so the structural check refuses both fields before anything is read, in the same words help gives, and the coder's reach is the runner rule's, decided before the resolver, so `from` adds no path around it.
 
-## #218
+## #219
 Proposed, not built (task #146's decision transfer). Labels, the mark and rule batches are acts residents and their coders take in the course of work, and the backlog is the order their lines follow, so the tools reach them as they reach every other queue act; the reads exist because nothing but the Work screen could read a batch or the backlog before. A witness-only act still has a tool so its refusal names the witness in the same words the screen uses. Each act has one rule, written once in the queue and refused the same way by tool and by HTTP.
 
-## #219
+## #220
 Proposed, not built (task #146's decision transfer). The mark holds work only if every way of closing or starting it is refused, the existing tools included; the moves that close nothing stay open so the task can be tidied while it waits. Carrying the labels and the mark in the reads keeps a resident from working a task whose outcome is in doubt without knowing.
 

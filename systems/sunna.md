@@ -698,7 +698,7 @@ Decided in the build:
 - **#235 Any member reads a batch by its number, and the backlog and what finished a page at a time.** (Proposed by task #146's decision transfer; not built.)
   - *One batch.* Its number, name, kind (hand or rule), its rule with who saved it and when, its rank in the order, open or closed, its live tasks in order (each with its title, project and labels, whether it is questionable and, in a rule batch, why it is a member) and the finished tasks recorded in it. A deleted batch reads as deleted, with when, by whom, its note and its last state. An unknown number is refused, naming it.
   - *The backlog.* Its entries in the one order, each a batch (number, name, kind, open or closed, the count of its live tasks and the first few by number and title) or a loose task (number and title), a page at a time. Each page ends with how to ask for the next, and the last says it is the last. What finished is paged on its own, newest first. The page's size is the build's.
-  - *Reads only.* They change nothing, and show the order exactly as the work line sees it (#143). Arranging stays the witness's. Her tools read them as brain#218 says, and the Work screen over HTTP.
+  - *Reads only.* They change nothing, and show the order exactly as the work line sees it (#143). Arranging stays the witness's. Her tools read them as brain#219 says, and the Work screen over HTTP.
 
 ## #6 Initial vs target
 
