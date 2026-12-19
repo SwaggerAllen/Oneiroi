@@ -91,7 +91,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       args = %{"kind" => "note", "txt" => "hello"}
 
       {ran, turn} = exec(ctx, "journal_add", args)
-      assert turn == ctx.turn
+      assert Map.delete(turn, :refused) == ctx.turn
       assert String.starts_with?(ran, opening())
 
       assert ran =~
@@ -109,7 +109,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
         )
 
       assert tried == ran
-      assert after_trial == trial_turn
+      assert Map.delete(after_trial, :refused) == trial_turn
 
       assert streams(ctx) == before
     end
@@ -159,7 +159,8 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
                "- edits[1].new is required and was not given.",
                "At fault: edits[1].new: string.",
                "document_edit's parameters: edits, path.",
-               "The shortest call document_edit takes carries path and edits; fix each fault above."
+               "The shortest call document_edit takes carries path and edits; fix each fault above.",
+               ~s|A call that fits: document_edit (path: "…", edits: [{"new":"…","old":"…"}])|
              ]
     end
 
@@ -195,7 +196,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
 
     test "7: a legal call that means something else is not a case", ctx do
       Fixtures.agreed!(ctx.id, ctx.account.id)
-      {shelf, _} = exec(ctx, "household_read", %{"from" => 0})
+      {shelf, _} = exec(ctx, "household_list", %{"from" => 0})
       refute String.starts_with?(shelf, opening())
     end
 
@@ -314,6 +315,22 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       end)
 
   defp unrounded(text), do: String.replace(text, ~r/\n\n\(Tool round .*\z/s, "")
+
+  test "a wake carries its refs through the session, without reading the note for a path", ctx do
+    Fixtures.agreed!(ctx.id, ctx.account.id)
+    Fake.calls([%{name: "household", arguments: %{action: "read"}}], "done", for: ctx.id)
+
+    assert {:ok, %{messages: messages}} =
+             Brain.wake_for(ctx.id, ctx.key, "A mention.", :chat,
+               surface_kind: :household,
+               wake_refs: %{thread: "threads/reference"}
+             )
+
+    assert Enum.any?(
+             messages,
+             &(&1.role == :tool and &1.content =~ "this wake's thread is threads/reference.")
+           )
+  end
 
   describe "the runner and mode matrix" do
     test "the turn loop under a run", ctx do
@@ -485,6 +502,8 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       before = streams(ctx)
 
       got = for {name, args} <- @reps, do: mcp(ctx.conn, ctx.runner, name, args)
+      {name, args} = hd(@reps)
+      assert mcp(ctx.conn, ctx.runner, name, args) =~ "same call refused in round 1"
       assert got == expected(@reps)
       assert streams(ctx) == before
 
@@ -607,10 +626,30 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       for {spec, label, args, _named} <- sample do
         {words, turn} = exec(ctx, spec.name, args)
         assert String.starts_with?(words, opening()), "#{spec.name} #{label}: #{words}"
-        assert turn == ctx.turn
+        assert Map.delete(turn, :refused) == ctx.turn
       end
 
       assert streams(ctx) == before
+    end
+
+    test "6: each emitted call parses losslessly and passes as printed" do
+      full = %{thread: "threads/test", reply: 3, letter: 9, task: 37, act: "37.1"}
+
+      for original <- Tools.specs() do
+        action = Action.handler(original.name)
+        spec = Family.action_spec(action, original)
+
+        for {_, args, _} <- faults(original, valid(original)), refs <- [%{}, full] do
+          context = %{wake_refs: refs, action: action}
+          assert {:refused, words} = Structure.check(spec, args, context)
+          {family, parsed} = Oneiroi.ToolCallFixture.parse_example(words)
+          assert family == action.family
+          assert {operation, params} = Map.pop(parsed, "action")
+          assert operation == action.action
+          assert params == Structure.example(spec, args, context)
+          assert {:ok, _} = Structure.check(spec, params, context)
+        end
+      end
     end
 
     test "every spec has a call that passes the check" do

@@ -142,6 +142,8 @@ defmodule OneiroiWeb.MCPController do
           surface_kind: Map.get(held, :surface_kind, :unclassified),
           surface: Map.get(held, :surface),
           mode: :chat,
+          wake_refs: held.wake_refs,
+          runner_refusal: held.runner_refusal,
           resident_id: adapter.resident_id,
           session_key: key,
           turn_ref: turn_ref,

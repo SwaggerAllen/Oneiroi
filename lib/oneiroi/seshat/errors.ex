@@ -122,11 +122,11 @@ defmodule Oneiroi.Seshat.Errors do
       {:seshat_household_invalid,
        "a household post is a thread with a one-line title (at most 200 characters) and words (at most 64,000), or a document of a household kind at a path of its own; a ballot carries its bundle and its term",
        remedy:
-         "household_read lists the shelf; a thread needs a title and words, a document a path like design/<name>.md"},
+         "household (action: \"list\") lists the shelf; a thread needs a title and words, a document a path like design/<name>.md"},
       {:seshat_household_written, "a household path is written once; replies append beside it",
        remedy: "post under a new name, or reply to the thread"},
       {:seshat_household_no_such_thread, "the household has no thread at that path",
-       remedy: "household_read with no path lists the threads, each by its path"},
+       remedy: "household (action: \"list\") lists the threads, each by its path"},
       # A house react's refusals (seshat#160), one a rule.
       {:seshat_house_react_member,
        "a house react is a member's, a witness's or a resident's (seshat#160)",
@@ -160,7 +160,7 @@ defmodule Oneiroi.Seshat.Errors do
        "a removed succession workspace's files are recorded no more (seshat#162, sima-qian#77)",
        remedy: "a later succession opens its own workspace"},
       {:seshat_household_no_such_document, "the household's shelf holds nothing at that path",
-       remedy: "household_read with no path lists what it holds"},
+       remedy: "household (action: \"list\") lists what it holds"},
       {:seshat_household_not_a_ballot, "a vote is a reply on a thread that holds a ballot",
        remedy: "reply with words alone here; a ballot's thread says so at its top"},
       {:seshat_path_invalid,

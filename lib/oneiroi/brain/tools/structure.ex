@@ -31,9 +31,11 @@ defmodule Oneiroi.Brain.Tools.Structure do
   ` prefix and a fixed opening no other answer uses (`opening/0`, which
   janus#11 counts as a failed call), every fault by its path in the
   definition's spelling, the type of each parameter at fault, the tool's
-  parameters by name, and one recovery hint.
+  parameters by name, one recovery hint, scoped wake references and an
+  example checked against the same definition.
   """
 
+  alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Brain.Tools.Args
   alias Oneiroi.Brain.Tools.Spec
 
@@ -56,16 +58,34 @@ defmodule Oneiroi.Brain.Tools.Structure do
   `{:refused, words}`.
   """
   @spec check(Spec.t(), map()) :: {:ok, map()} | {:refused, String.t()}
-  def check(%Spec{} = spec, args) when is_map(args) do
+  def check(spec, args), do: check(spec, args, %{})
+
+  def check(spec, args, context) do
+    case validate(spec, args, context) do
+      {:refused, words, _} -> {:refused, words}
+      ok -> ok
+    end
+  end
+
+  @doc false
+  def validate(spec, args, context) do
+    case inspect_call(spec, args) do
+      {_, normalized, []} ->
+        {:ok, normalized}
+
+      {params, normalized, faults} ->
+        words = render(spec, params, {normalized, faults, context})
+        {:refused, words, normalized}
+    end
+  end
+
+  defp inspect_call(%Spec{} = spec, args) when is_map(args) do
     params = Spec.definition(spec).function.parameters
 
     {normalized, faults} =
       object(params, args, %{at: "", schema: "", coerce: spec.coerce, top: bound_from(spec)})
 
-    case faults ++ constraint_faults(spec.constraints, normalized) do
-      [] -> {:ok, normalized}
-      faults -> {:refused, render(spec.name, params, faults)}
-    end
+    {params, normalized, faults ++ constraint_faults(spec.constraints, normalized)}
   end
 
   @doc "Argument and constraint text shared by help and a structural refusal."
@@ -94,7 +114,7 @@ defmodule Oneiroi.Brain.Tools.Structure do
   # ---- the four faults ----
 
   defp object(schema, args, ctx) do
-    props = Map.new(schema[:properties] || %{}, fn {k, v} -> {to_string(k), v} end)
+    props = properties(schema)
     required = Enum.map(schema[:required] || [], &to_string/1)
 
     {normalized, faults} =
@@ -332,8 +352,161 @@ defmodule Oneiroi.Brain.Tools.Structure do
 
   # ---- the one renderer (brain#185) ----
 
-  defp render(name, params, faults) do
-    props = Map.new(params.properties, fn {k, v} -> {to_string(k), v} end)
+  # The example is built from the same faults and constraints as the
+  # refusal. Keep declaration order for the call, including nested choices.
+  @doc false
+  def example(spec, args, context) do
+    {params, normalized, faults} = inspect_call(spec, args)
+    {pairs, _lines} = illustration(spec, params, normalized, faults, context)
+    Map.new(pairs)
+  end
+
+  defp illustration(spec, params, args, faults, context) do
+    action = context[:action] || Action.handler(spec.name)
+    offers = offers(action, args, faults, params, context)
+    values = Map.new(offers, fn {name, value, _} -> {name, value} end)
+    lines = Enum.map(offers, fn {name, value, source} -> "#{name}: #{source} is #{value}." end)
+
+    pairs =
+      complete(params, spec.constraints, [], Enum.map(params.required, &to_string/1), values)
+
+    {_, _, []} = inspect_call(spec, Map.new(pairs))
+    {pairs, lines ++ listing(action, faults)}
+  end
+
+  defp listing(%{family: "household", action: "read"}, faults) do
+    if Enum.any?(faults, &match?({:constraint, %{at_least_one: _}, _}, &1)),
+      do: [~s|household (action: "list") lists the shelf.|],
+      else: []
+  end
+
+  defp listing(%{family: "book", action: "read"}, faults) do
+    if Enum.any?(faults, &match?({:missing, "slug", _}, &1)),
+      do: [~s|book (action: "list") lists your books.|],
+      else: []
+  end
+
+  defp listing(_, _), do: []
+
+  defp complete(params, constraints, pairs, names, offers) do
+    fields = properties(params)
+
+    more =
+      for name <- names,
+          do: {name, Map.get_lazy(offers, name, fn -> sample(Map.fetch!(fields, name)) end)}
+
+    filled = pairs ++ more
+
+    case constraint_faults(constraints, Map.new(filled)) do
+      [] ->
+        filled
+
+      [{:constraint, c, missing} | _] ->
+        next = if c[:all] || c[:together], do: missing, else: Enum.take(missing, 1)
+
+        if Enum.any?(next, &List.keymember?(filled, &1, 0)),
+          do: raise("unsatisfiable tool example")
+
+        complete(params, constraints, filled, next, offers)
+    end
+  end
+
+  defp properties(schema),
+    do: Map.new(schema[:properties] || %{}, fn {k, v} -> {to_string(k), v} end)
+
+  defp sample(%{anyOf: branches}), do: branch(branches)
+  defp sample(%{oneOf: branches}), do: branch(branches)
+  defp sample(%{enum: [first | _]}), do: first
+  defp sample(%{type: "integer"} = schema), do: Map.get(schema, :minimum, 1)
+  defp sample(%{type: "boolean"}), do: true
+
+  defp sample(%{type: "object"} = schema) do
+    fields = properties(schema)
+
+    Map.new(schema[:required] || [], fn key ->
+      name = to_string(key)
+      {name, sample(Map.fetch!(fields, name))}
+    end)
+  end
+
+  defp sample(%{type: "array", items: %{type: "object", required: [_ | _]} = item}),
+    do: [sample(item)]
+
+  defp sample(%{type: "array"}), do: []
+  defp sample(_), do: "…"
+
+  defp branch([schema | rest]) do
+    v = sample(schema)
+
+    case value(schema, v, "", %{at: "", schema: "", coerce: %{}, top: nil}) do
+      {_, []} -> v
+      _ -> branch(rest)
+    end
+  end
+
+  @slots [
+    {"household", ~w(read), "path", "string", :thread, "this wake's thread"},
+    {"household", ~w(reply watch), "thread", "string", :thread, "this wake's thread"},
+    {"household", ~w(reply), "in_reply_to", "integer", :reply, "this wake's reply"},
+    {"letter", ~w(send), "in_reply_to", "integer", :letter, "the letter this wake answers"},
+    {"queue", ~w(move decide question task fill_slot task_document), "task", "integer", :task,
+     "this run's task"},
+    {"queue", ~w(move decide), "act", "string", :act, "this run's activity"},
+    {"queue", ~w(question), "asks", "string", :act, "this run's activity"}
+  ]
+
+  defp offers(nil, _, _, _, _), do: []
+
+  defp offers(action, args, faults, params, context) do
+    fields = properties(params)
+    refs = Map.get(context, :wake_refs, %{})
+
+    for {family, operations, key, type, ref, label} <- @slots,
+        family == action.family and action.action in operations,
+        Map.get(args, "space", "house") == "house",
+        Map.get(refs, :space, "house") == "house",
+        match?(%{type: ^type}, fields[key]),
+        Enum.any?(faults, &faulty?(&1, key, args)),
+        fits?(ref, refs, args),
+        do: {key, refs[ref], label}
+  end
+
+  defp faulty?({:missing, key, _}, key, _), do: true
+  defp faulty?({:constraint, _, names}, key, _), do: key in names
+  defp faulty?({:shape, key, _, _}, key, args), do: missing?(args[key], %{top: :call})
+  defp faulty?(_, _, _), do: false
+
+  defp fits?(:thread, refs, _),
+    do: match?(%{thread: "threads/" <> <<_, _::binary>>}, refs)
+
+  defp fits?(:reply, refs, args),
+    do:
+      fits?(:thread, refs, args) and is_integer(refs[:reply]) and refs.reply > 0 and
+        args["thread"] in [nil, "", refs.thread]
+
+  defp fits?(:act, refs, args),
+    do: is_binary(refs[:act]) and given?(refs.act) and args["task"] in [nil, refs[:task]]
+
+  defp fits?(ref, refs, _), do: is_integer(refs[ref]) and refs[ref] > 0
+
+  defp example_line(name, pairs) do
+    start = String.trim_trailing(name, ")")
+    args = Enum.map_join(pairs, ", ", fn {k, v} -> "#{k}: #{Jason.encode!(v)}" end)
+
+    call =
+      cond do
+        start == name -> "#{name} (#{args})"
+        pairs == [] -> name
+        true -> start <> ", " <> args <> ")"
+      end
+
+    "A call that fits: " <> call
+  end
+
+  defp render(spec, params, {args, faults, context}) do
+    name = spec.name
+    {pairs, lines_added} = illustration(spec, params, args, faults, context)
+    props = properties(params)
 
     lines = Enum.map(faults, &("- " <> fault_words(&1)))
 
@@ -352,7 +525,7 @@ defmodule Oneiroi.Brain.Tools.Structure do
         [
           "#{name}'s parameters: #{if named == [], do: "none", else: Enum.join(named, ", ")}.",
           hint(name, params, faults)
-        ],
+        ] ++ lines_added ++ [example_line(name, pairs)],
       "\n"
     )
   end

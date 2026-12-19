@@ -111,15 +111,17 @@ defmodule Oneiroi.Seshat.HouseholdReadPagesTest do
          ctx do
       _ = long_thread(ctx)
 
-      said = run("household_read", %{path: "", from: 4000}, ctx.lily)
-      assert said =~ "Not done: path is empty."
-      refute said =~ "household's shelf (CONTRACT.md"
+      for args <- [%{path: "", from: 4000}, %{since: 3}, %{at: "abcdef1"}, %{from: 1}] do
+        {said, _} =
+          Oneiroi.ToolCallFixture.execute("household_read", Jason.encode!(args), %{
+            resident_id: ctx.lily.id,
+            resident: ctx.lily.actor
+          })
 
-      assert run("household_read", %{since: 3}, ctx.lily) =~
-               "Not done: since read within one path"
-
-      assert run("household_read", %{at: "abcdef1"}, ctx.lily) =~
-               "Not done: at read within one path"
+        assert String.starts_with?(said, Tools.Structure.opening())
+        assert said =~ "at least one of path and changes"
+        refute said =~ "household's shelf (CONTRACT.md"
+      end
     end
 
     test "an offset past the end or below zero is refused with the offset and the total", ctx do

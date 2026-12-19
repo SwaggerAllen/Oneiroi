@@ -115,4 +115,22 @@ defmodule Oneiroi.ToolCallFixture do
   end
 
   defp repeated(_action, raw), do: raw
+  # Only the outer keys are bare. Let OTP's JSON decoder consume a
+  # complete value, including any nested delimiters and escaped text.
+  def parse_example(words) do
+    [line] = for "A call that fits: " <> call <- String.split(words, "\n"), do: call
+    [family, fields] = String.split(line, " (", parts: 2)
+    {family, parse_fields(fields, %{})}
+  end
+
+  defp parse_fields(fields, acc) do
+    [key, encoded] = String.split(fields, ": ", parts: 2)
+    {value, _, tail} = :json.decode(encoded, :ok, %{})
+    false = Map.has_key?(acc, key)
+
+    case tail do
+      ")" -> Map.put(acc, key, value)
+      ", " <> rest -> parse_fields(rest, Map.put(acc, key, value))
+    end
+  end
 end
