@@ -1744,6 +1744,28 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
+  @doc """
+  What retrieval's metadata needs of the bookmarks numbered, no words or
+  tags: `%{number, session_key, anchor_ref, pinned_at, weighed_at,
+  created_at, turns_back}`.
+  """
+  def bookmark_identities(numbers),
+    do:
+      Repo.all(
+        from(b in Bookmark,
+          where: b.number in ^numbers,
+          select: %{
+            number: b.number,
+            session_key: b.session_key,
+            anchor_ref: b.anchor_ref,
+            pinned_at: b.pinned_at,
+            weighed_at: b.weighed_at,
+            created_at: b.created_at,
+            turns_back: b.turns_back
+          }
+        )
+      )
+
   @doc "One bookmark by number, with its tags."
   @spec bookmark(pos_integer()) :: Bookmark.t() | nil
   def bookmark(number) do

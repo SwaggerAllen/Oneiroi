@@ -22,6 +22,11 @@ defmodule Oneiroi.Brain.Plugins.Journal do
 
   @impl Oneiroi.Brain.Plugin
   def sections(turn, _ctx) do
+    # Only reads: they share one transaction and set the scope once (apsu#69).
+    Oneiroi.Scope.batch(fn -> journal_section(turn) end)
+  end
+
+  defp journal_section(turn) do
     {text, rows} = Oneiroi.Seshat.journal_text_pieces(turn.resident_id)
 
     # Each row its own piece, by its own labels (kumbukumbu#111; Lily's

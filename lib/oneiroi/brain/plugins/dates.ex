@@ -19,11 +19,17 @@ defmodule Oneiroi.Brain.Plugins.Dates do
 
   @impl Oneiroi.Brain.Plugin
   def sections(turn, _ctx) do
+    # Both reads share one transaction and set the scope once (apsu#69).
+    {text, dates} =
+      Oneiroi.Scope.batch(fn ->
+        {Oneiroi.Sunna.dates_text(turn.resident_id), Oneiroi.Sunna.today(turn.resident_id).dates}
+      end)
+
     section(
       "dates",
-      Oneiroi.Sunna.dates_text(turn.resident_id),
+      text,
       "the important dates with each countdown derived on this read (spec §6.7, F56): a figure never written down",
-      %{source_refs: Enum.map(Oneiroi.Sunna.today(turn.resident_id).dates, &"date/#{&1.number}")}
+      %{source_refs: Enum.map(dates, &"date/#{&1.number}")}
     )
   end
 end

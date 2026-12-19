@@ -188,7 +188,14 @@ defmodule Oneiroi.Kumbukumbu.Ledger do
   """
   def check_file(resident_id, _turn, audience, file) do
     labels = file_labels(file)
-    inherited = if is_list(file[:ledger]), do: refresh(resident_id, decode(file.ledger)), else: []
+    # Her classification is the file's domain alone (seshat#102): the
+    # birth ledger's restrictions refresh only a file she has not
+    # classified.
+    inherited =
+      if is_nil(file[:classified]) and is_list(file[:ledger]),
+        do: refresh(resident_id, decode(file.ledger)),
+        else: []
+
     inputs = read_inputs("file/" <> file.source, file.source, labels, nil) ++ inherited
     decision = Audience.decide_for(resident_id, inputs, audience, :hard)
 
@@ -219,41 +226,46 @@ defmodule Oneiroi.Kumbukumbu.Ledger do
 
   # Keep the restrictions at capture and add any that now apply.
   # The durable section id binds the lineage even if the path is reused.
+  # Every target is read in one batch, never one by one (kumbukumbu#198).
   defp refresh(id, inputs) do
-    Enum.flat_map(inputs, fn
-      %{id: "section/" <> rest, ref: ref} = input when is_binary(ref) ->
-        case String.split(rest, "/", parts: 2) do
-          [section, target]
-          when section in ~w(index journal timeline pins madeleine exploration) ->
-            [input | current_inputs(id, input, target)]
+    targets = Enum.map(inputs, &current_target/1)
+    keys = for t when is_binary(t) <- targets, do: current_key(t)
+    metas = CommonRecall.metadata_many(id, keys)
 
-          _ ->
-            [input]
-        end
-
-      %{id: "read/" <> target} = input ->
-        [input | current_inputs(id, input, target)]
-
-      %{ref: target} = input when is_binary(target) ->
-        case String.split(target, "/") do
-          [kind, _] when kind in ~w(bookmark position letter) ->
-            [input | current_inputs(id, input, target)]
-
-          [kind, _, _] when kind in ~w(journal scenes transcript) ->
-            [input | current_inputs(id, input, target)]
-
-          _ ->
-            [input]
-        end
-
-      input ->
-        [input]
+    inputs
+    |> Enum.zip(targets)
+    |> Enum.flat_map(fn
+      {input, nil} -> [input]
+      {input, target} -> [input | current_inputs(metas, input, target)]
     end)
   end
 
-  defp current_inputs(id, input, target) do
-    key = target |> String.split("#", parts: 2) |> hd()
-    labels = CommonRecall.metadata(id, key)[:labels]
+  defp current_target(%{id: "section/" <> rest, ref: ref}) when is_binary(ref) do
+    case String.split(rest, "/", parts: 2) do
+      [section, target] when section in ~w(index journal timeline pins madeleine exploration) ->
+        target
+
+      _ ->
+        nil
+    end
+  end
+
+  defp current_target(%{id: "read/" <> target}), do: target
+
+  defp current_target(%{ref: target}) when is_binary(target) do
+    case String.split(target, "/") do
+      [kind, _] when kind in ~w(bookmark position letter) -> target
+      [kind, _, _] when kind in ~w(journal scenes transcript) -> target
+      _ -> nil
+    end
+  end
+
+  defp current_target(_input), do: nil
+
+  defp current_key(target), do: target |> String.split("#", parts: 2) |> hd()
+
+  defp current_inputs(metas, input, target) do
+    labels = metas[current_key(target)][:labels]
     read_inputs("current/" <> input.id, input.ref, labels, input[:text])
   end
 

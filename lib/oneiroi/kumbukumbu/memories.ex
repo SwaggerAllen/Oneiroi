@@ -473,6 +473,22 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       else: b
   end
 
+  @doc """
+  The numbered bookmarks' identities for retrieval's metadata, in one
+  scope: no words or tags, and `private: true` for one made in a locked
+  session (kumbukumbu#62).
+  """
+  def bookmark_identities(_resident_id, []), do: []
+
+  def bookmark_identities(resident_id, numbers) do
+    Scope.resident(resident_id, fn ->
+      locked = MapSet.new(Store.locked_keys())
+
+      for b <- Store.bookmark_identities(Enum.uniq(numbers)),
+          do: Map.put(b, :private, MapSet.member?(locked, b.session_key))
+    end)
+  end
+
   @doc "Every bookmark as the witness reads it (kumbukumbu#62)."
   def witness_bookmarks(resident_id), do: for_witness(resident_id, bookmarks(resident_id))
 
@@ -871,6 +887,16 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     end
   end
 
+  @doc """
+  The index's closing lines: how many in-room bookmarks it left out, the
+  reads that reach them, and the feedback the turn owes, under every
+  index, the common recall's included.
+  """
+  def index_footer(left_out) do
+    "#{left_out} more not shown; bookmark (action: open, number) reads any, bookmark (action: list) pages back through the rest, and transcript (action: search) reaches past the index. " <>
+      "When you reply, memory (action: feedback, used: [numbers]) says which of these the turn used. Give no_memory: true alone if the turn called for none."
+  end
+
   defp ranked_index_built(ranking, in_room, zone) do
     ranked_lines = Enum.map(ranking.ranked, &Index.line(&1.bookmark, zone))
     explored_lines = Enum.map(ranking.explored, &Index.line(&1.bookmark, zone))
@@ -887,10 +913,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
             "\n"
           )
 
-    footer =
-      "#{max(in_room - shown, 0)} more not shown; bookmark (action: open, number) reads any, bookmark (action: list) pages back through the rest, and transcript (action: search) reaches past the index. " <>
-        "When you reply, memory (action: feedback, used: [numbers]) says which of these the turn used. Give no_memory: true alone if the turn called for none."
-
+    footer = index_footer(max(in_room - shown, 0))
     text = Enum.join(ranked_lines ++ ["", footer], "\n")
 
     near_misses =

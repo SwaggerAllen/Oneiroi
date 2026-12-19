@@ -19,11 +19,18 @@ defmodule Oneiroi.Brain.Plugins.Figures do
 
   @impl Oneiroi.Brain.Plugin
   def sections(turn, _ctx) do
+    # Both reads share one transaction and set the scope once (apsu#69).
+    {text, figures} =
+      Oneiroi.Scope.batch(fn ->
+        {Oneiroi.HuginnMuninn.figures_text(turn.resident_id),
+         Oneiroi.HuginnMuninn.figures(turn.resident_id)}
+      end)
+
     section(
       "figures",
-      Oneiroi.HuginnMuninn.figures_text(turn.resident_id),
+      text,
       "the counters as the fold of their increments, derived on this read (spec §6.13, F57): never written down",
-      %{source_refs: Enum.map(Oneiroi.HuginnMuninn.figures(turn.resident_id), &figure_ref/1)}
+      %{source_refs: Enum.map(figures, &figure_ref/1)}
     )
   end
 

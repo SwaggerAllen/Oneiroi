@@ -178,6 +178,46 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
       do: owner.recall_metadata(id, target)
   end
 
+  @doc "`metadata/2` for many targets, keyed by target, in one batch where the owner reads one."
+  def metadata_many(_id, []), do: %{}
+
+  def metadata_many(id, targets) do
+    owner = Config.fetch!(:kumbukumbu, :records)
+    targets = Enum.uniq(targets)
+
+    # Only reads: they share one transaction and set the scope once
+    # (apsu#69, kumbukumbu#198).
+    Scope.batch(fn ->
+      if Code.ensure_loaded?(owner) and function_exported?(owner, :recall_metadata_many, 2),
+        do: owner.recall_metadata_many(id, targets),
+        else: Map.new(targets, &{&1, metadata(id, &1)})
+    end)
+  end
+
+  @doc """
+  The keys of `metas` (target => metadata) that `permitted?/4` would allow,
+  decided in one audience decision rather than one per target.
+  """
+  def permitted_keys(id, metas, room, audience) do
+    {labelled, open} =
+      Enum.split_with(metas, fn {_key, meta} -> is_map(meta) and is_map_key(meta, :labels) end)
+
+    sealed = for {key, %{sealed: true}} <- labelled, into: MapSet.new(), do: key
+
+    rows =
+      for {key, meta} <- labelled, key not in sealed, do: %{citation: key, labels: meta.labels}
+
+    open
+    |> Enum.reject(fn {_key, meta} -> match?(%{sealed: true}, meta) end)
+    |> MapSet.new(&elem(&1, 0))
+    |> MapSet.union(MapSet.new(admit(id, rows, room, audience), & &1.citation))
+  end
+
+  @doc "The record endpoints an evidence route names, for a batched `metadata_many/2`."
+  def route_endpoints(evidence), do: evidence |> endpoints() |> Enum.uniq()
+
+  def permitted?(_, %{sealed: true}, _, _), do: false
+
   def permitted?(id, %{labels: labels}, room, audience) do
     admit(id, [%{citation: "target", labels: labels}], room, audience) != []
   end
@@ -192,22 +232,29 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
   defp reference(use), do: use.target
 
+  # Every fact her own turn earned is kept at canonical grain: the turn
+  # already passed each record's own boundary when it reached it, and every
+  # later read rechecks what it shows (`visible/3`, janus#151).
   def prepare(id, key, _turn, uses) do
-    room = Domains.current(id, key)
-    audience = Audience.audience("dyad", id)
-
-    lookup =
+    refs =
       uses
       |> Enum.reject(&(&1.stage == "feedback"))
       |> Enum.map(&reference/1)
-      |> Enum.uniq()
       |> Enum.filter(&is_binary/1)
-      |> Map.new(&{&1, metadata(id, &1)})
+
+    routes = Enum.flat_map(uses, &route_endpoints(&1[:evidence]))
+
+    # Every record and route endpoint read in one batch and decided in one
+    # audience decision (kumbukumbu#198): a fact whose record or route the
+    # current policy no longer admits is dropped (case 36). Her own
+    # account of use stays, under its own audience (kumbukumbu#219).
+    lookup = metadata_many(id, Enum.uniq(refs ++ routes))
+    allowed = permitted_keys(id, lookup, Domains.current(id, key), Audience.audience("dyad", id))
 
     for u <- uses,
-        meta = Map.get(lookup, reference(u)) || %{},
-        permitted?(id, meta, room, audience),
-        routes_allowed?(id, u[:evidence], room, audience) do
+        own_account?(u) or admitted?(reference(u), allowed),
+        own_account?(u) or Enum.all?(route_endpoints(u[:evidence]), &MapSet.member?(allowed, &1)),
+        meta = Map.get(lookup, reference(u)) || %{} do
       evidence = Map.merge(Map.delete(meta, :target), Map.get(u, :evidence) || %{})
       current = Map.get(meta, :target, u.target)
       target = stable(current, evidence[:lineage])
@@ -221,25 +268,37 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     end
   end
 
+  defp own_account?(%{stage: stage}), do: stage in ["feedback", "used"]
+  defp own_account?(_use), do: false
+
+  defp admitted?(ref, allowed) when is_binary(ref), do: MapSet.member?(allowed, ref)
+  defp admitted?(_ref, _allowed), do: true
+
   defp stable(target, nil), do: target
   defp stable(_, lineage), do: "lineage:" <> lineage
 
   def visible({:account, _}, id, rows) when is_binary(id) do
     audience = Audience.audience("dyad", id)
+    keys = Enum.flat_map(rows, &[&1.target | route_endpoints(&1[:evidence])])
+    allowed = permitted_keys(id, metadata_many(id, keys), nil, audience)
 
     Enum.filter(rows, fn row ->
-      permitted?(id, metadata(id, row.target), nil, audience) and
-        routes_allowed?(id, row[:evidence], nil, audience)
+      MapSet.member?(allowed, row.target) and
+        Enum.all?(route_endpoints(row[:evidence]), &MapSet.member?(allowed, &1))
     end)
   end
 
   def visible(_, _, rows), do: rows
 
   def routes_allowed?(id, evidence, room, audience) do
-    evidence
-    |> endpoints()
-    |> Enum.uniq()
-    |> Enum.all?(&permitted?(id, metadata(id, &1), room, audience))
+    case route_endpoints(evidence) do
+      [] ->
+        true
+
+      keys ->
+        allowed = permitted_keys(id, metadata_many(id, keys), room, audience)
+        Enum.all?(keys, &MapSet.member?(allowed, &1))
+    end
   end
 
   defp endpoints(rows) when is_list(rows), do: Enum.flat_map(rows, &endpoints/1)

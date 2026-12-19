@@ -31,6 +31,59 @@ defmodule Oneiroi.Seshat.RecordTargets do
         do: {target, intervals}
   end
 
+  @doc """
+  `metadata/2` for many targets at once, keyed by target. Bookmarks, the
+  kind a turn names most, are read in one batch rather than one by one
+  (kumbukumbu#198's budget); every other kind as `metadata/2` reads it.
+  """
+  def metadata_many(id, targets) do
+    targets = Enum.uniq(targets)
+
+    numbers =
+      for "bookmark/" <> n = t <- targets,
+          {number, ""} <- [Integer.parse(n)],
+          number > 0 and number <= 2_147_483_647,
+          into: %{},
+          do: {t, number}
+
+    marks = bookmarks_metadata(id, Map.values(numbers))
+
+    Map.new(targets, fn t ->
+      case numbers do
+        %{^t => n} -> {t, Map.get(marks, n)}
+        _ -> {t, metadata(id, t)}
+      end
+    end)
+  end
+
+  defp bookmarks_metadata(_id, []), do: %{}
+
+  defp bookmarks_metadata(id, numbers) do
+    rows = Kumbukumbu.bookmark_identities(id, numbers)
+    anchors = CommonRecall.labels(id, for(b <- rows, not b.private, do: b.anchor_ref))
+
+    # A bookmark's own kept labels only where its anchor turn says nothing.
+    kept =
+      Kumbukumbu.bookmark_labels(
+        id,
+        for(b <- rows, not b.private, is_nil(anchors[b.anchor_ref]), do: b.number)
+      )
+
+    Map.new(rows, &{&1.number, bookmark_metadata(&1, anchors, kept)})
+  end
+
+  defp bookmark_metadata(%{private: true}, _, _), do: %{labels: [%{"kind" => "private"}]}
+
+  defp bookmark_metadata(b, anchors, kept) do
+    %{
+      labels: anchors[b.anchor_ref] || kept[b.number],
+      revision: to_string(b.weighed_at || b.created_at),
+      pinned: not is_nil(b.pinned_at),
+      anchor: b.anchor_ref,
+      turns_back: b.turns_back
+    }
+  end
+
   # Internal ledger key only. Resolve by identity even after a different
   # document acquires the original name.
   def metadata(id, "lineage:" <> lineage) do
@@ -180,14 +233,18 @@ defmodule Oneiroi.Seshat.RecordTargets do
       nil ->
         nil
 
-      %{sealed: true} ->
-        %{labels: [%{"kind" => "private"}]}
-
       l ->
-        %{
+        # Her dyad's labels as the letter tools read them (kumbukumbu#101,
+        # #133); a seal is said apart, since it decides who reads the
+        # letter, not which domain it is in (kumbukumbu#93).
+        [l] = Kumbukumbu.with_derived(id, "letter", [l], & &1.number)
+
+        meta = %{
           labels: inherited(id, Kumbukumbu.letter_labels(id, l), l.turn_ref),
           revision: to_string(l.sent_at)
         }
+
+        if l.sealed, do: Map.put(meta, :sealed, true), else: meta
     end
   end
 
@@ -204,15 +261,11 @@ defmodule Oneiroi.Seshat.RecordTargets do
         %{labels: [%{"kind" => "private"}]}
 
       {:ok, b, _} ->
-        %{
-          labels:
-            CommonRecall.labels(id, [b.anchor_ref])[b.anchor_ref] ||
-              Kumbukumbu.bookmark_labels(id, [n])[n],
-          revision: to_string(b.weighed_at || b.created_at),
-          pinned: not is_nil(b.pinned_at),
-          anchor: b.anchor_ref,
-          turns_back: b.turns_back
-        }
+        bookmark_metadata(
+          b,
+          CommonRecall.labels(id, [b.anchor_ref]),
+          Kumbukumbu.bookmark_labels(id, [n])
+        )
 
       _ ->
         nil

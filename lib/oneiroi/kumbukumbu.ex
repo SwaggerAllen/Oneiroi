@@ -1622,6 +1622,12 @@ defmodule Oneiroi.Kumbukumbu do
           [Oneiroi.Kumbukumbu.Store.Bookmark.t()]
   defexport(for_witness(resident_id, rows), do: Memories.for_witness(resident_id, rows))
 
+  @doc "The numbered bookmarks' identities for retrieval's metadata: no words, private marked."
+  @spec bookmark_identities(String.t(), [pos_integer()]) :: [map()]
+  defexport(bookmark_identities(resident_id, numbers),
+    do: Memories.bookmark_identities(resident_id, numbers)
+  )
+
   @doc "Every bookmark, newest first, as the witness reads it (kumbukumbu#62)."
   @spec witness_bookmarks(String.t()) :: [Oneiroi.Kumbukumbu.Store.Bookmark.t()]
   defexport(witness_bookmarks(resident_id), do: Memories.witness_bookmarks(resident_id))

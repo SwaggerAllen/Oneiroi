@@ -24,10 +24,14 @@ defmodule Oneiroi.Brain.Recall do
     key = turn.session_key
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
 
+    # Her bookmarks and their labels are read once for the admission
+    # here and the candidates below (kumbukumbu#198).
+    marks = bookmark_rows(id, Map.get(turn, :bookmark_rows))
+
     rows =
       CommonRecall.admit(
         id,
-        bookmarks(id, %{paths: %{}}),
+        bookmarks(marks, %{paths: %{}}),
         Kumbukumbu.domain_now(id, key),
         audience
       )
@@ -37,11 +41,11 @@ defmodule Oneiroi.Brain.Recall do
           "bookmark/#{n}" not in carried,
           do: String.to_integer(n)
 
-    base = Memories.common_index(id, key, vector, numbers)
-    build(turn, slug, text, base, carried)
+    base = Memories.common_index(id, key, vector, numbers, Map.get(turn, :bookmark_rows))
+    build(turn, slug, text, base, carried, marks)
   end
 
-  def build(turn, slug, text, base, carried) do
+  def build(turn, slug, text, base, carried, marks \\ nil) do
     id = turn.resident_id
     room = Kumbukumbu.domain_now(id, turn.session_key)
     today = Local.day(Local.zone(id), Clock.now())
@@ -54,7 +58,7 @@ defmodule Oneiroi.Brain.Recall do
       Enum.map(origins, & &1.target) ++ Enum.map(citations(text, slug, id), &elem(&1, 0))
 
     sources =
-      bookmarks(id, base) ++
+      bookmarks(marks || bookmark_rows(id, Map.get(turn, :bookmark_rows)), base) ++
         journal(id, today, locked) ++
         scenes(id, today) ++
         positions(id) ++
@@ -109,11 +113,24 @@ defmodule Oneiroi.Brain.Recall do
     [%{origin: "authored", target: source.citation, path: []} | people]
   end
 
-  defp bookmarks(id, base) do
-    rows = Kumbukumbu.witness_bookmarks(id)
-    labels = Kumbukumbu.bookmark_labels(id, Enum.map(rows, & &1.number))
-    scores = Map.get(base, :rank_scores, %{})
+  # The turn's one read of every bookmark (kumbukumbu#198) as the witness
+  # reads it, when the turn holds it.
+  defp bookmark_rows(id, held) do
+    rows = if held, do: Kumbukumbu.for_witness(id, held), else: Kumbukumbu.witness_bookmarks(id)
     anchors = CommonRecall.labels(id, Enum.map(rows, & &1.anchor_ref))
+
+    # A bookmark's own kept labels only where its anchor turn says nothing.
+    labels =
+      Kumbukumbu.bookmark_labels(
+        id,
+        for(b <- rows, is_nil(anchors[b.anchor_ref]), do: b.number)
+      )
+
+    %{rows: rows, labels: labels, anchors: anchors}
+  end
+
+  defp bookmarks(%{rows: rows, labels: labels, anchors: anchors}, base) do
+    scores = Map.get(base, :rank_scores, %{})
 
     for b <- rows, not b.private, is_nil(b.pinned_at) do
       source = Map.get(anchors, b.anchor_ref, labels[b.number])
@@ -359,7 +376,19 @@ defmodule Oneiroi.Brain.Recall do
     explored =
       for e <- result.explored, "bookmark/" <> n = local(e, slug), do: String.to_integer(n)
 
-    lines = Enum.map_join(pieces, "\n", & &1.text)
+    # The footer stays under the index: what was left out and the
+    # feedback the turn owes.
+    in_room = Map.get(base, :left_out, 0) + length(Map.get(base, :included, []))
+    left = max(in_room - length(ranked ++ explored), 0)
+
+    # The ranked index's footer asks for feedback; the recency index's
+    # (no vector) is its own, as before common recall.
+    footer =
+      if is_nil(base[:considered]),
+        do: Kumbukumbu.Index.footer(left, 0),
+        else: Memories.index_footer(left)
+
+    lines = Enum.join(Enum.map(pieces, & &1.text) ++ ["", footer], "\n")
     misses = Enum.take(result.near_misses, 40)
 
     limits = CommonRecall.limits()

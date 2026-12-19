@@ -1672,6 +1672,10 @@ defmodule Oneiroi.Seshat do
   @impl Oneiroi.Kumbukumbu.Records
   defexport(recall_metadata(id, target), do: RecordTargets.metadata(id, target))
 
+  @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(recall_metadata_many(id, targets), do: RecordTargets.metadata_many(id, targets))
+
   @doc "Memory's records port: whether the row a tag or a revision targets exists (kumbukumbu#127)."
   @spec exists(String.t(), String.t(), String.t()) :: :ok | :absent
   @impl Oneiroi.Kumbukumbu.Records

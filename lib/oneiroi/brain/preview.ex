@@ -188,7 +188,7 @@ defmodule Oneiroi.Brain.Preview do
 
   defp in_full("index", _name),
     do:
-      "The index by recency. The next turn ranks it against your words instead (kumbukumbu#46), which costs an embedding, so a preview cannot show that turn's; once a turn has run, its \"drew on\" list shows what it was given."
+      "Common recall against your draft's words, by their lexical and direct evidence alone. The next turn adds the nearness an embedding gives (kumbukumbu#46, kumbukumbu#217), which a preview cannot make; once a turn has run, its \"drew on\" list shows what it was given."
 
   defp in_full("character", name),
     do:
