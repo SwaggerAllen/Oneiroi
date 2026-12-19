@@ -832,10 +832,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   end
 
   @doc "A page of a session's transcript forward (kumbukumbu#57): the first `limit` messages after the cursor (nil for the oldest), and whether later ones remain."
-  def transcript_after(scope, key, after_cursor, limit) do
+  def transcript_after(scope, key, after_cursor, limit, opts \\ []) do
     with {:ok, session, _} <- visible(scope, key) do
       {messages, more} =
-        Scope.run(scope, fn -> Store.messages_after(key, after_cursor, limit) end)
+        Scope.run(scope, fn -> Store.messages_after(key, after_cursor, limit, opts) end)
 
       {:ok, session, seen(scope, messages), more}
     end
