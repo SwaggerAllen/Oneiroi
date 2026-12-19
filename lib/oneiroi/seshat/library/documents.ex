@@ -53,8 +53,9 @@ defmodule Oneiroi.Seshat.Documents do
          current = Repos.at(repo(resident_id), files, path),
          # Each citation new in the write resolves for its writer, or
          # nothing is written; a short form is stored canonical (seshat#148).
-         {:ok, %{text: content, rewrites: rewrites}} <-
-           AtWrite.check(actor, content, previous: current),
+         # A copy by reference is its source's bytes untransformed
+         # (seshat#177): its words are not hers to resolve.
+         {:ok, %{text: content, rewrites: rewrites}} <- cited(actor, content, current, opts),
          :ok <- name_folder(kind, path, current, actor, Keyword.get(opts, :kept_draft, false)),
          :ok <- not_kept(kind, path, current, content, resident_id),
          {:ok, events} <-
@@ -71,7 +72,8 @@ defmodule Oneiroi.Seshat.Documents do
              session_key: provenance(opts)[:session_key],
              turn_ref: provenance(opts)[:turn_ref],
              ledger: ledger(opts, actor),
-             composed_for: provenance(opts)[:composed_for]
+             composed_for: provenance(opts)[:composed_for],
+             source: Keyword.get(opts, :source)
            }) do
       # The record first, as the aggregate may refuse; then the file,
       # through the repositories' port (sima-qian#57).
@@ -806,6 +808,12 @@ defmodule Oneiroi.Seshat.Documents do
   defp name_folder(_kind, _path, _current, _actor, _kept), do: :ok
 
   defp provenance(opts), do: Keyword.get(opts, :provenance) || %{}
+
+  defp cited(actor, content, current, opts) do
+    if Keyword.get(opts, :source),
+      do: {:ok, %{text: content, rewrites: []}},
+      else: AtWrite.check(actor, content, previous: current)
+  end
 
   # Nothing writes unclassified (kumbukumbu#134): a version no turn of
   # hers wrote (the witness's, the platform's) is the common room, hers

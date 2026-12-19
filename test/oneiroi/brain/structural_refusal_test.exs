@@ -782,14 +782,20 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
         args
 
       c ->
-        names = c[:all] || c[:together] || Enum.take(c[:at_least_one] || c[:exactly_one], 1)
+        satisfy(spec, mend(c, args, props), tries - 1)
+    end
+  end
 
-        args =
-          if c[:exactly_one] && Enum.count(c.exactly_one, &Structure.given?(args[&1])) > 1,
-            do: Map.drop(args, tl(c.exactly_one)),
-            else: Enum.reduce(names, args, &Map.put(&2, &1, sample(prop(props, &1))))
+  # One of a set given more than once keeps its first; a need unmet is
+  # given its first name's sample.
+  defp mend(c, args, props) do
+    one = c[:exactly_one] || c[:at_most_one]
 
-        satisfy(spec, args, tries - 1)
+    if one && Enum.count(one, &Structure.given?(args[&1])) > 1 do
+      Map.drop(args, tl(one))
+    else
+      names = c[:all] || c[:together] || Enum.take(c[:at_least_one] || one || [], 1)
+      Enum.reduce(names, args, &Map.put(&2, &1, sample(prop(props, &1))))
     end
   end
 
@@ -806,6 +812,9 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
 
   defp unmet?(%{exactly_one: names}, args),
     do: Enum.count(names, &Structure.given?(args[&1])) != 1
+
+  defp unmet?(%{at_most_one: names}, args),
+    do: Enum.count(names, &Structure.given?(args[&1])) > 1
 
   defp unmet?(%{together: names}, args),
     do: Enum.count(names, &Structure.given?(args[&1])) not in [0, length(names)]
@@ -917,6 +926,9 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
   defp unmeet(args, %{at_least_one: names}, _props), do: Map.drop(args, names)
 
   defp unmeet(args, %{exactly_one: names}, props),
+    do: Enum.reduce(names, args, &Map.put(&2, &1, sample(props[&1] || %{})))
+
+  defp unmeet(args, %{at_most_one: names}, props),
     do: Enum.reduce(names, args, &Map.put(&2, &1, sample(props[&1] || %{})))
 
   defp unmeet(args, %{together: [first | rest]}, props),

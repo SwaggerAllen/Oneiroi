@@ -222,8 +222,11 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       {defs, _} = Family.render(rows, expanded, :chat)
       actual = Jason.decode!(Jason.encode!(defs))
 
+      # document and household gained from with task #82 (brain#215) after the
+      # rebuilt release; definitions_golden pins their current bytes.
       for original <- rebuilt[style],
           name = original["function"]["name"],
+          name not in ~w(document household),
           style == "folded" or name not in ~w(book household) do
         old =
           if style == "expanded" and name == "bookmark", do: staging_bookmark(), else: original
