@@ -539,6 +539,8 @@ session under OTP supervision.
   resident's tool set, run tool calls against core functions, stream the
   reply over the channel, then capture the turn as an event. Capture at the
   end of the turn, idempotent, as David's `agent_end` hook does.
+  The resident can read a platform turn’s tool presentations by digest
+  with its transcript (brain#193, brain#216, kumbukumbu#216).
 - **Context assembly** is the memory agent's job (F12) and is recorded:
   stable prefix first for prompt caching (the identity files, AGENTS, the
   dyad contract with its limits, the pinned bookmark lines), then the

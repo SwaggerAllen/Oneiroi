@@ -509,6 +509,13 @@ defmodule Oneiroi.Brain do
     do: RunnerService.turn_for(resident_id, adapter, named, pinned, label)
   )
 
+  @doc "The first tools/list served for the selected runner lease (brain#216)."
+  @spec runner_listing(String.t(), String.t(), String.t() | nil, String.t() | nil) ::
+          {:ok, list()} | {:error, term()} | {:safe_word, String.t()} | nil
+  defexport(runner_listing(resident_id, adapter, named, pinned),
+    do: RunnerService.listing(resident_id, adapter, named, pinned)
+  )
+
   @doc "Keeps a tool call her runner turn made through MCP, for its capture (brain#159)."
   @spec runner_tool_called(String.t(), String.t(), map()) :: :ok
   defexport(runner_tool_called(resident_id, ref, record),

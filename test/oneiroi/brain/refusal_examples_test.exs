@@ -40,6 +40,15 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
   test "F1 replayed twice, F3 and F5 through folded and expanded candidates", %{turn: turn} do
     rebuilt = Jason.decode!(File.read!(@rebuilt))
 
+    expected =
+      Path.expand("../../fixtures/brain/refusals.json", __DIR__)
+      |> File.read!()
+      |> Jason.decode!()
+
+    for {family, action} <- [{"household", "read"}, {"memory", "feedback"}, {"journal", "add"}] do
+      assert refused(turn, family, Jason.encode!(%{action: action})) == expected[family]
+    end
+
     for style <- ~w(folded expanded) do
       opened = SurfaceKind.put_opened(turn, %{definitions: rebuilt[style], notice: []})
       raw = ~s|{"action":"read"}|
@@ -215,15 +224,11 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       assert Enum.any?(defn.function.parameters.oneOf, &(&1.properties.action.const == "list"))
     end
 
-    rows =
-      Action.all()
-      |> Enum.map(&{&1, Tools.spec(&1.key), :offered})
-      |> Enum.group_by(fn {a, _, _} -> a.family end)
-      |> Enum.sort()
+    rows = registry()
 
     for {style, expanded} <- [{"expanded", :all}, {"folded", []}] do
       {defs, _} = Family.render(rows, expanded, :chat)
-      actual = Jason.decode!(Jason.encode!(defs))
+      actual = Jason.decode!(Jason.encode!(Enum.map(defs, &historical/1)))
 
       # Tasks #20 (contract switches and platform tool_use) and #82
       # (document and household from) changed these after the rebuilt
@@ -242,6 +247,80 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
 
     assert {"No books in your library yet; your witness imports one.", _} =
              Tools.execute("book", ~s|{"action":"list"}|, turn)
+  end
+
+  defp historical(definition) do
+    update_in(definition.function.parameters.properties, &Map.take(&1, [:action]))
+  end
+
+  defp registry do
+    Action.all()
+    |> Enum.map(&{&1, Tools.spec(&1.key), :offered})
+    |> Enum.group_by(fn {a, _, _} -> a.family end)
+    |> Enum.sort()
+  end
+
+  test "expanded native and MCP expose every branch field, folded native only action" do
+    rows = registry()
+    {native, _} = Family.render(rows, :all, :chat)
+    {mcp, _} = Family.render(rows, [], :chat, :mcp)
+    {folded, _} = Family.render(rows, [], :chat)
+
+    assert length(native) == length(rows)
+
+    for {full, client, short} <- Enum.zip([native, mcp, folded]) do
+      schema = full.function.parameters
+      assert schema == client.function.parameters
+      assert schema.required == [:action]
+      assert schema.properties.for_action
+
+      for branch <- schema.oneOf,
+          key <- Map.keys(branch.properties),
+          do: assert(Map.has_key?(schema.properties, key))
+
+      assert short.function.parameters == %{
+               type: "object",
+               properties: %{action: %{type: "string"}},
+               required: [:action]
+             }
+    end
+  end
+
+  test "a string in the root union remains invalid for an integer offset", %{turn: turn} do
+    defn =
+      Enum.find(
+        Tools.definitions_for(turn.resident_id, turn),
+        &(&1.function.name == "transcript")
+      )
+
+    assert Enum.any?(defn.function.parameters.properties.from.anyOf, &(&1.type == "string"))
+    answer = refused(turn, "transcript", ~s|{"action":"read","session":"s","from":"yesterday"}|)
+    assert answer =~ "from"
+    assert answer =~ "integer"
+  end
+
+  test "chat opens only the families named by house wake references", %{turn: turn} do
+    core = ~w(journal bookmark state memory library transcript)
+
+    for {refs, extra} <- [
+          {%{}, []},
+          {%{thread: @thread}, ["household"]},
+          {%{thread: @thread, space: "house"}, ["household"]},
+          {%{thread: @thread, space: "succession"}, []},
+          {%{letter: 87}, ["letter"]},
+          {%{task: 223}, ["queue"]},
+          {%{act: "223.4"}, ["queue"]},
+          {@refs, ~w(household letter queue)}
+        ] do
+      opened = Tools.open_surface(%{turn | wake_refs: refs})
+
+      expanded =
+        for %{function: %{name: name, parameters: %{oneOf: _}}} <-
+              Tools.definitions_for(turn.resident_id, opened),
+            do: name
+
+      assert Enum.sort(expanded) == Enum.sort(core ++ extra)
+    end
   end
 
   defp staging_bookmark do
