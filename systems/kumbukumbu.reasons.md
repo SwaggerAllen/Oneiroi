@@ -1224,3 +1224,12 @@ If a source's relabelling could widen its copies, a label changed for one reason
 ## #216
 
 The opening precedes the requests. Recording the references at capture preserves what was offered through replay without repeating definitions in the conversation stream.
+
+## #226
+A found-later is the clearest evidence of a miss: the words she used and the record that should have answered them. Making those words a second text the record is matched by teaches her retrieval exactly that and nothing more. Taking the larger of the record's own similarity and its faces' changes nothing for a bookmark whose words already match, and the floor keeps a face from bringing a record on a faint likeness. In library search a face is one more passage because that is the unit search already ranks. Other kinds get no face rather than a new index, because adding a surface is a larger change than this decision makes.
+
+## #227
+A corrected transcript message kept coming back uncorrected through search, though reads already showed the correction. Showing the annotation beside the hit puts the correction where the message is found, and letting the phrase leg find the new words lets her find the message by what was actually meant. The message's own words never change, so withdrawal is a matter of search alone.
+
+## #228
+Naming the filing in the retrieval record makes an effect's acts visible and countable from the record that already says why each item was returned. No connection brought such a return, so the learning rules have nothing to tick, pay or charge, and a face never becomes learned weight; what she does with the record afterwards still teaches as any use does.
