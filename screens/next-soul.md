@@ -216,12 +216,14 @@ Not built:
 - Records' virtual folders for positions, predictions, seeds, habits
   and commitments (ui-structures.md D); for now they are pages here.
 
-**Whole-record memory evidence.** The Use tab shows carried and last read separately.
-The full learning record is intended to show considered, returned, read, used and carried separately
-at canonical grain, with actual provenance, pin status and learned
-effects under kumbukumbu#180 and kumbukumbu#181. An open alone gives
-read evidence. Show carried separately from unused ranked choices, and
-keep historical day or session counts labeled at their original grain.
+**Whole-record memory evidence.** The Use tab shows considered, returned,
+read, used and carried separately, with the dates last returned, read and
+used. An open alone gives read evidence. A day or session total keeps its
+original grain. Latest turn evidence opens that target's most recent
+recorded turn with its routes, timing, revision, pin, budget outcome and
+origin paths where recorded. When the turn has a learning record it shows
+the feedback reading, the target's use citation and the before and after
+weights of the connections it changed (kumbukumbu#180 and kumbukumbu#181).
 Witness views follow ordinary metadata rights and exclude every
 resident-private target, count, path and delta under brain#193. Existing
 learning presentation work owns its UI. This transfer supplies its data

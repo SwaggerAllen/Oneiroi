@@ -229,8 +229,14 @@ Not built:
 - message virtualization;
 
 **Whole-record recall and private preview.**
-The context inspector shows common lines and selection summaries under
-kumbukumbu#180. After the agreement change and activation required by
+The context inspector shows common lines and selection summaries. Open
+Memory evidence to read the turn's authorized facts by target. Each shows
+the recorded routes, timing, revision or pin, origin paths and selection
+budget where available. An empty path and an unrecorded one read
+differently. The learning record adds feedback, use citations and each
+weight change with its two ends, step and values before and after
+(kumbukumbu#180 and kumbukumbu#181). Opening the inspector reads the
+context and traversal runs again. After the agreement change and activation required by
 brain#193, the server witness preview assembles only its authorized public
 sections. The standing agreement is the only
 notice of the private exception. Neither preview, transcript nor
