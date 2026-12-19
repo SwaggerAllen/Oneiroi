@@ -642,11 +642,12 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
         for {_, args, _} <- faults(original, valid(original)), refs <- [%{}, full] do
           context = %{wake_refs: refs, action: action}
           assert {:refused, words} = Structure.check(spec, args, context)
+          assert {:ok, example} = Structure.example(spec, args, context)
           {family, parsed} = Oneiroi.ToolCallFixture.parse_example(words)
           assert family == action.family
           assert {operation, params} = Map.pop(parsed, "action")
           assert operation == action.action
-          assert params == Structure.example(spec, args, context)
+          assert params == example
           assert {:ok, _} = Structure.check(spec, params, context)
         end
       end
@@ -656,6 +657,90 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       for %Spec{} = spec <- Tools.specs() do
         assert {:ok, _} = Structure.check(spec, valid(spec)), spec.name
       end
+    end
+  end
+
+  describe "when an example cannot be shown (brain#185)" do
+    setup do
+      key = {Structure, :unsatisfiable, "contradiction", "left"}
+      :persistent_term.erase(key)
+      on_exit(fn -> :persistent_term.erase(key) end)
+
+      spec =
+        Spec.new(
+          "contradiction",
+          "",
+          %{left: %{type: "integer"}, right: %{type: "integer"}},
+          [:left, :right],
+          kind: :write,
+          constraints: [%{exactly_one: ~w(left right)}]
+        )
+
+      {:ok, spec: spec}
+    end
+
+    test "7: completing a choice already filled on both sides fails explicitly", %{spec: spec} do
+      assert {:unsatisfiable, "left"} = Structure.example(spec, %{"left" => 1}, %{})
+      assert {:refused, words} = Structure.check(spec, %{"left" => 1}, %{})
+
+      assert words ==
+               Enum.join(
+                 [
+                   opening(),
+                   "- right is required and was not given.",
+                   "At fault: right: integer.",
+                   "contradiction's parameters: left, right.",
+                   "Send the call again with right (integer)."
+                 ],
+                 "\n"
+               )
+    end
+
+    test "8: the sample fails its own check at a nested field" do
+      item = %{
+        type: "object",
+        properties: %{choice: %{type: "string", enum: []}},
+        required: [:choice]
+      }
+
+      spec = Spec.new("empty_enum", "", %{item: item}, [:item], kind: :write)
+      assert {:unsatisfiable, "item.choice"} = Structure.example(spec, %{}, %{})
+      assert {:refused, words} = Structure.check(spec, %{}, %{})
+      assert words =~ "item is required"
+      refute words =~ "A call that fits:"
+    end
+
+    test "9: a missing sample property leaves the refusal and listing intact" do
+      spec = Spec.new("missing_property", "", %{}, [:slug], kind: :write)
+      context = %{action: %{family: "book", action: "read"}}
+      assert {:refused, words} = Structure.check(spec, %{}, context)
+
+      assert words ==
+               Enum.join(
+                 [
+                   opening(),
+                   "- slug is required and was not given.",
+                   "At fault: slug: any.",
+                   "missing_property's parameters: none.",
+                   "Send the call again with slug (any).",
+                   ~s|book (action: "list") lists your books.|
+                 ],
+                 "\n"
+               )
+    end
+
+    test "10: warn once for the tool and sample field without the call", %{spec: spec} do
+      log =
+        ExUnit.CaptureLog.capture_log([level: :warning], fn ->
+          for _ <- 1..2 do
+            assert {:refused, _} =
+                     Structure.check(spec, %{"sentinel_key" => "sentinel_value"}, %{})
+          end
+        end)
+
+      assert length(Regex.scan(~r/contradiction at left/, log)) == 1
+      refute log =~ "sentinel_key"
+      refute log =~ "sentinel_value"
     end
   end
 
@@ -697,14 +782,20 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
         args
 
       c ->
-        names = c[:all] || c[:together] || Enum.take(c[:at_least_one] || c[:exactly_one], 1)
+        satisfy(spec, mend(c, args, props), tries - 1)
+    end
+  end
 
-        args =
-          if c[:exactly_one] && Enum.count(c.exactly_one, &Structure.given?(args[&1])) > 1,
-            do: Map.drop(args, tl(c.exactly_one)),
-            else: Enum.reduce(names, args, &Map.put(&2, &1, sample(prop(props, &1))))
+  # One of a set given more than once keeps its first; a need unmet is
+  # given its first name's sample.
+  defp mend(c, args, props) do
+    one = c[:exactly_one] || c[:at_most_one]
 
-        satisfy(spec, args, tries - 1)
+    if one && Enum.count(one, &Structure.given?(args[&1])) > 1 do
+      Map.drop(args, tl(one))
+    else
+      names = c[:all] || c[:together] || Enum.take(c[:at_least_one] || one || [], 1)
+      Enum.reduce(names, args, &Map.put(&2, &1, sample(prop(props, &1))))
     end
   end
 
@@ -721,6 +812,9 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
 
   defp unmet?(%{exactly_one: names}, args),
     do: Enum.count(names, &Structure.given?(args[&1])) != 1
+
+  defp unmet?(%{at_most_one: names}, args),
+    do: Enum.count(names, &Structure.given?(args[&1])) > 1
 
   defp unmet?(%{together: names}, args),
     do: Enum.count(names, &Structure.given?(args[&1])) not in [0, length(names)]
@@ -832,6 +926,9 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
   defp unmeet(args, %{at_least_one: names}, _props), do: Map.drop(args, names)
 
   defp unmeet(args, %{exactly_one: names}, props),
+    do: Enum.reduce(names, args, &Map.put(&2, &1, sample(props[&1] || %{})))
+
+  defp unmeet(args, %{at_most_one: names}, props),
     do: Enum.reduce(names, args, &Map.put(&2, &1, sample(props[&1] || %{})))
 
   defp unmeet(args, %{together: [first | rest]}, props),

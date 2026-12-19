@@ -1,6 +1,6 @@
 defmodule Oneiroi.SimaQian.ProtectedArchive do
   @moduledoc """
-  Local custody rehearsal (sima-qian#95). The two resident principals
+  Local custody rehearsal (sima-qian#96). The two resident principals
   represent the same resident before and after an authorized migration.
   Never mounted in a witness backup or offered through a live adapter.
   """

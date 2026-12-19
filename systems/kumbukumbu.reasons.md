@@ -1137,6 +1137,8 @@ A conversation's runtime was whatever the request said, and a coder whose runtim
 ## #170
 Runs launched in one turn can still be going when the next turn opens, so asking which turn is open at registration cannot say which turn launched a run. A lease minted at turn start and carried by the run names its turn by construction, for the run's whole life, and checking it against the step's live binding keeps a run from being registered for a step another conversation holds. The lease is not a credential because registering also needs the primary's token, which the secondary never holds; that keeps a lease leaked into a brief harmless. Registering before the run starts gives the platform the run's identity before the run can ask anything, which is what lets a secondary's permission prompt be resolved to a step and a turn.
 
+Amended in part, an unticketed fix: most of the primary's work goes on in turns that background events start (a subagent's completion, a Stop continuation, a letter), and such a turn often carries no lease of its own, because the turn-start hook that mints one did not reach the platform. Holding a lease to its turn's terminal then left the primary only an earlier turn's lease, already stale, and delegations were refused `stale_lease` while the conversation that minted the lease was still working. Attribution never needed the turn to be open: a run names its minting turn by construction, so a lease that lives as long as its conversation keeps every run its minting turn's and loses nothing. The conversation's end stays the limit, because past it there is no conversation for a run's late outcome to reach and its bindings have ended. A turn her safe word stopped keeps its lease stale, so the fix never loosens the brake.
+
 ## #171
 A hook that reports asynchronously can reach the platform after the only evaluation of the turn, or be dropped when the session ends, so the limit is settled from a local record written before the runtime goes on, and the platform settles only once it has every line the terminal counted. That makes the verdict the same in any order of arrival and on any duplicate. The reply's prose is never read, so a model talking about rate limits cannot block anything, and a failed attempt followed by a success is not a limit because the turn went on. Only root attempts count because a subagent's failure does not stop the conversation's own work. The fixture is recorded from a real limit because the error's words are the runtime's, and a matcher written from a description would be a claim about a system nobody observed. Codex's provisional patterns are that claim, made knowingly: with nothing recorded, a primary under Codex that hit its limit would never block its steps, and the cost of a wrong pattern is bounded, since it matches only an attempt's error and only when it is the turn's last root attempt, never prose; so the matcher ships with the source's own words as provisional, and the first recorded run replaces them.
 
@@ -1213,23 +1215,33 @@ A coder's turn-start, which waits on the whole assembly before its runtime is gi
 
 A coder call uses the resident's actor and should honor her stop before it can write or send. A per-turn latch closes the remaining call path even while the external process is running. Carrying the first label into the event and using the common stop line makes the record describe what happened, including after a retry. Clearing the latch at capture or session end keeps the next turn independent.
 
+## #214
+A citation is never a credential (seshat#147), and a write is the one place where a citation could become one: the copy carries the bytes to whoever reads the space it lands in. So the question is the same one kumbukumbu#85 asks of her own file, asked of every source: does every reader of the copy already read the source? Code and records answer it reader by reader, because their readers are not a roster: code is read through each account's own access, and a record through the agreement's rules for her witness. Records reach only her library directly because any widening from one space to another is meant to be a deliberate promotion, never a side effect of a copy; narrowing and copying within one audience disclose nothing new and stay allowed. Her ledger is left alone because the model never saw the bytes, and charging her context with labels it never read would make her next words look tainted by what she did not read. A copy is a snapshot of what everyone could already read, like any saved document; taking it back later would be a new behaviour with its own costs. A code citation carries the common room because labels are born on a version by the turn that wrote it, and no turn of a resident wrote a repository's file version; that adds no reach, since a code-sourced copy is already refused the publication and processor routes and is read member by member. The one way that would launder a label is a repository that holds her documents or the house's, or a mirror of one: citing the file there as code would strip a classified document down to the common room, so it is refused and pointed to the library citation, which carries the document's own classification.
+
+## #215
+If a source's relabelling could widen its copies, a label changed for one reason would quietly carry every copy past where its author last decided it should go. Keeping the copy's classification hers, and the source's labels a ceiling checked at the moment she acts, makes each widening a deliberate act with the source as it stands, and makes the order of acts matter in only one direction: nothing she tried while the source was stricter can take effect on its own later. Publishing to the household is a widening like a promotion, so the same checks apply to both routes. The copy's words are editable. Letting them decide which checks apply would make deleting a line enough to release the copy.
+
 ## #216
-A live record can matter without a landmark. Its own unit lets retrieval acknowledge that influence while preserving source history and deliberate surfaces.
+
+The opening precedes the requests. Recording the references at capture preserves what was offered through replay without repeating definitions in the conversation stream.
 
 ## #217
-A large corpus can crowd out precise recall and a plausible-looking guess can hide missing evidence. Bounded opportunities, explicit rejection and recorded routes make those outcomes measurable against the established budget.
+A live record can matter without a landmark. Its own unit lets retrieval acknowledge that influence while preserving source history and deliberate surfaces.
 
 ## #218
-A delivery, a deliberate reach and a statement of influence answer different questions. Counting what was actually received at its source grain keeps the ledger honest; counting carried obligations as ranked misses would penalize a policy choice.
+A large corpus can crowd out precise recall and a plausible-looking guess can hide missing evidence. Bounded opportunities, explicit rejection and recorded routes make those outcomes measurable against the established budget.
 
 ## #219
-Only the resident's account and what she deliberately cites establish influence. Recorded walk opportunities can teach without inferring connections from an open or an accidental co-return.
+A delivery, a deliberate reach and a statement of influence answer different questions. Counting what was actually received at its source grain keeps the ledger honest; counting carried obligations as ranked misses would penalize a policy choice.
 
 ## #220
-A derived cache can be lost, and an ambiguous historic count cannot recover precision it never recorded. A replay and a reversible cutover protect source records and evidence as coverage grows.
+Only the resident's account and what she deliberately cites establish influence. Recorded walk opportunities can teach without inferring connections from an open or an accidental co-return.
 
 ## #221
-A topic query, a workspace reference and an unused reach can refer to the same memory. The shared contract keeps their records comparable while leaving each interface's owner responsible for its own behavior.
+A derived cache can be lost, and an ambiguous historic count cannot recover precision it never recorded. A replay and a reversible cutover protect source records and evidence as coverage grows.
 
 ## #222
+A topic query, a workspace reference and an unused reach can refer to the same memory. The shared contract keeps their records comparable while leaving each interface's owner responsible for its own behavior.
+
+## #223
 Hiding UI text leaves counts, messages, hashes and learned paths behind. Direct storage and routing by audience keep replay and inspection from becoming alternate ways to infer private recall.

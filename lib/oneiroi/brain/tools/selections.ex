@@ -44,8 +44,17 @@ defmodule Oneiroi.Brain.Tools.Selections do
 
     case Map.get(overrides, Atom.to_string(kind), Map.fetch!(@kinds, kind)) do
       :all -> :all
-      defaults -> Enum.uniq(core ++ defaults ++ additions(named, custom))
+      defaults -> Enum.uniq(core ++ defaults ++ additions(named, custom) ++ wake_families(turn))
     end
+  end
+
+  defp wake_families(turn) do
+    refs = Map.get(turn, :wake_refs) || %{}
+
+    for {key, family} <- [thread: "household", letter: "letter", task: "queue", act: "queue"],
+        refs[key],
+        key != :thread or refs[:space] in [nil, "house"],
+        do: family
   end
 
   defp core_selection(%{"core" => core}) when is_list(core), do: core

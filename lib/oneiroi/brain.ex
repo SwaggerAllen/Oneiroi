@@ -84,6 +84,7 @@ defmodule Oneiroi.Brain do
   alias Oneiroi.Brain.Session
   alias Oneiroi.Brain.SuccessionWake
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.ToolUse
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.WaitingOnHer
   alias Oneiroi.Kumbukumbu
@@ -226,6 +227,11 @@ defmodule Oneiroi.Brain do
        tag: :bound,
        usage:
          "how many characters of a document one library_read answers before it says where the next page starts (brain#43): about 3,000 tokens at four bytes a token, a guess at what one read may take of a turn's context, not measured"},
+      {:tool_use_daily_retention_days, "BRAIN_TOOL_USE_DAILY_RETENTION_DAYS",
+       cast: :integer,
+       default: "180",
+       tag: :bound,
+       usage: "UTC days of tool-use counts retained before folding them into months (brain#211)"},
       {:tool_result_chars, "BRAIN_TOOL_RESULT_CHARS",
        cast: :integer,
        default: "16000",
@@ -368,6 +374,7 @@ defmodule Oneiroi.Brain do
   def oban_queues,
     do: [
       {:brain_oracle, []},
+      {:brain_tool_use, cron: [{"0 0 * * *", Oneiroi.Brain.ToolUseWorker}]},
       {:brain_surface, cron: [{"0 0 * * *", Oneiroi.Brain.SurfacePruneWorker}]},
       # A forward out of a sealed mail wake (kumbukumbu#98).
       {:brain_forward, []},
@@ -514,6 +521,13 @@ defmodule Oneiroi.Brain do
           {:ok, map()} | {:error, term()} | {:safe_word, String.t()} | nil
   defexport(runner_turn(resident_id, adapter, named, pinned, label \\ nil),
     do: RunnerService.turn_for(resident_id, adapter, named, pinned, label)
+  )
+
+  @doc "The first tools/list served for the selected runner lease (brain#216)."
+  @spec runner_listing(String.t(), String.t(), String.t() | nil, String.t() | nil) ::
+          {:ok, list()} | {:error, term()} | {:safe_word, String.t()} | nil
+  defexport(runner_listing(resident_id, adapter, named, pinned),
+    do: RunnerService.listing(resident_id, adapter, named, pinned)
   )
 
   @doc "Keeps a tool call her runner turn made through MCP, for its capture (brain#159)."
@@ -947,4 +961,14 @@ defmodule Oneiroi.Brain do
   @impl Oneiroi.Seshat.Code
   @spec pulls_repo() :: String.t() | nil
   defexport(pulls_repo(), do: Pulls.own_repo())
+
+  @doc "Reports after web authorization, subject to the current agreement on each read (brain#214)."
+  @spec tool_use({:witness | :household, String.t()} | :platform) :: [map()] | nil
+  defexport tool_use(audience) do
+    case audience do
+      {:witness, id} -> ToolUse.witness(id)
+      {:household, account} -> ToolUse.household(account)
+      :platform -> ToolUse.platform()
+    end
+  end
 end

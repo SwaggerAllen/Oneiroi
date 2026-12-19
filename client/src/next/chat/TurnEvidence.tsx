@@ -22,7 +22,7 @@ export function TurnEvidence(props: Props) {
 }
 
 const source = (value: string) => ({ both: 'feedback and output', text: 'output', list: 'feedback' })[value] ?? value;
-// A numeric endpoint is a historical bookmark number (kumbukumbu#219).
+// A numeric endpoint is a historical bookmark number (kumbukumbu#220).
 const endpoint = (value: string | number) => typeof value === 'number' ? `bookmark/${value}` : value;
 
 function pathText(path: Origin['path']) {

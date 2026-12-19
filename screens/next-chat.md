@@ -262,9 +262,9 @@ the recorded routes, timing, revision or pin, origin paths and selection
 budget where available. An empty path and an unrecorded one read
 differently. The learning record adds feedback, use citations and each
 weight change with its two ends, step and values before and after
-(kumbukumbu#218 and kumbukumbu#219). Opening the inspector reads the
+(kumbukumbu#219 and kumbukumbu#220). Opening the inspector reads the
 context and traversal runs again. After the agreement change and activation required by
-brain#217, the server witness preview assembles only its authorized public
+brain#222, the server witness preview assembles only its authorized public
 sections. The standing agreement is the only
 notice of the private exception. Neither preview, transcript nor
 inspector signals private recall with a completeness flag, placeholder,

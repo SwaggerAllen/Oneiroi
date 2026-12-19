@@ -824,7 +824,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
     room = Kumbukumbu.domain_now(id, turn.session_key)
 
-    # Her own dyad's feedback names any record of hers (kumbukumbu#219);
+    # Her own dyad's feedback names any record of hers (kumbukumbu#220);
     # past the dyad only what that audience may hear.
     if (not String.contains?(ref, "@") or Map.has_key?(meta, :pin)) and
          (ReadAccess.dyad?(turn) or CommonRecall.permitted?(id, meta, room, audience)) and

@@ -106,7 +106,7 @@ defmodule OneiroiWeb.ContextPreviewTest do
     bookmark!(ctx, ctx.key, ref, 1, "the heron")
 
     # Words the bookmark shares: common recall returns only what passes
-    # its relevance bar (kumbukumbu#217).
+    # its relevance bar (kumbukumbu#218).
     response =
       ctx.conn
       |> post("/v1/residents/#{ctx.id}/sessions/#{ctx.key}/preview", %{text: "hi, heron"})
@@ -162,14 +162,14 @@ defmodule OneiroiWeb.ContextPreviewTest do
     assert %{included: [2]} = Kumbukumbu.index(ctx.id, ctx.key)
 
     # Common recall's line is its canonical citation and excerpt
-    # (kumbukumbu#217): the budget holds that line of #2's alone.
+    # (kumbukumbu#218): the budget holds that line of #2's alone.
     line = "bookmark #{slug}:bookmark/2 — See #{slug}:bookmark/1"
     configure(%{{:kumbukumbu, :index_tokens} => Index.tokens(line)})
 
     preview =
       ctx.conn
       # The draft names #2, so common recall returns it by its direct
-      # evidence (kumbukumbu#217) and its citation reaches #1.
+      # evidence (kumbukumbu#218) and its citation reaches #1.
       |> post("/v1/residents/#{ctx.id}/sessions/#{ctx.key}/preview", %{
         text: "hello, #{slug}:bookmark/2"
       })

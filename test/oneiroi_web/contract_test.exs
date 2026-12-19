@@ -432,7 +432,7 @@ defmodule OneiroiWeb.ContractTest do
              |> json_response(201)
 
     # Nine: the index and common recall's honest empty result beside it
-    # (kumbukumbu#217).
+    # (kumbukumbu#218).
     assert %{"turn_ref" => ref, "messages" => [_, %{"role" => "assistant"}], "drew_on" => 9} =
              sent =
              conn

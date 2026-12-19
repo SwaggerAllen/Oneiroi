@@ -12,6 +12,7 @@ defmodule Oneiroi.Kumbukumbu.AudienceDeliveryTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
@@ -90,7 +91,21 @@ defmodule Oneiroi.Kumbukumbu.AudienceDeliveryTest do
        ctx do
     say(ctx, "t-1", "The meeting at noon, ninety days.", "recovery")
 
-    posted = run(ctx, "household_post", %{title: "News", content: "A good day."})
+    {posted, _} =
+      Tools.execute(
+        "household",
+        Jason.encode!(%{action: "post", title: "News", content: "A good day."}),
+        %{
+          resident_id: ctx.lily.id,
+          resident: ctx.lily.actor,
+          session_key: ctx.key,
+          turn_ref: "t-now"
+        }
+      )
+
+    assert [%{action: "post", kind: "write", outcome: "refused"}] =
+             eventually(fn -> ToolUse.own(ctx.lily.id, %{}) end)
+
     assert posted =~ "withheld by policy"
     # Her own context is told which domain; the house learns nothing.
     assert posted =~ "recovery"

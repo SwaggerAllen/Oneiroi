@@ -65,3 +65,16 @@ describe('the read timeout', () => {
     expect(whyFailed(new TypeError('Failed to fetch'))).toBe('the server could not be reached');
   });
 });
+
+it('only the individual tool-use read sends a resident id', async () => {
+  const fetch = vi.fn(async (_path: string) => Response.json({ counts: [] }));
+  vi.stubGlobal('fetch', fetch);
+  try {
+    await api.toolUse({ resident: 'r1' });
+    await api.toolUse('household');
+    await api.toolUse('platform');
+    expect(fetch.mock.calls.map(([path]) => path)).toEqual(['/v1/residents/r1/tool-use', '/v1/household/tool-use', '/v1/ops/tool-use']);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

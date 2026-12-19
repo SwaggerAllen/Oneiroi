@@ -218,7 +218,7 @@ defmodule Oneiroi.SimaQian.CutoverTest do
 
     assert Enum.sort(kept) ==
              Enum.sort(
-               ~w(gaia_household_resident gaia_witnessing seshat_lease xenia_profile
+               ~w(brain_tool_use gaia_household_resident gaia_witnessing seshat_lease xenia_profile
                   eunomia_regression_answer eunomia_regression_run eunomia_regression_test) ++
                  Enum.filter(kept, &String.starts_with?(&1, "janus_"))
              )

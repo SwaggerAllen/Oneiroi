@@ -432,7 +432,8 @@ defmodule Oneiroi.SimaQian.Backup do
   # never asks the repository for it (nil where the path is new). An
   # owned file the run no longer wrote is removed, unless the export kept
   # it as it stands (a day it did not write). The household's copy is
-  # owned when it travelled this run.
+  # owned when it travelled this run. A put names its staged file, not its
+  # bytes (sima-qian#94): they are read when its commit is sent.
   defp changes(head, staging, owned, kept) do
     staged = staged(staging)
     kept = MapSet.new(kept)
@@ -441,9 +442,9 @@ defmodule Oneiroi.SimaQian.Backup do
       if File.dir?(Path.join(staging, "household")), do: [~r{\Ahousehold/} | owned], else: owned
 
     puts =
-      Enum.flat_map(staged, fn {path, bytes} ->
+      Enum.flat_map(staged, fn {path, {:staged, _full, _size, sha} = file} ->
         base = Map.get(head, path)
-        if base == Repos.Local.sha(bytes), do: [], else: [{:put, path, bytes, base}]
+        if base == sha, do: [], else: [{:put, path, file, base}]
       end)
 
     deletes =
@@ -469,7 +470,7 @@ defmodule Oneiroi.SimaQian.Backup do
     files =
       head
       |> Map.drop(MapSet.to_list(gone))
-      |> Map.merge(Map.new(put, fn {path, bytes} -> {path, Repos.Local.sha(bytes)} end))
+      |> Map.merge(Map.new(put, fn {path, {:staged, _full, _size, sha}} -> {path, sha} end))
 
     with {:ok, root, _read} <- Leaves.root(resident_id, files, put), do: {:ok, root}
   end
@@ -502,7 +503,7 @@ defmodule Oneiroi.SimaQian.Backup do
   end
 
   defp commit_part(repo, {class, message, changes}, {:ok, acc}) do
-    case Repos.write(repo, changes, message, Repos.platform()) do
+    case Repos.write(repo, Enum.map(changes, &loaded/1), message, Repos.platform()) do
       {:ok, :nothing} -> {:cont, {:ok, acc}}
       {:ok, sha} -> {:cont, {:ok, acc ++ [{class, sha}]}}
       {:error, _} = failed -> {:halt, failed}
@@ -535,6 +536,7 @@ defmodule Oneiroi.SimaQian.Backup do
     |> Enum.reverse()
   end
 
+  defp weight({:put, _path, {:staged, _full, size, _sha}, _base}), do: size
   defp weight({:put, _path, content, _base}), do: IO.iodata_length(content)
   defp weight({:create, _path, content}), do: IO.iodata_length(content)
   defp weight({:delete, _path, _base}), do: 0
@@ -547,10 +549,37 @@ defmodule Oneiroi.SimaQian.Backup do
     end)
   end
 
-  # Every file the run staged, with its bytes.
+  # A part's staged files read as it is sent, and let go with it
+  # (sima-qian#94): a run holds one commit's bytes, never its export's.
+  # sobelow_skip ["Traversal.FileModule"]
+  defp loaded({:put, path, {:staged, full, _size, _sha}, base}),
+    do: {:put, path, File.read!(full), base}
+
+  defp loaded(change), do: change
+
+  # Every file the run staged, by its path, size and blob, hashed as it
+  # is read and never held whole (sima-qian#94): the bytes are read again
+  # when their commit is sent.
   # sobelow_skip ["Traversal.FileModule"]
   defp staged(staging) do
-    for path <- files(staging), into: %{}, do: {path, File.read!(Path.join(staging, path))}
+    for path <- files(staging), into: %{} do
+      full = Path.join(staging, path)
+      %{size: size} = File.stat!(full)
+      {path, {:staged, full, size, blob_sha(full, size)}}
+    end
+  end
+
+  # Git's blob sha of a file (`Repos.Local.sha/1`), read in pieces.
+  # sobelow_skip ["Traversal.FileModule"]
+  defp blob_sha(full, size) do
+    full
+    |> File.stream!(65_536)
+    |> Enum.reduce(
+      :crypto.hash_update(:crypto.hash_init(:sha), ["blob ", Integer.to_string(size), <<0>>]),
+      &:crypto.hash_update(&2, &1)
+    )
+    |> :crypto.hash_final()
+    |> Base.encode16(case: :lower)
   end
 
   defp push(_repo, %{remote_url: nil}), do: :ok

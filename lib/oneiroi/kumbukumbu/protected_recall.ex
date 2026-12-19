@@ -1,6 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.ProtectedRecall do
   @moduledoc """
-  Resident-only local envelope (kumbukumbu#222). No live adapter offers it.
+  Resident-only local envelope (kumbukumbu#223). No live adapter offers it.
   Each row holds one settled fixture turn. The ordered inputs suffice to
   rebuild the counts, use citations and learned weights without a cache.
   """

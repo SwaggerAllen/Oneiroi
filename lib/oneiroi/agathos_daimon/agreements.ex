@@ -127,7 +127,7 @@ defmodule Oneiroi.AgathosDaimon.Agreements do
     end)
   end
 
-  @doc "Whether a switch is on for the resident: the version in force's value, or the default with none agreed (agathos-daimon#34), under any move toward safety since (#38)."
+  @doc "Whether the term is in force after moves toward safety (agathos-daimon#34, #38). Platform tool-use sums require explicit agreement (#74)."
   def switch_on?(resident_id, key) do
     switches =
       Scope.resident(resident_id, fn ->
@@ -219,6 +219,9 @@ defmodule Oneiroi.AgathosDaimon.Agreements do
     safe = Switches.safe(to_string(key))
 
     cond do
+      Switches.mutual_only?(to_string(key)) ->
+        {:error, Error.new(:agathos_daimon_mutual_only, :agathos_daimon_agreements_mutual_switch)}
+
       is_nil(safe) ->
         {:error,
          Error.new(:agathos_daimon_terms_invalid, :agathos_daimon_agreements_safe_unknown)}
@@ -239,8 +242,7 @@ defmodule Oneiroi.AgathosDaimon.Agreements do
     end
   end
 
-  # The terms in force, each default for the rest, and every move toward
-  # safety made since over them.
+  # Resolve omissions through the registry (#74), then apply standing moves.
   defp effective(in_force, overrides) do
     in_force
     |> then(&Switches.resolve(&1 && &1.terms))

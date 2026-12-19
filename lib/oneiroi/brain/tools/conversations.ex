@@ -496,13 +496,41 @@ defmodule Oneiroi.Brain.Tools.Conversations do
           "transcript_read",
           [{"session", session.key}, {"message", ref}],
           Delivery.join(
-            ["Conversation #{session.key} (#{session.kind})"] ++ before ++ whole ++ after_,
+            [surface_header(session, ref) <> "Conversation #{session.key} (#{session.kind})"] ++
+              before ++ whole ++ after_,
             "\n\n"
           ),
           if(from > 0, do: from),
           Config.fetch!(:brain, :tool_result_chars)
         )
     end
+  end
+
+  defp surface_header(session, ref) do
+    case Kumbukumbu.turn_surface(session.resident_id, session.key, ref) do
+      nil when session.adapter != "brain" ->
+        ""
+
+      nil ->
+        "Tool surface was not kept for this turn.\n"
+
+      surface ->
+        additions = Enum.join(surface.additions, ", ")
+
+        header =
+          "Tool surface · kind #{surface.kind} · additions [#{additions}] · #{surface.notice}"
+
+        header <> " · " <> presentation_text(surface) <> "\n"
+    end
+  end
+
+  defp presentation_text(%{presentations: nil}), do: "Tool surface was not kept for this turn."
+
+  defp presentation_text(surface) do
+    entries =
+      Enum.map(surface.presentations, fn entry -> entry["role"] <> " " <> entry["digest"] end)
+
+    Enum.join(["model " <> (surface.capture_model || "unreported") | entries], " · ")
   end
 
   defp context_line(session, side, m),

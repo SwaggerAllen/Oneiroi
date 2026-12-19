@@ -325,8 +325,9 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # only where its start recorded none. Nil on earlier versions and on
     # every capture that reported none.
     # Version 6 adds the first dropped call on a coder stop (kumbukumbu#202).
+    # Version 7 adds the tool lists by digest (kumbukumbu#216).
     use Oneiroi.Event,
-      version: 6,
+      version: 7,
       fields: [
         :id,
         :resident_id,
@@ -341,7 +342,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :stopped,
         :model,
         :surface_kind,
-        :dropped_call
+        :dropped_call,
+        :presentations
       ],
       added: [
         :sealed,
@@ -351,7 +353,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :stopped,
         :model,
         :surface_kind,
-        :dropped_call
+        :dropped_call,
+        :presentations
       ],
       instants: [:started_at]
   end

@@ -77,17 +77,9 @@ defmodule OneiroiWeb.MCPController do
   defp handle("ping", _params, _adapter, _pinned), do: {:ok, %{}}
 
   defp handle("tools/list", params, adapter, pinned) do
-    with {:ok, turn} <- listing_turn(adapter, ref(Map.get(arguments(params), "turn")), pinned) do
-      tools =
-        for %{function: f} <-
-              Tools.mcp_definitions_for(Map.put_new(turn, :resident_id, adapter.resident_id)) do
-          %{
-            name: f.name,
-            description: f.description,
-            inputSchema: with_turn(f.parameters, f.name)
-          }
-        end
+    named = ref(Map.get(arguments(params), "turn"))
 
+    with {:ok, tools} <- listing(adapter, named, pinned) do
       {:ok, %{tools: tools}}
     end
   end
@@ -105,18 +97,25 @@ defmodule OneiroiWeb.MCPController do
 
   defp coder?(_adapter), do: false
 
-  defp listing_turn(%AdapterPrincipal{role: "runner"} = adapter, named, pinned) do
-    case Brain.runner_turn(adapter.resident_id, adapter.adapter, named, pinned) do
-      {:ok, turn} -> {:ok, turn}
-      {:safe_word, label} -> {:error, -32_602, SafeWord.refusal(label)}
-      {:error, %{kind: kind}} -> {:error, -32_602, pinned_refused(kind, pinned)}
-      nil -> {:ok, %{surface_kind: :unclassified}}
+  defp listing(%AdapterPrincipal{role: "runner"} = adapter, named, pinned) do
+    case Brain.runner_listing(adapter.resident_id, adapter.adapter, named, pinned) do
+      {:ok, tools} ->
+        {:ok, tools}
+
+      {:safe_word, label} ->
+        {:error, -32_602, SafeWord.refusal(label)}
+
+      {:error, %{kind: kind}} ->
+        {:error, -32_602, pinned_refused(kind, pinned)}
+
+      nil ->
+        {:ok, Tools.mcp_listing(%{resident_id: adapter.resident_id, surface_kind: :unclassified})}
     end
   end
 
-  defp listing_turn(adapter, named, _pinned) do
+  defp listing(adapter, named, _pinned) do
     attribution = Kumbukumbu.attribute(adapter.resident_id, adapter.adapter, named)
-    {:ok, turn_of(adapter, attribution)}
+    {:ok, Tools.mcp_listing(turn_of(adapter, attribution))}
   end
 
   # Her runner's turn (brain#155, #159, #172): the call lands on the
@@ -141,6 +140,7 @@ defmodule OneiroiWeb.MCPController do
         turn = %{
           surface_kind: Map.get(held, :surface_kind, :unclassified),
           surface: Map.get(held, :surface),
+          model: Map.get(held, :model),
           mode: :chat,
           wake_refs: held.wake_refs,
           runner_refusal: held.runner_refusal,
@@ -170,9 +170,13 @@ defmodule OneiroiWeb.MCPController do
          }}
 
       {:error, %{kind: kind}} ->
+        refused(%{resident_id: adapter.resident_id}, name, arguments, label)
+
         {:ok, %{content: [%{type: "text", text: pinned_refused(kind, pinned)}], isError: true}}
 
       nil ->
+        refused(%{resident_id: adapter.resident_id}, name, arguments, label)
+
         {:ok,
          %{
            content: [%{type: "text", text: "No turn of yours is leased to this runner."}],
@@ -213,6 +217,19 @@ defmodule OneiroiWeb.MCPController do
     end
   end
 
+  # A call the brake found the safe word in is dropped, and a drop is
+  # never counted, refused included (brain#213): the exemption is the
+  # brake's own finding, so the counter still reads no arguments.
+  defp refused(_turn, _name, _arguments, label) when is_binary(label), do: :ok
+
+  defp refused(turn, name, arguments, nil),
+    do: Tools.refused_before_execute(turn, name, selector(arguments))
+
+  # Only the dispatcher's selector, and none from arguments that are not
+  # an object.
+  defp selector(%{} = arguments), do: arguments["action"]
+  defp selector(_arguments), do: nil
+
   defp stopped(label),
     do: {:ok, %{content: [%{type: "text", text: SafeWord.refusal(label)}], isError: true}}
 
@@ -225,6 +242,7 @@ defmodule OneiroiWeb.MCPController do
 
     text =
       if match?(%{needs_turn: true}, action) and turn.turn_ref == nil do
+        refused(turn, name, arguments, nil)
         "No turn is open: report turn-start first, then call this."
       else
         # What the call did with retrieval's targets is recorded against
@@ -288,10 +306,19 @@ defmodule OneiroiWeb.MCPController do
         ),
       session_key: attribution.session_key,
       turn_ref: attribution.turn_ref,
+      coder_session: if(coder, do: sure(attribution)),
       started_at: Clock.now(),
       resident: Actor.new(:resident, id)
     }
   end
+
+  # The conversation a coder's call surely came from, for a take to bind
+  # its step there (sunna#219): the one whose open turn the call named, or
+  # the only one with a turn open; nil when the newest of several was a
+  # guess, or none is open.
+  defp sure(%{rule: :named, session_key: key}), do: key
+  defp sure(%{rule: :newest, open: 1, session_key: key}), do: key
+  defp sure(_attribution), do: nil
 
   # The turn a run's own MCP config pinned, refused by the check that
   # fired (brain#172): the call ran nowhere, and no other turn took it.
@@ -316,51 +343,6 @@ defmodule OneiroiWeb.MCPController do
 
   defp ref(named) when is_binary(named) and named != "", do: named
   defp ref(_other), do: nil
-
-  # Every tool takes the turn it belongs to (kumbukumbu#41), beside its
-  # own arguments and never required, so a runtime that cannot name it
-  # still calls the tool and gets the newest open turn.
-  @turn_property %{
-    type: "string",
-    description:
-      "The turn this call belongs to, exactly as this turn's context names it. With two conversations open at once, it is what keeps this call on this conversation."
-  }
-
-  defp with_turn(%{properties: properties} = schema, "memory") do
-    turn = %{
-      @turn_property
-      | description:
-          "For action use, the recorded turn to inspect. For other actions, the open turn this call belongs to."
-    }
-
-    source = %{
-      @turn_property
-      | description: "For action use, the open turn this call belongs to, if needed."
-    }
-
-    schema = %{schema | properties: Map.merge(properties, %{turn: turn, source_turn: source})}
-
-    case schema do
-      %{oneOf: variants} ->
-        %{schema | oneOf: Enum.map(variants, &memory_attribution(&1, source))}
-
-      _folded ->
-        schema
-    end
-  end
-
-  defp with_turn(%{properties: properties} = schema, _family),
-    do: %{schema | properties: Map.put(properties, :turn, @turn_property)}
-
-  defp with_turn(schema, _family), do: schema
-
-  defp memory_attribution(
-         %{properties: %{action: %{const: "use"}} = properties} = schema,
-         source
-       ),
-       do: %{schema | properties: Map.put(properties, :source_turn, source)}
-
-  defp memory_attribution(schema, _source), do: schema
 
   # Said only when the call wrote something somewhere it did not name
   # and there was more than one place it could have gone: the resident

@@ -103,6 +103,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.CitationIdentity
   alias Oneiroi.Seshat.CitationMigration
   alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.CopySource
   alias Oneiroi.Seshat.Digests
   alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Externals
@@ -521,6 +522,7 @@ defmodule Oneiroi.Seshat do
       with(
         {:ok, attrs, rewrites} <-
           AtWrite.check_fields(actor, stringed(attrs), ["content", "title"]),
+        {:ok, attrs} <- copied(actor, attrs),
         {:ok, answer} <- Household.post(actor, attrs, opts),
         do: {:ok, with_rewrites(answer, rewrites)}
       )
@@ -530,7 +532,11 @@ defmodule Oneiroi.Seshat do
   @spec household_edit(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(household_edit(actor, path, attrs, opts \\ []),
-    do: Household.edit(actor, path, attrs, Keyword.put(opts, :cite, &AtWrite.check/3))
+    do:
+      with(
+        {:ok, attrs} <- copied(actor, stringed(attrs)),
+        do: Household.edit(actor, path, attrs, Keyword.put(opts, :cite, &AtWrite.check/3))
+      )
   )
 
   @doc "A resident promotes a file of hers to the house (seshat#99): published at a commit, mirrored read-only at shared/<slug>/<path>, with its audience and terms."
@@ -733,6 +739,20 @@ defmodule Oneiroi.Seshat do
   # (seshat#148): the household's own modules never call back into the
   # resolution that reads them.
   defp stringed(attrs), do: Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
+
+  # A household write's `from` goes through the one resolver here, at
+  # the boundary (seshat#84 is its caller, seshat#177), unless the tool
+  # call resolved it already and hands the copy on.
+  defp copied(actor, %{"from" => from} = attrs) when is_binary(from) do
+    if Map.has_key?(attrs, "copied") do
+      {:ok, attrs}
+    else
+      with {:ok, copy} <- CopySource.resolve(actor, from),
+           do: {:ok, Map.put(attrs, "copied", copy)}
+    end
+  end
+
+  defp copied(_actor, attrs), do: {:ok, attrs}
 
   defp with_rewrites(answer, rewrites) when is_map(answer),
     do: Map.put(answer, :rewrites, rewrites)
@@ -977,7 +997,62 @@ defmodule Oneiroi.Seshat do
   @spec write(String.t(), String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(write(resident_id, path, content, actor, opts),
-    do: Leases.write(resident_id, path, content, actor, Keyword.take(opts, [:note, :provenance]))
+    do:
+      Leases.write(
+        resident_id,
+        path,
+        content,
+        actor,
+        Keyword.take(opts, [:note, :provenance, :source])
+      )
+  )
+
+  @doc """
+  A `from` resolved for a write (seshat#177, #178): `{:ok, copy}`, the
+  words copied whole as the caller's own read opens them with their
+  version and birth labels, or the read's refusal, nothing written.
+  """
+  @spec copy_resolve(Oneiroi.Actor.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(copy_resolve(actor, from), do: CopySource.resolve(actor, from))
+
+  @doc "Whether every member's own read of a copy's source resolves (kumbukumbu#214): `:ok` or `:refused`."
+  @spec copy_readable_by(map(), [Oneiroi.Actor.t()]) :: :ok | :refused
+  defexport(copy_readable_by(copy, members), do: CopySource.readable_by(copy, members))
+
+  @doc "Writes a resolved copy into her library at `path` (seshat#177): its provenance as front matter, its source on the event, its birth labels as its ledger."
+  @spec copy_write(String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(copy_write(resident_id, path, copy, actor),
+    do:
+      Leases.write(resident_id, path, CopySource.file(copy), actor,
+        source: CopySource.event(copy),
+        provenance: %{ledger: CopySource.ledger(copy)}
+      )
+  )
+
+  @doc "The answer's line for a copy: what was copied, never its words."
+  @spec copy_answer(map()) :: String.t()
+  defexport(copy_answer(copy), do: CopySource.answer(copy))
+
+  @doc "Record and code sources on the file's lineage (kumbukumbu#215)."
+  @spec copy_sources(String.t(), String.t(), String.t() | nil) :: [map()] | :unplaced
+  defexport(copy_sources(resident_id, path, commit),
+    do: CopySource.sources(resident_id, path, commit)
+  )
+
+  @doc "A copy source's labels as they stand now (kumbukumbu#214's mapping)."
+  @spec copy_labels_now(String.t(), map()) :: [map()]
+  defexport(copy_labels_now(resident_id, source), do: CopySource.labels_now(resident_id, source))
+
+  @doc "Kept labels in words, for a refusal naming them."
+  @spec copy_label_words([map()]) :: String.t()
+  defexport(copy_label_words(labels), do: CopySource.label_words(labels))
+
+  @doc "Check (3) of a widening (kumbukumbu#215): the source read again as every member, a record's digest compared."
+  @spec copy_recheck(String.t(), map(), [Oneiroi.Actor.t()]) ::
+          :ok | {:refused, :unreadable | :changed}
+  defexport(copy_recheck(resident_id, source, members),
+    do: CopySource.recheck(resident_id, source, members)
   )
 
   @doc "A file's words at a commit (nil: the head) and the turn that wrote them (seshat#100): what a delivery of the file is decided against."
@@ -1259,7 +1334,11 @@ defmodule Oneiroi.Seshat do
         ) ::
           {:ok, map()} | {:error, term()}
   defexport(classify(resident_id, path, person, domain, note, actor),
-    do: Documents.classify(resident_id, path, person, domain, note, actor)
+    do:
+      with(
+        :ok <- CopySource.not_past_source(resident_id, path, person, domain),
+        do: Documents.classify(resident_id, path, person, domain, note, actor)
+      )
   )
 
   @doc "The witness proposes a document's classification (seshat#103): a declared domain, or none for the common room."
@@ -1269,7 +1348,17 @@ defmodule Oneiroi.Seshat do
 
   @doc "Her answer to his proposal (seshat#103): accepted, it is her classification."
   defexport(answer_classification(resident_id, path, accept, note, actor),
-    do: Documents.answer_classification(resident_id, path, accept, note, actor)
+    do:
+      with(
+        :ok <-
+          CopySource.accepted_within(
+            resident_id,
+            path,
+            accept,
+            Documents.classification_proposals(resident_id)
+          ),
+        do: Documents.answer_classification(resident_id, path, accept, note, actor)
+      )
   )
 
   @doc "The documents with a classification proposal waiting on her (seshat#103), oldest first."

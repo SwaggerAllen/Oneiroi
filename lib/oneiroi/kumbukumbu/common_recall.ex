@@ -45,7 +45,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     end)
   end
 
-  @doc "Bounded guesses within the existing ranked allocation (kumbukumbu#217)."
+  @doc "Bounded guesses within the existing ranked allocation (kumbukumbu#218)."
   def limits do
     %{
       ranked: %{
@@ -247,7 +247,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     # Every record and route endpoint read in one batch and decided in one
     # audience decision (kumbukumbu#198): a fact whose record or route the
     # current policy no longer admits is dropped (case 36). Her own
-    # account of use stays, under its own audience (kumbukumbu#219).
+    # account of use stays, under its own audience (kumbukumbu#220).
     lookup = metadata_many(id, Enum.uniq(refs ++ routes))
     allowed = permitted_keys(id, lookup, Domains.current(id, key), Audience.audience("dyad", id))
 

@@ -242,7 +242,9 @@ The author asked for the exceptions to be law, with reasons. A list in
 the spec and a table in the code drift silently: an exception added to
 the export without the spec says nothing to the reader, and one written
 into the spec without the code is a promise nothing keeps. Reading the
-spec's block in the test makes either a failure.
+spec's block in the test makes either a failure. A permanent repository
+history of tool-use counts would retain expired days and let readers
+recover counts after a switch took them out.
 
 ## #44
 Before this a file at the root outside the identity files was left
@@ -541,7 +543,7 @@ On 2026-12-04 at 03:00Z the nightly backup took Gitea past its 2 GB limit and it
 A backup repository is the witness's, and its `main` may hold anything: a dry run's former self, her nightly backup, a copy made by hand. A cutover makes a fresh repository and commits her export as its root, so its history is unrelated to whatever `main` holds, and git refuses it unless forced. Forcing would overwrite what is there, which may be the only copy of an earlier former self. A branch per succession and attempt is never refused for that, keeps every earlier push, and says by its name which succession it belongs to; the instant suffix covers a retry of the same attempt without overwriting the first try's push. A rehearsal pushes too, under its own prefix, so the push path is exercised before the real one needs it.
 
 ## #84
-The kept list was written from what a table is about (house letters are the household's way of talking) rather than from which stream its rows fold from, and the two came apart: letters are numbered by her memory stream, the cutover gave her the fork's, and the rows she had lived past the fork stayed where the fork's next letter would be numbered. The rule that holds is mechanical: a table survives the swap only if nothing the swap changes can disagree with it, so each kept table is named here with the stream it folds from, and the next one added has to say the same.
+The kept list was written from what a table is about (house letters are the household's way of talking) rather than from which stream its rows fold from, and the two came apart: letters are numbered by her memory stream, the cutover gave her the fork's, and the rows she had lived past the fork stayed where the fork's next letter would be numbered. The rule that holds is mechanical: a table survives the swap only if nothing the swap changes can disagree with it, so each kept table is named here with the stream it folds from, and the next one added has to say the same. Tool-use counts belong to the continuing resident and have no source stream. Copying them into a fork would duplicate them in switched sums.
 
 ## #85
 Git searches upward for a repository by design, which is right for a person in a shell and wrong for a port that names the directory it means: a directory that should have been a repository and was not became, silently, the checkout around it. Failing there is the only answer that cannot touch someone else's repository; the ceiling is git's own switch for it, set per command so nothing else in the process changes.
@@ -573,5 +575,11 @@ Once a turn's record carries citations and digests instead of its words, the eve
 ## #93
 A turn's identity citations read each identity file at the last backup's commit, and each read walked the commit's whole tree, paged, from Gitea before reading one blob: four trees a turn, five to six seconds of every coder's turn-start in production on 2026-12-18, the same tree each time until the next backup. A full commit's tree never changes, so keeping it is as safe as keeping the head's (sima-qian#90); a short sha could come to name another commit, and an empty answer is how an absent commit reads, so neither is kept.
 
+## #94
+From 2026-12-15 the instance was killed for memory at 2 GiB again and again, a pair of kills every three hours, each time while a job on the `sima_qian` queues held 120 to 520 MB of heap decoding JSON and up to a gigabyte of binaries. The pairs were the nightly backup: each night's run at 03:00 was killed, Oban's Lifeline put the orphaned job back nine hours later (`APSU_LIFELINE_RESCUE_AFTER_MINUTES`, 540), and the rerun was killed the same way, so the nights since 2026-12-15 had become chains three hours apart, and none landed, which left every day since the last good night to write. sima-qian#54 had bounded the export by a day, on the measure of 2026-11-14 (a whole history of 110 MB); a day of a coder's long session now holds more than that history did, and the day was read whole, its lines kept, and every line decoded again for its conversations. A day's lines are independent and the conversations file is session after session, so nothing in either needs the day in hand: the batch is the unit, and the same bound as the event store's other reads (apsu#68) keeps a read to a few large events. The staged files were all read into memory before the first commit for the same reason, and a night that must write several days at once holds them all: reading a part's files as it goes caps that by the commit's own bound. The single-file limit stays, as the repositories' port sends a file in one call (sima-qian#57, sima-qian#82).
+
 ## #95
+On every captured turn the record files' job read the whole session, two hundred messages a read, and rendered a section for every turn before cutting the session's own file at its bound: its memory and its work grew with the session, not the turn. A coder's session runs for days, thousands of turns with large tool payloads, and its every turn paid for all the turns before it on the same `sima_qian_records` queue as the nights killed for memory (sima-qian#94). The session's own file is a prefix that never needs more than its bound, and a turn's file is that turn's messages, so neither needs the session in hand; a whole rendering needs each turn only until its file is written. The batch is its own setting rather than the export's, as it counts messages, not events. A blob sha computed from the rendering says whether the file changed without reading the old bytes back through the cache.
+
+## #96
 Portability preserves evidence and its audience together. An export or replay is another reader and must not make an account-scoped copy of thoughts that its holder never shared.

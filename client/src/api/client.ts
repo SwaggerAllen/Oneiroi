@@ -960,7 +960,24 @@ export function queueRoutes(base: string) {
   };
 }
 
+export interface ToolUseRow {
+  period: string;
+  family: string;
+  action: string;
+  kind: 'read' | 'write';
+  outcome: 'done' | 'refused' | 'malformed' | 'failed';
+  turn_kind: string;
+  model: string;
+  calls: number;
+}
+
+export type ToolUseAudience = 'household' | 'platform' | { resident: string };
+
 export const api = {
+  toolUse: (audience: ToolUseAudience) => {
+    const scope = audience === 'platform' ? 'ops' : audience === 'household' ? 'household' : `residents/${audience.resident}`;
+    return read<{ counts: ToolUseRow[] }>(`/v1/${scope}/tool-use`);
+  },
   login: (email: string, password: string) =>
     call<{ account_id: string }>('POST', '/v1/session', { email, password }),
   logout: () => call<void>('DELETE', '/v1/session'),

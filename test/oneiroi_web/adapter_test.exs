@@ -3,6 +3,7 @@ defmodule OneiroiWeb.AdapterTest do
   use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Brain.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 
@@ -20,6 +21,37 @@ defmodule OneiroiWeb.AdapterTest do
     conn
     |> as_adapter(token)
     |> post("/mcp", %{jsonrpc: "2.0", id: id, method: method, params: params})
+  end
+
+  test "18: MCP counts a turn-required refusal, never a nameless request", ctx do
+    rpc(ctx.conn, ctx.token, "tools/call", %{}) |> json_response(200)
+
+    assert %{"result" => %{"content" => [%{"text" => "No turn is open" <> _}]}} =
+             rpc(ctx.conn, ctx.token, "tools/call", %{
+               name: "bookmark",
+               arguments: %{action: "add"}
+             })
+             |> json_response(200)
+
+    assert [
+             %{
+               family: "bookmark",
+               action: "add",
+               kind: "write",
+               outcome: "refused",
+               turn_kind: "unclassified",
+               model: "unrecorded"
+             }
+           ] = eventually(fn -> ToolUse.own(ctx.resident.id, %{}) end)
+
+    assert %{"result" => %{"content" => [%{"text" => text}]}} =
+             rpc(ctx.conn, ctx.token, "tools/call", %{
+               name: "platform",
+               arguments: %{action: "tool_use"}
+             })
+             |> json_response(200)
+
+    assert text =~ "bookmark add · write · refused · unclassified · unrecorded"
   end
 
   test "coders get ordinary MCP tools and cannot invoke reserved tools by name", ctx do
@@ -252,7 +284,7 @@ defmodule OneiroiWeb.AdapterTest do
              |> json_response(201)
 
     # Common recall returns what the words reach, by its canonical
-    # citation (kumbukumbu#217).
+    # citation (kumbukumbu#218).
     assert turn_text =~ "bookmark/1 — she asked"
     refute turn_text =~ "oneiroi:identity"
     assert drew_on > 0

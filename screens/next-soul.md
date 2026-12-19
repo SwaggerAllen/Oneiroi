@@ -149,6 +149,12 @@ turn.
     version's change, a move toward safety standing over it, and
     **Switch on now / off now** toward its safe value, alone, with a
     note (`POST /agreement/switches/:key/safe`);
+    the two tool-use switches (agathos-daimon#73, #74) are
+    `witness_reads_tool_use` (off by default, **Switch off now** at
+    either's word) and `platform_reads_tool_use` (no **Switch on now**
+    or **Switch off now** at all, since neither party moves it alone;
+    it changes only by a version both agree; while the version in
+    force does not name it, or no version is in force, it reads off);
   - **Propose a version**: every switch, the declared domains
     (agathos-daimon#57: the policies in force carried in; each in words,
     whose and its default, its grants and denials each removable and
@@ -159,7 +165,12 @@ turn.
     life, its slug, what it covers and its default, "Declare the domain"; the only place
     a domain is typed; the common room's line, its default in words until
     "Write the common room's policy" adds one to edit, kumbukumbu#97;
-    walls are retired, agathos-daimon#58), your vows
+    walls are retired, agathos-daimon#58;
+    under agathos-daimon#74, in an agreement's first
+    version `platform_reads_tool_use` appears on and can be set off
+    before proposing, the version then naming it off; in a later
+    version it appears as the version in force has it, off when that
+    one does not name it), your vows
     in prose and a required note, the switches it changes named;
     refused while a version is open; once proposed, the form gives way
     to the version's number and that the one in force stays until she
@@ -232,8 +243,8 @@ original grain. Latest turn evidence opens that target's most recent
 recorded turn with its routes, timing, revision, pin, budget outcome and
 origin paths where recorded. When the turn has a learning record it shows
 the feedback reading, the target's use citation and the before and after
-weights of the connections it changed (kumbukumbu#218 and kumbukumbu#219).
+weights of the connections it changed (kumbukumbu#219 and kumbukumbu#220).
 Witness views follow ordinary metadata rights and exclude every
-resident-private target, count, path and delta under brain#217. Existing
+resident-private target, count, path and delta under brain#222. Existing
 learning presentation work owns its UI. This transfer supplies its data
 and authorization contract.

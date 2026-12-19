@@ -5,7 +5,7 @@ import { api, type Agreement, type DomainPolicy } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import { NoteAction, PageHead } from './NoteAction';
-import { day, switchChanges } from './soul';
+import { day, draftSwitches, mayMoveAlone, switchChanges } from './soul';
 import * as css from './soul.css';
 import { DESCRIPTION_LIMIT, personOf, policyWords, samePolicyDomain, withPolicies, type Persons, type Who } from './terms';
 import { soulKey } from './keys';
@@ -20,8 +20,8 @@ const GROUPS: { id: string; title: string }[] = [
 
 /**
  * The agreement in full (spec §6.12; agathos-daimon#34, #38), ported from
- * the current client's Agreement screen: the switches, each movable to
- * its safe value by either of you alone; a whole version proposed with
+ * the current client's Agreement screen: the switches, including the
+ * platform term that requires both parties (agathos-daimon#74); a whole version proposed with
  * the switches and your vows; the versions so far; and who looks after
  * her. The open version's answer stays on Soul's root, under the glow.
  */
@@ -64,13 +64,14 @@ function Switches({ a }: { a: Agreement }) {
                   {s.proposed !== null && s.proposed !== s.value ? ` · THE OPEN VERSION TURNS IT ${s.proposed ? 'ON' : 'OFF'}` : ''}
                 </p>
                 <p className={css.plain}>{s.value ? s.on : s.off}</p>
+                {s.key === 'platform_reads_tool_use' && <p className={css.note}>Only a version you both agree can change this.</p>}
                 {s.moved && (
                   <p className={css.note}>
                     Moved {s.moved.value ? 'on' : 'off'} toward safety by {s.moved.set_by === 'resident' ? name : 'you'}
                     {s.moved.note ? `: “${s.moved.note}”` : ''}. Back needs a version you both agree.
                   </p>
                 )}
-                {s.safe !== undefined && s.value !== s.safe && (
+                {mayMoveAlone(s) && (
                   <NoteAction
                     label={s.safe ? 'Switch on now' : 'Switch off now'}
                     confirm={`${s.safe ? 'Switch on' : 'Switch off'} with this note`}
@@ -91,7 +92,7 @@ function Switches({ a }: { a: Agreement }) {
 
 function Propose({ a }: { a: Agreement }) {
   const { id, name } = useSubject();
-  const [draft, setDraft] = useState<Record<string, boolean>>(() => Object.fromEntries(a.switches.map((s) => [s.key, s.value])));
+  const [draft, setDraft] = useState<Record<string, boolean>>(() => draftSwitches(a.switches, !a.contract.in_force));
   // The proposal's words are drafts (client#31), kept until it is proposed.
   const [prose, setProse, clearProse] = useDraft(draftKey(id, 'agreement', 'propose', 'prose'), a.contract.in_force?.prose ?? '');
   const [note, setNote, clearNote] = useDraft(draftKey(id, 'agreement', 'propose', 'note'));
@@ -121,6 +122,7 @@ function Propose({ a }: { a: Agreement }) {
               <input type="checkbox" checked={draft[s.key] ?? s.value} onChange={(e) => setDraft({ ...draft, [s.key]: e.target.checked })} />
               <span>
                 {s.label}: {draft[s.key] ? 'on' : 'off'}
+                {s.key === 'platform_reads_tool_use' && <span> · {draft[s.key] ? s.on : s.off}</span>}
               </span>
             </label>
           ))}

@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.Tools.DayPage do
   @moduledoc """
-  Join rendered days to owner rows before pagination (seshat#179).
+  Join rendered days to owner rows before pagination (seshat#181).
   A stale day or passage cannot establish which words are authorized.
   """
 

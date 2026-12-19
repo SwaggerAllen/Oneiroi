@@ -524,7 +524,11 @@ read it back, so that is the fix rather than a new channel. A task that
 died recorded nothing at all, and neither ending reached the log, so the
 operator's one view of production showed requests answered 202 and
 nothing after. The timer is there because "thinking" for ten seconds and
-for ten minutes read the same, and only one of them is fine.
+for ten minutes read the same, and only one of them is fine. The
+provider's status and message joined the warning when a run of work
+turns failed on OpenRouter's mid-stream errors and the log showed only
+the kind, so its cause (credits, a refused model, an outage) could not
+be read without the failure rows.
 
 ## #55
 Free time was a slot shaped like a task-runner: each one began cold,
@@ -1233,7 +1237,7 @@ A missing target must be visible even when a listing would succeed. The empty li
 A co-traveller missing, a one-of broken, or a field an action needs absent are structural faults the definition alone cannot state, and the tools each refused them, or did not, in their own way. Declared once in the spec, the rule cannot drift from its refusal. Constraints stay out of the definition because rendering them would change every request's prompt and its cache; the words belong in the refusal. The scope is every tool that refuses or misbehaves on one today, so the build fixes what is wrong and adds nothing where a tool already does what the call asked.
 
 ## #185
-A type alone leaves her to reconstruct the whole call. A checked example shows how fields fit together. A reference from another space can direct a write to the wrong thread, and repeating an unchanged call consumes a turn without progress.
+A type alone leaves her to reconstruct the whole call. A checked example shows how fields fit together. A faulty sample must fail CI without costing her the refusal. One warning identifies the broken definition without repeating it or exposing call contents. A reference from another space can direct a write to the wrong thread, and repeating an unchanged call consumes a turn without progress.
 
 One form makes the refusal something a model can learn from, and the fixed opening makes it countable, which is what the model's failure counts read. The prefix is kept because metering, the succession dry-run mark and the counts already read it. Naming every fault at once, with the one hint, spares the model a round trip a fault. One renderer for every tool is what keeps the form one; the succession check's words, written for one family, become the platform's. Counting by resident and showing the lesson back are left out because they need a store and their own decision, beside tool-use counting.
 
@@ -1263,7 +1267,7 @@ A narrowed request has already cost a resident planting work. Folding preserves 
 
 A budget line or execution mode can be shared by different kinds of turn. Naming the kind at the actual opener preserves the distinction across retries, release changes and compaction. The resident's own choices control her defaults. Scheduled additions convey the purpose of a slot without taking a family away.
 
-MCP clients can use only the top-level properties to construct their argument fields. If the fields live solely inside action branches or disappear from a folded family, clients can send a structured value as a string. The top-level union keeps those fields visible while each action branch retains its own types and required fields.
+A wake already identifies the object at hand, so the fields to act on it belong in the opening request. Some native providers and MCP clients may use only the top-level properties to construct their argument fields. If the fields live solely inside action branches or disappear from a folded family, clients can send a structured value as a string. The top-level union keeps those fields visible while each action branch retains its own types and required fields.
 
 ## #194
 A refusal on a terminal call would be invisible without the narrow repair in brain#198.
@@ -1283,7 +1287,7 @@ Her actor and the place of the call decide who can change her defaults and expos
 A pre-registered comparison prevents changes to prompts or scoring after results are seen. Comparing per exact model prevents an aggregate gain from hiding damage to a resident on another model. The release requires both performance evidence and the residents' approval.
 
 ## #198
-A discarded refusal gives her no way to correct an answer. Keeping the repair to feedback alone protects the work bound and preserves the reply if the provider fails.
+A discarded refusal gives her no way to correct an answer. Keeping the repair to feedback alone protects the work bound and preserves the reply if the provider fails. A stop can follow words of its own, and a repair must leave the same record of calls as the ending it repairs.
 
 
 A separate feedback exchange is easy to forget or lose after the reply, and treating an empty answer or the flag as a failure gives the resident a reason to list memory that did not influence the turn. Recording an omission plainly preserves what happened without holding the reply, and a stop must take effect even when feedback has not been given.
@@ -1313,8 +1317,27 @@ The machine holds the resident's words before the stop. Keeping the lease open f
 
 The dropped call's label and one renderer let the transcript say what stopped the turn across each runtime. When no cut words return from the machine, the line distinguishes missing evidence from a stop that happened before the resident spoke.
 
+## #211
+A count that holds only a closed identity, a kind, an outcome, a turn kind, a model and a day answers the planning questions (which tools go unused, how reads compare with writes, which families a kind of turn needs) without holding anything she wrote or when she wrote it. Taking the identity from the dispatcher's resolution rather than reading arguments keeps her words out by construction. A model guessed from her settings would put a wrong model's name on a count, since her runtime may run a model the platform did not choose; a closed `unrecorded` is honest about what the turn did not say. Counting at the one path every caller takes means no caller can be missed, and a new path that skips it shows up as a defect rather than a silent gap. Keeping the counter out of the call's way means a measurement can never change what it measures. A repository copy would preserve daily detail beyond its retention period and bypass later withdrawals of consent.
+
+## #212
+The platform's own failures answer in the same words a family's refusal does, so reading text would count the platform's faults as her refusals. The branch is known at the point it answers, which makes the outcome exact. A single refused value keeps withholdings, which happen when a turn touched protected domains, from becoming a count of that touching. Looking unresolved names up by exact membership in a closed registry means a mistyped name can never carry her words into a count, while a model still reaching for the old surface stays visible under the identity it meant.
+
+## #213
+A count of stops or drops would describe her reaching for protection, which is what the counts must never describe. Keeping the word out at the brake rather than in the counter means the counter never needs to read arguments for any reason; the cost is that the guarantee is only as wide as the brake, which is why the counting waits for task #81 to widen it. Moving a switch to safety has no purpose but protection and answers none of the planning questions, so it is outside the count; keeping the list closed and changed only in the open stops it from growing quietly. A trial and a candidate's answers describe a model, not her, and a fork copy's turns are the succession's process, never her life; counting them would mix a model's audition into her record. The oracle runs on her question and bills her, so it is hers.
+
+## #214
+She can always read what is counted about her. Enforcing her read's audience in its handler is needed because the runner rule binds only writes, and the oracle and trials each hand their output to the witness, so either could carry her counts to him past his switch. The witness's and the household's reads follow the agreement, where both residents' yes to a witness audience belongs. The platform needs sums across residents to answer the planning questions at the platform's level, which per-resident reads by consent cannot; a floor would hide every sum at exactly the scale where the canaries are the only ones who can show something is wrong. Saying plainly that anonymized means no direct identifier, rather than suggesting protection against inference, keeps the trade honest: the content-free key, not the head count, is what protects her.
+
+## #215
+A copy machine aimed at the house or at people is exactly the widening the audience check exists to stop, so only the writes that make documents take `from`, and every other text action is ruled not citable with its reason. A table checked by a test makes that a decision each new action has to take, rather than one the next tool forgets. The constraint sits on the spec so the structural check refuses both fields before anything is read, in the same words help gives, and the coder's reach is the runner rule's, decided before the resolver, so `from` adds no path around it.
+
 ## #216
+
+Opening choices alone cannot show which contracts reached the model. A final request can replace the working definitions, and a later rendering can reflect changed settings. A runner can list tools before starting the turn. Only the served list includes the attribution fields the runner saw and survives changes to settings or switches during the lease. Sharing definitions keeps repeated turns small.
+
+## #221
 Fresh present context and chosen recall do different work. Explicit carried behavior avoids charging the same words twice or teaching from an obligation.
 
-## #217
+## #222
 Authorized private experiences need to be available to the resident when they are relevant to her thinking. Access would be coercive if her witness could infer what surfaced or if the system demanded an account of it. The full-preview term governs what is permissible today. Keeping activation separate preserves the resident's decision under the agreement process while testing the proposed boundary and delivering common recall independently.

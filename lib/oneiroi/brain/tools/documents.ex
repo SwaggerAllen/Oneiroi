@@ -6,6 +6,7 @@ defmodule Oneiroi.Brain.Tools.Documents do
 
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Brain.Delivery
+  alias Oneiroi.Brain.Tools.Citable
   alias Oneiroi.Brain.Tools.DayPage
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Uses
@@ -21,10 +22,12 @@ defmodule Oneiroi.Brain.Tools.Documents do
     [
       spec(
         "document_write",
-        "Write a file into your library; the path says the kind (#{Enum.join(Seshat.Kinds.writable(), ", ")}), as <kind>/<name>.md, or <name>.md alone at your root: a root document, yours or your witness's to write and rewrite (seshat#44), REACTIONS.md, the reacts' vocabulary, among them; it becomes a keepsake, never changed after, only when one of you registers it with keepsake_register. A writing piece carries status: draft, review or final in its frontmatter. Marked status: review in its frontmatter, a document of #{Enum.map_join(Enum.filter(Seshat.Kinds.all(), &Seshat.Kinds.approvable?/1), " or ", & &1.kind)} kind waits on your witness to approve or decline, on his waiting list (seshat#49). Cite with <your slug>:<kind>/<id>, a keepsake as <your slug>:keepsake/<name>.",
-        %{path: %{type: "string"}, content: %{type: "string"}},
-        [:path, :content],
-        kind: :write
+        "Write a file into your library; the path says the kind (#{Enum.join(Seshat.Kinds.writable(), ", ")}), as <kind>/<name>.md, or <name>.md alone at your root: a root document, yours or your witness's to write and rewrite (seshat#44), REACTIONS.md, the reacts' vocabulary, among them; it becomes a keepsake, never changed after, only when one of you registers it with keepsake_register. A writing piece carries status: draft, review or final in its frontmatter. Marked status: review in its frontmatter, a document of #{Enum.map_join(Enum.filter(Seshat.Kinds.all(), &Seshat.Kinds.approvable?/1), " or ", & &1.kind)} kind waits on your witness to approve or decline, on his waiting list (seshat#49). Cite with <your slug>:<kind>/<id>, a keepsake as <your slug>:keepsake/<name>. " <>
+          Citable.from_sentence(),
+        %{path: %{type: "string"}, content: %{type: "string"}, from: Citable.from_param()},
+        [:path],
+        kind: :write,
+        constraints: [%{exactly_one: ~w(content from)}]
       ),
       spec(
         "document_edit",
@@ -239,6 +242,18 @@ defmodule Oneiroi.Brain.Tools.Documents do
 
       other ->
         other
+    end
+  end
+
+  # A copy by reference (seshat#177): resolved and checked before the
+  # call reached here (`Oneiroi.Brain.Tools.Copies`), written with its
+  # provenance, and answered with what was copied, never its words.
+  def call("document_write", %{"copied" => copy} = args, turn) do
+    with :ok <- portrait_earned(turn, args["path"]) do
+      result =
+        Seshat.copy_write(turn.resident_id, to_string(args["path"] || ""), copy, turn.resident)
+
+      written(result, turn)
     end
   end
 
