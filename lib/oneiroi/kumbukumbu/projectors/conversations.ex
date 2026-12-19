@@ -694,13 +694,16 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
 
   defp report_acts(multi, e) do
     rows =
-      for {_, records} <- e.reports, %{"filing" => filing} = record <- records do
+      for {_, records} <- e.reports,
+          %{"filing" => filing, "target" => target, "how" => how} <- records,
+          is_binary(target),
+          how in ["returned", "shown beside"] do
         %{
           resident_id: e.resident_id,
           turn_ref: e.turn_ref,
           at: e.at,
           filing: filing,
-          record: record
+          record: %{"target" => target, "how" => how}
         }
       end
 

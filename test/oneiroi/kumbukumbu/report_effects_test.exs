@@ -15,6 +15,9 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Madeleine
   alias Oneiroi.Kumbukumbu.Projectors.EdgesRefold
+  alias Oneiroi.Kumbukumbu.Store.{ReportAct, RetrievalUse}
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos.Local
@@ -113,12 +116,12 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     f
   end
 
-  defp face(c, target),
+  defp face(c, target, what \\ @face),
     do:
       file(c, %{
         kind: "not_found",
         reason: "found_later",
-        what: @face,
+        what: what,
         looked_named: ["tried the shelf"],
         found: target
       })
@@ -359,6 +362,43 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
            ]
   end
 
+  defp report_list(c, number) do
+    Tools.run("memory_report_list", Jason.encode!(%{number: number}), turn(c, "list"))
+  end
+
+  test "dyad searches credit two filings on one unclassified document in the same turn", c do
+    document(c)
+    assert search(c, "library", @face, "dyad") =~ @face
+
+    Scope.resident(c.id, fn ->
+      assert Repo.all(RetrievalUse) == []
+      assert [%{filing: 1, turn_ref: "dyad", record: record}] = Repo.all(ReportAct)
+      assert record == %{"target" => @path, "how" => "returned"}
+    end)
+
+    assert report_list(c, 1) =~ "Acted in 1 turn(s). Last turn dyad: #{@path} returned"
+
+    second = "winter orchard"
+    assert %{number: 2} = face(c, @path, second)
+    assert read(c, 2).count == 0
+    assert search(c, "library", second, "dyad") =~ second
+
+    for n <- [1, 2] do
+      assert [%{turn_ref: "dyad", records: [%{filing: ^n, target: @path}]}] =
+               Kumbukumbu.report_acts(c.id, n)
+
+      assert report_list(c, n) =~ "Acted in 1 turn(s). Last turn dyad: #{@path} returned"
+    end
+
+    {:ok, _} = Seshat.classify(c.id, @path, nil, nil, "common", c.me)
+    Scope.resident(c.id, fn -> assert Repo.all(RetrievalUse) == [] end)
+    assert search(c, "library", second, "later") =~ second
+
+    Scope.resident(c.id, fn ->
+      assert [%{turn_ref: "later"}] = Repo.all_by(RetrievalUse, stage: "returned")
+    end)
+  end
+
   test "R10 the corrected journal day is searchable without a filing number", c do
     path = journal(c)
     out = search(c, "library", "Martha", "search")
@@ -438,7 +478,13 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     assert read(c).count == 0
     :ok = Kumbukumbu.tag_domain(c.id, c.key, "private", nil, "duet", c.witness)
     assert rank(c, "duet").reports == %{"bookmark/1" => 1}
-    assert read(c).count == 1
+    assert report_list(c, 1) =~ "Acted in 1 turn(s). Last turn duet"
+    outside = Map.put(c, :audience, %{kind: "household", id: "outside"})
+    refute report_list(outside, 1) =~ "Acted in"
+    :ok = Kumbukumbu.tag_domain(c.id, c.key, "back", nil, nil, c.witness)
+    refute report_list(c, 1) =~ "Acted in"
+    refute report_list(c, 1) =~ "Last turn duet"
+    assert {:ok, %{effect: %{count: 1}}} = Seshat.memory_filing(c.id, 1, c.witness)
   end
 
   test "R17 a duet correction of common words stays out of common searches and day passages", c do

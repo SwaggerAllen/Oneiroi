@@ -149,7 +149,7 @@ defmodule Oneiroi.Brain.Tools.MemoryReports do
         not_done() <> "number is a filing's number."
 
       number ->
-        case Seshat.memory_filing(turn.resident_id, number, turn.resident) do
+        case Seshat.memory_filing(turn.resident_id, number, turn.resident, turn) do
           {:ok, r} -> readback_text(r)
           refused -> text(refused)
         end
@@ -191,7 +191,7 @@ defmodule Oneiroi.Brain.Tools.MemoryReports do
                turn
              ) do
           {:ok, %{filed: true, filing: f}} ->
-            "Accepted: proposal #{number} landed as memory report #{f.number}.\n#{Seshat.memory_readback(turn.resident_id, f).effect.text}"
+            "Accepted: proposal #{number} landed as memory report #{f.number}.#{effect_suffix(turn, f)}"
 
           {:ok, %{declined: n}} ->
             "Declined proposal #{n}; nothing changed."
@@ -215,7 +215,7 @@ defmodule Oneiroi.Brain.Tools.MemoryReports do
 
         "Filed as memory report #{f.number}" <>
           if(f.kind == "correction", do: " (#{f.how})", else: "") <>
-          "; the platform has its report, and report_list with number #{f.number} reads it back.\n#{Seshat.memory_readback(turn.resident_id, f).effect.text}"
+          "; the platform has its report, and report_list with number #{f.number} reads it back.#{effect_suffix(turn, f)}"
 
       {:ok, %{proposed: n}} ->
         "Proposed as correction #{n}; it waits on her answer."
@@ -284,13 +284,19 @@ defmodule Oneiroi.Brain.Tools.MemoryReports do
     "#{n.id}: #{what}" <> if(n.read_at, do: " (read)", else: " (unread)")
   end
 
+  defp effect_suffix(turn, f) do
+    case Seshat.memory_readback(turn.resident_id, f, turn).effect do
+      nil -> ""
+      effect -> "\n" <> effect.text
+    end
+  end
+
   defp readback_text(r) do
     f = r.filing
 
     Enum.join(
       [
-        filing_line(f),
-        "Effect: #{r.effect.text}",
+        filing_line(f) <> if(r.effect, do: "\nEffect: #{r.effect.text}", else: ""),
         "Your account: #{f.account}" <> if(f.other, do: " (other: #{f.other})", else: ""),
         "Filed by #{f.filed_by}" <> if(f.proposal, do: ", from proposal #{f.proposal}", else: ""),
         "The report as sent: #{r.report_text}",

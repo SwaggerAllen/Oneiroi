@@ -62,6 +62,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
   alias Oneiroi.Seshat.MemoryReportsRouter
   alias Oneiroi.Seshat.MemorySubjects
   alias Oneiroi.Seshat.Provenance
+  alias Oneiroi.Seshat.ReportMatches
   alias Oneiroi.Seshat.Scenes
   alias Oneiroi.Seshat.Store.{MemoryFiling, MemoryNotice, MemoryProposal}
   alias Oneiroi.Seshat.Versions
@@ -515,8 +516,8 @@ defmodule Oneiroi.Seshat.MemoryReports do
   and whether it is read. The notice's recipient reading it opens it
   (seshat#139); the sender's reading marks nothing.
   """
-  @spec get(String.t(), integer(), Actor.t()) :: {:ok, map()} | {:error, Error.t()}
-  def get(resident_id, number, %Actor{} = actor) do
+  @spec get(String.t(), integer(), Actor.t(), map() | nil) :: {:ok, map()} | {:error, Error.t()}
+  def get(resident_id, number, %Actor{} = actor, turn) do
     case filing(resident_id, number) do
       nil ->
         {:error,
@@ -528,13 +529,13 @@ defmodule Oneiroi.Seshat.MemoryReports do
         if f.notice_to == Atom.to_string(actor.kind),
           do: open_notice(resident_id, "filing:#{f.number}", actor)
 
-        {:ok, readback(resident_id, filing(resident_id, number))}
+        {:ok, readback(resident_id, filing(resident_id, number), turn)}
     end
   end
 
   @doc "A filing as the readback shows it: the row, the report as sent with its status, and the notice."
-  @spec readback(String.t(), MemoryFiling.t()) :: map()
-  def readback(resident_id, %MemoryFiling{} = f) do
+  @spec readback(String.t(), MemoryFiling.t(), map() | nil) :: map()
+  def readback(resident_id, %MemoryFiling{resident_id: resident_id} = f, turn) do
     sent = Gaia.memory_report(report_key(resident_id, f))
 
     notice =
@@ -548,7 +549,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
 
     %{
       filing: f,
-      effect: effect(f),
+      effect: effect(f, turn),
       report_text: Gaia.memory_report_text(f.report),
       report_number: sent && sent.number,
       report_status: (sent && sent.status) || "not sent yet",
@@ -914,7 +915,14 @@ defmodule Oneiroi.Seshat.MemoryReports do
       |> Base.encode16(case: :lower)
       |> binary_part(0, 10)
 
-  def effect(f), do: Effect.readback(f, Kumbukumbu.report_acts(f.resident_id, f.number))
+  # The witness reads the whole filing through the witnessed route. In a
+  # turn, check the effect's room before fetching even its acted count.
+  defp effect(f, nil), do: Effect.readback(f, Kumbukumbu.report_acts(f.resident_id, f.number))
+
+  defp effect(f, turn) do
+    room = ReportMatches.room(turn)
+    if room != :outside and Effect.visible?(Effect.of(f), room), do: effect(f, nil)
+  end
 
   # ---- the report (gaia#67, #68) ----
 

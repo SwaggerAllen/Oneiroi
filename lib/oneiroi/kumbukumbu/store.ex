@@ -243,9 +243,9 @@ defmodule Oneiroi.Kumbukumbu.Store do
       record = %{
         target: r["target"],
         how: r["how"],
-        origin: r["origin"],
+        origin: "report",
         filing: number,
-        paths: r["paths"]
+        paths: []
       }
 
       %{turn_ref: ref, records: [record]}

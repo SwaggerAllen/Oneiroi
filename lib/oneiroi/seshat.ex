@@ -1002,13 +1002,15 @@ defmodule Oneiroi.Seshat do
   @doc "One filing whole (seshat#141); its notice's recipient reading it opens the notice (seshat#139)."
   @spec memory_filing(String.t(), integer(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
-  defexport(memory_filing(resident_id, number, actor),
-    do: MemoryReports.get(resident_id, number, actor)
+  defexport(memory_filing(resident_id, number, actor, turn \\ nil),
+    do: MemoryReports.get(resident_id, number, actor, turn)
   )
 
   @doc "A filing as the readback shows it: the row, the report as sent with its status, and its notice."
   @spec memory_readback(String.t(), map()) :: map()
-  defexport(memory_readback(resident_id, filing), do: MemoryReports.readback(resident_id, filing))
+  defexport(memory_readback(resident_id, filing, turn \\ nil),
+    do: MemoryReports.readback(resident_id, filing, turn)
+  )
 
   @doc "The corrections beside a record (seshat#136, #141), oldest first, each as a line."
   @spec memory_annotations(String.t(), String.t()) :: [String.t()]
