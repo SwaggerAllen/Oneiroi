@@ -1135,7 +1135,7 @@ A task can look ready while a closed batch or a full coder class keeps it off th
 
 ## #259
 
-Check-ins needed one record of whether a scheduled wake actually reached anyone: the firing row says a wake was about to go, and the house's manifest says one was planned, and neither says what became of it. Calling the procedure a workflow with a ledger, rather than a queue task opened on each occurrence, keeps a daily appointment from filling the house's queue, and leaves a task-opening kind possible later. Each kind keeps its own contract because a resident's check-in and a house's mean different things by happened, and one scheduler must not flatten them. The thirty examples sit with the rule so the build is tested against the cases the review approved, not a paraphrase of them.
+Check-ins needed one record of whether a scheduled wake actually reached anyone: the firing row says a wake was about to go, and the house's manifest says one was planned, and neither says what became of it. Calling the procedure a workflow with a ledger, rather than a queue task opened on each occurrence, keeps a daily appointment from filling the house's queue, and leaves a task-opening kind possible later. Each kind keeps its own contract because a resident's check-in and a house's mean different things by happened, and one scheduler must not flatten them. The thirty examples sit with the rule so the build is tested against the cases the review approved, not a paraphrase of them; the three after them test the port's admission, where a retry and a late or repeated submission of an earlier attempt meet.
 
 ## #260
 
@@ -1144,6 +1144,8 @@ Once a day by key is the guard both kinds already keep, so the scheduled time st
 ## #261
 
 A crash between handing a wake over and recording its result is the one place a retry can wake someone twice or never, so the send is recorded before it is made and the absence of a result is read as uncertain, never as failure. Only the downstream key check can turn uncertain into known, so where it cannot answer, the retry refuses rather than guesses; a plain wake stays the witness's for that case, recorded apart. A retry after success is refused because a check-in that happened has nothing left to deliver, and a fresh wake is a different act. Binding the retry to the snapshot keeps an edit made after a failure from rewriting what is being retried, and it is why a retry stays possible after a delete.
+
+One key reused across attempts cannot by itself tell a legitimate retry from a delayed copy of the attempt before it: one turn per key would forbid the retry after a failed turn, and a turn per submission would let a late original and its retry both run. The attempt number on each send, under a turn key, lets the port admit each attempt once and keep every earlier one from starting after it, while the delivery key stays the one history the ledger reads. A turn that started and failed is known not to have succeeded and can never start again, so it is failed and retryable like a failure before any turn; reading it as uncertain would refuse a retry nothing argues against. A refusal as superseded is recorded but moves nothing, since the attempt that superseded it carries the delivery. A job re-run submits the same turn key because a new attempt number there would be a retry nobody asked for, slipping past the fence.
 
 ## #262
 
