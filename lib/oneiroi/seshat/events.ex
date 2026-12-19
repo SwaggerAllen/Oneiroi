@@ -25,8 +25,12 @@ defmodule Oneiroi.Seshat.Events do
     # document's lineage (seshat#144) and `registers`, true when this
     # write gave the path a new lineage; nil on every earlier write,
     # whose lineage `Oneiroi.Seshat.Lineages` mints from the stream.
+    # Version 5 adds `source` (seshat#177, #178): what a copy by
+    # reference was copied from, `%{citation, commit}` for a document or
+    # code, `%{citation, render, digest}` for a record, never its words;
+    # nil on every earlier write and on every write that copied nothing.
     use Oneiroi.Event,
-      version: 4,
+      version: 5,
       fields: [
         :id,
         :path,
@@ -39,9 +43,19 @@ defmodule Oneiroi.Seshat.Events do
         :ledger,
         :composed_for,
         :lineage,
-        :registers
+        :registers,
+        :source
       ],
-      added: [:note, :session_key, :turn_ref, :ledger, :composed_for, :lineage, :registers]
+      added: [
+        :note,
+        :session_key,
+        :turn_ref,
+        :ledger,
+        :composed_for,
+        :lineage,
+        :registers,
+        :source
+      ]
   end
 
   defmodule DocumentAdopted do

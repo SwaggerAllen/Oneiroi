@@ -15,7 +15,8 @@ defmodule Oneiroi.Seshat.Commands do
         :session_key,
         :turn_ref,
         :ledger,
-        :composed_for
+        :composed_for,
+        :source
       ]
   end
 
