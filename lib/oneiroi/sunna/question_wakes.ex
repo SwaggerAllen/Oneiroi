@@ -55,7 +55,10 @@ defmodule Oneiroi.Sunna.QuestionWakes do
     :ok
   end
 
-  def handle(%E.MarkChanged{mark: nil, answerer: a} = e, _) when is_binary(a),
+  def handle(%E.MarkChanged{what: "mark referred"} = e, _),
+    do: told("mark_referred", e, "#{e.task}/mark", e.answerer, e.note)
+
+  def handle(%E.MarkChanged{question: nil, answerer: a} = e, _) when is_binary(a),
     do: told("mark_closed", e, "#{e.task}/mark", a, e.what)
 
   def handle(%E.StepCancelled{} = e, _metadata),
@@ -74,6 +77,11 @@ defmodule Oneiroi.Sunna.QuestionWakes do
   defp get(map, key), do: Map.get(map, key) || Map.get(map, to_string(key))
 
   defp told(direction, e, act, holder, reason) do
+    keys = [:direction, :household_id, :act]
+
+    unique =
+      if direction in ["mark_referred", "outcome_cancelled"], do: keys ++ [:move_at], else: keys
+
     Jobs.enqueue(
       QuestionWorker,
       %{
@@ -87,7 +95,7 @@ defmodule Oneiroi.Sunna.QuestionWakes do
       },
       unique: [
         period: :infinity,
-        keys: [:direction, :household_id, :act, :move_at],
+        keys: unique,
         states: [:available, :scheduled, :executing, :retryable, :completed]
       ]
     )

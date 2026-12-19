@@ -372,6 +372,7 @@ defmodule Oneiroi.Sunna do
       # At boot, every open listen past its deadline decided (sunna#216).
       {:sunna_work,
        cron: [
+         {"@reboot", Oneiroi.Sunna.BatchMigration},
          {"@reboot", Oneiroi.Sunna.ListenWorker},
          # Her coder's sweep (sunna#217, #218): the old adapter renamed at
          # boot, and each minute a limited secondary whose reset came cleared.

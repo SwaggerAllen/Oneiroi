@@ -4,6 +4,7 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.QueueCommands, as: C
+  alias Oneiroi.Sunna.QueueGraph
   alias Oneiroi.Sunna.QueueTask.Acts
   alias Oneiroi.Sunna.QueueTask.Closing
   alias Oneiroi.Sunna.QueueTask.Review
@@ -43,9 +44,14 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
     end
   end
 
-  defp held(_, %C.EditLayers{}, m, run, _) do
-    events = run.()
-    if Enum.any?(List.wrap(events), &match?(%E.TaskCompleted{}, &1)), do: refused(m), else: events
+  defp held(s, %C.EditLayers{} = c, m, run, fold) do
+    with events when is_list(events) <- run.() do
+      after_edit = Enum.reduce(events, s, &fold.(&2, &1))
+
+      if QueueGraph.complete?(after_edit.tasks[c.task], after_edit.acts),
+        do: refused(m),
+        else: events
+    end
   end
 
   defp held(_, %type{} = c, m, run, _) when type in [C.DropTask, C.ArchiveTask] do
@@ -69,10 +75,10 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
 
   defp held(s, %C.ChangeMark{} = c, m, run, fold) do
     case run.() do
-      %E.MarkChanged{mark: nil} = e ->
+      %E.MarkChanged{question: nil} = e ->
         resume(fold.(s, e), c, m, fold, [e])
 
-      [%E.MarkChanged{mark: nil} = e | rest] when e.what != "answered drop" ->
+      [%E.MarkChanged{question: nil} = e | rest] when e.what != "answered drop" ->
         resume(Enum.reduce([e | rest], s, &fold.(&2, &1)), c, m, fold, [e | rest])
 
       result ->
@@ -80,7 +86,17 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
     end
   end
 
-  defp held(_, _, _, run, _), do: run.()
+  defp held(_, _, m, run, _) do
+    events = run.()
+
+    closes =
+      Enum.any?(List.wrap(events), fn
+        %type{} when type in [E.ActivityDone, E.ReviewWaived, E.TaskCompleted] -> true
+        _ -> false
+      end)
+
+    if closes, do: refused(m), else: events
+  end
 
   defp record(s, c, m) do
     pr = s.acts[c.act].artifact
@@ -91,6 +107,8 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
       sha: c.sha,
       base: Map.get(c, :base),
       witness: Map.get(c, :witness),
+      auto: is_struct(c, C.SettleAutoMerge),
+      gate: Map.get(c, :gate),
       release: is_struct(c, C.SettleRelease)
     }
 
@@ -107,22 +125,24 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
   end
 
   defp resume(s, c, m, fold, events) do
-    {_, result} =
+    {after_merges, result} =
       Enum.reduce(m.merges, {s, events}, fn f, {state, acc} ->
         extra = settlement(state, c, f)
         {Enum.reduce(extra, state, &fold.(&2, &1)), acc ++ extra}
       end)
 
-    if m.merges == [], do: result ++ Acts.completing(s, [], c, fold), else: result
+    if result == events, do: result ++ Acts.completing(after_merges, [], c, fold), else: result
   end
 
   defp settlement(s, c, f) do
     attrs = [actor: Actor.platform(), id: c.id, task: c.task, at: c.at, act: f.act, sha: f.sha]
 
     command =
-      if f.release,
-        do: struct!(C.SettleRelease, attrs),
-        else: struct!(C.SettleMerge, attrs ++ [base: f.base, witness: f.witness])
+      cond do
+        f.release -> struct!(C.SettleRelease, attrs)
+        f.auto -> struct!(C.SettleAutoMerge, attrs ++ [gate: f.gate])
+        true -> struct!(C.SettleMerge, attrs ++ [base: f.base, witness: f.witness])
+      end
 
     with %{artifact: pr} when pr == f.pr <- s.acts[f.act],
          events when not is_tuple(events) <- Review.execute(s, command) do
@@ -154,12 +174,12 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
 
       change(c, m, "marked questionable", "#{m.question} — #{answerer}")
     else
-      error("Name a member as answerer")
+      error(:member, "Name a member as answerer")
     end
   end
 
   defp decide("mark", m, _, _, _, _), do: refused(m)
-  defp decide(_, nil, _, _, _, _), do: error("Mark the task questionable first")
+  defp decide(_, nil, _, _, _, _), do: error(:open, "Mark the task questionable first")
 
   defp decide("mark_concern", m, _, _, c, me) do
     entry = %{by: me, at: DateTime.to_iso8601(c.at), concern: c.args["concern"]}
@@ -169,24 +189,24 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
   defp decide("mark_withdraw", m, _, _, c, me) do
     if me == m.marker,
       do: change(c, nil, "mark withdrawn", c.args["reason"]),
-      else: error("Only the marker #{m.marker} may withdraw")
+      else: error(:marker, "Only the marker #{m.marker} may withdraw")
   end
 
   defp decide(_, m, _, _, _, me) when m.answerer != me,
-    do: error("Only #{m.answerer} may answer or refer")
+    do: error(:answerer, "Only #{m.answerer} may answer or refer")
 
   defp decide("mark_refer", m, _, _, c, me) do
     rec = c.args["recommendation"]
 
     cond do
       rec not in ["revise", "drop", "fold_back"] ->
-        error("recommendation must be revise, drop or fold_back")
+        error(:recommendation, "recommendation must be revise, drop or fold_back")
 
       rec == "revise" != is_binary(c.args["outcome"]) ->
-        error("Supply outcome only and always for revise")
+        error(:proposed_wording, "Supply outcome only and always for revise")
 
       is_nil(c.witness) ->
-        error("No witness to refer to")
+        error(:witness, "No witness to refer to")
 
       true ->
         ref = %{by: me, recommendation: rec, outcome: c.args["outcome"], note: c.args["note"]}
@@ -205,20 +225,22 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
 
     cond do
       a["answer"] != "proceed_revised" and (is_binary(a["outcome"]) or is_binary(a["class"])) ->
-        error("outcome and class require proceed_revised")
+        error(:answer_fields, "outcome and class require proceed_revised")
 
       a["answer"] == "proceed" ->
         change(c, nil, "proceed", a["note"])
 
       a["answer"] not in ["proceed_revised", "drop"] ->
-        error("answer must be proceed, proceed_revised or drop")
+        error(:answer_kind, "answer must be proceed, proceed_revised or drop")
 
       Acts.may_edit(t, c.actor) != :ok ->
-        error("Only the owner or a witness may revise or drop. Use mark_refer")
+        error(:editor, "Only the owner or a witness may revise or drop. Use mark_refer")
 
       a["answer"] == "drop" ->
         drop = %C.DropTask{actor: c.actor, at: c.at, id: c.id, task: c.task, note: a["note"]}
-        [change(c, nil, "answered drop", a["note"]) | Closing.execute(s, drop)]
+
+        with events when is_list(events) <- Closing.execute(s, drop),
+             do: [change(c, nil, "answered drop", a["note"]) | events]
 
       true ->
         revise(s, t, m, c)
@@ -232,16 +254,21 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
 
     cond do
       a["class"] not in ["clarification", "change"] ->
-        error("Say whether class is clarification or change")
+        error(:revision_class, "Say whether class is clarification or change")
 
       !a["outcome"] ->
-        error("Supply the revised outcome")
+        error(:outcome, "Supply the revised outcome")
 
       a["class"] == "clarification" ->
-        %{change(c, nil, "clarification", a["note"]) | previous: old, outcome: a["outcome"]}
+        %{
+          change(c, nil, "clarification", a["note"])
+          | previous: old,
+            outcome: a["outcome"],
+            proposer: proposer(m, a["outcome"])
+        }
 
       merged ->
-        error("Cannot change the outcome after #{merged.pr} merged")
+        error(:merged, "Cannot change the outcome after #{merged.pr} merged")
 
       true ->
         reset(s, t, c, old)
@@ -290,12 +317,30 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
           previous: old,
           outcome: c.args["outcome"],
           note: c.args["note"],
-          record: %{
-            activities: acts,
-            questions: Map.values(s.questions),
-            mark: t.mark,
-            pins: c.pins || []
-          },
+          activities:
+            Enum.map(
+              acts,
+              &Map.take(
+                &1,
+                ~w(id type assignee status artifact pin approved_pin approved_base result note awaiting_merge awaiting_release)a
+              )
+            ),
+          questions:
+            for(
+              {_, q} <- Enum.sort(s.questions),
+              do: Map.take(q, ~w(citation asks status decision answerer answer lean note)a)
+            ),
+          documents:
+            Enum.sort(Map.get(t, :documents, %{}))
+            |> Enum.map(fn {citation, role} -> %{citation: citation, role: role} end),
+          marked_at: marked_at(t.mark),
+          question: t.mark.question,
+          marker: t.mark.marker,
+          answerer: t.mark.answerer,
+          concerns: t.mark.concerns,
+          referral: t.mark.referral,
+          proposer: proposer(t.mark, c.args["outcome"]),
+          pins: c.pins || [],
           cancelled: Enum.map(cancelled, & &1.act),
           closed:
             Enum.map(
@@ -306,13 +351,21 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
       ]
   end
 
+  defp proposer(%{referral: %{outcome: words, by: by}}, words), do: by
+  defp proposer(_, _), do: nil
+
   defp change(c, m, what, note, answerer \\ nil),
     do: %E.MarkChanged{
       actor: c.actor,
       at: c.at,
       id: c.id,
       task: c.task,
-      mark: if(m, do: Jason.encode!(m)),
+      question: m && m.question,
+      marker: m && m.marker,
+      marked_at: m && marked_at(m),
+      concerns: m && m.concerns,
+      merges: m && m.merges,
+      referral: m && m.referral,
       answerer: answerer || (m && m.answerer),
       what: what,
       note: note,
@@ -320,8 +373,26 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
       outcome: nil
     }
 
+  defp marked_at(m) do
+    {:ok, at, _} = DateTime.from_iso8601(m.at)
+    at
+  end
+
+  def mark(%{question: nil}), do: nil
+
+  def mark(e),
+    do: %{
+      question: e.question,
+      marker: e.marker,
+      answerer: e.answerer,
+      at: DateTime.to_iso8601(e.marked_at),
+      concerns: e.concerns,
+      merges: e.merges,
+      referral: e.referral
+    }
+
   def apply(s, %E.MarkChanged{} = e) do
-    m = if e.mark, do: Jason.decode!(e.mark, keys: :atoms!)
+    m = mark(e)
 
     update_in(s.tasks[e.task], fn t ->
       t = Map.put(t, :mark, m)
@@ -339,14 +410,13 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
       end)
 
     pins =
-      Acts.get(e.record, :pins) ++
-        Enum.flat_map(Acts.get(e.record, :activities), &List.wrap(Acts.get(&1, :approved_pin)))
+      e.pins ++
+        Enum.flat_map(e.activities, &List.wrap(Acts.get(&1, :approved_pin)))
 
     task =
       Map.merge(t, %{
         outcome: e.outcome,
         mark: nil,
-        waivers: %{},
         held: nil,
         escalation: nil,
         bounces: 0,
@@ -357,6 +427,8 @@ defmodule Oneiroi.Sunna.QueueTask.Marks do
     %{s | tasks: Map.put(s.tasks, e.task, task), acts: acts}
   end
 
-  defp refused(m), do: error("Questionable — #{m.marker} asked #{m.question}")
-  defp error(msg), do: {:error, Error.new(:sunna_queue_invalid, :sunna_questionable, named: msg)}
+  defp refused(m), do: error(:held, "Questionable — #{m.marker} asked #{m.question}")
+
+  defp error(check, msg),
+    do: {:error, Error.new(:sunna_queue_invalid, :sunna_questionable, check: check, named: msg)}
 end

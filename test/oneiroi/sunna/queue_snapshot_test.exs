@@ -64,7 +64,7 @@ defmodule Oneiroi.Sunna.QueueSnapshotTest do
   test "the state round-trips the serializer, integer keys and all", ctx do
     state = state(ctx.h)
     assert Enum.sort(Map.keys(state.tasks)) == [ctx.a, ctx.b]
-    assert %{1 => "First"} = state.batches
+    assert %{1 => %{name: "First", kind: "hand", deleted: false}} = state.batches
     assert {:ok, _uuid} = Ecto.UUID.cast(state.backlog_revision)
 
     assert JsonSerializer.deserialize(JsonSerializer.serialize(state),
@@ -92,10 +92,15 @@ defmodule Oneiroi.Sunna.QueueSnapshotTest do
       |> state()
       |> JsonSerializer.serialize()
       |> Jason.decode!()
-      |> Map.delete("backlog_revision")
+      |> Map.drop(~w(backlog_revision labels migrated))
+      |> Map.put("batches", [[1, "First"]])
       |> Jason.encode!()
 
-    assert %Queue{backlog_revision: ""} =
+    assert %Queue{
+             backlog_revision: "",
+             batches: %{1 => %{name: "First", deleted: false}},
+             labels: %{"bug" => false}
+           } =
              JsonSerializer.deserialize(old, type: Atom.to_string(Queue))
   end
 

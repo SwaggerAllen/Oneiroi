@@ -492,6 +492,7 @@ defmodule OneiroiWeb.QueueJSON do
               labels: %Schema{type: :array, items: %Schema{type: :string}},
               mark: mark(),
               may_move: %Schema{type: :boolean},
+              earlier: history_lines(),
               groups: %Schema{
                 type: :array,
                 items: %Schema{
@@ -1033,27 +1034,30 @@ defmodule OneiroiWeb.QueueJSON do
         layers: %Schema{type: :array, items: %Schema{type: :array, items: ref("QueueActivity")}},
         waits_on: %Schema{type: :array, items: ref("QueueTaskWait")},
         waiting_tasks: %Schema{type: :array, items: ref("QueueTaskWait")},
-        history: %Schema{
-          type: :array,
-          items: %Schema{
-            type: :object,
-            additionalProperties: false,
-            required: ~w(act_id what outcome pin note actor_kind actor_id at)a,
-            properties: %{
-              act_id: %Schema{type: :string, nullable: true},
-              what: %Schema{type: :string},
-              outcome: %Schema{type: :string, nullable: true},
-              pin: %Schema{type: :string, nullable: true},
-              note: %Schema{type: :string, nullable: true},
-              actor_kind: %Schema{type: :string},
-              actor_id: %Schema{type: :string, nullable: true},
-              at: %Schema{type: :string, format: :"date-time"}
-            }
-          }
-        }
+        history: history_lines()
       }
     }
   end
+
+  defp history_lines,
+    do: %Schema{
+      type: :array,
+      items: %Schema{
+        type: :object,
+        additionalProperties: false,
+        required: ~w(act_id what outcome pin note actor_kind actor_id at)a,
+        properties: %{
+          act_id: %Schema{type: :string, nullable: true},
+          what: %Schema{type: :string},
+          outcome: %Schema{type: :string, nullable: true},
+          pin: %Schema{type: :string, nullable: true},
+          note: %Schema{type: :string, nullable: true},
+          actor_kind: %Schema{type: :string},
+          actor_id: %Schema{type: :string, nullable: true},
+          at: %Schema{type: :string, format: :"date-time"}
+        }
+      }
+    }
 
   defp merge do
     %Schema{

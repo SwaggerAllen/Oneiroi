@@ -199,6 +199,8 @@ defmodule Oneiroi.Sunna.QueueStore do
     use Ecto.Schema
     @primary_key {:id, :id, autogenerate: true}
     schema "sunna_queue_history" do
+      field(:batch, :integer)
+      field(:details, :map)
       field(:household_id, :binary_id)
       field(:cause_id, :string)
       field(:act_id, :string)
@@ -343,6 +345,7 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:saved_by, :string)
       field(:saved_at, :utc_datetime_usec)
       field(:deleted, :map)
+      field(:legacy_order, :boolean, default: false)
       field(:rank, :integer)
       field(:open, :boolean, default: false)
     end
@@ -378,7 +381,7 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:paused_at, :utc_datetime_usec)
       field(:backlog_revision, :string, default: "")
       field(:label_set, :map)
-      field(:membership_epoch, :integer, default: 0)
+      field(:input_revisions, :map, default: %{})
       # The household's M (sunna#162, #179): its witness's; nil is unset.
       field(:work_runs, :integer)
       field(:cut_at, :utc_datetime_usec)

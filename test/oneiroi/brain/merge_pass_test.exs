@@ -24,6 +24,7 @@ defmodule Oneiroi.Brain.MergePassTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.QueueMergePass
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
 
@@ -186,6 +187,17 @@ defmodule Oneiroi.Brain.MergePassTest do
   defp page(ctx, t), do: QueueReads.task(ctx.h, t)
   defp facts(ctx, t), do: page(ctx, t).merge.facts
   defp pass(ctx), do: MergePass.run(ctx.h, retry: fn _ -> :ok end)
+
+  test "a questionable task leaves the merge candidates", ctx do
+    t = ready(ctx, 601, "69915ea")
+    assert [%{task: ^t}] = Sunna.queue_merge_pass_eligible(ctx.h)
+
+    assert {:ok, _} =
+             Sunna.queue_action(ctx.h, "mark", %{"task" => t, "question" => "Why?"}, ctx.andrew)
+
+    assert [] == Sunna.queue_merge_pass_eligible(ctx.h)
+    refute ctx.h in QueueMergePass.households()
+  end
 
   test "a task opened from a template with resolve-conflicts records its version and is on the new flow; one without is not",
        ctx do

@@ -25,6 +25,7 @@ defmodule Oneiroi.Sunna.Queue do
   import Kernel, except: [apply: 2]
 
   alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.BoardDecisions
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.QueueCommands, as: C
@@ -37,6 +38,8 @@ defmodule Oneiroi.Sunna.Queue do
             cut_over: false,
             paused: false,
             batches: %{},
+            labels: %{"feature" => false, "bug" => false, "future-work" => false},
+            migrated: false,
             next_batch: 1,
             backlog_revision: "",
             opened_here: [],
@@ -174,30 +177,18 @@ defmodule Oneiroi.Sunna.Queue do
 
   # ---- the backlog (sunna#103) ----
 
-  def execute(s, %C.ChangeBoard{} = c) do
-    cond do
-      s.backlog_revision != c.expected_revision ->
-        stale_backlog()
+  def execute(%{migrated: true}, %C.MigrateBatches{actor: %{kind: :platform}}), do: []
 
-      c.actor.kind != :witness and not (c.action == "task_labels" and c.allowed) ->
-        {:error,
-         Error.new(:sunna_queue_not_yours, :sunna_board_witness_only,
-           named: "Only a witness may do that"
-         )}
+  def execute(%{backlog_revision: rev}, %type{expected_revision: wanted})
+      when type in [C.ChangeBoard, C.MigrateBatches] and rev != wanted, do: stale_backlog()
 
-      true ->
-        %E.BoardChanged{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          action: c.action,
-          data: c.data,
-          cause: c.cause,
-          revision: c.revision,
-          number: if(c.action == "batch_make", do: s.next_batch, else: c.data["batch"])
-        }
-    end
-  end
+  def execute(s, %C.MigrateBatches{actor: %{kind: :platform}} = c),
+    do: BoardDecisions.migrate(s, c)
+
+  def execute(_, %C.MigrateBatches{}),
+    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_batch_platform_only)}
+
+  def execute(s, %C.ChangeBoard{} = c), do: BoardDecisions.execute(s, c)
 
   # Batches are numbered in the order they are made; a witness's.
   def execute(%__MODULE__{next_batch: n}, %C.MakeBatch{actor: %{kind: :witness}} = c) do
@@ -218,15 +209,18 @@ defmodule Oneiroi.Sunna.Queue do
       do: stale_backlog()
 
   def execute(%__MODULE__{} = s, %C.ArrangeBacklog{actor: %{kind: :witness}} = c) do
-    case arranged(s, c.entries) do
-      {:ok, entries} ->
-        %E.BacklogArranged{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          entries: entries,
-          revision: c.revision
-        }
+    with :ok <- BoardDecisions.placement(s, c),
+         {:ok, entries} <- arranged(s, c.entries) do
+      %E.BacklogArranged{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        entries: entries,
+        revision: c.revision
+      }
+    else
+      {:error, _} = error ->
+        error
 
       :error ->
         {:error, Error.new(:sunna_queue_invalid, :sunna_queue_backlog_entries)}
@@ -309,27 +303,22 @@ defmodule Oneiroi.Sunna.Queue do
   def apply(%__MODULE__{} = s, %E.CutOver{}), do: %{s | cut_over: true}
   def apply(%__MODULE__{} = s, %E.CutBack{}), do: %{s | cut_over: false}
 
-  def apply(s, %E.BoardChanged{} = e) do
-    s = %{s | backlog_revision: e.revision}
+  def apply(s, %type{} = e)
+      when type in [
+             E.LabelDefined,
+             E.LabelRetired,
+             E.TaskLabelsChanged,
+             E.BatchCreated,
+             E.BatchRuleSaved,
+             E.BatchRenamed,
+             E.BatchOpened,
+             E.BatchClosed,
+             E.BatchDeleted,
+             E.BatchOrderMigrated
+           ],
+      do: BoardDecisions.fold(%{s | backlog_revision: e.revision}, e)
 
-    case e.action do
-      "batch_make" ->
-        %{
-          s
-          | batches: Map.put(s.batches, e.number, R.get(e.data, :name)),
-            next_batch: e.number + 1
-        }
-
-      "batch_delete" ->
-        %{s | batches: Map.delete(s.batches, e.number)}
-
-      _ ->
-        s
-    end
-  end
-
-  def apply(%__MODULE__{} = s, %E.BatchMade{number: n, name: name}),
-    do: %{s | batches: Map.put(s.batches, n, name), next_batch: n + 1}
+  def apply(s, %E.BatchMade{} = e), do: BoardDecisions.fold(s, e)
 
   def apply(%__MODULE__{} = s, %E.BacklogArranged{revision: revision}),
     do: %{s | backlog_revision: revision || s.backlog_revision}
@@ -439,9 +428,12 @@ defmodule Oneiroi.Sunna.Queue do
     read = Enum.map(entries, &entry(s, &1))
     tasks = Enum.flat_map(read, &entry_tasks/1)
 
-    if Enum.all?(read, &is_map/1) and length(tasks) == length(Enum.uniq(tasks)),
-      do: {:ok, read},
-      else: :error
+    batches = for %{"batch" => b} <- read, do: b
+
+    if batches == Enum.uniq(batches) and Enum.all?(read, &is_map/1) and
+         length(tasks) == length(Enum.uniq(tasks)),
+       do: {:ok, read},
+       else: :error
   end
 
   defp arranged(_s, _entries), do: :error
@@ -452,7 +444,7 @@ defmodule Oneiroi.Sunna.Queue do
     open = key(e, "open") == true
 
     cond do
-      is_integer(batch) and Map.has_key?(s.batches, batch) ->
+      is_integer(batch) and match?(%{deleted: false}, s.batches[batch]) ->
         batch_entry(s, batch, key(e, "tasks"), open)
 
       is_integer(task) and Map.has_key?(s.tasks, task) ->

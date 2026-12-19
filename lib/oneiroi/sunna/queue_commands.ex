@@ -438,9 +438,23 @@ defmodule Oneiroi.Sunna.QueueCommands do
       fields: [:id, :task, :action, :args, :witness, :members, :previous, :merged, :pins]
   end
 
+  defmodule MigrateBatches do
+    use Oneiroi.Command, fields: [:id, :finished, :empty, :revision, :expected_revision]
+  end
+
   defmodule ChangeBoard do
     use Oneiroi.Command,
-      fields: [:id, :action, :data, :cause, :revision, :expected_revision, :allowed]
+      fields: [
+        :id,
+        :action,
+        :data,
+        :revision,
+        :expected_revision,
+        :owner,
+        :holders,
+        :witness,
+        :inputs
+      ]
   end
 
   defmodule MakeBatch do
@@ -448,7 +462,7 @@ defmodule Oneiroi.Sunna.QueueCommands do
   end
 
   defmodule ArrangeBacklog do
-    use Oneiroi.Command, fields: [:id, :entries, :expected_revision, :revision]
+    use Oneiroi.Command, fields: [:id, :entries, :expected_revision, :revision, :rule_members]
   end
 
   # The household's queue moved to a stream per task (sunna#126): the

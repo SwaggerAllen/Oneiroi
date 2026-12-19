@@ -98,6 +98,7 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
               merge_gate: nil,
               subject:
                 "Questionable ##{t.number} #{t.title} — #{m["marker"]} asked #{m["question"]}" <>
+                  recommendation(m["referral"]) <>
                   Enum.map_join(m["concerns"], "", &" · #{&1["by"]}: #{&1["concern"]}"),
               place: nil,
               rings: t.owner == me or (first? and t.owner not in residents)
@@ -149,4 +150,8 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
     do: false
 
   def rings?(_entry), do: true
+  defp recommendation(nil), do: ""
+
+  defp recommendation(r),
+    do: " · #{r["by"]} recommends #{r["recommendation"]} #{r["outcome"]} — #{r["note"]}"
 end

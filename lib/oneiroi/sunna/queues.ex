@@ -1143,14 +1143,15 @@ defmodule Oneiroi.Sunna.Queues do
   """
   def arrange(household_id, entries, %Actor{} = actor, expected_revision \\ nil) do
     with :ok <- member(household_id, actor),
-         :ok <- QueueActions.arrangement(household_id, entries),
+         {current, members} = QueueActions.arrangement(household_id),
          :ok <-
            dispatch(household_id, actor, %C.ArrangeBacklog{
              actor: actor,
              at: Clock.now(),
              id: household_id,
              entries: entries,
-             expected_revision: expected_revision,
+             rule_members: members,
+             expected_revision: expected_revision || current,
              revision: Ecto.UUID.generate()
            }) do
       for %{kind: "resident", id: id} <- QueueReads.members(household_id),
@@ -1331,8 +1332,8 @@ defmodule Oneiroi.Sunna.Queues do
   # A waived review is moved as a decided one is (sunna#180).
   defp renewed(%E.ReviewWaived{task: t, act: a}), do: [{t, a, "waived"}]
 
-  defp renewed(%E.OutcomeChanged{task: t, record: record}),
-    do: Enum.map(Queue.get(record, :activities), &{t, Queue.get(&1, :id), "outcome changed"})
+  defp renewed(%E.OutcomeChanged{task: t, activities: activities}),
+    do: Enum.map(activities, &{t, Queue.get(&1, :id), "outcome changed"})
 
   defp renewed(_event), do: []
 

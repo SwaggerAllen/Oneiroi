@@ -474,7 +474,7 @@ defmodule Oneiroi.Sunna.QueueReads do
     |> slot_waits(household_id)
   end
 
-  defp annotate_outcomes(history) do
+  def annotate_outcomes(history) do
     {lines, _} =
       Enum.map_reduce(Enum.reverse(history), nil, fn
         %{what: "outcome changed"} = line, _ ->
@@ -816,9 +816,6 @@ defmodule Oneiroi.Sunna.QueueReads do
   """
   def waivers(history) do
     Enum.reduce(history, [], fn
-      %{what: "outcome changed"}, _ ->
-        []
-
       %{what: "standing waiver", outcome: by}, acc when is_binary(by) ->
         if by in acc, do: acc, else: acc ++ [by]
 

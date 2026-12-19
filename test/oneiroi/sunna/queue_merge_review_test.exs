@@ -189,6 +189,16 @@ defmodule Oneiroi.Sunna.QueueMergeReviewTest do
              decide(s, %{outcome: "approved", pin: "9999999"})
   end
 
+  test "21: the mark names the hold on a review, listen or hand-off" do
+    s = marked(fold(built()))
+
+    for type <- [C.ListenActivity, C.HandOffActivity, C.DecideReview] do
+      command = struct!(type, actor: witness(), at: @at, id: @h, task: 12, act: "12.7")
+      assert {:error, %{site: :sunna_questionable} = e} = QueueTask.execute(s, command)
+      assert e.details[:named] =~ "Right?"
+    end
+  end
+
   test "43: a layer edit may add work but cannot complete a questionable task" do
     s = marked(fold(built(%{throwback: "12.6", assignee: "unknown"})))
 

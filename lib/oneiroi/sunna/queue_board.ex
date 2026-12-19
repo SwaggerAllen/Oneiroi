@@ -15,14 +15,33 @@ defmodule Oneiroi.Sunna.QueueBoard do
 
   def classified(task, labels) do
     retired = Enum.filter(task.labels, &labels[&1]["retired"])
+    task = if task.archived_at, do: %{task | batch: nil, batch_rule: nil}, else: task
     %{task | retired_labels: retired}
   end
 
-  def load(repo, h) do
-    state = repo.get(S.State, h) || %S.State{}
-    tasks = repo.all(from(t in S.Task, where: t.household_id == ^h, order_by: t.number))
+  def load(repo, h, mode \\ :read) do
+    state =
+      repo.one(from(s in S.State, where: s.household_id == ^h, lock: "FOR SHARE")) || %S.State{}
+
+    query = from(t in S.Task, where: t.household_id == ^h, order_by: t.number)
+
+    tasks =
+      repo.all(
+        if mode == :live,
+          do: from(t in query, where: t.status == "open" and is_nil(t.archived_at)),
+          else: query
+      )
+
     tasks = Enum.map(tasks, &classified(&1, labels(state)))
-    batches = repo.all(from(b in S.Batch, where: b.household_id == ^h, order_by: b.number))
+    batches = from(b in S.Batch, where: b.household_id == ^h, order_by: b.number)
+
+    batches =
+      repo.all(if mode == :live, do: from(b in batches, where: is_nil(b.deleted)), else: batches)
+
+    assemble(tasks, batches, state)
+  end
+
+  defp assemble(tasks, batches, state) do
     live = Enum.filter(tasks, &(&1.status == "open" and is_nil(&1.archived_at)))
     active = Enum.reject(batches, & &1.deleted)
     groups = Enum.group_by(live, & &1.batch)
@@ -38,10 +57,13 @@ defmodule Oneiroi.Sunna.QueueBoard do
       batches: batches,
       labels: labels(state),
       revision: state.backlog_revision,
-      epoch: state.membership_epoch,
-      rows: Enum.sort_by(rows, &{is_nil(&1.rank), &1.rank, &1.kind == "batch", &1.number})
+      revisions: state.input_revisions,
+      rows: ordered(rows)
     }
   end
+
+  def ordered(rows),
+    do: Enum.sort_by(rows, &{is_nil(&1.rank), &1.rank, &1.kind == "batch", &1.number})
 
   defp loose(t), do: %{kind: "task", number: t.number, open: t.open, rank: t.rank}
 
@@ -129,7 +151,7 @@ defmodule Oneiroi.Sunna.QueueBoard do
     end
   end
 
-  defp claim(t, hands, rules) do
+  def claim(t, hands, rules) do
     if MapSet.member?(hands, t.batch) do
       {t.batch, nil}
     else
@@ -164,7 +186,7 @@ defmodule Oneiroi.Sunna.QueueBoard do
 
       {:ok,
        %{
-         preview: digest(board, args),
+         preview: token(revisions(board), args),
          add: groups[:add] || [],
          remove: groups[:remove] || [],
          held: groups[:held] || []
@@ -193,22 +215,50 @@ defmodule Oneiroi.Sunna.QueueBoard do
   defp replace_rule(rows, old, args),
     do: Enum.map(rows, fn r -> if r == old, do: %{r | rule: args["rule"]}, else: r end)
 
-  def inputs(board) do
-    tasks =
-      for t <- board.tasks,
-          do: {t.number, t.project, Enum.sort(t.labels), t.batch, t.status, t.archived_at}
-
-    batches =
-      for {%{rule: rule} = row, i} <- Enum.with_index(board.rows),
-          rule,
-          do: {row.number, i, rule, row.open}
-
-    {tasks, batches}
+  def revisions(board) do
+    # Projects are immutable at present. Include the project assignments
+    # themselves so a move is detected even during a rolling upgrade.
+    projects = for t <- board.live, do: {t.number, t.project}
+    Map.put(Map.get(board, :revisions, %{}), "project", digest(projects))
   end
 
-  defp digest(board, args) do
-    {inputs(board), Map.get(board, :epoch, 0), args["batch"], args["rule"],
-     args["position"] || "bottom"}
+  defp token(inputs, args) do
+    binding =
+      digest({Enum.sort(inputs), args["batch"], args["rule"], args["position"] || "bottom"})
+
+    Base.url_encode64(Jason.encode!([binding, inputs]), padding: false)
+  end
+
+  def check_preview(inputs, args) do
+    current = token(inputs, args)
+
+    with supplied when is_binary(supplied) <- args["preview"],
+         {:ok, bytes} <- Base.url_decode64(supplied, padding: false),
+         {:ok, [_, old]} when is_map(old) <- Jason.decode(bytes) do
+      if current == supplied, do: :ok, else: stale(old, inputs)
+    else
+      _ -> {:invalid, "Missing or invalid preview. Request a fresh preview."}
+    end
+  end
+
+  defp stale(old, now) do
+    moved =
+      Enum.find(Enum.sort_by(now, fn {k, _} -> k == "project" end), fn {k, v} ->
+        Map.get(old, k, 0) != v
+      end)
+
+    case moved do
+      {k, v} ->
+        {:invalid,
+         "Stale preview. #{k} moved from revision #{inspect(Map.get(old, k, 0))} to revision #{inspect(v)}. Request a fresh preview."}
+
+      nil ->
+        {:invalid, "Stale preview. Check the batch, rule and position. Request a fresh preview."}
+    end
+  end
+
+  defp digest(value) do
+    value
     |> :erlang.term_to_binary()
     |> then(&:crypto.hash(:sha256, &1))
     |> Base.url_encode64(padding: false)

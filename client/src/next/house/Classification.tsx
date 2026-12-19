@@ -100,7 +100,7 @@ export function BatchControls({batch,rule='',name,top,open,done}: {batch?: numbe
       await api.queueAction({action: batch ? 'batch_edit':'batch_make',rule:text,preview:preview?.preview,...args,...(batch ? {} : {open,...(name ? {name} : {})})});
       setPreview(undefined); done?.();
     } catch (e) {
-      await read();
+      setPreview(undefined);
       throw e;
     }
   });

@@ -206,6 +206,9 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
         "outcome_closed" ->
           "The outcome of ##{task} changed. #{act} closed unanswered and no longer waits on you. #{reason}"
 
+        "mark_referred" ->
+          "The mark on ##{task} was referred to you. #{reason}"
+
         "mark_closed" ->
           "The questionable mark on ##{task} was #{reason}. It no longer waits on you."
       end

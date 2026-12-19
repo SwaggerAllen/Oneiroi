@@ -1,19 +1,20 @@
 defmodule Oneiroi.Sunna.QueueActions do
   @moduledoc "The shared HTTP and tool arguments, reads and board writes (brain#219)."
+  import Ecto.Query
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.BatchRule
+  alias Oneiroi.Sunna.BoardDecisions
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.Events.Queue.BoardChanged
   alias Oneiroi.Sunna.QueueBoard
   alias Oneiroi.Sunna.QueueCommands.ChangeBoard
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueRouter
   alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.QueueSpace
-  alias Oneiroi.Sunna.QueueStore.State
+  alias Oneiroi.Sunna.QueueState
+  alias Oneiroi.Sunna.QueueStore.History
 
   @fields %{
     "labels" => {[], []},
@@ -47,7 +48,7 @@ defmodule Oneiroi.Sunna.QueueActions do
   defp validate(action, args) do
     case @fields[action] do
       nil ->
-        refuse("Unknown action #{inspect(action)}")
+        refuse(:action, "Unknown action #{inspect(action)}")
 
       {required, optional} ->
         unknown = Map.keys(args) -- (required ++ optional)
@@ -55,10 +56,10 @@ defmodule Oneiroi.Sunna.QueueActions do
 
         cond do
           unknown != [] ->
-            refuse("Unexpected argument #{hd(unknown)} for #{action}")
+            refuse(:unexpected, "Unexpected argument #{hd(unknown)} for #{action}")
 
           missing != [] ->
-            refuse("Supply #{hd(missing)} for #{action}")
+            refuse(:missing, "Supply #{hd(missing)} for #{action}")
 
           true ->
             check_values(args, action)
@@ -69,13 +70,13 @@ defmodule Oneiroi.Sunna.QueueActions do
   defp check_values(%{"name" => name} = args, "label_" <> _ = action) do
     case BatchRule.name(name) do
       :ok -> check_values(Map.delete(args, "name"), action)
-      {:invalid, text} -> refuse("Invalid name. " <> text)
+      {:invalid, text} -> refuse(:slug, "Invalid name. " <> text)
     end
   end
 
   defp check_values(args, action) do
     Enum.find_value(args, :ok, fn {k, v} ->
-      unless valid?(k, v), do: refuse("Invalid #{k} for #{action}")
+      unless valid?(k, v), do: refuse(:argument, "Invalid #{k} for #{action}")
     end)
   end
 
@@ -92,29 +93,36 @@ defmodule Oneiroi.Sunna.QueueActions do
   defp handle(h, "mark" <> _ = action, args, actor, mark), do: mark.(h, action, args, actor)
 
   defp handle(h, action, args, actor, _) do
-    board = load(h)
-
     case action do
-      "labels" -> {:ok, board.labels}
-      "batch" -> batch(board, args["batch"])
-      "backlog" -> page(board, args)
-      "batch_preview" -> preview(board, args, h)
-      "task_labels" -> labels(board, args, h, actor)
-      _ when actor.kind != :witness -> refuse("Only a witness may #{action}")
-      "label_" <> _ -> define(board, args, action, h, actor)
-      _ -> save(board, args, action, h, actor)
+      "labels" -> {:ok, QueueBoard.labels(QueueState.get(h))}
+      "batch" -> batch(load(h), args["batch"])
+      "backlog" -> page(load(h), args)
+      "batch_preview" -> preview(load(h), args, h)
+      _ -> save(write_inputs(h, args), args, action, h, actor)
     end
   end
 
-  defp load(h), do: Scope.platform(fn -> consistent(h) end)
+  defp write_inputs(h, %{"rule" => _}),
+    do: Scope.platform(fn -> QueueBoard.load(Repo, h, :live) end)
 
-  defp consistent(h) do
-    board = QueueBoard.load(Repo, h)
-    state = Repo.get(State, h) || %State{}
+  defp write_inputs(h, _), do: %{revision: QueueState.get(h).backlog_revision}
 
-    if board.revision == state.backlog_revision and board.epoch == state.membership_epoch,
-      do: board,
-      else: consistent(h)
+  defp load(h), do: Scope.platform(fn -> QueueBoard.load(Repo, h) |> Map.put(:id, h) end)
+
+  defp history(h, n) do
+    query =
+      from(l in History,
+        where: l.household_id == ^h and is_nil(l.task),
+        order_by: l.id,
+        select: map(l, [:what, :batch, :details, :note, :actor_kind, :actor_id, :at])
+      )
+
+    query =
+      if n,
+        do: from(l in query, where: l.batch == ^n),
+        else: from(l in query, where: is_nil(l.batch) or l.what == "batch deleted")
+
+    Scope.platform(fn -> Repo.all(query) end)
   end
 
   defp batch(b, n) do
@@ -128,11 +136,12 @@ defmodule Oneiroi.Sunna.QueueActions do
        Map.merge(entry, %{
          rank: rank,
          deleted: row.deleted,
+         history: history(b.id, n),
          tasks: row.deleted["members"] || Enum.map(entry.tasks, &tasks[&1]),
          finished: Enum.filter(QueueBoard.finished(b), &(&1.batch == n))
        })}
     else
-      refuse("Unknown batch #{n}")
+      refuse(:batch, "Unknown batch #{n}")
     end
   end
 
@@ -168,6 +177,7 @@ defmodule Oneiroi.Sunna.QueueActions do
     {:ok,
      %{
        page: page,
+       history: history(b.id, nil) |> Enum.reverse() |> Enum.slice((page - 1) * 20, 20),
        next: next,
        last: is_nil(next),
        entries: rows |> Enum.slice((page - 1) * 20, 20) |> Enum.map(&brief(&1, tasks))
@@ -181,172 +191,41 @@ defmodule Oneiroi.Sunna.QueueActions do
 
   defp preview(b, a, h) do
     case QueueBoard.preview(b, a, Enum.map(QueueReads.projects(h), & &1.slug)) do
-      {:invalid, msg} -> refuse(msg)
+      {:invalid, msg} -> refuse(:rule, msg)
       ok -> ok
     end
   end
 
-  defp empty_edit?(action, a), do: action == "batch_edit" and !a["name"] and !a["rule"]
-  defp long_name?(name), do: name && String.length(name) > 80
+  defp save(board, args, action, h, actor) do
+    page = if action == "task_labels", do: QueueReads.task(h, args["task"])
+    witness = Enum.find(QueueSpace.members(h), &(to_string(&1.kind) == "witness"))
 
-  defp unbound?(a), do: a["preview"] && !a["rule"]
-  defp cause("batch_delete", n), do: "batch #{n} deleted"
-  defp cause(action, n), do: "batch #{n} #{action}"
-
-  defp save(b, a, action, h, actor) do
-    n = a["batch"]
-    row = Enum.find(b.rows, &(&1.kind == "batch" and &1.number == n))
-
-    cond do
-      n && !row -> refuse("Unknown or deleted batch #{n}")
-      unbound?(a) -> refuse("Supply rule with preview")
-      empty_edit?(action, a) -> refuse("Supply name or rule")
-      long_name?(a["name"]) -> refuse("Batch name exceeds 80 characters")
-      a["rule"] -> with {:ok, p} <- preview(b, a, h), do: bind(b, a, action, h, actor, p)
-      true -> write(b, a, action, h, actor, cause(action, n))
-    end
-  end
-
-  defp bind(b, a, action, h, actor, p) do
-    if a["preview"] == p.preview,
-      do: write(b, a, action, h, actor, "rule #{a["rule"]} saved"),
-      else: refuse("Stale or missing preview. Preview again: #{Jason.encode!(p)}")
-  end
-
-  defp define(b, a, action, h, actor) do
-    name = a["name"]
-    existing = b.labels[name]
-
-    cond do
-      existing && existing["retired"] -> refuse("#{name} is retired")
-      existing && action == "label_define" -> refuse("#{name} is already live")
-      !existing and action == "label_retire" -> refuse("Unknown label #{name}")
-      true -> write(b, a, action, h, actor, a["note"])
-    end
-  end
-
-  defp labels(b, a, h, actor) do
-    add = a["add"] || []
-    remove = a["remove"] || []
-    task = QueueReads.task(h, a["task"])
-
-    cond do
-      !task ->
-        refuse("Unknown task #{a["task"]}")
-
-      !allowed?(task, actor) ->
-        refuse("Only the task owner, an activity holder or a witness may change labels")
-
-      add ++ remove == [] ->
-        refuse("Supply add or remove")
-
-      Enum.any?(add, &(&1 in remove)) ->
-        refuse("A label cannot be in both add and remove")
-
-      true ->
-        assign(b, a, h, actor, add, remove)
-    end
-  end
-
-  defp allowed?(page, actor) do
-    me = Assignee.of_actor(actor)
-
-    actor.kind == :witness or page.task.owner == me or
-      Enum.any?(
-        List.flatten(page.layers),
-        &(&1.assignee == me or Assignee.coder_of(&1.assignee) == me)
-      )
-  end
-
-  defp assign(b, a, h, actor, add, remove) do
-    errors =
-      Enum.find_value(add ++ remove, fn l ->
-        cond do
-          BatchRule.name(l) != :ok -> elem(BatchRule.name(l), 1)
-          !b.labels[l] -> "Unknown label #{l}"
-          b.labels[l]["retired"] and l in add -> "#{l} is retired"
-          true -> nil
-        end
-      end)
-
-    cause =
-      Enum.map_join(add ++ remove, ", ", fn l ->
-        "label #{l} #{if l in add, do: "added", else: "removed"}"
-      end)
-
-    if errors,
-      do: refuse(errors),
-      else:
-        write(
-          b,
-          Map.merge(a, %{"add" => add, "remove" => remove}),
-          "task_labels",
-          h,
-          actor,
-          cause
-        )
-  end
-
-  defp write(board, data, action, h, actor, cause) do
-    c = %ChangeBoard{
+    command = %ChangeBoard{
       id: h,
       actor: actor,
       at: Clock.now(),
-      data: data,
+      data: args,
       action: action,
-      cause: cause,
       revision: Ecto.UUID.generate(),
       expected_revision: board.revision,
-      allowed: action == "task_labels"
+      inputs: if(args["rule"], do: QueueBoard.revisions(board)),
+      owner: page && page.task.owner,
+      holders: page && Enum.map(List.flatten(page.layers), & &1.assignee),
+      witness: witness && "#{witness.name} (witness:#{witness.id})"
     }
 
-    with {:ok, [%BoardChanged{} = e]} <- QueueRouter.dispatch_sited(c),
-         do: {:ok, %{ok: true, batch: e.number}}
+    with {:ok, [e | _]} <- QueueRouter.dispatch_sited(command),
+         do: {:ok, %{ok: true, batch: Map.get(e, :number)}}
   end
 
-  def arrangement(h, entries) when is_list(entries) do
-    b = load(h)
-    rows = Map.new(for %{kind: "batch"} = row <- b.rows, do: {row.number, row})
-    claimed = Map.new(for %{batch_kind: "rule"} = r <- b.rows, n <- r.tasks, do: {n, r.number})
-    batches = for e <- entries, is_map(e), n = QueueRules.get(e, :batch), do: n
+  def arrangement(h) do
+    board = Scope.platform(fn -> QueueBoard.load(Repo, h, :live) end)
 
-    if Enum.uniq(batches) == batches,
-      do: Enum.find_value(entries, :ok, &placement(&1, rows, claimed)),
-      else: refuse("Duplicate batch in entries")
+    members =
+      for %{batch_kind: "rule"} = row <- board.rows, into: %{}, do: {row.number, row.tasks}
+
+    {board.revision, members}
   end
 
-  def arrangement(_, _), do: refuse("Supply entries as a list")
-
-  defp placement(e, rows, claimed) when is_map(e) do
-    n = QueueRules.get(e, :batch)
-    tasks = if n, do: QueueRules.get(e, :tasks) || [], else: [QueueRules.get(e, :task)]
-
-    cond do
-      n && !rows[n] ->
-        refuse("Unknown or deleted batch #{inspect(n)}")
-
-      !is_list(tasks) ->
-        refuse("Supply tasks as a list")
-
-      changed_members?(rows[n], tasks) ->
-        refuse("Batch #{n} membership is computed")
-
-      Enum.any?(tasks, &leaves_rule?(claimed[&1], n)) ->
-        refuse("Rule batch membership is computed")
-
-      true ->
-        nil
-    end
-  end
-
-  defp placement(_, _, _), do: refuse("Invalid backlog entry")
-
-  defp changed_members?(%{rule: rule, tasks: prior}, tasks) when is_binary(rule),
-    do: Enum.sort(tasks) != Enum.sort(prior)
-
-  defp changed_members?(_, _), do: false
-  defp leaves_rule?(from, to), do: from && from != to
-
-  defp refuse(msg),
-    do: {:error, Error.new(:sunna_queue_invalid, :sunna_board_refused, named: msg)}
+  defp refuse(check, msg), do: BoardDecisions.refuse(check, msg)
 end
