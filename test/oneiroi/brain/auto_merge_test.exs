@@ -3,8 +3,8 @@ defmodule Oneiroi.Brain.AutoMergeTest do
   The platform's merge of a task's pull request into staging (sunna#182,
   brain#169) and the release pull request kept open (brain#170), through
   the queue and the brain, GitHub behind the pull requests port's fake:
-  it merges when every review before it is approved or waived, a
-  resident who is not the author approved, CI is green, the pull request
+  it merges when every review before it is approved or waived,
+  including the merge review itself, CI is green, the pull request
   goes into staging and its head is the one approved, with the
   witness's token; and says which part is missing otherwise. Waivers go
   through the decide path (sunna#180), and the task's stream replays to
@@ -39,7 +39,14 @@ defmodule Oneiroi.Brain.AutoMergeTest do
 
     witness = Fixtures.account!()
     lily = Fixtures.resident!(witness)
-    scarlett = Fixtures.resident!(witness)
+
+    {:ok, scarlett} =
+      Oneiroi.AgathosDaimon.create(
+        "Scarlett",
+        "scarlett-#{System.unique_integer([:positive])}",
+        witness.id,
+        Actor.new(:witness, witness.id)
+      )
 
     {:ok, _code} =
       Kumbukumbu.open_adapter(
@@ -60,10 +67,10 @@ defmodule Oneiroi.Brain.AutoMergeTest do
       witness: witness,
       andrew: andrew,
       lily: Actor.new(:resident, lily.id),
-      scarlett: Actor.new(:resident, scarlett.id),
+      scarlett: Actor.new(:resident, scarlett),
       a_andrew: "witness:#{witness.id}",
       a_lily: "resident:#{lily.id}",
-      a_scarlett: "resident:#{scarlett.id}",
+      a_scarlett: "resident:#{scarlett}",
       cc_lily: "coder:#{lily.id}"
     }
   end
@@ -153,20 +160,25 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     )
   end
 
-  defp approved_by_both(ctx) do
+  defp peers_approved(ctx) do
     n = open(ctx)
     :ok = decide(ctx, n, "As-built", "approved", ctx.lily)
     :ok = decide(ctx, n, "Peer PR review", "approved", ctx.scarlett)
     n
   end
 
+  defp all_approved(ctx) do
+    n = peers_approved(ctx)
+    :ok = decide(ctx, n, "PR review", "approved", ctx.andrew)
+    n
+  end
+
   defp merge_review(ctx, n), do: act(ctx, n, "PR review")
 
-  test "merges when every part holds, with a merge commit at the approved head and the witness's token, and settles the review naming the gate",
+  test "E6: merges when every part holds, with a merge commit at the approved head and the witness's token, and settles the review naming the gate",
        ctx do
-    n = approved_by_both(ctx)
-    # The witness's review waived: a waiver is never an approval, and the
-    # gate does not need his.
+    :ok = Gaia.name_witness(ctx.witness.id, "Andrew", ctx.andrew)
+    n = peers_approved(ctx)
     :ok = decide(ctx, n, "PR review", "waived", ctx.andrew, %{note: nil})
     waived = merge_review(ctx, n)
     assert %{waived_by: "witness:" <> _, approved_pin: nil, awaiting_merge: true} = waived
@@ -184,26 +196,162 @@ defmodule Oneiroi.Brain.AutoMergeTest do
 
     page = QueueReads.task(ctx.h, n)
     merged = Enum.find(page.history, &(&1.what == "merged by the platform"))
-    assert merged.note =~ "approved by"
-    assert merged.note =~ "CI green"
+
+    assert merged.note ==
+             "Merged into staging by the platform at feed601 with a merge commit (sunna#182): signed off by #{review.act_id}, waived by Andrew; CI green on that head; every review before it decided."
+
     assert Enum.any?(page.history, &(&1.what == "waived" and &1.note == "Waived without a note."))
   end
 
-  test "an undecided merge review is merged and settled as by the platform", ctx do
-    n = approved_by_both(ctx)
-    assert [:merged] = AutoMerge.evaluate(ctx.h, n)
-    assert merge_review(ctx, n).status == "done"
+  # PR #347's sequence: a docs approval, the author's coder building on
+  # that revision, and the author's as-built review alone in its layer.
+  defp build(ctx, opts \\ []) do
+    :ok = Queues.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
+    transfer = [%{name: "Transfer", type: "review", assignee: ctx.a_scarlett, artifact: @pr}]
+    implement = [%{name: "Build", type: "implement", assignee: ctx.cc_lily, artifact: @pr}]
+
+    review = [
+      %{
+        name: "As built review",
+        type: "review",
+        assignee: ctx.a_lily,
+        artifact: @pr,
+        action: "merge",
+        destination: "staging"
+      }
+    ]
+
+    docs? = Keyword.get(opts, :docs, true)
+    layers = if docs?, do: [transfer, implement, review], else: [implement, review]
+
+    {:ok, n} =
+      Queues.open_task(
+        ctx.h,
+        %{
+          project: "q",
+          slug: "build",
+          title: "Build",
+          outcome: "merged",
+          owner: ctx.a_lily,
+          layers: layers
+        },
+        ctx.lily
+      )
+
+    if docs? do
+      pull(%{"head" => %{"ref" => "claude/task", "sha" => "65d1f4a"}})
+
+      :ok =
+        decide(ctx, n, "Transfer", "approved", ctx.scarlett, %{
+          note: "Docs only. This approves no merge."
+        })
+
+      assert act(ctx, n, "Transfer").approved_pin == "65d1f4a"
+    end
+
+    pull()
+    build = act(ctx, n, "Build")
+    :ok = Brain.queue_take(ctx.h, n, build.act_id, ctx.lily)
+    :ok = Brain.queue_finish(ctx.h, n, build.act_id, %{result: @pr, note: "Built"}, ctx.lily)
+    id = act(ctx, n, "As built review").act_id
+    if Keyword.get(opts, :take, true), do: :ok = Brain.queue_take(ctx.h, n, id, ctx.lily)
+    {n, id}
   end
 
-  test "only the author's approval merges nothing, and the page says whose review it waits on",
-       ctx do
-    n = open(ctx)
-    :ok = decide(ctx, n, "As-built", "approved", ctx.lily)
-    :ok = decide(ctx, n, "Peer PR review", "waived", ctx.scarlett)
-
-    assert [{:held, "resident_review"}] = AutoMerge.evaluate(ctx.h, n)
+  defp held(ctx, n, id, view) do
+    assert [{:held, "merge_review_open"}] = AutoMerge.evaluate(ctx.h, n)
     assert Pulls.writes() == []
-    assert merge_review(ctx, n).merge_gate =~ "Waiting on a resident review by someone other than"
+    review = act(ctx, n, "As built review")
+    assert review.view == view
+    refute review.status == "done"
+
+    assert review.merge_gate ==
+             "Waiting on #{id}, Lily's As built review, to be decided. Nothing merges while this review is open."
+
+    refute Enum.any?(QueueReads.task(ctx.h, n).history, &(&1.what == "merged by the platform"))
+  end
+
+  defp author_merges(ctx, n, id) do
+    :ok = decide(ctx, n, "As built review", "approved", ctx.lily)
+    assert [:merged] = AutoMerge.evaluate(ctx.h, n)
+    assert {:merge, 601, @head, "ghp_write"} in Pulls.writes()
+
+    assert %{approved_pin: @head, status: "done", merge_gate: nil} =
+             act(ctx, n, "As built review")
+
+    merged = Enum.find(QueueReads.task(ctx.h, n).history, &(&1.what == "merged by the platform"))
+
+    assert merged.note ==
+             "Merged into staging by the platform at feed601 with a merge commit (sunna#182): signed off by #{id}, Lily's approval at feed601; CI green on that head; every review before it decided."
+  end
+
+  test "E1: the earlier docs approval cannot merge the build while its review is taken (#81)",
+       ctx do
+    {n, id} = build(ctx)
+    held(ctx, n, id, "active")
+  end
+
+  test "E2: a ready merge review holds too", ctx do
+    {n, id} = build(ctx, take: false)
+    held(ctx, n, id, "ready")
+  end
+
+  test "E3: the author's as-built approval alone signs off at the build head", ctx do
+    {n, id} = build(ctx)
+    held(ctx, n, id, "active")
+    author_merges(ctx, n, id)
+  end
+
+  test "E4: a new commit after sign-off holds the merge at the review's pin", ctx do
+    {n, _id} = build(ctx)
+    :ok = decide(ctx, n, "As built review", "approved", ctx.lily)
+    Pulls.commits("staging", @head, [{@head, 1}])
+    Pulls.commits("staging", "beef999", [{@head, 1}, {"beef999", 1}])
+    pull(%{"head" => %{"ref" => "claude/task", "sha" => "beef999"}})
+    assert [{:held, "head_moved"}] = AutoMerge.evaluate(ctx.h, n)
+    assert Pulls.writes() == []
+  end
+
+  test "E5: changes return the build and no tick merges it", ctx do
+    {n, id} = build(ctx)
+    held(ctx, n, id, "active")
+    build = act(ctx, n, "Build")
+    :ok = decide(ctx, n, "As built review", "changes", ctx.lily, %{return_to: build.act_id})
+    assert act(ctx, n, "Build").view == "ready"
+    assert [] = AutoMerge.evaluate(ctx.h, n)
+    assert Pulls.writes() == []
+  end
+
+  test "E7: three ticks record one hold", ctx do
+    {n, id} = build(ctx)
+
+    for _ <- 1..3 do
+      AutoMergeTickWorker.tick()
+      :ok = AutoMergeWorker.run(%{"household_id" => ctx.h, "task" => n})
+    end
+
+    assert [entry] =
+             Enum.filter(QueueReads.task(ctx.h, n).history, &(&1.what == "auto-merge held"))
+
+    assert entry.note == act(ctx, n, "As built review").merge_gate
+    assert entry.note =~ "#{id}, Lily's As built review"
+    assert Pulls.writes() == []
+  end
+
+  test "E8: the author can sign off without any other approval", ctx do
+    {n, id} = build(ctx, docs: false)
+    author_merges(ctx, n, id)
+  end
+
+  test "a waiver can authorize a merge without a pin", ctx do
+    {n, id} = build(ctx)
+    :ok = decide(ctx, n, "As built review", "waived", ctx.lily)
+
+    assert {:ok, %{pins: [], sign_off: {:waived, "Lily"}}} =
+             Oneiroi.Sunna.queue_auto_merge_gate(ctx.h, n, id)
+
+    assert [:merged] = AutoMerge.evaluate(ctx.h, n)
+    assert {:merge, 601, @head, "ghp_write"} in Pulls.writes()
   end
 
   test "an earlier review still open merges nothing", ctx do
@@ -214,7 +362,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
   end
 
   test "CI pending or failed merges nothing, saying how many", ctx do
-    n = approved_by_both(ctx)
+    n = all_approved(ctx)
 
     pull(%{}, [
       %{"name" => "ci 1", "status" => "in_progress", "conclusion" => nil},
@@ -235,7 +383,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
 
   test "a pull request whose base is not staging, a draft, or whose head moved, merges nothing",
        ctx do
-    n = approved_by_both(ctx)
+    n = all_approved(ctx)
 
     pull(%{"base" => %{"ref" => "main"}})
     assert [{:held, "base"}] = AutoMerge.evaluate(ctx.h, n)
@@ -257,7 +405,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
       n = open(ctx)
       :ok = decide(ctx, n, "As-built", "approved", ctx.lily)
       :ok = decide(ctx, n, "Peer PR review", "waived", ctx.scarlett)
-      assert [{:held, "resident_review"}] = AutoMerge.evaluate(ctx.h, n)
+      assert [{:held, "merge_review_open"}] = AutoMerge.evaluate(ctx.h, n)
 
       :ok = decide(ctx, n, "PR review", "waived", ctx.andrew, %{note: nil})
       assert [:merged] = AutoMerge.evaluate(ctx.h, n)
@@ -318,7 +466,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
 
     test "a head moved by a merge of staging keeps the approvals; a commit of its own besides holds it",
          ctx do
-      n = approved_by_both(ctx)
+      n = all_approved(ctx)
 
       merged = "a1b2c3merge"
       Pulls.commits("staging", @head, [{@head, 1}])
@@ -339,7 +487,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
 
   test "no token stored merges nothing and says so", ctx do
     :ok = Gaia.revoke_github_token(ctx.witness.id, ctx.andrew)
-    n = approved_by_both(ctx)
+    n = all_approved(ctx)
 
     assert [{:held, "brain_github_no_token"}] = AutoMerge.evaluate(ctx.h, n)
     assert merge_review(ctx, n).merge_gate =~ "No GitHub token is stored"
@@ -347,7 +495,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
   end
 
   test "GitHub's refusal is named by its status", ctx do
-    n = approved_by_both(ctx)
+    n = all_approved(ctx)
     Pulls.refuse_writes(405)
 
     assert [{:held, "brain_github_write_not_allowed"}] = AutoMerge.evaluate(ctx.h, n)
@@ -357,7 +505,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
 
   test "the switch off is today's behaviour: nothing is asked, read or merged", ctx do
     configure(%{{:sunna, :auto_merge_staging} => false})
-    n = approved_by_both(ctx)
+    n = all_approved(ctx)
 
     refute_enqueued(worker: AutoMergeWorker)
     assert [] = AutoMerge.evaluate(ctx.h, n)
@@ -416,7 +564,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
 
     test "opened after the platform's merge", ctx do
       Pulls.ahead("main", "staging", 1)
-      n = approved_by_both(ctx)
+      n = all_approved(ctx)
       assert [:merged] = AutoMerge.evaluate(ctx.h, n)
       assert Enum.any?(Pulls.writes(), &match?({:create, %{base: "main"}, _}, &1))
     end
