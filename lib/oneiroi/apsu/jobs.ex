@@ -46,7 +46,7 @@ defmodule Oneiroi.Apsu.Jobs do
   @doc """
   The states of `worker`'s jobs whose args contain `args` (Postgres
   `@>`), newest first; `[]` when there is none, which includes a job the
-  pruner has removed. Called under the caller's scope; Oban's table has
+  archive pass has moved out of Oban's table (apsu#74). Called under the caller's scope; Oban's table has
   no tenant column, so any scope reads it.
   """
   @spec states(module(), map()) :: [String.t()]
