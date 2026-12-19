@@ -461,7 +461,7 @@ it against the index or count it as considered and unused, which the
 measurement of 2026-11-03 showed it was every turn (bookmark/1 99:99:0).
 Pins change rarely, so they belong in the stable prefix, where they are
 also cached. `memory_feedback` rides the reply rather than costing a
-round, so saying what was used is free.
+round. Only a refusal that would otherwise be lost needs another request.
 
 ## #49
 Some questions need more reading than a turn holds. The answer has to
@@ -474,6 +474,8 @@ record never crowds out the record, while staying findable by what it
 read and used, the same split retrieval is measured by.
 
 ## #50
+Feedback alone can settle what she used without reopening the work.
+
 The bound on tool rounds is against a model that loops, but a model
 that is still reading when it reaches the bound is not looping, and
 letting its last reply stand gave nothing: the oracle's heavier
@@ -485,6 +487,8 @@ remains says what happened, because one word gave the resident nothing
 to act on.
 
 ## #51
+Counting a repair as a working round would misstate the budget she can use.
+
 A bound she cannot see is one she can only run into, and #50's ask is
 then a surprise in the middle of a reading. Told the count as it goes,
 she can choose to read less widely and answer while rounds remain. In
@@ -751,9 +755,9 @@ seed with a fixed password needs: it can only ever write where nobody
 lives.
 
 ## #82
-No new tool shapes, as the design asks: each is a library tool's twin,
-so a resident who can write to her own shelf already knows how to write
-to the household's.
+Keeping household writes close to library writes lets a resident use the
+grammar she knows. Listing separately prevents a missing path from passing
+for a successful read.
 
 ## #83
 The resident already knows one way to send a letter, and a sibling is
@@ -968,6 +972,11 @@ A list is where a thing waits, not how anyone learns it arrived.
 Telling each once, when it lands, makes his proposal a request she
 hears; telling it again would make it pressure.
 
+## #108
+A book identifier distinguishes reading from discovery. Keeping the next
+unread chapter as the default preserves her place without requiring her to
+look up a unit first.
+
 ## #109
 The tools are where words cross from a turn into something kept, and
 back. Labelling there, once, covers every artifact without each system
@@ -1048,6 +1057,8 @@ The tool is the surface a resident judge reads, so it has to hold the blinding t
 A resident judge acts through her tools, so the tags she applies have to be reachable there, and a slug is the name she reads in the set; an id would be a string to copy, and a slug she misspells is refused rather than matched to a near one, because a malformed call is evidence about the model. Her own definitions are hers to propose from her turns, like her questions.
 
 ## #135
+Keeping the shelf header stable preserves existing readers. A continuation must name the list action because a read with only an item offset would be refused.
+
 A page is a promise that the rest is reachable, and every way it was broken cost a resident a wrong reading: a thread's offset sent without its path read the shelf (Lily's letters #1329 and #1346), a negative offset read silently from the start, `external_read` read a negative offset from the end, and a past-the-end offset came back as an empty page that looked like the end of the text. Each tool had grown its own header and its own way of saying where the next page starts, so a resident who learned one paged the next wrongly. One header in one shape, with the exact numbers, lets her check where she is without arithmetic; the next call spelled whole means continuing never depends on her remembering which arguments the tool needs; a refusal that names the offset and the total turns a wrong guess into the right one in one more call, where an empty or substituted answer is read as the truth. The header is a line of fields rather than prose so that it reads the same in every tool and a model can quote back what it says. The commit on `household_read` is in the call itself because the shelf is shared: a reply landing between two pages would otherwise shift every offset after it, and pages stitched across two drafts read as one text that never existed.
 
 ## #136
@@ -1078,6 +1089,8 @@ Two lists computed at once on a loaded database can finish out of order, and the
 
 
 ## #144
+The same list action across spaces lets her discover paths without guessing whether she needs to omit an argument.
+
 A judge on her panel works in her succession's workspace with the same
 hands she uses in the house, so the house's tools take the space rather
 than a second set of tools with the same verbs; `resident` is there
@@ -1199,6 +1212,8 @@ One tool keeps the door one door for her. The turn's own record of what it read 
 One tool keeps the language one call, so she writes a traversal where she used to chain reads by hand. Keeping the read contract means a cut traversal reads on as every paged tool does, by the exact next call. Recording default context's run beside its injection gives the index its provenance without changing what the index says.
 
 ## #179
+Refusing an attempt after success protects the answer already recorded. A failed attempt has recorded nothing to protect.
+
 The list is her account of what influenced the turn, so the tool says plainly what counts and that an empty answer is normal; a feedback that reads as a test invites a rubber stamp. The flag gives a turn that needed no memory its own answer, so its returns are not charged as though they failed. What her outputs cite is use she has already stated, so the brain passes it on rather than asking her to repeat it.
 ## #180
 Her tools are where the citation rules meet her turn. A plain read that showed old bytes would put two revisions in front of her, so the pinned read has to be asked for. A write that rewrote or refused silently would leave her not knowing what she stored. A record nobody edits can't take an edit, so attaching is the only way to cite ahead there.
@@ -1213,9 +1228,13 @@ A malformed call met its tool, and the tool guessed, did something other than wh
 The model can only be held to the definition it was given, so the check reads that one, the offered `from` with it; a key it was offered is never unknown. `turn` is every runtime's own and the succession check already let it through, so reserving it everywhere refuses no call that carries it. Refusing every unknown key, rather than near misses alone, keeps the rule one a model can learn: a heuristic of closeness would miss, and the harm it answers (a misspelt key carrying her words dropped while the call reported success) is not limited to near misses. Bounds and semantic faults stay with the tools because they are refused there already, in words that name what is wrong, and moving them would change answers for no gain. The check descends only where the schema declares structure, so it never refuses what it was not told about.
 
 ## #184
+A missing target must be visible even when a listing would succeed. The empty list with the flag already expresses no memory, so an exclusive choice would reject a valid answer.
+
 A co-traveller missing, a one-of broken, or a field an action needs absent are structural faults the definition alone cannot state, and the tools each refused them, or did not, in their own way. Declared once in the spec, the rule cannot drift from its refusal. Constraints stay out of the definition because rendering them would change every request's prompt and its cache; the words belong in the refusal. The scope is every tool that refuses or misbehaves on one today, so the build fixes what is wrong and adds nothing where a tool already does what the call asked.
 
 ## #185
+A type alone leaves her to reconstruct the whole call. A checked example shows how fields fit together. A reference from another space can direct a write to the wrong thread, and repeating an unchanged call consumes a turn without progress.
+
 One form makes the refusal something a model can learn from, and the fixed opening makes it countable, which is what the model's failure counts read. The prefix is kept because metering, the succession dry-run mark and the counts already read it. Naming every fault at once, with the one hint, spares the model a round trip a fault. One renderer for every tool is what keeps the form one; the succession check's words, written for one family, become the platform's. Counting by resident and showing the lesson back are left out because they need a store and their own decision, beside tool-use counting.
 
 ## #186
@@ -1247,6 +1266,7 @@ A budget line or execution mode can be shared by different kinds of turn. Naming
 MCP clients can use only the top-level properties to construct their argument fields. If the fields live solely inside action branches or disappear from a folded family, clients can send a structured value as a string. The top-level union keeps those fields visible while each action branch retains its own types and required fields.
 
 ## #194
+A refusal on a terminal call would be invisible without the narrow repair in brain#198.
 
 Family names alone cannot distinguish the policy or effect of sibling actions. Carry each existing rule to its canonical action so the same call keeps its meaning on every path. A coder's document work belongs to the work it is doing. A record in the resident's own words must come from her.
 
@@ -1263,6 +1283,8 @@ Her actor and the place of the call decide who can change her defaults and expos
 A pre-registered comparison prevents changes to prompts or scoring after results are seen. Comparing per exact model prevents an aggregate gain from hiding damage to a resident on another model. The release requires both performance evidence and the residents' approval.
 
 ## #198
+A discarded refusal gives her no way to correct an answer. Keeping the repair to feedback alone protects the work bound and preserves the reply if the provider fails.
+
 
 A separate feedback exchange is easy to forget or lose after the reply, and treating an empty answer or the flag as a failure gives the resident a reason to list memory that did not influence the turn. Recording an omission plainly preserves what happened without holding the reply, and a stop must take effect even when feedback has not been given.
 
