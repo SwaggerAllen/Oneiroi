@@ -21,6 +21,7 @@ defmodule Oneiroi.Seshat.Library do
     :id,
     documents: %{},
     lineages: %Lineages{},
+    copy_sources: %{},
     discussions: MapSet.new(),
     oracles: %{},
     researches: %{},
@@ -834,6 +835,14 @@ defmodule Oneiroi.Seshat.Library do
 
   def apply(%__MODULE__{} = s, %Events.DocumentRemoved{} = e),
     do: %{lineage(s, e) | documents: Map.delete(s.documents, e.path)}
+
+  # Keep distinct sources even after another write or move. Old lineages
+  # remain addressable by commit after their paths are reused (kumbukumbu#215).
+  def apply(%__MODULE__{} = l, %Events.DocumentWritten{source: %{} = source} = e) do
+    l = register(l, e)
+    sources = Map.update(l.copy_sources, e.lineage, [source], &Enum.uniq([source | &1]))
+    %{l | copy_sources: sources}
+  end
 
   def apply(%__MODULE__{} = l, %Events.DocumentWritten{} = e), do: register(l, e)
   def apply(%__MODULE__{} = l, %Events.DocumentClassified{}), do: l

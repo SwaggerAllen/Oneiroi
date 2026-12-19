@@ -1027,9 +1027,11 @@ defmodule Oneiroi.Seshat do
   @spec copy_answer(map()) :: String.t()
   defexport(copy_answer(copy), do: CopySource.answer(copy))
 
-  @doc "The record or code source a copy's words name in their front matter (kumbukumbu#215), or nil."
-  @spec copy_source_of(String.t() | nil) :: map() | nil
-  defexport(copy_source_of(words), do: CopySource.source_of(words))
+  @doc "Record and code sources on the file's lineage (kumbukumbu#215)."
+  @spec copy_sources(String.t(), String.t(), String.t() | nil) :: [map()] | :unplaced
+  defexport(copy_sources(resident_id, path, commit),
+    do: CopySource.sources(resident_id, path, commit)
+  )
 
   @doc "A copy source's labels as they stand now (kumbukumbu#214's mapping)."
   @spec copy_labels_now(String.t(), map()) :: [map()]

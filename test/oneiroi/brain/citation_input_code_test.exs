@@ -11,6 +11,8 @@ defmodule Oneiroi.Brain.CitationInputCodeTest do
 
   import Ecto.Query
 
+  import Ecto.Query
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -58,6 +60,7 @@ defmodule Oneiroi.Brain.CitationInputCodeTest do
       answer = run(ctx, %{path: path, from: cited})
       assert answer =~ "Copied from #{cited}, 19 characters."
       refute answer =~ "token"
+      assert [%{occurrence: %{pin: ^pin}}] = Seshat.copy_sources(ctx.her.id, path, nil)
       assert file(ctx, path) == "---\nsource: #{cited}\n---\n\ndefmodule A do\nend\n"
     end
   end
@@ -162,6 +165,127 @@ defmodule Oneiroi.Brain.CitationInputCodeTest do
           turn_ref: nil,
           resident: ctx.lily.actor
         })
+
+    test "a missing workspace stops both a direct copy and a promotion", ctx do
+      cited = serve_private(ctx)
+      args = %{space: "succession", path: "design/a.md"}
+
+      assert as_lily(ctx, "household_post", Map.merge(args, %{kind: "design", from: cited})) =~
+               "household post could not resolve the audience of the workspace"
+
+      assert as_lily(ctx, "document_write", %{path: args.path, from: cited}) =~ "Copied from"
+
+      assert as_lily(ctx, "household_promote", args) =~
+               "household promote could not resolve the audience of the workspace"
+    end
+
+    test "a stripped code copy still checks the common room ceiling and each account at the pin",
+         ctx do
+      person = "account:" <> ctx.witness.id
+      policy = %{"domain" => %{"person" => person, "domain" => "public"}, "default" => "allow"}
+
+      {:ok, v} =
+        AgathosDaimon.propose_contract(
+          ctx.lily.id,
+          %{"domain_policies" => [policy]},
+          "A domain allowed to publish.",
+          "declared",
+          ctx.andrew
+        )
+
+      :ok = AgathosDaimon.agree_contract(ctx.lily.id, v, "yes", ctx.lily.actor)
+      cited = serve_private(ctx)
+      path = "design/code.md"
+      assert as_lily(ctx, "document_write", %{path: path, from: cited}) =~ "Copied from"
+      header = "---\nsource: #{cited}\n---\n\n"
+
+      assert as_lily(ctx, "document_edit", %{path: path, edits: [%{old: header, new: ""}]}) =~
+               path
+
+      assert Repos.text({:resident, ctx.lily.id}, path) == "defmodule A do\nend\n"
+
+      assert as_lily(ctx, "document_classify", %{path: path, domain: "public"}) =~
+               "is a copy of #{cited}, whose labels are the common room"
+
+      assert {:ok, _} =
+               Seshat.propose_classification(ctx.lily.id, path, person, "public", nil, ctx.andrew)
+
+      assert {:error, %{kind: :seshat_copy_past_source}} =
+               Seshat.answer_classification(ctx.lily.id, path, true, nil, ctx.lily.actor)
+
+      assert [%{occurrence: %{pin: "abcdef1234567"}}] =
+               Seshat.copy_sources(ctx.lily.id, path, nil)
+
+      Fake.refuse("ghp_other")
+
+      for tool <- ~w(household_promote document_publish) do
+        before = length(Fake.tokens())
+        answer = as_lily(ctx, tool, %{path: path})
+
+        assert answer =~
+                 "#{String.replace(tool, "_", " ")} withheld: #{cited} is not readable by everyone in the house now.",
+               answer
+
+        assert "ghp_other" in Enum.drop(Fake.tokens(), before)
+      end
+    end
+
+    test "a missing house stops a direct copy", ctx do
+      cited = serve_private(ctx)
+
+      Oneiroi.Scope.platform(fn ->
+        Oneiroi.Repo.delete_all(
+          from(m in Oneiroi.Gaia.Store.HouseholdResident,
+            where: m.resident_id == ^ctx.lily.id
+          )
+        )
+      end)
+
+      assert as_lily(ctx, "household_post", %{kind: "design", path: "design/a.md", from: cited}) =~
+               "household post could not resolve the audience of the house"
+    end
+
+    # Exercise the interval after the delivery audience resolved, before
+    # the roster or pinned lineage could be read.
+    test "an empty roster stops widening", ctx do
+      path = "design/a.md"
+
+      assert as_lily(ctx, "document_write", %{path: path, from: serve_private(ctx)}) =~
+               "Copied from"
+
+      audience = %{kind: "household", id: Ecto.UUID.generate()}
+
+      assert {:refused, words} =
+               Tools.Copies.widening(
+                 "document_publish",
+                 path,
+                 nil,
+                 %{resident_id: ctx.lily.id},
+                 audience
+               )
+
+      assert words =~ "document publish could not resolve the audience of the house"
+    end
+
+    test "a pin whose lineage cannot be placed stops widening", ctx do
+      path = "design/a.md"
+
+      assert as_lily(ctx, "document_write", %{path: path, from: serve_private(ctx)}) =~
+               "Copied from"
+
+      audience = %{kind: "household", id: ctx.h}
+
+      assert {:refused, words} =
+               Tools.Copies.widening(
+                 "document_publish",
+                 path,
+                 "fffffff",
+                 %{resident_id: ctx.lily.id},
+                 audience
+               )
+
+      assert words =~ "document publish could not establish the lineage"
+    end
 
     # Example 25.
     test "a code file one member's account cannot read is refused into the house, and narrows into her library",

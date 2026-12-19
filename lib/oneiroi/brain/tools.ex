@@ -832,29 +832,23 @@ defmodule Oneiroi.Brain.Tools do
   defp withheld(name, args, turn) do
     with %{} = audience <- delivery_audience(name, args, turn),
          :ok <- file_allowed(name, args, turn, audience),
-         :ok <- widening(name, args, turn, audience),
          :ok <- words_allowed(name, args, turn, audience) do
       nil
     else
-      {:error, %{kind: :kumbukumbu_withheld_by_policy} = e} -> withheld_words(e)
-      {:refused, words} -> words
-      _delivered -> nil
+      {:error, %{kind: :kumbukumbu_withheld_by_policy} = e} ->
+        withheld_words(e)
+
+      {:refused, words} ->
+        words
+
+      nil when name in ~w(household_promote document_publish) ->
+        {:refused, words} = Copies.missing_audience(name, args)
+        words
+
+      _delivered ->
+        nil
     end
   end
-
-  # A widening of a record- or code-sourced copy (kumbukumbu#215): after
-  # the copy's own classification (`file_allowed/4`, check 1), the
-  # source's labels now and the source read again (checks 2 and 3).
-  defp widening(name, args, turn, audience) when name in ~w(household_promote document_publish) do
-    {path, commit} = source_file(name, args)
-
-    case Seshat.file_provenance(turn.resident_id, path, commit) do
-      {:ok, %{words: words}} -> Copies.widening(name, args, turn, audience, words)
-      _no_file -> :ok
-    end
-  end
-
-  defp widening(_name, _args, _turn, _audience), do: :ok
 
   # A copy of her file (a promotion, a publish, a write `from` it) carries
   # the file's words at a commit: decided against the turn that wrote
@@ -865,7 +859,7 @@ defmodule Oneiroi.Brain.Tools do
          {:ok, file} <- Seshat.file_provenance(turn.resident_id, path, commit),
          {:ok, _decision} <-
            Kumbukumbu.delivery_check_file(turn.resident_id, delivering(turn), audience, file) do
-      :ok
+      Copies.widening(name, path, commit, turn, audience)
     else
       {:error, %{kind: :kumbukumbu_withheld_by_policy}} = withheld -> withheld
       _no_file -> :ok

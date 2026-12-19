@@ -114,6 +114,7 @@ defmodule Oneiroi.Brain.CitationInputTest do
       refute answer =~ "The words, as they stand"
       copy = file(ctx, "design/x.md")
       assert front(copy) == "source: #{cited}@#{commit}\n"
+      assert [] = Seshat.copy_sources(ctx.lily.id, "design/x.md", nil)
       assert String.ends_with?(copy, "# Y\n\nThe words, as they stand.\n")
     end
 
@@ -384,6 +385,68 @@ defmodule Oneiroi.Brain.CitationInputTest do
       refute run(ctx, "household_promote", %{path: "design/g.md"}) =~ "Not done"
     end
 
+    test "a stripped turn copy still checks classification, acceptance and both widening routes",
+         ctx do
+      path = "design/edited.md"
+      say(ctx, "t-edit", [{:user, "the weather"}])
+      cited = turn(ctx, "t-edit")
+      assert run(ctx, "document_write", %{path: path, from: cited}) =~ "Copied from"
+      refute run(ctx, "document_classify", %{path: path}) =~ "Not done"
+      :ok = Kumbukumbu.tag_domain(ctx.lily.id, ctx.key, "t-edit", nil, "garden", ctx.andrew)
+      original = file(ctx, path)
+      [header, body] = String.split(original, "---\n\n", parts: 2)
+
+      assert run(ctx, "document_edit", %{
+               path: path,
+               edits: [%{old: header <> "---\n\n", new: ""}]
+             }) =~ "Written"
+
+      assert file(ctx, path) == body
+
+      assert run(ctx, "document_classify", %{path: path}) =~
+               "is a copy of #{cited}, whose labels are garden"
+
+      assert {:ok, _} =
+               Seshat.propose_classification(ctx.lily.id, path, nil, nil, nil, ctx.andrew)
+
+      assert {:error, %{kind: :seshat_copy_past_source}} =
+               Seshat.answer_classification(ctx.lily.id, path, true, nil, ctx.lily.actor)
+
+      for tool <- ~w(household_promote document_publish) do
+        answer = run(ctx, tool, %{path: path})
+
+        assert answer =~
+                 "#{String.replace(tool, "_", " ")} withheld: #{path} is a copy of #{cited}, whose labels now are garden",
+               answer
+      end
+    end
+
+    test "a rewrite and move keep every source, while reuse starts a new lineage", ctx do
+      path = "design/first.md"
+      moved = "design/second.md"
+
+      for ref <- ~w(t-first t-second) do
+        say(ctx, ref, [{:user, ref}])
+        assert run(ctx, "document_write", %{path: path, from: turn(ctx, ref)}) =~ "Copied from"
+      end
+
+      commit = write!(ctx, path, "rewritten")
+      :ok = Kumbukumbu.tag_domain(ctx.lily.id, ctx.key, "t-first", nil, "garden", ctx.andrew)
+      :ok = Kumbukumbu.tag_domain(ctx.lily.id, ctx.key, "t-second", nil, nil, ctx.andrew)
+      assert {:ok, _} = Seshat.move(ctx.lily.id, path, moved, ctx.lily.actor)
+
+      assert run(ctx, "document_classify", %{path: moved}) =~
+               "is a copy of #{turn(ctx, "t-first")}"
+
+      write!(ctx, path, "new document")
+      refute run(ctx, "document_classify", %{path: path}) =~ "Not done"
+      assert [] = Seshat.copy_sources(ctx.lily.id, path, nil)
+      assert [_, _] = Seshat.copy_sources(ctx.lily.id, path, commit)
+
+      assert run(ctx, "document_publish", %{path: path, commit: commit}) =~
+               "is a copy of #{turn(ctx, "t-first")}"
+    end
+
     # Example 49.
     test "a source tagged narrower after the copy stops its promotion by check (2)", ctx do
       say(ctx, "t-c", [{:user, "the weather"}])
@@ -392,7 +455,7 @@ defmodule Oneiroi.Brain.CitationInputTest do
 
       answer = run(ctx, "household_promote", %{path: "design/c.md"})
       assert answer =~ "is a copy of #{turn(ctx, "t-c")}, whose labels now are garden"
-      assert answer =~ "Nothing was promoted."
+      assert answer =~ "household promote withheld:"
     end
 
     # Example 41.
@@ -411,7 +474,7 @@ defmodule Oneiroi.Brain.CitationInputTest do
 
       answer = run(ctx, "household_promote", %{path: "design/d.md"})
       assert answer =~ "#{turn(ctx, "t-d")} no longer renders as it did when copied (sha256:"
-      assert answer =~ "nothing was promoted"
+      assert answer =~ "household promote withheld:"
       assert file(ctx, "design/d.md") == before
     end
   end

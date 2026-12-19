@@ -97,11 +97,11 @@ defmodule Oneiroi.Brain.Tools.Copies do
       )
 
   defp reaches(name, args, turn, copy) do
-    {members, words} = audience(args, turn)
-
-    case Seshat.copy_readable_by(copy, members) do
-      :ok -> :ok
-      :refused -> unreadable(copy, words, tool(name))
+    with {:ok, members, words} <- audience(name, args, turn) do
+      case Seshat.copy_readable_by(copy, members) do
+        :ok -> :ok
+        :refused -> unreadable(copy, words, tool(name))
+      end
     end
   end
 
@@ -113,30 +113,40 @@ defmodule Oneiroi.Brain.Tools.Copies do
 
   # ---- a widening of a copy (kumbukumbu#215) ----
 
-  @doc """
-  Checks (2) and (3) of a widening, for her file at `path` (and
-  `commit`) when its front matter names a record or code source: the
-  source's labels now against the target audience, then the source read
-  again as every member, a record's digest compared. Check (1), the
-  copy's own classification, is the file check before this. `:ok`, or
-  the refusal's text.
-  """
-  @spec widening(String.t(), map(), map(), map(), String.t() | nil) ::
-          :ok | {:refused, String.t()}
-  def widening(name, args, turn, audience, words) when name in @widening do
-    with %{} = source <- Seshat.copy_source_of(words),
-         :ok <- labels_now(turn, audience, source, args),
-         :ok <- read_again(args, turn, source) do
-      :ok
-    else
-      nil -> :ok
-      {:refused, _text} = refused -> refused
+  @doc "After the file check, check each source on its lineage (kumbukumbu#215)."
+  def widening(name, path, commit, turn, audience) when name in @widening do
+    case Seshat.copy_sources(turn.resident_id, path, commit) do
+      [] ->
+        :ok
+
+      :unplaced ->
+        refused("#{tool(name)} could not establish the lineage of #{path} at #{commit}.")
+
+      sources ->
+        with {:ok, members, words} <- recipients(name, audience) do
+          check_sources(sources, turn, audience, path, {members, words})
+          |> widening_answer(name)
+        end
     end
   end
 
-  def widening(_name, _args, _turn, _audience, _words), do: :ok
+  def widening(_name, _path, _commit, _turn, _audience), do: :ok
 
-  defp labels_now(turn, audience, source, args) do
+  defp check_sources(sources, turn, audience, path, {members, words}) do
+    Enum.reduce_while(sources, :ok, fn source, :ok ->
+      with :ok <- labels_now(turn, audience, source, path, words),
+           :ok <- read_again(turn, source, members, words) do
+        {:cont, :ok}
+      else
+        {:refused, _} = refusal -> {:halt, refusal}
+      end
+    end)
+  end
+
+  defp widening_answer(:ok, _name), do: :ok
+  defp widening_answer({:refused, reason}, name), do: refused("#{tool(name)} withheld: #{reason}")
+
+  defp labels_now(turn, audience, source, path, words) do
     labels = Seshat.copy_labels_now(turn.resident_id, source)
 
     file = %{
@@ -150,28 +160,22 @@ defmodule Oneiroi.Brain.Tools.Copies do
         :ok
 
       _withheld ->
-        refused(
-          "withheld: #{args["path"]} is a copy of #{source.citation}, whose labels now are #{Seshat.copy_label_words(labels)}; they do not reach #{elem(audience(args, turn), 1)}. Nothing was promoted."
-        )
+        {:refused,
+         "#{path} is a copy of #{source.citation}, whose labels now are #{Seshat.copy_label_words(labels)}; they do not reach #{words}."}
     end
   end
 
-  defp read_again(args, turn, source) do
-    {members, words} = audience(args, turn)
-
+  defp read_again(turn, source, members, words) do
     case Seshat.copy_recheck(turn.resident_id, source, members) do
       :ok ->
         :ok
 
       {:refused, :changed} ->
-        refused(
-          "#{source.citation} no longer renders as it did when copied (#{short(source[:digest])}); nothing was promoted."
-        )
+        {:refused,
+         "#{source.citation} no longer renders as it did when copied (#{short(source[:digest])})."}
 
       {:refused, :unreadable} ->
-        refused(
-          "withheld: #{source.citation} is not readable by everyone in #{words} now; nothing was promoted."
-        )
+        {:refused, "#{source.citation} is not readable by everyone in #{words} now."}
     end
   end
 
@@ -182,17 +186,36 @@ defmodule Oneiroi.Brain.Tools.Copies do
 
   # The space it writes to (kumbukumbu#214): a succession's roster, else
   # her house's members.
-  defp audience(%{"space" => "succession"} = args, turn) do
+  defp audience(name, %{"space" => "succession"} = args, turn) do
     case Seshat.succession_space(turn.resident, args["resident"]) do
-      {:ok, {:succession, id}} -> {actors(Gaia.workspace_members(id)), "the workspace"}
-      _none -> {[], "the workspace"}
+      {:ok, {:succession, id}} -> recipients(name, %{kind: "workspace", id: id})
+      _none -> missing_audience(name, args)
     end
   end
 
-  defp audience(_args, turn) do
+  defp audience(name, args, turn) do
     case Gaia.resident_household(turn.resident_id) do
-      %{id: id} -> {actors(Gaia.household_members(id)), "the house"}
-      _none -> {[], "the house"}
+      %{members: roster} -> members(name, roster, "the house")
+      _none -> missing_audience(name, args)
+    end
+  end
+
+  def missing_audience(name, %{"space" => "succession"}), do: missing(name, "the workspace")
+  def missing_audience(name, _args), do: missing(name, "the house")
+
+  defp missing(name, words),
+    do: refused("#{tool(name)} could not resolve the audience of #{words}.")
+
+  defp recipients(name, %{kind: "workspace", id: id}),
+    do: members(name, Gaia.workspace_members(id), "the workspace")
+
+  defp recipients(name, %{kind: "household", id: id}),
+    do: members(name, Gaia.household_members(id), "the house")
+
+  defp members(name, roster, words) do
+    case actors(roster) do
+      [] -> missing(name, words)
+      actors -> {:ok, actors, words}
     end
   end
 
@@ -212,6 +235,8 @@ defmodule Oneiroi.Brain.Tools.Copies do
   defp tool("document_write"), do: "document write"
   defp tool("household_post"), do: "household post"
   defp tool("household_edit"), do: "household edit"
+  defp tool("household_promote"), do: "household promote"
+  defp tool("document_publish"), do: "document publish"
   defp tool(other), do: other
 
   defp refused(words), do: {:refused, Args.not_done() <> words}

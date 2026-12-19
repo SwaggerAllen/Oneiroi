@@ -28,7 +28,7 @@ defmodule Oneiroi.Seshat.CopySource do
 
   Who may receive a copy is `readable_by/2` (each member's own read or
   follow, kumbukumbu#214); a copy's widening reads its source again with
-  `source_of/3`, `labels_now/2` and `recheck/3` (kumbukumbu#215).
+  `sources/3`, `labels_now/2` and `recheck/3` (kumbukumbu#215).
   """
 
   alias Oneiroi.Actor
@@ -41,6 +41,9 @@ defmodule Oneiroi.Seshat.CopySource do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Library
+  alias Oneiroi.Seshat.Lineages
+  alias Oneiroi.Seshat.PathHistory
   alias Oneiroi.Seshat.Provenance
   alias Oneiroi.Seshat.Reasons
   alias Oneiroi.Seshat.RecordRender
@@ -366,21 +369,21 @@ defmodule Oneiroi.Seshat.CopySource do
 
   # ---- records (seshat#178) ----
 
-  defp letter(reader, occ, from) do
+  defp letter(reader, occ, from, version \\ renderer().current("letter")) do
     with {:ok, %{opens: opens}} <- followed(reader, occ, from, write: true),
          n when is_integer(n) <- opens[:number] || :none,
          %{text: text} = letter when is_binary(text) <- Kumbukumbu.letter(reader.own.id, n) do
-      record(from, "letter", letter, letter_labels(reader.own.id, letter), occ)
+      record(from, version, letter, letter_labels(reader.own.id, letter), occ)
     else
       _sealed -> refuse(from, Reasons.words(:private_to_her))
     end
   end
 
-  defp turn(reader, own, occ, from) do
+  defp turn(reader, own, occ, from, version \\ renderer().current("transcript")) do
     with {:ok, %{opens: opens}} <- followed(reader, occ, from, write: true),
          {:ok, key, ref} <- one_turn(opens, from),
          {:ok, messages} <- turn_messages(own.id, key, ref, from) do
-      record(from, "transcript", messages, turn_labels(own.id, ref), occ)
+      record(from, version, messages, turn_labels(own.id, ref), occ)
     end
   end
 
@@ -405,14 +408,17 @@ defmodule Oneiroi.Seshat.CopySource do
     end
   end
 
-  defp record(from, kind, stored, labels, occ) do
-    version = RecordRender.current(kind)
-    bytes = RecordRender.render(version, stored)
+  # A per-process registry lets a fixture introduce the next version
+  # without changing the renderer for other callers.
+  defp renderer, do: Process.get(RecordRender, RecordRender)
+
+  defp record(from, version, stored, labels, occ) do
+    bytes = renderer().render(version, stored)
 
     {:ok,
      %{
        form: :record,
-       kind: kind,
+       kind: occ.kind,
        citation: from,
        text: bytes,
        commit: nil,
@@ -590,51 +596,46 @@ defmodule Oneiroi.Seshat.CopySource do
 
   # ---- a copy's source, read again (kumbukumbu#215) ----
 
-  @doc """
-  The source a library file's provenance names, when it is a record or
-  a code file: `%{kind, citation, render, digest, occurrence, form}` from
-  its front matter, or nil for any other file (a copy of a document, or
-  no copy at all).
-  """
-  @spec source_of(String.t()) :: map() | nil
-  def source_of(words) when is_binary(words) do
-    {meta, _body} = Files.frontmatter(words)
-    source = meta["source"]
+  @doc "Record and code sources from the writes on the lineage holding this path."
+  @spec sources(String.t(), String.t(), String.t() | nil) :: [map()] | :unplaced
+  def sources(resident_id, path, commit) do
+    library = Commanded.aggregate_state(Oneiroi.Commanded, Library, "library-" <> resident_id)
 
-    cond do
-      not is_binary(source) -> nil
-      is_binary(meta["source_render"]) -> recorded(source, meta)
-      String.starts_with?(source, "github/") -> coded(source)
-      true -> nil
+    case lineage(library, resident_id, path, commit) do
+      {:ok, id} -> library.copy_sources |> Map.get(id, []) |> Enum.flat_map(&source/1)
+      _unknown -> :unplaced
     end
   end
 
-  def source_of(_none), do: nil
+  defp lineage(library, _id, path, nil), do: {:ok, Lineages.at(library.lineages, path)}
+  defp lineage(_library, id, path, commit), do: PathHistory.lineage_at(id, path, commit)
 
-  defp recorded(source, meta) do
-    case Citations.extract(source) do
-      [%{target: ^source, kind: kind} = occ] ->
-        %{
-          form: :record,
-          kind: kind,
-          citation: source,
-          render: meta["source_render"],
-          digest: meta["source_digest"],
-          occurrence: occ
-        }
+  defp source(%{"citation" => citation, "render" => render, "digest" => digest}) do
+    occ = occurrence(citation)
 
-      _not_one ->
-        %{form: :record, kind: nil, citation: source, render: meta["source_render"]}
-    end
+    [
+      %{
+        form: :record,
+        kind: occ && occ.kind,
+        citation: citation,
+        render: render,
+        digest: digest,
+        occurrence: occ
+      }
+    ]
   end
 
-  defp coded(source) do
-    case Citations.extract(source) do
-      [%{target: ^source, form: :code} = occ] ->
-        %{form: :code, kind: "code", citation: source, occurrence: occ}
+  defp source(%{"citation" => "github/" <> _ = citation, "commit" => commit}) do
+    occ = occurrence(citation)
+    [%{form: :code, kind: "code", citation: citation, occurrence: occ && %{occ | pin: commit}}]
+  end
 
-      _not_one ->
-        %{form: :code, kind: "code", citation: source, occurrence: nil}
+  defp source(_document), do: []
+
+  defp occurrence(citation) do
+    case Citations.extract(citation) do
+      [%{target: ^citation} = occ] -> occ
+      _invalid -> nil
     end
   end
 
@@ -659,15 +660,23 @@ defmodule Oneiroi.Seshat.CopySource do
   defp unread(:refused), do: {:refused, :unreadable}
 
   defp same_render(resident_id, source) do
-    with true <- RecordRender.runs?(to_string(source.render)),
-         {:ok, actor} <- {:ok, Actor.new(:resident, resident_id)},
-         {:ok, again} <- resolved(actor, source.citation),
+    reader = Resolution.reader(Actor.new(:resident, resident_id))
+
+    with true <- renderer().runs?(source.render),
+         %{slug: slug} when slug == source.occurrence.slug <- reader.own,
+         {:ok, again} <- rerender(reader, source),
          true <- again.digest == source.digest do
       :ok
     else
       _changed -> {:refused, :changed}
     end
   end
+
+  defp rerender(reader, %{kind: "letter"} = source),
+    do: letter(reader, source.occurrence, source.citation, source.render)
+
+  defp rerender(reader, %{kind: "transcript"} = source),
+    do: turn(reader, reader.own, source.occurrence, source.citation, source.render)
 
   # ---- her act on a copy (kumbukumbu#215) ----
 
@@ -681,18 +690,22 @@ defmodule Oneiroi.Seshat.CopySource do
   @spec not_past_source(String.t(), String.t(), String.t() | nil, String.t() | nil) ::
           :ok | {:error, Error.t()}
   def not_past_source(resident_id, path, person, domain) do
-    with text when is_binary(text) <- Repos.text({:resident, resident_id}, path),
-         %{occurrence: %{}} = source <- source_of(text),
-         labels = labels_now(resident_id, source),
-         true <- wider?(resident_id, %{person: domain && person, domain: domain}, labels) do
-      {:error,
-       Error.new(:seshat_copy_past_source, :seshat_classify_copy_past_source,
-         named:
-           "withheld: #{path} is a copy of #{source.citation}, whose labels are #{label_words(labels)}; classifying the copy #{domain || "common room"} would reach further than its source. Nothing was changed"
-       )}
-    else
-      _within -> :ok
-    end
+    resident_id
+    |> sources(path, nil)
+    |> Enum.reduce_while(:ok, fn source, :ok ->
+      labels = labels_now(resident_id, source)
+
+      if wider?(resident_id, %{person: domain && person, domain: domain}, labels) do
+        {:halt,
+         {:error,
+          Error.new(:seshat_copy_past_source, :seshat_classify_copy_past_source,
+            named:
+              "withheld: #{path} is a copy of #{source.citation}, whose labels are #{label_words(labels)}; classifying the copy #{domain || "common room"} would reach further than its source. Nothing was changed"
+          )}}
+      else
+        {:cont, :ok}
+      end
+    end)
   end
 
   @doc """

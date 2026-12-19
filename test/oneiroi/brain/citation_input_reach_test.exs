@@ -12,6 +12,8 @@ defmodule Oneiroi.Brain.CitationInputReachTest do
   """
   use Oneiroi.DataCase, async: false
 
+  import Ecto.Query
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -26,6 +28,17 @@ defmodule Oneiroi.Brain.CitationInputReachTest do
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna
+
+  defmodule NextRender do
+    @moduledoc false
+    alias Oneiroi.Seshat.RecordRender
+
+    def current("letter"), do: "letter/2"
+    def runs?("letter/2"), do: true
+    def runs?(version), do: RecordRender.runs?(version)
+    def render("letter/2", letter), do: "Letter: " <> render("letter/1", letter)
+    def render(version, letter), do: RecordRender.render(version, letter)
+  end
 
   setup do
     witness = Fixtures.account!()
@@ -312,11 +325,22 @@ defmodule Oneiroi.Brain.CitationInputReachTest do
       for tool <- ~w(household_promote document_publish) do
         answer = run(lily, tool, %{path: "design/c.md"})
         assert answer =~ "withheld: #{cited} is not readable by everyone in", answer
-        assert answer =~ "now; nothing was promoted."
+        assert answer =~ "#{String.replace(tool, "_", " ")} withheld:"
         refute answer =~ "private to her"
       end
 
       assert file(lily, "design/c.md") == before
+      header = "---\n" <> front(before) <> "---\n\n"
+
+      assert run(lily, "document_edit", %{path: "design/c.md", edits: [%{old: header, new: ""}]}) =~
+               "Written"
+
+      assert file(lily, "design/c.md") == String.replace_prefix(before, header, "")
+
+      for tool <- ~w(household_promote document_publish) do
+        assert run(lily, tool, %{path: "design/c.md"}) =~
+                 "withheld: #{cited} is not readable by everyone in"
+      end
     end
   end
 
@@ -351,6 +375,34 @@ defmodule Oneiroi.Brain.CitationInputReachTest do
       assert file(ctx.lily, "writing/open.md") =~ "From Scarlett, open true."
     end
 
+    test "letter/1 still widens under letter/2 until the stored letter changes", ctx do
+      lily = ctx.lily
+      n = letter_between!(ctx, "For the house.", [%{"kind" => "common_room"}], true)
+      cited = letter(lily, n)
+      path = "writing/original.md"
+      copy!(lily, path, cited)
+      assert file(lily, path) =~ "source_render: letter/1"
+      Process.put(Seshat.RecordRender, NextRender)
+      copy!(lily, "writing/later.md", cited)
+      assert file(lily, "writing/later.md") =~ "source_render: letter/2"
+      published = run(lily, "document_publish", %{path: path})
+      refute published =~ "Not done", published
+      assert published =~ "Published", published
+
+      Oneiroi.Scope.resident(lily.id, fn ->
+        {1, _} =
+          Oneiroi.Repo.update_all(
+            from(l in Oneiroi.Kumbukumbu.Store.HouseLetter,
+              where: l.resident_id == ^lily.id and l.number == ^n
+            ),
+            set: [text: "Changed."]
+          )
+      end)
+
+      assert run(lily, "document_publish", %{path: path}) =~
+               "document publish withheld: #{cited} no longer renders as it did when copied"
+    end
+
     # Example 46.
     test "a letter copy is published where every member follows the letter, and refused by check (3) where one does not",
          ctx do
@@ -370,7 +422,7 @@ defmodule Oneiroi.Brain.CitationInputReachTest do
 
       refused = run(lily, "document_publish", %{path: "writing/between.md"})
       assert refused =~ "withheld: #{cited} is not readable by everyone in", refused
-      assert refused =~ "now; nothing was promoted."
+      assert refused =~ "document publish withheld:"
       refute refused =~ "Scarlett"
     end
 
