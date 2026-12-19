@@ -54,9 +54,12 @@ defmodule Oneiroi.Sunna.BatchOrder do
 
   def decide(orders, c) do
     current = orders[c.batch]
+    # Archives are task-stream facts. Only an observed archive can
+    # excuse an extra member on the queue stream (sunna#247).
+    members = Enum.reject(numbers(current[:ranks] || []), &MapSet.member?(c.archived, &1))
 
     cond do
-      numbers(current[:ranks] || []) != numbers(c.ranks) ->
+      members != numbers(c.ranks) ->
         changed(c.batch, current)
 
       c.before == c.after ->

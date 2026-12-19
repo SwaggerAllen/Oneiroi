@@ -163,6 +163,8 @@ defmodule Oneiroi.Sunna.Errors do
        remedy: "ask a witness of the household"},
       {:sunna_queue_not_a_member, "only the household's members keep its queue",
        remedy: "ask a member of the household"},
+      {:sunna_queue_lock_busy, "the household queue lock was still busy after bounded retries",
+       remedy: "Try the move again when the other queue move finishes."},
       {:sunna_queue_sort_changed, "the dependency preview is stale",
        remedy: "Recompute the batch order."},
       {:sunna_queue_sort_invalid, "the batch cannot be sorted",

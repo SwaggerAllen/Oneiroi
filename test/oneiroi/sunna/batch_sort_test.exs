@@ -5,14 +5,19 @@ defmodule Oneiroi.Sunna.BatchSortTest do
 
   import Ecto.Query
 
+  alias Commanded.Event.Upcaster
+  alias Commanded.Serialization.JsonSerializer
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Events.Queue.BatchSorted
   alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.QueueStore, as: S
+
+  @timeout 15_000
 
   setup do
     account = Fixtures.account!()
@@ -88,6 +93,34 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     :ok = Sunna.queue_skip(c.h, hidden, "#{hidden}.1", "finished", c.w)
     :ok = wait(c, a, b)
     {hidden, a, b}
+  end
+
+  test "the frozen BatchSorted v1 line restores the whole order and revision", c do
+    line =
+      Path.expand("../../fixtures/sima_qian/queue/batch_sorted.jsonl", __DIR__)
+      |> File.read!()
+      |> String.replace("$household", c.h)
+      |> Jason.decode!()
+
+    assert line["version"] == 1
+    assert line["version"] <= BatchSorted.__version__()
+
+    event =
+      line["data"]
+      |> Jason.encode!()
+      |> JsonSerializer.deserialize(type: "Elixir." <> line["type"])
+      |> Upcaster.upcast(%{})
+
+    assert %BatchSorted{
+             batch: 11,
+             before: [151, 150],
+             after: [150, 151],
+             at: ~U[2026-10-26 12:00:00.000000Z],
+             revision: "320f31f6-9f0b-462e-b856-277c33be6d00"
+           } = event
+
+    assert event.actor == c.w
+    assert event.id == c.h
   end
 
   test "1. A simple move", c do
@@ -197,6 +230,71 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     stale(c, p, c.me, "reopened")
   end
 
+  test "13. At its release, the stored wait survives preview and Apply", c do
+    release = %{
+      type: "release",
+      assignee: "witness:#{c.h}",
+      artifact: "github:pr/9",
+      destination: "main"
+    }
+
+    {:ok, b} =
+      Sunna.queue_open_task(
+        c.h,
+        %{
+          project: "p",
+          slug: "rel",
+          title: "Release",
+          outcome: "done",
+          layers: [[%{type: "draft", assignee: "resident:#{c.me.id}"}], [release]]
+        },
+        c.me
+      )
+
+    a = open(c, 151)
+    :ok = arrange(c, [a, b])
+    :ok = Sunna.queue_finish(c.h, b, "#{b}.1", %{}, c.me)
+    # The release manager normally clears the wait at this point.
+    stored_wait(c, a, b)
+    p = preview(c)
+    assert p.proposed == [a, b]
+    assert p.waits == []
+    assert p.leftovers == [%{task: a, on: b, reason: "release"}]
+    assert :ok = sort(c, p)
+    assert preview(c) == p
+  end
+
+  test "archiving a shown member leaves the remaining members sortable", c do
+    [a, removed, b] = Enum.map(1..3, &open(c, &1))
+    :ok = arrange(c, [a, removed, b])
+    :ok = wait(c, a, b)
+    old = preview(c)
+    :ok = Sunna.queue_archive(c.h, removed, "mistake", c.me)
+    stale(c, old, c.me, "archived")
+    assert :ok = sort(c, preview(c))
+    assert entry(c).tasks == [b, a]
+  end
+
+  test "a fresh preview sorts after an archived member leaves the batch", c do
+    {hidden, a, b} = ready(c)
+    :ok = Sunna.queue_archive(c.h, hidden, "mistake", c.me)
+    # This projector retains the old place. Exercise the same archive
+    # with the place cleared, while the queue stream still holds it.
+    p = preview(c)
+
+    Scope.platform(fn ->
+      {1, _} =
+        Repo.update_all(from(t in S.Task, where: t.household_id == ^c.h and t.number == ^hidden),
+          set: [batch: nil]
+        )
+    end)
+
+    assert preview(c) == p
+    assert :ok = sort(c, p)
+    assert entry(c).tasks == [b, a]
+    assert :ok = sort(c, preview(c))
+  end
+
   test "14. One-shot", c do
     {_, a, b} = ready(c)
     assert :ok = sort(c, preview(c))
@@ -247,6 +345,11 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     race(c, "dropped", fn -> Sunna.queue_drop(c.h, b, "done", c.me) end)
   end
 
+  test "18. Finishing the last step races Apply", c do
+    {_, _, b} = ready(c)
+    race(c, "complete", fn -> Sunna.queue_finish(c.h, b, "#{b}.1", %{note: "done"}, c.me) end)
+  end
+
   test "19. An archive races Apply", c do
     {_, a, _} = ready(c)
     race(c, "archived", fn -> Sunna.queue_archive(c.h, a, "mistake", c.me) end)
@@ -273,7 +376,7 @@ defmodule Oneiroi.Sunna.BatchSortTest do
       end)
 
     assert {:error, %{kind: :sunna_queue_sort_changed, details: details, remedy: remedy}} =
-             Task.await(task)
+             Task.await(task, @timeout)
 
     assert details[:named] =~ what
     assert details[:named] =~ c.me.id
@@ -301,11 +404,32 @@ defmodule Oneiroi.Sunna.BatchSortTest do
         {task, record(c)}
       end)
 
-    assert {:error, %{site: :sunna_queue_sort_order_changed, details: details}} = Task.await(task)
+    assert {:error, %{site: :sunna_queue_sort_order_changed, details: details}} =
+             Task.await(task, @timeout)
+
     assert details[:named] =~ "arranged by witness:#{c.h}"
     assert record(c) == after_arrange
   end
 
+  test "lock contention refuses Apply by name but lets a note through", c do
+    {_, a, _} = ready(c)
+    p = preview(c)
+
+    :global.trans({{Queues, :waits, c.h}, self()}, fn ->
+      note = Task.async(fn -> Queues.note_task(c.h, a, "progress", c.me) end)
+      assert :ok = Task.await(note, @timeout)
+      task = Task.async(fn -> sort(c, p) end)
+
+      assert {:error, %{kind: :sunna_queue_lock_busy, site: :sunna_queue_household_lock}} =
+               Task.await(task, @timeout)
+    end)
+
+    assert preview(c) == p
+  end
+
+  # The races above hold the lock themselves. These independent movers
+  # exercise the other direction. Drop and settlement pass through the
+  # same locked dispatch_move clause as finish, archive and reopen.
   test "task moves wait for Apply's critical section", c do
     {hidden, a, b} = ready(c)
 
@@ -322,7 +446,7 @@ defmodule Oneiroi.Sunna.BatchSortTest do
         moves
       end)
 
-    assert Task.await_many(tasks) == [:ok, :ok, :ok]
+    assert Task.await_many(tasks, @timeout) == [:ok, :ok, :ok]
   end
 
   test "a cleared wait invalidates the proposal even after an unrelated arrangement", c do

@@ -26,7 +26,7 @@ defmodule Oneiroi.Sunna.Queues do
   alias Oneiroi.Sunna.QueueRouter
   alias Oneiroi.Sunna.QueueSpace
   alias Oneiroi.Sunna.QueueTemplates
-  alias Oneiroi.Sunna.TaskRouter
+  alias Oneiroi.Sunna.TaskMoves
   alias Oneiroi.Sunna.WorkRouter
 
   # ---- membership ----
@@ -144,7 +144,7 @@ defmodule Oneiroi.Sunna.Queues do
       with {:ok, events} <- QueueRouter.dispatch_sited(command),
            n when is_integer(n) <-
              Enum.find_value(events, &(match?(%E.TaskNumbered{}, &1) && &1.number)),
-           {:ok, _opened} <- TaskRouter.dispatch_sited(%{command | task: n}) do
+           {:ok, _opened} <- TaskMoves.dispatch_move(%{command | task: n}) do
         {:ok, n}
       end
     end
@@ -321,7 +321,7 @@ defmodule Oneiroi.Sunna.Queues do
   the first: a dispatch returns once the projection has folded it.
   """
   def set_task_wait(household_id, task, on, reason, %Actor{} = actor) do
-    locked(household_id, fn ->
+    TaskMoves.locked(household_id, fn ->
       on_task(household_id, actor, %C.SetTaskWait{
         actor: actor,
         at: Clock.now(),
@@ -467,7 +467,7 @@ defmodule Oneiroi.Sunna.Queues do
     }
 
     with :ok <- QueueRestream.ensure(household_id),
-         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+         {:ok, events} <- TaskMoves.dispatch_move(command) do
       {:ok, if(events == [], do: :nothing, else: :rested)}
     end
   end
@@ -489,7 +489,7 @@ defmodule Oneiroi.Sunna.Queues do
     }
 
     with :ok <- QueueRestream.ensure(household_id),
-         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+         {:ok, events} <- TaskMoves.dispatch_move(command) do
       lifted_check(household_id, events)
       {:ok, for(%E.RestLifted{act: act} <- events, do: act)}
     end
@@ -531,7 +531,7 @@ defmodule Oneiroi.Sunna.Queues do
     }
 
     with :ok <- QueueRestream.ensure(household_id),
-         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+         {:ok, events} <- TaskMoves.dispatch_move(command) do
       holders = holders(household_id, events)
       renew_runs(household_id, events, holders)
       end_decided_runs(events, holders)
@@ -569,7 +569,7 @@ defmodule Oneiroi.Sunna.Queues do
 
     with :ok <- member(household_id, actor),
          :ok <- QueueRestream.ensure(household_id),
-         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+         {:ok, events} <- TaskMoves.dispatch_move(command) do
       case Enum.find(events, &match?(%E.QuestionAsked{}, &1)) do
         %E.QuestionAsked{question: citation} -> {:ok, citation}
         _none -> {:error, Error.new(:sunna_queue_invalid, :sunna_queue_question_not_added)}
@@ -1081,7 +1081,7 @@ defmodule Oneiroi.Sunna.Queues do
     with :ok <- member(id, actor),
          :ok <- Queue.may_arrange(actor),
          {:ok, read} <- BatchSort.prepare(id, batch, inputs),
-         {:ok, events} <- locked(id, fn -> BatchSort.commit(read, actor) end) do
+         {:ok, events} <- TaskMoves.locked(id, fn -> BatchSort.commit(read, actor) end) do
       if events == [], do: :ok, else: check_lines(id)
     end
   end
@@ -1170,19 +1170,10 @@ defmodule Oneiroi.Sunna.Queues do
     with :ok <- member(household_id, actor), do: moved(household_id, command)
   end
 
-  # sunna#127, sunna#247. Completion can follow even a waiver or an
-  # edit. Serialize the common move dispatch through projection, leaving
-  # follow-up work outside. SetTaskWait already owns this lock.
-  defp locked(id, fun), do: :global.trans({{__MODULE__, :waits, id}, self()}, fun)
-  defp dispatch_move(%C.SetTaskWait{} = command), do: TaskRouter.dispatch_sited(command)
-
-  defp dispatch_move(command),
-    do: locked(command.id, fn -> TaskRouter.dispatch_sited(command) end)
-
   # A task's command and what follows every move on it, whoever moved it.
   defp moved(household_id, command) do
     with :ok <- QueueRestream.ensure(household_id),
-         {:ok, events} <- dispatch_move(command) do
+         {:ok, events} <- TaskMoves.dispatch_move(command) do
       holders = holders(household_id, events)
       renew_runs(household_id, events, holders)
       end_decided_runs(events, holders)

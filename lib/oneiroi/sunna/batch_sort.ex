@@ -2,7 +2,7 @@ defmodule Oneiroi.Sunna.BatchSort do
   @moduledoc """
   The two reads for a dependency sort (sunna#247). Compute the graph
   outside the household lock. Inside it check membership again and
-  dispatch with the ranks of *all* members for the queue stream to check.
+  dispatch with the ranks of all unarchived members for the queue stream to check.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -41,6 +41,7 @@ defmodule Oneiroi.Sunna.BatchSort do
         before: p.members,
         after: p.proposed,
         ranks: ranks,
+        archived: read.archived,
         revision: Ecto.UUID.generate()
       })
     end
@@ -72,7 +73,7 @@ defmodule Oneiroi.Sunna.BatchSort do
   defp batch_rows(id, batch) do
     Repo.all(
       from(t in S.Task,
-        where: t.household_id == ^id and t.batch == ^batch,
+        where: t.household_id == ^id and (t.batch == ^batch or not is_nil(t.archived_at)),
         order_by: [t.rank, t.number],
         select: map(t, [:number, :rank, :status, :archived_at])
       )
@@ -95,7 +96,9 @@ defmodule Oneiroi.Sunna.BatchSort do
   defp read(_, _), do: invalid("batch must be a positive batch number")
 
   defp proposal(id, batch) do
-    rows = batch_rows(id, batch)
+    # Read the exceptions together with membership. An archive may
+    # already have cleared the batch column on the task row.
+    {archived, rows} = Enum.split_with(batch_rows(id, batch), & &1.archived_at)
     states = states(rows)
     members = for t <- rows, states[t.number] == "open", do: t.number
     ranks = for t <- rows, do: [t.number, t.rank]
@@ -109,6 +112,7 @@ defmodule Oneiroi.Sunna.BatchSort do
      %{
        id: id,
        ranks: ranks,
+       archived: MapSet.new(archived, & &1.number),
        states: states,
        edges: edges,
        preview: Map.put(preview, :batch, batch)
@@ -186,7 +190,8 @@ defmodule Oneiroi.Sunna.BatchSort do
     cond do
       before != p.members ->
         n = List.first((before -- p.members) ++ (p.members -- before))
-        member_changed(id, p.batch, n, read.states[n])
+        state = if n in read.archived, do: "archived", else: read.states[n]
+        member_changed(id, p.batch, n, state)
 
       Enum.sort(body["waits"]) != p.waits or old != current ->
         wait_changed(read, body["waits"], old, current)
@@ -216,12 +221,17 @@ defmodule Oneiroi.Sunna.BatchSort do
     record = if event, do: latest(id, n, &(&1.__struct__ == event))
 
     if record &&
-         (state != "open" or is_nil(order) or DateTime.to_iso8601(record.data.at) >= order.at) do
+         (state != "open" or is_nil(order) or at_or_after?(record.data.at, order.at)) do
       what = if state == "open", do: "reopened", else: state
       changed("Task ##{n} #{what}", record)
     else
       BatchOrder.changed(batch, order)
     end
+  end
+
+  defp at_or_after?(at, stored) do
+    {:ok, instant, _offset} = DateTime.from_iso8601(stored)
+    DateTime.compare(at, instant) != :lt
   end
 
   # One edge entering or leaving the graph can change the relevance

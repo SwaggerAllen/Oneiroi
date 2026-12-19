@@ -438,7 +438,7 @@ defmodule Oneiroi.Sunna.QueueCommands do
   end
 
   defmodule SortBatch do
-    use Oneiroi.Command, fields: [:id, :batch, :ranks, :before, :after, :revision]
+    use Oneiroi.Command, fields: [:id, :batch, :ranks, :archived, :before, :after, :revision]
   end
 
   defmodule ArrangeBacklog do
