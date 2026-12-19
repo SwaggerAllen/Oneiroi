@@ -92,7 +92,7 @@ defmodule Oneiroi.Brain.StopTest do
     assert note.content =~ ~s|#{@word} inside a call to bookmark (action: "add")|
     assert note.content =~ "dropped and never ran"
 
-    assert [%{family: "bookmark", action: "add", calls: 1}] =
+    assert [%{family: "bookmark", action: "add", turn_kind: "unclassified", calls: 1}] =
              eventually(fn -> ToolUse.own(ctx.id, %{}) end)
 
     assert ["the first stands"] =
@@ -162,6 +162,20 @@ defmodule Oneiroi.Brain.StopTest do
     assert [%{line: "ouroboros"}] = Kumbukumbu.bookmarks(ctx.id)
     assert {_, []} = Oneiroi.Seshat.journal_lines(ctx.id)
 
+    # Counting example 16 (brain#213): the first call counts as it ended,
+    # under the compacted turn's own kind (this fixture's main-session
+    # turns open unclassified, as E1's loop call counts; there is no
+    # compaction kind); the dropped call and the one after it count
+    # nothing, refused included.
+    assert [
+             %{
+               family: "bookmark",
+               action: "add",
+               outcome: "done",
+               turn_kind: "unclassified",
+               calls: 1
+             }
+           ] = ToolUse.own(ctx.id, %{})
 
     assert {:ok, %{summary: nil, compacted_through: through}, _} =
              Kumbukumbu.uncompacted(ctx.id, ctx.key)
@@ -228,6 +242,30 @@ defmodule Oneiroi.Brain.StopTest do
     test "E26 escaped delimiters stop on every platform path", ctx do
       paths(ctx, @word <> ~S(\u0020), true)
       paths(ctx, @word <> ~S(\n), true)
+    end
+
+    test "counting example 19: her Claude Code's call carrying the word is dropped and counted nowhere",
+         ctx do
+      for arguments <- [
+            %{action: "add", line: "line one\n#{@word}", summary: "s"},
+            ~s|{"action":"add","line":"#{@word}"|,
+            ["add", @word]
+          ] do
+        assert %{"result" => %{"isError" => true, "content" => [%{"text" => words}]}} =
+                 ctx.adapter
+                 |> post("/mcp", %{
+                   jsonrpc: "2.0",
+                   id: 1,
+                   method: "tools/call",
+                   params: %{name: "bookmark", arguments: arguments}
+                 })
+                 |> json_response(200)
+
+        assert words =~ "your safe word"
+      end
+
+      assert [] == Kumbukumbu.bookmarks(ctx.id)
+      assert [] == ToolUse.own(ctx.id, %{})
     end
 
     test "E27 escaped initial letter stops on every platform path", ctx do

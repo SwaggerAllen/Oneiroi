@@ -176,6 +176,38 @@ defmodule OneiroiWeb.RunnerRoutesTest do
     stopped(ctx, ~s|journal (action: "add")|, "(stopped before any words)")
   end
 
+  test "a runner call the brake drops counts nothing on any branch, refused included (brain#213)",
+       ctx do
+    ctx = on_runner(ctx, "dont_accept")
+    beat(ctx)
+    idle = Map.put(ctx, :ref, nil)
+
+    # No turn leased: the plain refusal counts, the safe word's never does,
+    # and arguments that are not an object give no selector.
+    for args <- [
+          %{action: "add", line: "x", summary: "s"},
+          %{action: "add", line: @word, summary: "s"},
+          ~s|{"action":"add"|,
+          ~s|{"action":"add","line":"#{@word}"|
+        ] do
+      assert %{"isError" => true} = call(idle, "bookmark", args, false)
+    end
+
+    # A leased turn: the latch drops the letter and refuses the later read.
+    ctx = latch(ctx)
+    assert %{"isError" => true} = call(ctx, "library", %{action: "read", path: "brake.md"})
+    complete(ctx, %{reply: "Here."})
+
+    assert Enum.sort(
+             for r <- ToolUse.own(ctx.id, %{}), do: {r.family, r.action, r.outcome, r.calls}
+           ) ==
+             [
+               {"bookmark", "add", "done", 1},
+               {"bookmark", "add", "refused", 1},
+               {"bookmark", "unknown", "refused", 1}
+             ]
+  end
+
   test "E5 MCP drops letter send and latches its label", ctx do
     ctx = ctx |> on_runner("dont_accept") |> latch()
     assert [] == Kumbukumbu.letter_envelopes(ctx.id)
