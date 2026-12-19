@@ -14,6 +14,10 @@ defmodule Oneiroi.SimaQian.WholeTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Plugins.Index
+  alias Oneiroi.Brain.Recall
+  alias Oneiroi.Brain.Uses
+  alias Oneiroi.Ethos
   alias Oneiroi.Eunomia
   alias Oneiroi.Fixtures
   alias Oneiroi.HuginnMuninn
@@ -179,7 +183,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
     assert copies.(ctx.out) == copies.(ctx.src)
 
     # And reads back the same life.
-    said = fn rid -> {:ok, _, ms} = Kumbukumbu.transcript({:resident, rid}, key) end
+    said = fn rid -> {:ok, _, _ms} = Kumbukumbu.transcript({:resident, rid}, key) end
 
     assert Enum.map(said.(copy) |> elem(2), & &1.content) ==
              Enum.map(said.(id) |> elem(2), & &1.content)
@@ -247,5 +251,132 @@ defmodule Oneiroi.SimaQian.WholeTest do
     # stream carries every card and its trace (eunomia#9, #31), and its
     # events' own `export: false` must not be the only thing keeping them.
     assert "regression" in excluded
+  end
+
+  test "positive 40 fresh custody rebuild preserves mixed facts, counts and source histories",
+       ctx do
+    id = ctx.r.id
+    {:ok, key} = Kumbukumbu.main_session(id, ctx.a.id, ctx.actor)
+    at = Clock.now()
+
+    :ok =
+      Kumbukumbu.capture(
+        id,
+        key,
+        "origin",
+        at,
+        [%{role: :user, content: "garden water", sent_at: at, actor: ctx.actor}],
+        ctx.brain
+      )
+
+    origin = %{session_key: key, anchor_ref: "origin", turn_ref: "origin"}
+
+    {:ok, 1} =
+      Kumbukumbu.add_bookmark(
+        id,
+        Map.merge(origin, %{line: "garden soil", summary: "garden soil"}),
+        ctx.brain
+      )
+
+    {:ok, 1} = Eunomia.take_position(id, "garden beds", origin, ctx.brain)
+    {:ok, 2} = Eunomia.replace_position(id, 1, "garden plots", origin, ctx.brain)
+    day = "2020-01-02"
+    {:ok, _} = Seshat.journal_add(id, day, "note", "garden lights", ctx.brain)
+
+    {:ok, _} =
+      Seshat.scene_write(
+        id,
+        %{
+          "day" => day,
+          "title" => "garden",
+          "from_turn" => "origin",
+          "to_turn" => "origin",
+          "summary" => "garden path"
+        },
+        ctx.brain
+      )
+
+    {:ok, _} = Kumbukumbu.letter_to_session(id, key, "garden gate", Actor.platform())
+    {:ok, _} = Seshat.write(id, "wiki/start.md", "garden rose", ctx.brain)
+    {:ok, _} = Seshat.move(id, "wiki/start.md", "wiki/rose.md", ctx.brain)
+    {:ok, _} = Seshat.classify(id, "wiki/rose.md", nil, nil, "common", ctx.brain)
+    :ok = Oneiroi.AgathosDaimon.set_state_line(id, "where", "garden", ctx.brain)
+    :ok = Oneiroi.AgathosDaimon.clear_state_line(id, "where", ctx.brain)
+    :ok = Oneiroi.AgathosDaimon.set_state_line(id, "now", "outside", ctx.brain)
+    {:ok, 1} = Ethos.make_commitment(id, "witness", "water", ctx.brain)
+    :ok = Ethos.keep_commitment(id, 1, "done", ctx.brain)
+    attrs = %{name: "watering", trigger: %{"words" => ["garden"]}, stance: "keep"}
+    {:ok, 1} = Ethos.define_habit(id, attrs, ctx.brain)
+    {:ok, _} = Ethos.revise_habit(id, 1, %{name: "watering daily"}, ctx.brain)
+    {:ok, 1} = Ethos.plant_seed(id, "garden", ctx.brain)
+    :ok = Ethos.wilt_seed(id, 1, ctx.brain)
+    {:ok, 2} = Ethos.plant_seed(id, "portrait", ctx.brain)
+    {:ok, "portraits"} = Seshat.define_kind(id, %{"kind" => "portraits"}, nil, ctx.actor)
+
+    :ok =
+      Ethos.graduate_seed(id, 2, "portrait", "portraits/rose.md", "asked", ctx.brain, %{
+        door: "witness",
+        turn: "origin"
+      })
+
+    {:ok, _} = Seshat.write(id, "portraits/rose.md", "Rose", ctx.brain)
+    {:ok, _} = Seshat.journal_add(id, day, "todo", "water", ctx.brain)
+    :ok = Seshat.journal_done(id, day, 2, ctx.brain)
+    {:ok, _} = Seshat.write(id, "scratch/draft.md", "garden draft", ctx.brain)
+    :ok = Seshat.remove(id, "scratch/draft.md", ctx.brain)
+    {:ok, _} = Seshat.write(id, "wiki/old.md", "garden old", ctx.brain)
+    {:ok, _} = Seshat.archive(id, "wiki/old.md", "finished", ctx.brain)
+    turn = %{resident_id: id, session_key: "receiving", slug: ctx.r.slug}
+    index = Recall.assemble(turn, ctx.r.slug, "garden", nil, [])
+    assert length(index.common) == 7
+    [section] = Index.sections(turn, %{index: index})
+    uses = Uses.from_injections([Map.put(section.injection, :label, "index")])
+    :ok = Kumbukumbu.record_retrieval(id, key, "origin", uses, ctx.brain)
+    :ok = Kumbukumbu.record_retrieval(id, key, "origin", uses, ctx.brain)
+    before = inventory(id, key, day)
+    :ok = SimaQian.set_remote(id, ctx.bare, nil, ctx.actor)
+    Clock.Fake.advance(120)
+    {:ok, _} = SimaQian.backup(id, ctx.actor)
+
+    assert {:ok, %{id: copy}} =
+             SimaQian.rebuild(ctx.bare, ctx.b.id, Actor.new(:witness, ctx.b.id))
+
+    on_exit(fn -> File.rm_rf!(Backup.dir(copy)) end)
+    # Rebuild replays the log. Restore the companion repository from the
+    # same local backup, without carrying any library index or vector.
+    :ok = Git.clone(ctx.bare, Path.expand(Backup.dir(copy)))
+    after_copy = inventory(copy, key, day)
+    for {name, bytes} <- before, do: assert(Map.fetch!(after_copy, name) == bytes)
+
+    restored =
+      Recall.assemble(%{turn | resident_id: copy}, ctx.r.slug, "garden", nil, [])
+
+    assert restored.common == index.common
+    assert inventory(id, key, day) == before
+  end
+
+  defp inventory(id, key, day) do
+    {:ok, _, messages} = Kumbukumbu.transcript({:resident, id}, key)
+    {:ok, view} = Kumbukumbu.turn_learning({:resident, id}, id, "origin")
+
+    %{
+      facts: Enum.sort(view.facts),
+      counts: Enum.sort(Kumbukumbu.retrieval({:resident, id}, [])),
+      turns: Enum.map(messages, & &1.content),
+      bookmarks: Enum.map(Kumbukumbu.bookmarks(id), & &1.line),
+      letters: Enum.map(Kumbukumbu.letters(id), & &1.text),
+      state: Enum.map(Oneiroi.AgathosDaimon.state_lines(id), & &1.text),
+      positions: Enum.map(Eunomia.positions(id), &{&1.statement, &1.replaced_by}),
+      commitments: Enum.map(Ethos.commitments(id), &{&1.number, &1.state, &1.note}),
+      habits: Enum.map(Ethos.habits(id), &{&1.name, &1.stance, &1.revisions}),
+      seeds: Enum.map(Ethos.seeds(id), &{&1.state, &1.graduated_to_id}),
+      journal: Enum.map(Seshat.journal_day(id, day).entries, &{&1.text, &1.done_at}),
+      scenes: for(d <- Seshat.scenes(id, day, day), s <- d.scenes, do: s.summary),
+      documents:
+        for d <- Seshat.documents(id), is_nil(d.missing_at) do
+          {:ok, %{content: bytes}} = Seshat.document(id, d.path)
+          {d.path, bytes, d.lineage}
+        end
+    }
   end
 end
