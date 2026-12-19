@@ -62,10 +62,10 @@ export function dropBefore(entries: Entries, n: number, target: number): Entries
 /** An entry opened or closed. */
 export const flip = (entries: Entries, i: number): Entries => entries.map((e, k) => (k === i ? { ...e, open: !e.open } : e));
 
-/** What the arrangement sends: empty batches dropped (the server lists a batch only while it holds open tasks). */
+/** What the arrangement sends: empty batches retain their place. */
 export function toArranged(entries: Entries): BacklogArranged[] {
   return entries.flatMap((e): BacklogArranged[] => {
     if (e.kind === 'task') return [{ task: e.number, open: e.open }];
-    return e.tasks.length === 0 ? [] : [{ batch: e.number, tasks: e.tasks, open: e.open }];
+    return [{ batch: e.number, tasks: e.tasks, open: e.open }];
   });
 }

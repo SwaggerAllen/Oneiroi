@@ -33,9 +33,9 @@ describe('the backlog arrangement (sunna#103)', () => {
     expect(toArranged(moveEntry(start, 0, 'bottom')).slice(-1)).toEqual([{ batch: 1, tasks: [12, 9], open: true }]);
   });
 
-  it('opens and closes an entry, and sends no empty batch', () => {
+  it('opens and closes an entry, and keeps an empty batch', () => {
     expect(toArranged(flip(start, 1))[1]).toEqual({ task: 16, open: true });
     const emptied = toBatch(toBatch(start, 15, null), 17, null);
-    expect(toArranged(emptied).some((e) => 'batch' in e && e.batch === 2)).toBe(false);
+    expect(toArranged(emptied).some((e) => 'batch' in e && e.batch === 2)).toBe(true);
   });
 });

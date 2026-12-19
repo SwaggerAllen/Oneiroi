@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { QueueCard, QueueOverview, QueueTask } from '../../api/types';
 import { Backlog } from './Backlog';
+import { BatchControls } from './Classification';
 
 // The witness, 2026-11-29: "everyone should get their view batched and
 // ordered with the backlog ui" — the backlog narrowed by person, never
@@ -78,4 +79,23 @@ describe('the backlog for everyone', () => {
     expect(await screen.findByText('Essay')).toBeTruthy();
     expect(screen.getAllByText('Your move')).toHaveLength(3);
   });
+});
+
+it('47: a stale save waits for an explicit fresh preview', async () => {
+  const request = vi.spyOn(api, 'queueAction')
+    .mockResolvedValueOnce({ preview: 'first', add: [], remove: [], held: [] })
+    .mockRejectedValueOnce(new Error('Stale preview. Request a fresh preview.'))
+    .mockResolvedValueOnce({ preview: 'second', add: [], remove: [], held: [] });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <BatchControls rule="label = bug" />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Save rule' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Save rule' })).toBeNull());
+  expect(request).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+  expect(await screen.findByRole('button', { name: 'Save rule' })).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(3);
 });
