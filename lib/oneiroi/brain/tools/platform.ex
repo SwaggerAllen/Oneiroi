@@ -4,7 +4,9 @@ defmodule Oneiroi.Brain.Tools.Platform do
   desk's own list, moves and conversions (apsu#29, gaia#20, gaia#66).
   """
 
+  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.ToolUse
 
   import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
@@ -23,6 +25,16 @@ defmodule Oneiroi.Brain.Tools.Platform do
   @spec specs() :: [Spec.t()]
   def specs do
     [
+      spec(
+        "platform_tool_use",
+        "Read your own tool-use counts. Filter by UTC period start (since and until inclusive, YYYY-MM-DD), family, tool_action, kind, outcome, turn_kind or model. Older periods are months. Unrecorded means no model was recorded.",
+        Map.new(
+          ~w(since until family tool_action kind outcome turn_kind model)a,
+          &{&1, %{type: "string"}}
+        ),
+        [],
+        kind: :read
+      ),
       spec(
         "platform_health",
         "How the platform has run over the last hour (apsu#29), the same page anyone can read: each unit of work (a route, a job, a turn) with its count, failures, p50 and p95 and its mean time in queries and waiting for a connection; the twelve five-minute buckets' trend; jobs waiting and failures by kind. Refreshed every five minutes; counts under five read \"few\", so nobody's activity shows through.",
@@ -94,6 +106,27 @@ defmodule Oneiroi.Brain.Tools.Platform do
   end
 
   @doc "Runs one of its tools for the turn's resident."
+  def call("platform_tool_use", args, turn) do
+    kind = SurfaceKind.kind_of(turn)
+
+    cond do
+      Map.get(turn, :coder, false) or kind == :runner ->
+        not_done() <> "a stand-alone coder cannot read your counts."
+
+      kind == :oracle or Map.get(turn, :mode) == :oracle ->
+        not_done() <> "the oracle cannot read your counts."
+
+      Map.get(turn, :mode) == :trial ->
+        not_done() <> "a trial cannot read your counts."
+
+      not ToolUse.resident?(turn.resident_id) ->
+        not_done() <> "a fork copy cannot read your counts."
+
+      true ->
+        counts(turn.resident_id, args)
+    end
+  end
+
   def call("platform_report", args, turn) do
     if Oneiroi.Gaia.triage?(turn.resident_id),
       do: not_done() <> @triage_problems,
@@ -262,6 +295,23 @@ defmodule Oneiroi.Brain.Tools.Platform do
       ] ++ [pressure],
       "\n"
     )
+  end
+
+  defp counts(id, args) do
+    with {:ok, since} <- day(args["since"], "since"),
+         {:ok, until} <- day(args["until"], "until") do
+      case ToolUse.own(id, Map.merge(args, %{"since" => since, "until" => until})) do
+        [] ->
+          "No matching tool calls."
+
+        rows ->
+          Enum.map_join(rows, "\n", &count_line/1)
+      end
+    end
+  end
+
+  defp count_line(row) do
+    "#{row.period} · #{row.family} #{row.action} · #{row.kind} · #{row.outcome} · #{row.turn_kind} · #{row.model} · #{row.calls}"
   end
 
   defp spec(name, description, params, required, rules),

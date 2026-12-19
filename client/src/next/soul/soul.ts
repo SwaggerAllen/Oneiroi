@@ -39,6 +39,14 @@ export function soulPage(path: string): { page: 'root' } | { page: Page } | { pa
 
 export const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString() : '');
 
+export function mayMoveAlone(s: Switch) {
+  return s.key !== 'platform_reads_tool_use' && s.safe !== undefined && s.value !== s.safe;
+}
+
+export function draftSwitches(switches: Switch[], first: boolean) {
+  return Object.fromEntries(switches.map((s) => [s.key, first && s.key === 'platform_reads_tool_use' ? s.default : s.value]));
+}
+
 /** The switches a drafted version would move, against the values now. */
 export function switchChanges(switches: Switch[], draft: Record<string, boolean>): Switch[] {
   return switches.filter((s) => draft[s.key] !== undefined && draft[s.key] !== s.value);

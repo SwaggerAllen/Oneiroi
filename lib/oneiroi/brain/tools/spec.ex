@@ -8,6 +8,7 @@ defmodule Oneiroi.Brain.Tools.Spec do
   - `kind`: `:read` runs for real in a trial; `:write` is answered as on
     success and never run there (eunomia#10, brain#40). Every tool is
     one or the other; when in doubt a tool is a write.
+  - `counted`: false only for protective acts (brain#213).
   - `holds`: `:house`, out of reach while no agreement is in force
     (agathos-daimon#51); `:letters`, out of reach until she is admitted
     (agathos-daimon#46). `nil` is never held.
@@ -41,6 +42,7 @@ defmodule Oneiroi.Brain.Tools.Spec do
     :params,
     :required,
     :kind,
+    counted: true,
     holds: nil,
     triage: nil,
     reach: nil,
@@ -67,6 +69,7 @@ defmodule Oneiroi.Brain.Tools.Spec do
           params: map(),
           required: [atom()],
           kind: :read | :write,
+          counted: boolean(),
           holds: nil | :house | :letters,
           triage: nil | :only | :never,
           reach: nil | :succession,

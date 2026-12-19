@@ -203,6 +203,9 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       rebuilt["registry"] ++
         for op <- ~w(citation_restore citation_revoke), do: ["bookmark", op, op, "deny"]
 
+    # Task #20's own read (brain#214) arrived after it too.
+    before = before ++ [["platform", "tool_use", "platform_tool_use", "deny"]]
+
     additions = for f <- ~w(household book), do: [f, "list", f <> "_list", "deny"]
 
     assert Enum.sort(before ++ additions) ==
@@ -227,11 +230,12 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       {defs, _} = Family.render(rows, expanded, :chat)
       actual = Jason.decode!(Jason.encode!(Enum.map(defs, &historical/1)))
 
-      # document and household gained from with task #82 (brain#215) after the
-      # rebuilt release; definitions_golden pins their current bytes.
+      # Tasks #20 (contract switches and platform tool_use) and #82
+      # (document and household from) changed these after the rebuilt
+      # release. definitions_golden pins their current bytes.
       for original <- rebuilt[style],
           name = original["function"]["name"],
-          name not in ~w(document household),
+          name not in ~w(contract platform document household),
           style == "folded" or name not in ~w(book household) do
         old =
           if style == "expanded" and name == "bookmark", do: staging_bookmark(), else: original

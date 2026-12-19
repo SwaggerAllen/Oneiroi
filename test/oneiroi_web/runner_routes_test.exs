@@ -25,6 +25,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
   alias Oneiroi.Brain
   alias Oneiroi.Brain.Runner
   alias Oneiroi.Brain.Runner.Board
+  alias Oneiroi.Brain.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Store.TurnSurface
@@ -290,6 +291,38 @@ defmodule OneiroiWeb.RunnerRoutesTest do
     stopped(ctx, ~s|journal (action: "add")|, "(stopped before any words)")
   end
 
+  test "a runner call the brake drops counts nothing on any branch, refused included (brain#213)",
+       ctx do
+    ctx = on_runner(ctx, "dont_accept")
+    beat(ctx)
+    idle = Map.put(ctx, :ref, nil)
+
+    # No turn leased: the plain refusal counts, the safe word's never does,
+    # and arguments that are not an object give no selector.
+    for args <- [
+          %{action: "add", line: "x", summary: "s"},
+          %{action: "add", line: @word, summary: "s"},
+          ~s|{"action":"add"|,
+          ~s|{"action":"add","line":"#{@word}"|
+        ] do
+      assert %{"isError" => true} = call(idle, "bookmark", args, false)
+    end
+
+    # A leased turn: the latch drops the letter and refuses the later read.
+    ctx = latch(ctx)
+    assert %{"isError" => true} = call(ctx, "library", %{action: "read", path: "brake.md"})
+    complete(ctx, %{reply: "Here."})
+
+    assert Enum.sort(
+             for r <- ToolUse.own(ctx.id, %{}), do: {r.family, r.action, r.outcome, r.calls}
+           ) ==
+             [
+               {"bookmark", "add", "done", 1},
+               {"bookmark", "add", "refused", 1},
+               {"bookmark", "unknown", "refused", 1}
+             ]
+  end
+
   test "E5 MCP drops letter send and latches its label", ctx do
     ctx = ctx |> on_runner("dont_accept") |> latch()
     assert [] == Kumbukumbu.letter_envelopes(ctx.id)
@@ -441,7 +474,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
     end
 
     test "a floating pin runs as the newest version of its family the catalog lists (brain#160)",
-         ctx do
+         _ctx do
       priced!("anthropic/claude-opus-4.1", 3, 15)
       priced!("anthropic/claude-opus-4.5", 5, 25)
       priced!("anthropic/claude-sonnet-9", 1, 1)
@@ -464,6 +497,40 @@ defmodule OneiroiWeb.RunnerRoutesTest do
 
       assert get(as(stranger), base(ctx) <> "/runtime") |> response(404)
     end
+  end
+
+  test "24, 25: pinned and unleased MCP calls count only closed identities", ctx do
+    ctx = on_runner(ctx, "dont_accept")
+
+    for {name, action, headers} <- [
+          {"queue", "list", [{"x-oneiroi-turn", "absent"}]},
+          {"bookmarkz", "add", []}
+        ] do
+      conn =
+        Enum.reduce(headers, as(ctx.runner), fn {k, v}, conn -> put_req_header(conn, k, v) end)
+
+      assert %{"result" => %{"isError" => true}} =
+               post(conn, "/mcp", %{
+                 jsonrpc: "2.0",
+                 id: 1,
+                 method: "tools/call",
+                 params: %{name: name, arguments: %{action: action}}
+               })
+               |> json_response(200)
+    end
+
+    rows = eventually(fn -> ToolUse.own(ctx.id, %{}) end, &(length(&1) == 2))
+
+    assert [
+             %{family: "queue", action: "list", kind: "read"},
+             %{family: "unknown", action: "unknown", kind: "write"}
+           ] = rows
+
+    assert Enum.all?(
+             rows,
+             &(&1.outcome == "refused" and &1.turn_kind == "unclassified" and
+                 &1.model == "unrecorded")
+           )
   end
 
   describe "a turn on her runner" do
@@ -516,6 +583,9 @@ defmodule OneiroiWeb.RunnerRoutesTest do
 
       assert %{"result" => %{"_meta" => %{"oneiroi/turn" => %{"ref" => "ref-runner-0001"}}}} =
                json_response(mcp, 200)
+
+      assert [%{family: "bookmark", model: @opus}] =
+               eventually(fn -> ToolUse.own(ctx.id, %{}) end)
 
       assert post(as(ctx.runner), base(ctx) <> "/runner/turns/ref-runner-0001/complete", %{
                reply: "Hello back.",
