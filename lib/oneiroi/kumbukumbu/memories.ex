@@ -1677,7 +1677,19 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   @doc "Every house letter, oldest first, each with the conversations that read it."
   def letters(resident_id),
-    do: noticed(Scope.resident(resident_id, fn -> Store.house_letters() end))
+    do: noticed(Scope.resident(resident_id, fn -> Store.house_letters(resident_id) end))
+
+  @doc """
+  The writing turn of each of her letters among `numbers`, in one read:
+  `%{number => {turn_ref, from_session}}`, a number she has no letter
+  under left out.
+  """
+  def letter_turns(_resident_id, []), do: %{}
+
+  def letter_turns(resident_id, numbers) do
+    Scope.resident(resident_id, fn -> Store.house_letter_turns(resident_id, numbers) end)
+    |> Map.new(fn {n, ref, key} -> {n, {ref, key}} end)
+  end
 
   # Each late answer with the notice that reported it (kumbukumbu#142),
   # read from the notices: nothing on the answer's row says so.
@@ -2070,6 +2082,32 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         nil -> []
         feedback -> Enum.map(used_sources(feedback), & &1.target)
       end
+    end)
+  end
+
+  @doc """
+  `output_targets/3` for many turns in one read (a letter page's
+  citations): `%{{turn_ref, key} => targets}` for every pair asked. A
+  pair with a key reads that conversation's feedback; one with none
+  reads the turn's first, as `output_targets/3` does.
+  """
+  @spec outputs_targets(String.t(), [{String.t(), String.t() | nil}]) :: %{
+          {String.t(), String.t() | nil} => [String.t()]
+        }
+  def outputs_targets(resident_id, pairs) do
+    refs = pairs |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+
+    rows =
+      Scope.resident(resident_id, fn -> Store.settled_feedbacks(resident_id, refs) end)
+      |> Enum.group_by(& &1.turn_ref)
+
+    Map.new(pairs, fn {ref, key} = pair ->
+      feedback =
+        rows
+        |> Map.get(ref, [])
+        |> Enum.find(&(is_nil(key) or &1.session_key == key))
+
+      {pair, if(feedback, do: Enum.map(used_sources(feedback), & &1.target), else: [])}
     end)
   end
 
