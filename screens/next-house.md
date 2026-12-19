@@ -417,7 +417,8 @@ it, straight to the list, unless the step back is already the list.
   witness, each change a history line; **Mark questionable** for any
   member (the question and, optionally, who answers), refused naming the
   open mark when there is one; while marked, the page in amber with the
-  question, its marker and answerer and the mark's thread, the held moves
+  question, its marker and answerer and its concerns (**Add a concern**
+  for any member), a merge recorded while marked, the held moves
   refused citing the mark, and for the answerer **Proceed**, **Proceed,
   revised** (the new outcome and its class, clarification or change),
   **Drop** and **Refer** (a recommendation with a note), each offered to
