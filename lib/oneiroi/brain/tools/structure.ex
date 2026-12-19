@@ -10,7 +10,8 @@ defmodule Oneiroi.Brain.Tools.Structure do
      reserved for runtime attribution when the action has no argument of
      that name, brain#183);
   2. a missing required key: absent, null, or text that is blank;
-  3. a broken constraint (`together`, `one_of`, `when`, brain#184);
+  3. a broken constraint (`together`, `one_of`, `at_most_one`, `when`,
+     brain#184, brain#215);
   4. a wrong shape: a type or enum the coercion table (brain#186)
      neither accepts nor normalizes.
 
@@ -293,6 +294,14 @@ defmodule Oneiroi.Brain.Tools.Structure do
   defp broken(%{exactly_one: names}, args),
     do: if(Enum.count(names, &given?(args[&1])) == 1, do: nil, else: names)
 
+  # Never both (brain#215): neither keeps the action's own behaviour.
+  defp broken(%{at_most_one: names}, args) do
+    case Enum.filter(names, &given?(args[&1])) do
+      [_, _ | _] = given -> given
+      _one_or_none -> nil
+    end
+  end
+
   defp broken(%{together: names}, args) do
     case Enum.count(names, &given?(args[&1])) do
       n when n in [0, length(names)] -> nil
@@ -312,6 +321,7 @@ defmodule Oneiroi.Brain.Tools.Structure do
   defp needs(%{all: names}), do: both(names)
   defp needs(%{at_least_one: names}), do: "at least one of #{both(names)}"
   defp needs(%{exactly_one: names}), do: "exactly one of #{both(names)}"
+  defp needs(%{at_most_one: names}), do: "at most one of #{both(names)}, never both"
   defp needs(%{together: names}), do: both(names)
 
   defp both([one]), do: one
@@ -363,6 +373,7 @@ defmodule Oneiroi.Brain.Tools.Structure do
     do: "the rule \"#{rule(c)}\" is broken: #{broken_words(c, names)}."
 
   defp broken_words(%{exactly_one: _}, names), do: "#{given_words(names)}"
+  defp broken_words(%{at_most_one: _}, names), do: "#{both(names)} were both given"
   defp broken_words(%{at_least_one: _}, names), do: "none of #{both(names)} was given"
   defp broken_words(_c, [one]), do: "#{one} was not given"
   defp broken_words(_c, names), do: "#{both(names)} were not given"

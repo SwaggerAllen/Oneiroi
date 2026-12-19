@@ -69,7 +69,8 @@ defmodule Oneiroi.Seshat.Library do
           ledger: c.ledger,
           composed_for: c.composed_for,
           lineage: lineage,
-          registers: registers
+          registers: registers,
+          source: c.source
         }
     end
   end

@@ -35,6 +35,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Brain.Tools.Args
+  alias Oneiroi.Brain.Tools.Copies
   alias Oneiroi.Brain.Tools.Family
   alias Oneiroi.Brain.Tools.Selections
   alias Oneiroi.Brain.Tools.Spec
@@ -757,17 +758,31 @@ defmodule Oneiroi.Brain.Tools do
   end
 
   defp run_decoded(name, arguments, turn) do
-    case arguments(arguments) do
-      {:ok, args} ->
-        case withheld(name, args, turn) do
-          nil -> guarded(name, args, turn)
-          refused -> refused
-        end
+    # A citable write's `from` resolves here, after every pre-dispatch
+    # check (brain#215): a call they refuse never reads its source.
+    with {:ok, args} <- arguments(arguments),
+         {:ok, args} <- Copies.prepare(name, args, turn) do
+      case withheld(name, args, turn) do
+        nil -> name |> guarded(args, turn) |> copied_answer(args)
+        refused -> refused
+      end
+    else
+      {:refused, words} ->
+        words
 
       :error ->
         Args.not_done() <> "the arguments were not a JSON object."
     end
   end
+
+  # A copy's answer says what was copied, never its words (seshat#177).
+  defp copied_answer(text, %{"copied" => copy}) when is_binary(text) do
+    if String.starts_with?(text, Args.not_done()),
+      do: text,
+      else: Seshat.copy_answer(copy) <> " " <> text
+  end
+
+  defp copied_answer(result, _args), do: result
 
   # ---- the audience check before a delivery (kumbukumbu#80) ----
   #
@@ -782,13 +797,29 @@ defmodule Oneiroi.Brain.Tools do
   defp withheld(name, args, turn) do
     with %{} = audience <- delivery_audience(name, args, turn),
          :ok <- file_allowed(name, args, turn, audience),
+         :ok <- widening(name, args, turn, audience),
          :ok <- words_allowed(name, args, turn, audience) do
       nil
     else
       {:error, %{kind: :kumbukumbu_withheld_by_policy} = e} -> withheld_words(e)
+      {:refused, words} -> words
       _delivered -> nil
     end
   end
+
+  # A widening of a record- or code-sourced copy (kumbukumbu#215): after
+  # the copy's own classification (`file_allowed/4`, check 1), the
+  # source's labels now and the source read again (checks 2 and 3).
+  defp widening(name, args, turn, audience) when name in ~w(household_promote document_publish) do
+    {path, commit} = source_file(name, args)
+
+    case Seshat.file_provenance(turn.resident_id, path, commit) do
+      {:ok, %{words: words}} -> Copies.widening(name, args, turn, audience, words)
+      _no_file -> :ok
+    end
+  end
+
+  defp widening(_name, _args, _turn, _audience), do: :ok
 
   # A copy of her file (a promotion, a publish, a write `from` it) carries
   # the file's words at a commit: decided against the turn that wrote
@@ -809,8 +840,12 @@ defmodule Oneiroi.Brain.Tools do
   defp source_file(name, args) when name in ~w(household_promote document_publish),
     do: {to_string(args["path"] || ""), blank(args["commit"])}
 
-  defp source_file(_name, %{"from" => from}) when is_binary(from) and from != "",
-    do: {from, nil}
+  # A copy of her own file by reference (seshat#84, #177): decided by
+  # the file at the commit copied (kumbukumbu#85); every other source's
+  # bytes were decided at resolution (kumbukumbu#214).
+  defp source_file(_name, %{"copied" => %{form: :own, path: path} = copy})
+       when is_binary(path),
+       do: {path, copy.full_commit}
 
   defp source_file(_name, _args), do: nil
 
@@ -827,7 +862,7 @@ defmodule Oneiroi.Brain.Tools do
     words = candidate(name, args)
 
     cond do
-      source_file(name, args) != nil and words == "" ->
+      pure_copy?(name, args, words) ->
         :ok
 
       # A queue move with no words of hers (a take, a bare finish) carries
@@ -847,6 +882,11 @@ defmodule Oneiroi.Brain.Tools do
         checked_words(turn, audience, words)
     end
   end
+
+  # A copy with no words of hers beside it asks nothing more (#85,
+  # kumbukumbu#214): the bytes were decided by the file or the source.
+  defp pure_copy?(name, args, words),
+    do: (source_file(name, args) != nil or Map.has_key?(args, "copied")) and words == ""
 
   defp checked_words(turn, audience, words) do
     case Kumbukumbu.delivery_check(
