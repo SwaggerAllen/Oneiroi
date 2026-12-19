@@ -54,6 +54,7 @@ defmodule Oneiroi.Kumbukumbu do
       Conversation,
       Conversations,
       ProtectedRecall,
+      RecallReceipts,
       CommonRecall,
       CommonRecall.Candidate,
       ContextRecord,

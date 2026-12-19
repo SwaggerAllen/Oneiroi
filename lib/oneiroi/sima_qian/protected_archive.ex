@@ -5,7 +5,9 @@ defmodule Oneiroi.SimaQian.ProtectedArchive do
   Never mounted in a witness backup or offered through a live adapter.
   """
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Vault
   alias Oneiroi.Kumbukumbu.ProtectedRecall
+  alias Oneiroi.Kumbukumbu.RecallReceipts
 
   @sandbox Application.compile_env(:oneiroi, :sandbox_callers, false)
   @projection "kumbukumbu/protected-recall/1"
@@ -15,12 +17,19 @@ defmodule Oneiroi.SimaQian.ProtectedArchive do
         %{mode: :local_fixture, current: true, from: id, to: destination}
       )
       when @sandbox do
-    Jason.encode!(%{
-      projection: @projection,
-      from: id,
-      to: destination,
-      turns: ProtectedRecall.archive(actor)
-    })
+    turns = ProtectedRecall.archive(actor)
+
+    bytes =
+      Jason.encode!(%{
+        projection: @projection,
+        from: id,
+        to: destination,
+        turns: turns
+      })
+      |> Vault.encrypt()
+
+    RecallReceipts.custody(id, :export, turns, bytes)
+    bytes
   end
 
   def export(_, _), do: :unavailable
@@ -31,12 +40,15 @@ defmodule Oneiroi.SimaQian.ProtectedArchive do
         bytes
       )
       when @sandbox and is_binary(bytes) do
-    case Jason.decode(bytes) do
-      {:ok, %{"projection" => @projection, "from" => ^source, "to" => ^id, "turns" => turns}} ->
-        ProtectedRecall.restore(actor, turns)
-
-      _ ->
-        :unavailable
+    with {:ok, plain} <- Vault.decrypt(bytes),
+         {:ok, %{"projection" => @projection, "from" => ^source, "to" => ^id, "turns" => turns}} <-
+           Jason.decode(plain),
+         :ok <- ProtectedRecall.restore(actor, turns) do
+      RecallReceipts.custody(id, :import, turns, bytes)
+      RecallReceipts.custody(id, :transfer, turns, bytes)
+      :ok
+    else
+      _ -> :unavailable
     end
   end
 

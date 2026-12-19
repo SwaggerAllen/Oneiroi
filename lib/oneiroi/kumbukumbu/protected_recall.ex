@@ -11,6 +11,7 @@ defmodule Oneiroi.Kumbukumbu.ProtectedRecall do
   alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Kumbukumbu.Edges
   alias Oneiroi.Kumbukumbu.Learning
+  alias Oneiroi.Kumbukumbu.RecallReceipts
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
@@ -37,9 +38,11 @@ defmodule Oneiroi.Kumbukumbu.ProtectedRecall do
       )
       when is_integer(version) and version > 6 and surface in [:chat, :work, :household] do
     if @sandbox and Config.fetch!(:brain, :resident_private_memory_enabled) do
+      started = System.monotonic_time(:microsecond)
       sources = load.() |> Enum.filter(&permitted?(&1, id)) |> Enum.map(&authorized_vector/1)
-      input = capture(ctx, sources, limits)
-      Scope.resident(id, fn -> append(id, ctx.ref, input) end)
+      input = Map.put(capture(ctx, sources, limits), "agreement_version", version)
+      elapsed = System.monotonic_time(:microsecond) - started
+      Scope.resident(id, fn -> append(id, ctx.ref, input, elapsed) end)
     else
       :unavailable
     end
@@ -226,12 +229,17 @@ defmodule Oneiroi.Kumbukumbu.ProtectedRecall do
     end)
   end
 
-  defp append(id, ref, input) do
+  defp append(id, ref, input, elapsed) do
     lock(id)
 
     case get(id, ref) do
-      nil -> insert(id, ref, settle(input, latest(id) || %{}))
-      record -> if inputs(record) == input, do: record, else: :unavailable
+      nil ->
+        record = insert(id, ref, settle(input, latest(id) || %{}))
+        RecallReceipts.delivery(id, ref, input["agreement_version"], elapsed, input)
+        record
+
+      record ->
+        if inputs(record) == input, do: record, else: :unavailable
     end
   end
 

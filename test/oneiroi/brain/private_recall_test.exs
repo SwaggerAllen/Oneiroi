@@ -3,12 +3,14 @@ defmodule Oneiroi.Brain.PrivateRecallTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.PubSub
+  alias Oneiroi.Apsu.Vault
   alias Oneiroi.Brain
   alias Oneiroi.Brain.PrivateRecall
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.CommonRecall.Candidate
   alias Oneiroi.Kumbukumbu.ProtectedRecall
+  alias Oneiroi.Kumbukumbu.RecallReceipts
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -386,6 +388,7 @@ defmodule Oneiroi.Brain.PrivateRecallTest do
       end
 
       assert :unavailable = deliver(%{c | ctx: %{c.ctx | mode: :live}})
+      assert [] == RecallReceipts.read(c.actor)
       assert %{"returned" => [_]} = deliver(c)
     end)
   end
@@ -443,7 +446,9 @@ defmodule Oneiroi.Brain.PrivateRecallTest do
       paid = walk(c, "paid", ["owner:letter/8813"])
       assert ProtectedRecall.inspect_turn(destination, c.ctx.ref) == nil
       archive = ProtectedArchive.export(c.actor, grant)
-      refute Map.has_key?(hd(Jason.decode!(archive)["turns"])["input"], "weights")
+      refute archive =~ @secret
+      assert {:ok, plain} = Vault.decrypt(archive)
+      refute Map.has_key?(hd(Jason.decode!(plain)["turns"])["input"], "weights")
       assert :unavailable = ProtectedArchive.export(c.witness, grant)
       assert :unavailable = ProtectedArchive.restore(c.actor, grant, archive)
       assert :unavailable = ProtectedArchive.restore(c.witness, grant, archive)
@@ -457,7 +462,7 @@ defmodule Oneiroi.Brain.PrivateRecallTest do
                ProtectedArchive.restore(
                  destination,
                  grant,
-                 String.replace(archive, "protected-recall/1", "protected-recall/2")
+                 archive <> "changed"
                )
 
       assert :unavailable =
@@ -465,6 +470,20 @@ defmodule Oneiroi.Brain.PrivateRecallTest do
 
       configure(%{{:kumbukumbu, :edge_paid_permille} => 400})
       assert :ok = ProtectedArchive.restore(destination, grant, archive)
+      receipts = RecallReceipts.read(c.actor) ++ RecallReceipts.read(destination)
+      assert :unavailable == RecallReceipts.read(c.witness)
+
+      for forbidden <- [@secret, @target, c.ctx.query, c.ctx.ref, c.other, c.actor.id],
+          do: refute(Jason.encode!(receipts) =~ forbidden)
+
+      assert Enum.any?(
+               receipts,
+               &match?(%{"decision" => "allowed", "version" => 7, "us" => _}, &1)
+             )
+
+      custody = Enum.reject(receipts, &(&1["route"] == "protected"))
+      assert Enum.sort(Enum.map(custody, & &1["route"])) == ~w(export import transfer)
+      assert [_] = Enum.uniq_by(custody, & &1["digest"])
       assert first == ProtectedRecall.inspect_turn(destination, c.ctx.ref)
       assert paid == ProtectedRecall.inspect_turn(destination, "paid")
       assert :unavailable = ProtectedArchive.restore(destination, grant, archive)
