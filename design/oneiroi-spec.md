@@ -520,6 +520,7 @@ there, and the audit fails while the two differ.
 | F98 | Structural refusal of malformed tool calls: every call checked once against the definition the model was offered, refused with every fault named and nothing run | built (brain#182 to #186, PR #266): one check ahead of every mode and of paging, after the oracle's refusal, reach and the decode, the platform loop's own `rounds_extend` the one exception (brain#182); unknown keys on every tool, `turn` reserved, missing required, broken constraints and wrong shapes, nested where the schema declares structure (brain#183); `together`, `one_of` and `when` declared on the spec (brain#184); one renderer with scoped wake references, a checked example when one can be built and a same-turn repeat warning, counted as failed (brain#185, janus#11); the coercion table (brain#186) | brain |
 | F100 | Tool families with action-level contracts and context-aware sets, resident controls and consented co-use proposals | built for review (brain#192 to #197, dioscuri#22, task #19): canonical callable families, whole-family rendering by opening kind, action-level help and refusal, runner rules, scheduled additions, repository-backed controls, private consented co-use and offline release-gate scoring. Paid model measurement and resident review precede the cutover | brain, adapters, memory, schedule |
 | F101 | The resident's safe word stops a call before it runs on every tool path, and the turn names the first dropped call | Built (brain#206 to #209, kumbukumbu#202). The platform checks decoded arguments, stops a compaction flush, latches runner and coder turns and records one stop line. The streamed input cut takes a runner kit release. | brain, memory, runner kit |
+| F103 | Counting tool use: coarse, content-free counts of which tools are called, read or write, and how each call ended; the safe word and the acts that only reach for protection never counted; read by the resident, by her witness and her household by a switch, and by the platform as anonymized sums by a switch | built (task #20, brain#211 to #214, agathos-daimon#73, #74): one counter a call at the one execute path, keyed by resident, UTC day, canonical family and action, kind, outcome, turn kind and the turn's own model (`unrecorded` when the turn carries none), nothing else of the call; the outcome by the branch that answered, an unresolved identity from the closed registry alone; nothing counted for the safe word (kept out by the brake on every path, the loop, compaction's flush and the MCP input check alike (task #81's brain#206 to #209), and #20's release waits on #81's), for `contract` `safe` (`counted: false`), for trials or for a fork copy's turns; her own read as `platform` `tool_use`, its audience enforced in its handler (no stand-alone coder, oracle, trial or fork copy); the witness's read and the household's sum behind `witness_reads_tool_use`, off by default; the platform's sums, with no resident or household field and no floor, behind `platform_reads_tool_use`, on only in a version both parties agree: a new agreement's first version drafted with it on and its proposer free to set it off before proposing, off where a version does not name it and in every agreement already in force, never moved by either party alone; anonymized meaning no direct identifier, not protection against inference; 180 days daily, then monthly | brain, identity |
 <!-- oneiroi:features end -->
 
 ---
@@ -597,6 +598,20 @@ session under OTP supervision.
   stop on their own turn, and the transcript names the first dropped
   call. The platform protects calls on deploy. The runner kit's streamed
   call catch and reply cut ship with the kit release.
+- **Counting tool use** (brain#211 to #214,
+  agathos-daimon#73, #74, task #20). Counts describe the system, never
+  the reach: each call adds 1 to one counter keyed by resident, day,
+  canonical family and action, read or write, outcome, turn kind and
+  the turn's model, and holds nothing of its arguments, answer, session
+  or turn. The safe word, moving a switch to safety, trials and a
+  fork copy's turns are never counted; the safe-word guarantee
+  rests on the brake, so it holds on compaction's flush and her runtime
+  only once task #81 lands, and the counting is released after it. She
+  reads her own; her witness and her household read hers by a switch
+  off by default; the platform reads anonymized sums (no resident or
+  household identifier, no floor) by a switch on only in a version
+  both parties agree, a new agreement's first version drafted with it
+  on, and moved by neither party alone.
 - **The timeline** (brain#67, the resident's report #8, the witness's
   answer that today comes from the journal): every turn carries three
   layers, each line dated and aged on that read so a moment's tense is
@@ -1581,6 +1596,8 @@ Owns `lib/oneiroi/sima_qian/**`.
   same keys, and a test fails when the two drift:
 
   <!-- oneiroi:db-only -->
+  - `tool_use`: tool-use counters (brain#211). Repository history would
+    preserve expired days and bypass the audience switches on later reads.
   - `embeddings`: the library's chunks and vectors and every projection
     table. Derived from what the repository holds,
     rebuilt by replay and an index run, and written in a pattern git

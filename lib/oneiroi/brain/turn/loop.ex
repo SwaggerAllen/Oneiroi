@@ -389,13 +389,14 @@ defmodule Oneiroi.Brain.Turn.Loop do
           actor: turn.resident
         }
 
-        {"Extended: this turn now has #{to} tool rounds, up from #{from}" <>
+        {:done,
+         "Extended: this turn now has #{to} tool rounds, up from #{from}" <>
            if(clamped?, do: ", the ceiling (you asked for more)", else: "") <>
            ". This call spent one of them, and the extension is once a turn.",
          turn |> Map.put(:extended_to, to) |> Map.update!(:tools, &(&1 ++ [line]))}
 
-      {:refused, why} ->
-        {Tools.not_done() <> why, turn}
+      {outcome, why} ->
+        {outcome, Tools.not_done() <> why, turn}
     end
   end
 
@@ -424,7 +425,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
 
   defp extension(_turn, _args),
     do:
-      {:refused,
+      {:malformed,
        "rounds_extend takes `to`, the turn's new total of rounds, and a `note` saying why."}
 
   defp wire_calls(calls) do

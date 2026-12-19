@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { api, type GateState } from '../../api/client';
+import { ToolUse } from '../records/ToolUse';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import { useNav, usePlace } from '../state/nav';
@@ -86,6 +87,9 @@ function Status() {
   const beats = useQuery({ queryKey: operatorKey('heartbeats', id), queryFn: () => api.heartbeats(id), enabled: !!id });
   return (
     <>
+      <section className={css.card}>
+        <ToolUse audience="platform" />
+      </section>
       <section className={css.card}>
         <h2 className={css.heading}>HEARTBEATS · {name.toUpperCase()}</h2>
         {(beats.data ?? []).map((b) => (

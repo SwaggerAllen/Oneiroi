@@ -166,7 +166,12 @@ defmodule Oneiroi.Brain.Page do
         %{text: text, start: 0, length: total}
 
       past_end?(start, total) ->
-        %{text: past_end(start, "this answer of #{tool}", total), start: start, length: 0}
+        %{
+          text: past_end(start, "this answer of #{tool}", total),
+          start: start,
+          length: 0,
+          past_end: true
+        }
 
       true ->
         page = %{tool: tool, from: start, next: nil, total: total, call: call}

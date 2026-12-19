@@ -141,6 +141,7 @@ defmodule OneiroiWeb.MCPController do
         turn = %{
           surface_kind: Map.get(held, :surface_kind, :unclassified),
           surface: Map.get(held, :surface),
+          model: Map.get(held, :model),
           mode: :chat,
           wake_refs: held.wake_refs,
           runner_refusal: held.runner_refusal,
@@ -170,9 +171,13 @@ defmodule OneiroiWeb.MCPController do
          }}
 
       {:error, %{kind: kind}} ->
+        refused(%{resident_id: adapter.resident_id}, name, arguments, label)
+
         {:ok, %{content: [%{type: "text", text: pinned_refused(kind, pinned)}], isError: true}}
 
       nil ->
+        refused(%{resident_id: adapter.resident_id}, name, arguments, label)
+
         {:ok,
          %{
            content: [%{type: "text", text: "No turn of yours is leased to this runner."}],
@@ -213,6 +218,19 @@ defmodule OneiroiWeb.MCPController do
     end
   end
 
+  # A call the brake found the safe word in is dropped, and a drop is
+  # never counted, refused included (brain#213): the exemption is the
+  # brake's own finding, so the counter still reads no arguments.
+  defp refused(_turn, _name, _arguments, label) when is_binary(label), do: :ok
+
+  defp refused(turn, name, arguments, nil),
+    do: Tools.refused_before_execute(turn, name, selector(arguments))
+
+  # Only the dispatcher's selector, and none from arguments that are not
+  # an object.
+  defp selector(%{} = arguments), do: arguments["action"]
+  defp selector(_arguments), do: nil
+
   defp stopped(label),
     do: {:ok, %{content: [%{type: "text", text: SafeWord.refusal(label)}], isError: true}}
 
@@ -225,6 +243,7 @@ defmodule OneiroiWeb.MCPController do
 
     text =
       if match?(%{needs_turn: true}, action) and turn.turn_ref == nil do
+        refused(turn, name, arguments, nil)
         "No turn is open: report turn-start first, then call this."
       else
         # What the call did with retrieval's targets is recorded against

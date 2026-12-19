@@ -130,6 +130,9 @@ defmodule Oneiroi.SimaQian.Export do
     "custody" =>
       {:table,
        "custody's tables (kvasir#15): the buffers are ciphertext whose keys are never stored, destroyed by design and never to be restored (db-access-consent §5.2, T-C2); the submissions and the mint log are custody's own working records, walled off from the application (kvasir#33); the receipts are not on this list, rendered into her repository as receipts/custody.md by another writer (kvasir#32), and her consents are a document kind there (kvasir#30)"},
+    "tool_use" =>
+      {:table,
+       "tool-use counters (brain#211): a repository copy would preserve expired days and bypass current audience switches"},
     "leases" =>
       {:table,
        "the witness's edit leases (seshat#55): who has an editor open on which file, minutes long; what one decides lands in the repository as the writes it let through and the draft it kept, and a lease replayed would lock a rebuilt resident's file for an editor nobody has open"}
