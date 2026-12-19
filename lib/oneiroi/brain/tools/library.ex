@@ -1323,12 +1323,9 @@ defmodule Oneiroi.Brain.Tools.Library do
   end
 
   defp authorize_row(turn, f, labels) do
-    id = turn.resident_id
-    room = Kumbukumbu.domain_now(id, turn.session_key)
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
     row = %{citation: f.opens.ref, labels: labels}
 
-    case CommonRecall.admit(id, [row], room, audience) do
+    case ReadAccess.admit(turn, [row]) do
       [] -> {:unresolved, not_done() <> "Record unavailable."}
       [_] -> {:ok, f}
     end
@@ -1498,18 +1495,31 @@ defmodule Oneiroi.Brain.Tools.Library do
   defp document_answer(turn, %{document: row, content: raw} = read, asked) do
     identity = if row.lineage, do: "lineage:" <> row.lineage, else: document_target(row)
 
-    if ReadAccess.allowed?(turn, identity, true) do
+    # A portrait is read claim by claim (kumbukumbu#89): each claim its
+    # own labels, and the claims an audience may not hear withheld in
+    # place, so the whole file's admission does not decide it.
+    if portrait?(row.path) or ReadAccess.allowed?(turn, identity, true) do
       words = read_file(turn, row.path, raw)
-      labels = CommonRecall.metadata(turn.resident_id, identity)[:labels]
 
-      Kumbukumbu.note_read_labelled(
-        turn.resident_id,
-        Map.get(turn, :turn_ref),
-        "read/" <> identity,
-        row.path,
-        labels,
-        words
-      )
+      # The file read above already joined the ledger by the labels its
+      # written ledger (or, for a portrait, each claim) holds. The
+      # document's own classification joins it too when it has one; none
+      # adds nothing, so an unclassified projection never holds back
+      # what the file's own labels let through.
+      case CommonRecall.metadata(turn.resident_id, identity)[:labels] do
+        [_ | _] = labels ->
+          Kumbukumbu.note_read_labelled(
+            turn.resident_id,
+            Map.get(turn, :turn_ref),
+            "read/" <> identity,
+            row.path,
+            labels,
+            words
+          )
+
+        _none ->
+          :ok
+      end
 
       Delivery.unit(words, document_target(row), :read, %{
         requested: asked,
@@ -1520,6 +1530,9 @@ defmodule Oneiroi.Brain.Tools.Library do
       })
     end
   end
+
+  defp portrait?("portraits/" <> _), do: true
+  defp portrait?(_path), do: false
 
   defp document_read(asked, args, turn) do
     with {:ok, from} <- offset(args["from"]),

@@ -258,6 +258,11 @@ defmodule Oneiroi.Seshat.Resolution do
       else: document(r, c, opts)
   end
 
+  # A replaced position asked for by its pin reads as history (case 6 of
+  # kumbukumbu's whole-record cases): labelled historical.
+  defp own(_reader, r, %{kind: "position"} = c, opts, _how),
+    do: position(r, anchored(c), opts[:pinned] == true)
+
   defp own(reader, r, %{kind: kind} = c, _opts, how) when kind in @records,
     do: record(reader, r, kind, anchored(c), how)
 
@@ -381,19 +386,7 @@ defmodule Oneiroi.Seshat.Resolution do
     end
   end
 
-  defp record(_reader, r, "position", ref, _how) do
-    with {:ok, number} <- integer(ref),
-         %{} = p <- Enum.find(Eunomia.positions(r.id), &(&1.number == number)) do
-      label =
-        if p.replaced_by,
-          do: "#{p.statement} (historical, replaced by position #{p.replaced_by})",
-          else: p.statement
-
-      ok(label, opens(r.slug, "position", nil, ref: ref))
-    else
-      _other -> unnamed(:missing_row, kind: "position", ref: ref)
-    end
-  end
+  defp record(_reader, r, "position", ref, _how), do: position(r, ref, false)
 
   defp record(_reader, r, "prediction", ref, _how) do
     %{open: open, resolved: resolved} = Eunomia.predictions(r.id)
@@ -419,6 +412,27 @@ defmodule Oneiroi.Seshat.Resolution do
     case Config.fetch!(:seshat, :figures).figure(r.id, ref) do
       nil -> unnamed(:missing_row, kind: "figure", ref: ref)
       f -> ok("#{f.label}: #{f.value}", opens(r.slug, "figure", nil, ref: ref))
+    end
+  end
+
+  defp position(r, ref, pinned) do
+    with {:ok, number} <- integer(ref),
+         %{} = p <- Enum.find(Eunomia.positions(r.id), &(&1.number == number)) do
+      label =
+        cond do
+          p.replaced_by && pinned ->
+            "#{p.statement} (historical, replaced by position #{p.replaced_by})"
+
+          p.replaced_by ->
+            "#{p.statement} (replaced by position #{p.replaced_by})"
+
+          true ->
+            p.statement
+        end
+
+      ok(label, opens(r.slug, "position", nil, ref: ref))
+    else
+      _other -> unnamed(:missing_row, kind: "position", ref: ref)
     end
   end
 
