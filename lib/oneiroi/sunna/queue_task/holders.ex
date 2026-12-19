@@ -111,6 +111,8 @@ defmodule Oneiroi.Sunna.QueueTask.Holders do
   # A ready review given to a reviewer holding a standing waiver on the
   # task is waived under it at once (sunna#181); one given away from her
   # is not. A waiver may open the next layer, so completion is read after.
+  defp waived_on_assign(_, %{mark: %{}}, _, _), do: []
+
   defp waived_on_assign(s, task, act, c) do
     s = put_act(s, act.id, assignee: c.assignee)
     act = s.acts[act.id]

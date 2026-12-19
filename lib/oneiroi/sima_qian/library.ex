@@ -7,6 +7,9 @@ defmodule Oneiroi.SimaQian.Library do
   as the schedule's wake and the library's figures are.
   """
 
+  @doc "Registered files including those restored by event replay."
+  @callback documents(String.t()) :: [map()]
+
   @doc "Adopts every file under the kinds' folders that no document registers, then runs the index once."
   @callback adopt_all(resident_id :: String.t(), actor :: Oneiroi.Actor.t()) ::
               {:ok, %{adopted: [String.t()], skipped: [String.t()], indexed: boolean()}}

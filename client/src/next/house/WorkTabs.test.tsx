@@ -371,6 +371,16 @@ describe("Work's Questions (client#34, sunna#197)", () => {
 });
 
 describe("Work's Records (client#35)", () => {
+  it('17: keeps the prior approval annotated apart from the operative pin', async () => {
+    const at = '2026-12-19T12:00:00Z';
+    const line = { at, actor_kind: 'resident', actor_id: 'lily', act_id: '1.2', what: 'decided', outcome: 'approved', pin: '1234567', note: 'of the outcome before ' + at };
+    const queueRecords = vi.fn(async () => ({ tasks: [{ ...records.tasks[0], earlier: [line] }] }));
+    mount('#/work/records', { queueRecords });
+    fireEvent.click(await screen.findByText('Earlier outcomes'));
+    expect(screen.getByText(/1.2 · decided · approved · 1234567 · of the outcome before/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'lily:doc/essays/rivers.md @c3c3c3c' })).toBeTruthy();
+  });
+
   it("opens a task's design on its operative pin, its two earlier pins collapsed, a tap showing each superseded", async () => {
     mount('#/work/records');
     const design = await screen.findByRole('link', { name: 'lily:doc/essays/rivers.md @c3c3c3c' });

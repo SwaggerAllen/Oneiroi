@@ -5,7 +5,9 @@ defmodule Oneiroi.Brain.Tools.Documents do
   """
 
   alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Tools.Citable
+  alias Oneiroi.Brain.Tools.DayPage
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
@@ -347,12 +349,16 @@ defmodule Oneiroi.Brain.Tools.Documents do
       nil ->
         "That day was never opened."
 
-      %{entries: entries, delta: delta} = d ->
-        read_journal(turn, d.day, entries)
+      %{entries: entries} = d ->
+        {answer, allowed} = DayPage.journal(turn, d.day, entries)
+        delta = Seshat.Journals.delta(allowed)
+        read_journal(turn, d.day, allowed)
 
-        Seshat.journal_render(turn.resident_id, d.day, entries) <>
+        Delivery.join([
+          answer,
           "\nDelta: #{delta.plan} planned, #{delta.done} of #{delta.todo} todos done, #{delta.wrap} wrap " <>
-          if(delta.unwrapped, do: "(planned and not wrapped).", else: "lines.")
+            if(delta.unwrapped, do: "(planned and not wrapped).", else: "lines.")
+        ])
     end
   end
 

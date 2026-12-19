@@ -54,6 +54,10 @@ defmodule Oneiroi.Kumbukumbu do
       PassageWorker,
       Conversation,
       Conversations,
+      ProtectedRecall,
+      RecallReceipts,
+      CommonRecall,
+      CommonRecall.Candidate,
       ContextRecord,
       ContextTexts,
       Router,
@@ -123,6 +127,21 @@ defmodule Oneiroi.Kumbukumbu do
   @impl Oneiroi.Component
   def config do
     [
+      {:common_memory_lines, "KUMBUKUMBU_COMMON_MEMORY_LINES",
+       cast: :integer,
+       tag: :bound,
+       default: "8",
+       usage: "maximum selected lines within the existing index"},
+      {:common_memory_tokens, "KUMBUKUMBU_COMMON_MEMORY_TOKENS",
+       cast: :integer,
+       tag: :bound,
+       default: "1500",
+       usage: "estimated token cap within the existing index"},
+      {:common_memory_relevance_threshold, "KUMBUKUMBU_COMMON_MEMORY_RELEVANCE_THRESHOLD",
+       cast: :integer,
+       tag: :bound,
+       default: "35",
+       usage: "minimum relevance as an integer percent"},
       {:coder_sweep_port, "KUMBUKUMBU_CODER_SWEEP_PORT",
        cast: &__MODULE__.cast_coder_sweep_port/1,
        default: "truss",
@@ -1607,6 +1626,12 @@ defmodule Oneiroi.Kumbukumbu do
   @spec for_witness(String.t(), [Oneiroi.Kumbukumbu.Store.Bookmark.t()]) ::
           [Oneiroi.Kumbukumbu.Store.Bookmark.t()]
   defexport(for_witness(resident_id, rows), do: Memories.for_witness(resident_id, rows))
+
+  @doc "The numbered bookmarks' identities for retrieval's metadata: no words, private marked."
+  @spec bookmark_identities(String.t(), [pos_integer()]) :: [map()]
+  defexport(bookmark_identities(resident_id, numbers),
+    do: Memories.bookmark_identities(resident_id, numbers)
+  )
 
   @doc "Every bookmark, newest first, as the witness reads it (kumbukumbu#62)."
   @spec witness_bookmarks(String.t()) :: [Oneiroi.Kumbukumbu.Store.Bookmark.t()]

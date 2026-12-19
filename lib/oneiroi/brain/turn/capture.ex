@@ -149,8 +149,13 @@ defmodule Oneiroi.Brain.Turn.Capture do
     # operator looks. The class, the ref and the provider's own status and
     # message as the stream has them (Nisaba.Error.text/1: its message
     # only, cut, never its metadata), never the turn's words.
+    # A stalled stream's upstream rides beside the reason (nisaba#32):
+    # which provider, how alive, how long; never content.
+    upstream = Nisaba.Error.upstream_text(failure)
+
     Logger.warning(
-      "brain: a turn failed (#{turn.purpose}, #{turn.turn_ref}): #{reason}",
+      "brain: a turn failed (#{turn.purpose}, #{turn.turn_ref}): #{reason}" <>
+        if(upstream, do: " (#{upstream})", else: ""),
       [component: "brain"] ++ Oneiroi.Error.metadata(e)
     )
 

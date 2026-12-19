@@ -19,6 +19,7 @@ defmodule Oneiroi.Sunna.Queues do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.QueueActions
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueRestream
@@ -49,6 +50,93 @@ defmodule Oneiroi.Sunna.Queues do
     if is_binary(household_id) and QueueSpace.member?(household_id, actor),
       do: :ok,
       else: {:error, Error.new(:sunna_queue_not_a_member, :sunna_queue_not_a_member)}
+  end
+
+  def action(h, action, args, actor, opts) do
+    result = QueueActions.run(h, action, args, actor, &mark(&1, &2, &3, &4, opts))
+
+    if match?({:ok, %{ok: true}}, result) and
+         action in ~w(batch_make batch_edit batch_delete batch_open batch_close task_labels mark_answer mark_withdraw) do
+      for %{kind: "resident", id: id} <- QueueReads.members(h),
+          do: work_worker().enqueue_check(id)
+    end
+
+    result
+  end
+
+  defp mark(h, action, args, actor, opts) do
+    members = QueueReads.members(h)
+    witness = Enum.find_value(members, &(&1.kind == "witness" && &1.assignee))
+
+    case QueueReads.task(h, args["task"]) do
+      nil ->
+        {:error,
+         Error.new(:sunna_queue_no_such_task, :sunna_mark_unknown,
+           named: "Unknown task #{args["task"]}"
+         )}
+
+      page ->
+        pins = prior_pins(h, page, args, actor, opts[:head])
+
+        command = %C.ChangeMark{
+          id: h,
+          at: Clock.now(),
+          task: args["task"],
+          actor: actor,
+          action: action,
+          args: args,
+          members: Enum.map(members, & &1.assignee),
+          witness: witness,
+          previous: page.task.outcome,
+          pins: pins,
+          merged: merged(page)
+        }
+
+        with :ok <- moved(h, command), do: {:ok, %{ok: true}}
+    end
+  end
+
+  # Capture unapproved heads as well as earlier decisions. A review must
+  # see a new revision even when the old head was never approved.
+  defp prior_pins(h, page, %{"class" => "change"}, actor, head) do
+    recorded = for line <- page.history, line.pin, do: line.pin
+    me = Assignee.of_actor(actor)
+
+    if page.task.mark["answerer"] == me and (actor.kind == :witness or page.task.owner == me) do
+      citations =
+        for a <- List.flatten(page.layers), is_binary(a.artifact), uniq: true, do: a.artifact
+
+      pins = Enum.flat_map(citations, &List.wrap(current_pin(h, &1, head)))
+      Enum.uniq(pins ++ recorded)
+    else
+      []
+    end
+  end
+
+  defp prior_pins(_, _, _, _, _), do: []
+
+  defp current_pin(h, citation, head) do
+    case String.split(citation, "@", parts: 2) do
+      [_, pin] when pin != "" -> pin
+      [_] when is_function(head, 2) -> head.(h, citation)
+      _ -> nil
+    end
+  end
+
+  defp merged(page) do
+    acts = List.flatten(page.layers)
+
+    Enum.find_value(page.history, fn line ->
+      if line.what in [
+           "merged",
+           "merged by the platform",
+           "merged while questionable",
+           "released"
+         ] do
+        act = Enum.find(acts, &(&1.act_id == line.act_id))
+        %{pr: (act && act.artifact) || line.note}
+      end
+    end)
   end
 
   # ---- commands ----
@@ -1054,13 +1142,16 @@ defmodule Oneiroi.Sunna.Queues do
   open may have changed.
   """
   def arrange(household_id, entries, %Actor{} = actor, expected_revision \\ nil) do
-    with :ok <-
+    with :ok <- member(household_id, actor),
+         {current, members} = QueueActions.arrangement(household_id),
+         :ok <-
            dispatch(household_id, actor, %C.ArrangeBacklog{
              actor: actor,
              at: Clock.now(),
              id: household_id,
              entries: entries,
-             expected_revision: expected_revision,
+             rule_members: members,
+             expected_revision: expected_revision || current,
              revision: Ecto.UUID.generate()
            }) do
       for %{kind: "resident", id: id} <- QueueReads.members(household_id),
@@ -1203,7 +1294,7 @@ defmodule Oneiroi.Sunna.Queues do
   defp end_decided_runs(events, holders) do
     # A waiver is a decision too (sunna#180).
     for %{__struct__: kind, act: act} <- events,
-        kind in [E.ReviewDecided, E.ReviewWaived],
+        kind in [E.ReviewDecided, E.ReviewWaived, E.StepCancelled],
         resident_id = holders[act],
         is_binary(resident_id) do
       WorkRouter.dispatch_sited(%Commands.EndActivityRun{
@@ -1240,6 +1331,9 @@ defmodule Oneiroi.Sunna.Queues do
 
   # A waived review is moved as a decided one is (sunna#180).
   defp renewed(%E.ReviewWaived{task: t, act: a}), do: [{t, a, "waived"}]
+
+  defp renewed(%E.OutcomeChanged{task: t, activities: activities}),
+    do: Enum.map(activities, &{t, Queue.get(&1, :id), "outcome changed"})
 
   defp renewed(_event), do: []
 

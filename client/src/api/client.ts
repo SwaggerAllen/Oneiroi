@@ -77,6 +77,7 @@ import type {
   CoderSettingsSet,
   TrussRetried,
   RetrievalCount,
+  TurnLearning,
   ScheduleToday,
   Session,
   Tag,
@@ -865,6 +866,7 @@ const resetBody = (reason: string, template?: string | null): QueueResetBody => 
 export function queueRoutes(base: string) {
   return {
     queue: () => call<QueueOverview>('GET', base),
+    queueAction: <T = {ok: boolean}>(args: object) => call<T>('POST', `${base}/actions`, args),
     queueBacklog: () => call<QueueBacklog>('GET', `${base}/backlog`),
     queueArrange: (entries: BacklogArranged[], revision?: string) => call<{ ok: true }>('PUT', `${base}/backlog`, { entries, revision }),
     queueMakeBatch: (name: string | null) => call<{ number: number }>('POST', `${base}/batches`, { name }),
@@ -1357,6 +1359,8 @@ export const api = {
     call<ContextPreview>('POST', `/v1/residents/${residentId}/sessions/${key}/preview`, { text }),
 
   indexNow: (residentId: string) => call<IndexNow>('GET', `/v1/residents/${residentId}/index`),
+  turnLearning: (residentId: string, turnRef: string) =>
+    call<TurnLearning>('GET', `/v1/residents/${residentId}/retrieval/turns/${encodeURIComponent(turnRef)}`),
   retrieval: (residentId: string) => call<RetrievalCount[]>('GET', `/v1/residents/${residentId}/retrieval`),
   bookmarks: (residentId: string) => call<Bookmark[]>('GET', `/v1/residents/${residentId}/bookmarks`),
   // The navigator (S2: kumbukumbu#57, #58, seshat#52): bookmarks by page or

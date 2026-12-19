@@ -16,6 +16,7 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
 
   alias Commanded.Aggregates.Aggregate
   alias Commanded.Event.Upcaster
+  alias Commanded.Serialization.JsonSerializer
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Repo
@@ -52,7 +53,8 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
   # queue wrote it, and folded by the projections as it was then.
   defp replay_old(ctx) do
     data =
-      for line <- @fixture |> File.read!() |> String.split("\n", trim: true) do
+      for line <- @fixture |> File.read!() |> String.split("\n", trim: true),
+          Jason.decode!(line)["stream"] == "queue" do
         line =
           Enum.reduce(ctx.ids, line, fn {name, id}, line -> String.replace(line, name, id) end)
 
@@ -99,13 +101,95 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
 
   defp numbers(ctx), do: for(%{data: %E.TaskOpened{number: n}} <- read("queue-" <> ctx.h), do: n)
 
+  test "unknown task and batch numbers leave the strong projector running", ctx do
+    at = ~U[2026-12-19 00:00:00.000000Z]
+
+    events = [
+      %E.BatchDeleted{
+        actor: Actor.platform(),
+        at: at,
+        id: ctx.h,
+        number: 99,
+        note: "gone",
+        revision: "one"
+      },
+      %E.TaskLabelsChanged{
+        actor: ctx.l,
+        at: at,
+        id: ctx.h,
+        task: 99,
+        add: ["bug"],
+        remove: [],
+        revision: "two"
+      },
+      %E.LabelDefined{
+        actor: Actor.new(:witness, ctx.h),
+        at: at,
+        id: ctx.h,
+        name: "new",
+        meaning: "new work",
+        note: "define",
+        revision: "three"
+      }
+    ]
+
+    name = "sunna_queue_unknown_#{System.unique_integer([:positive])}"
+
+    for {event, i} <- Enum.with_index(events, 1) do
+      assert :ok =
+               Projectors.Queue.handle(event, %{
+                 handler_name: name,
+                 event_number: i,
+                 stream_id: "queue-" <> ctx.h
+               })
+    end
+
+    assert [%{what: "label defined"}] = rows(ctx.h)[S.History]
+  end
+
+  test "the post-split task fixtures decode and fold through the task stream", ctx do
+    events =
+      for line <- File.stream!(@fixture),
+          %{"stream" => "task-1", "type" => type, "data" => data, "version" => version} <- [
+            Jason.decode!(String.replace(line, "$household", ctx.h))
+          ] do
+        event =
+          JsonSerializer.deserialize(Jason.encode!(data),
+            type: "Elixir." <> type
+          )
+
+        assert event.__struct__.__version__() == version
+        event
+      end
+
+    assert [%E.MarkChanged{} = mark, %E.OutcomeChanged{} = change] = events
+    replay_old(ctx)
+
+    opened =
+      Enum.find_value(read("queue-" <> ctx.h), fn
+        %{data: %E.TaskOpened{number: 1} = e} -> e
+        _ -> nil
+      end)
+
+    task = Enum.reduce([opened, mark], %QueueTask{}, &QueueTask.apply(&2, &1))
+    assert task.tasks[1].mark.question == "Still needed?"
+    task = QueueTask.apply(task, change)
+    refute task.tasks[1].mark
+    assert task.tasks[1].outcome == "New draft"
+  end
+
   test "replayed, moved and projected again from the new streams alone, row for row", ctx do
     replay_old(ctx)
     before = rows(ctx.h)
     assert length(before[S.Task]) == 10
-    # The household's M, its witness's, the log's last line (sunna#179).
+    # The household's M, its witness's (sunna#179).
     assert [%{work_runs: 2}] = before[S.State]
     assert length(before[S.History]) > 40
+
+    assert Enum.any?(
+             before[S.Batch],
+             &(&1.number == 3 and &1.deleted["note"] == "Previously listed as finished")
+           )
 
     old = read("queue-" <> ctx.h)
 

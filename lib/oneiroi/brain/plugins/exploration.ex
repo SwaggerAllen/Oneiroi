@@ -30,7 +30,7 @@ defmodule Oneiroi.Brain.Plugins.Exploration do
       "exploration",
       Map.get(index, :exploration, ""),
       "the exploration (F11, brain#68): #{length(index.explored)} drawn at random from outside the ranked set, fresh this turn",
-      %{text: Map.get(index, :exploration, ""), refs: index.explored}
+      %{text: Map.get(index, :exploration, ""), refs: index.explored, draws: index[:draws]}
     )
   end
 end

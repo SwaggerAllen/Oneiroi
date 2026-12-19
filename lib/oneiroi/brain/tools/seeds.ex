@@ -7,6 +7,7 @@ defmodule Oneiroi.Brain.Tools.Seeds do
   record of its own (ethos#25 to #28).
   """
 
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Ethos
@@ -181,7 +182,7 @@ defmodule Oneiroi.Brain.Tools.Seeds do
 
       rows ->
         intentions = Ethos.intentions(turn.resident_id)
-        Enum.map_join(rows, "\n", &(seed_line(&1) <> beside(intentions, "seed", &1.number)))
+        Delivery.listed(rows, "seed", &(seed_line(&1) <> beside(intentions, "seed", &1.number)))
     end
   end
 
@@ -189,9 +190,12 @@ defmodule Oneiroi.Brain.Tools.Seeds do
     with {:ok, s} <- Ethos.seed(turn.resident_id, integer(args["number"])) do
       intentions = Ethos.intentions(turn.resident_id)
 
-      Enum.join(
+      Delivery.join(
         [
-          "Seed ##{s.number} (#{s.state}#{became(s)}), planted #{Date.to_iso8601(DateTime.to_date(s.planted_at))}: #{s.text}",
+          Delivery.join([
+            "Seed ##{s.number} (#{s.state}#{became(s)}), planted #{Date.to_iso8601(DateTime.to_date(s.planted_at))}: ",
+            Delivery.unit(s.text, "seed/#{s.number}", :read, %{state: s.state})
+          ]),
           "Cited #{s.citations} time(s) on #{s.days} day(s)." <> graduation_note(s),
           origin_line(s)
         ] ++ Enum.map(Ethos.Intentions.open_on(intentions, "seed", s.number), &intention_line/1),
@@ -204,9 +208,17 @@ defmodule Oneiroi.Brain.Tools.Seeds do
     phrase = args["phrase"]
 
     case Ethos.search_seeds(turn.resident_id, phrase) do
-      {:ok, []} -> "No seed of yours holds \"#{phrase}\"."
-      {:ok, rows} -> Enum.map_join(rows, "\n", &seed_line/1)
-      other -> other
+      {:ok, []} ->
+        "No seed of yours holds \"#{phrase}\"."
+
+      {:ok, rows} ->
+        Delivery.join(
+          Enum.map(rows, &Delivery.unit(seed_line(&1), "seed/#{&1.number}", :hit)),
+          "\n"
+        )
+
+      other ->
+        other
     end
   end
 

@@ -101,6 +101,7 @@ defmodule Oneiroi.Sunna.QueueTask do
   alias Oneiroi.Sunna.QueueTask.Holders
   alias Oneiroi.Sunna.QueueTask.Layers
   alias Oneiroi.Sunna.QueueTask.Listening
+  alias Oneiroi.Sunna.QueueTask.Marks
   alias Oneiroi.Sunna.QueueTask.MergePass
   alias Oneiroi.Sunna.QueueTask.Questions
   alias Oneiroi.Sunna.QueueTask.Reset
@@ -122,6 +123,7 @@ defmodule Oneiroi.Sunna.QueueTask do
     Closing,
     Waits,
     Questions,
+    Marks,
     MergePass,
     Reset,
     Listening,
@@ -175,12 +177,12 @@ defmodule Oneiroi.Sunna.QueueTask do
   # its own events (sunna#225).
   def execute(%__MODULE__{} = s, %command{} = c) do
     with :ok <- Questions.refuse_move(s, c) do
-      case part!(command, :handles) do
-        Rests -> Rests.execute(s, c)
-        part -> Rests.around(s, c, &decide(part, &1, &2), &apply/2)
-      end
+      Marks.around(s, c, fn -> dispatch_part(part!(command, :handles), s, c) end, &apply/2)
     end
   end
+
+  defp dispatch_part(Rests, s, c), do: Rests.execute(s, c)
+  defp dispatch_part(part, s, c), do: Rests.around(s, c, &decide(part, &1, &2), &apply/2)
 
   defp decide(Listening, s, c), do: Listening.execute(s, c)
   defp decide(part, s, c), do: Listening.around(s, c, &part.execute/2, &apply/2)
@@ -209,6 +211,7 @@ defmodule Oneiroi.Sunna.QueueTask do
       status: "open",
       layers: layers,
       owner: e.owner,
+      outcome: e.outcome,
       project: e.project,
       slug: e.slug,
       next_k: Acts.next_k(layers),

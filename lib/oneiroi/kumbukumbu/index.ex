@@ -58,15 +58,7 @@ defmodule Oneiroi.Kumbukumbu.Index do
           }
         end)
 
-    footer =
-      case left_out do
-        0 ->
-          "Every bookmark is listed."
-
-        n ->
-          "#{n} more not shown; bookmark (action: open, number) reads any, bookmark (action: list) pages back through the rest, and transcript (action: search) reaches past the index." <>
-            pins_line(length(pinned_out))
-      end
+    footer = footer(left_out, length(pinned_out))
 
     text = Enum.join(lines ++ [footer], "\n")
 
@@ -78,6 +70,15 @@ defmodule Oneiroi.Kumbukumbu.Index do
       tokens: tokens(text)
     }
   end
+
+  @doc "The recency index's closing line: what it left out and the reads that reach it."
+  @spec footer(non_neg_integer(), non_neg_integer()) :: String.t()
+  def footer(0, _pins_out), do: "Every bookmark is listed."
+
+  def footer(n, pins_out),
+    do:
+      "#{n} more not shown; bookmark (action: open, number) reads any, bookmark (action: list) pages back through the rest, and transcript (action: search) reaches past the index." <>
+        pins_line(pins_out)
 
   @doc "One bookmark's index line: number, day (in `zone`, her schedule's, agathos-daimon#33), pin, tags and the resident's line."
   @spec line(map(), String.t()) :: String.t()

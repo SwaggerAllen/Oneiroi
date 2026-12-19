@@ -208,6 +208,19 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
 
     additions = for f <- ~w(household book), do: [f, "list", f <> "_list", "deny"]
 
+    # Task #146 (brain#219) keeps reads under existing checks and allows coder writes.
+    reads = ~w(labels batch_preview batch backlog)
+
+    writes =
+      ~w(label_define label_retire task_labels mark mark_concern mark_answer
+                mark_refer mark_withdraw batch_make batch_edit batch_open batch_close batch_delete)
+
+    additions =
+      additions ++
+        for {ops, runner} <- [{reads, "deny"}, {writes, "allow"}],
+            op <- ops,
+            do: ["queue", op, "queue_" <> op, runner]
+
     assert Enum.sort(before ++ additions) ==
              Enum.sort(
                for a <- Action.all(), do: [a.family, a.action, a.key, to_string(a.runner)]
@@ -224,7 +237,9 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       assert Enum.any?(defn.function.parameters.oneOf, &(&1.properties.action.const == "list"))
     end
 
-    rows = registry()
+    # Compare the rebuilt queue's exact definitions with its original actions.
+    # definitions_golden covers the full current queue.
+    rows = registry(Enum.map(reads ++ writes, &("queue_" <> &1)))
 
     for {style, expanded} <- [{"expanded", :all}, {"folded", []}] do
       {defs, _} = Family.render(rows, expanded, :chat)
@@ -238,7 +253,11 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
           name not in ~w(contract platform document household),
           style == "folded" or name not in ~w(book household) do
         old =
-          if style == "expanded" and name == "bookmark", do: staging_bookmark(), else: original
+          cond do
+            style == "expanded" and name == "bookmark" -> staging_bookmark()
+            style == "expanded" and name == "memory" -> with_read_counts(original)
+            true -> original
+          end
 
         assert Jason.encode!(old) ==
                  Jason.encode!(Enum.find(actual, &(&1["function"]["name"] == name)))
@@ -249,12 +268,25 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
              Tools.execute("book", ~s|{"action":"list"}|, turn)
   end
 
+  # The memory use line counts reads apart from uses since whole-record
+  # recall, after the rebuilt release.
+  defp with_read_counts(original) do
+    update_in(original, ["function", "description"], fn description ->
+      String.replace(
+        description,
+        ~s|returned (put in front of you, or handed back by a search or list) and used (opened, read or cited by you, or read whole with source (action: "read") or source (action: "repo_read")), and when last returned and used;|,
+        ~s|returned (put in front of you, or handed back by a search or list), read (an open delivered words), or used (you named it in feedback or cited it in an output), and when last returned, read and used;|
+      )
+    end)
+  end
+
   defp historical(definition) do
     update_in(definition.function.parameters.properties, &Map.take(&1, [:action]))
   end
 
-  defp registry do
+  defp registry(excluded \\ []) do
     Action.all()
+    |> Enum.reject(&(&1.key in excluded))
     |> Enum.map(&{&1, Tools.spec(&1.key), :offered})
     |> Enum.group_by(fn {a, _, _} -> a.family end)
     |> Enum.sort()

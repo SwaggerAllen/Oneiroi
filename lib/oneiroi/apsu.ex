@@ -525,6 +525,13 @@ defmodule Oneiroi.Apsu do
   @spec notice_streams() :: [String.t()]
   defexport(notice_streams(), do: Notices.streams())
 
+  @doc "Append a content-free common delivery measurement to the active span."
+  @spec common_delivery(String.t(), atom(), String.t() | nil, String.t() | nil, integer(), list()) ::
+          :ok
+  defexport(common_delivery(ref, route, adapter, runtime, us, injections),
+    do: Spans.common_delivery(ref, route, adapter, runtime, us, injections)
+  )
+
   @doc "The slowest span rows in a window (apsu#28): `hours`, `name`, `kind`, `subject`, `trace_id`, `min_ms`, `limit`."
   @spec spans(map()) :: [map()]
   defexport(spans(filters), do: SpanReads.spans(filters))

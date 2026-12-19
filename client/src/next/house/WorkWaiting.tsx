@@ -32,7 +32,8 @@ export function WorkWaiting({ overview: q, names, who }: { overview: QueueOvervi
   const now = waiting.data.now.filter((c) => c.type !== 'question');
   const later = waiting.data.later.filter((c) => c.type !== 'question');
   const questions = (waiting.data.questions ?? []).filter((x) => x.status === 'open');
-  const count = now.length + questions.length;
+  const marks = waiting.data.marks ?? [];
+  const count = marks.length + now.length + questions.length;
   return (
     <>
       <section aria-label={nowTitle}>
@@ -43,6 +44,9 @@ export function WorkWaiting({ overview: q, names, who }: { overview: QueueOvervi
           <p className={css.note}>Nothing now.</p>
         ) : (
           <ul className={w.docs}>
+            {marks.map(({number,title,mark}) => <li key={number} className={w.docRow}>
+              <a href={workHref(workPath.task(number))}>Questionable #{number} {title} · {mark && nameOf(names,mark.marker)} · {mark?.question} {mark?.concerns.map(c => c.concern).join(' · ')}</a>
+            </li>)}
             {questions.map((x) => (
               <QuestionRow key={`${x.task}/${x.citation}`} question={x} />
             ))}

@@ -25,6 +25,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.QueueAutoMerge
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.QueueTask
@@ -174,6 +175,24 @@ defmodule Oneiroi.Brain.AutoMergeTest do
   end
 
   defp merge_review(ctx, n), do: act(ctx, n, "PR review")
+
+  test "a questionable task leaves the merge candidates", ctx do
+    n = all_approved(ctx)
+    id = merge_review(ctx, n).act_id
+    candidate = &(&1.household == ctx.h and &1.task == n)
+    assert Enum.any?(QueueAutoMerge.candidates(), candidate)
+
+    assert {:ok, _} =
+             Oneiroi.Sunna.queue_action(
+               ctx.h,
+               "mark",
+               %{"task" => n, "question" => "Why?"},
+               ctx.andrew
+             )
+
+    refute Enum.any?(QueueAutoMerge.candidates(), candidate)
+    assert :none == Oneiroi.Sunna.queue_auto_merge_gate(ctx.h, n, id)
+  end
 
   test "E6: merges when every part holds, with a merge commit at the approved head and the witness's token, and settles the review naming the gate",
        ctx do

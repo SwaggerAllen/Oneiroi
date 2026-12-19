@@ -47,6 +47,20 @@ defmodule Oneiroi.Sunna.QuestionWakes do
   # A document reset's cancelled step and its questions withdrawn
   # (sunna#206): the holder and each answerer told, read off the events,
   # since the reset removes the step from the task.
+  def handle(%E.StepCancelled{reason: "Outcome changed at " <> _} = e, _metadata),
+    do: told("outcome_cancelled", e, e.act, e.holder, e.reason)
+
+  def handle(%E.OutcomeChanged{} = e, _metadata) do
+    for q <- e.closed, do: told("outcome_closed", e, get(q, :question), get(q, :answerer), e.note)
+    :ok
+  end
+
+  def handle(%E.MarkChanged{what: "mark referred"} = e, _),
+    do: told("mark_referred", e, "#{e.task}/mark", e.answerer, e.note)
+
+  def handle(%E.MarkChanged{question: nil, answerer: a} = e, _) when is_binary(a),
+    do: told("mark_closed", e, "#{e.task}/mark", a, e.what)
+
   def handle(%E.StepCancelled{} = e, _metadata),
     do: told("cancelled", e, e.act, e.holder, e.reason)
 
@@ -63,10 +77,16 @@ defmodule Oneiroi.Sunna.QuestionWakes do
   defp get(map, key), do: Map.get(map, key) || Map.get(map, to_string(key))
 
   defp told(direction, e, act, holder, reason) do
+    keys = [:direction, :household_id, :act]
+
+    unique =
+      if direction in ["mark_referred", "outcome_cancelled"], do: keys ++ [:move_at], else: keys
+
     Jobs.enqueue(
       QuestionWorker,
       %{
         "direction" => direction,
+        "move_at" => DateTime.to_iso8601(e.at),
         "household_id" => e.id,
         "task" => e.task,
         "act" => act,
@@ -75,7 +95,7 @@ defmodule Oneiroi.Sunna.QuestionWakes do
       },
       unique: [
         period: :infinity,
-        keys: [:direction, :household_id, :act],
+        keys: unique,
         states: [:available, :scheduled, :executing, :retryable, :completed]
       ]
     )

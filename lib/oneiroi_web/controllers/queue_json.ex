@@ -279,6 +279,11 @@ defmodule OneiroiWeb.QueueJSON do
   defp card_fields,
     do:
       Map.merge(step_fields(), %{
+        retired_labels: %Schema{type: :array, items: %Schema{type: :string}},
+        labels: %Schema{type: :array, items: %Schema{type: :string}},
+        mark: mark(),
+        batch: %Schema{type: :integer, nullable: true},
+        batch_rule: %Schema{type: :string, nullable: true},
         act: %Schema{type: :string},
         line: %Schema{
           allOf: [ref("QueueLine")],
@@ -379,7 +384,7 @@ defmodule OneiroiWeb.QueueJSON do
         "An activity as a card: its own fields plus its task's, its place in the one order (sunna#143), what its task waits on (sunna#144), when it was taken (sunna#148), when a question was answered, and its holder's work line.",
       type: :object,
       additionalProperties: false,
-      required: Map.keys(card_fields()),
+      required: Map.keys(card_fields()) -- [:retired_labels, :labels, :mark, :batch, :batch_rule],
       properties: card_fields()
     }
   end
@@ -398,7 +403,7 @@ defmodule OneiroiWeb.QueueJSON do
         "A card that will come to the member later (sunna#191's second group), never counted, with what opens it.",
       type: :object,
       additionalProperties: false,
-      required: Map.keys(props),
+      required: Map.keys(props) -- [:retired_labels, :labels, :mark, :batch, :batch_rule],
       properties: props
     }
   end
@@ -484,7 +489,10 @@ defmodule OneiroiWeb.QueueJSON do
               number: %Schema{type: :integer},
               title: %Schema{type: :string},
               owner: %Schema{type: :string},
+              labels: %Schema{type: :array, items: %Schema{type: :string}},
+              mark: mark(),
               may_move: %Schema{type: :boolean},
+              earlier: history_lines(),
               groups: %Schema{
                 type: :array,
                 items: %Schema{
@@ -507,6 +515,53 @@ defmodule OneiroiWeb.QueueJSON do
     }
   end
 
+  defp mark do
+    %Schema{
+      type: :object,
+      nullable: true,
+      required: ~w(marker answerer question concerns merges at)a,
+      properties: %{
+        marker: %Schema{type: :string},
+        answerer: %Schema{type: :string},
+        question: %Schema{type: :string},
+        at: %Schema{type: :string},
+        concerns: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            required: [:by, :at, :concern],
+            properties: %{
+              by: %Schema{type: :string},
+              at: %Schema{type: :string},
+              concern: %Schema{type: :string}
+            }
+          }
+        },
+        merges: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            properties: %{
+              pr: %Schema{type: :string},
+              sha: %Schema{type: :string},
+              base: %Schema{type: :string, nullable: true}
+            }
+          }
+        },
+        referral: %Schema{
+          type: :object,
+          nullable: true,
+          properties: %{
+            by: %Schema{type: :string},
+            note: %Schema{type: :string},
+            outcome: %Schema{type: :string, nullable: true},
+            recommendation: %Schema{type: :string}
+          }
+        }
+      }
+    }
+  end
+
   defp task do
     %Schema{
       title: "QueueTask",
@@ -518,6 +573,10 @@ defmodule OneiroiWeb.QueueJSON do
            status open_layer opened_by opened_at completed_at archived_at note closed source_task
            source_act resolve_conflicts bounces escalated)a,
       properties: %{
+        labels: %Schema{type: :array, items: %Schema{type: :string}},
+        mark: mark(),
+        batch: %Schema{type: :integer, nullable: true},
+        batch_rule: %Schema{type: :string, nullable: true},
         number: %Schema{type: :integer},
         project: %Schema{type: :string},
         slug: %Schema{type: :string},
@@ -644,6 +703,13 @@ defmodule OneiroiWeb.QueueJSON do
       required:
         ~w(household_id me paused paused_at parallel members projects templates starters tasks)a,
       properties: %{
+        labels: %Schema{
+          type: :object,
+          additionalProperties: %Schema{
+            type: :object,
+            properties: %{meaning: %Schema{type: :string}, retired: %Schema{type: :boolean}}
+          }
+        },
         household_id: %Schema{type: :string},
         me: %Schema{type: :string},
         paused: %Schema{
@@ -751,6 +817,11 @@ defmodule OneiroiWeb.QueueJSON do
           additionalProperties: false,
           required: ~w(kind number name open top tasks)a,
           properties: %{
+            batch_kind: %Schema{type: :string},
+            rule: %Schema{type: :string, nullable: true},
+            retired: %Schema{type: :array, items: %Schema{type: :string}},
+            saved_by: %Schema{type: :string, nullable: true},
+            saved_at: %Schema{type: :string, nullable: true},
             kind: %Schema{type: :string, enum: ["batch"]},
             number: %Schema{type: :integer},
             name: %Schema{type: :string, nullable: true},
@@ -778,32 +849,18 @@ defmodule OneiroiWeb.QueueJSON do
     %Schema{
       title: "BacklogFinished",
       description:
-        "What finished (sunna#103): a task done or dropped, or a batch once every task in it has.",
-      oneOf: [
-        %Schema{
-          type: :object,
-          additionalProperties: false,
-          required: ~w(kind number name at)a,
-          properties: %{
-            kind: %Schema{type: :string, enum: ["batch"]},
-            number: %Schema{type: :integer},
-            name: %Schema{type: :string, nullable: true},
-            at: %Schema{type: :string, format: :"date-time"}
-          }
-        },
-        %Schema{
-          type: :object,
-          additionalProperties: false,
-          required: ~w(kind number status batch at)a,
-          properties: %{
-            kind: %Schema{type: :string, enum: ["task"]},
-            number: %Schema{type: :integer},
-            status: %Schema{type: :string, enum: ["complete", "dropped"]},
-            batch: %Schema{type: :integer, nullable: true},
-            at: %Schema{type: :string, format: :"date-time"}
-          }
-        }
-      ]
+        "What finished (sunna#234), a task done or dropped with its batch at the time.",
+      type: :object,
+      additionalProperties: false,
+      required: ~w(kind number status batch at)a,
+      properties: %{
+        batch_deleted: %Schema{type: :boolean},
+        kind: %Schema{type: :string, enum: ["task"]},
+        number: %Schema{type: :integer},
+        status: %Schema{type: :string, enum: ["complete", "dropped"]},
+        batch: %Schema{type: :integer, nullable: true},
+        at: %Schema{type: :string, format: :"date-time"}
+      }
     }
   end
 
@@ -832,6 +889,18 @@ defmodule OneiroiWeb.QueueJSON do
       additionalProperties: false,
       required: [:who, :now, :questions, :ready, :not_scheduled, :later, :owned],
       properties: %{
+        marks: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            required: [:number, :title, :mark],
+            properties: %{
+              number: %Schema{type: :integer},
+              title: %Schema{type: :string},
+              mark: mark()
+            }
+          }
+        },
         who: %Schema{type: :string},
         questions: %Schema{
           type: :array,
@@ -965,27 +1034,30 @@ defmodule OneiroiWeb.QueueJSON do
         layers: %Schema{type: :array, items: %Schema{type: :array, items: ref("QueueActivity")}},
         waits_on: %Schema{type: :array, items: ref("QueueTaskWait")},
         waiting_tasks: %Schema{type: :array, items: ref("QueueTaskWait")},
-        history: %Schema{
-          type: :array,
-          items: %Schema{
-            type: :object,
-            additionalProperties: false,
-            required: ~w(act_id what outcome pin note actor_kind actor_id at)a,
-            properties: %{
-              act_id: %Schema{type: :string, nullable: true},
-              what: %Schema{type: :string},
-              outcome: %Schema{type: :string, nullable: true},
-              pin: %Schema{type: :string, nullable: true},
-              note: %Schema{type: :string, nullable: true},
-              actor_kind: %Schema{type: :string},
-              actor_id: %Schema{type: :string, nullable: true},
-              at: %Schema{type: :string, format: :"date-time"}
-            }
-          }
-        }
+        history: history_lines()
       }
     }
   end
+
+  defp history_lines,
+    do: %Schema{
+      type: :array,
+      items: %Schema{
+        type: :object,
+        additionalProperties: false,
+        required: ~w(act_id what outcome pin note actor_kind actor_id at)a,
+        properties: %{
+          act_id: %Schema{type: :string, nullable: true},
+          what: %Schema{type: :string},
+          outcome: %Schema{type: :string, nullable: true},
+          pin: %Schema{type: :string, nullable: true},
+          note: %Schema{type: :string, nullable: true},
+          actor_kind: %Schema{type: :string},
+          actor_id: %Schema{type: :string, nullable: true},
+          at: %Schema{type: :string, format: :"date-time"}
+        }
+      }
+    }
 
   defp merge do
     %Schema{
@@ -1258,6 +1330,8 @@ defmodule OneiroiWeb.QueueJSON do
   defp question_listed do
     props =
       Map.merge(question_fields(), %{
+        labels: %Schema{type: :array, items: %Schema{type: :string}},
+        mark: mark(),
         title: %Schema{type: :string, description: "Its task's title."},
         open_for: %Schema{
           type: :integer,
@@ -1272,7 +1346,7 @@ defmodule OneiroiWeb.QueueJSON do
         "A question as a list or one read carries it (sunna#197), with its task's title.",
       type: :object,
       additionalProperties: false,
-      required: Map.keys(props),
+      required: Map.keys(props) -- [:labels, :mark],
       properties: props
     }
   end
@@ -1301,6 +1375,8 @@ defmodule OneiroiWeb.QueueJSON do
       additionalProperties: false,
       required: [:number, :title, :project, :status],
       properties: %{
+        labels: %Schema{type: :array, items: %Schema{type: :string}},
+        mark: mark(),
         number: %Schema{type: :integer},
         title: %Schema{type: :string},
         project: %Schema{type: :string},

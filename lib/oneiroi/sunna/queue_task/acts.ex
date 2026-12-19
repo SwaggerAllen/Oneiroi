@@ -54,6 +54,9 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
     task = after_s.tasks[c.task]
 
     cond do
+      is_map(Map.get(task, :mark)) ->
+        events
+
       task.status == "open" and G.complete?(task, after_s.acts) ->
         events ++ [%E.TaskCompleted{actor: c.actor, at: c.at, id: c.id, task: c.task}]
 

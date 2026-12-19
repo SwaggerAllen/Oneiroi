@@ -36,7 +36,9 @@ defmodule Oneiroi.Sunna.QueueMergePass do
     Scope.platform(fn ->
       Repo.all(
         from(t in S.Task,
-          where: t.status == "open" and t.resolve_conflicts == true and is_nil(t.archived_at),
+          where:
+            is_nil(t.mark) and t.status == "open" and t.resolve_conflicts == true and
+              is_nil(t.archived_at),
           distinct: true,
           select: t.household_id
         )
@@ -91,7 +93,7 @@ defmodule Oneiroi.Sunna.QueueMergePass do
         R.pr_citation?(a.artifact)
 
   defp candidate(household_id, number, review) do
-    with %{layers: layers} <- QueueReads.task(household_id, number),
+    with %{layers: layers, task: %{mark: nil}} <- QueueReads.task(household_id, number),
          i when is_integer(i) <-
            Enum.find_index(layers, &Enum.any?(&1, fn a -> a.act_id == review.act_id end)),
          earlier = layers |> Enum.take(i) |> List.flatten(),

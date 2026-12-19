@@ -34,6 +34,7 @@ defmodule Oneiroi.Apsu.Spans do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Error
   alias Oneiroi.Apsu.Health
+  alias Oneiroi.Apsu.Vault
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
@@ -301,6 +302,63 @@ defmodule Oneiroi.Apsu.Spans do
 
   # A unit already running in this process keeps the count: the inner
   # one's work is the outer one's.
+  # Only common delivery on an ordinary shared turn. Do not attach
+  # arbitrary metadata, adapter names, user-defined kinds or raw hashes.
+  def common_delivery(ref, route, adapter, runtime, us, injections)
+      when route in [:platform, :adapter, :runner] and is_integer(us) do
+    {items, bytes} = delivered_section(injections)
+
+    report = %{
+      lane: "common",
+      route: route,
+      turn: Vault.recall_digest(ref),
+      adapter: Vault.recall_digest(adapter || ""),
+      runtime: runtime_name(runtime),
+      count: length(items),
+      kinds: Enum.frequencies_by(items, &family/1),
+      tokens: div(byte_size(bytes) + 3, 4),
+      us: us,
+      ms: div(us, 1000),
+      digest: Vault.recall_digest(bytes)
+    }
+
+    :telemetry.execute([:oneiroi, :apsu, :common_delivery], %{duration_us: us}, report)
+
+    case Process.get(@key) do
+      nil -> :ok
+      span -> Process.put(@key, Map.put(span, :recall, report))
+    end
+
+    :ok
+  rescue
+    exception ->
+      error = Error.caught(:apsu_spans_unwritten, :apsu_spans_common_delivery_raised, exception)
+
+      Logger.warning(
+        "apsu: common delivery measurement unavailable",
+        Oneiroi.Error.metadata(error)
+      )
+
+      :ok
+  end
+
+  defp delivered_section(injections) do
+    case Enum.find(injections, &(&1.label == "index" and is_list(&1[:common]))) do
+      nil -> {[], ""}
+      section -> {section.common, section.text || ""}
+    end
+  end
+
+  defp runtime_name(name) when name in ~w(claude-code codex openclaw platform), do: name
+  defp runtime_name(name), do: Vault.recall_digest(name || "")
+
+  defp family(%{target: target}) do
+    case String.split(target, "/", parts: 2) do
+      [kind, _] when kind in ~w(bookmark journal scenes position letter transcript) -> kind
+      _ -> "document"
+    end
+  end
+
   defp start(kind, meta) do
     if is_nil(Process.get(@key)) do
       fresh_trace(kind)
@@ -381,7 +439,7 @@ defmodule Oneiroi.Apsu.Spans do
       db_count: span.db_count,
       db_ms: round(span.db_ms),
       queue_ms: round(span.queue_ms),
-      exports: exports,
+      exports: if(span[:recall], do: Map.put(exports, "recall", span.recall), else: exports),
       events: span.events,
       failed: failed?,
       sampled: sampled?

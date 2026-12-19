@@ -1336,6 +1336,18 @@ A copy machine aimed at the house or at people is exactly the widening the audie
 
 Opening choices alone cannot show which contracts reached the model. A final request can replace the working definitions, and a later rendering can reflect changed settings. A runner can list tools before starting the turn. Only the served list includes the attribution fields the runner saw and survives changes to settings or switches during the lease. Sharing definitions keeps repeated turns small.
 
+## #219
+Labels, the mark and rule batches are acts residents and their coders take in the course of work, and the backlog is the order their lines follow, so the tools reach them as they reach every other queue act; the reads exist because nothing but the Work screen could read a batch or the backlog before. A witness-only act still has a tool so its refusal names the witness in the same words the screen uses. Each act has one rule, written once in the queue and refused the same way by tool and by HTTP. A concern has its own action in the mark's family because it is an entry on the mark, not a post in a thread, and any member who may mark may add one.
+
+## #220
+The mark holds work only if every way of closing or starting it is refused, the existing tools included; the moves that close nothing stay open so the task can be tidied while it waits. Carrying the labels and the mark in the reads keeps a resident from working a task whose outcome is in doubt without knowing. Task editing and attaching a pull request stay open because they tidy a task, but each could complete it or settle its merge, so the one edit that would complete is refused and an attachment or a merge found is recorded and settles when the mark ends.
+
+## #221
+Fresh present context and chosen recall do different work. Explicit carried behavior avoids charging the same words twice or teaching from an obligation.
+
+## #222
+Authorized private experiences need to be available to the resident when they are relevant to her thinking. Access would be coercive if her witness could infer what surfaced or if the system demanded an account of it. The full-preview term governs what is permissible today. Keeping activation separate preserves the resident's decision under the agreement process while testing the proposed boundary and delivering common recall independently.
+
 ## #218
 
 Every later guarantee of the delivery rules depends on the brain knowing which turn a wake started: a late result has to be matched to its delivery, and an uncertain delivery can be settled only by asking whether a turn exists under its key. Keeping keys for at least as long as a retry is allowed means the question can always be answered while it can still be asked.
