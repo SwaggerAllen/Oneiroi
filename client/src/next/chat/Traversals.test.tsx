@@ -1,3 +1,4 @@
+import { turnLearning } from './evidenceData';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -32,6 +33,44 @@ describe('traversal runs under "What she was given"', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it('28 · reads recorded paths, budgets, use citations and changes on demand', async () => {
+    vi.spyOn(api, 'injections').mockResolvedValue(given);
+    vi.spyOn(api, 'traversals').mockResolvedValue(traversals);
+    const read = vi.spyOn(api, 'turnLearning').mockResolvedValue(turnLearning);
+    open();
+    expect(read).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Memory evidence'));
+    expect(await screen.findByText(/Feedback · list · live/)).toBeTruthy();
+    expect(read).toHaveBeenCalledWith('r1', 't-2');
+    expect(screen.getByText(/commitment.*carried/)).toBeTruthy();
+    fireEvent.click(screen.getByText(/journal.*considered · returned · read · used/));
+    expect(screen.getAllByText(/Revision 4 · Unpinned · Deduplicated/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/124 of 1500 estimated tokens · 8 line limit/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/snapshot\/9 · Historical pin 1bc8 · Anchor section-1/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/cited · empty path/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/bookmark\/1 → learned → journal/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/via reply/)).toBeTruthy();
+    expect(screen.getAllByText(/via feedback/)).toHaveLength(2);
+    expect(screen.getByText(/Use citation · journal.*feedback and output/)).toBeTruthy();
+    expect(screen.getByText(/tick · 0.2 → 0.18/)).toBeTruthy();
+    expect(screen.getByText(/co-use · none → 0.1/)).toBeTruthy();
+  });
+
+  it('37 · drops stale evidence when a new read is denied', async () => {
+    vi.spyOn(api, 'injections').mockResolvedValue(given);
+    vi.spyOn(api, 'traversals').mockResolvedValue(traversals);
+    vi.spyOn(api, 'turnLearning').mockResolvedValueOnce(turnLearning).mockRejectedValue(new Error('denied'));
+    open();
+    const toggle = screen.getByText('Memory evidence');
+    fireEvent.click(toggle);
+    expect(await screen.findByText(/tick · 0.2 → 0.18/)).toBeTruthy();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(screen.queryByText(/tick ·/)).toBeNull());
+    fireEvent.click(toggle);
+    expect(await screen.findByText('No record available.')).toBeTruthy();
+    expect(screen.queryByText(/tick ·/)).toBeNull();
   });
 
   it('reads the runs only when it opens, beside the context, for that turn', async () => {

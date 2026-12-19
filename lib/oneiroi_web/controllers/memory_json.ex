@@ -16,7 +16,8 @@ defmodule OneiroiWeb.MemoryJSON do
       "Bookmark" => bookmark_schema(),
       "Tag" => tag_schema(),
       "IndexNow" => index_now_schema(),
-      "RetrievalCount" => retrieval_count_schema()
+      "RetrievalCount" => retrieval_count_schema(),
+      "TurnLearning" => turn_learning_schema()
     }
   end
 
@@ -119,6 +120,115 @@ defmodule OneiroiWeb.MemoryJSON do
     }
   end
 
+  defp array(schema), do: %Schema{type: :array, items: schema}
+
+  defp object(fields) do
+    %Schema{
+      type: :object,
+      additionalProperties: false,
+      required: Map.keys(fields),
+      properties: fields
+    }
+  end
+
+  defp hop_schema do
+    word = %Schema{type: :string}
+    endpoint = %Schema{oneOf: [%Schema{type: :integer}, word]}
+
+    %Schema{
+      type: :object,
+      properties: %{from: endpoint, to: endpoint, label: word, type: word}
+    }
+  end
+
+  # Evidence is versioned by its recorder. Older records and individual
+  # tools may lack any of these fields. An absent path is distinct from [].
+  defp evidence_schema do
+    int = %Schema{type: :integer}
+    word = %Schema{type: :string}
+    optional = %{word | nullable: true}
+
+    origin = %Schema{
+      type: :object,
+      required: [:origin],
+      properties: %{
+        origin: word,
+        anchor: optional,
+        pin: optional,
+        topic: optional,
+        alias: optional,
+        target: optional,
+        path: %{array(hop_schema()) | nullable: true},
+        person: word,
+        weight: %Schema{type: :number}
+      }
+    }
+
+    %Schema{
+      type: :object,
+      nullable: true,
+      properties: %{
+        revision: %Schema{oneOf: [int, word]},
+        pin: optional,
+        anchor: optional,
+        requested: optional,
+        path: optional,
+        span: array(optional),
+        pinned_at: optional,
+        lineage: optional,
+        pinned: %Schema{type: :boolean},
+        deduplicated: %Schema{type: :boolean},
+        score: %Schema{type: :number, nullable: true},
+        origins: array(origin),
+        budget: object(%{lines: int, tokens: int, spent: int, outcome: word})
+      }
+    }
+  end
+
+  defp turn_learning_schema do
+    word = %Schema{type: :string}
+    instant = %Schema{type: :string, format: :"date-time"}
+
+    evidence = evidence_schema()
+    route = object(%{via: word, at: word, evidence: evidence})
+    merged = %{evidence | properties: Map.put(evidence.properties, :routes, array(route))}
+    fact = object(%{target: word, stage: word, via: word, at: instant, evidence: merged})
+
+    source = object(%{target: word, source: word})
+    endpoint = %Schema{oneOf: [word, %Schema{type: :integer}]}
+    weight = %Schema{type: :number, nullable: true}
+    change = object(%{from: endpoint, to: endpoint, step: word, before: weight, after: weight})
+
+    %Schema{
+      title: "TurnLearning",
+      type: :object,
+      additionalProperties: false,
+      required: [:turn_ref, :facts],
+      properties: %{
+        turn_ref: word,
+        facts: array(fact),
+        session_key: word,
+        identity: %{word | nullable: true},
+        reading: word,
+        provenance: %{word | nullable: true},
+        used: array(source),
+        cited: array(source),
+        changes: array(change),
+        at: instant,
+        duplicates: %Schema{type: :integer},
+        returned: %Schema{type: :object, additionalProperties: word},
+        paths: %Schema{type: :object, additionalProperties: array(array(hop_schema()))},
+        refused: array(%Schema{type: :object}),
+        missing:
+          array(%Schema{
+            type: :object,
+            required: [:kind],
+            properties: %{kind: word, target: word, targets: array(word)}
+          })
+      }
+    }
+  end
+
   defp retrieval_count_schema do
     %Schema{
       title: "RetrievalCount",
@@ -133,6 +243,7 @@ defmodule OneiroiWeb.MemoryJSON do
         :returned,
         :read,
         :used,
+        :last_turn_ref,
         :last_returned_at,
         :last_read_at,
         :last_used_at
@@ -145,6 +256,7 @@ defmodule OneiroiWeb.MemoryJSON do
         used: %Schema{type: :integer},
         read: %Schema{type: :integer},
         last_read_at: %Schema{type: :string, format: :"date-time", nullable: true},
+        last_turn_ref: %Schema{type: :string, nullable: true},
         last_returned_at: %Schema{type: :string, format: :"date-time", nullable: true},
         last_used_at: %Schema{type: :string, format: :"date-time", nullable: true}
       }

@@ -46,6 +46,7 @@ defmodule OneiroiWeb.HouseRoutesTest do
     assert [
              %{
                "target" => "bookmark/1",
+               "last_turn_ref" => "t1",
                "read" => 1,
                "used" => 0,
                "returned" => 0,
@@ -56,12 +57,22 @@ defmodule OneiroiWeb.HouseRoutesTest do
 
     OpenApiSpex.TestAssertions.assert_schema(count, "RetrievalCount", OneiroiWeb.ApiSpec.spec())
 
+    route = "/v1/residents/#{ctx.id}/retrieval/turns/t1"
+    evidence = ctx.conn |> get(route) |> json_response(200)
+
+    assert %{
+             "facts" => [%{"target" => "bookmark/1", "stage" => "read", "via" => "bookmark_open"}]
+           } = evidence
+
+    OpenApiSpex.TestAssertions.assert_schema(evidence, "TurnLearning", OneiroiWeb.ApiSpec.spec())
+
     stranger = Fixtures.account!()
 
     other =
       login(stranger)
 
     assert other |> get("/v1/residents/#{ctx.id}/letters") |> json_response(404)
+    assert other |> get(route) |> json_response(404)
     assert other |> get("/v1/residents/#{ctx.id}/retrieval") |> json_response(404)
 
     assert other

@@ -6,6 +6,7 @@ import { declaredDomains } from './domains';
 import { chatKey } from './keys';
 import { soulKey } from '../soul/keys';
 import { useAction } from '../state/useAction';
+import { TurnEvidence } from './TurnEvidence';
 import { TraversalList, TraversalRunView } from './Traversals';
 
 // The index's part of the context (the index plugin's section key), which
@@ -54,13 +55,15 @@ export function TurnTools({
 }
 
 function Given({ residentId, turnRef }: { residentId: string; turnRef: string }) {
-  const parts = useQuery({ queryKey: chatKey(residentId, 'given', turnRef), queryFn: () => api.injections(residentId, turnRef), staleTime: Infinity });
+  const parts = useQuery({ queryKey: chatKey(residentId, 'given', turnRef), queryFn: () => api.injections(residentId, turnRef), gcTime: 0, refetchOnMount: 'always' });
   // The turn's traversal runs (kumbukumbu#155, brain#178), read once with
   // the context and never polled: they are complete when the reply lands.
-  const traversals = useQuery({ queryKey: chatKey(residentId, 'traversals', turnRef), queryFn: () => api.traversals(residentId, turnRef), staleTime: Infinity });
-  const total = (parts.data ?? []).reduce((n, p) => n + p.tokens, 0);
-  const runs = traversals.data?.runs ?? [];
-  const hasIndex = (parts.data ?? []).some((p) => p.label === INDEX);
+  const traversals = useQuery({ queryKey: chatKey(residentId, 'traversals', turnRef), queryFn: () => api.traversals(residentId, turnRef), gcTime: 0, refetchOnMount: 'always' });
+  const visible = parts.isSuccess && !parts.isFetching ? parts.data : undefined;
+  const records = traversals.isSuccess && !traversals.isFetching ? traversals.data : undefined;
+  const total = (visible ?? []).reduce((n, p) => n + p.tokens, 0);
+  const runs = records?.runs ?? [];
+  const hasIndex = (visible ?? []).some((p) => p.label === INDEX);
   // Default context's run rides the index part it explains; with no index
   // part to carry it, it reads among the rest.
   const indexRuns = hasIndex ? runs.filter((r) => r.origin === 'default_context') : [];
@@ -69,8 +72,8 @@ function Given({ residentId, turnRef }: { residentId: string; turnRef: string })
     <div className={css.panel} style={{ flexBasis: '100%' }}>
       {parts.isPending && <p className={css.note}>Reading what she was given…</p>}
       {parts.error && <p className={css.note}>{(parts.error as Error).message}</p>}
-      {parts.data && <p className={css.meta}>{parts.data.length} parts · about {total.toLocaleString()} tokens</p>}
-      {[...(parts.data ?? [])]
+      {visible && <p className={css.meta}>{visible.length} parts · about {total.toLocaleString()} tokens</p>}
+      {[...(visible ?? [])]
         .sort((a, b) => a.position - b.position)
         .map((p) => (
           <details key={`${p.position}-${p.label}`}>
@@ -96,9 +99,10 @@ function Given({ residentId, turnRef }: { residentId: string; turnRef: string })
               ))}
           </details>
         ))}
+      <TurnEvidence residentId={residentId} turnRef={turnRef} />
       {traversals.isPending && <p className={css.note}>Reading her traversals…</p>}
       {traversals.error && <p className={css.note}>{(traversals.error as Error).message}</p>}
-      {traversals.data &&
+      {records &&
         (runs.length === 0 ? (
           <p className={css.note}>No traversal run is recorded on this turn.</p>
         ) : (
