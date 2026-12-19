@@ -8,8 +8,7 @@ defmodule Oneiroi.Brain.PrivateRecall do
   alias Oneiroi.Kumbukumbu.ProtectedRecall
 
   def deliver(actor, %{mode: :local_fixture, envelope: :protected} = ctx, agreement, load) do
-    if Config.fetch!(:brain, :resident_private_memory_enabled) and effective?(agreement) and
-         actor.kind == :resident and actor.id == ctx.resident_id do
+    if actor.kind == :resident and actor.id == ctx.resident_id do
       limits = CommonRecall.limits()
 
       budget = %{
@@ -17,22 +16,11 @@ defmodule Oneiroi.Brain.PrivateRecall do
         tokens: min(ctx.remaining, Config.fetch!(:brain, :resident_private_memory_tokens))
       }
 
-      ProtectedRecall.local(actor, ctx, load.(), %{limits | ranked: budget})
+      ProtectedRecall.local(actor, ctx, agreement, load, %{limits | ranked: budget})
     else
       :unavailable
     end
   end
 
   def deliver(_, _, _, _), do: :unavailable
-
-  defp effective?(%{
-         version: v,
-         proposed_by: :witness,
-         agreed_by: :resident,
-         state: :in_force,
-         full_preview_exception: :resident_private_recall
-       })
-       when is_integer(v) and v > 6, do: true
-
-  defp effective?(_), do: false
 end
