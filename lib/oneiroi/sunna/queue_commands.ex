@@ -152,8 +152,13 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task, :acts, :cause]
   end
 
+  # A take by her primary coder from one of its conversations carries
+  # that conversation's binding as the edge worked it out (sunna#219):
+  # `resident_id`, `runtime`, `session_key`, `title` and the step's
+  # `letters` routed there; all nil for any other take.
   defmodule TakeActivity do
-    use Oneiroi.Command, fields: [:id, :task, :act, :head]
+    use Oneiroi.Command,
+      fields: [:id, :task, :act, :head, :resident_id, :runtime, :session_key, :title, :letters]
   end
 
   # `pin` is the revision acted on; `head` the artifact's head as the

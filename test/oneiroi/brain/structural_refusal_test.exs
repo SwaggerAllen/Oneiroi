@@ -642,11 +642,12 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
         for {_, args, _} <- faults(original, valid(original)), refs <- [%{}, full] do
           context = %{wake_refs: refs, action: action}
           assert {:refused, words} = Structure.check(spec, args, context)
+          assert {:ok, example} = Structure.example(spec, args, context)
           {family, parsed} = Oneiroi.ToolCallFixture.parse_example(words)
           assert family == action.family
           assert {operation, params} = Map.pop(parsed, "action")
           assert operation == action.action
-          assert params == Structure.example(spec, args, context)
+          assert params == example
           assert {:ok, _} = Structure.check(spec, params, context)
         end
       end
@@ -656,6 +657,90 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       for %Spec{} = spec <- Tools.specs() do
         assert {:ok, _} = Structure.check(spec, valid(spec)), spec.name
       end
+    end
+  end
+
+  describe "when an example cannot be shown (brain#185)" do
+    setup do
+      key = {Structure, :unsatisfiable, "contradiction", "left"}
+      :persistent_term.erase(key)
+      on_exit(fn -> :persistent_term.erase(key) end)
+
+      spec =
+        Spec.new(
+          "contradiction",
+          "",
+          %{left: %{type: "integer"}, right: %{type: "integer"}},
+          [:left, :right],
+          kind: :write,
+          constraints: [%{exactly_one: ~w(left right)}]
+        )
+
+      {:ok, spec: spec}
+    end
+
+    test "7: completing a choice already filled on both sides fails explicitly", %{spec: spec} do
+      assert {:unsatisfiable, "left"} = Structure.example(spec, %{"left" => 1}, %{})
+      assert {:refused, words} = Structure.check(spec, %{"left" => 1}, %{})
+
+      assert words ==
+               Enum.join(
+                 [
+                   opening(),
+                   "- right is required and was not given.",
+                   "At fault: right: integer.",
+                   "contradiction's parameters: left, right.",
+                   "Send the call again with right (integer)."
+                 ],
+                 "\n"
+               )
+    end
+
+    test "8: the sample fails its own check at a nested field" do
+      item = %{
+        type: "object",
+        properties: %{choice: %{type: "string", enum: []}},
+        required: [:choice]
+      }
+
+      spec = Spec.new("empty_enum", "", %{item: item}, [:item], kind: :write)
+      assert {:unsatisfiable, "item.choice"} = Structure.example(spec, %{}, %{})
+      assert {:refused, words} = Structure.check(spec, %{}, %{})
+      assert words =~ "item is required"
+      refute words =~ "A call that fits:"
+    end
+
+    test "9: a missing sample property leaves the refusal and listing intact" do
+      spec = Spec.new("missing_property", "", %{}, [:slug], kind: :write)
+      context = %{action: %{family: "book", action: "read"}}
+      assert {:refused, words} = Structure.check(spec, %{}, context)
+
+      assert words ==
+               Enum.join(
+                 [
+                   opening(),
+                   "- slug is required and was not given.",
+                   "At fault: slug: any.",
+                   "missing_property's parameters: none.",
+                   "Send the call again with slug (any).",
+                   ~s|book (action: "list") lists your books.|
+                 ],
+                 "\n"
+               )
+    end
+
+    test "10: warn once for the tool and sample field without the call", %{spec: spec} do
+      log =
+        ExUnit.CaptureLog.capture_log([level: :warning], fn ->
+          for _ <- 1..2 do
+            assert {:refused, _} =
+                     Structure.check(spec, %{"sentinel_key" => "sentinel_value"}, %{})
+          end
+        end)
+
+      assert length(Regex.scan(~r/contradiction at left/, log)) == 1
+      refute log =~ "sentinel_key"
+      refute log =~ "sentinel_value"
     end
   end
 

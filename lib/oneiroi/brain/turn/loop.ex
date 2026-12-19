@@ -79,7 +79,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
       # the feedback costs no extra call.
       feedback_only?(calls, result) ->
         {results, turn} = run_tools(turn, calls)
-        repair_feedback(turn, messages, %{result | tool_calls: []}, calls, results)
+        repair_feedback(turn, messages, result, {calls, results}, false)
 
       round < rounds ->
         {results, turn} = run_tools(turn, calls)
@@ -116,13 +116,22 @@ defmodule Oneiroi.Brain.Turn.Loop do
       true ->
         feedback = Enum.filter(calls, &feedback_call?/1)
         {results, turn} = run_tools(turn, feedback)
-        repair_feedback(Map.put(turn, :rounds_spent, true), messages, result, feedback, results)
+
+        repair_feedback(
+          Map.put(turn, :rounds_spent, true),
+          messages,
+          result,
+          {feedback, results},
+          true
+        )
     end
   end
 
   # Only terminal results need delivery. A successful call owns the
   # slot, and ordinary rounds already return their results (brain#198).
-  defp repair_feedback(turn, messages, result, calls, results) do
+  defp repair_feedback(turn, messages, result, {calls, results}, keep_calls?) do
+    original = if keep_calls?, do: result, else: %{result | tool_calls: []}
+
     if calls != [] and turn.mode not in [:trial, :oracle] and is_nil(turn.feedback.answer) and
          Map.get(turn, :feedback_repair, :unused) == :unused do
       turn = Map.put(turn, :feedback_repair, :spent)
@@ -133,15 +142,21 @@ defmodule Oneiroi.Brain.Turn.Loop do
           tools: Tools.feedback_definition(turn)
         )
 
-      original = %{result | tool_calls: []}
-
       case ask(turn, request) do
         {:ok, reply} -> finish_repair(turn, original, reply)
-        {:stopped, by, said} -> {{:stopped, by, to_string(original.content) <> said}, turn}
+        {:stopped, by, said} -> {{:stopped, by, join_words(original.content, said)}, turn}
         {:error, _} -> {{:ok, original}, turn}
       end
     else
-      {{:ok, result}, turn}
+      {{:ok, original}, turn}
+    end
+  end
+
+  defp join_words(original, more) do
+    cond do
+      blank?(more) -> original
+      blank?(original) -> more
+      true -> original <> "\n\n" <> more
     end
   end
 
@@ -155,11 +170,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
       {nil, {calls, []}} ->
         {_, turn} = run_tools(turn, calls)
 
-        words =
-          if blank?(reply.content),
-            do: original.content,
-            else: to_string(original.content) <> "\n\n" <> reply.content
-
+        words = join_words(original.content, reply.content)
         {{:ok, %{original | content: words}}, turn}
 
       {by, _} ->

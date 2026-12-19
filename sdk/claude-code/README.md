@@ -421,8 +421,10 @@ oneiroi-delegate --step <task.act> --worktree <path> --brief <file> --lease <lea
   its read denials, the worker profile and the strict, empty MCP
   configuration are unchanged.
 - The lease is the line "Delegation lease for this turn: …" in the
-  primary's turn context (kumbukumbu#170). It is good until that turn
-  ends; one turn's runs share it.
+  primary's turn context (kumbukumbu#170). It is good until that
+  conversation ends, so a later turn may present an earlier turn's
+  lease; one turn's runs share it, and each run stays the turn's whose
+  lease registered it.
 - The primary makes the worktree (`git worktree add` under the folder)
   and chooses its branch; the command never makes, removes or switches
   one. One run per worktree; several worktrees at once, up to the cap.
