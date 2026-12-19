@@ -101,11 +101,17 @@ defmodule Oneiroi.Brain.Runner do
   @spec run(map(), (-> {map(), list()}), (nil | {map(), list()} -> term())) :: term()
   def run(entry, open, platform) do
     :ok = Board.post(entry, self(), Clock.now())
-    wait(%{entry: entry, open: open, platform: platform, opened: nil})
+    wait(%{entry: entry, open: open, platform: platform, opened: nil, lease: nil, mcp: nil})
   end
 
   defp wait(s) do
     receive do
+      {:runner_lease, lease} ->
+        wait(%{s | lease: lease, mcp: nil})
+
+      {:runner, {:listing, lease}, reply} ->
+        list_tools(s, lease, reply)
+
       # Her budget line read as the platform's call reads it, when the
       # turn would run (brain#160's fourth answer): spent, the turn ends
       # as a platform turn's budget stop does, and the runner is told.
@@ -116,8 +122,7 @@ defmodule Oneiroi.Brain.Runner do
         missing_words(s, held, reply)
 
       {:runner, {:complete, done}, reply} ->
-        s = opened(s)
-        result = complete(s.opened, s.entry, done)
+        result = complete(s, done)
         answer(reply, :ok)
         result
 
@@ -144,7 +149,9 @@ defmodule Oneiroi.Brain.Runner do
     end
   end
 
-  defp start(%{opened: {%{dropped_call: _} = turn, []}}, reply) do
+  defp start(%{opened: {%{dropped_call: _}, []}} = s, reply) do
+    turn = ending_turn(s)
+
     answer(
       reply,
       {:error,
@@ -164,6 +171,7 @@ defmodule Oneiroi.Brain.Runner do
 
       {:error, stop} ->
         answer(reply, {:error, stop})
+        turn = ending_turn(s)
         Capture.conclude({{:error, stop}, turn}, turn)
     end
   end
@@ -175,23 +183,39 @@ defmodule Oneiroi.Brain.Runner do
       tools: held.tools
     }
 
-    result = complete(opened(s).opened, s.entry, done)
+    result = complete(s, done)
     answer(reply, :ok)
     result
   end
 
-  # A stop or refusal can precede the runner's start. Only a lease that
-  # already opened had an MCP list. A platform fallback records its own requests.
-  defp ending_turn(%{opened: nil} = s), do: elem(opened(s).opened, 0)
-  defp ending_turn(%{opened: {turn, _}}), do: record_mcp(turn)
+  # The board can lease a turn before start. Serialize the first listing in
+  # the turn task so concurrent requests and capture all use the same value.
+  defp list_tools(%{lease: lease} = s, lease, reply) do
+    turn = if s.opened, do: elem(s.opened, 0), else: s.entry
+    tools = s.mcp || Tools.mcp_listing(turn)
+    answer(reply, {:ok, tools})
+    wait(%{s | mcp: tools})
+  end
 
-  defp record_mcp(turn),
-    do: Presentations.record(turn, "opened", Tools.mcp_definitions_for(turn), 0)
+  defp list_tools(s, _expired, reply) do
+    answer(
+      reply,
+      {:error,
+       Error.new(:brain_runner_lease_lapsed, :brain_runner_listing_lease_lapsed,
+         turn_ref: s.entry.turn_ref
+       )}
+    )
+
+    wait(s)
+  end
+
+  defp ending_turn(s) do
+    {turn, _messages} = opened(s).opened
+    Presentations.record(turn, "opened", s.mcp || [], 0)
+  end
 
   defp opened(%{opened: nil} = s) do
     {turn, messages} = s.open.()
-    # Pin the exact rendering returned by tools/list for this lease.
-    turn = %{turn | surface: Map.put(turn.surface, :mcp, Tools.mcp_definitions_for(turn))}
 
     :ok =
       Board.put_surface(
@@ -270,7 +294,10 @@ defmodule Oneiroi.Brain.Runner do
   # of her texts between tool rounds is its own message, before the
   # reply, which comes last and alone (brain#159): a wake's closing
   # message (kumbukumbu#77) is the reply, never her narration before it.
-  defp complete({turn, _messages}, entry, done) do
+  defp complete(s, done) do
+    entry = s.entry
+    turn = ending_turn(s)
+
     said =
       for text <- Map.get(done, :said, []), String.trim(text) != "", do: spoke(turn, entry, text)
 
@@ -290,7 +317,6 @@ defmodule Oneiroi.Brain.Runner do
     }
 
     turn = SurfaceKind.put_families(turn, families)
-    turn = record_mcp(turn)
     text = done.reply
     usage = Map.get(done, :usage) || %{}
 

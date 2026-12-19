@@ -156,13 +156,44 @@ defmodule OneiroiWeb.RunnerRoutesTest do
     assert response(request(ctx, "complete", body), 204)
   end
 
-  test "a runner capture keeps the MCP definitions for its lease", ctx do
+  defp listing(ctx) do
+    as(ctx.runner)
+    |> put_req_header("x-oneiroi-turn", ctx.ref)
+    |> post("/mcp", %{jsonrpc: "2.0", id: 1, method: "tools/list"})
+    |> json_response(200)
+    |> get_in(["result", "tools"])
+  end
+
+  defp canonical(map) when is_map(map) do
+    fields = for {k, v} <- Enum.sort(map), do: [Jason.encode!(k), ":", canonical(v)]
+    ["{", Enum.intersperse(fields, ","), "}"]
+  end
+
+  defp canonical(list) when is_list(list),
+    do: ["[", Enum.intersperse(Enum.map(list, &canonical/1), ","), "]"]
+
+  defp canonical(value), do: Jason.encode!(value)
+
+  test "a runner capture keeps the first tools/list across a mid-lease surface change", ctx do
     ctx = ctx |> on_runner("dont_accept") |> start_run()
+    tools = listing(ctx)
+    assert Enum.all?(tools, & &1["inputSchema"]["properties"]["turn"])
+    memory = Enum.find(tools, &(&1["name"] == "memory"))
+    assert memory["inputSchema"]["properties"]["source_turn"]
+    expected = :crypto.hash(:sha256, canonical(tools)) |> Base.encode16(case: :lower)
+
+    assert %{"isError" => false} =
+             call(ctx, "surface", %{action: "set_core", families: ["journal"]})
+
     assert {:ok, held} = Brain.runner_turn(ctx.id, "runner", nil, ctx.ref)
-    tools = Brain.Tools.mcp_definitions_for(held)
+    fresh = held |> Brain.Tools.mcp_listing() |> Jason.encode!() |> Jason.decode!()
+    refute fresh == tools
+    assert listing(ctx) == tools
+
     complete(ctx, %{reply: "Here."})
     surface = Kumbukumbu.turn_surface(ctx.id, ctx.key, ctx.ref)
     assert [%{"role" => "opened", "digest" => digest}] = surface.presentations
+    assert digest == expected
     assert digest == surface.surface_digest
 
     stored =
@@ -172,7 +203,37 @@ defmodule OneiroiWeb.RunnerRoutesTest do
         )
       end)
 
-    assert stored == Jason.decode!(Jason.encode!(tools))
+    assert stored == tools
+  end
+
+  test "tools/list before start pins the listing through start and capture", ctx do
+    ctx = ctx |> on_runner("dont_accept") |> lease_turn()
+    tools = listing(ctx)
+
+    assert %{"isError" => false} =
+             call(ctx, "surface", %{action: "set_core", families: ["journal"]})
+
+    assert %{"system" => _} = request(ctx, "start", %{}) |> json_response(200)
+    assert listing(ctx) == tools
+    complete(ctx, %{reply: "Here."})
+    surface = Kumbukumbu.turn_surface(ctx.id, ctx.key, ctx.ref)
+
+    assert surface.surface_digest ==
+             :crypto.hash(:sha256, canonical(tools)) |> Base.encode16(case: :lower)
+  end
+
+  test "a replacement lease that never lists tools does not inherit the previous listing", ctx do
+    ctx = ctx |> on_runner("dont_accept") |> start_run()
+    assert [_ | _] = listing(ctx)
+
+    assert %{"outcome" => "requeued"} =
+             request(ctx, "failed", %{reason: "crashed"}) |> json_response(200)
+
+    assert leased(ctx)["turn_ref"] == ctx.ref
+    complete(ctx, %{reply: "Here."})
+    surface = Kumbukumbu.turn_surface(ctx.id, ctx.key, ctx.ref)
+    assert surface.presentations == []
+    assert is_nil(surface.surface_digest)
   end
 
   test "E4 flush stop refuses runner start before context", ctx do

@@ -1322,4 +1322,4 @@ A copy machine aimed at the house or at people is exactly the widening the audie
 
 ## #216
 
-Opening choices alone cannot show which contracts reached the model. A final request can replace the working definitions, and a later rendering can reflect changed settings. Sharing definitions keeps repeated turns small.
+Opening choices alone cannot show which contracts reached the model. A final request can replace the working definitions, and a later rendering can reflect changed settings. A runner can list tools before starting the turn. Only the served list includes the attribution fields the runner saw and survives changes to settings or switches during the lease. Sharing definitions keeps repeated turns small.

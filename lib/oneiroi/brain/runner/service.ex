@@ -198,6 +198,13 @@ defmodule Oneiroi.Brain.Runner.Service do
   def turn_for(resident_id, adapter, named, pinned, label),
     do: Board.held_turn(resident_id, adapter, named, pinned, label)
 
+  @doc "Ask the turn task for this lease's listing without opening its context."
+  def listing(resident_id, adapter, named, pinned) do
+    with {:ok, pid, lease} <- Board.listing_target(resident_id, adapter, named, pinned) do
+      Runner.ask(pid, {:listing, lease}, @ask_ms)
+    end
+  end
+
   @doc "Keeps a tool call her runner turn made through MCP, captured with the turn as the platform's are."
   @spec tool_called(String.t(), String.t(), map()) :: :ok
   def tool_called(resident_id, ref, record), do: Board.tool_called(resident_id, ref, record)
