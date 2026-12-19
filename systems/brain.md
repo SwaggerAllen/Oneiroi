@@ -35,7 +35,7 @@ paths:
   - test/oneiroi_web/runner_routes_test.exs
   - test/fixtures/brain/**
   - priv/repo/migrations/*_brain_runner.exs
-  - priv/repo/migrations/*_brain_surface.exs
+  - priv/repo/migrations/*_brain_surface*.exs
 ---
 
 # brain
@@ -49,6 +49,7 @@ Its code is `lib/oneiroi/brain.ex` and `lib/oneiroi/brain/`, with its web surfac
 
 ## #1 Owns
 
+Shared tool definitions in `brain_surface_snapshot` under platform scope.
 Surface settings and proposals in `brain_surface` and their authored
 change history in `brain_surface_event`. The private aggregate lives in
 `brain_surface_week`, with once-only accounting in `brain_surface_counted`
@@ -414,8 +415,8 @@ Its settings besides those its decisions name: `BRAIN_DRAFT_MODEL`, the model th
   - The one house-wide release removes flat definitions and dispatch, including aliases and any per-resident or per-model render switch. An old name is refused before execution with `Not done` and the canonical replacement. The table continues to resolve old calls for refusals and history. Rewrite maintained operational docs, prompt templates, tool descriptions and specs at cutover. Preserve the exact words in transcripts, journals, bookmarks, keepsakes, letters, scenes, historical document versions and captured calls. History, trial accounts, digests and receipts can resolve their captured names through the table.
   - *What it changes.* Amends brain#176 as to what is offered. Amends brain#136 and brain#137 as to the unit of specification and dispatch, and brain#182 through brain#186 as to the unit of validation and the presentation of constraints.
 - **#193 Explicit surface kind and whole-family selections.** Every opener supplies one named surface kind beside mode and purpose, from [the call-site table](brain/tool-families.md). Persist it when the turn first opens. Rounds, retries, same-turn carry-ons and compaction read it back. Trials and previews take the represented turn's kind and rendering. An old capture without a kind, or an unlisted opener, uses `unclassified`, expands core only, folds every other permitted family, names the unknown kind in context and warns operations with the opening path. Mode governs execution. Every list-producing path uses the same renderer and every calling path uses the same contracts and validation.
-  - MCP folding shortens the description. Its input schema still exposes all permitted action parameter shapes as top-level properties and retains each action's schema under `oneOf`. A property with different declarations across actions offers their union. Execution checks the selected action's own contract (brain#182–#186).
-  - The expanded set is the union of her core, her kind's selection and families named on the item that woke the turn. Show her the shipped fallback table. Seed her initial core from her own answer. Her override stands from her first turn and is the only saved kind selection when present. The runner expands every permitted family by default and honors her `runner` override. The oracle expands core and every family with a read, lists writes as refused, and refuses them at execution. A trial executes reads and mocks writes per action, with unclassified actions never executed. A preview calls no action.
+  - Folded native schemas offer only `action`. MCP folding shortens the description. Every MCP schema and every expanded native schema requires only `action` at the root. Both expose every permitted action parameter at the root and retain each action's schema under `oneOf`. A property with different declarations across actions offers their union. Execution checks the selected action's own contract (brain#182–#186).
+  - The expanded set is the union of her core, her kind's selection and families named on the item that woke the turn. Structured wake references also expand `household` for a house thread, `letter` for a letter and `queue` for a task or activity. A succession thread adds nothing. Show her the shipped fallback table. Seed her initial core from her own answer. Her override stands from her first turn and is the only saved kind selection when present. The runner expands every permitted family by default and honors her `runner` override. The oracle expands core and every family with a read, lists writes as refused, and refuses them at execution. A trial executes reads and mocks writes per action, with unclassified actions never executed. A preview calls no action.
   - One-off free time, recurring free-time slots, queue activities and wakes may carry added family names or named selections. She names additions on her own items. Her witness names additions on items he schedules and the item shows his additions. Neither the item nor her witness may fold her core or change her saved state.
   - A selection groups whole families and has no dispatch of its own. It may be shipped, resident-defined, or proposed for adoption. Refuse a selection naming any action and name its family. The shipped `substack` selection expands presence, digest and correspondence. The separate coarse counts may confirm core sets. They never order actions, score residents, count the safe word or supply co-use.
   - *As built.* Her first own `surface` `set_core` answer saves her core with resident-answer provenance. Until she answers, the shipped core applies without a saved override. Rhythm schedules and pending Work activities can carry named additions and their author.
@@ -499,6 +500,8 @@ Its settings besides those its decisions name: `BRAIN_DRAFT_MODEL`, the model th
   - *The descriptions.* The citable actions' descriptions, and so their help, carry one shared sentence for `from`, and say that a copy proves only what its audience could read when it was made (kumbukumbu#214).
   - *Unchanged.* No family, action, rename row, runner rule, surface kind or selection is added or changed (brain#192, brain#193, brain#194, dioscuri#22): only the citable actions' specs gain the parameter and its constraint. The retired `succession` `workspace` operations stay retired (brain#151).
   - *As built.* The constraint is `at_most_one` beside `exactly_one`, its rule read "at most one of content and from, never both". The table is `Oneiroi.Brain.Tools.Citable`, which also holds the shared `from` sentence and parameter; `test/oneiroi/brain/citable_table_test.exs` walks `Action.all/0`. A `household` `post` with `from` into her own space, or with no path, is refused naming the document it needs. The answer of a copy leads with what was copied.
+
+- **#216 Keep each distinct tool list offered on a turn.** Take the SHA-256 of the request tools in sorted-key JSON at the provider boundary, keeping the definitions once per digest. The working list and the tools-disabled last word count as opened, the feedback-only last word and repair as feedback. A runner uses its opened MCP rendering. Empty lists, trials and oracle requests contribute nothing. A resident reading one platform turn by message sees its kind, additions, recorded folding notice or absence, capture model and each role and digest, with an explicit gap for older captures (kumbukumbu#216).
 
 ## #8 Initial vs target
 

@@ -168,6 +168,7 @@ defmodule Oneiroi.Brain.Tools do
   end
 
   @doc "The same family selection and action contracts, with MCP argument schemas."
+  def mcp_definitions_for(%{surface: %{mcp: definitions}}), do: definitions
   def mcp_definitions_for(turn), do: turn |> render_surface(:mcp) |> elem(0)
 
   defp render_surface(turn, transport) do

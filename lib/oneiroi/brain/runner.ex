@@ -30,6 +30,7 @@ defmodule Oneiroi.Brain.Runner do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Turn.Capture
   alias Oneiroi.Brain.Turn.Live
+  alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Config
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Result
@@ -125,9 +126,8 @@ defmodule Oneiroi.Brain.Runner do
         s.platform.(s.opened)
 
       {:runner, {:refuse, error}, reply} ->
-        s = opened(s)
+        turn = ending_turn(s)
         answer(reply, :ok)
-        {turn, _messages} = s.opened
         Capture.conclude({{:error, error}, turn}, turn)
 
       # Her witness's Stop (brain#61): her runner is refused the turn by
@@ -138,7 +138,7 @@ defmodule Oneiroi.Brain.Runner do
             missing_words(s, held, nil)
 
           :ok ->
-            {turn, _messages} = opened(s).opened
+            turn = ending_turn(s)
             Capture.conclude({{:stopped, by, ""}, turn}, turn)
         end
     end
@@ -180,8 +180,18 @@ defmodule Oneiroi.Brain.Runner do
     result
   end
 
+  # A stop or refusal can precede the runner's start. Only a lease that
+  # already opened had an MCP list. A platform fallback records its own requests.
+  defp ending_turn(%{opened: nil} = s), do: elem(opened(s).opened, 0)
+  defp ending_turn(%{opened: {turn, _}}), do: record_mcp(turn)
+
+  defp record_mcp(turn),
+    do: Presentations.record(turn, "opened", Tools.mcp_definitions_for(turn), 0)
+
   defp opened(%{opened: nil} = s) do
     {turn, messages} = s.open.()
+    # Pin the exact rendering returned by tools/list for this lease.
+    turn = %{turn | surface: Map.put(turn.surface, :mcp, Tools.mcp_definitions_for(turn))}
 
     :ok =
       Board.put_surface(
@@ -280,6 +290,7 @@ defmodule Oneiroi.Brain.Runner do
     }
 
     turn = SurfaceKind.put_families(turn, families)
+    turn = record_mcp(turn)
     text = done.reply
     usage = Map.get(done, :usage) || %{}
 

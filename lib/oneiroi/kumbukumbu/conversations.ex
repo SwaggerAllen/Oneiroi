@@ -375,6 +375,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       stopped: stopped,
       dropped_call: dropped,
       coder: opts[:coder],
+      presentations: opts[:presentations],
       # The model the capture reports (kumbukumbu#169): a turn whose start
       # recorded none takes it; as reported, never verified.
       model: reported_model(Keyword.get(opts, :model)),
@@ -804,6 +805,30 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         {:ok, session, seen(scope, Store.messages_range(key, offset, limit)),
          Store.message_count(key)}
       end)
+    end
+  end
+
+  @doc "The resident's recorded tool presentations and verified notice for a single turn."
+  def turn_surface(id, key, ref) do
+    Scope.resident(id, fn ->
+      case Repo.get_by(TurnSurface, resident_id: id, session_key: key, turn_ref: ref) do
+        nil ->
+          nil
+
+        surface ->
+          Map.put(Map.from_struct(surface), :notice, surface_notice(key, ref))
+      end
+    end)
+  end
+
+  # Only infer that nothing was folded when the context fingerprint exists.
+  defp surface_notice(key, ref) do
+    rows = Store.surface_injections(key, ref)
+
+    case Enum.find(rows, &(&1.label == "tool_surface")) do
+      nil when rows == [] -> "notice unavailable"
+      nil -> "none folded"
+      row -> hd(context_sections([row])).text || "notice unavailable"
     end
   end
 

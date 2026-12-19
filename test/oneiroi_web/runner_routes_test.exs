@@ -156,6 +156,25 @@ defmodule OneiroiWeb.RunnerRoutesTest do
     assert response(request(ctx, "complete", body), 204)
   end
 
+  test "a runner capture keeps the MCP definitions for its lease", ctx do
+    ctx = ctx |> on_runner("dont_accept") |> start_run()
+    assert {:ok, held} = Brain.runner_turn(ctx.id, "runner", nil, ctx.ref)
+    tools = Brain.Tools.mcp_definitions_for(held)
+    complete(ctx, %{reply: "Here."})
+    surface = Kumbukumbu.turn_surface(ctx.id, ctx.key, ctx.ref)
+    assert [%{"role" => "opened", "digest" => digest}] = surface.presentations
+    assert digest == surface.surface_digest
+
+    stored =
+      Scope.platform(fn ->
+        Repo.one(
+          from(s in "brain_surface_snapshot", where: s.digest == ^digest, select: s.definitions)
+        )
+      end)
+
+    assert stored == Jason.decode!(Jason.encode!(tools))
+  end
+
   test "E4 flush stop refuses runner start before context", ctx do
     ctx = on_runner(ctx, "dont_accept")
     messages = for n <- 1..8, do: %{role: :user, content: "seed #{n}"}

@@ -745,6 +745,10 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.open_turn_surface(resident_id, key, turn_ref, kind, additions, actor)
   )
 
+  @doc "Read a resident's own tool surface and folding notice (kumbukumbu#216)."
+  @spec turn_surface(String.t(), String.t(), String.t()) :: map() | nil
+  defexport(turn_surface(id, key, ref), do: Conversations.turn_surface(id, key, ref))
+
   @doc "The turn a lease names while its conversation lives, or `unknown_lease` / `stale_lease` (kumbukumbu#170)."
   @spec lease_check(String.t(), String.t() | nil) ::
           {:ok, %{lease_id: String.t(), session_key: String.t(), turn_ref: String.t()}}
