@@ -173,7 +173,8 @@ defmodule Oneiroi.Apsu do
        cast: :integer,
        default: "25",
        tag: :bound,
-       usage: "the most events one forward read of a stream decodes at once"},
+       usage:
+         "the most events one forward read of a stream, or one batch of a missed-notices replay (apsu#24), decodes at once"},
       {:queue_concurrency, "APSU_QUEUE_CONCURRENCY",
        cast: :integer,
        default: "2",

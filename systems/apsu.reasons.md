@@ -130,6 +130,19 @@ every stream shares. The replay is bounded and says `reset` past its
 bounds, because a client away for a week is cheaper to refetch than to
 replay.
 
+The replay once read the whole scan, up to 5,001 events, decoded in
+batches of 500 and all held at once before any was looked at, though a
+notice needs only an event's stream, number, kind and ref. On
+2026-12-18 and 12-19 a page reconnecting from a cursor far behind held
+about 293 MB on the channel's heap decoding events, on an instance
+killed at 2 GiB, while a long session's events carried every turn's
+context. Its memory was the scan times the largest event, set by how
+far behind the page was. Read in the event store's own small batch
+(apsu#68) and let go as it goes, it holds that batch and the notices.
+A kept field of a decoded event can point into the event's whole
+payload, so each notice is copied out, or 500 of them could still pin
+500 events.
+
 ## #25
 
 The question on 2026-11-13 was which calls are slow and why, and the
