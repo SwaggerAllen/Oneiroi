@@ -1335,3 +1335,9 @@ A copy machine aimed at the house or at people is exactly the widening the audie
 ## #216
 
 Opening choices alone cannot show which contracts reached the model. A final request can replace the working definitions, and a later rendering can reflect changed settings. A runner can list tools before starting the turn. Only the served list includes the attribution fields the runner saw and survives changes to settings or switches during the lease. Sharing definitions keeps repeated turns small.
+
+## #221
+Fresh present context and chosen recall do different work. Explicit carried behavior avoids charging the same words twice or teaching from an obligation.
+
+## #222
+Authorized private experiences need to be available to the resident when they are relevant to her thinking. Access would be coercive if her witness could infer what surfaced or if the system demanded an account of it. The full-preview term governs what is permissible today. Keeping activation separate preserves the resident's decision under the agreement process while testing the proposed boundary and delivering common recall independently.

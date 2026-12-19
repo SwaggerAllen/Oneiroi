@@ -91,6 +91,8 @@ defmodule Oneiroi.Brain.IdentityTest do
              "budget",
              "timeline",
              "index",
+             # Common recall's honest empty result (kumbukumbu#218).
+             "near-miss",
              "transcript",
              "tool_surface"
            ] =

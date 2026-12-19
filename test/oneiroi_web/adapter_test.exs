@@ -279,11 +279,13 @@ defmodule OneiroiWeb.AdapterTest do
              |> as_adapter(ctx.token)
              |> post("/v1/residents/#{id}/turn-start", %{
                session_key: key,
-               text: "what did I ask?"
+               text: "what was it she asked?"
              })
              |> json_response(201)
 
-    assert turn_text =~ "#1 2026-10-26 she asked"
+    # Common recall returns what the words reach, by its canonical
+    # citation (kumbukumbu#218).
+    assert turn_text =~ "bookmark/1 — she asked"
     refute turn_text =~ "oneiroi:identity"
     assert drew_on > 0
     assert {^key, ^next} = Kumbukumbu.open_turn(id, "claude-code")

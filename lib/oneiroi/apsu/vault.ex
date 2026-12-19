@@ -57,6 +57,12 @@ defmodule Oneiroi.Apsu.Vault do
     end
   end
 
+  @doc "Deployment-local opaque correlation only, domain separated from encryption."
+  def recall_digest(bytes) do
+    secret = :crypto.mac(:hmac, :sha256, key(), "oneiroi.recall.ops.v1")
+    :crypto.mac(:hmac, :sha256, secret, bytes) |> Base.encode16(case: :lower)
+  end
+
   defp key, do: Secret.unwrap(Config.fetch!(:apsu, :vault_key))
 
   defmodule Encrypted do

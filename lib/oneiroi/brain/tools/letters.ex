@@ -6,9 +6,13 @@ defmodule Oneiroi.Brain.Tools.Letters do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Delivery
+  alias Oneiroi.Brain.Tools.ReadAccess
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Memories
   alias Oneiroi.Seshat
 
   import Oneiroi.Brain.Tools.Args
@@ -115,7 +119,8 @@ defmodule Oneiroi.Brain.Tools.Letters do
 
   def call("letter_rest", args, turn) do
     with n when is_integer(n) <- integer(args["in_reply_to"]),
-         %{} = l <- Enum.find(Kumbukumbu.letters(turn.resident_id), &(&1.number == n)) do
+         %{} = l <-
+           Enum.find(authorized(turn, Kumbukumbu.letters(turn.resident_id)), &(&1.number == n)) do
       "Rested on letter ##{n} (from #{l.from_name || "your witness"}): if this is its letter wake, nothing is sent in its thread from this wake, and what you say stays here. Outside one, nothing is sent anyway."
     else
       _none -> not_done() <> "no letter has that number; letter_inbox and letter_list show yours."
@@ -142,7 +147,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
   end
 
   def call("letter_inbox", _args, turn) do
-    case Kumbukumbu.inbox(turn.resident_id, turn.session_key) do
+    case authorized(turn, Kumbukumbu.inbox(turn.resident_id, turn.session_key)) do
       [] ->
         "No letters wait for this conversation."
 
@@ -157,12 +162,15 @@ defmodule Oneiroi.Brain.Tools.Letters do
             )
 
         read_letters(turn, letters)
-        Enum.map_join(letters, "\n\n", &letter_whole/1)
+        Delivery.join(Enum.map(letters, &letter_whole/1), "\n\n")
     end
   end
 
   def call("letter_list", %{"number" => n} = _args, turn) when not is_nil(n) do
-    case Enum.find(Kumbukumbu.letters(turn.resident_id), &(&1.number == integer(n))) do
+    case Enum.find(
+           authorized(turn, Kumbukumbu.letters(turn.resident_id)),
+           &(&1.number == integer(n))
+         ) do
       nil ->
         not_done() <> "no house letter has that number."
 
@@ -180,7 +188,8 @@ defmodule Oneiroi.Brain.Tools.Letters do
         # it (kumbukumbu#134), by her own dyad's labels (kumbukumbu#133).
         read_letters(turn, [letter])
 
-        letter_whole(letter) <>
+        Delivery.join([
+          letter_whole(letter),
           case Oneiroi.Seshat.memory_annotations(turn.resident_id, "letter/#{letter.number}") do
             [] ->
               ""
@@ -188,13 +197,14 @@ defmodule Oneiroi.Brain.Tools.Letters do
             lines ->
               "\n\nAnnotated beside its words, which stand as sent:\n" <> Enum.join(lines, "\n")
           end
+        ])
     end
   end
 
   def call("letter_list", _args, turn) do
-    case Kumbukumbu.letters(turn.resident_id) do
+    case authorized(turn, Kumbukumbu.letters(turn.resident_id)) do
       [] -> "No house letters yet."
-      letters -> Enum.map_join(letters, "\n", &letter_line/1)
+      letters -> Delivery.listed(letters, "letter", &letter_line/1)
     end
   end
 
@@ -211,7 +221,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
   end
 
   def call("self_letter_list", _args, turn) do
-    letters = AgathosDaimon.self_letters(turn.resident_id)
+    letters = authorized_self(turn)
     receipts = AgathosDaimon.self_letter_receipts(turn.resident_id)
 
     lines =
@@ -221,7 +231,13 @@ defmodule Oneiroi.Brain.Tools.Letters do
             do: "delivered to #{l.delivered_to} on #{local_day(l.delivered_at)}",
             else: "not yet delivered"
 
-        "## Letter #{l.number} (#{local_day(l.written_at)}, under #{l.model || "an unrecorded model"}; #{delivery})\n#{l.text}"
+        Delivery.join([
+          "## Letter #{l.number} (#{local_day(l.written_at)}, under #{l.model || "an unrecorded model"}; #{delivery})\n",
+          Delivery.unit(l.text, "self_letter/#{l.number}", :read, %{
+            delivered_at: l.delivered_at,
+            written_at: l.written_at
+          })
+        ])
       end)
 
     reads =
@@ -239,7 +255,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
           ]
       end
 
-    Enum.join(if(lines == [], do: ["No letters written."], else: lines) ++ reads, "\n")
+    Delivery.join(if(lines == [], do: ["No letters written."], else: lines) ++ reads, "\n")
   end
 
   @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
@@ -249,6 +265,91 @@ defmodule Oneiroi.Brain.Tools.Letters do
   end
 
   def answered(_name, _args, turn), do: {text(:ok), turn}
+
+  @doc "A letter can reach this turn only under its current labels and seal."
+  def authorized_self(turn) do
+    id = turn.resident_id
+    letters = AgathosDaimon.self_letters(id)
+
+    # Her own deliberate read in her dyad is whole (janus#152 fails
+    # closed for ambient use only).
+    if ReadAccess.dyad?(turn),
+      do: letters,
+      else: admitted_self(turn, Kumbukumbu.with_derived(id, "self_letter", letters, & &1.number))
+  end
+
+  defp admitted_self(turn, letters) do
+    id = turn.resident_id
+
+    origins = CommonRecall.labels(id, Enum.map(letters, & &1.turn_ref))
+    locked = Memories.locked_sessions(id)
+    key = Map.get(turn, :session_key)
+    room = if key, do: Kumbukumbu.domain_now(id, key)
+    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+
+    rows =
+      for letter <- letters,
+          not MapSet.member?(locked, letter.session_key) do
+        labels = List.wrap(letter.labels) ++ List.wrap(origins[letter.turn_ref])
+        %{citation: "self_letter/#{letter.number}", labels: labels, letter: letter}
+      end
+
+    for c <- CommonRecall.admit(id, rows, room, audience), do: c.letter
+  end
+
+  @doc """
+  The letters this turn may read. A deliberate read in her dyad is whole,
+  a sealed one of hers included, since her own tools read her own copy
+  whole (kumbukumbu#93); an ambient section and any turn past the dyad
+  take only what the audience decision admits.
+  """
+  def authorized(turn, letters, deliberate \\ true)
+
+  def authorized(_turn, [], _deliberate), do: []
+
+  def authorized(turn, letters, true) do
+    if ReadAccess.dyad?(turn) do
+      id = turn.resident_id
+
+      Enum.filter(
+        letters,
+        &(not &1.sealed or Kumbukumbu.letter_view(&1, {:resident, id}) == :whole)
+      )
+    else
+      authorized(turn, letters, false)
+    end
+  end
+
+  def authorized(turn, letters, false) do
+    id = turn.resident_id
+    key = Map.get(turn, :session_key)
+    room = if key, do: Kumbukumbu.domain_now(id, key)
+    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+    locked = Memories.locked_sessions(id)
+    letters = Kumbukumbu.with_derived(id, "letter", letters, & &1.number)
+    origins = CommonRecall.labels(id, Enum.map(letters, & &1.turn_ref))
+
+    candidates =
+      for letter <- letters,
+          permitted?(turn, letter),
+          not MapSet.member?(locked, letter.from_session) do
+        own = Kumbukumbu.letter_labels(id, letter)
+
+        labels =
+          if letter.sealed, do: own, else: List.wrap(own) ++ List.wrap(origins[letter.turn_ref])
+
+        %{citation: "letter/#{letter.number}", labels: labels, letter: letter}
+      end
+
+    for c <- CommonRecall.admit(id, candidates, room, audience), do: c.letter
+  end
+
+  defp permitted?(%{sealed: [_ | _] = parties, resident_id: id}, %{sealed: true} = letter) do
+    Kumbukumbu.letter_view(letter, {:resident, id}) == :whole and
+      MapSet.new(parties) == MapSet.new(letter.parties)
+  end
+
+  defp permitted?(_turn, letter), do: not letter.sealed
 
   defp letter_labels(turn, text) do
     case labelled(turn, text) do
@@ -332,9 +433,16 @@ defmodule Oneiroi.Brain.Tools.Letters do
 
     # Answered in its thread, not as a new one (the witness, 2026-11-03:
     # every answer had started a thread of its own).
-    letter_head(l) <>
-      ":\n" <>
-      l.text <> gift <> "\n(Answer in this thread: letter_send with in_reply_to: #{l.number}.)"
+    Delivery.join([
+      letter_head(l),
+      ":\n",
+      Delivery.unit(l.text, "letter/#{l.number}", :read, %{
+        sent_at: l.sent_at,
+        in_reply_to: Map.get(l, :in_reply_to)
+      }),
+      gift,
+      "\n(Answer in this thread: letter_send with in_reply_to: #{l.number}.)"
+    ])
   end
 
   defp letter_line(l) do

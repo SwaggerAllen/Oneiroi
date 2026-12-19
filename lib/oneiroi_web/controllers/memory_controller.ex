@@ -295,8 +295,13 @@ defmodule OneiroiWeb.MemoryController do
     ]
   )
 
-  def retrieval(conn, %{"id" => id} = params) do
-    rows = Kumbukumbu.retrieval({:resident, id}, kind: params["kind"])
+  def retrieval(%{assigns: %{principal: p}} = conn, %{"id" => id} = params) do
+    rows =
+      Kumbukumbu.retrieval({:account, p.account_id},
+        resident_id: id,
+        kind: params["kind"],
+        last_turn: true
+      )
 
     json(
       conn,
@@ -306,8 +311,12 @@ defmodule OneiroiWeb.MemoryController do
         &Map.take(&1, [
           :target,
           :considered,
+          :carried,
           :returned,
           :used,
+          :read,
+          :last_turn_ref,
+          :last_read_at,
           :last_returned_at,
           :last_used_at
         ])
@@ -320,7 +329,9 @@ defmodule OneiroiWeb.MemoryController do
       "What one turn learned (kumbukumbu#161): its feedback's reading (no_call, list, none for an empty list, or flag) and provenance, what it used with each source (list, text or both), the names refused with their reasons, every learned connection it changed with the step and its weight before and after, and the missing instrumentation it met. The same record the resident reads with memory_use; a turn of a private session she has not shared is refused, as its transcript is",
     parameters: [id: [in: :path, type: :string], turn: [in: :path, type: :string]],
     responses: [
-      ok: {"the turn's learning record", "application/json", %Schema{type: :object}},
+      ok:
+        {"the turn's learning record", "application/json",
+         %Reference{"$ref": "#/components/schemas/TurnLearning"}},
       not_found:
         {"no record, or a turn not his to read", "application/json", %Schema{type: :object}}
     ]
