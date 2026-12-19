@@ -378,3 +378,27 @@ and work turns, the coder reactions, the regression run, screening,
 fork and oracle jobs) each key a one-time occasion (an event, a run, a
 turn, a day, a question), which is enqueued again only if its trigger
 fires again; past the retention such a repeat runs.
+
+## #75
+
+Lifeline (#20) cannot tell why a node stopped, and a rescued job with
+attempts left runs again: a job that is itself what kills the node runs
+again after every rescue, up to Oban's twenty attempts. From 2026-12-15
+to 2026-12-18 the nightly backup did exactly that: each run was killed
+for memory at 2 GiB, Lifeline put it back nine hours later, and the
+rerun killed the service again, so one heavy job took the whole platform
+down every nine hours for days (sima-qian#94 has the backup's side).
+Counting rescues bounds the chain without guessing which jobs are heavy:
+it is general, needs no per-worker attempts, and touches no job that
+fails on its own, since every attempt that ends on its own records an
+error and a rescue records none. The count needs no write and no new
+column; Oban's own rows carry it. Two lets a long job survive a deploy
+and one more stop, so an ordinary deploy never discards it; a bound,
+not measured. Low max_attempts on heavy workers was weighed and left: it
+names the heavy jobs one by one, the next heavy job would be found the
+same way, and it also stops retries of ordinary failures that are
+safe. Discarding loses no work where it matters: the nightly jobs are
+incremental from their watermark, recorded only when a run lands, so the
+next night writes what the discarded one did not. The operator item is
+there because a discard here means something on the node needs a
+person, and a warning alone is gone on a restart.
