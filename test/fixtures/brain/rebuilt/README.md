@@ -11,10 +11,13 @@ Selections defaults expand memory and journal in core, household on household,
 rounds, work_run and free_time, folding household on chat and checkin.
 Git shows no presentation change in the interval.
 
-For every ref below the deployed commit and exact opened surface cannot be
-recovered, because git has neither deployment receipts nor the turn's kind,
-resident settings, holds and selection events. No time precise enough to
-select a different revision was supplied for the journal batch.
+For every ref below these fixtures lack the deployment receipt and the
+platform records needed to reconstruct the exact offer. TurnSurface keeps
+the kind, additions and opening time. The recorded tool_surface injection
+keeps the notice as sent. Compare it with a rendering using the settings
+history (brain_surface_event) and holds at opening. These candidates alone
+cannot establish which families were folded or which model answered. No time precise
+enough to select a different revision was supplied for the journal batch.
 
 Scarlett's reports as cited in the proposal §3, session
 scarlett:transcript/qygGfpCa51XcjHQ3nO-nhg/
