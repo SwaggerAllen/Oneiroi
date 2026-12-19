@@ -1138,3 +1138,6 @@ when the target later appears or opens.
 An authored edge can outlive the need for it, especially in a record whose
 words cannot change. Reversible events let its author stop the retrieval
 effect while preserving the words and the reason she acted.
+
+## #179
+A path, rendered day or search hit is how a reader arrived. Stable identity at the source's grain lets a later read find the right words and prevents alternate routes counting as independent influence.

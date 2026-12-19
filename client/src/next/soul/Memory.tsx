@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import type { Bookmark, RetrievalCount } from '../../api/types';
+import { TurnEvidence } from '../chat/TurnEvidence';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useNav, useTabHref } from '../state/nav';
 import { useSubject } from '../state/resident';
@@ -245,23 +246,32 @@ export function BookmarkPage({ number, onBack }: { number: number; onBack: () =>
   );
 }
 
+// Containers recorded before row and turn measurement keep their grain.
+function grain(target: string) {
+  if (/^(journal|scenes?)\/[^/]+$/.test(target)) return ' · Day total';
+  if (/^transcript\/[^/]+$/.test(target)) return ' · Session total';
+  return '';
+}
+
 // How retrieval has used each target (the resident's work order,
 // 2026-11-02): considered by the memory agent, returned to the brain,
 // used by it. The same numbers she reads with memory_use.
 function Use({ name, rows }: { name: string; rows: RetrievalCount[] }) {
+  const { id } = useSubject();
   return (
     <section className={css.section} aria-label="How retrieval was used">
       <p className={css.note}>
-        Considered: the memory agent ranked it. Returned: it was put in front of {name}. Used: {name} opened, read or cited it. {name} reads the
-        same numbers; nothing is reweighted from them until you have both looked.
+        Considered means the memory agent ranked it. Returned means {name} received it in context or as a result. Read means an open delivered
+        its words. Carried means a standing section included it. Used means {name} named it in feedback or cited it in an output.
       </p>
       {rows.length === 0 && <p className={css.note}>Nothing is counted yet.</p>}
       {rows.map((r) => (
         <div key={r.target} className={css.card}>
-          <span className={mcss.target}>{r.target}</span>
+          <span className={mcss.target}>{r.target}{grain(r.target)}</span>
           <span className={css.meta}>
-            {r.considered} CONSIDERED · {r.returned} RETURNED · {r.used} USED · LAST USED {r.last_used_at ? day(r.last_used_at) : 'NEVER'}
+            {r.considered} CONSIDERED · {r.returned} RETURNED · {r.read} READ · {r.used} USED · {r.carried} CARRIED · LAST RETURNED {r.last_returned_at ? day(r.last_returned_at) : 'NEVER'} · LAST READ {r.last_read_at ? day(r.last_read_at) : 'NEVER'} · LAST USED {r.last_used_at ? day(r.last_used_at) : 'NEVER'}
           </span>
+          {r.last_turn_ref && <TurnEvidence residentId={id} turnRef={r.last_turn_ref} target={r.target} />}
         </div>
       ))}
     </section>

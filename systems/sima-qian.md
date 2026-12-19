@@ -6,6 +6,7 @@ paths:
   - lib/mix/tasks/oneiroi.sima_qian.rebuild.ex
   - lib/mix/tasks/oneiroi.import.dry_run.ex
   - test/oneiroi/sima_qian/**
+  - test/whole_record_handoff.sh
   - test/fixtures/sima_qian/**
   - lib/oneiroi_web/controllers/import_controller.ex
   - lib/oneiroi_web/controllers/repos_controller.ex
@@ -58,6 +59,8 @@ check, the two nightly workers on the `sima_qian_nightly` queue
 (`BackupWorker` at 03:00 UTC, `AttestationWorker` at 04:30 UTC), and
 the `mix oneiroi.sima_qian.rebuild` task. Each household's repository (`Oneiroi.SimaQian.Household`, #51 to #53). The repositories' port (`Oneiroi.SimaQian.Repos`, its adapters `Repos.Gitea` and `Repos.Local` under the contract `Repos.Adapter`, and the blob cache `Repos.Cache`, #57; the per-repository write lock `Repos.WriteLock`, #87), the one move of the records disk onto Gitea (`GiteaMigration`, #58), Gitea's push webhook (#59) and the routing of a household to its instance (#60). Each succession's workspace repository, `{:workspace, id}` (#75), and its readers on Gitea following its roster (`Handlers.WorkspaceReaders`, `WorkspaceReadersWorker` on the `sima_qian_gitea` queue, #76), and its archive or removal at its close (`WorkspaceCloseWorker`, #77). Each record that is not a file rendered as one on its write, and their backfill (`RecordFiles`, `Handlers.RecordFiles`, `RecordFilesWorker`, `RecordFilesBackfillWorker` on `sima_qian_records`, #78). A succession's fork, copied in batches, and each fork attempt's progress (`Fork`, `ForkProgress`, the `sima_qian_fork_progress` table, #81). The kept Merkle leaves of her `records/` (`Leaves`, the `sima_qian_leaf` table, #82). The fixture log under
 `test/fixtures/sima_qian/` and its replay test.
+
+The whole-record recall export boundary is sima-qian#95.
 
 ## #2 Standing decisions
 
@@ -166,6 +169,12 @@ the `mix oneiroi.sima_qian.rebuild` task. Each household's repository (`Oneiroi.
   - *Night by night.* The backup's incremental nights (sima-qian#82) write a text's file once, on the night its first citing event is exported, and never remove it on a later night, though no event of that night names it: it is an owned path every run keeps. A whole export and a run of incremental nights end with the same files, and an import of either reproduces each turn's reading (kumbukumbu#176) exactly.
   - *Import.* An import stores the texts under the resident, insert-or-nothing, before it folds her conversation streams.
   - *Fork.* A succession's fork (sima-qian#67) copies her context store's rows under the new id with her events, insert-or-nothing, so the fork's turns read as hers do and never `missing`.
+- **#95 Whole-record recall exports canonical evidence under its owner and keeps resident-private recall in its own plane.** **Build status.** The local handoff imports a backup with companion files after rebuilding an empty database in another process. Resident-only fixtures rehearse encrypted custody with a shared vault key and compare receipt digests. Independent production key custody and live transfer remain open. **Contract.** Extends sima-qian#92. Export the canonical sources and events and settled citations and learned records under their established owners. Store projection/model provenance and rebuild evidence for derived retrieval projections so a fresh import can reconstruct their declared targets without the old cache. Private injections, tool messages, provenance, feedback, counts and learned edges travel only in the resident-authorized export plane, including through replay and custody transfer. Witness-readable transcripts and exports contain the ordinary authorized record, including voluntary speech and permitted generic receipts, with no hidden-recall row, reference or delta. Apply kumbukumbu#222's storage boundary before persistence, projection and serialization.
+
+### Whole-record acceptance criteria and fixture scope
+
+- **42. Positive.** An export and fresh replay reproduce canonical sources, settled citations and learning under their owners using declared projection provenance without the old cache. Private injections, tools and retrieval facts stay resident-only, outside account rows. The witness transcript carries visible speech and authorized generic receipts.
+
 ## #11 Initial vs target
 
 Initial (P0, then P4 slice 3 for #15 to #17): the event log only, under

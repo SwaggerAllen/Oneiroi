@@ -64,6 +64,10 @@ features:
     feature: "Memory feedback at the end of each eligible resident turn, with use-citations beside each output under its reader's access"
     today: "built (brain#198; kumbukumbu#184 to #186): give feedback with the ending and one feedback-only repair for an otherwise unseen refusal; keep memory present apart from what retrieval returned; show the turn's generated citations beside each output once use is settled, limited to what the reader can open; keep the whole feedback record for authorized turn inspectors"
     system: "memory, brain, client"
+  - id: F11e
+    feature: "Whole-record recall across canonical kinds, with read separate from use, carried and character integration, and a separately agreement-gated resident-private lane"
+    today: "seven-family common assembly, delivered reads and scoped route, budget, revision and learning inspection, partial replay coverage and local protected fixtures only (kumbukumbu#216 through #222, seshat#179, janus#151 through #153, brain#216 and #217, sima-qian#95); the common lane can ship independently; private recall in witness-readable turns requires an express, effective full-preview exception through the agreement process and the disabled-by-default gate (brain#217)"
+    system: "memory, brain, library, records, privacy"
   - id: F11f
     feature: "Retrieval miss patterns: classify deliberate memory reaches against the context and graph at build time, and count a miss only when the reached record was used"
     today: "built in PR #345 (brain#200, kumbukumbu#194 through kumbukumbu#197): answer manifests and proven per-tool coverage, one record row per target per turn, separate incomplete and empty reaches, reader-projected readback and wordless counts, no automatic tuning or filing"

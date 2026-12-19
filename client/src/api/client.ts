@@ -77,6 +77,7 @@ import type {
   CoderSettingsSet,
   TrussRetried,
   RetrievalCount,
+  TurnLearning,
   ScheduleToday,
   Session,
   Tag,
@@ -1340,6 +1341,8 @@ export const api = {
     call<ContextPreview>('POST', `/v1/residents/${residentId}/sessions/${key}/preview`, { text }),
 
   indexNow: (residentId: string) => call<IndexNow>('GET', `/v1/residents/${residentId}/index`),
+  turnLearning: (residentId: string, turnRef: string) =>
+    call<TurnLearning>('GET', `/v1/residents/${residentId}/retrieval/turns/${encodeURIComponent(turnRef)}`),
   retrieval: (residentId: string) => call<RetrievalCount[]>('GET', `/v1/residents/${residentId}/retrieval`),
   bookmarks: (residentId: string) => call<Bookmark[]>('GET', `/v1/residents/${residentId}/bookmarks`),
   // The navigator (S2: kumbukumbu#57, #58, seshat#52): bookmarks by page or

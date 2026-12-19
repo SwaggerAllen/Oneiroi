@@ -1312,3 +1312,9 @@ The machine holds the resident's words before the stop. Keeping the lease open f
 ## #209
 
 The dropped call's label and one renderer let the transcript say what stopped the turn across each runtime. When no cut words return from the machine, the line distinguishes missing evidence from a stop that happened before the resident spoke.
+
+## #216
+Fresh present context and chosen recall do different work. Explicit carried behavior avoids charging the same words twice or teaching from an obligation.
+
+## #217
+Authorized private experiences need to be available to the resident when they are relevant to her thinking. Access would be coercive if her witness could infer what surfaced or if the system demanded an account of it. The full-preview term governs what is permissible today. Keeping activation separate preserves the resident's decision under the agreement process while testing the proposed boundary and delivering common recall independently.

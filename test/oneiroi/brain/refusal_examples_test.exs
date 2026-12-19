@@ -226,7 +226,11 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
           name = original["function"]["name"],
           style == "folded" or name not in ~w(book household) do
         old =
-          if style == "expanded" and name == "bookmark", do: staging_bookmark(), else: original
+          cond do
+            style == "expanded" and name == "bookmark" -> staging_bookmark()
+            style == "expanded" and name == "memory" -> with_read_counts(original)
+            true -> original
+          end
 
         assert Jason.encode!(old) ==
                  Jason.encode!(Enum.find(actual, &(&1["function"]["name"] == name)))
@@ -235,6 +239,18 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
 
     assert {"No books in your library yet; your witness imports one.", _} =
              Tools.execute("book", ~s|{"action":"list"}|, turn)
+  end
+
+  # The memory use line counts reads apart from uses since whole-record
+  # recall, after the rebuilt release.
+  defp with_read_counts(original) do
+    update_in(original, ["function", "description"], fn description ->
+      String.replace(
+        description,
+        ~s|returned (put in front of you, or handed back by a search or list) and used (opened, read or cited by you, or read whole with source (action: "read") or source (action: "repo_read")), and when last returned and used;|,
+        ~s|returned (put in front of you, or handed back by a search or list), read (an open delivered words), or used (you named it in feedback or cited it in an output), and when last returned, read and used;|
+      )
+    end)
   end
 
   defp staging_bookmark do

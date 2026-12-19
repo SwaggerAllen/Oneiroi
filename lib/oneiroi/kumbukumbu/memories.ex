@@ -26,6 +26,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.CitationArrivals
   alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.CoderSlots
+  alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains
@@ -37,6 +38,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.MemoryCommands, as: Commands
   alias Oneiroi.Kumbukumbu.MemoryRouter, as: Router
   alias Oneiroi.Kumbukumbu.Ranking
+  alias Oneiroi.Kumbukumbu.RecallHistory
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Kumbukumbu.Traversal.Graph
@@ -653,9 +655,25 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         paths: %{}
       })
 
-  def ranked_index(resident_id, session_key, vector, rows) do
+  def ranked_index(resident_id, session_key, vector, rows),
+    do: common_index(resident_id, session_key, vector, nil, rows)
+
+  def common_index(id, key, vector, numbers, rows \\ nil)
+
+  def common_index(id, key, nil, _numbers, rows), do: ranked_index(id, key, nil, rows)
+
+  def common_index(resident_id, session_key, vector, numbers, rows) do
     unpinned = (rows || with_domains(resident_id)) |> Enum.reject(& &1.pinned_at)
     {current, in_room, held} = split(resident_id, session_key, unpinned)
+
+    {in_room, held} =
+      if numbers do
+        allowed = MapSet.new(numbers)
+        {Enum.filter(in_room, &MapSet.member?(allowed, &1.number)), []}
+      else
+        {in_room, held}
+      end
+
     by_number = Map.new(in_room, &{&1.number, &1})
     held_by_number = Map.new(held, &{&1.number, &1})
     considered = Config.fetch!(:kumbukumbu, :index_considered)
@@ -664,7 +682,17 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
     {candidates, approached, seeds} =
       Scope.resident(resident_id, fn ->
-        nearest = Store.nearest_vectors(vector, "bookmark", considered * 3)
+        nearest =
+          if numbers do
+            Store.admitted_vectors(
+              vector,
+              Map.keys(by_number),
+              Config.fetch!(:kumbukumbu, :embedding_model),
+              considered
+            )
+          else
+            Store.nearest_vectors(vector, "bookmark", considered * 3)
+          end
 
         near =
           nearest
@@ -692,8 +720,13 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     # the turn's context (kumbukumbu#154): `<seeds> | {citation=all,
     # memory=all} [<candidates>]`, uncapped. The index reads today's
     # arithmetic off what the hop gathered, and nothing else of it.
-    run =
-      Traversal.default_context(resident_id, seeds, Enum.map(candidates, & &1.bookmark.number))
+    destinations =
+      if numbers,
+        do: Enum.sort(Map.keys(by_number)),
+        else: Enum.map(candidates, & &1.bookmark.number)
+
+    run = Traversal.default_context(resident_id, seeds, destinations)
+    path_rows = if numbers, do: Enum.map(in_room, &%{bookmark: &1}), else: candidates
 
     pull = if run, do: Ranking.pull(run.gathered, seeds, run.slug), else: %{}
 
@@ -717,7 +750,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     |> ranked_index_built(length(in_room), Local.zone(resident_id))
     |> with_doors(doors(resident_id, current, approached))
     |> Map.put(:traversal, run && Map.take(run, [:expression, :record]))
-    |> Map.put(:paths, return_paths(run, seeds, ranking.ranked))
+    |> Map.put(:paths, return_paths(run, seeds, path_rows))
+    |> Map.put(
+      :rank_scores,
+      Map.new(ranking.ranked ++ ranking.rejected, &{&1.bookmark.number, &1.score})
+    )
   end
 
   @doc "Walks authored citations from the ranked and drawn bookmarks shown in this turn."
@@ -983,6 +1020,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   defp page_match?(b, opts) do
     Enum.all?(opts, fn
+      {:authorized, numbers} -> MapSet.member?(numbers, b.number)
       {:before, n} when is_integer(n) -> b.number < n
       {:pinned, true} -> b.pinned_at != nil
       {:tag, tag} when is_binary(tag) and tag != "" -> tag in b.tags
@@ -2007,13 +2045,47 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
     case feedback || failure || row do
       nil ->
-        {:error, Error.new(:kumbukumbu_no_learning, :kumbukumbu_learning_absent, turn: turn_ref)}
+        facts_only(scope, resident_id, turn_ref)
 
       record ->
         with :ok <- feedback_visible(scope, resident_id, record.session_key, turn_ref),
-             do: {:ok, feedback_view(row, feedback, failure, resident_id)}
+             do: visible_learning(row, feedback, failure, scope, resident_id, turn_ref)
     end
   end
+
+  defp facts_only(scope, id, turn_ref) do
+    rows = Scope.run(scope, fn -> Store.retrieval_evidence(id, turn_ref) end)
+
+    rows = RecallHistory.facts(id, rows)
+
+    case CommonRecall.visible(scope, id, rows) do
+      [] -> absent_learning(turn_ref)
+      facts -> {:ok, %{turn_ref: turn_ref, facts: CommonRecall.display(id, facts)}}
+    end
+  end
+
+  # A record any of whose evidence or routes the reader cannot see is
+  # withheld whole rather than shown in part.
+  defp visible_learning(row, feedback, failure, scope, resident_id, turn_ref) do
+    facts = Scope.run(scope, fn -> Store.retrieval_evidence(resident_id, turn_ref) end)
+
+    if CommonRecall.visible(scope, resident_id, facts) == facts do
+      learned = feedback_view(row, feedback, failure, resident_id)
+      audience = Audience.audience("dyad", resident_id)
+
+      if match?({:account, _}, scope) and
+           not CommonRecall.routes_allowed?(resident_id, learned, nil, audience) do
+        absent_learning(turn_ref)
+      else
+        {:ok, CommonRecall.display(resident_id, Map.put(learned, :facts, facts))}
+      end
+    else
+      absent_learning(turn_ref)
+    end
+  end
+
+  defp absent_learning(turn_ref),
+    do: {:error, Error.new(:kumbukumbu_no_learning, :kumbukumbu_learning_absent, turn: turn_ref)}
 
   defp feedback_failure(%{feedback_settlement: true} = failure), do: failure
   defp feedback_failure(_failure), do: nil

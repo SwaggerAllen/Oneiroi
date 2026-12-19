@@ -24,6 +24,7 @@ defmodule Oneiroi.Brain.Tools do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.QueueTools
@@ -39,6 +40,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.Tools.Selections
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Structure
+  alias Oneiroi.Brain.Tools.Traversal
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -571,8 +573,9 @@ defmodule Oneiroi.Brain.Tools do
   defp ran(name, arguments, turn, uses) do
     turn = reach_runtime(uses, turn)
     execute = fn -> bounded(name, arguments, &run_with_updates(name, &1, turn)) end
-    {{output, whole}, reach} = answer_with_reach(uses, turn, name, execute)
-    {output, whole, turn} = apply_turn_update(output, whole, turn)
+    {{answer, _whole}, reach} = answer_with_reach(uses, turn, name, execute)
+    {answer, turn} = apply_turn_update(answer, turn)
+    output = Delivery.text(answer)
 
     case uses do
       :none ->
@@ -582,12 +585,12 @@ defmodule Oneiroi.Brain.Tools do
         {output, turn}
 
       :collect ->
-        turn = %{turn | uses: turn.uses ++ uses(name, arguments, whole, turn.slug)}
+        turn = %{turn | uses: turn.uses ++ uses(name, arguments, answer, turn.slug)}
         turn = if reach, do: update_in(turn.reach.actions, &[reach | &1]), else: turn
         {output, turn}
 
       :record ->
-        :ok = record_uses(name, arguments, whole, turn)
+        :ok = record_uses(name, arguments, answer, turn)
         :ok = record_reach(turn, reach)
         {output, turn}
     end
@@ -631,10 +634,8 @@ defmodule Oneiroi.Brain.Tools do
     )
   end
 
-  defp apply_turn_update({:turn_update, words, turn}, _whole, _original),
-    do: {words, words, turn}
-
-  defp apply_turn_update(output, whole, turn), do: {output, whole, turn}
+  defp apply_turn_update({:turn_update, words, turn}, _original), do: {words, turn}
+  defp apply_turn_update(answer, turn), do: {answer, turn}
 
   @doc "The receipt label of a write, including writes captured before cutover."
   def receipt_action("memory_feedback", _raw), do: nil
@@ -657,7 +658,7 @@ defmodule Oneiroi.Brain.Tools do
   # before the tool runs. A read that pages by its own `from` keeps its
   # pages within the bound itself (`Oneiroi.Brain.Page.size/1`), and a
   # write's answer says what it did, short. Returns the text the caller
-  # gets and the whole answer, which what retrieval did is read off.
+  # gets and the whole answer. Retrieval facts come from what it received.
   defp bounded(name, arguments, run) do
     with %Spec{kind: :read, params: params} <- spec(name),
          false <- Map.has_key?(params, :from),
@@ -704,9 +705,16 @@ defmodule Oneiroi.Brain.Tools do
   # answer (brain#49): a write is refused in words, never pretended.
   defp oracle(name, arguments, turn) do
     if trial_kind(name) == :read do
-      {output, _whole} = bounded(name, arguments, &run(name, &1, turn))
+      {answer, _whole} = bounded(name, arguments, &run_with_updates(name, &1, turn))
+      output = Delivery.text(answer)
       # What it read, for the oracle's read set (brain#49).
       step = %{tool: name, arguments: arguments, result: output}
+
+      step =
+        if is_struct(answer, Delivery),
+          do: Map.put(step, :facts, Delivery.facts(answer, name)),
+          else: step
+
       {output, %{turn | trace: turn.trace ++ [step]}}
     else
       {@oracle_refusal, turn}
@@ -722,7 +730,7 @@ defmodule Oneiroi.Brain.Tools do
   def run(name, arguments, turn) when is_binary(name) and is_binary(arguments) do
     case run_with_updates(name, arguments, turn) do
       {:turn_update, words, _turn} -> words
-      words -> words
+      answer -> Delivery.text(answer)
     end
   end
 
@@ -1058,7 +1066,8 @@ defmodule Oneiroi.Brain.Tools do
   defp switched_off(_spec, _resident_id), do: nil
 
   @doc "What a call did with retrieval's targets (`Oneiroi.Brain.Uses.from_call/4`), from its arguments as sent and the text it answered."
-  @spec uses(String.t(), String.t(), String.t(), String.t() | nil) :: [Uses.use()]
+  @spec uses(String.t(), String.t(), String.t() | Delivery.t(), String.t() | nil) :: [Uses.use()]
+
   def uses(name, arguments, output, slug) when is_binary(arguments) do
     case arguments(arguments) do
       {:ok, args} -> Uses.from_call(name, args, output, slug)
@@ -1072,7 +1081,7 @@ defmodule Oneiroi.Brain.Tools do
   turn it opened. A call outside a turn records nothing, since a use is
   counted against the turn it served.
   """
-  @spec record_uses(String.t(), String.t(), String.t(), turn()) :: :ok
+  @spec record_uses(String.t(), String.t(), String.t() | Delivery.t(), turn()) :: :ok
   def record_uses(_name, _arguments, _output, %{turn_ref: nil}), do: :ok
   def record_uses(_name, _arguments, _output, %{session_key: nil}), do: :ok
 
@@ -1226,6 +1235,8 @@ defmodule Oneiroi.Brain.Tools do
 
   # One dispatch for every tool (brain#136): the family whose specs name
   # it runs it, and a trial's answer to a write is that family's too.
+  defp call("memory_traverse", args, turn), do: Traversal.deliver(args, turn)
+
   defp call(name, args, turn) do
     case family(name) do
       nil -> Args.not_done() <> "there is no tool named #{name}."
@@ -1240,6 +1251,7 @@ defmodule Oneiroi.Brain.Tools do
   # the loop would start again (sunna#52).
   defp guarded(name, args, turn) do
     case call(name, args, turn) do
+      %Delivery{} = answer -> answer
       {:turn_update, _words, _turn} = update -> update
       result -> text(result)
     end

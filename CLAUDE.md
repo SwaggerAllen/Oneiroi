@@ -337,6 +337,24 @@ way before trusting a local green.
   Oneiroi, or a socket that cannot be had), and keep a slow poll as the
   fallback for a dropped socket.
 
+## Whole-record recall
+
+The canonical target, separate read and used facts, raw carried-only
+events and release acceptance belong to kumbukumbu#216 through
+kumbukumbu#222. Keep the common allocation within the previous ranked bounds. The initial provider
+scope and separate authorization for later egress belong to janus#153.
+Record implementation guesses for common lines, tokens, threshold and
+evaluation window and for private lines and tokens against the unchanged
+context ceilings. Preserve the existing feedback, character and carried
+rules, and use structured relations only.
+
+For the fixture-only private lane, brain#217 requires an effective
+agreement with an express full-preview exception and a disabled-by-default
+gate. Verify both states with local fixtures, including serialized payloads
+and account-scoped storage. Common recall can ship independently.
+Private activation remains a completion requirement unless the witness
+expressly approves a named reduced or design-only outcome on the task.
+
 ## Staging: a pull request per task, one branch for what is in flight
 
 The witness's rule (2026-12-05), replacing the one-open-PR rule of

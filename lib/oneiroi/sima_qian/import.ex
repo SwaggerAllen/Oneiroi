@@ -79,7 +79,7 @@ defmodule Oneiroi.SimaQian.Import do
          {:ok, seeds} <- seeds(id, clone, actor),
          {:ok, translated} <- translate(how, id, witness_account_id, actor),
          {:ok, adopted} <- library().adopt_all(id, actor),
-         ledger = account(clone, translated, seeds, adopted),
+         ledger = account(clone, translated, seeds, registered(how, id, adopted)),
          :ok <- verify(clone, Backup.dir(id), ledger.library),
          :ok <- Backup.start_fresh(Backup.dir(id), Enum.map(ledger.left_behind, &elem(&1, 0))),
          :ok <- commit_and_send(id, source),
@@ -115,6 +115,22 @@ defmodule Oneiroi.SimaQian.Import do
          carried: carried
        }}
     end
+  end
+
+  # Replay already registered these paths. They will never appear among
+  # newly adopted files. Include them in verification before cleanup.
+  defp registered(:created, _, adopted), do: adopted
+
+  defp registered(:replayed, id, adopted) do
+    paths = for doc <- library().documents(id), is_nil(doc.missing_at), do: doc.path
+    folders = for folder <- library().kept(id), do: String.trim_trailing(folder, "/")
+    custom = folders -- library().folders()
+    descriptors = Enum.map(custom, &(&1 <> "/kind.json"))
+
+    Map.merge(adopted, %{
+      adopted: Enum.uniq(paths ++ descriptors ++ adopted.adopted),
+      folders: folders
+    })
   end
 
   # Her citations' identity as her export carried it (sima-qian#88), or
@@ -334,7 +350,7 @@ defmodule Oneiroi.SimaQian.Import do
       kept: MapSet.new(seeds.kept),
       adopted: MapSet.new(adopted.adopted),
       skipped: MapSet.new(adopted.skipped),
-      folders: library().folders(),
+      folders: Map.get(adopted, :folders, library().folders()),
       identity: AgathosDaimon.identity_files(),
       decided?: fn path -> library().decided?(path) end
     }
@@ -474,11 +490,11 @@ defmodule Oneiroi.SimaQian.Import do
       # it takes only as originals (memory), that the originals import
       # brings it (seshat#28), so the resident is not told the library
       # cannot hold what it can.
-      root not in c.folders ->
-        {:left, root, library().refusal(path)}
-
       MapSet.member?(c.adopted, path) ->
         :held
+
+      root not in c.folders ->
+        {:left, root, library().refusal(path)}
 
       # A decided kind's file (the wiki, the system shelf; seshat#31)
       # stays where it was and is offered, never swept in.

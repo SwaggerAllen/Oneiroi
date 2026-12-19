@@ -20,6 +20,24 @@ defmodule Oneiroi.Seshat.Household.Edits do
   # The front matter in the order a person reads it: who and when first.
   @meta_order ~w(title by by_kind by_id posted_at owner_id mode source edited_by edited_by_id edited_at)
 
+  @doc "Only the resident's current mirrors in the receiving household."
+  def recall_mirrors(%Actor{kind: :resident} = actor, house) do
+    result =
+      Core.reading(actor, fn w ->
+        with true <- w.id == house, {:ok, view} <- Files.read_view(w) do
+          mirrors(view)
+        end
+      end)
+
+    if is_list(result), do: result, else: []
+  end
+
+  defp mirrors(view) do
+    for %{mode: "mirror", unpromoted_at: nil, kind: "shared"} = doc <- Files.documents(view),
+        is_binary(doc.source),
+        do: {doc.path, doc.source}
+  end
+
   @doc false
   def shared_from(%Actor{kind: :resident, id: id} = actor, path) do
     with {:ok, w} <- Core.participate(actor),

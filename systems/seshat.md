@@ -172,6 +172,9 @@ Its tables besides those: `seshat_research` (#38), `seshat_document_move` (#39),
 
 Its settings besides those its decisions name: `SESHAT_EMBEDDING_MODEL`, the embedding model pinned platform-wide (spec §6.5).
 
+The canonical retrieval aliases and revision contract are
+owned here under seshat#179.
+
 ## #2 Standing decisions
 
 Carried from spec §6.5; the reason for each is there.
@@ -595,6 +598,8 @@ Decided in the build:
   - *Corrections.* A source's edit can remove an occurrence under seshat#173. For immutable words, including a bookmark's line and summary, revocation is the off switch. A correction appended beside a record leaves the original occurrence in force until revoked.
 
   Built in PR #342 by `Oneiroi.Kumbukumbu.BookmarkCitations` and the bookmark fold, tested in `test/oneiroi/kumbukumbu/bookmark_citations_test.exs`.
+
+- **#179 Canonical lineage, row and turn identities carry through every retrieval route.** **Build status.** Delivered byte spans identify rows and turns. Current and pinned document names map to lineage across moves and path reuse. Legacy path receipts use holding intervals where unambiguous. Older path-only learning and incomplete revision evidence remain release checks. **Contract.** Extends seshat#143 through seshat#148 and kumbukumbu#163. Use the released qualified owner, kind and target, with occurrence, revision/pin and optional anchor kept distinct. A document move follows its immutable lineage and current authorized path. A requested historical pin opens exact authorized words and identifies their revision; ordinary current recall uses current policy and current content. A journal-day passage resolves to delivered journal rows, a scene-day passage to its scene rows, and a transcript passage to its containing turn. A promoted snapshot aliases its canonical source. Collapse these aliases and same-target returns across routes before memory counts or learning. Keep actual origins, revisions and anchors as provenance. Resolve reads through the canonical kind owner. A citation is no audience grant; apply janus#151 and janus#152 to search, readback and downstream composition.
 
 ## #7 Initial vs target
 

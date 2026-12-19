@@ -56,7 +56,7 @@ turn.
     bookmarks** (`GET /bookmarks?limit=&before=`).
   - **Pinned:** every pin, newest first.
   - **Use:** how retrieval has used each target (considered, returned,
-    used, last used; `GET /retrieval`), shown only when the server
+    read, used, last used; `GET /retrieval`), shown only when the server
     answers it, as before.
   - A search over the line and summary, and a filter by each active tag
     (`GET /tags`), over the view's rows; on All they read the pages
@@ -224,3 +224,16 @@ turn and record read rights. Show the miss lower bound together with
 unknowns by reason, incomplete reaches by tool and the tools whose
 coverage is unproven. Counts use the closed fields only. The per-turn
 reach record is on the chat turn (screen:next-chat).
+
+**Whole-record memory evidence.** The Use tab shows considered, returned,
+read, used and carried separately, with the dates last returned, read and
+used. An open alone gives read evidence. A day or session total keeps its
+original grain. Latest turn evidence opens that target's most recent
+recorded turn with its routes, timing, revision, pin, budget outcome and
+origin paths where recorded. When the turn has a learning record it shows
+the feedback reading, the target's use citation and the before and after
+weights of the connections it changed (kumbukumbu#218 and kumbukumbu#219).
+Witness views follow ordinary metadata rights and exclude every
+resident-private target, count, path and delta under brain#217. Existing
+learning presentation work owns its UI. This transfer supplies its data
+and authorization contract.

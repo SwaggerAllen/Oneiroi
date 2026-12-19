@@ -436,6 +436,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
       ),
       set: [model: Map.get(e, :model)]
     )
+    |> Multi.run(:seal_retrieval, fn repo, _ -> {:ok, seal_retrieval(repo, e)} end)
   end)
 
   fold(%Events.ContextAssembled{} = e, _metadata, fn multi ->
@@ -443,13 +444,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
 
     multi =
       Multi.run(multi, :party, fn repo, _changes ->
-        {:ok,
-         repo.one(
-           from(s in Session,
-             where: s.resident_id == ^e.resident_id and s.key == ^e.session_key,
-             select: s.account_id
-           )
-         )}
+        {:ok, retrieval_party(repo, e)}
       end)
 
     e.injections
@@ -487,13 +482,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
   fold(%Events.RetrievalRecorded{} = e, _metadata, fn multi ->
     multi =
       Multi.run(multi, :party, fn repo, _changes ->
-        {:ok,
-         repo.one(
-           from(s in Session,
-             where: s.resident_id == ^e.resident_id and s.key == ^e.session_key,
-             select: s.account_id
-           )
-         )}
+        {:ok, retrieval_party(repo, e)}
       end)
 
     # The uses in one statement, and the running counts (kumbukumbu#123)
@@ -513,23 +502,118 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
             account_id: party,
             session_key: e.session_key,
             turn_ref: e.turn_ref,
-            target: field(use, :target),
-            stage: field(use, :stage),
+            target: Events.RetrievalRecorded.canonical(field(use, :target), field(use, :via)),
+            stage: retrieval_stage(use),
+            evidence: if(is_boolean(e.learning), do: field(use, :evidence) || %{}),
             via: field(use, :via),
             at: e.at
           }
         end)
       end,
       on_conflict: :nothing,
-      conflict_target: [:resident_id, :ref, :position],
       returning: [:target, :stage, :via, :at]
     )
+    |> Multi.run(:routes, fn repo, _ -> {:ok, merge_routes(repo, e)} end)
     |> Multi.run(:counts, fn repo, %{party: party, uses: {_n, inserted}} ->
       {:ok, add_counts(repo, e.resident_id, party, inserted)}
     end)
     |> record_feedback(e)
     |> put_reach_use(e)
   end)
+
+  # A conflict suppresses the second count, never the route. Merge after
+  # insert so two occurrences in one batch and later recordings agree.
+  defp merge_routes(repo, %{learning: enabled} = e) when is_boolean(enabled) do
+    routes =
+      for u <- e.uses,
+          stage = retrieval_stage(u),
+          stage in ~w(read returned used considered carried) do
+        %{
+          target: Events.RetrievalRecorded.canonical(field(u, :target), field(u, :via)),
+          stage: stage,
+          route: %{via: field(u, :via), at: e.at, evidence: field(u, :evidence) || %{}}
+        }
+      end
+
+    repo.query!(
+      """
+      WITH incoming AS (
+        SELECT target,stage,jsonb_agg(DISTINCT route ORDER BY route) routes
+        FROM jsonb_to_recordset($4::jsonb) AS r(target text, stage text, route jsonb)
+        GROUP BY target,stage
+      )
+      UPDATE kumbukumbu_retrieval_use u
+         SET evidence=jsonb_set(u.evidence,'{routes}',(
+           SELECT jsonb_agg(DISTINCT x ORDER BY x)
+           FROM jsonb_array_elements(coalesce(u.evidence->'routes',jsonb_build_array(jsonb_build_object('via',u.via,'evidence',u.evidence,'at',u.at))) || i.routes) x))
+        FROM incoming i
+       WHERE u.resident_id=$1 AND u.session_key=$2 AND u.turn_ref=$3
+         AND u.target=i.target AND u.stage=i.stage AND u.evidence IS NOT NULL
+         AND (u.ref<>$5 OR jsonb_array_length(i.routes)>1)
+      """,
+      [Ecto.UUID.dump!(e.resident_id), e.session_key, e.turn_ref, routes, e.ref]
+    ).num_rows
+  end
+
+  defp merge_routes(_, _), do: 0
+
+  # Tool receipts can precede capture. Rebuild just the affected totals
+  # from their original grains inside the same projection transaction.
+  defp seal_retrieval(repo, %{sealed: [_ | _]} = e) do
+    id = e.resident_id
+
+    query =
+      from(u in RetrievalUse,
+        where:
+          u.resident_id == ^id and
+            u.session_key == ^e.session_key and u.turn_ref == ^e.turn_ref and u.account_id != ^id
+      )
+
+    rows = Enum.map(repo.all(query), &{&1.account_id, &1.target})
+    repo.update_all(query, set: [account_id: id])
+    targets = Enum.uniq(Enum.map(rows, &elem(&1, 1)))
+
+    for party <- Enum.uniq([id | Enum.map(rows, &elem(&1, 0))]), targets != [] do
+      repo.delete_all(
+        from(c in RetrievalCount,
+          where: c.resident_id == ^id and c.party == ^party and c.target in ^targets
+        )
+      )
+
+      uses =
+        repo.all(
+          from(u in RetrievalUse,
+            where: u.resident_id == ^id and u.account_id == ^party and u.target in ^targets
+          )
+        )
+
+      add_counts(repo, id, party, uses)
+    end
+  end
+
+  defp seal_retrieval(_, _), do: []
+
+  defp retrieval_party(repo, e) do
+    sealed =
+      repo.exists?(
+        from(m in Message,
+          where:
+            m.resident_id == ^e.resident_id and m.session_key == ^e.session_key and
+              m.turn_ref == ^e.turn_ref and m.sealed == true
+        )
+      )
+
+    if sealed, do: e.resident_id, else: party_of(repo, e.session_key, e.resident_id)
+  end
+
+  # Older events sometimes named a deliberate open as use. Preserve its
+  # provable read, without treating a list of citations as an open.
+  defp retrieval_stage(use) do
+    if field(use, :stage) == "used" and
+         field(use, :via) in ~w(bookmark_open library_read writing_get source_read repo_read),
+       do: "read",
+       else: field(use, :stage)
+  end
 
   # Feedback outside the platform turn loop has no settled snapshot.
   # Keep an empty answer's marker outside the running counts.
@@ -619,6 +703,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
                 returned: fragment("? + EXCLUDED.returned", c.returned),
                 carried: fragment("? + EXCLUDED.carried", c.carried),
                 used: fragment("? + EXCLUDED.used", c.used),
+                read: fragment("? + EXCLUDED.read", c.read),
+                last_read_at: fragment("GREATEST(?, EXCLUDED.last_read_at)", c.last_read_at),
                 last_returned_at:
                   fragment("GREATEST(?, EXCLUDED.last_returned_at)", c.last_returned_at),
                 last_used_at: fragment("GREATEST(?, EXCLUDED.last_used_at)", c.last_used_at)
