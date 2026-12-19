@@ -30,6 +30,7 @@ defmodule Oneiroi.Brain.Pulls.Fake do
   @contents {__MODULE__, :contents}
   @content_reads {__MODULE__, :content_reads}
   @served {__MODULE__, :served}
+  @private {__MODULE__, :private}
 
   @doc "Sets pull request `number`: its row, its files (with patches) and its check runs."
   def put(number, pull, files, checks \\ []),
@@ -65,6 +66,13 @@ defmodule Oneiroi.Brain.Pulls.Fake do
         @refused,
         MapSet.put(:persistent_term.get(@refused, MapSet.new()), token)
       )
+
+  @doc """
+  Makes the repository private (seshat#147): an anonymous read is
+  answered as GitHub answers one of a private repository, a 404, until
+  `clear/0`; a token not refused still reads it.
+  """
+  def private, do: :persistent_term.put(@private, true)
 
   @doc """
   Makes every read of pull request `number` fail as GitHub would
@@ -176,6 +184,7 @@ defmodule Oneiroi.Brain.Pulls.Fake do
     :persistent_term.erase(@contained)
     :persistent_term.erase(@refused)
     :persistent_term.erase(@failing)
+    :persistent_term.erase(@private)
     :ok
   end
 
@@ -376,7 +385,11 @@ defmodule Oneiroi.Brain.Pulls.Fake do
     end
   end
 
-  defp refused(nil), do: :ok
+  defp refused(nil) do
+    if :persistent_term.get(@private, false),
+      do: {:error, GitHub.refusal(%{status: 404}, nil)},
+      else: :ok
+  end
 
   defp refused(token) do
     if MapSet.member?(:persistent_term.get(@refused, MapSet.new()), Secret.unwrap(token)),
