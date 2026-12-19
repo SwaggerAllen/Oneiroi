@@ -394,7 +394,8 @@ it, straight to the list, unless the step back is already the list.
   behind **Show all N cycles**, and the sheet says nothing was changed
   and that removing a named wait will allow a sort. A refused Apply says
   what changed, who changed it and when, writes nothing and offers
-  **Recompute**. A resident, or anyone not a witness, sees the preview
+  **Recompute**; a member closed, archived or reopened since the preview
+  refuses it too, and nothing of the batch is sorted around it. A resident, or anyone not a witness, sees the preview
   with Apply disabled: "Only a witness arranges the backlog." While any
   Backlog filter is set (whose work or a project today), whatever it
   hides, the control is disabled with "Clear filters to reorder"; task
@@ -406,6 +407,9 @@ it, straight to the list, unless the step back is already the list.
   Screen 03 of the UI spike is not followed where it differs: the rule
   claims no fewest moves, cycles are listed one path each rather than as
   their tasks, and Apply is a witness's.
+  What the sheet must show in each case is sunna#244's examples 1 to
+  17, and the refusals of a close, an archive and a reopen racing Apply
+  are sunna#247's examples 18 to 20.
 - **A task's page.** Number, project, title, and, closed, what happened
   to it (sunna#147: `complete: every layer done or skipped`, `dropped:
   <note>`, `dropped at archiving: <note>`, each followed by `archived:
