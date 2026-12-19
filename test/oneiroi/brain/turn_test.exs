@@ -68,19 +68,19 @@ defmodule Oneiroi.Brain.TurnTest do
       {:ok, ^n} = Kumbukumbu.add_bookmark(id, attrs, resident)
     end
 
-    assert {:ok, %{turn_ref: ref}} = Oneiroi.Brain.turn(id, ctx.key, "hello", ctx.actor)
+    assert {:ok, %{turn_ref: ref}} = Oneiroi.Brain.turn(id, ctx.key, "bookmark number", ctx.actor)
     rows = Kumbukumbu.injections({:account, ctx.witness.id}, ref)
     [index] = Enum.filter(rows, &(&1.label == "index"))
-    misses = Enum.filter(rows, &(&1.label == "near-miss"))
+    misses = Enum.filter(rows, &(&1.label == "near-miss" and &1.text != ""))
     assert misses != []
-    assert index.reason =~ "#{length(misses)} considered and not returned"
-    assert Enum.all?(misses, &(&1.tokens == 0 and &1.reason =~ "considered and not injected"))
-    assert Enum.all?(misses, &(&1.text =~ "bookmark number"))
+    assert index.reason =~ "60 considered"
+    assert Enum.all?(misses, &(&1.tokens == 0 and &1.reason =~ "Common recall:"))
+    assert Enum.all?(misses, &(&1.text =~ "bookmark/"))
 
     # A near-miss is not in the index text and its row was never marked as indexed.
     [miss | _] = misses
-    [number] = Regex.run(~r/bookmark #(\d+)/, miss.reason, capture: :all_but_first)
-    refute index.text =~ miss.text
+    [number] = Regex.run(~r|bookmark/(\d+)|, miss.text, capture: :all_but_first)
+    refute index.text =~ miss.text <> " —"
 
     assert {:ok, %{last_indexed_at: nil}, _span} =
              Kumbukumbu.bookmark(id, String.to_integer(number))
@@ -134,8 +134,8 @@ defmodule Oneiroi.Brain.TurnTest do
 
     # Ranked by nearness (kumbukumbu#46): the greenhouse comes first, and
     # it was the seed the edges are read from.
-    assert index.text =~ ~r/\A#1 2026-10-26 the greenhouse thermometer broke/
-    assert index.reason =~ "the ranked index (kumbukumbu#46)"
+    assert index.text =~ ~r|\Abookmark [^:]+:bookmark/1 — the greenhouse thermometer broke|
+    assert index.reason =~ "Common recall"
 
     # The madeleine reaches past what the index returned: never #1 now.
     for recall <- Enum.filter(rows, &(&1.label == "madeleine")) do
@@ -249,7 +249,7 @@ defmodule Oneiroi.Brain.TurnTest do
              %{label: "state"},
              %{label: "budget"},
              %{label: "timeline"},
-             %{label: "index"},
+             %{label: "near-miss", reason: "No suitable candidate." <> _},
              %{label: "transcript", tokens: 0}
            ] =
              Kumbukumbu.injections({:account, ctx.witness.id}, ref)

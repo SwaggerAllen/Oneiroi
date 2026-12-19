@@ -73,6 +73,7 @@ defmodule Oneiroi.Brain.Runner do
          purpose: to_string(Keyword.get(opts, :purpose, :chat)),
          model: resolved.model,
          backend_model: resolved.backend_model,
+         backend: setting.backend,
          prices: Map.take(resolved, [:input_nanos, :output_nanos]),
          offline: setting.offline,
          answer_by: Keyword.get(opts, :answer_by)
@@ -111,6 +112,17 @@ defmodule Oneiroi.Brain.Runner do
 
         case Nisaba.check_budget(turn.resident_id, turn.purpose) do
           :ok ->
+            if Map.get(turn, :common_us),
+              do:
+                Oneiroi.Apsu.common_delivery(
+                  turn.turn_ref,
+                  :runner,
+                  nil,
+                  s.entry.backend,
+                  turn.common_us,
+                  turn.injections
+                )
+
             answer(reply, {:ok, context(turn, messages)})
             wait(s)
 

@@ -85,6 +85,7 @@ defmodule Oneiroi.Brain.Turn do
     :c0,
     :extended_to,
     :dropped_call,
+    :common_us,
     mode: :chat,
     guarded?: false,
     as: :user,
@@ -305,7 +306,8 @@ defmodule Oneiroi.Brain.Turn do
   defp open(row, resident_id, session_key, text, actor, opts) do
     turn = prepare(row, resident_id, session_key, text, actor, opts)
     Compaction.maybe(turn)
-    {messages, injections} = assemble(row, turn, text)
+    %{messages: messages, injections: injections, common_us: us} = Assembly.build(row, turn, text)
+    turn = %{turn | common_us: us}
     # Once-only notices join the recorded context of the turn that tells
     # them, after its other sections (brain#41, kumbukumbu#174).
     turn = %{turn | injections: injections ++ Notices.notice_injections(turn)}
@@ -314,6 +316,17 @@ defmodule Oneiroi.Brain.Turn do
   end
 
   defp converse({turn, messages}) do
+    if turn.common_us,
+      do:
+        Oneiroi.Apsu.common_delivery(
+          turn.turn_ref,
+          :platform,
+          nil,
+          "platform",
+          turn.common_us,
+          turn.injections
+        )
+
     turn
     |> Loop.converse(messages, 0)
     |> Capture.conclude(turn)
@@ -552,6 +565,7 @@ defmodule Oneiroi.Brain.Turn do
       started_at: turn.started_at,
       prefix: prefix ++ Assembly.adapter_sections(row, runtime),
       sections: sections,
+      common_us: index.common_us,
       near_misses: Plugins.Index.near_misses(index, row.slug),
       capacity: Assembly.capacity_alarm(prefix),
       notices: notices

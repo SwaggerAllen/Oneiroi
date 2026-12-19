@@ -143,7 +143,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
           digest_of("context", messages, "everything the model was sent for this turn, in order")
         ]
 
-    %{sections: sections, injections: injections, messages: messages}
+    %{sections: sections, injections: injections, messages: messages, common_us: index.common_us}
   end
 
   # Each piece's length and the SHA-256 of the exact words handed to the
@@ -316,7 +316,22 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     {held, kept} = Enum.split_with(pieces, &(&1.ref in refs))
     text = Enum.reduce(held, text, &String.replace(&2, &1.text <> "\n", "", global: false))
     text = Enum.reduce(held, text, &String.replace(&2, &1.text, "", global: false))
-    %{section | pieces: kept, message: %{message | content: text}}
+    injection = cut_injection(section.injection, refs, text)
+    %{section | pieces: kept, injection: injection, message: %{message | content: text}}
+  end
+
+  defp cut_injection(inj, refs, text) do
+    held = for "bookmark/" <> number <- refs, do: String.to_integer(number)
+    inj = Map.put(inj, :tokens, Plugin.tokens(text))
+    inj = if inj[:text], do: Map.put(inj, :text, text), else: inj
+
+    inj =
+      if inj[:common],
+        do: Map.update!(inj, :common, &Enum.reject(&1, fn row -> row.target in refs end)),
+        else: inj
+
+    inj = if inj[:source_refs], do: Map.update!(inj, :source_refs, &(&1 -- refs)), else: inj
+    if inj[:refs], do: Map.update!(inj, :refs, &(&1 -- held)), else: inj
   end
 
   # The transcript's window. Compacted (brain#60's `on`): the messages
@@ -397,7 +412,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     ranked = Oneiroi.AgathosDaimon.switch_on?(turn.resident_id, "ranked_memory")
     active = Plugins.active(Plugins.layout(), turn)
     timeline = if Plugins.Timeline in active, do: Plugins.Timeline.sections(turn, %{}), else: []
-    index = memory_index(turn, row.slug, text, vector, ranked, active, timeline)
+
+    {us, index} =
+      :timer.tc(fn -> memory_index(turn, row.slug, text, vector, ranked, active, timeline) end)
 
     {session, _count} = session_of(turn)
     summary = session && session.summary
@@ -426,7 +443,66 @@ defmodule Oneiroi.Brain.Turn.Assembly do
           Plugins.sections(plugin, turn, ctx)
       end)
 
-    {sections, index}
+    timing =
+      if match?(%{private: false}, session) and Map.get(turn, :sealed) in [nil, []] and
+           Map.has_key?(index, :common),
+         do: us
+
+    {sections, index} = recheck(turn, sections, index)
+    {sections, Map.put(index, :common_us, timing)}
+  end
+
+  # A plugin may have run between selection and rendering. Drop a stale
+  # allocation whole so reasons, traversal and spending cannot describe a
+  # record the receiving turn no longer gets.
+  def recheck(turn, sections, index) do
+    id = turn.resident_id
+    room = Kumbukumbu.domain_now(id, turn.session_key)
+    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+    sections = Enum.map(sections, &refresh_pieces(&1, id, room, audience))
+
+    rows =
+      if Map.has_key?(index, :common),
+        do: index.common ++ index.draws ++ index.near_misses,
+        else: []
+
+    if Enum.all?(rows, &fresh?(&1, id, room, audience)) do
+      {sections, index}
+    else
+      {Enum.reject(sections, &(&1.label in ~w(index exploration))),
+       %{index | common: [], draws: [], near_misses: [], scored: [], semantic: false}}
+    end
+  end
+
+  defp fresh?(row, id, room, audience) do
+    key = if row.lineage, do: "lineage:" <> row.lineage, else: row.target
+    meta = CommonRecall.metadata(id, key)
+
+    meta != nil and Map.get(meta, :target, row.target) == row.target and
+      CommonRecall.permitted?(id, meta, room, audience) and
+      CommonRecall.routes_allowed?(id, row.origins, room, audience)
+  end
+
+  defp refresh_pieces(%{label: label, pieces: pieces} = section, id, room, audience)
+       when label in ~w(timeline journal pins madeleine) and is_list(pieces) do
+    pieces = Enum.map(pieces, &refresh_piece(&1, id, room, audience))
+
+    denied = for p <- pieces, p[:revoked] || %{"kind" => "private"} in p.labels, do: p.ref
+    cut(%{section | pieces: pieces}, denied)
+  end
+
+  defp refresh_pieces(section, _, _, _), do: section
+
+  defp refresh_piece(piece, id, room, audience) do
+    case CommonRecall.metadata(id, piece.ref) do
+      %{labels: current} = meta when current != piece.labels ->
+        if CommonRecall.permitted?(id, meta, room, audience),
+          do: %{piece | labels: Enum.uniq(current ++ piece.labels)},
+          else: Map.put(piece, :revoked, true)
+
+      _ ->
+        piece
+    end
   end
 
   defp memory_index(turn, slug, text, vector, ranked, active, timeline) do
