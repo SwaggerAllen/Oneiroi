@@ -104,6 +104,12 @@ defmodule Oneiroi.SimaQian do
        tag: :bound,
        usage:
          "how many events one read of the export decodes, and one batch of a day's lines holds at once (sima-qian#94): a day held whole, read, encoded and decoded again, was hundreds of megabytes on a long session's day, and the backup was killed for memory every night from 2026-12-15"},
+      {:record_files_batch, "SIMA_QIAN_RECORD_FILES_BATCH",
+       cast: :integer,
+       default: "50",
+       tag: :bound,
+       usage:
+         "how many of a session's messages one read of a record file's rendering holds at once (sima-qian#95): a coder's session runs to thousands of turns, and reading it whole on every captured turn grew each turn's job with the session"},
       {:record_file_bytes, "SIMA_QIAN_RECORD_FILE_BYTES",
        cast: :integer,
        default: "262144",
