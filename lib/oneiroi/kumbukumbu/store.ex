@@ -502,10 +502,12 @@ defmodule Oneiroi.Kumbukumbu.Store do
   A page of a session's messages forward (kumbukumbu#57): the first
   `limit` after the `{sequence, position}` cursor, or the first `limit`
   of all when it is nil, in order, and whether later ones remain.
+  `opts`: `turn:` keeps one turn's messages, `fields:` reads only those
+  columns besides the cursor's and the turn ref (sima-qian#95).
   """
-  @spec messages_after(String.t(), {integer(), integer()} | nil, non_neg_integer()) ::
+  @spec messages_after(String.t(), {integer(), integer()} | nil, non_neg_integer(), keyword()) ::
           {[Message.t()], boolean()}
-  def messages_after(key, after_cursor, limit) do
+  def messages_after(key, after_cursor, limit, opts \\ []) do
     rows =
       from(m in Message,
         where: m.session_key == ^key,
@@ -513,10 +515,25 @@ defmodule Oneiroi.Kumbukumbu.Store do
         limit: ^(limit + 1)
       )
       |> after_cursor(after_cursor)
+      |> of_turn(Keyword.get(opts, :turn))
+      |> only(Keyword.get(opts, :fields))
       |> Repo.all()
 
     {Enum.take(rows, limit), length(rows) > limit}
   end
+
+  # One turn's messages alone, when `turn:` names it.
+  defp of_turn(query, nil), do: query
+  defp of_turn(query, ref), do: from(m in query, where: m.turn_ref == ^ref)
+
+  # Only the columns a reader renders, when `fields:` names them (the
+  # cursor's and the turn's always), so words it never shows are never
+  # read (sima-qian#95).
+  defp only(query, nil), do: query
+
+  defp only(query, fields),
+    do:
+      from(m in query, select: struct(m, ^Enum.uniq([:sequence, :position, :turn_ref | fields])))
 
   defp after_cursor(query, nil), do: query
 

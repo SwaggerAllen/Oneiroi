@@ -1184,18 +1184,19 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.transcript_page(scope, key, before, limit)
   )
 
-  @doc "A page of a session's transcript forward (kumbukumbu#57): the first `limit` messages after a `{sequence, position}` cursor (nil for the oldest), and whether later ones remain."
+  @doc "A page of a session's transcript forward (kumbukumbu#57): the first `limit` messages after a `{sequence, position}` cursor (nil for the oldest), and whether later ones remain; `opts` `turn:` keeps one turn's, `fields:` reads only those columns (sima-qian#95)."
   @spec transcript_after(
           Oneiroi.Scope.t(),
           String.t(),
           {integer(), integer()} | nil,
-          non_neg_integer()
+          non_neg_integer(),
+          keyword()
         ) ::
           {:ok, Oneiroi.Kumbukumbu.Store.Session.t(), [Oneiroi.Kumbukumbu.Store.Message.t()],
            boolean()}
           | {:error, term()}
-  defexport(transcript_after(scope, key, after_cursor, limit),
-    do: Conversations.transcript_after(scope, key, after_cursor, limit)
+  defexport(transcript_after(scope, key, after_cursor, limit, opts \\ []),
+    do: Conversations.transcript_after(scope, key, after_cursor, limit, opts)
   )
 
   @doc "The window of a session's transcript around a message's cursor or a turn's first message (kumbukumbu#57), with whether earlier and later ones remain."
