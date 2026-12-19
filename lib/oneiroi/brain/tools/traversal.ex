@@ -14,6 +14,7 @@ defmodule Oneiroi.Brain.Tools.Traversal do
   starting points; this follows connections from them.
   """
 
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Tools.Spec
@@ -48,7 +49,9 @@ defmodule Oneiroi.Brain.Tools.Traversal do
   end
 
   @doc "Runs a call."
-  def call(@tool, args, turn) do
+  def call(@tool, args, turn), do: Delivery.text(deliver(args, turn))
+
+  def deliver(args, turn) do
     case which(args) do
       {:ok, :expression, text} ->
         answer(Traversal.run(turn.resident_id, text, ctx(turn)), turn, 0)
@@ -150,7 +153,7 @@ defmodule Oneiroi.Brain.Tools.Traversal do
 
   defp bounded(turn, n, view, from) do
     lines = render_lines(turn, n, view)
-    text = Enum.map_join(lines, "\n", &line_text/1)
+    text = Delivery.join(Enum.map(lines, &line_body/1), "\n")
     bound = Config.fetch!(:brain, :tool_result_chars)
     from = if from == 0, do: nil, else: from
     page = Page.answer_window(@tool, [{"run", n}], text, from, bound)
@@ -166,13 +169,15 @@ defmodule Oneiroi.Brain.Tools.Traversal do
     ReachCapture.answer(page.text, records)
   end
 
-  defp line_text({text, _citation}), do: text
-  defp line_text(text), do: text
+  defp line_body({line, _citation}), do: line
+  defp line_body(line), do: line
+
+  defp line_text(line), do: Delivery.text(line_body(line))
 
   defp line_interval(line, at), do: {{line, at}, at + String.length(line_text(line)) + 1}
 
-  defp line_records({{text, citation}, at}, page, slug) do
-    if page.start <= at and at + String.length(text) <= page.start + page.length do
+  defp line_records({{line, citation}, at}, page, slug) do
+    if page.start <= at and at + String.length(Delivery.text(line)) <= page.start + page.length do
       Enum.reject([ReachCapture.citation(citation, slug)], &is_nil/1)
     else
       []
@@ -216,8 +221,10 @@ defmodule Oneiroi.Brain.Tools.Traversal do
   the tallies, and the documents (`=== <citation> ===`).
   """
   @spec render(map(), pos_integer() | nil, map()) :: String.t()
-  def render(turn, n, view),
-    do: turn |> render_lines(n, view) |> Enum.map_join("\n", &line_text/1)
+  def render(turn, n, view), do: Delivery.text(delivery(turn, n, view))
+
+  defp delivery(turn, n, view),
+    do: Delivery.join(Enum.map(render_lines(turn, n, view), &line_body/1), "\n")
 
   defp render_lines(turn, n, view) do
     slug = Traversal.slug(turn.resident_id)
@@ -227,8 +234,11 @@ defmodule Oneiroi.Brain.Tools.Traversal do
     head =
       "[#{@tool}#{run} · hops: #{length(view.hops)} · returned: #{total} records]\nExpression: #{view.expression}"
 
-    start = start_lines(view.start)
-    hops = Enum.flat_map(view.hops, &["", "Hop #{&1.hop} · #{&1.term}:" | hop_lines(&1.items)])
+    start = start_lines(view.start, slug)
+
+    hops =
+      Enum.flat_map(view.hops, &["", "Hop #{&1.hop} · #{&1.term}:" | hop_lines(&1.items, slug)])
+
     cuts = cut_lines(view.cuts, n)
 
     tallies = [
@@ -240,27 +250,28 @@ defmodule Oneiroi.Brain.Tools.Traversal do
 
     documents =
       Enum.flat_map(view.documents, fn c ->
-        case Readback.document(turn.resident_id, slug, c) do
-          nil -> ["", {"=== #{c} ===", c}, "(no longer opens)"]
-          words -> ["", {"=== #{c} ===", c}, words]
-        end
+        words = Readback.document(turn.resident_id, slug, c) || "(no longer opens)"
+        ["", {"=== #{c} ===", c}, returned_unit(slug, c, words, %{run: n})]
       end)
 
     [head | start] ++ hops ++ cuts ++ tallies ++ notices ++ documents
   end
 
-  defp start_lines([]), do: ["Start: nothing you can open."]
+  defp start_lines([], _), do: ["Start: nothing you can open."]
 
-  defp start_lines(items),
-    do: ["Start:" | Enum.with_index(items, 1) |> Enum.map(fn {i, k} -> item_entry(i, k) end)]
+  defp start_lines(items, slug),
+    do: [
+      "Start:"
+      | Enum.with_index(items, 1) |> Enum.map(fn {i, k} -> item_entry(i, k, slug) end)
+    ]
 
-  defp hop_lines([]), do: ["  (nothing)"]
+  defp hop_lines([], _), do: ["  (nothing)"]
 
-  defp hop_lines(items),
+  defp hop_lines(items, slug),
     do:
       items
       |> Enum.with_index(1)
-      |> Enum.flat_map(fn {i, k} -> [item_entry(i, k) | other_routes(i)] end)
+      |> Enum.flat_map(fn {i, k} -> [item_entry(i, k, slug) | other_routes(i)] end)
 
   defp cut_lines([], _n), do: []
 
@@ -270,9 +281,9 @@ defmodule Oneiroi.Brain.Tools.Traversal do
         Enum.map(cuts, &cut_line/1) ++
         if(n, do: ["Continue: #{@tool} with continue: #{n}."], else: [])
 
-  defp item_entry(item, k), do: {item_line(item, k), item.citation}
+  defp item_entry(item, k, slug), do: {item_line(item, k, slug), item.citation}
 
-  defp item_line(i, k) do
+  defp item_line(i, k, slug) do
     rating = if i.rating, do: " · rating #{fmt(i.rating)}", else: ""
 
     routes =
@@ -281,7 +292,15 @@ defmodule Oneiroi.Brain.Tools.Traversal do
         c -> " · #{c} routes"
       end
 
-    "[#{k}] #{i.citation}#{rating} · #{route_text(i.route)}#{routes}"
+    line = "[#{k}] #{i.citation}#{rating} · #{route_text(i.route)}#{routes}"
+    returned_unit(slug, i.citation, line, %{routes: [i.route | i.routes]})
+  end
+
+  defp returned_unit(slug, citation, words, evidence) do
+    case String.split(citation, ":", parts: 2) do
+      [^slug, target] -> Delivery.unit(words, target, :returned, evidence)
+      _ -> words
+    end
   end
 
   defp other_routes(i), do: Enum.map(i.routes, &"      also: #{route_text(&1)}")

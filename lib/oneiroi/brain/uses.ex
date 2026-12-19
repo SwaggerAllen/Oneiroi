@@ -16,16 +16,15 @@ defmodule Oneiroi.Brain.Uses do
     bookmark, near-misses included; each search hit).
   - `returned`: it was put in front of the brain (injected, or handed
     back by a search or a list).
-  - `used`: the brain acted on it (opened or read it, or cited it in a
-    reply or a document it wrote).
+  - `read`: a deliberate open delivered the record’s words.
+  - `used`: a citation in an output or explicit feedback established use.
 
   Measurement only. Nothing here weighs anything, and the counts are the
   resident's to read before any weighting is tuned from them.
   """
 
-  alias Oneiroi.Brain.Tools.Args
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Ref
-  alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Citations
 
   @type use :: %{target: String.t(), stage: String.t(), via: String.t()}
@@ -33,13 +32,13 @@ defmodule Oneiroi.Brain.Uses do
   # A section's refs, by its label, as the kind they number; the index's
   # are counted with its near-misses below. `movement`'s refs are turn
   # refs, which have no citation form of their own yet.
-  @section_kinds %{"madeleine" => "bookmark", "character" => "habit", "promised" => "commitment"}
+  @section_kinds %{"madeleine" => "bookmark", "character" => "habit"}
 
   @doc "The uses a turn's sections record: what the index ranked and listed, and what each other section carried."
   @spec from_injections([map()], keyword()) :: [use()]
-  def from_injections(injections, opts \\ []) when is_list(injections) do
-    separate_present? = Keyword.get(opts, :present, false)
-
+  # A carried section is carried whatever the caller, so present: true
+  # and the default read the same.
+  def from_injections(injections, _opts \\ []) when is_list(injections) do
     citation_paths = Enum.find_value(injections, %{}, &field(&1, :citation_paths))
 
     injections
@@ -52,6 +51,10 @@ defmodule Oneiroi.Brain.Uses do
         # returned; the explored were drawn, not ranked, so returned
         # through `explored` alone; the seed is recorded as `seed`, what
         # the learned edges are read from and written from.
+        "index" when is_map_key(inj, :common) ->
+          Enum.flat_map(inj.common, &common_return/1) ++
+            Enum.map(inj.seeds, &use("bookmark/#{&1}", "seed", "index"))
+
         "index" ->
           explored = inj |> field(:explored) |> List.wrap()
           seeds = inj |> field(:seeds) |> List.wrap()
@@ -63,8 +66,14 @@ defmodule Oneiroi.Brain.Uses do
 
         # The exploration's draws (brain#68): returned through `explored`
         # alone, never considered, as before they had a slot of their own.
+        "exploration" when is_list(inj.draws) ->
+          Enum.map(inj.draws, &Map.put(use(&1.target, "returned", "explored"), :evidence, &1))
+
         "exploration" ->
           Enum.map(refs, &use(Ref.target("bookmark", &1), "returned", "explored"))
+
+        "near-miss" when is_map_key(inj, :scored) ->
+          Enum.map(inj.scored, &Map.put(use(&1.target, "considered", "index"), :evidence, &1))
 
         "cited_memories" ->
           Enum.map(refs, &use(Ref.target("bookmark", &1), "returned", "citation"))
@@ -75,18 +84,40 @@ defmodule Oneiroi.Brain.Uses do
           |> List.wrap()
           |> Enum.map(&use(Ref.target("bookmark", &1), "considered", "index"))
 
-        "promised" when separate_present? ->
-          Enum.map(refs, &use(Ref.target("commitment", &1), "carried", "promised"))
-
-        label when is_map_key(@section_kinds, label) ->
-          kind = @section_kinds[label]
-          Enum.flat_map(refs, &both(Ref.target(kind, &1), label))
-
-        _other ->
-          []
+        _ ->
+          section_uses(label, inj, refs)
       end
     end)
     |> Enum.map(&put_citation_paths(&1, citation_paths))
+  end
+
+  defp carried(target, label, inj) do
+    fact = use(target, "carried", label)
+
+    case get_in(inj, [:revisions, target]) do
+      nil -> fact
+      revision -> Map.put(fact, :evidence, %{revision: revision})
+    end
+  end
+
+  defp section_uses(label, inj, refs) do
+    case label do
+      "promised" ->
+        Enum.map(refs, &use("commitment/#{&1}", "carried", label))
+
+      carried when carried in ["state", "journal", "dates", "figures"] ->
+        Enum.map(field(inj, :source_refs) || [], &carried(&1, label, inj))
+
+      "character" when is_map_key(inj, :source_refs) ->
+        Enum.flat_map(Enum.uniq(inj.source_refs), &both(&1, label))
+
+      label when is_map_key(@section_kinds, label) ->
+        kind = @section_kinds[label]
+        Enum.flat_map(refs, &both(Ref.target(kind, &1), label))
+
+      _other ->
+        []
+    end
   end
 
   defp put_citation_paths(%{stage: "returned", target: target} = use, paths)
@@ -131,82 +162,33 @@ defmodule Oneiroi.Brain.Uses do
   @doc "Retrieval measurements for a feedback answer, including an explicitly empty answer."
   @spec feedback(map() | nil, String.t()) :: [use()]
   def feedback(nil, _ref), do: []
-  def feedback(%{used: targets}, _ref), do: Enum.map(targets, &use(&1, "used", "feedback"))
+
+  def feedback(%{used: targets} = answer, ref) do
+    evidence = Map.get(answer, :evidence, %{})
+
+    uses =
+      for target <- targets do
+        case evidence[target] do
+          nil -> use(target, "used", "feedback")
+          given -> Map.put(use(target, "used", "feedback"), :evidence, given)
+        end
+      end
+
+    [%{target: "turn/#{ref}", stage: "feedback", via: "feedback"} | uses]
+  end
 
   @doc """
   The uses a tool call records, from its name, its arguments and what it
   answered. A call that did not do it ("Not done: ...") records nothing.
   """
-  @spec from_call(String.t(), map(), String.t(), String.t() | nil) :: [use()]
+  @spec from_call(String.t(), map(), String.t() | Delivery.t(), String.t() | nil) :: [use()]
+  def from_call(_name, _args, "", _slug), do: []
   def from_call(_name, _args, "Not done" <> _, _slug), do: []
 
-  def from_call("bookmark_open", args, _output, _slug) do
-    case Args.integer(args["number"]) do
-      nil -> []
-      n -> [use(Ref.target("bookmark", n), "used", "bookmark_open")]
-    end
-  end
-
-  def from_call("library_read", args, _output, slug),
-    do:
-      args["path"]
-      |> document_target(slug)
-      |> List.wrap()
-      |> Enum.map(&use(&1, "used", "library_read"))
-
-  def from_call("writing_get", args, _output, _slug) do
-    case to_string(args["slug"] || "") do
-      "" -> []
-      s -> [use(Ref.target("writing", Path.rootname(s, ".md")), "used", "writing_get")]
-    end
-  end
-
-  def from_call("library_cited_by", args, _output, slug),
-    do:
-      args["target"]
-      |> cited_target(slug)
-      |> List.wrap()
-      |> Enum.map(&use(&1, "used", "library_cited_by"))
-
-  # Each line of the list is an index line, `#<number> ...`.
-  def from_call("bookmark_list", _args, output, _slug) do
-    ~r/^#(\d+) /m
-    |> Regex.scan(output, capture: :all_but_first)
-    |> Enum.map(fn [n] -> use(Ref.target("bookmark", n), "returned", "bookmark_list") end)
-  end
-
-  # Each hit names its document as `[<path>] passage ...`; a document
-  # with several passages among the hits is one target, counted once.
-  def from_call("library_search", _args, output, slug) do
-    ~r/^\[([^\]]+)\] passage /m
-    |> Regex.scan(output, capture: :all_but_first)
-    |> Enum.map(fn [path] -> document_target(path, slug) end)
-    |> Enum.reject(&is_nil/1)
-    |> Enum.uniq()
-    |> Enum.flat_map(&both(&1, "library_search"))
-  end
-
-  # Each hit is `[<session>/<turn>] role: ...`; a session is the target.
-  def from_call("transcript_search", _args, output, _slug) do
-    ~r/^\[([^\/\]]+)\/[^\]]+\] /m
-    |> Regex.scan(output, capture: :all_but_first)
-    |> Enum.map(fn [key] -> Ref.target("transcript", key) end)
-    |> Enum.uniq()
-    |> Enum.flat_map(&both(&1, "transcript_search"))
-  end
-
-  # A traversal's answer (kumbukumbu#153, brain#178): every record it
-  # listed (`[k] <citation>`) and every document it delivered (`===
-  # <citation> ===`) is returned through it, once; never considered, and
-  # never used. Under her own slug alone.
-  def from_call("memory_traverse", _args, output, slug) when is_binary(slug) do
-    ~r/^(?:\[\d+\] |=== )([^\s:]+):((?:bookmark|transcript)\/\S+?)(?: ===)?(?: |$)/m
-    |> Regex.scan(output, capture: :all_but_first)
-    |> Enum.filter(fn [owner, _target] -> owner == slug end)
-    |> Enum.map(fn [_owner, target] -> target end)
-    |> Enum.uniq()
-    |> Enum.map(&use(&1, "returned", "memory_traverse"))
-  end
+  # Plain text has no proof of which units were delivered. Only renderers
+  # may supply the intervals. An output citation still comes from the
+  # successful write's submitted words.
+  def from_call(name, _args, %Delivery{} = delivery, _slug), do: Delivery.facts(delivery, name)
 
   # What a document written through the flow cites is used by writing it.
   def from_call("document_write", args, _output, slug),
@@ -217,20 +199,7 @@ defmodule Oneiroi.Brain.Uses do
   def from_call("letter_send", args, _output, slug),
     do: cited(to_string(args["text"] || ""), slug, "letter_send")
 
-  # The platform's own files and her repository's, read whole: used, as
-  # library_read's are (kumbukumbu#52). Neither is a ranked node; this is
-  # measurement, so a design doc read through source_read is seen read.
-  def from_call("source_read", args, _output, _slug), do: read_use("source", args["path"])
-  def from_call("repo_read", args, _output, _slug), do: read_use("repo", args["path"])
-
   def from_call(_name, _args, _output, _slug), do: []
-
-  defp read_use(kind, path) do
-    case path |> to_string() |> String.trim() |> String.trim_leading("/") do
-      "" -> []
-      path -> [use(Ref.target(kind, path), "used", "#{kind}_read")]
-    end
-  end
 
   @doc "Keep a successful output's receipt on the platform turn that produced it."
   @spec output(map(), String.t(), String.t(), String.t() | nil, String.t()) :: term()
@@ -253,48 +222,40 @@ defmodule Oneiroi.Brain.Uses do
   defp cited(text, slug, via) do
     text
     |> Citations.extract()
-    |> Enum.filter(&(&1.slug == slug))
-    |> Enum.map(&use(target(&1.kind, Ref.anchored(&1)), "used", via))
+    |> Enum.filter(&(&1.slug == slug and is_nil(&1[:malformed])))
+    |> Enum.map(fn c ->
+      ref = if c.kind == "transcript", do: c.identity, else: Ref.anchored(c)
+      u = use(target(c.kind, ref), "used", via)
+
+      if c[:anchor] || c[:pin] || c[:spelling] in [:turn_anchor, :sequence],
+        do: Map.put(u, :evidence, Map.take(c, [:pin, :anchor, :target])),
+        else: u
+    end)
     |> Enum.uniq()
   end
 
-  # A document named the way library_read takes it: a path (with or
-  # without a `#passage`), or a citation of the resident's own slug.
-  defp document_target(name, slug) do
-    name = to_string(name || "") |> String.trim()
+  @doc "Normalize a resolved target to the grain shared by output and feedback."
+  def target("root", "STATE.md#" <> key), do: "state/" <> key
+  def target("root", "STATE#" <> key), do: "state/" <> key
 
-    case cited_target(name, slug) do
-      nil -> path_target(name |> String.split("#", parts: 2) |> hd())
-      target -> target
+  def target(kind, ref) when kind in ~w(transcript journal scenes) do
+    case String.split(ref, "#", parts: 2) do
+      [name, anchor] ->
+        if String.contains?(name, "/"),
+          do: Ref.target(kind, name),
+          else: Ref.target(kind, [name, anchor])
+
+      [name] ->
+        Ref.target(kind, name)
     end
   end
 
-  defp cited_target(name, slug) do
-    case Citations.extract(to_string(name || "")) do
-      [%{slug: ^slug, kind: kind} = c] -> target(kind, Ref.anchored(c))
-      _other -> nil
-    end
-  end
-
-  defp path_target(path) do
-    case Seshat.Kinds.kind_of(path) do
-      %{kind: kind} when kind in ["keepsake", "root", "goals"] ->
-        Ref.target(kind, Path.rootname(path))
-
-      %{kind: kind, folder: folder} ->
-        Ref.target(kind, path |> String.replace_prefix(folder <> "/", "") |> strip_text())
-
-      nil ->
-        nil
-    end
-  end
-
-  defp target(kind, ref),
-    do: Ref.target(kind, ref |> String.split("#", parts: 2) |> hd() |> strip_text())
-
-  defp strip_text(ref) do
-    if Seshat.Kinds.text?(ref), do: Path.rootname(ref), else: ref
-  end
+  def target(kind, ref),
+    do:
+      Ref.target(
+        kind,
+        ref |> String.split("#", parts: 2) |> hd() |> String.replace_suffix(".md", "")
+      )
 
   defp both(target, via), do: [use(target, "considered", via), use(target, "returned", via)]
 
@@ -302,6 +263,12 @@ defmodule Oneiroi.Brain.Uses do
   # recorded them (kumbukumbu#159): `[]` when it came by similarity, and
   # no `paths` at all from an index that recorded none, so the learner
   # reads it as reached with its path missing.
+  defp common_return(e) do
+    paths = for %{path: [_ | _] = path} <- e.origins, do: path
+    [considered, returned] = index_return(e.target, %{e.target => paths})
+    [Map.put(considered, :evidence, e), Map.put(returned, :evidence, e)]
+  end
+
   defp index_return(target, nil), do: both(target, "index")
 
   defp index_return(target, paths) do

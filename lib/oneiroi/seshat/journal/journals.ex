@@ -425,24 +425,52 @@ defmodule Oneiroi.Seshat.Journals do
   @impl Oneiroi.SimaQian.RowsFile
   def files(day, entries), do: files(day, entries, Config.fetch!(:seshat, :document_bytes))
 
+  @doc "Row boundaries from the same renderer as the day file, including split days."
+  def parts(resident_id, day, entries), do: layout(day, annotate(resident_id, day, entries), "")
+
+  def file_parts(resident_id, day, path) do
+    entries = annotate(resident_id, day, derived_entries(resident_id, day))
+    bound = Config.fetch!(:seshat, :document_bytes)
+
+    parts =
+      if byte_size(render(day, entries)) <= bound, do: [entries], else: split(entries, bound)
+
+    parts
+    |> Enum.with_index(1)
+    |> Enum.find_value(fn {part, n} ->
+      if path == part_path(day, n), do: layout(day, part, tail(day, n, length(parts)))
+    end)
+  end
+
   defp render_titled(day, entries, tail) do
+    Enum.map_join(layout(day, entries, tail), fn
+      {_, words} -> words
+      text -> text
+    end)
+  end
+
+  defp layout(day, entries, tail) do
     sections =
       Journal.kinds()
       |> Enum.map(fn kind -> {kind, Enum.filter(entries, &(&1.kind == kind))} end)
       |> Enum.reject(fn {_kind, rows} -> rows == [] end)
-      |> Enum.map_join("\n\n", fn {kind, rows} ->
-        "## " <> @headings[kind] <> "\n\n" <> Enum.map_join(rows, "\n", &line/1)
+      |> Enum.map(fn {kind, rows} ->
+        ["## " <> @headings[kind] <> "\n\n", Enum.map_intersperse(rows, "\n", &row_parts/1)]
       end)
+      |> Enum.intersperse("\n\n")
 
-    "# " <> day <> "\n\n" <> sections <> "\n" <> tail
+    List.flatten(["# " <> day <> "\n\n", sections, "\n", tail])
   end
 
-  defp line(%{kind: "todo"} = e) do
-    box = if e.done_at, do: "[x]", else: "[ ]"
-    "- #{box} (#{e.number}) #{indented(e.text)}" <> annotated(e)
+  defp row_parts(e) do
+    box = if e.kind == "todo", do: if(e.done_at, do: "[x] ", else: "[ ] "), else: ""
+    ["- #{box}(#{e.number}) ", {e, indented(e.text) <> annotated(e)}]
   end
 
-  defp line(e), do: "- (#{e.number}) #{indented(e.text)}" <> annotated(e)
+  defp line(e) do
+    [prefix, {_, words}] = row_parts(e)
+    prefix <> words
+  end
 
   # A row corrected through the memory door (seshat#22, #136): the row's
   # words unchanged, each correction annotated beneath it.

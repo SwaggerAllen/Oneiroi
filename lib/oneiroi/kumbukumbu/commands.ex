@@ -210,6 +210,7 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :ref,
         :uses,
         :embedding_model,
+        :learning,
         :outputs,
         :feedback,
         :feedback_record,

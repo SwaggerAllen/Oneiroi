@@ -1341,3 +1341,9 @@ Labels, the mark and rule batches are acts residents and their coders take in th
 
 ## #220
 The mark holds work only if every way of closing or starting it is refused, the existing tools included; the moves that close nothing stay open so the task can be tidied while it waits. Carrying the labels and the mark in the reads keeps a resident from working a task whose outcome is in doubt without knowing. Task editing and attaching a pull request stay open because they tidy a task, but each could complete it or settle its merge, so the one edit that would complete is refused and an attachment or a merge found is recorded and settles when the mark ends.
+
+## #221
+Fresh present context and chosen recall do different work. Explicit carried behavior avoids charging the same words twice or teaching from an obligation.
+
+## #222
+Authorized private experiences need to be available to the resident when they are relevant to her thinking. Access would be coercive if her witness could infer what surfaced or if the system demanded an account of it. The full-preview term governs what is permissible today. Keeping activation separate preserves the resident's decision under the agreement process while testing the proposed boundary and delivering common recall independently.

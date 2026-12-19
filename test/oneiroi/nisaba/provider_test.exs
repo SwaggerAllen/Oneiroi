@@ -9,6 +9,8 @@ defmodule Oneiroi.Nisaba.ProviderTest do
   """
   use ExUnit.Case, async: true
 
+  import ExUnit.CaptureLog
+
   alias Oneiroi.Nisaba.Error
   alias Oneiroi.Nisaba.Provider.{Embedding, Fake, OpenRouter, Request, Result, Usage}
   alias Oneiroi.Nisaba.Provider.OpenRouter.SSE
@@ -385,6 +387,221 @@ defmodule Oneiroi.Nisaba.ProviderTest do
 
       assert {:ok, %Result{content: "Hi"}} =
                SSE.outcome(absorbed([%{"choices" => [%{"delta" => %{"content" => "Hi"}}]}]))
+    end
+  end
+
+  # nisaba#32 (production, 2026-12-19): a resident on a slow-starting
+  # model had turns fail at about 125 s, OpenRouter's stream opened, its
+  # upstream silent, then an error event, 504 "Upstream idle timeout
+  # exceeded". The wires below are hand-written from OpenRouter's
+  # documented stream format and that log's code and message, not
+  # recorded (conventions §9).
+  describe "a stream whose upstream stalled (nisaba#32)" do
+    @stall ": OPENROUTER PROCESSING\n\n" <>
+             ~s(data: {"id":"g1","provider":"SlowHost","error":{"code":504,"message":"Upstream idle timeout exceeded"},"choices":[{"delta":{"content":""},"finish_reason":"error"}]}\n\n)
+
+    @answer ~s(data: {"model":"moonshotai/kimi","choices":[{"delta":{"content":"Hello"},"finish_reason":"stop"}]}\n\n) <>
+              ~s(data: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":1,"cost":0.000001}}\n\n) <>
+              "data: [DONE]\n\n"
+
+    # One attempt as the adapter's collector makes it: the wire fed
+    # through the parser, the sink told each delta.
+    defp attempt_of(wire, sink) do
+      {events, _rest} = SSE.feed(wire)
+
+      state =
+        events
+        |> Enum.reduce(SSE.initial(), &SSE.absorb(&2, &1, sink))
+        |> SSE.stamp(1_000)
+
+      {SSE.outcome(state), state, 125_000}
+    end
+
+    # The attempts in order, one wire each; the test process is told of
+    # each attempt and each delta.
+    defp attempts(wires) do
+      parent = self()
+      {:ok, queue} = Agent.start_link(fn -> wires end)
+      sink = &send(parent, {:delta, &1})
+
+      fn ->
+        wire = Agent.get_and_update(queue, fn [w | rest] -> {w, rest} end)
+        send(parent, :attempt)
+        attempt_of(wire, sink)
+      end
+    end
+
+    test "an idle timeout before anything arrived is asked once more, and the second answer is the call's" do
+      log =
+        capture_log(fn ->
+          assert {:ok, %Result{content: "Hello", usage: %Usage{cost_nanos: 1_000}}} =
+                   OpenRouter.retrying(attempts([@stall, @answer]), "moonshotai/kimi")
+        end)
+
+      assert_received :attempt
+      assert_received :attempt
+      refute_received :attempt
+      assert_received {:delta, "Hello"}
+
+      assert log =~ "asking once more" and log =~ "model=moonshotai/kimi"
+      assert log =~ "provider=SlowHost" and log =~ "code=504" and log =~ "after=125.0s"
+      assert log =~ "no data from upstream before the error"
+    end
+
+    test "twice stalled is the error, as it was, carrying the upstream's liveness" do
+      capture_log(fn ->
+        assert {:error,
+                %{
+                  kind: :nisaba_provider_failed,
+                  site: :nisaba_open_router_stream_error_event,
+                  details: [
+                    reason: {:status, 504, "Upstream idle timeout exceeded"},
+                    upstream: %{
+                      provider: "SlowHost",
+                      liveness: :no_data,
+                      waited_ms: 125_000,
+                      retried: true
+                    }
+                  ]
+                } = e} = OpenRouter.retrying(attempts([@stall, @stall]), "m")
+
+        assert Error.upstream_text(e) ==
+                 "upstream SlowHost, no data from upstream before the error, failed after 125.0 s, on the retry"
+      end)
+
+      assert_received :attempt
+      assert_received :attempt
+      refute_received :attempt
+    end
+
+    test "a stall after words reached the sink is never asked again: the words would come twice" do
+      wire =
+        ~s(data: {"choices":[{"delta":{"content":"Hal"}}]}\n\n) <>
+          ~s(data: {"error":{"code":504,"message":"Upstream idle timeout exceeded"},"choices":[{"delta":{},"finish_reason":"error"}]}\n\n)
+
+      assert {:error, %{details: [reason: {:status, 504, _}, upstream: %{retried: false}]}} =
+               OpenRouter.retrying(attempts([wire, @answer]), "m")
+
+      assert_received :attempt
+      refute_received :attempt
+      assert_received {:delta, "Hal"}
+    end
+
+    test "a stall after a tool-call piece or a refusal is not asked again either" do
+      tool =
+        ~s(data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"f","arguments":"{"}}]}}]}\n\n) <>
+          ~s(data: {"error":{"code":504,"message":"Upstream idle timeout exceeded"}}\n\n)
+
+      refusal =
+        ~s(data: {"choices":[{"delta":{"refusal":"No."}}]}\n\n) <>
+          ~s(data: {"error":{"code":504,"message":"Upstream idle timeout exceeded"}}\n\n)
+
+      for wire <- [tool, refusal] do
+        assert {:error, _} = OpenRouter.retrying(attempts([wire, @answer]), "m")
+        assert_received :attempt
+        refute_received :attempt
+      end
+    end
+
+    test "an error that is not a stall is not asked again" do
+      for error <- [
+            ~s({"code":"server_error","message":"Provider disconnected"}),
+            ~s({"code":429,"message":"Rate limit exceeded"}),
+            ~s({"code":500,"message":"Internal error"})
+          ] do
+        wire = ~s(data: {"error":#{error},"choices":[{"delta":{},"finish_reason":"error"}]}\n\n)
+
+        assert {:error, %{site: :nisaba_open_router_stream_error_event}} =
+                 OpenRouter.retrying(attempts([wire, @answer]), "m")
+
+        assert_received :attempt
+        refute_received :attempt
+      end
+    end
+
+    test "the stall predicate: its codes, a timeout named in words, and nothing delivered or charged" do
+      stalled = fn error_json ->
+        {events, _} = SSE.feed(~s(data: {"error":#{error_json}}\n\n))
+
+        events
+        |> Enum.reduce(SSE.initial(), &SSE.absorb(&2, &1, fn _ -> :ok end))
+        |> SSE.upstream_stall?()
+      end
+
+      assert stalled.(~s({"code":504,"message":"x"}))
+      assert stalled.(~s({"code":408,"message":"x"}))
+      assert stalled.(~s({"code":502,"message":"x"}))
+      assert stalled.(~s({"code":"504","message":"x"}))
+      assert stalled.(~s({"code":"error","message":"Upstream idle timeout exceeded"}))
+      assert stalled.(~s({"code":"error","message":"upstream timed out"}))
+      refute stalled.(~s({"code":503,"message":"Service unavailable"}))
+      refute stalled.(~s({"code":"server_error","message":"Provider disconnected"}))
+      refute stalled.(~s({"code":400,"message":"context length exceeded"}))
+
+      charged =
+        [%{"error" => %{"code" => 504, "message" => "x"}, "usage" => %{"cost" => 0.01}}]
+        |> Enum.reduce(SSE.initial(), &SSE.absorb(&2, &1, fn _ -> :ok end))
+
+      refute SSE.upstream_stall?(charged)
+      refute SSE.upstream_stall?(nil)
+      refute SSE.upstream_stall?(SSE.initial())
+    end
+
+    test "a status or transport failure before any stream is not asked again here" do
+      fun = fn ->
+        send(self(), :attempt)
+
+        {{:error, Error.new(:nisaba_provider_failed, :nisaba_open_router_stream_transport)}, nil,
+         5}
+      end
+
+      assert {:error, %{site: :nisaba_open_router_stream_transport, details: details}} =
+               OpenRouter.retrying(fun, "m")
+
+      refute Keyword.has_key?(details, :upstream)
+      assert_received :attempt
+      refute_received :attempt
+    end
+
+    test "reasoning is liveness, never words: not sent on, not in the content, and named when it stalls" do
+      wire =
+        ~s(data: {"provider":"SlowHost","choices":[{"delta":{"role":"assistant","content":"","reasoning":"Let me think"}}]}\n\n) <>
+          ~s(data: {"choices":[{"delta":{"reasoning_content":"more"}}]}\n\n) <>
+          ~s(data: {"choices":[{"delta":{"reasoning_details":[{"type":"reasoning.text","text":"x"}]}}]}\n\n) <>
+          ~s(data: {"error":{"code":504,"message":"Upstream idle timeout exceeded"},"choices":[{"delta":{},"finish_reason":"error"}]}\n\n)
+
+      {outcome, state, _} = attempt_of(wire, &send(self(), {:delta, &1}))
+
+      assert {:error, _} = outcome
+      assert state.reasoning? and state.data_events == 3 and state.first_data_ms == 1_000
+      assert IO.iodata_to_binary(state.content) == ""
+      assert SSE.liveness(state) == :reasoning_then_stalled
+      assert SSE.upstream_stall?(state)
+      refute_received {:delta, _}
+
+      assert Error.liveness_text(:reasoning_then_stalled, 1_000) ==
+               "reasoning arrived at 1.0 s, then stalled"
+
+      # A reasoning-led reply keeps only its words.
+      {:ok, %Result{content: "Hi"}} =
+        SSE.outcome(
+          SSE.absorb(
+            %{state | error: nil, finish_reason: nil},
+            %{"choices" => [%{"delta" => %{"content" => "Hi", "reasoning" => "hm"}}]},
+            &send(self(), {:delta, &1})
+          )
+        )
+
+      assert_received {:delta, "Hi"}
+      refute_received {:delta, "hm"}
+    end
+
+    test "OpenRouter's keep-alive comments are counted but are not data" do
+      {events, ""} = SSE.feed(": OPENROUTER PROCESSING\n\n: OPENROUTER PROCESSING\n\n")
+      state = Enum.reduce(events, SSE.initial(), &SSE.absorb(&2, &1, fn _ -> :ok end))
+      assert state.keepalives == 2 and state.data_events == 0
+      assert SSE.liveness(state) == :no_data
+      assert SSE.stamp(state, 5).first_data_ms == nil
     end
   end
 

@@ -5,6 +5,8 @@ defmodule Oneiroi.Brain.Tools.Judgement do
   """
 
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Brain.Delivery
+  alias Oneiroi.Brain.Tools.ReadAccess
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Eunomia
   alias Oneiroi.Kumbukumbu
@@ -141,9 +143,12 @@ defmodule Oneiroi.Brain.Tools.Judgement do
   end
 
   def call("position_list", _args, turn) do
-    case Eunomia.held_positions(turn.resident_id) do
+    case Enum.filter(
+           Eunomia.held_positions(turn.resident_id),
+           &ReadAccess.allowed?(turn, "position/#{&1.number}", true)
+         ) do
       [] -> "You hold no positions yet."
-      rows -> Enum.map_join(rows, "\n", &"##{&1.number} #{&1.statement}")
+      rows -> Delivery.listed(rows, "position", &"##{&1.number} #{&1.statement}")
     end
   end
 
@@ -201,10 +206,24 @@ defmodule Oneiroi.Brain.Tools.Judgement do
     %{open: open, resolved: resolved} = Eunomia.predictions(turn.resident_id)
 
     lines =
-      Enum.map(open, &"##{&1.number} (#{due_text(&1.due)}) #{&1.statement}") ++
-        Enum.map(resolved, &"##{&1.number} #{&1.outcome}: #{&1.statement}")
+      Enum.map(
+        open,
+        &Delivery.unit(
+          "##{&1.number} (#{due_text(&1.due)}) #{&1.statement}",
+          "prediction/#{&1.number}",
+          :returned
+        )
+      ) ++
+        Enum.map(
+          resolved,
+          &Delivery.unit(
+            "##{&1.number} #{&1.outcome}: #{&1.statement}",
+            "prediction/#{&1.number}",
+            :returned
+          )
+        )
 
-    if lines == [], do: "No predictions yet.", else: Enum.join(lines, "\n")
+    if lines == [], do: "No predictions yet.", else: Delivery.join(lines, "\n")
   end
 
   # The trial-conditions right (spec §6.4, P22 and P27): the terms of
