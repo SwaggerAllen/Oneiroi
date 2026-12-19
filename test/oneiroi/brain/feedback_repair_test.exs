@@ -129,13 +129,30 @@ defmodule Oneiroi.Brain.FeedbackRepairTest do
   end
 
   test "3e at the bound only feedback runs in either batch", %{turn: turn} do
-    assert {{:ok, %{content: "W", tool_calls: []}}, final, requests} =
+    assert {{:ok, %{content: "W", tool_calls: [@write, @bad]}}, final, requests} =
              run(turn, [{:calls, [@write, @bad], "W"}, {:calls, [@write, @good]}], 2)
 
     assert requests == [repair(turn)]
     assert final.rounds_spent
     assert final.extended_to == 2
     records(final, [{@bad, output(turn, @bad)}, {@good, @noted}])
+  end
+
+  test "a failed repair at the bound also keeps the original calls", %{turn: turn} do
+    assert {{:ok, %{content: "W", tool_calls: [@write, @bad]}}, final, requests} =
+             run(turn, [{:calls, [@write, @bad], "W"}, :error], 2)
+
+    assert requests == [repair(turn)]
+    records(final, [{@bad, output(turn, @bad)}])
+  end
+
+  test "a stop during repair separates nonblank parts of the reply", %{turn: turn} do
+    said = "more " <> String.upcase("ouroboros")
+
+    for {original, expected} <- [{"W", "W\n\n" <> said}, {"  ", said}] do
+      assert {{:stopped, :safe_word, ^expected}, _, [_]} =
+               run(turn, [{:calls, [@bad], original}, {:ok, said <> " ignored"}])
+    end
   end
 
   test "3f blank bound delivers both results to last word, whose own refusal gets one repair", %{
