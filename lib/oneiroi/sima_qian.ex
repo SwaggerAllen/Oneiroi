@@ -98,6 +98,12 @@ defmodule Oneiroi.SimaQian do
        tag: :bound,
        usage:
          "the largest ChatGPT export zip the upload takes, in bytes (sima-qian#47); a heavy export runs to a gigabyte, most of it media this import does not unpack"},
+      {:export_batch, "SIMA_QIAN_EXPORT_BATCH",
+       cast: :integer,
+       default: "25",
+       tag: :bound,
+       usage:
+         "how many events one read of the export decodes, and one batch of a day's lines holds at once (sima-qian#94): a day held whole, read, encoded and decoded again, was hundreds of megabytes on a long session's day, and the backup was killed for memory every night from 2026-12-15"},
       {:record_file_bytes, "SIMA_QIAN_RECORD_FILE_BYTES",
        cast: :integer,
        default: "262144",
