@@ -70,6 +70,15 @@ defmodule Oneiroi.Seshat.Handlers.QueueIndex do
   def handle(%Oneiroi.Sunna.Events.WorkSessionReleased{space: "house"} = e, metadata),
     do: session_line(e, "released her session on this task (#{e.reason})", metadata)
 
+  # A sort writes one history line for each changed position (sunna#247).
+  def handle(%Oneiroi.Sunna.Events.Queue.BatchSorted{} = e, metadata) do
+    for {old, n} <- Enum.zip(e.before, e.after), old != n do
+      index(Map.put(e, :task, n), metadata)
+    end
+
+    :ok
+  end
+
   def handle(event, metadata) do
     case line(event) do
       nil ->

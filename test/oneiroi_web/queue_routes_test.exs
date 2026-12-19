@@ -598,11 +598,21 @@ defmodule OneiroiWeb.QueueRoutesTest do
     assert %{"ok" => true} =
              conn
              |> put("/v1/household/queue/backlog", %{
-               entries: [%{batch: batch, tasks: [a, b], open: true}]
+               entries: [%{batch: batch, tasks: [b, a], open: true}]
              })
              |> json_response(200)
 
     get_json = fn path, params -> conn |> get(path, params) |> json_response(200) end
+
+    sort = "/v1/household/queue/backlog/sort/#{batch}"
+    proposal = get_json.(sort, %{})
+    assert_schema(proposal, "QueueSortPreview", spec)
+    assert %{"members" => [^b, ^a], "proposed" => [^a, ^b]} = proposal
+    inputs = Map.take(proposal, ~w(members waits leftovers))
+    assert %{"ok" => true} = conn |> put(sort, inputs) |> json_response(200)
+    assert %{"error" => %{"meaning" => message}} = conn |> put(sort, inputs) |> json_response(422)
+    assert message =~ "sorted by dependencies"
+    assert message =~ h
 
     overview = get_json.("/v1/household/queue", %{})
     assert_schema(overview, "QueueOverview", spec)

@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.Queues do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.BatchSort
   alias Oneiroi.Sunna.Bindings
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
@@ -320,7 +321,7 @@ defmodule Oneiroi.Sunna.Queues do
   the first: a dispatch returns once the projection has folded it.
   """
   def set_task_wait(household_id, task, on, reason, %Actor{} = actor) do
-    :global.trans({{__MODULE__, :waits, household_id}, self()}, fn ->
+    locked(household_id, fn ->
       on_task(household_id, actor, %C.SetTaskWait{
         actor: actor,
         at: Clock.now(),
@@ -1063,10 +1064,25 @@ defmodule Oneiroi.Sunna.Queues do
              expected_revision: expected_revision,
              revision: Ecto.UUID.generate()
            }) do
-      for %{kind: "resident", id: id} <- QueueReads.members(household_id),
-          do: work_worker().enqueue_check(id)
+      check_lines(household_id)
+    end
+  end
 
-      :ok
+  defp check_lines(household_id) do
+    for %{kind: "resident", id: id} <- QueueReads.members(household_id),
+        do: work_worker().enqueue_check(id)
+
+    :ok
+  end
+
+  def sort_preview(id, batch), do: BatchSort.preview(id, batch)
+
+  def apply_sort(id, batch, inputs, actor) do
+    with :ok <- member(id, actor),
+         :ok <- Queue.may_arrange(actor),
+         {:ok, read} <- BatchSort.prepare(id, batch, inputs),
+         {:ok, events} <- locked(id, fn -> BatchSort.commit(read, actor) end) do
+      if events == [], do: :ok, else: check_lines(id)
     end
   end
 
@@ -1154,10 +1170,19 @@ defmodule Oneiroi.Sunna.Queues do
     with :ok <- member(household_id, actor), do: moved(household_id, command)
   end
 
+  # sunna#127, sunna#247. Completion can follow even a waiver or an
+  # edit. Serialize the common move dispatch through projection, leaving
+  # follow-up work outside. SetTaskWait already owns this lock.
+  defp locked(id, fun), do: :global.trans({{__MODULE__, :waits, id}, self()}, fun)
+  defp dispatch_move(%C.SetTaskWait{} = command), do: TaskRouter.dispatch_sited(command)
+
+  defp dispatch_move(command),
+    do: locked(command.id, fn -> TaskRouter.dispatch_sited(command) end)
+
   # A task's command and what follows every move on it, whoever moved it.
   defp moved(household_id, command) do
     with :ok <- QueueRestream.ensure(household_id),
-         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+         {:ok, events} <- dispatch_move(command) do
       holders = holders(household_id, events)
       renew_runs(household_id, events, holders)
       end_decided_runs(events, holders)

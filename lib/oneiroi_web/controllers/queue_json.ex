@@ -28,6 +28,7 @@ defmodule OneiroiWeb.QueueJSON do
       "BacklogEntry" => backlog_entry(),
       "BacklogFinished" => backlog_finished(),
       "QueueBacklog" => backlog(),
+      "QueueSortPreview" => sort_preview(),
       "QueueWaiting" => waiting(),
       "QueueTaskPage" => task_page(),
       "QueueTaskWait" => task_wait(),
@@ -740,6 +741,57 @@ defmodule OneiroiWeb.QueueJSON do
     }
   end
 
+  defp sort_preview do
+    number = %Schema{type: :integer}
+    path = %Schema{type: :array, items: number}
+    paths = %Schema{type: :array, items: path}
+
+    leftover = %Schema{
+      type: :object,
+      additionalProperties: false,
+      required: [:task, :on, :reason],
+      properties: %{
+        task: number,
+        on: number,
+        reason: %Schema{type: :string, enum: ~w(complete dropped release)}
+      }
+    }
+
+    %Schema{
+      title: "QueueSortPreview",
+      type: :object,
+      additionalProperties: false,
+      required: ~w(batch members waits leftovers proposed cycles reasons)a,
+      properties: %{
+        batch: number,
+        members: path,
+        waits: paths,
+        leftovers: %Schema{type: :array, items: leftover},
+        proposed: %{path | nullable: true},
+        cycles: paths,
+        reasons: paths
+      }
+    }
+  end
+
+  defp last_sort do
+    path = %Schema{type: :array, items: %Schema{type: :integer}}
+
+    %Schema{
+      type: :object,
+      nullable: true,
+      additionalProperties: false,
+      required: ~w(batch before after actor at)a,
+      properties: %{
+        batch: %Schema{type: :integer},
+        before: path,
+        after: path,
+        actor: %Schema{type: :string},
+        at: %Schema{type: :string}
+      }
+    }
+  end
+
   defp backlog_entry do
     %Schema{
       title: "BacklogEntry",
@@ -751,6 +803,7 @@ defmodule OneiroiWeb.QueueJSON do
           additionalProperties: false,
           required: ~w(kind number name open top tasks)a,
           properties: %{
+            last_sort: last_sort(),
             kind: %Schema{type: :string, enum: ["batch"]},
             number: %Schema{type: :integer},
             name: %Schema{type: :string, nullable: true},

@@ -46,7 +46,7 @@ export interface Ask {
 }
 
 /** An entry of the backlog (sunna#103), in priority order, open or closed, the top always open: a batch with its tasks in order, or a task in no batch. */
-export type BacklogEntry = { kind: 'batch'; name: string | null; number: number; open: boolean; tasks: number[]; top: boolean; } | { kind: 'task'; number: number; open: boolean; top: boolean; };
+export type BacklogEntry = { kind: 'batch'; last_sort?: { actor: string; after: number[]; at: string; batch: number; before: number[]; } | null; name: string | null; number: number; open: boolean; tasks: number[]; top: boolean; } | { kind: 'task'; number: number; open: boolean; top: boolean; };
 
 /** What finished (sunna#103): a task done or dropped, or a batch once every task in it has. */
 export type BacklogFinished = { at: string; kind: 'batch'; name: string | null; number: number; } | { at: string; batch: number | null; kind: 'task'; number: number; status: 'complete' | 'dropped'; };
@@ -1537,6 +1537,16 @@ export interface QueueReset {
   template_before: string | null;
   version_after: number | null;
   version_before: number | null;
+}
+
+export interface QueueSortPreview {
+  batch: number;
+  cycles: number[][];
+  leftovers: ({ on: number; reason: 'complete' | 'dropped' | 'release'; task: number; })[];
+  members: number[];
+  proposed: number[] | null;
+  reasons: number[][];
+  waits: number[][];
 }
 
 /** One activity of a template's layers: a starter's as the platform ships it, a house template's as it was defined (each key present then). */

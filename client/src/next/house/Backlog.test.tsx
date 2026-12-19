@@ -1,9 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
-import type { QueueCard, QueueOverview, QueueTask } from '../../api/types';
+import type { QueueCard, QueueOverview, QueueSortPreview, QueueTask } from '../../api/types';
 import { Backlog } from './Backlog';
+import { queueApi } from './queueSpace';
+
+// React Aria reads meta tags via CSS.escape, missing from jsdom.
+globalThis.CSS ??= { escape: (s: string) => s } as unknown as typeof CSS;
 
 // The witness, 2026-11-29: "everyone should get their view batched and
 // ordered with the backlog ui" — the backlog narrowed by person, never
@@ -31,7 +35,7 @@ const overview = (me: string): QueueOverview => ({
 
 const cards = [card(1, 'witness:a', 'ready'), card(2, 'coder:l', 'waiting', 1), card(2, 'witness:a', 'ready'), card(3, 'witness:a', 'ready')];
 
-function show(me: string, whose: string) {
+function show(me: string, whose: string, project = '') {
   vi.spyOn(api, 'queueBacklog').mockResolvedValue({
     revision: '',
     entries: [
@@ -43,7 +47,7 @@ function show(me: string, whose: string) {
   const names = { 'witness:a': 'Andrew', 'resident:l': 'Lily', [me]: 'you' };
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Backlog overview={overview(me)} names={names} cards={cards} whose={whose} />
+      <Backlog overview={overview(me)} names={names} cards={cards} whose={whose} project={project} />
     </QueryClientProvider>,
   );
 }
@@ -51,6 +55,7 @@ function show(me: string, whose: string) {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('the backlog for everyone', () => {
@@ -77,5 +82,113 @@ describe('the backlog for everyone', () => {
     show('witness:a', 'witness:a');
     expect(await screen.findByText('Essay')).toBeTruthy();
     expect(screen.getAllByText('Your move')).toHaveLength(3);
+  });
+});
+
+describe('Sort by dependencies (sunna#244)', () => {
+  const preview: QueueSortPreview = {
+    batch: 1, members: [1, 2], proposed: [2, 1], cycles: [],
+    waits: [[1, 3], [3, 2]], reasons: [[1, 3, 2]],
+    leftovers: [{ task: 1, on: 130, reason: 'complete' }],
+  };
+  const open = async () => fireEvent.click(await screen.findByRole('button', { name: 'Sort by dependencies' }));
+  const apply = () => screen.findByRole('button', { name: 'Apply this order' });
+
+  it('reads and writes the same batch in a succession workspace, sending only the preview inputs', async () => {
+    const workspace = queueApi({ kind: 'succession', residentId: 'r1', workspaceId: 'w1' });
+    const fetch = vi.fn(async (_path: string, init: RequestInit) => Response.json(init.method === 'GET' ? preview : { ok: true }));
+    vi.stubGlobal('fetch', fetch);
+    const read = await workspace.queueSortPreview(1);
+    await workspace.queueApplySort(1, read);
+    const path = '/v1/residents/r1/succession/workspace/queue/backlog/sort/1';
+    expect(fetch.mock.calls.map(([url, init]) => [url, init.method])).toEqual([[path, 'GET'], [path, 'PUT']]);
+    expect(JSON.parse(String(fetch.mock.calls[1][1].body))).toEqual({ members: preview.members, waits: preview.waits, leftovers: preview.leftovers });
+  });
+
+  it('15. Authority — a resident can read the proposal and sees why Apply is disabled', async () => {
+    vi.spyOn(api, 'queueSortPreview').mockResolvedValue(preview);
+    show('resident:l', 'all');
+    await open();
+    expect((await apply()).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('Only a witness arranges the backlog.')).toBeTruthy();
+    expect(screen.getByText('#1 waits on #3, which waits on #2')).toBeTruthy();
+  });
+
+  it('16. Filtered — either filter disables sorting even when every task matches', async () => {
+    const read = vi.spyOn(api, 'queueSortPreview');
+    for (const [whose, project] of [['witness:a', ''], ['all', 'p'], ['resident:l', '']]) {
+      show('witness:a', whose, project);
+      const control = await screen.findByRole('button', { name: 'Sort by dependencies' });
+      expect(control.hasAttribute('disabled')).toBe(true);
+      expect(screen.getByText('Clear filters to reorder')).toBeTruthy();
+      fireEvent.click(control);
+      cleanup();
+    }
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('reads again on opening and writes nothing on Cancel or Escape', async () => {
+    const read = vi.spyOn(api, 'queueSortPreview').mockResolvedValue(preview);
+    const write = vi.spyOn(api, 'queueApplySort');
+    show('witness:a', 'all');
+    await open();
+    const proposed = await screen.findByRole('list', { name: 'Proposed order' });
+    const [first, second] = within(proposed).getAllByRole('listitem');
+    expect(first.textContent).toContain('#2 Build↑1');
+    expect(within(first).getByText('#1 waits on #3, which waits on #2')).toBeTruthy();
+    expect(second.textContent).toContain('#1 Spec↓1');
+    expect(screen.getByText(/Going down your current order/)).toBeTruthy();
+    expect(screen.getByText('#1 on #130 (#130 is complete)')).toBeTruthy();
+    fireEvent.click(screen.getByText('Cancel'));
+    await open();
+    fireEvent.keyDown(await apply(), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('keeps a refused preview until Recompute, then shows the record from the refreshed backlog', async () => {
+    const read = vi.spyOn(api, 'queueSortPreview').mockResolvedValue(preview);
+    const write = vi.spyOn(api, 'queueApplySort')
+      .mockRejectedValueOnce(new Error('A wait changed by Lily at noon.'))
+      .mockResolvedValue({ ok: true });
+    show('witness:a', 'all');
+    await open();
+    fireEvent.click(await apply());
+    expect((await screen.findByRole('alert')).textContent).toBe('A wait changed by Lily at noon.');
+    expect(write).toHaveBeenCalledWith(1, { members: preview.members, waits: preview.waits, leftovers: preview.leftovers });
+    expect(screen.queryByText('Apply this order')).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText('Recompute'));
+    vi.mocked(api.queueBacklog).mockResolvedValue({
+      revision: 'new',
+      entries: [{
+        kind: 'batch', name: 'Evaluation', number: 1, tasks: [2, 1], open: true, top: true,
+        last_sort: { batch: 1, before: [1, 2], after: [2, 1], at: '2026-12-19T12:00:00Z', actor: 'witness:a' },
+      }],
+      finished: [],
+    });
+    fireEvent.click(await apply());
+    expect(await screen.findByText('Order applied.')).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByText(/Last sorted by dependencies: by you/));
+    expect(screen.getByText('Before: #1, #2')).toBeTruthy();
+    expect(screen.getByText('After: #2, #1')).toBeTruthy();
+    expect(screen.queryByText('Apply this order')).toBeNull();
+  });
+
+  it('already sorted offers no Apply, cycles disable it and link every wait in order', async () => {
+    vi.spyOn(api, 'queueSortPreview').mockResolvedValueOnce({ ...preview, proposed: [1, 2], reasons: [], waits: [] })
+      .mockResolvedValueOnce({ ...preview, proposed: null, cycles: [[1, 3, 2, 1]], reasons: [] });
+    show('witness:a', 'all');
+    await open();
+    expect(await screen.findByText('Already in dependency order')).toBeTruthy();
+    expect(screen.queryByText('Apply this order')).toBeNull();
+    fireEvent.click(screen.getByText('Cancel'));
+    await open();
+    expect((await apply()).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/1 cycle prevents sorting/)).toBeTruthy();
+    expect(screen.queryByText('Proposed order')).toBeNull();
+    expect(within(screen.getByRole('dialog')).getAllByRole('link').map((a) => a.textContent)).toEqual(['#1', '#3', '#3', '#2', '#2', '#1']);
   });
 });

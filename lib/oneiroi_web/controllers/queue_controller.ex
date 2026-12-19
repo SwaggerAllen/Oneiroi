@@ -840,6 +840,44 @@ defmodule OneiroiWeb.QueueController do
 
   def backlog(conn, _params), do: json(conn, Sunna.queue_backlog(conn.assigns.household_id))
 
+  operation(:sort_preview,
+    summary: "Preview dependency order for one batch without writing",
+    parameters: [batch: [in: :path, type: :integer, required: true]],
+    responses: [
+      ok:
+        {"the preview", "application/json",
+         %Reference{"$ref": "#/components/schemas/QueueSortPreview"}}
+    ]
+  )
+
+  def sort_preview(conn, %{"batch" => batch}) do
+    case Sunna.queue_sort_preview(conn.assigns.household_id, int(batch)) do
+      {:ok, preview} -> json(conn, preview)
+      refusal -> done(conn, refusal)
+    end
+  end
+
+  operation(:apply_sort,
+    summary: "Recompute and apply dependency order to one batch",
+    parameters: [batch: [in: :path, type: :integer, required: true]],
+    request_body:
+      {"members, waits and leftovers from the preview", "application/json",
+       %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def apply_sort(conn, %{"batch" => batch}),
+    do:
+      done(
+        conn,
+        Sunna.queue_apply_sort(
+          conn.assigns.household_id,
+          int(batch),
+          conn.body_params,
+          actor(conn)
+        )
+      )
+
   operation(:arrange,
     summary:
       "Arranges the backlog (sunna#103), a witness's: entries in order, each {batch, tasks, open} or {task, open}; every resident's line checks at once",

@@ -395,6 +395,7 @@ defmodule Oneiroi.Sunna.QueueReads do
           kind: "batch",
           number: b.number,
           name: b.name,
+          last_sort: b.last_sort,
           open: b.open,
           rank: b.rank,
           made: b.number,
