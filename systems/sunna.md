@@ -660,11 +660,11 @@ Decided in the build:
 - **#231 A questionable mark ends by an answer, a withdrawal or the task ending, never by clearing it.** (Proposed by task #146's decision transfer; not built.)
   - *Answers.* The answerer gives one, with a note, recorded with its actor:
     - *proceed*: the outcome stands as written, the note saying why it is right. Any answerer may give it.
-    - *proceed, revised*: the outcome is rewritten in the same act and classed a clarification or a change, below. Only an answerer who may edit the task, its owner or a witness (#85), gives it. Without a class it is refused, asking which.
+    - *proceed, revised*: the outcome is rewritten in the same act and classed a clarification or a change, below. Only an answerer who may edit the task, its owner or a witness (#85), gives it, by the owner-or-witness check task editing already uses; any other answerer refers. This answer is the only way a task's outcome is rewritten after it opens: no standalone outcome or title edit is added. The rewrite keeps both wordings and the class, clarification or change, on the task's history. Without a class it is refused, asking which.
     - *drop*: the task is dropped with the answer as its reason. Only the task's owner or a witness, as a drop is.
     - *fold back*: the task is returned to its source task. Offered only once a spin-off's reabsorption into its source exists, and only to whoever that lets reabsorb.
     - *refer*: an answerer who may not give the answer they think right records it as a recommendation (revise, with the proposed wording; drop; or fold back) with a note. The mark stays open and passes to a witness of the household as its answerer, the recommendation shown with it and him told, as a routed question is (#178). A referral gives nobody a power.
-  - *Refused answers.* An answer its answerer may not give is refused, naming who may and that refer is open to them.
+  - *Refused answers.* An answer its answerer may not give is refused, naming who may and that refer is open to them. A proceed, revised from anyone but the task's owner or a witness is refused so, naming refer as the way through.
   - *A withdrawal.* Only the member who marked it withdraws a mark, with a reason. It is recorded as a withdrawal, never as an answer. There is no plain unblock.
   - *The task ending.* When the owner or a witness drops or archives a marked task (#120), the mark closes as closed by the drop or the archive, it leaves its answerer's waiting list, and the answerer is told once, as a reset tells a cancelled step's holder (#206). No answerer is left waiting on a task that has ended.
   - *A clarification.* The wording is sharper and the behaviour asked for the same: work resumes where it stood, and approvals stand.
