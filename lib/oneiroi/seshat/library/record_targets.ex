@@ -18,6 +18,31 @@ defmodule Oneiroi.Seshat.RecordTargets do
   alias Oneiroi.Seshat.PathHistory
   alias Oneiroi.Seshat.Store
 
+  def history(id, targets) do
+    documents =
+      for target <- targets,
+          [kind, name] <- [String.split(target, "/", parts: 2)],
+          kind not in ~w(journal scenes) and kind not in Ref.record_kinds(),
+          do: {target, Ref.document_path(kind, name)}
+
+    for {target, path} <- documents,
+        [_ | _] = intervals <- [PathHistory.intervals(id, path)],
+        into: %{},
+        do: {target, intervals}
+  end
+
+  # Internal ledger key only. Resolve by identity even after a different
+  # document acquires the original name.
+  def metadata(id, "lineage:" <> lineage) do
+    with {:ok, uuid} <- Ecto.UUID.cast(lineage),
+         {:held, path} <- PathHistory.now(id, uuid),
+         %{lineage: ^uuid} = meta <- document_metadata(id, path) do
+      meta
+    else
+      _ -> %{labels: []}
+    end
+  end
+
   def metadata(id, target) do
     case String.split(target, "/", parts: 2) do
       [kind, ref] -> metadata(id, kind, ref)
@@ -55,6 +80,17 @@ defmodule Oneiroi.Seshat.RecordTargets do
       }
     else
       _ -> nil
+    end
+  end
+
+  defp metadata(id, "position", number) do
+    position = Enum.find(Oneiroi.Eunomia.positions(id), &(to_string(&1.number) == number))
+
+    if position do
+      %{
+        labels: CommonRecall.labels(id, [position.turn_ref])[position.turn_ref],
+        revision: to_string(position.taken_at)
+      }
     end
   end
 
@@ -145,7 +181,7 @@ defmodule Oneiroi.Seshat.RecordTargets do
         nil
 
       %{sealed: true} ->
-        %{labels: []}
+        %{labels: [%{"kind" => "private"}]}
 
       l ->
         %{
@@ -165,7 +201,7 @@ defmodule Oneiroi.Seshat.RecordTargets do
   defp numbered(id, "bookmark", n) do
     case Kumbukumbu.witness_bookmark(id, n) do
       {:ok, %{private: true}, _} ->
-        %{labels: []}
+        %{labels: [%{"kind" => "private"}]}
 
       {:ok, b, _} ->
         %{

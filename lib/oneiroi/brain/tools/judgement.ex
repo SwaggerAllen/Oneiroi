@@ -6,6 +6,7 @@ defmodule Oneiroi.Brain.Tools.Judgement do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Delivery
+  alias Oneiroi.Brain.Tools.ReadAccess
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Eunomia
   alias Oneiroi.Kumbukumbu
@@ -142,7 +143,10 @@ defmodule Oneiroi.Brain.Tools.Judgement do
   end
 
   def call("position_list", _args, turn) do
-    case Eunomia.held_positions(turn.resident_id) do
+    case Enum.filter(
+           Eunomia.held_positions(turn.resident_id),
+           &ReadAccess.allowed?(turn, "position/#{&1.number}", true)
+         ) do
       [] -> "You hold no positions yet."
       rows -> Delivery.listed(rows, "position", &"##{&1.number} #{&1.statement}")
     end

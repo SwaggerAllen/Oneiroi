@@ -8,18 +8,23 @@ defmodule Oneiroi.Brain.WholeRecordTest do
   alias Oneiroi.Brain.Recall
   alias Oneiroi.Brain.RecallInventory
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Ethos
   alias Oneiroi.Eunomia
   alias Oneiroi.Fixtures
+  alias Oneiroi.HuginnMuninn
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Conversations
+  alias Oneiroi.Kumbukumbu.RecallHistory
   alias Oneiroi.Kumbukumbu.Store.HouseLetter
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Store.{JournalEntry, Scene, SceneDay}
+  alias Oneiroi.Seshat.Store.{Document, JournalEntry, Scene, SceneDay}
   alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.Sunna
 
   @day "2020-02-01"
   @row "journal/2020-02-01/1"
@@ -242,6 +247,10 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     assert {:ok, %{number: 1}} = Seshat.scene_write(c.id, args, c.actor)
     refute "scenes/#{day}/1" in targets(build(c))
 
+    reordered = Map.merge(args, %{"day" => "2020-02-03", "summary" => "The fence in the garden"})
+    assert {:ok, _} = Seshat.scene_write(c.id, reordered, c.actor)
+    refute "scenes/2020-02-03/1" in targets(build(c))
+
     corrected =
       Map.merge(args, %{"corrects" => 1, "summary" => "garden windows", "note" => "detail"})
 
@@ -307,7 +316,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     index = build(c, pinned)
     uses = Uses.from_reply("#{pinned} #{c.slug}:wiki/garden #{c.slug}:wiki/moved", c.slug)
     :ok = Kumbukumbu.record_retrieval(c.id, c.key, "pin", uses, c.actor)
-    assert [%{target: "wiki/garden", used: 1}] = Kumbukumbu.retrieval({:resident, c.id}, [])
+    assert [%{target: "wiki/moved", used: 1}] = Kumbukumbu.retrieval({:resident, c.id}, [])
     {:ok, view} = Kumbukumbu.turn_learning({:resident, c.id}, c.id, "pin")
     assert Enum.any?(hd(view.facts).evidence["routes"], &(&1["evidence"]["pin"] == pin))
     call = Jason.encode!(%{used: [pinned, "wiki/moved@bad"]})
@@ -509,6 +518,23 @@ defmodule Oneiroi.Brain.WholeRecordTest do
       assert {:ok, _} = Seshat.follow(c.actor, "#{c.slug}:#{target}", [])
     end
 
+    reads =
+      for target <- all do
+        {tool, args} =
+          case target do
+            "transcript/" <> _ -> {"transcript_read", %{session: c.key}}
+            "bookmark/1" -> {"bookmark_open", %{number: 1}}
+            _ -> {"library_read", %{path: "#{c.slug}:#{target}"}}
+          end
+
+        assert {refusal, []} = run(%{c | turn: denied}, tool, args)
+        refute refusal =~ "garden"
+        {words, facts} = run(c, tool, args)
+        assert words =~ "garden"
+        assert [%{stage: "read", target: ^target} = read] = facts
+        read
+      end
+
     listed = Enum.map_join(all, " ", &"#{c.slug}:#{&1}")
     used = Uses.from_reply(listed, c.slug)
     assert MapSet.new(used, & &1.target) == all
@@ -518,7 +544,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
         c.id,
         c.key,
         c.turn.turn_ref,
-        facts(c, build(c)) ++ used,
+        facts(c, build(c)) ++ reads ++ used,
         c.actor
       )
 
@@ -528,7 +554,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     refute answer =~ "Refused"
     counts = Kumbukumbu.retrieval({:resident, c.id}, [])
     assert MapSet.new(counts, & &1.target) == all
-    assert Enum.all?(counts, &(&1.returned == 1 and &1.used == 1))
+    assert Enum.all?(counts, &(&1.returned == 1 and &1.read == 1 and &1.used == 1))
   end
 
   defp carried(c) do
@@ -746,5 +772,250 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     index = build(%{c | turn: Map.put(c.turn, :recall_origins, origins)}, "")
     assert [@row] == targets(index)
     assert [%{origins: [%{topic: "orchard"}]}] = index.common
+  end
+
+  test "positive 7 reused path keeps separate counts across turns and the old pin follows its lineage",
+       c do
+    {:ok, pin} = Repos.head({:resident, c.id})
+    cite = "#{c.slug}:wiki/garden"
+
+    record = fn turn, text ->
+      :ok = Kumbukumbu.record_retrieval(c.id, c.key, turn, Uses.from_reply(text, c.slug), c.actor)
+    end
+
+    record.("first", cite)
+
+    assert [%{target: "lineage:" <> lineage}] =
+             CommonRecall.prepare(c.id, c.key, "first", Uses.from_reply(cite, c.slug))
+
+    {:ok, _} = Seshat.move(c.id, @path, "wiki/rose.md", c.actor)
+    {:ok, _} = Seshat.classify(c.id, "wiki/rose.md", nil, nil, "common", c.actor)
+    {:ok, _} = Seshat.write(c.id, @path, "different plant", c.actor)
+    {:ok, _} = Seshat.classify(c.id, @path, nil, nil, "common", c.actor)
+    record.("next", "#{cite}@#{pin} #{c.slug}:wiki/rose #{cite}")
+    record.("next", "#{cite}@#{pin}")
+
+    assert [%{target: "lineage:" <> ^lineage}] =
+             CommonRecall.prepare(c.id, c.key, "next", Uses.from_reply("#{cite}@#{pin}", c.slug))
+
+    counts = Kumbukumbu.retrieval({:resident, c.id}, kind: "wiki")
+    assert Map.new(counts, &{&1.target, &1.used}) == %{"wiki/garden" => 1, "wiki/rose" => 2}
+    {:ok, view} = Kumbukumbu.turn_learning({:resident, c.id}, c.id, "next")
+    old = Enum.find(view.facts, &(&1.target == "wiki/rose"))
+    assert Enum.any?(old.evidence["routes"], &(&1["evidence"]["pin"] == pin))
+    {bytes, [read]} = run(c, "library_read", %{path: "#{cite}@#{pin}", pinned: true})
+    assert bytes =~ "garden flowers"
+    refute bytes =~ "different plant"
+    assert read.evidence.pin == pin
+  end
+
+  test "negative 36 narrowing after selection drops nested routes and delivery of stale pieces",
+       c do
+    index = build(c)
+    origin = %{origin: "learned", path: [%{"from" => @row, "to" => "bookmark/1"}]}
+
+    nested = %{
+      target: "bookmark/1",
+      stage: "returned",
+      via: "index",
+      evidence: %{origins: [origin]}
+    }
+
+    :ok = Kumbukumbu.record_retrieval(c.id, c.key, "nested", [nested], c.actor)
+
+    snapshot = [
+      %{label: "index", tokens: 2, reason: "selected", text: "garden water", refs: [@row]}
+    ]
+
+    :ok = Kumbukumbu.record_context(c.id, c.key, "nested", snapshot, c.actor)
+
+    assert {:ok, [%{text: "garden water"}]} =
+             Conversations.context_of({:account, c.witness}, "nested")
+
+    pieces = Enum.filter(index.pieces, &(&1.ref == @row))
+    inputs = Kumbukumbu.Ledger.piece_inputs("index", pieces)
+    ledger = Kumbukumbu.Ledger.encode(inputs)
+    audience = Kumbukumbu.audience("household", "shared")
+    assert [] == Kumbukumbu.ledger_withheld(c.id, ledger, audience)
+
+    Scope.resident(c.id, fn ->
+      row = Repo.get_by!(JournalEntry, day: @day, number: 1)
+
+      Repo.update!(
+        Ecto.Changeset.change(row, labels: [%{"person" => "owner", "domain" => "narrow"}])
+      )
+    end)
+
+    assert {:error, :not_found} = Conversations.context_of({:account, c.witness}, "nested")
+    assert [] == Kumbukumbu.injections({:account, c.witness}, "nested")
+    assert [] == Kumbukumbu.fingerprints({:account, c.witness}, "nested")
+
+    assert {:ok, [%{text: "garden water"}]} =
+             Conversations.context_of({:resident, c.id}, "nested")
+
+    assert ["narrow"] == Kumbukumbu.ledger_withheld(c.id, ledger, audience)
+    sections = Index.sections(c.turn, %{index: index})
+
+    assert {[], %{common: [], scored: [], near_misses: []}} =
+             Assembly.recheck(c.turn, sections, index)
+
+    [piece] = pieces
+
+    carried = %{
+      label: "timeline",
+      pieces: pieces,
+      message: %{content: piece.text},
+      injection: %{source_refs: [@row], text: piece.text, tokens: 1}
+    }
+
+    miss = Enum.find(index.common, &(&1.target == @row))
+    stale = %{index | common: [], draws: [], near_misses: [miss]}
+
+    assert {[%{pieces: [], message: %{content: ""}, injection: %{source_refs: [], text: ""}}],
+            %{near_misses: []}} = Assembly.recheck(c.turn, [carried], stale)
+
+    assert {:error, _} = Kumbukumbu.turn_learning({:account, c.witness}, c.id, "nested")
+    prepared = CommonRecall.prepare(c.id, c.key, "late", [nested | facts(c, index)])
+    refute Enum.any?(prepared, &(&1.target == @row or &1[:evidence][:origins] == [origin]))
+  end
+
+  test "positive 45 supplied topic crosses all families and preserves its measurement", c do
+    origins =
+      for target <- expected(c),
+          do: %{target: target, origin: "topic", score: 0.9, topic: "orchard", path: []}
+
+    turn = Map.put(c.turn, :recall_origins, origins)
+    index = build(%{c | turn: turn}, "")
+    assert Enum.sort(targets(index)) == Enum.sort(expected(c))
+    :ok = Kumbukumbu.record_retrieval(c.id, c.key, "supplied", facts(c, index), c.actor)
+    {:ok, view} = Kumbukumbu.turn_learning({:resident, c.id}, c.id, "supplied")
+    returned = Enum.filter(view.facts, &(&1.stage == "returned"))
+    assert length(returned) == 7
+
+    for fact <- returned,
+        do:
+          assert(
+            Enum.any?(
+              fact.evidence["origins"],
+              &match?(%{"topic" => "orchard", "path" => []}, &1)
+            )
+          )
+  end
+
+  test "positive 41 historical receipts bind before a path changes hands", c do
+    stamp = Clock.now()
+    Clock.Fake.advance(5)
+    {:ok, _} = Seshat.move(c.id, @path, "wiki/rose.md", c.actor)
+    {:ok, _} = Seshat.classify(c.id, "wiki/rose.md", nil, nil, "common", c.actor)
+    Clock.Fake.advance(5)
+    {:ok, _} = Seshat.write(c.id, @path, "replacement", c.actor)
+    {:ok, _} = Seshat.classify(c.id, @path, nil, nil, "common", c.actor)
+
+    facts =
+      RecallHistory.facts(c.id, [
+        %{target: "wiki/garden", evidence: nil, at: stamp},
+        %{target: "wiki/garden", evidence: nil, at: Clock.now()}
+      ])
+
+    assert ["wiki/rose", "wiki/garden"] == Enum.map(facts, &CommonRecall.display(c.id, &1.target))
+  end
+
+  test "positive 46 dates and counters carry once while predictions stay deliberate", c do
+    {:ok, 1} =
+      Sunna.set_date(
+        c.id,
+        nil,
+        %{title: "garden party", on: ~U[2026-11-05 14:00:00Z], kind: "deadline"},
+        c.actor
+      )
+
+    :ok =
+      HuginnMuninn.define_counter(
+        c.id,
+        "flowers",
+        "Garden flowers",
+        Actor.new(:witness, c.witness)
+      )
+
+    :ok = HuginnMuninn.increment(c.id, "flowers", 2, "today", Actor.new(:witness, c.witness))
+    {:ok, 1} = Eunomia.log_prediction(c.id, "garden rain", ~U[2026-11-01 00:00:00Z], %{}, c.actor)
+    names = ~w(date/1 figure/flowers prediction/1)
+
+    injections =
+      for plugin <- [Plugins.Dates, Plugins.Figures],
+          s <- plugin.sections(c.turn, %{}),
+          do: Map.put(s.injection, :label, s.label)
+
+    carried = Uses.from_injections(injections)
+    denied = %{c | turn: Map.put(c.turn, :audience, Kumbukumbu.audience("publication", "denied"))}
+
+    reads =
+      for name <- names do
+        path = "#{c.slug}:#{name}"
+        refute name in targets(build(c))
+
+        assert {_, [%{stage: "read", target: ^name} = read]} =
+                 run(c, "library_read", %{path: path})
+
+        assert {"Not done" <> _, []} = run(denied, "library_read", %{path: path})
+        read
+      end
+
+    :ok = Kumbukumbu.record_retrieval(c.id, c.key, c.turn.turn_ref, carried ++ reads, c.actor)
+
+    reply =
+      Tools.run("memory_feedback", Jason.encode!(%{used: names}), %{c.turn | session_key: c.key})
+
+    refute reply =~ "Refused"
+
+    for name <- names do
+      assert [%{read: 1, used: 1, considered: 0, returned: 0, carried: n}] =
+               Kumbukumbu.retrieval({:resident, c.id}, target: name)
+
+      assert n == if(name == "prediction/1", do: 0, else: 1)
+    end
+  end
+
+  test "positive 40 deployed inventory counts every registered kind including excluded sources",
+       c do
+    {:ok, "portraits"} =
+      Seshat.define_kind(c.id, %{"kind" => "portraits"}, nil, Actor.new(:witness, c.witness))
+
+    before = RecallInventory.resident(c.id)
+    at = Clock.now()
+
+    Scope.resident(c.id, fn ->
+      for kind <- before.registered do
+        Repo.insert!(%Document{
+          resident_id: c.id,
+          kind: kind,
+          origin: "import",
+          path: "#{kind}/fixture.md",
+          registered_at: at,
+          written_at: at,
+          classified_at: at,
+          written_by_kind: "resident",
+          lineage: Ecto.UUID.generate()
+        })
+      end
+    end)
+
+    after_copy = RecallInventory.resident(c.id)
+    assert before.registered == after_copy.registered
+    assert "portraits" in before.registered
+
+    for kind <- before.registered do
+      class =
+        cond do
+          kind in ~w(journal scenes) -> :rendered
+          kind in ~w(mail feeds external correspondence) -> :deliberate
+          kind == "archive" -> :historical
+          true -> :common
+        end
+
+      assert after_copy.sources[{kind, class}] == Map.get(before.sources, {kind, class}, 0) + 1
+    end
+
+    assert after_copy == RecallInventory.resident(c.id)
   end
 end

@@ -158,11 +158,11 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   # disclosure judge is shown if it holds a delivery back (kumbukumbu#82).
   defp transcript_inputs(key, messages) do
     messages
-    |> Enum.group_by(&(&1.domain && %{person: &1.domain_person, domain: &1.domain}))
-    |> Enum.map(fn {pair, read} ->
+    |> Enum.group_by(&{&1.turn_ref, &1.domain && %{person: &1.domain_person, domain: &1.domain}})
+    |> Enum.map(fn {{ref, pair}, read} ->
       %{
-        id: "transcript/#{key}/#{inspect(pair)}",
-        ref: "transcript/#{key}",
+        id: "transcript/#{key}/#{ref}/#{inspect(pair)}",
+        ref: "transcript/#{key}/#{ref}",
         labels: if(pair, do: [pair], else: :common_room),
         text: Enum.map_join(read, "\n", &"#{&1.role}: #{&1.content}")
       }

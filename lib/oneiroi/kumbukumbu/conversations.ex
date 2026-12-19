@@ -22,6 +22,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Reacts
+  alias Oneiroi.Kumbukumbu.RecallHistory
   alias Oneiroi.Kumbukumbu.Router
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Traversal
@@ -520,13 +521,36 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   end
 
   @doc "Each target retrieval touched, with its counts by stage, under the scope (`Store.retrieval_counts/1`)."
-  def retrieval(scope, opts \\ []),
-    do:
-      CommonRecall.visible(
-        scope,
-        opts[:resident_id],
-        Scope.run(scope, fn -> Store.retrieval_counts(opts) end)
-      )
+  def retrieval(scope, opts \\ []) do
+    if scope == :platform do
+      Scope.platform(fn -> Store.retrieval_counts(opts) end)
+    else
+      resident_counts(scope, opts)
+    end
+  end
+
+  defp resident_counts(scope, opts) do
+    ids =
+      case {scope, opts[:resident_id]} do
+        {{:resident, id}, nil} -> [id]
+        {_, nil} -> Scope.run(scope, &Store.retrieval_residents/0)
+        {_, id} -> [id]
+      end
+
+    for id <- ids, row <- scoped_counts(scope, id, opts), do: row
+  end
+
+  defp scoped_counts(scope, id, opts) do
+    query = opts |> Keyword.drop([:target, :kind]) |> Keyword.put(:resident_id, id)
+    rows = Scope.run(scope, fn -> Store.retrieval_counts(query) end)
+    rows = RecallHistory.counts(scope, id, rows, opts)
+
+    for row <- CommonRecall.visible(scope, id, rows),
+        target = CommonRecall.display(id, row.target),
+        is_nil(opts[:target]) or opts[:target] == target,
+        is_nil(opts[:kind]) or String.starts_with?(target, opts[:kind] <> "/"),
+        do: %{row | target: target}
+  end
 
   @doc "Records a compaction: the summary covering the session's messages through a store sequence (spec §5)."
   def compact(resident_id, key, turn_ref, through_sequence, summary, %Actor{} = actor) do
@@ -1021,17 +1045,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   def injections(scope, turn_ref) do
     case context_of(scope, turn_ref) do
       {:ok, sections} -> sections
-      {:error, :not_found} -> Scope.run(scope, fn -> sealed_injections(scope, turn_ref) end)
-    end
-  end
-
-  # A sealed turn's existing metadata remains visible to its witness.
-  defp sealed_injections(scope, turn_ref) do
-    with [row | _] = rows <- Store.injections(turn_ref),
-         {:ok, _session, _} <- visible(scope, row.session_key) do
-      Enum.map(rows, &Map.merge(Map.from_struct(&1), %{text: nil, reason: nil}))
-    else
-      _unreadable -> []
+      {:error, :not_found} -> []
     end
   end
 
@@ -1122,6 +1136,16 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   end
 
   @doc "A turn's input, fingerprinted (kumbukumbu#120): labels, lengths and SHA-256s, never words."
+  def fingerprints({:account, _} = scope, ref) do
+    Scope.run(scope, fn ->
+      key =
+        Store.context_session(ref) ||
+          Map.get(List.first(Store.injections(ref), %{}), :session_key)
+
+      if turn_withheld?(scope, key, ref), do: [], else: Store.fingerprints(ref)
+    end)
+  end
+
   def fingerprints(scope, turn_ref), do: Scope.run(scope, fn -> Store.fingerprints(turn_ref) end)
 
   @doc """
@@ -1133,9 +1157,25 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   def turn_withheld?(_scope, nil, _turn_ref), do: true
 
   def turn_withheld?(scope, key, turn_ref) do
-    not match?({:ok, _, _}, visible(scope, key)) or
-      Scope.run(scope, fn -> Store.turn_sealed?(turn_ref) end)
+    case visible(scope, key) do
+      {:ok, session, _} ->
+        Scope.run(scope, fn -> Store.turn_sealed?(turn_ref) end) or
+          revoked_context?(scope, session.resident_id, turn_ref)
+
+      _ ->
+        true
+    end
   end
+
+  # A stored section and its traversal may mix sources without byte
+  # boundaries. Withhold the snapshot if any recorded source lost access.
+  defp revoked_context?({:account, _} = scope, id, ref) do
+    raw = Scope.run(scope, fn -> Store.retrieval_evidence(id, ref) end)
+    facts = RecallHistory.facts(id, raw)
+    length(raw) != length(facts) or CommonRecall.visible(scope, id, facts) != facts
+  end
+
+  defp revoked_context?(_, _, _), do: false
 
   @doc "The sha256 of a message's content, hex: the key a message is stored under."
   @spec hash(String.t()) :: String.t()

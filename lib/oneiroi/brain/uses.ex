@@ -96,7 +96,7 @@ defmodule Oneiroi.Brain.Uses do
       "promised" ->
         Enum.map(refs, &use("commitment/#{&1}", "carried", label))
 
-      carried when carried in ["state", "journal"] ->
+      carried when carried in ["state", "journal", "dates", "figures"] ->
         Enum.map(field(inj, :source_refs) || [], &carried(&1, label, inj))
 
       "character" when is_map_key(inj, :source_refs) ->

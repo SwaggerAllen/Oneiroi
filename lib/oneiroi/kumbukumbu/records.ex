@@ -18,7 +18,8 @@ defmodule Oneiroi.Kumbukumbu.Records do
 
   @doc "Current retrieval identity and inherited policy for an owner target."
   @callback recall_metadata(String.t(), String.t()) :: map() | nil
-  @optional_callbacks recall_metadata: 2
+  @callback recall_history(String.t(), [String.t()]) :: map()
+  @optional_callbacks recall_metadata: 2, recall_history: 2
 
   @doc "`:ok` when the row exists for the resident, `:absent` when it does not."
   @callback exists(resident_id :: String.t(), kind :: String.t(), id :: String.t()) ::

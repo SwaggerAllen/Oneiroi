@@ -48,7 +48,7 @@ defmodule Oneiroi.Brain.Recall do
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
     locked = Memories.locked_sessions(id)
 
-    origins = Map.get(turn, :recall_origins, [])
+    origins = Map.get(turn, :recall_origins, []) ++ mirrors(id, slug, audience)
 
     requested =
       Enum.map(origins, & &1.target) ++ Enum.map(citations(text, slug, id), &elem(&1, 0))
@@ -64,6 +64,21 @@ defmodule Oneiroi.Brain.Recall do
     rows = rows |> authored(slug) |> CommonRecall.supplied(origins)
     rank(rows, slug, text, base, carried, id)
   end
+
+  defp mirrors(id, slug, %{kind: "household", id: house}) do
+    actor = Oneiroi.Actor.new(:resident, id)
+
+    for {path, source} <- Seshat.recall_mirrors(actor, house),
+        [^slug, pinned] <- [String.split(source, ":", parts: 2)],
+        [file, pin] <- [String.split(pinned, "@", parts: 2)],
+        path == "shared/#{slug}/#{file}",
+        key = String.replace_suffix(file, ".md", "") <> "@" <> pin,
+        %{target: target, lineage: lineage} <- [CommonRecall.metadata(id, key)] do
+      %{origin: "workspace", alias: path, pin: pin, lineage: lineage, target: target, path: []}
+    end
+  end
+
+  defp mirrors(_, _, _), do: []
 
   # Explain existing authored links only between admitted endpoints.
   # This never follows a citation to add a candidate or increase its score.
@@ -164,7 +179,18 @@ defmodule Oneiroi.Brain.Recall do
 
     summary != "" and
       (s.people != [] or s.mood != nil or s.corrects != nil or
-         not Enum.any?(words, &String.contains?(normalize(&1), summary)))
+         new_terms?(summary, words))
+  end
+
+  # A reordered quotation or a splice across messages adds no new
+  # concepts. Use only the supplied words and explicit structured facts.
+  defp new_terms?(summary, words) do
+    covered = words |> Enum.flat_map(&(normalize(&1) |> String.split())) |> MapSet.new()
+
+    summary
+    |> String.split()
+    |> Enum.reject(&(&1 in ~w(the a an and of in to is was)))
+    |> Enum.any?(&(not MapSet.member?(covered, &1)))
   end
 
   defp normalize(s),
@@ -323,6 +349,7 @@ defmodule Oneiroi.Brain.Recall do
       for e <- result.ranked,
           do: %{
             ref: local(e, slug),
+            lineage: e.candidate.lineage,
             labels: e.candidate.labels,
             text: CommonRecall.line(e.candidate)
           }

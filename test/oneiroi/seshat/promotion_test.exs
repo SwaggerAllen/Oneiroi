@@ -12,6 +12,7 @@ defmodule Oneiroi.Seshat.PromotionTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Recall
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Gaia.Commands.LeaveHouseholdResident
@@ -45,6 +46,27 @@ defmodule Oneiroi.Seshat.PromotionTest do
 
   defp write(ctx, words),
     do: Seshat.write(ctx.id, "design/note.md", "---\ntitle: A note\n---\n\n#{words}\n", ctx.wren)
+
+  test "positive 44 actual promotion and unpromotion change the route without a second slot",
+       ctx do
+    {:ok, _} = write(ctx, "garden flowers")
+    {:ok, _} = Seshat.classify(ctx.id, "design/note.md", nil, nil, "common", ctx.wren)
+    {:ok, %{path: path}} = Seshat.household_promote(ctx.wren, "design/note.md", %{})
+
+    turn = %{
+      resident_id: ctx.id,
+      session_key: "receiving",
+      audience: Oneiroi.Kumbukumbu.audience("household", ctx.household)
+    }
+
+    recall = fn -> Recall.assemble(turn, ctx.slug, "garden", nil, []).common end
+    assert [%{target: "design/note", score: score, origins: origins}] = recall.()
+    assert Enum.any?(origins, &(&1.origin == "workspace" and &1.alias == path))
+    assert [] == Seshat.recall_mirrors(ctx.wren, Ecto.UUID.generate())
+    assert {:ok, _} = Seshat.household_unpromote(ctx.wren, path)
+    assert [%{score: ^score, origins: later}] = recall.()
+    refute Enum.any?(later, &(&1.origin == "workspace"))
+  end
 
   test "promoted: a published snapshot, mirrored read-only with its source, audience and terms",
        ctx do

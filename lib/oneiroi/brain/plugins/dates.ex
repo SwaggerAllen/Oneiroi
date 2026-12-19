@@ -5,7 +5,7 @@ defmodule Oneiroi.Brain.Plugins.Dates do
   """
   @behaviour Oneiroi.Brain.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 3]
+  import Oneiroi.Brain.Plugin, only: [section: 4]
 
   @impl Oneiroi.Brain.Plugin
   def manifest,
@@ -22,7 +22,8 @@ defmodule Oneiroi.Brain.Plugins.Dates do
     section(
       "dates",
       Oneiroi.Sunna.dates_text(turn.resident_id),
-      "the important dates with each countdown derived on this read (spec §6.7, F56): a figure never written down"
+      "the important dates with each countdown derived on this read (spec §6.7, F56): a figure never written down",
+      %{source_refs: Enum.map(Oneiroi.Sunna.today(turn.resident_id).dates, &"date/#{&1.number}")}
     )
   end
 end

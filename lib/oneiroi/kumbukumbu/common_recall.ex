@@ -163,10 +163,10 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   def in_room?(_, _), do: false
 
   defp audience_labels(labels) do
-    case for(%{"person" => p, "domain" => d} <- labels, do: %{person: p, domain: d}) do
-      [] -> :common_room
-      pairs -> pairs
-    end
+    Enum.map(labels, fn
+      %{"kind" => "common_room"} -> %{person: "*", domain: "common-room"}
+      %{"person" => p, "domain" => d} -> %{person: p, domain: d}
+    end)
   end
 
   def inventory(id), do: Scope.resident(id, &Store.recall_inventory/0)
@@ -184,63 +184,102 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
   def permitted?(_, _, _, _), do: true
 
+  defp reference(%{evidence: %{lineage: lineage}}) when is_binary(lineage),
+    do: "lineage:" <> lineage
+
   defp reference(%{target: target, stage: "used", evidence: %{pin: pin}}) when is_binary(pin),
     do: target <> "@" <> pin
 
   defp reference(use), do: use.target
 
-  def prepare(id, key, turn, uses) do
+  def prepare(id, key, _turn, uses) do
     room = Domains.current(id, key)
     audience = Audience.audience("dyad", id)
-    # The selector has already batched the policy and revision for scored
-    # candidates. Only deliberate routes need resolution here.
+
     lookup =
       uses
-      |> Enum.reject(&(&1.via == "index" or &1.stage == "feedback"))
+      |> Enum.reject(&(&1.stage == "feedback"))
       |> Enum.map(&reference/1)
       |> Enum.uniq()
       |> Enum.filter(&is_binary/1)
       |> Map.new(&{&1, metadata(id, &1)})
 
-    prior =
-      if Enum.any?(Map.values(lookup), &(&1 && &1[:lineage])) or
-           Enum.any?(uses, &get_in(&1, [:evidence, :lineage])) do
-        Scope.resident(id, fn -> Store.turn_lineages(id, key, turn) end)
-      else
-        %{}
-      end
-
     for u <- uses,
         meta = Map.get(lookup, reference(u)) || %{},
-        permitted?(id, meta, room, audience) do
+        permitted?(id, meta, room, audience),
+        routes_allowed?(id, u[:evidence], room, audience) do
       evidence = Map.merge(Map.delete(meta, :target), Map.get(u, :evidence) || %{})
       current = Map.get(meta, :target, u.target)
-      target = Map.get(prior, evidence[:lineage], current)
+      target = stable(current, evidence[:lineage])
 
       evidence =
         if evidence[:lineage],
-          do: Map.merge(evidence, %{resolved: current, requested: u.target}),
+          do: evidence |> Map.put(:resolved, current) |> Map.put_new(:requested, u.target),
           else: evidence
 
       u |> Map.put(:target, target) |> Map.put(:evidence, evidence)
     end
   end
 
+  defp stable(target, nil), do: target
+  defp stable(_, lineage), do: "lineage:" <> lineage
+
   def visible({:account, _}, id, rows) when is_binary(id) do
     audience = Audience.audience("dyad", id)
 
     Enum.filter(rows, fn row ->
-      current = metadata(id, row.target)
-      permitted?(id, current, nil, audience)
+      permitted?(id, metadata(id, row.target), nil, audience) and
+        routes_allowed?(id, row[:evidence], nil, audience)
     end)
   end
 
   def visible(_, _, rows), do: rows
 
+  def routes_allowed?(id, evidence, room, audience) do
+    evidence
+    |> endpoints()
+    |> Enum.uniq()
+    |> Enum.all?(&permitted?(id, metadata(id, &1), room, audience))
+  end
+
+  defp endpoints(rows) when is_list(rows), do: Enum.flat_map(rows, &endpoints/1)
+
+  defp endpoints(row) when is_map(row) and not is_struct(row) do
+    Enum.flat_map(row, fn
+      {k, target}
+      when k in [:from, :to, :source, :target, "from", "to", "source", "target"] and
+             is_binary(target) ->
+        [target]
+
+      {k, lineage} when k in [:lineage, "lineage"] and is_binary(lineage) ->
+        ["lineage:" <> lineage]
+
+      {_, nested} ->
+        endpoints(nested)
+    end)
+  end
+
+  defp endpoints(_), do: []
+
+  def display(id, "lineage:" <> _ = key), do: metadata(id, key)[:target] || key
+  def display(id, rows) when is_list(rows), do: Enum.map(rows, &display(id, &1))
+
+  def display(id, row) when is_map(row) and not is_struct(row),
+    do: Map.new(row, fn {key, value} -> {display(id, key), display(id, value)} end)
+
+  def display(_, value), do: value
+
   @doc "Read only learned connections between admitted endpoints, after the established cutover."
   def connect(id, slug, rows, seeds) do
     if EdgeTables.refold_swapped?() and seeds != [] do
-      edges = Scope.resident(id, fn -> Store.record_edges(seeds) end)
+      keys =
+        Map.new(rows, fn row ->
+          name = String.replace_prefix(row.citation, slug <> ":", "")
+          {name, stable(name, row.lineage)}
+        end)
+
+      starts = for name <- seeds, do: Map.fetch!(keys, name)
+      edges = Scope.resident(id, fn -> Store.record_edges(starts) end)
       links = Enum.group_by(edges, & &1.destination)
 
       Enum.map(rows, &linked(&1, slug, links))
@@ -250,7 +289,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   end
 
   defp linked(row, slug, links) do
-    target = String.replace_prefix(row.citation, slug <> ":", "")
+    target = stable(String.replace_prefix(row.citation, slug <> ":", ""), row.lineage)
 
     paths =
       for edge <- Map.get(links, target, []),

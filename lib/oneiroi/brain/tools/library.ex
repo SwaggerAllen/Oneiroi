@@ -1188,7 +1188,9 @@ defmodule Oneiroi.Brain.Tools.Library do
   # its read (kumbukumbu#173, sunna#223, seshat#169).
   # An outside message, a drafted reply, a spec section and a thread's
   # reply are read so too (apsu#71, xenia#25, seshat#171).
-  @targets ~w(letter self_letter task step question decision message reply_draft section)
+  @numbered ~w(bookmark habit seed commitment position prediction date figure)
+  @targets @numbered ++
+             ~w(letter self_letter task step question decision message reply_draft section)
 
   defp target(asked) do
     trimmed = String.trim(asked)
@@ -1236,6 +1238,9 @@ defmodule Oneiroi.Brain.Tools.Library do
       else: text
   end
 
+  defp followed_answer(_turn, %{kind: kind, ref: ref}, text, asked) when kind in @numbered,
+    do: Delivery.unit(text, "#{kind}/#{ref}", :read, %{requested: asked})
+
   defp followed_answer(_, _, text, _), do: text
 
   defp follow_target(turn, asked, opts) do
@@ -1248,6 +1253,11 @@ defmodule Oneiroi.Brain.Tools.Library do
 
       {:ok, %{opens: %{kind: "self_letter", number: number}} = f} ->
         if Enum.any?(Letters.authorized_self(turn), &(&1.number == number)),
+          do: {:ok, f},
+          else: {:unresolved, not_done() <> "Record unavailable."}
+
+      {:ok, %{opens: %{kind: kind, ref: ref}} = f} when kind in @numbered ->
+        if ReadAccess.allowed?(turn, "#{kind}/#{ref}", true),
           do: {:ok, f},
           else: {:unresolved, not_done() <> "Record unavailable."}
 
@@ -1311,6 +1321,9 @@ defmodule Oneiroi.Brain.Tools.Library do
       {:ok, Page.header(page) <> "\n" <> f.label <> "\n\n" <> words <> Page.cut(page), words}
     end
   end
+
+  defp followed_text(%{opens: %{kind: kind}, label: text}, _, _, _) when kind in @numbered,
+    do: {:ok, text, text}
 
   defp followed_text(f, _asked, _args, _from),
     do: {:ok, "#{f.label}\n\n#{f.content}", f.content}
@@ -1392,6 +1405,20 @@ defmodule Oneiroi.Brain.Tools.Library do
     )
   end
 
+  defp ledger(turn, %{kind: kind, ref: ref}, content) when kind in @numbered do
+    target = "#{kind}/#{ref}"
+    labels = CommonRecall.metadata(turn.resident_id, target)[:labels]
+
+    Kumbukumbu.note_read_labelled(
+      turn.resident_id,
+      Map.get(turn, :turn_ref),
+      target,
+      target,
+      labels,
+      content
+    )
+  end
+
   defp ledger(_turn, _opens, _content), do: :ok
 
   defp note(turn, ref, content) do
@@ -1429,8 +1456,20 @@ defmodule Oneiroi.Brain.Tools.Library do
        when kind in ~w(journal scenes), do: DayPage.file(turn, row, raw)
 
   defp document_answer(turn, %{document: row, content: raw} = read, asked) do
-    if ReadAccess.allowed?(turn, document_target(row), true) do
+    identity = if row.lineage, do: "lineage:" <> row.lineage, else: document_target(row)
+
+    if ReadAccess.allowed?(turn, identity, true) do
       words = read_file(turn, row.path, raw)
+      labels = CommonRecall.metadata(turn.resident_id, identity)[:labels]
+
+      Kumbukumbu.note_read_labelled(
+        turn.resident_id,
+        Map.get(turn, :turn_ref),
+        "read/" <> identity,
+        row.path,
+        labels,
+        words
+      )
 
       Delivery.unit(words, document_target(row), :read, %{
         requested: asked,

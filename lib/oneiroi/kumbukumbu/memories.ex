@@ -21,6 +21,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Kumbukumbu.Conversation
@@ -34,6 +35,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.MemoryCommands, as: Commands
   alias Oneiroi.Kumbukumbu.MemoryRouter, as: Router
   alias Oneiroi.Kumbukumbu.Ranking
+  alias Oneiroi.Kumbukumbu.RecallHistory
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Kumbukumbu.Traversal.Graph
@@ -1901,9 +1903,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   defp facts_only(scope, id, turn_ref) do
     rows = Scope.run(scope, fn -> Store.retrieval_evidence(id, turn_ref) end)
 
+    rows = RecallHistory.facts(id, rows)
+
     case CommonRecall.visible(scope, id, rows) do
       [] -> absent_learning(turn_ref)
-      facts -> {:ok, %{turn_ref: turn_ref, facts: facts}}
+      facts -> {:ok, %{turn_ref: turn_ref, facts: CommonRecall.display(id, facts)}}
     end
   end
 
@@ -1912,7 +1916,14 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
     if CommonRecall.visible(scope, resident_id, facts) == facts do
       learned = learning(row, Scope.resident(resident_id, fn -> cited(row) end))
-      {:ok, Map.put(learned, :facts, facts)}
+      audience = Audience.audience("dyad", resident_id)
+
+      if match?({:account, _}, scope) and
+           not CommonRecall.routes_allowed?(resident_id, learned, nil, audience) do
+        absent_learning(row.turn_ref)
+      else
+        {:ok, CommonRecall.display(resident_id, Map.put(learned, :facts, facts))}
+      end
     else
       absent_learning(row.turn_ref)
     end

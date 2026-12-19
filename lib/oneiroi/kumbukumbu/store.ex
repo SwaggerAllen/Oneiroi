@@ -1143,18 +1143,18 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
-  @doc "Document identities already recorded in this session and turn."
-  def turn_lineages(id, key, turn) do
+  def historical_receipts(id, targets) do
     Repo.all(
       from(u in RetrievalUse,
-        where:
-          u.resident_id == ^id and u.session_key == ^key and u.turn_ref == ^turn and
-            not is_nil(fragment("?->>'lineage'", u.evidence)),
-        order_by: [desc: u.at, desc: u.position],
-        select: {fragment("?->>'lineage'", u.evidence), u.target}
+        where: u.resident_id == ^id and u.target in ^targets and u.stage != "feedback",
+        order_by: [u.at, u.turn_ref, u.position],
+        select: map(u, [:session_key, :turn_ref, :target, :stage, :via, :at, :evidence])
       )
     )
-    |> Map.new()
+  end
+
+  def retrieval_residents do
+    Repo.all(from(c in RetrievalCount, distinct: true, select: c.resident_id))
   end
 
   @doc "Retrieval facts visible to the current scope for one turn."

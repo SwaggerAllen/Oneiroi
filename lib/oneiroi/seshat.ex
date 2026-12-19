@@ -107,6 +107,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Externals
   alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
+  alias Oneiroi.Seshat.Household.Edits
   alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.HouseholdRounds
@@ -671,6 +672,12 @@ defmodule Oneiroi.Seshat do
   @spec published_latest(String.t(), String.t()) :: String.t() | nil
   defexport(published_latest(resident_id, path),
     do: Published.latest(resident_id, path)
+  )
+
+  @doc "Current promoted mirrors for a resident participating in this household."
+  @spec recall_mirrors(Oneiroi.Actor.t(), String.t()) :: list()
+  defexport(recall_mirrors(actor, house),
+    do: Edits.recall_mirrors(actor, house)
   )
 
   @doc "The household documents shared from a file of the resident's own, with the posts on each (seshat#84)."
@@ -1418,6 +1425,7 @@ defmodule Oneiroi.Seshat do
   defexport(unadopted(resident_id), do: Documents.unadopted(resident_id))
 
   @doc "The registered documents, by kind then path."
+  @impl Oneiroi.SimaQian.Library
   @spec documents(String.t()) :: [Oneiroi.Seshat.Store.Document.t()]
   defexport(documents(resident_id), do: Documents.list(resident_id))
 
@@ -1648,6 +1656,10 @@ defmodule Oneiroi.Seshat do
   defexport(lineage_journal_row(resident_id, day, number),
     do: Lineage.journal_row(resident_id, day, number)
   )
+
+  @doc "Holding intervals for paths named in the historical retrieval ledger."
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(recall_history(id, targets), do: RecordTargets.history(id, targets))
 
   @doc "Current identity, revision and labels for retrieval and its inspection."
   @impl Oneiroi.Kumbukumbu.Records

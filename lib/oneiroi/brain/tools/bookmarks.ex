@@ -595,7 +595,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     names
     |> Enum.map(&resolve_name(&1, mine, turn))
     |> Enum.reduce({[], []}, fn
-      {:ok, target}, {used, refused} -> {used ++ [target], refused}
+      {:ok, target, evidence}, {used, refused} -> {used ++ [{target, evidence}], refused}
       {:refused, name, why}, {used, refused} -> {used, refused ++ [%{name: name, reason: why}]}
     end)
     |> then(fn {used, refused} -> {Enum.uniq(used), refused} end)
@@ -654,14 +654,19 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     if (not String.contains?(ref, "@") or Map.has_key?(meta, :pin)) and
          CommonRecall.permitted?(id, meta, room, audience) and
          Oneiroi.Seshat.exists(id, kind, ref) == :ok,
-       do: {:ok, canonical},
+       do:
+         {:ok, canonical, Map.put(Map.take(meta, [:pin, :lineage, :revision]), :requested, name)},
        else: {:refused, to_string(name), "no #{kind} #{ref} of yours to open"}
   end
 
   defp refusals(refused), do: Enum.map_join(refused, "; ", &"#{&1.name} (#{&1.reason})")
 
   defp feedback(turn, reading, used, refused) do
-    uses = Enum.map(used, &%{target: &1, stage: "used", via: "feedback"})
+    uses =
+      for {target, evidence} <- used,
+          do: %{target: target, stage: "used", via: "feedback", evidence: evidence}
+
+    used = Enum.uniq(Enum.map(used, &elem(&1, 0)))
     uses = [%{target: "turn/#{turn.turn_ref}", stage: "feedback", via: "feedback"} | uses]
     given = %{reading: reading, used: used, refused: refused}
 
