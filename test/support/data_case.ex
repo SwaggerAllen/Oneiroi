@@ -74,7 +74,15 @@ defmodule Oneiroi.DataCase do
       test = self()
       :ok = SandboxCallers.register_async(test)
       on_exit(fn -> SandboxCallers.unregister_async(test) end)
-      Enum.each([{"projection_versions", false}, {"nisaba_model", true}], &shadow/1)
+      # Identical tool lists across turns would otherwise contend on the global digest.
+      Enum.each(
+        [
+          {"projection_versions", false},
+          {"nisaba_model", true},
+          {"brain_surface_snapshot", false}
+        ],
+        &shadow/1
+      )
     end
 
     :ok

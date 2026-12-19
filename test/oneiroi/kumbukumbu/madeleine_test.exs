@@ -71,7 +71,10 @@ defmodule Oneiroi.Kumbukumbu.MadeleineTest do
     assert %{spent_nanos: 0} =
              Enum.find(Nisaba.budgets(id, :witness), &(&1.purpose == :embeddings))
 
-    1 = bookmark(ctx, "the garden shed", "she asked about the garden")
+    # Bag-of-words fake vectors: "the" is kept off this line, so the
+    # limits' own wording (which grows with the switch registry) does not
+    # pull it within the bound.
+    1 = bookmark(ctx, "garden shed", "she asked about her garden")
     2 = bookmark(ctx, "tea at four", "the kettle")
 
     3 =

@@ -53,7 +53,7 @@ defmodule Oneiroi.SimaQian.Cutover do
   # no stream, kept by name (sima-qian#68, each checked in #84): her
   # regression suite (`regression-<id>`), her succession's own record
   # (`succession-<episode>`), her signed-in profiles (`profiles-<id>`),
-  # the witness's edit leases (written straight, no stream), household
+  # tool-use counters and edit leases (written straight, no stream), household
   # membership (`household-<id>`) and the witness's attention
   # (`account-<id>`). House letters are not among them: they fold from
   # her memory stream, which the cutover swaps, so the fork's rows replace
@@ -61,7 +61,7 @@ defmodule Oneiroi.SimaQian.Cutover do
   # rows past her stream). A resident table that is neither here nor
   # cleared is a decision owed: the cutover's test fails on one.
   @kept_prefixes ~w(janus_ eunomia_regression_)
-  @kept ~w(xenia_profile seshat_lease gaia_household_resident gaia_witnessing)
+  @kept ~w(brain_tool_use xenia_profile seshat_lease gaia_household_resident gaia_witnessing)
 
   @typedoc "What the cutover did: the backup's commit and branch, the events moved, the repository's new head."
   @type t :: %{

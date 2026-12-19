@@ -48,10 +48,16 @@ defmodule Oneiroi.Brain.Tools.Family do
   defp description(family, _entries, false),
     do: family <> " tools. Call action: help to list actions."
 
-  defp schema(entries, _expanded?, :mcp) do
+  defp schema(entries, _expanded?, :mcp), do: merged_schema(entries)
+  defp schema(entries, true, :native), do: merged_schema(entries)
+
+  defp schema(_entries, false, :native),
+    do: %{type: "object", properties: %{action: %{type: "string"}}, required: [:action]}
+
+  defp merged_schema(entries) do
     schema = action_schema(entries)
 
-    # MCP clients may build their argument fields from root properties alone.
+    # Clients and providers may build argument fields from root properties alone.
     # Keep the action-specific branches for the complete contract.
     properties =
       schema.oneOf
@@ -61,11 +67,6 @@ defmodule Oneiroi.Brain.Tools.Family do
 
     %{schema | properties: Map.merge(schema.properties, properties)}
   end
-
-  defp schema(entries, true, :native), do: action_schema(entries)
-
-  defp schema(_entries, false, :native),
-    do: %{type: "object", properties: %{action: %{type: "string"}}, required: [:action]}
 
   defp property_union([one]), do: one
 

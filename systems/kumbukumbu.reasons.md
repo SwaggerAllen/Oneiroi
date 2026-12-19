@@ -1220,3 +1220,7 @@ A citation is never a credential (seshat#147), and a write is the one place wher
 
 ## #215
 If a source's relabelling could widen its copies, a label changed for one reason would quietly carry every copy past where its author last decided it should go. Keeping the copy's classification hers, and the source's labels a ceiling checked at the moment she acts, makes each widening a deliberate act with the source as it stands, and makes the order of acts matter in only one direction: nothing she tried while the source was stricter can take effect on its own later. Publishing to the household is a widening like a promotion, so the same checks apply to both routes. The copy's words are editable. Letting them decide which checks apply would make deleting a line enough to release the copy.
+
+## #216
+
+The opening precedes the requests. Recording the references at capture preserves what was offered through replay without repeating definitions in the conversation stream.

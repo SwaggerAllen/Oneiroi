@@ -258,6 +258,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
           reply_unavailable: c.reply_unavailable,
           stopped: c.stopped,
           dropped_call: c.dropped_call,
+          presentations: c.presentations,
           model: c.model,
           surface_kind: c.surface_kind
         }

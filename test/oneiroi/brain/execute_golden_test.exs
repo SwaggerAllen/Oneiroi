@@ -17,6 +17,7 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
@@ -116,8 +117,28 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
       for: ctx.resident.id
     )
 
-    assert {:ok, _turn} = Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "ninth", ctx.actor)
+    assert {:ok, _turn} =
+             Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "ninth", ctx.actor, surface_kind: :chat)
+
     assert_received {:flushed, results}
+
+    rows =
+      eventually(
+        fn -> ToolUse.own(ctx.resident.id, %{}) end,
+        &(Enum.sum_by(&1, fn r -> r.calls end) == length(@calls))
+      )
+
+    assert Enum.sum_by(rows, & &1.calls) == length(@calls)
+    assert Enum.all?(rows, &(&1.turn_kind == "chat"))
+
+    assert Enum.any?(
+             rows,
+             &match?(
+               %{family: "judgement", action: "position_list", outcome: "malformed", calls: 2},
+               &1
+             )
+           )
+
     golden("compaction", Enum.map(results, & &1.content))
   end
 

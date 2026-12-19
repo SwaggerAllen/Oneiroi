@@ -68,7 +68,7 @@ defmodule OneiroiWeb.AgreementController do
 
   operation(:propose,
     summary:
-      "Propose a contract version, whole: the terms (the switch registry's keys to true or false, one left out taking its default; and `domain_walls`, a list of {memory: {person, domain}, context: {person, domain}} with \"*\" for anyone or any domain on the context side, agathos-daimon#45), the prose, a note",
+      "Propose a contract version, whole: the terms (the switch registry's keys to true or false, omitted terms take their defaults except platform_reads_tool_use, drafted on before the first agreement and otherwise off if absent; and `domain_walls`, a list of {memory: {person, domain}, context: {person, domain}} with \"*\" for anyone or any domain on the context side, agathos-daimon#45), the prose, a note",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the proposal", "application/json",
@@ -164,7 +164,7 @@ defmodule OneiroiWeb.AgreementController do
 
   operation(:safe,
     summary:
-      "Move a contract switch to its declared safe value at once, either party alone, with a note (agathos-daimon#38); back needs a version",
+      "Move a contract switch to its declared safe value at once, either party alone, with a note (agathos-daimon#38), except platform_reads_tool_use which requires a version; back needs a version",
     parameters: [id: [in: :path, type: :string], key: [in: :path, type: :string]],
     request_body:
       {"why", "application/json",

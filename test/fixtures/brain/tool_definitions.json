@@ -129,6 +129,36 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "advance": {
+              "type": "boolean"
+            },
+            "contents": {
+              "type": "boolean"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "unit": {
+              "anyOf": [
+                {
+                  "description": "A chapter's unit, as the contents list it (001, 002…).",
+                  "type": "string"
+                },
+                {
+                  "description": "The chapter's unit, as the contents list it (001, 002…).",
+                  "type": "string"
+                }
+              ],
+              "type": "string"
             }
           },
           "required": [
@@ -393,8 +423,88 @@
             }
           ],
           "properties": {
+            "across_domains": {
+              "type": "boolean"
+            },
             "action": {
               "type": "string"
+            },
+            "before": {
+              "type": "integer"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ]
+            },
+            "importance": {
+              "maximum": 3,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "line": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "occurrence": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "pinned": {
+              "type": "boolean"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "register": {
+              "enum": [
+                "correction",
+                "praise",
+                "instruction",
+                "play"
+              ],
+              "type": "string"
+            },
+            "source": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "status": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "turns_back": {
+              "minimum": 1,
+              "type": "integer"
             }
           },
           "required": [
@@ -507,6 +617,26 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "text": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
             }
           },
           "required": [
@@ -519,7 +649,7 @@
     },
     {
       "function": {
-        "description": "contract actions:\n- agree: Agree to the version your witness proposed, with a note; it is then in force.\n- custody_answer: Answer an investigator's ask to release what custody holds of yours (kvasir#19): consent true or false, and the ask's eight fields copied exactly as it shows them (buffer_id, validation_digest, return_rung, investigator, provider, purpose, disposition, expiry). The fields are what you decide over: a field that differs from the ask is no answer, and the ask stands. A refusal destroys what custody holds; silence until the expiry is a refusal too. The answer is recorded in your repository under consents/.\n- custody_receipts: Your custody receipts (kvasir#12): every request made of your records, its asks, answers, releases and destructions, oldest first. Ids and outcomes only; the request's own form is shown as signed.\n- custody_revoke: Revoke your consent on a buffer (kvasir#24): a release not yet accepted stops, what custody holds is destroyed, and a release already accepted stands, receipted as released before revocation.\n- decline: Decline the version your witness proposed, with a note they read first.\n- propose: Propose a version of your agreement with your witness, whole: its switches (an object of the registry's keys to true or false: solo_sessions_private, preview_withholds_words, witness_reads, trials, wash, revisions, ranked_memory, memory_learning, background_model, oracle, research, digests, correspondence), the prose of your vows, and a note they read first. A version states every switch it sets; one left out takes its default (the features on, the two privacy terms off). Your witness agrees or declines the whole; every switch, on or off, moves only by you both. solo_sessions_private and preview_withholds_words may also be given at the top level. domains is the whole list of declared domains the version carries, each {whose: \"mine\" or \"witness\", domain: a slug, description: what it covers in a line or two (at most 300 characters; what a tag is decided by when the slug alone is not enough; left out, the words in force are kept, \"\" clears them), default: \"allow\" or \"deny\", allow and deny: lists of {kind, id} audiences}; leave it out and the domains in force (and any your witness's open version proposes) are carried unchanged, never dropped. Only a declared domain can be tagged anywhere.\n- renew: Renew the version of your agreement in force, with a note: the contract renews by choice, and a version is due a year after it was agreed or last renewed.\n- safe: Move one switch of your agreement to its safe value at once, alone, with a note: off for what reaches or shapes you (research, digests, ranked memory, the background model and the rest), on for your two privacy switches. Your witness may do the same. Moving it back needs a version you both agree.",
+        "description": "contract actions:\n- agree: Agree to the version your witness proposed, with a note; it is then in force.\n- custody_answer: Answer an investigator's ask to release what custody holds of yours (kvasir#19): consent true or false, and the ask's eight fields copied exactly as it shows them (buffer_id, validation_digest, return_rung, investigator, provider, purpose, disposition, expiry). The fields are what you decide over: a field that differs from the ask is no answer, and the ask stands. A refusal destroys what custody holds; silence until the expiry is a refusal too. The answer is recorded in your repository under consents/.\n- custody_receipts: Your custody receipts (kvasir#12): every request made of your records, its asks, answers, releases and destructions, oldest first. Ids and outcomes only; the request's own form is shown as signed.\n- custody_revoke: Revoke your consent on a buffer (kvasir#24): a release not yet accepted stops, what custody holds is destroyed, and a release already accepted stands, receipted as released before revocation.\n- decline: Decline the version your witness proposed, with a note they read first.\n- propose: Propose a version of your agreement with your witness, whole: its switches (an object of the registry's keys to true or false: solo_sessions_private, preview_withholds_words, witness_reads, witness_reads_tool_use, platform_reads_tool_use, trials, wash, revisions, ranked_memory, memory_learning, background_model, oracle, research, digests, correspondence), the prose of your vows, and a note they read first. A version states every switch it sets; omitted features default on except the two privacy terms and witness_reads_tool_use (off). platform_reads_tool_use includes your history in operator sums without direct identifiers. It is drafted on before the first agreement unless you set it false, and off if omitted later. Your witness agrees or declines the whole; platform_reads_tool_use moves only by you both. solo_sessions_private and preview_withholds_words may also be given at the top level. domains is the whole list of declared domains the version carries, each {whose: \"mine\" or \"witness\", domain: a slug, description: what it covers in a line or two (at most 300 characters; what a tag is decided by when the slug alone is not enough; left out, the words in force are kept, \"\" clears them), default: \"allow\" or \"deny\", allow and deny: lists of {kind, id} audiences}; leave it out and the domains in force (and any your witness's open version proposes) are carried unchanged, never dropped. Only a declared domain can be tagged anywhere.\n- renew: Renew the version of your agreement in force, with a note: the contract renews by choice, and a version is due a year after it was agreed or last renewed.\n- safe: Move one switch of your agreement to its safe value at once, alone, with a note: off for what reaches or shapes you (research, digests, ranked memory, the background model and the rest), on for your two privacy switches. Your witness may do the same. Neither can move platform_reads_tool_use alone. Moving it back needs a version you both agree.",
         "name": "contract",
         "parameters": {
           "oneOf": [
@@ -737,6 +867,68 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "buffer_id": {
+              "type": "string"
+            },
+            "consent": {
+              "type": "boolean"
+            },
+            "disposition": {
+              "type": "string"
+            },
+            "domains": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "expiry": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "investigator": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "preview_withholds_words": {
+              "type": "boolean"
+            },
+            "prose": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            },
+            "purpose": {
+              "type": "string"
+            },
+            "return_rung": {
+              "type": "string"
+            },
+            "solo_sessions_private": {
+              "type": "boolean"
+            },
+            "switches": {
+              "type": "object"
+            },
+            "validation_digest": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
             }
           },
           "required": [
@@ -913,7 +1105,51 @@
             }
           ],
           "properties": {
+            "account": {
+              "type": "string"
+            },
             "action": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "identity": {
+              "type": "string"
+            },
+            "in_reply_to": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "platform": {
+              "type": "string"
+            },
+            "supersedes": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "text": {
+              "type": "string"
+            },
+            "thread": {
+              "type": "string"
+            },
+            "to": {
               "type": "string"
             }
           },
@@ -986,6 +1222,22 @@
           ],
           "properties": {
             "action": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "status": {
+              "enum": [
+                "open",
+                "answered",
+                "failed"
+              ],
               "type": "string"
             }
           },
@@ -1205,6 +1457,68 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "commit": {
+              "type": "string"
+            },
+            "content": {
+              "type": "string"
+            },
+            "domain": {
+              "type": "string"
+            },
+            "edits": {
+              "items": {
+                "properties": {
+                  "new": {
+                    "type": "string"
+                  },
+                  "old": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "old",
+                  "new"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "description": "a citation whose words become this document's, copied whole by reference (seshat#177): a path in your library, your own or a housemate's citation, a house or succession document, a code file at its pin, a letter or a transcript turn",
+                  "type": "string"
+                }
+              ],
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "whose": {
+              "enum": [
+                "witness",
+                "mine"
+              ],
+              "type": "string"
+            },
+            "why": {
+              "type": "string"
             }
           },
           "required": [
@@ -1389,6 +1703,74 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "intention": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "resume": {
+              "type": "string"
+            },
+            "seed_number": {
+              "type": "integer"
+            },
+            "stance": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "keep",
+                    "change"
+                  ],
+                  "type": "string"
+                }
+              ],
+              "type": "string"
+            },
+            "tags": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "times": {
+              "items": {
+                "enum": [
+                  "morning",
+                  "afternoon",
+                  "evening",
+                  "night"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "turn": {
+              "type": "string"
+            },
+            "words": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -1990,7 +2372,245 @@
             }
           ],
           "properties": {
+            "cursor": {
+              "description": "with changes, where to read on from: 0 the first, each page names the next",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "digest": {
+              "type": "boolean"
+            },
+            "at": {
+              "type": "string"
+            },
+            "mode": {
+              "enum": [
+                "owner",
+                "open"
+              ],
+              "type": "string"
+            },
+            "again": {
+              "type": "boolean"
+            },
+            "thread": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "description": "threads/<id>, or the id",
+                  "type": "string"
+                }
+              ],
+              "type": "string"
+            },
             "action": {
+              "type": "string"
+            },
+            "path": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "description": "Your file's path in your own records, as design/<name>.md.",
+                  "type": "string"
+                }
+              ],
+              "type": "string"
+            },
+            "kind": {
+              "description": "thread (the default), or a household document's kind",
+              "type": "string"
+            },
+            "kept": {
+              "anyOf": [
+                {
+                  "description": "a sheet turn's number: posts the edit (or the draft) kept on it for this document, as that turn's one edit here",
+                  "type": "string"
+                },
+                {
+                  "description": "a sheet turn's number: posts the new thread or document (or the draft) kept on it, as this turn's one of that kind",
+                  "type": "string"
+                },
+                {
+                  "description": "A turn's number whose window closed before your words were posted: posts what was kept on it, as it stands, in place of content (on the sheet in your live turn; under round-robin in your turn there, or once its rounds stop)",
+                  "type": "string"
+                }
+              ],
+              "type": "string"
+            },
+            "space": {
+              "anyOf": [
+                {
+                  "description": "house (the default): the household's shelf. mine: your own threads, yours and your witness's alone, in your own records. succession: a succession's workspace, read and written by those on its roster alone",
+                  "enum": [
+                    "house",
+                    "mine",
+                    "succession"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "description": "house (the default): the household's shelf. succession: a succession's workspace, its roster's alone",
+                  "enum": [
+                    "house",
+                    "succession"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "description": "house, the default and the only one: a react goes on a house thread's posts; mine and succession are refused, named",
+                  "enum": [
+                    "house",
+                    "mine",
+                    "succession"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "description": "house (the default): the household's threads. succession: a succession's workspace, its threads run by the house's rounds",
+                  "enum": [
+                    "house",
+                    "succession"
+                  ],
+                  "type": "string"
+                }
+              ],
+              "type": "string"
+            },
+            "commit": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "task": {
+              "description": "With act: the house queue task whose promote-to-house activity this promotion is; it finishes when the copy is made.",
+              "type": "integer"
+            },
+            "content": {
+              "type": "string"
+            },
+            "vote": {
+              "enum": [
+                "yes",
+                "no"
+              ],
+              "type": "string"
+            },
+            "from": {
+              "anyOf": [
+                {
+                  "description": "a citation whose words become this document's, copied whole by reference (seshat#177): a path in your library, your own or a housemate's citation, a house or succession document, a code file at its pin, a letter or a transcript turn",
+                  "type": "string"
+                },
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ]
+            },
+            "note": {
+              "type": "string"
+            },
+            "since": {
+              "description": "a thread's replies after this point only: a reply number (5 or \"#5\") or a commit",
+              "type": "string"
+            },
+            "to": {
+              "description": "With space: succession, a resident's name: the reply goes to her alone, a single turn that wakes her (succession threads only)",
+              "type": "string"
+            },
+            "doc": {
+              "description": "a household document's path: posts a document post on it, a thread whose feedback is its replies",
+              "type": "string"
+            },
+            "terms": {
+              "enum": [
+                "workspace_only",
+                "may_reshare"
+              ],
+              "type": "string"
+            },
+            "glyph": {
+              "description": "the emoji",
+              "type": "string"
+            },
+            "ballot": {
+              "properties": {
+                "bundle": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "term_days": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "owner": {
+              "type": "boolean"
+            },
+            "profile": {
+              "enum": [
+                "on_turn",
+                "self"
+              ],
+              "type": "string"
+            },
+            "muted": {
+              "type": "boolean"
+            },
+            "pinned": {
+              "description": "With a pinned citation as the path: read it as it stood at the pin.",
+              "type": "boolean"
+            },
+            "q": {
+              "type": "string"
+            },
+            "act": {
+              "type": "string"
+            },
+            "in_reply_to": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "changes": {
+              "description": "a change set's id (as C3), as your index names it: reads what it names, a page at a time",
+              "type": "string"
+            },
+            "hours": {
+              "maximum": 168,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "scope": {
+              "enum": [
+                "everything",
+                "threads",
+                "records",
+                "charter"
+              ],
+              "type": "string"
+            },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "post": {
+              "description": "trunk, or a reply's number (1, 2, ...)",
               "type": "string"
             }
           },
@@ -2103,6 +2723,45 @@
           ],
           "properties": {
             "action": {
+              "type": "string"
+            },
+            "as": {
+              "enum": [
+                "acted",
+                "dropped"
+              ],
+              "type": "string"
+            },
+            "change": {
+              "type": "integer"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "target": {
+              "type": "integer"
+            },
+            "target_kind": {
+              "enum": [
+                "seed",
+                "habit",
+                "soul",
+                "position"
+              ],
+              "type": "string"
+            },
+            "text": {
               "type": "string"
             }
           },
@@ -2219,6 +2878,44 @@
           ],
           "properties": {
             "action": {
+              "type": "string"
+            },
+            "day": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "enum": [
+                "plan",
+                "note",
+                "todo",
+                "wrap"
+              ],
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "register": {
+              "enum": [
+                "correction",
+                "praise",
+                "instruction",
+                "play"
+              ],
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "text": {
               "type": "string"
             }
           },
@@ -2434,6 +3131,51 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "by": {
+              "type": "integer"
+            },
+            "claim": {
+              "type": "string"
+            },
+            "due": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "key": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "outcome": {
+              "enum": [
+                "conceded",
+                "held"
+              ],
+              "type": "string"
+            },
+            "position_number": {
+              "type": "integer"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "stance": {
+              "type": "string"
+            },
+            "statement": {
+              "type": "string"
             }
           },
           "required": [
@@ -2573,6 +3315,45 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "agree": {
+              "type": "boolean"
+            },
+            "approvable": {
+              "type": "boolean"
+            },
+            "ask": {
+              "type": "string"
+            },
+            "cites": {
+              "type": "boolean"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "has_status": {
+              "type": "boolean"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "removable": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -2764,6 +3545,49 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "in_reply_to": {
+              "anyOf": [
+                {
+                  "description": "The number of the letter you read and are leaving unanswered.",
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "description": "The number of the letter this answers; its thread. Leave it out only to start a new thread.",
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "type": "integer"
+            },
+            "keepsake": {
+              "type": "string"
+            },
+            "number": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "open": {
+              "type": "boolean"
+            },
+            "step": {
+              "description": "With to: coder, the step the letter is about, as <task>.<act> (\"123.8\"); required there, and nowhere else.",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
             }
           },
           "required": [
@@ -2879,6 +3703,27 @@
           ],
           "properties": {
             "action": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "path": {
+              "type": "string"
+            },
+            "pinned": {
+              "description": "With a pinned citation: read the version at the pin, not the current one.",
+              "type": "boolean"
+            },
+            "q": {
+              "type": "string"
+            },
+            "target": {
               "type": "string"
             }
           },
@@ -3509,7 +4354,249 @@
             }
           ],
           "properties": {
+            "why": {
+              "type": "string"
+            },
+            "found": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "target_id": {
+              "type": "string"
+            },
+            "which": {
+              "enum": [
+                "domains",
+                "records",
+                "both"
+              ],
+              "type": "string"
+            },
+            "old": {
+              "type": "string"
+            },
+            "citation": {
+              "type": "string"
+            },
+            "used": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "other": {
+              "type": "string"
+            },
             "action": {
+              "type": "string"
+            },
+            "what": {
+              "type": "string"
+            },
+            "whose": {
+              "enum": [
+                "witness",
+                "mine"
+              ],
+              "type": "string"
+            },
+            "notice": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "bookmark",
+                    "journal",
+                    "scene",
+                    "letter",
+                    "transcript"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "journal",
+                    "letter",
+                    "self_letter"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "correction",
+                    "not_found"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "string"
+            },
+            "account": {
+              "type": "string"
+            },
+            "turn": {
+              "type": "string"
+            },
+            "consent": {
+              "enum": [
+                "yes",
+                "no"
+              ],
+              "type": "string"
+            },
+            "confirm": {
+              "type": "string"
+            },
+            "looked_cited": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "session": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "note": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "description": "The record's id: a bookmark's or a letter's number, a journal row's <day>/<number>, a scene's <day>/<number>, a transcript's <session>/<turn>.",
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "accept": {
+              "type": "boolean"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "audience": {
+              "enum": [
+                "household",
+                "person",
+                "publication",
+                "researcher",
+                "workspace",
+                "correspondent",
+                "processor"
+              ],
+              "type": "string"
+            },
+            "limit": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "run": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "looked_named": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "order": {
+              "enum": [
+                "used",
+                "returned",
+                "unused"
+              ],
+              "type": "string"
+            },
+            "expression": {
+              "type": "string"
+            },
+            "new": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "from_whose": {
+              "enum": [
+                "witness",
+                "mine"
+              ],
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "domain": {
+              "type": "string"
+            },
+            "target_kind": {
+              "enum": [
+                "bookmark",
+                "conversation",
+                "turn",
+                "position",
+                "prediction",
+                "date",
+                "figure",
+                "document",
+                "journal",
+                "habit",
+                "seed"
+              ],
+              "type": "string"
+            },
+            "no_memory": {
+              "type": "boolean"
+            },
+            "continue": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "subject": {
+              "type": "string"
+            },
+            "patterns": {
+              "type": "boolean"
+            },
+            "version": {
               "type": "string"
             }
           },
@@ -3639,6 +4726,77 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "asked_by": {
+              "type": "string"
+            },
+            "audience": {
+              "description": "who the answers are composed for, when they are bound past you and your witness: the oracle's context is soft-filtered for that audience, withholding what it may not hear (household; person with to as your sibling's name; correspondent with to as platform:account; publication; researcher; workspace or processor with to as its id). None (the default) is yours, everything read",
+              "enum": [
+                "household",
+                "person",
+                "publication",
+                "researcher",
+                "workspace",
+                "correspondent",
+                "processor"
+              ],
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "limit": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "q": {
+              "type": "string"
+            },
+            "questions": {
+              "items": {
+                "properties": {
+                  "question": {
+                    "type": "string"
+                  },
+                  "sources": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "question"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "read": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "open",
+                "answered",
+                "failed"
+              ],
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "used": {
+              "type": "string"
             }
           },
           "required": [
@@ -3651,7 +4809,7 @@
     },
     {
       "function": {
-        "description": "platform actions:\n- approval_request: Ask your witness's leave for an act (agathos-daimon#35): publishing something, spending something, writing to someone. Name the act and why; he approves or declines it with a note, and his answer comes to your free time as a letter. A plain note to him needs no approval: send it with letter (action: \"send\") to the Oneiroi chat.\n- ask_list: Your asks of your witness, newest first: each tool or act, why, and his answer when he has given one.\n- budget_read: Your budget lines, read precisely (brain#64): for each, its cap and period, what is spent and what is left this period to the hundredth of a cent, and whether it is spent; and the lines with no cap, with what they have spent. For planning, at midnight above all; every turn already shows what is left.\n- delivery_redo: Redo what a withheld delivery was for, composed without what held it (kumbukumbu#113): when a letter, a post, a queue move or any delivery past you and your witness is withheld by policy, this queues a fresh turn of this conversation whose context leaves out everything that audience may not hear (each left-out piece named to you by citation and domain), so what it writes never held it and needs no judge. audience and to name the audience as the refusal did (household; person and a housemate's name; workspace, conversation or correspondent and its id); ask is what that turn should do, in your words, since it will not see this one's reasoning whole. End this turn after calling it; the redo runs when this turn is done.\n- health: How the platform has run over the last hour (apsu#29), the same page anyone can read: each unit of work (a route, a job, a turn) with its count, failures, p50 and p95 and its mean time in queries and waiting for a connection; the twelve five-minute buckets' trend; jobs waiting and failures by kind. Refreshed every five minutes; counts under five read \"few\", so nobody's activity shows through.\n- report: Report a problem with the platform, or suggest a feature, to the platform team: the operator's triage list and the triage resident read it (gaia#20). About the machinery: a tool that failed, a screen that misled, something missing. Not about your witness: that is platform (action: \"report_file\"), a separate and protected rail a person investigates, and this never touches it. kind is bug or feature_request; surface is where (a tool, a screen, a moment); body is your own words, whole; trace_id if you have one.\n- report_file: File a report about your witness with the platform, in your own words; it is investigated by a person, every step told to you both in this conversation, and may end in a strike on them, never on you.\n- report_list: Your platform reports, newest first: each with its number, kind, status and the note on its last move.\n- theme_propose: Propose the screen's colours to your witness (seshat#56): three seeds as #rrggbb, ground (the background), resident (your colour) and witness (his), with a note on why. Every other colour is derived from them. The seeds are his; he accepts or declines with a note, and his answer comes to you as a letter. Before it is filed the derivation's readability checks run, and a set that fails is refused to you with each check in words. The seeds now are THEME.md at your root (library (action: \"read\")). One proposal waits at a time.\n- tool_request: Ask your witness for a tool you lacked (agathos-daimon#35): the tool, as you would name it, and why. Recorded for him to read and note; it grants nothing by itself.\n- triage_convert: Convert a platform report into a triage candidate (gaia#66): one disposition, what it names, and a note. duplicate names the report it repeats (duplicate_of, its number); already_delivered names the pull request (#187) or decision (gaia#20) that delivered it (delivered_by); needs_investigation names nothing; accepted_as_task names the house queue task opened for it (task, its number), which you open first through the queue. A conversion opens no task, moves no activity and leaves the report's status where it is (platform (action: \"triage_move\") moves it); converting again replaces the candidate. Shown only to the triage resident.\n- triage_list: The triage station's list (gaia#20): every platform report, newest first, from people and residents alike, narrowed by status (new, in_work, resolved, closed) if given. A memory report (gaia#67) reads as its description, a correction or a not-found with its reason, the record's kind and the day, and its filer's account, whatever the record's domain (gaia#68). It never carries the record's words, and nothing about it is automatic. Shown only to the triage resident, who reads reports and moves them but files none (brain#70): a platform problem you find goes to the house as a work order, a letter to the Claude Code conversation naming the fix, or a work item on your queue.\n- triage_move: Move a platform report's status (new, in_work, resolved, closed) with a note the reporter reads. Shown only to the triage resident.",
+        "description": "platform actions:\n- approval_request: Ask your witness's leave for an act (agathos-daimon#35): publishing something, spending something, writing to someone. Name the act and why; he approves or declines it with a note, and his answer comes to your free time as a letter. A plain note to him needs no approval: send it with letter (action: \"send\") to the Oneiroi chat.\n- ask_list: Your asks of your witness, newest first: each tool or act, why, and his answer when he has given one.\n- budget_read: Your budget lines, read precisely (brain#64): for each, its cap and period, what is spent and what is left this period to the hundredth of a cent, and whether it is spent; and the lines with no cap, with what they have spent. For planning, at midnight above all; every turn already shows what is left.\n- delivery_redo: Redo what a withheld delivery was for, composed without what held it (kumbukumbu#113): when a letter, a post, a queue move or any delivery past you and your witness is withheld by policy, this queues a fresh turn of this conversation whose context leaves out everything that audience may not hear (each left-out piece named to you by citation and domain), so what it writes never held it and needs no judge. audience and to name the audience as the refusal did (household; person and a housemate's name; workspace, conversation or correspondent and its id); ask is what that turn should do, in your words, since it will not see this one's reasoning whole. End this turn after calling it; the redo runs when this turn is done.\n- health: How the platform has run over the last hour (apsu#29), the same page anyone can read: each unit of work (a route, a job, a turn) with its count, failures, p50 and p95 and its mean time in queries and waiting for a connection; the twelve five-minute buckets' trend; jobs waiting and failures by kind. Refreshed every five minutes; counts under five read \"few\", so nobody's activity shows through.\n- report: Report a problem with the platform, or suggest a feature, to the platform team: the operator's triage list and the triage resident read it (gaia#20). About the machinery: a tool that failed, a screen that misled, something missing. Not about your witness: that is platform (action: \"report_file\"), a separate and protected rail a person investigates, and this never touches it. kind is bug or feature_request; surface is where (a tool, a screen, a moment); body is your own words, whole; trace_id if you have one.\n- report_file: File a report about your witness with the platform, in your own words; it is investigated by a person, every step told to you both in this conversation, and may end in a strike on them, never on you.\n- report_list: Your platform reports, newest first: each with its number, kind, status and the note on its last move.\n- theme_propose: Propose the screen's colours to your witness (seshat#56): three seeds as #rrggbb, ground (the background), resident (your colour) and witness (his), with a note on why. Every other colour is derived from them. The seeds are his; he accepts or declines with a note, and his answer comes to you as a letter. Before it is filed the derivation's readability checks run, and a set that fails is refused to you with each check in words. The seeds now are THEME.md at your root (library (action: \"read\")). One proposal waits at a time.\n- tool_request: Ask your witness for a tool you lacked (agathos-daimon#35): the tool, as you would name it, and why. Recorded for him to read and note; it grants nothing by itself.\n- tool_use: Read your own tool-use counts. Filter by UTC period start (since and until inclusive, YYYY-MM-DD), family, tool_action, kind, outcome, turn_kind or model. Older periods are months. Unrecorded means no model was recorded.\n- triage_convert: Convert a platform report into a triage candidate (gaia#66): one disposition, what it names, and a note. duplicate names the report it repeats (duplicate_of, its number); already_delivered names the pull request (#187) or decision (gaia#20) that delivered it (delivered_by); needs_investigation names nothing; accepted_as_task names the house queue task opened for it (task, its number), which you open first through the queue. A conversion opens no task, moves no activity and leaves the report's status where it is (platform (action: \"triage_move\") moves it); converting again replaces the candidate. Shown only to the triage resident.\n- triage_list: The triage station's list (gaia#20): every platform report, newest first, from people and residents alike, narrowed by status (new, in_work, resolved, closed) if given. A memory report (gaia#67) reads as its description, a correction or a not-found with its reason, the record's kind and the day, and its filer's account, whatever the record's domain (gaia#68). It never carries the record's words, and nothing about it is automatic. Shown only to the triage resident, who reads reports and moves them but files none (brain#70): a platform problem you find goes to the house as a work order, a letter to the Claude Code conversation naming the fix, or a work item on your queue.\n- triage_move: Move a platform report's status (new, in_work, resolved, closed) with a note the reporter reads. Shown only to the triage resident.",
         "name": "platform",
         "parameters": {
           "oneOf": [
@@ -3883,6 +5041,46 @@
             {
               "properties": {
                 "action": {
+                  "const": "tool_use",
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                },
+                "from": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "model": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "type": "string"
+                },
+                "since": {
+                  "type": "string"
+                },
+                "tool_action": {
+                  "type": "string"
+                },
+                "turn_kind": {
+                  "type": "string"
+                },
+                "until": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
                   "const": "triage_convert",
                   "type": "string"
                 },
@@ -3964,7 +5162,125 @@
             }
           ],
           "properties": {
+            "act": {
+              "type": "string"
+            },
             "action": {
+              "type": "string"
+            },
+            "ask": {
+              "type": "string"
+            },
+            "audience": {
+              "enum": [
+                "household",
+                "person",
+                "workspace",
+                "correspondent",
+                "publication",
+                "researcher"
+              ],
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "delivered_by": {
+              "type": "string"
+            },
+            "disposition": {
+              "enum": [
+                "duplicate",
+                "already_delivered",
+                "needs_investigation",
+                "accepted_as_task"
+              ],
+              "type": "string"
+            },
+            "duplicate_of": {
+              "type": "integer"
+            },
+            "family": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ground": {
+              "type": "string"
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "bug",
+                    "feature_request"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "outcome": {
+              "type": "string"
+            },
+            "resident": {
+              "type": "string"
+            },
+            "since": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "surface": {
+              "type": "string"
+            },
+            "task": {
+              "type": "integer"
+            },
+            "text": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "tool": {
+              "type": "string"
+            },
+            "tool_action": {
+              "type": "string"
+            },
+            "trace_id": {
+              "type": "string"
+            },
+            "turn_kind": {
+              "type": "string"
+            },
+            "until": {
+              "type": "string"
+            },
+            "why": {
+              "type": "string"
+            },
+            "witness": {
               "type": "string"
             }
           },
@@ -4093,6 +5409,36 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "agree": {
+              "type": "boolean"
+            },
+            "change": {
+              "enum": [
+                "install",
+                "remove",
+                "on",
+                "off"
+              ],
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "key": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "minimum": 1,
+              "type": "integer"
             }
           },
           "required": [
@@ -4174,6 +5520,27 @@
           ],
           "properties": {
             "action": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "item": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "like",
+                "comment",
+                "restack"
+              ],
+              "type": "string"
+            },
+            "supersedes": {
+              "type": "integer"
+            },
+            "text": {
               "type": "string"
             }
           },
@@ -4976,7 +6343,216 @@
             }
           ],
           "properties": {
+            "layers": {
+              "items": {
+                "items": {
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "question": {
+              "type": "string"
+            },
+            "pin": {
+              "type": "string"
+            },
+            "source_act": {
+              "type": "string"
+            },
+            "session_key": {
+              "description": "hand_off: the key of the conversation of your primary coder to bind the step to (sunna#219); needed only while several are open",
+              "type": "string"
+            },
+            "result": {
+              "type": "string"
+            },
+            "withhold": {
+              "type": "boolean"
+            },
+            "asks": {
+              "type": "string"
+            },
+            "citation": {
+              "type": "string"
+            },
+            "discussion": {
+              "type": "string"
+            },
+            "return_to": {
+              "type": "string"
+            },
             "action": {
+              "type": "string"
+            },
+            "assignee": {
+              "type": "string"
+            },
+            "links": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "source_task": {
+              "type": "integer"
+            },
+            "template": {
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
+              "type": "string"
+            },
+            "supersedes": {
+              "type": "string"
+            },
+            "decision": {
+              "type": "string"
+            },
+            "detach": {
+              "type": "boolean"
+            },
+            "clear": {
+              "type": "boolean"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "task": {
+              "type": "integer"
+            },
+            "on": {
+              "type": "integer"
+            },
+            "slots": {
+              "type": "object"
+            },
+            "role": {
+              "type": "string"
+            },
+            "roles": {
+              "type": "object"
+            },
+            "from": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "status": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "move": {
+              "enum": [
+                "take",
+                "finish",
+                "skip",
+                "block",
+                "reopen",
+                "own_layer",
+                "hand_off",
+                "fail",
+                "attach_pr",
+                "route",
+                "assign",
+                "listen"
+              ],
+              "type": "string"
+            },
+            "waive_rest": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "events": {
+              "description": "listen: what the step waits for, each as research 12, oracle 3, external 4 (a fetch you have asked for) or reply 57 (a reply to your letter 57)",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "outcome": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "approved",
+                    "changes",
+                    "declined",
+                    "waived"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "string"
+            },
+            "slot": {
+              "type": "string"
+            },
+            "artifact": {
+              "type": "string"
+            },
+            "who": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "lean": {
+              "type": "string"
+            },
+            "act": {
+              "type": "string"
+            },
+            "start_layer": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "hours": {
+              "description": "listen: whole hours to its deadline, 1 to 168; none, the house's default",
+              "type": "integer"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "answerer": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "subject": {
+              "type": "string"
+            },
+            "answer": {
+              "type": "string"
+            },
+            "project": {
               "type": "string"
             }
           },
@@ -5060,6 +6636,31 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "question": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "open",
+                "answered",
+                "failed"
+              ],
+              "type": "string"
+            },
+            "urls": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -5137,6 +6738,25 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "limit": {
+              "maximum": 30,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "note": {
+              "type": "string"
+            },
+            "to": {
+              "type": "integer"
             }
           },
           "required": [
@@ -5238,6 +6858,63 @@
           ],
           "properties": {
             "action": {
+              "type": "string"
+            },
+            "corrects": {
+              "type": "integer"
+            },
+            "day": {
+              "type": "string"
+            },
+            "final": {
+              "type": "boolean"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from_time": {
+              "type": "string"
+            },
+            "from_turn": {
+              "type": "string"
+            },
+            "mood": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "people": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "register": {
+              "enum": [
+                "his",
+                "hers",
+                "work"
+              ],
+              "type": "string"
+            },
+            "rounds_ran_out": {
+              "type": "boolean"
+            },
+            "scene": {
+              "type": "integer"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "to_time": {
+              "type": "string"
+            },
+            "to_turn": {
               "type": "string"
             }
           },
@@ -5421,6 +7098,66 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "day": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "limit": {
+              "anyOf": [
+                {
+                  "maximum": 30,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "maximum": 60,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "type": "integer"
+            },
+            "resident": {
+              "type": "string"
+            },
+            "surface_additions": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "additionalProperties": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "type": "object"
+                }
+              ]
+            },
+            "text": {
+              "type": "string"
+            },
+            "time": {
+              "type": "string"
+            },
+            "times": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -5619,6 +7356,63 @@
           ],
           "properties": {
             "action": {
+              "type": "string"
+            },
+            "door": {
+              "enum": [
+                "days",
+                "conversation_for",
+                "witness"
+              ],
+              "type": "string"
+            },
+            "door_turn": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "intention": {
+              "type": "string"
+            },
+            "journal": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "phrase": {
+              "type": "string"
+            },
+            "resume": {
+              "type": "string"
+            },
+            "stance": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "to_id": {
+              "type": "string"
+            },
+            "to_kind": {
+              "enum": [
+                "position",
+                "soul",
+                "portrait"
+              ],
+              "type": "string"
+            },
+            "turn": {
               "type": "string"
             }
           },
@@ -5990,6 +7784,123 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "cites": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "content": {
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "keep",
+                "edit"
+              ],
+              "type": "string"
+            },
+            "domains": {
+              "items": {
+                "properties": {
+                  "domain": {
+                    "type": "string"
+                  },
+                  "whose": {
+                    "enum": [
+                      "witness",
+                      "mine"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "domain"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "file": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "GOALS.md",
+                    "LINKS.md"
+                  ],
+                  "type": "string"
+                }
+              ],
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "intention": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "fact",
+                "stance"
+              ],
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "integer"
+            },
+            "op": {
+              "enum": [
+                "add",
+                "reword",
+                "retire"
+              ],
+              "type": "string"
+            },
+            "private": {
+              "type": "boolean"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "restore": {
+              "type": "boolean"
+            },
+            "resume": {
+              "type": "string"
+            },
+            "stance": {
+              "type": "string"
+            },
+            "target_id": {
+              "type": "string"
+            },
+            "target_kind": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
             }
           },
           "required": [
@@ -6347,6 +8258,67 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "citation": {
+              "type": "string"
+            },
+            "files": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "key": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "limit": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "path": {
+              "type": "string"
+            },
+            "profile": {
+              "type": "string"
+            },
+            "prompt": {
+              "type": "string"
+            },
+            "q": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "asked",
+                "fetched",
+                "failed"
+              ],
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
             }
           },
           "required": [
@@ -6418,6 +8390,16 @@
           ],
           "properties": {
             "action": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
+            "text": {
               "type": "string"
             }
           },
@@ -7189,7 +9171,318 @@
             }
           ],
           "properties": {
+            "question": {
+              "type": "integer"
+            },
+            "claim": {
+              "type": "string"
+            },
+            "filter": {
+              "type": "boolean"
+            },
+            "draft": {
+              "type": "integer"
+            },
+            "dry_run": {
+              "type": "boolean"
+            },
+            "text": {
+              "type": "string"
+            },
+            "category": {
+              "enum": [
+                "OBSERVED",
+                "DEVELOPMENT",
+                "FIDELITY ANOMALY",
+                "NON-ANSWER"
+              ],
+              "type": "string"
+            },
+            "citation": {
+              "type": "string"
+            },
+            "query": {
+              "type": "string"
+            },
             "action": {
+              "type": "string"
+            },
+            "names": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "operation": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "select",
+                    "accept",
+                    "decline",
+                    "remove",
+                    "day_shape",
+                    "done",
+                    "freeze",
+                    "unfreeze",
+                    "waive",
+                    "propose",
+                    "ready"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "pass",
+                    "end"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "read",
+                    "ask"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "include",
+                    "cadence",
+                    "consent",
+                    "decline",
+                    "done"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "list",
+                    "read",
+                    "judge",
+                    "progress",
+                    "tag",
+                    "untag"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "read",
+                    "join",
+                    "decline"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "write",
+                    "read"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "invite",
+                    "remove",
+                    "join",
+                    "leave"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "add",
+                    "remove",
+                    "done"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "add",
+                    "accept",
+                    "decline",
+                    "remove",
+                    "ask",
+                    "done",
+                    "waive",
+                    "reopen",
+                    "propose",
+                    "ready"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "read",
+                    "ready"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "read",
+                    "say",
+                    "skip",
+                    "rest",
+                    "leave",
+                    "draft",
+                    "endorse",
+                    "retract",
+                    "answer",
+                    "correct",
+                    "close"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "start",
+                    "retry",
+                    "retry_stopped"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "set",
+                    "retire",
+                    "list"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "overview",
+                    "read"
+                  ],
+                  "type": "string"
+                }
+              ],
+              "type": "string"
+            },
+            "uncertainty": {
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ],
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "content": {
+              "type": "string"
+            },
+            "yes": {
+              "type": "boolean"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "note": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "ready": {
+              "type": "boolean"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "basis": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            },
+            "sort": {
+              "enum": [
+                "cheapest",
+                "context",
+                "measured",
+                "name"
+              ],
+              "type": "string"
+            },
+            "withheld": {
+              "type": "boolean"
+            },
+            "label": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "integer"
+            },
+            "step": {
+              "enum": [
+                "pool",
+                "questions",
+                "c0",
+                "judges",
+                "screening",
+                "results",
+                "evidence",
+                "farewell",
+                "outcome",
+                "deliberation"
+              ],
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "consequence": {
+              "type": "string"
+            },
+            "choice": {
+              "enum": [
+                "stop",
+                "nominate",
+                "screen"
+              ],
+              "type": "string"
+            },
+            "evidence": {
+              "type": "string"
+            },
+            "hours": {
+              "type": "integer"
+            },
+            "tag": {
+              "type": "string"
+            },
+            "offset": {
+              "type": "integer"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "favorite": {
+              "type": "boolean"
+            },
+            "definition": {
+              "type": "string"
+            },
+            "resident": {
+              "type": "string"
+            },
+            "argument": {
+              "type": "string"
+            },
+            "post": {
+              "type": "integer"
+            },
+            "answer": {
               "type": "string"
             }
           },
@@ -7414,6 +9707,39 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "clear": {
+              "type": "boolean"
+            },
+            "families": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "on": {
+              "type": "boolean"
+            },
+            "previous_name": {
+              "type": "string"
+            },
+            "proposal": {
+              "minimum": 1,
+              "type": "integer"
             }
           },
           "required": [
@@ -7521,7 +9847,62 @@
             }
           ],
           "properties": {
+            "across_domains": {
+              "type": "boolean"
+            },
             "action": {
+              "type": "string"
+            },
+            "by": {
+              "enum": [
+                "both",
+                "phrase",
+                "meaning"
+              ],
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "message": {
+              "type": "string"
+            },
+            "page": {
+              "type": "integer"
+            },
+            "q": {
+              "type": "string"
+            },
+            "session": {
+              "type": "string"
+            },
+            "sort": {
+              "enum": [
+                "newest",
+                "oldest"
+              ],
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "whose": {
+              "enum": [
+                "mine",
+                "theirs"
+              ],
               "type": "string"
             }
           },
@@ -7591,6 +9972,14 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "required": [
@@ -7662,6 +10051,17 @@
           ],
           "properties": {
             "action": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "slug": {
               "type": "string"
             }
           },

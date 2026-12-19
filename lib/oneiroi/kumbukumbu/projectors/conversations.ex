@@ -425,6 +425,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
         dropped_call: Map.get(e, :dropped_call)
       ]
     )
+    |> keep_presentations(e)
     # The model the capture reported (kumbukumbu#169, version 4): taken
     # by a turn whose start recorded none, never over one it did.
     |> Multi.update_all(
@@ -437,6 +438,26 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
       set: [model: Map.get(e, :model)]
     )
   end)
+
+  defp keep_presentations(multi, %{presentations: entries} = e) when is_list(entries) do
+    digest =
+      Enum.find_value(entries, fn entry ->
+        if field(entry, :role) == "opened", do: field(entry, :digest)
+      end)
+
+    Multi.update_all(
+      multi,
+      :presentations,
+      from(s in TurnSurface,
+        where:
+          s.resident_id == ^e.resident_id and s.session_key == ^e.session_key and
+            s.turn_ref == ^e.turn_ref
+      ),
+      set: [presentations: entries, surface_digest: digest, capture_model: e.model]
+    )
+  end
+
+  defp keep_presentations(multi, _event), do: multi
 
   fold(%Events.ContextAssembled{} = e, _metadata, fn multi ->
     multi = put_inline_context(multi, e)
