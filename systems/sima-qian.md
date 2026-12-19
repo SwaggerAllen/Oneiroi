@@ -6,6 +6,7 @@ paths:
   - lib/mix/tasks/oneiroi.sima_qian.rebuild.ex
   - lib/mix/tasks/oneiroi.import.dry_run.ex
   - test/oneiroi/sima_qian/**
+  - test/whole_record_handoff.sh
   - test/fixtures/sima_qian/**
   - lib/oneiroi_web/controllers/import_controller.ex
   - lib/oneiroi_web/controllers/repos_controller.ex
