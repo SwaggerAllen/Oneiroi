@@ -520,6 +520,7 @@ there, and the audit fails while the two differ.
 | F98 | Structural refusal of malformed tool calls: every call checked once against the definition the model was offered, refused with every fault named and nothing run | built (brain#182 to #186, PR #266): one check ahead of every mode and of paging, after the oracle's refusal, reach and the decode, the platform loop's own `rounds_extend` the one exception (brain#182); unknown keys on every tool, `turn` reserved, missing required, broken constraints and wrong shapes, nested where the schema declares structure (brain#183); `together`, `one_of` and `when` declared on the spec (brain#184); one form, one renderer, counted as failed (brain#185, janus#11); the coercion table (brain#186) | brain |
 | F100 | Tool families with action-level contracts and context-aware sets, resident controls and consented co-use proposals | built for review (brain#192 to #197, dioscuri#22, task #19): canonical callable families, whole-family rendering by opening kind, action-level help and refusal, runner rules, scheduled additions, repository-backed controls, private consented co-use and offline release-gate scoring. Paid model measurement and resident review precede the cutover | brain, adapters, memory, schedule |
 | F101 | The resident's safe word stops a call before it runs on every tool path, and the turn names the first dropped call | Built (brain#206 to #209, kumbukumbu#202). The platform checks decoded arguments, stops a compaction flush, latches runner and coder turns and records one stop line. The streamed input cut takes a runner kit release. | brain, memory, runner kit |
+| F104 | A write takes a document by reference: `from`, a citation opened as its writer's own read, copied whole with its source recorded, never reaching past its source's readers | proposed, not built (task #82, seshat#177, #178, kumbukumbu#214, #215, brain#215): `document` `write`, `household` `post` of a document and `household` `edit` take `content` or `from`, never both; one resolver opens a document, house, housemate, succession or code citation, a letter or a transcript turn as the caller's own read, failing visibly with nothing written; a document or code copy records its citation at its commit, a record copy its citation, renderer version and digest; a copy reaches no audience its source's readers do not span, code and records decided member by member, records into her library only; a record- or code-sourced copy widens only by relabelling the source, reclassifying the copy and a promotion or publish with three checks; every write action's text parameter classified in one enforced table | library, memory, brain |
 <!-- oneiroi:features end -->
 
 ---
@@ -1265,6 +1266,17 @@ Owns `lib/oneiroi/seshat/**`, the journal among it.
   never do, and the index deletes any it holds from them on every run.
 - **Resolution when read, not when indexed**; a reference that does not
   resolve is kept and says why.
+- **A write takes a document by reference** (proposed, not built, task #82:
+  seshat#177, #178, kumbukumbu#214, #215, brain#215). `document` `write`,
+  `household` `post` of a document and `household` `edit` take their words
+  as `content` or as `from`, a citation, never both. One resolver opens the
+  citation exactly as the read for its form would, as the writer, and a
+  failed read writes nothing. A document or code copy records its source at
+  the commit read; a letter or a transcript turn is rendered by a versioned
+  renderer and records its citation, the renderer and a digest. A copy never
+  reaches an audience its source's readers do not span; a record reaches her
+  library only, and widens later only by relabelling the source,
+  reclassifying the copy and a promotion or publish checked again.
 - **External sources** (F30, seshat#46; the witness, 2026-11-07: pages and
   repositories in one go, the copy kept whole for now, no refetch on a
   schedule because the list grows without bound): a web page or a
