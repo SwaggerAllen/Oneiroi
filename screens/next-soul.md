@@ -149,7 +149,7 @@ turn.
     version's change, a move toward safety standing over it, and
     **Switch on now / off now** toward its safe value, alone, with a
     note (`POST /agreement/switches/:key/safe`);
-    proposed, not built (agathos-daimon#73, #74): two audits switches,
+    the two tool-use switches (agathos-daimon#73, #74) are
     `witness_reads_tool_use` (off by default, **Switch off now** at
     either's word) and `platform_reads_tool_use` (no **Switch on now**
     or **Switch off now** at all, since neither party moves it alone;
@@ -166,7 +166,7 @@ turn.
     a domain is typed; the common room's line, its default in words until
     "Write the common room's policy" adds one to edit, kumbukumbu#97;
     walls are retired, agathos-daimon#58;
-    proposed, not built, agathos-daimon#74: in an agreement's first
+    under agathos-daimon#74, in an agreement's first
     version `platform_reads_tool_use` appears on and can be set off
     before proposing, the version then naming it off; in a later
     version it appears as the version in force has it, off when that

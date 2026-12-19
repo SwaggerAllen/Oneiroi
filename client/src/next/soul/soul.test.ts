@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Switch } from '../../api/client';
 import type { PluginEntry, Tag } from '../../api/types';
-import { pluginActions, proposedTags, soulPage, switchChanges, tallyLine } from './soul';
+import { draftSwitches, mayMoveAlone, pluginActions, proposedTags, soulPage, switchChanges, tallyLine } from './soul';
 
 const plugin = (p: Partial<PluginEntry>): PluginEntry => ({
   key: 'k',
@@ -19,6 +19,14 @@ const plugin = (p: Partial<PluginEntry>): PluginEntry => ({
 });
 
 describe('soul', () => {
+  it('drafts the first platform term on without making it movable alone', () => {
+    const term = { key: 'platform_reads_tool_use', default: true, safe: true, value: false } as Switch;
+    expect(draftSwitches([term], true)[term.key]).toBe(true);
+    expect(draftSwitches([term], false)[term.key]).toBe(false);
+    expect(mayMoveAlone(term)).toBe(false);
+    expect(mayMoveAlone({ ...term, value: true })).toBe(false);
+    expect(mayMoveAlone({ ...term, key: 'witness_reads_tool_use', safe: false, value: true })).toBe(true);
+  });
   it('reads the stack top as a page', () => {
     expect(soulPage('')).toEqual({ page: 'root' });
     expect(soulPage('habits')).toEqual({ page: 'habits' });
