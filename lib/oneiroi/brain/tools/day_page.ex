@@ -5,8 +5,8 @@ defmodule Oneiroi.Brain.Tools.DayPage do
   """
 
   alias Oneiroi.Brain.Delivery
+  alias Oneiroi.Brain.Tools.ReadAccess
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Seshat
 
@@ -51,11 +51,8 @@ defmodule Oneiroi.Brain.Tools.DayPage do
   defp allowed_parts(parts, allowed), do: for({r, _} = part <- parts, r in allowed, do: part)
 
   defp admitted(turn, kind, rows) do
-    id = turn.resident_id
-    room = Kumbukumbu.domain_now(id, turn.session_key)
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
-    labelled = labels(id, kind, rows)
-    for r <- CommonRecall.admit(id, labelled, room, audience), do: r.row
+    labelled = labels(turn.resident_id, kind, rows)
+    for r <- ReadAccess.admit(turn, labelled), do: r.row
   end
 
   defp labels(id, "journal", rows) do

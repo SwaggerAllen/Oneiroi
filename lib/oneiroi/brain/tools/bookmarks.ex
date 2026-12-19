@@ -500,9 +500,12 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     origins = CommonRecall.labels(id, Enum.map(rows, & &1.anchor_ref))
     labels = Kumbukumbu.bookmark_labels(id, Enum.map(rows, & &1.number))
 
+    # A sealed anchor stays out even in her dyad, as its open does.
     for row <- rows,
         not row.private,
-        ReadAccess.labels?(turn, origins[row.anchor_ref] || labels[row.number]),
+        held = origins[row.anchor_ref] || labels[row.number],
+        %{"kind" => "private"} not in List.wrap(held),
+        ReadAccess.labels?(turn, held),
         into: MapSet.new(),
         do: row.number
   end
@@ -821,8 +824,10 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
     room = Kumbukumbu.domain_now(id, turn.session_key)
 
+    # Her own dyad's feedback names any record of hers (kumbukumbu#219);
+    # past the dyad only what that audience may hear.
     if (not String.contains?(ref, "@") or Map.has_key?(meta, :pin)) and
-         CommonRecall.permitted?(id, meta, room, audience) and
+         (ReadAccess.dyad?(turn) or CommonRecall.permitted?(id, meta, room, audience)) and
          Oneiroi.Seshat.exists(id, kind, ref) == :ok,
        do:
          {:ok, canonical, Map.put(Map.take(meta, [:pin, :lineage, :revision]), :requested, name)},

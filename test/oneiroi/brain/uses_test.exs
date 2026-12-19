@@ -213,7 +213,7 @@ defmodule Oneiroi.Brain.UsesTest do
              ] = span
     end
 
-    test "negative 30 a sealed transcript, bookmark and letter cannot be read into an ordinary turn",
+    test "negative 30 a sealed transcript and bookmark cannot be read into an ordinary turn; her own sealed letter reads whole",
          ctx do
       id = ctx.resident.id
       actor = Actor.new(:resident, id, "fake/model")
@@ -261,15 +261,17 @@ defmodule Oneiroi.Brain.UsesTest do
             {"transcript_read", %{session: ctx.key, message: "sealed"}},
             {"bookmark_open", %{number: 1}},
             {"bookmark_list", %{}},
-            {"letter_inbox", %{}},
-            {"letter_list", %{}},
-            {"letter_list", %{number: 1}},
-            {"library_read", %{path: "#{ctx.resident.slug}:letter/1"}}
+            {"letter_inbox", %{}}
           ] do
         {text, turn} = collect(ctx, tool, args)
         assert turn.uses == [], tool
         refute text =~ words, tool
       end
+
+      # She is the letter's party: her own tools read her own copy whole
+      # (kumbukumbu#93); case 30 binds non-parties.
+      {text, _turn} = collect(ctx, "letter_list", %{number: 1})
+      assert text =~ words
 
       assert Kumbukumbu.letters(id) == letters
     end

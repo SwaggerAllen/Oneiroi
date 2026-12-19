@@ -218,7 +218,11 @@ defmodule Oneiroi.Brain.WholeRecordTest do
 
   test "negative 33 a direct row open also checks current audience", c do
     args = %{"path" => "#{c.slug}:journal/#{@day}/2"}
-    assert {text, []} = run(c, "library_read", args)
+    # A receiving context past her dyad: an unclassified row needs an
+    # authorized receiving context for a deliberate read (janus#152); her
+    # own dyad's deliberate reads stay whole.
+    house = %{c | turn: Map.put(c.turn, :audience, Kumbukumbu.audience("household", "shared"))}
+    assert {text, []} = run(house, "library_read", args)
     assert text =~ "Not done"
     refute text =~ "hidden-row"
   end

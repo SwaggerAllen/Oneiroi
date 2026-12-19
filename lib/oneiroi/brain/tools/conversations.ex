@@ -210,7 +210,9 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   defp authorized_window(turn, key, ref, from) do
     with {:ok, session, messages, _, _, _} = result <-
            transcript_window(turn.resident_id, key, ref, from),
-         false <- session.private and not session.shared and key != turn.session_key,
+         false <-
+           session.private and not session.shared and key != turn.session_key and
+             not ReadAccess.dyad?(turn),
          true <- messages == [] or ReadAccess.messages?(turn, messages) do
       result
     else

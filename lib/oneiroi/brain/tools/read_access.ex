@@ -1,36 +1,60 @@
 defmodule Oneiroi.Brain.Tools.ReadAccess do
   @moduledoc """
   Deliberate reads can cross rooms but never seals or audience limits
-  (janus#151). Only the resident in her own dyad can intentionally open
-  an unclassified file. Search never grants that exception.
+  (janus#151). In her own dyad her deliberate reads are whole, as they
+  were before whole-record recall: an unclassified record of hers is
+  still hers to search, list and open (janus#152 fails closed only for
+  ambient and processor use). Past the dyad every record needs known
+  labels the audience may hear.
   """
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.CommonRecall
 
-  def allowed?(turn, target, deliberate \\ false) do
-    case CommonRecall.metadata(turn.resident_id, target) do
-      %{labels: []} when deliberate -> dyad?(turn)
-      %{labels: labels} -> labels?(turn, labels)
-      _ -> deliberate and dyad?(turn)
-    end
+  def allowed?(turn, target, _deliberate \\ false) do
+    dyad?(turn) or
+      case CommonRecall.metadata(turn.resident_id, target) do
+        %{sealed: true} -> false
+        %{labels: labels} -> labels?(turn, labels)
+        _ -> false
+      end
   end
 
-  defp dyad?(turn), do: is_nil(Map.get(turn, :audience)) or turn.audience.kind == "dyad"
+  @doc "Her own turn in her dyad, where her deliberate reads are whole."
+  def dyad?(turn), do: is_nil(Map.get(turn, :audience)) or turn.audience.kind == "dyad"
 
-  def labels?(turn, [_ | _] = labels) do
+  def labels?(turn, labels) do
+    dyad?(turn) or known_and_heard?(turn, labels)
+  end
+
+  defp known_and_heard?(turn, [_ | _] = labels) do
     Enum.all?(labels, &known?/1) and
-      (dyad?(turn) or
-         Kumbukumbu.ledger_withheld(
-           turn.resident_id,
-           Kumbukumbu.labels_ledger(labels),
-           turn.audience
-         ) == [])
+      Kumbukumbu.ledger_withheld(
+        turn.resident_id,
+        Kumbukumbu.labels_ledger(labels),
+        turn.audience
+      ) == []
   end
 
-  def labels?(_, _), do: false
+  defp known_and_heard?(_, _), do: false
+
   defp known?(%{"kind" => "common_room"}), do: true
   defp known?(%{"person" => p, "domain" => d}), do: is_binary(p) and is_binary(d)
   defp known?(_), do: false
+
+  @doc """
+  Labelled rows (`%{citation:, labels:}`) a deliberate read may deliver:
+  every one in her dyad, else those the audience decision admits.
+  """
+  def admit(turn, rows) do
+    if dyad?(turn) do
+      rows
+    else
+      id = turn.resident_id
+      room = Kumbukumbu.domain_now(id, turn.session_key)
+      audience = turn.audience || Kumbukumbu.audience("dyad", id)
+      CommonRecall.admit(id, rows, room, audience)
+    end
+  end
 
   def messages?(turn, messages) do
     not Enum.any?(messages, & &1.sealed) and

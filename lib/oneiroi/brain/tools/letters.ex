@@ -7,6 +7,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Delivery
+  alias Oneiroi.Brain.Tools.ReadAccess
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
@@ -268,9 +269,17 @@ defmodule Oneiroi.Brain.Tools.Letters do
   @doc "A letter can reach this turn only under its current labels and seal."
   def authorized_self(turn) do
     id = turn.resident_id
+    letters = AgathosDaimon.self_letters(id)
 
-    letters =
-      Kumbukumbu.with_derived(id, "self_letter", AgathosDaimon.self_letters(id), & &1.number)
+    # Her own deliberate read in her dyad is whole (janus#152 fails
+    # closed for ambient use only).
+    if ReadAccess.dyad?(turn),
+      do: letters,
+      else: admitted_self(turn, Kumbukumbu.with_derived(id, "self_letter", letters, & &1.number))
+  end
+
+  defp admitted_self(turn, letters) do
+    id = turn.resident_id
 
     origins = CommonRecall.labels(id, Enum.map(letters, & &1.turn_ref))
     locked = Memories.locked_sessions(id)
@@ -288,9 +297,30 @@ defmodule Oneiroi.Brain.Tools.Letters do
     for c <- CommonRecall.admit(id, rows, room, audience), do: c.letter
   end
 
-  def authorized(_turn, []), do: []
+  @doc """
+  The letters this turn may read. A deliberate read in her dyad is whole,
+  a sealed one of hers included, since her own tools read her own copy
+  whole (kumbukumbu#93); an ambient section and any turn past the dyad
+  take only what the audience decision admits.
+  """
+  def authorized(turn, letters, deliberate \\ true)
 
-  def authorized(turn, letters) do
+  def authorized(_turn, [], _deliberate), do: []
+
+  def authorized(turn, letters, true) do
+    if ReadAccess.dyad?(turn) do
+      id = turn.resident_id
+
+      Enum.filter(
+        letters,
+        &(not &1.sealed or Kumbukumbu.letter_view(&1, {:resident, id}) == :whole)
+      )
+    else
+      authorized(turn, letters, false)
+    end
+  end
+
+  def authorized(turn, letters, false) do
     id = turn.resident_id
     key = Map.get(turn, :session_key)
     room = if key, do: Kumbukumbu.domain_now(id, key)
