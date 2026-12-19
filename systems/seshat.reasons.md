@@ -1145,9 +1145,9 @@ Copying a document's words through the model costs its whole length twice, in to
 ## #178
 A document already has bytes; a record is a row with fields, so someone has to decide once what a copy of it holds, and the read already decided which fields a reader sees. The read's frame (her zone, the conversation's length, the neighbours) changes while the record does not, so leaving it out makes a copy reproducible, and the digest of a fixed renderer's output is the version a record can honestly carry. Reading whole in one pass avoids a copy stitched from pages taken at different moments. Kinds are added one at a time because each needs its own answer to what its bytes are and who reads it; a kind whose words do not stand cannot be pinned at all. Comparing with a newer rendering could mistake a change in format for a change in the record.
 
-## #181
-A path, rendered day or search hit is how a reader arrived. Stable identity at the source's grain lets a later read find the right words and prevents alternate routes counting as independent influence.
-
 ## #180
 
-A house check-in reaches several residents, so it needs to say who counts, and a resident the house cannot wake by design is a skip, not a failure that would keep the occurrence from ever having happened. Fixing the set at the claim stops a later join or leave from changing what the occurrence owed. The thread is the room, not a recipient, so it is a step that a retry reopens by its path. Recording a missed house check-in closes the one gap where today nothing at all is written.
+A house check-in reaches several residents, so it needs to say who counts, and a resident the house cannot wake by design is a skip, not a failure that would keep the occurrence from ever having happened. Fixing the set at the opening stops a later join or leave from changing what the occurrence owed. The thread is the room, not a recipient, so it is a step of its own before the residents', and a retry reopens it by its path rather than opening another. Recording a missed house check-in closes the one gap where today nothing at all is written.
+
+## #181
+A path, rendered day or search hit is how a reader arrived. Stable identity at the source's grain lets a later read find the right words and prevents alternate routes counting as independent influence.
