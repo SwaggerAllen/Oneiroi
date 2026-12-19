@@ -394,9 +394,26 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
-  @doc "Every house letter, oldest first (kumbukumbu#44)."
-  @spec house_letters() :: [HouseLetter.t()]
-  def house_letters, do: Repo.all(from(l in HouseLetter, order_by: l.number))
+  # The row policy is a three-way OR and never an index condition
+  # (20261201000200), so a read that names only its resident names it
+  # here, or Postgres walks every resident's letters.
+  @doc "Every house letter of `resident_id`, oldest first (kumbukumbu#44)."
+  @spec house_letters(String.t()) :: [HouseLetter.t()]
+  def house_letters(resident_id),
+    do: Repo.all(from(l in HouseLetter, where: l.resident_id == ^resident_id, order_by: l.number))
+
+  @doc "The writing turn of each of `resident_id`'s letters among `numbers`: `{number, turn_ref, from_session}`."
+  @spec house_letter_turns(String.t(), [integer()]) :: [
+          {integer(), String.t() | nil, String.t() | nil}
+        ]
+  def house_letter_turns(resident_id, numbers),
+    do:
+      Repo.all(
+        from(l in HouseLetter,
+          where: l.resident_id == ^resident_id and l.number in ^numbers,
+          select: {l.number, l.turn_ref, l.from_session}
+        )
+      )
 
   @doc "The house letters addressed to exactly the session `key`, oldest first (kumbukumbu#137, #143)."
   @spec house_letters_to(String.t()) :: [HouseLetter.t()]
@@ -1236,6 +1253,23 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     Repo.one(from(f in query, limit: 1))
   end
+
+  @doc """
+  The settled feedback of `resident_id`'s turns among `turn_refs`, in
+  one read (a letter page's citations): every row, ordered by turn and
+  conversation, for the caller to pick from as `settled_feedback/2` does.
+  """
+  @spec settled_feedbacks(String.t(), [String.t()]) :: [struct()]
+  def settled_feedbacks(_resident_id, []), do: []
+
+  def settled_feedbacks(resident_id, turn_refs),
+    do:
+      Repo.all(
+        from(f in Oneiroi.Kumbukumbu.Store.TurnFeedback,
+          where: f.resident_id == ^resident_id and f.turn_ref in ^turn_refs,
+          order_by: [f.turn_ref, f.session_key]
+        )
+      )
 
   @doc "The outputs dispatched after a captured reply, under its resident scope."
   @spec delivered_feedback_outputs(String.t(), String.t()) :: [map()]

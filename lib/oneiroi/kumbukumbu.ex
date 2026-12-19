@@ -557,6 +557,14 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.output_targets(resident_id, turn_ref, session_key)
   )
 
+  @doc "`output_targets/3` for many `{turn_ref, session_key}` pairs of one resident in one read: a map from each pair to its targets. Filter each target under the reader's access before rendering."
+  @spec outputs_targets(String.t(), [{String.t(), String.t() | nil}]) :: %{
+          {String.t(), String.t() | nil} => [String.t()]
+        }
+  defexport(outputs_targets(resident_id, pairs),
+    do: Memories.outputs_targets(resident_id, pairs)
+  )
+
   @doc "The cutover record of the refold (kumbukumbu#162) for one resident: what it replayed, what it counted as not given, and the weights it could not reconstruct."
   @spec cutover_record(String.t()) :: map()
   defexport(cutover_record(resident_id), do: Memories.cutover_record(resident_id))
@@ -1864,6 +1872,12 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "Every house letter, oldest first, with the conversations that read each."
   @spec letters(String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
   defexport(letters(resident_id), do: Memories.letters(resident_id))
+
+  @doc "The writing turn of each of her letters among `numbers`, in one read: `%{number => {turn_ref, from_session}}`."
+  @spec letter_turns(String.t(), [integer()]) :: %{
+          integer() => {String.t() | nil, String.t() | nil}
+        }
+  defexport(letter_turns(resident_id, numbers), do: Memories.letter_turns(resident_id, numbers))
 
   @doc "The late answers at an ended work run's key (kumbukumbu#140): the four kinds' answers to it, unread for it and not yet noticed."
   @spec late_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
