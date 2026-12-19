@@ -11,6 +11,9 @@ defmodule OneiroiWeb.Routes.Brain do
   @doc "This system's routes, in the order they match."
   def routes do
     [
+      {:witness, :get, "/residents/:id/tool-use", :ToolUseController, :show},
+      {:witness, :get, "/household/tool-use", :ToolUseController, :household},
+      {:witness, :get, "/ops/tool-use", :ToolUseController, :platform},
       {:witness, :get, "/residents/:id/needs_you", :NeedsYouController, :index},
       {:witness, :get, "/residents/:id/waiting_on_her", :NeedsYouController, :waiting_on_her},
       # The runner's contract (brain#154 to #160), 501 until built.

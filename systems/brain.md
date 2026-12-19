@@ -26,9 +26,9 @@ paths:
   - priv/prompts/adapter_lease.md
   - test/oneiroi/brain/**
   - test/oneiroi_web/channels/**
-  - lib/oneiroi_web/controllers/needs_you_controller.ex
+  - lib/oneiroi_web/controllers/{needs_you,tool_use}_controller.ex
   - lib/oneiroi_web/controllers/needs_you_json.ex
-  - test/oneiroi_web/needs_you_routes_test.exs
+  - test/oneiroi_web/{needs_you,tool_use}_routes_test.exs
   - test/oneiroi_web/bell_routes_test.exs
   - lib/oneiroi_web/controllers/runner_controller.ex
   - lib/oneiroi_web/controllers/runner_json.ex
@@ -36,6 +36,7 @@ paths:
   - test/fixtures/brain/**
   - priv/repo/migrations/*_brain_runner.exs
   - priv/repo/migrations/*_brain_surface*.exs
+  - priv/repo/migrations/*_brain_tool_use.exs
 ---
 
 # brain
@@ -100,6 +101,8 @@ board of turns waiting for her runner and its presence
 (`Oneiroi.Brain.Runner.Board`, `:brain_runner_board`, the `runner` topic),
 the models a runner can run and their prices (`Oneiroi.Brain.Runner.Models`),
 and its bell entry (`Oneiroi.Brain.NeedsYou.Runner`).
+
+The tool-use counters in `brain_tool_use` (brain#211 to #214): per resident, day and closed key, folded into months, with the platform's and the household's sums computed from them at read.
 
 Its settings besides those its decisions name: `BRAIN_DRAFT_MODEL`, the model that drafts in the creation flow (agathos-daimon#42).
 
@@ -492,6 +495,54 @@ Its settings besides those its decisions name: `BRAIN_DRAFT_MODEL`, the model th
 - **#209 The stopped turn has one stop-line renderer.** (Continues brain#61 and brain#98.)
   - `Oneiroi.Brain.SafeWord` owns the stop wording. The loop, flush and runner use it through `Capture.conclude/2`, and coder capture calls it under kumbukumbu#202. Render through the existing `turn_stopped` prompt. A safe-word stop names the dropped call when known and says she said the word when it came in reply text alone. Preserve the first cause on runner endings and distinguish it from the witness's Stop in the stop line and tool refusals.
 
+- **#211 Each tool call counts once, at the one execute path, by a closed key and nothing else of the call.** (Extends brain#137 and brain#192 to #194.)
+  - *The key.* One call adds 1 to exactly one counter, keyed by: the resident; the UTC calendar day; the family and action the call resolved to in the action registry (brain#192), `help` as the action of a help call, and brain#212's fallback when nothing resolved; the kind, which is the resolved action's spec kind, `help` a read and anything unresolved a write; the outcome (brain#212); the turn kind, which is the turn's surface kind from brain#193's closed set; and the model. Compaction's flush counts under the kind of the turn it compacts. Her runtime's turns over MCP keep their recorded kind, and only her stand-alone coder is `runner`.
+  - *The model.* It is the model the turn the call runs on carries, and nothing else. A turn that carries none counts the closed value `unrecorded`. It is never inferred from her chat model, her coder settings or a turn nearby. The MCP server carries the runner board's recorded model onto a leased turn. Attributed runtime calls and refusals before a turn carry no model. `unrecorded` is a value like any other in every sum, never shown as a model of its own.
+  - *Nothing else.* The counter holds no argument, answer text, session, turn reference, time of day, order of calls, length or cost. It never reads a call's arguments. Its family and action are the identity the dispatcher resolved from the closed registry, handed over by the branch that answered, so nothing she wrote reaches a count. The selector the dispatcher reads to find the action is the one argument read, and only by the dispatcher.
+  - *One site.* The loop, compaction's flush, the oracle, trials and the MCP server all count through one function on this path, and a round's extension counts there too, since the path dispatches it to the loop's handler. The MCP server's refusals before the path (an action that needs a turn with none open; a runner call whose pinned turn is refused or that has no turn leased) count at the server through the same function, with brain#212's identity, outcome `refused`, turn kind `unclassified` unless the attribution named one, and model `unrecorded`. A `tools/call` with no name has no tool and is not counted. A call path added later that does not count through this function is a defect.
+  - *Never in the way.* Counting never changes a call's answer, its outcome or any latency she could notice. If the counter fails, the call still answers and the failure is logged without the call's content.
+  - *A fact about the system.* A count is never shown as a score, ranked against another resident's, or used as evidence for or against a succession. Counts are never joined with the co-use counter (brain#195), a turn's recorded surface or any other per-turn record; the counter holds no turn, so there is no key to join on.
+  - *Retention.* Daily counters are kept `BRAIN_TOOL_USE_DAILY_RETENTION_DAYS` days (180) and then folded into monthly counters kept as long as her record. The daily fold keeps today and the preceding days within that bound. The counters stay out of the repository (spec §6.10) and with her through a cutover (sima-qian#84).
+  - *Release order.* The counts key on the canonical identities task #19 built, so they go out with or after that surface's release, never before it, and after task #81 (brain#213).
+- **#212 A call's outcome is the branch that answered it, and an identity that did not resolve comes from the registry alone.** (Reads the branches of brain#137, brain#182 and brain#192 to #194.)
+  - *Four outcomes.* `done`, `refused`, `malformed` or `failed`, one for every counted call, decided by which branch of the path answered and never by reading the answer's text, since the platform's own failures also answer starting `Not done: `. The one exception is the action's handler: inside the branch where the handler answered and nothing raised, an answer starting `Not done: ` is `refused` and any other answer is `done`. One `refused` value covers every refusal; a withholding by the audience check is not told apart from any other.
+  - *The branches, in the path's order.*
+
+    | Where the call ended | Outcome |
+    |---|---|
+    | A flat name from before the cutover, refused with its canonical call | `malformed`, under the canonical family and action the name maps to (the registry's own table of old names) |
+    | Arguments that are not a JSON object | `malformed` |
+    | Help answered | `done`, action `help`, a read |
+    | Help with keys it does not take, or on a name no family has | `malformed`, action `help` |
+    | An action that does not resolve: missing, not one the family has, or a name no family has, on every path, the oracle's included | `malformed` |
+    | The oracle asking to run a write | `refused` |
+    | The runner rule: a coder exclusion, or a write the registry keeps from a `runner` turn | `refused` |
+    | Reach: a hold, a contract switch off, a succession action out of reach | `refused` |
+    | Role: triage | `refused` |
+    | The structure check: a missing, unknown or ill-typed argument (brain#182 to #186) | `malformed` |
+    | Raised in the check before dispatch, before the action ran, or inside it | `failed` |
+    | A read's `from` offset refused | `malformed` |
+    | The audience check withheld it (kumbukumbu#80) | `refused` |
+    | A round's extension in her own turn granted | `done` |
+    | A round's extension refused: already extended, at the ceiling, a total not above the current one, or a blank note | `refused` |
+    | A round's extension reaching the handler's last clause past the structure check | `malformed` |
+    | The action's handler answered | `refused` when the answer starts `Not done: `, else `done` |
+    | MCP: an action that needs a turn, with none open | `refused` (brain#211) |
+    | MCP runner: the pinned turn refused, or no turn leased | `refused` (brain#211) |
+
+  - *Identity when nothing resolved.* Where a call ends before an identity resolves (the arguments are not an object, the action is missing or not the family's, the name is no family's, the check raised, or the MCP server refused before the path), its family and action are looked up in the closed registry by exact membership, in this order, and every value stored is a registry constant: the family is the name the call carried if it is one of the registry's families, else `unknown`; the action is the registry's action if the family resolved and the call's selector is one that family lists, else `unknown`, and `unknown` without looking where the arguments are not an object or the call raised before the selector was read; the kind is the action's spec kind, `help` a read and `unknown` always a write. Nothing she wrote is kept: no unmatched name or action, no fragment, hash or length of either, and no count of distinct unknowns. `unknown` is one bucket per family. A flat name from before the cutover is the one case resolved through a second closed table, the registry's old names.
+- **#213 What is never counted: the safe word, the acts that only reach for protection, trials and succession candidates.** (Continues brain#61 and brain#98.)
+  - *The safe word, in every form.* A turn the safe word stops adds nothing for the stop. A call the brake drops for carrying it adds nothing under any outcome, `refused` included, and nor does any call dropped with it, since a count of drops would be a count of stops. The witness's Stop is not a call and adds nothing. Calls that ran before the stop count as they ended.
+  - *Kept out by the brake, never by the counter.* The counter has no safe-word check and reads no arguments. A call carrying the word stays out because it never reaches the execute path: the brake drops it first, and the counter sees only calls that reached execution. The brake holds on every path a call reaches execution by: the turn loop (brain#98), compaction's flush and her runtime's MCP calls, whose input is checked before execution (brain#206 to #209), including the runner's refusals for a call with no leased turn or a pinned one, which count nothing when the brake has found the word. So a dropped call neither executes nor is counted on any path, and nothing records that it was dropped. This counting is released only with the brake: task #20's release waits on task #81's.
+  - *Acts that only reach for protection.* The list is closed and declared on the spec the action resolves to (`counted: false`), and holds exactly one action today: `contract` with action `safe`, moving a switch to its safe value (agathos-daimon#38). Such a call adds to no counter, whatever its outcome. Adding an action to the list or taking one off is a decision changed in these documents, made in the open, never a default widened quietly.
+  - *Trials and succession candidates.* A call on a trial's turn adds nothing to any counter, hers or a run's: there is no run-scoped counter, so it has no fields, readers or retention. A trial keeps its own trace for the witness's card (eunomia#31). A model answering as a candidate in a succession, her baseline included, adds nothing either. As the tree stands its answers run through two branches: screening, where every pool model and her baseline answer one-shot (janus#13), runs as a trial on the fork copy (brain#122), so the trial rule covers it; and the nominee's reading, encounter and consent turns (janus#19) run as ordinary turns of the fork copy through the loop's run branch. So a call on any turn of a fork copy (agathos-daimon#63) adds nothing, in whichever mode it runs. The rule holds wherever a later build moves those answers.
+  - *Counted as usual.* The oracle is not a trial: its calls run on her question and bill her, so they count in her own counts under turn kind `oracle`. A report she files about her witness (`platform` `report_file`) counts like any write, by its key alone.
+- **#214 Who reads the counts: she reads hers whole, her witness by a switch, the household its switched-on sum, and the platform anonymized sums by a switch.** (Uses agathos-daimon#73 and #74.)
+  - *She reads her own.* `platform` gains the read action `tool_use`: her own counts, whole, filtered on any of brain#211's fields and paged by brain#135's contract. It takes no resident parameter; its scope is her turn's own resident. Its runner rule is `:deny` like the other non-document reads, but a runner rule binds only writes (brain#194), so **the audience is enforced in the action's handler**, which answers only when all of these hold and otherwise answers `Not done: ` naming the check that refused: the caller is not her stand-alone coder (a coder turn, or turn kind `runner`); the turn is not the oracle's, on her scope or any other, since the oracle's answers are documents her witness reads while the oracle switch is on; and the call is not on a trial's turn or a fork copy's (brain#213), since a trial's trace reaches the witness's card. Her own turns of every other kind read it, her runtime's over MCP included. A refused read counts like any refusal. Her own read is not switched, and the counting itself never is. The filters are `since` and `until` (inclusive UTC period starts), `family`, `tool_action`, `kind`, `outcome`, `turn_kind` and `model`. Each line names its day or month, the dimensions and the total.
+  - *Her witness.* He reads her counts at the same grain while `witness_reads_tool_use` (agathos-daimon#73) is on in the agreement in force, and not otherwise.
+  - *The household.* Its witness reads the sum across its residents whose `witness_reads_tool_use` is on, by the same fields less the resident, with no floor: in a household of one the sum is her counts, which her switch already lets him read. A resident whose switch is off is not in the household's sum.
+  - *The platform.* Oneiroi's operators, in their role as operators, read sums across every resident on the platform whose `platform_reads_tool_use` (agathos-daimon#74) is on, by family, action, kind, outcome, turn kind, model and day. The sums carry no resident field and no household field, and offer no filter that names either. They are computed at read from the counters of the residents switched on, so a resident switched off leaves every later read, her past days included. There is no floor. Anonymized here means no direct resident or household identifier, and no more: while the platform has two residents its sums are close to theirs and can be inferred back to them, which is accepted on purpose, since they are the platform's canaries. What keeps the reach out of the sums is brain#211's key and brain#213, not the number of residents.
+  - *Nobody else.* No one reads per-resident counts across the household boundary. Any other read of a resident's counts goes through Kvasir, the database-access consent system, and its rules.
 - **#215 A citable write action takes `content` or `from`, never both, and every text parameter of every write action is classified in one table the build enforces.** (Decided by the decision transfer for task #82 and built in PR #360. Amends brain#184: a `one_of` may also be declared at most one. Extends brain#137 and brain#182.)
   - *The citable actions.* `document` `write`, `household` `post` of a document (on the house shelf, and with `space: succession`) and `household` `edit` take `from`, a string: a citation resolved by seshat#177, checked by kumbukumbu#214. On a write `from` is a source and never an offset: the bound's offset `from` stays reserved on reads that declare none of their own (brain#139), and no write pages. One family may hold an offset `from` on a read action and a source `from` on a write action; each action's help names its own.
   - *Never both.* `content` and `from` together are refused by the structural check before anything resolves, naming both, with the action's details beside the refusal, and help for that action states the constraint in the same words (brain#192). Where an action needs its words today (`document` `write`), exactly one of the two is required. Where it accepts neither today, at most one is, and a call with neither keeps today's behaviour; brain#184's `one_of` gains that form.

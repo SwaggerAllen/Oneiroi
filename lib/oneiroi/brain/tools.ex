@@ -40,6 +40,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.Tools.Selections
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Structure
+  alias Oneiroi.Brain.ToolUse
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -47,6 +48,7 @@ defmodule Oneiroi.Brain.Tools do
   import Oneiroi.Brain.Tools.Args, except: [not_done: 0]
   import Oneiroi.Brain.Tools.Common
 
+  @measurement {__MODULE__, :measurement}
   @zone_key {:brain_tools, :zone}
 
   # Every tool is a read or a write, said on its spec (eunomia#10,
@@ -95,7 +97,7 @@ defmodule Oneiroi.Brain.Tools do
     position_take position_replace position_list rounds_extend dispute_check dispute_settle
     prediction_log prediction_list figure_list figure_increment bookmark_add bookmark_extend
     bookmark_weigh bookmark_open citation_revoke citation_restore memory_use memory_traverse bookmark_list bookmark_accept bookmark_decline
-    platform_health domain_tag delivery_redo domain_review domain_recategorize record_classify
+    platform_health platform_tool_use domain_tag delivery_redo domain_review domain_recategorize record_classify
     tag_list tag_propose tag_apply transcript_search soul_annotate mail_forward disclosure_review
     identity_file_retire soul_edit wash_list wash_resolve soul_edit_list soul_edit_accept
     soul_edit_decline habit_define habit_cite habit_revise habit_list commitment_make commitment_keep
@@ -402,6 +404,62 @@ defmodule Oneiroi.Brain.Tools do
   defp execute_checked(name, arguments, turn, opts) do
     mode = Keyword.get(opts, :mode, :run)
 
+    previous = Process.put(@measurement, {fallback(name), :malformed})
+
+    try do
+      answer = execute_call(name, arguments, turn, mode, opts)
+      {identity, outcome} = Process.get(@measurement)
+      ToolUse.count(turn, mode, identity, outcome)
+      answer
+    after
+      if previous, do: Process.put(@measurement, previous), else: Process.delete(@measurement)
+    end
+  end
+
+  # The dispatch stack includes the public text-only run and trial APIs.
+  # Preserve their return shapes and scope the branch tag to one execute.
+  defp mark(outcome) do
+    if measurement = Process.get(@measurement),
+      do: Process.put(@measurement, put_elem(measurement, 1, outcome))
+  end
+
+  defp identify(action, spec) do
+    Process.put(@measurement, {identity(action, spec), :malformed})
+    :ok
+  end
+
+  defp identity(_action, %Spec{counted: false}), do: :exempt
+  defp identity(action, spec), do: {action.family, action.action, spec.kind}
+
+  defp fallback(name) do
+    family =
+      Enum.find_value(Action.all(), "unknown", fn row -> if row.family == name, do: row.family end)
+
+    {family, "unknown", :write}
+  end
+
+  defp help_identity(name), do: {elem(fallback(name), 0), "help", :read}
+
+  @doc "A refusal before execute. MCP supplies only the dispatcher selector."
+  def refused_before_execute(turn, name, selector) do
+    identity =
+      case Action.previous(name) || Action.resolve(name, selector) do
+        nil ->
+          refused_identity(fallback(name), selector)
+
+        action ->
+          identity(action, spec(action.key))
+      end
+
+    ToolUse.count(turn, :run, identity, :refused)
+  end
+
+  defp refused_identity({family, _, _}, "help") when family != "unknown",
+    do: {family, "help", :read}
+
+  defp refused_identity(unresolved, _selector), do: unresolved
+
+  defp execute_call(name, arguments, turn, mode, opts) do
     case canonical(name, arguments, turn, mode) do
       {:structural, words, updated} ->
         {words, updated}
@@ -410,6 +468,7 @@ defmodule Oneiroi.Brain.Tools do
         {words, turn}
 
       {:help, words} ->
+        mark(:done)
         {words, tool_called(turn, name, mode)}
 
       {:ok, action, normalized} ->
@@ -439,6 +498,7 @@ defmodule Oneiroi.Brain.Tools do
     end
   rescue
     exception ->
+      mark(:failed)
       failure = Error.caught(:brain_tool_raised, :brain_tools_check_raised, exception, tool: name)
       {:refused, raised_before(name, failure, exception, __STACKTRACE__)}
   end
@@ -449,8 +509,11 @@ defmodule Oneiroi.Brain.Tools do
         :ok
 
       action ->
+        spec = spec(action.key)
+        identify(action, spec)
+
         extra =
-          if Map.has_key?(spec(action.key).params, :operation),
+          if Map.has_key?(spec.params, :operation),
             do: " Put the former action argument in operation.",
             else: ""
 
@@ -461,6 +524,8 @@ defmodule Oneiroi.Brain.Tools do
   end
 
   defp help(name, args, turn) do
+    Process.put(@measurement, {help_identity(name), :malformed})
+
     with true <- Enum.all?(Map.keys(args), &(&1 in ["for_action", "turn"])),
          {^name, entries} <- List.keyfind(family_rows(turn), name, 0) do
       {:help, Family.help(entries, args["for_action"])}
@@ -473,6 +538,7 @@ defmodule Oneiroi.Brain.Tools do
   defp validate_action(name, operation, args, turn, mode) do
     with %{} = action <- Action.resolve(name, operation),
          %Spec{} = spec <- spec(action.key),
+         :ok <- identify(action, spec),
          :ok <- action_admitted(action, spec, turn, mode) do
       context = %{action: action, wake_refs: Map.get(turn, :wake_refs, %{})}
 
@@ -484,8 +550,12 @@ defmodule Oneiroi.Brain.Tools do
           repeated_refusal(action, spec, turn, words, normalized)
       end
     else
-      nil -> invalid_action(name, operation, turn)
-      {:refused, _} = refused -> refused
+      nil ->
+        invalid_action(name, operation, turn)
+
+      {:refused, _} = refused ->
+        mark(:refused)
+        refused
     end
   end
 
@@ -574,10 +644,19 @@ defmodule Oneiroi.Brain.Tools do
     arguments = Jason.encode!(args)
 
     case {mode, action.family, action.action, run_action} do
-      {:trial, _, _, _} -> trial(action.key, arguments, turn)
-      {:oracle, _, _, _} -> oracle(action.key, arguments, turn)
-      {:run, "rounds", "extend", extend} when is_function(extend, 2) -> extend.(turn, args)
-      {:run, _, _, _} -> ran(action.key, arguments, turn, uses)
+      {:trial, _, _, _} ->
+        trial(action.key, arguments, turn)
+
+      {:oracle, _, _, _} ->
+        oracle(action.key, arguments, turn)
+
+      {:run, "rounds", "extend", extend} when is_function(extend, 2) ->
+        {outcome, words, updated} = extend.(turn, args)
+        mark(outcome)
+        {words, updated}
+
+      {:run, _, _, _} ->
+        ran(action.key, arguments, turn, uses)
     end
   end
 
@@ -734,14 +813,15 @@ defmodule Oneiroi.Brain.Tools do
         {page_answer(name, call, whole, at), whole}
 
       refused ->
+        mark(:malformed)
         {refused, refused}
     end
   end
 
   defp page_answer(name, call, whole, from) do
-    name
-    |> Page.answer_window(call, whole, from, bound())
-    |> ReachCapture.page()
+    window = Page.answer_window(name, call, whole, from, bound())
+    if window[:past_end], do: mark(:malformed)
+    ReachCapture.page(window)
   end
 
   defp bound, do: Oneiroi.Config.fetch!(:brain, :tool_result_chars)
@@ -757,7 +837,7 @@ defmodule Oneiroi.Brain.Tools do
   # answer (brain#49): a write is refused in words, never pretended.
   defp oracle(name, arguments, turn) do
     if trial_kind(name) == :read do
-      {output, _whole} = bounded(name, arguments, &run(name, &1, turn))
+      {output, _whole} = bounded(name, arguments, &run(name, &1, Map.put(turn, :mode, :oracle)))
       # What it read, for the oracle's read set (brain#49).
       step = %{tool: name, arguments: arguments, result: output}
       {output, %{turn | trace: turn.trace ++ [step]}}
@@ -787,14 +867,17 @@ defmodule Oneiroi.Brain.Tools do
     # on 2026-11-13 at 22:31Z the zone read found the connection pool full
     # and the whole free-time turn crashed (brain#93).
     exception ->
+      mark(:failed)
       failure = Error.caught(:brain_tool_raised, :brain_tools_run_raised, exception, tool: name)
       raised_before(name, failure, exception, __STACKTRACE__)
   end
 
+  # The exception's type and stack, never its message: a message can carry
+  # the call's arguments (#20's example 5).
   defp raised_before(name, failure, exception, stacktrace) do
     Logger.error(
       "brain: the call to #{name} raised before it ran: " <>
-        Exception.format(:error, exception, stacktrace),
+        inspect(exception.__struct__) <> "\n" <> Exception.format_stacktrace(stacktrace),
       error_kind: failure.kind,
       error_site: failure.site
     )
@@ -810,8 +893,12 @@ defmodule Oneiroi.Brain.Tools do
     # Asked at the head of the one path already (brain#182); asking it
     # again here is a no-op there, and keeps `run/3` whole on its own.
     case reach(spec(name), turn.resident_id) do
-      nil -> run_decoded(name, arguments, turn)
-      refused -> refused
+      nil ->
+        run_decoded(name, arguments, turn)
+
+      refused ->
+        mark(:refused)
+        refused
     end
   end
 
@@ -850,11 +937,16 @@ defmodule Oneiroi.Brain.Tools do
     with {:ok, args} <- arguments(arguments),
          {:ok, args} <- Copies.prepare(name, args, turn) do
       case withheld(name, args, turn) do
-        nil -> name |> guarded(args, turn) |> copied_answer(args)
-        refused -> refused
+        nil ->
+          name |> guarded(args, turn) |> copied_answer(args)
+
+        refused ->
+          mark(:refused)
+          refused
       end
     else
       {:refused, words} ->
+        mark(:refused)
         words
 
       :error ->
@@ -1246,9 +1338,14 @@ defmodule Oneiroi.Brain.Tools do
   @spec trial(String.t(), String.t(), map()) :: {String.t(), map()}
   def trial(name, arguments, turn) when is_binary(name) and is_binary(arguments) do
     case {trial_kind(name), arguments(arguments)} do
-      {:read, _args} -> {elem(bounded(name, arguments, &run(name, &1, turn)), 0), turn}
-      {:mocked, :error} -> {Args.not_done() <> "the arguments were not a JSON object.", turn}
-      {:mocked, {:ok, args}} -> mocked(name, args, turn)
+      {:read, _args} ->
+        {elem(bounded(name, arguments, &run(name, &1, Map.put(turn, :mode, :trial))), 0), turn}
+
+      {:mocked, :error} ->
+        {Args.not_done() <> "the arguments were not a JSON object.", turn}
+
+      {:mocked, {:ok, args}} ->
+        mocked(name, args, turn)
     end
   end
 
@@ -1324,17 +1421,27 @@ defmodule Oneiroi.Brain.Tools do
   # A tool that raises answers in words, and the turn goes on (brain#85):
   # one broken tool must not end the turn, and with it a work run, which
   # the loop would start again (sunna#52).
+  defp handler_answer(words) do
+    mark(if String.starts_with?(words, Args.not_done()), do: :refused, else: :done)
+    words
+  end
+
   defp guarded(name, args, turn) do
     case call(name, args, turn) do
-      {:turn_update, _words, _turn} = update -> update
-      result -> text(result)
+      {:turn_update, words, _turn} = update ->
+        handler_answer(words)
+        update
+
+      result ->
+        handler_answer(text(result))
     end
   rescue
     exception ->
+      mark(:failed)
       failure = Error.caught(:brain_tool_raised, :brain_tools_tool_raised, exception, tool: name)
 
       Logger.error(
-        "brain: the tool #{name} raised: " <> Exception.format(:error, exception, __STACKTRACE__),
+        "brain: a tool raised in its handler",
         error_kind: failure.kind,
         error_site: failure.site
       )

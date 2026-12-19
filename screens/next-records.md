@@ -226,3 +226,14 @@ and change provenance, or a proposal's kind, pair, weeks and disposition.
 Private co-use rows can appear only in a qualifying free-time session's
 words and in the copy she chooses to share. Surface defaults, selections
 and consent are changed by her tool calls.
+
+## Tool-use counts
+
+Open **Tool-use counts** in the Records tree (brain#214, agathos-daimon#73). While
+`witness_reads_tool_use` is on in her agreement in force, her witness
+reads her tool-use counts here at their own grain: by day, family,
+action, read or write, outcome, turn kind and model, nothing finer than
+a day and nothing of a call's words. While it is off, or no version
+names it, the view says the agreement does not give him this read and
+shows no count. A count is never shown as a score or set beside another
+resident's. Filter the snapshot by any displayed field or refresh it to read again.

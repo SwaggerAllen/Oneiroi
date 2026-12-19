@@ -242,7 +242,9 @@ The author asked for the exceptions to be law, with reasons. A list in
 the spec and a table in the code drift silently: an exception added to
 the export without the spec says nothing to the reader, and one written
 into the spec without the code is a promise nothing keeps. Reading the
-spec's block in the test makes either a failure.
+spec's block in the test makes either a failure. A permanent repository
+history of tool-use counts would retain expired days and let readers
+recover counts after a switch took them out.
 
 ## #44
 Before this a file at the root outside the identity files was left
@@ -541,7 +543,7 @@ On 2026-12-04 at 03:00Z the nightly backup took Gitea past its 2 GB limit and it
 A backup repository is the witness's, and its `main` may hold anything: a dry run's former self, her nightly backup, a copy made by hand. A cutover makes a fresh repository and commits her export as its root, so its history is unrelated to whatever `main` holds, and git refuses it unless forced. Forcing would overwrite what is there, which may be the only copy of an earlier former self. A branch per succession and attempt is never refused for that, keeps every earlier push, and says by its name which succession it belongs to; the instant suffix covers a retry of the same attempt without overwriting the first try's push. A rehearsal pushes too, under its own prefix, so the push path is exercised before the real one needs it.
 
 ## #84
-The kept list was written from what a table is about (house letters are the household's way of talking) rather than from which stream its rows fold from, and the two came apart: letters are numbered by her memory stream, the cutover gave her the fork's, and the rows she had lived past the fork stayed where the fork's next letter would be numbered. The rule that holds is mechanical: a table survives the swap only if nothing the swap changes can disagree with it, so each kept table is named here with the stream it folds from, and the next one added has to say the same.
+The kept list was written from what a table is about (house letters are the household's way of talking) rather than from which stream its rows fold from, and the two came apart: letters are numbered by her memory stream, the cutover gave her the fork's, and the rows she had lived past the fork stayed where the fork's next letter would be numbered. The rule that holds is mechanical: a table survives the swap only if nothing the swap changes can disagree with it, so each kept table is named here with the stream it folds from, and the next one added has to say the same. Tool-use counts belong to the continuing resident and have no source stream. Copying them into a fork would duplicate them in switched sums.
 
 ## #85
 Git searches upward for a repository by design, which is right for a person in a shell and wrong for a port that names the directory it means: a directory that should have been a repository and was not became, silently, the checkout around it. Failing there is the only answer that cannot touch someone else's repository; the ceiling is git's own switch for it, set per command so nothing else in the process changes.
