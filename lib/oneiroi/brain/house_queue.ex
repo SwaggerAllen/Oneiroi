@@ -29,10 +29,18 @@ defmodule Oneiroi.Brain.HouseQueue do
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
 
-  @doc "Takes an activity, its artifact's head read now."
-  def take(household_id, task, act, %Actor{} = actor) do
+  @doc """
+  Takes an activity, its artifact's head read now. `from_session:` the
+  session key of her primary coder's conversation the take came from,
+  which binds her coder's unbound step there (sunna#219).
+  """
+  def take(household_id, task, act, %Actor{} = actor, opts \\ []) do
     with :ok <- review_access(household_id, task, act, actor),
-         do: Sunna.queue_take(household_id, task, act, actor, head: head(household_id, task, act))
+         do:
+           Sunna.queue_take(household_id, task, act, actor,
+             head: head(household_id, task, act),
+             from_session: opts[:from_session]
+           )
   end
 
   # A review can outlive permission to read its artifact. Check again
