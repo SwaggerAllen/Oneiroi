@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
+  alias Oneiroi.Sunna.BoardProjection
   alias Oneiroi.Sunna.CoderAlias
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue
@@ -191,6 +192,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     )
     |> history(e, nil, "opened", nil, nil, opened_note(start, e))
     |> refresh(e.id, e.number, e.at)
+    |> BoardProjection.refresh(e, "task opened")
   end)
 
   fold(%E.ActivityTaken{} = e, _metadata, fn multi ->
@@ -309,6 +311,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         ),
         set: [status: "open", completed_at: nil]
       )
+      |> BoardProjection.refresh(e, "task reopened")
       |> history(e, e.act, if(e.released, do: "released", else: "reopened"), nil, nil, e.note)
       |> refresh(e.id, e.task, e.at)
     end)
@@ -900,6 +903,8 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     "for #{e.answerer}: #{e.decision}; lean: #{lean}"
   end
 
+  defp withdrawn_note("Outcome changed at " <> _ = note, _), do: note
+
   defp withdrawn_note(note, %{lean_recorded: true, lean: lean}) when is_binary(lean),
     do: "#{note} The lean stands as the decision: #{lean}"
 
@@ -1097,6 +1102,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
       set: [status: "complete", completed_at: e.at, open_layer: nil]
     )
+    |> BoardProjection.advance(e.id)
     |> history(e, nil, "completed", nil, nil, nil)
   end)
 
@@ -1108,6 +1114,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
       set: [status: "dropped", completed_at: e.at, open_layer: nil, note: e.note]
     )
+    |> BoardProjection.advance(e.id)
     |> history(e, nil, "dropped", nil, nil, e.note)
   end)
 
@@ -1117,8 +1124,9 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       :task,
       # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
       from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
-      set: [archived_at: e.at, note: e.note]
+      set: [archived_at: e.at, batch: nil, batch_rule: nil, note: e.note]
     )
+    |> BoardProjection.advance(e.id)
     |> history(e, nil, "archived", nil, nil, e.note)
   end)
 
@@ -1163,6 +1171,86 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     state(multi, e.id, cut_over: false, note: e.note)
   end)
 
+  fold(%E.MarkChanged{} = e, _metadata, fn multi ->
+    set = [mark: if(e.mark, do: Jason.decode!(e.mark))]
+    set = if e.outcome, do: Keyword.put(set, :outcome, e.outcome), else: set
+    note = if e.outcome, do: "#{e.previous} → #{e.outcome}. #{e.note}", else: e.note
+
+    multi
+    |> Multi.update_all(
+      :task,
+      # oneiroi:allow projector_scope: queue rows belong to this workspace
+      from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
+      set: set
+    )
+    |> history(e, nil, e.what, e.outcome, nil, note)
+  end)
+
+  fold(%E.OutcomeChanged{} = e, _metadata, fn multi ->
+    before = "of the outcome before #{DateTime.to_iso8601(e.at)}"
+
+    multi
+    |> Multi.update_all(
+      :task,
+      # oneiroi:allow projector_scope: queue rows belong to this workspace
+      from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
+      set: [mark: nil, outcome: e.outcome, bounces: 0, escalated: false, escalation_act: nil]
+    )
+    |> Multi.update_all(
+      :steps,
+      # oneiroi:allow projector_scope: queue rows belong to this workspace
+      from(a in S.Activity, where: a.household_id == ^e.id and a.task == ^e.task),
+      set:
+        @unbound ++
+          [
+            status: "pending",
+            view: "waiting",
+            imported: false,
+            waits_on: nil,
+            reason: nil,
+            pin: nil,
+            approved_pin: nil,
+            approved_base: nil,
+            handed_off: false,
+            awaiting_merge: false,
+            awaiting_release: false,
+            waived_by: nil,
+            waived_from: nil,
+            rested_at: nil,
+            block_source: nil,
+            merge_gate: nil,
+            result: nil,
+            note: nil,
+            ready_at: nil,
+            updated_at: e.at
+          ]
+    )
+    |> Multi.update_all(
+      :prior_answers,
+      # oneiroi:allow projector_scope: queue rows belong to this workspace
+      from(q in S.Question,
+        where:
+          q.household_id == ^e.id and q.task == ^e.task and q.status in ["answered", "skipped"] and
+            is_nil(q.before_outcome),
+        update: [set: [before_outcome: ^e.at]]
+      ),
+      []
+    )
+    |> history(
+      e,
+      nil,
+      "outcome changed",
+      e.outcome,
+      nil,
+      "#{e.previous} → #{e.outcome}. #{e.note}. Restarted from the first layer. Earlier approvals and pins are #{before}."
+    )
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  fold(%E.BoardChanged{} = e, _metadata, fn multi ->
+    multi |> state(e.id, backlog_revision: e.revision) |> BoardProjection.change(e)
+  end)
+
   fold(%E.BatchMade{} = e, _metadata, fn multi ->
     Multi.insert(
       multi,
@@ -1178,10 +1266,13 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   fold(%E.BacklogArranged{} = e, _metadata, fn multi ->
     multi = if e.revision, do: state(multi, e.id, backlog_revision: e.revision), else: multi
 
+    multi = BoardProjection.before_arrangement(multi, e.id)
+
     e.entries
     |> Enum.map(&plain/1)
     |> Enum.with_index()
     |> Enum.reduce(multi, fn {entry, i}, multi -> arrange(multi, e.id, entry, i) end)
+    |> BoardProjection.refresh(e, "backlog rearranged")
   end)
 
   fold(%E.QueuePaused{} = e, _metadata, fn multi ->
@@ -1341,7 +1432,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       "cancelled",
       e.holder,
       nil,
-      "Cancelled by the document reset#{reason_words(e.reason)}; #{e.holder} is told."
+      "Cancelled by reset#{reason_words(e.reason)}; #{e.holder} is told."
     )
   end)
 
@@ -1781,7 +1872,11 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         multi,
         {:place, t},
         # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
-        from(x in S.Task, where: x.household_id == ^h and x.number == ^t),
+        from(x in S.Task,
+          where:
+            x.household_id == ^h and x.number == ^t and x.status == "open" and
+              is_nil(x.archived_at)
+        ),
         set: set
       )
 

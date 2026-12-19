@@ -1314,6 +1314,13 @@ defmodule Oneiroi.Sunna do
   @spec queue_backlog(String.t()) :: map()
   defexport(queue_backlog(household_id), do: QueueReads.backlog(household_id))
 
+  @doc "The workspace's label, mark and batch actions (brain#219)."
+  @spec queue_action(String.t(), String.t(), map(), Oneiroi.Actor.t(), keyword()) ::
+          {:ok, map()} | {:error, Error.t()}
+  defexport(queue_action(h, action, args, actor, opts \\ []),
+    do: Queues.action(h, action, args, actor, opts)
+  )
+
   @doc "Makes a numbered batch of the backlog (sunna#103), a witness's; answers its number."
   @spec queue_make_batch(String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}

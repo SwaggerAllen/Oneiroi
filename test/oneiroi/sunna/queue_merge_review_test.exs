@@ -138,6 +138,148 @@ defmodule Oneiroi.Sunna.QueueMergeReviewTest do
         head: head
       })
 
+  defp mark_command(action, args) do
+    struct!(C.ChangeMark,
+      id: @h,
+      task: 12,
+      actor: witness(),
+      at: @at,
+      action: action,
+      args: args,
+      witness: "witness:#{@h}",
+      members: ["witness:#{@h}"]
+    )
+  end
+
+  defp marked(s) do
+    e = QueueTask.execute(s, mark_command("mark", %{"question" => "Right?"}))
+    QueueTask.apply(s, e)
+  end
+
+  defp answer(s, args) do
+    QueueTask.execute(s, mark_command("mark_answer", Map.merge(%{"note" => "decided"}, args)))
+  end
+
+  test "17: a change cancels the old approval and rejects the former head even in short form" do
+    s = marked(fold(stuck()))
+
+    command =
+      mark_command("mark_answer", %{
+        "answer" => "proceed_revised",
+        "class" => "change",
+        "note" => "different behaviour",
+        "outcome" => "new"
+      })
+
+    events = QueueTask.execute(s, %{command | pins: ["abc123456789"]})
+    assert [%E.StepCancelled{}, %E.OutcomeChanged{previous: "built", class: "change"}] = events
+    s = Enum.reduce(events, s, &QueueTask.apply(&2, &1))
+    refute s.acts["12.7"].approved_pin
+    assert s.acts["12.6"].status == "pending"
+    s = QueueTask.apply(s, List.last(built()))
+    assert %E.PrAttached{} = attachment = attach(s, "github:pr/179", "abc1234")
+    s = QueueTask.apply(s, attachment)
+
+    for pin <- ["abc1234", "d0c0000"] do
+      assert {:error, %{site: :sunna_prior_outcome_pin}} =
+               decide(s, %{outcome: "approved", pin: pin})
+    end
+
+    assert [%E.ReviewDecided{}, %E.MergeAwaited{}] =
+             decide(s, %{outcome: "approved", pin: "9999999"})
+  end
+
+  test "43: a layer edit may add work but cannot complete a questionable task" do
+    s = marked(fold(built(%{throwback: "12.6", assignee: "unknown"})))
+
+    edit = fn layers ->
+      QueueTask.execute(
+        s,
+        struct!(C.EditLayers,
+          actor: witness(),
+          at: @at,
+          id: @h,
+          task: 12,
+          note: "edit",
+          layers: layers,
+          builders: []
+        )
+      )
+    end
+
+    assert [%E.LayersEdited{}] =
+             edit.([
+               [%{id: "12.6"}],
+               [%{id: "12.7"}],
+               [%{name: "Check", type: "draft", assignee: "unknown"}]
+             ])
+
+    assert {:error, %{site: :sunna_questionable}} = edit.([[%{id: "12.6"}]])
+  end
+
+  test "18, 44–46: a corrected PR waits, its one recorded merge forbids change and settles on proceed" do
+    [opened | rest] = stuck()
+
+    release = %{
+      id: "12.8",
+      type: "release",
+      assignee: "witness:#{@h}",
+      artifact: "github:pr/179",
+      destination: "main"
+    }
+
+    s = marked(fold([%{opened | layers: opened.layers ++ [[release]]} | rest]))
+    assert %E.PrAttached{} = attached = attach(s, "github:pr/179", "abc1234")
+    s = QueueTask.apply(s, attached)
+    assert s.acts["12.7"].awaiting_merge
+
+    settle = %C.SettleMerge{
+      actor: Actor.platform(),
+      at: @at,
+      id: @h,
+      task: 12,
+      act: "12.7",
+      sha: "abc1234",
+      base: "main"
+    }
+
+    assert %E.MarkChanged{} = fact = QueueTask.execute(s, settle)
+    s = QueueTask.apply(s, fact)
+    assert [] == QueueTask.execute(s, settle)
+    assert s.acts["12.8"].status == "pending"
+
+    assert {:error, e} =
+             answer(s, %{"answer" => "proceed_revised", "class" => "change", "outcome" => "new"})
+
+    assert e.details[:named] =~ "github:pr/179"
+    assert [%E.MarkChanged{}, %E.TaskDropped{}] = answer(s, %{"answer" => "drop"})
+
+    assert [%E.MarkChanged{}, %E.MergeSettled{}, %E.ReleaseAwaited{}] =
+             events = answer(s, %{"answer" => "proceed"})
+
+    s = marked(Enum.reduce(events, s, &QueueTask.apply(&2, &1)))
+
+    assert {:error, prior} =
+             answer(s, %{"answer" => "proceed_revised", "class" => "change", "outcome" => "new"})
+
+    assert prior.details[:named] =~ "github:pr/179"
+
+    release = %C.SettleRelease{
+      actor: Actor.platform(),
+      at: @at,
+      id: @h,
+      task: 12,
+      act: "12.8",
+      sha: "abc1234"
+    }
+
+    assert %E.MarkChanged{} = held = QueueTask.execute(s, release)
+    s = QueueTask.apply(s, held)
+
+    assert [%E.MarkChanged{}, %E.ReleaseSettled{}, %E.TaskCompleted{}] =
+             answer(s, %{"answer" => "proceed"})
+  end
+
   test "approving a merge's review that names no pull request is refused before anything is recorded" do
     s = fold(built())
 

@@ -433,6 +433,16 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :runs, :floor, :residents, :max], decision: true
   end
 
+  defmodule ChangeMark do
+    use Oneiroi.Command,
+      fields: [:id, :task, :action, :args, :witness, :members, :previous, :merged, :pins]
+  end
+
+  defmodule ChangeBoard do
+    use Oneiroi.Command,
+      fields: [:id, :action, :data, :cause, :revision, :expected_revision, :allowed]
+  end
+
   defmodule MakeBatch do
     use Oneiroi.Command, fields: [:id, :name], bounds: [name: 80]
   end

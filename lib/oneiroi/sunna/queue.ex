@@ -174,6 +174,31 @@ defmodule Oneiroi.Sunna.Queue do
 
   # ---- the backlog (sunna#103) ----
 
+  def execute(s, %C.ChangeBoard{} = c) do
+    cond do
+      s.backlog_revision != c.expected_revision ->
+        stale_backlog()
+
+      c.actor.kind != :witness and not (c.action == "task_labels" and c.allowed) ->
+        {:error,
+         Error.new(:sunna_queue_not_yours, :sunna_board_witness_only,
+           named: "Only a witness may do that"
+         )}
+
+      true ->
+        %E.BoardChanged{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          action: c.action,
+          data: c.data,
+          cause: c.cause,
+          revision: c.revision,
+          number: if(c.action == "batch_make", do: s.next_batch, else: c.data["batch"])
+        }
+    end
+  end
+
   # Batches are numbered in the order they are made; a witness's.
   def execute(%__MODULE__{next_batch: n}, %C.MakeBatch{actor: %{kind: :witness}} = c) do
     name = if is_binary(c.name) and String.trim(c.name) != "", do: String.trim(c.name)
@@ -283,6 +308,25 @@ defmodule Oneiroi.Sunna.Queue do
   # queue retired (sunna#102); nothing records it any more.
   def apply(%__MODULE__{} = s, %E.CutOver{}), do: %{s | cut_over: true}
   def apply(%__MODULE__{} = s, %E.CutBack{}), do: %{s | cut_over: false}
+
+  def apply(s, %E.BoardChanged{} = e) do
+    s = %{s | backlog_revision: e.revision}
+
+    case e.action do
+      "batch_make" ->
+        %{
+          s
+          | batches: Map.put(s.batches, e.number, R.get(e.data, :name)),
+            next_batch: e.number + 1
+        }
+
+      "batch_delete" ->
+        %{s | batches: Map.delete(s.batches, e.number)}
+
+      _ ->
+        s
+    end
+  end
 
   def apply(%__MODULE__{} = s, %E.BatchMade{number: n, name: name}),
     do: %{s | batches: Map.put(s.batches, n, name), next_batch: n + 1}

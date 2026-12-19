@@ -77,7 +77,35 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
           }
         end
 
-      steps ++ questions(household_id, account_id, me, first?, residents)
+      marks =
+        for t <- Sunna.queue_tasks(household_id),
+            m = t.mark,
+            m["answerer"] == "witness:#{account_id}" do
+          {:ok, since, _} = DateTime.from_iso8601(m["at"])
+
+          %Entry{
+            kind: kind(),
+            ref: "#{t.number}/mark/#{m["at"]}",
+            since: since,
+            screen: "queue",
+            section: section(),
+            about: %{
+              task: t.number,
+              task_title: t.title,
+              project: t.project,
+              type: "questionable",
+              artifact: nil,
+              merge_gate: nil,
+              subject:
+                "Questionable ##{t.number} #{t.title} — #{m["marker"]} asked #{m["question"]}" <>
+                  Enum.map_join(m["concerns"], "", &" · #{&1["by"]}: #{&1["concern"]}"),
+              place: nil,
+              rings: t.owner == me or (first? and t.owner not in residents)
+            }
+          }
+        end
+
+      marks ++ steps ++ questions(household_id, account_id, me, first?, residents)
     else
       _none -> []
     end

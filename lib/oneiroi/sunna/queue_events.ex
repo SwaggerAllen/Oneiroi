@@ -538,6 +538,23 @@ defmodule Oneiroi.Sunna.Events.Queue do
   end
 
   # The backlog (sunna#103): a numbered batch made, with an optional name.
+  defmodule MarkChanged do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :mark, :what, :note, :previous, :outcome, :answerer]
+  end
+
+  defmodule OutcomeChanged do
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :task, :class, :previous, :outcome, :record, :cancelled, :closed]
+  end
+
+  defmodule BoardChanged do
+    use Oneiroi.Event, version: 1, fields: [:id, :action, :data, :number, :cause, :revision]
+  end
+
   defmodule BatchMade do
     use Oneiroi.Event, version: 1, fields: [:id, :number, :name]
   end

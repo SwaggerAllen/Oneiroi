@@ -170,5 +170,6 @@ defmodule Oneiroi.Seshat.Handlers.QueueIndex do
   defp queue_event?(module),
     do: match?(["Oneiroi", "Sunna", "Events", "Queue", _], Module.split(module))
 
+  defp task_of(%Oneiroi.Sunna.Events.Queue.BoardChanged{data: data}), do: field(data, :task)
   defp task_of(event), do: Map.get(event, :task) || Map.get(event, :number)
 end

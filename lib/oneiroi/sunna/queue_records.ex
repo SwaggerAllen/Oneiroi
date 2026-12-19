@@ -60,6 +60,8 @@ defmodule Oneiroi.Sunna.QueueRecords do
           number: t.number,
           title: t.title,
           owner: t.owner,
+          labels: t.labels,
+          mark: t.mark,
           may_move: may_move?(t, Map.get(acts, t.number, []), viewer),
           groups: groups
         }
@@ -128,6 +130,12 @@ defmodule Oneiroi.Sunna.QueueRecords do
   # ---- one task's records ----
 
   defp groups(acts, history, docs) do
+    history =
+      history
+      |> Enum.reverse()
+      |> Enum.take_while(&(&1.what != "outcome changed"))
+      |> Enum.reverse()
+
     frozen = QueueReads.frozen(acts)
     worked = worked(acts)
     attached = attached(docs || [])

@@ -36,7 +36,7 @@ defmodule Oneiroi.Sunna.QueueAutoMerge do
           on: t.household_id == a.household_id and t.number == a.task,
           where:
             a.type == "review" and a.action == "merge" and a.destination == "staging" and
-              a.view in ["ready", "active"] and t.status == "open" and
+              a.view in ["ready", "active"] and is_nil(t.mark) and t.status == "open" and
               t.resolve_conflicts == false,
           select: %{household: a.household_id, task: a.task, act: a.act_id, artifact: a.artifact}
         )
@@ -54,7 +54,7 @@ defmodule Oneiroi.Sunna.QueueAutoMerge do
   @spec gate(String.t(), pos_integer(), String.t()) ::
           {:ok, map()} | {:held, String.t(), String.t()} | :none
   def gate(household_id, number, act_id) do
-    with %{layers: layers} <- QueueReads.task(household_id, number),
+    with %{layers: layers, task: %{mark: nil}} <- QueueReads.task(household_id, number),
          {:ok, review, layer} <- review_of(layers, act_id) do
       before = layers |> Enum.take(layer + 1) |> List.flatten()
 

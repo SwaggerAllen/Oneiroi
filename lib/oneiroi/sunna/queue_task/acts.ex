@@ -57,6 +57,9 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
       task.status == "open" and G.complete?(task, after_s.acts) ->
         events ++ [%E.TaskCompleted{actor: c.actor, at: c.at, id: c.id, task: c.task}]
 
+      is_map(Map.get(task, :mark)) ->
+        events
+
       task.status == "open" ->
         case standing_waived(after_s, task, c) do
           [] -> events ++ releases_opened(after_s, task, c)

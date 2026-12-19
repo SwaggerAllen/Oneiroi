@@ -2,6 +2,7 @@ import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
+import { TaskClassification } from './Classification';
 import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueQuestion, QueueTaskPage, QueueTaskWait } from '../../api/types';
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
@@ -124,6 +125,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
         {task.status !== 'open' && !task.closed ? ` · ${task.status}` : ''}
       </span>
       <h1 className={w.pageTitle}>{task.title}</h1>
+      <TaskClassification key={number} page={page.data} overview={overview} names={names} />
       {/* What happened to it, each note from its own event (sunna#147). */}
       {task.closed && <p className={css.text}>{task.closed}</p>}
       <p className={css.text}>{task.outcome}</p>
