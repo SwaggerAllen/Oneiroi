@@ -74,18 +74,27 @@ defmodule Oneiroi.Nisaba.Ledgers do
     Scope.resident(resident_id, fn ->
       lines = Map.new(Store.budgets(), &{&1.purpose, &1})
 
-      for purpose <- visible(view) do
-        line = Map.get(lines, Atom.to_string(purpose))
-        period = (line && Period.parse(line.period)) || :month
+      windows =
+        for purpose <- visible(view) do
+          line = Map.get(lines, Atom.to_string(purpose))
+          period = (line && Period.parse(line.period)) || :month
+          {from, to} = Period.range(period, now)
+          {purpose, line, period, from, to}
+        end
+
+      # Every purpose's spend in one read rather than one each.
+      spent =
+        Store.spent_each(for {p, _l, _period, f, t} <- windows, do: {Atom.to_string(p), f, t})
+
+      for {purpose, line, period, _from, _to} <- windows do
         key = Period.key(period, now)
-        {from, to} = Period.range(period, now)
 
         %{
           purpose: purpose,
           cap_nanos: line && line.cap_nanos,
           period: period,
           period_key: key,
-          spent_nanos: Store.spent(Atom.to_string(purpose), from, to),
+          spent_nanos: Map.fetch!(spent, Atom.to_string(purpose)),
           exceeded: line != nil and line.exceeded_period_key == key,
           set_at: line && line.set_at
         }

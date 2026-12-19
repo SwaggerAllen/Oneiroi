@@ -69,6 +69,8 @@ Writing by status with the review copy, references resolved, conversations, copy
 
 ## #2 Does
 
+The resident lists books separately and reads by slug, defaulting to the next unread chapter (brain#108).
+
 (Superseded: of these, the current account holds approving or declining a piece, `screens/next-mail.md`, its The bell answers in place section; for copy, publish, releasing or withholding a source, a task's sources or a pass, adding or removing a feed or answering its proposal, and adopting a file no current account was found, feeds being planned (`design/features.yaml`, F21); this section is the first client's, kept as the record.)
 
 Copy; publish; release or withhold a source, a task's sources or a pass; add or remove a feed, approve or decline a proposal; adopt a file.

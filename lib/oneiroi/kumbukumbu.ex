@@ -20,6 +20,7 @@ defmodule Oneiroi.Kumbukumbu do
     top_level?: true,
     deps: [
       Oneiroi,
+      Oneiroi.Brain.SafeWord,
       # For the bookmark numbers: minted by the resident aggregate so a
       # citation survives a rebuild (agathos-daimon#4); and the contract
       # text, the limits the madeleine keeps clear of (P2, P10).
@@ -154,6 +155,24 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "the token budget the exploration's draws are listed under, apart from the index's (brain#68); a guess"},
+      {:citation_lines, "KUMBUKUMBU_CITATION_LINES",
+       cast: :integer,
+       default: "4",
+       tag: :bound,
+       usage:
+         "the line cap for default context's citation arrivals (kumbukumbu#181); an initial guess"},
+      {:citation_tokens, "KUMBUKUMBU_CITATION_TOKENS",
+       cast: :integer,
+       default: "200",
+       tag: :bound,
+       usage:
+         "the token allowance for default context's citation arrivals (kumbukumbu#181); an initial guess"},
+      {:citation_per_source, "KUMBUKUMBU_CITATION_PER_SOURCE",
+       cast: :integer,
+       default: "2",
+       tag: :bound,
+       usage:
+         "how many new citation arrivals one source can place (kumbukumbu#181); an initial guess"},
       {:index_considered, "KUMBUKUMBU_INDEX_CONSIDERED",
        cast: :integer,
        default: "40",
@@ -536,6 +555,14 @@ defmodule Oneiroi.Kumbukumbu do
   @spec output_targets(String.t(), String.t(), String.t() | nil) :: [String.t()]
   defexport(output_targets(resident_id, turn_ref, session_key),
     do: Memories.output_targets(resident_id, turn_ref, session_key)
+  )
+
+  @doc "`output_targets/3` for many `{turn_ref, session_key}` pairs of one resident in one read: a map from each pair to its targets. Filter each target under the reader's access before rendering."
+  @spec outputs_targets(String.t(), [{String.t(), String.t() | nil}]) :: %{
+          {String.t(), String.t() | nil} => [String.t()]
+        }
+  defexport(outputs_targets(resident_id, pairs),
+    do: Memories.outputs_targets(resident_id, pairs)
   )
 
   @doc "The cutover record of the refold (kumbukumbu#162) for one resident: what it replayed, what it counted as not given, and the weights it could not reconstruct."
@@ -1380,6 +1407,20 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.add_bookmark(resident_id, attrs, actor, opts)
   )
 
+  @doc "Changes whether an authored citation in the resident's own bookmark is revoked."
+  @spec change_bookmark_citation(
+          String.t(),
+          pos_integer(),
+          integer() | String.t(),
+          boolean(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) ::
+          :ok | {:error, term()}
+  defexport(change_bookmark_citation(resident_id, number, selector, revoked, note, actor),
+    do: Memories.change_bookmark_citation(resident_id, number, selector, revoked, note, actor)
+  )
+
   @doc "Grows a bookmark's span to `turns_back` turns."
   @spec extend_bookmark(String.t(), pos_integer(), pos_integer(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -1661,22 +1702,40 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.memory_query(resident_id, text, actor, opts)
   )
 
-  @doc "The madeleine for a vector already embedded, within the current domain of `session_key` (kumbukumbu#46)."
-  @spec madeleine_near(String.t(), [float()] | nil, String.t() | nil, [pos_integer()]) ::
+  @doc "Every bookmark with its domain, read once for a turn: the pins, the ranked index and the madeleine are each handed it rather than reading it again (kumbukumbu#198)."
+  @spec turn_bookmarks(String.t()) :: [map()]
+  defexport(turn_bookmarks(resident_id), do: Memories.with_domains(resident_id))
+
+  @doc "The madeleine for a vector already embedded, within the current domain of `session_key` (kumbukumbu#46); `rows` the turn's `turn_bookmarks/1`, or nil to read them."
+  @spec madeleine_near(
+          String.t(),
+          [float()] | nil,
+          String.t() | nil,
+          [pos_integer()],
+          [map()] | nil
+        ) ::
           map() | nil
-  defexport(madeleine_near(resident_id, vector, session_key, exclude),
-    do: Memories.madeleine_near(resident_id, vector, session_key, exclude)
+  defexport(madeleine_near(resident_id, vector, session_key, exclude, rows \\ nil),
+    do: Memories.madeleine_near(resident_id, vector, session_key, exclude, rows)
   )
 
-  @doc "The ranked index for this turn's vector within the current domain of `session_key` (kumbukumbu#46); by recency without one."
-  @spec ranked_index(String.t(), String.t() | nil, [float()] | nil) :: map()
-  defexport(ranked_index(resident_id, session_key, vector),
-    do: Memories.ranked_index(resident_id, session_key, vector)
+  @doc "The ranked index for this turn's vector within the current domain of `session_key` (kumbukumbu#46); by recency without one; `rows` the turn's `turn_bookmarks/1`, or nil to read them."
+  @spec ranked_index(String.t(), String.t() | nil, [float()] | nil, [map()] | nil) :: map()
+  defexport(ranked_index(resident_id, session_key, vector, rows \\ nil),
+    do: Memories.ranked_index(resident_id, session_key, vector, rows)
   )
 
-  @doc "The pins within the current domain of `session_key`, oldest first: the stable prefix's, never the ranked index's (kumbukumbu#45)."
-  @spec pins(String.t(), String.t() | nil) :: [map()]
-  defexport(pins(resident_id, session_key), do: Memories.pins(resident_id, session_key))
+  @doc "The cited bookmark lines and saved routes from the index and draw actually shown; `rows` the turn's `turn_bookmarks/1`, or nil to read them."
+  defexport(
+    citation_arrivals(resident_id, session_key, sources, carried, audience \\ nil, rows \\ nil),
+    do: Memories.citation_arrivals(resident_id, session_key, sources, carried, audience, rows)
+  )
+
+  @doc "The pins within the current domain of `session_key`, oldest first: the stable prefix's, never the ranked index's (kumbukumbu#45); `rows` the turn's `turn_bookmarks/1`, or nil to read them."
+  @spec pins(String.t(), String.t() | nil, [map()] | nil) :: [map()]
+  defexport(pins(resident_id, session_key, rows \\ nil),
+    do: Memories.pins(resident_id, session_key, rows)
+  )
 
   @doc "What the index holds now in the common room, for the Memory screen (kumbukumbu#38): the numbers listed in order, those of them made in a private, unshared session (kumbukumbu#62), the left-out count, the count in named rooms, the budget and a sentence saying it."
   @spec index_now(String.t()) :: map()
@@ -1813,6 +1872,12 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "Every house letter, oldest first, with the conversations that read each."
   @spec letters(String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
   defexport(letters(resident_id), do: Memories.letters(resident_id))
+
+  @doc "The writing turn of each of her letters among `numbers`, in one read: `%{number => {turn_ref, from_session}}`."
+  @spec letter_turns(String.t(), [integer()]) :: %{
+          integer() => {String.t() | nil, String.t() | nil}
+        }
+  defexport(letter_turns(resident_id, numbers), do: Memories.letter_turns(resident_id, numbers))
 
   @doc "The late answers at an ended work run's key (kumbukumbu#140): the four kinds' answers to it, unread for it and not yet noticed."
   @spec late_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]

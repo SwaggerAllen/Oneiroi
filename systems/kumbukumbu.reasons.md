@@ -1068,6 +1068,8 @@ Moving default context onto the language without changing what it contains lets 
 A traversal run on her behalf is part of what her turn was given, so she can read it as she reads the rest. The witness reads it under the same projection as any other viewer past her, so readback never shows him what he could not open by hand. The projection reaches the record as well as the answer because a route, a revisit or a count can say that a withheld record was there as plainly as listing it would. A run with no open turn has no turn to keep its record on and none to count its returns against, so it keeps its record alone and counts nothing, as any call outside a turn does.
 
 ## #156
+A refused call supplied no answer to learn from. Counting it as the turn’s answer would prevent a valid correction. The flag with an empty list makes no conflicting claim.
+
 A memory that helped was used, and one that did not help was not: a second mark would ask her to keep two accounts of one turn, and the learner could not tell them apart in what it should do. Drawing on a memory to correct it is use, because the next time that memory comes up the correction should come with it; a correction that kept her from an error influenced the turn, and her list is where she says so. A citation in what the turn wrote is the plainest statement of use there is, so it counts without her repeating it. Comparing names with what retrieval returned would bear little fruit once feedback is given every turn, and would refuse real use of what she reached by other means; refusing a name that resolves to nothing, and only that name, keeps a slip from costing the rest of the answer. No call, an empty list and the flag are three different statements, and merging any two would teach from a silence.
 
 ## #157
@@ -1162,6 +1164,27 @@ The writing room reports the same runtime as a Claude Code coder, so a runtime a
 ## #179
 A wake already issued to an old key can come back after its letter moved. Recording supersession preserves the meaning of an answer as a turn that took the wake and prevents the old nonce being used again after a resume. The fixed line corrects the delivery the old prompt promised. A prompt with no turn reference can still be spooled, so the refused platform prompt itself must be dropped.
 
+## #180
+Authorship supplies an intentional connection even when the learned graph
+has yet to find it. Only following from retrieved sources keeps carried
+material from filling the section on every turn. The target's own doors
+protect it on every build.
+
+## #181
+A fixed walk and an independent budget keep ranking and citation arrivals
+from displacing each other. The disclosure lets her pick up a cut path
+deliberately without revealing a target the current context cannot read.
+
+## #182
+One return with all its actual routes preserves why the record appeared
+without counting a use twice. Keeping the authored hop distinct lets
+learning act on actual use and learned connections.
+
+## #183
+A turn's recorded context is evidence of what she received. Projecting
+those routes under the reader's own rights preserves that evidence without
+using it to reveal withheld records or teach the graph.
+
 ## #184
 The retrieval record measures what the search chose. Context already in the room has no return path, so treating it as a return would make the record misleading and charge a route it never took. The present record lets the resident see where she drew on material she had regardless of search.
 
@@ -1182,3 +1205,10 @@ A reach can be curiosity, evidence of use or an incomplete observation. Joining 
 
 ## #197
 The resident can inspect the evidence from her turn, the witness can inspect what his agreement lets him see, and operators can read limited patterns. Keeping these reads projected and the classifier inert preserves both privacy and the distinction between observed behavior and a filing.
+
+## #198
+A coder's turn-start, which waits on the whole assembly before its runtime is given anything, took 20 to 23 seconds in production on 2026-12-18 and its client gave up at 20, so the coder got no context and no delegation lease. The pins, the madeleine and the ranked index were each three to four and a half seconds: each read every bookmark and its domain on its own, the madeleine twice, and each domain read reached every message of every anchor turn, sorted and thinned to one a turn, so it grew with the length of the turns bookmarked rather than with the bookmarks. Bookmarks do not change between a turn's prefix and its sections, so one read serves all three. One message answers for its turn because the turn's messages carry its domain together. The refresh needs only each row's hash and model, and the check before a query only whether a row exists, yet both loaded every embedding.
+
+## #202
+
+A coder call uses the resident's actor and should honor her stop before it can write or send. A per-turn latch closes the remaining call path even while the external process is running. Carrying the first label into the event and using the common stop line makes the record describe what happened, including after a retry. Clearing the latch at capture or session end keeps the next turn independent.

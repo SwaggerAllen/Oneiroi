@@ -53,3 +53,9 @@ model", "generate", "regenerate" or "error" as a heading, and "AI
 refused" is never a feedback option. The client says Lily, you, your
 agreement with Lily, who looks after Lily; the schema's words appear
 only in settings and contract copy or not at all.
+
+After a safe-word stop (brain#209, kumbukumbu#202), the
+transcript renders the platform's stop line after the words it kept. The
+line names the first dropped call when present. If a runner's cut words
+did not come back, the transcript says so. The same line is visible in an
+authorized read-only coder transcript.

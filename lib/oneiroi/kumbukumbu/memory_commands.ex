@@ -13,8 +13,13 @@ defmodule Oneiroi.Kumbukumbu.MemoryCommands do
         :line,
         :summary,
         :proposal_ref,
-        :register
+        :register,
+        :authored_citations
       ]
+  end
+
+  defmodule ChangeBookmarkCitation do
+    use Oneiroi.Command, fields: [:id, :number, :selector, :revoked, :note]
   end
 
   defmodule ExtendBookmark do

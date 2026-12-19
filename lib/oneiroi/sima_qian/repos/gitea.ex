@@ -91,8 +91,8 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
 
   @impl true
   def tree_at(repo, commit) do
-    with {:ok, {inst, org, name}} <- Gitea.locate(repo) do
-      case tree_pages(inst, org, name, commit, 1, []) do
+    with {:ok, located} <- Gitea.locate(repo) do
+      case pinned_tree(located, commit) do
         # Gitea answers an unknown commit 400, a missing repository 404;
         # the tree of a commit that exists is never empty of its commit.
         {:ok, []} -> absent_commit(commit)
@@ -101,6 +101,25 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
       end
     end
   end
+
+  # A full commit's tree never changes, so it is kept under that commit
+  # as the head's is (sima-qian#90, sima-qian#93); a short sha is read
+  # each time, since what it names is the repository's to say. An empty
+  # answer is not kept: it is read as an absent commit.
+  defp pinned_tree({inst, org, name} = located, commit) do
+    if is_binary(commit) and Regex.match?(~r/\A[0-9a-f]{40}\z/, commit),
+      do: kept_tree(located, commit, Cache.get({:tree, inst, org, name, commit})),
+      else: tree_pages(inst, org, name, commit, 1, [])
+  end
+
+  defp kept_tree({inst, org, name}, commit, nil) do
+    with {:ok, [_ | _] = files} <- tree_pages(inst, org, name, commit, 1, []) do
+      Cache.put({:tree, inst, org, name, commit}, files)
+      {:ok, files}
+    end
+  end
+
+  defp kept_tree(_located, _commit, files), do: {:ok, files}
 
   @impl true
   # The one commit a short sha names (sima-qian#89). Gitea's own lookup

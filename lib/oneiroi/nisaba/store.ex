@@ -5,7 +5,7 @@ defmodule Oneiroi.Nisaba.Store do
   resident's scope. The witness reads them through the resident's scope
   after the witnessing check, as every resident surface is read.
   """
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, dynamic: 1, dynamic: 2]
 
   alias Oneiroi.Repo
 
@@ -99,6 +99,33 @@ defmodule Oneiroi.Nisaba.Store do
         select: type(coalesce(sum(u.cost_nanos), 0), :integer)
       )
     )
+  end
+
+  @doc """
+  Nano-dollars spent on each purpose in its own `[from, to)`, one read for
+  all of them: `%{purpose => nanos}`, a purpose with nothing spent at 0.
+  """
+  @spec spent_each([{String.t(), DateTime.t(), DateTime.t()}]) :: %{
+          String.t() => non_neg_integer()
+        }
+  def spent_each([]), do: %{}
+
+  def spent_each(windows) do
+    within =
+      Enum.reduce(windows, dynamic(false), fn {purpose, from, to}, acc ->
+        dynamic([u], ^acc or (u.purpose == ^purpose and u.at >= ^from and u.at < ^to))
+      end)
+
+    spent =
+      from(u in Usage,
+        where: ^within,
+        group_by: u.purpose,
+        select: {u.purpose, type(coalesce(sum(u.cost_nanos), 0), :integer)}
+      )
+      |> Repo.all()
+      |> Map.new()
+
+    Map.new(windows, fn {purpose, _from, _to} -> {purpose, Map.get(spent, purpose, 0)} end)
   end
 
   @doc "Spend since `since`, grouped by purpose, model or actor, over the purposes named."

@@ -394,9 +394,26 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
-  @doc "Every house letter, oldest first (kumbukumbu#44)."
-  @spec house_letters() :: [HouseLetter.t()]
-  def house_letters, do: Repo.all(from(l in HouseLetter, order_by: l.number))
+  # The row policy is a three-way OR and never an index condition
+  # (20261201000200), so a read that names only its resident names it
+  # here, or Postgres walks every resident's letters.
+  @doc "Every house letter of `resident_id`, oldest first (kumbukumbu#44)."
+  @spec house_letters(String.t()) :: [HouseLetter.t()]
+  def house_letters(resident_id),
+    do: Repo.all(from(l in HouseLetter, where: l.resident_id == ^resident_id, order_by: l.number))
+
+  @doc "The writing turn of each of `resident_id`'s letters among `numbers`: `{number, turn_ref, from_session}`."
+  @spec house_letter_turns(String.t(), [integer()]) :: [
+          {integer(), String.t() | nil, String.t() | nil}
+        ]
+  def house_letter_turns(resident_id, numbers),
+    do:
+      Repo.all(
+        from(l in HouseLetter,
+          where: l.resident_id == ^resident_id and l.number in ^numbers,
+          select: {l.number, l.turn_ref, l.from_session}
+        )
+      )
 
   @doc "The house letters addressed to exactly the session `key`, oldest first (kumbukumbu#137, #143)."
   @spec house_letters_to(String.t()) :: [HouseLetter.t()]
@@ -1237,6 +1254,23 @@ defmodule Oneiroi.Kumbukumbu.Store do
     Repo.one(from(f in query, limit: 1))
   end
 
+  @doc """
+  The settled feedback of `resident_id`'s turns among `turn_refs`, in
+  one read (a letter page's citations): every row, ordered by turn and
+  conversation, for the caller to pick from as `settled_feedback/2` does.
+  """
+  @spec settled_feedbacks(String.t(), [String.t()]) :: [struct()]
+  def settled_feedbacks(_resident_id, []), do: []
+
+  def settled_feedbacks(resident_id, turn_refs),
+    do:
+      Repo.all(
+        from(f in Oneiroi.Kumbukumbu.Store.TurnFeedback,
+          where: f.resident_id == ^resident_id and f.turn_ref in ^turn_refs,
+          order_by: [f.turn_ref, f.session_key]
+        )
+      )
+
   @doc "The outputs dispatched after a captured reply, under its resident scope."
   @spec delivered_feedback_outputs(String.t(), String.t()) :: [map()]
   def delivered_feedback_outputs(key, turn_ref) do
@@ -1457,6 +1491,19 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @spec vectors() :: [Vector.t()]
   def vectors, do: Repo.all(from(v in Vector, order_by: [v.kind, v.number]))
 
+  @doc "Each row of the madeleine's index without its embedding: what a refresh compares (kind, number, hash, model)."
+  def vector_keys,
+    do:
+      Repo.all(
+        from(v in Vector,
+          order_by: [v.kind, v.number],
+          select: %{kind: v.kind, number: v.number, hash: v.hash, model: v.model}
+        )
+      )
+
+  @doc "Whether the madeleine's index holds any row of `kind`, read without loading one."
+  def any_vector?(kind), do: Repo.exists?(from(v in Vector, where: v.kind == ^kind))
+
   @doc "One row of the madeleine's index."
   def vector(kind, number),
     do: Repo.one(from(v in Vector, where: v.kind == ^kind and v.number == ^number))
@@ -1647,6 +1694,41 @@ defmodule Oneiroi.Kumbukumbu.Store do
       Repo.all(
         from(p in BookmarkProposal, where: p.state in ^states, order_by: [asc: p.proposed_at])
       )
+
+  @doc "Bookmarks readable for citation following or witness read-back (kumbukumbu#180, #181)."
+  def readable_citation_bookmarks([], _session_key), do: MapSet.new()
+
+  def readable_citation_bookmarks(numbers, session_key) do
+    numbers
+    |> citation_bookmarks()
+    |> citation_bookmark_door(session_key)
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
+  defp citation_bookmarks(numbers) do
+    from(b in Bookmark,
+      left_join: s in Session,
+      on: s.resident_id == b.resident_id and s.key == b.session_key,
+      left_join: m in Message,
+      on:
+        m.resident_id == b.resident_id and m.session_key == b.session_key and
+          m.turn_ref == b.anchor_ref and m.sealed,
+      where: b.number in ^numbers and is_nil(m.sequence),
+      select: b.number,
+      distinct: true
+    )
+  end
+
+  defp citation_bookmark_door(query, nil) do
+    from([_b, s] in query, where: is_nil(s.key) or s.private == false or s.shared)
+  end
+
+  defp citation_bookmark_door(query, key) do
+    from([_b, s] in query,
+      where: is_nil(s.key) or s.private == false or s.shared or s.key == ^key
+    )
+  end
 
   @doc "The keys of the private sessions she has not shared (kumbukumbu#28)."
   @spec locked_keys() :: [String.t()]

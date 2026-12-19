@@ -12,6 +12,7 @@ import { TraversalList, TraversalRunView } from './Traversals';
 // The index's part of the context (the index plugin's section key), which
 // carries default context's run (brain#178).
 const INDEX = 'index';
+const CITED_MEMORIES = 'cited_memories';
 
 /**
  * On her reply: what she was given that turn (brain#, the context's parts
@@ -82,11 +83,14 @@ function Given({ residentId, turnRef }: { residentId: string; turnRef: string })
   const traversals = useQuery({ queryKey: chatKey(residentId, 'traversals', turnRef), queryFn: () => api.traversals(residentId, turnRef), staleTime: Infinity });
   const total = (parts.data ?? []).reduce((n, p) => n + p.tokens, 0);
   const runs = traversals.data?.runs ?? [];
-  const hasIndex = (parts.data ?? []).some((p) => p.label === INDEX);
-  // Default context's run rides the index part it explains; with no index
-  // part to carry it, it reads among the rest.
-  const indexRuns = hasIndex ? runs.filter((r) => r.origin === 'default_context') : [];
-  const others = runs.filter((r) => !indexRuns.includes(r));
+  const runsForPart = {
+    [INDEX]: runs.filter((r) => r.origin === 'default_context'),
+    [CITED_MEMORIES]: runs.filter((r) => r.origin === 'citation_arrivals'),
+  };
+  const attached = (parts.data ?? []).flatMap((part) =>
+    part.label === INDEX || part.label === CITED_MEMORIES ? runsForPart[part.label] : [],
+  );
+  const others = runs.filter((r) => !attached.includes(r));
   return (
     <div className={css.panel} style={{ flexBasis: '100%' }}>
       {parts.isPending && <p className={css.note}>Reading what she was given…</p>}
@@ -97,7 +101,7 @@ function Given({ residentId, turnRef }: { residentId: string; turnRef: string })
         .map((p) => (
           <details key={`${p.position}-${p.label}`}>
             <summary className={css.summary}>
-              {p.label} · {p.tokens.toLocaleString()} tokens
+              {p.label === CITED_MEMORIES ? 'Cited memories' : p.label} · {p.tokens.toLocaleString()} tokens
             </summary>
             {p.reason && <p className={css.note}>{p.reason}</p>}
             {p.reason_missing && <p className={css.note}>The reason could not be verified ({p.reason_missing}).</p>}
@@ -109,10 +113,12 @@ function Given({ residentId, turnRef }: { residentId: string; turnRef: string })
             {p.status === 'missing' && <p className={css.note}>The stored words are missing ({p.digest}).</p>}
             {p.status === 'differs' && <p className={css.note}>The stored words differ from the recorded fingerprint ({p.digest}).</p>}
             {p.status === 'withheld' && <p className={css.note}>This history includes a sealed turn.</p>}
-            {p.label === INDEX &&
-              indexRuns.map((r) => (
+            {(p.label === INDEX || p.label === CITED_MEMORIES) &&
+              runsForPart[p.label].map((r) => (
                 <details key={r.id}>
-                  <summary className={css.summary}>Why each line came</summary>
+                  <summary className={css.summary}>
+                    {p.label === INDEX ? 'Why each line came' : 'Citation routes'}
+                  </summary>
                   <TraversalRunView run={r} />
                 </details>
               ))}

@@ -20,6 +20,7 @@ defmodule Oneiroi.Brain do
     top_level?: true,
     deps: [
       Oneiroi,
+      Oneiroi.Brain.SafeWord,
       Req,
       Req.Response,
       Commanded.Event.Handler,
@@ -495,10 +496,10 @@ defmodule Oneiroi.Brain do
   )
 
   @doc "The runner turn an MCP call belongs to (kumbukumbu#41, brain#155, #172): the one its run's MCP config pins, refused by name when its adapter does not hold it; else the one named, else its newest held; nil when it holds none."
-  @spec runner_turn(String.t(), String.t(), String.t() | nil, String.t() | nil) ::
-          {:ok, map()} | {:error, term()} | nil
-  defexport(runner_turn(resident_id, adapter, named, pinned),
-    do: RunnerService.turn_for(resident_id, adapter, named, pinned)
+  @spec runner_turn(String.t(), String.t(), String.t() | nil, String.t() | nil, String.t() | nil) ::
+          {:ok, map()} | {:error, term()} | {:safe_word, String.t()} | nil
+  defexport(runner_turn(resident_id, adapter, named, pinned, label \\ nil),
+    do: RunnerService.turn_for(resident_id, adapter, named, pinned, label)
   )
 
   @doc "Keeps a tool call her runner turn made through MCP, for its capture (brain#159)."
@@ -644,7 +645,8 @@ defmodule Oneiroi.Brain do
           :late,
           :answer_by,
           :surface_kind,
-          :surface_additions
+          :surface_additions,
+          :wake_refs
         ])
       )
   )

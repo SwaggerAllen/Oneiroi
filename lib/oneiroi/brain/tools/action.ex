@@ -6,10 +6,13 @@ defmodule Oneiroi.Brain.Tools.Action do
   """
 
   @registry [
+    {"book", "list", "book_list", :deny},
     {"book", "read", "book_read", :deny},
     {"book", "unread", "book_unread", :deny},
     {"bookmark", "accept", "bookmark_accept", :deny},
     {"bookmark", "add", "bookmark_add", :deny},
+    {"bookmark", "citation_restore", "citation_restore", :deny},
+    {"bookmark", "citation_revoke", "citation_revoke", :deny},
     {"bookmark", "decline", "bookmark_decline", :deny},
     {"bookmark", "extend", "bookmark_extend", :deny},
     {"bookmark", "list", "bookmark_list", :deny},
@@ -56,6 +59,7 @@ defmodule Oneiroi.Brain.Tools.Action do
     {"household", "profile", "household_profile", :deny},
     {"household", "promote", "household_promote", :deny},
     {"household", "react", "household_react", :deny},
+    {"household", "list", "household_list", :deny},
     {"household", "read", "household_read", :deny},
     {"household", "register", "household_register", :deny},
     {"household", "reply", "household_reply", :deny},

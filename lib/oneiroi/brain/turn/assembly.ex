@@ -13,6 +13,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.ContextCitations
   alias Oneiroi.Brain.History
+  alias Oneiroi.Brain.Pieces
   alias Oneiroi.Brain.Plugin
   alias Oneiroi.Brain.Plugins
   alias Oneiroi.Brain.ReachContext
@@ -62,6 +63,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # turn records, the messages the model is sent. A real turn, a trial
   # and the witness's preview all come through here (brain#41).
   def build(row, turn, text) do
+    turn = with_bookmarks(turn)
     count = Config.fetch!(:brain, :transcript_messages)
     {rest, index} = turn_sections(row, turn, text)
     sections = prefix_sections(row, turn) ++ rest ++ c0_section(turn)
@@ -409,6 +411,18 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     end
   end
 
+  @doc """
+  The turn with its bookmarks read once (kumbukumbu#198): the pins in
+  the prefix and the ranked index and the madeleine after it each read
+  every bookmark with its domain, and a turn's three reads were the same
+  read, so it is taken here and handed to each. A turn map that already
+  holds them keeps them.
+  """
+  def with_bookmarks(%{resident_id: resident_id} = turn) when is_binary(resident_id),
+    do: Map.put_new_lazy(turn, :bookmark_rows, fn -> Kumbukumbu.turn_bookmarks(resident_id) end)
+
+  def with_bookmarks(turn), do: turn
+
   # The always-loaded prefix (brain#12, #27): the prompt, the identity
   # files and the contract, the same for every turn of a session until a
   # file or the contract changes. An adapter's session gives it once, at
@@ -451,7 +465,15 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     # Ranked memory off (agathos-daimon#34): no vector, so the index falls
     # back to time order; the madeleine still reads the turn's words.
     ranked = Oneiroi.AgathosDaimon.switch_on?(turn.resident_id, "ranked_memory")
-    index = Kumbukumbu.ranked_index(turn.resident_id, turn.session_key, ranked && vector)
+
+    index =
+      Kumbukumbu.ranked_index(
+        turn.resident_id,
+        turn.session_key,
+        ranked && vector,
+        Map.get(turn, :bookmark_rows)
+      )
+
     {session, _count} = session_of(turn)
     summary = session && session.summary
     ctx = %{text: text, vector: vector, index: index, session: session}
@@ -477,7 +499,80 @@ defmodule Oneiroi.Brain.Turn.Assembly do
           Plugins.sections(plugin, turn, ctx)
       end)
 
-    {sections, index}
+    {with_citation_arrivals(turn, sections), index}
+  end
+
+  # Follow the common-memory lines that survived plugin selection.
+  @citation_sources ["index", "exploration"]
+  @carried_bookmarks ["timeline", "madeleine"]
+
+  defp with_citation_arrivals(%{mode: mode}, sections) when mode in [:trial, :oracle],
+    do: sections
+
+  defp with_citation_arrivals(turn, sections) do
+    {before, rest} = Enum.split_while(sections, &(&1.label not in @citation_sources))
+    {retrieved, after_retrieval} = Enum.split_while(rest, &(&1.label in @citation_sources))
+
+    case retrieved do
+      [] ->
+        sections
+
+      [first | others] ->
+        carried = bookmark_refs(sections, @carried_bookmarks) ++ citation_pins(turn)
+        sources = bookmark_refs(retrieved, @citation_sources)
+
+        audience = Map.get(turn, :audience)
+
+        case Kumbukumbu.citation_arrivals(
+               turn.resident_id,
+               turn.session_key,
+               sources,
+               carried,
+               audience,
+               Map.get(turn, :bookmark_rows)
+             ) do
+          nil ->
+            sections
+
+          arrivals ->
+            first = with_citation_evidence(first, arrivals, turn.mode)
+
+            before ++ [first | others] ++ citation_section(turn, arrivals) ++ after_retrieval
+        end
+    end
+  end
+
+  defp with_citation_evidence(first, _arrivals, :preview), do: first
+
+  defp with_citation_evidence(first, arrivals, _mode) do
+    update_in(
+      first.injection,
+      &Map.merge(&1, %{citation_run: arrivals.run, citation_paths: arrivals.citation_paths})
+    )
+  end
+
+  defp bookmark_refs(sections, labels) do
+    for %{label: label, injection: injection} <- sections,
+        label in labels,
+        number <- Map.get(injection, :refs, []),
+        uniq: true,
+        do: number
+  end
+
+  defp citation_pins(turn) do
+    if Plugins.Pins in Plugins.active(Plugins.prefix(), turn) do
+      turn.resident_id
+      |> Kumbukumbu.pins(turn.session_key, Map.get(turn, :bookmark_rows))
+      |> Enum.map(& &1.number)
+    else
+      []
+    end
+  end
+
+  defp citation_section(turn, arrivals) do
+    arrivals.label
+    |> section(arrivals.text, arrivals.reason, %{refs: arrivals.refs})
+    |> Pieces.put(Pieces.bookmarks(turn.resident_id, Pieces.numbered_lines(arrivals.text)))
   end
 
   # The domain this conversation is in now (P23-R1, kumbukumbu#72), so

@@ -65,6 +65,114 @@ PIDS=""
 RUNNING=0
 BEAT_AT=0
 
+safe_word="$(printf ouroboros | LC_ALL=C tr a-z A-Z)"
+
+# Read only the new raw input, carrying a bounded token and an unfinished
+# escape between deltas. Only ASCII word characters need distinct values.
+# A final sentinel preserves newlines without making a delta edge a boundary.
+scan_input() {
+  local block="$1" end="$2"
+  LC_ALL=C awk -v word="$safe_word" -v end="$end" '
+    # Recognize the transport field lexically. Only unescaped punctuation
+    # outside strings changes nesting. Never decode a partial JSON object.
+    function emit(c, raw) {
+      if (raw && c == "\"") {
+        quoted = !quoted
+        if (!quoted && key) key = 0
+      } else if (!quoted && raw) {
+        if (c == "{" || c == "[") depth++
+        if (depth == 1 && (c == "{" || c == ",")) {
+          key = 1
+          prefix = ""
+          skip = 0
+        }
+        if (depth == 1 && c == ":") skip = (prefix == "turn")
+        if (c == "}" || c == "]") depth--
+      } else if (key && length(prefix) < 5) {
+        prefix = prefix (c ~ /^[turn]$/ ? c : "-")
+      }
+      if (skip) return
+      if (c ~ /^[A-Za-z0-9_]$/) {
+        if (length(token) <= length(word)) token = token c
+      } else {
+        if (token == word) caught = 1
+        token = ""
+      }
+    }
+    function read_char(c,  i,n) {
+      if (pending == "\\") {
+        if (c == "u") { pending = pending c; return }
+        pending = ""
+        emit(" ")
+        if (c ~ /^["\\\/bfnrt]$/) return
+      } else if (pending != "") {
+        if (c ~ /^[0-9A-Fa-f]$/) {
+          pending = pending c
+          if (length(pending) < 6) return
+          n = 0
+          for (i = 3; i <= 6; i++)
+            n = n*16 + index("0123456789abcdef", tolower(substr(pending,i,1))) - 1
+          emit(n < 128 ? sprintf("%c", n) : " ")
+          pending = ""
+          return
+        }
+        # Invalid unicode escape: replay its raw characters.
+        for (i = 1; i <= length(pending); i++) emit(substr(pending,i,1))
+        pending = ""
+      }
+      if (c == "\\") pending = c
+      else emit(c, 1)
+    }
+    NR == 1 { token = $0; next }
+    NR == 2 { pending = $0; next }
+    NR == 3 { depth = $1; quoted = $2; key = $3; skip = $4; prefix = $5; next }
+    {
+      if (NR > 4) read_char("\n")
+      for (i = 1; i <= length($0); i++) read_char(substr($0,i,1))
+    }
+    END {
+      if (end == "content_block_stop") emit(" ")
+      print token
+      print pending
+      print depth+0, quoted+0, key+0, skip+0, prefix
+      exit !caught
+    }
+  ' "$block.state" - > "$block.next"
+  local result=$?
+  mv "$block.next" "$block.state"
+  return "$result"
+}
+
+# Only the stream envelope is JSON here. Keep the exact bytes for complete
+# separately from the scanner state, one pair of files per block.
+tool_stop() {
+  local dir="$1" line="$2" type index block
+  read -r type index < <(printf '%s' "$line" | jq -r '
+    .event | select(.content_block.type == "tool_use" or
+      .delta.type == "input_json_delta" or .type == "content_block_stop") |
+    "\(.type) \(.index)"')
+  [[ "$index" =~ ^[0-9]+$ ]] || return 1
+  block="$dir/block-$index"
+  case "$type" in
+    content_block_start)
+      printf '%s' "$line" | jq -j '.event.content_block.name' > "$block.name"
+      printf '\n\n0 0 0 0\n' > "$block.state"
+      : > "$block.input"
+      return 1 ;;
+    content_block_delta|content_block_stop)
+      [ -f "$block.state" ] || return 1
+      printf '%s' "$line" | jq -j '.event.delta.partial_json // ""' > "$block.delta"
+      cat "$block.delta" >> "$block.input"
+      if { cat "$block.delta"; printf '\n'; } | scan_input "$block" "$type"; then
+        jq -cn --rawfile name "$block.name" --rawfile input "$block.input" \
+          '{name: $name, input: $input}' > "$dir/dropped"
+        return 0
+      fi
+      [ "$type" != content_block_stop ] || rm -f "$block.state" ;;
+  esac
+  return 1
+}
+
 say() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) runner $*"; }
 
 load() {
@@ -195,6 +303,7 @@ run_claude_code() {
   jq -r '.system' "$ctx" > "$dir/system"
   jq -r '[.opening[].text] | join("\n\n")' "$ctx" > "$dir/opening"
   : > "$dir/texts"
+  : > "$dir/dropped"
   mkfifo "$dir/stream"
   # The opening goes on stdin and the system prompt in a file: either
   # can be longer than a command line may be.
@@ -226,18 +335,17 @@ run_claude_code() {
         delta="$(printf '%s' "$line" |
           jq -j 'select(.event.type == "content_block_delta" and .event.delta.type == "text_delta") | .event.delta.text' 2>/dev/null)"
         current="$current$delta"
-        case "$current" in
-          *OUROBOROS*)
-            printf '%s' "${current%%OUROBOROS*}" > "$dir/cut"
-            # The run first, then what it spawned: killed the other way
-            # round, a run waiting on a child it just lost goes on to its
-            # next line before its own kill lands.
-            kids="$(pgrep -P "$pid" 2> /dev/null)"
-            kill "$pid" 2> /dev/null
-            [ -z "$kids" ] || kill $kids 2> /dev/null
-            break
-            ;;
-        esac
+        if [[ "$current" == *"$safe_word"* ]]; then
+          printf '%s' "${current%%"$safe_word"*}" > "$dir/cut"
+        elif tool_stop "$dir" "$line"; then
+          printf '%s' "$current" > "$dir/cut"
+        else
+          continue
+        fi
+        kids="$(pgrep -P "$pid" 2> /dev/null)"
+        kill "$pid" 2> /dev/null
+        [ -z "$kids" ] || kill $kids 2> /dev/null
+        break
         ;;
       assistant)
         printf '%s' "$line" | jq -c '.message.content[]? | select(.type == "text") | .text' >> "$dir/texts" 2>/dev/null
@@ -287,7 +395,9 @@ take() {
   if [ -f "$dir/cut" ]; then
     # Her safe word: the run is ended, and her words up to it are hers.
     body="$(jq -cn --rawfile cut "$dir/cut" --slurpfile said "$dir/texts" \
-      '{reply: $cut, said: $said, stopped: "ouroboros"}')"
+      --slurpfile dropped "$dir/dropped" \
+      '{reply: $cut, said: $said, stopped: "ouroboros"} +
+       (if $dropped[0] then {dropped: $dropped[0]} else {} end)')"
     status="$(post "$BASE/turns/$ref/complete" "$body")"
     say "stopped $ref at her safe word ($status)"
   elif [ -s "$dir/result" ] && jq -e '.is_error != true and .subtype == "success"' "$dir/result" > /dev/null 2>&1; then

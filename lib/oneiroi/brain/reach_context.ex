@@ -11,7 +11,7 @@ defmodule Oneiroi.Brain.ReachContext do
     explicit = Enum.flat_map(injections, &(&1[:reach_refs] || []))
 
     seeds = targets(uses, "seed", ["index"])
-    returned = targets(uses, "returned", ["index", "explored"])
+    returned = targets(uses, "returned", ["index", "explored", "citation"])
 
     %{
       slug: slug,

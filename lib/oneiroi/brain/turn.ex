@@ -114,6 +114,10 @@ defmodule Oneiroi.Brain.Turn do
     injections: [],
     tools: [],
     uses: [],
+    wake_refs: %{},
+    refused: %{},
+    tool_round: 1,
+    feedback_repair: :unused,
     feedback: %{answer: nil, outputs: []},
     reach: %{context: nil, actions: []},
     trace: []
@@ -323,6 +327,12 @@ defmodule Oneiroi.Brain.Turn do
       |> Tools.open_surface()
       |> Compaction.prepare()
 
+    finish_open(turn, row, text)
+  end
+
+  defp finish_open(%{dropped_call: _} = turn, _row, _text), do: {turn, []}
+
+  defp finish_open(turn, row, text) do
     %{messages: messages, injections: injections, reach_context: reach_context} =
       Assembly.build(row, turn, text)
 
@@ -335,7 +345,7 @@ defmodule Oneiroi.Brain.Turn do
           injections ++ Notices.notice_injections(turn) ++ Assembly.surface_injection(turn)
     }
 
-    Live.broadcast(resident_id, session_key, {:turn_started, turn.turn_ref})
+    Live.broadcast(turn.resident_id, turn.session_key, {:turn_started, turn.turn_ref})
     {turn, messages}
   end
 
@@ -360,6 +370,9 @@ defmodule Oneiroi.Brain.Turn do
 
     %{turn | surface: surface}
   end
+
+  defp converse({%{dropped_call: _} = turn, []}),
+    do: Capture.conclude({{:stopped, :safe_word, ""}, turn}, turn)
 
   defp converse({turn, messages}) do
     turn
@@ -435,6 +448,7 @@ defmodule Oneiroi.Brain.Turn do
       model: model,
       resident: Actor.new(:resident, resident_id, model),
       as: as,
+      wake_refs: Keyword.get(opts, :wake_refs, %{}),
       surface:
         SurfaceKind.state(
           SurfaceKind.opened(opts, :session),
@@ -601,8 +615,11 @@ defmodule Oneiroi.Brain.Turn do
         coder: runtime.coder
       })
       |> Tools.open_surface()
+      |> Assembly.with_bookmarks()
 
-    prefix = Assembly.prefix_sections(row, turn)
+    # The prefix reads and writes nothing else meanwhile, so its reads
+    # share one transaction and set the scope once (apsu#69).
+    prefix = Oneiroi.Scope.batch(fn -> Assembly.prefix_sections(row, turn) end)
     {sections, index} = Assembly.turn_sections(row, turn, text)
     sections = sections ++ adapter_surface(turn)
 

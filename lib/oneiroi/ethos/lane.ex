@@ -30,7 +30,7 @@ defmodule Oneiroi.Ethos.Lane do
           {:ok, %{embedded: non_neg_integer(), removed: non_neg_integer()}} | {:error, term()}
   def refresh(resident_id, %Actor{} = actor) do
     model = Config.fetch!(:ethos, :embedding_model)
-    {wanted, existing} = Scope.resident(resident_id, fn -> {wanted(), Store.vectors()} end)
+    {wanted, existing} = Scope.resident(resident_id, fn -> {wanted(), Store.vector_keys()} end)
     current = MapSet.new(existing, &{&1.kind, &1.number, &1.hash, &1.model})
     stale = Enum.reject(wanted, &MapSet.member?(current, {&1.kind, &1.number, &1.hash, model}))
     keep = MapSet.new(wanted, &{&1.kind, &1.number})
@@ -79,7 +79,7 @@ defmodule Oneiroi.Ethos.Lane do
       String.trim(text) == "" ->
         empty
 
-      not Scope.resident(resident_id, fn -> Store.vectors() != [] end) ->
+      not Scope.resident(resident_id, fn -> Store.any_vectors?() end) ->
         empty
 
       true ->
@@ -113,7 +113,7 @@ defmodule Oneiroi.Ethos.Lane do
       String.trim(text) == "" ->
         []
 
-      not Scope.resident(resident_id, fn -> Store.vectors() != [] end) ->
+      not Scope.resident(resident_id, fn -> Store.any_vectors?() end) ->
         []
 
       true ->

@@ -65,6 +65,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         [:number],
         kind: :read
       ),
+      citation_control_spec("citation_revoke", true),
+      citation_control_spec("citation_restore", false),
       spec(
         "memory_use",
         "How your retrieval has been used, target by target: how often each bookmark, document, transcript, habit or commitment was considered (ranked by the memory agent), returned (put in front of you, or handed back by a search or list) and used (opened, read or cited by you, or read whole with source_read or repo_read), and when last returned and used; a section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind narrows to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted. turn (a turn's ref) reads instead what that turn learned: what it used and from where (your list, your text, or both), the names refused, each connection it changed with its weight before and after, and what was missing, alongside its recorded memory reaches when available. patterns: true reads your retrieval pattern counts and their evidence gaps.",
@@ -154,6 +156,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         [],
         kind: :write,
         switch: "memory_learning",
+        constraints: [%{at_least_one: ~w(used no_memory)}],
         coerce: %{"used" => :wrap, "used[]" => :hash}
       )
     ]
@@ -204,6 +207,23 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     )
   end
 
+  def call(name, args, turn) when name in ["citation_revoke", "citation_restore"] do
+    revoke? = name == "citation_revoke"
+    selector = args["occurrence"] || args["target"]
+
+    with :ok <-
+           Kumbukumbu.change_bookmark_citation(
+             turn.resident_id,
+             args["source"],
+             selector,
+             revoke?,
+             args["note"],
+             turn.resident
+           ) do
+      citation_answer(revoke?)
+    end
+  end
+
   # The revisions ride beside the bookmark's own words (F13: revision
   # adds, it does not overwrite).
   def call("bookmark_open", args, turn) do
@@ -232,9 +252,12 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
           |> Kumbukumbu.revisions_of("bookmark", b.number)
           |> Enum.map(&revision_line/1)
 
+        occurrences = Enum.map(b.authored_citations || [], &authored_line/1)
+
         answer =
           Enum.join(
-            ["##{b.number} #{b.line}", b.summary || ""] ++ revisions ++ ["" | lines],
+            ["##{b.number} #{b.line}", b.summary || ""] ++
+              occurrences ++ revisions ++ ["" | lines],
             "\n"
           )
 
@@ -375,7 +398,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
             proposal_ref: proposal.ref
           },
           turn.resident,
-          rewrites: true
+          rewrites: true,
+          writer_session_key: Map.get(turn, :session_key)
         )
         |> case do
           {:ok, %{number: number} = added} -> "Accepted as ##{number}." <> stored(added)
@@ -424,10 +448,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   # naming its check. Recorded as `used` through `feedback` for the
   # counts, with the reading, the list and the refusals for the learner.
   def call("memory_feedback", args, turn) do
-    with {:ok, names, flag} <- feedback_args(args),
-         :ok <- feedback_once(turn) do
-      given(turn, flag, names)
-    else
+    case feedback_once(turn) do
+      :ok -> given(turn, args["no_memory"] == true, Enum.uniq(args["used"] || []))
       {:refused, text} -> not_done() <> text
     end
   end
@@ -443,9 +465,53 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     {"Accepted as ##{n}.", turn}
   end
 
+  def answered("citation_revoke", _args, turn), do: {citation_answer(true), turn}
+  def answered("citation_restore", _args, turn), do: {citation_answer(false), turn}
+
   def answered(_name, _args, turn), do: {text(:ok), turn}
 
   # The filters she gave, for the next page's call: the same list.
+  defp citation_answer(true), do: "Citation revoked."
+  defp citation_answer(false), do: "Citation restored."
+
+  defp citation_control_spec(name, revoke?) do
+    description =
+      if revoke?,
+        do:
+          "Revoke an authored citation in your own bookmark without changing its words. Name the source bookmark number, then either one occurrence number shown by the bookmark open action or all occurrences of one target by citation. Give the reason as a note.",
+        else:
+          "Restore a revoked authored citation in your own bookmark. Name its source bookmark number, then one occurrence number or all occurrences of a target by citation."
+
+    spec(
+      name,
+      description,
+      %{
+        source: %{type: "integer", minimum: 1},
+        occurrence: %{type: "integer", minimum: 1},
+        target: %{type: "string"},
+        note: %{type: "string"}
+      },
+      if(revoke?, do: [:source, :note], else: [:source]),
+      kind: :write,
+      constraints: [%{exactly_one: ~w(occurrence target)}]
+    )
+  end
+
+  defp authored_line(%{"ordinal" => ordinal, "citation" => citation} = occurrence) do
+    line = "Citation #{ordinal}: #{citation}"
+
+    case occurrence do
+      %{"revoked" => true, "revoked_at" => date, "revocation_note" => note} ->
+        "#{line} (revoked #{date}: #{note})"
+
+      %{"bound" => false} ->
+        "#{line} (unbound for following)"
+
+      _ ->
+        line
+    end
+  end
+
   defp list_call(args) do
     for key <- ~w(pinned tag text from to across_domains),
         args[key] not in [nil, "", false],
@@ -633,26 +699,6 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
       {used, refused} ->
         feedback(turn, "list", used, refused)
-    end
-  end
-
-  defp feedback_args(args) do
-    used = Map.get(args, "used")
-    flag = Map.get(args, "no_memory")
-
-    cond do
-      not is_nil(flag) and not is_boolean(flag) ->
-        {:refused, "no_memory is #{inspect(flag)}: it is true or false."}
-
-      not is_nil(used) and not is_list(used) ->
-        {:refused, "used is #{inspect(used)}: it is a list of names, empty if nothing was used."}
-
-      is_nil(used) and flag != true ->
-        {:refused,
-         "give used, a list of what the turn used (empty if nothing was), or no_memory: true."}
-
-      true ->
-        {:ok, Enum.uniq(used || []), flag == true}
     end
   end
 

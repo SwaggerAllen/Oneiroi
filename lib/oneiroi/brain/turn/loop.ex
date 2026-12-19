@@ -7,6 +7,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   """
 
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Turn.Live
   alias Oneiroi.Brain.Uses
@@ -18,8 +19,6 @@ defmodule Oneiroi.Brain.Turn.Loop do
   @said {__MODULE__, :said}
 
   @stopped {__MODULE__, :stopped}
-
-  @safe_word ~r/\bOUROBOROS\b/
 
   # The tool loop (spec §5): a round is one streamed call; tool calls run
   # against the core and go back as `tool` messages for the next round,
@@ -33,7 +32,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
 
     case ask(turn, request) do
       {:ok, %Result{} = result} ->
-        finish_round(turn, messages, round, rounds, result)
+        finish_round(Map.put(turn, :tool_round, round), messages, round, rounds, result)
 
       other ->
         {other, turn}
@@ -49,7 +48,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
         {{:ok, result}, turn}
 
       {nil, calls} ->
-        case Enum.split_while(calls, &(not safe_word?(to_string(&1.arguments)))) do
+        case SafeWord.split(calls) do
           {_before, []} -> with_calls(turn, messages, round, rounds, result, calls)
           {before, [dropped | _rest]} -> stopped_in_call(turn, result, before, dropped)
         end
@@ -79,8 +78,8 @@ defmodule Oneiroi.Brain.Turn.Loop do
       # is recorded and the reply stands, with no further round, so
       # the feedback costs no extra call.
       feedback_only?(calls, result) ->
-        {_results, turn} = run_tools(turn, calls)
-        {{:ok, %{result | tool_calls: []}}, turn}
+        {results, turn} = run_tools(turn, calls)
+        repair_feedback(turn, messages, %{result | tool_calls: []}, calls, results)
 
       round < rounds ->
         {results, turn} = run_tools(turn, calls)
@@ -115,8 +114,56 @@ defmodule Oneiroi.Brain.Turn.Loop do
       # Words beside calls at the bound: they stand, and the turn is
       # still one that ran out of rounds (sunna#26 continues it).
       true ->
-        {_results, turn} = run_tools(turn, Enum.filter(calls, &feedback_call?/1))
-        {{:ok, result}, Map.put(turn, :rounds_spent, true)}
+        feedback = Enum.filter(calls, &feedback_call?/1)
+        {results, turn} = run_tools(turn, feedback)
+        repair_feedback(Map.put(turn, :rounds_spent, true), messages, result, feedback, results)
+    end
+  end
+
+  # Only terminal results need delivery. A successful call owns the
+  # slot, and ordinary rounds already return their results (brain#198).
+  defp repair_feedback(turn, messages, result, calls, results) do
+    if calls != [] and turn.mode not in [:trial, :oracle] and is_nil(turn.feedback.answer) and
+         Map.get(turn, :feedback_repair, :unused) == :unused do
+      turn = Map.put(turn, :feedback_repair, :spent)
+      assistant = %{role: :assistant, content: result.content, tool_calls: wire_calls(calls)}
+
+      request =
+        Request.new(turn.model, messages ++ [assistant | results],
+          tools: Tools.feedback_definition(turn)
+        )
+
+      original = %{result | tool_calls: []}
+
+      case ask(turn, request) do
+        {:ok, reply} -> finish_repair(turn, original, reply)
+        {:stopped, by, said} -> {{:stopped, by, to_string(original.content) <> said}, turn}
+        {:error, _} -> {{:ok, original}, turn}
+      end
+    else
+      {{:ok, result}, turn}
+    end
+  end
+
+  defp finish_repair(turn, original, reply) do
+    calls = Enum.filter(reply.tool_calls, &feedback_call?/1)
+
+    case {stop_asked(), SafeWord.split(calls)} do
+      {nil, {before, [dropped | _]}} ->
+        stopped_in_call(turn, original, before, dropped)
+
+      {nil, {calls, []}} ->
+        {_, turn} = run_tools(turn, calls)
+
+        words =
+          if blank?(reply.content),
+            do: original.content,
+            else: to_string(original.content) <> "\n\n" <> reply.content
+
+        {{:ok, %{original | content: words}}, turn}
+
+      {by, _} ->
+        {{:stopped, by, to_string(original.content)}, turn}
     end
   end
 
@@ -236,7 +283,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
       said = Process.get(@said, "") <> delta
       Process.put(@said, said)
 
-      by = if safe_word?(said), do: :safe_word, else: stop_asked()
+      by = if SafeWord.in?({:text, said}), do: :safe_word, else: stop_asked()
 
       if by && is_nil(Process.get(@stopped)) do
         Process.put(@stopped, by)
@@ -252,15 +299,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
     end
   end
 
-  defp safe_word?(text), do: Regex.match?(@safe_word, text)
-
-  # Her words up to and including the safe word; the witness's stop keeps
-  # everything that arrived.
-  defp up_to_stop(text, :safe_word) do
-    [{start, length}] = Regex.run(@safe_word, text, return: :index)
-    binary_part(text, 0, start + length)
-  end
-
+  defp up_to_stop(text, :safe_word), do: SafeWord.cut(text)
   defp up_to_stop(text, _by), do: text
 
   defp stop_asked do

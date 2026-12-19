@@ -34,6 +34,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
         line: e.line,
         summary: e.summary,
         register: e.register,
+        authored_citations: e.authored_citations,
         added_by_kind: actor_field(e.actor, :kind),
         added_by_id: actor_field(e.actor, :id),
         added_by_model: actor_field(e.actor, :model),
@@ -45,6 +46,10 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
       conflict_target: [:resident_id, :number]
     )
     |> accept_proposal(e)
+  end)
+
+  fold(%Events.BookmarkCitationsChanged{} = e, _metadata, fn multi ->
+    set_bookmark(multi, e.id, e.number, authored_citations: e.authored_citations)
   end)
 
   fold(%Events.BookmarkExtended{} = e, _metadata, fn multi ->

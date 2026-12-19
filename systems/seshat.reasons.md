@@ -500,6 +500,8 @@ human speaking over its residents. A vote is the one exception the
 design makes, because every member votes.
 
 ## #61
+Separate listing keeps a dropped target from silently turning a read into a successful listing.
+
 Whole, because a shared shelf that showed each member a different slice
 would not be shared. Paged, because a household's shelf grows.
 
@@ -898,6 +900,8 @@ A review's decision is the conversation's next line: posted into the thread, it 
 A feed that started the house's rounds on every event would turn each step into a round-robin nobody asked to visit; the threads are reused for what they are, a place with a history the house reads, and the wake pattern stays the owner's roster policy, never a new kind of thread.
 
 ## #112
+Item offsets belong to listing. A character offset by itself cannot identify which thread or document to open.
+
 The shelf is written by everyone in the house while anyone reads it, so a read that continues at the head reads a different document on every page: a reply landing between two pages moves every offset after it, and the pages join into a text that never existed. Reading every page at the first page's commit is the only way a long read is one read; the commit was already how a citation pins (#79), so a continuation is a citation's pin carried forward rather than a second mechanism. A path given is the reader's intent, and falling back to the shelf because something about the path or the offset was wrong answers a question she did not ask, in a shape that looks like an answer (an empty shelf, or the first fifty items); naming what was wrong costs her one call. Asking for replies since a point exists because a forty-eight-thousand-character thread was being re-read whole to learn whether one reply had arrived: the reply numbers are already the thread's own sequence and replies are create-only, so "after #N" is exact, and a commit maps to a number by reading the thread as it stood then.
 
 ## #113
@@ -1123,3 +1127,14 @@ The new kinds join the machinery #143 to #152 built rather than getting a resolv
 
 ## #172
 One gate, not a filter. #170 made reading a member's whole read; a witness's read off is that same read closed, so it sits at one entry every shelf path already passes rather than in each reader, and a new path is closed until someone decides otherwise. The charter stays open because whoever a rule governs must be able to read the rule and how it was carried: the contract read already holds every ballot's record without its discussion, so it is the read-off surface, and a ballot's thread is not split into a ballot half and a discussion half, which would be a second, partial read. Search closes whole because its charter scope carries `SHEET.md`'s turns, and the contract read already shows everything a charter search could find. The no-path listing answers rather than refuses so that a witness whose read is off learns why, not only that. Reacts are voice: a mark seen by the house and told to the post's author, which closes, approves and decides nothing (#160), so a household that bars witness posting would otherwise still receive a witness's marks on every post. A push or a digest is a read by another road, so it closes with read. The queue's shelf material closes too, because carving it out would reintroduce the partial read #170 retired; the queue is not wedged, since a refused review names the setting and its owner can reassign it. The household repository's Gitea grant is left as it is: the repository's contents are to be encrypted to those who may read them, which closes that road by the key rather than by a grant kept in step with every ballot and membership change.
+
+## #173
+The writer's access at the moment of writing is evidence that a citation
+was made to a target she could read. Keeping that decision with the
+occurrence prevents a guessed reference from gaining a retrieval route
+when the target later appears or opens.
+
+## #174
+An authored edge can outlive the need for it, especially in a record whose
+words cannot change. Reversible events let its author stop the retrieval
+effect while preserving the words and the reason she acted.

@@ -324,8 +324,9 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # none), as reported and never verified; it fills the turn's model
     # only where its start recorded none. Nil on earlier versions and on
     # every capture that reported none.
+    # Version 6 adds the first dropped call on a coder stop (kumbukumbu#202).
     use Oneiroi.Event,
-      version: 5,
+      version: 6,
       fields: [
         :id,
         :resident_id,
@@ -339,7 +340,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :reply_unavailable,
         :stopped,
         :model,
-        :surface_kind
+        :surface_kind,
+        :dropped_call
       ],
       added: [
         :sealed,
@@ -348,7 +350,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :reply_unavailable,
         :stopped,
         :model,
-        :surface_kind
+        :surface_kind,
+        :dropped_call
       ],
       instants: [:started_at]
   end
@@ -461,8 +464,11 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # citation without the slug, `transcript/<session>/<turn>`, when the
     # conversation knows the turn; nil when it does not, and on an older
     # event.
+    # Version 4 adds the typed final feedback record. Version 5 adds
+    # authored citation routes alongside each return's original path.
+    # A key in `citation_paths` adds citation as an origin.
     use Oneiroi.Event,
-      version: 4,
+      version: 5,
       fields: [
         :id,
         :resident_id,
@@ -475,9 +481,18 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :feedback,
         :paths,
         :turn,
-        :feedback_record
+        :feedback_record,
+        :citation_paths
       ],
-      added: [:embedding_model, :outputs, :feedback, :paths, :turn, :feedback_record]
+      added: [
+        :embedding_model,
+        :outputs,
+        :feedback,
+        :paths,
+        :turn,
+        :feedback_record,
+        :citation_paths
+      ]
   end
 
   defmodule Compacted do

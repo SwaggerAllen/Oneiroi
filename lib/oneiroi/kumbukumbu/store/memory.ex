@@ -25,6 +25,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Bookmark do
     field(:pinned_at, :utc_datetime_usec)
     field(:pin_evidences, :integer)
     field(:register, :string)
+    field(:authored_citations, {:array, :map})
     field(:weight, :float, default: 1.0)
     # The timeline's weight (kumbukumbu#51), hers.
     field(:importance, :integer, default: 0)

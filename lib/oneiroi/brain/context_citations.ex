@@ -20,7 +20,7 @@ defmodule Oneiroi.Brain.ContextCitations do
     do: Enum.uniq(Enum.map(refs, &"#{slug}:#{&1}"))
 
   defp record_cites(%{label: label, pieces: pieces}, slug)
-       when label in ["index", "timeline", "pins", "madeleine", "exploration"] do
+       when label in ["index", "timeline", "pins", "madeleine", "exploration", "cited_memories"] do
     for %{ref: "bookmark/" <> _ = ref} <- pieces, do: "#{slug}:#{ref}"
   end
 
@@ -42,6 +42,8 @@ defmodule Oneiroi.Brain.ContextCitations do
 
   def identity(row, %{turn_ref: ref}, files) when is_binary(ref) do
     changed = changed_since_backup(row)
+    commit = row.last_backup_commit
+    backed = backed_up(row, commit, files, changed)
 
     Map.new(files, fn
       {"AGENTS.md", _content} ->
@@ -49,19 +51,29 @@ defmodule Oneiroi.Brain.ContextCitations do
 
       {name, content} ->
         root = "#{row.slug}:root/#{name}"
-        commit = row.last_backup_commit
 
         citation =
-          if is_binary(commit) and name not in changed and
-               SimaQian.repository_text_at(row.id, name, commit) == content,
-             do: root <> "@" <> commit,
-             else: root
+          if Map.get(backed, name) == content,
+            do: root <> "@" <> commit,
+            else: root
 
         {name, [citation | soul_cites(row.slug, name, content)]}
     end)
   end
 
   def identity(_row, _turn, _files), do: %{}
+
+  # The files unchanged since the backup as its commit holds them, read
+  # together (sima-qian#93): one tree and the blobs at once, not a tree
+  # read for each file.
+  defp backed_up(row, commit, files, changed) when is_binary(commit) do
+    case for({name, _content} <- files, name != "AGENTS.md", name not in changed, do: name) do
+      [] -> %{}
+      names -> SimaQian.repository_texts_at(row.id, names, commit)
+    end
+  end
+
+  defp backed_up(_row, _commit, _files, _changed), do: %{}
 
   defp changed_since_backup(%{last_backup_commit: commit, last_backup_sequence: sequence, id: id})
        when is_binary(commit) and is_integer(sequence) do
