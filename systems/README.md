@@ -114,4 +114,5 @@ above (apsu#66). The transfer adds each entry, and the
 build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
+BRAIN_WAKE_LEASE_MS brain#218
 ```
