@@ -13,13 +13,40 @@ defmodule Oneiroi.Brain.RecallInventory do
   alias Oneiroi.Seshat
 
   def resident(id) do
-    sources = documents(id) ++ records(id) ++ letters(id) ++ landmarks(id)
+    sources = documents(id) ++ records(id) ++ letters(id) ++ landmarks(id) ++ lists(id)
+    report = CommonRecall.inventory(id)
 
-    Map.merge(CommonRecall.inventory(id), %{
+    Map.merge(report, %{
+      grains:
+        Enum.reduce(report.evidence, %{}, fn {target, stage, n}, acc ->
+          Map.update(acc, {grain(target), stage}, n, &(&1 + n))
+        end),
       sources: Enum.frequencies(sources),
       registered: Enum.sort(Enum.map(Seshat.kinds(id), & &1.kind)),
       projection: "common-2"
     })
+  end
+
+  defp grain(target) do
+    case String.split(target, "/", parts: 3) do
+      [kind, _] when kind in ~w(journal scenes) -> :day
+      ["transcript", _] -> :session
+      [kind, _, _] when kind in ~w(journal scenes) -> :row
+      ["transcript", _, _] -> :turn
+      _ -> :record
+    end
+  end
+
+  defp lists(id) do
+    predictions = Eunomia.predictions(id)
+    figures = Oneiroi.HuginnMuninn.figures(id)
+
+    Enum.map(predictions.open, fn _ -> {"prediction", :open} end) ++
+      Enum.map(predictions.resolved, fn _ -> {"prediction", :resolved} end) ++
+      Enum.map(figures, fn
+        %{kind: "countdown"} -> {"date", :carried}
+        _ -> {"figure", :carried}
+      end)
   end
 
   defp documents(id) do

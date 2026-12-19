@@ -16,6 +16,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Plugins.Index
   alias Oneiroi.Brain.Recall
+  alias Oneiroi.Brain.RecallInventory
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Ethos
   alias Oneiroi.Eunomia
@@ -253,6 +254,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
     assert "regression" in excluded
   end
 
+  @tag :export_recall
   test "positive 40 fresh custody rebuild preserves mixed facts, counts and source histories",
        ctx do
     id = ctx.r.id
@@ -270,6 +272,21 @@ defmodule Oneiroi.SimaQian.WholeTest do
       )
 
     origin = %{session_key: key, anchor_ref: "origin", turn_ref: "origin"}
+    {:ok, _} = Oneiroi.AgathosDaimon.write_self_letter(id, "tomorrow", ctx.brain)
+
+    {:ok, _} =
+      Eunomia.log_prediction(id, "it will rain", ~U[2026-11-01 00:00:00Z], origin, ctx.brain)
+
+    {:ok, _} =
+      Sunna.set_date(
+        id,
+        nil,
+        %{title: "autumn", on: ~U[2026-11-05 14:00:00Z], kind: "deadline"},
+        ctx.actor
+      )
+
+    :ok = HuginnMuninn.define_counter(id, "flowers", "Flowers", ctx.actor)
+    :ok = HuginnMuninn.increment(id, "flowers", 2, "today", ctx.brain)
 
     {:ok, 1} =
       Kumbukumbu.add_bookmark(
@@ -334,9 +351,28 @@ defmodule Oneiroi.SimaQian.WholeTest do
     :ok = Kumbukumbu.record_retrieval(id, key, "origin", uses, ctx.brain)
     :ok = Kumbukumbu.record_retrieval(id, key, "origin", uses, ctx.brain)
     before = inventory(id, key, day)
+
+    for kind <-
+          ~w(bookmark journal scenes position letter self_letter wiki portraits state commitment habit seed prediction date figure) do
+      assert Enum.any?(before.inventory.sources, fn {{name, _}, count} ->
+               name == kind and count > 0
+             end),
+             kind
+    end
+
     :ok = SimaQian.set_remote(id, ctx.bare, nil, ctx.actor)
     Clock.Fake.advance(120)
     {:ok, _} = SimaQian.backup(id, ctx.actor)
+
+    if dir = System.get_env("ONEIROI_TEST_HANDOFF") do
+      File.cp_r!(ctx.bare, Path.join(dir, "source"))
+
+      manifest =
+        {key, day, ctx.r.slug, Map.new(before, fn {k, v} -> {k, signature(v)} end),
+         signature(index.common)}
+
+      File.write!(Path.join(dir, "manifest"), Jason.encode!(manifest |> Tuple.to_list()))
+    end
 
     assert {:ok, %{id: copy}} =
              SimaQian.rebuild(ctx.bare, ctx.b.id, Actor.new(:witness, ctx.b.id))
@@ -355,11 +391,41 @@ defmodule Oneiroi.SimaQian.WholeTest do
     assert inventory(id, key, day) == before
   end
 
+  # Each mix test invocation creates a new database. Only the bare backup
+  # and digests cross the process boundary (test/whole_record_handoff.sh).
+  if System.get_env("ONEIROI_TEST_HANDOFF") do
+    @tag :import_recall
+    test "positive 40 independent installation imports without the source store", ctx do
+      dir = System.fetch_env!("ONEIROI_TEST_HANDOFF")
+
+      [key, day, slug, expected, selection] =
+        Path.join(dir, "manifest") |> File.read!() |> Jason.decode!()
+
+      url = "file://" <> Path.join(dir, "source")
+      assert {:ok, %{id: id}} = SimaQian.import_resident(url, %{}, ctx.a.id, ctx.actor)
+      on_exit(fn -> File.rm_rf!(Backup.dir(id)) end)
+
+      for _ <- 1..2 do
+        actual = inventory(id, key, day)
+
+        for {name, value} <- actual,
+            do: assert(signature(value) == expected[to_string(name)], "changed #{name}")
+
+        turn = %{resident_id: id, session_key: "receiving", slug: slug}
+        assert signature(Recall.assemble(turn, slug, "garden", nil, []).common) == selection
+      end
+    end
+  end
+
+  defp signature(value),
+    do: :crypto.hash(:sha256, :erlang.term_to_binary(value, [:deterministic])) |> Base.encode16()
+
   defp inventory(id, key, day) do
     {:ok, _, messages} = Kumbukumbu.transcript({:resident, id}, key)
     {:ok, view} = Kumbukumbu.turn_learning({:resident, id}, id, "origin")
 
     %{
+      inventory: RecallInventory.resident(id),
       facts: Enum.sort(view.facts),
       counts: Enum.sort(Kumbukumbu.retrieval({:resident, id}, [])),
       turns: Enum.map(messages, & &1.content),
