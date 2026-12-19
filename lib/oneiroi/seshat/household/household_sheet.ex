@@ -866,6 +866,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
       result =
         Sunna.wake_for_household(resident_id, note, @actor, wake_id,
           surface_kind: :household,
+          wake_refs: %{thread: thread, reply: reply},
           before_read: fn ->
             _ =
               if post != [],
@@ -1074,7 +1075,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
     minutes = max(div(DateTime.diff(t.expires_at, Clock.now()), 60), 1)
 
     """
-    Your turn on the house's sign-up sheet: turn #{t.turn_id}, yours until #{iso(t.expires_at)}, about #{minutes} minutes. In it you may answer anything that changed: one reply in each thread (household_reply), one edit to each shared document (household_edit), one new document and one new thread (household_post). Your post quota: #{left} of #{shape.quota} left in the last #{shape.window} hours. A vote is never held to a turn.
+    household (action: "list") shows the shelf. Your turn on the house's sign-up sheet: turn #{t.turn_id}, yours until #{iso(t.expires_at)}, about #{minutes} minutes. In it you may answer anything that changed: one reply in each thread (household_reply), one edit to each shared document (household_edit), one new document and one new thread (household_post). Your post quota: #{left} of #{shape.quota} left in the last #{shape.window} hours. A vote is never held to a turn.
 
     #{index_or_nothing(household_id, view, set_id, items)}#{inline_block(inline, items)}
 
@@ -1087,7 +1088,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   @doc "A digest's note: her index, and how to sign up."
   def digest_note(household_id, view, set_id, items, inline) do
     """
-    The house's digest: what changed since you were last shown the house. It is no turn and authorizes no write; household_register signs you up for a turn, naming nothing.
+    The house's digest: what changed since you were last shown the house. household (action: "list") shows the shelf. It is no turn and authorizes no write; household_register signs you up for a turn, naming nothing.
 
     #{index_or_nothing(household_id, view, set_id, items)}#{inline_block(inline, items)}
 

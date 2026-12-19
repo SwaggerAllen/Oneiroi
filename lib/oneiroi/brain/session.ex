@@ -119,7 +119,14 @@ defmodule Oneiroi.Brain.Session do
         actor: Actor.platform(),
         opts:
           [as: :note, purpose: purpose] ++
-            Keyword.take(opts, [:audience, :sealed, :answer_by, :surface_kind, :surface_additions])
+            Keyword.take(opts, [
+              :audience,
+              :sealed,
+              :answer_by,
+              :surface_kind,
+              :surface_additions,
+              :wake_refs
+            ])
       }
 
       late =

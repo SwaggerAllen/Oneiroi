@@ -1,0 +1,248 @@
+[
+  [
+    "memory_use",
+    {},
+    "Nothing is counted there yet."
+  ],
+  [
+    "memory_use",
+    {
+      "turn": "one"
+    },
+    "Not done: no learning is recorded for turn one."
+  ],
+  [
+    "memory_use",
+    {
+      "patterns": true
+    },
+    "Retrieval patterns\nAt least 0 retrieval misses.\n0 of 0 count rows shown."
+  ],
+  [
+    "library_search",
+    {
+      "q": "garden"
+    },
+    "Nothing in the library is near that."
+  ],
+  [
+    "library_cited_by",
+    {
+      "target": "writing/a.md"
+    },
+    "Nothing cites that."
+  ],
+  [
+    "household_search",
+    {
+      "q": "garden"
+    },
+    "Nothing in your household's shelf has every word of \"garden\"."
+  ],
+  [
+    "transcript_search",
+    {
+      "q": "garden"
+    },
+    "[transcript search · page: 1 · next_page: end]\nBy phrase:\nNo message holds that phrase.\n\nBy meaning:\nNot searched by meaning: the embedding did not answer."
+  ],
+  [
+    "seed_search",
+    {
+      "phrase": "garden"
+    },
+    "No seed of yours holds \"garden\"."
+  ],
+  [
+    "bookmark_list",
+    {},
+    "[bookmark list · next_before: end · total: 0 bookmarks]\nNo bookmark matches."
+  ],
+  [
+    "commitment_list",
+    {},
+    "No commitments made."
+  ],
+  [
+    "correspondence_list",
+    {},
+    "No correspondence yet."
+  ],
+  [
+    "reply_list",
+    {},
+    "No replies drafted yet."
+  ],
+  [
+    "digest_list",
+    {},
+    "No digest asked yet."
+  ],
+  [
+    "habit_list",
+    {},
+    "No habits named yet."
+  ],
+  [
+    "intention_list",
+    {},
+    "No change intentions recorded."
+  ],
+  [
+    "figure_list",
+    {},
+    "No figures yet."
+  ],
+  [
+    "position_list",
+    {},
+    "You hold no positions yet."
+  ],
+  [
+    "prediction_list",
+    {},
+    "No predictions yet."
+  ],
+  [
+    "kind_list",
+    {},
+    "keepsake (root/): Keepsakes; no gate\nhuman (human/): Yours; no gate\ngoals (root/): Goals; no gate\nroot (root/): At the root; no gate\narchive (archive/): Archive; no gate\nwriting (writing/): Writing; waits on your witness at review\ndesign (design/): Design; waits on your witness at review\nresearch (research/): Research; no gate\noracle (oracle/): The oracle; no gate\nsystem (system/): System; no gate\nwiki (wiki/): Wiki; no gate\nposts (posts/): Posts; no gate\nthread (threads/): Threads; no gate\ntask (tasks/): Tasks; no gate\nscratch (scratch/): Scratch; no gate\njournal (journal/): Journal; no gate\nscenes (scenes/): Scenes; no gate\nconsents (consents/): Consents; no gate\nreceipts (receipts/): Receipts; no gate\ncorrespondence (correspondence/): Correspondence; no gate\nmail (mail/): Mail; no gate\nfeeds (feeds/): Feeds; no gate\nmemory (memory/): Memory; no gate\nbooks (books/): Books; no gate\nexternal (external/): External; no gate\nplugins (plugins/): Plugins; no gate\nshared (shared/): Shared; no gate"
+  ],
+  [
+    "letter_list",
+    {},
+    "No house letters yet."
+  ],
+  [
+    "self_letter_list",
+    {},
+    "No letters written.\nReceipts: none. Nobody but you has read these."
+  ],
+  [
+    "keepsake_list",
+    {},
+    "No keepsakes yet. A file at your root becomes one when you register it (keepsake_register); until then it is free to write."
+  ],
+  [
+    "memory_report_list",
+    {},
+    "Filings: none yet.\n\nHis proposals waiting on you: none.\n\nNotices to you: none."
+  ],
+  [
+    "tag_list",
+    {},
+    "The tag set is empty; propose one."
+  ],
+  [
+    "oracle_list",
+    {},
+    "No oracle question matches."
+  ],
+  [
+    "ask_list",
+    {},
+    "You have asked nothing yet."
+  ],
+  [
+    "platform_report_list",
+    {},
+    "You have filed no platform reports."
+  ],
+  [
+    "triage_list",
+    {},
+    "Not done: This action is not offered to your resident role."
+  ],
+  [
+    "plugin_list",
+    {},
+    "# Plugins\n- pins (first_party): Pins, the moments you pinned, kept in front of you always and never ranked · on, carried over from before plugins\n- state (first_party): Where things stand, your present, in your words, one line per key · on, carried over from before plugins\n- budget (first_party): Your budget, what each budget line has left this period · on, carried over from before plugins\n- timeline (first_party): Your timeline, today from your journal, the last 30 days and your life so far, each line aged on the read · on, carried over from before plugins\n- free_time_plan (first_party): Your free-time plan, the plan you wrote at the end of your last free-time slot, in free time only · on, carried over from before plugins\n- goals_between (first_party): Your goals between slots, your own goals file, in free time only · on, carried over from before plugins\n- letters (first_party): House letters, how many house letters wait for this conversation, and from whom · on, carried over from before plugins\n- index (first_party): The bookmark index, your bookmarks, ranked against the turn's words · on, carried over from before plugins\n- exploration (first_party): Drawn at random, bookmarks drawn at random, for what you might not think to look for · on, carried over from before plugins\n- character (first_party): How I act, the habits this situation matches, and the seeds near it · on, carried over from before plugins\n- promised (first_party): What I have promised, your open commitments, every turn · on, carried over from before plugins\n- self-conversation (first_party): Letters to your next self, the counts and receipts of your letters to your next self, never their words · on, carried over from before plugins\n- movement (first_party): Where things can resume, resume points from the nightly pass, newest first · on, carried over from before plugins\n- madeleine (first_party): A madeleine, one adjacent, unheard bookmark, by nearness and never by rank · on, carried over from before plugins\n- dates (first_party): Important dates, the important dates, each countdown derived on the read · on, carried over from before plugins\n- figures (first_party): Figures, the counters as the fold of their increments · on, carried over from before plugins\n- journal (first_party): Today's journal, today's journal rows: the plan, notes, todos and wrap so far · on, carried over from before plugins\n- honcho (first_party): Honcho (retired), retired on 2026-11-18: the background model's context is no longer read, and this section is always empty · on, carried over from before plugins\n\n# Open proposals\nNone."
+  ],
+  [
+    "queue_list",
+    {},
+    "Waiting on you: nothing.\n\nReady, not scheduled: nothing.\n\nYours, not ready yet: nothing.\n\nTasks you own: nothing."
+  ],
+  [
+    "research_list",
+    {},
+    "The reader may research no sites yet (your witness sets them on Connections).\n\nNo research asked yet."
+  ],
+  [
+    "round_list",
+    {},
+    "No round has been recorded yet."
+  ],
+  [
+    "free_time_list",
+    {},
+    "No free time has run yet."
+  ],
+  [
+    "work_list",
+    {},
+    "Your line has not run yet. Runs today: 0 of 1000. Work in quiet hours: held (set by your witness): your line is held inside your quiet hours. Your Claude Code's caps (set by your witness; a step past its class's cap waits for a slot): code: 0 of 4; docs: 0 of 4."
+  ],
+  [
+    "seed_list",
+    {},
+    "No seeds planted yet."
+  ],
+  [
+    "soul_edit_list",
+    {},
+    "No proposals are open."
+  ],
+  [
+    "revision_list",
+    {},
+    "No revisions."
+  ],
+  [
+    "wash_list",
+    {},
+    "No wash flags are open."
+  ],
+  [
+    "external_list",
+    {},
+    "No external sources commissioned yet. external_add commissions one by its URL."
+  ],
+  [
+    "source_list",
+    {},
+    "README.md\nnative.json"
+  ],
+  [
+    "repo_list",
+    {},
+    "Empty."
+  ],
+  [
+    "route_list",
+    {},
+    "Routes:\ncorrespondence-in (built-in, source): Substack messages in; through substack, correspondence; scheduled; ready\nmail-in (built-in, source): Mail in; through gmail, correspondence; scheduled; ready\ncorrespondence-out (built-in, sink): Substack replies out; through substack, correspondence; on_approval; ready\nmail-out (built-in, sink): Mail replies out; through gmail, correspondence; on_approval; ready\ndigests (built-in, source): Digests; through gmail, feeds; on_request; ready\nresearch (built-in, source): Research; through research, research; on_request; ready\nexternal (built-in, source): External sources; through open-web, external; on_request; ready\nwriting-out (built-in, sink): Writing to a Substack draft; through substack, writing; on_approval; ready\npresence-out (built-in, sink): Substack likes, comments and restacks out; through substack, feeds; on_approval; ready\n\nProfiles:\nsubstack: Substack (https://substack.com); standing; routes: correspondence-in, correspondence-out, writing-out, presence-out\ngmail: Gmail (https://mail.google.com); standing; routes: mail-in, mail-out, digests\nresearch: Research, signed in nowhere; standing; routes: research\nopen-web: Plain fetch, signed in nowhere, no browser; standing; routes: external"
+  ],
+  [
+    "trial_list",
+    {},
+    "No trials are written."
+  ],
+  [
+    "household_list",
+    {},
+    "[household read · from: 0 · next_from: end · total: 0 items]\nYour household's shelf (CONTRACT.md is the household contract):\nNothing posted yet."
+  ],
+  [
+    "household_list",
+    {
+      "space": "mine"
+    },
+    "Your own threads hold nothing yet: household_post with space: mine opens one."
+  ],
+  [
+    "book_list",
+    {},
+    "No books in your library yet; your witness imports one."
+  ]
+]

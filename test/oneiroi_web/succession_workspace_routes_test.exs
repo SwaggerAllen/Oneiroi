@@ -112,9 +112,26 @@ defmodule OneiroiWeb.SuccessionWorkspaceRoutesTest do
     [cited] = Regex.run(~r/succession\/[a-z0-9-]+:thread\/[^\s@]+@[0-9a-f]{12}/, read)
     assert run("household_read", %{path: cited}, ctx.iris) =~ "Keep the herons."
 
-    listing = run("household_read", %{space: "succession"}, ctx.lily)
+    listing = run("household_list", %{space: "succession"}, ctx.lily)
+
+    assert listing ==
+             run("household_list", %{space: "succession", resident: ctx.lily.slug}, ctx.iris)
+
+    assert {:ok, files} = Seshat.household_files(ctx.lily.actor, space: ctx.space)
+
+    assert listing ==
+             "The succession's workspace (WORKSPACE.md names whose it is and its roster):\n" <>
+               Enum.map_join(files.documents, "\n", &"- #{&1.path} (#{&1.kind}): #{&1.title}")
+
     assert listing =~ "WORKSPACE.md"
     assert listing =~ thread
+
+    outsider = resident!(Fixtures.account!(), "Visitor")
+    on_exit(fn -> File.rm_rf!(SimaQian.Backup.dir(outsider.id)) end)
+    args = %{space: "succession", resident: ctx.lily.slug}
+    denied = run("household_list", args, outsider)
+    assert denied =~ "Not done:"
+    assert denied == run("household_read", Map.put(args, :path, thread), outsider)
 
     assert run("household_search", %{space: "succession", q: "herons"}, ctx.lily) =~ thread
     # The house's own search sees none of it.

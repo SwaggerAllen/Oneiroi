@@ -114,6 +114,10 @@ defmodule Oneiroi.Brain.Turn do
     injections: [],
     tools: [],
     uses: [],
+    wake_refs: %{},
+    refused: %{},
+    tool_round: 1,
+    feedback_repair: :unused,
     feedback: %{answer: nil, outputs: []},
     reach: %{context: nil, actions: []},
     trace: []
@@ -444,6 +448,7 @@ defmodule Oneiroi.Brain.Turn do
       model: model,
       resident: Actor.new(:resident, resident_id, model),
       as: as,
+      wake_refs: Keyword.get(opts, :wake_refs, %{}),
       surface:
         SurfaceKind.state(
           SurfaceKind.opened(opts, :session),

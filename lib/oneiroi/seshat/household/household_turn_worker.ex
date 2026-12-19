@@ -25,7 +25,8 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
              resident_id,
              note,
              Oneiroi.Actor.new(:job, "house_checkins"),
-             args["wake_id"]
+             args["wake_id"],
+             wake_refs: %{thread: args["thread"], reply: args["reply"]}
            ) do
         {:ok, :woken} -> :ok
         {:error, _} = declined -> declined
