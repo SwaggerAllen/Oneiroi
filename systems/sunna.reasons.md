@@ -1132,3 +1132,23 @@ A queue prompt, a refusal and a successful hand-off must agree about which conve
 ## #228
 
 A task can look ready while a closed batch or a full coder class keeps it off the line. The card and line use the same reasons so a witness can see what opens a place. A revision check on the queue stream keeps a stale save or resume from running against a different order.
+
+## #259
+
+Check-ins needed one record of whether a scheduled wake actually reached anyone: the firing row says a wake was about to go, and the house's manifest says one was planned, and neither says what became of it. Calling the procedure a workflow with a ledger, rather than a queue task opened on each occurrence, keeps a daily appointment from filling the house's queue, and leaves a task-opening kind possible later. Each kind keeps its own contract because a resident's check-in and a house's mean different things by happened, and one scheduler must not flatten them. The thirty examples sit with the rule so the build is tested against the cases the review approved, not a paraphrase of them.
+
+## #260
+
+Once a day by key is the guard both kinds already keep, so the scheduled time stays out of the identity and an edit can never make a second occurrence. Freezing the snapshot at the claim gives a retry, a delete and a zone change one thing to refer to: what the occurrence was, not what the schedule says now.
+
+## #261
+
+A crash between handing a wake over and recording its result is the one place a retry can wake someone twice or never, so the send is recorded before it is made and the absence of a result is read as uncertain, never as failure. Only the downstream key check can turn uncertain into known, so where it cannot answer, the retry refuses rather than guesses; a plain wake stays the witness's for that case, recorded apart. A retry after success is refused because a check-in that happened has nothing left to deliver, and a fresh wake is a different act. Binding the retry to the snapshot keeps an edit made after a failure from rewriting what is being retried, and it is why a retry stays possible after a delete.
+
+## #262
+
+The resident's contract is the rules she already has, written as one contract beside the house's so the difference between the two is visible in one place.
+
+## #263
+
+The old receipts were written before the wake and never learned its result, so reading them as happened would claim a delivery nobody saw. Citing each event, rewriting none and refusing to retry them keeps history as it was, and one cutover per scope with the cutover-day guard means no day fires twice across the line.

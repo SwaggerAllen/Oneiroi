@@ -1319,3 +1319,7 @@ The dropped call's label and one renderer let the transcript say what stopped th
 
 ## #215
 A copy machine aimed at the house or at people is exactly the widening the audience check exists to stop, so only the writes that make documents take `from`, and every other text action is ruled not citable with its reason. A table checked by a test makes that a decision each new action has to take, rather than one the next tool forgets. The constraint sits on the spec so the structural check refuses both fields before anything is read, in the same words help gives, and the coder's reach is the runner rule's, decided before the resolver, so `from` adds no path around it.
+
+## #218
+
+Every later guarantee of the delivery rules depends on the brain knowing which turn a wake started: a late result has to be matched to its delivery, and an uncertain delivery can be settled only by asking whether a turn exists under its key. Keeping keys for at least as long as a retry is allowed means the question can always be answered while it can still be asked.

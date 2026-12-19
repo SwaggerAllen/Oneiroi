@@ -521,6 +521,7 @@ there, and the audit fails while the two differ.
 | F100 | Tool families with action-level contracts and context-aware sets, resident controls and consented co-use proposals | built for review (brain#192 to #197, dioscuri#22, task #19): canonical callable families, whole-family rendering by opening kind, action-level help and refusal, runner rules, scheduled additions, repository-backed controls, private consented co-use and offline release-gate scoring. Paid model measurement and resident review precede the cutover | brain, adapters, memory, schedule |
 | F101 | The resident's safe word stops a call before it runs on every tool path, and the turn names the first dropped call | Built (brain#206 to #209, kumbukumbu#202). The platform checks decoded arguments, stops a compaction flush, latches runner and coder turns and records one stop line. The streamed input cut takes a runner kit release. | brain, memory, runner kit |
 | F104 | A write takes a document by reference: `from`, a citation opened as its writer's own read, copied whole with its source recorded, never reaching past its source's readers | built (PR #360; seshat#177, #178, kumbukumbu#214, #215, brain#215): `document` `write`, `household` `post` of a document and `household` `edit` take `content` or `from`, never both; one resolver opens a document, house, housemate, succession or code citation, a letter or a transcript turn as the caller's own read, failing visibly with nothing written; a document or code copy records its citation at its commit, a record copy its citation, renderer version and digest; a copy reaches no audience its source's readers do not span, code and records decided member by member, records into her library only; a record- or code-sourced copy widens only by relabelling the source, reclassifying the copy and a promotion or publish with three checks; every write action's text parameter classified in one enforced table | library, memory, brain |
+| F105 | Check-ins as scheduled workflows: each occurrence claimed once on one ledger, every wake recorded before it is sent and settled by its own result, a retry guarded and bound to the occurrence | proposed, not built (task #149, sunna#259 to #263, seshat#180, brain#218): two kinds, a resident's `checkin` and a house's `house_checkin`, each with its own contract, never a queue task; an occurrence is (scope, key, local day), claimed before anything it does, its snapshot frozen at the claim, through edits, deletes, recreates, zone changes and DST; a delivery per recipient under one key, recorded sending before the wake, settled by its result however late and upward only, swept to indeterminate past a bound; a retry sends only where the outcome is known, asks downstream by key for an uncertain one and refuses if it cannot say, refuses after success, after the day and its late window, and on legacy entries, and is allowed after a delete; a house's recipients fixed at the claim, a held, inactive or unopened one skipped, never failed, its thread a step, its misses recorded; no catch-up; legacy records read as evidence of unknown completion, never rewritten, one cutover per scope; the brain's wake port stamping, reporting and answering by key; rounds and free time outside; backend only; the thirty examples in sunna#259 | schedule, library, household, brain |
 <!-- oneiroi:features end -->
 
 ---
@@ -1441,6 +1442,17 @@ Owns `lib/oneiroi/sunna/**`.
   digest 05:30) are the wizard's suggestions, not seeds. Free time is the
   exception: on from the first day, at 14:30 and 22:30 until either party
   moves it, and never removed (sunna#21, #22).
+- **Check-ins as workflows** (proposed, not built, task #149: sunna#259 to
+  #263, seshat#180, brain#218). A resident's check-in and a house's are
+  two workflow kinds, each with its own contract for when it is due, held,
+  happened, missed and retried, and neither is a queue task. Each
+  occurrence, its scope, key and local day, is claimed once on one ledger
+  with its snapshot frozen; every wake is recorded before it is sent and
+  settled by its own result, and a retry sends only where that result is
+  known, never after success. A house's misses are recorded and a
+  resident it cannot wake is skipped, never failed. Old firings are read
+  as evidence of unknown completion, never rewritten. Rounds and free
+  time stay outside.
 - Nightly: export, library index, judgement pass, project
   reviews. (No weight recompute: retrieval weights decay from their
   instants when read, kumbukumbu#46.) Weekly: card audit then memory audit.
