@@ -32,7 +32,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding", [])
     resident = Fixtures.resident!(witness)
     :ok = Gaia.name_witness(witness.id, "Andrew", andrew)
-    Fixtures.declare_domains!(resident.id, witness.id, ~w(recovery))
+    Fixtures.declare_domains!(resident.id, witness.id, ~w(recovery duet))
     {:ok, key} = Kumbukumbu.main_session(resident.id, witness.id, andrew)
     {:ok, dir} = SimaQian.repository_dir(resident.id)
 
@@ -236,10 +236,61 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     assert Seshat.memory_notices(c.id, "witness") == []
   end
 
+  test "an identity file is a place found with no effect", c do
+    assert file(c, miss("SOUL.md"), "identity") =~ "no_effect"
+    assert changed(c, 1).state == "no_effect"
+  end
+
+  test "she can file from a turn with an audience", c do
+    t = Map.put(turn(c, "filing"), :audience, %{kind: "household", id: "house"})
+    args = miss(nil)
+    preview = Tools.run("memory_report", Jason.encode!(args), t)
+    [_, code] = Regex.run(~r/confirm: "([0-9a-f]{10})"/, preview)
+    Tools.run("memory_report", Jason.encode!(Map.put(args, :confirm, code)), t)
+    assert changed(c, 1).state == "open"
+  end
+
+  # Commanded emits dispatch stop synchronously before the service reads
+  # the projected answer. Reopen the stream and check what it replayed.
+  def restart_ledger(
+        _,
+        _,
+        %{
+          execution_context: %{
+            command: %Seshat.MemoryReportCommands.MoveMemoryEffect{id: id} = command
+          }
+        },
+        {id, owner}
+      ) do
+    stream = "memory-reports-" <> id
+    ledger = Seshat.MemoryReportLedger
+    :ok = Aggregate.shutdown(Oneiroi.Commanded, ledger, stream)
+
+    {:ok, ^stream} =
+      Commanded.Aggregates.Supervisor.open_aggregate(Oneiroi.Commanded, ledger, stream)
+
+    state = Aggregate.aggregate_state(Oneiroi.Commanded, ledger, stream)
+    send(owner, {:replayed, command.move, ledger.execute(state, command)})
+  end
+
+  def restart_ledger(_, _, _, _), do: :ok
+
   test "M4 each same-key move survives aggregate restart and a later restore", c do
     target = face_book(c)
     file(c, miss(nil), "f")
     legacy(c, "found_later", target, "old")
+
+    handler = {__MODULE__, c.id}
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:commanded, :application, :dispatch, :stop],
+        &__MODULE__.restart_ledger/4,
+        {c.id, self()}
+      )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
 
     answers =
       for {move, n} <- [{"report_found", 1}, {"withdraw", 1}, {"restore", 1}, {"activate", 2}] do
@@ -248,12 +299,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
         first = move(c, args, move)
         refute first =~ "Not done"
 
-        :ok =
-          Aggregate.shutdown(
-            Oneiroi.Commanded,
-            Seshat.MemoryReportLedger,
-            "memory-reports-" <> c.id
-          )
+        assert_received {:replayed, ^move, []}
 
         assert move(c, args, move) == first
         first
@@ -344,6 +390,27 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
 
     assert Enum.map(Seshat.memory_filings(c.id), & &1.report) == original
     assert events(c) == ~w(activate report_found report_found activate)
+  end
+
+  test "M19 legacy activation and found additions intersect the opt-in turn with the subject",
+       c do
+    :ok = Kumbukumbu.tag_domain(c.id, c.key, "old", nil, "duet", c.witness)
+    say(c, c.key, "old", "Tea")
+    target = face_book(c)
+    legacy(c, "found_later", target, "a")
+    legacy(c, "never_found", nil, "b")
+    :ok = Kumbukumbu.tag_domain(c.id, c.key, "opt", nil, "recovery", c.witness)
+
+    for {n, action} <- [{1, "activate"}, {2, "report_found"}] do
+      args = request(action, n, target)
+      assert move(c, confirmed(c, args, "opt"), "opt") =~ "active"
+      effect = changed(c, n)
+      assert Enum.sort(Enum.map(effect.domains, & &1["domain"])) == ~w(duet recovery)
+
+      for room <- [[], [hd(effect.domains)], [List.last(effect.domains)]] do
+        refute Seshat.Effect.visible?(%{"domains" => effect.domains}, room)
+      end
+    end
   end
 
   test "M15 applied corrections stand and the next correction uses the current words", c do

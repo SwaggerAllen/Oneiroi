@@ -811,7 +811,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
           lambda: 0.3,
           lines: 3,
           explore: 0,
-          seeds: 1,
+          seeds: [3],
           min_score: 0.0,
           budget: 1500,
           draw: []

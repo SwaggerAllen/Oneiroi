@@ -16,8 +16,10 @@ defmodule Oneiroi.Kumbukumbu.Records do
   the write, and a short form comes back canonical.
   """
 
+  @doc "Bookmark matches above the face floor. Trial and preview modes only use cached vectors."
+  @callback bookmark_faces(String.t(), map() | nil, list(), float(), atom()) :: [map()]
+
   @doc "`:ok` when the row exists for the resident, `:absent` when it does not."
-  @callback bookmark_faces(String.t(), map() | nil, list(), float()) :: [map()]
   @callback exists(resident_id :: String.t(), kind :: String.t(), id :: String.t()) ::
               :ok | :absent
 

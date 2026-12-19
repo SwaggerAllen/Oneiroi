@@ -282,7 +282,11 @@ defmodule Oneiroi.Seshat do
   @impl Oneiroi.Component
   def oban_queues do
     [
-      {:seshat_nightly, cron: [{"15 3 * * *", Oneiroi.Seshat.IndexWorker}]},
+      {:seshat_nightly,
+       cron: [
+         {"15 3 * * *", Oneiroi.Seshat.IndexWorker},
+         {"@reboot", Oneiroi.Seshat.AnnotationRefreshWorker}
+       ]},
       # A household ballot closes at the instant its term ends (seshat#63).
       {:seshat_household, []},
       # The household beats' minute and the turns it fires (seshat#70).
@@ -927,9 +931,9 @@ defmodule Oneiroi.Seshat do
   )
 
   @impl Oneiroi.Kumbukumbu.Records
-  @spec bookmark_faces(String.t(), map() | nil, list(), float()) :: [map()]
-  defexport(bookmark_faces(id, current, vector, floor),
-    do: ReportMatches.bookmarks(id, current, vector, floor)
+  @spec bookmark_faces(String.t(), map() | nil, list(), float(), atom()) :: [map()]
+  defexport(bookmark_faces(id, current, vector, floor, mode \\ nil),
+    do: ReportMatches.bookmarks(id, current, vector, floor, mode)
   )
 
   @spec annotation_room(map()) :: list() | :outside

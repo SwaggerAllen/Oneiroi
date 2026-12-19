@@ -1735,8 +1735,9 @@ defmodule Oneiroi.Kumbukumbu do
 
   @doc "The ranked index for this turn's vector within the current domain of `session_key` (kumbukumbu#46); by recency without one; `rows` the turn's `turn_bookmarks/1`, or nil to read them."
   @spec ranked_index(String.t(), String.t() | nil, [float()] | nil, [map()] | nil) :: map()
-  defexport(ranked_index(resident_id, session_key, vector, rows \\ nil, audience \\ nil),
-    do: Memories.ranked_index(resident_id, session_key, vector, rows, audience)
+  defexport(
+    ranked_index(resident_id, session_key, vector, rows \\ nil, audience \\ nil, mode \\ nil),
+    do: Memories.ranked_index(resident_id, session_key, vector, rows, audience, mode)
   )
 
   @doc "The cited bookmark lines and saved routes from the index and draw actually shown; `rows` the turn's `turn_bookmarks/1`, or nil to read them."

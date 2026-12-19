@@ -394,17 +394,18 @@ defmodule Oneiroi.Seshat.MemorySubjects do
         {:ok, s} ->
           {:ok, s}
 
-        {:error, %Error{kind: :seshat_memory_never_corrected}} when is_binary(path) ->
-          other_target(id, path)
+        {:error, %Error{kind: kind}} = refused
+        when kind in [:seshat_memory_unresolved, :seshat_memory_args] ->
+          refused
 
-        {:error, %Error{kind: :seshat_memory_not_correctable}} ->
+        {:error, _} ->
           other_target(id, path)
-
-        error ->
-          error
       end
     end
   end
+
+  defp other_target(_id, path) when path in @identity,
+    do: {:ok, subject(path, "identity", nil, nil, "", [])}
 
   defp other_target(_id, "letter/" <> _ = path),
     do: {:ok, subject(path, "letter", nil, nil, "", [])}

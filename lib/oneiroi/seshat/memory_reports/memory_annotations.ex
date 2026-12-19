@@ -3,14 +3,14 @@ defmodule Oneiroi.Seshat.MemoryAnnotations do
   The corrections beside a record (seshat#136, #141): what a read of a
   journal row, a scene, a message, a letter or an imported original
   shows beside its words, which never change. Read off the filings'
-  rows alone, so a day's renderer can read them without reaching the
-  door itself.
+  rows, with the subject's current labels for legacy day annotations.
   """
 
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.DayDomains
   alias Oneiroi.Seshat.Effect
   alias Oneiroi.Seshat.Store.MemoryFiling
 
@@ -43,6 +43,7 @@ defmodule Oneiroi.Seshat.MemoryAnnotations do
         )
       )
     end)
+    |> DayDomains.resolve(resident_id)
     |> Enum.group_by(& &1.subject)
   end
 
@@ -59,14 +60,13 @@ defmodule Oneiroi.Seshat.MemoryAnnotations do
     |> String.replace(~r/[\r\n]+/, " ")
   end
 
-  def strip(path, text) do
-    if String.starts_with?(path, ["journal/", "scenes/"]),
-      do: String.replace(text, ~r/^(?:  - )?_Annotated: Correction [^\n]*_\n?/m, ""),
-      else: text
-  end
+  def strip(id, path, text), do: day(id, path, text, :outside, nil)
 
   def for_room(id, subject, room, visible) do
-    for f <- of(id, subject), room != :outside, visible.(f, room), do: line(f)
+    for f <- DayDomains.resolve(of(id, subject), id),
+        room != :outside,
+        visible.(f, room),
+        do: line(f)
   end
 
   def day(id, path, text, room, visible) do
@@ -92,13 +92,27 @@ defmodule Oneiroi.Seshat.MemoryAnnotations do
     end
   end
 
-  defp show(f, body, true),
-    do: String.replace(body, "_Annotated: #{rendered(f)}_", "_Annotated: #{line(f)}_")
+  # A pinned copy can still hold the original numbered, multiline
+  # annotation, or a label from before the subject was reclassified.
+  defp show(f, body, visible) do
+    numbered = Regex.escape(line(f))
 
-  defp show(f, acc, false) do
-    Enum.reduce([rendered(f), line(f)], acc, fn words, body ->
-      String.replace(body, ["  - _Annotated: #{words}_\n", "_Annotated: #{words}_\n"], "")
-    end)
+    words =
+      line(f)
+      |> String.replace_prefix("Correction #{f.number} ", "")
+      |> String.replace(~r/[\r\n]+/, " ")
+      |> Regex.escape()
+
+    pattern =
+      ~r/^((?:(?:  )?- )?)_Annotated: (?:#{numbered}|Correction \[[^\n]*?\] #{words})_(\n|\z)/m
+
+    if visible do
+      Regex.replace(pattern, body, fn _, prefix, ending ->
+        "#{prefix}_Annotated: #{line(f)}_#{ending}"
+      end)
+    else
+      Regex.replace(pattern, body, "")
+    end
   end
 
   @doc "One correction as a line beside the record: when, why, and the words it corrects."

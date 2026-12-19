@@ -1,5 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
   use Oneiroi.DataCase, async: true
+  use Oban.Testing, repo: Oneiroi.Repo
 
   alias Commanded.Event.Upcaster
   alias Oneiroi.Actor
@@ -256,6 +257,47 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     assert read(c).count == 1
   end
 
+  test "R7 a face changes neither seeds nor the traversal record", c do
+    book(c)
+
+    {:ok, 2} =
+      Kumbukumbu.add_bookmark(
+        c.id,
+        %{session_key: c.key, anchor_ref: "anchor", line: "lunar garden"},
+        c.me
+      )
+
+    {:ok, _} = Kumbukumbu.refresh_madeleine(c.id, c.me)
+    configure(%{{:kumbukumbu, :index_seeds} => 1, {:kumbukumbu, :index_considered} => 1})
+    before = rank(c, "plain")
+    assert before.seeds == [2]
+    assert before.traversal.record
+    face(c, "bookmark/1")
+    after_face = rank(c, "with-face")
+    assert after_face.reports == %{"bookmark/1" => 1}
+    assert after_face.seeds == before.seeds
+    assert after_face.traversal == before.traversal
+  end
+
+  test "trial and preview only use cached faces", c do
+    book(c)
+    face(c, "bookmark/1")
+    vector = Madeleine.query(c.id, @face, c.me)
+
+    for mode <- [:trial, :preview] do
+      assert Kumbukumbu.ranked_index(c.id, c.key, vector, nil, nil, mode).reports == %{}
+    end
+
+    assert [%{face_vector: nil}] = Seshat.memory_filings(c.id)
+    assert rank(c, "live").reports == %{"bookmark/1" => 1}
+
+    for mode <- [:trial, :preview] do
+      assert Kumbukumbu.ranked_index(c.id, c.key, vector, nil, nil, mode).reports == %{
+               "bookmark/1" => 1
+             }
+    end
+  end
+
   test "an unset floor disables both face surfaces", c do
     book(c)
     face(c, "bookmark/1")
@@ -369,6 +411,9 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     assert after_face.reports == %{}
     assert after_face.doors == before.doors
     assert read(c).count == 0
+    :ok = Kumbukumbu.tag_domain(c.id, c.key, "private", nil, "duet", c.witness)
+    assert rank(c, "duet").reports == %{"bookmark/1" => 1}
+    assert read(c).count == 1
   end
 
   test "R17 a duet correction of common words stays out of common searches and day passages", c do
@@ -378,6 +423,8 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     path = journal(c)
     text = File.read!(Path.join(c.dir, path))
     assert text =~ "Martha"
+    assert Seshat.day_passage(turn(c, "duet"), path, text) =~ "Martha"
+    assert search(c, "library", "Martha", "duet") =~ "Martha"
     assert search(c, "transcript", "Tuesday", "duet", %{by: "phrase"}) =~ "Tuesday"
     :ok = Kumbukumbu.tag_domain(c.id, c.key, "common", nil, nil, c.witness)
     hit = search(c, "transcript", "Monday", "plain", %{by: "phrase"})
@@ -386,6 +433,106 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     refute search(c, "transcript", "Tuesday", "plain", %{by: "phrase"}) =~ @words
     refute Seshat.day_passage(turn(c, "plain"), path, text) =~ "Martha"
     refute search(c, "library", "Martha", "plain") =~ "Martha"
+  end
+
+  test "R19 a legacy annotation follows the row through deploy and private reads", c do
+    label = %{"domain" => "duet", "person" => "account:" <> c.witness.id}
+
+    {:ok, _} =
+      Seshat.journal_add(c.id, nil, "note", "Lunch with Marta.", nil, nil, c.me, %{
+        labels: [label]
+      })
+
+    day = Oneiroi.Sunna.today(c.id).day
+    path = "journal/#{day}.md"
+
+    legacy = %Seshat.MemoryReportCommands.FileMemory{
+      id: c.id,
+      actor: c.me,
+      at: Clock.now(),
+      key: "journal",
+      kind: "correction",
+      reason: "name",
+      record_kind: "journal_row",
+      subject: "journal/#{day}#1",
+      how: "annotation",
+      old: "Marta",
+      new: "Martha\nLopez",
+      report: %{}
+    }
+
+    {:ok, _} = Seshat.MemoryReportsRouter.dispatch_sited(legacy)
+    [f] = Seshat.memory_filings(c.id)
+    numbered = "  - _Annotated: #{Seshat.MemoryAnnotations.line(f)}_"
+    old = File.read!(Path.join(c.dir, path)) <> numbered <> "\n"
+
+    {:ok, _} =
+      SimaQian.Repos.write(
+        {:resident, c.id},
+        [{:put, path, old, :any}],
+        "legacy day",
+        SimaQian.Repos.platform()
+      )
+
+    assert Seshat.MemoryAnnotations.strip(c.id, path, numbered) == ""
+    refute Seshat.day_passage(turn(c, "common"), path, old) =~ "Lopez"
+
+    args = %{"resident_id" => c.id}
+    assert :ok = perform_job(Seshat.AnnotationRefreshWorker, args)
+    text = File.read!(Path.join(c.dir, path))
+    assert text =~ "Correction [duet]"
+    refute text =~ "Correction 1"
+    refute Seshat.day_passage(turn(c, "common"), path, text) =~ "Lopez"
+    refute search(c, "library", "Lopez", "common") =~ "Lopez"
+    :ok = Kumbukumbu.tag_domain(c.id, c.key, "private", nil, "duet", c.witness)
+    assert Seshat.day_passage(turn(c, "private"), path, text) =~ "Martha\nLopez"
+    assert search(c, "library", "Lopez", "private") =~ "Lopez"
+    runs = Seshat.index_runs(c.id, 10)
+    assert [%{outcome: "ok", embedded: 1} | _] = runs
+    assert :ok = perform_job(Seshat.AnnotationRefreshWorker, args)
+    assert Seshat.index_runs(c.id, 10) == runs
+  end
+
+  test "R19 legacy scene corrections take the classification of their day", c do
+    day = Oneiroi.Sunna.today(c.id).day
+    path = "scenes/#{day}.md"
+
+    args = %{
+      "day" => day,
+      "title" => "Morning",
+      "summary" => "Lunch with Marta.",
+      "from_turn" => "aaaaaaaaaaaaaaaa",
+      "to_turn" => "bbbbbbbbbbbbbbbb",
+      "from_time" => "08:00",
+      "to_time" => "08:40",
+      "mood" => "quiet"
+    }
+
+    {:ok, _} = Seshat.scene_write(c.id, args, c.me)
+    {:ok, _} = Seshat.classify(c.id, path, "account:" <> c.witness.id, "duet", "Private", c.me)
+
+    legacy = %Seshat.MemoryReportCommands.FileMemory{
+      id: c.id,
+      actor: c.me,
+      at: Clock.now(),
+      key: "scene",
+      kind: "correction",
+      reason: "name",
+      record_kind: "scene",
+      subject: "scenes/#{day}#1",
+      how: "annotation",
+      old: "Marta",
+      new: "Martha",
+      report: %{}
+    }
+
+    {:ok, _} = Seshat.MemoryReportsRouter.dispatch_sited(legacy)
+    assert :ok = perform_job(Seshat.AnnotationRefreshWorker, %{"resident_id" => c.id})
+    text = File.read!(Path.join(c.dir, path))
+    assert text =~ "Correction [duet]"
+    refute Seshat.day_passage(turn(c, "common"), path, text) =~ "Martha"
+    :ok = Kumbukumbu.tag_domain(c.id, c.key, "private", nil, "duet", c.witness)
+    assert Seshat.day_passage(turn(c, "private"), path, text) =~ "Martha"
   end
 
   defp succession(c, mate) do
@@ -445,6 +592,13 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     refute mirror =~ "filing"
 
     reader = Actor.new(:resident, mate.id)
+    path = journal(c)
+    assert File.read!(Path.join(c.dir, path)) =~ "Martha"
+    {:ok, %{path: promoted}} = Seshat.household_promote(c.me, path, %{})
+    {:ok, %{content: day}} = Seshat.household_read(reader, promoted)
+    assert day =~ "Marta"
+    refute day =~ "Martha"
+    refute day =~ "Correction"
     shared_citation(c, reader, [])
     shared_citation(c, reader, succession(c, reader))
 

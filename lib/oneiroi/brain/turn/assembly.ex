@@ -472,7 +472,8 @@ defmodule Oneiroi.Brain.Turn.Assembly do
         turn.session_key,
         ranked && vector,
         Map.get(turn, :bookmark_rows),
-        Map.get(turn, :audience)
+        Map.get(turn, :audience),
+        Map.get(turn, :mode)
       )
 
     {session, _count} = session_of(turn)
@@ -500,17 +501,25 @@ defmodule Oneiroi.Brain.Turn.Assembly do
           Plugins.sections(plugin, turn, ctx)
       end)
 
-    {with_citation_arrivals(turn, sections), index}
+    # A face is not a traversal source. With no citations in the turn's
+    # bookmark snapshot there are no endpoints or pins to check.
+    rows = Map.get(turn, :bookmark_rows)
+
+    if is_list(rows) and Enum.all?(rows, &(Map.get(&1, :authored_citations) in [nil, []])) do
+      {sections, index}
+    else
+      {with_citation_arrivals(turn, sections, Map.get(index, :reports, %{})), index}
+    end
   end
 
   # Follow the common-memory lines that survived plugin selection.
   @citation_sources ["index", "exploration"]
   @carried_bookmarks ["timeline", "madeleine"]
 
-  defp with_citation_arrivals(%{mode: mode}, sections) when mode in [:trial, :oracle],
+  defp with_citation_arrivals(%{mode: mode}, sections, _reports) when mode in [:trial, :oracle],
     do: sections
 
-  defp with_citation_arrivals(turn, sections) do
+  defp with_citation_arrivals(turn, sections, reports) do
     {before, rest} = Enum.split_while(sections, &(&1.label not in @citation_sources))
     {retrieved, after_retrieval} = Enum.split_while(rest, &(&1.label in @citation_sources))
 
@@ -520,7 +529,10 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
       [first | others] ->
         carried = bookmark_refs(sections, @carried_bookmarks) ++ citation_pins(turn)
-        sources = bookmark_refs(retrieved, @citation_sources)
+
+        sources =
+          bookmark_refs(retrieved, @citation_sources)
+          |> Enum.reject(&Map.has_key?(reports, "bookmark/#{&1}"))
 
         audience = Map.get(turn, :audience)
 

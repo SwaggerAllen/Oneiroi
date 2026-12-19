@@ -97,7 +97,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
             # Ranked lines, and the draws apart (brain#68).
             lines: 2,
             explore: 1,
-            seeds: 1,
+            seeds: seeds,
             min_score: 0.0,
             budget: 1500,
             draw: draw

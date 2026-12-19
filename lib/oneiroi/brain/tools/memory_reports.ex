@@ -82,9 +82,6 @@ defmodule Oneiroi.Brain.Tools.MemoryReports do
   end
 
   @doc "Runs one of its tools."
-  def call(_, _, %{audience: %{kind: kind}}) when kind not in ["conversation", "dyad"],
-    do: not_done() <> "The memory door is private."
-
   def call(_, %{"number" => n}, _) when not is_integer(n),
     do: not_done() <> "number must be an integer."
 

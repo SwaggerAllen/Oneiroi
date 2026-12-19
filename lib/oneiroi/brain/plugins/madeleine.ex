@@ -55,7 +55,7 @@ defmodule Oneiroi.Brain.Plugins.Madeleine do
       # The text rides the row, as the index's does, so the recall is
       # read later as what was shown and not only why.
       %{
-        text: madeleine_text(recall, Local.zone(turn.resident_id)),
+        text: madeleine_text(recall, zone),
         refs: (recall && [recall.bookmark.number]) || []
       }
     )

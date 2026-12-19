@@ -10,6 +10,7 @@ defmodule Oneiroi.Seshat.ReportMatches do
   alias Oneiroi.Nisaba
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.DayDomains
   alias Oneiroi.Seshat.Effect
   alias Oneiroi.Seshat.MemoryAnnotations
   alias Oneiroi.Seshat.MemorySubjects
@@ -40,11 +41,11 @@ defmodule Oneiroi.Seshat.ReportMatches do
     end)
   end
 
-  def bookmarks(id, current, vector, floor) do
+  def bookmarks(id, current, vector, floor, mode) do
     model = Config.fetch!(:kumbukumbu, :embedding_model)
     rows = visible(id, Effect.room(current), ["bookmark"])
 
-    for {f, d} <- distances(rows, vector, model, Actor.new(:resident, id), :embeddings),
+    for {f, d} <- distances(rows, vector, model, Actor.new(:resident, id), :embeddings, mode),
         1 - d >= floor,
         "bookmark/" <> n = f.effect["target"],
         do: %{number: String.to_integer(n), distance: d, filing: f.number}
@@ -56,20 +57,10 @@ defmodule Oneiroi.Seshat.ReportMatches do
     docs = visible(id, room(turn), :documents)
     paths = Enum.map(docs, &path/1)
 
-    by_path =
-      Scope.resident(id, fn ->
-        Repo.all(
-          from(d in Document,
-            where:
-              d.resident_id == ^id and d.path in ^paths and
-                is_nil(d.missing_at) and d.kind not in ["archive", "tombstone"] and d.chunks > 0
-          )
-        )
-      end)
-      |> Map.new(&{&1.path, &1})
+    by_path = documents(id, paths)
 
     extra =
-      for {f, d} <- distances(docs, vector, model, actor, purpose),
+      for {f, d} <- distances(docs, vector, model, actor, purpose, Map.get(turn, :mode)),
           doc = by_path[path(f)],
           own = Enum.find(hits, &(&1.path == doc.path)) || :none,
           annotation?(f) or own == :none or d < own.distance,
@@ -78,6 +69,21 @@ defmodule Oneiroi.Seshat.ReportMatches do
     (hits ++ extra)
     |> Enum.sort_by(& &1.distance)
     |> Enum.take(limit)
+  end
+
+  defp documents(_, []), do: %{}
+
+  defp documents(id, paths) do
+    Scope.resident(id, fn ->
+      Repo.all(
+        from(d in Document,
+          where:
+            d.resident_id == ^id and d.path in ^paths and
+              is_nil(d.missing_at) and d.kind not in ["archive", "tombstone"] and d.chunks > 0
+        )
+      )
+    end)
+    |> Map.new(&{&1.path, &1})
   end
 
   defp annotation?(f), do: f.kind == "correction"
@@ -109,7 +115,7 @@ defmodule Oneiroi.Seshat.ReportMatches do
   def visible?(f, room) do
     effect = Effect.of(f)
 
-    if effect["legacy"] && effect["moves"] == [] do
+    if effect["legacy"] && f.record_kind not in ["scene", "journal_row"] do
       case MemorySubjects.resolve(f.resident_id, f.subject, f.old) do
         {:ok, s} -> Effect.visible?(Effect.correction(s, []), room)
         _ -> false
@@ -136,9 +142,10 @@ defmodule Oneiroi.Seshat.ReportMatches do
 
       Repo.all(for_surface(query, kinds))
     end)
+    |> DayDomains.resolve(id)
     |> Enum.filter(fn f ->
       (annotation?(f) or enabled) and (kinds != :documents or is_binary(path(f))) and
-        visible?(f, room)
+        Effect.visible?(Effect.of(f), room)
     end)
   end
 
@@ -150,13 +157,16 @@ defmodule Oneiroi.Seshat.ReportMatches do
   defp words(%{kind: "correction"} = f), do: MemoryAnnotations.rendered(f)
   defp words(f), do: f.what
 
-  defp distances([], _, _, _, _), do: []
+  defp distances([], _, _, _, _, _), do: []
 
-  defp distances([first | _] = rows, vector, model, actor, purpose) do
+  defp distances([first | _] = rows, vector, model, actor, purpose, mode) do
     {ready, missing} =
       Enum.split_with(rows, &(&1.face_model == model and is_list(&1.face_vector)))
 
-    embedded = embed(first.resident_id, missing, model, actor, purpose)
+    embedded =
+      if mode in [:trial, :preview],
+        do: [],
+        else: embed(first.resident_id, missing, model, actor, purpose)
 
     for f <- ready ++ embedded,
         length(f.face_vector) == length(vector),

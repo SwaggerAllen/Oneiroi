@@ -638,9 +638,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   records what it considered, returned and drew.
   """
   @spec ranked_index(String.t(), String.t() | nil, [float()] | nil, [map()] | nil) :: map()
-  def ranked_index(resident_id, session_key, vector, rows \\ nil, audience \\ nil)
+  def ranked_index(resident_id, session_key, vector, rows \\ nil, audience \\ nil, mode \\ nil)
 
-  def ranked_index(resident_id, session_key, nil, rows, _private?),
+  def ranked_index(resident_id, session_key, nil, rows, _audience, _mode),
     do:
       resident_id
       |> index(session_key, rows)
@@ -653,7 +653,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         paths: %{}
       })
 
-  def ranked_index(resident_id, session_key, vector, rows, audience) do
+  def ranked_index(resident_id, session_key, vector, rows, audience, mode) do
     unpinned = (rows || with_domains(resident_id)) |> Enum.reject(& &1.pinned_at)
     {current, in_room, held} = split(resident_id, session_key, unpinned)
     by_number = Map.new(in_room, &{&1.number, &1})
@@ -666,17 +666,16 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
     faces =
       if own_context?(audience) and is_number(floor),
-        do: records().bookmark_faces(resident_id, current, vector, floor),
+        do: records().bookmark_faces(resident_id, current, vector, floor, mode),
         else: []
 
-    {candidates, approached, seeds} =
+    {near, approached} =
       Scope.resident(resident_id, fn ->
         nearest = Store.nearest_vectors(vector, "bookmark", considered * 3)
 
         near =
           nearest
           |> Enum.filter(&Map.has_key?(by_number, &1.number))
-          |> face_candidates(faces, by_number)
           |> Enum.take(considered)
 
         # Another domain's bookmark that would have ranked in is a door
@@ -687,20 +686,20 @@ defmodule Oneiroi.Kumbukumbu.Memories do
           |> Enum.filter(&Map.has_key?(held_by_number, &1.number))
           |> Enum.map(&held_by_number[&1.number])
 
-        seeds =
-          near
-          |> Enum.take(Config.fetch!(:kumbukumbu, :index_seeds))
-          |> Enum.map(& &1.bookmark.number)
-
-        {near, approached, seeds}
+        {near, approached}
       end)
+
+    # A face may rank a return, never choose either end of the traversal.
+    numbers = Enum.map(near, & &1.number)
+    seeds = Enum.take(numbers, Config.fetch!(:kumbukumbu, :index_seeds))
+    candidates = near |> face_candidates(faces, by_number) |> Enum.take(considered)
 
     # The edge pull out of the seeds, run as a traversal and recorded with
     # the turn's context (kumbukumbu#154): `<seeds> | {citation=all,
     # memory=all} [<candidates>]`, uncapped. The index reads today's
     # arithmetic off what the hop gathered, and nothing else of it.
     run =
-      Traversal.default_context(resident_id, seeds, Enum.map(candidates, & &1.bookmark.number))
+      Traversal.default_context(resident_id, seeds, numbers)
 
     pull = if run, do: Ranking.pull(run.gathered, seeds, run.slug), else: %{}
 
@@ -713,7 +712,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         lambda: Config.fetch!(:kumbukumbu, :edge_lambda_percent) / 100,
         lines: lines,
         explore: explore,
-        seeds: Config.fetch!(:kumbukumbu, :index_seeds),
+        seeds: seeds,
         min_score: Config.fetch!(:kumbukumbu, :index_min_similarity_percent) / 100,
         budget: Config.fetch!(:kumbukumbu, :index_tokens),
         explore_budget: Config.fetch!(:kumbukumbu, :explore_tokens),
