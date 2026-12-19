@@ -8,6 +8,7 @@ defmodule Oneiroi.SimaQian.ExportTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.SimaQian.Backup
   alias Oneiroi.SimaQian.Export
+  alias Oneiroi.SimaQian.Readable
 
   @keys ["sequence", "stream", "type", "version", "at", "actor", "data"]
 
@@ -182,6 +183,82 @@ defmodule Oneiroi.SimaQian.ExportTest do
     assert read.(yesterday) =~ "words of t-old"
     refute read.(yesterday) =~ "words of t-1"
     assert read.(today) =~ "words of t-2"
+  end
+
+  # 2026-12-15 to 12-19: a long session's day, held whole, read, encoded
+  # and decoded again, killed the instance at every backup.
+  test "a day is read and held a batch at a time, and renders the bytes the whole day did (sima-qian#94)",
+       %{r: r, a: a, dir: dir, actor: actor} do
+    configure(%{{:sima_qian, :export_batch} => 2})
+    brain = Actor.new(:resident, r.id, "fake/model")
+
+    {:ok, solo} =
+      Oneiroi.Kumbukumbu.open_session(r.id, "free_time", "brain", [a.id], brain, private: true)
+
+    {:ok, main} = Oneiroi.Kumbukumbu.main_session(r.id, a.id, actor)
+    now = Clock.now()
+
+    for n <- 1..5, {key, who} <- [{solo, "s"}, {main, "m"}] do
+      :ok =
+        Oneiroi.Kumbukumbu.capture(
+          r.id,
+          key,
+          "t-#{who}#{n}",
+          now,
+          [%{role: :user, content: "words #{n}  \nand more   ", sent_at: now, actor: actor}],
+          brain
+        )
+    end
+
+    test = self()
+    handler = "export-batches-#{System.unique_integer([:positive])}"
+
+    :telemetry.attach_many(
+      handler,
+      [[:oneiroi, :sima_qian, :export, :read], [:oneiroi, :sima_qian, :export, :day_batch]],
+      fn [_, _, _, what], %{events: n}, _meta, _config -> send(test, {:export, what, n}) end,
+      nil
+    )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
+    Clock.Fake.advance(120)
+    assert {:ok, _} = Export.write(r.id, dir)
+
+    counted = fn what ->
+      Stream.repeatedly(fn ->
+        receive do
+          {:export, ^what, n} -> n
+        after
+          0 -> nil
+        end
+      end)
+      |> Enum.take_while(&(&1 != nil))
+    end
+
+    day = Date.to_iso8601(DateTime.to_date(now))
+    decoded = Enum.map(lines(dir, day), &Jason.decode!/1)
+    batches = counted.(:day_batch)
+
+    # Never more than a batch read or held, and the day went in batches.
+    assert Enum.max(counted.(:read)) <= 2
+    assert Enum.max(batches) <= 2
+    assert Enum.sum(batches) == length(decoded)
+
+    # The bytes the whole day in hand renders, privacy and trailing
+    # whitespace included.
+    {path, whole} =
+      Readable.conversation_day(
+        day,
+        decoded,
+        Readable.openings(decoded),
+        Readable.private_sessions(decoded)
+      )
+
+    written = File.read!(Path.join(dir, path))
+    assert written == whole
+    assert written =~ "Private: a solo session"
+    assert written =~ "> words 5"
+    assert Path.wildcard(Path.join(System.tmp_dir!(), "oneiroi-day-#{day}-*")) == []
   end
 
   test "a redacted field is written as null and its plaintext is nowhere", %{
