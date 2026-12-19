@@ -375,6 +375,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       stopped: stopped,
       dropped_call: dropped,
       coder: opts[:coder],
+      presentations: opts[:presentations],
       # The model the capture reports (kumbukumbu#169): a turn whose start
       # recorded none takes it; as reported, never verified.
       model: reported_model(Keyword.get(opts, :model)),
@@ -807,6 +808,30 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     end
   end
 
+  @doc "The resident's recorded tool presentations and verified notice for a single turn."
+  def turn_surface(id, key, ref) do
+    Scope.resident(id, fn ->
+      case Repo.get_by(TurnSurface, resident_id: id, session_key: key, turn_ref: ref) do
+        nil ->
+          nil
+
+        surface ->
+          Map.put(Map.from_struct(surface), :notice, surface_notice(key, ref))
+      end
+    end)
+  end
+
+  # Only infer that nothing was folded when the context fingerprint exists.
+  defp surface_notice(key, ref) do
+    rows = Store.surface_injections(key, ref)
+
+    case Enum.find(rows, &(&1.label == "tool_surface")) do
+      nil when rows == [] -> "notice unavailable"
+      nil -> "none folded"
+      row -> hd(context_sections([row])).text || "notice unavailable"
+    end
+  end
+
   @doc "Where a turn sits in its conversation (kumbukumbu#94): `{offset, count}` or nil."
   def turn_place(scope, key, turn_ref) do
     with {:ok, _session, _} <- visible(scope, key),
@@ -832,10 +857,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   end
 
   @doc "A page of a session's transcript forward (kumbukumbu#57): the first `limit` messages after the cursor (nil for the oldest), and whether later ones remain."
-  def transcript_after(scope, key, after_cursor, limit) do
+  def transcript_after(scope, key, after_cursor, limit, opts \\ []) do
     with {:ok, session, _} <- visible(scope, key) do
       {messages, more} =
-        Scope.run(scope, fn -> Store.messages_after(key, after_cursor, limit) end)
+        Scope.run(scope, fn -> Store.messages_after(key, after_cursor, limit, opts) end)
 
       {:ok, session, seen(scope, messages), more}
     end

@@ -133,6 +133,7 @@ defmodule Oneiroi.Brain.Tools.Action do
     {"platform", "report_list", "platform_report_list", :deny},
     {"platform", "theme_propose", "theme_propose", :deny},
     {"platform", "tool_request", "tool_request", :deny},
+    {"platform", "tool_use", "platform_tool_use", :deny},
     {"platform", "triage_convert", "triage_convert", :deny},
     {"platform", "triage_list", "triage_list", :deny},
     {"platform", "triage_move", "triage_move", :deny},
@@ -256,7 +257,9 @@ defmodule Oneiroi.Brain.Tools.Action do
            end)
   @canonical Map.new(@actions, &{{&1.family, &1.action}, &1})
   @handlers Map.new(@actions, &{&1.key, &1})
-  @previous @actions |> Enum.reject(&(&1.family == "surface")) |> Map.new(&{&1.key, &1})
+  @previous @actions
+            |> Enum.reject(&(&1.family == "surface" or &1.key == "platform_tool_use"))
+            |> Map.new(&{&1.key, &1})
   @flat_words Regex.compile!("\\b(?:" <> Enum.join(Map.keys(@previous), "|") <> ")\\b")
 
   @type t :: %{family: String.t(), action: String.t(), key: String.t(), runner: :allow | :deny}

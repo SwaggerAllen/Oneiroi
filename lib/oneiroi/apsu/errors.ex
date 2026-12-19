@@ -36,7 +36,11 @@ defmodule Oneiroi.Apsu.Errors do
          "check the event store's connection; the log line carrying this error's site names the cause's class, and nothing else is affected"},
       {:apsu_enqueue_failed, "a job was not enqueued: Oban refused the insert",
        remedy:
-         "the job's args or options were invalid, or the database refused the row; the log line carrying this error's site names the cause's class"}
+         "the job's args or options were invalid, or the database refused the row; the log line carrying this error's site names the cause's class"},
+      {:apsu_job_orphaned,
+       "a job Lifeline rescued APSU_LIFELINE_RESCUES_MAX times, each time left executing by a node that stopped mid-run, was discarded before it ran again (apsu#75)",
+       remedy:
+         "read the operator item it raised and the node's memory around its runs; its work waits for the worker's next scheduled run, or retry the job by hand once its cause is fixed"}
     ]
   end
 end

@@ -745,6 +745,10 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.open_turn_surface(resident_id, key, turn_ref, kind, additions, actor)
   )
 
+  @doc "Read a resident's own tool surface and folding notice (kumbukumbu#216)."
+  @spec turn_surface(String.t(), String.t(), String.t()) :: map() | nil
+  defexport(turn_surface(id, key, ref), do: Conversations.turn_surface(id, key, ref))
+
   @doc "The turn a lease names while its conversation lives, or `unknown_lease` / `stale_lease` (kumbukumbu#170)."
   @spec lease_check(String.t(), String.t() | nil) ::
           {:ok, %{lease_id: String.t(), session_key: String.t(), turn_ref: String.t()}}
@@ -1180,18 +1184,19 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.transcript_page(scope, key, before, limit)
   )
 
-  @doc "A page of a session's transcript forward (kumbukumbu#57): the first `limit` messages after a `{sequence, position}` cursor (nil for the oldest), and whether later ones remain."
+  @doc "A page of a session's transcript forward (kumbukumbu#57): the first `limit` messages after a `{sequence, position}` cursor (nil for the oldest), and whether later ones remain; `opts` `turn:` keeps one turn's, `fields:` reads only those columns (sima-qian#95)."
   @spec transcript_after(
           Oneiroi.Scope.t(),
           String.t(),
           {integer(), integer()} | nil,
-          non_neg_integer()
+          non_neg_integer(),
+          keyword()
         ) ::
           {:ok, Oneiroi.Kumbukumbu.Store.Session.t(), [Oneiroi.Kumbukumbu.Store.Message.t()],
            boolean()}
           | {:error, term()}
-  defexport(transcript_after(scope, key, after_cursor, limit),
-    do: Conversations.transcript_after(scope, key, after_cursor, limit)
+  defexport(transcript_after(scope, key, after_cursor, limit, opts \\ []),
+    do: Conversations.transcript_after(scope, key, after_cursor, limit, opts)
   )
 
   @doc "The window of a session's transcript around a message's cursor or a turn's first message (kumbukumbu#57), with whether earlier and later ones remain."

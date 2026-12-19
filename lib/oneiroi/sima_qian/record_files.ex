@@ -46,7 +46,6 @@ defmodule Oneiroi.SimaQian.RecordFiles do
   alias Oneiroi.SimaQian.Repos
 
   @folders ~w(transcripts bookmarks house-letters self-letters)
-  @page 200
   @sealed "[sealed: her answer to a letter between residents; its words are the letter's parties' alone (kumbukumbu#95)]"
 
   @doc "The folders under `records/` these files live in."
@@ -109,20 +108,29 @@ defmodule Oneiroi.SimaQian.RecordFiles do
   `key` and `turn` (the turn and its session), `"bookmark"`,
   `"letter"` or `"self_letter"` with a number. A record gone renders
   nothing; an unchanged file commits nothing.
+
+  A session is read a batch of messages at a time
+  (`SIMA_QIAN_RECORD_FILES_BATCH`) and never held whole (sima-qian#95):
+  its own file stops reading at its bound, a turn's file reads that
+  turn's messages alone, and a session's every turn goes in commits of
+  at most `SIMA_QIAN_COMMIT_BYTES` and `SIMA_QIAN_COMMIT_FILES`.
   """
   @spec write(String.t(), String.t(), map()) :: :ok | {:error, term()}
   def write(resident_id, record, args) do
-    case files(resident_id, record, args) do
-      [] ->
-        :ok
+    part = %{
+      repo: {:resident, resident_id},
+      message: "Records: #{record} #{label(args)}",
+      snapshot: nil,
+      changes: [],
+      count: 0,
+      size: 0,
+      error: nil
+    }
 
-      files ->
-        commit(
-          resident_id,
-          files,
-          legacy_paths(record, args),
-          "Records: #{record} #{label(args)}"
-        )
+    case render(resident_id, record, args, part, &stage/2) do
+      %{error: nil, snapshot: nil} -> :ok
+      %{error: nil} = part -> finish(part, legacy_paths(record, args))
+      %{error: failed} -> failed
     end
   end
 
@@ -131,90 +139,167 @@ defmodule Oneiroi.SimaQian.RecordFiles do
   defp label(%{"number" => n}), do: to_string(n)
   defp label(_args), do: ""
 
-  @doc "The files a record renders to, `{path, content}`, without writing them."
+  @doc """
+  The files a record renders to, `{path, content}`, without writing
+  them: every one held at once, as `write/3` never holds them. A
+  session's own file comes last for `"transcript"`, first for `"turn"`.
+  """
   @spec files(String.t(), String.t(), map()) :: [{String.t(), String.t()}]
-  def files(resident_id, "transcript", %{"key" => key}) do
-    case session(resident_id, key) do
-      {s, messages} ->
-        turns = Enum.chunk_by(messages, & &1.turn_ref)
+  def files(resident_id, record, args),
+    do: resident_id |> render(record, args, [], &{:cont, [&1 | &2]}) |> Enum.reverse()
 
-        [{path(:transcript, key), session_file(s, turns)}] ++
-          for(
-            [%{turn_ref: ref} | _] = t <- turns,
-            is_binary(ref),
-            do: {path(:turn, {key, ref}), turn_file(s, ref, t)}
-          )
+  # Each file in turn handed to `emit`, `{:cont, acc}` or `{:halt, acc}`;
+  # the last acc back.
+  defp render(resident_id, "transcript", %{"key" => key}, acc, emit) do
+    scope = {:resident, resident_id}
 
-      nil ->
-        []
+    case Kumbukumbu.visible_session(scope, key) do
+      {:ok, s} -> whole(scope, s, acc, emit)
+      _absent -> acc
     end
   end
 
-  def files(resident_id, "turn", %{"key" => key, "turn" => ref}) do
-    case session(resident_id, key) do
-      {s, messages} ->
-        turns = Enum.chunk_by(messages, & &1.turn_ref)
-        mine = Enum.filter(messages, &(&1.turn_ref == ref))
+  defp render(resident_id, "turn", %{"key" => key, "turn" => ref}, acc, emit) do
+    scope = {:resident, resident_id}
 
-        [{path(:transcript, key), session_file(s, turns)}] ++
-          if(mine == [], do: [], else: [{path(:turn, {key, ref}), turn_file(s, ref, mine)}])
-
-      nil ->
-        []
+    case Kumbukumbu.visible_session(scope, key) do
+      {:ok, s} -> {:cont, acc} |> emit_all(one_turn(scope, s, ref), emit) |> elem(1)
+      _absent -> acc
     end
   end
 
-  def files(resident_id, "bookmark", %{"number" => n}) do
+  defp render(resident_id, record, args, acc, emit),
+    do: {:cont, acc} |> emit_all(rendered(resident_id, record, args), emit) |> elem(1)
+
+  defp emit_all({:halt, _acc} = out, _files, _emit), do: out
+  defp emit_all(out, [], _emit), do: out
+  defp emit_all({:cont, acc}, [file | rest], emit), do: emit_all(emit.(file, acc), rest, emit)
+
+  defp emit_turn(state, s, %{ref: ref} = t, emit) when is_binary(ref),
+    do: %{state | out: emit_all(state.out, [{path(:turn, {s.key, ref}), turn_file(s, t)}], emit)}
+
+  defp emit_turn(state, _s, _t, _emit), do: state
+
+  # The session whole, once: each turn's file as the turn ends, its own
+  # file last.
+  defp whole(scope, s, acc, emit) do
+    state = %{file: session_start(s), turn: nil, out: {:cont, acc}}
+    state = fold(scope, s.key, fields(s), state, &whole_step(&1, &2, s, emit))
+    state = emit_turn(state, s, state.turn, emit)
+
+    state.out
+    |> emit_all([{path(:transcript, s.key), session_file(state.file)}], emit)
+    |> elem(1)
+  end
+
+  defp whole_step(m, state, s, emit) do
+    state = %{state | file: session_add(state.file, m)}
+
+    case state.turn do
+      %{ref: ref} = t when ref == m.turn_ref -> {:cont, %{state | turn: turn_add(t, m)}}
+      t -> next_turn(emit_turn(state, s, t, emit), s, m)
+    end
+  end
+
+  defp next_turn(%{out: {:halt, _acc}} = state, _s, _m), do: {:halt, state}
+  defp next_turn(state, s, m), do: {:cont, %{state | turn: turn_add(turn_new(m.turn_ref, s), m)}}
+
+  # One turn's job: the session's own file as far as its bound, and the
+  # turn's from its own messages.
+  defp one_turn(scope, s, ref) do
+    file = fold(scope, s.key, fields(s), session_start(s), &prefix_step/2)
+
+    turn =
+      fold(
+        scope,
+        s.key,
+        [turn: ref] ++ fields(s),
+        nil,
+        &{:cont, turn_add(&2 || turn_new(ref, s), &1)}
+      )
+
+    [{path(:transcript, s.key), session_file(file)}] ++
+      if(turn, do: [{path(:turn, {s.key, ref}), turn_file(s, turn)}], else: [])
+  end
+
+  defp prefix_step(m, file) do
+    file = session_add(file, m)
+    if file.done, do: {:halt, file}, else: {:cont, file}
+  end
+
+  defp rendered(resident_id, "bookmark", %{"number" => n}) do
     case Kumbukumbu.bookmark(resident_id, n) do
       {:ok, b, span} -> [{path(:bookmark, n), bookmark_file(resident_id, b, span)}]
       _gone -> []
     end
   end
 
-  def files(resident_id, "letter", %{"number" => n}) do
+  defp rendered(resident_id, "letter", %{"number" => n}) do
     case Enum.find(Kumbukumbu.letters(resident_id), &(&1.number == n)) do
       nil -> []
       l -> [{path(:letter, n), letter_file(l)}]
     end
   end
 
-  def files(resident_id, "self_letter", %{"number" => n}) do
+  defp rendered(resident_id, "self_letter", %{"number" => n}) do
     case Enum.find(AgathosDaimon.self_letters(resident_id), &(&1.number == n)) do
       nil -> []
       l -> [{path(:self_letter, n), self_letter_file(l)}]
     end
   end
 
-  def files(_resident_id, _record, _args), do: []
+  defp rendered(_resident_id, _record, _args), do: []
 
-  # ---- the session, read under her own scope, whole and in order ----
+  # ---- the session, read under her own scope a batch at a time ----
 
-  defp session(resident_id, key) do
-    scope = {:resident, resident_id}
+  defp batch, do: max(Config.fetch!(:sima_qian, :record_files_batch), 1)
 
-    case Kumbukumbu.transcript_after(scope, key, nil, @page) do
-      {:ok, s, messages, more} -> {s, messages ++ rest(scope, key, messages, more)}
-      _absent -> nil
+  # Only the columns the file renders: a private session's counts never
+  # read its words (sima-qian#95).
+  defp fields(s) do
+    if private?(s),
+      do: [fields: [:sealed]],
+      else: [fields: [:role, :model, :sent_at, :refusal, :sealed, :content]]
+  end
+
+  # `fun` over the session's messages in order, a batch read at a time,
+  # until it halts or they run out.
+  defp fold(scope, key, opts, acc, fun), do: fold(scope, key, opts, nil, acc, fun)
+
+  defp fold(scope, key, opts, cursor, acc, fun) do
+    case Kumbukumbu.transcript_after(scope, key, cursor, batch(), opts) do
+      {:ok, _s, messages, more} ->
+        case each(messages, acc, fun) do
+          {:cont, acc} when more and messages != [] ->
+            last = List.last(messages)
+            fold(scope, key, opts, {last.sequence, last.position}, acc, fun)
+
+          {_done, acc} ->
+            acc
+        end
+
+      _gone ->
+        acc
     end
   end
 
-  defp rest(_scope, _key, _messages, false), do: []
-  defp rest(_scope, _key, [], _more), do: []
+  defp each([], acc, _fun), do: {:cont, acc}
 
-  defp rest(scope, key, messages, true) do
-    last = List.last(messages)
-
-    case Kumbukumbu.transcript_after(scope, key, {last.sequence, last.position}, @page) do
-      {:ok, _s, next, more} -> next ++ rest(scope, key, next, more)
-      _gone -> []
+  defp each([m | rest], acc, fun) do
+    case fun.(m, acc) do
+      {:cont, acc} -> each(rest, acc, fun)
+      halted -> halted
     end
   end
 
   defp private?(s), do: Map.get(s, :private) == true and Map.get(s, :shared) != true
 
-  defp session_file(s, turns) do
+  # The session's own file as it is read: its turns as they come, as
+  # many as fit the bound, then where the rest is (`done` once one does
+  # not fit, since a turn's section only grows); a private session its
+  # counts alone. The first turn always goes in, whatever its size.
+  defp session_start(s) do
     private = private?(s)
-    bound = Config.fetch!(:sima_qian, :record_file_bytes)
 
     head =
       front(record: "transcript", session: s.key, kind: s.kind, private: private) <>
@@ -224,52 +309,106 @@ defmodule Oneiroi.SimaQian.RecordFiles do
         "the event lines are the record. Each turn is also its own file, " <>
         "`#{Path.rootname(path(:transcript, s.key))}/<turn>.md`.\n\n"
 
-    if private do
-      head <> locked(turns)
-    else
-      bounded(head, Enum.map(turns, &turn_section/1), bound)
-    end
+    %{
+      head: head,
+      private: private,
+      bound: Config.fetch!(:sima_qian, :record_file_bytes),
+      body: [head],
+      size: byte_size(head),
+      any: false,
+      section: nil,
+      done: false,
+      cut: false,
+      turns: 0,
+      messages: 0
+    }
   end
 
-  # As many turns as fit the bound, then where the rest is.
-  defp bounded(head, sections, bound) do
-    {body, cut} =
-      Enum.reduce_while(sections, {head, false}, fn section, {acc, _cut} ->
-        if byte_size(acc) + byte_size(section) > bound and acc != head,
-          do: {:halt, {acc, true}},
-          else: {:cont, {acc <> section, false}}
-      end)
+  defp session_add(%{done: true} = file, _m), do: file
 
-    if cut,
+  defp session_add(%{private: true} = file, m) do
+    turns =
+      case file.section do
+        {ref, _bytes, _size} when ref == m.turn_ref -> file.turns
+        _new -> file.turns + 1
+      end
+
+    %{file | turns: turns, messages: file.messages + 1, section: {m.turn_ref, [], 0}}
+  end
+
+  defp session_add(file, m) do
+    words = message(m)
+
+    file =
+      case file.section do
+        {ref, bytes, size} when ref == m.turn_ref ->
+          %{file | section: {ref, [bytes, words], size + byte_size(words)}}
+
+        _new ->
+          header = "## Turn `#{m.turn_ref}`, #{iso(m.sent_at)}\n\n"
+
+          %{
+            close(file)
+            | section: {m.turn_ref, [header, words], byte_size(header) + byte_size(words)}
+          }
+      end
+
+    {_ref, _bytes, size} = file.section
+
+    if file.any and file.size + size > file.bound,
+      do: %{file | done: true, cut: true, section: nil},
+      else: file
+  end
+
+  defp close(%{section: nil} = file), do: file
+
+  defp close(%{section: {_ref, bytes, size}} = file),
+    do: %{file | body: [file.body, bytes], size: file.size + size, any: true, section: nil}
+
+  defp session_file(%{private: true} = file),
+    do: file.head <> locked(file.turns, file.messages)
+
+  defp session_file(file) do
+    file = close(file)
+
+    if file.cut,
       do:
-        body <>
-          "*The session goes on past this file's bound; every turn is in its own file beside it.*\n",
-      else: body
+        IO.iodata_to_binary([
+          file.body,
+          "*The session goes on past this file's bound; every turn is in its own file beside it.*\n"
+        ]),
+      else: IO.iodata_to_binary(file.body)
   end
 
-  defp turn_file(s, ref, messages) do
-    private = private?(s)
-    sealed = Enum.any?(messages, &(Map.get(&1, :sealed) == true))
+  # One turn as it is read: its words rendered (none for a private
+  # session's), whether any is sealed, how many messages.
+  defp turn_new(ref, s),
+    do: %{ref: ref, private: private?(s), sealed: false, messages: 0, body: []}
 
+  defp turn_add(t, m) do
+    %{
+      t
+      | sealed: t.sealed or Map.get(m, :sealed) == true,
+        messages: t.messages + 1,
+        body: if(t.private, do: t.body, else: [t.body, message(m)])
+    }
+  end
+
+  defp turn_file(s, t) do
     front(
       record: "turn",
       session: s.key,
-      turn: ref,
+      turn: t.ref,
       kind: s.kind,
-      private: private,
-      sealed: sealed
+      private: t.private,
+      sealed: t.sealed
     ) <>
-      "# Turn `#{ref}` of #{String.downcase(kind(s.kind))} session `#{s.key}`\n\n" <>
-      if(private,
-        do: locked([messages]),
-        else: turn_body(messages)
+      "# Turn `#{t.ref}` of #{String.downcase(kind(s.kind))} session `#{s.key}`\n\n" <>
+      if(t.private,
+        do: locked(1, t.messages),
+        else: IO.iodata_to_binary(t.body)
       )
   end
-
-  defp turn_section([%{turn_ref: ref} = first | _] = messages),
-    do: "## Turn `#{ref}`, #{iso(first.sent_at)}\n\n" <> turn_body(messages)
-
-  defp turn_body(messages), do: Enum.map_join(messages, "", &message/1)
 
   defp message(m) do
     refusal = if Map.get(m, :refusal) == true, do: ", a refusal", else: ""
@@ -280,11 +419,9 @@ defmodule Oneiroi.SimaQian.RecordFiles do
   end
 
   # Existence and counts only (spec §6.3), as the day's copy says it.
-  defp locked(turns) do
-    messages = Enum.sum(Enum.map(turns, &length/1))
-
+  defp locked(turns, messages) do
     "Private: a solo session the dyad contract keeps to the resident until she shares it " <>
-      "(spec §6.3). Its words are not rendered here: #{count(length(turns), "turn")}, " <>
+      "(spec §6.3). Its words are not rendered here: #{count(turns, "turn")}, " <>
       "#{count(messages, "message")}.\n"
   end
 
@@ -373,22 +510,58 @@ defmodule Oneiroi.SimaQian.RecordFiles do
 
   # ---- writing ----
 
-  defp commit(resident_id, files, legacy, message) do
-    repo = {:resident, resident_id}
+  # A file staged unless its blob is already the one at head, read off
+  # the snapshot, never its bytes; a part sent once it would pass the
+  # commit's bound.
+  defp stage(file, %{snapshot: nil} = part) do
+    case Repos.snapshot(part.repo) do
+      {:ok, snapshot} -> stage(file, %{part | snapshot: snapshot})
+      failed -> {:halt, %{part | error: failed}}
+    end
+  end
 
-    with {:ok, head} <- Repos.snapshot(repo) do
-      changes =
-        for(
-          {path, content} <- files,
-          Repos.at(repo, head, path) != content,
-          do: {:put, path, content, :any}
-        ) ++
-          for(old <- legacy, Repos.at(repo, head, old) != nil, do: {:delete, old, :any})
+  defp stage({path, content}, part) do
+    weight = byte_size(content)
 
-      case Repos.write(repo, changes, message, Repos.platform()) do
-        {:ok, _} -> :ok
-        failed -> failed
-      end
+    cond do
+      Map.get(part.snapshot, path) == Repos.Local.sha(content) ->
+        {:cont, part}
+
+      part.changes != [] and
+          (part.size + weight > Config.fetch!(:sima_qian, :commit_bytes) or
+             part.count >= Config.fetch!(:sima_qian, :commit_files)) ->
+        case send_part(part) do
+          {:ok, part} -> {:cont, add(part, path, content)}
+          failed -> {:halt, %{part | error: failed}}
+        end
+
+      true ->
+        {:cont, add(part, path, content)}
+    end
+  end
+
+  defp add(part, path, content),
+    do: %{
+      part
+      | changes: [{:put, path, content, :any} | part.changes],
+        count: part.count + 1,
+        size: part.size + byte_size(content)
+    }
+
+  # The last part, with the files left at their earlier paths removed.
+  defp finish(part, legacy) do
+    gone = for old <- legacy, Map.has_key?(part.snapshot, old), do: {:delete, old, :any}
+
+    case send_part(%{part | changes: Enum.reverse(gone, part.changes)}) do
+      {:ok, _part} -> :ok
+      failed -> failed
+    end
+  end
+
+  defp send_part(part) do
+    case Repos.write(part.repo, Enum.reverse(part.changes), part.message, Repos.platform()) do
+      {:ok, _} -> {:ok, %{part | changes: [], count: 0, size: 0}}
+      failed -> failed
     end
   end
 

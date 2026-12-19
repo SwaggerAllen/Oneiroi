@@ -25,6 +25,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
   alias Oneiroi.Brain
   alias Oneiroi.Brain.Runner
   alias Oneiroi.Brain.Runner.Board
+  alias Oneiroi.Brain.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Store.TurnSurface
@@ -156,6 +157,121 @@ defmodule OneiroiWeb.RunnerRoutesTest do
     assert response(request(ctx, "complete", body), 204)
   end
 
+  defp listing_response(ctx) do
+    as(ctx.runner)
+    |> put_req_header("x-oneiroi-turn", ctx.ref)
+    |> post("/mcp", %{jsonrpc: "2.0", id: 1, method: "tools/list"})
+  end
+
+  defp listing(ctx),
+    do: ctx |> listing_response() |> json_response(200) |> get_in(["result", "tools"])
+
+  defp canonical(map) when is_map(map) do
+    fields = for {k, v} <- Enum.sort(map), do: [Jason.encode!(k), ":", canonical(v)]
+    ["{", Enum.intersperse(fields, ","), "}"]
+  end
+
+  defp canonical(list) when is_list(list),
+    do: ["[", Enum.intersperse(Enum.map(list, &canonical/1), ","), "]"]
+
+  defp canonical(value), do: Jason.encode!(value)
+
+  test "a runner capture keeps the first tools/list across a mid-lease surface change", ctx do
+    ctx = ctx |> on_runner("dont_accept") |> start_run()
+    tools = listing(ctx)
+    assert Enum.all?(tools, & &1["inputSchema"]["properties"]["turn"])
+    memory = Enum.find(tools, &(&1["name"] == "memory"))
+    assert memory["inputSchema"]["properties"]["source_turn"]
+    expected = :crypto.hash(:sha256, canonical(tools)) |> Base.encode16(case: :lower)
+
+    assert %{"isError" => false} =
+             call(ctx, "surface", %{action: "set_core", families: ["journal"]})
+
+    assert {:ok, held} = Brain.runner_turn(ctx.id, "runner", nil, ctx.ref)
+    fresh = held |> Brain.Tools.mcp_listing() |> Jason.encode!() |> Jason.decode!()
+    refute fresh == tools
+    assert listing(ctx) == tools
+
+    complete(ctx, %{reply: "Here."})
+    surface = Kumbukumbu.turn_surface(ctx.id, ctx.key, ctx.ref)
+    assert [%{"role" => "opened", "digest" => digest}] = surface.presentations
+    assert digest == expected
+    assert digest == surface.surface_digest
+
+    stored =
+      Scope.platform(fn ->
+        Repo.one(
+          from(s in "brain_surface_snapshot", where: s.digest == ^digest, select: s.definitions)
+        )
+      end)
+
+    assert stored == tools
+  end
+
+  test "tools/list before start pins the listing through start and capture", ctx do
+    ctx = ctx |> on_runner("dont_accept") |> lease_turn()
+    tools = listing(ctx)
+
+    assert %{"isError" => false} =
+             call(ctx, "surface", %{action: "set_core", families: ["journal"]})
+
+    assert %{"system" => _} = request(ctx, "start", %{}) |> json_response(200)
+    assert listing(ctx) == tools
+    complete(ctx, %{reply: "Here."})
+    surface = Kumbukumbu.turn_surface(ctx.id, ctx.key, ctx.ref)
+
+    assert surface.surface_digest ==
+             :crypto.hash(:sha256, canonical(tools)) |> Base.encode16(case: :lower)
+  end
+
+  test "a wake lists its opening families before start and keeps those bytes and digest", ctx do
+    ctx = on_runner(ctx, "dont_accept")
+    beat(ctx)
+
+    wake =
+      Task.async(fn ->
+        Brain.wake_for(ctx.id, ctx.key, "A letter.", :chat,
+          surface_kind: :checkin,
+          wake_refs: %{letter: "letters/reference"},
+          surface_additions: ["seed"]
+        )
+      end)
+
+    assert %{"turn_ref" => ref} = leased(ctx)
+    ctx = Map.put(ctx, :ref, ref)
+    first = listing_response(ctx)
+    assert %{"result" => %{"tools" => tools}} = json_response(first, 200)
+    assert %{"system" => _} = request(ctx, "start", %{}) |> json_response(200)
+    assert {:ok, opened} = Brain.runner_turn(ctx.id, "runner", nil, ref)
+    assert tools == opened |> Brain.Tools.mcp_listing() |> Jason.encode!() |> Jason.decode!()
+
+    assert %{"isError" => false} =
+             call(ctx, "surface", %{action: "set_core", families: ["journal"]})
+
+    assert response(listing_response(ctx), 200) == first.resp_body
+    complete(ctx, %{reply: "Here."})
+    assert {:ok, _} = Task.await(wake)
+
+    digest = :crypto.hash(:sha256, canonical(tools)) |> Base.encode16(case: :lower)
+    surface = Kumbukumbu.turn_surface(ctx.id, ctx.key, ref)
+    assert [%{"role" => "opened", "digest" => ^digest}] = surface.presentations
+    assert surface.surface_digest == digest
+  end
+
+  test "a replacement lease that never lists tools does not inherit the previous listing", ctx do
+    ctx = ctx |> on_runner("dont_accept") |> start_run()
+    assert [_ | _] = listing(ctx)
+
+    assert %{"outcome" => "requeued"} =
+             request(ctx, "failed", %{reason: "crashed"}) |> json_response(200)
+
+    assert leased(ctx)["turn_ref"] == ctx.ref
+    complete(ctx, %{reply: "Here."})
+    surface = Kumbukumbu.turn_surface(ctx.id, ctx.key, ctx.ref)
+    assert surface.presentations == []
+    assert is_nil(surface.surface_digest)
+  end
+
   test "E4 flush stop refuses runner start before context", ctx do
     ctx = on_runner(ctx, "dont_accept")
     messages = for n <- 1..8, do: %{role: :user, content: "seed #{n}"}
@@ -173,6 +289,38 @@ defmodule OneiroiWeb.RunnerRoutesTest do
              json_response(request(ctx, "start", %{}), 409)
 
     stopped(ctx, ~s|journal (action: "add")|, "(stopped before any words)")
+  end
+
+  test "a runner call the brake drops counts nothing on any branch, refused included (brain#213)",
+       ctx do
+    ctx = on_runner(ctx, "dont_accept")
+    beat(ctx)
+    idle = Map.put(ctx, :ref, nil)
+
+    # No turn leased: the plain refusal counts, the safe word's never does,
+    # and arguments that are not an object give no selector.
+    for args <- [
+          %{action: "add", line: "x", summary: "s"},
+          %{action: "add", line: @word, summary: "s"},
+          ~s|{"action":"add"|,
+          ~s|{"action":"add","line":"#{@word}"|
+        ] do
+      assert %{"isError" => true} = call(idle, "bookmark", args, false)
+    end
+
+    # A leased turn: the latch drops the letter and refuses the later read.
+    ctx = latch(ctx)
+    assert %{"isError" => true} = call(ctx, "library", %{action: "read", path: "brake.md"})
+    complete(ctx, %{reply: "Here."})
+
+    assert Enum.sort(
+             for r <- ToolUse.own(ctx.id, %{}), do: {r.family, r.action, r.outcome, r.calls}
+           ) ==
+             [
+               {"bookmark", "add", "done", 1},
+               {"bookmark", "add", "refused", 1},
+               {"bookmark", "unknown", "refused", 1}
+             ]
   end
 
   test "E5 MCP drops letter send and latches its label", ctx do
@@ -326,7 +474,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
     end
 
     test "a floating pin runs as the newest version of its family the catalog lists (brain#160)",
-         ctx do
+         _ctx do
       priced!("anthropic/claude-opus-4.1", 3, 15)
       priced!("anthropic/claude-opus-4.5", 5, 25)
       priced!("anthropic/claude-sonnet-9", 1, 1)
@@ -349,6 +497,40 @@ defmodule OneiroiWeb.RunnerRoutesTest do
 
       assert get(as(stranger), base(ctx) <> "/runtime") |> response(404)
     end
+  end
+
+  test "24, 25: pinned and unleased MCP calls count only closed identities", ctx do
+    ctx = on_runner(ctx, "dont_accept")
+
+    for {name, action, headers} <- [
+          {"queue", "list", [{"x-oneiroi-turn", "absent"}]},
+          {"bookmarkz", "add", []}
+        ] do
+      conn =
+        Enum.reduce(headers, as(ctx.runner), fn {k, v}, conn -> put_req_header(conn, k, v) end)
+
+      assert %{"result" => %{"isError" => true}} =
+               post(conn, "/mcp", %{
+                 jsonrpc: "2.0",
+                 id: 1,
+                 method: "tools/call",
+                 params: %{name: name, arguments: %{action: action}}
+               })
+               |> json_response(200)
+    end
+
+    rows = eventually(fn -> ToolUse.own(ctx.id, %{}) end, &(length(&1) == 2))
+
+    assert [
+             %{family: "queue", action: "list", kind: "read"},
+             %{family: "unknown", action: "unknown", kind: "write"}
+           ] = rows
+
+    assert Enum.all?(
+             rows,
+             &(&1.outcome == "refused" and &1.turn_kind == "unclassified" and
+                 &1.model == "unrecorded")
+           )
   end
 
   describe "a turn on her runner" do
@@ -401,6 +583,9 @@ defmodule OneiroiWeb.RunnerRoutesTest do
 
       assert %{"result" => %{"_meta" => %{"oneiroi/turn" => %{"ref" => "ref-runner-0001"}}}} =
                json_response(mcp, 200)
+
+      assert [%{family: "bookmark", model: @opus}] =
+               eventually(fn -> ToolUse.own(ctx.id, %{}) end)
 
       assert post(as(ctx.runner), base(ctx) <> "/runner/turns/ref-runner-0001/complete", %{
                reply: "Hello back.",

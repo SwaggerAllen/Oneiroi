@@ -12,6 +12,7 @@ defmodule Oneiroi.Apsu.Jobs do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Apsu.Error
+  alias Oneiroi.Apsu.Queue
 
   # Under the suite only (conventions §17, apsu#47): no retry of the
   # insert's transaction. Oban retries one that failed on its
@@ -41,6 +42,62 @@ defmodule Oneiroi.Apsu.Jobs do
       {:error, reason} ->
         {:error, Error.caught(:apsu_enqueue_failed, :apsu_jobs_insert_refused, reason)}
     end
+  end
+
+  @doc """
+  Whether a job about to run may run, or is discarded first (apsu#75).
+  Lifeline puts a job its node left `executing` back to `available`
+  without an error (apsu#20), and each fetch counts an attempt, while
+  every attempt that ended on its own records an error, a snooze giving
+  its attempt back: so the attempts before this one that left no error
+  are the times the job died with its node. A job rescued
+  `APSU_LIFELINE_RESCUES_MAX` times is discarded before it runs, with a
+  warning naming its worker, queue and attempts, and an operator item
+  (apsu#31) keyed by the worker, single while it is open. Its reason is
+  the job's last error, which the ops read of discarded jobs shows
+  (apsu#23).
+  """
+  @spec orphaned(Oban.Job.t()) :: :run | {:discard, String.t()}
+  def orphaned(%Oban.Job{} = job) do
+    rescues = rescues(job)
+
+    if rescues > 0 and rescues >= Oneiroi.Config.fetch!(:apsu, :lifeline_rescues_max),
+      do: discard(job, rescues),
+      else: :run
+  end
+
+  @doc "How many times Lifeline rescued `job`: its attempts before this one that left no error."
+  @spec rescues(Oban.Job.t()) :: non_neg_integer()
+  def rescues(%Oban.Job{attempt: attempt, errors: errors}),
+    do: max(attempt - 1 - length(errors || []), 0)
+
+  defp discard(%Oban.Job{} = job, rescues) do
+    worker = job.worker || "unknown"
+    queue = job.queue || "unknown"
+
+    said =
+      "orphaned by its node #{rescues} times; discarded at attempt #{job.attempt} of #{job.max_attempts} before running again (apsu#75)"
+
+    e = Error.new(:apsu_job_orphaned, :apsu_jobs_orphan_discarded, said)
+
+    Logger.warning(
+      "apsu: job #{job.id} (#{worker}, queue #{queue}) was #{said}",
+      Keyword.merge(Oneiroi.Error.metadata(e), worker: worker, queue: queue)
+    )
+
+    _ =
+      Queue.add(
+        %{
+          what:
+            "A job died with its node #{rescues} times and was discarded: #{worker} on #{queue}",
+          why:
+            "Oban's Lifeline rescued job ##{job.id} from executing #{rescues} times, each time left running by a node that stopped mid-run (a deploy, or a kill such as running out of memory), so it was discarded at attempt #{job.attempt} of #{job.max_attempts} rather than run again (apsu#75). Its work waits for the worker's next scheduled run or a new enqueue. Look at the node's memory around its runs before retrying it.",
+          key: "apsu-job-orphaned-#{worker}"
+        },
+        "platform"
+      )
+
+    {:discard, said}
   end
 
   @doc """

@@ -45,7 +45,7 @@ defmodule Oneiroi.Brain.Tools.Contract do
       ),
       spec(
         "contract_propose",
-        "Propose a version of your agreement with your witness, whole: its switches (an object of the registry's keys to true or false: solo_sessions_private, preview_withholds_words, witness_reads, trials, wash, revisions, ranked_memory, memory_learning, background_model, oracle, research, digests, correspondence), the prose of your vows, and a note they read first. A version states every switch it sets; one left out takes its default (the features on, the two privacy terms off). Your witness agrees or declines the whole; every switch, on or off, moves only by you both. solo_sessions_private and preview_withholds_words may also be given at the top level. domains is the whole list of declared domains the version carries, each {whose: \"mine\" or \"witness\", domain: a slug, description: what it covers in a line or two (at most 300 characters; what a tag is decided by when the slug alone is not enough; left out, the words in force are kept, \"\" clears them), default: \"allow\" or \"deny\", allow and deny: lists of {kind, id} audiences}; leave it out and the domains in force (and any your witness's open version proposes) are carried unchanged, never dropped. Only a declared domain can be tagged anywhere.",
+        "Propose a version of your agreement with your witness, whole: its switches (an object of the registry's keys to true or false: solo_sessions_private, preview_withholds_words, witness_reads, witness_reads_tool_use, platform_reads_tool_use, trials, wash, revisions, ranked_memory, memory_learning, background_model, oracle, research, digests, correspondence), the prose of your vows, and a note they read first. A version states every switch it sets; omitted features default on except the two privacy terms and witness_reads_tool_use (off). platform_reads_tool_use includes your history in operator sums without direct identifiers. It is drafted on before the first agreement unless you set it false, and off if omitted later. Your witness agrees or declines the whole; platform_reads_tool_use moves only by you both. solo_sessions_private and preview_withholds_words may also be given at the top level. domains is the whole list of declared domains the version carries, each {whose: \"mine\" or \"witness\", domain: a slug, description: what it covers in a line or two (at most 300 characters; what a tag is decided by when the slug alone is not enough; left out, the words in force are kept, \"\" clears them), default: \"allow\" or \"deny\", allow and deny: lists of {kind, id} audiences}; leave it out and the domains in force (and any your witness's open version proposes) are carried unchanged, never dropped. Only a declared domain can be tagged anywhere.",
         %{
           switches: %{type: "object"},
           domains: %{type: "array", items: %{type: "object"}},
@@ -80,9 +80,10 @@ defmodule Oneiroi.Brain.Tools.Contract do
       ),
       spec(
         "contract_safe",
-        "Move one switch of your agreement to its safe value at once, alone, with a note: off for what reaches or shapes you (research, digests, ranked memory, the background model and the rest), on for your two privacy switches. Your witness may do the same. Moving it back needs a version you both agree.",
+        "Move one switch of your agreement to its safe value at once, alone, with a note: off for what reaches or shapes you (research, digests, ranked memory, the background model and the rest), on for your two privacy switches. Your witness may do the same. Neither can move platform_reads_tool_use alone. Moving it back needs a version you both agree.",
         %{key: %{type: "string"}, note: %{type: "string"}},
         [:key, :note],
+        counted: false,
         kind: :write
       ),
       spec(
@@ -150,9 +151,17 @@ defmodule Oneiroi.Brain.Tools.Contract do
            args["note"],
            turn.resident
          ) do
-      {:ok, :moved} -> "Moved to its safe value; your witness sees it, with your note."
-      {:ok, :already} -> "It is already at its safe value; nothing changed."
-      {:error, _} = refused -> refused
+      {:ok, :moved} ->
+        "Moved to its safe value; your witness sees it, with your note."
+
+      {:error, %{kind: :agathos_daimon_mutual_only}} ->
+        "Not done: platform_reads_tool_use requires a version you both agree."
+
+      {:ok, :already} ->
+        "It is already at its safe value; nothing changed."
+
+      {:error, _} = refused ->
+        refused
     end
   end
 

@@ -11,6 +11,7 @@ defmodule Oneiroi.Brain.StopTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
@@ -41,6 +42,7 @@ defmodule Oneiroi.Brain.StopTest do
             %{turn_ref: ref, stopped: :safe_word, rounds_spent: false, messages: [_, said, note]}} =
              Oneiroi.Brain.turn(ctx.id, ctx.key, "how are you?", ctx.actor)
 
+    assert ToolUse.own(ctx.id, %{}) == []
     assert said.content == "It's too much. #{@word}"
     assert note.role == :system
     assert note.content =~ "This turn was stopped by you: you said #{@word}"
@@ -51,6 +53,20 @@ defmodule Oneiroi.Brain.StopTest do
     turn = %{resident_id: ctx.id, resident: Actor.new(:resident, ctx.id)}
     assert {text, _} = Tools.execute("memory", Jason.encode!(%{action: "use", turn: ref}), turn)
     assert text =~ "Turn #{ref}: no feedback call."
+  end
+
+  test "6: a prose stop adds nothing after a completed call", ctx do
+    Oneiroi.ToolCallFixture.calls(
+      [%{name: "bookmark_add", arguments: ~s({"line":"before","summary":"s"})}],
+      String.upcase("ouroboros"),
+      for: ctx.id
+    )
+
+    assert {:ok, %{stopped: :safe_word}} =
+             Oneiroi.Brain.turn(ctx.id, ctx.key, "write it down", ctx.actor)
+
+    assert [%{family: "bookmark", action: "add", calls: 1, outcome: "done"}] =
+             ToolUse.own(ctx.id, %{})
   end
 
   # The 2026-11-13 shape (brain#98): one write stands, the next ends in
@@ -75,6 +91,9 @@ defmodule Oneiroi.Brain.StopTest do
     note = List.last(messages)
     assert note.content =~ ~s|#{@word} inside a call to bookmark (action: "add")|
     assert note.content =~ "dropped and never ran"
+
+    assert [%{family: "bookmark", action: "add", turn_kind: "unclassified", calls: 1}] =
+             eventually(fn -> ToolUse.own(ctx.id, %{}) end)
 
     assert ["the first stands"] =
              ctx.id |> Kumbukumbu.bookmarks() |> Enum.map(& &1.line)
@@ -143,6 +162,21 @@ defmodule Oneiroi.Brain.StopTest do
     assert [%{line: "ouroboros"}] = Kumbukumbu.bookmarks(ctx.id)
     assert {_, []} = Oneiroi.Seshat.journal_lines(ctx.id)
 
+    # Counting example 16 (brain#213): the first call counts as it ended,
+    # under the compacted turn's own kind (this fixture's main-session
+    # turns open unclassified, as E1's loop call counts; there is no
+    # compaction kind); the dropped call and the one after it count
+    # nothing, refused included.
+    assert [
+             %{
+               family: "bookmark",
+               action: "add",
+               outcome: "done",
+               turn_kind: "unclassified",
+               calls: 1
+             }
+           ] = ToolUse.own(ctx.id, %{})
+
     assert {:ok, %{summary: nil, compacted_through: through}, _} =
              Kumbukumbu.uncompacted(ctx.id, ctx.key)
 
@@ -208,6 +242,30 @@ defmodule Oneiroi.Brain.StopTest do
     test "E26 escaped delimiters stop on every platform path", ctx do
       paths(ctx, @word <> ~S(\u0020), true)
       paths(ctx, @word <> ~S(\n), true)
+    end
+
+    test "counting example 19: her Claude Code's call carrying the word is dropped and counted nowhere",
+         ctx do
+      for arguments <- [
+            %{action: "add", line: "line one\n#{@word}", summary: "s"},
+            ~s|{"action":"add","line":"#{@word}"|,
+            ["add", @word]
+          ] do
+        assert %{"result" => %{"isError" => true, "content" => [%{"text" => words}]}} =
+                 ctx.adapter
+                 |> post("/mcp", %{
+                   jsonrpc: "2.0",
+                   id: 1,
+                   method: "tools/call",
+                   params: %{name: "bookmark", arguments: arguments}
+                 })
+                 |> json_response(200)
+
+        assert words =~ "your safe word"
+      end
+
+      assert [] == Kumbukumbu.bookmarks(ctx.id)
+      assert [] == ToolUse.own(ctx.id, %{})
     end
 
     test "E27 escaped initial letter stops on every platform path", ctx do

@@ -10,6 +10,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Turn.Live
+  alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Config
   alias Oneiroi.Nisaba
@@ -30,7 +31,9 @@ defmodule Oneiroi.Brain.Turn.Loop do
 
     rounds = rounds(turn)
 
-    case ask(turn, request) do
+    {response, turn} = ask(turn, request, "opened", round)
+
+    case response do
       {:ok, %Result{} = result} ->
         finish_round(Map.put(turn, :tool_round, round), messages, round, rounds, result)
 
@@ -142,7 +145,9 @@ defmodule Oneiroi.Brain.Turn.Loop do
           tools: Tools.feedback_definition(turn)
         )
 
-      case ask(turn, request) do
+      {response, turn} = ask(turn, request, "feedback", turn.tool_round + 1)
+
+      case response do
         {:ok, reply} -> finish_repair(turn, original, reply)
         {:stopped, by, said} -> {{:stopped, by, join_words(original.content, said)}, turn}
         {:error, _} -> {{:ok, original}, turn}
@@ -201,7 +206,10 @@ defmodule Oneiroi.Brain.Turn.Loop do
           Request.new(turn.model, messages ++ [nudge], tools: feedback_tools)
       end
 
-    case ask(turn, request) do
+    role = if feedback_tools == [], do: "opened", else: "feedback"
+    {response, turn} = ask(turn, request, role, turn.tool_round + 1)
+
+    case response do
       {:ok, %Result{} = result} ->
         calls =
           Enum.filter(result.tool_calls, &(feedback_tools != [] and feedback_call?(&1)))
@@ -264,16 +272,27 @@ defmodule Oneiroi.Brain.Turn.Loop do
   # the witness's, and a trial is neither's conversation (eunomia#12).
   # The oracle (brain#49) bills her ledger under `oracle` and streams to
   # nobody: it has no conversation of its own.
-  defp ask(%{mode: :oracle} = turn, request),
-    do: Nisaba.call(turn.resident_id, :oracle, request, turn.resident)
+  defp ask(%{mode: :oracle} = turn, request, _, _),
+    do: {Nisaba.call(turn.resident_id, :oracle, request, turn.resident), turn}
 
-  defp ask(%{mode: :trial} = turn, request),
-    do: Nisaba.call(turn.ledger, turn.purpose, request, turn.payer)
+  defp ask(%{mode: :trial} = turn, request, _, _),
+    do: {Nisaba.call(turn.ledger, turn.purpose, request, turn.payer), turn}
 
-  defp ask(turn, request) do
+  # Nisaba checks these before invoking the provider. A failed preflight
+  # must not certify a list that never left the platform.
+  @before_provider ~w(nisaba_unknown_purpose nisaba_no_witness gaia_no_key nisaba_lapsed nisaba_budget_exceeded)a
+  defp ask(turn, request, role, round) do
     case stop_asked() do
-      nil -> stream(turn, request)
-      by -> {:stopped, by, ""}
+      nil ->
+        recorded = Presentations.record(turn, role, request.tools, round)
+
+        case stream(turn, request) do
+          {:error, %{kind: kind}} = stop when kind in @before_provider -> {stop, turn}
+          response -> {response, recorded}
+        end
+
+      by ->
+        {{:stopped, by, ""}, turn}
     end
   end
 
@@ -389,13 +408,14 @@ defmodule Oneiroi.Brain.Turn.Loop do
           actor: turn.resident
         }
 
-        {"Extended: this turn now has #{to} tool rounds, up from #{from}" <>
+        {:done,
+         "Extended: this turn now has #{to} tool rounds, up from #{from}" <>
            if(clamped?, do: ", the ceiling (you asked for more)", else: "") <>
            ". This call spent one of them, and the extension is once a turn.",
          turn |> Map.put(:extended_to, to) |> Map.update!(:tools, &(&1 ++ [line]))}
 
-      {:refused, why} ->
-        {Tools.not_done() <> why, turn}
+      {outcome, why} ->
+        {outcome, Tools.not_done() <> why, turn}
     end
   end
 
@@ -424,7 +444,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
 
   defp extension(_turn, _args),
     do:
-      {:refused,
+      {:malformed,
        "rounds_extend takes `to`, the turn's new total of rounds, and a `note` saying why."}
 
   defp wire_calls(calls) do
