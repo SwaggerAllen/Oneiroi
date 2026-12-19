@@ -1166,6 +1166,15 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
+  def surface_injections(key, ref) do
+    Repo.all(
+      from(i in ContextInjection,
+        where:
+          i.session_key == ^key and i.turn_ref == ^ref and i.label in ["context", "tool_surface"]
+      )
+    )
+  end
+
   @doc "Turn identities for the bounded list of source refs carried by a resume section."
   def reach_turn_identities(refs) do
     from(m in Message,

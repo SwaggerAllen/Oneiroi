@@ -170,6 +170,58 @@ defmodule Oneiroi.Brain.Tools do
   @doc "The same family selection and action contracts, with MCP argument schemas."
   def mcp_definitions_for(turn), do: turn |> render_surface(:mcp) |> elem(0)
 
+  @doc "The tools/list entries, including MCP turn attribution (brain#216)."
+  def mcp_listing(turn) do
+    for %{function: f} <- mcp_definitions_for(turn) do
+      %{name: f.name, description: f.description, inputSchema: with_turn(f.parameters, f.name)}
+    end
+  end
+
+  # Every tool takes the turn it belongs to (kumbukumbu#41), beside its
+  # own arguments and never required, so a runtime that cannot name it
+  # still calls the tool and gets the newest open turn.
+  @turn_property %{
+    type: "string",
+    description:
+      "The turn this call belongs to, exactly as this turn's context names it. With two conversations open at once, it is what keeps this call on this conversation."
+  }
+
+  defp with_turn(%{properties: properties} = schema, "memory") do
+    turn = %{
+      @turn_property
+      | description:
+          "For action use, the recorded turn to inspect. For other actions, the open turn this call belongs to."
+    }
+
+    source = %{
+      @turn_property
+      | description: "For action use, the open turn this call belongs to, if needed."
+    }
+
+    schema = %{schema | properties: Map.merge(properties, %{turn: turn, source_turn: source})}
+
+    case schema do
+      %{oneOf: variants} ->
+        %{schema | oneOf: Enum.map(variants, &memory_attribution(&1, source))}
+
+      _folded ->
+        schema
+    end
+  end
+
+  defp with_turn(%{properties: properties} = schema, _family),
+    do: %{schema | properties: Map.put(properties, :turn, @turn_property)}
+
+  defp with_turn(schema, _family), do: schema
+
+  defp memory_attribution(
+         %{properties: %{action: %{const: "use"}} = properties} = schema,
+         source
+       ),
+       do: %{schema | properties: Map.put(properties, :source_turn, source)}
+
+  defp memory_attribution(schema, _source), do: schema
+
   defp render_surface(turn, transport) do
     kind = SurfaceKind.kind_of(turn)
     turn = Map.put_new_lazy(turn, :surface_state, fn -> Surface.settings(turn.resident_id) end)
