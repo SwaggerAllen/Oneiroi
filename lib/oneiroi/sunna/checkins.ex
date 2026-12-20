@@ -9,12 +9,14 @@ defmodule Oneiroi.Sunna.Checkins do
   alias Oneiroi.Gaia
   alias Oneiroi.Sunna.CheckinSteps
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue.TaskNumbered
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueRestream
   alias Oneiroi.Sunna.QueueRouter
+  alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.Router
   alias Oneiroi.Sunna.Schedule
   alias Oneiroi.Sunna.Schedules
@@ -148,11 +150,25 @@ defmodule Oneiroi.Sunna.Checkins do
     with :ok <- QueueRestream.ensure(h) do
       q = queue(h)
 
-      with :ok <- project(q, h),
+      with :ok <- available(q, q.projects, "project", @project),
+           :ok <- available(q, q.templates, "template", "resident-checkin"),
+           :ok <- available(q, q.templates, "template", "house-checkin"),
+           :ok <- project(q, h),
            :ok <- template(q, h, "resident-checkin", [[@reply]]),
            do: template(q, h, "house-checkin", [[@thread], [@reply]])
     end
   end
+
+  defp available(q, entries, kind, name) do
+    if Map.has_key?(entries, name) and name not in q.checkin_names do
+      refusal("Reserved #{kind} name #{name} is already taken outside the check-in schedule")
+    else
+      :ok
+    end
+  end
+
+  defp refusal(reason),
+    do: {:error, Error.new(:sunna_queue_not_ready, :sunna_checkin_provision, named: reason)}
 
   defp project(q, h) do
     if q.projects[@project] do
@@ -170,8 +186,11 @@ defmodule Oneiroi.Sunna.Checkins do
   end
 
   defp template(q, h, name, layers) do
-    if q.templates[name] do
-      :ok
+    if existing = q.templates[name] do
+      case QueueRules.template_layers(layers) do
+        {:ok, ^existing} -> :ok
+        _ -> refusal("Reserved template #{name} does not match its check-in steps")
+      end
     else
       dispatch(%C.DefineTemplate{
         id: h,
@@ -207,8 +226,13 @@ defmodule Oneiroi.Sunna.Checkins do
   defp create(h, s, slug) do
     q = queue(h)
     template = s["kind"] <> "-checkin"
-    layers = layers(s, q.templates[template])
 
+    with {:ok, layers} <- layers(s, q.templates[template]) do
+      open_task(q, h, s, slug, template, layers)
+    end
+  end
+
+  defp open_task(q, h, s, slug, template, layers) do
     cmd = %C.OpenTask{
       id: h,
       at: Clock.now(),
@@ -250,12 +274,18 @@ defmodule Oneiroi.Sunna.Checkins do
     end)
   end
 
-  def layers(%{"kind" => "resident", "scope" => id}, [[a]]), do: [[assigned(a, id)]]
+  def layers(%{"kind" => "resident", "scope" => id}, [[%{type: "checkin-reply"} = a]]),
+    do: {:ok, [[assigned(a, id)]]}
 
-  def layers(%{"recipients" => recipients}, [[thread], [a]]) do
+  def layers(%{"kind" => "house", "recipients" => recipients}, [
+        [%{type: "checkin-thread"} = thread],
+        [%{type: "checkin-reply"} = a]
+      ]) do
     replies = Enum.map(recipients, &assigned(a, &1["id"]))
-    Enum.reject([[Map.put(thread, :assignee, "unknown")], replies], &(&1 == []))
+    {:ok, Enum.reject([[thread], replies], &(&1 == []))}
   end
+
+  def layers(s, _), do: refusal("Invalid layers for #{s["kind"]}-checkin")
 
   defp assigned(a, id), do: Map.put(a, :assignee, "resident:" <> id)
 end

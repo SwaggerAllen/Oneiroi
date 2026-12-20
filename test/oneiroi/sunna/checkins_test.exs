@@ -3,6 +3,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 
+  alias Commanded.Aggregates.Aggregate
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
@@ -352,7 +353,10 @@ defmodule Oneiroi.Sunna.CheckinsTest do
 
   test "21 thread first, all three replies together, no answers required", c do
     ids = house(c)
-    assert [[%{status: "done"}], [_, _, _]] = page(c).layers
+    n = page(c).task.number
+    {:ok, [opened]} = Oneiroi.EventStore.read_stream_forward("task-#{c.h}-#{n}", 0, 1)
+    assert [[%{assignee: "platform"}], _] = opened.data.layers
+    assert [[%{status: "done", assignee: "platform"}], [_, _, _]] = page(c).layers
     Enum.each(ids, &house_step/1)
     assert page(c).task.status == "complete"
 
@@ -643,5 +647,157 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     Clock.Fake.advance(86_100)
     Oneiroi.Seshat.tick_house_checkins(c.h)
     assert [%{checkin: %{"day" => "2026-12-11"}}] = tasks(c)
+  end
+
+  test "a main turn past the timeout leaves one check-in run to finish once", c do
+    tick(c)
+    {:ok, key} = Oneiroi.Kumbukumbu.main_session(c.id, c.h, c.a)
+    configure(%{{:brain, :turn_timeout_ms} => 200})
+    parent = self()
+
+    Fake.script(
+      fn _ ->
+        send(parent, {:busy, self()})
+
+        receive do
+          :release -> {:ok, "Finished chatting."}
+        after
+          10_000 -> {:ok, "Timed out."}
+        end
+      end,
+      for: c.id
+    )
+
+    chat =
+      Task.async(fn -> Oneiroi.Brain.wake_for(c.id, key, "Hello", :chat, surface_kind: :chat) end)
+
+    assert_receive {:busy, provider}, 5000
+    assert {:error, %{kind: :brain_wake_outlasted}} = Task.await(chat)
+    [job] = all_enqueued(worker: Sunna.WorkWorker, args: %{checkin_step: c.id})
+
+    for _ <- 1..5 do
+      assert {:snooze, 60} = Sunna.WorkWorker.run(job.args)
+      assert %{number: 1, state: "claimed", retries: 0} = run(c)
+    end
+
+    Fake.script(
+      fn _ ->
+        send(parent, :checkin_turn)
+        {:ok, "Good morning."}
+      end,
+      for: c.id
+    )
+
+    send(provider, :release)
+    refute eventually(fn -> Oneiroi.Brain.session_working?(c.id, key) end, &(!&1))
+    assert :ok = Sunna.WorkWorker.run(job.args)
+    assert_receive :checkin_turn, 5000
+
+    assert [[%{status: "done"}]] =
+             eventually(fn -> page(c).layers end, &match?([[%{status: "done"}]], &1))
+
+    assert [%{state: "completed", number: 1}] = Map.values(CheckinSteps.work(c.id).checkin_runs)
+    assert :ok = Sunna.WorkWorker.run(job.args)
+    refute_received :checkin_turn
+  end
+
+  test "expiry cuts a claimed run even at the retry bound", c do
+    tick(c)
+    for _ <- 1..3, do: :ok = CheckinSteps.cut(run(c), "no session")
+    r = run(c)
+    tick(c, 86_400)
+
+    assert %{state: "cut", reason: "Expired" <> _} =
+             CheckinSteps.work(c.id).checkin_runs[r.run_id]
+
+    assert {:error, _} = start(r)
+    assert [%{status: "open"}, %{status: "dropped"}] = tasks(c)
+  end
+
+  test "the schedule reuses its own project and templates after a queue restart", c do
+    tick(c)
+    stream = "queue-" <> c.h
+    assert {:ok, _} = Commanded.EventStore.read_snapshot(Oneiroi.Commanded, stream)
+    :ok = Aggregate.shutdown(Oneiroi.Commanded, Sunna.Queue, stream)
+    assert :ok = Sunna.Checkins.resident_tick(c.id)
+    assert [] = Sunna.queue_templates(c.h)
+    assert [_] = tasks(c)
+  end
+
+  # Replay definitions written before these names were reserved.
+  defp existing(c, event) do
+    stream = "queue-" <> c.h
+
+    data = %EventStore.EventData{
+      event_type: Atom.to_string(event.__struct__),
+      data: event,
+      metadata: %{}
+    }
+
+    :ok = Oneiroi.EventStore.append_to_stream(stream, 0, [data])
+
+    :ok =
+      Commanded.Subscriptions.wait_for(Oneiroi.Commanded, stream, 1,
+        consistency: ["sunna_queue"],
+        timeout: 10_000
+      )
+  end
+
+  test "a member's check-ins project refuses provisioning before cutover", c do
+    existing(c, %Sunna.Events.Queue.ProjectOpened{
+      id: c.h,
+      actor: c.a,
+      at: Clock.now(),
+      slug: "check-ins",
+      name: "Mine",
+      owner: "witness:" <> c.h
+    })
+
+    assert {:error, %{site: :sunna_checkin_provision} = error} =
+             Sunna.Checkins.resident_tick(c.id)
+
+    assert inspect(error) =~ "project name check-ins"
+    assert [] = tasks(c)
+  end
+
+  for name <- ~w(resident-checkin house-checkin) do
+    test "a member's #{name} stays listed and refuses provisioning", c do
+      name = unquote(name)
+
+      {:ok, layers} =
+        Sunna.QueueRules.template_layers([[%{type: "checkin-reply", name: "Check in"}]])
+
+      existing(c, %Sunna.Events.Queue.TemplateDefined{
+        id: c.h,
+        actor: c.a,
+        at: Clock.now(),
+        name: name,
+        title: "Mine",
+        layers: layers
+      })
+
+      assert {:error, %{site: :sunna_checkin_provision} = error} =
+               Oneiroi.Seshat.tick_house_checkins(c.h)
+
+      assert inspect(error) =~ "template name #{name}"
+      assert [%{name: ^name, title: "Mine"}] = Sunna.queue_templates(c.h)
+    end
+  end
+
+  test "an unexpected platform template shape refuses by name", c do
+    existing(c, %Sunna.Events.Queue.TemplateDefined{
+      id: c.h,
+      actor: Actor.new(:job, "checkins"),
+      at: Clock.now(),
+      name: "house-checkin",
+      title: "Old",
+      layers: [[%{type: "old", name: "Old"}]]
+    })
+
+    assert {:error, %{site: :sunna_checkin_provision} = error} =
+             Sunna.Checkins.resident_tick(c.id)
+
+    assert inspect(error) =~ "house-checkin"
+    assert [] = Sunna.queue_templates(c.h)
   end
 end

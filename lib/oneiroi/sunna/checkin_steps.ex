@@ -199,7 +199,7 @@ defmodule Oneiroi.Sunna.CheckinSteps do
     h = t.household_id
     page = QueueReads.task(h, t.number)
 
-    with :ok <- stop_unstarted(page, why),
+    with :ok <- stop_unstarted(page, "cut", why),
          {:ok, _} <-
            TaskMoves.dispatch_move(%C.DropTask{
              id: h,
@@ -211,17 +211,17 @@ defmodule Oneiroi.Sunna.CheckinSteps do
          do: :ok
   end
 
-  defp stop_unstarted(page, why) do
+  defp stop_unstarted(page, action, why) do
     Enum.reduce_while(List.flatten(page.layers), :ok, fn a, _ ->
       case latest(page.task.household_id, a) do
-        %{state: "claimed"} = r -> stop_run(r, why)
+        %{state: "claimed"} = r -> stop_run(r, action, why)
         _ -> {:cont, :ok}
       end
     end)
   end
 
-  defp stop_run(r, why) do
-    case change(r, "blocked", nil, why) do
+  defp stop_run(r, action, why) do
+    case change(r, action, nil, why) do
       {:ok, [_]} -> {:cont, :ok}
       {:error, %{site: :sunna_checkin_run_fence}} -> {:cont, :ok}
       err -> {:halt, err}
@@ -243,7 +243,9 @@ defmodule Oneiroi.Sunna.CheckinSteps do
     do: refused("Check-in task is closed")
 
   defp manual_move(page, %C.DropTask{} = c) do
-    with :ok <- stop_unstarted(page, c.note), {:ok, _} <- TaskMoves.dispatch_move(c), do: :ok
+    with :ok <- stop_unstarted(page, "blocked", c.note),
+         {:ok, _} <- TaskMoves.dispatch_move(c),
+         do: :ok
   end
 
   defp manual_move(page, c) do
@@ -357,6 +359,7 @@ defmodule Oneiroi.Sunna.CheckinSteps do
   end
 
   defp answer(_, {:error, %{site: :sunna_checkin_run_fence}} = refusal), do: refusal
+  defp answer(_, {:error, %{kind: :brain_session_busy}}), do: {:snooze, 60}
   defp answer(_, :ok), do: :ok
   defp answer(_, {:ok, _}), do: :ok
 

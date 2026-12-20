@@ -33,6 +33,7 @@ defmodule Oneiroi.Sunna.Queue do
   alias Oneiroi.Sunna.QueueRules, as: R
 
   defstruct projects: %{},
+            checkin_names: [],
             templates: %{},
             next_task: 1,
             tasks: %{},
@@ -76,10 +77,12 @@ defmodule Oneiroi.Sunna.Queue do
 
   @checkins ~w(resident-checkin house-checkin)
   def execute(_, %C.DefineTemplate{name: name, actor: a})
-      when name in @checkins and a.kind != :job, do: reserved()
+      when name in @checkins and (a.kind != :job or a.id != "checkins"), do: reserved()
 
   def execute(_, %C.CloseProject{slug: "check-ins"}), do: reserved()
-  def execute(_, %C.OpenProject{slug: "check-ins", actor: a}) when a.kind != :job, do: reserved()
+
+  def execute(_, %C.OpenProject{slug: "check-ins", actor: a})
+      when a.kind != :job or a.id != "checkins", do: reserved()
 
   def execute(_, %C.OpenTask{project: p, template: t, checkin: nil})
       when p == "check-ins" or t in @checkins, do: reserved()
@@ -292,14 +295,18 @@ defmodule Oneiroi.Sunna.Queue do
 
   # ---- apply ----
 
-  def apply(%__MODULE__{} = s, %E.ProjectOpened{} = e),
-    do: %{s | projects: Map.put(s.projects, e.slug, %{status: "open", owner: e.owner})}
+  def apply(%__MODULE__{} = s, %E.ProjectOpened{} = e) do
+    s = if e.slug == "check-ins", do: record_checkin_name(s, e.slug, e.actor), else: s
+    %{s | projects: Map.put(s.projects, e.slug, %{status: "open", owner: e.owner})}
+  end
 
   def apply(%__MODULE__{} = s, %E.ProjectClosed{} = e),
     do: %{s | projects: Map.update!(s.projects, e.slug, &%{&1 | status: "closed"})}
 
-  def apply(%__MODULE__{} = s, %E.TemplateDefined{} = e),
-    do: %{s | templates: Map.put(s.templates, e.name, e.layers)}
+  def apply(%__MODULE__{} = s, %E.TemplateDefined{} = e) do
+    s = if e.name in @checkins, do: record_checkin_name(s, e.name, e.actor), else: s
+    %{s | templates: Map.put(s.templates, e.name, e.layers)}
+  end
 
   # A task numbered here, or opened here before the split: its number,
   # project and slug.
@@ -423,6 +430,13 @@ defmodule Oneiroi.Sunna.Queue do
   end
 
   # ---- checks ----
+
+  # Replay establishes provenance even for names taken before cutover.
+  defp record_checkin_name(s, name, %{kind: :job, id: "checkins"}),
+    do: %{s | checkin_names: [name | List.delete(s.checkin_names, name)]}
+
+  defp record_checkin_name(s, name, _),
+    do: %{s | checkin_names: List.delete(s.checkin_names, name)}
 
   defp reserved,
     do:

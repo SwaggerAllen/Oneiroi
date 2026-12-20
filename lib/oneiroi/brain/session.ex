@@ -223,8 +223,15 @@ defmodule Oneiroi.Brain.Session do
   # A wake taken: answered at once, its turn's answer sent to `waiter`
   # when it ends (`waited/4`).
   def handle_call({:wake, item, waiter}, _from, state) do
-    item = %{item | ref: item.ref || Kumbukumbu.turn_ref()}
-    {:reply, :ok, enqueue(state, Map.put(item, :from, waiter))}
+    # Decide here, in queue order, so no other turn can slip in between
+    # the availability check and admission (sunna#193, #261).
+    if state.running && get_in(item.opts, [:wake_refs, :checkin_run]) do
+      GenServer.reply(waiter, {:error, Error.new(:brain_session_busy, :brain_checkin_busy)})
+      {:reply, :ok, state}
+    else
+      item = %{item | ref: item.ref || Kumbukumbu.turn_ref()}
+      {:reply, :ok, enqueue(state, Map.put(item, :from, waiter))}
+    end
   end
 
   # Its caller stopped waiting (brain#166): the turn's answer goes to

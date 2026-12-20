@@ -319,7 +319,8 @@ defmodule Oneiroi.Sunna.QueueReads do
         from(t in S.Template,
           where:
             t.household_id == ^household_id and
-              t.name not in ["house-checkin", "resident-checkin"],
+              (t.name not in ["house-checkin", "resident-checkin"] or is_nil(t.defined_by) or
+                 t.defined_by != "job:checkins"),
           order_by: t.name
         )
       )

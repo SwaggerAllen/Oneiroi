@@ -397,8 +397,18 @@ defmodule Oneiroi.Sunna.QueueRules do
          :ok <- no_questions(layers),
          :ok <- task_shape_ok(layers, c.start_layer),
          :ok <- task_builders(List.flatten(layers), c.builders, c.template),
-         do: {:ok, layers}
+         do: {:ok, opening_holders(c, layers)}
   end
+
+  # The job holds the thread from TaskOpened, even before ActivityTaken.
+  # "platform" stays outside the choices a member can assign.
+  defp opening_holders(
+         %{actor: %{kind: :job, id: "checkins"}, checkin: %{"kind" => "house"}},
+         [[%{type: "checkin-thread"} = thread] | rest]
+       ),
+       do: [[%{thread | assignee: "platform"}] | rest]
+
+  defp opening_holders(_, layers), do: layers
 
   @doc """
   The first step that is a question, named; nil when none is. A question
