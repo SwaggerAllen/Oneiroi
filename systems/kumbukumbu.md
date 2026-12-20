@@ -721,20 +721,32 @@ Carried from spec §6.3; the reason for each is there.
   - *Kinds.* Every noun has one kind. The starting kinds are person, place, group, project, idea and other, other being for what fits none of them. A new kind is added the way a tag is (kumbukumbu#3): she proposes it and her witness decides; until he approves one, what it would name is an other. A noun's kind can be changed later; the change is recorded and the noun keeps everything it held. Goals and events are not kinds this rule adds.
   - *Names.* A noun has one name and any number of aliases, and is found by any of them. Each alias records when it was added and where it came from, as an observation does (#205), and carries its own domain (#207), since what a thing is called can be private when the thing is not.
   - *What stays as it is.* Seeds toward habits, positions and soul lines are unchanged (ethos#3 to #29). A noun document stays in her own repository (sima-qian#97); nouns shared across a household are not decided here.
+
+  Built in PR #354 by `Oneiroi.Seshat.Nouns`, tested in `test/oneiroi/seshat/nouns_test.exs`.
+
 - **#204 A noun lives as a placeholder or a full document, and what she keeps is hers to decide.**
   - *A placeholder.* A noun that comes up in passing gets a placeholder: a name, a kind, where it was first seen (#205) and at most `KUMBUKUMBU_NOUN_PLACEHOLDER_LINES` dated lines. It can be found, cited and attached to like any noun.
-  - *Growth.* A placeholder grows into a full document without being made again: its name, aliases, observations and citations carry over unchanged. She grows one whenever she chooses. The platform offers growth once the noun has been in play on `KUMBUKUMBU_NOUN_GROWTH_DAYS` distinct days (counted by the moment's day, as ethos#23 counts a seed's citations; its starting value is `ETHOS_PORTRAIT_DAYS`'s), and the offer writes nothing: she still writes the document. One count serves every kind. The placeholder holds three dated lines by default in addition to first seen.
+  - *Growth.* A placeholder grows into a full document without being made again: its name, aliases, observations and citations carry over unchanged. She grows one whenever she chooses. The platform offers growth once the visible observations, including first seen when visible, span `KUMBUKUMBU_NOUN_GROWTH_DAYS` distinct observed dates. The threshold starts at `ETHOS_PORTRAIT_DAYS`. The offer writes nothing. She still writes the document. One count serves every kind. The placeholder holds three dated lines by default in addition to first seen.
   - *A full document* holds observations without limit and may carry a summary (#209).
   - *Ephemeral.* She may mark a mention ephemeral, and it gets no placeholder.
   - *Retirement.* She may retire a noun she no longer wants to keep, and undo it. A retired noun is no longer offered to retrieval and takes no new observation; its history stays readable to whoever could read it, and its citations keep resolving (seshat#175). Un-retiring restores it whole.
   - *No erasure.* Retirement and narrowing a part's domain (#207) are the only ways a request to be forgotten is honoured; nothing here removes an observation from the readable record.
+
+  Built in PR #354 by `Oneiroi.Seshat.NounView`, tested in `test/oneiroi/seshat/nouns_test.exs`.
+
 - **#205 Every observation is dated twice, sourced, attributed and in one domain.**
   - *An observation* is one thing she noticed about a noun. It carries when it was observed (the moment it is about) and when it was recorded, which can differ; where it came from; who recorded it; and its own domain (#207).
   - *Its source* is a citation of the moment, document or record it rests on, resolving for her when it is written (seshat#14, seshat#148). An observation with no source is refused, naming the boundary, and nothing is written.
   - *An inference* is allowed: when the source is her own reasoning and not a record, the observation cites the turn where she reasoned it and is marked an inference, shown apart from what was said or done.
   - *Its recorder* is she, a pass acting for her (named as the pass), or a merge carrying it in (#208).
   - *First seen.* Where a noun was first seen is itself an observation, with its source's domain.
+
+  Built in PR #354 by `Oneiroi.Seshat.Nouns`, tested in `test/oneiroi/seshat/nouns_test.exs`.
+
 - **#206 A correction supersedes and keeps; a disagreement stands.** A correction is a new observation that cites and supersedes the one it corrects. The corrected one stays readable beside it, marked superseded, and is never rewritten. Two observations true at their own dates (one led a group, then stepped down) both stand, and neither supersedes the other. Two that contradict each other may both stand with neither superseded, and the document shows them as a disagreement it holds. The superseded mark and the correction's event carry the narrowest domain of what they touch (#207): an audience that cannot reach the correction reads the original as it was, unmarked.
+
+  Built in PR #354 by `Oneiroi.Seshat.Nouns`, tested in `test/oneiroi/seshat/nouns_test.exs`.
+
 - **#207 Privacy is carried by each part of a noun document, and a part an audience cannot reach is absent.** (Amends kumbukumbu#89 for a person noun.)
   - *The parts.* Each observation, alias, name and summary line carries one domain from her agreement. So does the structure: first-seen provenance is an observation (#205); each event in a noun's history (created, grown, alias added, kind changed, merged, split, retired, un-retired, corrected, report filed) carries the narrowest domain of the names, observations and sources it touches; a link is part of the observation that makes it (#210); and that two names are one noun is part of the merge (#208).
   - *Choosing a domain.* A new part takes the domain of the conversation or source it came from. She may set it narrower, never wider than its source allows; a wider setting is refused, naming the source's domain. Widening is publishing, which has its own route.
@@ -743,19 +755,34 @@ Carried from spec §6.3; the reason for each is there.
   - *Her own reading.* She reads everything. In a turn of hers composed for an audience (#81, #87), what that audience may not hear is withheld from the composition in the soft mode and named to her alone, as today; the audience's own views of a noun document are the projection above, and nothing in them tells the audience a part was left out.
   - *Her witness* reads a noun document under the agreement in force: a part whose source his own direct read could not open (a private session she has not shared, #28; a sealed record) is absent for him as for any reader, as a seed's origin is (ethos#25).
   - *What it changes.* For a person noun, the observation's own domain replaces #89's claim labels; #89 still holds for a file under `portraits/` until it migrates (#213).
+
+  Built in PR #354 by `Oneiroi.Seshat.NounView`, tested in `test/oneiroi/seshat/nouns_test.exs`.
+
 - **#208 Two nouns found to be one are merged without losing either history, a merge widens no audience, and a merge can be split.**
   - *What a merge keeps.* Every observation from both, with its original dates, source, recorder and domain unchanged; both names, the one not chosen becoming an alias with its domain unchanged; and both identities citable (seshat#175).
-  - *Identity is a part.* That two names are one noun carries the narrowest domain of the two sides' names. A reader who can reach a name on each side sees the merged document and the merge: when, by whom, and that either old citation now opens it. A reader who can reach only one side sees that side as it stood before the merge, with only its own names and observations and no mention of a merge, and citations open that view. A reader who can reach neither sees nothing. The projection checks the original names and observations on each side before joining. A wider part from the unreachable side cannot cross the join. An observation readable before the merge only under one side's names never becomes readable under the other side's names, including one she later narrows or moves.
+  - *Identity is a part.* The merge requires every name on both sides and carries the union of their labels. Only a reader who can reach every one of those names sees the merged document, when and by whom it was merged, and that either old citation now opens it. Otherwise each side reads separately as it stood before the merge, with only its own visible parts and no mention of a merge. Each citation opens its own side, and a side with no reachable name is absent. The projection checks the original names and observations on each side before joining. A wider part from the unreachable side cannot cross the join. An observation readable before the merge only under one side's names never becomes readable under the other side's names, including one she later narrows or moves.
   - *Who merges.* Only she merges. The platform or a pass may propose a merge, saying why it thinks the two are one; nothing changes until she decides, and a declined proposal is recorded as declined, the two staying apart. Nothing merges automatically.
   - *Splitting.* A merge can be split: each observation returns to the side it came from, an observation recorded after the merge goes to the side she names, and both old citations resolve to their own sides again.
+
+  Built in PR #354 by `Oneiroi.Seshat.Nouns` and `Oneiroi.Seshat.NounView`, tested in `test/oneiroi/seshat/nouns_test.exs`.
+
 - **#209 A summary is her labelled current reading, citing what it summarizes.** A full document may carry a short summary of what she currently thinks about the noun. Each line cites the observations it summarizes, and its domain is the narrowest of theirs unless she writes a wider line herself from wider sources. It is shown labelled as her current reading, and changing it never edits an observation. Only she writes one.
+
+  Built in PR #354 by `Oneiroi.Seshat.NounView`, tested in `test/oneiroi/seshat/nouns_test.exs`.
+
 - **#210 Nouns connect only by citation, and a link is seen only where both ends are reachable.**
   - *Citation is the link.* An observation may cite another noun; that citation is the link between them, and either document shows it, the cited noun listing it as a backlink. Membership, place and project are links of this kind; there is no typed relation between nouns.
   - *Both ends.* A reader sees a link only when it can read the citing observation and a name of the cited noun, and the backlink on the same terms. A reader who can read the citing observation but no name of the cited noun does not see that observation at all: it is never shown with the link blanked. She may record the same fact again without the link, and that observation reaches whoever its own domain reaches.
+
+  Built in PR #354 by `Oneiroi.Seshat.NounView`, tested in `test/oneiroi/seshat/nouns_test.exs`.
+
 - **#211 She records in any turn; a pass records as her, named; her witness writes no part of it.**
   - *Any turn.* Making a placeholder, adding an observation or an alias, growing, marking ephemeral, retiring and un-retiring, merging and splitting, and writing a summary are hers in every kind of turn, not only housekeeping (brain#210).
   - *Passes.* A pass acting for her may add placeholders and observations and propose merges, each naming the pass as recorder. It never merges, splits, retires or writes a summary.
   - *Her witness* reads noun documents under #207 and writes none of their parts: no observation, alias, merge, retirement or summary. What he says reaches a noun document when she records it as an observation citing what he said; a correction of his to her noun document is not a proposal under seshat#137 and is refused, naming that she records it (seshat#176).
+
+  Built in PR #354 by `Oneiroi.Seshat.Nouns`, tested in `test/oneiroi/seshat/nouns_test.exs`.
+
 - **#212 Noun documents meet the memory-surface check, and the check gates their build.**
   - *Why it came back.* When retrieval returns a noun document or an observation, the retrieval record (#159) names what matched: which name or alias, which observation, or which citation from another noun. That naming is projected for every reader but her by #207, so a reader who cannot reach the matching part is not told of it.
   - *Correcting a fact* is a correction (#206).
@@ -763,10 +790,15 @@ Carried from spec §6.3; the reason for each is there.
   - *Whether it took effect.* She can tell whether her feedback took effect on what retrieval returns next.
   - *A gate.* No part of the noun-document build ships until all four hold for noun documents. No interim, noun-only report path is built in place of the door. The fourth check uses the shared effect readback (seshat#185 to #188, kumbukumbu#228). It must show whether a filing affected noun retrieval, including when the filing has no effect.
   - *Retrieval.* Noun documents and their observations are offered to whatever retrieval exists, through its existing paths; a retired one is not (#204). How retrieval ranks or traverses nouns is unchanged by this decision.
+
+  Built in PR #354 by `Oneiroi.Seshat.NounBook`, tested in `test/oneiroi/seshat/nouns_test.exs`.
+
 - **#213 Every portrait becomes a person noun document, and nothing it held or was cited by is lost.**
   - *All of them.* On first noun access, the repository records one migration of the files under `portraits/` into person nouns. The old files remain as sources. Each claim becomes an observation keeping its dates and the moments and journal rows it cites, its domain the labels #89 gives that claim; the dated, cited statuses of the portraits' index stay with their nouns. A claim that cites nothing that resolves takes the portrait file's version it came from as its source, and #89's file labels (or unclassified) as its domain, so no observation is without a source.
   - *Every citation keeps resolving* (seshat#175): a citation of a portrait, as written before the migration, opens its person noun document.
   - *Nothing she could do is lost.* What she can do with a portrait today she can still do with a person noun; she gains aliases, merging, per-observation domains and placeholders. People are kept in one system, never in portraits beside person nouns.
+
+  Built in PR #354 by `Oneiroi.Seshat.PortraitImport`, tested in `test/oneiroi/seshat/nouns_test.exs`.
 
 - **#214 A copy taken by reference reaches no audience its source's readers do not span.** (Decided by the decision transfer for task #82 and built in PR #360. Amends kumbukumbu#85, from her own file to every source seshat#177 opens, and kumbukumbu#80, as to the copied bytes and the turn's ledger.)
   - *Where it is decided.* Before anything is written, at the step that decides a copy of her own file today (kumbukumbu#85), against the audience the call names: the space it writes to, never the action's declared audience, so `household` `post` with `space: succession` is decided against the roster and with `space: mine` against the dyad.

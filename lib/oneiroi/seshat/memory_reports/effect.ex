@@ -5,15 +5,13 @@ defmodule Oneiroi.Seshat.Effect do
 
   def handling(reason, row, room) do
     domains = for %{"domain" => _, "person" => _} = label <- row["labels"], do: label
-    state = if reason == "other", do: "no_effect", else: "active"
 
-    build(
-      state,
-      if(reason == "other", do: "none", else: "hold"),
-      row["id"],
-      "noun",
-      domains ++ room
-    )
+    {state, family} =
+      if reason in ~w(other should_have_merged),
+        do: {"no_effect", "none"},
+        else: {"active", "hold"}
+
+    build(state, family, row["id"], "noun", domains ++ room)
   end
 
   def correction(s, room) do

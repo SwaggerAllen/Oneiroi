@@ -356,13 +356,24 @@ defmodule Oneiroi.Seshat.NounsTest do
     end
   end
 
-  test "pairing hold temporarily separates the views and withdrawal rejoins them", c do
+  test "a missed merge records the reason without changing the merged view", c do
     n = make(c)
     m = make(c, "Martha")
-    f = file(c, "should_have_merged", merge(c, n, m))
-    assert length(docs(c)) == 2
-    move(c, f, "withdraw")
-    assert length(docs(c)) == 1
+    subject = merge(c, n, m)
+    assert [before] = docs(c)
+    f = file(c, "should_have_merged", subject)
+    assert f.reason == "should_have_merged"
+
+    assert %{state: "no_effect", family: "none", count: 0} =
+             Seshat.memory_readback(c.id, f, turn(c)).effect
+
+    assert [merged] = docs(c)
+    assert Map.delete(merged, :history) == Map.delete(before, :history)
+
+    assert [%{"op" => "report", "reason" => "should_have_merged"} = report] =
+             merged.history -- before.history
+
+    assert merged.history == before.history ++ [report]
   end
 
   test "a summary and a disagreement inherit every cited part and the placeholder limit holds",
@@ -417,6 +428,21 @@ defmodule Oneiroi.Seshat.NounsTest do
     assert Seshat.memory_readback(c.id, f, turn(c)).effect.count == 1
     move(c, f, "withdraw")
     assert rank.("bluebell").text =~ "bluebell"
+  end
+
+  test "a matching second paragraph counts an alias hold once across the turn", c do
+    n = make(c)
+    a = write(c, "alias", %{"noun" => n, "text" => "bluebell"})
+    f = file(c, "wrong_alias", a)
+    :ok = Oneiroi.Gaia.store_key(c.w.id, "sk-or-test", c.w)
+    opening = Kumbukumbu.memory_query(c.id, "unrelated\n\nbluebell", c.actor, paragraphs: true)
+    assert length(opening.queries) == 2
+    rank = fn -> Recall.assemble(turn(c), c.slug, "", opening, []) end
+    index = rank.()
+    assert [%{"target" => ^a}] = index.noun_holds
+    refute index.text =~ "bluebell"
+    move(c, f, "withdraw")
+    assert rank.().text =~ "bluebell"
   end
 
   test "a composed read names conflicts only to her and never includes their words", c do
