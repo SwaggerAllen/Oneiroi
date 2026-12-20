@@ -26,6 +26,7 @@ defmodule Oneiroi.Seshat.Index do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.IdentityRebuild
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.MemoryAnnotations
   alias Oneiroi.Seshat.Occurrences
   alias Oneiroi.Seshat.RebuildMark
   alias Oneiroi.Seshat.Store
@@ -36,7 +37,7 @@ defmodule Oneiroi.Seshat.Index do
   @read_batch 250
 
   @doc "Runs the index for a resident; returns the run's figures or the failure, recorded either way."
-  def run(resident_id, %Actor{} = actor) do
+  def run(resident_id, %Actor{} = actor, opts \\ []) do
     model = Config.fetch!(:seshat, :embedding_model)
     repo = {:resident, resident_id}
 
@@ -50,6 +51,7 @@ defmodule Oneiroi.Seshat.Index do
       plan =
         resident_id
         |> Scope.resident(fn -> Store.documents() end)
+        |> selection(opts[:refresh])
         |> Enum.chunk_every(@read_batch)
         |> Enum.flat_map(&plan_batch(&1, repo, files, model))
 
@@ -61,7 +63,7 @@ defmodule Oneiroi.Seshat.Index do
 
       case embed(resident_id, model, Enum.map(texts, &elem(&1, 1)), actor) do
         {:ok, vectors} ->
-          write(resident_id, plan, Enum.zip(texts, vectors), model, actor)
+          write(resident_id, plan, Enum.zip(texts, vectors), model, actor, opts[:run_id])
 
         {:error, reason} ->
           record(
@@ -83,11 +85,16 @@ defmodule Oneiroi.Seshat.Index do
     end
   end
 
+  # Force a fresh embedding of the selected files even when their bytes
+  # already match. The annotation policy changed what goes into a chunk.
+  defp selection(docs, nil), do: docs
+  defp selection(docs, refresh), do: for(d <- docs, refresh.(d.path), do: %{d | indexed_at: nil})
+
   @doc "The latest runs."
   def runs(resident_id, limit), do: Scope.resident(resident_id, fn -> Store.runs(limit) end)
 
   @doc "The nearest chunks to a query, its embedding billed under `purpose`; an empty library answers empty with no model call."
-  def search(resident_id, query, %Actor{} = actor, purpose \\ :embeddings)
+  def search(resident_id, query, %Actor{} = actor, purpose \\ :embeddings, supplement \\ nil)
       when is_binary(query) do
     model = Config.fetch!(:seshat, :embedding_model)
     limit = Config.fetch!(:seshat, :search_limit)
@@ -102,10 +109,19 @@ defmodule Oneiroi.Seshat.Index do
       true ->
         with {:ok, %{vectors: [vector]}} <-
                Nisaba.embed(resident_id, model, [query], actor, purpose) do
-          {:ok, Scope.resident(resident_id, fn -> Store.nearest(vector, limit) end)}
+          hits =
+            nearest(resident_id, vector, limit)
+            |> Enum.map(&without_annotations(resident_id, &1))
+
+          {:ok, if(supplement, do: supplement.(vector, model, hits, limit), else: hits)}
         end
     end
   end
+
+  defp without_annotations(id, hit),
+    do: %{hit | text: MemoryAnnotations.strip(id, hit.path, hit.text)}
+
+  defp nearest(id, vector, limit), do: Scope.resident(id, fn -> Store.nearest(vector, limit) end)
 
   @doc """
   The nearest documents to a query in each of several path filters, the
@@ -135,7 +151,11 @@ defmodule Oneiroi.Seshat.Index do
           {:ok,
            Scope.resident(resident_id, fn ->
              Map.new(filters, fn {name, filter} ->
-               {name, Store.nearest_documents(vector, limit, filter)}
+               {name,
+                Enum.map(
+                  Store.nearest_documents(vector, limit, filter),
+                  &without_annotations(resident_id, &1)
+                )}
              end)
            end)}
         end
@@ -215,7 +235,7 @@ defmodule Oneiroi.Seshat.Index do
     if Kinds.text?(doc.path) do
       {_front, body} = Citations.frontmatter(content)
 
-      body
+      MemoryAnnotations.strip(doc.resident_id, doc.path, body)
       |> chunk(Config.fetch!(:seshat, :chunk_chars))
       |> Enum.with_index(1)
       |> Enum.map(fn {text, i} -> {{doc.path, i}, text} end)
@@ -295,7 +315,7 @@ defmodule Oneiroi.Seshat.Index do
 
   # ---- the write ----
 
-  defp write(resident_id, plan, embedded, model, actor) do
+  defp write(resident_id, plan, embedded, model, actor, run_id) do
     now = Clock.now()
     by_path = Enum.group_by(embedded, fn {{{path, _i}, _text}, _vector} -> path end)
 
@@ -305,6 +325,7 @@ defmodule Oneiroi.Seshat.Index do
         Store.delete_references_of_kinds(Kinds.non_minting())
 
         run = %IndexRun{
+          id: run_id,
           outcome: "ok",
           model: model,
           scanned: length(plan),
@@ -406,6 +427,7 @@ defmodule Oneiroi.Seshat.Index do
       # and server, and the target's identity beside it (seshat#143); its
       # binding the identity rebuild's (seshat#145).
       content
+      |> then(&MemoryAnnotations.strip(resident_id, doc.path, &1))
       |> Citations.extract()
       |> Enum.map(
         &(&1
@@ -461,7 +483,7 @@ defmodule Oneiroi.Seshat.Index do
     %{
       run
       | resident_id: resident_id,
-        id: Ecto.UUID.generate(),
+        id: run.id || Ecto.UUID.generate(),
         at: Clock.now(),
         by_kind: Atom.to_string(actor.kind)
     }

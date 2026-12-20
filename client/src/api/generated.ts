@@ -830,7 +830,7 @@ export interface MemoryFiling {
 export interface MemoryFilingAnswer {
   filing: MemoryReadback | null;
   how: 'in_place' | 'annotation' | 'revision' | 'proposal' | '' | null;
-  preview: { confirm: string; report: MemoryReportSent; text: string; } | null;
+  preview: { confirm: string; effect: string; report: MemoryReportSent; text: string; } | null;
   proposal: number | null;
   state: 'preview' | 'filed' | 'proposed';
 }
@@ -880,6 +880,7 @@ export interface MemoryProposal {
 
 /** One filing whole (seshat#141): both parts, the report exactly as sent, its number and status as the platform moved it, and its notice with its read state. */
 export interface MemoryReadback {
+  effect: { state: string; text: string; };
   filing: MemoryFiling;
   notice: MemoryNotice | null;
   report_note: string | null;

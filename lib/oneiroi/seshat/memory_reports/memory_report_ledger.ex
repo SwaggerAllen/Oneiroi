@@ -19,6 +19,7 @@ defmodule Oneiroi.Seshat.MemoryReportLedger do
   - A notice is read only by its recipient's opening, once.
   """
 
+  alias Oneiroi.Seshat.Effect
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Events
   alias Oneiroi.Seshat.MemoryReportCommands, as: C
@@ -26,10 +27,32 @@ defmodule Oneiroi.Seshat.MemoryReportLedger do
   defstruct next: 1,
             next_proposal: 1,
             next_write: 1,
+            effects: %{},
             keys: %{},
             proposals: %{},
             notices: %{},
             writes: MapSet.new()
+
+  def execute(s, %C.MoveMemoryEffect{} = c) do
+    case Effect.check(s.effects[c.number], c.actor, c.move, c.request, c.effect["target"]) do
+      :ok ->
+        %Events.MemoryEffectMoved{
+          id: c.id,
+          at: c.at,
+          actor: c.actor,
+          number: c.number,
+          move: c.move,
+          request: c.request,
+          effect: c.effect
+        }
+
+      {:repeat, _answer} ->
+        []
+
+      refusal ->
+        refusal
+    end
+  end
 
   def execute(%__MODULE__{} = s, %C.FileMemory{} = c) do
     cond do
@@ -52,6 +75,7 @@ defmodule Oneiroi.Seshat.MemoryReportLedger do
           id: c.id,
           number: s.next,
           key: c.key,
+          effect: c.effect,
           kind: c.kind,
           subject: c.subject,
           record_kind: c.record_kind,
@@ -105,6 +129,7 @@ defmodule Oneiroi.Seshat.MemoryReportLedger do
           id: c.id,
           number: s.next,
           key: c.key,
+          effect: c.effect,
           kind: "correction",
           subject: p.subject,
           record_kind: p.record_kind,
@@ -191,7 +216,11 @@ defmodule Oneiroi.Seshat.MemoryReportLedger do
     end
   end
 
+  def apply(s, %Events.MemoryEffectMoved{} = e),
+    do: put_in(s.effects[e.number], Effect.moved(s.effects[e.number], e))
+
   def apply(%__MODULE__{} = s, %Events.MemoryFiled{} = e) do
+    s = put_in(s.effects[e.number], Effect.initial(e, by_kind(e.actor)))
     s = %{s | next: e.number + 1, keys: Map.put(s.keys, e.key, e.number)}
 
     s =
@@ -266,6 +295,9 @@ defmodule Oneiroi.Seshat.MemoryReportLedger do
          )}
     end
   end
+
+  defp by_kind(%{kind: kind}), do: to_string(kind)
+  defp by_kind(%{"kind" => kind}), do: kind
 
   defp actor_map(%{kind: kind, id: id}), do: %{"kind" => to_string(kind), "id" => id}
   defp actor_map(%{"kind" => kind} = a), do: %{"kind" => to_string(kind), "id" => a["id"]}

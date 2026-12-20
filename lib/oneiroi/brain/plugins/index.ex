@@ -32,6 +32,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
     "index"
     |> section(index.text, reason, %{
       common: common,
+      reports: index[:reports] || %{},
       source_refs: Enum.map(common, & &1.target),
       refs: index.included -- index.explored,
       seeds: index.seeds,
@@ -55,6 +56,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
         # along (kumbukumbu#159); a line it does not name came by
         # similarity.
         paths: index[:paths] || %{},
+        reports: index[:reports] || %{},
         # Default context's run (kumbukumbu#154, brain#178): recorded on
         # the turn beside this injection, never on its row.
         traversal: index[:traversal]

@@ -208,6 +208,14 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
 
     additions = for f <- ~w(household book), do: [f, "list", f <> "_list", "deny"]
 
+    # Task #226 (brain#177) denies runners both memory report actions.
+    additions =
+      additions ++
+        [
+          ["memory", "report_effect", "memory_report_effect", "deny"],
+          ["memory", "report_found", "memory_report_found", "deny"]
+        ]
+
     # Task #146 (brain#219) keeps reads under existing checks and allows coder writes.
     reads = ~w(labels batch_preview batch backlog)
 
@@ -237,7 +245,7 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       assert Enum.any?(defn.function.parameters.oneOf, &(&1.properties.action.const == "list"))
     end
 
-    # Compare the rebuilt queue's exact definitions with its original actions.
+    # Exclude task #146's new actions to compare the rebuilt queue exactly.
     # definitions_golden covers the full current queue.
     rows = registry(Enum.map(reads ++ writes, &("queue_" <> &1)))
 
@@ -245,19 +253,16 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       {defs, _} = Family.render(rows, expanded, :chat)
       actual = Jason.decode!(Jason.encode!(Enum.map(defs, &historical/1)))
 
-      # Tasks #20 (contract switches and platform tool_use) and #82
-      # (document and household from) changed these after the rebuilt
-      # release. definitions_golden pins their current bytes.
+      # Tasks #20 (contract switches and platform tool_use), #82
+      # (document and household from), #146 (queue) and #226 (memory reports)
+      # changed definitions after the rebuilt release. definitions_golden
+      # pins their current bytes.
       for original <- rebuilt[style],
           name = original["function"]["name"],
           name not in ~w(contract platform document household),
-          style == "folded" or name not in ~w(book household) do
+          style == "folded" or name not in ~w(book household memory) do
         old =
-          cond do
-            style == "expanded" and name == "bookmark" -> staging_bookmark()
-            style == "expanded" and name == "memory" -> with_read_counts(original)
-            true -> original
-          end
+          if style == "expanded" and name == "bookmark", do: staging_bookmark(), else: original
 
         assert Jason.encode!(old) ==
                  Jason.encode!(Enum.find(actual, &(&1["function"]["name"] == name)))
@@ -266,18 +271,6 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
 
     assert {"No books in your library yet; your witness imports one.", _} =
              Tools.execute("book", ~s|{"action":"list"}|, turn)
-  end
-
-  # The memory use line counts reads apart from uses since whole-record
-  # recall, after the rebuilt release.
-  defp with_read_counts(original) do
-    update_in(original, ["function", "description"], fn description ->
-      String.replace(
-        description,
-        ~s|returned (put in front of you, or handed back by a search or list) and used (opened, read or cited by you, or read whole with source (action: "read") or source (action: "repo_read")), and when last returned and used;|,
-        ~s|returned (put in front of you, or handed back by a search or list), read (an open delivered words), or used (you named it in feedback or cited it in an output), and when last returned, read and used;|
-      )
-    end)
   end
 
   defp historical(definition) do

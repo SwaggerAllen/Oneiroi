@@ -25,10 +25,12 @@ defmodule Oneiroi.Seshat.Events.MemoryFiled do
   fingerprint: the same filing again records nothing (#139).
   """
   use Oneiroi.Event,
-    version: 1,
+    version: 2,
+    added: [:effect],
     fields: [
       :id,
       :number,
+      :effect,
       :key,
       :kind,
       :subject,
@@ -97,4 +99,9 @@ defmodule Oneiroi.Seshat.Events.WitnessWriteNoticed do
   notice.
   """
   use Oneiroi.Event, version: 1, fields: [:id, :number, :path, :hash]
+end
+
+defmodule Oneiroi.Seshat.Events.MemoryEffectMoved do
+  @moduledoc "One landed move, including a found addition, on the original filing (seshat#186)."
+  use Oneiroi.Event, version: 1, fields: [:id, :number, :move, :request, :effect]
 end
