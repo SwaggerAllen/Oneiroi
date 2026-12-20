@@ -32,7 +32,8 @@ defmodule Oneiroi.Sunna.BatchSort do
 
   def commit(%{id: id, preview: p, ranks: ranks} = read, actor) do
     with :ok <- recheck(read),
-         :ok <- check(read, read.inputs) do
+         :ok <- check(read, read.inputs),
+         {:ok, claims} <- claims(id, p) do
       QueueRouter.dispatch_sited(%C.SortBatch{
         id: id,
         actor: actor,
@@ -41,10 +42,57 @@ defmodule Oneiroi.Sunna.BatchSort do
         before: p.members,
         after: p.proposed,
         ranks: ranks,
+        rule_members: claims,
         archived: read.archived,
         revision: Ecto.UUID.generate()
       })
     end
+  end
+
+  # Re-read the entire live rule order, including new claims absent
+  # from the optimistic read. The lock covers this read through projection.
+  defp claims(id, p) do
+    Scope.platform(fn ->
+      case Repo.get_by(S.Batch, household_id: id, number: p.batch) do
+        %{deleted: deleted} when not is_nil(deleted) ->
+          deleted(p.batch, deleted)
+
+        %{rule: nil} ->
+          {:ok, nil}
+
+        _ ->
+          check_claims(id, p)
+      end
+    end)
+  end
+
+  defp check_claims(id, p) do
+    members =
+      Repo.all(
+        from(t in S.Task,
+          where:
+            t.household_id == ^id and t.batch == ^p.batch and t.status == "open" and
+              is_nil(t.archived_at),
+          order_by: [t.rank, t.number],
+          select: t.number
+        )
+      )
+
+    if members == p.members do
+      {:ok, members}
+    else
+      n = List.first((members -- p.members) ++ (p.members -- members))
+      member_changed(id, p.batch, n, nil)
+    end
+  end
+
+  defp deleted(batch, d) do
+    BatchOrder.changed(batch, %{
+      change: "membership",
+      what: "deleted",
+      actor: d["by"],
+      at: d["at"]
+    })
   end
 
   defp recheck(%{id: id, preview: p, states: states}) do
@@ -85,10 +133,10 @@ defmodule Oneiroi.Sunna.BatchSort do
 
   defp read(id, batch) when is_integer(batch) and batch > 0 and batch <= 2_147_483_647 do
     Scope.platform(fn ->
-      if Repo.exists?(from(b in S.Batch, where: b.household_id == ^id and b.number == ^batch)) do
-        proposal(id, batch)
-      else
-        invalid("Batch #{batch} does not exist")
+      case Repo.get_by(S.Batch, household_id: id, number: batch) do
+        nil -> invalid("Batch #{batch} does not exist")
+        %{deleted: nil} -> proposal(id, batch)
+        %{deleted: d} -> deleted(batch, d)
       end
     end)
   end
@@ -204,8 +252,16 @@ defmodule Oneiroi.Sunna.BatchSort do
     end
   end
 
+  defp order_change(id, batch, n) do
+    queue = Commanded.aggregate_state(Oneiroi.Commanded, Queue, "queue-#{id}")
+
+    if queue.batches[batch].kind == "rule",
+      do: claim_change(id, batch, n) || queue.orders[batch],
+      else: queue.orders[batch]
+  end
+
   defp member_changed(id, batch, n, state) do
-    order = Commanded.aggregate_state(Oneiroi.Commanded, Queue, "queue-#{id}").orders[batch]
+    order = order_change(id, batch, n)
 
     event =
       Map.get(
@@ -227,6 +283,35 @@ defmodule Oneiroi.Sunna.BatchSort do
     else
       BatchOrder.changed(batch, order)
     end
+  end
+
+  defp claim_change(id, batch, n) do
+    changes = ["joined batch #{batch}", "left batch #{batch}"]
+
+    query = from(l in S.History, where: l.household_id == ^id, order_by: [desc: l.id], limit: 1)
+
+    # A member leaving and returning can change order without changing
+    # the set. In that case there is no single differing task number.
+    query =
+      if n do
+        from(l in query, where: l.task == ^n and l.what in ^changes)
+      else
+        from(l in query,
+          where:
+            l.what in ^changes or
+              (l.batch == ^batch and l.what in ["order arranged", "sorted by dependencies"])
+        )
+      end
+
+    line = Scope.platform(fn -> Repo.one(query) end)
+
+    if line,
+      do: %{
+        change: if(n, do: "membership", else: "order"),
+        what: if(line.task, do: "task ##{line.task} #{line.what}", else: line.what),
+        actor: "#{line.actor_kind}:#{line.actor_id}",
+        at: DateTime.to_iso8601(line.at)
+      }
   end
 
   defp at_or_after?(at, stored) do

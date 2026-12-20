@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { QueueCard, QueueOverview, QueueSortPreview, QueueTask } from '../../api/types';
 import { Backlog } from './Backlog';
+import { BatchControls } from './Classification';
 import { queueApi } from './queueSpace';
 
 // React Aria reads meta tags via CSS.escape, missing from jsdom.
@@ -35,11 +36,11 @@ const overview = (me: string): QueueOverview => ({
 
 const cards = [card(1, 'witness:a', 'ready'), card(2, 'coder:l', 'waiting', 1), card(2, 'witness:a', 'ready'), card(3, 'witness:a', 'ready')];
 
-function show(me: string, whose: string, project = '') {
+function show(me: string, whose: string, project = '', members = [1, 2]) {
   vi.spyOn(api, 'queueBacklog').mockResolvedValue({
     revision: '',
     entries: [
-      { kind: 'batch', number: 1, name: 'Evaluation', open: true, top: true, tasks: [1, 2] },
+      { kind: 'batch', number: 1, name: 'Evaluation', open: true, top: true, tasks: members },
       { kind: 'task', number: 3, open: false, top: false },
     ],
     finished: [],
@@ -93,6 +94,12 @@ describe('Sort by dependencies (sunna#244)', () => {
   };
   const open = async () => fireEvent.click(await screen.findByRole('button', { name: 'Sort by dependencies' }));
   const apply = () => screen.findByRole('button', { name: 'Apply this order' });
+
+  it('keeps an empty batch visible without a sort control', async () => {
+    show('witness:a', 'all', '', []);
+    expect(await screen.findByText('No live tasks')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sort by dependencies' })).toBeNull();
+  });
 
   it('reads and writes the same batch in a succession workspace, sending only the preview inputs', async () => {
     const workspace = queueApi({ kind: 'succession', residentId: 'r1', workspaceId: 'w1' });
@@ -191,4 +198,23 @@ describe('Sort by dependencies (sunna#244)', () => {
     expect(screen.queryByText('Proposed order')).toBeNull();
     expect(within(screen.getByRole('dialog')).getAllByRole('link').map((a) => a.textContent)).toEqual(['#1', '#3', '#3', '#2', '#2', '#1']);
   });
+});
+
+it('47: a stale save waits for an explicit fresh preview', async () => {
+  const request = vi.spyOn(api, 'queueAction')
+    .mockResolvedValueOnce({ preview: 'first', add: [], remove: [], held: [] })
+    .mockRejectedValueOnce(new Error('Stale preview. Request a fresh preview.'))
+    .mockResolvedValueOnce({ preview: 'second', add: [], remove: [], held: [] });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <BatchControls rule="label = bug" />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Save rule' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Save rule' })).toBeNull());
+  expect(request).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+  expect(await screen.findByRole('button', { name: 'Save rule' })).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(3);
 });

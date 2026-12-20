@@ -95,6 +95,76 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     {hidden, a, b}
   end
 
+  defp board(c, action, args) do
+    assert {:ok, result} = Sunna.queue_action(c.h, action, args, c.w)
+    result
+  end
+
+  test "a deleted hand batch loses its order and the rule claiming its tasks can sort them", c do
+    [a, b] = Enum.map(1..2, &open(c, &1))
+    :ok = arrange(c, [a, b])
+    :ok = wait(c, a, b)
+    old = preview(c)
+    rule = %{"rule" => "project = p"}
+    token = board(c, "batch_preview", rule).preview
+    n = board(c, "batch_make", Map.put(rule, "preview", token)).batch
+    board(c, "batch_delete", %{"batch" => 1, "note" => "release"})
+    stale(c, old, c.w, "deleted")
+    state = Commanded.aggregate_state(Oneiroi.Commanded, Oneiroi.Sunna.Queue, "queue-#{c.h}")
+    refute Map.has_key?(state.orders, 1)
+    assert {:ok, %{members: [^a, ^b]} = p} = Sunna.queue_sort_preview(c.h, n)
+    assert :ok = Sunna.queue_apply_sort(c.h, n, body(p), c.w)
+    assert entry(c).tasks == [b, a]
+
+    assert Enum.any?(
+             board(c, "batch", %{"batch" => n}).history,
+             &(&1.what == "sorted by dependencies")
+           )
+
+    d = open(c, 3)
+    assert entry(c).tasks == [b, a, d]
+    assert {:ok, fresh} = Sunna.queue_sort_preview(c.h, n)
+    assert :ok = Sunna.queue_apply_sort(c.h, n, body(fresh), c.w)
+  end
+
+  test "a label claiming a new rule member between read and dispatch refuses Apply", c do
+    [a, b, d] = Enum.map(1..3, &open(c, &1))
+    label = fn t -> board(c, "task_labels", %{"task" => t, "add" => ["bug"]}) end
+    label.(a)
+    label.(b)
+    rule = %{"rule" => "label = bug"}
+    token = board(c, "batch_preview", rule).preview
+    n = board(c, "batch_make", Map.put(rule, "preview", token)).batch
+    :ok = wait(c, a, b)
+    {:ok, p} = Sunna.queue_sort_preview(c.h, n)
+
+    task =
+      :global.trans({{Queues, :waits, c.h}, self()}, fn ->
+        task = Task.async(fn -> Sunna.queue_apply_sort(c.h, n, body(p), c.w) end)
+        assert eventually(fn -> waiting_for_lock?(task.pid) end)
+        label.(d)
+        task
+      end)
+
+    assert {:error, %{kind: :sunna_queue_sort_changed, details: details}} =
+             Task.await(task, @timeout)
+
+    assert details[:named] =~ "joined batch #{n}"
+    assert details[:named] =~ c.h
+    assert board(c, "batch", %{"batch" => n}).last_sort == nil
+
+    # Rejoining at the tail changes the order with exactly the same set.
+    {:ok, before} = Sunna.queue_sort_preview(c.h, n)
+    board(c, "task_labels", %{"task" => a, "remove" => ["bug"]})
+    label.(a)
+
+    assert {:error, %{kind: :sunna_queue_sort_changed, details: changed}} =
+             Sunna.queue_apply_sort(c.h, n, body(before), c.w)
+
+    assert changed[:named] =~ "task ##{a} joined batch #{n}"
+    assert {:ok, %{members: [^b, ^d, ^a]}} = Sunna.queue_sort_preview(c.h, n)
+  end
+
   test "the frozen BatchSorted v1 line restores the whole order and revision", c do
     line =
       Path.expand("../../fixtures/sima_qian/queue/batch_sorted.jsonl", __DIR__)
@@ -337,7 +407,9 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     assert :ok = sort(c, p)
     assert snapshot.() == before
     assert entry(c).tasks == [b, a]
-    assert length(elem(record(c), 3)) == 2
+    {batch_lines, task_lines} = Enum.split_with(elem(record(c), 3), &is_nil(&1.task))
+    assert [%{batch: 1}] = batch_lines
+    assert Enum.sort(Enum.map(task_lines, & &1.task)) == Enum.sort([a, b])
   end
 
   test "18. A close races Apply", c do
@@ -365,7 +437,12 @@ defmodule Oneiroi.Sunna.BatchSortTest do
   # lock before making the move. No sleeps or assumptions about timing.
   defp race(c, what, move) do
     p = preview(c)
-    before = record(c)
+    # The competing move itself advances the rule preview input (#233).
+    {[state], batches, ranks, history} = record(c)
+    # Archiving a live task drops it first.
+    revisions = Map.update!(state.input_revisions, "status", &(&1 + 1))
+    revisions = if what == "archived", do: Map.put(revisions, "archive", 1), else: revisions
+    expected = {[%{state | input_revisions: revisions}], batches, ranks, history}
 
     task =
       :global.trans({{Queues, :waits, c.h}, self()}, fn ->
@@ -382,7 +459,7 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     assert details[:named] =~ c.me.id
     assert details[:named] =~ " at "
     assert remedy =~ "Recompute"
-    assert record(c) == before
+    assert record(c) == expected
   end
 
   defp waiting_for_lock?(pid) do
@@ -447,6 +524,27 @@ defmodule Oneiroi.Sunna.BatchSortTest do
       end)
 
     assert Task.await_many(tasks, @timeout) == [:ok, :ok, :ok]
+  end
+
+  test "opening, board changes and marks contend for the same household lock", c do
+    a = open(c, 1)
+    :ok = arrange(c, [a])
+
+    moves =
+      :global.trans({{Queues, :waits, c.h}, self()}, fn ->
+        moves = [
+          Task.async(fn -> open(c, 2) end),
+          Task.async(fn -> board(c, "batch_delete", %{"batch" => 1, "note" => "release"}) end),
+          Task.async(fn -> board(c, "task_labels", %{"task" => a, "add" => ["bug"]}) end),
+          Task.async(fn -> board(c, "mark", %{"task" => a, "question" => "Still needed?"}) end)
+        ]
+
+        assert eventually(fn -> Enum.all?(moves, &waiting_for_lock?(&1.pid)) end)
+        assert entry(c).tasks == [a]
+        moves
+      end)
+
+    assert [2, %{ok: true}, %{ok: true}, %{ok: true}] = Task.await_many(moves, @timeout)
   end
 
   test "a cleared wait invalidates the proposal even after an unrelated arrangement", c do

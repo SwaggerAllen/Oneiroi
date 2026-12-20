@@ -372,6 +372,7 @@ defmodule Oneiroi.Sunna do
       # At boot, every open listen past its deadline decided (sunna#216).
       {:sunna_work,
        cron: [
+         {"@reboot", Oneiroi.Sunna.BatchMigration},
          {"@reboot", Oneiroi.Sunna.ListenWorker},
          # Her coder's sweep (sunna#217, #218): the old adapter renamed at
          # boot, and each minute a limited secondary whose reset came cleared.
@@ -1323,6 +1324,13 @@ defmodule Oneiroi.Sunna do
           :ok | {:error, term()}
   defexport(queue_apply_sort(household_id, batch, inputs, actor),
     do: Queues.apply_sort(household_id, batch, inputs, actor)
+  )
+
+  @doc "The workspace's label, mark and batch actions (brain#219)."
+  @spec queue_action(String.t(), String.t(), map(), Oneiroi.Actor.t(), keyword()) ::
+          {:ok, map()} | {:error, Error.t()}
+  defexport(queue_action(h, action, args, actor, opts \\ []),
+    do: Queues.action(h, action, args, actor, opts)
   )
 
   @doc "Makes a numbered batch of the backlog (sunna#103), a witness's; answers its number."

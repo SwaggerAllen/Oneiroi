@@ -33,7 +33,10 @@ defmodule OneiroiWeb.QueueController do
   # sunna#217's window: a write naming her coder claude-code:<id> is read
   # as coder:<id>, answered with a deprecation header; after the window's
   # last day it is refused, naming the new spelling.
-  plug(:coder_alias when action not in [:show, :waiting, :activities, :records, :task_page])
+  plug(
+    :coder_alias
+    when action not in [:show, :board, :waiting, :activities, :records, :task_page]
+  )
 
   operation(:show,
     summary:
@@ -50,6 +53,7 @@ defmodule OneiroiWeb.QueueController do
     state = Sunna.queue_state(h)
 
     json(conn, %{
+      labels: elem(Sunna.queue_action(h, "labels", %{}, actor(conn)), 1),
       household_id: h,
       me: me(conn),
       # The house queue's one switch (sunna#94).
@@ -92,6 +96,7 @@ defmodule OneiroiWeb.QueueController do
 
     json(conn, %{
       who: who,
+      marks: w.marks,
       now: w.now,
       questions: w.questions,
       later: w.later,
@@ -828,6 +833,24 @@ defmodule OneiroiWeb.QueueController do
         Sunna.queue_resume(conn.assigns.household_id, p["note"], actor(conn), p["revision"])
       )
 
+  operation(:board,
+    summary:
+      "Read or change labels, questionable marks and batches, or page through the backlog (brain#219)",
+    request_body: {"action and arguments", "application/json", %Schema{type: :object}},
+    responses: [ok: {"action result", "application/json", %Schema{type: :object}}]
+  )
+
+  def board(conn, _params) do
+    {action, args} = Map.pop(conn.body_params, "action")
+
+    case Sunna.queue_action(conn.assigns.household_id, action, args, actor(conn),
+           head: &Brain.queue_head/2
+         ) do
+      {:ok, result} -> json(conn, result)
+      other -> done(conn, other)
+    end
+  end
+
   operation(:backlog,
     summary:
       "The backlog (sunna#103): the open tasks' entries in priority order, each a batch (number, name, tasks in order) or a task in no batch, open or closed, the top always open; and what finished, newest first",
@@ -1053,6 +1076,10 @@ defmodule OneiroiWeb.QueueController do
         :number,
         :project,
         :slug,
+        :mark,
+        :labels,
+        :batch,
+        :batch_rule,
         :title,
         :outcome,
         :owner,

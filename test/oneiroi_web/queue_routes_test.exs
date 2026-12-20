@@ -41,6 +41,24 @@ defmodule OneiroiWeb.QueueRoutesTest do
      lily_actor: Actor.new(:resident, lily.id)}
   end
 
+  test "the queue actions refuse malformed arguments by name and page the same order", ctx do
+    path = "/v1/household/queue/actions"
+
+    assert %{"bug" => %{"retired" => false}} =
+             post(ctx.conn, path, %{action: "labels"}) |> json_response(200)
+
+    assert %{"error" => %{"meaning" => meaning}} =
+             post(ctx.conn, path, %{action: "batch", number: 1}) |> json_response(422)
+
+    assert meaning =~ "number"
+
+    assert %{"batch" => 1} =
+             post(ctx.conn, path, %{action: "batch_make", name: "future"}) |> json_response(200)
+
+    assert %{"last" => true, "entries" => [%{"count" => 0}]} =
+             post(ctx.conn, path, %{action: "backlog"}) |> json_response(200)
+  end
+
   defp signed_in(account) do
     login(account)
   end

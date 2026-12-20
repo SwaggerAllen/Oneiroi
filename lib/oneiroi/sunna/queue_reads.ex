@@ -22,6 +22,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   alias Oneiroi.Sunna.CodeSlots
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.QueueBoard
   alias Oneiroi.Sunna.QueueGraph
   alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.QueueSpace
@@ -212,7 +213,14 @@ defmodule Oneiroi.Sunna.QueueReads do
         from(t in S.Task,
           where: t.household_id == ^household_id and t.number in ^Enum.uniq(numbers),
           order_by: [desc: t.status == "open", desc: t.number],
-          select: %{number: t.number, title: t.title, project: t.project, status: t.status}
+          select: %{
+            number: t.number,
+            title: t.title,
+            project: t.project,
+            status: t.status,
+            labels: t.labels,
+            mark: t.mark
+          }
         )
       )
     end)
@@ -331,7 +339,8 @@ defmodule Oneiroi.Sunna.QueueReads do
           slug -> from(t in query, where: t.project == ^slug)
         end
 
-      Repo.all(query)
+      labels = QueueBoard.labels(Repo.get(S.State, household_id))
+      Enum.map(Repo.all(query), &QueueBoard.classified(&1, labels))
     end)
   end
 
@@ -358,7 +367,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   The backlog (sunna#103): the open tasks' entries in priority order,
   each a batch (its number, name and tasks in order) or a task in no
   batch, and whether it is open, the top always open; and what finished,
-  newest first, tasks and whole batches. A task or batch never arranged
+  newest first, tasks only. A task or batch never arranged
   goes to the bottom, closed, in the order it was made.
   """
   def backlog(household_id) do
@@ -379,80 +388,16 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   defp backlog_entries(household_id) do
-    {tasks, batches} =
-      Scope.platform(fn ->
-        {Repo.all(
-           from(t in S.Task, where: t.household_id == ^household_id and is_nil(t.archived_at))
-         ), Repo.all(from(b in S.Batch, where: b.household_id == ^household_id))}
-      end)
+    board = Scope.platform(fn -> QueueBoard.load(Repo, household_id) end)
 
-    live = Enum.filter(tasks, &(&1.status == "open"))
-    by_batch = Enum.group_by(live, & &1.batch)
-
-    batch_entries =
-      for b <- batches, members = Map.get(by_batch, b.number, []), members != [] do
-        %{
-          kind: "batch",
-          number: b.number,
-          name: b.name,
-          last_sort: b.last_sort,
-          open: b.open,
-          rank: b.rank,
-          made: b.number,
-          tasks:
-            members
-            |> Enum.sort_by(&{is_nil(&1.rank), &1.rank, &1.number})
-            |> Enum.map(& &1.number)
-        }
-      end
-
-    known = MapSet.new(batches, & &1.number)
-
-    loose =
-      for t <- live, is_nil(t.batch) or not MapSet.member?(known, t.batch) do
-        %{kind: "task", number: t.number, open: t.open, rank: t.rank, made: t.number}
-      end
-
-    entries =
-      (batch_entries ++ loose)
-      |> Enum.sort_by(&{is_nil(&1.rank), &1.rank, &1.kind == "task", &1.made})
-      |> Enum.with_index()
-      |> Enum.map(fn {e, i} -> e |> Map.put(:top, i == 0) |> Map.put(:open, e.open or i == 0) end)
-      |> Enum.map(&Map.drop(&1, [:rank, :made]))
-
-    %{entries: entries, finished: finished(tasks, batches)}
-  end
-
-  # What finished, newest first: each task done or dropped, and each
-  # batch once every task in it has (sunna#103).
-  defp finished(tasks, batches) do
-    over = Enum.filter(tasks, &(&1.status in ["complete", "dropped"] and &1.completed_at))
-
-    whole =
-      for b <- batches,
-          members = Enum.filter(tasks, &(&1.batch == b.number)),
-          members != [],
-          Enum.all?(members, &(&1.status in ["complete", "dropped"] and &1.completed_at)) do
-        %{
-          kind: "batch",
-          number: b.number,
-          name: b.name,
-          at: Enum.max(Enum.map(members, & &1.completed_at), DateTime)
-        }
-      end
-
-    (whole ++
-       Enum.map(
-         over,
-         &%{
-           kind: "task",
-           number: &1.number,
-           status: &1.status,
-           batch: &1.batch,
-           at: &1.completed_at
-         }
-       ))
-    |> Enum.sort_by(& &1.at, {:desc, DateTime})
+    %{
+      entries: QueueBoard.entries(board),
+      finished:
+        Enum.map(
+          QueueBoard.finished(board),
+          &Map.take(&1, [:kind, :number, :batch, :batch_deleted, :at, :status])
+        )
+    }
   end
 
   @doc """
@@ -508,13 +453,13 @@ defmodule Oneiroi.Sunna.QueueReads do
             )
 
           %{
-            task: task,
+            task: QueueBoard.classified(task, QueueBoard.labels(Repo.get(S.State, household_id))),
             layers: acts |> Enum.group_by(& &1.layer) |> Enum.sort() |> Enum.map(&elem(&1, 1)),
             resets: resets(facts),
             merge: merge(task, facts, questions),
             frozen: frozen(acts),
             successors: successors(acts),
-            history: history,
+            history: annotate_outcomes(history),
             waivers: waivers(history),
             closed: closed_line(task, history),
             waits_on: Map.get(task_waits(household_id, [number]), number, []),
@@ -527,6 +472,33 @@ defmodule Oneiroi.Sunna.QueueReads do
       end
     end)
     |> slot_waits(household_id)
+  end
+
+  def annotate_outcomes(history) do
+    {lines, _} =
+      Enum.map_reduce(Enum.reverse(history), nil, fn
+        %{what: "outcome changed"} = line, _ ->
+          {line, line.at}
+
+        line, nil ->
+          {line, nil}
+
+        line, at ->
+          if line.pin || line.what in ~w(done decided skipped waived) ||
+               String.ends_with?(line.what, " answered") do
+            note =
+              Enum.join(
+                List.wrap(line.note) ++ ["of the outcome before #{DateTime.to_iso8601(at)}"],
+                " · "
+              )
+
+            {%{line | note: note}, at}
+          else
+            {line, at}
+          end
+      end)
+
+    Enum.reverse(lines)
   end
 
   # Use the same cards and capacity snapshot the scheduler reads.
@@ -711,7 +683,7 @@ defmodule Oneiroi.Sunna.QueueReads do
           join: t in S.Task,
           on: t.household_id == q.household_id and t.number == q.task,
           where: q.household_id == ^household_id,
-          select: {q, t.title}
+          select: {q, t.title, t.labels, t.mark}
         )
 
       query =
@@ -724,10 +696,10 @@ defmodule Oneiroi.Sunna.QueueReads do
 
       query
       |> Repo.all()
-      |> Enum.map(fn {q, title} ->
+      |> Enum.map(fn {q, title, labels, mark} ->
         q
         |> question_view()
-        |> Map.merge(%{title: title, open_for: open_for(q, now)})
+        |> Map.merge(%{title: title, labels: labels, mark: mark, open_for: open_for(q, now)})
       end)
       |> Enum.sort_by(&question_order/1)
     end)
@@ -747,7 +719,7 @@ defmodule Oneiroi.Sunna.QueueReads do
           where:
             q.household_id == ^household_id and q.task == ^task and
               (q.citation == ^ref or q.alias == ^ref),
-          select: {q, t.title}
+          select: {q, t.title, t.labels, t.mark}
         )
       )
     end)
@@ -755,8 +727,15 @@ defmodule Oneiroi.Sunna.QueueReads do
       nil ->
         nil
 
-      {q, title} ->
-        q |> question_view() |> Map.merge(%{title: title, open_for: open_for(q, Clock.now())})
+      {q, title, labels, mark} ->
+        q
+        |> question_view()
+        |> Map.merge(%{
+          title: title,
+          labels: labels,
+          mark: mark,
+          open_for: open_for(q, Clock.now())
+        })
     end
   end
 
@@ -782,7 +761,7 @@ defmodule Oneiroi.Sunna.QueueReads do
       answer: q.answer,
       answered_by: q.answered_by,
       answered_at: q.answered_at,
-      note: q.note,
+      note: question_note(q),
       closed_by: q.closed_by,
       closed_at: q.closed_at,
       routed: if(is_binary(q.routed_from), do: %{from: q.routed_from, note: q.routed_note}),
@@ -792,6 +771,15 @@ defmodule Oneiroi.Sunna.QueueReads do
       removed: q.removed
     }
   end
+
+  defp question_note(%{before_outcome: nil} = q), do: q.note
+
+  defp question_note(q),
+    do:
+      Enum.join(
+        List.wrap(q.note) ++ ["of the outcome before #{DateTime.to_iso8601(q.before_outcome)}"],
+        " · "
+      )
 
   defp open_for(%{status: "open", asked_at: %DateTime{} = at}, now),
     do: max(DateTime.diff(now, at), 0)
@@ -955,6 +943,7 @@ defmodule Oneiroi.Sunna.QueueReads do
       rows = Repo.all(query)
       lines = lines(rows)
       tasks = rows |> Enum.map(&elem(&1, 0).task) |> Enum.uniq()
+      labels = QueueBoard.labels(Repo.get(S.State, household_id))
       places = places(household_id)
       waits = if tasks == [], do: %{}, else: task_waits(household_id, tasks)
       taken = taken_at(household_id, tasks)
@@ -965,7 +954,7 @@ defmodule Oneiroi.Sunna.QueueReads do
       rows
       |> Enum.map(fn {a, t} ->
         a
-        |> card(t, Map.get(waits, a.task, []), taken[a.act_id])
+        |> card(QueueBoard.classified(t, labels), Map.get(waits, a.task, []), taken[a.act_id])
         |> Map.put(:answered_at, answered[a.act_id])
         |> Map.put(:listen, listens[a.act_id])
         |> Map.put(:rest, rests[a.act_id])
@@ -1281,6 +1270,9 @@ defmodule Oneiroi.Sunna.QueueReads do
   @doc false
   def explanation(card, order) do
     case WorkDecision.step_hold(Map.put(card, :order, order)) do
+      {:questionable, words} ->
+        words
+
       {:questions, open} ->
         "waits on " <> Enum.join(open, ", ")
 
@@ -1351,6 +1343,7 @@ defmodule Oneiroi.Sunna.QueueReads do
       end
 
     %{
+      marks: marks(household_id, who),
       now: waiting_now(household_id, who),
       # The open questions who answers (sunna#191, #197): in the first
       # group, counted once each, beside the steps in `now`; read for her
@@ -1399,6 +1392,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   @doc "Whether a card is in sunna#191's first group: the one test the waiting view, the bell and a post's wake all read."
+  def now?(%{mark: %{}}), do: false
   def now?(%{awaiting_merge: true}), do: false
   def now?(%{awaiting_release: true}), do: false
   def now?(%{rest: %{questions: [_ | _]}}), do: false
@@ -1408,6 +1402,8 @@ defmodule Oneiroi.Sunna.QueueReads do
 
   # Her Claude Code's step waits for a slot (sunna#215): its words, the
   # count and the cap.
+  defp until(%{mark: m}) when is_map(m), do: "questionable — #{m["question"]}"
+
   defp until(%{view: "ready", task_waits: [], slot_wait: %{class: class, words: words}}),
     do: "a #{class} slot frees: #{words}"
 
@@ -1534,6 +1530,12 @@ defmodule Oneiroi.Sunna.QueueReads do
 
   def routed(_activity), do: nil
 
+  def marks(h, who) do
+    for t <- tasks(h),
+        t.mark && t.mark["answerer"] == who,
+        do: Map.take(t, [:number, :mark, :title, :owner, :labels, :project])
+  end
+
   defp card(a, t, waits, taken_at) do
     %{
       act: a.act_id,
@@ -1571,6 +1573,11 @@ defmodule Oneiroi.Sunna.QueueReads do
       taken_at: if(a.status == "active", do: taken_at),
       updated_at: a.updated_at,
       task_title: t.title,
+      labels: t.labels,
+      retired_labels: t.retired_labels,
+      mark: t.mark,
+      batch_rule: t.batch_rule,
+      batch: t.batch,
       project: t.project,
       owner: t.owner
     }

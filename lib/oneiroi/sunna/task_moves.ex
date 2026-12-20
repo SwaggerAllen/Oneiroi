@@ -8,11 +8,10 @@ defmodule Oneiroi.Sunna.TaskMoves do
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.TaskRouter
 
-  # A new task has no batch. The other exemptions cannot close, archive
-  # or reopen a member. In particular ClearTaskWait must run while the
+  # These exemptions cannot close, archive or reopen a member.
+  # In particular ClearTaskWait must run while the
   # move that released it is still waiting for the release manager.
   @unlocked [
-    C.OpenTask,
     C.TakeActivity,
     C.HandOffActivity,
     C.NoteTask,
@@ -27,9 +26,11 @@ defmodule Oneiroi.Sunna.TaskMoves do
     C.ClearTaskWait
   ]
 
-  # SetTaskWait takes the lock before reading the household's waits.
-  def dispatch_move(%type{} = command) when type in @unlocked or type == C.SetTaskWait,
-    do: TaskRouter.dispatch_sited(command)
+  # SetTaskWait locks before reading waits and OpenTask before numbering,
+  # since a saved rule can claim the new task immediately.
+  def dispatch_move(%type{} = command)
+      when type in @unlocked or type in [C.SetTaskWait, C.OpenTask],
+      do: TaskRouter.dispatch_sited(command)
 
   def dispatch_move(command),
     do: locked(command.id, fn -> TaskRouter.dispatch_sited(command) end)
