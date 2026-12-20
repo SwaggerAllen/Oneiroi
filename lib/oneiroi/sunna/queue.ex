@@ -25,6 +25,7 @@ defmodule Oneiroi.Sunna.Queue do
   import Kernel, except: [apply: 2]
 
   alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.BatchOrder
   alias Oneiroi.Sunna.BoardDecisions
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
@@ -38,6 +39,7 @@ defmodule Oneiroi.Sunna.Queue do
             cut_over: false,
             paused: false,
             batches: %{},
+            orders: %{},
             labels: %{"feature" => false, "bug" => false, "future-work" => false},
             migrated: false,
             next_batch: 1,
@@ -227,8 +229,11 @@ defmodule Oneiroi.Sunna.Queue do
     end
   end
 
-  def execute(%__MODULE__{}, %C.ArrangeBacklog{}),
-    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_backlog_witness_only)}
+  def execute(%__MODULE__{} = s, %C.SortBatch{actor: %{kind: :witness}} = c),
+    do: BatchOrder.decide(s, c)
+
+  def execute(%__MODULE__{}, %mod{actor: actor}) when mod in [C.ArrangeBacklog, C.SortBatch],
+    do: may_arrange(actor)
 
   # The house queue's switch (sunna#94): a witness's, said with a note;
   # pausing what is paused, or resuming what runs, is nothing.
@@ -313,15 +318,25 @@ defmodule Oneiroi.Sunna.Queue do
              E.BatchRenamed,
              E.BatchOpened,
              E.BatchClosed,
-             E.BatchDeleted,
              E.BatchOrderMigrated
            ],
       do: BoardDecisions.fold(%{s | backlog_revision: e.revision}, e)
 
+  def apply(s, %E.BatchDeleted{} = e) do
+    BoardDecisions.fold(
+      %{s | backlog_revision: e.revision, orders: Map.delete(s.orders, e.number)},
+      e
+    )
+  end
+
   def apply(s, %E.BatchMade{} = e), do: BoardDecisions.fold(s, e)
 
-  def apply(%__MODULE__{} = s, %E.BacklogArranged{revision: revision}),
-    do: %{s | backlog_revision: revision || s.backlog_revision}
+  def apply(%__MODULE__{} = s, %mod{} = e) when mod in [E.BacklogArranged, E.BatchSorted],
+    do: %{
+      s
+      | backlog_revision: e.revision || s.backlog_revision,
+        orders: BatchOrder.fold(s, e)
+    }
 
   def apply(%__MODULE__{} = s, %E.QueuePaused{}), do: %{s | paused: true}
   def apply(%__MODULE__{} = s, %E.QueueResumed{}), do: %{s | paused: false}
@@ -414,6 +429,11 @@ defmodule Oneiroi.Sunna.Queue do
         :ok
     end
   end
+
+  def may_arrange(%{kind: :witness}), do: :ok
+
+  def may_arrange(_actor),
+    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_backlog_witness_only)}
 
   # An arrangement's entries, read plainly: `%{"batch" => n, "tasks" =>
   # [n], "open" => bool}` or `%{"task" => n, "open" => bool}`.

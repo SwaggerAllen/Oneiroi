@@ -341,6 +341,7 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:number, :integer, primary_key: true)
       field(:name, :string)
       field(:made_at, :utc_datetime_usec)
+      field(:last_sort, :map)
       field(:rule, :string)
       field(:saved_by, :string)
       field(:saved_at, :utc_datetime_usec)

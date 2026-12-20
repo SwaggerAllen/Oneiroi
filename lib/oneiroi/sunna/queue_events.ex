@@ -636,6 +636,10 @@ defmodule Oneiroi.Sunna.Events.Queue do
   # The backlog as a witness arranged it (sunna#103): its entries in
   # priority order, each a batch (`batch`, its `tasks` in order) or a task
   # in no batch (`task`), and whether it is `open`.
+  defmodule BatchSorted do
+    use Oneiroi.Event, version: 1, fields: [:id, :batch, :before, :after, :revision]
+  end
+
   defmodule BacklogArranged do
     use Oneiroi.Event, version: 1, fields: [:id, :entries, :revision]
   end
@@ -926,6 +930,7 @@ defmodule Oneiroi.Sunna.CoderAlias do
       E.HouseholdRunsSet,
       E.BatchMade,
       E.BacklogArranged,
+      E.BatchSorted,
       E.ActivityListening,
       E.ListenEnded,
       E.StepBound,

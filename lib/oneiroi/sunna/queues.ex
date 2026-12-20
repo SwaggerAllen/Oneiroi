@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.Queues do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.BatchSort
   alias Oneiroi.Sunna.Bindings
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
@@ -26,7 +27,7 @@ defmodule Oneiroi.Sunna.Queues do
   alias Oneiroi.Sunna.QueueRouter
   alias Oneiroi.Sunna.QueueSpace
   alias Oneiroi.Sunna.QueueTemplates
-  alias Oneiroi.Sunna.TaskRouter
+  alias Oneiroi.Sunna.TaskMoves
   alias Oneiroi.Sunna.WorkRouter
 
   # ---- membership ----
@@ -228,12 +229,16 @@ defmodule Oneiroi.Sunna.Queues do
       # Numbered by the household, then opened on its own stream
       # (sunna#124): the household checked it as the task will, so a
       # number is given only to a task that opens.
-      with {:ok, events} <- QueueRouter.dispatch_sited(command),
-           n when is_integer(n) <-
-             Enum.find_value(events, &(match?(%E.TaskNumbered{}, &1) && &1.number)),
-           {:ok, _opened} <- TaskRouter.dispatch_sited(%{command | task: n}) do
-        {:ok, n}
-      end
+      TaskMoves.locked(household_id, fn -> number_and_open(command) end)
+    end
+  end
+
+  defp number_and_open(command) do
+    with {:ok, events} <- QueueRouter.dispatch_sited(command),
+         n when is_integer(n) <-
+           Enum.find_value(events, &(match?(%E.TaskNumbered{}, &1) && &1.number)),
+         {:ok, _opened} <- TaskMoves.dispatch_move(%{command | task: n}) do
+      {:ok, n}
     end
   end
 
@@ -408,7 +413,7 @@ defmodule Oneiroi.Sunna.Queues do
   the first: a dispatch returns once the projection has folded it.
   """
   def set_task_wait(household_id, task, on, reason, %Actor{} = actor) do
-    :global.trans({{__MODULE__, :waits, household_id}, self()}, fn ->
+    TaskMoves.locked(household_id, fn ->
       on_task(household_id, actor, %C.SetTaskWait{
         actor: actor,
         at: Clock.now(),
@@ -554,7 +559,7 @@ defmodule Oneiroi.Sunna.Queues do
     }
 
     with :ok <- QueueRestream.ensure(household_id),
-         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+         {:ok, events} <- TaskMoves.dispatch_move(command) do
       {:ok, if(events == [], do: :nothing, else: :rested)}
     end
   end
@@ -576,7 +581,7 @@ defmodule Oneiroi.Sunna.Queues do
     }
 
     with :ok <- QueueRestream.ensure(household_id),
-         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+         {:ok, events} <- TaskMoves.dispatch_move(command) do
       lifted_check(household_id, events)
       {:ok, for(%E.RestLifted{act: act} <- events, do: act)}
     end
@@ -618,7 +623,7 @@ defmodule Oneiroi.Sunna.Queues do
     }
 
     with :ok <- QueueRestream.ensure(household_id),
-         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+         {:ok, events} <- TaskMoves.dispatch_move(command) do
       holders = holders(household_id, events)
       renew_runs(household_id, events, holders)
       end_decided_runs(events, holders)
@@ -656,7 +661,7 @@ defmodule Oneiroi.Sunna.Queues do
 
     with :ok <- member(household_id, actor),
          :ok <- QueueRestream.ensure(household_id),
-         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+         {:ok, events} <- TaskMoves.dispatch_move(command) do
       case Enum.find(events, &match?(%E.QuestionAsked{}, &1)) do
         %E.QuestionAsked{question: citation} -> {:ok, citation}
         _none -> {:error, Error.new(:sunna_queue_invalid, :sunna_queue_question_not_added)}
@@ -1143,21 +1148,43 @@ defmodule Oneiroi.Sunna.Queues do
   """
   def arrange(household_id, entries, %Actor{} = actor, expected_revision \\ nil) do
     with :ok <- member(household_id, actor),
-         {current, members} = QueueActions.arrangement(household_id),
          :ok <-
-           dispatch(household_id, actor, %C.ArrangeBacklog{
-             actor: actor,
-             at: Clock.now(),
-             id: household_id,
-             entries: entries,
-             rule_members: members,
-             expected_revision: expected_revision || current,
-             revision: Ecto.UUID.generate()
-           }) do
-      for %{kind: "resident", id: id} <- QueueReads.members(household_id),
-          do: work_worker().enqueue_check(id)
+           TaskMoves.locked(household_id, fn ->
+             arrange_locked(household_id, entries, actor, expected_revision)
+           end) do
+      check_lines(household_id)
+    end
+  end
 
-      :ok
+  defp arrange_locked(household_id, entries, actor, expected_revision) do
+    {current, members} = QueueActions.arrangement(household_id)
+
+    dispatch(household_id, actor, %C.ArrangeBacklog{
+      actor: actor,
+      at: Clock.now(),
+      id: household_id,
+      entries: entries,
+      rule_members: members,
+      expected_revision: expected_revision || current,
+      revision: Ecto.UUID.generate()
+    })
+  end
+
+  defp check_lines(household_id) do
+    for %{kind: "resident", id: id} <- QueueReads.members(household_id),
+        do: work_worker().enqueue_check(id)
+
+    :ok
+  end
+
+  def sort_preview(id, batch), do: BatchSort.preview(id, batch)
+
+  def apply_sort(id, batch, inputs, actor) do
+    with :ok <- member(id, actor),
+         :ok <- Queue.may_arrange(actor),
+         {:ok, read} <- BatchSort.prepare(id, batch, inputs),
+         {:ok, events} <- TaskMoves.locked(id, fn -> BatchSort.commit(read, actor) end) do
+      if events == [], do: :ok, else: check_lines(id)
     end
   end
 
@@ -1248,7 +1275,7 @@ defmodule Oneiroi.Sunna.Queues do
   # A task's command and what follows every move on it, whoever moved it.
   defp moved(household_id, command) do
     with :ok <- QueueRestream.ensure(household_id),
-         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+         {:ok, events} <- TaskMoves.dispatch_move(command) do
       holders = holders(household_id, events)
       renew_runs(household_id, events, holders)
       end_decided_runs(events, holders)

@@ -49,7 +49,7 @@ defmodule Oneiroi.Sunna.Listens do
   alias Oneiroi.Sunna.QueueStore, as: S
   alias Oneiroi.Sunna.QueueTask.Listening
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.TaskRouter
+  alias Oneiroi.Sunna.TaskMoves
   alias Oneiroi.Sunna.TaskWakes
   alias Oneiroi.Sunna.WakeCall
 
@@ -385,7 +385,7 @@ defmodule Oneiroi.Sunna.Listens do
       reason: Map.get(how, :reason)
     }
 
-    case TaskRouter.dispatch_sited(command) do
+    case TaskMoves.dispatch_move(command) do
       {:ok, _events} ->
         :ok
 

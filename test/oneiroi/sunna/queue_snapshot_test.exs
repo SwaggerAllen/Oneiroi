@@ -65,6 +65,8 @@ defmodule Oneiroi.Sunna.QueueSnapshotTest do
     state = state(ctx.h)
     assert Enum.sort(Map.keys(state.tasks)) == [ctx.a, ctx.b]
     assert %{1 => %{name: "First", kind: "hand", deleted: false}} = state.batches
+    assert state.orders[1].ranks == [[ctx.a, 0], [ctx.b, 1]]
+    assert state.orders[1].actor == "witness:#{ctx.h}"
     assert {:ok, _uuid} = Ecto.UUID.cast(state.backlog_revision)
 
     assert JsonSerializer.deserialize(JsonSerializer.serialize(state),

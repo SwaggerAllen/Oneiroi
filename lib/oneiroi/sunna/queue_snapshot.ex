@@ -62,6 +62,7 @@ defimpl Jason.Encoder, for: Oneiroi.Sunna.Queue do
         tasks: S.values(s.tasks),
         cut_over: s.cut_over,
         paused: s.paused,
+        orders: S.pairs(s.orders),
         batches: S.pairs(s.batches),
         labels: S.pairs(s.labels),
         migrated: s.migrated,
@@ -87,6 +88,7 @@ defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Sunna.Queue do
       | projects: S.unpairs(s.projects, &S.same/1),
         templates: S.unpairs(s.templates, &S.same/1),
         tasks: S.keyed(s.tasks, :number),
+        orders: S.unpairs(s.orders, &S.same/1),
         labels: if(is_list(s.labels), do: S.unpairs(s.labels, &S.same/1), else: s.labels),
         batches:
           Map.new(S.unpairs(s.batches, &S.same/1), fn

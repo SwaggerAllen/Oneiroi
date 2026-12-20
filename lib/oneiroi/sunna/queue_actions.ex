@@ -15,6 +15,7 @@ defmodule Oneiroi.Sunna.QueueActions do
   alias Oneiroi.Sunna.QueueSpace
   alias Oneiroi.Sunna.QueueState
   alias Oneiroi.Sunna.QueueStore.History
+  alias Oneiroi.Sunna.TaskMoves
 
   @fields %{
     "labels" => {[], []},
@@ -98,7 +99,7 @@ defmodule Oneiroi.Sunna.QueueActions do
       "batch" -> batch(load(h), args["batch"])
       "backlog" -> page(load(h), args)
       "batch_preview" -> preview(load(h), args, h)
-      _ -> save(write_inputs(h, args), args, action, h, actor)
+      _ -> TaskMoves.locked(h, fn -> save(write_inputs(h, args), args, action, h, actor) end)
     end
   end
 

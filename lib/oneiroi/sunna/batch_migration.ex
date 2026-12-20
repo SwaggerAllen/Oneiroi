@@ -10,6 +10,7 @@ defmodule Oneiroi.Sunna.BatchMigration do
   alias Oneiroi.Sunna.QueueCommands.MigrateBatches
   alias Oneiroi.Sunna.QueueRouter
   alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.TaskMoves
 
   def run(_) do
     houses =
@@ -27,7 +28,9 @@ defmodule Oneiroi.Sunna.BatchMigration do
     end)
   end
 
-  def migrate(h) do
+  def migrate(h), do: TaskMoves.locked(h, fn -> migrate_locked(h) end)
+
+  defp migrate_locked(h) do
     command =
       Scope.platform(fn ->
         state = Repo.get(S.State, h) || %S.State{}

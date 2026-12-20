@@ -77,6 +77,7 @@ defmodule Oneiroi.Sunna.QueueBoard do
       name: b.name,
       open: b.open,
       rank: b.rank,
+      last_sort: b.last_sort,
       batch_kind: if(b.rule, do: "rule", else: "hand"),
       rule: b.rule,
       saved_at: b.saved_at,
