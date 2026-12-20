@@ -224,6 +224,7 @@ export const noMemoryReports: MemoryReports = { ...memoryReports, filings: [], p
 
 export const readback = (f: MemoryFiling = memoryReports.filings[1]): MemoryReadback => ({
   filing: f,
+  effect: f.kind === 'not_found' ? { state: 'open', text: 'Nothing points anywhere yet.' } : { state: 'applied', text: 'Applied in place.' },
   report_text: `Memory report: a ${f.kind === 'correction' ? 'correction' : 'not-found'}, reason ${f.reason}, about ${f.report.record_kind}, filed ${f.report.day}. Account: ${f.report.body}`,
   report_number: 41,
   report_status: 'new',

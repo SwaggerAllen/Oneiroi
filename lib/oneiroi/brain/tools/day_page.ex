@@ -13,10 +13,10 @@ defmodule Oneiroi.Brain.Tools.DayPage do
   def journal(turn, day, entries) do
     allowed = admitted(turn, "journal", entries)
     parts = Seshat.Journals.parts(turn.resident_id, day, allowed)
-    {render("journal", day, parts), allowed}
+    {visible(turn, "journal/#{day}.md", "journal", day, parts), allowed}
   end
 
-  def file(turn, %{kind: kind, path: path}, raw) do
+  def file(turn, %{kind: kind, path: path}, raw, purpose \\ :read) do
     day = path |> Path.basename() |> String.slice(0, 10)
 
     parts =
@@ -26,27 +26,44 @@ defmodule Oneiroi.Brain.Tools.DayPage do
       end
 
     with [_ | _] <- parts,
-         %{text: ^raw} = answer <- render(kind, day, parts) do
+         %{text: ^raw} <- render(kind, day, parts) do
       rows = for {row, _} <- parts, uniq: true, do: row
       allowed = admitted(turn, kind, rows)
 
+      scope = if purpose == :search, do: {:index, turn.resident_id}, else: turn
+
       cond do
         allowed == rows ->
-          answer
+          visible(scope, path, kind, day, parts)
 
         allowed == [] ->
           nil
 
         kind == "journal" ->
-          render(kind, day, Seshat.Journals.parts(turn.resident_id, day, allowed))
+          visible(scope, path, kind, day, Seshat.Journals.parts(turn.resident_id, day, allowed))
 
         true ->
-          render(kind, day, allowed_parts(parts, allowed))
+          visible(scope, path, kind, day, allowed_parts(parts, allowed))
       end
     else
       _ -> nil
     end
   end
+
+  # Validate the stored file first. Filter annotations before computing
+  # delivery offsets, including on an otherwise fully admitted day.
+  defp visible(scope, path, kind, day, parts) do
+    scoped =
+      Enum.map(parts, fn
+        {row, words} -> {row, passage_words(scope, path, words)}
+        words -> words
+      end)
+
+    render(kind, day, scoped)
+  end
+
+  defp passage_words({:index, id}, path, words), do: Seshat.day_index_passage(id, path, words)
+  defp passage_words(turn, path, words), do: Seshat.day_passage(turn, path, words)
 
   defp allowed_parts(parts, allowed), do: for({r, _} = part <- parts, r in allowed, do: part)
 

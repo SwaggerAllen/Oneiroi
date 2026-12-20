@@ -24,25 +24,37 @@ defmodule Oneiroi.Brain.Recall do
     key = turn.session_key
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
 
-    # Her bookmarks and their labels are read once for the admission
-    # here and the candidates below (kumbukumbu#198).
-    marks = bookmark_rows(id, Map.get(turn, :bookmark_rows))
+    # A cold face can call the embedding provider and wait for its ledger
+    # projection. Keep that call outside either read transaction.
+    {marks, numbers, room} =
+      Oneiroi.Scope.batch(fn ->
+        marks = bookmark_rows(id, Map.get(turn, :bookmark_rows))
+        room = Kumbukumbu.domain_now(id, key)
+        rows = CommonRecall.admit(id, bookmarks(marks, %{paths: %{}}), room, audience)
 
-    rows =
-      CommonRecall.admit(
-        id,
-        bookmarks(marks, %{paths: %{}}),
-        Kumbukumbu.domain_now(id, key),
-        audience
-      )
+        numbers =
+          for %{citation: "bookmark/" <> n} <- rows,
+              "bookmark/#{n}" not in carried,
+              do: String.to_integer(n)
 
-    numbers =
-      for %{citation: "bookmark/" <> n} <- rows,
-          "bookmark/#{n}" not in carried,
-          do: String.to_integer(n)
+        {marks, numbers, room}
+      end)
 
-    base = Memories.common_index(id, key, vector, numbers, Map.get(turn, :bookmark_rows))
-    build(turn, slug, text, base, carried, marks)
+    faces = Memories.face_matches(id, room, vector, audience, Map.get(turn, :mode), numbers)
+
+    Oneiroi.Scope.batch(fn ->
+      base =
+        Memories.common_index(
+          id,
+          key,
+          vector,
+          numbers,
+          Map.get(turn, :bookmark_rows),
+          {room, faces}
+        )
+
+      build(turn, slug, text, base, carried, marks)
+    end)
   end
 
   def build(turn, slug, text, base, carried, marks \\ nil) do
@@ -395,6 +407,10 @@ defmodule Oneiroi.Brain.Recall do
     budget = Map.put(limits.ranked, :spent, result.ranked_tokens)
     exploration = Map.put(limits.explored, :spent, result.explore_tokens)
 
+    # A direct citation or lexical match can win independently of the
+    # face. Only credit the semantic route when it decided the score.
+    semantic = for e <- result.ranked, e.semantic_won, do: local(e, slug)
+
     Map.merge(base, %{
       text: lines,
       tokens: Kumbukumbu.Index.tokens(lines),
@@ -403,6 +419,7 @@ defmodule Oneiroi.Brain.Recall do
       seeds: seeds,
       exploration: Enum.map_join(result.explored, "\n", &CommonRecall.line(&1.candidate)),
       pieces: pieces,
+      reports: Map.take(Map.get(base, :reports, %{}), semantic),
       common: Enum.map(result.ranked, &evidence(&1, slug, budget, :returned)),
       draws: Enum.map(result.explored, &evidence(&1, slug, exploration, :explored)),
       considered: length(result.considered),

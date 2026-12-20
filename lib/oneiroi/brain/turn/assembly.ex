@@ -385,6 +385,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
   defp cut_injection(inj, refs, text) do
     held = for "bookmark/" <> number <- refs, do: String.to_integer(number)
+    inj = if inj[:reports], do: Map.update!(inj, :reports, &Map.drop(&1, refs)), else: inj
     inj = Map.put(inj, :tokens, Plugin.tokens(text))
     inj = if inj[:text], do: Map.put(inj, :text, text), else: inj
 
@@ -492,13 +493,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
         do: Oneiroi.Scope.batch(fn -> Plugins.Timeline.sections(turn, %{}) end),
         else: []
 
-    # The index and the common recall only read, so their reads share one
-    # transaction and set the scope once (apsu#69, kumbukumbu#198).
     {us, index} =
       :timer.tc(fn ->
-        Oneiroi.Scope.batch(fn ->
-          memory_index(turn, row.slug, text, vector, ranked, active, timeline)
-        end)
+        memory_index(turn, row.slug, text, vector, ranked, active, timeline)
       end)
 
     {session, _count} = session_of(turn)
@@ -534,7 +531,20 @@ defmodule Oneiroi.Brain.Turn.Assembly do
          do: us
 
     {sections, index} = Oneiroi.Scope.batch(fn -> recheck(turn, sections, index) end)
-    {with_citation_arrivals(turn, sections), Map.put(index, :common_us, timing)}
+    index = Map.put(index, :common_us, timing)
+    citation_sections(turn, sections, index)
+  end
+
+  defp citation_sections(turn, sections, index) do
+    # A face is not a traversal source. With no citations in the turn's
+    # bookmark snapshot there are no endpoints or pins to check.
+    rows = Map.get(turn, :bookmark_rows)
+
+    if is_list(rows) and Enum.all?(rows, &(Map.get(&1, :authored_citations) in [nil, []])) do
+      {sections, index}
+    else
+      {with_citation_arrivals(turn, sections, Map.get(index, :reports, %{})), index}
+    end
   end
 
   # A plugin may have run between selection and rendering. Drop a stale
@@ -566,7 +576,14 @@ defmodule Oneiroi.Brain.Turn.Assembly do
       {sections, index}
     else
       {Enum.reject(sections, &(&1.label in ~w(index exploration))),
-       %{index | common: [], draws: [], near_misses: [], scored: [], semantic: false}}
+       Map.merge(index, %{
+         common: [],
+         draws: [],
+         near_misses: [],
+         scored: [],
+         semantic: false,
+         reports: %{}
+       })}
     end
   end
 
@@ -613,7 +630,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
           turn.resident_id,
           turn.session_key,
           if(ranked, do: vector),
-          Map.get(turn, :bookmark_rows)
+          Map.get(turn, :bookmark_rows),
+          Map.get(turn, :audience),
+          Map.get(turn, :mode)
         )
 
       if Plugins.Index in active, do: base, else: %{base | near_misses: []}
@@ -624,10 +643,10 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   @citation_sources ["index", "exploration"]
   @carried_bookmarks ["timeline", "madeleine"]
 
-  defp with_citation_arrivals(%{mode: mode}, sections) when mode in [:trial, :oracle],
+  defp with_citation_arrivals(%{mode: mode}, sections, _reports) when mode in [:trial, :oracle],
     do: sections
 
-  defp with_citation_arrivals(turn, sections) do
+  defp with_citation_arrivals(turn, sections, reports) do
     {before, rest} = Enum.split_while(sections, &(&1.label not in @citation_sources))
     {retrieved, after_retrieval} = Enum.split_while(rest, &(&1.label in @citation_sources))
 
@@ -637,7 +656,10 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
       [first | others] ->
         carried = bookmark_refs(sections, @carried_bookmarks) ++ citation_pins(turn)
-        sources = bookmark_refs(retrieved, @citation_sources)
+
+        sources =
+          bookmark_refs(retrieved, @citation_sources)
+          |> Enum.reject(&Map.has_key?(reports, "bookmark/#{&1}"))
 
         audience = Map.get(turn, :audience)
 

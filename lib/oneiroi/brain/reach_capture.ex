@@ -100,8 +100,29 @@ defmodule Oneiroi.Brain.ReachCapture do
 
   def capture(_name, run), do: {run.(), nil}
 
+  def report(record, _, []), do: record
+  def report(record, target, reports), do: Map.put(record, :delivery, {target, reports})
+
+  def split(nil), do: {%{}, nil}
+  def split(action), do: Map.pop(action, :deliveries, %{})
+
+  def attribute(uses, deliveries) do
+    Enum.map(uses, fn use ->
+      if use.stage == "returned" and Map.has_key?(deliveries, use.target),
+        do: Map.put(use, :reports, deliveries[use.target]),
+        else: use
+    end)
+  end
+
   defp delivered(name, records) do
     records = Enum.reject(records, &is_nil/1)
+
+    deliveries =
+      for %{delivery: {target, reports}} <- records, reduce: %{} do
+        acc -> Map.update(acc, target, reports, &Enum.uniq(&1 ++ reports))
+      end
+
+    records = Enum.map(records, &Map.delete(&1, :delivery))
 
     records =
       if name in ~w(library_search library_cited_by),
@@ -113,6 +134,9 @@ defmodule Oneiroi.Brain.ReachCapture do
       manifest: Enum.map(records, &Map.take(&1, [:target, :kind])),
       records: records
     }
+    |> then(fn action ->
+      if deliveries == %{}, do: action, else: Map.put(action, :deliveries, deliveries)
+    end)
   end
 
   @doc "Associates a successful not-found filing with the running turn."

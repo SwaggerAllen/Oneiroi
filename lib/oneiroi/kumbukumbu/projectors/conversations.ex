@@ -501,6 +501,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
   end)
 
   fold(%Events.RetrievalRecorded{} = e, _metadata, fn multi ->
+    e = %{e | reports: report_map(e.reports)}
+
     multi =
       Multi.run(multi, :party, fn repo, _changes ->
         {:ok, retrieval_party(repo, e)}
@@ -509,6 +511,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     # The uses in one statement, and the running counts (kumbukumbu#123)
     # from the rows it inserted, so an event folded twice adds nothing.
     multi
+    |> report_acts(e)
     |> Multi.insert_all(
       :uses,
       RetrievalUse,
@@ -527,6 +530,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
             stage: retrieval_stage(use),
             evidence: if(is_boolean(e.learning), do: field(use, :evidence) || %{}),
             via: field(use, :via),
+            reports: reports(e, use),
             at: e.at
           }
         end)
@@ -684,11 +688,51 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     )
   end
 
+  # Different routes to one canonical fact collapse in retrieval_use.
+  # A later route can still be the first delivery of a particular filing.
+  defp report_acts(multi, %{reports: nil}), do: multi
+
+  defp report_acts(multi, e) do
+    rows =
+      for {_, records} <- e.reports,
+          %{"filing" => filing, "target" => target, "how" => how} <- records,
+          is_binary(target),
+          how in ["returned", "shown beside"] do
+        %{
+          resident_id: e.resident_id,
+          turn_ref: e.turn_ref,
+          at: e.at,
+          filing: filing,
+          record: %{"target" => target, "how" => how}
+        }
+      end
+
+    Multi.insert_all(multi, :report_acts, Store.ReportAct, rows, on_conflict: :nothing)
+  end
+
+  defp report_map(map) when is_map(map),
+    do: Map.new(map, fn {k, v} -> {to_string(k), report_map(v)} end)
+
+  defp report_map(list) when is_list(list), do: Enum.map(list, &report_map/1)
+  defp report_map(value), do: value
+
+  defp reports(e, use) do
+    if e.reports && field(use, :stage) == "returned",
+      do: e.reports[field(use, :via) <> ":" <> field(use, :target)]
+  end
+
   defp feedback_returns(e) do
     for use <- e.uses, field(use, :stage) == "returned" do
       target = field(use, :target)
       via = field(use, :via)
-      Map.merge(use, return_provenance(via, target, e.paths))
+
+      case reports(e, use) do
+        [r | _] = all ->
+          Map.merge(use, %{origin: "report", filing: r["filing"], paths: [], reports: all})
+
+        nil ->
+          Map.merge(use, return_provenance(via, target, e.paths))
+      end
     end
   end
 

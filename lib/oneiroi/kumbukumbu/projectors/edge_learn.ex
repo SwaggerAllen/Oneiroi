@@ -70,7 +70,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
     row =
       repo
       |> turn(tables, e)
-      |> returned(uses, strings(field(e, :paths)))
+      |> returned(uses, strings(field(e, :paths)), strings(field(e, :reports)) || %{})
       |> feedback(field(e, :feedback), uses)
       |> outputs(field(e, :outputs))
       |> identity(repo, e)
@@ -114,14 +114,17 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeLearn do
   # Each returned bookmark by its origin and, reached, its paths; the
   # first origin a turn recorded for it stands. A seed or an index or
   # draw recording says the turn's retrieval record has arrived.
-  defp returned(row, uses, paths) do
+  defp returned(row, uses, paths, reports) do
     {returned, kept} =
       for %{stage: "returned", via: via, target: target} <- uses,
           via in ["index", "explored", "madeleine", "citation"],
           is_binary(target),
           reduce: {row.returned, row.paths} do
         {acc, kept} ->
-          {origin, path} = origin(via, target, paths)
+          {origin, path} =
+            if reports[via <> ":" <> target],
+              do: {"report", nil},
+              else: origin(via, target, paths)
 
           if Map.has_key?(acc, target),
             do: {acc, kept},
