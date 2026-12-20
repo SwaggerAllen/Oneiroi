@@ -746,8 +746,11 @@ export interface LibraryDocument {
 
 /** A passage the library's search found nearest a query (seshat): the document it is in and the words. */
 export interface LibraryHit {
+  commit: string | null;
   distance: number;
+  indexed_path: string | null;
   kind: string;
+  lineage: string | null;
   ordinal: number;
   path: string;
   source_commit: string | null;

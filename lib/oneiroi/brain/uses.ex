@@ -281,6 +281,9 @@ defmodule Oneiroi.Brain.Uses do
     returned = Map.put(returned, :paths, field(paths, target) || [])
 
     case reports[target] do
+      notes when is_list(notes) ->
+        [considered, Map.put(returned, :reports, notes)]
+
       nil ->
         [considered, returned]
 

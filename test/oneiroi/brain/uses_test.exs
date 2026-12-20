@@ -150,9 +150,12 @@ defmodule Oneiroi.Brain.UsesTest do
 
       turn = %{resident_id: id, session_key: ctx.key}
       rendered = Tools.DayPage.file(turn, %{kind: "journal", path: path}, day_text)
-      [chunk] = Seshat.Index.chunk(day_text, Oneiroi.Config.fetch!(:seshat, :chunk_chars))
-      hit = Tools.DayPage.passage(rendered, 1, chunk)
-      assert is_nil(Tools.DayPage.passage(rendered, 1, "stale"))
+
+      ["# 2026-10-25", "## Notes", chunk] =
+        Seshat.Index.chunk(day_text, Oneiroi.Config.fetch!(:seshat, :chunk_chars))
+
+      hit = Tools.DayPage.passage(rendered, 3, chunk)
+      assert is_nil(Tools.DayPage.passage(rendered, 3, "stale"))
       offset = String.length(hd(String.split(chunk, "morning")))
 
       assert [%{target: ^target, stage: "considered"}, %{target: ^target, stage: "returned"}] =

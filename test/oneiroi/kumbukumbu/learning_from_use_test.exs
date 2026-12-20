@@ -373,6 +373,27 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
     assert record(c, "read").changes == []
   end
 
+  test "paragraph candidates, co-reading and placement alone teach nothing, unreturned feedback is still use",
+       c do
+    spoken(c, "paragraphs")
+    put(c, @s, @x, 0.4)
+
+    returned(c, "paragraphs", [
+      Map.put(use(b(@x), "considered", "index"), :evidence, %{pairs: [%{paragraph: 1}]}),
+      use(b(@x), "read", "bookmark_open"),
+      use(b(@y), "read", "bookmark_open") | reached(@z)
+    ])
+
+    listed(c, "paragraphs", [])
+    spoken(c, "named")
+    returned(c, "named", [use(b(@x), "considered", "index")])
+    listed(c, "named", [@x])
+    replay(c)
+    assert record(c, "paragraphs").changes == []
+    assert [{"named", _, _}] = cited(c)
+    refute Enum.any?(record(c, "named").changes, &(&1["step"] == "charge"))
+  end
+
   test "positive 21 correcting a returned stance counts as use", c do
     spoken(c, "correct")
 

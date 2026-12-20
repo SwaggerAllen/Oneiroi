@@ -260,7 +260,7 @@ defmodule Oneiroi.Brain.TurnTest do
            ] =
              Kumbukumbu.injections({:account, ctx.witness.id}, ref)
 
-    assert [%{calls: 1}] =
+    assert [%{key: "chat", calls: 1}, %{key: "embeddings", calls: 1}] =
              Nisaba.spend(ctx.resident.id, :witness, :purpose, ~U[2026-10-01 00:00:00.000000Z])
 
     payloads = events(ctx.resident.id, ctx.key)

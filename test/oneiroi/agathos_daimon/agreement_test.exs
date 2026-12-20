@@ -166,7 +166,10 @@ defmodule Oneiroi.AgathosDaimon.AgreementTest do
     contract_at = Enum.find_index(shown, &(&1.role == :system and &1.content =~ "In force"))
 
     index_at =
-      Enum.find_index(shown, &(&1.role == :system and &1.content =~ "bookmark is listed"))
+      Enum.find_index(
+        shown,
+        &(&1.role == :system and &1.content =~ "0 more not shown; bookmark (action: open, number)")
+      )
 
     assert is_integer(contract_at) and is_integer(index_at) and contract_at < index_at
     # The preview term (brain#41) rides the same path, both terms stated.
