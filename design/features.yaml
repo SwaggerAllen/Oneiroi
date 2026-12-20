@@ -72,6 +72,10 @@ features:
     feature: "Retrieval miss patterns: classify deliberate memory reaches against the context and graph at build time, and count a miss only when the reached record was used"
     today: "built in PR #345 (brain#200, kumbukumbu#194 through kumbukumbu#197): answer manifests and proven per-tool coverage, one record row per target per turn, separate incomplete and empty reaches, reader-projected readback and wordless counts, no automatic tuning or filing"
     system: "memory, brain"
+  - id: F11g
+    feature: "Retrieval for topics without a noun: turns and documents indexed as paragraph chunks, one plain vector query per paragraph of the turn's opening, a record shown once and the paragraphs sharing today's room in rounds"
+    today: "proposed, not built (task #63's decision transfer: kumbukumbu#229 to #232 added; kumbukumbu#46, #49, #218 and #219, seshat#6 and #18 and brain#41 amended): turns and documents cut at blank lines into paragraph chunks, each pointing at its record and the version it was cut from, never a target, re-cut once, the other kinds at their grain, both searches reading the same chunks; the opening text queried once a paragraph, no model and no ceiling, through today's admission and door, the madeleine on the whole opening, the recency fallback as today, the preview embedding nothing and saying how many paragraphs it would query; hits grouped by record, a record shown once, the paragraphs placing in rounds in message order within today's room and bar, exploration once a turn; the turn's record holding each paragraph's queries, contributing pairs and unplaced candidates; released only past a three-arm fixture comparison whose every regression is fixed or accepted by the witness"
+    system: "memory, library, brain"
   - id: F12
     feature: "Memory agent: silent, holds nothing, records every injection with a reason"
     today: "built (brain#3); the record by citation, every section's words stored once per resident by their digest and read back through one reader, carried by the export (kumbukumbu#174 to #177, sima-qian#92)"
