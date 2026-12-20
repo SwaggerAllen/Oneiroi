@@ -1171,6 +1171,8 @@ The house cannot apply its policy to words it has not classified, and a guess wo
 ## #191
 Her own library and transcripts are searched by phrase and by meaning, so the house is searched the same way. Exact phrases still matter, so the phrase half stays and keeps working when the provider is down; an outage that read as an empty result would tell her nothing exists.
 
+A witness has no ledger of their own, and a house search spends on embeddings like any other search, so it is billed to a resident they witness there: that is the dyad the witness already pays through. A witness with no resident in the house has no one there to bill, so the search is refused rather than charged to a stranger's ledger.
+
 ## #192
 The same words reached through her source and through the house copy are one memory, so they rank once. Which copy stands depends on who will see the result: her private source must never be what a household turn receives, and the house copy must never authorize newer private words.
 

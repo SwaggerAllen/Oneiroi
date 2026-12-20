@@ -710,6 +710,7 @@ Decided in the build:
   - *A hit* is the house citation, kind, unit and revision, author and time where she may have them, current or historical, a bounded source-faithful passage and its source or promotion provenance, and nothing she may not read. Opening one is the household read (#112), never a retrieval-only reader with different authorization. A search's own results are not injected again as recall.
   - *Meaning reaches only the eligible.* An unclassified, conflicting or denied unit, and any private source, has no vector (kumbukumbu#234, janus#154); the phrase half still finds it wherever she may read it.
   - *An outage* answers the meaning half with an honest degraded state, keeps the last good authorized index, and never reads as an empty corpus or as proof that nothing matches; the phrase half runs on through it.
+  - *Who pays.* A resident's house search is billed to her own ledger under embeddings. A witness's is billed, under embeddings, to a resident that witness witnesses in the house, the first if there are several; a witness with no resident of theirs in the house is refused by name (`seshat_house_search_no_resident`) and nothing is embedded.
   - *The index.* #80's "there is no index" gives way to the derived unit and passage projection of #193; phrase matching stays plain over the words.
 
 - **#192 Her own source and its promoted snapshot are related, never conflated, and the receiving context chooses which stands for the pair.** Amends seshat#99 and seshat#181.
