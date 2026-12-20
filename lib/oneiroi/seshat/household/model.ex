@@ -99,6 +99,26 @@ defmodule Oneiroi.Seshat.Household.Model do
 
   # ---- the reads (frozen, C0) ----
 
+  # Check for classification history in the same statement as the import.
+  def read_state(w) do
+    {kind, id} = space(w)
+
+    acts =
+      from(f in HouseFile,
+        where: f.space_kind == ^kind and f.space_id == ^id and f.path == "CLASSIFICATIONS.json",
+        select: 1
+      )
+
+    platform(fn ->
+      Repo.one(
+        from(s in HouseSpace,
+          where: s.space_kind == ^kind and s.space_id == ^id and not is_nil(s.imported_at),
+          select: {true, exists(acts)}
+        )
+      ) || {false, nil}
+    end)
+  end
+
   @doc "Whether the space's import has folded (seshat#163); until then it is read the old way."
   @spec imported?(Workspace.t()) :: boolean()
   def imported?(w) do

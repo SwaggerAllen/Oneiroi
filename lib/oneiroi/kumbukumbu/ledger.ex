@@ -238,7 +238,7 @@ defmodule Oneiroi.Kumbukumbu.Ledger do
     |> Enum.zip(targets)
     |> Enum.flat_map(fn
       {input, nil} -> [input]
-      {input, target} -> [input | current_inputs(metas, input, target)]
+      {input, target} -> refreshed(input, metas[current_key(target)])
     end)
   end
 
@@ -266,9 +266,16 @@ defmodule Oneiroi.Kumbukumbu.Ledger do
 
   defp current_key(target), do: target |> String.split("#", parts: 2) |> hd()
 
-  defp current_inputs(metas, input, target) do
-    labels = metas[current_key(target)][:labels]
-    read_inputs("current/" <> input.id, input.ref, labels, input[:text])
+  # Only a deliberate read of this exact, still-readable revision can
+  # return to its source. Keep its unclassified label for every other use.
+  defp refreshed(%{id: "read/house/" <> _, labels: :unclassified} = input, %{
+         state: "unclassified",
+         source_house: house
+       }),
+       do: [Map.put(input, :source_house, house)]
+
+  defp refreshed(input, meta) do
+    [input | read_inputs("current/" <> input.id, input.ref, meta[:labels], input[:text])]
   end
 
   @doc "A turn's messages' labels as kept labels (kumbukumbu#89), [] when the turn is not held."

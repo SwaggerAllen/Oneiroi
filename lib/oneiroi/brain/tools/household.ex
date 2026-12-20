@@ -126,7 +126,9 @@ defmodule Oneiroi.Brain.Tools.Household do
         audience: :house,
         constraints: [
           %{at_least_one: ~w(content mode from classification)},
-          %{at_most_one: ~w(content from classification)}
+          %{at_most_one: ~w(content from)},
+          %{at_most_one: ~w(content classification)},
+          %{at_most_one: ~w(from classification)}
         ]
       ),
       spec(

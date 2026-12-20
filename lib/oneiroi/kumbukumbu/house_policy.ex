@@ -3,7 +3,7 @@ defmodule Oneiroi.Kumbukumbu.HousePolicy do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
 
-  def policies(id, inputs, audience) do
+  def resolve(id, inputs, audience) do
     houses =
       for %{labels: labels} <- inputs,
           is_list(labels),
@@ -11,16 +11,25 @@ defmodule Oneiroi.Kumbukumbu.HousePolicy do
           uniq: true,
           do: house
 
-    Enum.flat_map(houses, fn house ->
-      with {:ok, ^house} <- Ecto.UUID.cast(house),
-           %{id: ^house} <- Gaia.resident_household(id),
-           false <- AgathosDaimon.held?(id) do
-        Enum.map(domains(Gaia.house_domains(house)), &policy(house, &1, audience, id))
-      else
-        _ -> []
-      end
-    end)
+    sources = for %{source_house: house} <- inputs, uniq: true, do: house
+
+    # The generic audience has no household roster (#124). Resolve it
+    # only for a house decision (#234), using the membership read itself.
+    with [_ | _] = relevant <- houses ++ sources,
+         %{id: house, members: members} <- Gaia.resident_household(id),
+         true <- house in relevant,
+         false <- AgathosDaimon.held?(id) do
+      policies = Enum.map(domains(Gaia.house_domains(house)), &policy(house, &1, audience, id))
+      {house, policies, participants(audience, house, members)}
+    else
+      _ -> {nil, [], audience}
+    end
   end
+
+  defp participants(%{kind: "household", id: house, participants: []} = audience, house, members),
+    do: %{audience | participants: Enum.map(members, &"#{&1.kind}:#{&1.id}")}
+
+  defp participants(audience, _, _), do: audience
 
   def domains(%{"domains" => ds}) do
     common = %{

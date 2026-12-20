@@ -80,10 +80,9 @@ defmodule Oneiroi.Seshat.Household.Reading do
     do: {:ok, doc}
 
   defp authorize(actor, w, view, doc, opts) do
-    id = Retrieval.payer(actor, w)
-    audience = opts[:audience] || Audience.audience("dyad", id || actor.id)
-
-    if Units.governed?(view) or audience.kind != "dyad" do
+    if Units.governed?(view) or opts[:audience] != nil do
+      id = Retrieval.payer(actor, w)
+      audience = opts[:audience] || Audience.audience("dyad", id || actor.id)
       check_read(id, Units.enumerate(w, view), doc, audience)
     else
       {:ok, doc}

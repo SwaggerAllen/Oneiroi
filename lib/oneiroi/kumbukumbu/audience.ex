@@ -94,13 +94,6 @@ defmodule Oneiroi.Kumbukumbu.Audience do
     end
   end
 
-  defp participants("household", id) do
-    case Ecto.UUID.cast(id) do
-      {:ok, uuid} -> Enum.map(Oneiroi.Gaia.household_members(uuid), &"#{&1.kind}:#{&1.id}")
-      _ -> []
-    end
-  end
-
   defp participants(_kind, _id), do: []
 
   defp default_visibility(kind) when kind in ["dyad", "conversation"], do: "private"
@@ -115,12 +108,16 @@ defmodule Oneiroi.Kumbukumbu.Audience do
   def decide_for(resident_id, inputs, audience, mode) do
     %{version: version, policies: policies} = AgathosDaimon.domain_policies(resident_id)
 
+    {house, house_policies, audience} =
+      HousePolicy.resolve(resident_id, inputs, known_as(audience))
+
     decide(
       inputs,
-      known_as(audience),
+      audience,
       %{
         version: version,
-        policies: HousePolicy.policies(resident_id, inputs, audience) ++ policies,
+        house: house,
+        policies: house_policies ++ policies,
         researcher: Oneiroi.Config.fetch!(:kumbukumbu, :researcher_default)
       },
       mode
@@ -219,6 +216,14 @@ defmodule Oneiroi.Kumbukumbu.Audience do
     do: {:error, Error.new(:kumbukumbu_unwrap_refused, :kumbukumbu_audience_unwrap_no_note)}
 
   # ---- the verdict for one input ----
+
+  defp verdict(
+         %{id: "read/house/" <> _, labels: :unclassified, source_house: house},
+         %{kind: "household", id: house},
+         true,
+         %{house: house}
+       ),
+       do: :allow
 
   defp verdict(input, audience, resolved?, snapshot) do
     policies = snapshot.policies
@@ -379,7 +384,11 @@ defmodule Oneiroi.Kumbukumbu.Audience do
        Enum.map(decision.unwrapped, & &1.id)}
 
     house = Enum.filter(decision.snapshot.policies, &house?(&1.domain))
-    term = if house == [], do: term, else: {term, house, decision.audience.participants}
+
+    term =
+      if house != [] or Enum.any?(inputs, &Map.has_key?(&1, :source_house)),
+        do: {term, house, decision.audience.participants},
+        else: term
 
     :sha256
     |> :crypto.hash(:erlang.term_to_binary(term))

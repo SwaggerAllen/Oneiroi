@@ -8,6 +8,8 @@ defmodule Oneiroi.Seshat.Household.Search do
   """
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
@@ -37,30 +39,16 @@ defmodule Oneiroi.Seshat.Household.Search do
   end
 
   defp house(actor, q, scope, terms, opts) do
-    with {:ok, w, rows} <- Units.load(actor),
-         {:ok, id} <- search_payer(actor, w),
-         {:ok, view} <- Core.read_view(w) do
+    with {:ok, w, id, rows, charter, meaning?} <- prepare(actor, scope, terms) do
       audience = opts[:audience] || Audience.audience("dyad", id)
-      visible = Retrieval.readable(id, rows, audience)
-
-      {scores, status} =
-        if terms != [],
-          do: PassageIndex.search(id, actor, w, visible, {:text, q}),
-          else: {%{}, :degraded}
-
-      visible = visible_links(Retrieval.current(actor, id, visible, audience))
+      {visible, scores, status} = matches(actor, w, id, rows, audience, if(meaning?, do: q))
       status = if Enum.any?(rows, &(&1.state == "unresolved")), do: :degraded, else: status
 
       hits =
-        for r <- visible,
-            in_scope?(r, scope),
-            h = result(r, terms, scores[r.unit]),
-            do: drift(h, actor, audience)
+        visible |> visible_links() |> Enum.filter(&in_scope?(&1, scope)) |> hits(terms, scores)
 
-      charter =
-        if scope in ["everything", "charter"] and audience.kind == "dyad",
-          do: charter_hits(w, view, terms),
-          else: []
+      hits = Enum.map(hits, &drift(&1, actor, audience))
+      charter = if audience.kind == "dyad", do: charter, else: []
 
       results =
         (hits ++ charter)
@@ -69,6 +57,81 @@ defmodule Oneiroi.Seshat.Household.Search do
         |> Enum.map(&Map.delete(&1, :score))
 
       {:ok, %{q: q, scope: scope, results: results, meaning: status}}
+    end
+  end
+
+  # The snapshot, the payer and the charter share a read transaction.
+  # Provider calls and their subsequent authorization check run outside it.
+  defp prepare(actor, scope, terms) do
+    Core.reading(actor, &snapshot(&1, actor, scope, terms))
+  end
+
+  defp snapshot(w, actor, scope, terms) do
+    with {:ok, id} <- search_payer(actor, w),
+         {:ok, view} <- Core.read_view(w) do
+      rows = Units.enumerate(w, view)
+
+      charter =
+        if scope in ["everything", "charter"], do: charter_hits(w, view, terms), else: []
+
+      meaning? =
+        terms != [] and (Enum.any?(rows, &(&1.state == "classified")) or configured?(actor))
+
+      {:ok, w, id, rows, charter, meaning?}
+    end
+  end
+
+  # With no classified sources and no provider key there is no processor
+  # work. Check once in the snapshot instead of starting the indexer.
+  defp configured?(%Actor{kind: :witness, id: account}), do: Gaia.key_status(account).present
+
+  defp configured?(%Actor{kind: :resident, id: id}) do
+    case AgathosDaimon.fetch(id) do
+      {:ok, %{account_id: account}} when is_binary(account) -> Gaia.key_status(account).present
+      _ -> false
+    end
+  end
+
+  defp matches(actor, w, id, rows, audience, q) do
+    visible = Retrieval.readable(id, rows, audience)
+
+    if q do
+      {scores, status} = PassageIndex.search(id, actor, w, visible, {:text, q})
+      {Retrieval.current(actor, id, visible, audience), scores, status}
+    else
+      {visible, %{}, :degraded}
+    end
+  end
+
+  # Preserve #80's one phrase hit per legacy thread, including terms split
+  # across replies. Quote only the matching unit, with its own pin (#191).
+  defp hits(rows, terms, scores) do
+    rows
+    |> Enum.group_by(& &1.path)
+    |> Enum.flat_map(fn
+      {_, [%{kind: "thread"} | _] = posts} ->
+        if Enum.all?(posts, &(&1.state == "unclassified")),
+          do: legacy_thread(posts, terms),
+          else: unit_hits(posts, terms, scores)
+
+      {_, units} ->
+        unit_hits(units, terms, scores)
+    end)
+  end
+
+  defp unit_hits(rows, terms, scores),
+    do: for(r <- rows, h = result(r, terms, scores[r.unit]), do: h)
+
+  defp legacy_thread(posts, terms) do
+    thread = %{hd(posts) | text: Enum.map_join(posts, "\n\n", & &1.text)}
+
+    case hit(thread, terms) do
+      nil ->
+        []
+
+      match ->
+        row = Enum.find(posts, &hit(&1, terms)) || Enum.find(posts, &hit(&1, [hd(terms)]))
+        [%{result(row, [hd(terms)], nil) | score: match.score}]
     end
   end
 
@@ -92,7 +155,7 @@ defmodule Oneiroi.Seshat.Household.Search do
          kind: "dyad",
          id: id
        }) do
-    with {:ok, %{slug: slug}} <- Oneiroi.AgathosDaimon.fetch(id),
+    with {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id),
          [^slug, rest] <- String.split(source, ":", parts: 2),
          [file, pin] <- String.split(rest, "@", parts: 2) do
       repo = {:resident, id}
@@ -126,7 +189,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   end
 
   defp charter_hits(w, view, terms),
-    do: for(r <- searchable(w, view, "charter"), h = hit(r, terms), do: h)
+    do: for(r <- file_rows(w, view, "charter"), h = hit(r, terms), do: h)
 
   defp in_scope?(r, scope),
     do:

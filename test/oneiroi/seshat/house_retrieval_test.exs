@@ -611,6 +611,30 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert read(c, r).content =~ "iridescent egret"
   end
 
+  test "legacy phrase search embeds only the query and keeps the source house on the ledger", c do
+    spy()
+    t = turn(c)
+
+    assert {:ok, %{meaning: :ready, results: [hit]} = found} =
+             Seshat.household_search(c.actor, "egret", "records")
+
+    assert hit.state == "unclassified"
+    assert_received {:embed, _, ["egret"]}
+    refute_received {:embed, _, _}
+    assert Delivery.text(HouseDelivery.search(t, found)) =~ "egret"
+    assert {:ok, decision} = Kumbukumbu.delivery_check(c.id, c.key, t.turn_ref, house(c))
+    assert "resident:#{c.id}" in decision.audience.participants
+    assert {:error, _} = Kumbukumbu.delivery_check(c.id, c.key, t.turn_ref, public())
+
+    assert {:error, _} =
+             Kumbukumbu.delivery_check(
+               c.id,
+               c.key,
+               t.turn_ref,
+               Audience.audience("household", Ecto.UUID.generate())
+             )
+  end
+
   test "15 no legacy excerpt or reference", c do
     r = row(c)
 

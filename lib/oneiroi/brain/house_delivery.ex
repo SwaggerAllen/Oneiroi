@@ -80,7 +80,18 @@ defmodule Oneiroi.Brain.HouseDelivery do
     spans(words, facts)
   end
 
-  def read(turn, %{cited_as: "house/" <> _} = doc, words) do
+  def read(turn, %{cited_as: "house/" <> _} = doc, words), do: read_house(turn, doc, words)
+
+  def read(turn, %{cited_as: nil, kind: kind} = doc, words)
+      when kind not in ["house", "sheet", "contract"],
+      do: read_house(turn, doc, words)
+
+  def read(turn, %{path: path}, words) do
+    note(turn, path, [], words)
+    words
+  end
+
+  defp read_house(turn, doc, words) do
     with {:ok, _, rows} <- Seshat.house_units(turn.resident) do
       paths = [doc.path, get_in(doc, [:doc, :path])]
       relevant = Enum.filter(rows, &(&1.path in paths))
@@ -99,18 +110,13 @@ defmodule Oneiroi.Brain.HouseDelivery do
     end
   end
 
-  def read(turn, %{path: path}, words) do
-    note(turn, path, [], words)
-    words
-  end
-
   defp historical?(%{kind: "thread"}, _), do: false
   defp historical?(doc, [r | _]), do: not String.contains?(doc.content, r.text)
 
   defp historical(turn, doc, words) do
     if audience(turn).kind == "dyad" do
-      note(turn, doc.cited_as, [], words)
-      Delivery.unit(words, doc.cited_as, :read, %{revision: doc.commit})
+      note(turn, doc.cited_as || doc.path, [], words)
+      Delivery.unit(words, doc.cited_as || doc.path, :read, %{revision: doc.commit})
     else
       withheld(turn)
     end
@@ -134,7 +140,7 @@ defmodule Oneiroi.Brain.HouseDelivery do
 
   defp deliver(turn, row, words, stage) do
     ref = row.citation || row.path
-    note(turn, ref, row.labels, words, row[:decision])
+    note(turn, row.ledger_ref, row.labels, words, row[:decision])
     Delivery.unit(words, ref, stage, Map.take(row, [:revision, :unit, :decision, :labels]))
   end
 

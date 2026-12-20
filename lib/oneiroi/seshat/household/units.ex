@@ -15,15 +15,14 @@ defmodule Oneiroi.Seshat.Household.Units do
 
   @acts "CLASSIFICATIONS.json"
   def load(actor) do
-    with {:ok, w} <- Core.participate(actor),
-         {:ok, view} <- Core.read_view(w),
-         do: {:ok, w, enumerate(w, view)}
+    Core.reading(actor, fn w ->
+      with {:ok, view} <- Core.read_view(w), do: {:ok, w, enumerate(w, view)}
+    end)
   end
 
   def enumerate(w, view) do
-    :ok = Files.warm(view, Map.keys(Files.files(view)))
-    history = acts(view)
     revisions = Files.revisions(view)
+    history = acts(view)
 
     threads =
       Enum.map(Files.house_thread_ids(view), fn id ->
@@ -96,6 +95,7 @@ defmodule Oneiroi.Seshat.Household.Units do
     |> Map.new(fn {kind, units} -> {kind, Enum.frequencies_by(units, & &1.state)} end)
   end
 
+  def governed?(%{model: %{governed: value}}) when is_boolean(value), do: value
   def governed?(view), do: Files.present(view, [@acts]) != []
 
   defp acts(view) do
@@ -125,6 +125,8 @@ defmodule Oneiroi.Seshat.Household.Units do
   end
 
   defp fields(w, {path, unit, kind, title}, {m, text, rev}, {own, state, domains}) do
+    citation = citation(w.slug, unit, rev)
+
     %{
       unit: unit,
       house: w.id,
@@ -133,7 +135,10 @@ defmodule Oneiroi.Seshat.Household.Units do
       title: title,
       text: text,
       revision: rev,
-      citation: citation(w.slug, unit, rev),
+      citation: citation,
+      # An unnamed house has no public citation. Its ledger can still
+      # recheck a read by house id, unit and exact revision.
+      ledger_ref: citation || "house//#{w.id}/#{unit}@#{rev}",
       author: m["edited_by"] || m["by"],
       author_id: m["edited_by_id"] || m["by_id"],
       owner: m["owner_id"] || m["by_id"],
@@ -182,6 +187,11 @@ defmodule Oneiroi.Seshat.Household.Units do
 
   defp labels(_, _, _), do: []
 
+  # No classified inputs means no policy to fetch. A deliberate dyad
+  # read still records the decision, with an empty policy snapshot.
+  def decide(_, [], audience),
+    do: Audience.decide([], audience, %{version: nil, policies: []}, :hard)
+
   def decide(id, rows, audience) do
     inputs =
       for r <- rows,
@@ -193,12 +203,15 @@ defmodule Oneiroi.Seshat.Household.Units do
     Audience.decide_for(id, inputs, audience, :hard)
   end
 
+  def allowed(_, [], _), do: []
+
   def allowed(id, rows, audience) do
     eligible =
       Enum.filter(rows, &(&1.state == "classified" and &1.current and is_binary(&1.citation)))
 
     decision = decide(id, eligible, audience)
-    for r <- eligible, r.unit in decision.allowed, do: Map.put(r, :decision, decision.id)
+    allowed = MapSet.new(decision.allowed)
+    for r <- eligible, MapSet.member?(allowed, r.unit), do: Map.put(r, :decision, decision.id)
   end
 
   def metadata(id, targets) do
@@ -208,20 +221,23 @@ defmodule Oneiroi.Seshat.Household.Units do
         _ -> []
       end
 
-    Map.new(targets, fn target ->
-      row =
-        Enum.find(
-          rows,
-          &(&1.citation == target or (&1.citation && hd(String.split(&1.citation, "@")) == target))
-        )
+    lookup =
+      for row <- rows, row.current, key <- keys(row), into: %{}, do: {key, row}
 
-      meta =
-        if row && row.current,
-          do: Map.put(Map.take(row, [:labels, :revision, :unit, :state]), :target, row.citation),
-          else: %{labels: []}
+    Map.new(targets, fn target -> {target, metadata_for(lookup[target], target)} end)
+  end
 
-      {target, meta}
-    end)
+  defp keys(%{citation: nil} = row), do: [row.ledger_ref]
+  defp keys(row), do: [row.citation, hd(String.split(row.citation, "@"))]
+
+  defp metadata_for(nil, _), do: %{labels: []}
+
+  defp metadata_for(row, target) do
+    meta = Map.take(row, [:labels, :revision, :unit, :state]) |> Map.put(:target, row.citation)
+
+    if target == row.ledger_ref and is_binary(row.revision),
+      do: Map.put(meta, :source_house, row.house),
+      else: meta
   end
 
   def classify(actor, citation, domains, action, reason, turn \\ nil)

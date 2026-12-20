@@ -23,12 +23,15 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
 
   def readable(id, rows, audience) do
     {classified, others} = Enum.split_with(rows, &(&1.state == "classified"))
-    read = Units.decide(id, classified, Audience.audience("dyad", id))
-    classified = Enum.filter(classified, &(&1.unit in read.allowed))
-    decision = Units.decide(id, classified, audience)
+    dyad = Audience.audience("dyad", id)
+    read = Units.decide(id, classified, dyad)
+    readable = MapSet.new(read.allowed)
+    classified = Enum.filter(classified, &MapSet.member?(readable, &1.unit))
+    decision = if audience == dyad, do: read, else: Units.decide(id, classified, audience)
+    allowed = MapSet.new(decision.allowed)
 
     visible =
-      for r <- classified, r.unit in decision.allowed, do: Map.put(r, :decision, decision.id)
+      for r <- classified, MapSet.member?(allowed, r.unit), do: Map.put(r, :decision, decision.id)
 
     if audience.kind == "dyad" and audience.id == id do
       visible ++ for r <- others, r.state != "unresolved", do: Map.put(r, :decision, read.id)
@@ -52,8 +55,9 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
   end
 
   defp admitted(id, rows, audience) do
-    readable = Units.allowed(id, rows, Audience.audience("dyad", id))
-    Units.allowed(id, readable, audience)
+    dyad = Audience.audience("dyad", id)
+    readable = Units.allowed(id, rows, dyad)
+    if audience == dyad, do: readable, else: Units.allowed(id, readable, audience)
   end
 
   def current(actor, id, rows, audience) do

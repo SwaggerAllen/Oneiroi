@@ -318,7 +318,8 @@ defmodule Oneiroi.Seshat.Household.Files do
     Map.merge(Map.new(then), marked)
   end
 
-  defp post_path?(path), do: Regex.match?(~r{\Athreads/[^/]+/(trunk\.md|replies/[^/]+)\z}, path)
+  @doc false
+  def post_path?(path), do: Regex.match?(~r{\Athreads/[^/]+/(trunk\.md|replies/[^/]+)\z}, path)
 
   # A file changed since the pin: a thread's reacts as their revision then
   # (seshat#161), anything else one read of the repository at the pin.
@@ -332,34 +333,62 @@ defmodule Oneiroi.Seshat.Household.Files do
   # ---- a document's draft (seshat#83) ----
 
   @doc false
-  def revisions(%{model: w}) do
+  # Read the bytes and their pins together. Existing posts projected before
+  # last_commit was recorded retain their space commit as a usable pin.
+  def revisions(%{model: w} = view) do
     {kind, id} = Model.space(w)
 
-    Scope.platform(fn ->
-      posts =
-        Repo.all(
-          from(p in HousePost,
-            join: c in HouseCommit,
-            on: c.space_id == p.space_id and c.space_kind == p.space_kind and c.seq == p.seq,
-            where: p.space_kind == ^kind and p.space_id == ^id,
-            select: {p.path, c.sha}
-          )
-        )
+    posts =
+      from(p in HousePost,
+        left_join: c in HouseCommit,
+        on: c.space_id == p.space_id and c.space_kind == p.space_kind and c.seq == p.seq,
+        where: p.space_kind == ^kind and p.space_id == ^id,
+        select: {p.path, p.blob_sha, p.text, coalesce(p.last_commit, c.sha)}
+      )
 
-      docs =
-        Repo.all(
-          from(f in HouseFile,
-            where: f.space_kind == ^kind and f.space_id == ^id,
-            select: {f.path, f.last_commit}
-          )
-        )
+    files =
+      from(f in HouseFile,
+        where: f.space_kind == ^kind and f.space_id == ^id,
+        select: {f.path, f.blob_sha, f.text, f.last_commit},
+        union_all: ^posts
+      )
 
-      Map.new(posts ++ docs)
-    end)
+    rows = Scope.platform(fn -> Repo.all(files) end)
+
+    if Map.has_key?(view, :lazy) do
+      Process.put(@lazy, {view.lazy, Map.new(rows, fn {path, sha, _, _} -> {path, sha} end)})
+    end
+
+    Process.put(@texts, Map.new(rows, fn {_, sha, text, _} -> {sha, text} end))
+    paths = files(view)
+    for {path, sha, _, rev} <- rows, paths[path] == sha, into: %{}, do: {path, rev}
   end
 
-  def revisions(view),
-    do: Map.new(files(view), fn {path, _} -> {path, doc_commit(view, path)} end)
+  def revisions(view) do
+    :ok = warm(view, Map.keys(files(view)))
+    documents = MapSet.new(document_entries(view), &elem(&1, 1))
+
+    head =
+      case head(view) do
+        {:ok, sha} -> sha
+        _ -> nil
+      end
+
+    for path <- Map.keys(files(view)),
+        post_path?(path) or MapSet.member?(documents, path),
+        into: %{} do
+      # An empty history uses the import's fallback pin. An error cannot
+      # establish provenance and must leave the unit unresolved.
+      revision =
+        case Repos.history(view.repo, path, 1) do
+          {:ok, [%{commit: sha} | _]} -> sha
+          {:ok, []} -> head
+          _ -> nil
+        end
+
+      {path, revision}
+    end
+  end
 
   # The commit that last changed a document: its draft. An imported
   # space's from its file's row.

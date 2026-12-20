@@ -27,6 +27,7 @@ defmodule Oneiroi.Seshat.Workspace do
   - `imported`: whether its space answers from the read model's rows
     (seshat#162), as a request's read found it (seshat#166); nil when
     nobody asked, and it is asked again.
+  - `governed`: whether that same read found a classification history.
   """
 
   @enforce_keys [:kind, :id, :household_id, :repo]
@@ -43,6 +44,7 @@ defmodule Oneiroi.Seshat.Workspace do
     :dry_run,
     :state,
     :imported,
+    :governed,
     members: [],
     policy: %{}
   ]

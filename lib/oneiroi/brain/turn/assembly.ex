@@ -482,10 +482,10 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   def turn_sections(row, turn, text) do
     # The turn's words are embedded once, for the ranked index and the
     # madeleine both (kumbukumbu#46).
-    vector = memory_query(turn, text)
+    ranked = Oneiroi.AgathosDaimon.switch_on?(turn.resident_id, "ranked_memory")
+    vector = memory_query(turn, text, ranked)
     # Ranked memory off (agathos-daimon#34): no vector, so the index falls
     # back to time order; the madeleine still reads the turn's words.
-    ranked = Oneiroi.AgathosDaimon.switch_on?(turn.resident_id, "ranked_memory")
     active = Plugins.active(Plugins.layout(), turn)
     # The timeline only reads: its reads share one transaction (apsu#69).
     timeline =
@@ -894,22 +894,23 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # turn without one (the assembly read in a test) asks nothing.
   # The turn's words as a vector (kumbukumbu#46): none in a preview,
   # which calls no model; a trial's bills as the trial's reads do.
-  defp memory_query(%{mode: :preview}, _text), do: nil
+  defp memory_query(%{mode: :preview}, _text, _ranked), do: nil
 
-  defp memory_query(%{mode: :trial} = turn, text) do
+  defp memory_query(%{mode: :trial} = turn, text, _ranked) do
     {actor, opts} = Map.pop!(trial_reads(turn), :actor)
     Kumbukumbu.memory_query(turn.resident_id, text, actor, Map.to_list(opts))
   end
 
-  defp memory_query(%{resident: %Oneiroi.Actor{} = actor} = turn, text),
+  defp memory_query(%{resident: %Oneiroi.Actor{} = actor} = turn, text, ranked),
     do:
       Kumbukumbu.memory_query(turn.resident_id, text, actor,
-        additional:
-          Oneiroi.AgathosDaimon.switch_on?(turn.resident_id, "ranked_memory") and
+        additional: fn ->
+          ranked and
             Oneiroi.Seshat.house_memory?(turn.resident_id, Map.get(turn, :audience))
+        end
       )
 
-  defp memory_query(_turn, _text), do: nil
+  defp memory_query(_turn, _text, _ranked), do: nil
 
   # The month after first contact (spec §6.2): the resident is told its
   # seed is still settling and proposals are presumed welcome; a line in
