@@ -274,8 +274,8 @@ defmodule Oneiroi.Gaia.Projectors.Household do
     Multi.insert(
       multi,
       :checkin,
-      %HouseCheckin{household_id: e.id, key: e.key, label: e.label, time: e.time},
-      on_conflict: [set: [label: e.label, time: e.time]],
+      %HouseCheckin{household_id: e.id, key: e.key, label: e.label, time: e.time, set_at: e.at},
+      on_conflict: [set: [label: e.label, time: e.time, set_at: e.at]],
       conflict_target: [:household_id, :key]
     )
   end)
@@ -286,6 +286,20 @@ defmodule Oneiroi.Gaia.Projectors.Household do
       :checkin,
       # oneiroi:allow projector_scope: the household's id is unique across the store, and a check-in's key is within it
       from(c in HouseCheckin, where: c.household_id == ^e.id and c.key == ^e.key)
+    )
+  end)
+
+  fold(%Events.HouseCheckinScheduled{outcome: "claimed"} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :claimed,
+      # oneiroi:allow projector_scope: one household and key
+      from(c in HouseCheckin, where: c.household_id == ^e.id and c.key == ^e.key),
+      set: [
+        last_day: e.day,
+        last_thread: "threads/checkin-#{e.day}-#{e.key}",
+        last_fired_at: e.at
+      ]
     )
   end)
 

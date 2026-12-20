@@ -820,7 +820,7 @@ design, so its retry is the wake alone, with the note as it would be
 now, not a second firing. Settling before running makes the click
 idempotent: two clicks, or the bell and the chat at once, start one turn.
 
-From a check-in's cutover (proposed by sunna#261, not built) a click is a reopen of the occurrence's step, and settling the failure no longer suffices: a wake of the earlier run could still be waiting to start. Reading the step's last run first, and refusing while its turn runs or its state is unknown, keeps the click from starting a turn beside one that may still begin or still be running. The click claims a new run rather than starting the old one again, because a run whose turn start is recorded refuses every later start.
+From a check-in's cutover (sunna#261) a click is a reopen of the occurrence's step, and settling the failure no longer suffices: a wake of the earlier run could still be waiting to start. Reading the step's last run first, and refusing while its turn runs or its state is unknown, keeps the click from starting a turn beside one that may still begin or still be running. The click claims a new run rather than starting the old one again, because a run whose turn start is recorded refuses every later start.
 
 ## #90
 

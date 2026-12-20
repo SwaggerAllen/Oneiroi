@@ -74,6 +74,16 @@ defmodule Oneiroi.Sunna.Queue do
 
   # ---- projects and templates ----
 
+  @checkins ~w(resident-checkin house-checkin)
+  def execute(_, %C.DefineTemplate{name: name, actor: a})
+      when name in @checkins and a.kind != :job, do: reserved()
+
+  def execute(_, %C.CloseProject{slug: "check-ins"}), do: reserved()
+  def execute(_, %C.OpenProject{slug: "check-ins", actor: a}) when a.kind != :job, do: reserved()
+
+  def execute(_, %C.OpenTask{project: p, template: t, checkin: nil})
+      when p == "check-ins" or t in @checkins, do: reserved()
+
   def execute(%__MODULE__{} = s, %C.OpenProject{} = c) do
     cond do
       not R.slug?(c.slug) or not R.words?(c.name, 120) or not assignee?(c.owner) ->
@@ -414,6 +424,13 @@ defmodule Oneiroi.Sunna.Queue do
 
   # ---- checks ----
 
+  defp reserved,
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_yours, :sunna_checkin_reserved,
+         named: "Check-ins are opened only by the schedule"
+       )}
+
   defp task_head_ok(s, c) do
     cond do
       not match?(%{status: "open"}, s.projects[c.project]) ->
@@ -467,7 +484,7 @@ defmodule Oneiroi.Sunna.Queue do
       is_integer(batch) and match?(%{deleted: false}, s.batches[batch]) ->
         batch_entry(s, batch, key(e, "tasks"), open)
 
-      is_integer(task) and Map.has_key?(s.tasks, task) ->
+      is_integer(task) and rankable?(s, task) ->
         %{"task" => task, "open" => open}
 
       true ->
@@ -477,10 +494,12 @@ defmodule Oneiroi.Sunna.Queue do
 
   defp entry(_s, _e), do: nil
 
+  defp rankable?(s, n), do: match?(%{project: p} when p != "check-ins", s.tasks[n])
+
   defp batch_entry(s, batch, tasks, open) do
     tasks = List.wrap(tasks)
 
-    if Enum.all?(tasks, &Map.has_key?(s.tasks, &1)),
+    if Enum.all?(tasks, &rankable?(s, &1)),
       do: %{"batch" => batch, "tasks" => tasks, "open" => open},
       else: nil
   end

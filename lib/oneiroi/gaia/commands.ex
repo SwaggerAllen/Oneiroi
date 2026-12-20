@@ -259,6 +259,10 @@ defmodule Oneiroi.Gaia.Commands do
     use Oneiroi.Command, decision: true, fields: [:id, :key]
   end
 
+  defmodule ScheduleHouseCheckin do
+    use Oneiroi.Command, fields: [:id, :key, :day, :snapshot, :outcome]
+  end
+
   defmodule RecordHouseCheckinFired do
     use Oneiroi.Command, fields: [:id, :key, :day, :thread]
   end

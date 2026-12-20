@@ -49,6 +49,7 @@ defmodule Oneiroi.Sunna.Store do
       field(:key, :string, primary_key: true)
       field(:day, :string, primary_key: true)
       field(:outcome, :string)
+      field(:defer_reason, :string)
       field(:at, :utc_datetime_usec)
       field(:until, :utc_datetime_usec)
     end

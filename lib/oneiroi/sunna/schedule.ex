@@ -14,6 +14,9 @@ defmodule Oneiroi.Sunna.Schedule do
   defstruct [
     :id,
     checkins: %{},
+    cutover: nil,
+    claimed: %{},
+    settled: MapSet.new(),
     free_times: nil,
     free_time_surface_additions: %{},
     free_time_days: %{},
@@ -53,6 +56,11 @@ defmodule Oneiroi.Sunna.Schedule do
   def time_ok?(time), do: is_binary(time) and Regex.match?(@time, time)
 
   # ---- check-ins ----
+
+  def execute(%{cutover: nil}, %Commands.CutOverCheckins{} = c),
+    do: %Events.CheckinsCutOver{id: c.id, at: c.at, actor: c.actor}
+
+  def execute(_, %Commands.CutOverCheckins{}), do: []
 
   # Her words for a house check-in (sunna#65): the witness's to set.
   def execute(%__MODULE__{}, %Commands.SetHousePrompt{actor: %{kind: k}}) when k != :witness,
@@ -135,7 +143,7 @@ defmodule Oneiroi.Sunna.Schedule do
   # hours was deferred and then never woke; the test for quiet hours
   # found it.
   def execute(%__MODULE__{} = s, %Commands.FireCheckin{} = c) do
-    case outcome(s, c.key, c.day) do
+    case guarded(s, c) do
       :no_such_checkin ->
         {:error, Error.new(:sunna_no_such_checkin, :sunna_checkin_fire_absent, key: c.key)}
 
@@ -151,12 +159,19 @@ defmodule Oneiroi.Sunna.Schedule do
   end
 
   def execute(%__MODULE__{} = s, %Commands.MissCheckin{} = c) do
-    case outcome(s, c.key, c.day) do
+    case guarded(s, c) do
       :no_such_checkin ->
         {:error, Error.new(:sunna_no_such_checkin, :sunna_checkin_miss_absent, key: c.key)}
 
       nil ->
-        %Events.CheckinMissed{actor: c.actor, at: c.at, id: c.id, key: c.key, day: c.day}
+        %Events.CheckinMissed{
+          snapshot: c.snapshot,
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          key: c.key,
+          day: c.day
+        }
 
       _already ->
         []
@@ -164,22 +179,24 @@ defmodule Oneiroi.Sunna.Schedule do
   end
 
   def execute(%__MODULE__{} = s, %Commands.DeferWake{} = c) do
-    case outcome(s, c.key, c.day) do
+    case guarded(s, c) do
       :no_such_checkin ->
         {:error, Error.new(:sunna_no_such_checkin, :sunna_checkin_defer_absent, key: c.key)}
 
-      nil ->
-        %Events.WakeDeferred{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          key: c.key,
-          day: c.day,
-          until: c.until
-        }
-
-      {:deferred, _} ->
-        []
+      outcome when is_nil(outcome) or elem(outcome, 0) == :deferred ->
+        if is_nil(outcome) or DateTime.compare(c.at, elem(outcome, 1)) != :lt do
+          %Events.WakeDeferred{
+            reason: c.reason,
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            key: c.key,
+            day: c.day,
+            until: c.until
+          }
+        else
+          []
+        end
 
       _already ->
         []
@@ -629,6 +646,7 @@ defmodule Oneiroi.Sunna.Schedule do
     update_in(
       s.checkins[e.key],
       &Map.merge(&1, %{
+        outcomes: Map.reject(&1.outcomes, fn {_, v} -> match?({:deferred, _}, v) end),
         label: e.label,
         time: e.time,
         parts: e.parts,
@@ -641,11 +659,15 @@ defmodule Oneiroi.Sunna.Schedule do
   def apply(%__MODULE__{} = s, %Events.CheckinDeleted{} = e),
     do: %{s | checkins: Map.delete(s.checkins, e.key)}
 
-  def apply(%__MODULE__{} = s, %Events.CheckinFired{} = e),
-    do: put_outcome(s, e.key, e.day, :fired)
+  def apply(s, %Events.CheckinsCutOver{} = e), do: %{s | cutover: e.at}
+
+  def apply(s, %Events.CheckinFired{} = e) do
+    s = settle(s, e, :fired)
+    if e.snapshot, do: %{s | claimed: Map.put(s.claimed, e.key, e)}, else: s
+  end
 
   def apply(%__MODULE__{} = s, %Events.CheckinMissed{} = e),
-    do: put_outcome(s, e.key, e.day, :missed)
+    do: settle(s, e, :missed)
 
   def apply(%__MODULE__{} = s, %Events.WakeDeferred{} = e),
     do: put_outcome(s, e.key, e.day, {:deferred, e.until})
@@ -727,8 +749,36 @@ defmodule Oneiroi.Sunna.Schedule do
 
   # ---- helpers ----
 
+  defp settle(s, e, value),
+    do: put_outcome(%{s | settled: MapSet.put(s.settled, {e.key, e.day})}, e.key, e.day, value)
+
+  defp guarded(s, c) do
+    cond do
+      MapSet.member?(s.settled, {c.key, c.day}) -> :settled
+      stale?(s.checkins[c.key], Map.get(c, :snapshot)) -> :stale
+      true -> outcome(s, c.key, c.day)
+    end
+  end
+
+  defp stale?(nil, _), do: false
+  defp stale?(_, nil), do: false
+
+  defp stale?(current, data) do
+    snapshot = Jason.decode!(data)
+
+    current.label != snapshot["label"] or current.time != snapshot["time"] or
+      current.prompt != snapshot["prompt"] or (current.parts || ["dates"]) != snapshot["parts"]
+  end
+
   defp fire(%__MODULE__{days: days}, c) do
-    fired = %Events.CheckinFired{actor: c.actor, at: c.at, id: c.id, key: c.key, day: c.day}
+    fired = %Events.CheckinFired{
+      snapshot: c.snapshot,
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      key: c.key,
+      day: c.day
+    }
 
     if MapSet.member?(days, c.day),
       do: fired,

@@ -173,6 +173,7 @@ defmodule Oneiroi.Gaia.Store do
     use Ecto.Schema
     @primary_key false
     schema "gaia_house_checkin" do
+      field(:set_at, :utc_datetime_usec)
       field(:household_id, :binary_id, primary_key: true)
       field(:key, :string, primary_key: true)
       field(:label, :string)

@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.Work do
   events stay on old streams, passed through on replay (sunna#122).
   """
 
+  alias Oneiroi.Sunna.CheckinRun
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events
@@ -30,7 +31,9 @@ defmodule Oneiroi.Sunna.Work do
   # `disagreed`: the day's `work_check_disagreed` refs already recorded,
   # `{day, refs}`, only her latest day's kept (sunna#224: once a step a
   # day, so a check resting every minute records one notice, not one a tick).
-  defstruct rested: nil,
+  defstruct checkin_runs: %{},
+            checkin_steps: %{},
+            rested: nil,
             runs: %{},
             parallel: 1,
             run_day: nil,
@@ -38,6 +41,8 @@ defmodule Oneiroi.Sunna.Work do
             seq: 0,
             sessions: %{},
             disagreed: {nil, MapSet.new()}
+
+  def execute(s, %Commands.ChangeCheckinRun{} = c), do: CheckinRun.decide(s, c)
 
   # A run's claim (sunna#162, #163): one command, refused by name when a
   # live run of hers holds the activity or its task, when her N places
@@ -377,6 +382,8 @@ defmodule Oneiroi.Sunna.Work do
     Events.WorkArmed,
     Events.WorkDisarmed
   ]
+
+  def apply(s, %Events.CheckinRunChanged{} = e), do: CheckinRun.fold(s, e)
 
   def apply(%__MODULE__{} = s, %event{}) when event in @retired, do: s
 
