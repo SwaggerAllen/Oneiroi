@@ -128,7 +128,7 @@ defmodule Oneiroi.Kumbukumbu.Search do
   @spec surfaced(String.t(), String.t(), Actor.t(), boolean(), pos_integer()) :: [map()]
   def surfaced(resident_id, text, %Actor{} = actor, ranked?, limit) do
     vector = Memories.memory_query(resident_id, text, actor)
-    index = Memories.ranked_index(resident_id, nil, ranked? && vector)
+    index = Memories.ranked_index(resident_id, nil, ranked? && vector, nil, :outside)
     returned = index.included -- index.explored
     madeleine = Memories.madeleine_near(resident_id, vector, nil, index.included)
     rows = Map.new(Memories.bookmarks(resident_id), &{&1.number, &1})

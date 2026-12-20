@@ -52,7 +52,7 @@ defmodule Oneiroi.Brain.Uses do
         # through `explored` alone; the seed is recorded as `seed`, what
         # the learned edges are read from and written from.
         "index" when is_map_key(inj, :common) ->
-          Enum.flat_map(inj.common, &common_return/1) ++
+          Enum.flat_map(inj.common, &common_return(&1, reports(inj))) ++
             Enum.map(inj.seeds, &use("bookmark/#{&1}", "seed", "index"))
 
         "index" ->
@@ -60,7 +60,10 @@ defmodule Oneiroi.Brain.Uses do
           seeds = inj |> field(:seeds) |> List.wrap()
           paths = field(inj, :paths)
 
-          Enum.flat_map(refs -- explored, &index_return(Ref.target("bookmark", &1), paths)) ++
+          Enum.flat_map(
+            refs -- explored,
+            &index_return(Ref.target("bookmark", &1), paths, reports(inj))
+          ) ++
             Enum.map(explored, &use(Ref.target("bookmark", &1), "returned", "explored")) ++
             Enum.map(seeds, &use(Ref.target("bookmark", &1), "seed", "index"))
 
@@ -263,18 +266,31 @@ defmodule Oneiroi.Brain.Uses do
   # recorded them (kumbukumbu#159): `[]` when it came by similarity, and
   # no `paths` at all from an index that recorded none, so the learner
   # reads it as reached with its path missing.
-  defp common_return(e) do
+  defp reports(inj), do: field(inj, :reports) || %{}
+
+  defp common_return(e, reports) do
     paths = for %{path: [_ | _] = path} <- e.origins, do: path
-    [considered, returned] = index_return(e.target, %{e.target => paths})
+    [considered, returned] = index_return(e.target, %{e.target => paths}, reports)
     [Map.put(considered, :evidence, e), Map.put(returned, :evidence, e)]
   end
 
-  defp index_return(target, nil), do: both(target, "index")
+  defp index_return(target, nil, _), do: both(target, "index")
 
-  defp index_return(target, paths) do
+  defp index_return(target, paths, reports) do
     [considered, returned] = both(target, "index")
-    [considered, Map.put(returned, :paths, field(paths, target) || [])]
+    returned = Map.put(returned, :paths, field(paths, target) || [])
+
+    case reports[target] do
+      nil ->
+        [considered, returned]
+
+      n ->
+        [considered, Map.put(%{returned | paths: []}, :reports, [report(n, target, "returned")])]
+    end
   end
+
+  def report(n, target, how),
+    do: %{"filing" => n, "origin" => "report", "paths" => [], "target" => target, "how" => how}
 
   defp use(target, stage, via), do: %{target: target, stage: stage, via: via}
 

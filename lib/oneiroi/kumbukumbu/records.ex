@@ -16,6 +16,11 @@ defmodule Oneiroi.Kumbukumbu.Records do
   the write, and a short form comes back canonical.
   """
 
+  @doc "Bookmark matches above the face floor. Trial and preview modes only use cached vectors."
+  @callback bookmark_faces(String.t(), map() | nil, list(), float(), atom(), [integer()]) :: [
+              map()
+            ]
+
   @doc "Current retrieval identity and inherited policy for an owner target."
   @callback recall_metadata(String.t(), String.t()) :: map() | nil
   @doc "`recall_metadata/2` for many targets in one batch, keyed by target."

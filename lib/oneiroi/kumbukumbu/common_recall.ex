@@ -474,6 +474,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
     %{
       candidate: passage(candidate, matches),
+      semantic_won: (candidate.semantic || 0) > max(lexical, explicit),
       score: max(lexical, max(candidate.semantic || 0, explicit)) + pull(candidate.evidence),
       origins: origins
     }

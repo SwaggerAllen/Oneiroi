@@ -12,6 +12,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Tools.ReadAccess
   alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.CommonRecall
@@ -90,6 +91,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
 
   @doc "Runs one of its tools for the turn's resident."
   def call("transcript_search", args, turn) do
+    turn = Map.put(turn, :corrections, Seshat.transcript_corrections(turn))
     q = to_string(args["q"] || "")
     by = if args["by"] in ["phrase", "meaning"], do: args["by"], else: "both"
 
@@ -290,7 +292,13 @@ defmodule Oneiroi.Brain.Tools.Conversations do
            match?({_, _}, Kumbukumbu.turn_place({:resident, turn.resident_id}, key, hit.turn_ref)),
          do: hit.turn_ref
 
-    ReachCapture.transcript(key, ref)
+    reports = Enum.map(notes(turn, hit), &Uses.report(&1.number, &1.target, "shown beside"))
+
+    ReachCapture.report(
+      ReachCapture.transcript(key, ref),
+      "transcript/#{key}/#{hit.turn_ref}",
+      reports
+    )
   end
 
   # One read contract (brain#135, #138): her `from` is a day, so the
@@ -322,6 +330,14 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   defp phrase_page(turn, q, opts, page) do
     {across?, opts} = Keyword.pop(opts, :across_domains, false)
     within = Kumbukumbu.within(turn.resident_id, turn.session_key, across?)
+
+    matches =
+      Enum.filter(
+        turn.corrections,
+        &String.contains?(String.downcase(&1.new), String.downcase(q))
+      )
+
+    opts = Keyword.put(opts, :corrections, matches)
 
     {rows, more} =
       Kumbukumbu.search_words_page(
@@ -411,6 +427,16 @@ defmodule Oneiroi.Brain.Tools.Conversations do
     end
   end
 
+  defp notes(turn, hit),
+    do:
+      Enum.filter(
+        turn.corrections,
+        &(&1.key == hit.session_key and &1.ref == hit.turn_ref and &1.role == hit.role and
+            &1.hash == hit.hash)
+      )
+
+  defp beside(turn, hit), do: Enum.map_join(notes(turn, hit), "", &("\n  " <> &1.line))
+
   defp phrase_text(_turn, [], _q, 1), do: "No message holds that phrase."
 
   defp phrase_text(_turn, [], _q, page), do: "Page #{page} is past the last match."
@@ -420,7 +446,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
       Enum.map(rows, fn m ->
         line =
           "[#{m.session_key}/#{m.turn_ref}] #{m.role}, #{local_day(m.sent_at)}#{opens_at(turn, m.session_key, m.turn_ref)}: " <>
-            Cut.around(m.content || "", q, 160)
+            Cut.around(m.content || "", q, 160) <> beside(turn, m)
 
         message_unit(m.session_key, m, line, :hit)
       end)
@@ -438,7 +464,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
         line =
           "[#{p.session_key}/#{p.turn_ref}] #{p.role}, #{local_day(p.sent_at)}, score #{score(p.distance)}#{opens_at(turn, p.session_key, p.turn_ref)}: #{opening(p.text, 280)}"
 
-        message_unit(p.session_key, p, line, :hit)
+        message_unit(p.session_key, p, line <> beside(turn, p), :hit)
       end)
 
     Delivery.join(["Page #{page}, nearest first unless sorted:\n", Delivery.join(lines, "\n")])
@@ -637,7 +663,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
       |> Enum.reject(&is_nil/1)
       |> Enum.uniq()
       |> Enum.flat_map(fn ref ->
-        for line <- Seshat.memory_annotations(turn.resident_id, "transcript/#{key}##{ref}"),
+        for line <- Seshat.memory_annotations(turn.resident_id, "transcript/#{key}##{ref}", turn),
             do: "[#{ref}] #{line}"
       end)
 

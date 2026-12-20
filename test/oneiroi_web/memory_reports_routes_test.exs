@@ -10,7 +10,9 @@ defmodule OneiroiWeb.MemoryReportsRoutesTest do
   import OpenApiSpex.TestAssertions
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
   setup do
@@ -35,6 +37,47 @@ defmodule OneiroiWeb.MemoryReportsRoutesTest do
 
   defp correct(ctx, body),
     do: ctx |> as() |> post(base(ctx) <> "/corrections", body)
+
+  test "the witness can withdraw and restore his own transcript correction", ctx do
+    {:ok, key} = Kumbukumbu.main_session(ctx.id, ctx.witness.id, ctx.witness)
+    at = Clock.now()
+
+    :ok =
+      Kumbukumbu.capture(
+        ctx.id,
+        key,
+        "monday",
+        at,
+        [%{role: :user, content: "On Monday.", sent_at: at, actor: ctx.witness}],
+        ctx.lily
+      )
+
+    subject = "transcript/#{key}#monday"
+    {:ok, version} = Seshat.memory_subject_version(ctx.id, subject)
+
+    body = %{
+      subject: subject,
+      version: version,
+      old: "Monday",
+      new: "Tuesday",
+      reason: "date",
+      account: "I mixed up two days."
+    }
+
+    preview = correct(ctx, body) |> json_response(200)
+
+    filed =
+      correct(ctx, Map.put(body, :confirm, preview["preview"]["confirm"])) |> json_response(200)
+
+    assert filed["filing"]["effect"]["state"] == "active"
+
+    for {move, state} <- [{"withdraw", "withdrawn"}, {"restore", "active"}] do
+      answer = ctx |> as() |> post(base(ctx) <> "/1/effect", %{move: move}) |> json_response(200)
+      assert answer["text"] =~ state
+      read = ctx |> as() |> get(base(ctx) <> "/1") |> json_response(200)
+      assert read["effect"]["state"] == state
+    end
+  end
 
   test "his correction of his own document is previewed, then lands; her correction of hers notices him on the bell until he reads it",
        ctx do

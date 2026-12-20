@@ -133,6 +133,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.RebuildMark
   alias Oneiroi.Seshat.RecordCiters
   alias Oneiroi.Seshat.RecordTargets
+  alias Oneiroi.Seshat.ReportMatches
   alias Oneiroi.Seshat.Researches
   alias Oneiroi.Seshat.RetiredWitnessReads
   alias Oneiroi.Seshat.RewriteMaps
@@ -282,7 +283,11 @@ defmodule Oneiroi.Seshat do
   @impl Oneiroi.Component
   def oban_queues do
     [
-      {:seshat_nightly, cron: [{"15 3 * * *", Oneiroi.Seshat.IndexWorker}]},
+      {:seshat_nightly,
+       cron: [
+         {"15 3 * * *", Oneiroi.Seshat.IndexWorker},
+         {"@reboot", Oneiroi.Seshat.AnnotationRefreshWorker}
+       ]},
       # A household ballot closes at the instant its term ends (seshat#63).
       {:seshat_household, []},
       # The household beats' minute and the turns it fires (seshat#70).
@@ -932,11 +937,48 @@ defmodule Oneiroi.Seshat do
     do: MemoryReports.file(resident_id, attrs, actor, turn)
   )
 
+  @impl Oneiroi.Kumbukumbu.Records
+  @spec bookmark_faces(String.t(), map() | nil, list(), float(), atom(), list() | nil) :: [map()]
+  defexport(bookmark_faces(id, current, vector, floor, mode \\ nil, numbers \\ nil),
+    do: ReportMatches.bookmarks(id, current, vector, floor, mode, numbers)
+  )
+
+  @spec annotation_room(map()) :: list() | :outside
+  defexport(annotation_room(turn), do: ReportMatches.room(turn))
+
+  @spec transcript_corrections(map()) :: [map()]
+  defexport(transcript_corrections(turn), do: ReportMatches.transcripts(turn))
+
+  @spec day_index_passage(String.t(), String.t(), String.t()) :: String.t()
+  defexport(day_index_passage(id, path, text), do: MemoryAnnotations.strip(id, path, text))
+
+  @spec day_passage(map(), String.t(), String.t()) :: String.t()
+  defexport(day_passage(turn, path, text),
+    do:
+      MemoryAnnotations.day(
+        turn.resident_id,
+        path,
+        text,
+        ReportMatches.room(turn),
+        &ReportMatches.visible?/2
+      )
+  )
+
+  @spec memory_annotations(String.t(), String.t(), map()) :: [String.t()]
+  defexport(memory_annotations(id, subject, turn),
+    do:
+      MemoryAnnotations.for_room(id, subject, ReportMatches.room(turn), &ReportMatches.visible?/2)
+  )
+
+  @spec memory_move(String.t(), map(), Oneiroi.Actor.t(), map()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(memory_move(id, attrs, actor, turn), do: MemoryReports.move(id, attrs, actor, turn))
+
   @doc "Her answer to his correction proposal (seshat#137): accepted, it lands; declined, with her note, nothing."
   @spec memory_answer(String.t(), integer(), boolean(), String.t() | nil, Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
-  defexport(memory_answer(resident_id, number, accept, note, actor),
-    do: MemoryReports.answer(resident_id, number, accept, note, actor)
+  defexport(memory_answer(resident_id, number, accept, note, actor, turn \\ nil),
+    do: MemoryReports.answer(resident_id, number, accept, note, actor, turn)
   )
 
   @doc "Opens a memory notice (seshat#139), its recipient's act alone."
@@ -960,13 +1002,15 @@ defmodule Oneiroi.Seshat do
   @doc "One filing whole (seshat#141); its notice's recipient reading it opens the notice (seshat#139)."
   @spec memory_filing(String.t(), integer(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
-  defexport(memory_filing(resident_id, number, actor),
-    do: MemoryReports.get(resident_id, number, actor)
+  defexport(memory_filing(resident_id, number, actor, turn \\ nil),
+    do: MemoryReports.get(resident_id, number, actor, turn)
   )
 
   @doc "A filing as the readback shows it: the row, the report as sent with its status, and its notice."
   @spec memory_readback(String.t(), map()) :: map()
-  defexport(memory_readback(resident_id, filing), do: MemoryReports.readback(resident_id, filing))
+  defexport(memory_readback(resident_id, filing, turn \\ nil),
+    do: MemoryReports.readback(resident_id, filing, turn)
+  )
 
   @doc "The corrections beside a record (seshat#136, #141), oldest first, each as a line."
   @spec memory_annotations(String.t(), String.t()) :: [String.t()]
@@ -1620,8 +1664,11 @@ defmodule Oneiroi.Seshat do
   @doc "The same search with the query's embedding billed under `purpose`: a regression trial's turn bills it as `regression` (eunomia#10)."
   @spec search(String.t(), String.t(), Oneiroi.Actor.t(), atom()) ::
           {:ok, [map()]} | {:error, term()}
-  defexport(search(resident_id, query, actor, purpose),
-    do: Index.search(resident_id, query, actor, purpose)
+  defexport(search(resident_id, query, actor, purpose, turn \\ nil),
+    do:
+      Index.search(resident_id, query, actor, purpose, fn vector, model, hits, limit ->
+        ReportMatches.library(resident_id, turn, vector, model, actor, purpose, hits, limit)
+      end)
   )
 
   @doc "The nearest documents to a query in each named path filter (`{:prefix, p}` or `{:except, [p]}`), the query embedded once: the one search's records and scenes (seshat#53)."

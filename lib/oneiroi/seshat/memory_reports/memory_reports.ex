@@ -28,7 +28,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
      report. The same filing again is the same filing: its key records
      nothing new, and the report is keyed by it too.
 
-  Inert (#141): nothing in retrieval, ranking, triage or the queue reads
+  Only her retrieval reads effects (seshat#185). Neither triage nor the queue reads
   a filing; the door writes no bookmark, tag, domain, classification,
   weight or edge, and no letter goes to the triage resident (gaia#67).
   The door is not `report_file` (glitnir#9) and never touches it.
@@ -52,6 +52,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Documents
+  alias Oneiroi.Seshat.Effect
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Journals
   alias Oneiroi.Seshat.Leases
@@ -61,6 +62,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
   alias Oneiroi.Seshat.MemoryReportsRouter
   alias Oneiroi.Seshat.MemorySubjects
   alias Oneiroi.Seshat.Provenance
+  alias Oneiroi.Seshat.ReportMatches
   alias Oneiroi.Seshat.Scenes
   alias Oneiroi.Seshat.Store.{MemoryFiling, MemoryNotice, MemoryProposal}
   alias Oneiroi.Seshat.Versions
@@ -108,7 +110,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
 
     case attrs["kind"] do
       "correction" -> correct(resident_id, attrs, actor, turn)
-      "not_found" -> not_found(resident_id, attrs, actor)
+      "not_found" -> not_found(resident_id, attrs, actor, turn)
       other -> args("kind is correction or not_found, not #{inspect(other)}")
     end
   end
@@ -129,7 +131,8 @@ defmodule Oneiroi.Seshat.MemoryReports do
              {"the correction's old words", old},
              {"the correction's new words", new}
            ]) do
-      preview = preview(report)
+      effect = Effect.correction(s, room(resident_id, turn))
+      preview = preview(report, effect, attrs)
 
       cond do
         attrs["confirm"] != preview.confirm ->
@@ -139,7 +142,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
           propose(resident_id, s, old, new, reason, account, actor, preview)
 
         true ->
-          land(resident_id, s, old, new, reason, account, report, actor)
+          land(resident_id, Map.put(s, :effect, effect), old, new, reason, account, report, actor)
       end
     end
   end
@@ -184,6 +187,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
             id: resident_id,
             key: key,
             kind: "correction",
+            effect: s.effect,
             subject: s.subject,
             record_kind: s.record_kind,
             how: s.how,
@@ -212,7 +216,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
     end
   end
 
-  defp not_found(resident_id, attrs, actor) do
+  defp not_found(resident_id, attrs, actor, turn) do
     with :ok <- hers_to_file(actor),
          {:ok, reason} <- reason("not_found", attrs),
          {:ok, account} <- account(attrs),
@@ -221,18 +225,22 @@ defmodule Oneiroi.Seshat.MemoryReports do
          {:ok, named} <- named_places(attrs["looked_named"]),
          :ok <- some_place(cited, named),
          {:ok, found} <- found(resident_id, reason.reason, attrs["found"]),
-         record_kind = found_kind(resident_id, found),
+         {:ok, target} <- found_target(resident_id, found),
+         record_kind = if(target, do: target.record_kind, else: "record"),
          private =
            Enum.map(cited, &{"a place you looked", &1}) ++
              Enum.map(named, &{"a search you named by hand", &1}) ++
-             if(found, do: [{"where it turned up", found}], else: []),
+             if(found, do: [{"where it turned up", found}], else: []) ++
+             [{"what you looked for", what}],
          {:ok, report} <- report("not_found", reason, account, record_kind, private) do
-      preview = preview(report)
+      effect = Effect.miss(reason.reason, target, room(resident_id, turn))
+      preview = preview(report, effect, attrs)
 
       if attrs["confirm"] != preview.confirm,
         do: {:ok, %{filed: false, preview: preview, how: nil}},
         else:
           file_not_found(resident_id, actor, %{
+            effect: effect,
             what: what,
             looked: Enum.map(cited, &%{"cited" => &1}) ++ Enum.map(named, &%{"named" => &1}),
             found: found,
@@ -272,6 +280,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
           reason: nf.reason.reason,
           other: nf.reason.other,
           account: nf.account,
+          effect: nf.effect,
           what: nf.what,
           looked: nf.looked,
           found: nf.found,
@@ -279,6 +288,109 @@ defmodule Oneiroi.Seshat.MemoryReports do
         }
 
         filed(resident_id, command, nil, actor)
+    end
+  end
+
+  @doc "Checks a requested move before dispatch, and again against the stream in the ledger."
+  def move(id, attrs, actor, turn) do
+    n = attrs["number"]
+    move = attrs["move"]
+    confirm = attrs["confirm"]
+    f = if is_integer(n), do: filing(id, n)
+
+    cond do
+      is_nil(f) ->
+        args("number: no filing #{inspect(n)}")
+
+      move not in ~w(activate report_found withdraw restore) ->
+        args("move must be activate, withdraw, restore or report_found")
+
+      move == "report_found" ->
+        add_found(f, actor, turn, confirm, attrs["found"])
+
+      move == "activate" ->
+        checked_move(f, actor, turn, move, confirm, nil)
+
+      not is_nil(confirm) ->
+        args("confirm is not an argument of #{move}")
+
+      true ->
+        immediate(f, actor, move, turn)
+    end
+  end
+
+  defp face_preview(%{"family" => "face"}, f), do: " Face “#{f.what}”."
+  defp face_preview(_, _), do: ""
+
+  defp add_found(f, actor, turn, confirm, found) do
+    cond do
+      actor.kind != :resident -> args("report_found is the resident's alone")
+      not present?(found) -> args("found must name a citation")
+      true -> checked_move(f, actor, turn, "report_found", confirm, found)
+    end
+  end
+
+  defp immediate(f, actor, move, turn) do
+    key = Map.get(turn, :turn_ref)
+
+    if present?(key),
+      do: checked_move(f, actor, turn, move, key, nil),
+      else: args("a move needs a turn ref or request id")
+  end
+
+  defp checked_move(f, actor, turn, move, key, found) do
+    with :ok <- Effect.check(Effect.of(f), actor, move, key, found),
+         {:ok, next} <- transition(f, move, found, turn) do
+      token = code({f.resident_id, f.number, move, next})
+
+      cond do
+        is_nil(key) ->
+          face = face_preview(next, f)
+          text = Effect.preview(next) <> face <> " The platform report stays unchanged."
+          {:ok, %{text: text, confirm: token}}
+
+        move in ~w(activate report_found) and key != token ->
+          args("confirm does not match this preview")
+
+        true ->
+          dispatch_move(f, actor, move, key, next)
+      end
+    else
+      {:repeat, answer} -> {:ok, %{text: answer}}
+      refusal -> refusal
+    end
+  end
+
+  defp transition(_f, "withdraw", _, _), do: {:ok, %{"state" => "withdrawn"}}
+  defp transition(_f, "restore", _, _), do: {:ok, %{"state" => "active"}}
+
+  defp transition(%{kind: "correction"} = f, "activate", _, turn) do
+    with {:ok, s} <- MemorySubjects.resolve(f.resident_id, f.subject, f.old),
+         do: {:ok, Effect.correction(s, room(f.resident_id, turn))}
+  end
+
+  defp transition(f, _, found, turn) do
+    with {:ok, s} <- MemorySubjects.found_target(f.resident_id, found || f.found) do
+      domains = Effect.of(f)["domains"] ++ room(f.resident_id, turn)
+      {:ok, Map.put(Effect.miss("found_later", s, domains), "citation", found)}
+    end
+  end
+
+  defp dispatch_move(f, actor, move, key, next) do
+    c = %C.MoveMemoryEffect{
+      id: f.resident_id,
+      actor: actor,
+      at: Clock.now(),
+      number: f.number,
+      move: move,
+      request: key,
+      effect: next
+    }
+
+    with {:ok, _} <- MemoryReportsRouter.dispatch_sited(c) do
+      current = filing(f.resident_id, f.number) |> Effect.of()
+      {:repeat, answer} = Effect.check(current, actor, move, key, next["target"])
+      {:ok, %{text: answer}}
     end
   end
 
@@ -291,16 +403,16 @@ defmodule Oneiroi.Seshat.MemoryReports do
   """
   @spec answer(String.t(), integer(), boolean(), String.t() | nil, Actor.t()) ::
           {:ok, map()} | {:error, Error.t()}
-  def answer(resident_id, number, accept, note, %Actor{} = actor) do
+  def answer(resident_id, number, accept, note, %Actor{} = actor, turn \\ nil) do
     with :ok <- hers_to_answer(actor),
          {:ok, p} <- open_proposal(resident_id, number) do
       if accept == true,
-        do: accept(resident_id, p, actor),
+        do: accept(resident_id, p, actor, turn),
         else: decline(resident_id, p, note, actor)
     end
   end
 
-  defp accept(resident_id, p, actor) do
+  defp accept(resident_id, p, actor, turn) do
     witness = proposer_actor(p)
 
     with {:ok, s} <- MemorySubjects.resolve(resident_id, p.subject, p.old),
@@ -319,6 +431,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
         at: Clock.now(),
         id: resident_id,
         number: p.number,
+        effect: Effect.correction(s, room(resident_id, turn)),
         key: key(resident_id, ["proposal", Integer.to_string(p.number)]),
         version: version,
         report: report
@@ -403,8 +516,8 @@ defmodule Oneiroi.Seshat.MemoryReports do
   and whether it is read. The notice's recipient reading it opens it
   (seshat#139); the sender's reading marks nothing.
   """
-  @spec get(String.t(), integer(), Actor.t()) :: {:ok, map()} | {:error, Error.t()}
-  def get(resident_id, number, %Actor{} = actor) do
+  @spec get(String.t(), integer(), Actor.t(), map() | nil) :: {:ok, map()} | {:error, Error.t()}
+  def get(resident_id, number, %Actor{} = actor, turn) do
     case filing(resident_id, number) do
       nil ->
         {:error,
@@ -416,13 +529,13 @@ defmodule Oneiroi.Seshat.MemoryReports do
         if f.notice_to == Atom.to_string(actor.kind),
           do: open_notice(resident_id, "filing:#{f.number}", actor)
 
-        {:ok, readback(resident_id, filing(resident_id, number))}
+        {:ok, readback(resident_id, filing(resident_id, number), turn)}
     end
   end
 
   @doc "A filing as the readback shows it: the row, the report as sent with its status, and the notice."
-  @spec readback(String.t(), MemoryFiling.t()) :: map()
-  def readback(resident_id, %MemoryFiling{} = f) do
+  @spec readback(String.t(), MemoryFiling.t(), map() | nil) :: map()
+  def readback(resident_id, %MemoryFiling{resident_id: resident_id} = f, turn) do
     sent = Gaia.memory_report(report_key(resident_id, f))
 
     notice =
@@ -436,6 +549,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
 
     %{
       filing: f,
+      effect: effect(f, turn),
       report_text: Gaia.memory_report_text(f.report),
       report_number: sent && sent.number,
       report_status: (sent && sent.status) || "not sent yet",
@@ -782,13 +896,32 @@ defmodule Oneiroi.Seshat.MemoryReports do
       else: {:ok, nil}
   end
 
-  defp found_kind(_resident_id, nil), do: "record"
+  defp found_target(_, nil), do: {:ok, nil}
+  defp found_target(id, place), do: MemorySubjects.found_target(id, place)
 
-  defp found_kind(resident_id, found) do
-    case MemorySubjects.resolve(resident_id, found) do
-      {:ok, s} -> s.record_kind
-      _other -> found |> String.split("/") |> hd()
-    end
+  defp room(id, turn),
+    do: Effect.room(Kumbukumbu.domain_now(id, turn && Map.get(turn, :session_key)))
+
+  defp preview(report, effect, attrs) do
+    p = preview(report)
+
+    %{p | confirm: code({p.text, effect, Map.delete(attrs, "confirm")})}
+    |> Map.put(:effect, Effect.preview(effect))
+  end
+
+  defp code(data),
+    do:
+      :crypto.hash(:sha256, :erlang.term_to_binary(data))
+      |> Base.encode16(case: :lower)
+      |> binary_part(0, 10)
+
+  # The witness reads the whole filing through the witnessed route. In a
+  # turn, check the effect's room before fetching even its acted count.
+  defp effect(f, nil), do: Effect.readback(f, Kumbukumbu.report_acts(f.resident_id, f.number))
+
+  defp effect(f, turn) do
+    room = ReportMatches.room(turn)
+    if room != :outside and Effect.visible?(Effect.of(f), room), do: effect(f, nil)
   end
 
   # ---- the report (gaia#67, #68) ----

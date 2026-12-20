@@ -483,9 +483,10 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # authored citation routes alongside each return's original path.
     # A key in `citation_paths` adds citation as an origin. Version 6
     # stamps learning consent and canonical evidence. Nil on older events
-    # preserves their original bookmark-only learning fold.
+    # preserves their original bookmark-only learning fold. Version 7 adds
+    # report origins separately from learned paths (kumbukumbu#228).
     use Oneiroi.Event,
-      version: 6,
+      version: 7,
       fields: [
         :id,
         :resident_id,
@@ -500,7 +501,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :paths,
         :turn,
         :feedback_record,
-        :citation_paths
+        :citation_paths,
+        :reports
       ],
       added: [
         :embedding_model,
@@ -510,7 +512,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :turn,
         :feedback_record,
         :citation_paths,
-        :learning
+        :learning,
+        :reports
       ]
   end
 
