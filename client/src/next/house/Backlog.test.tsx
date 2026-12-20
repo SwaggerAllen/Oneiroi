@@ -36,11 +36,11 @@ const overview = (me: string): QueueOverview => ({
 
 const cards = [card(1, 'witness:a', 'ready'), card(2, 'coder:l', 'waiting', 1), card(2, 'witness:a', 'ready'), card(3, 'witness:a', 'ready')];
 
-function show(me: string, whose: string, project = '', members = [1, 2]) {
+function show(me: string, whose: string, project = '', members = [1, 2], rule: string | null = null) {
   vi.spyOn(api, 'queueBacklog').mockResolvedValue({
     revision: '',
     entries: [
-      { kind: 'batch', number: 1, name: 'Evaluation', open: true, top: true, tasks: members },
+      { kind: 'batch', number: 1, name: 'Evaluation', open: true, top: true, tasks: members, rule, batch_kind: rule ? 'rule' : 'hand' },
       { kind: 'task', number: 3, open: false, top: false },
     ],
     finished: [],
@@ -95,8 +95,10 @@ describe('Sort by dependencies (sunna#244)', () => {
   const open = async () => fireEvent.click(await screen.findByRole('button', { name: 'Sort by dependencies' }));
   const apply = () => screen.findByRole('button', { name: 'Apply this order' });
 
-  it('keeps an empty batch visible without a sort control', async () => {
-    show('witness:a', 'all', '', []);
+  const batches = it.each([['hand', null], ['rule', 'project = p']] as const);
+
+  batches('keeps an empty %s batch visible without a sort control', async (_, rule) => {
+    show('witness:a', 'all', '', [], rule);
     expect(await screen.findByText('No live tasks')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Sort by dependencies' })).toBeNull();
   });
@@ -112,19 +114,19 @@ describe('Sort by dependencies (sunna#244)', () => {
     expect(JSON.parse(String(fetch.mock.calls[1][1].body))).toEqual({ members: preview.members, waits: preview.waits, leftovers: preview.leftovers });
   });
 
-  it('15. Authority — a resident can read the proposal and sees why Apply is disabled', async () => {
+  batches('15. Authority — a resident can preview a %s batch and sees why Apply is disabled', async (_, rule) => {
     vi.spyOn(api, 'queueSortPreview').mockResolvedValue(preview);
-    show('resident:l', 'all');
+    show('resident:l', 'all', '', [1, 2], rule);
     await open();
     expect((await apply()).hasAttribute('disabled')).toBe(true);
     expect(screen.getByText('Only a witness arranges the backlog.')).toBeTruthy();
     expect(screen.getByText('#1 waits on #3, which waits on #2')).toBeTruthy();
   });
 
-  it('16. Filtered — either filter disables sorting even when every task matches', async () => {
+  batches('16. Filtered — either filter disables sorting a %s batch even when every task matches', async (_, rule) => {
     const read = vi.spyOn(api, 'queueSortPreview');
     for (const [whose, project] of [['witness:a', ''], ['all', 'p'], ['resident:l', '']]) {
-      show('witness:a', whose, project);
+      show('witness:a', whose, project, [1, 2], rule);
       const control = await screen.findByRole('button', { name: 'Sort by dependencies' });
       expect(control.hasAttribute('disabled')).toBe(true);
       expect(screen.getByText('Clear filters to reorder')).toBeTruthy();
