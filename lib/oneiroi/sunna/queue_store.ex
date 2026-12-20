@@ -47,6 +47,10 @@ defmodule Oneiroi.Sunna.QueueStore do
       # Its place in the backlog (sunna#103): its batch, its rank (in the
       # backlog, or in its batch), and whether it is open, alone.
       field(:batch, :integer)
+      field(:labels, {:array, :string}, default: [])
+      field(:retired_labels, {:array, :string}, virtual: true, default: [])
+      field(:mark, :map)
+      field(:batch_rule, :string)
       field(:rank, :integer)
       field(:open, :boolean, default: false)
       # Archived as made by mistake (sunna#120): out of every list.
@@ -173,6 +177,7 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:status, :string)
       field(:answer, :string)
       field(:answered_by, :string)
+      field(:before_outcome, :utc_datetime_usec)
       field(:answered_at, :utc_datetime_usec)
       field(:note, :string)
       field(:closed_by, :string)
@@ -194,6 +199,8 @@ defmodule Oneiroi.Sunna.QueueStore do
     use Ecto.Schema
     @primary_key {:id, :id, autogenerate: true}
     schema "sunna_queue_history" do
+      field(:batch, :integer)
+      field(:details, :map)
       field(:household_id, :binary_id)
       field(:cause_id, :string)
       field(:act_id, :string)
@@ -334,6 +341,12 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:number, :integer, primary_key: true)
       field(:name, :string)
       field(:made_at, :utc_datetime_usec)
+      field(:last_sort, :map)
+      field(:rule, :string)
+      field(:saved_by, :string)
+      field(:saved_at, :utc_datetime_usec)
+      field(:deleted, :map)
+      field(:legacy_order, :boolean, default: false)
       field(:rank, :integer)
       field(:open, :boolean, default: false)
     end
@@ -368,6 +381,8 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:paused, :boolean, default: false)
       field(:paused_at, :utc_datetime_usec)
       field(:backlog_revision, :string, default: "")
+      field(:label_set, :map)
+      field(:input_revisions, :map, default: %{})
       # The household's M (sunna#162, #179): its witness's; nil is unset.
       field(:work_runs, :integer)
       field(:cut_at, :utc_datetime_usec)

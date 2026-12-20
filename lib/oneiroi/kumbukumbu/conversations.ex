@@ -13,15 +13,20 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.CitationArrivals
   alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.Commands
+  alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Kumbukumbu.ContextRecord
   alias Oneiroi.Kumbukumbu.ContextTexts
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Error
+  alias Oneiroi.Kumbukumbu.Index
   alias Oneiroi.Kumbukumbu.Reacts
+  alias Oneiroi.Kumbukumbu.RecallHistory
   alias Oneiroi.Kumbukumbu.Router
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.TurnSurface
@@ -350,8 +355,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
     # A coder's reply cut at the safe word in capitals (kumbukumbu#169,
     # brain#61): the platform's at capture, never the kit's.
+    dropped = opts[:dropped_call]
+
     {messages, stopped} =
-      if Keyword.get(opts, :coder, false), do: safe_word_cut(messages), else: {messages, nil}
+      if opts[:coder], do: coder_stop(messages, dropped), else: {messages, nil}
 
     command = %Commands.CaptureTurn{
       actor: actor,
@@ -368,14 +375,19 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       ending: Keyword.get(opts, :ending),
       reply_unavailable: Keyword.get(opts, :reply_unavailable),
       stopped: stopped,
+      dropped_call: dropped,
+      coder: opts[:coder],
+      presentations: opts[:presentations],
       # The model the capture reports (kumbukumbu#169): a turn whose start
       # recorded none takes it; as reported, never verified.
       model: reported_model(Keyword.get(opts, :model)),
       surface_kind: Keyword.get(opts, :surface_kind)
     }
 
-    with {:ok, _events} <- Router.dispatch_sited(command),
-         do: Reacts.record_lifted(resident_id, lifted)
+    with {:ok, _events} <- Router.dispatch_sited(command) do
+      if opts[:coder], do: :ets.delete(:kumbukumbu_coder_stops, {resident_id, key, turn_ref})
+      Reacts.record_lifted(resident_id, lifted)
+    end
   end
 
   defp reported_model(model) when is_binary(model) do
@@ -387,25 +399,45 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
   defp reported_model(_none), do: nil
 
-  @safe_word ~r/\bOUROBOROS\b/
+  @doc "Latch the first dropped call, or read the latch (kumbukumbu#202)."
+  def coder_dropped(id, key, ref, label) do
+    turn = {id, key, ref}
 
-  # Her reply up to and including the safe word, the rest dropped, and
-  # the turn marked `ouroboros`; a reply without it stands whole.
-  defp safe_word_cut(messages) do
-    Enum.map_reduce(messages, nil, fn
-      %{role: :assistant, content: content} = m, stopped when is_binary(content) ->
-        case Regex.run(@safe_word, content, return: :index) do
-          [{start, length}] ->
-            {%{m | content: binary_part(content, 0, start + length)}, "ouroboros"}
+    if is_binary(label) and is_binary(ref) do
+      :ets.insert_new(:kumbukumbu_coder_stops, {turn, label})
+    end
 
-          nil ->
-            {m, stopped}
-        end
-
-      m, stopped ->
-        {m, stopped}
-    end)
+    :ets.lookup_element(:kumbukumbu_coder_stops, turn, 2, label)
   end
+
+  def clear_stops(id, key) do
+    :ets.match_delete(:kumbukumbu_coder_stops, {{id, key, :_}, :_})
+    :ok
+  end
+
+  defp coder_stop(messages, dropped) do
+    {messages, stopped} = Enum.map_reduce(messages, is_binary(dropped), &cut_reply/2)
+
+    if stopped and messages != [] do
+      note = %{
+        role: :system,
+        actor: Actor.platform(),
+        content: SafeWord.line(:safe_word, %{dropped_call: dropped})
+      }
+
+      {messages ++ [note], "ouroboros"}
+    else
+      {messages, nil}
+    end
+  end
+
+  defp cut_reply(%{role: :assistant, content: content} = m, stopped) when is_binary(content) do
+    if SafeWord.in?({:text, content}),
+      do: {%{m | content: SafeWord.cut(content)}, true},
+      else: {m, stopped}
+  end
+
+  defp cut_reply(m, stopped), do: {m, stopped}
 
   def record_context(resident_id, key, turn_ref, injections, %Actor{} = actor, opts \\ [])
       when is_list(injections) do
@@ -421,7 +453,12 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     }
 
     with {:ok, _} <- Router.dispatch_sited(command),
-         do: record_default_run(resident_id, key, turn_ref, injections, actor)
+         :ok <- record_default_run(resident_id, key, turn_ref, injections, actor) do
+      case Enum.find_value(injections, &Map.get(&1, :citation_run)) do
+        nil -> :ok
+        run -> Traversal.record_citation_arrivals(resident_id, key, turn_ref, run, actor)
+      end
+    end
   end
 
   # Default context's run, recorded on the turn beside the index's
@@ -470,6 +507,14 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         dispatch \\ &Router.dispatch_sited/1
       )
       when is_list(uses) do
+    # A deliberate search can deliver a face in her own dyad even when
+    # the source lacks the classification required for a canonical fact.
+    # Keep the act private and never feed it back as a use (seshat#187).
+    delivered =
+      uses |> Enum.filter(&(&1.via in ["library_search", "transcript_search"])) |> reports()
+
+    uses = CommonRecall.prepare(resident_id, key, turn_ref, uses)
+
     command = %Commands.RecordRetrieval{
       actor: actor,
       at: Clock.now(),
@@ -478,12 +523,15 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       session_key: key,
       turn_ref: turn_ref,
       ref: 12 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false),
-      uses: Enum.map(uses, &Map.take(&1, [:target, :stage, :via])),
+      learning: AgathosDaimon.switch_on?(resident_id, "memory_learning"),
+      uses: Enum.map(uses, &Map.take(&1, [:target, :stage, :via, :evidence])),
       embedding_model: ranked_with(uses),
       outputs: outputs(uses),
-      feedback: Keyword.get(opts, :feedback),
+      feedback: opts |> Keyword.get(:feedback) |> without_evidence() |> admitted_feedback(uses),
       feedback_record: Keyword.get(opts, :feedback_record),
-      paths: paths(uses)
+      paths: paths(uses),
+      citation_paths: citation_paths(uses),
+      reports: report_keys(delivered, reports(uses))
     }
 
     case dispatch.(command) do
@@ -500,10 +548,13 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         :ref,
         :uses,
         :embedding_model,
+        :learning,
         :outputs,
         :feedback,
         :feedback_record,
-        :paths
+        :paths,
+        :citation_paths,
+        :reports
       ])
 
     with :ok <-
@@ -518,6 +569,19 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       failure
     end
   end
+
+  # Feed the learner the very same admitted canonical identities as the
+  # durable receipts, even if a document moved during the turn.
+  defp admitted_feedback(%{used: [_ | _]} = feedback, uses) do
+    targets = for %{via: "feedback", stage: "used", target: t} <- uses, uniq: true, do: t
+    %{feedback | used: targets}
+  end
+
+  defp admitted_feedback(feedback, _), do: feedback
+
+  # The feedback's per-target evidence rides on its use facts alone.
+  defp without_evidence(%{} = feedback), do: Map.delete(feedback, :evidence)
+  defp without_evidence(feedback), do: feedback
 
   # The vias through which a turn's own outputs cite (kumbukumbu#156):
   # its reply, a document it writes and a letter it sends. What they
@@ -546,6 +610,34 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         {u.target, if(path == :missing, do: "missing", else: path)}
       end
     end
+  end
+
+  defp report_keys(nil, admitted), do: admitted
+
+  defp report_keys(delivered, admitted) do
+    # A document can have acquired its lineage key during preparation.
+    admitted = admitted || %{}
+    recorded = MapSet.new(Map.values(admitted))
+
+    delivered
+    |> Map.reject(fn {_, records} -> MapSet.member?(recorded, records) end)
+    |> Map.merge(admitted)
+  end
+
+  defp reports(uses) do
+    by_return =
+      for %{stage: "returned", target: t, via: via, reports: reports} <- uses,
+          into: %{},
+          do: {via <> ":" <> t, reports}
+
+    if map_size(by_return) > 0, do: by_return
+  end
+
+  def report_acts(id, n), do: Scope.resident(id, fn -> Store.report_acts(id, n) end)
+
+  defp citation_paths(uses) do
+    paths = Map.new(for %{target: target, citation_paths: paths} <- uses, do: {target, paths})
+    if map_size(paths) > 0, do: paths
   end
 
   # A recording whose index was ranked carries its seed; it is stamped
@@ -577,7 +669,36 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   end
 
   @doc "Each target retrieval touched, with its counts by stage, under the scope (`Store.retrieval_counts/1`)."
-  def retrieval(scope, opts \\ []), do: Scope.run(scope, fn -> Store.retrieval_counts(opts) end)
+  def retrieval(scope, opts \\ []) do
+    if scope == :platform do
+      Scope.platform(fn -> Store.retrieval_counts(opts) end)
+    else
+      resident_counts(scope, opts)
+    end
+  end
+
+  defp resident_counts(scope, opts) do
+    ids =
+      case {scope, opts[:resident_id]} do
+        {{:resident, id}, nil} -> [id]
+        {_, nil} -> Scope.run(scope, &Store.retrieval_residents/0)
+        {_, id} -> [id]
+      end
+
+    for id <- ids, row <- scoped_counts(scope, id, opts), do: row
+  end
+
+  defp scoped_counts(scope, id, opts) do
+    query = opts |> Keyword.drop([:target, :kind]) |> Keyword.put(:resident_id, id)
+    rows = Scope.run(scope, fn -> Store.retrieval_counts(query) end)
+    rows = RecallHistory.counts(scope, id, rows, opts)
+
+    for row <- CommonRecall.visible(scope, id, rows),
+        target = CommonRecall.display(id, row.target),
+        is_nil(opts[:target]) or opts[:target] == target,
+        is_nil(opts[:kind]) or String.starts_with?(target, opts[:kind] <> "/"),
+        do: %{row | target: target}
+  end
 
   @doc "Records a compaction: the summary covering the session's messages through a store sequence (spec §5)."
   def compact(resident_id, key, turn_ref, through_sequence, summary, %Actor{} = actor) do
@@ -766,6 +887,30 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     end
   end
 
+  @doc "The resident's recorded tool presentations and verified notice for a single turn."
+  def turn_surface(id, key, ref) do
+    Scope.resident(id, fn ->
+      case Repo.get_by(TurnSurface, resident_id: id, session_key: key, turn_ref: ref) do
+        nil ->
+          nil
+
+        surface ->
+          Map.put(Map.from_struct(surface), :notice, surface_notice(key, ref))
+      end
+    end)
+  end
+
+  # Only infer that nothing was folded when the context fingerprint exists.
+  defp surface_notice(key, ref) do
+    rows = Store.surface_injections(key, ref)
+
+    case Enum.find(rows, &(&1.label == "tool_surface")) do
+      nil when rows == [] -> "notice unavailable"
+      nil -> "none folded"
+      row -> hd(context_sections([row])).text || "notice unavailable"
+    end
+  end
+
   @doc "Where a turn sits in its conversation (kumbukumbu#94): `{offset, count}` or nil."
   def turn_place(scope, key, turn_ref) do
     with {:ok, _session, _} <- visible(scope, key),
@@ -791,10 +936,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   end
 
   @doc "A page of a session's transcript forward (kumbukumbu#57): the first `limit` messages after the cursor (nil for the oldest), and whether later ones remain."
-  def transcript_after(scope, key, after_cursor, limit) do
+  def transcript_after(scope, key, after_cursor, limit, opts \\ []) do
     with {:ok, session, _} <- visible(scope, key) do
       {messages, more} =
-        Scope.run(scope, fn -> Store.messages_after(key, after_cursor, limit) end)
+        Scope.run(scope, fn -> Store.messages_after(key, after_cursor, limit, opts) end)
 
       {:ok, session, seen(scope, messages), more}
     end
@@ -1139,17 +1284,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   def injections(scope, turn_ref) do
     case context_of(scope, turn_ref) do
       {:ok, sections} -> sections
-      {:error, :not_found} -> Scope.run(scope, fn -> sealed_injections(scope, turn_ref) end)
-    end
-  end
-
-  # A sealed turn's existing metadata remains visible to its witness.
-  defp sealed_injections(scope, turn_ref) do
-    with [row | _] = rows <- Store.injections(turn_ref),
-         {:ok, _session, _} <- visible(scope, row.session_key) do
-      Enum.map(rows, &Map.merge(Map.from_struct(&1), %{text: nil, reason: nil}))
-    else
-      _unreadable -> []
+      {:error, :not_found} -> []
     end
   end
 
@@ -1173,10 +1308,51 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     else
       {visible, held} = Enum.split_with(rows, &context_account_visible?(&1, key))
       shown = Scope.platform(fn -> context_sections(visible) end)
+      shown = Enum.flat_map(shown, &account_citation_section(&1, turn_ref))
       held = Enum.map(held, &withheld_context/1)
-      {:ok, Enum.sort_by(shown ++ held, & &1.position)}
+
+      projected =
+        (shown ++ held)
+        |> Enum.sort_by(& &1.position)
+        |> Enum.with_index()
+        |> Enum.map(fn {row, position} -> %{row | position: position} end)
+
+      {:ok, projected}
     end
   end
+
+  defp account_citation_section(%{label: "cited_memories", status: :stored} = row, turn_ref) do
+    run =
+      row.resident_id
+      |> Traversal.on_turn(turn_ref)
+      |> Enum.find(&(&1.origin == "citation_arrivals"))
+
+    with %{record: record} <- run,
+         numbers = CitationArrivals.numbers(record),
+         visible <-
+           Scope.resident(row.resident_id, fn ->
+             Store.readable_citation_bookmarks(numbers, nil)
+           end),
+         %{text: text, cites: cites} when text != "" <-
+           CitationArrivals.project_text(record, row.text, visible) do
+      [
+        %{
+          row
+          | text: text,
+            cites: cites,
+            tokens: Index.tokens(text),
+            chars: String.length(text),
+            digest: nil,
+            reason_digest: nil
+        }
+      ]
+    else
+      _absent -> []
+    end
+  end
+
+  defp account_citation_section(%{label: "cited_memories"}, _turn_ref), do: []
+  defp account_citation_section(row, _turn_ref), do: [row]
 
   # kumbukumbu#176 makes the two refusals deliberately indistinguishable.
   # oneiroi:allow error_site
@@ -1247,6 +1423,16 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   end
 
   @doc "A turn's input, fingerprinted (kumbukumbu#120): labels, lengths and SHA-256s, never words."
+  def fingerprints({:account, _} = scope, ref) do
+    Scope.run(scope, fn ->
+      key =
+        Store.context_session(ref) ||
+          Map.get(List.first(Store.injections(ref), %{}), :session_key)
+
+      if turn_withheld?(scope, key, ref), do: [], else: Store.fingerprints(ref)
+    end)
+  end
+
   def fingerprints(scope, turn_ref), do: Scope.run(scope, fn -> Store.fingerprints(turn_ref) end)
 
   @doc """
@@ -1258,9 +1444,25 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   def turn_withheld?(_scope, nil, _turn_ref), do: true
 
   def turn_withheld?(scope, key, turn_ref) do
-    not match?({:ok, _, _}, visible(scope, key)) or
-      Scope.run(scope, fn -> Store.turn_sealed?(turn_ref) end)
+    case visible(scope, key) do
+      {:ok, session, _} ->
+        Scope.run(scope, fn -> Store.turn_sealed?(turn_ref) end) or
+          revoked_context?(scope, session.resident_id, turn_ref)
+
+      _ ->
+        true
+    end
   end
+
+  # A stored section and its traversal may mix sources without byte
+  # boundaries. Withhold the snapshot if any recorded source lost access.
+  defp revoked_context?({:account, _} = scope, id, ref) do
+    raw = Scope.run(scope, fn -> Store.retrieval_evidence(id, ref) end)
+    facts = RecallHistory.facts(id, raw)
+    length(raw) != length(facts) or CommonRecall.visible(scope, id, facts) != facts
+  end
+
+  defp revoked_context?(_, _, _), do: false
 
   @doc "The sha256 of a message's content, hex: the key a message is stored under."
   @spec hash(String.t()) :: String.t()

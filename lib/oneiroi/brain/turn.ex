@@ -90,6 +90,7 @@ defmodule Oneiroi.Brain.Turn do
     :ledger,
     :c0,
     :extended_to,
+    :common_us,
     surface: %{},
     mode: :chat,
     guarded?: false,
@@ -114,6 +115,10 @@ defmodule Oneiroi.Brain.Turn do
     injections: [],
     tools: [],
     uses: [],
+    wake_refs: %{},
+    refused: %{},
+    tool_round: 1,
+    feedback_repair: :unused,
     feedback: %{answer: nil, outputs: []},
     reach: %{context: nil, actions: []},
     trace: []
@@ -323,9 +328,20 @@ defmodule Oneiroi.Brain.Turn do
       |> Tools.open_surface()
       |> Compaction.prepare()
 
-    %{messages: messages, injections: injections, reach_context: reach_context} =
-      Assembly.build(row, turn, text)
+    finish_open(turn, row, text)
+  end
 
+  defp finish_open(%{dropped_call: _} = turn, _row, _text), do: {turn, []}
+
+  defp finish_open(turn, row, text) do
+    %{
+      messages: messages,
+      injections: injections,
+      reach_context: reach_context,
+      common_us: us
+    } = Assembly.build(row, turn, text)
+
+    turn = %{turn | common_us: us}
     # Once-only notices join the recorded context of the turn that tells
     # them, after its other sections (brain#41, kumbukumbu#174).
     turn = %{
@@ -335,7 +351,7 @@ defmodule Oneiroi.Brain.Turn do
           injections ++ Notices.notice_injections(turn) ++ Assembly.surface_injection(turn)
     }
 
-    Live.broadcast(resident_id, session_key, {:turn_started, turn.turn_ref})
+    Live.broadcast(turn.resident_id, turn.session_key, {:turn_started, turn.turn_ref})
     {turn, messages}
   end
 
@@ -361,7 +377,21 @@ defmodule Oneiroi.Brain.Turn do
     %{turn | surface: surface}
   end
 
+  defp converse({%{dropped_call: _} = turn, []}),
+    do: Capture.conclude({{:stopped, :safe_word, ""}, turn}, turn)
+
   defp converse({turn, messages}) do
+    if turn.common_us,
+      do:
+        Oneiroi.Apsu.common_delivery(
+          turn.turn_ref,
+          :platform,
+          nil,
+          "platform",
+          turn.common_us,
+          turn.injections
+        )
+
     turn
     |> Loop.converse(messages, 0)
     |> Capture.conclude(turn)
@@ -435,6 +465,7 @@ defmodule Oneiroi.Brain.Turn do
       model: model,
       resident: Actor.new(:resident, resident_id, model),
       as: as,
+      wake_refs: Keyword.get(opts, :wake_refs, %{}),
       surface:
         SurfaceKind.state(
           SurfaceKind.opened(opts, :session),
@@ -621,6 +652,7 @@ defmodule Oneiroi.Brain.Turn do
       started_at: turn.started_at,
       prefix: prefix ++ Assembly.adapter_sections(row, runtime),
       sections: sections,
+      common_us: index.common_us,
       near_misses: Plugins.Index.near_misses(index, row.slug),
       reach_doors: Map.get(index, :doors, []),
       capacity: Assembly.capacity_alarm(prefix),

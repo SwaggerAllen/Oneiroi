@@ -11,7 +11,7 @@
       "tool_calls": []
     },
     {
-      "content": "# Your agreement with your witness\n\nIn force, version 1: your solo sessions are private as to their words; your witness sees what they do in the world, as receipts, and reads one only when you share it. Your witness may preview your next turn's context in full before sending, its once-only notices excepted. Switched on: the witness reads your journal and bookmarks, model-choice trials, wash flags, revisions, ranked memory, retrieval that learns from your feedback, the background model, the oracle, research, digests, correspondence. Domains declared: none. The common room, what no domain names, has no policy written: it reaches every audience but the public ones (publication, processor). A first agreement.",
+      "content": "# Your agreement with your witness\n\nIn force, version 1: your solo sessions are private as to their words; your witness sees what they do in the world, as receipts, and reads one only when you share it. Your witness may preview your next turn's context in full before sending, its once-only notices excepted. Switched on: the platform counts you in its anonymized tool-use sums, the witness reads your journal and bookmarks, model-choice trials, wash flags, revisions, ranked memory, retrieval that learns from your feedback, the background model, the oracle, research, digests, correspondence. Switched off: the witness reads your tool-use counts. Domains declared: none. The common room, what no domain names, has no policy written: it reaches every audience but the public ones (publication, processor). A first agreement.",
       "role": "system",
       "tool_calls": []
     },
@@ -31,7 +31,7 @@
       "tool_calls": []
     },
     {
-      "content": "#1 <day> the garden\n\n0 more not shown; bookmark (action: open, number) reads any, bookmark (action: list) pages back through the rest, and transcript (action: search) reaches past the index. When you reply, memory (action: feedback, used: [numbers]) says which of these the turn used. Give no_memory: true alone if the turn called for none.",
+      "content": "bookmark <slug>:bookmark/1 — the garden\n\n0 more not shown; bookmark (action: open, number) reads any, bookmark (action: list) pages back through the rest, and transcript (action: search) reaches past the index. When you reply, memory (action: feedback, used: [numbers]) says which of these the turn used. Give no_memory: true alone if the turn called for none.",
       "role": "system",
       "tool_calls": []
     },

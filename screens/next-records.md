@@ -178,6 +178,23 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   day or scenes day document carries them in its own text, from the
   server. Not built: annotations beside a message or a letter she sent,
   which live in Chat and Mail rather than this tab.
+- **A filing's effect** (seshat#185 to #188,
+  kumbukumbu#226 to #228). The preview of **Propose a correction** and
+  of **Correct** shows the server's effect line beside the platform
+  report: the family (`applied`, `shown_beside` or none), what will
+  change and in which domain, and for an in-place correction that the new
+  words take the document's domain. `reports/<n>` gains an **Effect**
+  block for every filing, hers and his: the family; the state
+  (`open`, `inactive`, `active`, `withdrawn`, `applied` or
+  `no_effect`) and since when; each move with when and by whom; and
+  how many times it has acted, the last turn it acted in and which
+  records and how, or that it has not yet acted, never worded as a
+  success; each active period shown; a record change reads `applied`
+  with what changed and where, and no count. On a filing of his own,
+  **Withdraw**, **Restore** and, for one filed before effects,
+  **Activate** (previewed first, as a filing is) are offered by its
+  state; her filings show none of them, since only the filer moves an
+  effect. A refusal is the server's line, naming the state.
 - **Add a document of yours** (`new`, top of the tree): a name and its
   words, written in your folder, human/<your name>/ (seshat#81), which
   she reads and never edits. The first time, it asks the name you go by
@@ -237,3 +254,14 @@ held), its links and backlinks, and its history under the one label every
 reader sees. The witness's view shows only the parts his reads reach,
 with nothing marking what is absent, and offers no control that writes a
 noun.
+
+## Tool-use counts
+
+Open **Tool-use counts** in the Records tree (brain#214, agathos-daimon#73). While
+`witness_reads_tool_use` is on in her agreement in force, her witness
+reads her tool-use counts here at their own grain: by day, family,
+action, read or write, outcome, turn kind and model, nothing finer than
+a day and nothing of a call's words. While it is off, or no version
+names it, the view says the agreement does not give him this read and
+shows no count. A count is never shown as a score or set beside another
+resident's. Filter the snapshot by any displayed field or refresh it to read again.

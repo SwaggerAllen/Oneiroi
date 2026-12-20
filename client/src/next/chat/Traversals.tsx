@@ -81,6 +81,12 @@ export function TraversalRunView({ run }: { run: TraversalRun }) {
   );
 }
 
+const runTitle = {
+  default_context: "The index's run",
+  citation_arrivals: 'Citation routes',
+  tool: 'Her traversal',
+};
+
 const when = (at: string) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 /** The traversals she ran in the turn, oldest first, each its own record. */
@@ -94,7 +100,7 @@ export function TraversalList({ runs }: { runs: TraversalRun[] }) {
         runs.map((r) => (
           <details key={r.id}>
             <summary className={css.summary}>
-              {r.origin === 'default_context' ? "The index's run" : 'Her traversal'} · {when(r.at)}
+              {runTitle[r.origin]} · {when(r.at)}
               {r.refused ? ' · refused' : ''}
             </summary>
             <TraversalRunView run={r} />

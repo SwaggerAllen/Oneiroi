@@ -1068,6 +1068,8 @@ Moving default context onto the language without changing what it contains lets 
 A traversal run on her behalf is part of what her turn was given, so she can read it as she reads the rest. The witness reads it under the same projection as any other viewer past her, so readback never shows him what he could not open by hand. The projection reaches the record as well as the answer because a route, a revisit or a count can say that a withheld record was there as plainly as listing it would. A run with no open turn has no turn to keep its record on and none to count its returns against, so it keeps its record alone and counts nothing, as any call outside a turn does.
 
 ## #156
+A refused call supplied no answer to learn from. Counting it as the turn’s answer would prevent a valid correction. The flag with an empty list makes no conflicting claim.
+
 A memory that helped was used, and one that did not help was not: a second mark would ask her to keep two accounts of one turn, and the learner could not tell them apart in what it should do. Drawing on a memory to correct it is use, because the next time that memory comes up the correction should come with it; a correction that kept her from an error influenced the turn, and her list is where she says so. A citation in what the turn wrote is the plainest statement of use there is, so it counts without her repeating it. Comparing names with what retrieval returned would bear little fruit once feedback is given every turn, and would refuse real use of what she reached by other means; refusing a name that resolves to nothing, and only that name, keeps a slip from costing the rest of the answer. No call, an empty list and the flag are three different statements, and merging any two would teach from a silence.
 
 ## #157
@@ -1135,6 +1137,8 @@ A conversation's runtime was whatever the request said, and a coder whose runtim
 ## #170
 Runs launched in one turn can still be going when the next turn opens, so asking which turn is open at registration cannot say which turn launched a run. A lease minted at turn start and carried by the run names its turn by construction, for the run's whole life, and checking it against the step's live binding keeps a run from being registered for a step another conversation holds. The lease is not a credential because registering also needs the primary's token, which the secondary never holds; that keeps a lease leaked into a brief harmless. Registering before the run starts gives the platform the run's identity before the run can ask anything, which is what lets a secondary's permission prompt be resolved to a step and a turn.
 
+Amended in part, an unticketed fix: most of the primary's work goes on in turns that background events start (a subagent's completion, a Stop continuation, a letter), and such a turn often carries no lease of its own, because the turn-start hook that mints one did not reach the platform. Holding a lease to its turn's terminal then left the primary only an earlier turn's lease, already stale, and delegations were refused `stale_lease` while the conversation that minted the lease was still working. Attribution never needed the turn to be open: a run names its minting turn by construction, so a lease that lives as long as its conversation keeps every run its minting turn's and loses nothing. The conversation's end stays the limit, because past it there is no conversation for a run's late outcome to reach and its bindings have ended. A turn her safe word stopped keeps its lease stale, so the fix never loosens the brake.
+
 ## #171
 A hook that reports asynchronously can reach the platform after the only evaluation of the turn, or be dropped when the session ends, so the limit is settled from a local record written before the runtime goes on, and the platform settles only once it has every line the terminal counted. That makes the verdict the same in any order of arrival and on any duplicate. The reply's prose is never read, so a model talking about rate limits cannot block anything, and a failed attempt followed by a success is not a limit because the turn went on. Only root attempts count because a subagent's failure does not stop the conversation's own work. The fixture is recorded from a real limit because the error's words are the runtime's, and a matcher written from a description would be a claim about a system nobody observed. Codex's provisional patterns are that claim, made knowingly: with nothing recorded, a primary under Codex that hit its limit would never block its steps, and the cost of a wrong pattern is bounded, since it matches only an attempt's error and only when it is the turn's last root attempt, never prose; so the matcher ships with the source's own words as provisional, and the first recorded run replaces them.
 
@@ -1162,6 +1166,27 @@ The writing room reports the same runtime as a Claude Code coder, so a runtime a
 ## #179
 A wake already issued to an old key can come back after its letter moved. Recording supersession preserves the meaning of an answer as a turn that took the wake and prevents the old nonce being used again after a resume. The fixed line corrects the delivery the old prompt promised. A prompt with no turn reference can still be spooled, so the refused platform prompt itself must be dropped.
 
+## #180
+Authorship supplies an intentional connection even when the learned graph
+has yet to find it. Only following from retrieved sources keeps carried
+material from filling the section on every turn. The target's own doors
+protect it on every build.
+
+## #181
+A fixed walk and an independent budget keep ranking and citation arrivals
+from displacing each other. The disclosure lets her pick up a cut path
+deliberately without revealing a target the current context cannot read.
+
+## #182
+One return with all its actual routes preserves why the record appeared
+without counting a use twice. Keeping the authored hop distinct lets
+learning act on actual use and learned connections.
+
+## #183
+A turn's recorded context is evidence of what she received. Projecting
+those routes under the reader's own rights preserves that evidence without
+using it to reveal withheld records or teach the graph.
+
 ## #184
 The retrieval record measures what the search chose. Context already in the room has no return path, so treating it as a return would make the record misleading and charge a route it never took. The present record lets the resident see where she drew on material she had regardless of search.
 
@@ -1185,6 +1210,10 @@ The resident can inspect the evidence from her turn, the witness can inspect wha
 
 ## #198
 A coder's turn-start, which waits on the whole assembly before its runtime is given anything, took 20 to 23 seconds in production on 2026-12-18 and its client gave up at 20, so the coder got no context and no delegation lease. The pins, the madeleine and the ranked index were each three to four and a half seconds: each read every bookmark and its domain on its own, the madeleine twice, and each domain read reached every message of every anchor turn, sorted and thinned to one a turn, so it grew with the length of the turns bookmarked rather than with the bookmarks. Bookmarks do not change between a turn's prefix and its sections, so one read serves all three. One message answers for its turn because the turn's messages carry its domain together. The refresh needs only each row's hash and model, and the check before a query only whether a row exists, yet both loaded every embedding.
+
+## #202
+
+A coder call uses the resident's actor and should honor her stop before it can write or send. A per-turn latch closes the remaining call path even while the external process is running. Carrying the first label into the event and using the common stop line makes the record describe what happened, including after a retry. Clearing the latch at capture or session end keeps the next turn independent.
 
 ## #203
 
@@ -1224,8 +1253,48 @@ Nouns come up in every kind of turn, and making her wait for housekeeping loses 
 
 ## #212
 
-Noun documents are memory and are held to the same check as every memory surface: why something came back, correcting it, seeing how a report was handled and whether it mattered. One shared door keeps nouns from becoming the special case with a second door that would later need migrating; the cost is that the build waits for the door and for whatever gives a report an effect.
+Noun documents are memory and are held to the same check as every memory surface: why something came back, correcting it, seeing how a report was handled and whether it mattered. One shared door keeps nouns from becoming the special case with a second door that would later need migrating; the build still waits until the shared readback shows whether feedback affected noun retrieval.
 
 ## #213
 
 Two systems for people would split the graph exactly where duplicates are most costly. Migrating every portrait, with sources kept and citations still resolving, keeps every earlier record of a person reachable under the new kind.
+
+## #214
+A citation is never a credential (seshat#147), and a write is the one place where a citation could become one: the copy carries the bytes to whoever reads the space it lands in. So the question is the same one kumbukumbu#85 asks of her own file, asked of every source: does every reader of the copy already read the source? Code and records answer it reader by reader, because their readers are not a roster: code is read through each account's own access, and a record through the agreement's rules for her witness. Records reach only her library directly because any widening from one space to another is meant to be a deliberate promotion, never a side effect of a copy; narrowing and copying within one audience disclose nothing new and stay allowed. Her ledger is left alone because the model never saw the bytes, and charging her context with labels it never read would make her next words look tainted by what she did not read. A copy is a snapshot of what everyone could already read, like any saved document; taking it back later would be a new behaviour with its own costs. A code citation carries the common room because labels are born on a version by the turn that wrote it, and no turn of a resident wrote a repository's file version; that adds no reach, since a code-sourced copy is already refused the publication and processor routes and is read member by member. The one way that would launder a label is a repository that holds her documents or the house's, or a mirror of one: citing the file there as code would strip a classified document down to the common room, so it is refused and pointed to the library citation, which carries the document's own classification.
+
+## #215
+If a source's relabelling could widen its copies, a label changed for one reason would quietly carry every copy past where its author last decided it should go. Keeping the copy's classification hers, and the source's labels a ceiling checked at the moment she acts, makes each widening a deliberate act with the source as it stands, and makes the order of acts matter in only one direction: nothing she tried while the source was stricter can take effect on its own later. Publishing to the household is a widening like a promotion, so the same checks apply to both routes. The copy's words are editable. Letting them decide which checks apply would make deleting a line enough to release the copy.
+
+## #216
+
+The opening precedes the requests. Recording the references at capture preserves what was offered through replay without repeating definitions in the conversation stream.
+
+## #217
+A live record can matter without a landmark. Its own unit lets retrieval acknowledge that influence while preserving source history and deliberate surfaces.
+
+## #218
+A large corpus can crowd out precise recall and a plausible-looking guess can hide missing evidence. Bounded opportunities, explicit rejection and recorded routes make those outcomes measurable against the established budget.
+
+## #219
+A delivery, a deliberate reach and a statement of influence answer different questions. Counting what was actually received at its source grain keeps the ledger honest; counting carried obligations as ranked misses would penalize a policy choice.
+
+## #220
+Only the resident's account and what she deliberately cites establish influence. Recorded walk opportunities can teach without inferring connections from an open or an accidental co-return.
+
+## #221
+A derived cache can be lost, and an ambiguous historic count cannot recover precision it never recorded. A replay and a reversible cutover protect source records and evidence as coverage grows.
+
+## #222
+A topic query, a workspace reference and an unused reach can refer to the same memory. The shared contract keeps their records comparable while leaving each interface's owner responsible for its own behavior.
+
+## #223
+Hiding UI text leaves counts, messages, hashes and learned paths behind. Direct storage and routing by audience keep replay and inspection from becoming alternate ways to infer private recall.
+
+## #226
+A found-later is the clearest evidence of a miss: the words she used and the record that should have answered them. Making those words a second text the record is matched by teaches her retrieval exactly that and nothing more. Taking the larger of the record's own similarity and its faces' changes nothing for a bookmark whose words already match, and the floor keeps a face from bringing a record on a faint likeness. In library search a face is one more passage because that is the unit search already ranks. Other kinds get no face rather than a new index, because adding a surface is a larger change than this decision makes.
+
+## #227
+A corrected transcript message kept coming back uncorrected through search, though reads already showed the correction. Showing the annotation beside the hit puts the correction where the message is found, and letting the phrase leg find the new words lets her find the message by what was actually meant. The message's own words never change, so withdrawal is a matter of search alone.
+
+## #228
+A deliberate search in her dyad can bring her an unclassified document by its face. She has received it even though it earns no canonical receipt. Two filings can also bring her the same record in one turn, each for the first time, while the fact counts once. Keeping the act by filing apart from receipts lets each filing answer for its own delivery without widening admission or rewriting an earlier turn when she classifies the document. The identifiers and the act suffice for that answer. No connection brought such a return, so the learning rules have nothing to tick, pay or charge, and a face never becomes learned weight; what she does with the record afterwards still teaches as any use does.

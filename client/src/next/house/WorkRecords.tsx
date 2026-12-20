@@ -86,6 +86,18 @@ function TaskRecords({ t, scoped }: { t: TaskRecordsT; scoped: boolean }) {
       <a className={w.taskLink} href={citationHref({ kind: 'work' }, { task: t.number }) ?? undefined}>
         #{t.number} · {t.title} ›
       </a>
+      {!!t.earlier?.length && (
+        <details>
+          <summary>Earlier outcomes</summary>
+          <ul className={w.docs}>
+            {t.earlier.map((line, i) => (
+              <li key={i} className={w.meta}>
+                {[line.at, line.actor_id ?? line.actor_kind, line.act_id, line.what, line.outcome, line.pin, line.note].filter(Boolean).join(' · ')}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {t.groups.every((g) => g.records.length === 0) && <p className={css.note}>No records yet.</p>}
       {GROUPS.map(({ group, label }) => {
         const records = t.groups.find((g) => g.group === group)?.records ?? [];

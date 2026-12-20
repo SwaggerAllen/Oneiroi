@@ -6,10 +6,13 @@ defmodule Oneiroi.Brain.Tools.Action do
   """
 
   @registry [
+    {"book", "list", "book_list", :deny},
     {"book", "read", "book_read", :deny},
     {"book", "unread", "book_unread", :deny},
     {"bookmark", "accept", "bookmark_accept", :deny},
     {"bookmark", "add", "bookmark_add", :deny},
+    {"bookmark", "citation_restore", "citation_restore", :deny},
+    {"bookmark", "citation_revoke", "citation_revoke", :deny},
     {"bookmark", "decline", "bookmark_decline", :deny},
     {"bookmark", "extend", "bookmark_extend", :deny},
     {"bookmark", "list", "bookmark_list", :deny},
@@ -56,6 +59,7 @@ defmodule Oneiroi.Brain.Tools.Action do
     {"household", "profile", "household_profile", :deny},
     {"household", "promote", "household_promote", :deny},
     {"household", "react", "household_react", :deny},
+    {"household", "list", "household_list", :deny},
     {"household", "read", "household_read", :deny},
     {"household", "register", "household_register", :deny},
     {"household", "reply", "household_reply", :deny},
@@ -111,6 +115,8 @@ defmodule Oneiroi.Brain.Tools.Action do
     {"memory", "record_classify", "record_classify", :deny},
     {"memory", "report", "memory_report", :deny},
     {"memory", "report_answer", "memory_report_answer", :deny},
+    {"memory", "report_effect", "memory_report_effect", :deny},
+    {"memory", "report_found", "memory_report_found", :deny},
     {"memory", "report_list", "memory_report_list", :deny},
     {"memory", "tag_apply", "tag_apply", :deny},
     {"memory", "tag_list", "tag_list", :deny},
@@ -129,6 +135,7 @@ defmodule Oneiroi.Brain.Tools.Action do
     {"platform", "report_list", "platform_report_list", :deny},
     {"platform", "theme_propose", "theme_propose", :deny},
     {"platform", "tool_request", "tool_request", :deny},
+    {"platform", "tool_use", "platform_tool_use", :deny},
     {"platform", "triage_convert", "triage_convert", :deny},
     {"platform", "triage_list", "triage_list", :deny},
     {"platform", "triage_move", "triage_move", :deny},
@@ -138,6 +145,23 @@ defmodule Oneiroi.Brain.Tools.Action do
     {"plugin", "propose", "plugin_propose", :deny},
     {"presence", "read", "presence_read", :deny},
     {"presence", "stage", "presence_stage", :deny},
+    {"queue", "labels", "queue_labels", :deny},
+    {"queue", "label_define", "queue_label_define", :allow},
+    {"queue", "label_retire", "queue_label_retire", :allow},
+    {"queue", "task_labels", "queue_task_labels", :allow},
+    {"queue", "mark", "queue_mark", :allow},
+    {"queue", "mark_concern", "queue_mark_concern", :allow},
+    {"queue", "mark_answer", "queue_mark_answer", :allow},
+    {"queue", "mark_refer", "queue_mark_refer", :allow},
+    {"queue", "mark_withdraw", "queue_mark_withdraw", :allow},
+    {"queue", "batch", "queue_batch", :deny},
+    {"queue", "batch_make", "queue_batch_make", :allow},
+    {"queue", "batch_edit", "queue_batch_edit", :allow},
+    {"queue", "batch_open", "queue_batch_open", :allow},
+    {"queue", "batch_close", "queue_batch_close", :allow},
+    {"queue", "batch_delete", "queue_batch_delete", :allow},
+    {"queue", "batch_preview", "queue_batch_preview", :deny},
+    {"queue", "backlog", "queue_backlog", :deny},
     {"queue", "answer", "queue_answer", :allow},
     {"queue", "archive", "queue_archive", :allow},
     {"queue", "decide", "queue_decide", :allow},
@@ -252,7 +276,12 @@ defmodule Oneiroi.Brain.Tools.Action do
            end)
   @canonical Map.new(@actions, &{{&1.family, &1.action}, &1})
   @handlers Map.new(@actions, &{&1.key, &1})
-  @previous @actions |> Enum.reject(&(&1.family == "surface")) |> Map.new(&{&1.key, &1})
+  @previous @actions
+            |> Enum.reject(
+              &(&1.family == "surface" or &1.key == "platform_tool_use" or
+                  &1.key in ~w(queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog))
+            )
+            |> Map.new(&{&1.key, &1})
   @flat_words Regex.compile!("\\b(?:" <> Enum.join(Map.keys(@previous), "|") <> ")\\b")
 
   @type t :: %{family: String.t(), action: String.t(), key: String.t(), runner: :allow | :deny}

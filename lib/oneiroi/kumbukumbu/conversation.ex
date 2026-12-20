@@ -236,6 +236,9 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
            endings: @endings
          )}
 
+      c.coder == true and MapSet.member?(s.captured, c.turn_ref) ->
+        []
+
       MapSet.member?(turns, turn_key(c.started_at, c.messages)) ->
         []
 
@@ -254,6 +257,8 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
           ending: c.ending,
           reply_unavailable: c.reply_unavailable,
           stopped: c.stopped,
+          dropped_call: c.dropped_call,
+          presentations: c.presentations,
           model: c.model,
           surface_kind: c.surface_kind
         }
@@ -452,6 +457,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
   def execute(%__MODULE__{}, %Commands.RecordRetrieval{
         uses: [],
+        reports: nil,
         feedback_record: nil,
         feedback: nil
       }) do
@@ -657,7 +663,18 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
   defp retry_retrieval(c, payload) do
     Enum.reduce(
-      [:ref, :uses, :embedding_model, :outputs, :feedback, :feedback_record, :paths],
+      [
+        :ref,
+        :uses,
+        :embedding_model,
+        :learning,
+        :outputs,
+        :feedback,
+        :feedback_record,
+        :paths,
+        :citation_paths,
+        :reports
+      ],
       Map.from_struct(c),
       fn key, acc ->
         Map.put(acc, key, Map.get(payload, key, Map.get(payload, to_string(key))))
@@ -676,10 +693,13 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       ref: c.ref,
       uses: c.uses,
       embedding_model: c.embedding_model,
+      learning: c.learning,
       outputs: c.outputs || [],
       feedback: c.feedback,
       feedback_record: c.feedback_record,
       paths: c.paths,
+      citation_paths: c.citation_paths,
+      reports: c.reports,
       turn: turn_citation(s, c.session_key, c.turn_ref)
     }
   end

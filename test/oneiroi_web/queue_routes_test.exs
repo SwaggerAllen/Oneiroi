@@ -41,6 +41,24 @@ defmodule OneiroiWeb.QueueRoutesTest do
      lily_actor: Actor.new(:resident, lily.id)}
   end
 
+  test "the queue actions refuse malformed arguments by name and page the same order", ctx do
+    path = "/v1/household/queue/actions"
+
+    assert %{"bug" => %{"retired" => false}} =
+             post(ctx.conn, path, %{action: "labels"}) |> json_response(200)
+
+    assert %{"error" => %{"meaning" => meaning}} =
+             post(ctx.conn, path, %{action: "batch", number: 1}) |> json_response(422)
+
+    assert meaning =~ "number"
+
+    assert %{"batch" => 1} =
+             post(ctx.conn, path, %{action: "batch_make", name: "future"}) |> json_response(200)
+
+    assert %{"last" => true, "entries" => [%{"count" => 0}]} =
+             post(ctx.conn, path, %{action: "backlog"}) |> json_response(200)
+  end
+
   defp signed_in(account) do
     login(account)
   end
@@ -598,11 +616,21 @@ defmodule OneiroiWeb.QueueRoutesTest do
     assert %{"ok" => true} =
              conn
              |> put("/v1/household/queue/backlog", %{
-               entries: [%{batch: batch, tasks: [a, b], open: true}]
+               entries: [%{batch: batch, tasks: [b, a], open: true}]
              })
              |> json_response(200)
 
     get_json = fn path, params -> conn |> get(path, params) |> json_response(200) end
+
+    sort = "/v1/household/queue/backlog/sort/#{batch}"
+    proposal = get_json.(sort, %{})
+    assert_schema(proposal, "QueueSortPreview", spec)
+    assert %{"members" => [^b, ^a], "proposed" => [^a, ^b]} = proposal
+    inputs = Map.take(proposal, ~w(members waits leftovers))
+    assert %{"ok" => true} = conn |> put(sort, inputs) |> json_response(200)
+    assert %{"error" => %{"meaning" => message}} = conn |> put(sort, inputs) |> json_response(422)
+    assert message =~ "sorted by dependencies"
+    assert message =~ h
 
     overview = get_json.("/v1/household/queue", %{})
     assert_schema(overview, "QueueOverview", spec)

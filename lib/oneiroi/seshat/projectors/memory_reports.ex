@@ -16,6 +16,7 @@ defmodule Oneiroi.Seshat.Projectors.MemoryReports do
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
+  alias Oneiroi.Seshat.Effect
   alias Oneiroi.Seshat.Events
 
   alias Oneiroi.Seshat.Store.{MemoryFiling, MemoryNotice, MemoryProposal}
@@ -28,6 +29,7 @@ defmodule Oneiroi.Seshat.Projectors.MemoryReports do
         resident_id: e.id,
         number: e.number,
         key: e.key,
+        effect: Effect.initial(e, by(e.actor)),
         kind: e.kind,
         subject: e.subject,
         record_kind: e.record_kind,
@@ -53,6 +55,17 @@ defmodule Oneiroi.Seshat.Projectors.MemoryReports do
     )
     |> notice(e)
     |> accepted(e)
+  end)
+
+  fold(%Events.MemoryEffectMoved{} = e, _metadata, fn multi ->
+    Multi.run(multi, :effect, fn repo, _ ->
+      row =
+        repo.one!(
+          from(f in MemoryFiling, where: f.resident_id == ^e.id and f.number == ^e.number)
+        )
+
+      repo.update(Ecto.Changeset.change(row, effect: Effect.moved(Effect.of(row), e)))
+    end)
   end)
 
   fold(%Events.MemoryCorrectionProposed{} = e, _metadata, fn multi ->

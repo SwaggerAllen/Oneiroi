@@ -20,6 +20,7 @@ defmodule Oneiroi.Brain do
     top_level?: true,
     deps: [
       Oneiroi,
+      Oneiroi.Brain.SafeWord,
       Req,
       Req.Response,
       Commanded.Event.Handler,
@@ -83,6 +84,7 @@ defmodule Oneiroi.Brain do
   alias Oneiroi.Brain.Session
   alias Oneiroi.Brain.SuccessionWake
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.ToolUse
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.WaitingOnHer
   alias Oneiroi.Kumbukumbu
@@ -113,6 +115,20 @@ defmodule Oneiroi.Brain do
   @impl Oneiroi.Component
   def config do
     [
+      {:resident_private_memory_enabled, "BRAIN_RESIDENT_PRIVATE_MEMORY_ENABLED",
+       cast: &__MODULE__.cast_on_off/1,
+       default: "off",
+       usage: "disabled agreement gate for protected local recall"},
+      {:resident_private_memory_lines, "BRAIN_RESIDENT_PRIVATE_MEMORY_LINES",
+       cast: :integer,
+       tag: :bound,
+       default: "2",
+       usage: "maximum protected lines inside the context ceiling"},
+      {:resident_private_memory_tokens, "BRAIN_RESIDENT_PRIVATE_MEMORY_TOKENS",
+       cast: :integer,
+       tag: :bound,
+       default: "300",
+       usage: "maximum estimated tokens inside remaining context"},
       {:chat_model, "BRAIN_CHAT_MODEL",
        default: "openai/gpt-4o-mini",
        usage:
@@ -211,6 +227,11 @@ defmodule Oneiroi.Brain do
        tag: :bound,
        usage:
          "how many characters of a document one library_read answers before it says where the next page starts (brain#43): about 3,000 tokens at four bytes a token, a guess at what one read may take of a turn's context, not measured"},
+      {:tool_use_daily_retention_days, "BRAIN_TOOL_USE_DAILY_RETENTION_DAYS",
+       cast: :integer,
+       default: "180",
+       tag: :bound,
+       usage: "UTC days of tool-use counts retained before folding them into months (brain#211)"},
       {:tool_result_chars, "BRAIN_TOOL_RESULT_CHARS",
        cast: :integer,
        default: "16000",
@@ -353,6 +374,7 @@ defmodule Oneiroi.Brain do
   def oban_queues,
     do: [
       {:brain_oracle, []},
+      {:brain_tool_use, cron: [{"0 0 * * *", Oneiroi.Brain.ToolUseWorker}]},
       {:brain_surface, cron: [{"0 0 * * *", Oneiroi.Brain.SurfacePruneWorker}]},
       # A forward out of a sealed mail wake (kumbukumbu#98).
       {:brain_forward, []},
@@ -495,10 +517,17 @@ defmodule Oneiroi.Brain do
   )
 
   @doc "The runner turn an MCP call belongs to (kumbukumbu#41, brain#155, #172): the one its run's MCP config pins, refused by name when its adapter does not hold it; else the one named, else its newest held; nil when it holds none."
-  @spec runner_turn(String.t(), String.t(), String.t() | nil, String.t() | nil) ::
-          {:ok, map()} | {:error, term()} | nil
-  defexport(runner_turn(resident_id, adapter, named, pinned),
-    do: RunnerService.turn_for(resident_id, adapter, named, pinned)
+  @spec runner_turn(String.t(), String.t(), String.t() | nil, String.t() | nil, String.t() | nil) ::
+          {:ok, map()} | {:error, term()} | {:safe_word, String.t()} | nil
+  defexport(runner_turn(resident_id, adapter, named, pinned, label \\ nil),
+    do: RunnerService.turn_for(resident_id, adapter, named, pinned, label)
+  )
+
+  @doc "The first tools/list served for the selected runner lease (brain#216)."
+  @spec runner_listing(String.t(), String.t(), String.t() | nil, String.t() | nil) ::
+          {:ok, list()} | {:error, term()} | {:safe_word, String.t()} | nil
+  defexport(runner_listing(resident_id, adapter, named, pinned),
+    do: RunnerService.listing(resident_id, adapter, named, pinned)
   )
 
   @doc "Keeps a tool call her runner turn made through MCP, for its capture (brain#159)."
@@ -644,7 +673,8 @@ defmodule Oneiroi.Brain do
           :late,
           :answer_by,
           :surface_kind,
-          :surface_additions
+          :surface_additions,
+          :wake_refs
         ])
       )
   )
@@ -931,4 +961,14 @@ defmodule Oneiroi.Brain do
   @impl Oneiroi.Seshat.Code
   @spec pulls_repo() :: String.t() | nil
   defexport(pulls_repo(), do: Pulls.own_repo())
+
+  @doc "Reports after web authorization, subject to the current agreement on each read (brain#214)."
+  @spec tool_use({:witness | :household, String.t()} | :platform) :: [map()] | nil
+  defexport tool_use(audience) do
+    case audience do
+      {:witness, id} -> ToolUse.witness(id)
+      {:household, account} -> ToolUse.household(account)
+      :platform -> ToolUse.platform()
+    end
+  end
 end

@@ -1,32 +1,22 @@
 defmodule Oneiroi.Sunna.QueueAutoMerge do
   @moduledoc """
   The queue's half of the platform's merge of a task's pull request into
-  staging (sunna#182): which merge's reviews it looks at, and parts (a)
-  and (b) of the gate, read off the task's rows. Parts (c) and (d), CI
-  and what GitHub says of the pull request, and the merge itself, are
-  the brain's, which reads GitHub (brain#169).
+  staging (sunna#182). Part (a) waits first for other reviews through
+  the open layer, then for the merge review's own approval or waiver.
+  That decision alone signs off on the merge, whoever the reviewer is.
 
-  (a) The review's layer is open and every other review before it, in
-  earlier layers and in its own, is done: approved or waived (sunna#180),
-  or imported done. (b) A review of the pull request is approved, not
-  waived, by a resident who is not its author, the author being every
-  resident whose implement comes before the review (her Claude Code
-  counting as her); or the merge's review itself is waived or approved
-  by its reviewer, the witness's sign-off (sunna#196). What the approvals
-  of the pull request in the review's own layer pinned is handed on, so
-  the brain merges only at that head, or at one that moved from it by
-  merges alone (d, sunna#196); an approval in an earlier layer pinned a
-  revision since built on, and its pin no longer matters.
+  The brain checks CI and GitHub (parts (c) and (d), brain#169) against
+  every approval of this pull request in the merge's layer. Only a waiver
+  can leave no pins. Merges of staging alone keep approvals (sunna#196).
   """
 
   import Ecto.Query, only: [from: 2]
 
-  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.QueueSpace
   alias Oneiroi.Sunna.QueueStore, as: S
 
   @doc """
@@ -46,7 +36,7 @@ defmodule Oneiroi.Sunna.QueueAutoMerge do
           on: t.household_id == a.household_id and t.number == a.task,
           where:
             a.type == "review" and a.action == "merge" and a.destination == "staging" and
-              a.view in ["ready", "active"] and t.status == "open" and
+              a.view in ["ready", "active"] and is_nil(t.mark) and t.status == "open" and
               t.resolve_conflicts == false,
           select: %{household: a.household_id, task: a.task, act: a.act_id, artifact: a.artifact}
         )
@@ -56,27 +46,25 @@ defmodule Oneiroi.Sunna.QueueAutoMerge do
   end
 
   @doc """
-  Gate parts (a) and (b) for one merge's review (sunna#182):
-  `{:ok, %{pr, pins, approvers, authors}}`, `{:held, kind, line}` naming
+  Gate part (a) for one merge's review (sunna#182):
+  `{:ok, %{pr, pins, sign_off}}`, `{:held, kind, line}` naming
   what is missing, or `:none` when the activity is not a live merge's
   review into staging of a pull request.
   """
   @spec gate(String.t(), pos_integer(), String.t()) ::
           {:ok, map()} | {:held, String.t(), String.t()} | :none
   def gate(household_id, number, act_id) do
-    with %{layers: layers} <- QueueReads.task(household_id, number),
+    with %{layers: layers, task: %{mark: nil}} <- QueueReads.task(household_id, number),
          {:ok, review, layer} <- review_of(layers, act_id) do
       before = layers |> Enum.take(layer + 1) |> List.flatten()
-      authors = authors(Enum.take(layers, layer) |> List.flatten())
 
       with :ok <- reviews_done(before, review),
-           {:ok, approvers} <- approved_by_another(before, review, authors) do
+           {:ok, sign_off} <- sign_off(review, household_id) do
         {:ok,
          %{
            pr: review.artifact,
            pins: pins(Enum.at(layers, layer), review),
-           approvers: approvers,
-           authors: authors
+           sign_off: sign_off
          }}
       end
     else
@@ -121,30 +109,22 @@ defmodule Oneiroi.Sunna.QueueAutoMerge do
     end
   end
 
-  # (b) An approval of the pull request by a resident who is not its
-  # author; else the merge's review itself waived or approved by its
-  # reviewer, the witness's sign-off (sunna#196). Another review's waiver
-  # never counts, nor a witness's approval of another review.
-  defp approved_by_another(before, review, authors) do
-    approvers =
-      for a <- before,
-          a.type == "review",
-          a.artifact == review.artifact,
-          approved?(a),
-          {:ok, %Assignee{kind: :resident, id: id}} <- [Assignee.parse(a.assignee)],
-          id not in authors,
-          do: a.assignee
+  defp sign_off(review, household_id) do
+    reviewer =
+      Enum.find_value(QueueSpace.members(household_id), review.assignee, fn m ->
+        if "#{m.kind}:#{m.id}" == review.assignee, do: m.name
+      end)
 
-    case approvers do
-      [] when is_binary(review.waived_by) or is_binary(review.approved_pin) ->
-        {:ok, [review.assignee]}
+    cond do
+      approved?(review) ->
+        {:ok, {:approved, reviewer, review.approved_pin}}
 
-      [] ->
-        {:held, "resident_review",
-         "Waiting on a resident review by someone other than #{author_words(authors)}, or on its own reviewer's sign-off."}
+      is_binary(review.waived_by) and review.waived_by == review.assignee ->
+        {:ok, {:waived, reviewer}}
 
-      found ->
-        {:ok, Enum.uniq(found)}
+      true ->
+        {:held, "merge_review_open",
+         "Waiting on #{review.act_id}, #{reviewer}'s #{review.name}, to be decided. Nothing merges while this review is open."}
     end
   end
 
@@ -162,27 +142,4 @@ defmodule Oneiroi.Sunna.QueueAutoMerge do
         uniq: true,
         do: a.approved_pin
       )
-
-  # The residents whose implement comes before the review: hers, or her
-  # Claude Code's.
-  defp authors(earlier) do
-    for a <- earlier,
-        a.type == "implement",
-        id = Assignee.resident_id(a.assignee),
-        is_binary(id),
-        uniq: true,
-        do: id
-  end
-
-  defp author_words([]), do: "the pull request's author"
-
-  defp author_words(ids),
-    do: Enum.map_join(ids, " and ", &name/1)
-
-  defp name(id) do
-    case AgathosDaimon.fetch(id) do
-      {:ok, %{name: name}} when is_binary(name) -> name
-      _other -> "resident #{id}"
-    end
-  end
 end

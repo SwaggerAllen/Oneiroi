@@ -29,10 +29,19 @@ defmodule Oneiroi.Brain.HouseQueue do
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
 
-  @doc "Takes an activity, its artifact's head read now."
-  def take(household_id, task, act, %Actor{} = actor) do
-    with :ok <- review_access(household_id, task, act, actor),
-         do: Sunna.queue_take(household_id, task, act, actor, head: head(household_id, task, act))
+  @doc """
+  Takes an activity, its artifact's head read now. `from_session:` the
+  session key of her primary coder's conversation the take came from,
+  which binds her coder's unbound step there (sunna#219).
+  """
+  def take(household_id, task, act, %Actor{} = actor, opts \\ []) do
+    with :ok <- unmarked(household_id, task),
+         :ok <- review_access(household_id, task, act, actor),
+         do:
+           Sunna.queue_take(household_id, task, act, actor,
+             head: head(household_id, task, act),
+             from_session: opts[:from_session]
+           )
   end
 
   # A review can outlive permission to read its artifact. Check again
@@ -68,7 +77,8 @@ defmodule Oneiroi.Brain.HouseQueue do
     # A note's or a result's citations resolve for its writer, or the
     # finish is refused (seshat#148); `rewrites: true` answers `{:ok,
     # rewrites}`, each short form stored canonical (brain#180).
-    with {:ok, attrs, rewrites} <- Seshat.check_citations(actor, attrs, [:note, :result]),
+    with :ok <- unmarked(household_id, task),
+         {:ok, attrs, rewrites} <- Seshat.check_citations(actor, attrs, [:note, :result]),
          :ok <- finish_checked(household_id, task, act, attrs, actor),
          :ok <-
            queue_citations(actor, "#{household_id}/#{task}/#{act}/finish", [
@@ -253,7 +263,8 @@ defmodule Oneiroi.Brain.HouseQueue do
   @doc "Decides a review on what the reviewer read: `pin` (the head now when not named), the head read now beside it."
   def decide(household_id, task, act, attrs, %Actor{} = actor, opts \\ []) do
     # A decision's note cites as any write does (seshat#148).
-    with :ok <- review_access(household_id, task, act, actor),
+    with :ok <- unmarked(household_id, task),
+         :ok <- review_access(household_id, task, act, actor),
          {:ok, attrs, rewrites} <- Seshat.check_citations(actor, attrs, [:note]),
          :ok <- decide_checked(household_id, task, act, attrs, actor),
          at = DateTime.to_unix(Clock.now(), :microsecond),
@@ -442,7 +453,8 @@ defmodule Oneiroi.Brain.HouseQueue do
     # The promote is the task's step: its copy's thread is the task's work
     # document thread (seshat#129; the witness's answer to queue question
     # 50.19).
-    with {:ok, p} <- promote_into(space(household_id), actor, path, Map.put(attrs, "task", task)) do
+    with :ok <- unmarked(household_id, task),
+         {:ok, p} <- promote_into(space(household_id), actor, path, Map.put(attrs, "task", task)) do
       pin = p.source |> String.split("@") |> List.last()
       finish = fn -> finish_promoted(household_id, task, act, pin, p.path, actor) end
 
@@ -456,6 +468,19 @@ defmodule Oneiroi.Brain.HouseQueue do
   # Into the queue's workspace: the house's promotion (seshat#99), or a
   # succession workspace's, seshat#117's, which copies her file as her
   # repository's head holds it and has no commit to choose.
+  defp unmarked(h, n) do
+    case Sunna.queue_task(h, n) do
+      %{task: %{mark: %{} = m}} ->
+        {:error,
+         Sunna.Error.new(:sunna_queue_invalid, :sunna_queue_marked,
+           named: "Questionable — #{m["marker"]} asked #{m["question"]}"
+         )}
+
+      _ ->
+        :ok
+    end
+  end
+
   defp promote_into(:house, actor, path, attrs), do: Seshat.household_promote(actor, path, attrs)
 
   defp promote_into({:succession, id}, actor, path, _attrs),
@@ -609,7 +634,8 @@ defmodule Oneiroi.Brain.HouseQueue do
       "task" => task
     }
 
-    with {:ok, _p} <- promote_into(space, her, r.path, attrs) do
+    with :ok <- unmarked(household_id, task),
+         {:ok, _p} <- promote_into(space, her, r.path, attrs) do
       claimed = claimed_after(her, household_id, r.copy)
       fresh? = copy_commit(household_id, r.copy) != before
 

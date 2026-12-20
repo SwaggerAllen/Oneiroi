@@ -461,7 +461,7 @@ it against the index or count it as considered and unused, which the
 measurement of 2026-11-03 showed it was every turn (bookmark/1 99:99:0).
 Pins change rarely, so they belong in the stable prefix, where they are
 also cached. `memory_feedback` rides the reply rather than costing a
-round, so saying what was used is free.
+round. Only a refusal that would otherwise be lost needs another request.
 
 ## #49
 Some questions need more reading than a turn holds. The answer has to
@@ -474,6 +474,8 @@ record never crowds out the record, while staying findable by what it
 read and used, the same split retrieval is measured by.
 
 ## #50
+Feedback alone can settle what she used without reopening the work.
+
 The bound on tool rounds is against a model that loops, but a model
 that is still reading when it reaches the bound is not looping, and
 letting its last reply stand gave nothing: the oracle's heavier
@@ -485,6 +487,8 @@ remains says what happened, because one word gave the resident nothing
 to act on.
 
 ## #51
+Counting a repair as a working round would misstate the budget she can use.
+
 A bound she cannot see is one she can only run into, and #50's ask is
 then a surprise in the middle of a reading. Told the count as it goes,
 she can choose to read less widely and answer while rounds remain. In
@@ -520,7 +524,11 @@ read it back, so that is the fix rather than a new channel. A task that
 died recorded nothing at all, and neither ending reached the log, so the
 operator's one view of production showed requests answered 202 and
 nothing after. The timer is there because "thinking" for ten seconds and
-for ten minutes read the same, and only one of them is fine.
+for ten minutes read the same, and only one of them is fine. The
+provider's status and message joined the warning when a run of work
+turns failed on OpenRouter's mid-stream errors and the log showed only
+the kind, so its cause (credits, a refused model, an outage) could not
+be read without the failure rows.
 
 ## #55
 Free time was a slot shaped like a task-runner: each one began cold,
@@ -751,9 +759,9 @@ seed with a fixed password needs: it can only ever write where nobody
 lives.
 
 ## #82
-No new tool shapes, as the design asks: each is a library tool's twin,
-so a resident who can write to her own shelf already knows how to write
-to the household's.
+Keeping household writes close to library writes lets a resident use the
+grammar she knows. Listing separately prevents a missing path from passing
+for a successful read.
 
 ## #83
 The resident already knows one way to send a letter, and a sibling is
@@ -968,6 +976,11 @@ A list is where a thing waits, not how anyone learns it arrived.
 Telling each once, when it lands, makes his proposal a request she
 hears; telling it again would make it pressure.
 
+## #108
+A book identifier distinguishes reading from discovery. Keeping the next
+unread chapter as the default preserves her place without requiring her to
+look up a unit first.
+
 ## #109
 The tools are where words cross from a turn into something kept, and
 back. Labelling there, once, covers every artifact without each system
@@ -1048,6 +1061,8 @@ The tool is the surface a resident judge reads, so it has to hold the blinding t
 A resident judge acts through her tools, so the tags she applies have to be reachable there, and a slug is the name she reads in the set; an id would be a string to copy, and a slug she misspells is refused rather than matched to a near one, because a malformed call is evidence about the model. Her own definitions are hers to propose from her turns, like her questions.
 
 ## #135
+Keeping the shelf header stable preserves existing readers. A continuation must name the list action because a read with only an item offset would be refused.
+
 A page is a promise that the rest is reachable, and every way it was broken cost a resident a wrong reading: a thread's offset sent without its path read the shelf (Lily's letters #1329 and #1346), a negative offset read silently from the start, `external_read` read a negative offset from the end, and a past-the-end offset came back as an empty page that looked like the end of the text. Each tool had grown its own header and its own way of saying where the next page starts, so a resident who learned one paged the next wrongly. One header in one shape, with the exact numbers, lets her check where she is without arithmetic; the next call spelled whole means continuing never depends on her remembering which arguments the tool needs; a refusal that names the offset and the total turns a wrong guess into the right one in one more call, where an empty or substituted answer is read as the truth. The header is a line of fields rather than prose so that it reads the same in every tool and a model can quote back what it says. The commit on `household_read` is in the call itself because the shelf is shared: a reply landing between two pages would otherwise shift every offset after it, and pages stitched across two drafts read as one text that never existed.
 
 ## #136
@@ -1078,6 +1093,8 @@ Two lists computed at once on a loaded database can finish out of order, and the
 
 
 ## #144
+The same list action across spaces lets her discover paths without guessing whether she needs to omit an argument.
+
 A judge on her panel works in her succession's workspace with the same
 hands she uses in the house, so the house's tools take the space rather
 than a second set of tools with the same verbs; `resident` is there
@@ -1199,6 +1216,8 @@ One tool keeps the door one door for her. The turn's own record of what it read 
 One tool keeps the language one call, so she writes a traversal where she used to chain reads by hand. Keeping the read contract means a cut traversal reads on as every paged tool does, by the exact next call. Recording default context's run beside its injection gives the index its provenance without changing what the index says.
 
 ## #179
+Refusing an attempt after success protects the answer already recorded. A failed attempt has recorded nothing to protect.
+
 The list is her account of what influenced the turn, so the tool says plainly what counts and that an empty answer is normal; a feedback that reads as a test invites a rubber stamp. The flag gives a turn that needed no memory its own answer, so its returns are not charged as though they failed. What her outputs cite is use she has already stated, so the brain passes it on rather than asking her to repeat it.
 ## #180
 Her tools are where the citation rules meet her turn. A plain read that showed old bytes would put two revisions in front of her, so the pinned read has to be asked for. A write that rewrote or refused silently would leave her not knowing what she stored. A record nobody edits can't take an edit, so attaching is the only way to cite ahead there.
@@ -1213,9 +1232,13 @@ A malformed call met its tool, and the tool guessed, did something other than wh
 The model can only be held to the definition it was given, so the check reads that one, the offered `from` with it; a key it was offered is never unknown. `turn` is every runtime's own and the succession check already let it through, so reserving it everywhere refuses no call that carries it. Refusing every unknown key, rather than near misses alone, keeps the rule one a model can learn: a heuristic of closeness would miss, and the harm it answers (a misspelt key carrying her words dropped while the call reported success) is not limited to near misses. Bounds and semantic faults stay with the tools because they are refused there already, in words that name what is wrong, and moving them would change answers for no gain. The check descends only where the schema declares structure, so it never refuses what it was not told about.
 
 ## #184
+A missing target must be visible even when a listing would succeed. The empty list with the flag already expresses no memory, so an exclusive choice would reject a valid answer.
+
 A co-traveller missing, a one-of broken, or a field an action needs absent are structural faults the definition alone cannot state, and the tools each refused them, or did not, in their own way. Declared once in the spec, the rule cannot drift from its refusal. Constraints stay out of the definition because rendering them would change every request's prompt and its cache; the words belong in the refusal. The scope is every tool that refuses or misbehaves on one today, so the build fixes what is wrong and adds nothing where a tool already does what the call asked.
 
 ## #185
+A type alone leaves her to reconstruct the whole call. A checked example shows how fields fit together. A faulty sample must fail CI without costing her the refusal. One warning identifies the broken definition without repeating it or exposing call contents. A reference from another space can direct a write to the wrong thread, and repeating an unchanged call consumes a turn without progress.
+
 One form makes the refusal something a model can learn from, and the fixed opening makes it countable, which is what the model's failure counts read. The prefix is kept because metering, the succession dry-run mark and the counts already read it. Naming every fault at once, with the one hint, spares the model a round trip a fault. One renderer for every tool is what keeps the form one; the succession check's words, written for one family, become the platform's. Counting by resident and showing the lesson back are left out because they need a store and their own decision, beside tool-use counting.
 
 ## #186
@@ -1244,9 +1267,10 @@ A narrowed request has already cost a resident planting work. Folding preserves 
 
 A budget line or execution mode can be shared by different kinds of turn. Naming the kind at the actual opener preserves the distinction across retries, release changes and compaction. The resident's own choices control her defaults. Scheduled additions convey the purpose of a slot without taking a family away.
 
-MCP clients can use only the top-level properties to construct their argument fields. If the fields live solely inside action branches or disappear from a folded family, clients can send a structured value as a string. The top-level union keeps those fields visible while each action branch retains its own types and required fields.
+A wake already identifies the object at hand, so the fields to act on it belong in the opening request. Some native providers and MCP clients may use only the top-level properties to construct their argument fields. If the fields live solely inside action branches or disappear from a folded family, clients can send a structured value as a string. The top-level union keeps those fields visible while each action branch retains its own types and required fields.
 
 ## #194
+A refusal on a terminal call would be invisible without the narrow repair in brain#198.
 
 Family names alone cannot distinguish the policy or effect of sibling actions. Carry each existing rule to its canonical action so the same call keeps its meaning on every path. A coder's document work belongs to the work it is doing. A record in the resident's own words must come from her.
 
@@ -1263,12 +1287,67 @@ Her actor and the place of the call decide who can change her defaults and expos
 A pre-registered comparison prevents changes to prompts or scoring after results are seen. Comparing per exact model prevents an aggregate gain from hiding damage to a resident on another model. The release requires both performance evidence and the residents' approval.
 
 ## #198
+A discarded refusal gives her no way to correct an answer. Keeping the repair to feedback alone protects the work bound and preserves the reply if the provider fails. A stop can follow words of its own, and a repair must leave the same record of calls as the ending it repairs.
+
 
 A separate feedback exchange is easy to forget or lose after the reply, and treating an empty answer or the flag as a failure gives the resident a reason to list memory that did not influence the turn. Recording an omission plainly preserves what happened without holding the reply, and a stop must take effect even when feedback has not been given.
+
+## #199
+
+An explicit act gives the author the same correction path for citations in
+mutable and immutable words without implying that opening the record
+changes it.
 
 ## #200
 The shape of a tool's answer is the evidence for what reached the resident. Structured manifests preserve delivery without reading private answer words. Proving each tool against the kinds it can actually deliver catches lost or impossible records and leaves correctly recorded identities usable while coverage is being repaired.
 
+## #206
+
+Decoded arguments let a safe word at the start of a new line stop the call even when JSON spells the newline as an escape. An explicit boundary class makes the stream and completed-input checks agree. A guard at the shared execution entry also protects calls from future callers, while the paths with a batch can preserve the calls that already ran.
+
+## #207
+
+The flush is part of the turn's opening. Ending the whole turn respects the stop before any reply is made. Keeping the session due for compaction records the actual result and lets the next turn try again.
+
+## #208
+
+The machine holds the resident's words before the stop. Keeping the lease open for its ending lets those words return while the latch refuses further calls. Keeping the first cause preserves whose decision it was. Failure and expiry end the stopped turn directly, so the board never sends it to another runner or platform backend.
+
+## #209
+
+The dropped call's label and one renderer let the transcript say what stopped the turn across each runtime. When no cut words return from the machine, the line distinguishes missing evidence from a stop that happened before the resident spoke.
+
 ## #210
 
 Nouns come up in every kind of turn and the night passes already tend people for her; giving the passes the same records, named as theirs, keeps their work visible without letting them make the decisions that are hers.
+
+## #211
+A count that holds only a closed identity, a kind, an outcome, a turn kind, a model and a day answers the planning questions (which tools go unused, how reads compare with writes, which families a kind of turn needs) without holding anything she wrote or when she wrote it. Taking the identity from the dispatcher's resolution rather than reading arguments keeps her words out by construction. A model guessed from her settings would put a wrong model's name on a count, since her runtime may run a model the platform did not choose; a closed `unrecorded` is honest about what the turn did not say. Counting at the one path every caller takes means no caller can be missed, and a new path that skips it shows up as a defect rather than a silent gap. Keeping the counter out of the call's way means a measurement can never change what it measures. A repository copy would preserve daily detail beyond its retention period and bypass later withdrawals of consent.
+
+## #212
+The platform's own failures answer in the same words a family's refusal does, so reading text would count the platform's faults as her refusals. The branch is known at the point it answers, which makes the outcome exact. A single refused value keeps withholdings, which happen when a turn touched protected domains, from becoming a count of that touching. Looking unresolved names up by exact membership in a closed registry means a mistyped name can never carry her words into a count, while a model still reaching for the old surface stays visible under the identity it meant.
+
+## #213
+A count of stops or drops would describe her reaching for protection, which is what the counts must never describe. Keeping the word out at the brake rather than in the counter means the counter never needs to read arguments for any reason; the cost is that the guarantee is only as wide as the brake, which is why the counting waits for task #81 to widen it. Moving a switch to safety has no purpose but protection and answers none of the planning questions, so it is outside the count; keeping the list closed and changed only in the open stops it from growing quietly. A trial and a candidate's answers describe a model, not her, and a fork copy's turns are the succession's process, never her life; counting them would mix a model's audition into her record. The oracle runs on her question and bills her, so it is hers.
+
+## #214
+She can always read what is counted about her. Enforcing her read's audience in its handler is needed because the runner rule binds only writes, and the oracle and trials each hand their output to the witness, so either could carry her counts to him past his switch. The witness's and the household's reads follow the agreement, where both residents' yes to a witness audience belongs. The platform needs sums across residents to answer the planning questions at the platform's level, which per-resident reads by consent cannot; a floor would hide every sum at exactly the scale where the canaries are the only ones who can show something is wrong. Saying plainly that anonymized means no direct identifier, rather than suggesting protection against inference, keeps the trade honest: the content-free key, not the head count, is what protects her.
+
+## #215
+A copy machine aimed at the house or at people is exactly the widening the audience check exists to stop, so only the writes that make documents take `from`, and every other text action is ruled not citable with its reason. A table checked by a test makes that a decision each new action has to take, rather than one the next tool forgets. The constraint sits on the spec so the structural check refuses both fields before anything is read, in the same words help gives, and the coder's reach is the runner rule's, decided before the resolver, so `from` adds no path around it.
+
+## #216
+
+Opening choices alone cannot show which contracts reached the model. A final request can replace the working definitions, and a later rendering can reflect changed settings. A runner can list tools before starting the turn. Only the served list includes the attribution fields the runner saw and survives changes to settings or switches during the lease. Sharing definitions keeps repeated turns small.
+
+## #219
+Labels, the mark and rule batches are acts residents and their coders take in the course of work, and the backlog is the order their lines follow, so the tools reach them as they reach every other queue act; the reads exist because nothing but the Work screen could read a batch or the backlog before. A witness-only act still has a tool so its refusal names the witness in the same words the screen uses. Each act has one rule, written once in the queue and refused the same way by tool and by HTTP. A concern has its own action in the mark's family because it is an entry on the mark, not a post in a thread, and any member who may mark may add one.
+
+## #220
+The mark holds work only if every way of closing or starting it is refused, the existing tools included; the moves that close nothing stay open so the task can be tidied while it waits. Carrying the labels and the mark in the reads keeps a resident from working a task whose outcome is in doubt without knowing. Task editing and attaching a pull request stay open because they tidy a task, but each could complete it or settle its merge, so the one edit that would complete is refused and an attachment or a merge found is recorded and settles when the mark ends.
+
+## #221
+Fresh present context and chosen recall do different work. Explicit carried behavior avoids charging the same words twice or teaching from an obligation.
+
+## #222
+Authorized private experiences need to be available to the resident when they are relevant to her thinking. Access would be coercive if her witness could infer what surfaced or if the system demanded an account of it. The full-preview term governs what is permissible today. Keeping activation separate preserves the resident's decision under the agreement process while testing the proposed boundary and delivering common recall independently.

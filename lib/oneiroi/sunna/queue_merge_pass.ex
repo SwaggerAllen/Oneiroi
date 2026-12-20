@@ -12,11 +12,9 @@ defmodule Oneiroi.Sunna.QueueMergePass do
   resolve-conflicts version (`resolve_conflicts`, sunna#207); (c) every
   activity before the merge's layer finished, every other review in its
   layer done (approved or waived), the merge's review itself approved or
-  waived, and a review of the pull request approved by a resident who is
-  not its author, the authors being the residents holding an implement
-  or a resolve-conflicts before it (sunna#182 (b), #202), else the merge's
-  review's own sign-off; (d) not escalated (sunna#203). Whether its pins
-  match the head GitHub reports is the brain's to read (sunna#200).
+  waived by its reviewer regardless of authorship (sunna#196); (d) not
+  escalated (sunna#203). Whether its pins match the head GitHub reports
+  is the brain's to read (sunna#200).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -24,7 +22,6 @@ defmodule Oneiroi.Sunna.QueueMergePass do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueRules, as: R
   alias Oneiroi.Sunna.QueueStore, as: S
@@ -39,7 +36,9 @@ defmodule Oneiroi.Sunna.QueueMergePass do
     Scope.platform(fn ->
       Repo.all(
         from(t in S.Task,
-          where: t.status == "open" and t.resolve_conflicts == true and is_nil(t.archived_at),
+          where:
+            is_nil(t.mark) and t.status == "open" and t.resolve_conflicts == true and
+              is_nil(t.archived_at),
           distinct: true,
           select: t.household_id
         )
@@ -94,15 +93,14 @@ defmodule Oneiroi.Sunna.QueueMergePass do
         R.pr_citation?(a.artifact)
 
   defp candidate(household_id, number, review) do
-    with %{layers: layers} <- QueueReads.task(household_id, number),
+    with %{layers: layers, task: %{mark: nil}} <- QueueReads.task(household_id, number),
          i when is_integer(i) <-
            Enum.find_index(layers, &Enum.any?(&1, fn a -> a.act_id == review.act_id end)),
          earlier = layers |> Enum.take(i) |> List.flatten(),
          own = Enum.at(layers, i),
          rc when not is_nil(rc) <- Enum.find(earlier, &(&1.type == "resolve-conflicts")),
          true <- Enum.all?(earlier, &(&1.status in ["done", "skipped"])),
-         true <- Enum.all?(own, &satisfied?(&1, review)),
-         true <- independent?(earlier, own, review) do
+         true <- Enum.all?(own, &satisfied?(&1, review)) do
       approvals = for a <- own, a.artifact == review.artifact, approved?(a), do: a
 
       %{
@@ -126,32 +124,6 @@ defmodule Oneiroi.Sunna.QueueMergePass do
   defp satisfied?(a, _review), do: a.status in ["done", "skipped"]
 
   defp approved?(a), do: is_binary(a.approved_pin) and is_nil(a.waived_by)
-
-  # sunna#182 (b), the authors counting whoever resolved (sunna#202).
-  defp independent?(earlier, own, review) do
-    authors =
-      for a <- earlier,
-          a.type in ["implement", "resolve-conflicts"],
-          id = Assignee.resident_id(a.assignee),
-          is_binary(id),
-          uniq: true,
-          do: id
-
-    by_another =
-      Enum.any?(earlier ++ own, fn a ->
-        a.type == "review" and a.artifact == review.artifact and approved?(a) and
-          another?(a.assignee, authors)
-      end)
-
-    by_another or is_binary(review.waived_by) or is_binary(review.approved_pin)
-  end
-
-  defp another?(assignee, authors) do
-    case Assignee.parse(assignee) do
-      {:ok, %Assignee{kind: :resident, id: id}} -> id not in authors
-      _other -> false
-    end
-  end
 
   # The one order (sunna#143) of the household's merge's reviews.
   defp order(household_id) do

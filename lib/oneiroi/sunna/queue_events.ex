@@ -537,7 +537,98 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :runs]
   end
 
-  # The backlog (sunna#103): a numbered batch made, with an optional name.
+  # The fields of an open mark, or a close with no question. Concerns
+  # carry by/at/concern, a referral by/recommendation/outcome/note and
+  # held settlements act/pr/sha/base/witness/release/auto/gate.
+  defmodule MarkChanged do
+    use Oneiroi.Event,
+      instants: [:marked_at],
+      version: 1,
+      fields: [
+        :id,
+        :task,
+        :question,
+        :marker,
+        :marked_at,
+        :concerns,
+        :merges,
+        :referral,
+        :what,
+        :note,
+        :previous,
+        :outcome,
+        :answerer,
+        :proposer
+      ]
+  end
+
+  defmodule OutcomeChanged do
+    use Oneiroi.Event,
+      instants: [:marked_at],
+      version: 1,
+      decision: true,
+      fields: [
+        :id,
+        :task,
+        :class,
+        :previous,
+        :outcome,
+        :activities,
+        :questions,
+        :documents,
+        :pins,
+        :marked_at,
+        :question,
+        :marker,
+        :answerer,
+        :concerns,
+        :referral,
+        :proposer,
+        :cancelled,
+        :closed
+      ]
+  end
+
+  defmodule LabelDefined do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :revision, :name, :meaning]
+  end
+
+  defmodule LabelRetired do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :revision, :name]
+  end
+
+  defmodule TaskLabelsChanged do
+    use Oneiroi.Event, version: 1, fields: [:id, :revision, :task, :add, :remove]
+  end
+
+  defmodule BatchCreated do
+    use Oneiroi.Event, version: 1, fields: [:id, :revision, :number, :name, :position, :open]
+  end
+
+  defmodule BatchRenamed do
+    use Oneiroi.Event, version: 1, fields: [:id, :revision, :number, :name]
+  end
+
+  defmodule BatchRuleSaved do
+    use Oneiroi.Event, version: 1, fields: [:id, :revision, :number, :rule]
+  end
+
+  defmodule BatchOpened do
+    use Oneiroi.Event, version: 1, fields: [:id, :revision, :number]
+  end
+
+  defmodule BatchClosed do
+    use Oneiroi.Event, version: 1, fields: [:id, :revision, :number]
+  end
+
+  defmodule BatchDeleted do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :revision, :number]
+  end
+
+  defmodule BatchOrderMigrated do
+    use Oneiroi.Event, version: 1, fields: [:id, :revision, :empty]
+  end
+
   defmodule BatchMade do
     use Oneiroi.Event, version: 1, fields: [:id, :number, :name]
   end
@@ -545,6 +636,10 @@ defmodule Oneiroi.Sunna.Events.Queue do
   # The backlog as a witness arranged it (sunna#103): its entries in
   # priority order, each a batch (`batch`, its `tasks` in order) or a task
   # in no batch (`task`), and whether it is `open`.
+  defmodule BatchSorted do
+    use Oneiroi.Event, version: 1, fields: [:id, :batch, :before, :after, :revision]
+  end
+
   defmodule BacklogArranged do
     use Oneiroi.Event, version: 1, fields: [:id, :entries, :revision]
   end
@@ -835,6 +930,7 @@ defmodule Oneiroi.Sunna.CoderAlias do
       E.HouseholdRunsSet,
       E.BatchMade,
       E.BacklogArranged,
+      E.BatchSorted,
       E.ActivityListening,
       E.ListenEnded,
       E.StepBound,

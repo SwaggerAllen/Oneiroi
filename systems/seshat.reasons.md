@@ -500,6 +500,8 @@ human speaking over its residents. A vote is the one exception the
 design makes, because every member votes.
 
 ## #61
+Separate listing keeps a dropped target from silently turning a read into a successful listing.
+
 Whole, because a shared shelf that showed each member a different slice
 would not be shared. Paged, because a household's shelf grows.
 
@@ -898,6 +900,8 @@ A review's decision is the conversation's next line: posted into the thread, it 
 A feed that started the house's rounds on every event would turn each step into a round-robin nobody asked to visit; the threads are reused for what they are, a place with a history the house reads, and the wake pattern stays the owner's roster policy, never a new kind of thread.
 
 ## #112
+Item offsets belong to listing. A character offset by itself cannot identify which thread or document to open.
+
 The shelf is written by everyone in the house while anyone reads it, so a read that continues at the head reads a different document on every page: a reply landing between two pages moves every offset after it, and the pages join into a text that never existed. Reading every page at the first page's commit is the only way a long read is one read; the commit was already how a citation pins (#79), so a continuation is a citation's pin carried forward rather than a second mechanism. A path given is the reader's intent, and falling back to the shelf because something about the path or the offset was wrong answers a question she did not ask, in a shape that looks like an answer (an empty shelf, or the first fifty items); naming what was wrong costs her one call. Asking for replies since a point exists because a forty-eight-thousand-character thread was being re-read whole to learn whether one reply had arrived: the reply numbers are already the thread's own sequence and replies are create-only, so "after #N" is exact, and a commit maps to a number by reading the thread as it stood then.
 
 ## #113
@@ -1124,6 +1128,17 @@ The new kinds join the machinery #143 to #152 built rather than getting a resolv
 ## #172
 One gate, not a filter. #170 made reading a member's whole read; a witness's read off is that same read closed, so it sits at one entry every shelf path already passes rather than in each reader, and a new path is closed until someone decides otherwise. The charter stays open because whoever a rule governs must be able to read the rule and how it was carried: the contract read already holds every ballot's record without its discussion, so it is the read-off surface, and a ballot's thread is not split into a ballot half and a discussion half, which would be a second, partial read. Search closes whole because its charter scope carries `SHEET.md`'s turns, and the contract read already shows everything a charter search could find. The no-path listing answers rather than refuses so that a witness whose read is off learns why, not only that. Reacts are voice: a mark seen by the house and told to the post's author, which closes, approves and decides nothing (#160), so a household that bars witness posting would otherwise still receive a witness's marks on every post. A push or a digest is a read by another road, so it closes with read. The queue's shelf material closes too, because carving it out would reintroduce the partial read #170 retired; the queue is not wedged, since a refused review names the setting and its owner can reassign it. The household repository's Gitea grant is left as it is: the repository's contents are to be encrypted to those who may read them, which closes that road by the key rather than by a grant kept in step with every ballot and membership change.
 
+## #173
+The writer's access at the moment of writing is evidence that a citation
+was made to a target she could read. Keeping that decision with the
+occurrence prevents a guessed reference from gaining a retrieval route
+when the target later appears or opens.
+
+## #174
+An authored edge can outlive the need for it, especially in a record whose
+words cannot change. Reversible events let its author stop the retrieval
+effect while preserving the words and the reason she acted.
+
 ## #175
 
 A noun document has to be citable to be part of the memory at all, and a citation that broke on a merge, a retirement or the move from portraits would lose exactly the history these rules keep. Resolving per reader, and as never-existing where no name reaches, keeps a citation from being a credential or a hint.
@@ -1131,3 +1146,26 @@ A noun document has to be citable to be part of the memory at all, and a citatio
 ## #176
 
 The memory-surface check needs her to report what the system did with a noun, through the one door every memory surface uses; the door's two kinds speak of facts and searches, not of a wrong match or a missed merge, so the noun's handling gets reasons of its own without a second door. His word reaches her nouns through her record, since the nouns are her model.
+
+## #177
+Copying a document's words through the model costs its whole length twice, in tokens and in time, and each retyped page is a chance to change a byte. The cure already existed for her own files (seshat#84); one resolver for every citable write keeps that cure one thing, with one set of refusals, instead of a reader per tool. Opening the citation as the caller's own read makes `from` give nobody a right they do not already have: whatever she could read, she can copy, and nothing else. A code citation that fails is refused rather than written empty or from the default branch, because a copy that silently holds other bytes than the ones cited is worse than no copy. The pin is recorded as written because the code port answers no full sha and no fallback notice, and promising either would be a change to the port, not to `from`. A record has no commit that names the bytes a read shows, so its provenance is the renderer and the digest, and claiming a commit for it would name bytes nobody read.
+
+## #178
+A document already has bytes; a record is a row with fields, so someone has to decide once what a copy of it holds, and the read already decided which fields a reader sees. The read's frame (her zone, the conversation's length, the neighbours) changes while the record does not, so leaving it out makes a copy reproducible, and the digest of a fixed renderer's output is the version a record can honestly carry. Reading whole in one pass avoids a copy stitched from pages taken at different moments. Kinds are added one at a time because each needs its own answer to what its bytes are and who reads it; a kind whose words do not stand cannot be pinned at all. Comparing with a newer rendering could mistake a change in format for a change in the record.
+
+## #181
+A path, rendered day or search hit is how a reader arrived. Stable identity at the source's grain lets a later read find the right words and prevents alternate routes counting as independent influence.
+
+## #185
+A filing that changes nothing leaves her unable to tell whether a report did anything, and a found-later already names exactly the words retrieval missed and the record that answered, so it is the plainest evidence there is of what her retrieval should have matched. Keeping record changes apart from report-linked effects keeps what the door already does unchanged: a record change is the record changing, and only an effect of her own retrieval has anything to withdraw or count. One effect a filing, with the filing's identity, keeps each effect accountable to one act of hers. Effects are authored rather than learned because they are her deliberate statements, and letting use or time wear them down would quietly undo what she said; they persist until she withdraws them. Saying the effect in the preview and the answer, and never reporting a filing as a retrieval success, lets her know what will change before she confirms, and keeps a landed filing from being taken as proof it worked. Her retrieval is the only reader so that triage, the queue, tuning and the learning rules stay as they are: a report about her memory should change her memory, not the platform's behaviour or anyone's priorities, and the door still changes no domain because a domain has its own door. A target no surface reaches gets no effect rather than a silently widened index.
+
+## #186
+A closed set of states with named refusals makes every move's outcome predictable and its refusal explainable, so an effect never ends up in a state nobody can read back. A retry and a fresh repeat are kept as two rules because a retry after a restart must never record twice, while a deliberate repeat must answer what is true now. Adding where a never-found turned up to the same filing, rather than filing again, keeps one account of one miss, and leaves the platform report exactly as it was sent, since that report is a record of what was filed then. Only the filer moves an effect, because the effect is the filer's statement. Earlier filings fold to a state by what they are rather than all becoming active at once, so nothing begins acting on her retrieval without her choosing it, and nothing a filing already changed is undone. Reading the added face’s acts from the report-act record under the original filing keeps the answer with the miss and gives no credit for a delivery before she added the face. Withdrawal is defined per kind because record changes are the record and are not withdrawn, while an effect stops without touching the record or the filing.
+
+## #187
+Whether a report did anything is only answerable if acting means one thing. Reaching her context is the moment an effect can make a difference to her, so being considered or ranked and then cut does not count. Counting once a turn per effect keeps the number about turns she was helped in rather than about how many searches a turn happened to make. The report-act record lets the count and the last delivery agree even when a return earns no receipt or another filing brought the same record. Counting from activation keeps earlier turns from being credited after the fact. Even a count can tell her that a private face worked, so it follows the face’s domain.
+
+## #188
+An effect or an annotation carries words and associations from the turn it was filed in and from the record it touches, so it may reach only where both could. Taking the narrowest keeps a correction filed in a private turn from carrying those words into the common room, and a face from making a private record answer to a wider turn. In place and a revision are the record's own words, so they keep the record's domain as before, and the preview says so, so she can choose an annotation instead. Absent rather than marked, because a mark would itself say that a report exists. No filing number is rendered into a file because rendered files travel further than her context.
+
+The original turn of a legacy filing cannot be reconstructed. Activation and adding a found citation are fresh choices, so their turns supply the restriction we can establish alongside the subject’s. His route has no turn, and an annotation already shown on reads involved no new choice. The subject therefore governs those reads and his route. Distinct private rooms have no shared context in which both sets of words can be shown (Andrew, 226.8/q1).

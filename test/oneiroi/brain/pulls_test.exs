@@ -11,6 +11,7 @@ defmodule Oneiroi.Brain.PullsTest do
   alias Oneiroi.Brain.Pulls.Diff
   alias Oneiroi.Brain.Pulls.Fake
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.ToolUse
 
   setup do
     witness = Oneiroi.Fixtures.account!()
@@ -157,7 +158,12 @@ defmodule Oneiroi.Brain.PullsTest do
 
     # A client that raises: the tool says so and the turn goes on.
     Fake.raise_on(99)
-    out = Tools.run("pr_meta", ~s({"number": 99}), Process.get(:turn))
+    turn = Process.get(:turn)
+    {out, _} = Tools.execute("source", ~s({"action":"pr_meta","number":99}), turn)
+
+    assert [%{family: "source", action: "pr_meta", outcome: "failed", calls: 1}] =
+             eventually(fn -> ToolUse.own(turn.resident_id, %{}) end)
+
     assert out =~ "Not done:"
     assert out =~ "failed inside the platform"
 

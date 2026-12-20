@@ -17,9 +17,9 @@ defmodule Oneiroi.Kumbukumbu.Learning do
     this turn (with no feedback call, of something her outputs cite),
     once however many paths cross it; `w · r`.
   - `bonus`: walked, and something used was reached through it; B.
-  - `co-use`: both its ends are bookmarks used this turn, walked or not,
+  - `co-use`: both its ends are records used this turn, walked or not,
     created if none exists; D.
-  - `turn`: it is one of a used bookmark's two turn connections, created
+  - `turn`: it is one of a used record's two turn connections, created
     at A.
   - `charge`: walked, a list was given, nothing used and something
     returned and unused was reached through it; E. Never under the flag
@@ -103,14 +103,13 @@ defmodule Oneiroi.Kumbukumbu.Learning do
   end
 
   defp co_use(used) do
-    bookmarks = Enum.filter(used, &String.starts_with?(&1, "bookmark/"))
-    for u <- bookmarks, v <- bookmarks, u != v, uniq: true, do: key(u, v)
+    for u <- used, v <- used, u != v, uniq: true, do: key(u, v)
   end
 
   defp turn_connections(_used, nil), do: []
 
   defp turn_connections(used, turn) do
-    for u <- used, String.starts_with?(u, "bookmark/"), k <- [key(u, turn), key(turn, u)], do: k
+    for u <- used, u != turn, k <- [key(u, turn), key(turn, u)], do: k
   end
 
   defp add(map, keys, step),

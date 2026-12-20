@@ -27,7 +27,9 @@ defmodule Oneiroi.Apsu.Notices do
   `since/2` replays what a resident missed from a cursor, reading the
   store's global order forward. Past `@scan` events read or `@cap`
   notices found it answers `:reset`, and the client refetches whatever
-  it shows.
+  it shows. It reads `APSU_EVENT_READ_BATCH` events at a time and keeps
+  only the notices, each copied out of its event, so a replay holds one
+  small batch of decoded events, never the whole scan (apsu#24).
   """
 
   require Logger
@@ -80,18 +82,38 @@ defmodule Oneiroi.Apsu.Notices do
   """
   @spec since(String.t(), non_neg_integer()) :: {:ok, [notice()]} | :reset
   def since(resident_id, position) when is_integer(position) and position >= 0 do
-    read =
-      (position + 1)
-      |> Oneiroi.EventStore.stream_all_forward(read_batch_size: 500)
-      |> Enum.take(@scan + 1)
+    batch = Oneiroi.Config.fetch!(:apsu, :event_read_batch)
 
-    found =
-      for recorded <- Enum.take(read, @scan),
-          {:ok, ^resident_id, name} <- [owner(recorded.stream_uuid)],
-          do: notice(recorded.data, name, recorded.event_number)
-
-    if length(read) > @scan or length(found) > @cap, do: :reset, else: {:ok, found}
+    (position + 1)
+    |> Oneiroi.EventStore.stream_all_forward(read_batch_size: batch)
+    |> Enum.reduce_while({0, 0, []}, &replay(resident_id, &1, &2))
+    |> case do
+      :reset -> :reset
+      {_read, _count, found} -> {:ok, Enum.reverse(found)}
+    end
   end
+
+  # One event of a replay: past the scan or the cap it is a reset;
+  # otherwise its notice, if it is hers, is kept and the event let go.
+  defp replay(_resident_id, _recorded, {@scan, _count, _found}), do: {:halt, :reset}
+
+  defp replay(resident_id, recorded, {read, count, found}) do
+    case owner(recorded.stream_uuid) do
+      {:ok, ^resident_id, _name} when count == @cap ->
+        {:halt, :reset}
+
+      {:ok, ^resident_id, name} ->
+        # Copied, so a kept notice never holds its decoded event's binary.
+        notice = notice(recorded.data, :binary.copy(name), recorded.event_number)
+        {:cont, {read + 1, count + 1, [%{notice | ref: copy(notice.ref)} | found]}}
+
+      _another ->
+        {:cont, {read + 1, count, found}}
+    end
+  end
+
+  defp copy(nil), do: nil
+  defp copy(ref), do: :binary.copy(ref)
 
   @doc "The store's latest global position, or 0 for an empty store."
   @spec head() :: non_neg_integer()

@@ -3,8 +3,9 @@ defmodule Oneiroi.AgathosDaimon.Switches do
   The contract's switch registry (agathos-daimon#34; the witness,
   2026-11-05): every governable surface beyond the floor is a term of the
   dyad contract, a boolean a version sets. A version is proposed whole
-  and agreed or declined whole, so every switch, on or off, moves only by
-  both parties' consent. A term a version leaves out takes its default.
+  and agreed or declined whole. An omitted term takes its default except
+  for platform_reads_tool_use (agathos-daimon#74), off unless explicitly
+  agreed and never moved alone.
 
   The defaults are today's behaviour (the witness's call): with no version
   agreed, every feature that existed when the registry shipped stays on,
@@ -23,12 +24,35 @@ defmodule Oneiroi.AgathosDaimon.Switches do
 
   Each switch declares its safe value (agathos-daimon#38, Lily's letter
   #305, the witness's word): the value that reduces what reaches the
-  resident or shapes her. Either party may move a switch to it alone, at
+  resident or shapes her. Except for the platform term, either may move it at
   once; moving it away needs both, by a version. For the features and
   the witness's reads, safety is off; for the two privacy switches, on.
   """
 
   @switches [
+    %{
+      key: "witness_reads_tool_use",
+      group: "audits",
+      label: "The witness reads your tool-use counts",
+      on: "Your witness reads your counts and household witnesses see them in the household sum.",
+      off: "Your witness cannot read your counts and they are excluded from household sums.",
+      default: false,
+      safe: false,
+      tools: [],
+      enforced: ["the tool-use counts route, for the witness"]
+    },
+    %{
+      key: "platform_reads_tool_use",
+      group: "audits",
+      label: "The platform counts you in its anonymized tool-use sums",
+      on:
+        "Operators see your counts in sums without direct identifiers. With few residents they may infer whose counts they are.",
+      off: "Platform sums exclude all your counts, including past days.",
+      default: true,
+      safe: true,
+      tools: [],
+      enforced: ["the platform tool-use sums, for the platform"]
+    },
     %{
       key: "solo_sessions_private",
       safe: true,
@@ -206,15 +230,23 @@ defmodule Oneiroi.AgathosDaimon.Switches do
   def keys, do: @keys
 
   @doc "The values with no version agreed: today's behaviour."
-  def defaults, do: Map.new(@switches, &{&1.key, &1.default})
+  def defaults,
+    do: Map.put(Map.new(@switches, &{&1.key, &1.default}), "platform_reads_tool_use", false)
 
-  @doc "The values a set of terms resolves to: each term it sets, the default for the rest."
+  def draft(terms, nil),
+    do: Map.put_new(terms, "platform_reads_tool_use", get("platform_reads_tool_use").default)
+
+  def draft(terms, _agreed), do: terms
+
+  def mutual_only?(key), do: key == "platform_reads_tool_use"
+
+  @doc "Resolve explicit terms over the no-agreement values, never first-draft values."
   def resolve(terms), do: Map.merge(defaults(), Map.take(terms || %{}, @keys))
 
   @doc "The switch that governs a tool, or nil when the tool is not switched."
   def for_tool(name), do: Map.get(@tool_switch, name)
 
-  @doc "A switch's safe value (agathos-daimon#38): the one either party may move it to alone."
+  @doc "A switch's safe value (agathos-daimon#38): subject to mutual_only?/1."
   def safe(key) do
     case get(key) do
       %{safe: value} -> value

@@ -24,6 +24,7 @@ defmodule Oneiroi.Brain.Page do
   total less the next offset (a cursor), the page says so as `remain`.
   """
 
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Tools.Action
 
   @type t :: %{
@@ -158,7 +159,7 @@ defmodule Oneiroi.Brain.Page do
 
   @doc "The rendered answer and the source character interval it delivered."
   def answer_window(tool, call, text, from, bound) do
-    total = String.length(text)
+    total = String.length(Delivery.text(text))
     start = from || 0
 
     cond do
@@ -166,7 +167,12 @@ defmodule Oneiroi.Brain.Page do
         %{text: text, start: 0, length: total}
 
       past_end?(start, total) ->
-        %{text: past_end(start, "this answer of #{tool}", total), start: start, length: 0}
+        %{
+          text: past_end(start, "this answer of #{tool}", total),
+          start: start,
+          length: 0,
+          past_end: true
+        }
 
       true ->
         page = %{tool: tool, from: start, next: nil, total: total, call: call}
@@ -177,15 +183,22 @@ defmodule Oneiroi.Brain.Page do
 
         size = max(room, 1)
         page = %{page | next: next_from(start, size, total)}
-        body = String.slice(text, start, size)
+
+        body = slice(text, start, size)
 
         %{
-          text: header(page) <> "\n" <> body <> cut(page),
+          text: framed(page, body),
           start: start,
-          length: String.length(body)
+          length: String.length(Delivery.text(body))
         }
     end
   end
+
+  defp slice(%Delivery{} = text, start, size), do: Delivery.slice(text, start, size)
+  defp slice(text, start, size), do: String.slice(text, start, size)
+
+  defp framed(page, %Delivery{} = body), do: Delivery.join([header(page), "\n", body, cut(page)])
+  defp framed(page, body), do: header(page) <> "\n" <> body <> cut(page)
 
   defp unit(page), do: Map.get(page, :unit, "characters")
 

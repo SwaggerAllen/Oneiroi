@@ -111,21 +111,61 @@ defmodule OneiroiWeb.DelegationRoutesTest do
              ctx.account |> login() |> post(path, body) |> json_response(404)
   end
 
-  test "a stale lease is refused with its word", ctx do
-    :ok =
-      Kumbukumbu.close_turn(
-        ctx.lily.id,
-        key(ctx),
-        ctx.turn,
-        "stop",
-        Actor.new(:resident, ctx.lily.id)
-      )
+  test "a stale lease, its conversation ended, is refused with its word", ctx do
+    :ok = Kumbukumbu.end_session(ctx.lily.id, key(ctx), "exit", Actor.new(:resident, ctx.lily.id))
 
     path = "/v1/residents/#{ctx.lily.id}/delegations"
     body = %{step: ctx.step, lease: ctx.lease, worktree: "/home/w/Oneiroi/lily-code/wt-a"}
 
     assert %{"error" => %{"details" => %{"refusal" => "stale_lease"}}} =
              ctx.primary |> bearer() |> post(path, body) |> json_response(409)
+  end
+
+  test "a step her primary takes over MCP from its turn is bound there, and the delegate path accepts it",
+       ctx do
+    me = Actor.new(:resident, ctx.lily.id)
+    h = ctx.account.id
+    Fixtures.agreed!(ctx.lily.id, h)
+
+    {:ok, n} =
+      Sunna.queue_open_task(
+        h,
+        %{
+          project: "p",
+          slug: "t2",
+          title: "T2",
+          outcome: "built",
+          layers: [[%{name: "Build", type: "implement", assignee: "coder:#{ctx.lily.id}"}]]
+        },
+        me
+      )
+
+    act = "#{n}.1"
+    assert Sunna.binding(h, n, act) == nil
+
+    assert %{"result" => %{"isError" => false, "content" => [%{"text" => text}]}} =
+             ctx.primary
+             |> bearer()
+             |> post("/mcp", %{
+               jsonrpc: "2.0",
+               id: 1,
+               method: "tools/call",
+               params: %{
+                 name: "queue",
+                 arguments: %{action: "move", move: "take", task: n, act: act, turn: ctx.turn}
+               }
+             })
+             |> json_response(200)
+
+    assert text =~ "take recorded"
+    key = key(ctx)
+    assert %{state: :live, session_key: ^key} = Sunna.binding(h, n, act)
+
+    path = "/v1/residents/#{ctx.lily.id}/delegations"
+    body = %{step: act, lease: ctx.lease, worktree: "/home/w/Oneiroi/lily-code/wt-b"}
+
+    assert %{"session_key" => ^key} =
+             ctx.primary |> bearer() |> post(path, body) |> json_response(201)
   end
 
   defp key(ctx) do

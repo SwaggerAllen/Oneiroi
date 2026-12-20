@@ -141,7 +141,7 @@ defmodule OneiroiWeb.TraversalJSON do
       ],
       properties: %{
         id: %Schema{type: :string},
-        origin: %Schema{type: :string, enum: ["default_context", "tool"]},
+        origin: %Schema{type: :string, enum: ~w(default_context citation_arrivals tool)},
         expression: %Schema{type: :string},
         at: %Schema{type: :string, format: :"date-time"},
         turn_ref: nullable(:string),

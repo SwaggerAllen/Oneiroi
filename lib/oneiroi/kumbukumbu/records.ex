@@ -16,6 +16,18 @@ defmodule Oneiroi.Kumbukumbu.Records do
   the write, and a short form comes back canonical.
   """
 
+  @doc "Bookmark matches above the face floor. Trial and preview modes only use cached vectors."
+  @callback bookmark_faces(String.t(), map() | nil, list(), float(), atom(), [integer()]) :: [
+              map()
+            ]
+
+  @doc "Current retrieval identity and inherited policy for an owner target."
+  @callback recall_metadata(String.t(), String.t()) :: map() | nil
+  @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
+  @callback recall_metadata_many(String.t(), [String.t()]) :: map()
+  @callback recall_history(String.t(), [String.t()]) :: map()
+  @optional_callbacks recall_metadata: 2, recall_metadata_many: 2, recall_history: 2
+
   @doc "`:ok` when the row exists for the resident, `:absent` when it does not."
   @callback exists(resident_id :: String.t(), kind :: String.t(), id :: String.t()) ::
               :ok | :absent
@@ -28,6 +40,9 @@ defmodule Oneiroi.Kumbukumbu.Records do
   """
   @callback check_citations(writer :: term(), fields :: map(), keys :: [term()]) ::
               {:ok, map(), [map()]} | {:error, term()}
+
+  @doc "Authored citation occurrences from the library's canonical grammar, in word order."
+  @callback citation_occurrences(String.t()) :: [map()]
 
   @doc """
   A record's citations kept as it is written (seshat#145): the library

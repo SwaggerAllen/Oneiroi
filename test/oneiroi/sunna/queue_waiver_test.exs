@@ -196,6 +196,72 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
     assert Enum.any?(events, &match?(%E.ReviewWaived{act: "30.3", from: "30.1"}, &1))
   end
 
+  defp mark_move(s, action, args) do
+    run(s, %C.ChangeMark{
+      actor: andrew(),
+      id: @h,
+      at: @at,
+      task: 30,
+      action: action,
+      args: args,
+      witness: "witness:#{@h}",
+      members: ["witness:#{@h}"]
+    })
+  end
+
+  test "assignment to a standing reviewer cannot waive or finish the last review while marked" do
+    s =
+      fold(
+        %QueueTask{},
+        opened([[review("30.1", "resident:#{@lily}")], [review("30.2", "resident:#{@scarlett}")]])
+      )
+
+    {_, s} = decide(s, "30.1", lily(), "approved", waive_rest: true)
+    {_, s} = mark_move(s, "mark", %{"question" => "Why?"})
+
+    assert {[%E.ActivityAssigned{}], assigned} =
+             run(s, %C.AssignActivity{
+               actor: andrew(),
+               id: @h,
+               at: @at,
+               task: 30,
+               act: "30.2",
+               assignee: "resident:#{@lily}",
+               builders: []
+             })
+
+    assert view(assigned, "30.2") == :ready
+
+    assert {[%E.MarkChanged{}, %E.ReviewWaived{}, %E.TaskCompleted{}], _} =
+             mark_move(assigned, "mark_answer", %{"answer" => "proceed", "note" => "yes"})
+  end
+
+  test "17: changing the outcome preserves the reviewer's standing instruction" do
+    s =
+      fold(
+        %QueueTask{},
+        opened([[review("30.1", "resident:#{@lily}")], [review("30.2", "resident:#{@scarlett}")]])
+      )
+
+    {_, s} = decide(s, "30.1", lily(), "approved", waive_rest: true)
+    {_, s} = mark_move(s, "mark", %{"question" => "Why?"})
+
+    {[%E.OutcomeChanged{}], after_change} =
+      mark_move(s, "mark_answer", %{
+        "answer" => "proceed_revised",
+        "outcome" => "another",
+        "class" => "change",
+        "note" => "new scope"
+      })
+
+    assert after_change.tasks[30].waivers == s.tasks[30].waivers
+
+    assert QueueReads.waivers([
+             %{what: "standing waiver", outcome: "resident:#{@lily}"},
+             %{what: "outcome changed"}
+           ]) == ["resident:#{@lily}"]
+  end
+
   test "a standing waiver follows a reassignment: given to her while ready, it is waived; taken from her, it is not" do
     s =
       fold(
@@ -292,7 +358,7 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
       assert {[%E.MergeSettled{}, %E.ReleaseAwaited{act: "30.3"}], _s} = run(s, settle)
     end
 
-    test "the platform's merge settles it, approved, waived or undecided, naming the gate" do
+    test "platform settlement refuses an undecided review and accepts its own waiver" do
       {_e, s} = decide(merge_task(), "30.1", scarlett(), "approved")
 
       settle = %C.SettleAutoMerge{
@@ -302,12 +368,25 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
         task: 30,
         act: "30.2",
         sha: "feed601",
-        gate: "approved by Scarlett"
+        gate: "signed off by 30.2, waived by the witness"
       }
 
-      assert {[%E.MergedByPlatform{gate: "approved by Scarlett", pr: @pr}, %E.ReleaseAwaited{}],
-              s2} =
+      assert {{:error, %{site: :sunna_queue_merge_not_awaited}}, ^s} = run(s, settle)
+      {_events, s} = decide(s, "30.2", andrew(), "waived")
+
+      assert {[
+                %E.MergedByPlatform{gate: "signed off by 30.2, waived by the witness", pr: @pr},
+                %E.ReleaseAwaited{}
+              ], s2} =
                run(s, settle)
+
+      {_, marked} = mark_move(s, "mark", %{"question" => "Why?"})
+      {[%E.MarkChanged{}], held} = run(marked, settle)
+
+      assert {[%E.MarkChanged{}, %E.MergedByPlatform{gate: gate}, %E.ReleaseAwaited{}], _} =
+               mark_move(held, "mark_answer", %{"answer" => "proceed", "note" => "yes"})
+
+      assert gate == settle.gate
 
       assert s2.acts["30.2"].status == "done"
 

@@ -53,7 +53,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.QueueStore, as: S
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.TaskRouter
+  alias Oneiroi.Sunna.TaskMoves
   alias Oneiroi.Sunna.WorkLoop
   alias Oneiroi.Sunna.WorkRouter
 
@@ -302,7 +302,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
     # His wake is his bell's notice, pushed by the bell's push and never
     # counted (brain#174); a context letter has no witness to reach.
     if w["kind"] in ["post", "platform"] do
-      with {:ok, _} <- TaskRouter.dispatch_sited(command), do: {:ok, :bell}
+      with {:ok, _} <- TaskMoves.dispatch_move(command), do: {:ok, :bell}
     else
       {:ok, :nobody}
     end

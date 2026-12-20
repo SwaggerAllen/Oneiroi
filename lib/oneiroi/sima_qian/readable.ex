@@ -111,6 +111,174 @@ defmodule Oneiroi.SimaQian.Readable do
     end
   end
 
+  @doc "Whether a line of this type on this stream is one a day's conversations show (`conversation_day/4`)."
+  @spec shown?(String.t(), String.t()) :: boolean()
+  def shown?(type, stream) do
+    String.starts_with?(stream, "conversation-") and
+      String.starts_with?(type, @events) and
+      String.replace_prefix(type, @events, "") in @shown
+  end
+
+  @doc """
+  A day's conversations rendered as its lines arrive (sima-qian#94), the
+  same bytes `conversation_day/4` renders from the whole day: each
+  session's rendering appended to a file of its own under a directory of
+  the spool's, a private session's counts kept instead, so nothing of the
+  day is held but the line in hand. `feed/2` takes each line in sequence
+  order, `spooled/2` writes the day's file, `discard/1` lets the spool go.
+  """
+  @spec spool(String.t(), map(), MapSet.t()) :: map()
+  # The spool's directory is its own under the temp dir, its files named
+  # by an ordinal, never by a session key.
+  # sobelow_skip ["Traversal.FileModule"]
+  def spool(day, opened, private) do
+    dir =
+      Path.join(System.tmp_dir!(), "oneiroi-day-#{day}-#{System.unique_integer([:positive])}")
+
+    %{day: day, opened: opened, private: private, dir: dir, sessions: %{}, order: []}
+  end
+
+  @doc "Adds one decoded line, in sequence order, to a day's spool; a line the day does not show changes nothing."
+  @spec feed(map(), map()) :: map()
+  def feed(%{} = spool, line) do
+    if conversation_type(line) in @shown, do: fed(spool, line), else: spool
+  end
+
+  defp fed(spool, line) do
+    key = key(line)
+    {session, spool} = session_of(spool, key)
+    %{spool | sessions: Map.put(spool.sessions, key, add(session, line, spool.day))}
+  end
+
+  # sobelow_skip ["Traversal.FileModule"]
+  defp session_of(spool, key) do
+    case Map.fetch(spool.sessions, key) do
+      {:ok, session} ->
+        {session, spool}
+
+      :error ->
+        private? = MapSet.member?(spool.private, key)
+
+        io =
+          if not private? do
+            File.mkdir_p!(spool.dir)
+            File.open!(Path.join(spool.dir, "#{length(spool.order)}.md"), [:write, :binary])
+          end
+
+        session = %{private?: private?, io: io, turns: 0, messages: 0, failed: 0}
+        {session, %{spool | order: [key | spool.order]}}
+    end
+  end
+
+  defp add(%{private?: false, io: io} = session, line, day) do
+    IO.binwrite(io, shown(line, day))
+    session
+  end
+
+  defp add(session, line, _day) do
+    case conversation_type(line) do
+      "TurnCaptured" ->
+        messages = length(line["data"]["messages"] || [])
+        %{session | turns: session.turns + 1, messages: session.messages + messages}
+
+      "CaptureFailed" ->
+        %{session | failed: session.failed + 1}
+
+      _other ->
+        session
+    end
+  end
+
+  @doc """
+  Writes the spooled day's conversations under `root` (the repository
+  root), `conversation_day/4`'s bytes, and returns its path; nil, and no
+  file, when no session showed anything that day.
+  """
+  @spec spooled(map(), Path.t()) :: String.t() | nil
+  def spooled(%{order: []}, _root), do: nil
+
+  # The path is the renderer's, a day and a fixed name.
+  # sobelow_skip ["Traversal.FileModule"]
+  def spooled(spool, root) do
+    close(spool)
+    path = path({:day, spool.day})
+    full = Path.join(root, path)
+    File.mkdir_p!(Path.dirname(full))
+    out = File.open!(full, [:write, :binary])
+
+    try do
+      IO.binwrite(out, day_head(spool.day))
+
+      # `conversation_day/4` trims the sessions' trailing whitespace:
+      # what is still held at the end is that whitespace, and is dropped.
+      _trailing =
+        spool.order
+        |> Enum.reverse()
+        |> Enum.with_index()
+        |> Enum.reduce("", fn {key, n}, held ->
+          held = if n > 0, do: trimmed(out, "\n", held), else: held
+          session = Map.fetch!(spool.sessions, key)
+          opened = spool.opened[key]
+          heading = "## #{kind(opened)} session `#{key}`\n\n" <> opening(spool.day, opened)
+          held = trimmed(out, heading, held)
+          body(out, spool, n, session, held)
+        end)
+
+      IO.binwrite(out, "\n")
+    after
+      File.close(out)
+    end
+
+    path
+  end
+
+  defp body(out, _spool, _n, %{private?: true} = s, held),
+    do: trimmed(out, locked_counts(s.turns, s.messages, s.failed), held)
+
+  # sobelow_skip ["Traversal.FileModule"]
+  defp body(out, spool, n, _session, held) do
+    Path.join(spool.dir, "#{n}.md")
+    |> File.stream!(65_536)
+    |> Enum.reduce({held, ""}, fn chunk, {held, partial} ->
+      case :unicode.characters_to_binary(partial <> chunk) do
+        {:incomplete, whole, rest} -> {trimmed(out, whole, held), rest}
+        whole when is_binary(whole) -> {trimmed(out, whole, held), ""}
+        {:error, _whole, _rest} -> {trimmed(out, partial <> chunk, held), ""}
+      end
+    end)
+    |> then(fn {held, partial} -> trimmed(out, partial, held) end)
+  end
+
+  # Writes `piece` but its trailing whitespace, which it holds instead
+  # until something else follows it: so the file ends as `String.trim_trailing/1`
+  # of the whole would, without the whole in hand.
+  defp trimmed(_out, "", held), do: held
+
+  defp trimmed(out, piece, held) do
+    case String.trim_trailing(piece) do
+      "" ->
+        held <> piece
+
+      kept ->
+        IO.binwrite(out, [held, kept])
+        binary_part(piece, byte_size(kept), byte_size(piece) - byte_size(kept))
+    end
+  end
+
+  @doc "Lets a spool go: its files closed and removed."
+  @spec discard(map()) :: :ok
+  # sobelow_skip ["Traversal.FileModule"]
+  def discard(spool) do
+    close(spool)
+    File.rm_rf(spool.dir)
+    :ok
+  end
+
+  defp close(spool) do
+    for {_key, %{io: io}} <- spool.sessions, io != nil, do: File.close(io)
+    :ok
+  end
+
   @doc "The copies that read the whole history: the bookmarks and the gift reads."
   @spec whole([map()], MapSet.t()) :: [{String.t(), String.t()}]
   def whole(lines, private), do: bookmarks(lines, private) ++ gift_reads(lines)
@@ -142,6 +310,10 @@ defmodule Oneiroi.SimaQian.Readable do
         session(day, key, session_events, opened[key], MapSet.member?(private, key))
       end)
 
+    day_head(day) <> String.trim_trailing(sessions) <> "\n"
+  end
+
+  defp day_head(day) do
     """
     # Conversations, #{day}
 
@@ -150,7 +322,7 @@ defmodule Oneiroi.SimaQian.Readable do
     the event lines are the record, and this file is never read back
     or searched.
 
-    """ <> String.trim_trailing(sessions) <> "\n"
+    """
   end
 
   defp session(day, key, events, opened, private?) do
@@ -192,10 +364,13 @@ defmodule Oneiroi.SimaQian.Readable do
     turns = Enum.filter(events, &(conversation_type(&1) == "TurnCaptured"))
     messages = Enum.sum(Enum.map(turns, &length(&1["data"]["messages"] || [])))
     failed = Enum.count(events, &(conversation_type(&1) == "CaptureFailed"))
+    locked_counts(length(turns), messages, failed)
+  end
 
+  defp locked_counts(turns, messages, failed) do
     "Private: a solo session the dyad contract keeps to the resident until she " <>
       "shares it (spec §6.3). Its words are not rendered here. On this day: " <>
-      "#{count(length(turns), "turn")}, #{count(messages, "message")}, " <>
+      "#{count(turns, "turn")}, #{count(messages, "message")}, " <>
       "#{count(failed, "failed capture")}.\n\n"
   end
 

@@ -131,8 +131,14 @@ defmodule Oneiroi.Brain.Runner.Service do
   @doc "Starts a leased turn: its context, opened as the platform's turn opens."
   @spec start(String.t(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
   def start(resident_id, ref, adapter) do
-    with {:ok, pid, _turn} <- Board.touch(resident_id, ref, adapter, Clock.now()),
-         do: Runner.ask(pid, :start, @ask_ms)
+    with {:ok, pid, turn} <- Board.touch(resident_id, ref, adapter, Clock.now()) do
+      if turn.stopped do
+        {:error,
+         Error.new(:brain_runner_turn_stopped, :brain_runner_restart_stopped, turn_ref: ref)}
+      else
+        Runner.ask(pid, :start, @ask_ms)
+      end
+    end
   end
 
   @doc "What a leased turn is doing, said to the app; the lease extended."
@@ -147,7 +153,11 @@ defmodule Oneiroi.Brain.Runner.Service do
   @spec complete(String.t(), String.t(), String.t(), map()) :: :ok | {:error, term()}
   def complete(resident_id, ref, adapter, done) do
     with {:ok, pid, turn} <- Board.take(resident_id, ref, adapter, Clock.now()) do
-      Runner.ask(pid, {:complete, Map.put(done, :tools, turn.tools)}, @ask_ms)
+      Runner.ask(
+        pid,
+        {:complete, Map.merge(done, %{tools: turn.tools, cause: turn.stopped})},
+        @ask_ms
+      )
     end
   end
 
@@ -183,10 +193,17 @@ defmodule Oneiroi.Brain.Runner.Service do
   does not hold it; without a pin, the one the call names (kumbukumbu#41),
   else its newest held, nil when it holds none.
   """
-  @spec turn_for(String.t(), String.t(), String.t() | nil, String.t() | nil) ::
-          {:ok, map()} | {:error, term()} | nil
-  def turn_for(resident_id, adapter, named, pinned),
-    do: Board.held_turn(resident_id, adapter, named, pinned)
+  @spec turn_for(String.t(), String.t(), String.t() | nil, String.t() | nil, String.t() | nil) ::
+          {:ok, map()} | {:error, term()} | {:safe_word, String.t()} | nil
+  def turn_for(resident_id, adapter, named, pinned, label),
+    do: Board.held_turn(resident_id, adapter, named, pinned, label)
+
+  @doc "Ask the turn task for this lease's listing without opening its context."
+  def listing(resident_id, adapter, named, pinned) do
+    with {:ok, pid, lease} <- Board.listing_target(resident_id, adapter, named, pinned) do
+      Runner.ask(pid, {:listing, lease}, @ask_ms)
+    end
+  end
 
   @doc "Keeps a tool call her runner turn made through MCP, captured with the turn as the platform's are."
   @spec tool_called(String.t(), String.t(), map()) :: :ok

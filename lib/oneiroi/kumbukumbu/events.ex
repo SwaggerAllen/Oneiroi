@@ -324,8 +324,10 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # none), as reported and never verified; it fills the turn's model
     # only where its start recorded none. Nil on earlier versions and on
     # every capture that reported none.
+    # Version 6 adds the first dropped call on a coder stop (kumbukumbu#202).
+    # Version 7 adds the tool lists by digest (kumbukumbu#216).
     use Oneiroi.Event,
-      version: 5,
+      version: 7,
       fields: [
         :id,
         :resident_id,
@@ -339,7 +341,9 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :reply_unavailable,
         :stopped,
         :model,
-        :surface_kind
+        :surface_kind,
+        :dropped_call,
+        :presentations
       ],
       added: [
         :sealed,
@@ -348,7 +352,9 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :reply_unavailable,
         :stopped,
         :model,
-        :surface_kind
+        :surface_kind,
+        :dropped_call,
+        :presentations
       ],
       instants: [:started_at]
   end
@@ -461,8 +467,26 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # citation without the slug, `transcript/<session>/<turn>`, when the
     # conversation knows the turn; nil when it does not, and on an older
     # event.
+    @doc "Numeric historical feedback is always a bookmark, never another kind with the same number."
+    def canonical(n, "feedback") when is_integer(n) and n > 0, do: "bookmark/#{n}"
+
+    def canonical(name, "feedback") when is_binary(name) do
+      case Integer.parse(name) do
+        {n, ""} when n > 0 -> "bookmark/#{n}"
+        _ -> name
+      end
+    end
+
+    def canonical(target, _), do: target
+
+    # Version 4 adds the typed final feedback record. Version 5 adds
+    # authored citation routes alongside each return's original path.
+    # A key in `citation_paths` adds citation as an origin. Version 6
+    # stamps learning consent and canonical evidence. Nil on older events
+    # preserves their original bookmark-only learning fold. Version 7 adds
+    # report origins separately from learned paths (kumbukumbu#228).
     use Oneiroi.Event,
-      version: 4,
+      version: 7,
       fields: [
         :id,
         :resident_id,
@@ -470,14 +494,27 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :turn_ref,
         :ref,
         :uses,
+        :learning,
         :embedding_model,
         :outputs,
         :feedback,
         :paths,
         :turn,
-        :feedback_record
+        :feedback_record,
+        :citation_paths,
+        :reports
       ],
-      added: [:embedding_model, :outputs, :feedback, :paths, :turn, :feedback_record]
+      added: [
+        :embedding_model,
+        :outputs,
+        :feedback,
+        :paths,
+        :turn,
+        :feedback_record,
+        :citation_paths,
+        :learning,
+        :reports
+      ]
   end
 
   defmodule Compacted do

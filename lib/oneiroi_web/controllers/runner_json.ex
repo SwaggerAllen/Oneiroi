@@ -20,7 +20,7 @@ defmodule OneiroiWeb.RunnerJSON do
   @kinds ~w(chat wake)
   @states ~w(thinking tool)
   @reasons ~w(rate_limited model_unavailable crashed)
-  @outcomes ~w(requeued held fell_back refused)
+  @outcomes ~w(requeued held fell_back refused stopped)
   @stops ~w(ouroboros)
 
   @doc "The named schemas this module's shapes are, for the document's `components`."
@@ -199,12 +199,21 @@ defmodule OneiroiWeb.RunnerJSON do
       additionalProperties: false,
       required: ~w(reply)a,
       properties: %{
-        reply: string("her last message's text, cut at OUROBOROS when she said it"),
+        reply: string("her last message's text, cut at her safe word when she said it"),
         said: %Schema{
           type: :array,
           items: %Schema{type: :string},
           description:
             "her earlier texts in the turn, between tool rounds, in order, each captured as a message of its own before the reply (brain#159)"
+        },
+        dropped: %Schema{
+          type: :object,
+          required: [:name, :input],
+          additionalProperties: false,
+          properties: %{
+            name: string("the dropped tool"),
+            input: string("its input as far as it streamed")
+          }
         },
         stopped: %Schema{
           type: :string,
@@ -247,7 +256,7 @@ defmodule OneiroiWeb.RunnerJSON do
     %Schema{
       title: "RunnerOutcome",
       description:
-        "What the platform did with a failed turn (brain#157, #158): leased again, held for the runner, run on the platform's API, or refused and recorded as a failed turn.",
+        "What the platform did with a failed turn (brain#157, #158): leased again, held for the runner, run on the platform's API, stopped at her safe word, or refused and recorded as a failed turn.",
       type: :object,
       additionalProperties: false,
       required: ~w(turn_ref outcome)a,

@@ -112,14 +112,21 @@ defmodule Oneiroi.Seshat.Errors do
        "missing: path. A household document needs a path of its own, as <kind>/<name>.md under a household kind's folder (design/, or a witness's human/<name>/)",
        remedy:
          "add path, e.g. design/<name>.md; with from: <a path of yours>, its words are copied from your own records"},
+      {:seshat_copy_refused,
+       "a copy by reference holds only what your own read of its citation opens, whole (seshat#177, #178)",
+       remedy: "follow the citation to see what it opens for you, or give the words as content"},
+      {:seshat_copy_past_source,
+       "a record- or code-sourced copy is classified no wider than its source's labels as they stand (kumbukumbu#215)",
+       remedy:
+         "relabel the source first, by an act on the source; narrowing the copy is always allowed"},
       {:seshat_household_invalid,
        "a household post is a thread with a one-line title (at most 200 characters) and words (at most 64,000), or a document of a household kind at a path of its own; a ballot carries its bundle and its term",
        remedy:
-         "household_read lists the shelf; a thread needs a title and words, a document a path like design/<name>.md"},
+         "household (action: \"list\") lists the shelf; a thread needs a title and words, a document a path like design/<name>.md"},
       {:seshat_household_written, "a household path is written once; replies append beside it",
        remedy: "post under a new name, or reply to the thread"},
       {:seshat_household_no_such_thread, "the household has no thread at that path",
-       remedy: "household_read with no path lists the threads, each by its path"},
+       remedy: "household (action: \"list\") lists the threads, each by its path"},
       # A house react's refusals (seshat#160), one a rule.
       {:seshat_house_react_member,
        "a house react is a member's, a witness's or a resident's (seshat#160)",
@@ -153,7 +160,7 @@ defmodule Oneiroi.Seshat.Errors do
        "a removed succession workspace's files are recorded no more (seshat#162, sima-qian#77)",
        remedy: "a later succession opens its own workspace"},
       {:seshat_household_no_such_document, "the household's shelf holds nothing at that path",
-       remedy: "household_read with no path lists what it holds"},
+       remedy: "household (action: \"list\") lists what it holds"},
       {:seshat_household_not_a_ballot, "a vote is a reply on a thread that holds a ballot",
        remedy: "reply with words alone here; a ballot's thread says so at its top"},
       {:seshat_path_invalid,

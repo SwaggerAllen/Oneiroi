@@ -130,6 +130,19 @@ every stream shares. The replay is bounded and says `reset` past its
 bounds, because a client away for a week is cheaper to refetch than to
 replay.
 
+The replay once read the whole scan, up to 5,001 events, decoded in
+batches of 500 and all held at once before any was looked at, though a
+notice needs only an event's stream, number, kind and ref. On
+2026-12-18 and 12-19 a page reconnecting from a cursor far behind held
+about 293 MB on the channel's heap decoding events, on an instance
+killed at 2 GiB, while a long session's events carried every turn's
+context. Its memory was the scan times the largest event, set by how
+far behind the page was. Read in the event store's own small batch
+(apsu#68) and let go as it goes, it holds that batch and the notices.
+A kept field of a decoded event can point into the event's whole
+payload, so each notice is copied out, or 500 of them could still pin
+500 events.
+
 ## #25
 
 The question on 2026-11-13 was which calls are slow and why, and the
@@ -332,3 +345,73 @@ from turning a timing comparison into a comparison between builds.
 Queue edits need a complete event history. A disposable database lets
 the scheduler claim work and exercise recovery without exposing a real
 household to those writes or relying on fabricated read projections.
+
+## #74
+
+Nothing pruned Oban's job table: every job ever run stayed, a few a
+minute from the crontab alone. Oban's unique check reads the worker's
+jobs in the period, and on a large table a check outran the pool's
+fifteen-second timeout inside the crontab's one transaction a minute,
+so that minute's jobs were lost and the Cron plugin crashed, several
+times an hour. The index on the worker and the insertion time (PR #357)
+makes the check's cost independent of the table's size; the retention
+bounds the table itself, so the scans, the vacuum and the backups stop
+growing with every job ever run.
+
+Ninety days is the witness's choice, and he asked that some record of
+each job outlive it. Oban's own pruner deletes with no record, so the
+pass is the platform's: it moves each job to an archive in the same
+transaction that deletes it, so a job is neither lost between the two
+nor archived twice, and it locks the rows it takes and skips those
+another pass holds. The archive keeps what an operator needs to see
+what ran and how it ended, and nothing of what it ran on: a job's
+arguments and meta can carry residents' words, which the platform keeps
+in their own records and has no reason to keep twice; the last error is
+scrubbed of credentials, as the operator's discarded jobs are, and cut
+short. The batches are bounded so each transaction holds its locks
+briefly, and a pass is bounded so it never runs long beside the queues.
+
+The archive itself grows without bound, a row a finished job, by
+design: it is the record that outlives the retention. Its rows are
+small and fixed in shape, so it grows by the job rate alone; when its
+size matters, its own retention is a new decision.
+
+What readers see after the retention is stated in the decision
+because each reader was written when nothing was ever removed. The
+regression sweep, the work loop's liveness check, the backfill, the
+operator's discarded jobs and the health pressure already treated a
+finished or missing job alike, or read only jobs still live or recent,
+and do not change. A resident judge's judging thread is found through
+her last judging wake's job, so a judge idle past the retention starts
+a new sealed thread; judging that long idle is a stall a person
+answers by hand anyway, and the thread's sealing is unchanged. The
+unique jobs whose period is unbounded and that count completed jobs
+(the task sessions', question, listen and task wakes, the free-time
+and work turns, the coder reactions, the regression run, screening,
+fork and oracle jobs) each key a one-time occasion (an event, a run, a
+turn, a day, a question), which is enqueued again only if its trigger
+fires again; past the retention such a repeat runs.
+
+## #75
+
+Lifeline (#20) cannot tell why a node stopped, and a rescued job with
+attempts left runs again: a job that is itself what kills the node runs
+again after every rescue, up to Oban's twenty attempts. From 2026-12-15
+to 2026-12-18 the nightly backup did exactly that: each run was killed
+for memory at 2 GiB, Lifeline put it back nine hours later, and the
+rerun killed the service again, so one heavy job took the whole platform
+down every nine hours for days (sima-qian#94 has the backup's side).
+Counting rescues bounds the chain without guessing which jobs are heavy:
+it is general, needs no per-worker attempts, and touches no job that
+fails on its own, since every attempt that ends on its own records an
+error and a rescue records none. The count needs no write and no new
+column; Oban's own rows carry it. Two lets a long job survive a deploy
+and one more stop, so an ordinary deploy never discards it; a bound,
+not measured. Low max_attempts on heavy workers was weighed and left: it
+names the heavy jobs one by one, the next heavy job would be found the
+same way, and it also stops retries of ordinary failures that are
+safe. Discarding loses no work where it matters: the nightly jobs are
+incremental from their watermark, recorded only when a run lands, so the
+next night writes what the discarded one did not. The operator item is
+there because a discard here means something on the node needs a
+person, and a warning alone is gone on a restart.

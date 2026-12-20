@@ -11,6 +11,7 @@ defmodule Oneiroi.Brain.AdapterTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Vault
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
@@ -66,14 +67,33 @@ defmodule Oneiroi.Brain.AdapterTest do
         &(&1.label in ~w(madeleine transcript notice runtime coder_identity where near-miss tool_surface))
       )
       |> Enum.map(fn
-        %{label: "index"} -> {"index"}
+        %{label: "index"} ->
+          {"index"}
+
         # Its draws are random each read, so its size is too.
-        %{label: "exploration"} = row -> {"exploration", row.reason}
-        row -> {row.label, row.tokens, row.reason}
+        %{label: "exploration"} = row ->
+          assert row.reason =~ ~r/\d+ drawn at random/
+          {"exploration", String.replace(row.reason, ~r/\d+ drawn/, "N drawn")}
+
+        row ->
+          {row.label, row.tokens, row.reason}
       end)
+
+  def delivery(_, _, report, pid), do: send(pid, {:delivery, report})
 
   test "the prefix and the turn are the platform turn's sections, in its order, and the turn records what it handed over",
        ctx do
+    handler = make_ref()
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:oneiroi, :apsu, :common_delivery],
+        &__MODULE__.delivery/4,
+        self()
+      )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
     {:ok, prefix} = Oneiroi.Brain.adapter_prefix(ctx.id, runtime: "claude-code")
     assert prefix.parts == 1
     assert prefix.text =~ "You are Lily"
@@ -83,15 +103,15 @@ defmodule Oneiroi.Brain.AdapterTest do
     refute prefix.text =~ "bookmark number"
 
     {:ok, turn} =
-      Oneiroi.Brain.adapter_turn(ctx.id, ctx.key, "the heron", ctx.brain,
+      Oneiroi.Brain.adapter_turn(ctx.id, ctx.key, "bookmark number", ctx.brain,
         runtime: "claude-code",
         digest: prefix.digest
       )
 
     # The per-turn part: the index and after, and none of the prefix the
     # session already holds.
-    assert turn.text =~ ~r/#\d+ \d{4}-\d\d-\d\d bookmark number \d+/
-    assert turn.text =~ "memory (action: feedback, used: [numbers])"
+    assert turn.text =~ ~r/bookmark\/\d+ — bookmark number \d+/
+    assert turn.text =~ ":bookmark/"
     assert turn.text =~ "I will look for the heron."
     refute turn.text =~ "You are Lily"
     refute turn.text =~ "Curious about herons."
@@ -100,7 +120,7 @@ defmodule Oneiroi.Brain.AdapterTest do
 
     # The index's refs marked what it listed, as a platform turn's do.
     [listed | _] =
-      Regex.run(~r/#(\d+) \d{4}-\d\d-\d\d bookmark number/, turn.text, capture: :all_but_first)
+      Regex.run(~r/bookmark\/(\d+) — bookmark number/, turn.text, capture: :all_but_first)
 
     assert {:ok, %{last_indexed_at: %DateTime{}}, _span} =
              Kumbukumbu.bookmark(ctx.id, String.to_integer(listed))
@@ -108,7 +128,14 @@ defmodule Oneiroi.Brain.AdapterTest do
     Model.reply("Yes.", for: ctx.id)
 
     {:ok, %{turn_ref: platform}} =
-      Oneiroi.Brain.turn(ctx.id, ctx.main, "the heron", ctx.actor, surface_kind: :chat)
+      Oneiroi.Brain.turn(ctx.id, ctx.main, "bookmark number", ctx.actor, surface_kind: :chat)
+
+    for {route, ref} <- [adapter: turn.turn_ref, platform: platform] do
+      digest = Vault.recall_digest(ref)
+      assert_receive {:delivery, %{route: ^route, turn: ^digest, count: count} = report}
+      assert count > 0
+      refute Jason.encode!(report) =~ "bookmark number"
+    end
 
     adapter_rows = recorded(ctx, turn.turn_ref)
     assert comparable(adapter_rows) == comparable(recorded(ctx, platform))
@@ -120,6 +147,16 @@ defmodule Oneiroi.Brain.AdapterTest do
         do: assert(label in labels, "#{label} missing from #{inspect(labels)}")
 
     refute "transcript" in labels
+  end
+
+  test "positive 32a rollback retains the bookmark prompt and feedback surface", ctx do
+    configure(%{{:kumbukumbu, :common_memory_lines} => 0})
+
+    {:ok, turn} =
+      Oneiroi.Brain.adapter_turn(ctx.id, ctx.key, "the heron", ctx.brain, runtime: "codex")
+
+    assert turn.text =~ "memory (action: feedback, used: [numbers])"
+    assert turn.text =~ ~r/#\d+ \d{4}-\d\d-\d\d bookmark number/
   end
 
   test "a prefix section that changed since the session was given it rides the next turn, once",
@@ -164,7 +201,7 @@ defmodule Oneiroi.Brain.AdapterTest do
   test "with no digest the whole prefix rides the turn, and what does not fit is left out whole, named and not recorded",
        ctx do
     {:ok, turn} =
-      Oneiroi.Brain.adapter_turn(ctx.id, ctx.key, "the heron", ctx.brain,
+      Oneiroi.Brain.adapter_turn(ctx.id, ctx.key, "bookmark number", ctx.brain,
         runtime: "claude-code",
         limit: 2_400
       )

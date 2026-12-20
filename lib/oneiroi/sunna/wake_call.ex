@@ -38,7 +38,8 @@ defmodule Oneiroi.Sunna.WakeCall do
            :late,
            :answer_by,
            :surface_kind,
-           :surface_additions
+           :surface_additions,
+           :wake_refs
          ]) != [] &&
            Code.ensure_loaded?(port) && function_exported?(port, :wake_for, 5),
          do: port.wake_for(resident_id, key, note, purpose, opts),

@@ -53,7 +53,28 @@ describe('the read timeout', () => {
     expect(whyFailed(error)).toBe('the server answered with an error (502)');
   });
 
+  it('reads turn evidence with a safely encoded turn reference', async () => {
+    const payload = { turn_ref: 'n?1', facts: [] };
+    const fetch = vi.fn(async () => Response.json(payload));
+    vi.stubGlobal('fetch', fetch);
+    expect(await api.turnLearning('r1', 'n?1')).toEqual(payload);
+    expect(fetch).toHaveBeenCalledWith('/v1/residents/r1/retrieval/turns/n%3F1', expect.objectContaining({ method: 'GET' }));
+  });
+
   it('says an unreachable server plainly', () => {
     expect(whyFailed(new TypeError('Failed to fetch'))).toBe('the server could not be reached');
   });
+});
+
+it('only the individual tool-use read sends a resident id', async () => {
+  const fetch = vi.fn(async (_path: string) => Response.json({ counts: [] }));
+  vi.stubGlobal('fetch', fetch);
+  try {
+    await api.toolUse({ resident: 'r1' });
+    await api.toolUse('household');
+    await api.toolUse('platform');
+    expect(fetch.mock.calls.map(([path]) => path)).toEqual(['/v1/residents/r1/tool-use', '/v1/household/tool-use', '/v1/ops/tool-use']);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -184,6 +184,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Turn do
     field(:ending, :string)
     field(:reply_unavailable, :boolean, default: false)
     field(:stopped, :string)
+    field(:dropped_call, :string)
   end
 
   @type t :: %__MODULE__{}
@@ -290,6 +291,9 @@ defmodule Oneiroi.Kumbukumbu.Store.TurnSurface do
     field(:kind, :string)
     field(:opened_at, :utc_datetime_usec)
     field(:additions, {:array, :string}, default: [])
+    field(:presentations, {:array, :map})
+    field(:surface_digest, :string)
+    field(:capture_model, :string)
   end
 end
 

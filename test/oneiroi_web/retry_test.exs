@@ -92,7 +92,12 @@ defmodule OneiroiWeb.RetryTest do
 
     assert :ok = Kumbukumbu.capture(ctx.id, ctx.main, ref, reply.sent_at, [reply], ctx.brain)
 
-    uses = [%{stage: "used", target: "bookmark/1", via: "feedback"}]
+    route = %{from: "bookmark/2", to: "bookmark/1", type: "citation", label: "cites"}
+
+    uses = [
+      %{stage: "returned", target: "bookmark/1", via: "citation", citation_paths: [[route]]},
+      %{stage: "used", target: "bookmark/1", via: "feedback"}
+    ]
 
     opts = [
       feedback: %{reading: "list", used: ["bookmark/1"], refused: []},
@@ -131,6 +136,15 @@ defmodule OneiroiWeb.RetryTest do
              ctx.conn |> post(path) |> json_response(409)
 
     assert [%{used: 1}] = Kumbukumbu.retrieval({:resident, ctx.id}, target: "bookmark/1")
+
+    stream = "conversation-#{ctx.id}-#{ctx.main}"
+    assert {:ok, events} = Oneiroi.EventStore.read_stream_forward(stream, 0, 30)
+
+    assert [%{data: %{citation_paths: persisted_paths}}] =
+             Enum.filter(events, &match?(%Oneiroi.Kumbukumbu.Events.RetrievalRecorded{}, &1.data))
+
+    assert Jason.encode!(persisted_paths) |> Jason.decode!() ==
+             %{"bookmark/1" => [[Map.new(route, fn {key, value} -> {to_string(key), value} end)]]}
 
     assert {:ok, _, [%{turn_ref: ^ref, content: "Already delivered."}]} =
              Kumbukumbu.transcript({:account, ctx.account.id}, ctx.main)

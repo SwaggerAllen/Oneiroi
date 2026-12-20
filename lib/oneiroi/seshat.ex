@@ -99,14 +99,17 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Seshat.AtWrite
   alias Oneiroi.Seshat.Books
+  alias Oneiroi.Seshat.Canonical
   alias Oneiroi.Seshat.CitationIdentity
   alias Oneiroi.Seshat.CitationMigration
   alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.CopySource
   alias Oneiroi.Seshat.Digests
   alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Externals
   alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
+  alias Oneiroi.Seshat.Household.Edits
   alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.HouseholdRounds
@@ -130,6 +133,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.RebuildMark
   alias Oneiroi.Seshat.RecordCiters
   alias Oneiroi.Seshat.RecordTargets
+  alias Oneiroi.Seshat.ReportMatches
   alias Oneiroi.Seshat.Researches
   alias Oneiroi.Seshat.RetiredWitnessReads
   alias Oneiroi.Seshat.RewriteMaps
@@ -279,7 +283,11 @@ defmodule Oneiroi.Seshat do
   @impl Oneiroi.Component
   def oban_queues do
     [
-      {:seshat_nightly, cron: [{"15 3 * * *", Oneiroi.Seshat.IndexWorker}]},
+      {:seshat_nightly,
+       cron: [
+         {"15 3 * * *", Oneiroi.Seshat.IndexWorker},
+         {"@reboot", Oneiroi.Seshat.AnnotationRefreshWorker}
+       ]},
       # A household ballot closes at the instant its term ends (seshat#63).
       {:seshat_household, []},
       # The household beats' minute and the turns it fires (seshat#70).
@@ -519,6 +527,7 @@ defmodule Oneiroi.Seshat do
       with(
         {:ok, attrs, rewrites} <-
           AtWrite.check_fields(actor, stringed(attrs), ["content", "title"]),
+        {:ok, attrs} <- copied(actor, attrs),
         {:ok, answer} <- Household.post(actor, attrs, opts),
         do: {:ok, with_rewrites(answer, rewrites)}
       )
@@ -528,7 +537,11 @@ defmodule Oneiroi.Seshat do
   @spec household_edit(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(household_edit(actor, path, attrs, opts \\ []),
-    do: Household.edit(actor, path, attrs, Keyword.put(opts, :cite, &AtWrite.check/3))
+    do:
+      with(
+        {:ok, attrs} <- copied(actor, stringed(attrs)),
+        do: Household.edit(actor, path, attrs, Keyword.put(opts, :cite, &AtWrite.check/3))
+      )
   )
 
   @doc "A resident promotes a file of hers to the house (seshat#99): published at a commit, mirrored read-only at shared/<slug>/<path>, with its audience and terms."
@@ -673,6 +686,12 @@ defmodule Oneiroi.Seshat do
     do: Published.latest(resident_id, path)
   )
 
+  @doc "Current promoted mirrors for a resident participating in this household."
+  @spec recall_mirrors(Oneiroi.Actor.t(), String.t()) :: list()
+  defexport(recall_mirrors(actor, house),
+    do: Edits.recall_mirrors(actor, house)
+  )
+
   @doc "The household documents shared from a file of the resident's own, with the posts on each (seshat#84)."
   @spec household_shared_from(Oneiroi.Actor.t(), String.t()) :: [map()]
   defexport(household_shared_from(actor, path), do: Household.shared_from(actor, path))
@@ -725,6 +744,20 @@ defmodule Oneiroi.Seshat do
   # (seshat#148): the household's own modules never call back into the
   # resolution that reads them.
   defp stringed(attrs), do: Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
+
+  # A household write's `from` goes through the one resolver here, at
+  # the boundary (seshat#84 is its caller, seshat#177), unless the tool
+  # call resolved it already and hands the copy on.
+  defp copied(actor, %{"from" => from} = attrs) when is_binary(from) do
+    if Map.has_key?(attrs, "copied") do
+      {:ok, attrs}
+    else
+      with {:ok, copy} <- CopySource.resolve(actor, from),
+           do: {:ok, Map.put(attrs, "copied", copy)}
+    end
+  end
+
+  defp copied(_actor, attrs), do: {:ok, attrs}
 
   defp with_rewrites(answer, rewrites) when is_map(answer),
     do: Map.put(answer, :rewrites, rewrites)
@@ -904,11 +937,48 @@ defmodule Oneiroi.Seshat do
     do: MemoryReports.file(resident_id, attrs, actor, turn)
   )
 
+  @impl Oneiroi.Kumbukumbu.Records
+  @spec bookmark_faces(String.t(), map() | nil, list(), float(), atom(), list() | nil) :: [map()]
+  defexport(bookmark_faces(id, current, vector, floor, mode \\ nil, numbers \\ nil),
+    do: ReportMatches.bookmarks(id, current, vector, floor, mode, numbers)
+  )
+
+  @spec annotation_room(map()) :: list() | :outside
+  defexport(annotation_room(turn), do: ReportMatches.room(turn))
+
+  @spec transcript_corrections(map()) :: [map()]
+  defexport(transcript_corrections(turn), do: ReportMatches.transcripts(turn))
+
+  @spec day_index_passage(String.t(), String.t(), String.t()) :: String.t()
+  defexport(day_index_passage(id, path, text), do: MemoryAnnotations.strip(id, path, text))
+
+  @spec day_passage(map(), String.t(), String.t()) :: String.t()
+  defexport(day_passage(turn, path, text),
+    do:
+      MemoryAnnotations.day(
+        turn.resident_id,
+        path,
+        text,
+        ReportMatches.room(turn),
+        &ReportMatches.visible?/2
+      )
+  )
+
+  @spec memory_annotations(String.t(), String.t(), map()) :: [String.t()]
+  defexport(memory_annotations(id, subject, turn),
+    do:
+      MemoryAnnotations.for_room(id, subject, ReportMatches.room(turn), &ReportMatches.visible?/2)
+  )
+
+  @spec memory_move(String.t(), map(), Oneiroi.Actor.t(), map()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(memory_move(id, attrs, actor, turn), do: MemoryReports.move(id, attrs, actor, turn))
+
   @doc "Her answer to his correction proposal (seshat#137): accepted, it lands; declined, with her note, nothing."
   @spec memory_answer(String.t(), integer(), boolean(), String.t() | nil, Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
-  defexport(memory_answer(resident_id, number, accept, note, actor),
-    do: MemoryReports.answer(resident_id, number, accept, note, actor)
+  defexport(memory_answer(resident_id, number, accept, note, actor, turn \\ nil),
+    do: MemoryReports.answer(resident_id, number, accept, note, actor, turn)
   )
 
   @doc "Opens a memory notice (seshat#139), its recipient's act alone."
@@ -932,13 +1002,15 @@ defmodule Oneiroi.Seshat do
   @doc "One filing whole (seshat#141); its notice's recipient reading it opens the notice (seshat#139)."
   @spec memory_filing(String.t(), integer(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
-  defexport(memory_filing(resident_id, number, actor),
-    do: MemoryReports.get(resident_id, number, actor)
+  defexport(memory_filing(resident_id, number, actor, turn \\ nil),
+    do: MemoryReports.get(resident_id, number, actor, turn)
   )
 
   @doc "A filing as the readback shows it: the row, the report as sent with its status, and its notice."
   @spec memory_readback(String.t(), map()) :: map()
-  defexport(memory_readback(resident_id, filing), do: MemoryReports.readback(resident_id, filing))
+  defexport(memory_readback(resident_id, filing, turn \\ nil),
+    do: MemoryReports.readback(resident_id, filing, turn)
+  )
 
   @doc "The corrections beside a record (seshat#136, #141), oldest first, each as a line."
   @spec memory_annotations(String.t(), String.t()) :: [String.t()]
@@ -969,7 +1041,62 @@ defmodule Oneiroi.Seshat do
   @spec write(String.t(), String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(write(resident_id, path, content, actor, opts),
-    do: Leases.write(resident_id, path, content, actor, Keyword.take(opts, [:note, :provenance]))
+    do:
+      Leases.write(
+        resident_id,
+        path,
+        content,
+        actor,
+        Keyword.take(opts, [:note, :provenance, :source])
+      )
+  )
+
+  @doc """
+  A `from` resolved for a write (seshat#177, #178): `{:ok, copy}`, the
+  words copied whole as the caller's own read opens them with their
+  version and birth labels, or the read's refusal, nothing written.
+  """
+  @spec copy_resolve(Oneiroi.Actor.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(copy_resolve(actor, from), do: CopySource.resolve(actor, from))
+
+  @doc "Whether every member's own read of a copy's source resolves (kumbukumbu#214): `:ok` or `:refused`."
+  @spec copy_readable_by(map(), [Oneiroi.Actor.t()]) :: :ok | :refused
+  defexport(copy_readable_by(copy, members), do: CopySource.readable_by(copy, members))
+
+  @doc "Writes a resolved copy into her library at `path` (seshat#177): its provenance as front matter, its source on the event, its birth labels as its ledger."
+  @spec copy_write(String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(copy_write(resident_id, path, copy, actor),
+    do:
+      Leases.write(resident_id, path, CopySource.file(copy), actor,
+        source: CopySource.event(copy),
+        provenance: %{ledger: CopySource.ledger(copy)}
+      )
+  )
+
+  @doc "The answer's line for a copy: what was copied, never its words."
+  @spec copy_answer(map()) :: String.t()
+  defexport(copy_answer(copy), do: CopySource.answer(copy))
+
+  @doc "Record and code sources on the file's lineage (kumbukumbu#215)."
+  @spec copy_sources(String.t(), String.t(), String.t() | nil) :: [map()] | :unplaced
+  defexport(copy_sources(resident_id, path, commit),
+    do: CopySource.sources(resident_id, path, commit)
+  )
+
+  @doc "A copy source's labels as they stand now (kumbukumbu#214's mapping)."
+  @spec copy_labels_now(String.t(), map()) :: [map()]
+  defexport(copy_labels_now(resident_id, source), do: CopySource.labels_now(resident_id, source))
+
+  @doc "Kept labels in words, for a refusal naming them."
+  @spec copy_label_words([map()]) :: String.t()
+  defexport(copy_label_words(labels), do: CopySource.label_words(labels))
+
+  @doc "Check (3) of a widening (kumbukumbu#215): the source read again as every member, a record's digest compared."
+  @spec copy_recheck(String.t(), map(), [Oneiroi.Actor.t()]) ::
+          :ok | {:refused, :unreadable | :changed}
+  defexport(copy_recheck(resident_id, source, members),
+    do: CopySource.recheck(resident_id, source, members)
   )
 
   @doc "A file's words at a commit (nil: the head) and the turn that wrote them (seshat#100): what a delivery of the file is decided against."
@@ -1251,7 +1378,11 @@ defmodule Oneiroi.Seshat do
         ) ::
           {:ok, map()} | {:error, term()}
   defexport(classify(resident_id, path, person, domain, note, actor),
-    do: Documents.classify(resident_id, path, person, domain, note, actor)
+    do:
+      with(
+        :ok <- CopySource.not_past_source(resident_id, path, person, domain),
+        do: Documents.classify(resident_id, path, person, domain, note, actor)
+      )
   )
 
   @doc "The witness proposes a document's classification (seshat#103): a declared domain, or none for the common room."
@@ -1261,7 +1392,17 @@ defmodule Oneiroi.Seshat do
 
   @doc "Her answer to his proposal (seshat#103): accepted, it is her classification."
   defexport(answer_classification(resident_id, path, accept, note, actor),
-    do: Documents.answer_classification(resident_id, path, accept, note, actor)
+    do:
+      with(
+        :ok <-
+          CopySource.accepted_within(
+            resident_id,
+            path,
+            accept,
+            Documents.classification_proposals(resident_id)
+          ),
+        do: Documents.answer_classification(resident_id, path, accept, note, actor)
+      )
   )
 
   @doc "The documents with a classification proposal waiting on her (seshat#103), oldest first."
@@ -1424,6 +1565,7 @@ defmodule Oneiroi.Seshat do
   defexport(unadopted(resident_id), do: Documents.unadopted(resident_id))
 
   @doc "The registered documents, by kind then path."
+  @impl Oneiroi.SimaQian.Library
   @spec documents(String.t()) :: [Oneiroi.Seshat.Store.Document.t()]
   defexport(documents(resident_id), do: Documents.list(resident_id))
 
@@ -1522,8 +1664,11 @@ defmodule Oneiroi.Seshat do
   @doc "The same search with the query's embedding billed under `purpose`: a regression trial's turn bills it as `regression` (eunomia#10)."
   @spec search(String.t(), String.t(), Oneiroi.Actor.t(), atom()) ::
           {:ok, [map()]} | {:error, term()}
-  defexport(search(resident_id, query, actor, purpose),
-    do: Index.search(resident_id, query, actor, purpose)
+  defexport(search(resident_id, query, actor, purpose, turn \\ nil),
+    do:
+      Index.search(resident_id, query, actor, purpose, fn vector, model, hits, limit ->
+        ReportMatches.library(resident_id, turn, vector, model, actor, purpose, hits, limit)
+      end)
   )
 
   @doc "The nearest documents to a query in each named path filter (`{:prefix, p}` or `{:except, [p]}`), the query embedded once: the one search's records and scenes (seshat#53)."
@@ -1655,6 +1800,18 @@ defmodule Oneiroi.Seshat do
     do: Lineage.journal_row(resident_id, day, number)
   )
 
+  @doc "Holding intervals for paths named in the historical retrieval ledger."
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(recall_history(id, targets), do: RecordTargets.history(id, targets))
+
+  @doc "Current identity, revision and labels for retrieval and its inspection."
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(recall_metadata(id, target), do: RecordTargets.metadata(id, target))
+
+  @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(recall_metadata_many(id, targets), do: RecordTargets.metadata_many(id, targets))
+
   @doc "Memory's records port: whether the row a tag or a revision targets exists (kumbukumbu#127)."
   @spec exists(String.t(), String.t(), String.t()) :: :ok | :absent
   @impl Oneiroi.Kumbukumbu.Records
@@ -1666,6 +1823,11 @@ defmodule Oneiroi.Seshat do
   defexport(check_citations(writer, fields, keys),
     do: AtWrite.check_fields(writer, fields, keys)
   )
+
+  @doc "Every written citation in order, each with its own position."
+  @spec citation_occurrences(String.t()) :: [map()]
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(citation_occurrences(text), do: Canonical.spans(text))
 
   @doc "Memory's records port, and the brain's: a record's citations kept as it is written, bound at the event's instant (seshat#145)."
   @spec record_citations(String.t(), String.t(), String.t(), String.t() | nil, DateTime.t()) ::

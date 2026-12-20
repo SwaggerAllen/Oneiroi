@@ -27,21 +27,101 @@ defmodule OneiroiWeb.OutputCitations do
 
   def for_turn(_reader, _resident_id, _turn_ref, _session_key), do: []
 
-  @doc "Citations alongside a letter the reader may open."
-  @spec for_letter(Oneiroi.Actor.t(), String.t(), map()) :: [String.t()]
-  def for_letter(_reader, _resident_id, %{text: nil}), do: []
+  @doc """
+  Citations alongside each letter the reader may open, in the letters'
+  order: what `for_turn/4` gives for the turn that wrote each (a
+  housemate's copy, the turn that wrote her original), none for an
+  envelope. One read per resident named, however many letters
+  (the letter page once read a resident and a turn per letter).
+  """
+  @spec for_letters(Oneiroi.Actor.t(), String.t(), [map()]) :: [[String.t()]]
+  def for_letters(reader, resident_id, letters) do
+    originals = originals(letters)
+    turns = Enum.map(letters, &letter_turn(&1, resident_id, originals))
 
-  def for_letter(reader, _resident_id, %{
-        link: %{"direction" => "from", "resident_id" => from, "number" => number}
-      }) do
-    case Enum.find(Kumbukumbu.letters(from), &(&1.number == number)) do
-      %{turn_ref: ref, from_session: key} -> for_turn(reader, from, ref, key)
-      nil -> []
+    targets =
+      turns
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+      |> Enum.group_by(fn {id, _ref, _key} -> id end, fn {_id, ref, key} -> {ref, key} end)
+      |> Map.new(fn {id, pairs} -> {id, resident_targets(id, pairs)} end)
+
+    {citations, _followed} =
+      Enum.map_reduce(turns, %{}, fn
+        nil, followed ->
+          {[], followed}
+
+        {id, ref, key}, followed ->
+          case Map.fetch!(targets, id) do
+            {slug, by_turn} ->
+              followable(reader, slug, Map.get(by_turn, {ref, key}, []), followed)
+
+            nil ->
+              {[], followed}
+          end
+      end)
+
+    citations
+  end
+
+  # A housemate's copy cites the turn that wrote her original: each
+  # housemate's originals read once, by number.
+  defp originals(letters) do
+    letters
+    |> Enum.flat_map(fn
+      %{text: text, link: %{"direction" => "from", "resident_id" => from, "number" => n}}
+      when not is_nil(text) ->
+        [{from, n}]
+
+      _other ->
+        []
+    end)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Map.new(fn {from, numbers} ->
+      {from, Kumbukumbu.letter_turns(from, Enum.uniq(numbers))}
+    end)
+  end
+
+  defp letter_turn(%{text: nil}, _resident_id, _originals), do: nil
+
+  defp letter_turn(
+         %{link: %{"direction" => "from", "resident_id" => from, "number" => number}},
+         _resident_id,
+         originals
+       ) do
+    case originals |> Map.get(from, %{}) |> Map.get(number) do
+      {ref, key} -> turn(from, ref, key)
+      nil -> nil
     end
   end
 
-  def for_letter(reader, resident_id, letter),
-    do: for_turn(reader, resident_id, letter.turn_ref, letter.from_session)
+  defp letter_turn(letter, resident_id, _originals),
+    do: turn(resident_id, letter.turn_ref, letter.from_session)
+
+  defp turn(id, ref, key) when is_binary(id) and is_binary(ref), do: {id, ref, key}
+  defp turn(_id, _ref, _key), do: nil
+
+  # A resident's slug and her turns' targets, or nil when she is gone.
+  defp resident_targets(id, pairs) do
+    case AgathosDaimon.fetch(id) do
+      {:ok, %{slug: slug}} -> {slug, Kumbukumbu.outputs_targets(id, pairs)}
+      _absent -> nil
+    end
+  end
+
+  # Each citation followed once a page: the same reader, the same answer.
+  defp followable(reader, slug, targets, followed) do
+    Enum.flat_map_reduce(targets, followed, fn target, followed ->
+      citation = "#{slug}:#{target}"
+
+      opens =
+        Map.get_lazy(followed, citation, fn ->
+          match?({:ok, _}, Seshat.follow(reader, citation, access_check: true))
+        end)
+
+      {if(opens, do: [citation], else: []), Map.put(followed, citation, opens)}
+    end)
+  end
 
   @doc "Citations alongside the current version or pin of a document the reader may open."
   @spec for_document(Oneiroi.Actor.t(), String.t(), String.t(), String.t() | nil) :: [String.t()]

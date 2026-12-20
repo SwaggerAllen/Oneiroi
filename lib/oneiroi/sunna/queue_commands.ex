@@ -152,8 +152,13 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task, :acts, :cause]
   end
 
+  # A take by her primary coder from one of its conversations carries
+  # that conversation's binding as the edge worked it out (sunna#219):
+  # `resident_id`, `runtime`, `session_key`, `title` and the step's
+  # `letters` routed there; all nil for any other take.
   defmodule TakeActivity do
-    use Oneiroi.Command, fields: [:id, :task, :act, :head]
+    use Oneiroi.Command,
+      fields: [:id, :task, :act, :head, :resident_id, :runtime, :session_key, :title, :letters]
   end
 
   # `pin` is the revision acted on; `head` the artifact's head as the
@@ -428,12 +433,41 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :runs, :floor, :residents, :max], decision: true
   end
 
+  defmodule ChangeMark do
+    use Oneiroi.Command,
+      fields: [:id, :task, :action, :args, :witness, :members, :previous, :merged, :pins]
+  end
+
+  defmodule MigrateBatches do
+    use Oneiroi.Command, fields: [:id, :finished, :empty, :revision, :expected_revision]
+  end
+
+  defmodule ChangeBoard do
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :action,
+        :data,
+        :revision,
+        :expected_revision,
+        :owner,
+        :holders,
+        :witness,
+        :inputs
+      ]
+  end
+
   defmodule MakeBatch do
     use Oneiroi.Command, fields: [:id, :name], bounds: [name: 80]
   end
 
+  defmodule SortBatch do
+    use Oneiroi.Command,
+      fields: [:id, :batch, :ranks, :rule_members, :archived, :before, :after, :revision]
+  end
+
   defmodule ArrangeBacklog do
-    use Oneiroi.Command, fields: [:id, :entries, :expected_revision, :revision]
+    use Oneiroi.Command, fields: [:id, :entries, :expected_revision, :revision, :rule_members]
   end
 
   # The household's queue moved to a stream per task (sunna#126): the

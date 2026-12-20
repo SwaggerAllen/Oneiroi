@@ -173,7 +173,8 @@ defmodule Oneiroi.Apsu do
        cast: :integer,
        default: "25",
        tag: :bound,
-       usage: "the most events one forward read of a stream decodes at once"},
+       usage:
+         "the most events one forward read of a stream, or one batch of a missed-notices replay (apsu#24), decodes at once"},
       {:queue_concurrency, "APSU_QUEUE_CONCURRENCY",
        cast: :integer,
        default: "2",
@@ -195,6 +196,31 @@ defmodule Oneiroi.Apsu do
        tag: :bound,
        usage:
          "how long a job may stay executing before Oban's Lifeline takes it for orphaned and rescues it; a guess derived from the longest regression run the bounds allow at the request timeout, not a measured run, and it must stay above that product"},
+      # A job Lifeline has rescued this many times is discarded when it
+      # next starts, before it runs (apsu#75). A rescue means its node
+      # stopped mid-run, a deploy or a kill; a job that is itself what
+      # kills the node (the nightly backup, 2026-12-15 to 12-18) would
+      # otherwise run again after every rescue until max_attempts, taking
+      # the service down each time. Two lets a job survive a deploy and
+      # one more stop; a bound, not measured.
+      {:lifeline_rescues_max, "APSU_LIFELINE_RESCUES_MAX",
+       cast: :integer,
+       default: "2",
+       tag: :bound,
+       usage:
+         "how many times Oban's Lifeline may rescue a job orphaned by its node before the job is discarded at its next start rather than run again (apsu#75)"},
+      # Oban's finished jobs (completed, cancelled, discarded) are moved
+      # to the job archive after this long (apsu#74): the archive keeps
+      # each one's worker, queue, state, attempts, instants and last
+      # error, never its args or meta. Without it the job table only grew,
+      # and every unique insert's check grew with it. Ninety days is the
+      # witness's choice; a bound, not measured.
+      {:job_retention_days, "APSU_JOB_RETENTION_DAYS",
+       cast: :integer,
+       default: "90",
+       tag: :bound,
+       usage:
+         "how long Oban keeps a finished job (completed, cancelled or discarded) before the archive pass moves it to the job archive, which keeps no arguments (apsu#74)"},
       {:vault_key, "APSU_VAULT_KEY",
        cast: &Vault.cast_key/1,
        secret: true,
@@ -343,9 +369,15 @@ defmodule Oneiroi.Apsu do
   @impl Oneiroi.Component
   def pubsub_topics, do: [:notices, :handled]
 
-  # The span rows' nightly prune (apsu#26).
+  # The span rows' nightly prune (apsu#26), and the archive pass over
+  # Oban's finished jobs (apsu#74), one at a time: Oban's Cron inserts it
+  # on the leader alone, and two at once would only skip each other's rows.
   @impl Oneiroi.Component
-  def oban_queues, do: [{:apsu_spans, cron: [{"23 4 * * *", Oneiroi.Apsu.SpanPruneWorker}]}]
+  def oban_queues,
+    do: [
+      {:apsu_spans, cron: [{"23 4 * * *", Oneiroi.Apsu.SpanPruneWorker}]},
+      {:apsu_jobs, concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Apsu.JobArchiveWorker}]}
+    ]
 
   @impl Oneiroi.Component
   def telemetry_events do
@@ -425,7 +457,8 @@ defmodule Oneiroi.Apsu do
   Oban's configuration, composed from every system's `oban_queues/0`:
   the queues at the declared concurrency (a queue's own `concurrency:`,
   else `APSU_QUEUE_CONCURRENCY`) and the crontab from the
-  queues' `cron:` entries, and Lifeline's rescue of orphaned jobs. A
+  queues' `cron:` entries (the archive pass over finished jobs among
+  them, apsu#74), and Lifeline's rescue of orphaned jobs. A
   root artifact composed from declarations, never edited (conventions
   §4). In test Oban runs in manual mode and starts no queue and no
   plugin.
@@ -454,7 +487,9 @@ defmodule Oneiroi.Apsu do
   # It rescues every queue's orphans, not only the one that asked for
   # it; a rescued job with attempts left runs again, which every worker
   # must survive (conventions §7), and one that must not run twice
-  # declares a single attempt and is discarded instead.
+  # declares a single attempt and is discarded instead. A job rescued
+  # `APSU_LIFELINE_RESCUES_MAX` times is discarded at its next start
+  # (`Oneiroi.Apsu.Jobs.orphaned/1`, apsu#75).
   defp plugins(crontab) do
     lifeline =
       {Oban.Lifeline,
@@ -489,6 +524,13 @@ defmodule Oneiroi.Apsu do
   @doc "Every stream name a change notice can carry (apsu#46), for the client's table held to it."
   @spec notice_streams() :: [String.t()]
   defexport(notice_streams(), do: Notices.streams())
+
+  @doc "Append a content-free common delivery measurement to the active span."
+  @spec common_delivery(String.t(), atom(), String.t() | nil, String.t() | nil, integer(), list()) ::
+          :ok
+  defexport(common_delivery(ref, route, adapter, runtime, us, injections),
+    do: Spans.common_delivery(ref, route, adapter, runtime, us, injections)
+  )
 
   @doc "The slowest span rows in a window (apsu#28): `hours`, `name`, `kind`, `subject`, `trace_id`, `min_ms`, `limit`."
   @spec spans(map()) :: [map()]

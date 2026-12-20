@@ -4,11 +4,15 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   ranked (kumbukumbu).
   """
 
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.LabelPropagation
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.ReachCapture
+  alias Oneiroi.Brain.Tools.ReadAccess
   alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds
 
@@ -65,9 +69,11 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         [:number],
         kind: :read
       ),
+      citation_control_spec("citation_revoke", true),
+      citation_control_spec("citation_restore", false),
       spec(
         "memory_use",
-        "How your retrieval has been used, target by target: how often each bookmark, document, transcript, habit or commitment was considered (ranked by the memory agent), returned (put in front of you, or handed back by a search or list) and used (opened, read or cited by you, or read whole with source_read or repo_read), and when last returned and used; a section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind narrows to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted. turn (a turn's ref) reads instead what that turn learned: what it used and from where (your list, your text, or both), the names refused, each connection it changed with its weight before and after, and what was missing, alongside its recorded memory reaches when available. patterns: true reads your retrieval pattern counts and their evidence gaps.",
+        "How your retrieval has been used, target by target: how often each bookmark, document, transcript, habit or commitment was considered (ranked by the memory agent), returned (put in front of you, or handed back by a search or list), read (an open delivered words), or used (you named it in feedback or cited it in an output), and when last returned, read and used; a section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind narrows to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted. turn (a turn's ref) reads instead what that turn learned: what it used and from where (your list, your text, or both), the names refused, each connection it changed with its weight before and after, and what was missing, alongside its recorded memory reaches when available. patterns: true reads your retrieval pattern counts and their evidence gaps.",
         %{
           turn: %{type: "string"},
           patterns: %{type: "boolean"},
@@ -154,6 +160,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         [],
         kind: :write,
         switch: "memory_learning",
+        constraints: [%{at_least_one: ~w(used no_memory)}],
         coerce: %{"used" => :wrap, "used[]" => :hash}
       )
     ]
@@ -204,10 +211,27 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     )
   end
 
+  def call(name, args, turn) when name in ["citation_revoke", "citation_restore"] do
+    revoke? = name == "citation_revoke"
+    selector = args["occurrence"] || args["target"]
+
+    with :ok <-
+           Kumbukumbu.change_bookmark_citation(
+             turn.resident_id,
+             args["source"],
+             selector,
+             revoke?,
+             args["note"],
+             turn.resident
+           ) do
+      citation_answer(revoke?)
+    end
+  end
+
   # The revisions ride beside the bookmark's own words (F13: revision
   # adds, it does not overwrite).
   def call("bookmark_open", args, turn) do
-    case Kumbukumbu.bookmark(turn.resident_id, integer(args["number"])) do
+    case open_bookmark(turn, integer(args["number"])) do
       {:ok, b, messages} ->
         # What she opened reaches the turn's input ledger (kumbukumbu#80).
         :ok =
@@ -232,11 +256,21 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
           |> Kumbukumbu.revisions_of("bookmark", b.number)
           |> Enum.map(&revision_line/1)
 
+        occurrences = Enum.map(b.authored_citations || [], &authored_line/1)
+
+        words =
+          Enum.join([b.line, b.summary || ""] ++ occurrences ++ revisions ++ ["" | lines], "\n")
+
         answer =
-          Enum.join(
-            ["##{b.number} #{b.line}", b.summary || ""] ++ revisions ++ ["" | lines],
-            "\n"
-          )
+          Delivery.join([
+            "##{b.number} ",
+            Delivery.unit(words, "bookmark/#{b.number}", :read, %{
+              anchor: b.anchor_ref,
+              session: b.session_key,
+              span: Enum.uniq(Enum.map(messages, &Map.get(&1, :turn_ref))),
+              pinned_at: b.pinned_at
+            })
+          ])
 
         ReachCapture.answer(answer, [ReachCapture.record("bookmark", b.number)])
 
@@ -312,6 +346,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     with {:ok, from} <- day(args["from"], "from"),
          {:ok, to} <- day(args["to"], "to") do
       opts = [
+        authorized: authorized_bookmarks(turn),
         before: integer(args["before"]),
         pinned: args["pinned"] in [true, "true"],
         tag: args["tag"],
@@ -349,10 +384,10 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
       lines =
         if rows == [],
           do: "No bookmark matches.",
-          else: Enum.map_join(rows, "\n", &Kumbukumbu.Index.line(&1, zone))
+          else: Delivery.listed(rows, "bookmark", &Kumbukumbu.Index.line(&1, zone))
 
       ReachCapture.answer(
-        Page.header(page) <> "\n" <> lines <> Page.cut(page),
+        Delivery.join([Page.header(page), "\n", lines, Page.cut(page)]),
         Enum.map(rows, &ReachCapture.record("bookmark", &1.number))
       )
     end
@@ -375,7 +410,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
             proposal_ref: proposal.ref
           },
           turn.resident,
-          rewrites: true
+          rewrites: true,
+          writer_session_key: Map.get(turn, :session_key)
         )
         |> case do
           {:ok, %{number: number} = added} -> "Accepted as ##{number}." <> stored(added)
@@ -424,10 +460,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   # naming its check. Recorded as `used` through `feedback` for the
   # counts, with the reading, the list and the refusals for the learner.
   def call("memory_feedback", args, turn) do
-    with {:ok, names, flag} <- feedback_args(args),
-         :ok <- feedback_once(turn) do
-      given(turn, flag, names)
-    else
+    case feedback_once(turn) do
+      :ok -> given(turn, args["no_memory"] == true, Enum.uniq(args["used"] || []))
       {:refused, text} -> not_done() <> text
     end
   end
@@ -443,9 +477,80 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     {"Accepted as ##{n}.", turn}
   end
 
+  def answered("citation_revoke", _args, turn), do: {citation_answer(true), turn}
+  def answered("citation_restore", _args, turn), do: {citation_answer(false), turn}
+
   def answered(_name, _args, turn), do: {text(:ok), turn}
 
   # The filters she gave, for the next page's call: the same list.
+  defp open_bookmark(turn, n) do
+    with {:ok, b, messages} = result <- Kumbukumbu.bookmark(turn.resident_id, n),
+         true <- ReadAccess.allowed?(turn, "bookmark/#{b.number}"),
+         true <- messages == [] or ReadAccess.messages?(turn, messages) do
+      result
+    else
+      false -> not_done() <> "no bookmark has that number."
+      other -> other
+    end
+  end
+
+  defp authorized_bookmarks(turn) do
+    id = turn.resident_id
+    rows = Kumbukumbu.witness_bookmarks(id)
+    origins = CommonRecall.labels(id, Enum.map(rows, & &1.anchor_ref))
+    labels = Kumbukumbu.bookmark_labels(id, Enum.map(rows, & &1.number))
+
+    # A sealed anchor stays out even in her dyad, as its open does.
+    for row <- rows,
+        not row.private,
+        held = origins[row.anchor_ref] || labels[row.number],
+        %{"kind" => "private"} not in List.wrap(held),
+        ReadAccess.labels?(turn, held),
+        into: MapSet.new(),
+        do: row.number
+  end
+
+  defp citation_answer(true), do: "Citation revoked."
+  defp citation_answer(false), do: "Citation restored."
+
+  defp citation_control_spec(name, revoke?) do
+    description =
+      if revoke?,
+        do:
+          "Revoke an authored citation in your own bookmark without changing its words. Name the source bookmark number, then either one occurrence number shown by the bookmark open action or all occurrences of one target by citation. Give the reason as a note.",
+        else:
+          "Restore a revoked authored citation in your own bookmark. Name its source bookmark number, then one occurrence number or all occurrences of a target by citation."
+
+    spec(
+      name,
+      description,
+      %{
+        source: %{type: "integer", minimum: 1},
+        occurrence: %{type: "integer", minimum: 1},
+        target: %{type: "string"},
+        note: %{type: "string"}
+      },
+      if(revoke?, do: [:source, :note], else: [:source]),
+      kind: :write,
+      constraints: [%{exactly_one: ~w(occurrence target)}]
+    )
+  end
+
+  defp authored_line(%{"ordinal" => ordinal, "citation" => citation} = occurrence) do
+    line = "Citation #{ordinal}: #{citation}"
+
+    case occurrence do
+      %{"revoked" => true, "revoked_at" => date, "revocation_note" => note} ->
+        "#{line} (revoked #{date}: #{note})"
+
+      %{"bound" => false} ->
+        "#{line} (unbound for following)"
+
+      _ ->
+        line
+    end
+  end
+
   defp list_call(args) do
     for key <- ~w(pinned tag text from to across_domains),
         args[key] not in [nil, "", false],
@@ -529,6 +634,9 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
   defp learning_text(%{settlement_failure: failure}), do: failure.reason
 
+  defp learning_text(%{facts: facts} = r) when not is_map_key(r, :reading),
+    do: Enum.join(["Turn #{r.turn_ref}" | Enum.map(facts, &Jason.encode!/1)], "\n")
+
   defp learning_text(r) do
     lines =
       [
@@ -537,6 +645,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         "Cited: #{used_text(r.cited)}.",
         "Learned: #{changes_text(r.changes)}."
       ] ++
+        Enum.map(Map.get(r, :facts, []), &Jason.encode!/1) ++
         feedback_record_lines(r) ++
         refused_lines(r.refused) ++
         Enum.map(r.missing, &missing_line/1) ++
@@ -608,7 +717,11 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     carried =
       if carried > 0, do: ", carried #{carried} (loaded every turn, never chosen)", else: ""
 
-    "#{r.target}: considered #{r.considered}, returned #{r.returned}, used #{r.used}#{carried}" <>
+    "#{r.target}: considered #{r.considered}, returned #{r.returned}, read #{r.read}, used #{r.used}#{carried}" <>
+      if(r.last_read_at,
+        do: "; last read #{local_day(r.last_read_at)}",
+        else: ""
+      ) <>
       if(r.last_used_at,
         do: "; last used #{local_day(r.last_used_at)}",
         else: ""
@@ -636,26 +749,6 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     end
   end
 
-  defp feedback_args(args) do
-    used = Map.get(args, "used")
-    flag = Map.get(args, "no_memory")
-
-    cond do
-      not is_nil(flag) and not is_boolean(flag) ->
-        {:refused, "no_memory is #{inspect(flag)}: it is true or false."}
-
-      not is_nil(used) and not is_list(used) ->
-        {:refused, "used is #{inspect(used)}: it is a list of names, empty if nothing was used."}
-
-      is_nil(used) and flag != true ->
-        {:refused,
-         "give used, a list of what the turn used (empty if nothing was), or no_memory: true."}
-
-      true ->
-        {:ok, Enum.uniq(used || []), flag == true}
-    end
-  end
-
   defp feedback_once(%{feedback: %{answer: nil}}), do: :ok
 
   defp feedback_once(%{feedback: %{answer: _given}}),
@@ -673,18 +766,18 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     mine = own_slug(turn)
 
     names
-    |> Enum.map(&resolve_name(&1, mine, turn.resident_id))
+    |> Enum.map(&resolve_name(&1, mine, turn))
     |> Enum.reduce({[], []}, fn
-      {:ok, target}, {used, refused} -> {used ++ [target], refused}
+      {:ok, target, evidence}, {used, refused} -> {used ++ [{target, evidence}], refused}
       {:refused, name, why}, {used, refused} -> {used, refused ++ [%{name: name, reason: why}]}
     end)
     |> then(fn {used, refused} -> {Enum.uniq(used), refused} end)
   end
 
-  defp resolve_name(n, _mine, resident_id) when is_integer(n),
-    do: exists(to_string(n), "bookmark", to_string(n), resident_id)
+  defp resolve_name(n, _mine, turn) when is_integer(n),
+    do: exists(to_string(n), "bookmark", to_string(n), turn)
 
-  defp resolve_name(name, mine, resident_id) when is_binary(name) do
+  defp resolve_name(name, mine, turn) when is_binary(name) do
     trimmed = String.trim(name)
 
     with :error <- number_name(trimmed),
@@ -692,7 +785,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
       {:refused, name,
        "not a bookmark's number or a citation of one of your records (<your slug>:<kind>/<id>)"}
     else
-      {:ok, kind, ref} -> exists(name, kind, ref, resident_id)
+      {:ok, kind, ref} -> exists(name, kind, ref, turn)
       {:refused, why} -> {:refused, name, why}
     end
   end
@@ -722,22 +815,42 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
     end
   end
 
-  defp exists(name, kind, ref, resident_id) do
-    case Oneiroi.Seshat.exists(resident_id, kind, ref) do
-      :ok -> {:ok, Ref.target(kind, ref)}
-      :absent -> {:refused, to_string(name), "no #{kind} #{ref} of yours to open"}
-    end
+  defp exists(name, kind, ref, turn) do
+    id = turn.resident_id
+    target = Uses.target(kind, ref)
+    meta = CommonRecall.metadata(id, target) || %{}
+    canonical = Map.get(meta, :target, target)
+    [kind, ref] = String.split(canonical, "/", parts: 2)
+    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+    room = Kumbukumbu.domain_now(id, turn.session_key)
+
+    # Her own dyad's feedback names any record of hers (kumbukumbu#220);
+    # past the dyad only what that audience may hear.
+    if (not String.contains?(ref, "@") or Map.has_key?(meta, :pin)) and
+         (ReadAccess.dyad?(turn) or CommonRecall.permitted?(id, meta, room, audience)) and
+         Oneiroi.Seshat.exists(id, kind, ref) == :ok,
+       do:
+         {:ok, canonical, Map.put(Map.take(meta, [:pin, :lineage, :revision]), :requested, name)},
+       else: {:refused, to_string(name), "no #{kind} #{ref} of yours to open"}
   end
 
   defp refusals(refused), do: Enum.map_join(refused, "; ", &"#{&1.name} (#{&1.reason})")
 
   defp feedback(%{__struct__: Oneiroi.Brain.Turn} = turn, reading, used, refused) do
-    {:turn_update, noted(reading, used) <> refused_note(refused),
-     put_in(turn.feedback.answer, %{reading: reading, used: used, refused: refused})}
+    targets = Enum.uniq(Enum.map(used, &elem(&1, 0)))
+    answer = %{reading: reading, used: targets, refused: refused, evidence: Map.new(used)}
+
+    {:turn_update, noted(reading, targets) <> refused_note(refused),
+     put_in(turn.feedback.answer, answer)}
   end
 
   defp feedback(turn, reading, used, refused) do
-    uses = Enum.map(used, &%{target: &1, stage: "used", via: "feedback"})
+    uses =
+      for {target, evidence} <- used,
+          do: %{target: target, stage: "used", via: "feedback", evidence: evidence}
+
+    used = Enum.uniq(Enum.map(used, &elem(&1, 0)))
+    uses = [%{target: "turn/#{turn.turn_ref}", stage: "feedback", via: "feedback"} | uses]
     given = %{reading: reading, used: used, refused: refused}
 
     case Kumbukumbu.record_retrieval(

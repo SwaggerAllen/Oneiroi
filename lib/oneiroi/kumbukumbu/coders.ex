@@ -191,7 +191,13 @@ defmodule Oneiroi.Kumbukumbu.Coders do
 
   # ---- the lease (kumbukumbu#170) ----
 
-  @doc "The open turn a lease was minted for, or `unknown_lease` / `stale_lease` (kumbukumbu#170)."
+  @doc """
+  The turn a lease was minted for, while that turn's conversation lives,
+  or `unknown_lease` / `stale_lease` (kumbukumbu#170). The lease
+  outlives its turn: it is stale only once its conversation has ended
+  (its end recorded and not resumed, or superseded by a slot-taking),
+  never because a later turn of the same conversation opened.
+  """
   @spec lease_check(String.t(), String.t() | nil) ::
           {:ok, %{lease_id: String.t(), session_key: String.t(), turn_ref: String.t()}}
           | {:error, Error.t()}
@@ -216,16 +222,28 @@ defmodule Oneiroi.Kumbukumbu.Coders do
 
   defp check_lease_on_turn(_resident_id, nil, _lease_id), do: unknown_lease()
 
-  defp check_lease_on_turn(resident_id, %Turn{closed_how: nil} = turn, lease_id) do
-    if CoderSlots.supersession(resident_id, turn.session_key) do
-      stale_lease(turn, "session_end")
-    else
-      {:ok, %{lease_id: lease_id, session_key: turn.session_key, turn_ref: turn.turn_ref}}
+  defp check_lease_on_turn(resident_id, %Turn{} = turn, lease_id) do
+    cond do
+      CoderSlots.supersession(resident_id, turn.session_key) ->
+        stale_lease(turn, "session_end")
+
+      conversation_ended?(session(resident_id, turn.session_key)) ->
+        stale_lease(turn, "session_end")
+
+      # Her safe word stopped the minting turn (brain#98): its lease goes
+      # with it, a brake no later turn of the conversation lifts.
+      is_binary(turn.stopped) ->
+        stale_lease(turn, turn.closed_how || "stop")
+
+      true ->
+        {:ok, %{lease_id: lease_id, session_key: turn.session_key, turn_ref: turn.turn_ref}}
     end
   end
 
-  defp check_lease_on_turn(_resident_id, %Turn{} = turn, _lease_id),
-    do: stale_lease(turn, turn.closed_how)
+  # The conversation's end (kumbukumbu#169, sunna#219): recorded and not
+  # resumed since. A turn's own terminal is no end of its lease.
+  defp conversation_ended?(%Session{ended_at: nil}), do: false
+  defp conversation_ended?(_ended_or_gone), do: true
 
   defp stale_lease(turn, closed) do
     {:error,
@@ -332,7 +350,8 @@ defmodule Oneiroi.Kumbukumbu.Coders do
       reason: if(is_binary(reason), do: String.slice(reason, 0, 200))
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command),
+         do: Conversations.clear_stops(resident_id, key)
   end
 
   @doc "Records an ended conversation resumed under its key; nothing when it never ended."

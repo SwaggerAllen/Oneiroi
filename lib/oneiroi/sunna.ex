@@ -372,6 +372,7 @@ defmodule Oneiroi.Sunna do
       # At boot, every open listen past its deadline decided (sunna#216).
       {:sunna_work,
        cron: [
+         {"@reboot", Oneiroi.Sunna.BatchMigration},
          {"@reboot", Oneiroi.Sunna.ListenWorker},
          # Her coder's sweep (sunna#217, #218): the old adapter renamed at
          # boot, and each minute a limited secondary whose reset came cleared.
@@ -1027,9 +1028,9 @@ defmodule Oneiroi.Sunna do
   defexport(queue_auto_merge_candidates(), do: QueueAutoMerge.candidates())
 
   @doc """
-  A merge's review into staging read against sunna#182's gate (a) and
-  (b): `{:ok, gate}` with the pull request and the pins its approvals
-  hold, `{:held, kind, line}`, or `:none` when it is not one.
+  A merge's review into staging read against sunna#182's gate (a):
+  `{:ok, gate}` with the pull request, sign-off and its layer's pins,
+  `{:held, kind, line}`, or `:none` when it is not one.
   """
   @spec queue_auto_merge_gate(String.t(), pos_integer(), String.t()) ::
           {:ok, map()} | {:held, String.t(), String.t()} | :none
@@ -1313,6 +1314,24 @@ defmodule Oneiroi.Sunna do
   @doc "The backlog (sunna#103): its entries in priority order, open or closed, and what finished."
   @spec queue_backlog(String.t()) :: map()
   defexport(queue_backlog(household_id), do: QueueReads.backlog(household_id))
+
+  @doc "A read-only proposal for one batch (sunna#244)."
+  @spec queue_sort_preview(String.t(), pos_integer()) :: {:ok, map()} | {:error, term()}
+  defexport(queue_sort_preview(household_id, batch), do: Queues.sort_preview(household_id, batch))
+
+  @doc "Apply a witness's preview if its members, order and waits still hold (sunna#247)."
+  @spec queue_apply_sort(String.t(), pos_integer(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_apply_sort(household_id, batch, inputs, actor),
+    do: Queues.apply_sort(household_id, batch, inputs, actor)
+  )
+
+  @doc "The workspace's label, mark and batch actions (brain#219)."
+  @spec queue_action(String.t(), String.t(), map(), Oneiroi.Actor.t(), keyword()) ::
+          {:ok, map()} | {:error, Error.t()}
+  defexport(queue_action(h, action, args, actor, opts \\ []),
+    do: Queues.action(h, action, args, actor, opts)
+  )
 
   @doc "Makes a numbered batch of the backlog (sunna#103), a witness's; answers its number."
   @spec queue_make_batch(String.t(), String.t() | nil, Oneiroi.Actor.t()) ::

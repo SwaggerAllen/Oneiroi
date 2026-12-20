@@ -85,7 +85,11 @@ defmodule Oneiroi.Seshat.OwnThreadsTest do
     assert read =~ "Cut it."
     assert read =~ "Draft one."
 
-    assert run("household_read", %{space: "mine"}, ctx.wren) =~ "#{thread}: \"On #{@doc_path}\""
+    assert {:ok, %{threads: [own]}} = Seshat.threads(ctx.wren.actor, ctx.wren.id)
+
+    assert run("household_list", %{space: "mine"}, ctx.wren) ==
+             "Your own threads, yours and your witness's, the last active first:\n" <>
+               "- #{thread}: \"On #{@doc_path}\" on #{@doc_path}, 2 replies, last by #{own.last_by} at #{own.last_reply_at}"
 
     assert {:ok, %{replies: [_, %{meta: %{"by_kind" => "resident", "doc_commit" => _}}]}} =
              Seshat.thread_read(ctx.andrew, ctx.wren.id, thread)

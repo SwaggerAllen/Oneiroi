@@ -8,6 +8,7 @@ defmodule Oneiroi.Brain.Tools.Spec do
   - `kind`: `:read` runs for real in a trial; `:write` is answered as on
     success and never run there (eunomia#10, brain#40). Every tool is
     one or the other; when in doubt a tool is a write.
+  - `counted`: false only for protective acts (brain#213).
   - `holds`: `:house`, out of reach while no agreement is in force
     (agathos-daimon#51); `:letters`, out of reach until she is admitted
     (agathos-daimon#46). `nil` is never held.
@@ -23,8 +24,8 @@ defmodule Oneiroi.Brain.Tools.Spec do
   - `switch`: the contract switch that governs it (agathos-daimon#34),
     the key `Oneiroi.AgathosDaimon.Switches` lists the tool under.
   - `constraints`: the rules between its parameters (brain#184), each a
-    requirement (`all`, `at_least_one`, `exactly_one` or `together`, of
-    parameter names), with a `when` (a parameter given, with any value or
+    requirement (`all`, `at_least_one`, `exactly_one`, `at_most_one` or
+    `together`, of parameter names; `at_most_one`, brain#215), with a `when` (a parameter given, with any value or
     one of named values) for one that holds only then. Enforced by the
     structural check (`Oneiroi.Brain.Tools.Structure`) and never rendered
     into the definition, so the definitions stay as they were.
@@ -41,6 +42,7 @@ defmodule Oneiroi.Brain.Tools.Spec do
     :params,
     :required,
     :kind,
+    counted: true,
     holds: nil,
     triage: nil,
     reach: nil,
@@ -57,6 +59,7 @@ defmodule Oneiroi.Brain.Tools.Spec do
           optional(:all) => [String.t()],
           optional(:at_least_one) => [String.t()],
           optional(:exactly_one) => [String.t()],
+          optional(:at_most_one) => [String.t()],
           optional(:together) => [String.t()]
         }
 
@@ -66,6 +69,7 @@ defmodule Oneiroi.Brain.Tools.Spec do
           params: map(),
           required: [atom()],
           kind: :read | :write,
+          counted: boolean(),
           holds: nil | :house | :letters,
           triage: nil | :only | :never,
           reach: nil | :succession,

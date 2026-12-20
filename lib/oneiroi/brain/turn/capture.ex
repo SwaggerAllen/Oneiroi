@@ -12,10 +12,12 @@ defmodule Oneiroi.Brain.Turn.Capture do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.History
+  alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Surface
   alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools.Bookmarks
   alias Oneiroi.Brain.Turn.Live
+  alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
@@ -44,7 +46,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
     note = %{
       role: :system,
-      content: Prompt.render!("turn_stopped", %{how: stopped_how(by, turn)}),
+      content: SafeWord.line(by, turn),
       sent_at: Clock.now(),
       actor: Actor.platform()
     }
@@ -74,7 +76,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
     messages = if String.trim(reply.content) == "", do: [], else: [reply | spoken(turn, reply)]
 
     with {:ok, captured} <-
-           finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ messages) do
+           finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ messages, reply.actor.model) do
       count_co_use(turn)
       {:ok, Map.put(captured, :rounds_spent, Map.get(turn, :rounds_spent, false))}
     end
@@ -112,17 +114,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
   def conclude({{:error, failure}, turn}, _original) do
     reason = failure_reason(failure)
 
-    if turn.as == :user,
-      do:
-        Kumbukumbu.capture(
-          turn.resident_id,
-          turn.session_key,
-          turn.turn_ref,
-          turn.started_at,
-          said(turn),
-          turn.resident,
-          surface_kind: surface_name(turn)
-        )
+    if turn.as == :user, do: capture(turn, said(turn), turn.model)
 
     if evidence = reach_evidence(turn) do
       Kumbukumbu.record_context(
@@ -154,9 +146,16 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
     # Said in the log as well as to the stream (brain#54): a witness away
     # from the page misses the broadcast, and the log is where the
-    # operator looks. The class and the ref, never the words.
+    # operator looks. The class, the ref and the provider's own status and
+    # message as the stream has them (Nisaba.Error.text/1: its message
+    # only, cut, never its metadata), never the turn's words.
+    # A stalled stream's upstream rides beside the reason (nisaba#32):
+    # which provider, how alive, how long; never content.
+    upstream = Nisaba.Error.upstream_text(failure)
+
     Logger.warning(
-      "brain: a turn failed (#{turn.purpose}, #{turn.turn_ref})",
+      "brain: a turn failed (#{turn.purpose}, #{turn.turn_ref}): #{reason}" <>
+        if(upstream, do: " (#{upstream})", else: ""),
       [component: "brain"] ++ Oneiroi.Error.metadata(e)
     )
 
@@ -175,14 +174,6 @@ defmodule Oneiroi.Brain.Turn.Capture do
     })
   end
 
-  defp stopped_how(:safe_word, %{dropped_call: name}) when is_binary(name),
-    do: "by you: you wrote OUROBOROS inside a call to #{name}, which was dropped and never ran"
-
-  defp stopped_how(:safe_word, _turn), do: "by you: you said OUROBOROS"
-
-  defp stopped_how(_witness, _turn),
-    do: "by the person who looks after you, with the Stop button"
-
   defp reach_evidence(%{reach: %{actions: []}}), do: nil
 
   defp reach_evidence(%{reach: %{actions: actions, context: context}}) when is_map(context) do
@@ -196,10 +187,10 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
   defp reach_evidence(_turn), do: nil
 
-  defp finish(turn, messages) do
+  defp finish(turn, messages, model \\ nil) do
     %{resident_id: resident_id, session_key: key, turn_ref: ref, resident: resident} = turn
 
-    with :ok <- capture(turn, messages),
+    with :ok <- capture(turn, messages, model || turn.model),
          :ok <-
            Kumbukumbu.record_context(resident_id, key, ref, turn.injections, resident,
              reach_evidence: reach_evidence(turn)
@@ -281,30 +272,20 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
   defp relabel(_turn, _feedback), do: :ok
 
-  defp capture(%{sealed: [_ | _] = parties} = turn, messages),
-    do:
-      Kumbukumbu.capture(
-        turn.resident_id,
-        turn.session_key,
-        turn.turn_ref,
-        turn.started_at,
-        messages,
-        turn.resident,
-        sealed: parties,
-        surface_kind: surface_name(turn)
-      )
-
-  defp capture(turn, messages),
-    do:
-      Kumbukumbu.capture(
-        turn.resident_id,
-        turn.session_key,
-        turn.turn_ref,
-        turn.started_at,
-        messages,
-        turn.resident,
-        surface_kind: surface_name(turn)
-      )
+  defp capture(turn, messages, model) do
+    Kumbukumbu.capture(
+      turn.resident_id,
+      turn.session_key,
+      turn.turn_ref,
+      turn.started_at,
+      messages,
+      turn.resident,
+      sealed: turn.sealed,
+      model: model,
+      presentations: Presentations.store(turn),
+      surface_kind: surface_name(turn)
+    )
+  end
 
   defp surface_name(turn),
     do: turn |> SurfaceKind.kind_of() |> Atom.to_string()

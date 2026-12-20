@@ -27,10 +27,15 @@ defmodule Oneiroi.SimaQian.Leaves do
   @doc """
   The root over `records/` of a tree `files` (`path => blob sha`, every
   path of the repository), `staged` the bytes of the paths this run
-  writes (`path => bytes`, their shas in `files`). `{:ok, root, read}`,
+  writes (`path => bytes`, or the backup's staged file, sima-qian#94; their
+  shas in `files`). `{:ok, root, read}`,
   `read` the paths read from the repository, or the read's refusal.
   """
-  @spec root(String.t(), %{String.t() => String.t()}, %{String.t() => iodata()}) ::
+  @spec root(
+          String.t(),
+          %{String.t() => String.t()},
+          %{String.t() => iodata() | {:staged, Path.t(), non_neg_integer(), String.t()}}
+        ) ::
           {:ok, String.t(), [String.t()]} | {:error, term()}
   def root(resident_id, files, staged \\ %{}) do
     cached = cached(resident_id)
@@ -65,6 +70,10 @@ defmodule Oneiroi.SimaQian.Leaves do
 
   defp attested?(path),
     do: String.starts_with?(path, "records/") and not RecordFiles.per_item?(path)
+
+  # A staged file (the backup's, sima-qian#94) is hashed as it is read.
+  defp leaf(_repo, path, _sha, {:staged, full, _size, _sha2}, _cached),
+    do: {:staged, Merkle.file_leaf(rel(path), full)}
 
   defp leaf(_repo, path, _sha, bytes, _cached) when not is_nil(bytes),
     do: {:staged, Merkle.leaf(rel(path), IO.iodata_to_binary(bytes))}

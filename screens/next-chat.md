@@ -115,6 +115,11 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   into another domain, the first message of a page too when it is in
   one.
 - **Stop** replaces Send while she works and the box is empty.
+- **Safe-word stop line** (brain#209,
+  kumbukumbu#202). The transcript shows the platform-authored stop line
+  after the words it kept. It names the first dropped call when present.
+  A runner stop with no returned cut words says those words did not come
+  back. An authorized read-only coder transcript shows the same line.
 - **Her runner away** (brain#158): when her turns run on a runner, her
   witness chose **Don't accept**, and the runner is offline (or at its
   plan's limit), a line over the box says so with since when ("Lily's
@@ -221,6 +226,14 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   or refusal; with no index part, the index's run reads among hers. All
   of it is rendered as the server projected it, never filtered or
   recounted. Tested by `client/src/next/chat/Traversals.test.tsx`.
+  *As built (kumbukumbu#183, PR #342).* The Cited memories part
+  and its recorded routes read back under the witness's own rights.
+  A route through an unreadable source or to an unreadable target is
+  absent. A line reached only by those routes is absent; source marks
+  and counts are rendered from the visible projection. The read-back
+  changes no record. Open Citation routes beneath the part to see the
+  server's projected paths. Tested by `client/src/next/chat/Traversals.test.tsx`.
+
 - **Memory reaches** (kumbukumbu#195 through kumbukumbu#197).
   The authorized turn reader can open its reach record from the reply, beside
   the context and traversal controls. Show each visible record once, with its citation,
@@ -241,3 +254,20 @@ Not built:
   keyboard reaches each);
 - reading a non-main session's transcript from Sessions;
 - message virtualization;
+
+**Whole-record recall and private preview.**
+The context inspector shows common lines and selection summaries. Open
+Memory evidence to read the turn's authorized facts by target. Each shows
+the recorded routes, timing, revision or pin, origin paths and selection
+budget where available. An empty path and an unrecorded one read
+differently. The learning record adds feedback, use citations and each
+weight change with its two ends, step and values before and after
+(kumbukumbu#219 and kumbukumbu#220). Opening the inspector reads the
+context and traversal runs again. After the agreement change and activation required by
+brain#222, the server witness preview assembles only its authorized public
+sections. The standing agreement is the only
+notice of the private exception. Neither preview, transcript nor
+inspector signals private recall with a completeness flag, placeholder,
+counter, token delta, tool receipt naming the target or hidden route.
+In the local fixture, the resident can inspect the complete private input through her own
+protected surface. Voluntarily spoken words remain in the conversation.

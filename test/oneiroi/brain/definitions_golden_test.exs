@@ -67,6 +67,7 @@ defmodule Oneiroi.Brain.DefinitionsGoldenTest do
     {want_defs, got_defs} = {by_name.(want["definitions"]), by_name.(got["definitions"])}
 
     for {name, definition} <- want_defs do
+      assert got_defs[name]["function"]["parameters"]["required"] == ["action"]
       assert got_defs[name] == definition, "#{name}'s definition departed from #{@path}"
     end
 

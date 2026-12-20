@@ -21,7 +21,7 @@ const refused = (status: number, kind: string, meaning: string) => new RequestFa
 const preview: MemoryFilingAnswer = {
   state: 'preview',
   how: 'proposal',
-  preview: { report: memoryReports.filings[1].report, text: 'Memory report: a correction, reason date, about notes, filed 2026-12-11. Account: It was a Tuesday.', confirm: 'a1b2c3d4e5' },
+  preview: { effect: 'In place in the common room.', report: memoryReports.filings[1].report, text: 'Memory report: a correction, reason date, about notes, filed 2026-12-11. Account: It was a Tuesday.', confirm: 'a1b2c3d4e5' },
   filing: null,
   proposal: null,
 };
@@ -86,6 +86,20 @@ describe('memory reports (screen:next-records, seshat#134 to #141)', () => {
     expect(screen.getByLabelText('Its notice').textContent).toMatch(/Its notice to you: opened/);
     await waitFor(() => expect(client.getQueryState(['resident', 'r1', 'bell'])?.isInvalidated).toBe(true));
     expect(bell).toHaveBeenCalledTimes(1);
+  });
+
+  it('previews an activation and confirms it on the same witness filing', async () => {
+    const data = readback();
+    vi.spyOn(api, 'memoryReport').mockResolvedValue({
+      ...data, filing: { ...data.filing, filed_by: 'witness' }, effect: { state: 'inactive', text: 'Filed before effects.' },
+    });
+    const move = vi.spyOn(api, 'moveMemoryEffect').mockResolvedValueOnce({ text: 'Shown beside in duet.', confirm: 'code' }).mockResolvedValueOnce({ text: 'Active.' });
+    render(wrap(<Readback residentId="r1" n={3} onOpen={() => undefined} onBack={() => undefined} />));
+    fireEvent.click(await screen.findByRole('button', { name: 'Activate' }));
+    expect(await screen.findByText('Shown beside in duet.')).toBeTruthy();
+    expect(move).toHaveBeenCalledWith('r1', 3, 'activate', undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm activation' }));
+    await waitFor(() => expect(move).toHaveBeenCalledWith('r1', 3, 'activate', 'code'));
   });
 
   it("says the server's line for a filing that isn't there", async () => {

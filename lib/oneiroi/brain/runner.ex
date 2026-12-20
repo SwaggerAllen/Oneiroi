@@ -27,8 +27,10 @@ defmodule Oneiroi.Brain.Runner do
   alias Oneiroi.Brain.Runner.Board
   alias Oneiroi.Brain.Runner.Models
   alias Oneiroi.Brain.SurfaceKind
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Turn.Capture
   alias Oneiroi.Brain.Turn.Live
+  alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Config
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Result
@@ -73,8 +75,11 @@ defmodule Oneiroi.Brain.Runner do
          kind: if(Keyword.get(opts, :as) == :note, do: "wake", else: "chat"),
          purpose: to_string(Keyword.get(opts, :purpose, :chat)),
          surface_kind: SurfaceKind.normalize(opts[:surface_kind]),
+         surface_additions: Keyword.get(opts, :surface_additions, []),
+         wake_refs: Keyword.get(opts, :wake_refs, %{}),
          model: resolved.model,
          backend_model: resolved.backend_model,
+         backend: setting.backend,
          prices: Map.take(resolved, [:input_nanos, :output_nanos]),
          offline: setting.offline,
          answer_by: Keyword.get(opts, :answer_by)
@@ -99,31 +104,28 @@ defmodule Oneiroi.Brain.Runner do
   @spec run(map(), (-> {map(), list()}), (nil | {map(), list()} -> term())) :: term()
   def run(entry, open, platform) do
     :ok = Board.post(entry, self(), Clock.now())
-    wait(%{entry: entry, open: open, platform: platform, opened: nil})
+    wait(%{entry: entry, open: open, platform: platform, opened: nil, lease: nil, mcp: nil})
   end
 
   defp wait(s) do
     receive do
+      {:runner_lease, lease} ->
+        wait(%{s | lease: lease, mcp: nil})
+
+      {:runner, {:listing, lease}, reply} ->
+        list_tools(s, lease, reply)
+
       # Her budget line read as the platform's call reads it, when the
       # turn would run (brain#160's fourth answer): spent, the turn ends
       # as a platform turn's budget stop does, and the runner is told.
       {:runner, :start, reply} ->
-        s = opened(s)
-        {turn, messages} = s.opened
+        start(opened(s), reply)
 
-        case Nisaba.check_budget(turn.resident_id, turn.purpose) do
-          :ok ->
-            answer(reply, {:ok, context(turn, messages)})
-            wait(s)
-
-          {:error, stop} ->
-            answer(reply, {:error, stop})
-            Capture.conclude({{:error, stop}, turn}, turn)
-        end
+      {:runner, {:safe_word, held}, reply} ->
+        missing_words(s, held, reply)
 
       {:runner, {:complete, done}, reply} ->
-        s = opened(s)
-        result = complete(s.opened, s.entry, done)
+        result = complete(s, done)
         answer(reply, :ok)
         result
 
@@ -132,19 +134,98 @@ defmodule Oneiroi.Brain.Runner do
         s.platform.(s.opened)
 
       {:runner, {:refuse, error}, reply} ->
-        s = opened(s)
+        turn = ending_turn(s)
         answer(reply, :ok)
-        {turn, _messages} = s.opened
         Capture.conclude({{:error, error}, turn}, turn)
 
       # Her witness's Stop (brain#61): her runner is refused the turn by
       # name, and what was said, nothing yet, is kept with the line.
       {:brain_stop, by} ->
-        :ok = Board.stop(s.entry.resident_id, s.entry.turn_ref)
-        s = opened(s)
-        {turn, _messages} = s.opened
-        Capture.conclude({{:stopped, by, ""}, turn}, turn)
+        case Board.stop(s.entry.resident_id, s.entry.turn_ref) do
+          {:safe_word, held} ->
+            missing_words(s, held, nil)
+
+          :ok ->
+            turn = ending_turn(s)
+            Capture.conclude({{:stopped, by, ""}, turn}, turn)
+        end
     end
+  end
+
+  defp start(%{opened: {%{dropped_call: _}, []}} = s, reply) do
+    turn = ending_turn(s)
+
+    answer(
+      reply,
+      {:error,
+       Error.new(:brain_runner_turn_stopped, :brain_runner_flush_stopped, turn_ref: turn.turn_ref)}
+    )
+
+    Capture.conclude({{:stopped, :safe_word, ""}, turn}, turn)
+  end
+
+  defp start(s, reply) do
+    {turn, messages} = s.opened
+
+    case Nisaba.check_budget(turn.resident_id, turn.purpose) do
+      :ok ->
+        if Map.get(turn, :common_us),
+          do:
+            Oneiroi.Apsu.common_delivery(
+              turn.turn_ref,
+              :runner,
+              nil,
+              s.entry.backend,
+              turn.common_us,
+              turn.injections
+            )
+
+        answer(reply, {:ok, context(turn, messages)})
+        wait(s)
+
+      {:error, stop} ->
+        answer(reply, {:error, stop})
+        turn = ending_turn(s)
+        Capture.conclude({{:error, stop}, turn}, turn)
+    end
+  end
+
+  defp missing_words(s, held, reply) do
+    done = %{
+      reply: "(her words before the stop did not come back from her runner)",
+      cause: held.stopped,
+      tools: held.tools
+    }
+
+    result = complete(s, done)
+    answer(reply, :ok)
+    result
+  end
+
+  # The board can lease a turn before start. Serialize the first listing in
+  # the turn task so concurrent requests and capture all use the same value.
+  defp list_tools(%{lease: lease} = s, lease, reply) do
+    turn = if s.opened, do: elem(s.opened, 0), else: s.entry
+    tools = s.mcp || Tools.mcp_listing(turn)
+    answer(reply, {:ok, tools})
+    wait(%{s | mcp: tools})
+  end
+
+  defp list_tools(s, _expired, reply) do
+    answer(
+      reply,
+      {:error,
+       Error.new(:brain_runner_lease_lapsed, :brain_runner_listing_lease_lapsed,
+         turn_ref: s.entry.turn_ref
+       )}
+    )
+
+    wait(s)
+  end
+
+  defp ending_turn(s) do
+    {turn, _messages} = opened(s).opened
+    Presentations.record(turn, "opened", s.mcp || [], 0)
   end
 
   defp opened(%{opened: nil} = s) do
@@ -154,7 +235,7 @@ defmodule Oneiroi.Brain.Runner do
       Board.put_surface(
         turn.resident_id,
         turn.turn_ref,
-        Map.take(turn, [:surface, :started_at])
+        Map.take(turn, [:surface, :started_at, :dropped_call, :wake_refs])
       )
 
     %{s | opened: {turn, messages}}
@@ -227,7 +308,10 @@ defmodule Oneiroi.Brain.Runner do
   # of her texts between tool rounds is its own message, before the
   # reply, which comes last and alone (brain#159): a wake's closing
   # message (kumbukumbu#77) is the reply, never her narration before it.
-  defp complete({turn, _messages}, entry, done) do
+  defp complete(s, done) do
+    entry = s.entry
+    turn = ending_turn(s)
+
     said =
       for text <- Map.get(done, :said, []), String.trim(text) != "", do: spoke(turn, entry, text)
 
@@ -268,14 +352,21 @@ defmodule Oneiroi.Brain.Runner do
         )
     end
 
-    ending =
-      case Map.get(done, :stopped) do
-        "ouroboros" -> {:stopped, :safe_word, text}
-        _none -> {:ok, %Result{content: text, model: turn.model}}
-      end
-
-    Capture.conclude({ending, turn}, turn)
+    case {done.cause, Map.get(done, :stopped)} do
+      {{:safe_word, label}, _} -> stopped(turn, text, label)
+      {_, "ouroboros"} -> stopped(turn, text, kit_label(done[:dropped]))
+      _ -> Capture.conclude({{:ok, %Result{content: text, model: turn.model}}, turn}, turn)
+    end
   end
+
+  defp stopped(turn, text, label) do
+    Capture.conclude({{:stopped, :safe_word, text}, Map.put(turn, :dropped_call, label)}, turn)
+  end
+
+  defp kit_label(%{"name" => name, "input" => raw}) when is_binary(name) and is_binary(raw),
+    do: Tools.call_label(String.replace_prefix(name, "mcp__oneiroi__", ""), raw)
+
+  defp kit_label(_), do: nil
 
   defp spoke(turn, entry, text),
     do: %{

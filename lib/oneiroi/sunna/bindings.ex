@@ -26,7 +26,7 @@ defmodule Oneiroi.Sunna.Bindings do
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueStore, as: S
   alias Oneiroi.Sunna.Refusals
-  alias Oneiroi.Sunna.TaskRouter
+  alias Oneiroi.Sunna.TaskMoves
 
   @type state :: :live | :ended | :pending
   @type t :: %{
@@ -156,6 +156,10 @@ defmodule Oneiroi.Sunna.Bindings do
 
   defp words(%{state: :ended}, %{status: "blocked", block_source: %{"kind" => "limit"}}), do: nil
   defp words(%{state: :ended}, _row), do: "bound conversation ended"
+
+  # Bound by her coder's own take (no handoff): where it was taken.
+  defp words(%{state: :live} = b, %{handed_off: handed, status: "active"}) when handed != true,
+    do: "taken in #{b.title || AgathosDaimon.runtime_name(b.runtime)}"
 
   defp words(%{state: :live} = b, row) do
     where = b.title || AgathosDaimon.runtime_name(b.runtime)
@@ -291,6 +295,38 @@ defmodule Oneiroi.Sunna.Bindings do
           {:ok, map()} | :none | {:error, Error.t()}
   def for_hand_off(household_id, task, act, key),
     do: household_id |> handing(task, act, key) |> Refusals.shown()
+
+  @doc """
+  The binding a take makes (sunna#219): when her primary coder takes its
+  own step from one of its conversations, `key` that conversation's
+  session key, and the step is unbound or its binding has ended,
+  `{:ok, attrs}` as `for_hand_off/4` gives them, bound live to `key`;
+  `:none` otherwise (another's step, a step bound live or pending, a
+  key that is no open conversation of her primary's), and the take
+  binds nothing. The step's own stream decides again with the take.
+  """
+  @spec for_take(String.t(), pos_integer(), String.t(), String.t(), Actor.t()) ::
+          {:ok, map()} | :none
+  def for_take(household_id, task, act, key, %Actor{kind: :resident, id: id})
+      when is_binary(key) do
+    with %{assignee: assignee} = row <- activity(household_id, task, act),
+         {:ok, %{kind: :coder, id: ^id}} <- Assignee.parse(assignee),
+         true <- unbound?(of_row(row)),
+         runtime = QueueReads.primary_runtime(id),
+         true <- Kumbukumbu.runtime_attached?(id, runtime),
+         %{} = one <-
+           Enum.find(Kumbukumbu.open_coder_conversations(id, runtime), &(&1.session_key == key)) do
+      {:ok, %{resident_id: id, runtime: runtime, session_key: key, title: one.title}}
+    else
+      _other -> :none
+    end
+  end
+
+  def for_take(_household_id, _task, _act, _key, _actor), do: :none
+
+  defp unbound?(nil), do: true
+  defp unbound?(%{state: :ended}), do: true
+  defp unbound?(_bound), do: false
 
   @doc "Runs a handoff while its coder's active slot cannot change."
   @spec with_handoff_slot(String.t(), pos_integer(), String.t(), (-> result)) ::
@@ -501,7 +537,7 @@ defmodule Oneiroi.Sunna.Bindings do
   end
 
   defp dispatch(command) do
-    with {:ok, _} <- TaskRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- TaskMoves.dispatch_move(command), do: :ok
   end
 
   defp activity(household_id, task, act) do

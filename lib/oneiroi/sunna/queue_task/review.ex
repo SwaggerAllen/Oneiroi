@@ -205,12 +205,12 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   end
 
   # The platform merged the task's pull request into staging (sunna#182):
-  # the merge's review settles as sunna#118 settles one seen merged,
-  # approved, waived or undecided, naming the gate that let it.
+  # only a review already approved or waived can settle.
   def execute(%{} = s, %C.SettleAutoMerge{} = c) do
     with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- platform_merges(c.actor),
-         :ok <- staging_merge(s, task, act) do
+         :ok <- staging_merge(s, task, act),
+         :ok <- awaiting_merge(act) do
       completing(
         s,
         [
@@ -277,6 +277,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
          :ok <- close_waits(s, act),
          :ok <- rest_ok(c.outcome, c.waive_rest),
          :ok <- pr_named(s, task, act, c.outcome),
+         :ok <- fresh_pin(task, c),
          :ok <- seen_ok(act, c.pin, c.head) do
       decide(s, task, act, c)
     end
@@ -479,13 +480,13 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     do: put_act(s, e.act, status: "active", approved_pin: e.pin, awaiting_merge: true)
 
   def apply(%{} = s, %E.MergeSettled{} = e),
-    do: put_act(s, e.act, status: "done", awaiting_merge: false)
+    do: put_act(remember_merge(s, e), e.act, status: "done", awaiting_merge: false)
 
   def apply(%{} = s, %E.ReleaseAwaited{} = e),
     do: put_act(s, e.act, status: "active", awaiting_release: true)
 
   def apply(%{} = s, %E.ReleaseSettled{} = e),
-    do: put_act(s, e.act, status: "done", awaiting_release: false)
+    do: put_act(remember_merge(s, e), e.act, status: "done", awaiting_release: false)
 
   def apply(%{} = s, %E.ReviewWaived{} = e), do: waived(s, e)
 
@@ -504,7 +505,8 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   end
 
   def apply(%{} = s, %E.MergedByPlatform{} = e),
-    do: put_act(s, e.act, status: "done", awaiting_merge: false, merge_gate: nil)
+    do:
+      put_act(remember_merge(s, e), e.act, status: "done", awaiting_merge: false, merge_gate: nil)
 
   def apply(%{} = s, %E.AutoMergeHeld{} = e), do: put_act(s, e.act, merge_gate: e.line)
 
@@ -974,6 +976,18 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
 
   # The reviewer approves what was in front of them: a head read now that
   # differs from the pin they saw means the artifact changed as they read.
+  defp fresh_pin(task, %{outcome: "approved", pin: pin}) when is_binary(pin) do
+    if Enum.any?(Map.get(task, :old_pins, []), &same_pin?(pin, &1)),
+      do:
+        {:error,
+         Error.new(:sunna_queue_invalid, :sunna_prior_outcome_pin,
+           named: "Approve a revision made after the outcome change"
+         )},
+      else: :ok
+  end
+
+  defp fresh_pin(_, _), do: :ok
+
   defp seen_ok(_act, _pin, nil), do: :ok
   defp seen_ok(%{artifact: nil}, _pin, _head), do: :ok
 
@@ -1000,4 +1014,8 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     do: {:error, Error.new(:sunna_queue_invalid, :sunna_queue_decide_outcome)}
 
   defp slot?(artifact), do: is_binary(artifact) and String.starts_with?(artifact, "slot:")
+
+  defp remember_merge(s, e) do
+    update_in(s.tasks[e.task], &Map.put(&1, :merged, %{pr: s.acts[e.act].artifact}))
+  end
 end

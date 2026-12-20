@@ -24,10 +24,17 @@ defmodule Oneiroi.Brain.QueueTools do
 
   import Oneiroi.Brain.Tools.Args
 
+  @board ~w(queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog)
+
   @doc "The words a call carries, for the house audience's check."
   def candidate(args),
     do:
       [
+        args["meaning"],
+        args["concern"],
+        args["rule"],
+        args["question"],
+        args["recommendation"],
         args["name"],
         args["title"],
         args["outcome"],
@@ -45,6 +52,177 @@ defmodule Oneiroi.Brain.QueueTools do
     act = %{task: %{type: "integer"}, act: %{type: "string"}}
 
     [
+      spec("queue_labels", "Read the label set including retired names.", %{}, [],
+        kind: :read,
+        holds: :house
+      ),
+      spec(
+        "queue_label_define",
+        "Witness only. Define a unique lowercase slug and its one-line meaning.",
+        %{name: %{type: "string"}, meaning: %{type: "string"}, note: %{type: "string"}},
+        [:name, :meaning, :note],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_label_retire",
+        "Witness only. Retire a label without removing it from tasks.",
+        %{name: %{type: "string"}, note: %{type: "string"}},
+        [:name, :note],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_task_labels",
+        "As owner, activity holder or witness, add or remove label names.",
+        %{
+          task: %{type: "integer"},
+          add: %{type: "array", items: %{type: "string"}},
+          remove: %{type: "array", items: %{type: "string"}}
+        },
+        [:task],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_mark",
+        "Mark a live task questionable. Work pauses until answered or withdrawn. Defaults to the first witness.",
+        %{task: %{type: "integer"}, question: %{type: "string"}, answerer: %{type: "string"}},
+        [:task, :question],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_mark_concern",
+        "Add a concern to the open mark.",
+        %{task: %{type: "integer"}, concern: %{type: "string"}},
+        [:task, :concern],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_mark_answer",
+        "Answer as proceed, proceed_revised (outcome and class clarification or change), or drop. Only owner or witness revises or drops. A change restarts work and cancels active steps.",
+        %{
+          task: %{type: "integer"},
+          answer: %{type: "string"},
+          note: %{type: "string"},
+          outcome: %{type: "string"},
+          class: %{type: "string"}
+        },
+        [:task, :answer, :note],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_mark_refer",
+        "Refer to a witness with recommendation revise (include outcome), drop or fold_back.",
+        %{
+          task: %{type: "integer"},
+          recommendation: %{type: "string"},
+          note: %{type: "string"},
+          outcome: %{type: "string"}
+        },
+        [:task, :recommendation, :note],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_mark_withdraw",
+        "Withdraw your own mark with a reason.",
+        %{task: %{type: "integer"}, reason: %{type: "string"}},
+        [:task, :reason],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_batch",
+        "Read a batch by number, including finished members or its deletion.",
+        %{batch: %{type: "integer"}},
+        [:batch],
+        kind: :read,
+        holds: :house
+      ),
+      spec(
+        "queue_batch_make",
+        "Witness only. Make a hand batch, or supply rule and preview for computed membership. Position top or bottom, default bottom, closed.",
+        %{
+          name: %{type: "string"},
+          rule: %{type: "string"},
+          preview: %{type: "string"},
+          position: %{type: "string"},
+          open: %{type: "boolean"}
+        },
+        [],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_batch_edit",
+        "Witness only. Rename or save a rule against its preview.",
+        %{
+          batch: %{type: "integer"},
+          name: %{type: "string"},
+          rule: %{type: "string"},
+          preview: %{type: "string"}
+        },
+        [:batch],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_batch_open",
+        "Witness only. Schedule a batch.",
+        %{batch: %{type: "integer"}},
+        [:batch],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_batch_close",
+        "Witness only. Close a batch without releasing its members.",
+        %{batch: %{type: "integer"}},
+        [:batch],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_batch_delete",
+        "Witness only. Delete a batch with a note.",
+        %{batch: %{type: "integer"}, note: %{type: "string"}},
+        [:batch, :note],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_batch_preview",
+        "Preview a rule for an existing batch or a new one at position top or bottom. Use label or project with = or !=. Parenthesize mixed AND and OR. Save with the returned preview token.",
+        %{rule: %{type: "string"}, batch: %{type: "integer"}, position: %{type: "string"}},
+        [:rule],
+        kind: :read,
+        holds: :house
+      ),
+      spec(
+        "queue_backlog",
+        "Read the backlog in order, or finished tasks newest first. Page starts at 1.",
+        %{page: %{type: "integer"}, finished: %{type: "boolean"}},
+        [],
+        kind: :read,
+        holds: :house
+      ),
       spec(
         "queue_list",
         "The house queue (sunna#80): what waits on you, ready first (reviews among them), in the queue's one order (sunna#143: backlog position, place in its batch, layer, position, oldest ready), each saying its place; then what is ready in a closed backlog entry, not scheduled; then what is yours in a later layer, in a task waiting on another task, or blocked (each naming what it waits on); then the tasks you own with their next action. who widens it: \"anyone\", \"unknown\", or a member as resident:<id> / witness:<id>; status narrows it (ready, waiting, active, blocked, failed); project one project's. Your witness reads the same queue on his Work screen.",
@@ -343,11 +521,23 @@ defmodule Oneiroi.Brain.QueueTools do
   def answered(_name, _args, turn), do: {"Done.", turn}
 
   @doc "Runs a queue tool for the turn's resident."
+  def call(name, %{"space" => space}, _)
+      when name in @board and space not in ["house", "succession"],
+      do: not_done() <> "Invalid space, use house or succession"
+
+  def call(name, %{"resident" => resident} = args, _)
+      when name in @board and
+             (not is_binary(resident) or not is_map_key(args, "space") or
+                :erlang.map_get("space", args) != "succession"),
+      do: not_done() <> "Supply resident as a name only with space succession"
+
   def call(name, %{"space" => "succession"} = args, turn) do
     with {:ok, {:succession, id}} <-
            Seshat.succession_space(turn.resident, trimmed(args["resident"])),
          do: run(name, args, id, turn.resident, "resident:#{turn.resident_id}")
   end
+
+  def call(name, args, turn) when name in @board, do: housed(name, args, turn)
 
   def call(name, args, turn) do
     # sunna#217's window: claude-code:<id> read as coder:<id>, with a line.
@@ -363,16 +553,40 @@ defmodule Oneiroi.Brain.QueueTools do
     end
   end
 
+  # The conversation a coder's call came from (`OneiroiWeb.MCPController`
+  # sets `coder_session` only when the turn it landed on is sure), under
+  # an atom key no decoded argument can carry.
+  defp from_session(args, %{coder_session: key}) when is_binary(key),
+    do: Map.put(args, :from_session, key)
+
+  defp from_session(args, _turn), do: args
+
   defp housed(name, args, turn) do
     case Gaia.resident_household(turn.resident_id) do
-      %{id: h} -> run(name, args, h, turn.resident, "resident:#{turn.resident_id}")
-      nil -> not_done() <> "you are in no household, so there is no house queue."
+      %{id: h} ->
+        run(name, from_session(args, turn), h, turn.resident, "resident:#{turn.resident_id}")
+
+      nil ->
+        not_done() <> "you are in no household, so there is no house queue."
     end
   end
 
   defp deprecated(text) when is_binary(text), do: text <> "\n\n" <> Sunna.coder_alias_line()
   defp deprecated({text, turn}) when is_binary(text), do: {deprecated(text), turn}
   defp deprecated(other), do: other
+
+  defp run("queue_" <> action = name, args, h, actor, _) when name in @board do
+    case Sunna.queue_action(
+           h,
+           action,
+           Map.drop(args, ["space", "resident", :from_session]),
+           actor,
+           head: &HouseQueue.review_head/2
+         ) do
+      {:ok, result} -> Jason.encode!(result)
+      {:error, e} -> not_done() <> (e.details[:named] || e.meaning)
+    end
+  end
 
   defp run("queue_list", args, h, _actor, me) do
     who = trimmed(args["who"]) || me
@@ -658,6 +872,7 @@ defmodule Oneiroi.Brain.QueueTools do
     names = names(h)
 
     [
+      if(w.marks != [], do: section("Questionable tasks you answer", w.marks, &Jason.encode!/1)),
       section("Waiting on you", ready, &card_line(&1, names, h)),
       section("Ready, not scheduled", Map.get(w, :not_scheduled, []), &card_line(&1, names, h)),
       # sunna#191's later group holds a review waiting on its merge,
@@ -668,9 +883,10 @@ defmodule Oneiroi.Brain.QueueTools do
         &card_line(&1, names, h)
       ),
       section("Tasks you own", owned, fn %{task: t, next: next} ->
-        "##{t.number} #{t.title} (#{t.project}): next #{next_text(next, names)}"
+        "##{t.number} #{t.title} (#{t.project})#{classification(t)}: next #{next_text(next, names)}"
       end)
     ]
+    |> Enum.reject(&is_nil/1)
     |> Enum.join("\n\n")
   end
 
@@ -698,7 +914,15 @@ defmodule Oneiroi.Brain.QueueTools do
     base =
       "#{c.act} #{c.type}#{if c.gated, do: " (gated)", else: ""}#{art} · #{c.task_title} › #{c.project} · #{c.view} · #{name_of(c.assignee, names)}"
 
-    base <> place(c) <> waits(c)
+    base <> classification(c) <> place(c) <> waits(c)
+  end
+
+  defp classification(t) do
+    names = Enum.map(t.labels, &if(&1 in t.retired_labels, do: "#{&1} (retired)", else: &1))
+    labels = if names == [], do: "", else: " · labels " <> Enum.join(names, ", ")
+    rule = if t.batch_rule, do: " · matches #{t.batch_rule}", else: ""
+    mark = if t.mark, do: " · questionable " <> Jason.encode!(t.mark), else: ""
+    labels <> rule <> mark
   end
 
   # Its place in the one order, in the order's own words (sunna#143).
@@ -716,7 +940,11 @@ defmodule Oneiroi.Brain.QueueTools do
   defp canonical({:ok, rewrites}), do: Common.stored(rewrites)
   defp canonical(_ok), do: ""
 
-  defp move("take", _args, {h, task, act}, actor), do: HouseQueue.take(h, task, act, actor)
+  # Her primary coder's take carries the conversation it came from, set
+  # by `call/3` from the turn the call landed on and never from the
+  # model's arguments (sunna#219).
+  defp move("take", args, {h, task, act}, actor),
+    do: HouseQueue.take(h, task, act, actor, from_session: args[:from_session])
 
   defp move("finish", args, {h, task, act}, actor) do
     HouseQueue.finish(
@@ -829,7 +1057,7 @@ defmodule Oneiroi.Brain.QueueTools do
     closed = if page[:closed], do: "#{page.closed}\n", else: ""
 
     head =
-      "#{closed}##{t.number} #{t.title} · #{t.project} · #{t.status} · owner #{name_of(t.owner, names)}#{from}\nOutcome: #{t.outcome}\nIndex: #{t.index_doc}" <>
+      "#{closed}##{t.number} #{t.title} · #{t.project} · #{t.status}#{classification(t)} · owner #{name_of(t.owner, names)}#{from}\nOutcome: #{t.outcome}\nIndex: #{t.index_doc}" <>
         docs_line(docs) <>
         waits_on_line(Map.get(page, :waits_on, [])) <>
         Enum.map_join(Sunna.queue_lineage(page), "", &("\n" <> &1))
@@ -929,7 +1157,7 @@ defmodule Oneiroi.Brain.QueueTools do
 
     status =
       case q.status do
-        "answered" -> "answered by #{name_of(q.answered_by, names)}: #{q.answer}"
+        "answered" -> "answered by #{name_of(q.answered_by, names)}: #{q.answer} #{q.note}"
         "withdrawn" -> "withdrawn: #{q.note}"
         "superseded" -> "superseded by #{q.superseded_by}"
         _open -> "open"

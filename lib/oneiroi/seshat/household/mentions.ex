@@ -165,6 +165,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
             "household_id" => household_id,
             "house_wake" => id,
             "note" => note,
+            "reply" => reply,
             "thread" => posted.path,
             "wake_id" => wake_id
           })

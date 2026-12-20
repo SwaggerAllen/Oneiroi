@@ -1,15 +1,16 @@
 # Tool-family transfer tables
 
-These tables carry brain#192 through brain#197.
+These tables carry brain#192 through brain#197, and brain#215's citable table.
 
 ## Rename and runner rules
 
-The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base, including restricted tools and the loop's round extension. There are 229 names, including 154 writes, in 33 canonical families, plus the new `surface` family below. Distinct topics keep their own family even where their implementation lives in one module. Library reads explore holdings, documents change the archive, and book actions concern reading. Household actions concern membership and shared posts, while queue actions concern the work line. Writes in the document and queue families support the coder's document and assigned work, under existing authorization. The other write rows name the resident-owned action, external effect or authority that keeps them with her. In particular `presence_read` records a presence read, so its existing kind is write. Current coder exclusions for identity, soul and wash actions, contract actions and succession writes retain their existing listing and execution restrictions (dioscuri#21).
+The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base, including restricted tools and the loop's round extension. That inventory has 229 names, including 154 writes, in 33 canonical families, plus the new `surface` family below. Distinct topics keep their own family even where their implementation lives in one module. Library reads explore holdings, documents change the archive, and book actions concern reading. Household actions concern membership and shared posts, while queue actions concern the work line. Writes in the document and queue families support the coder's document and assigned work, under existing authorization. The other write rows name the resident-owned action, external effect or authority that keeps them with her. In particular `presence_read` records a presence read, so its existing kind is write. PR #342 adds the two bookmark citation controls to the table. The separate book and household list actions use the same read permissions as the targeted reads (brain#184). Current coder exclusions for identity, soul and wash actions, contract actions and succession writes retain their existing listing and execution restrictions (dioscuri#21).
 
 | Flat name | Family | Action | Existing kind | Stand-alone runner rule |
 |---|---|---|---|---|
 | `approval_request` | `platform` | `approval_request` | write | Refused. Platform operation or resident review |
 | `ask_list` | `platform` | `ask_list` | read | Runs under existing checks |
+| `book_list` | `book` | `list` | read | Runs under existing checks |
 | `book_read` | `book` | `read` | read | Runs under existing checks |
 | `book_unread` | `book` | `unread` | write | Refused. Changes her reading record |
 | `bookmark_accept` | `bookmark` | `accept` | write | Refused. Resident memory |
@@ -21,6 +22,8 @@ The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base
 | `bookmark_weigh` | `bookmark` | `weigh` | write | Refused. Resident memory |
 | `budget_read` | `platform` | `budget_read` | read | Runs under existing checks |
 | `citation_attach` | `memory` | `citation_attach` | write | Refused. Resident memory |
+| `citation_restore` | `bookmark` | `citation_restore` | write | Refused. Resident memory |
+| `citation_revoke` | `bookmark` | `citation_revoke` | write | Refused. Resident memory |
 | `citation_migration_answer` | `memory` | `citation_migration_answer` | write | Refused. Resident memory |
 | `classification_answer` | `memory` | `classification_answer` | write | Refused. Resident memory |
 | `classification_list` | `memory` | `classifications` | read | Runs under existing checks |
@@ -73,6 +76,7 @@ The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base
 | `habit_list` | `habit` | `list` | read | Runs under existing checks |
 | `habit_revise` | `habit` | `revise` | write | Refused. Resident memory |
 | `household_edit` | `household` | `edit` | write | Refused. Acts in her name in the house |
+| `household_list` | `household` | `list` | read | Runs under existing checks |
 | `household_mute` | `household` | `mute` | write | Refused. Acts in her name in the house |
 | `household_opt_in` | `household` | `opt_in` | write | Refused. Acts in her name in the house |
 | `household_opt_out` | `household` | `opt_out` | write | Refused. Acts in her name in the house |
@@ -239,6 +243,8 @@ The flat inventory comes from `Oneiroi.Brain.Tools.specs/0` at the transfer base
 | `writing_get` | `writing` | `get` | read | Runs under existing checks |
 
 
+Under brain#213 and brain#214, `platform` also has `tool_use`, a read with no flat name, runner rule `:deny`, its audience enforced in its handler; and the spec `contract` `safe` resolves to is declared `counted: false`, the one action outside the tool-use count.
+
 A succession action that previously used an `action` argument takes that same value as `operation` in the family call. The same `operation` name is used in the handler, schema, requirements and constraints. The canonical `action` selects the table row.
 
 For `memory` with `action: "use"`, `turn` names the recorded turn to inspect. In MCP, that action uses optional `source_turn` to name the active turn to which the call belongs. Other MCP actions keep `turn` for attribution.
@@ -365,3 +371,23 @@ Pair 10 repetitions of each of the twelve rows below per exact model and per sur
 For the malformed-call rate divide invalid model-originated tool calls by all model-originated tool calls. Invalid means malformed arguments, unknown tool/action or schema failure; valid calls refused for policy, audience, oracle or the second extension count as well formed. Record all scripted probes, responses and side effects separately from that rate. Report same-turn recovery as the number of refusals followed by a successful correction divided by refusals with a correction requested by the fixture. Completion is the fraction of the 120 turns meeting their row's completion and required trace. Record the sum and mean per request of model-tokenized tool definitions and descriptions. Preserve unrounded counts for adjudication. Missing outputs or a missing denominator invalidate a run for adjudication. Every scripted behaviour assertion must pass, the malformed-call rate must be at most two percentage points above baseline and completion must be at least baseline. The witness and both residents read the per-model result before release. Keep the suite, prompts, sample size, fixture criteria and scoring fixed after registration.
 
 For a later exact model candidate, record before testing the candidate identifier and family result to be collected, and the exact recorded flat baseline identifier, revision and result to compare against. Use its own recorded flat baseline when available. If there is no corresponding result, the witness and resident explicitly approve the named comparator before running the family suite. The report identifies both models and the evidence for that choice. A candidate with no recorded and named comparison has no passing gate.
+
+## Citable text parameters (brain#215)
+
+Every string parameter of a write action is citable, taking `content` or `from` (seshat#177), or not citable, with its reason. These are the reasoned rows; `lib/oneiroi/brain/tools/citable.ex` completes the table to every registered write action, a parameter that names (a path, a record, a person, a version) or chooses among named values beside the reasons here, and `test/oneiroi/brain/citable_table_test.exs` fails on any write action's string parameter missing from it (brain#215).
+
+| Family and action | Text field | Citable | Why |
+|---|---|---|---|
+| `document` `write` | `content` | Yes. Runner: allowed | A document whose words exist at a citation is copied into her library. |
+| `household` `post`, a document, on the house shelf or with `space: succession` | `content` | Yes. Runner: refused | It already takes `from` for her own path (seshat#84). A thread post takes `content` only, because a thread is a conversation. |
+| `household` `edit` | `content` | Yes. Runner: refused | It already takes `from` for her own path. It has no `space`, so it edits the house shelf only. |
+| `household` `post` with `space: mine` and `doc` | `content` | No | Her words as a reply in one of her own threads: composition, as `household` `reply`. |
+| `household` `promote`, `document` `publish` | none | Already by reference | They take her own path and commit; neither gets `from`. Both are the widening routes for a record- or code-sourced copy (kumbukumbu#215). |
+| `document` `edit` | `old`, `new` | No | It edits relative to the current file; a whole replacement from a citation is `document` `write` with `from`. |
+| `household` `reply` (every space), `letter` `send`, `letter` `notify_witness`, `correspondence` `reply_draft`, `writing` `discuss`, `presence` `stage` | their words | No | Composition sent to a person or an audience. A document belongs in it as a citation its reader can follow, never as pasted bytes. |
+| `letter` `forward` | its words | No | It carries her words out of a sealed turn to her chat, inside the seal's parties; only her own words cross a seal. |
+| `journal` `add`, `bookmark` `add` and `extend`, `scene` `write`, `letter` `self_letter_write`, `memory` `keepsake_note`, `succession` `packet` | their words | No | Her own words about her own moments, kept in her voice. |
+| `soul` `edit`, `annotate` and `revision_add`, the identity files | their words | No | They change one deliberate change at a time, in words chosen for them. |
+| `research` `ask`, `oracle` `ask`, `digest` `ask`, `source` `route_ask` | the question | No | A question leaves as its words to a reader of its own; a document is cited in it. |
+| `queue` `task_note`, `task_edit`, `decide`, `question`, and `move`'s note and reason | their words | No | The record of a decision in the decider's words; a document is already attached by citation. |
+| `kind` `define`, `contract`, `plugin`, `memory` `tag_*` and `report*`, `platform` (`theme_propose`, `report`, `report_file`, `tool_request`, `approval_request`), `judgement`, `commitment`, `habit`, `seed`, the rest of `succession`, `surface` | their words | No | Short structured statements whose value is that she wrote them; `surface` takes family names. None takes a document's body. |

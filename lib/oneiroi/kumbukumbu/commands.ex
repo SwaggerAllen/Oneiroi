@@ -62,6 +62,9 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :ending,
         :reply_unavailable,
         :stopped,
+        :coder,
+        :dropped_call,
+        :presentations,
         :model,
         :surface_kind
       ]
@@ -207,10 +210,13 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :ref,
         :uses,
         :embedding_model,
+        :learning,
         :outputs,
         :feedback,
         :feedback_record,
-        :paths
+        :paths,
+        :citation_paths,
+        :reports
       ]
   end
 

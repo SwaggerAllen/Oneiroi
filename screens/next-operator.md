@@ -98,6 +98,16 @@ own (client#30), over the last resident (its heartbeats are hers);
   incomplete reaches by tool and unproven tool coverage. Per-turn records
   and filings remain separate from these counts.
 
+- **Tool-use sums** (brain#214, agathos-daimon#74).
+  The platform's anonymized sums across every resident whose
+  `platform_reads_tool_use` is on: by day, family, action, read or
+  write, outcome, turn kind and model, with no resident or household
+  field and no filter that names either, and no "too few to show". A
+  resident switched off is absent from every later read, her past days
+  included. The view says that anonymized means no direct identifier,
+  not protection against inference while the platform holds few
+  residents. Open **Platform tool-use sums** in Status, filter the displayed rows or refresh the snapshot.
+
 Every change shows what it did, or the server's refusal, on its card,
 and keeps what was typed when refused.
 

@@ -553,7 +553,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
           note,
           @actor,
           wake_id,
-          Keyword.put(opts, :surface_kind, :rounds)
+          Keyword.merge(opts, surface_kind: :rounds, wake_refs: %{thread: turn.thread})
         )
     end
   end

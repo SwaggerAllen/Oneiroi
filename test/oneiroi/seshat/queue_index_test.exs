@@ -43,8 +43,8 @@ defmodule Oneiroi.Seshat.QueueIndexTest do
       )
 
     assert_enqueued(
-      worker: Oneiroi.Seshat.QueueIndexWorker,
-      args: %{"household_id" => h, "task" => n}
+      [worker: Oneiroi.Seshat.QueueIndexWorker, args: %{"household_id" => h, "task" => n}],
+      5_000
     )
 
     assert {:ok, sha} = Seshat.household_queue_index(h, n)

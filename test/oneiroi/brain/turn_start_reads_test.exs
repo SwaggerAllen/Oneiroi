@@ -20,9 +20,12 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
 
-  # Measured at 454 with kumbukumbu#198 on this seed; the bound leaves
-  # room for a read or two, not for a read per bookmark.
-  @budget 470
+  # Measured at 454 with kumbukumbu#198 on this seed, and at 474 with
+  # the citation walk (kumbukumbu#181) added: its readable-bookmark,
+  # domain and audience reads, a fixed set per turn that takes the
+  # turn's bookmark read. The bound leaves room for a read or two, not
+  # for a read per bookmark.
+  @budget 490
 
   setup do
     witness = Fixtures.account!()
@@ -104,6 +107,26 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
 
     spent = Enum.filter(statements, &(&1 =~ "nisaba_usage" and &1 =~ "sum("))
     assert length(spent) <= 1, "the budgets' spend read #{length(spent)} times"
+  end
+
+  test "the turn stays under its statement budget with a cold bookmark face", ctx do
+    configure(%{{:kumbukumbu, :report_face_similarity} => 0.9})
+
+    args = %{
+      kind: "not_found",
+      reason: "found_later",
+      what: "the heron by the water",
+      looked_named: ["the river"],
+      found: "bookmark/1",
+      account: "I missed a bird."
+    }
+
+    t = %{session_key: ctx.key, turn_ref: "file"}
+    actor = Actor.new(:resident, ctx.id, "fake/model")
+    {:ok, %{preview: p}} = Oneiroi.Seshat.memory_report(ctx.id, args, actor, t)
+    {:ok, _} = Oneiroi.Seshat.memory_report(ctx.id, Map.put(args, :confirm, p.confirm), actor, t)
+    assert_statements(@budget, fn -> {:ok, _turn} = turn(ctx) end)
+    assert [%{face_vector: [_ | _]}] = Oneiroi.Seshat.memory_filings(ctx.id)
   end
 
   test "the turn stays under its statement budget", ctx do

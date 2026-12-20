@@ -21,6 +21,7 @@ import type {
   QueueMove,
   QueueOverview,
   QueueBacklog,
+  QueueSortPreview,
   BacklogArranged,
   QueueSpec,
   QueueTaskPage,
@@ -77,6 +78,7 @@ import type {
   CoderSettingsSet,
   TrussRetried,
   RetrievalCount,
+  TurnLearning,
   ScheduleToday,
   Session,
   Tag,
@@ -865,7 +867,11 @@ const resetBody = (reason: string, template?: string | null): QueueResetBody => 
 export function queueRoutes(base: string) {
   return {
     queue: () => call<QueueOverview>('GET', base),
+    queueAction: <T = {ok: boolean}>(args: object) => call<T>('POST', `${base}/actions`, args),
     queueBacklog: () => call<QueueBacklog>('GET', `${base}/backlog`),
+    queueSortPreview: (batch: number) => call<QueueSortPreview>('GET', `${base}/backlog/sort/${batch}`),
+    queueApplySort: (batch: number, { members, waits, leftovers }: Pick<QueueSortPreview, 'members' | 'waits' | 'leftovers'>) =>
+      call<{ ok: true }>('PUT', `${base}/backlog/sort/${batch}`, { members, waits, leftovers }),
     queueArrange: (entries: BacklogArranged[], revision?: string) => call<{ ok: true }>('PUT', `${base}/backlog`, { entries, revision }),
     queueMakeBatch: (name: string | null) => call<{ number: number }>('POST', `${base}/batches`, { name }),
     queueActivities: (filter: { who?: string; view?: string[]; project?: string; type?: string; task?: number }) => {
@@ -959,7 +965,24 @@ export function queueRoutes(base: string) {
   };
 }
 
+export interface ToolUseRow {
+  period: string;
+  family: string;
+  action: string;
+  kind: 'read' | 'write';
+  outcome: 'done' | 'refused' | 'malformed' | 'failed';
+  turn_kind: string;
+  model: string;
+  calls: number;
+}
+
+export type ToolUseAudience = 'household' | 'platform' | { resident: string };
+
 export const api = {
+  toolUse: (audience: ToolUseAudience) => {
+    const scope = audience === 'platform' ? 'ops' : audience === 'household' ? 'household' : `residents/${audience.resident}`;
+    return read<{ counts: ToolUseRow[] }>(`/v1/${scope}/tool-use`);
+  },
   login: (email: string, password: string) =>
     call<{ account_id: string }>('POST', '/v1/session', { email, password }),
   logout: () => call<void>('DELETE', '/v1/session'),
@@ -1340,6 +1363,8 @@ export const api = {
     call<ContextPreview>('POST', `/v1/residents/${residentId}/sessions/${key}/preview`, { text }),
 
   indexNow: (residentId: string) => call<IndexNow>('GET', `/v1/residents/${residentId}/index`),
+  turnLearning: (residentId: string, turnRef: string) =>
+    call<TurnLearning>('GET', `/v1/residents/${residentId}/retrieval/turns/${encodeURIComponent(turnRef)}`),
   retrieval: (residentId: string) => call<RetrievalCount[]>('GET', `/v1/residents/${residentId}/retrieval`),
   bookmarks: (residentId: string) => call<Bookmark[]>('GET', `/v1/residents/${residentId}/bookmarks`),
   // The navigator (S2: kumbukumbu#57, #58, seshat#52): bookmarks by page or
@@ -1598,6 +1623,8 @@ export const api = {
   // with the version a correction binds to (seshat#135).
   memoryReports: (residentId: string) => call<MemoryReports>('GET', `/v1/residents/${residentId}/memory-reports`),
   memoryReport: (residentId: string, n: number) => call<MemoryReadback>('GET', `/v1/residents/${residentId}/memory-reports/${n}`),
+  moveMemoryEffect: (residentId: string, number: number, move: string, confirm?: string) =>
+    call<{ text: string; confirm?: string }>('POST', '/v1/residents/' + residentId + '/memory-reports/' + number + '/effect', { move, confirm }),
   correctMemory: (residentId: string, correction: MemoryCorrection) => call<MemoryFilingAnswer>('POST', `/v1/residents/${residentId}/memory-reports/corrections`, correction),
   openMemoryNotice: (residentId: string, notice: string) => call<MemoryReports>('POST', `/v1/residents/${residentId}/memory-reports/notices/open`, { notice }),
   memoryAnnotations: (residentId: string, subject: string) =>
