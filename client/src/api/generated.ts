@@ -1257,6 +1257,8 @@ export interface QueueCard {
   retired_labels?: string[];
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
+  /** Whether the check-in schedule starts this activity. */
+  scheduled_checkin: boolean;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
   slot_wait: { cap: number; class: 'code' | 'docs'; count: number; holders?: string[]; words: string; } | null;
   status: string;
@@ -1337,6 +1339,8 @@ export interface QueueLaterCard {
   retired_labels?: string[];
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
+  /** Whether the check-in schedule starts this activity. */
+  scheduled_checkin: boolean;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
   slot_wait: { cap: number; class: 'code' | 'docs'; count: number; holders?: string[]; words: string; } | null;
   status: string;

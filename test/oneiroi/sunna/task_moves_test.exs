@@ -34,6 +34,18 @@ defmodule Oneiroi.Sunna.TaskMovesTest do
     assert callers == [dispatch_move: 1]
   end
 
+  test "a nested move leaves the household locked until the outer operation finishes" do
+    id = make_ref()
+    key = {{:"Elixir.Oneiroi.Sunna.Queues", :waits, id}, make_ref()}
+
+    TaskMoves.locked(id, fn ->
+      assert :ok = TaskMoves.locked(id, fn -> :ok end)
+      assert :aborted = :global.trans(key, fn -> :entered end, [node()], 0)
+    end)
+
+    assert :entered = :global.trans(key, fn -> :entered end, [node()], 0)
+  end
+
   defp imports(module) do
     {:ok, {^module, [imports: imports]}} = :beam_lib.chunks(:code.which(module), [:imports])
     imports

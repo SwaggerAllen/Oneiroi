@@ -17,7 +17,6 @@ defmodule Oneiroi.Sunna.CheckinSteps do
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.TaskMoves
-  alias Oneiroi.Sunna.TaskRouter
   alias Oneiroi.Sunna.WakeCall
   alias Oneiroi.Sunna.Wakes
   alias Oneiroi.Sunna.Work
@@ -193,7 +192,7 @@ defmodule Oneiroi.Sunna.CheckinSteps do
         [actor: @job, id: t.household_id, task: t.number, act: a.act_id, at: Clock.now()] ++ attrs
       )
 
-    with {:ok, _} <- TaskRouter.dispatch_sited(c), do: :ok
+    with {:ok, _} <- TaskMoves.dispatch_move(c), do: :ok
   end
 
   def expire(t, why) do
@@ -202,7 +201,7 @@ defmodule Oneiroi.Sunna.CheckinSteps do
 
     with :ok <- stop_unstarted(page, why),
          {:ok, _} <-
-           TaskRouter.dispatch_sited(%C.DropTask{
+           TaskMoves.dispatch_move(%C.DropTask{
              id: h,
              actor: @job,
              at: Clock.now(),
@@ -244,7 +243,7 @@ defmodule Oneiroi.Sunna.CheckinSteps do
     do: refused("Check-in task is closed")
 
   defp manual_move(page, %C.DropTask{} = c) do
-    with :ok <- stop_unstarted(page, c.note), {:ok, _} <- TaskRouter.dispatch_sited(c), do: :ok
+    with :ok <- stop_unstarted(page, c.note), {:ok, _} <- TaskMoves.dispatch_move(c), do: :ok
   end
 
   defp manual_move(page, c) do
@@ -267,14 +266,14 @@ defmodule Oneiroi.Sunna.CheckinSteps do
     action = if is_struct(c, C.BlockActivity), do: "blocked", else: "skipped"
 
     with {:ok, [_]} <- change(r, action, nil, Map.get(c, :note) || Map.get(c, :reason), c.actor),
-         {:ok, _} <- TaskRouter.dispatch_sited(c),
+         {:ok, _} <- TaskMoves.dispatch_move(c),
          do: :ok
   end
 
   defp manual_step(%{state: state}, _) when state in ["completed", "thread", "skipped"],
     do: refused("This step has finished")
 
-  defp manual_step(_, c), do: with({:ok, _} <- TaskRouter.dispatch_sited(c), do: :ok)
+  defp manual_step(_, c), do: with({:ok, _} <- TaskMoves.dispatch_move(c), do: :ok)
 
   def retry(h, n, act, note, actor, expected \\ nil) do
     TaskMoves.locked(h, fn ->

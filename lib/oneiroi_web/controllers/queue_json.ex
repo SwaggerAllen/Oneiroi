@@ -280,6 +280,10 @@ defmodule OneiroiWeb.QueueJSON do
   defp card_fields,
     do:
       Map.merge(step_fields(), %{
+        scheduled_checkin: %Schema{
+          type: :boolean,
+          description: "Whether the check-in schedule starts this activity."
+        },
         retired_labels: %Schema{type: :array, items: %Schema{type: :string}},
         labels: %Schema{type: :array, items: %Schema{type: :string}},
         mark: mark(),

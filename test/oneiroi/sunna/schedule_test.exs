@@ -78,6 +78,20 @@ defmodule Oneiroi.Sunna.ScheduleTest do
     assert :missed = Schedule.outcome(s, "a", "d1")
   end
 
+  test "only an expired deferral can be extended to a later instant" do
+    until = DateTime.add(@at, 60)
+    later = DateTime.add(until, 60)
+    defer = cmd(Commands.DeferWake, key: "a", day: "d1", until: until)
+    s = with_checkin()
+    s = evolve(s, Schedule.execute(s, defer))
+
+    assert [] = Schedule.execute(s, %{defer | until: later})
+    assert [] = Schedule.execute(s, %{defer | at: until, until: @at})
+
+    assert %Events.WakeDeferred{until: ^later} =
+             Schedule.execute(s, %{defer | at: until, until: later})
+  end
+
   test "setting the same check-in again is no event, a change carries its day, and malformed input is refused" do
     s = with_checkin()
     same = cmd(Commands.SetCheckin, key: "a", label: "x", time: "08:00", day: "d2")

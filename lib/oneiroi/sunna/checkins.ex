@@ -19,7 +19,6 @@ defmodule Oneiroi.Sunna.Checkins do
   alias Oneiroi.Sunna.Schedule
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.TaskMoves
-  alias Oneiroi.Sunna.TaskRouter
   alias Oneiroi.Sunna.Ticks
 
   @actor Actor.new(:job, "checkins")
@@ -228,7 +227,7 @@ defmodule Oneiroi.Sunna.Checkins do
 
     with :ok <- expire_previous(h, s),
          {:ok, n} <- number(q, cmd),
-         {:ok, _} <- TaskRouter.dispatch_sited(%{cmd | task: n}) do
+         {:ok, _} <- TaskMoves.dispatch_move(%{cmd | task: n}) do
       CheckinSteps.advance(QueueReads.task(h, n))
     end
   end

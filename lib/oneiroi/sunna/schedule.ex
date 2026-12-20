@@ -184,7 +184,7 @@ defmodule Oneiroi.Sunna.Schedule do
         {:error, Error.new(:sunna_no_such_checkin, :sunna_checkin_defer_absent, key: c.key)}
 
       outcome when is_nil(outcome) or elem(outcome, 0) == :deferred ->
-        if is_nil(outcome) or DateTime.compare(c.at, elem(outcome, 1)) != :lt do
+        if is_nil(outcome) or extend_deferral?(outcome, c) do
           %Events.WakeDeferred{
             reason: c.reason,
             actor: c.actor,
@@ -751,6 +751,10 @@ defmodule Oneiroi.Sunna.Schedule do
 
   defp settle(s, e, value),
     do: put_outcome(%{s | settled: MapSet.put(s.settled, {e.key, e.day})}, e.key, e.day, value)
+
+  defp extend_deferral?({:deferred, until}, c) do
+    DateTime.compare(c.at, until) != :lt and DateTime.compare(c.until, until) == :gt
+  end
 
   defp guarded(s, c) do
     cond do
