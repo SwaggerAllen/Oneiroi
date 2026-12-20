@@ -58,7 +58,7 @@
       "tool_calls": []
     },
     {
-      "content": "Folded families: book, commitment, contract, correspondence, digest, document, habit, household, intention, judgement, kind, letter, oracle, platform, plugin, presence, queue, research, rounds, scene, schedule, seed, soul, source, succession, surface, trial, writing. Call action: help on a family to list its actions.",
+      "content": "Folded families: book, commitment, contract, correspondence, digest, document, habit, household, intention, judgement, kind, letter, noun, oracle, platform, plugin, presence, queue, research, rounds, scene, schedule, seed, soul, source, succession, surface, trial, writing. Call action: help on a family to list its actions.",
       "role": "system",
       "tool_calls": []
     },
@@ -90,6 +90,7 @@
     "letter",
     "library",
     "memory",
+    "noun",
     "oracle",
     "platform",
     "plugin",

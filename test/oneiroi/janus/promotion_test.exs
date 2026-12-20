@@ -57,8 +57,10 @@ defmodule Oneiroi.Janus.PromotionTest do
       )
 
   test "the kinds C0 refuses as rows and renders by number are read off the kind table (janus#123)" do
-    # As promotion.ex wrote them before janus#123.
-    rows = ~w(position prediction habit seed commitment date figure web doc memory)
+    # The original janus#123 kinds plus the separately labelled noun records.
+    rows =
+      ~w(position prediction habit seed commitment date figure web doc memory noun alias observation)
+
     numbered = ["bookmark", "letter", "self_letter", "self-letter"]
 
     assert Enum.sort(Promotion.row_kinds()) == Enum.sort(rows)
@@ -109,6 +111,9 @@ defmodule Oneiroi.Janus.PromotionTest do
           {"lily:soul/1", :janus_c0_not_promotable},
           {"lily:journal/2026-10-26/3", :janus_c0_not_promotable},
           {"lily:position/2", :janus_c0_not_promotable},
+          {"lily:noun/#{Ecto.UUID.generate()}", :janus_c0_not_promotable},
+          {"lily:alias/#{Ecto.UUID.generate()}", :janus_c0_not_promotable},
+          {"lily:observation/#{Ecto.UUID.generate()}", :janus_c0_not_promotable},
           {"lily:bookmark/99", :janus_c0_unresolved},
           {"lily:design/nothing-here", :janus_c0_unresolved},
           {"scarlett-1:SOUL.md", :janus_c0_unresolved}

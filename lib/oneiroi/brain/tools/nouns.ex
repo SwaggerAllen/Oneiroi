@@ -1,5 +1,6 @@
 defmodule Oneiroi.Brain.Tools.Nouns do
   @moduledoc "Her noun documents, with the same per-part reach for a search and a read."
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Tools.{Args, Spec}
   alias Oneiroi.Brain.Uses
@@ -189,5 +190,36 @@ defmodule Oneiroi.Brain.Tools.Nouns do
     Delivery.held(answer, reports)
   end
 
-  def answered(_, _, turn), do: {"Done.", turn}
+  # A trial mints disposable ids. Loading the book could migrate portraits,
+  # and a source may itself be a record only simulated earlier in this trial.
+  def answered("noun_record", args, turn) do
+    by = "resident:" <> turn.resident_id
+    {Jason.encode!(trial_rows(args["op"], args, by)), turn}
+  end
+
+  defp trial_rows("create", args, by),
+    do: Nouns.creation_rows(by, args["text"], args["kind"], trial_source(args))
+
+  defp trial_rows(op, args, by) when op in ~w(ephemeral propose_kind),
+    do: [NounBook.row(op, nil, by, Map.take(args, ~w(text kind)))]
+
+  defp trial_rows(op, args, by) do
+    fields = Map.take(args, ~w(text kind other part cites inference supersedes disagrees))
+    fields = Map.put(fields, "requires", [])
+
+    fields =
+      if op in ~w(alias observe),
+        do: Map.merge(fields, Map.put(trial_source(args), "links", args["links"] || [])),
+        else: fields
+
+    [NounBook.row(op, args["noun"], by, fields)]
+  end
+
+  defp trial_source(args) do
+    %{
+      "source" => args["source"],
+      "observed" => args["observed"] || DateTime.to_iso8601(Clock.now()),
+      "sources" => []
+    }
+  end
 end

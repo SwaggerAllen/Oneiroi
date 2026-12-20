@@ -20,6 +20,18 @@ defmodule Oneiroi.Seshat.Nouns do
     end
   end
 
+  @doc "The two rows a new placeholder returns, also used for a trial's answer."
+  def creation_rows(by, name, kind, fields) do
+    noun = NounBook.new_id("noun")
+
+    create =
+      NounBook.row("create", noun, by, Map.merge(fields, %{"text" => name, "kind" => kind}))
+      |> Map.put("id", noun)
+
+    first = NounBook.row("first", noun, by, Map.put(fields, "text", "First seen"))
+    [create, first]
+  end
+
   defp refuse(named),
     do: {:error, Error.new(:seshat_noun_invalid, :seshat_noun_command, named: named)}
 
@@ -65,14 +77,7 @@ defmodule Oneiroi.Seshat.Nouns do
        when is_binary(name) do
     with true <- kind in kinds(rows) and String.trim(name) != "",
          {:ok, fields} <- sourced(id, a) do
-      noun = NounBook.new_id("noun")
-
-      create =
-        NounBook.row("create", noun, by, Map.merge(fields, %{"text" => name, "kind" => kind}))
-        |> Map.put("id", noun)
-
-      first = NounBook.row("first", noun, by, Map.put(fields, "text", "First seen"))
-      {:ok, [create, first]}
+      {:ok, creation_rows(by, name, kind, fields)}
     else
       false -> refuse("Name the noun and use an approved kind, or other.")
       error -> error
