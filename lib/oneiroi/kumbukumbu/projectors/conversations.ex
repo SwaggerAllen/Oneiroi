@@ -482,6 +482,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
             account_id: party,
             session_key: e.session_key,
             label: field(inj, :label),
+            retrieval_run: field(inj, :retrieval_run),
             tokens: field(inj, :tokens) || 0,
             reason_digest: field(inj, :reason_digest),
             cites: field(inj, :cites),

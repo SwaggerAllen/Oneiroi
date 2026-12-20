@@ -316,8 +316,10 @@ defmodule Oneiroi.Seshat.Search do
   defp similarity(_distance), do: nil
 
   # The scene's own heading in the chunk, when the chunk holds one.
+  # A scene paragraph can win independently of the day heading. Its
+  # rendered row number belongs to the passage, outside the authored title.
   defp heading(text) do
-    case Regex.run(~r/^#+\s+(.+)$/m, text || "") do
+    case Regex.run(~r/^(?:## \d+\. |#+[ \t]+)(.+)$/m, text || "") do
       [_line, title] -> String.trim(title)
       _none -> nil
     end

@@ -537,7 +537,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def memory_query(resident_id, text, %Actor{} = actor, opts \\ []) do
     if Keyword.get(opts, :refresh, true), do: _ = Madeleine.refresh(resident_id, actor)
 
-    Madeleine.query(
+    query = if opts[:paragraphs], do: &Madeleine.opening/5, else: &Madeleine.query/5
+
+    query.(
       resident_id,
       text,
       actor,
@@ -598,6 +600,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   # The doors' line under the index (P23-R1 §2): numbers and domains,
   # never words; nothing when there is none.
+  def append_doors(built, rows, numbers) do
+    by_number = Map.new(rows, &{&1.number, &1})
+    with_doors(built, Enum.map(numbers, &Map.fetch!(by_number, &1)))
+  end
+
   defp with_doors(built, []), do: Map.put(built, :doors, [])
 
   defp with_doors(built, doors) do
@@ -612,7 +619,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       built
       | text: text,
         tokens: Index.tokens(text),
-        near_misses: built.near_misses ++ door_misses(doors)
+        near_misses:
+          if(Map.has_key?(built, :common),
+            do: built.near_misses,
+            else: built.near_misses ++ door_misses(doors)
+          )
     }
     |> Map.put(:doors, Enum.map(doors, & &1.number))
   end
@@ -691,13 +702,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     unpinned = (rows || with_domains(resident_id)) |> Enum.reject(& &1.pinned_at)
     {current, in_room, held} = split(resident_id, session_key, unpinned)
 
-    {in_room, held} =
-      if numbers do
-        allowed = MapSet.new(numbers)
-        {Enum.filter(in_room, &MapSet.member?(allowed, &1.number)), []}
-      else
-        {in_room, held}
-      end
+    {in_room, held} = admitted_bookmarks(in_room, held, numbers)
 
     by_number = Map.new(in_room, &{&1.number, &1})
     held_by_number = Map.new(held, &{&1.number, &1})
@@ -723,13 +728,15 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
         near =
           nearest
-          |> Enum.filter(&Map.has_key?(by_number, &1.number))
+          |> Enum.filter(&available_vector?(&1, by_number))
           |> Enum.take(considered)
 
         # Another domain's bookmark that would have ranked in is a door
         # (P23-R1 §2): named, never shown.
+        door_pool = door_pool(numbers, held_by_number, by_number, vector, lines, nearest)
+
         approached =
-          nearest
+          door_pool
           |> Enum.take(lines)
           |> Enum.filter(&Map.has_key?(held_by_number, &1.number))
           |> Enum.map(&held_by_number[&1.number])
@@ -758,7 +765,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
     # The exploration's draw, at the command edge and fresh each call;
     # what it returned is recorded on the turn, so nothing replays it.
-    draw = Enum.shuffle(in_room)
+    draw = if numbers, do: [], else: Enum.shuffle(in_room)
 
     ranking =
       Ranking.rank(candidates, pull,
@@ -778,6 +785,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     ranking
     |> ranked_index_built(length(in_room), Local.zone(resident_id))
     |> with_doors(doors(resident_id, current, approached))
+    |> Map.put(:similarities, Map.new(candidates, &{&1.bookmark.number, 1 - &1.distance}))
     |> Map.put(:traversal, run && Map.take(run, [:expression, :record]))
     |> Map.put(
       :rank_scores,
@@ -791,6 +799,13 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   # lexical or cited win. Its final report returns drop them in Uses.
   defp index_paths(paths, nil, reports), do: Map.drop(paths, Map.keys(reports))
   defp index_paths(paths, _, _), do: paths
+
+  defp admitted_bookmarks(in_room, held, nil), do: {in_room, held}
+
+  defp admitted_bookmarks(in_room, held, numbers) do
+    allowed = MapSet.new(numbers)
+    {Enum.filter(in_room, &MapSet.member?(allowed, &1.number)), Enum.reject(held, & &1.private)}
+  end
 
   defp admitted_faces({:standalone, audience, mode}, id, room, vector, books),
     do: face_matches(id, room, vector, audience, mode, Map.keys(books))
@@ -826,6 +841,22 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     (face_candidates(near, [], books) ++ winners)
     |> Enum.sort_by(& &1.distance)
     |> Enum.uniq_by(& &1.bookmark.number)
+  end
+
+  defp available_vector?(hit, admitted),
+    do: is_number(hit.distance) and Map.has_key?(admitted, hit.number)
+
+  defp door_pool(numbers, held, admitted, vector, lines, nearest) do
+    if numbers && map_size(held) > 0 do
+      Store.admitted_vectors(
+        vector,
+        Map.keys(admitted) ++ Map.keys(held),
+        Config.fetch!(:kumbukumbu, :embedding_model),
+        lines
+      )
+    else
+      nearest
+    end
   end
 
   @doc "Walks authored citations from the ranked and drawn bookmarks shown in this turn."
@@ -2114,6 +2145,28 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   shared.
   """
   def turn_learning(scope, resident_id, turn_ref) do
+    result = learning_facts(scope, resident_id, turn_ref)
+
+    with {key, run} when is_map(run) <-
+           Scope.run(scope, fn -> Store.retrieval_run(resident_id, turn_ref) end),
+         :ok <- feedback_visible(scope, resident_id, key, turn_ref),
+         true <- visible_run?(scope, resident_id, run) do
+      case result do
+        {:ok, data} -> {:ok, Map.put(data, :retrieval_run, run)}
+        _ -> {:ok, %{turn_ref: turn_ref, facts: [], retrieval_run: run}}
+      end
+    else
+      _ -> result
+    end
+  end
+
+  defp visible_run?({:resident, id}, id, _run), do: true
+
+  defp visible_run?(_, id, run) do
+    CommonRecall.routes_allowed?(id, run, nil, Audience.audience("dyad", id))
+  end
+
+  defp learning_facts(scope, resident_id, turn_ref) do
     {row, feedback, failure} =
       Scope.resident(resident_id, fn ->
         feedback = Store.settled_feedback(turn_ref)

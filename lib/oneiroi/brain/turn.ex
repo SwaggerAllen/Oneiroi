@@ -563,7 +563,7 @@ defmodule Oneiroi.Brain.Turn do
           label: i.label,
           tokens: i.tokens,
           reason: i.reason,
-          text: Map.get(i, :text) || Map.get(contents, i.label),
+          text: preview_text(i, contents),
           run: Map.get(i, :run, true)
         }
       end)
@@ -575,6 +575,13 @@ defmodule Oneiroi.Brain.Turn do
       compacts_first: Compaction.due?(turn)
     }
   end
+
+  # The recency index keeps its citation separately from the bookmark line.
+  # Preview entries have no cites field, so keep both in the displayed text.
+  defp preview_text(%{label: "near-miss", considered: [_], cites: [cite], text: line}, _),
+    do: "#{cite} — #{line}"
+
+  defp preview_text(i, contents), do: Map.get(i, :text) || Map.get(contents, i.label)
 
   defp guarded?(row), do: Map.get(row, :admission) in ["forming", "witness_only"]
 

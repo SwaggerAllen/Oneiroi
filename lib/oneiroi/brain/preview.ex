@@ -188,7 +188,7 @@ defmodule Oneiroi.Brain.Preview do
 
   defp in_full("index", _name),
     do:
-      "Common recall against your draft's words, by their lexical and direct evidence alone. The next turn adds the nearness an embedding gives (kumbukumbu#46, kumbukumbu#218), which a preview cannot make; once a turn has run, its \"drew on\" list shows what it was given."
+      "The preview lists bookmarks by recency. When the turn runs, it can use embeddings to search memory for each paragraph of your draft."
 
   defp in_full("character", name),
     do:

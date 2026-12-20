@@ -236,10 +236,12 @@ defmodule OneiroiWeb.SearchTest do
 
     scene!(ctx, "2026-11-08", "The heron at dusk", "We watched the heron until dark.")
 
-    assert %{"results" => records} = search(ctx, "heron", "records")
+    # The heading and body compete as separate paragraphs (kumbukumbu#229).
+    assert %{"results" => [%{"snippet" => "# Heron"}]} = search(ctx, "heron", "records")
+    assert %{"results" => records} = search(ctx, "heron on the weir", "records")
     assert [%{"type" => "document", "ref" => %{"path" => "writing/heron.md"}} = doc] = records
     assert %{"title" => "Heron", "snippet" => snippet, "score" => score} = doc
-    assert snippet =~ "heron on the weir" and is_float(score) and is_binary(doc["at"])
+    assert snippet == "The heron on the weir." and is_float(score) and is_binary(doc["at"])
 
     assert %{"results" => [scene]} = search(ctx, "heron", "scenes")
 
@@ -250,7 +252,9 @@ defmodule OneiroiWeb.SearchTest do
              "score" => s
            } = scene
 
-    assert is_float(s) and scene["title"] in ["The heron at dusk", "Scenes of 2026-11-08"]
+    assert is_float(s)
+    assert scene["snippet"] == "## 1. The heron at dusk"
+    assert scene["title"] == "The heron at dusk"
   end
 
   defp searched(ctx, params) do

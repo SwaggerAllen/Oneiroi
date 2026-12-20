@@ -10,6 +10,7 @@ defmodule Oneiroi.Seshat.IndexTest do
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.IndexWorker
   alias Oneiroi.Seshat.Store.Document
+  alias Oneiroi.SimaQian.Repos
 
   setup do
     witness = Fixtures.account!()
@@ -28,6 +29,35 @@ defmodule Oneiroi.Seshat.IndexTest do
     |> Nisaba.budgets(:witness)
     |> Enum.find(&(&1.purpose == :embeddings))
     |> Map.fetch!(:spent_nanos)
+  end
+
+  test "the nightly re-cut pins the record and a metadata change retains its embeddings", ctx do
+    path = "wiki/paragraphs.md"
+    assert {:ok, _} = Seshat.write(ctx.id, path, "First\n\nSecond", ctx.brain)
+    {:ok, head} = Repos.head({:resident, ctx.id})
+    assert is_binary(head)
+    assert {:ok, hits} = Seshat.search(ctx.id, "First", ctx.brain)
+    assert length(hits) == 2
+    assert Enum.all?(hits, &(&1.path == path and &1.commit == head and is_binary(&1.lineage)))
+
+    Oneiroi.Scope.resident(ctx.id, fn ->
+      Repo.update_all(Document, set: [paragraph_digest: nil])
+    end)
+
+    assert {:ok, %{embedded: 1, chunks: 2}} = Seshat.index(ctx.id, ctx.actor)
+    assert {:ok, %{embedded: 0}} = Seshat.index(ctx.id, ctx.actor)
+    spent = embeddings_spent(ctx.id)
+
+    assert {:ok, _} =
+             Seshat.write(ctx.id, path, "---\ntitle: New\n---\nFirst\n\nSecond", ctx.brain)
+
+    assert {:ok, %{embedded: 0}} = Seshat.index(ctx.id, ctx.actor)
+    assert embeddings_spent(ctx.id) == spent
+    assert [%{title: "New", indexed_commit: ^head}] = Seshat.documents(ctx.id)
+    {:ok, _} = Seshat.move(ctx.id, path, "wiki/moved.md", ctx.brain)
+    assert {:ok, %{embedded: 0}} = Seshat.index(ctx.id, ctx.actor)
+    assert {:ok, [hit | _]} = Seshat.search(ctx.id, "First", ctx.brain)
+    assert hit.path == "wiki/moved.md" and hit.indexed_path == path and hit.commit == head
   end
 
   test "a file is re-embedded only when its hash or the model changes; a run with nothing changed is three statements and no model call",
@@ -58,10 +88,10 @@ defmodule Oneiroi.Seshat.IndexTest do
     # A hand edit to the file: the hash changed, the file alone is re-embedded.
     File.write!(
       Path.join(ctx.dir, "writing/one.md"),
-      "# One\n\nFirst words, revised.\n\nAnd a second paragraph that is its own chunk because the bound is small enough? No: the bound is two thousand characters."
+      "# One\n\nFirst words, revised.\n\nShort and still a separate chunk."
     )
 
-    assert {:ok, %{embedded: 1, chunks: 1}} = Seshat.index(id, ctx.actor)
+    assert {:ok, %{embedded: 1, chunks: 3}} = Seshat.index(id, ctx.actor)
     assert embeddings_spent(id) > spent
     spent = embeddings_spent(id)
     assert %{hash: hash} = Enum.find(Seshat.documents(id), &(&1.path == "writing/one.md"))
@@ -127,8 +157,8 @@ defmodule Oneiroi.Seshat.IndexTest do
     before = calls(id, since)
     assert {:ok, %{adopted: [_, _, _, _, _], indexed: true}} = Seshat.adopt_all(id, ctx.actor)
 
-    # Five chunks, two a request in the suite's settings: three requests.
-    assert calls(id, since) - before == 3
+    # Ten paragraphs at two inputs a request.
+    assert calls(id, since) - before == 5
 
     for w <- words do
       assert {:ok, [%{path: path} | _]} = Seshat.search(id, "all about #{w}", ctx.brain)
@@ -164,13 +194,15 @@ defmodule Oneiroi.Seshat.IndexTest do
     assert {:error, %Seshat.Error{kind: :seshat_index_failed}} = Seshat.index(id, ctx.actor)
     assert [%{outcome: "failed", reason: reason} | _] = Seshat.index_runs(id, 10)
     assert reason =~ "provider"
-    assert %{title: "One", chunks: 1} = hd(Seshat.documents(id))
+    assert %{title: "One", chunks: 2} = hd(Seshat.documents(id))
 
     # The failed run wrote nothing: the index still answers from the old text.
     Model.clear()
-    assert {:ok, [%{text: "# One\n\nWords."}]} = Seshat.search(id, "words", ctx.brain)
+    assert {:ok, [%{text: "Words."}, %{text: "# One"}]} = Seshat.search(id, "words", ctx.brain)
     assert {:ok, %{embedded: 1}} = Seshat.index(id, ctx.actor)
-    assert {:ok, [%{text: "# One\n\nOther words."}]} = Seshat.search(id, "words", ctx.brain)
+
+    assert {:ok, [%{text: "Other words."}, %{text: "# One"}]} =
+             Seshat.search(id, "words", ctx.brain)
   end
 
   test "search ranks the nearest chunk first, an empty library calls no model, and nothing bleeds between residents",
@@ -196,13 +228,13 @@ defmodule Oneiroi.Seshat.IndexTest do
                ctx.brain
              )
 
-    assert {:ok, [first, second]} = Seshat.search(id, "roses beans gate", ctx.brain)
+    assert {:ok, [first | rest]} = Seshat.search(id, "roses beans gate", ctx.brain)
 
     assert first.path == "writing/garden.md" and first.kind == "writing" and
              first.title == "Garden"
 
-    assert second.path == "wiki/sea.md"
-    assert first.distance < second.distance
+    assert Enum.count(rest, &(&1.path == "wiki/sea.md")) == 2
+    assert first.distance < hd(rest).distance
 
     other_witness = Fixtures.account!()
     other = Fixtures.resident!(other_witness)
@@ -220,7 +252,7 @@ defmodule Oneiroi.Seshat.IndexTest do
              )
 
     assert {:ok, hits} = Seshat.search(other.id, "roses", other_actor)
-    assert Enum.map(hits, & &1.path) == ["writing/theirs.md"]
+    assert Enum.map(hits, & &1.path) == List.duplicate("writing/theirs.md", 2)
     assert Enum.map(Seshat.documents(id), & &1.path) == ["wiki/sea.md", "writing/garden.md"]
     assert Seshat.unadopted(other.id) == []
   end

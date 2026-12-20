@@ -465,10 +465,14 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   # injection (kumbukumbu#154, #155; brain#178): the index's text, reason
   # and uses are as before, and the run is its own record.
   defp record_default_run(resident_id, key, turn_ref, injections, actor) do
-    case Enum.find(injections, &(Map.get(&1, :label) == "index" and Map.get(&1, :traversal))) do
-      nil -> :ok
-      %{traversal: run} -> Traversal.record_default(resident_id, key, turn_ref, run, actor)
-    end
+    runs = for %{label: "index", traversal: runs} <- injections, run <- List.wrap(runs), do: run
+
+    Enum.reduce_while(runs, :ok, fn run, :ok ->
+      case Traversal.record_default(resident_id, key, turn_ref, run, actor) do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
   end
 
   @doc "Records the disclosure judge's verdict on a held-back delivery (kumbukumbu#82): a decision on the turn's stream, never the restricted words."
