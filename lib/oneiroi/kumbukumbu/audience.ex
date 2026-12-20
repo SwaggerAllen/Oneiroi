@@ -51,6 +51,7 @@ defmodule Oneiroi.Kumbukumbu.Audience do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu.Error
+  alias Oneiroi.Kumbukumbu.HousePolicy
 
   # The common room with no policy of its own is not public by default
   # (her pencil, §9.8): publication and processors need a policy.
@@ -93,6 +94,13 @@ defmodule Oneiroi.Kumbukumbu.Audience do
     end
   end
 
+  defp participants("household", id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, uuid} -> Enum.map(Oneiroi.Gaia.household_members(uuid), &"#{&1.kind}:#{&1.id}")
+      _ -> []
+    end
+  end
+
   defp participants(_kind, _id), do: []
 
   defp default_visibility(kind) when kind in ["dyad", "conversation"], do: "private"
@@ -112,7 +120,7 @@ defmodule Oneiroi.Kumbukumbu.Audience do
       known_as(audience),
       %{
         version: version,
-        policies: policies,
+        policies: HousePolicy.policies(resident_id, inputs, audience) ++ policies,
         researcher: Oneiroi.Config.fetch!(:kumbukumbu, :researcher_default)
       },
       mode
@@ -173,8 +181,11 @@ defmodule Oneiroi.Kumbukumbu.Audience do
   the resident's own context, the input named and the domains in
   conflict; in `:hard` mode, the generic reason and the decision id.
   """
-  def told(%{mode: :soft}, w),
-    do: "withheld: #{w.ref || w.id}, #{reason_words(w.reason)}#{conflict_words(w.conflicts)}"
+  def told(%{mode: :soft, id: id}, w) do
+    if Enum.any?(w.conflicts, &house?/1),
+      do: "withheld_by_policy (decision #{id})",
+      else: "withheld: #{w.ref || w.id}, #{reason_words(w.reason)}#{conflict_words(w.conflicts)}"
+  end
 
   def told(%{mode: :hard, id: id}, _w), do: "withheld_by_policy (decision #{id})"
 
@@ -184,7 +195,10 @@ defmodule Oneiroi.Kumbukumbu.Audience do
   one (a new id). Never in `:hard` mode, where no unwrap exists.
   """
   def unwrap(%{mode: :soft} = decision, input_id, note) when is_binary(note) and note != "" do
-    case Enum.split_with(decision.withheld, &(&1.id == input_id)) do
+    case Enum.split_with(
+           decision.withheld,
+           &(&1.id == input_id and not Enum.any?(&1.conflicts, fn label -> house?(label) end))
+         ) do
       {[w], rest} ->
         unwrapped = [%{id: w.id, note: note, from: decision.id} | decision.unwrapped]
 
@@ -212,15 +226,40 @@ defmodule Oneiroi.Kumbukumbu.Audience do
     policies =
       if audience.kind == "researcher", do: researcher(policies, input, snapshot), else: policies
 
+    if is_list(input.labels) and Enum.any?(input.labels, &house?/1) do
+      labels = if private?(audience), do: Enum.filter(input.labels, &house?/1), else: input.labels
+
+      if resolved?,
+        do: label_verdicts(labels, audience, snapshot.policies),
+        else: {:withhold, :unresolved_audience, []}
+    else
+      personal(input, audience, resolved?, policies)
+    end
+  end
+
+  defp personal(input, audience, resolved?, policies) do
     cond do
-      private?(audience) -> :allow
-      not resolved? -> {:withhold, :unresolved_audience, []}
+      private?(audience) ->
+        :allow
+
+      not resolved? ->
+        {:withhold, :unresolved_audience, []}
+
       # A private soul line (agathos-daimon#55): dyad-only, no grant path.
-      input.labels == :private -> {:withhold, :private, []}
-      input.labels == :unclassified -> {:withhold, :unclassified, []}
-      input.labels == :common_room -> label_verdicts([@common_room], audience, policies)
-      input.labels == [] -> {:withhold, :unclassified, []}
-      true -> label_verdicts(input.labels, audience, policies)
+      input.labels == :private ->
+        {:withhold, :private, []}
+
+      input.labels == :unclassified ->
+        {:withhold, :unclassified, []}
+
+      input.labels == :common_room ->
+        label_verdicts([@common_room], audience, policies)
+
+      input.labels == [] ->
+        {:withhold, :unclassified, []}
+
+      true ->
+        label_verdicts(input.labels, audience, policies)
     end
   end
 
@@ -303,6 +342,9 @@ defmodule Oneiroi.Kumbukumbu.Audience do
         p.domain.person == label.person and p.domain.domain == label.domain
       end)
 
+  defp house?(%{person: "house/" <> _}), do: true
+  defp house?(_), do: false
+
   defp private?(%{kind: "dyad"}), do: true
   defp private?(%{kind: "conversation", visibility: "private"}), do: true
   defp private?(_audience), do: false
@@ -335,6 +377,9 @@ defmodule Oneiroi.Kumbukumbu.Audience do
       {decision.audience.kind, decision.audience.id, decision.allowed,
        Enum.map(decision.withheld, & &1.id), Enum.map(inputs, & &1.id), decision.snapshot.version,
        Enum.map(decision.unwrapped, & &1.id)}
+
+    house = Enum.filter(decision.snapshot.policies, &house?(&1.domain))
+    term = if house == [], do: term, else: {term, house, decision.audience.participants}
 
     :sha256
     |> :crypto.hash(:erlang.term_to_binary(term))

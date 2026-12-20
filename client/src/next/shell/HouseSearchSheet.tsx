@@ -40,9 +40,10 @@ export function HouseSearchSheet() {
     queryKey: ['household', 'search', scope, term],
     queryFn: () => api.householdSearch(term, scope),
     enabled: open && searchable,
-    staleTime: 30_000,
+    staleTime: 0, gcTime: 0,
   });
-  const hits = results.data?.results;
+  const hits = results.isFetching || results.error || !searchable ? undefined : results.data?.results;
+  const degraded = hits != null && results.data?.meaning === 'degraded';
 
   return (
     <ModalOverlay className={css.overlay} isOpen={open} onOpenChange={setOpen} isDismissable>
@@ -55,7 +56,7 @@ export function HouseSearchSheet() {
             <Input className={css.input} placeholder="Search the house" />
           </SearchField>
           <ToggleButtonGroup
-            aria-label="Narrow the search"
+            aria-label="Restrict the search"
             selectionMode="single"
             disallowEmptySelection
             selectedKeys={[scope]}
@@ -69,15 +70,18 @@ export function HouseSearchSheet() {
             ))}
           </ToggleButtonGroup>
           <div className={css.results} aria-live="polite">
-            {searchable && results.isPending && <p className={css.note}>Searching…</p>}
+            {searchable && results.isFetching && <p className={css.note}>Searching…</p>}
             {searchable && results.error && <p className={css.note}>{(results.error as Error).message}</p>}
-            {searchable && hits?.length === 0 && <p className={css.note}>Nothing found.</p>}
+            {searchable && degraded && <p className={css.note}>Meaning search is degraded. Showing phrase matches only.</p>}
+            {searchable && !degraded && hits?.length === 0 && <p className={css.note}>Nothing found.</p>}
             {hits?.map((hit) => (
-              <a key={hit.path} className={css.hit} href={tabHref({ kind: 'house' }, { tab: 'records', path: `doc/${hit.path}` })} onClick={() => setOpen(false)}>
+              <a key={hit.unit ?? hit.path} className={css.hit} href={tabHref({ kind: 'house' }, { tab: 'records', path: `doc/${hit.path}` })} onClick={() => setOpen(false)}>
                 <span className={css.hitPath}>
-                  {KIND[hit.type]} · {hit.title ?? hit.path}
+                  {hit.kind ?? KIND[hit.type]} · {hit.title ?? hit.path}
                   {hit.at ? ` · ${hit.at.slice(0, 10)}` : ''}
                 </span>
+                {hit.citation && <span className={css.hitPath}>{hit.citation} · {hit.author} · {hit.at} · {hit.current ? 'current' : 'historical'}</span>}
+                {(hit.source || hit.document || hit.discussion?.length) ? <span className={css.hitPath}>{hit.source ?? hit.document ?? hit.discussion?.join(', ')} {hit.draft}</span> : null}
                 <span className={css.hitText}>{hit.snippet}</span>
               </a>
             ))}

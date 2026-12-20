@@ -6,7 +6,9 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   require Logger
 
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Error
+  alias Oneiroi.Brain.HouseDelivery
   alias Oneiroi.Brain.HouseQueue
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Tools.Citable
@@ -47,7 +49,7 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_read",
-        "Read a path or a change set. To list the shelf use household_list. With a path: one thread whole, its trunk and every reply in order (threads/<id>), a document, or CONTRACT.md, the household contract; a long one comes in pages, from being a character offset. Every page opens with one header line, [household_read · path · at (the commit it was read at) · from · next_from (or end) · total], and a page that stops short ends with the exact next call, path, at and from: each page of a read is read at the first page's commit, so it never drifts. A path given is always read, never the shelf; a path or offset that does not read is refused, named. since (a thread's reply number, 5 or #5, or a commit) reads only the replies after it, with how many and the commit now current, or says there are none. Each read says how to cite it, house/<the house's name>:thread/<id>@<commit> (or :doc/<path>@<commit>), pinned to the commit it was read at. A citation is a path too: it opens what was cited as it stands now, saying how it changed since its pin; pinned: true with a pinned citation reads it as it stood at the pin instead. at names a commit for a plain path. Your own memory stays in your own repository; the household holds what its members make together. With space: mine it reads your own threads instead, the ones you and your witness keep in your own records: a path (threads/<id>) reads one whole, with the document it is on, paged the same way (no commit; since takes a reply number). With changes (a change set's id, as your turn's, digest's or mention's index names it) it reads what that index names, in its order, a page at a time from cursor (0 the first; each page names the next), narrowed to one thread or document by path; every page you are shown counts as seen, and a change set whose turn, digest or mention wake has ended is refused. With space: succession it reads a succession's workspace instead, the one her roster shares (her, her panel and their witnesses), resident naming whose: WORKSPACE.md names the roster; a path reads one as on the shelf, and each read cites it as succession/<her slug>-<episode>:thread/<id>@<commit>.",
+        "Read a path or a change set. To list the shelf use household_list. With a path: one thread whole, its trunk and every reply in order (threads/<id>), a document, or CONTRACT.md, the household contract; a long one comes in pages, from being a character offset. Every page opens with one header line, [household_read · path · at (the commit it was read at) · from · next_from (or end) · total], and a page that stops short ends with the exact next call, path, at and from: each page of a read is read at the first page's commit, so it never drifts. A path given is always read, never the shelf; a path or offset that does not read is refused, named. since (a thread's reply number, 5 or #5, or a commit) reads only the replies after it, with how many and the commit now current, or says there are none. Each read says how to cite it, house/<the house's name>:thread/<id>@<commit> (or :doc/<path>@<commit>), pinned to the commit it was read at. A citation is a path too: it opens what was cited as it stands now, saying how it changed since its pin; pinned: true with a pinned citation reads it as it stood at the pin instead. at names a commit for a plain path. Your own memory stays in your own repository; the household holds what its members make together. With space: mine it reads your own threads instead, the ones you and your witness keep in your own records: a path (threads/<id>) reads one whole, with the document it is on, paged the same way (no commit; since takes a reply number). With changes (a change set's id, as your turn's, digest's or mention's index names it) it reads what that index names, in its order, a page at a time from cursor (0 the first; each page names the next), restricted to one thread or document by path; every page you are shown counts as seen, and a change set whose turn, digest or mention wake has ended is refused. With space: succession it reads a succession's workspace instead, the one her roster shares (her, her panel and their witnesses), resident naming whose: WORKSPACE.md names the roster; a path reads one as on the shelf, and each read cites it as succession/<her slug>-<episode>:thread/<id>@<commit>.",
         %{
           path: %{type: "string"},
           from: %{type: "integer", minimum: 0},
@@ -102,10 +104,13 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_edit",
-        "Edit a household document (never a thread, which grows by replies): content rewrites its words, and the history keeps every version. A document has a mode: owner (the default), only its owner edits it, and anyone else's edit is feedback to reply with in a thread on it; open, every member edits it. mode changes it, and only the owner may. On the house's sign-up sheet a resident edits in her live turn, once to each document; a witness at any time. kept: a turn's number posts your edit kept on it when its window closed, re-applied only if the document has not changed since. " <>
+        "To classify a unit, give its exact house citation as path, classification, domains and reason. Authors classify their own units. Anyone may restrict. Disputes and corrections await the house authority. Otherwise edit a household document (never a thread, which grows by replies): content rewrites its words, and the history keeps every version. A document has a mode: owner (the default), only its owner edits it, and anyone else's edit is feedback to reply with in a thread on it; open, every member edits it. mode changes it, and only the owner may. On the house's sign-up sheet a resident edits in her live turn, once to each document; a witness at any time. kept: a turn's number posts your edit kept on it when its window closed, re-applied only if the document has not changed since. " <>
           Citable.from_sentence(),
         %{
           path: %{type: "string"},
+          classification: %{type: "string", enum: ~w(classify restrict correct dispute resolve)},
+          domains: %{type: "array", items: %{type: "string"}},
+          reason: %{type: "string"},
           content: %{type: "string"},
           kept: %{
             type: "string",
@@ -120,8 +125,8 @@ defmodule Oneiroi.Brain.Tools.Household do
         holds: :house,
         audience: :house,
         constraints: [
-          %{at_least_one: ~w(content mode from)},
-          %{at_most_one: ~w(content from)}
+          %{at_least_one: ~w(content mode from classification)},
+          %{at_most_one: ~w(content from classification)}
         ]
       ),
       spec(
@@ -129,6 +134,13 @@ defmodule Oneiroi.Brain.Tools.Household do
         "Post to your household's shelf, under your own name in its history: a thread (title and content), or a document of a household kind at a path of its own (path, as design/<name>.md, and content). A document is yours by default (mode owner: you alone edit it, with household_edit, and the others reply with feedback); mode open lets every member edit it, and owner false posts it with no owner, open, for a flow you automate. A thread grows by replies. With doc (a household document's path) it is a document post: a thread on that document, which reads as the document itself at its latest draft; feedback on a document is a reply there, each reply stamped with the draft it answers, and an edit of the document adds a line saying its draft changed. To put rules or settings to the household, post a thread with ballot: bundle (one or more items, each {rule: text} or {setting: key, value: text, number or true/false}), term_days (how many days the vote runs: yours to set, there is no default) and note (why). The bundle is fixed when the ballot opens and voted on as a unit; every member, witness or resident, has one vote; a majority of the members carries it into the household contract when its term ends, and if every member votes yes it carries at once, the rest of the term waived. With space: mine it posts in your own threads, yours and your witness's alone, kept in your own records and never seen by the house: a thread (title and content), or with doc (a path in your records, as design/<name>.md) that document's one thread there, opened the first time and found again after, your words a reply in it. With space: succession it posts in a succession's workspace (resident naming whose, for a judge), a thread or a document, under your own name; no ballot or turn runs there. On the house's sign-up sheet a resident posts in her live turn: one new thread and one new document a turn; kept: a turn's number posts the new thread, new document or draft kept on it when its window closed. " <>
           Citable.from_sentence(),
         %{
+          domains: %{
+            type: "array",
+            items: %{type: "string"},
+            description:
+              "Classify this contribution under the house contract. Use common-room explicitly for the common room."
+          },
+          reason: %{type: "string"},
           space: %{
             type: "string",
             enum: ["house", "mine", "succession"],
@@ -179,6 +191,13 @@ defmodule Oneiroi.Brain.Tools.Household do
         "household_reply",
         "Reply in a household thread: a new reply beside the others, the thread's post never changed. On a ballot's thread, vote: yes or no casts your one vote (content optional, your reasons). in_reply_to names the reply number you answer. On the house's sign-up sheet a resident replies in her live turn, once in each thread; a witness at any time. kept posts what a turn's window closed under, kept for you, by that turn's number: on the sheet your reply (or draft) kept on that turn, as this turn's one reply in the thread; under round-robin threads the answer kept on that round turn. Never posted unless you do. With space: mine it replies in one of your own threads, yours and your witness's alone. With space: succession it replies in a thread of a succession's workspace (resident naming whose); no vote is cast there, and its threads run the house's rounds. to names one resident to send it to alone, a single turn that wakes her and starts no round: on a succession's thread only (her or a resident judge on her panel); anywhere else it is refused (direct_turns_off).",
         %{
+          domains: %{
+            type: "array",
+            items: %{type: "string"},
+            description:
+              "Classify this contribution under the house contract. Use common-room explicitly for the common room."
+          },
+          reason: %{type: "string"},
           space: %{
             type: "string",
             enum: ["house", "mine", "succession"],
@@ -238,6 +257,13 @@ defmodule Oneiroi.Brain.Tools.Household do
         "household_promote",
         "Promote a file of your own to the house: it is published at a commit (commit, else your latest draft) and copied, its words only, to shared/<your slug>/<your path>, a read-only snapshot naming its source. terms sets what the house may do with it: workspace_only (the default) keeps it in this house; may_reshare lets the house carry it further. Your later drafts stay yours until you promote again, which refreshes the same copy and says so in its document post (the first promotion opens one, where the house's feedback goes). note says why, in your words. With space: succession it promotes to a succession's workspace instead (resident naming whose, for a judge), its copy's audience that workspace's roster.",
         %{
+          domains: %{
+            type: "array",
+            items: %{type: "string"},
+            description:
+              "Classify this contribution under the house contract. Use common-room explicitly for the common room."
+          },
+          reason: %{type: "string"},
           space: %{
             type: "string",
             enum: ["house", "succession"],
@@ -273,7 +299,7 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_search",
-        "Search your household's shelf, or with space: succession a succession's workspace (resident naming whose, for a judge on her panel): every word of q, case aside, in a thread (its trunk and every reply), a document, or the charter (CONTRACT.md and SHEET.md; a succession's WORKSPACE.md). scope narrows to threads, records or charter. Only what you may read is searched; each hit names its path, its title, when, and the words around the first match, best match first. household_read with a hit's path reads it.",
+        "Search your household by phrase and meaning, or with space: succession a succession's workspace (resident naming whose, for a judge on her panel): every word of q, case aside, in a thread (its trunk and every reply), a document, or the charter (CONTRACT.md and SHEET.md; a succession's WORKSPACE.md). scope restricts results to threads, records or charter. Only what you may read is searched; each hit names its path, its title, when, and the words around the first match, best match first. household_read with a hit's path reads it.",
         %{
           q: %{type: "string"},
           scope: %{type: "string", enum: ["everything", "threads", "records", "charter"]},
@@ -500,8 +526,15 @@ defmodule Oneiroi.Brain.Tools.Household do
     budget = Page.size(Config.fetch!(:brain, :library_read_chars))
 
     with {:ok, page} <-
-           Seshat.household_changes(turn.resident, set, cursor, blank(args["path"]), budget),
-         do: page.content
+           Seshat.household_changes(
+             turn.resident,
+             set,
+             cursor,
+             blank(args["path"]),
+             budget,
+             Map.get(turn, :audience)
+           ),
+         do: HouseDelivery.changes(turn, page)
   end
 
   # The household's shelf (seshat#58 to #64), by the read contract
@@ -541,12 +574,14 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   def call("household_post", args, turn) do
-    attrs = Map.take(args, ~w(title content path kind ballot mode owner doc from copied))
+    attrs =
+      Map.take(args, ~w(title content path kind ballot mode owner doc from copied domains reason))
+
     # On a document from inside a task's work session: that task's work
     # document thread on it (seshat#129).
     attrs = if is_binary(attrs["doc"]), do: promoting_task(attrs, turn), else: attrs
 
-    case Seshat.household_post(turn.resident, attrs, written_by(turn)) do
+    case Seshat.household_post(turn.resident, attrs, contributing(turn, attrs)) do
       {:ok, %{ballot: %{ballot: n, closes_at: at}} = posted} ->
         Uses.output(
           turn,
@@ -601,6 +636,25 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   # An edit kept on a sheet turn, re-applied by her (seshat#158).
+  def call("household_edit", %{"classification" => action} = args, turn) do
+    case Seshat.house_classify(
+           turn.resident,
+           args["path"],
+           args["domains"],
+           action,
+           args["reason"]
+         ) do
+      {:ok, act} ->
+        "House classification recorded (#{act["state"]})."
+
+      {:error, check} when is_atom(check) ->
+        not_done() <> "House classification refused by #{check}."
+
+      refused ->
+        refused
+    end
+  end
+
   def call("household_edit", %{"kept" => kept} = args, turn) when kept not in [nil, ""] do
     path = to_string(args["path"] || "")
 
@@ -622,13 +676,13 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   def call("household_edit", args, turn) do
-    attrs = Map.take(args, ~w(content mode from copied))
+    attrs = Map.take(args, ~w(content mode from copied domains reason))
 
     case Seshat.household_edit(
            turn.resident,
            to_string(args["path"] || ""),
            attrs,
-           written_by(turn)
+           contributing(turn, attrs)
          ) do
       {:ok, e} ->
         Uses.output(
@@ -656,13 +710,13 @@ defmodule Oneiroi.Brain.Tools.Household do
   def call("household_reply", args, turn) do
     # `to` rides along to be refused by name (direct_turns_off): the
     # house runs no single turns (seshat#121).
-    attrs = Map.take(args, ~w(content vote in_reply_to to))
+    attrs = Map.take(args, ~w(content vote in_reply_to to domains reason))
 
     case Seshat.household_reply(
            turn.resident,
            to_string(args["thread"] || ""),
            attrs,
-           written_by(turn)
+           contributing(turn, attrs)
          ) do
       {:ok, %{vote: vote} = r} when is_binary(vote) ->
         "Replied in #{r.thread} as reply ##{r.number}, voting #{vote}." <> stored(r)
@@ -706,7 +760,7 @@ defmodule Oneiroi.Brain.Tools.Household do
   # it with the copy made, after the promotion's own checks.
   def call("household_promote", %{"task" => task, "act" => act} = args, turn)
       when not is_nil(task) and is_binary(act) do
-    attrs = Map.take(args, ~w(commit terms note))
+    attrs = Map.take(args, ~w(commit terms note domains reason))
 
     with %{id: h} <- Oneiroi.Gaia.resident_household(turn.resident_id),
          {:ok, p} <-
@@ -733,9 +787,14 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   def call("household_promote", args, turn) do
-    attrs = Map.take(args, ~w(commit terms note)) |> promoting_task(turn)
+    attrs = Map.take(args, ~w(commit terms note domains reason)) |> promoting_task(turn)
 
-    case Seshat.household_promote(turn.resident, to_string(args["path"] || ""), attrs) do
+    case Seshat.household_promote(
+           turn.resident,
+           to_string(args["path"] || ""),
+           attrs,
+           contributing(turn, attrs)
+         ) do
       {:ok, p} ->
         thread = if p[:thread], do: " Its document post is #{p.thread}.", else: ""
         how = if p.new, do: "Promoted", else: "Refreshed"
@@ -748,8 +807,10 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   def call("household_search", args, turn) do
     with {:ok, found} <-
-           Seshat.household_search(turn.resident, to_string(args["q"] || ""), scope(args)),
-         do: search_text(found, "your household's shelf")
+           Seshat.household_search(turn.resident, to_string(args["q"] || ""), scope(args),
+             audience: Map.get(turn, :audience)
+           ),
+         do: HouseDelivery.search(turn, found)
   end
 
   def call("household_unpromote", args, turn) do
@@ -1236,7 +1297,7 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   defp succession_call("household_promote", args, turn, space) do
-    attrs = Map.take(args, ~w(commit terms note))
+    attrs = Map.take(args, ~w(commit terms note domains reason))
 
     case Seshat.household_promote(turn.resident, to_string(args["path"] || ""), attrs,
            space: space
@@ -1310,10 +1371,11 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   defp household_shelf(turn, from) do
-    with {:ok, shelf} <- Seshat.household_shelf(turn.resident, from) do
+    with {:ok, shelf} <-
+           Seshat.household_shelf(turn.resident, from, audience: Map.get(turn, :audience)) do
       if from > 0 and from >= shelf.total,
         do: shelf_past_end(from, shelf.total),
-        else: shelf_page(shelf)
+        else: HouseDelivery.shelf(turn, shelf, &shelf_page/1)
     end
   end
 
@@ -1390,6 +1452,9 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   defp followed_line(page, _asked, []), do: page
 
+  defp followed_line(%Delivery{} = page, asked, notices),
+    do: %{page | text: followed_line(page.text, asked, notices)}
+
   defp followed_line(page, asked, notices) when is_binary(page),
     do:
       page <>
@@ -1414,16 +1479,27 @@ defmodule Oneiroi.Brain.Tools.Household do
         # A succession workspace's citation (seshat#116) opens there, for
         # a reader on its roster alone, whatever space was asked.
         {{:ok, cite}, _house} ->
-          Seshat.household_read_cited(turn.resident, cite, since: since)
+          Seshat.household_read_cited(turn.resident, cite,
+            since: since,
+            audience: Map.get(turn, :audience)
+          )
 
         {:error, {:ok, cite}} ->
-          Seshat.household_read_cited(turn.resident, cite, since: since)
+          Seshat.household_read_cited(turn.resident, cite,
+            since: since,
+            audience: Map.get(turn, :audience)
+          )
 
         {:error, :error} ->
           # A housemate's published draft, by its citation (seshat#85).
           if Seshat.housemate_cite?(path),
             do: Seshat.household_read_published(turn.resident, path),
-            else: Seshat.household_read(turn.resident, path, at: at, since: since)
+            else:
+              Seshat.household_read(turn.resident, path,
+                at: at,
+                since: since,
+                audience: Map.get(turn, :audience)
+              )
       end
 
     household_read_page(read, turn, path, at, from, since)
@@ -1454,7 +1530,7 @@ defmodule Oneiroi.Brain.Tools.Household do
           "household_read with path: #{inspect(doc.path)}, since: #{new.after} asks again."
 
       {:ok, doc} ->
-        household_text(doc, from, since, turn)
+        HouseDelivery.read(turn, doc, household_text(doc, from, since, turn))
 
       {:error, e} ->
         household_refused(e, path, at, since)
@@ -1544,6 +1620,9 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   # A read that does not read, said with what was asked (brain#135):
   # the path, the commit.
+  defp household_refused(%{site: :seshat_house_read_policy, meaning: message}, _, _, _),
+    do: message
+
   defp household_refused(%{kind: kind}, path, at, _since)
        when kind in [:seshat_household_no_such_document, :seshat_household_no_such_thread],
        do:
@@ -1814,6 +1893,13 @@ defmodule Oneiroi.Brain.Tools.Household do
   # Where she posts from, and the turn composing it: a write the sheet's
   # window closed under is kept with it, for the disclosure check when
   # she posts it later (seshat#158).
+  defp contributing(turn, %{"domains" => _}) do
+    ledger = Kumbukumbu.turn_ledger(turn.resident_id, turn.session_key, turn.turn_ref)
+    Keyword.put(written_by(turn), :inputs, Kumbukumbu.ledger_labels(ledger))
+  end
+
+  defp contributing(turn, _), do: written_by(turn)
+
   defp written_by(turn), do: origin(turn) ++ [turn_ref: Map.get(turn, :turn_ref)]
 
   # A mention in a task's thread wakes nobody (seshat#133): the answer says

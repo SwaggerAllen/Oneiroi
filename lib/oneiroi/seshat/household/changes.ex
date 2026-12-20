@@ -20,7 +20,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   and her mentions alone.
 
   **Reading the changes.** Against a set's id with a cursor, in its
-  order, narrowed to one thread or document if asked; each page grows
+  order, restricted to one thread or document if asked; each page grows
   her coverage by what it returned (seshat#155). A set whose turn,
   digest or mention wake ended is refused with the reason, and adds
   nothing.
@@ -32,10 +32,13 @@ defmodule Oneiroi.Seshat.Household.Changes do
   alias Oneiroi.Actor
   alias Oneiroi.Config
   alias Oneiroi.Gaia
+  alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Mentions
+  alias Oneiroi.Seshat.Household.Retrieval
+  alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.SimaQian.Repos
 
   @cap 400
@@ -79,8 +82,37 @@ defmodule Oneiroi.Seshat.Household.Changes do
     |> Enum.sort_by(fn [first | _] -> first["a"] || "" end)
     |> Enum.concat()
     |> Enum.concat(Enum.sort_by(docs, & &1["p"]))
+    |> authorized(view, household_id, resident_id, nil)
     |> Enum.take(@cap)
   end
+
+  # A queued set carries immutable blob ids. A changed document must
+  # come through a new set with its own classification.
+  def authorized(items, view, house, id, audience) do
+    actor = Actor.new(:resident, id)
+
+    case Core.participate(actor) do
+      {:ok, %{id: ^house} = w} -> visible_items(items, view, w, id, audience)
+      _ -> []
+    end
+  end
+
+  defp visible_items(items, view, w, id, audience) do
+    if Units.governed?(view) or audience != nil do
+      rows = Units.enumerate(w, view)
+      visible = Retrieval.readable(id, rows, audience || Audience.audience("dyad", id))
+      allowed = MapSet.new(visible, & &1.unit)
+      files = Files.files(view)
+      Enum.filter(items, &(files[&1["p"]] == &1["s"] and MapSet.member?(allowed, unit(&1))))
+    else
+      items
+    end
+  end
+
+  defp unit(%{"k" => "doc", "p" => path}), do: "doc/" <> path
+  defp unit(%{"t" => "threads/" <> name, "n" => n}) when n > 0, do: "thread/#{name}/#{n}"
+  defp unit(%{"t" => "threads/" <> name}), do: "thread/" <> name
+  defp unit(_), do: nil
 
   defp thread_items(view, household_id, me, thread, t, c) do
     title = t.trunk.meta["title"]
@@ -347,16 +379,18 @@ defmodule Oneiroi.Seshat.Household.Changes do
 
   @doc """
   Her household read asked for the changes (seshat#154): the page of
-  the set from `cursor`, narrowed by `filter` (a thread's path or a
+  the set from `cursor`, restricted by `filter` (a thread's path or a
   document's), within `budget`; the items it returned grow her
   coverage (seshat#155). Refused for a set that is not hers or whose
   turn, digest or mention wake ended.
   """
-  def read(%Actor{kind: :resident, id: id} = actor, set_id, cursor, filter, budget) do
+  def read(actor, set_id, cursor, filter, budget, audience \\ nil)
+
+  def read(%Actor{kind: :resident, id: id} = actor, set_id, cursor, filter, budget, audience) do
     with {:ok, w} <- Core.participate(actor),
          {:ok, view} <- Core.read_view(w),
          {:ok, set} <- open_set(w.id, id, set_id) do
-      items = narrowed(set.items, filter)
+      items = set.items |> authorized(view, w.id, id, audience) |> restricted(filter)
       from = max(cursor || 0, 0)
       :ok = warm_items(view, Enum.drop(items, from))
       {page, next} = take_page(view, Enum.drop(items, from), budget || budget(), [])
@@ -376,13 +410,14 @@ defmodule Oneiroi.Seshat.Household.Changes do
          items: length(items),
          from: from,
          shown: length(page),
+         units: Enum.map(page, &unit/1),
          cursor: next && shown,
          content: page_text(view, set_id, page, from, length(items), next && shown, filter)
        }}
     end
   end
 
-  def read(%Actor{}, _set_id, _cursor, _filter, _budget),
+  def read(%Actor{}, _set_id, _cursor, _filter, _budget, _audience),
     do: {:error, Error.new(:seshat_household_invalid, :seshat_household_changes_resident)}
 
   defp open_set(household_id, resident_id, set_id) do
@@ -404,10 +439,10 @@ defmodule Oneiroi.Seshat.Household.Changes do
     end
   end
 
-  defp narrowed(items, nil), do: items
-  defp narrowed(items, ""), do: items
+  defp restricted(items, nil), do: items
+  defp restricted(items, ""), do: items
 
-  defp narrowed(items, filter) do
+  defp restricted(items, filter) do
     thread = Files.thread_path(filter)
     Enum.filter(items, &(&1["t"] == thread or &1["p"] == filter))
   end
@@ -428,15 +463,15 @@ defmodule Oneiroi.Seshat.Household.Changes do
     do: "Change set #{set_id}: nothing more to read (#{total} #{plural(total, "item")} in all)."
 
   defp page_text(view, set_id, page, from, total, next, filter) do
-    narrowed = if filter in [nil, ""], do: "", else: ", narrowed to #{filter}"
+    restricted = if filter in [nil, ""], do: "", else: ", restricted to #{filter}"
 
     more =
       if next,
         do:
-          "\n\nMore: household_read with changes: \"#{set_id}\" and cursor: #{next}#{if narrowed == "", do: "", else: " and the same narrowing"}.",
+          "\n\nMore: household_read with changes: \"#{set_id}\" and cursor: #{next}#{if restricted == "", do: "", else: " and the same narrowing"}.",
         else: "\n\nThat is the end of the set."
 
-    "Change set #{set_id}#{narrowed}: items #{from + 1} to #{from + length(page)} of #{total}.\n\n" <>
+    "Change set #{set_id}#{restricted}: items #{from + 1} to #{from + length(page)} of #{total}.\n\n" <>
       render_items(view, page) <> more
   end
 

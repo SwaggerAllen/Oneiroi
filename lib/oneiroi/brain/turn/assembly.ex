@@ -902,7 +902,12 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   end
 
   defp memory_query(%{resident: %Oneiroi.Actor{} = actor} = turn, text),
-    do: Kumbukumbu.memory_query(turn.resident_id, text, actor, [])
+    do:
+      Kumbukumbu.memory_query(turn.resident_id, text, actor,
+        additional:
+          Oneiroi.AgathosDaimon.switch_on?(turn.resident_id, "ranked_memory") and
+            Oneiroi.Seshat.house_memory?(turn.resident_id, Map.get(turn, :audience))
+      )
 
   defp memory_query(_turn, _text), do: nil
 

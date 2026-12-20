@@ -57,6 +57,8 @@ defmodule Oneiroi.Kumbukumbu do
       ProtectedRecall,
       RecallReceipts,
       CommonRecall,
+      HousePolicy,
+      Audience,
       CommonRecall.Candidate,
       ContextRecord,
       ContextTexts,

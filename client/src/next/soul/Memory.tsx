@@ -262,7 +262,7 @@ function Use({ name, rows }: { name: string; rows: RetrievalCount[] }) {
     <section className={css.section} aria-label="How retrieval was used">
       <p className={css.note}>
         Considered means the memory agent ranked it. Returned means {name} received it in context or as a result. Read means an open delivered
-        its words. Carried means a standing section included it. Used means {name} named it in feedback or cited it in an output.
+        its words. A read alone never counts as use. House citations include the unit and revision. Carried means a standing section included it. Used means {name} named it in feedback or cited it in an output.
       </p>
       {rows.length === 0 && <p className={css.note}>Nothing is counted yet.</p>}
       {rows.map((r) => (

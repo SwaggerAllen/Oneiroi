@@ -16,7 +16,8 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   defmodule Candidate do
     @moduledoc false
     @enforce_keys [:citation, :kind, :excerpt, :revision, :labels]
-    defstruct @enforce_keys ++ [evidence: [], semantic: nil, lineage: nil, source: nil]
+    defstruct @enforce_keys ++
+                [evidence: [], semantic: nil, lineage: nil, source: nil, detail: nil, pair: nil]
 
     @type origin :: %{origin: String.t(), path: [map()] | nil}
 
@@ -118,9 +119,17 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   @doc "Reject missing labels and out-of-room words before ranking. Recheck all sources against the receiving audience."
   def admit(id, rows, room, audience) do
     rows = Enum.filter(rows, &classified?(&1.labels))
+    cached = for %{citation: "house/" <> _ = ref, revision: _} <- rows, do: ref
+    current = metadata_many(id, cached)
+    rows = Enum.filter(rows, &current?(&1, current))
     inputs = for row <- rows, do: %{id: row.citation, labels: audience_labels(row.labels)}
     authorized(rows, room, Audience.decide_for(id, inputs, audience, :hard))
   end
+
+  defp current?(%{citation: "house/" <> _ = ref, revision: rev, labels: labels}, current),
+    do: match?(%{revision: ^rev, labels: ^labels}, current[ref])
+
+  defp current?(_, _), do: true
 
   defp classified?([_ | _] = labels) do
     Enum.all?(labels, fn
@@ -139,7 +148,8 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     Enum.filter(rows, fn row ->
       MapSet.member?(allowed, row.citation) and classified?(row.labels) and
         Enum.all?(row.labels, fn label ->
-          in_room?([label], room) or granted?(label, decision)
+          match?(%{"person" => "house/" <> _}, label) or in_room?([label], room) or
+            granted?(label, decision)
         end)
     end)
   end
@@ -252,7 +262,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     allowed = permitted_keys(id, lookup, Domains.current(id, key), Audience.audience("dyad", id))
 
     for u <- uses,
-        own_account?(u) or admitted?(reference(u), allowed),
+        keep?(u, allowed, lookup),
         own_account?(u) or Enum.all?(route_endpoints(u[:evidence]), &MapSet.member?(allowed, &1)),
         meta = Map.get(lookup, reference(u)) || %{} do
       evidence = Map.merge(Map.delete(meta, :target), Map.get(u, :evidence) || %{})
@@ -267,6 +277,15 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
       u |> Map.put(:target, target) |> Map.put(:evidence, evidence)
     end
   end
+
+  defp keep?(%{target: "house/" <> _, stage: "used"} = u, allowed, _),
+    do: admitted?(reference(u), allowed)
+
+  defp keep?(%{target: "house/" <> _ = ref, stage: stage}, allowed, lookup)
+       when stage in ["read", "returned"],
+       do: admitted?(ref, allowed) or lookup[ref][:state] in ["unclassified", "conflicting"]
+
+  defp keep?(u, allowed, _), do: own_account?(u) or admitted?(reference(u), allowed)
 
   defp own_account?(%{stage: stage}), do: stage in ["feedback", "used"]
   defp own_account?(_use), do: false
@@ -423,7 +442,11 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   @spec line(Candidate.t()) :: String.t()
   def line(%Candidate{} = candidate) do
     excerpt = String.replace(candidate.excerpt, ~r/\s+/u, " ")
-    "#{candidate.kind} #{candidate.citation} — #{excerpt}"
+
+    detail =
+      if candidate.detail, do: " " <> String.replace(candidate.detail, ~r/\s+/u, " "), else: ""
+
+    "#{candidate.kind} #{candidate.citation}#{detail} — #{excerpt}"
   end
 
   defp eligible(candidates, excluded) do
@@ -472,10 +495,12 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
         do: Enum.uniq([%{origin: "similarity", path: []} | candidate.evidence]),
         else: candidate.evidence
 
+    relevance = max(lexical, max(candidate.semantic || 0, explicit))
+
     %{
       candidate: passage(candidate, matches),
       semantic_won: (candidate.semantic || 0) > max(lexical, explicit),
-      score: max(lexical, max(candidate.semantic || 0, explicit)) + pull(candidate.evidence),
+      score: relevance + pull(candidate.evidence) + participation(candidate, relevance),
       origins: origins
     }
   end
@@ -498,6 +523,18 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     else
       %{row | source: nil}
     end
+  end
+
+  # A structured link to another admitted record amplifies an existing
+  # match once. Neither names in prose nor a self-link supply relevance.
+  defp participation(candidate, relevance) do
+    linked =
+      Enum.any?(candidate.evidence, fn
+        %{origin: "authored", target: target} -> target != candidate.citation
+        _ -> false
+      end)
+
+    if linked, do: pull([%{weight: relevance}]), else: 0.0
   end
 
   defp pull(evidence) do

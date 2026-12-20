@@ -109,9 +109,12 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Externals
   alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
+  alias Oneiroi.Seshat.Household.Contributions
   alias Oneiroi.Seshat.Household.Edits
+  alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.Household.TaskThreads
+  alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdSheet
   alias Oneiroi.Seshat.IdentityRebuild
@@ -528,7 +531,8 @@ defmodule Oneiroi.Seshat do
         {:ok, attrs, rewrites} <-
           AtWrite.check_fields(actor, stringed(attrs), ["content", "title"]),
         {:ok, attrs} <- copied(actor, attrs),
-        {:ok, answer} <- Household.post(actor, attrs, opts),
+        {:ok, answer} <-
+          Contributions.write(actor, attrs, opts, fn -> Household.post(actor, attrs, opts) end),
         do: {:ok, with_rewrites(answer, rewrites)}
       )
   )
@@ -540,7 +544,10 @@ defmodule Oneiroi.Seshat do
     do:
       with(
         {:ok, attrs} <- copied(actor, stringed(attrs)),
-        do: Household.edit(actor, path, attrs, Keyword.put(opts, :cite, &AtWrite.check/3))
+        do:
+          Contributions.write(actor, attrs, opts, fn ->
+            Household.edit(actor, path, attrs, Keyword.put(opts, :cite, &AtWrite.check/3))
+          end)
       )
   )
 
@@ -548,7 +555,10 @@ defmodule Oneiroi.Seshat do
   @spec household_promote(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(household_promote(actor, from, attrs, opts \\ []),
-    do: Household.promote(actor, from, attrs, opts)
+    do:
+      Contributions.write(actor, attrs, opts, fn ->
+        Household.promote(actor, from, attrs, opts)
+      end)
   )
 
   @doc "Renders a house queue task's index document into the household repository (sunna#80): `{:ok, commit | :nothing}`."
@@ -703,7 +713,10 @@ defmodule Oneiroi.Seshat do
     do:
       with(
         {:ok, attrs, rewrites} <- AtWrite.check_fields(actor, stringed(attrs), ["content"]),
-        {:ok, answer} <- Household.reply(actor, thread, attrs, opts),
+        {:ok, answer} <-
+          Contributions.write(actor, attrs, opts, fn ->
+            Household.reply(actor, thread, attrs, opts)
+          end),
         do: {:ok, with_rewrites(answer, rewrites)}
       )
   )
@@ -814,7 +827,7 @@ defmodule Oneiroi.Seshat do
   @spec household_digest(Oneiroi.Actor.t(), boolean()) :: {:ok, map()} | {:error, term()}
   defexport(household_digest(actor, out), do: HouseholdSheet.digest(actor, out))
 
-  @doc "Her household read asked for the changes (seshat#154): a change set's page from a cursor, narrowed to a thread or document, within a budget."
+  @doc "Her household read asked for the changes (seshat#154): a change set's page from a cursor, restricted to a thread or document, within a budget."
   @spec household_changes(
           Oneiroi.Actor.t(),
           String.t(),
@@ -822,8 +835,8 @@ defmodule Oneiroi.Seshat do
           String.t() | nil,
           pos_integer() | nil
         ) :: {:ok, map()} | {:error, term()}
-  defexport(household_changes(actor, set_id, cursor, filter, budget),
-    do: Household.changes(actor, set_id, cursor, filter, budget)
+  defexport(household_changes(actor, set_id, cursor, filter, budget, audience \\ nil),
+    do: Household.changes(actor, set_id, cursor, filter, budget, audience)
   )
 
   @doc "Her kept item posted in her live turn as its one write to its target (seshat#158); `write` makes the write with the kept words."
@@ -2005,5 +2018,23 @@ defmodule Oneiroi.Seshat do
           :ok | {:error, term()}
   defexport(piece_published(resident_id, path, url, actor),
     do: PieceReviews.published(resident_id, path, url, actor)
+  )
+
+  @doc "Eligible house units also require the common turn vector."
+  defexport(house_memory?(id, audience), do: Retrieval.available?(id, audience))
+  @doc "House targets with the existing turn vector."
+  defexport(house_candidates(id, slug, audience, vector),
+    do: Retrieval.ambient(id, slug, audience, vector)
+  )
+
+  @doc "The live house decision id for a withheld rendering."
+  defexport(house_decision(id, audience), do: Retrieval.decision(id, audience))
+  @doc "Canonical units under the member's current access."
+  defexport(house_units(actor), do: Units.load(actor))
+  @doc "Recheck house inputs for a receiving context."
+  defexport(house_readable(id, rows, audience), do: Retrieval.readable(id, rows, audience))
+  @doc "An attributed act against the exact current unit."
+  defexport(house_classify(actor, citation, domains, action, reason),
+    do: Units.classify(actor, citation, domains, action, reason)
   )
 end

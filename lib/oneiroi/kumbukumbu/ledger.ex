@@ -121,6 +121,8 @@ defmodule Oneiroi.Kumbukumbu.Ledger do
     Enum.flat_map(pieces, fn p ->
       identity = if p[:lineage], do: "lineage:" <> p.lineage, else: p.ref
 
+      identity = if p[:decision], do: "#{identity}##{p.decision}", else: identity
+
       "section/#{name}/#{identity}"
       |> read_inputs(p.ref, p.labels, p.text)
       |> Enum.map(&Map.put(&1, :piece, p.ref))

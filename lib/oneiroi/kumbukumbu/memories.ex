@@ -542,7 +542,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       text,
       actor,
       Keyword.get(opts, :purpose, :embeddings),
-      Keyword.get(opts, :ledger) || resident_id
+      Keyword.get(opts, :ledger) || resident_id,
+      Keyword.get(opts, :additional, false)
     )
   end
 

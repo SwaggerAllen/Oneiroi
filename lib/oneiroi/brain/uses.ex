@@ -225,14 +225,18 @@ defmodule Oneiroi.Brain.Uses do
   defp cited(text, slug, via) do
     text
     |> Citations.extract()
-    |> Enum.filter(&(&1.slug == slug and is_nil(&1[:malformed])))
-    |> Enum.map(fn c ->
-      ref = if c.kind == "transcript", do: c.identity, else: Ref.anchored(c)
-      u = use(target(c.kind, ref), "used", via)
+    |> Enum.filter(&((&1.slug == slug or &1.form == :house) and is_nil(&1[:malformed])))
+    |> Enum.map(fn
+      %{form: :house} = c ->
+        use(c.target, "used", via)
 
-      if c[:anchor] || c[:pin] || c[:spelling] in [:turn_anchor, :sequence],
-        do: Map.put(u, :evidence, Map.take(c, [:pin, :anchor, :target])),
-        else: u
+      c ->
+        ref = if c.kind == "transcript", do: c.identity, else: Ref.anchored(c)
+        u = use(target(c.kind, ref), "used", via)
+
+        if c[:anchor] || c[:pin] || c[:spelling] in [:turn_anchor, :sequence],
+          do: Map.put(u, :evidence, Map.take(c, [:pin, :anchor, :target])),
+          else: u
     end)
     |> Enum.uniq()
   end

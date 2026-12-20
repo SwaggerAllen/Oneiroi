@@ -205,6 +205,8 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
   # to be asserted rather than trusted.
   @impl Oneiroi.Nisaba.Provider
   def embed(model, texts, key) when is_binary(model) and is_list(texts) and is_binary(key) do
+    if spy = Process.get({__MODULE__, :observe_embedding}), do: spy.(model, texts)
+
     case Process.get(@embed_key) do
       {:error, failure} ->
         {:error, failure}

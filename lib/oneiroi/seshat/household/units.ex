@@ -1,0 +1,346 @@
+defmodule Oneiroi.Seshat.Household.Units do
+  @moduledoc """
+  Deterministic view of the canonical shelf. Each classification act is a
+  versioned house file, recorded by the existing HouseFileWritten stream.
+  A later act can restrict an earlier one without moving its source pin.
+  """
+  alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Gaia
+  alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.HousePolicy
+  alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Household.Core
+  alias Oneiroi.Seshat.Household.Files
+
+  @acts "CLASSIFICATIONS.json"
+  def load(actor) do
+    with {:ok, w} <- Core.participate(actor),
+         {:ok, view} <- Core.read_view(w),
+         do: {:ok, w, enumerate(w, view)}
+  end
+
+  def enumerate(w, view) do
+    :ok = Files.warm(view, Map.keys(Files.files(view)))
+    history = acts(view)
+    revisions = Files.revisions(view)
+
+    threads =
+      Enum.map(Files.house_thread_ids(view), fn id ->
+        path = "threads/" <> id
+        {:ok, t} = Files.load_thread(view, path)
+        {path, t}
+      end)
+
+    docs =
+      for d <- Files.documents(view) do
+        {meta, words} = Files.frontmatter(Files.file(view, d.path))
+        links = for {path, t} <- threads, t.trunk.meta["doc"] == d.path, do: path
+
+        build(
+          {w, history},
+          d.path,
+          "doc/" <> d.path,
+          d.kind,
+          d.title,
+          meta,
+          words,
+          revisions[d.path]
+        )
+        |> Map.put(:discussion, links)
+      end
+
+    posts =
+      Enum.flat_map(threads, fn {path, t} ->
+        ref = String.replace_prefix(path, "threads/", "thread/")
+        title = t.trunk.meta["title"]
+
+        trunk =
+          build(
+            {w, history},
+            path,
+            ref,
+            "thread",
+            title,
+            t.trunk.meta,
+            t.trunk.body,
+            revisions[t.trunk.path]
+          )
+
+        replies =
+          for r <- t.replies, r.meta["draft"] != "changed" do
+            row =
+              build(
+                {w, history},
+                path,
+                ref <> "/" <> to_string(r.meta["reply"]),
+                "reply",
+                title,
+                r.meta,
+                r.body,
+                revisions[r.path]
+              )
+
+            inherit(%{row | document: trunk.document}, trunk)
+          end
+
+        [trunk | replies]
+      end)
+
+    Enum.sort_by(docs ++ posts, & &1.unit)
+  end
+
+  def governed?(view), do: Files.present(view, [@acts]) != []
+
+  defp acts(view) do
+    case Files.file(view, @acts) do
+      nil -> []
+      text -> Jason.decode!(text)
+    end
+  end
+
+  defp build({w, history}, path, unit, kind, title, m, text, rev) do
+    own = Enum.filter(history, &(&1["unit"] == unit and &1["house"] == w.id))
+    last = List.last(own)
+
+    state = classification(last, rev, kind, path, m)
+    domains = if last, do: last["domains"], else: []
+    fields(w, {path, unit, kind, title}, {m, text, rev}, {own, state, domains})
+  end
+
+  defp classification(last, rev, kind, path, m) do
+    cond do
+      is_nil(rev) or not provenance?(kind, path, m) -> "unresolved"
+      last == nil -> "unclassified"
+      last["state"] == "conflicting" -> "conflicting"
+      last["revision"] != rev -> "unclassified"
+      true -> last["state"]
+    end
+  end
+
+  defp fields(w, {path, unit, kind, title}, {m, text, rev}, {own, state, domains}) do
+    %{
+      unit: unit,
+      house: w.id,
+      path: path,
+      kind: kind,
+      title: title,
+      text: text,
+      revision: rev,
+      citation: citation(w.slug, unit, rev),
+      author: m["edited_by"] || m["by"],
+      author_id: m["edited_by_id"] || m["by_id"],
+      owner: m["owner_id"] || m["by_id"],
+      at: m["edited_at"] || m["promoted_at"] || m["at"] || m["posted_at"],
+      turn: m["written_in"],
+      document: m["doc"],
+      draft: m["doc_commit"],
+      source: m["source"],
+      current: is_nil(m["unpromoted_at"]),
+      history: own,
+      state: state,
+      domains: domains,
+      labels: labels(w.id, domains, state),
+      projection: 1
+    }
+  end
+
+  defp citation(slug, unit, rev) when is_binary(slug) and is_binary(rev),
+    do: "house/#{slug}:#{unit}@#{Files.short(rev)}"
+
+  defp citation(_, _, _), do: nil
+
+  defp provenance?("shared", path, %{"source" => s, "mode" => "mirror"}) do
+    case Regex.run(~r/\A([^:]+):(.+)@[a-f0-9]{7,40}\z/, s) do
+      [_, slug, file] -> path == "shared/#{slug}/#{file}"
+      _ -> false
+    end
+  end
+
+  defp provenance?(kind, _, _), do: kind != "shared"
+
+  def inherit(row, parent) do
+    state =
+      cond do
+        "conflicting" in [row.state, parent.state] -> "conflicting"
+        parent.state != "classified" -> "unclassified"
+        true -> row.state
+      end
+
+    domains = Enum.uniq(parent.domains ++ row.domains)
+    %{row | domains: domains, state: state, labels: labels(row.house, domains, state)}
+  end
+
+  defp labels(id, domains, "classified"),
+    do: for(d <- domains, do: %{"person" => "house/" <> id, "domain" => d})
+
+  defp labels(_, _, _), do: []
+
+  def decide(id, rows, audience) do
+    inputs =
+      for r <- rows,
+          do: %{
+            id: r.unit,
+            labels: for(l <- r.labels, do: %{person: l["person"], domain: l["domain"]})
+          }
+
+    Audience.decide_for(id, inputs, audience, :hard)
+  end
+
+  def allowed(id, rows, audience) do
+    eligible =
+      Enum.filter(rows, &(&1.state == "classified" and &1.current and is_binary(&1.citation)))
+
+    decision = decide(id, eligible, audience)
+    for r <- eligible, r.unit in decision.allowed, do: Map.put(r, :decision, decision.id)
+  end
+
+  def metadata(id, targets) do
+    rows =
+      case load(Actor.new(:resident, id)) do
+        {:ok, _, rs} -> rs
+        _ -> []
+      end
+
+    Map.new(targets, fn target ->
+      row =
+        Enum.find(
+          rows,
+          &(&1.citation == target or (&1.citation && hd(String.split(&1.citation, "@")) == target))
+        )
+
+      meta =
+        if row && row.current,
+          do: Map.put(Map.take(row, [:labels, :revision, :unit, :state]), :target, row.citation),
+          else: %{labels: []}
+
+      {target, meta}
+    end)
+  end
+
+  def classify(actor, citation, domains, action, reason, turn \\ nil) do
+    with {:ok, w} <- Core.participate(actor) do
+      Files.locked(w, fn view ->
+        row = Enum.find(enumerate(w, view), &(&1.citation == citation and is_binary(citation)))
+
+        row = with_turn(row, turn)
+
+        record(
+          w,
+          view,
+          actor,
+          act(row, actor.id, domains, action, reason, Gaia.house_domains(w.id))
+        )
+      end)
+    end
+  end
+
+  defp with_turn(row, turn) when is_map(row) and is_binary(turn), do: %{row | turn: turn}
+  defp with_turn(row, _), do: row
+
+  defp record(w, view, actor, result) do
+    with {:ok, act} <- result,
+         change = {:put, @acts, Jason.encode!(acts(view) ++ [act]), Files.files(view)[@acts]},
+         {:ok, _} <-
+           Files.commit(view, [change], "Classify house unit", Core.author(w, actor)),
+         do: {:ok, act}
+  end
+
+  def act(nil, _, _, _, _, _),
+    do:
+      {:error,
+       %{
+         Error.new(:seshat_household_invalid, :seshat_house_unknown_revision)
+         | remedy: "Give the citation of the current house revision."
+       }}
+
+  def act(row, id, domains, action, reason, catalogue) do
+    declared = Enum.map(HousePolicy.domains(catalogue), & &1["slug"])
+
+    cond do
+      not is_binary(reason) or String.trim(reason) == "" ->
+        {:error,
+         %{
+           Error.new(:seshat_household_invalid, :seshat_house_missing_reason)
+           | remedy: "Give a reason for the classification."
+         }}
+
+      not is_list(domains) or domains == [] or domains -- declared != [] ->
+        {:error,
+         %{
+           Error.new(:seshat_household_invalid, :seshat_house_undeclared_domain)
+           | remedy: "Name one or more domains in force or common-room."
+         }}
+
+      action not in ~w(classify restrict correct dispute resolve) ->
+        {:error,
+         %{
+           Error.new(:seshat_household_invalid, :seshat_house_unknown_classification_action)
+           | remedy: "Choose classify, restrict, dispute, correct or resolve."
+         }}
+
+      true ->
+        transition(row, id, domains, action, reason, catalogue["authority"])
+    end
+  end
+
+  defp transition(row, id, domains, action, reason, rules) do
+    roles = [
+      id,
+      "member",
+      if(row.owner == id, do: "owner"),
+      if(row.author_id == id, do: "author")
+    ]
+
+    allowed =
+      Enum.any?(
+        Map.get(rules, action, if(action == "classify", do: ["author"], else: [])),
+        &(&1 in roles)
+      )
+
+    state = next_state(row, action, allowed)
+    finish(row, id, domains, action, reason, state, allowed)
+  end
+
+  defp next_state(row, action, allowed) do
+    cond do
+      action == "dispute" -> "conflicting"
+      row.state == "conflicting" and action != "resolve" -> "conflicting"
+      action == "restrict" -> row.state
+      action == "classify" and not allowed -> :refused
+      not allowed -> "conflicting"
+      true -> "classified"
+    end
+  end
+
+  defp finish(row, id, domains, action, reason, state, allowed) do
+    if state == :refused do
+      {:error,
+       %{
+         Error.new(:seshat_household_invalid, :seshat_house_classification_authority)
+         | remedy: "Only the author or a classifier the contract names may classify this unit."
+       }}
+    else
+      effective =
+        if allowed and action in ["correct", "resolve"],
+          do: domains,
+          else: Enum.uniq(row.domains ++ domains)
+
+      {:ok,
+       %{
+         "version" => 1,
+         "house" => row.house,
+         "unit" => row.unit,
+         "revision" => row.revision,
+         "turn" => row.turn,
+         "actor" => id,
+         "action" => action,
+         "reason" => reason,
+         "domains" => effective,
+         "requested" => domains,
+         "state" => state,
+         "at" => Files.iso(Clock.now())
+       }}
+    end
+  end
+end

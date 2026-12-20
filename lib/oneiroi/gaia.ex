@@ -71,6 +71,7 @@ defmodule Oneiroi.Gaia do
   alias Oneiroi.Gaia.Boots
   alias Oneiroi.Gaia.Door
   alias Oneiroi.Gaia.Feedbacks
+  alias Oneiroi.Gaia.HouseDomains
   alias Oneiroi.Gaia.Households
   alias Oneiroi.Gaia.HouseSettings
   alias Oneiroi.Gaia.Invites
@@ -517,6 +518,9 @@ defmodule Oneiroi.Gaia do
   defexport(household_member_name(household_id, actor),
     do: Households.member_name(household_id, actor)
   )
+
+  @doc "Only the house contract in force supplies these policies."
+  defexport(house_domains(id), do: HouseDomains.catalogue(Households.contract(id).in_force))
 
   @doc "The household contract (gaia#27 to #31): the version in force, every version, the members' signatures and the ballots."
   @spec household_contract(String.t()) :: map()

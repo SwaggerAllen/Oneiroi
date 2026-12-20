@@ -332,6 +332,35 @@ defmodule Oneiroi.Seshat.Household.Files do
   # ---- a document's draft (seshat#83) ----
 
   @doc false
+  def revisions(%{model: w}) do
+    {kind, id} = Model.space(w)
+
+    Scope.platform(fn ->
+      posts =
+        Repo.all(
+          from(p in HousePost,
+            join: c in HouseCommit,
+            on: c.space_id == p.space_id and c.space_kind == p.space_kind and c.seq == p.seq,
+            where: p.space_kind == ^kind and p.space_id == ^id,
+            select: {p.path, c.sha}
+          )
+        )
+
+      docs =
+        Repo.all(
+          from(f in HouseFile,
+            where: f.space_kind == ^kind and f.space_id == ^id,
+            select: {f.path, f.last_commit}
+          )
+        )
+
+      Map.new(posts ++ docs)
+    end)
+  end
+
+  def revisions(view),
+    do: Map.new(files(view), fn {path, _} -> {path, doc_commit(view, path)} end)
+
   # The commit that last changed a document: its draft. An imported
   # space's from its file's row.
   def doc_commit(%{model: w}, path) do

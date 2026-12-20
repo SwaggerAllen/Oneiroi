@@ -104,7 +104,14 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
   @spec query(String.t(), String.t(), Actor.t(), atom()) :: [float()] | nil
   # `ledger`: whose ledger the embedding bills, the resident's own unless
   # a trial says (a succession's runs on her fork bill to her, janus#13).
-  def query(resident_id, text, %Actor{} = actor, purpose \\ :embeddings, ledger \\ nil)
+  def query(
+        resident_id,
+        text,
+        %Actor{} = actor,
+        purpose \\ :embeddings,
+        ledger \\ nil,
+        additional \\ false
+      )
       when is_binary(text) do
     model = Config.fetch!(:kumbukumbu, :embedding_model)
 
@@ -112,9 +119,10 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
       String.trim(text) == "" ->
         nil
 
-      not Scope.resident(resident_id, fn ->
-        Store.any_vector?("bookmark")
-      end) ->
+      not additional and
+          not Scope.resident(resident_id, fn ->
+            Store.any_vector?("bookmark")
+          end) ->
         nil
 
       true ->

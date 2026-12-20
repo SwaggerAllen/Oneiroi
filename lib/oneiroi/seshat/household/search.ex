@@ -8,9 +8,13 @@ defmodule Oneiroi.Seshat.Household.Search do
   """
 
   alias Oneiroi.Actor
+  alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Model
+  alias Oneiroi.Seshat.Household.PassageIndex
+  alias Oneiroi.Seshat.Household.Retrieval
+  alias Oneiroi.Seshat.Household.Units
 
   @contract "CONTRACT.md"
   @sheet "SHEET.md"
@@ -18,13 +22,108 @@ defmodule Oneiroi.Seshat.Household.Search do
   @doc false
   # `space:` names the workspace (seshat#114): the house, the default, or
   # `{:succession, id}`, whose charter is WORKSPACE.md.
-  # An imported space (seshat#162) is searched over its rows
-  # (`Model.search_rows/2`), a few queries however many threads; an
-  # unimported one over its files, until every space is imported (seshat#163).
+  # The succession workspace retains its own deliberate phrase search.
+  # In the house the same canonical units supply both kinds of hit.
   def search(%Actor{} = actor, q, scope \\ "everything", opts \\ []) do
     terms = q |> to_string() |> String.downcase() |> String.split(~r/\s+/, trim: true)
 
-    Core.reading(actor, Keyword.get(opts, :space, :house), &search_in(&1, q, scope, terms))
+    case Keyword.get(opts, :space, :house) do
+      :house -> house(actor, q, scope, terms, opts)
+      space -> Core.reading(actor, space, &search_in(&1, q, scope, terms))
+    end
+  end
+
+  defp house(actor, q, scope, terms, opts) do
+    with {:ok, w, rows} <- Units.load(actor),
+         {:ok, view} <- Core.read_view(w) do
+      id = Retrieval.payer(actor, w)
+      audience = opts[:audience] || Audience.audience("dyad", id || actor.id)
+      visible = Retrieval.readable(id, rows, audience)
+
+      {scores, status} =
+        if id && terms != [],
+          do: PassageIndex.search(id, actor, w, visible, {:text, q}),
+          else: {%{}, :degraded}
+
+      visible = visible_links(Retrieval.current(actor, id, visible, audience))
+      status = if Enum.any?(rows, &(&1.state == "unresolved")), do: :degraded, else: status
+      hits = for r <- visible, in_scope?(r, scope), h = result(r, terms, scores[r.unit]), do: h
+
+      charter =
+        if scope in ["everything", "charter"] and audience.kind == "dyad",
+          do: charter_hits(w, view, terms),
+          else: []
+
+      results =
+        (hits ++ charter)
+        |> Enum.sort_by(&{-&1.score, &1.path, &1[:unit]})
+        |> Enum.take(50)
+        |> Enum.map(&Map.delete(&1, :score))
+
+      {:ok, %{q: q, scope: scope, results: results, meaning: status}}
+    end
+  end
+
+  defp visible_links(rows) do
+    paths = MapSet.new(rows, & &1.path)
+
+    Enum.map(rows, fn
+      %{discussion: links} = r ->
+        %{r | discussion: Enum.filter(links, &MapSet.member?(paths, &1))}
+
+      %{document: path} = r ->
+        if MapSet.member?(paths, path), do: r, else: %{r | document: nil, draft: nil}
+    end)
+  end
+
+  defp charter_hits(w, view, terms),
+    do: for(r <- searchable(w, view, "charter"), h = hit(r, terms), do: h)
+
+  defp in_scope?(r, scope),
+    do:
+      scope == "everything" or
+        scope == if(r.kind in ["thread", "reply"], do: "threads", else: "records")
+
+  defp result(r, terms, score) do
+    item = Map.put(r, :type, if(r.kind in ["thread", "reply"], do: "thread", else: "document"))
+    phrase = hit(item, terms)
+    {i, similarity} = score || {0, 0}
+
+    if phrase || similarity > 0 do
+      chunks = PassageIndex.chunks(r)
+
+      position =
+        if phrase,
+          do: Enum.find_index(chunks, &String.contains?(String.downcase(&1), hd(terms))) || 0,
+          else: i
+
+      snippet = if phrase, do: phrase.snippet, else: String.slice(Enum.at(chunks, i, ""), 0, 320)
+
+      item
+      |> Map.take([
+        :type,
+        :path,
+        :kind,
+        :title,
+        :at,
+        :author,
+        :unit,
+        :revision,
+        :citation,
+        :source,
+        :document,
+        :draft,
+        :discussion,
+        :current,
+        :decision,
+        :state
+      ])
+      |> Map.merge(%{
+        snippet: snippet,
+        passage: position,
+        score: (phrase[:score] || 0) + similarity
+      })
+    end
   end
 
   defp search_in(w, q, scope, terms) do

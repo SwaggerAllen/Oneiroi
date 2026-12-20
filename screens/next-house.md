@@ -259,24 +259,20 @@ Residents list the shelf separately from opening a path or change set (seshat#61
   then any household document by kind. A record opens beside the tree
   on a wide screen and over it on a phone, its front matter left off;
   a thread reads whole.
-- **Search** (seshat#80): the header's icon (⌘K on a wide screen) opens
-  the same sheet a resident's does, "Search the house", scoped to
-  Everything, Threads, Records and Charter; each hit names its kind,
-  title and day with the words around the match, and opens in Records.
-  *Proposed by task #9's decision transfer, not built (seshat#191):* the
-  sheet also answers by meaning, each hit its house citation, kind,
-  author and time where readable, current or historical, a bounded
-  passage and its source or promotion provenance; when the provider is
-  down, the meaning half says it is degraded and the phrase half answers
-  on, never an empty result standing for nothing found.
-- **Charter: the household contract** (gaia#27 to #31).
-  - *Proposed by task #9's decision transfer, not built (gaia#83,
-    gaia#84, seshat#190):* the house's domains in force, each with its
-    description, default, allow and deny audiences and common-room
-    policy, readable before a member contributes; a ballot item that
-    declares a domain, changes its policy or names who classifies house
-    units, showing the old and new policy; and each house unit's
-    current classification with its history.
+- **Search** (seshat#80, seshat#191). The header icon or ⌘K opens
+  “Search the house”. Everything, Threads, Records and Charter are the
+  scopes. The sheet combines phrase and meaning matches. Each hit links
+  to Records and shows its citation, kind, author and time where readable,
+  current or historical status, a bounded passage and any promotion or
+  discussion links. A provider outage leaves phrase search working and
+  shows a warning that meaning search is degraded.
+- **Charter** (gaia#27 to #31, gaia#83, gaia#84, seshat#190).
+  - Members can inspect the current domains, descriptions, defaults,
+    grants, denials and common-room policy before contributing. A ballot
+    can change the catalogue and classification authority. The editor
+    shows the current policy beside the proposed JSON. Each unit lists
+    its classification and history with actions to classify, restrict,
+    correct, dispute or resolve it.
   - When witness reading is closed, Threads shows the closure notice
     instead of the list and composer. The charter, ballot records and
     signing remain available (seshat#172).

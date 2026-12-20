@@ -40,6 +40,12 @@ defmodule Oneiroi.Brain.Recall do
         {marks, numbers, room}
       end)
 
+    {house, status} =
+      if Map.get(turn, :mode) == :preview,
+        do: {[], :ready},
+        else: Seshat.house_candidates(id, slug, audience, vector)
+
+    turn = Map.put(turn, :house_candidates, house)
     faces = Memories.face_matches(id, room, vector, audience, Map.get(turn, :mode), numbers)
 
     Oneiroi.Scope.batch(fn ->
@@ -53,7 +59,7 @@ defmodule Oneiroi.Brain.Recall do
           {room, faces}
         )
 
-      build(turn, slug, text, base, carried, marks)
+      build(turn, slug, text, Map.put(base, :house_status, status), carried, marks)
     end)
   end
 
@@ -64,7 +70,7 @@ defmodule Oneiroi.Brain.Recall do
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
     locked = Memories.locked_sessions(id)
 
-    origins = Map.get(turn, :recall_origins, []) ++ mirrors(id, slug, audience)
+    origins = Map.get(turn, :recall_origins, [])
 
     requested =
       Enum.map(origins, & &1.target) ++ Enum.map(citations(text, slug, id), &elem(&1, 0))
@@ -76,25 +82,32 @@ defmodule Oneiroi.Brain.Recall do
         positions(id) ++
         letters(id, locked) ++ documents(id) ++ transcripts(turn, text, requested, locked)
 
-    rows = CommonRecall.admit(id, sources, room, audience)
+    rows =
+      CommonRecall.admit(id, sources ++ Map.get(turn, :house_candidates, []), room, audience)
+      |> representatives()
+
     rows = rows |> authored(slug) |> CommonRecall.supplied(origins)
     rank(rows, slug, text, base, carried, id)
   end
 
-  defp mirrors(id, slug, %{kind: "household", id: house}) do
-    actor = Oneiroi.Actor.new(:resident, id)
+  def representatives(rows) do
+    Enum.reduce(rows, rows, &representative/2)
+  end
 
-    for {path, source} <- Seshat.recall_mirrors(actor, house),
-        [^slug, pinned] <- [String.split(source, ":", parts: 2)],
-        [file, pin] <- [String.split(pinned, "@", parts: 2)],
-        path == "shared/#{slug}/#{file}",
-        key = String.replace_suffix(file, ".md", "") <> "@" <> pin,
-        %{target: target, lineage: lineage} <- [CommonRecall.metadata(id, key)] do
-      %{origin: "workspace", alias: path, pin: pin, lineage: lineage, target: target, path: []}
+  defp representative(%{pair: {target, private, source}} = copy, acc) do
+    if private and Enum.any?(acc, &(&1.citation == target)) do
+      for r <- acc, r != copy, do: promoted(r, target, source, copy)
+    else
+      Enum.reject(acc, &(&1.citation == target))
     end
   end
 
-  defp mirrors(_, _, _), do: []
+  defp representative(_, acc), do: acc
+
+  defp promoted(%{citation: target} = r, target, source, copy),
+    do: %{r | detail: "#{source} promoted as #{copy.citation}"}
+
+  defp promoted(r, _, _, _), do: r
 
   # Explain existing authored links only between admitted endpoints.
   # This never follows a citation to add a candidate or increase its score.
@@ -306,13 +319,16 @@ defmodule Oneiroi.Brain.Recall do
 
   defp citations(text, slug, id) do
     for c <- Seshat.Citations.extract(text),
-        c.slug == slug,
+        c.slug == slug or c.form == :house,
         is_nil(c[:malformed]),
         target = resolved(id, slug, c),
         is_binary(target) do
       {target, Map.merge(%{origin: "cited", path: []}, Map.take(c, [:anchor, :pin, :target]))}
     end
   end
+
+  defp resolved(id, _, %{form: :house, target: target}),
+    do: CommonRecall.metadata(id, target)[:target]
 
   defp resolved(id, slug, c) do
     cond do
@@ -361,7 +377,16 @@ defmodule Oneiroi.Brain.Recall do
     rows =
       Enum.map(rows, fn row ->
         evidence = Map.get(routes, row.citation, []) ++ row.evidence
-        %{row | citation: slug <> ":" <> row.citation, evidence: evidence}
+
+        %{
+          row
+          | citation:
+              if(String.starts_with?(row.citation, "house/"),
+                do: row.citation,
+                else: slug <> ":" <> row.citation
+              ),
+            evidence: evidence
+        }
       end)
 
     rows = CommonRecall.connect(id, slug, rows, targets)
@@ -380,6 +405,7 @@ defmodule Oneiroi.Brain.Recall do
             ref: local(e, slug),
             lineage: e.candidate.lineage,
             labels: e.candidate.labels,
+            decision: Enum.find_value(e.candidate.evidence, & &1[:decision]),
             text: CommonRecall.line(e.candidate)
           }
 
@@ -399,6 +425,11 @@ defmodule Oneiroi.Brain.Recall do
       if is_nil(base[:considered]),
         do: Kumbukumbu.Index.footer(left, 0),
         else: Memories.index_footer(left)
+
+    footer =
+      if base[:house_status] == :degraded,
+        do: footer <> "\nHouse meaning search degraded.",
+        else: footer
 
     lines = Enum.join(Enum.map(pieces, & &1.text) ++ ["", footer], "\n")
     misses = Enum.take(result.near_misses, 40)

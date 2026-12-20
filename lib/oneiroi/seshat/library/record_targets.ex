@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.RecordTargets do
   alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.PathHistory
   alias Oneiroi.Seshat.Store
@@ -39,6 +40,9 @@ defmodule Oneiroi.Seshat.RecordTargets do
   def metadata_many(id, targets) do
     targets = Enum.uniq(targets)
 
+    houses = Enum.filter(targets, &String.starts_with?(&1, "house/"))
+    house_meta = if houses == [], do: %{}, else: Units.metadata(id, houses)
+
     numbers =
       for "bookmark/" <> n = t <- targets,
           {number, ""} <- [Integer.parse(n)],
@@ -50,6 +54,7 @@ defmodule Oneiroi.Seshat.RecordTargets do
 
     Map.new(targets, fn t ->
       case numbers do
+        _ when is_map_key(house_meta, t) -> {t, house_meta[t]}
         %{^t => n} -> {t, Map.get(marks, n)}
         _ -> {t, metadata(id, t)}
       end
@@ -95,6 +100,8 @@ defmodule Oneiroi.Seshat.RecordTargets do
       _ -> %{labels: []}
     end
   end
+
+  def metadata(id, "house/" <> _ = target), do: Units.metadata(id, [target])[target]
 
   def metadata(id, target) do
     case String.split(target, "/", parts: 2) do

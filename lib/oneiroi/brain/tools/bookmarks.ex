@@ -73,7 +73,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
       citation_control_spec("citation_restore", false),
       spec(
         "memory_use",
-        "How your retrieval has been used, target by target: how often each bookmark, document, transcript, habit or commitment was considered (ranked by the memory agent), returned (put in front of you, or handed back by a search or list), read (an open delivered words), or used (you named it in feedback or cited it in an output), and when last returned, read and used; a section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind narrows to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted. turn (a turn's ref) reads instead what that turn learned: what it used and from where (your list, your text, or both), the names refused, each connection it changed with its weight before and after, and what was missing, alongside its recorded memory reaches when available. patterns: true reads your retrieval pattern counts and their evidence gaps.",
+        "How your retrieval has been used, target by target: Your house records appear beside your own under their house citations. Considered means scored by recall, including near-misses. Returned means shown by recall, a search hit or a list. Read means a canonical open delivered the words. Reading a record is never counted as using it. Used means you named it in feedback or cited it in your own reply, letter or document. You can see when each last happened. A section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind restricts the list to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted. turn (a turn's ref) reads instead what that turn learned: what it used and from where (your list, your text, or both), the names refused, each connection it changed with its weight before and after, and what was missing, alongside its recorded memory reaches when available. patterns: true reads your retrieval pattern counts and their evidence gaps.",
         %{
           turn: %{type: "string"},
           patterns: %{type: "boolean"},
@@ -776,6 +776,18 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
   defp resolve_name(n, _mine, turn) when is_integer(n),
     do: exists(to_string(n), "bookmark", to_string(n), turn)
+
+  defp resolve_name("house/" <> _ = name, _, turn) do
+    id = turn.resident_id
+    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+
+    with %{target: target} = meta <- CommonRecall.metadata(id, name),
+         true <- CommonRecall.permitted?(id, meta, nil, audience) do
+      {:ok, target, Map.take(meta, [:revision, :unit])}
+    else
+      _ -> {:refused, name, "house citation unavailable for this audience"}
+    end
+  end
 
   defp resolve_name(name, mine, turn) when is_binary(name) do
     trimmed = String.trim(name)
