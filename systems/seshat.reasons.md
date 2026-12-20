@@ -1166,6 +1166,6 @@ An effect or an annotation carries words and associations from the turn it was f
 
 The original turn of a legacy filing cannot be reconstructed. Activation and adding a found citation are fresh choices, so their turns supply the restriction we can establish alongside the subject’s. His route has no turn, and an annotation already shown on reads involved no new choice. The subject therefore governs those reads and his route. Distinct private rooms have no shared context in which both sets of words can be shown (Andrew, 226.8/q1).
 
-## #189
+## #194
 
 A session that writes directly, with no review before it, owes a record the reader can check after: what it was fired to do, what it changed, what it tried and was refused, and what it left. Rendering it from events into the task's own index document keeps it where the task is read and citable at a commit. Naming targets rather than copying their words keeps the record small and leaves each write's words where they already live, under the policy they already have.

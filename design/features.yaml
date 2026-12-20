@@ -514,5 +514,5 @@ features:
     system: "schedule, library, household, brain"
   - id: F106
     feature: "Delegated sessions: work a resident hands to herself, fired by one call that answers at once, run first in the house queue as a task of one `session` step within a frozen scope and a narrowed toolset, recorded by the platform and ended by one letter to the conversation that fired it"
-    today: "planned (task #148's decision transfer: sunna#264 to #268, brain#223 to #225, seshat#189, agathos-daimon#75; not built; behind the `delegated_sessions` switch, off by default)"
+    today: "planned (task #148's decision transfer: sunna#264 to #268, brain#223 to #225, seshat#194, agathos-daimon#75; not built; behind the `delegated_sessions` switch, off by default)"
     system: "schedule, brain, library, governance"
