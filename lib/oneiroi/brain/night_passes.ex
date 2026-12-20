@@ -46,7 +46,7 @@ defmodule Oneiroi.Brain.NightPasses do
            people: people_lines(names, rows),
            journal: journal_lines(entries, day),
            seeds: planted_lines(resident_id, day),
-           days: Config.fetch!(:ethos, :portrait_days),
+           days: Seshat.NounView.growth_days(),
            turns: Config.fetch!(:sunna, :people_turns)
          })}
     end

@@ -128,6 +128,16 @@ defmodule Oneiroi.Kumbukumbu do
   @impl Oneiroi.Component
   def config do
     [
+      {:noun_growth_days, "KUMBUKUMBU_NOUN_GROWTH_DAYS",
+       cast: :integer,
+       required: false,
+       tag: :bound,
+       usage: "distinct observed days before offering to grow a placeholder (kumbukumbu#204)"},
+      {:noun_placeholder_lines, "KUMBUKUMBU_NOUN_PLACEHOLDER_LINES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage: "dated observations beyond first seen in a placeholder (kumbukumbu#204)"},
       {:common_memory_lines, "KUMBUKUMBU_COMMON_MEMORY_LINES",
        cast: :integer,
        tag: :bound,
@@ -2157,4 +2167,10 @@ defmodule Oneiroi.Kumbukumbu do
       _ -> {:error, "expected a cosine similarity between -1 and 1"}
     end
   end
+
+  @doc "Decide reach for individual noun parts (kumbukumbu#207)."
+  @spec noun_reach(String.t(), list(), map()) :: map()
+  defexport(noun_reach(id, inputs, audience),
+    do: Audience.decide_for(id, inputs, audience, :hard)
+  )
 end

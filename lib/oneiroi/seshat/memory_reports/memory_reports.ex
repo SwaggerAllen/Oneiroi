@@ -46,7 +46,6 @@ defmodule Oneiroi.Seshat.MemoryReports do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Ethos
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
@@ -61,6 +60,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
   alias Oneiroi.Seshat.MemoryReportCommands, as: C
   alias Oneiroi.Seshat.MemoryReportsRouter
   alias Oneiroi.Seshat.MemorySubjects
+  alias Oneiroi.Seshat.NounBook
   alias Oneiroi.Seshat.Provenance
   alias Oneiroi.Seshat.ReportMatches
   alias Oneiroi.Seshat.Scenes
@@ -86,7 +86,12 @@ defmodule Oneiroi.Seshat.MemoryReports do
 
   @doc "The reasons each kind takes (seshat#138)."
   @spec reasons() :: %{String.t() => [String.t()]}
-  def reasons, do: %{"correction" => @correction_reasons, "not_found" => @not_found_reasons}
+  def reasons,
+    do: %{
+      "correction" => @correction_reasons,
+      "handling" => ~w(wrong_match should_have_merged wrong_alias wrong_domain other),
+      "not_found" => @not_found_reasons
+    }
 
   # ---- filing ----
 
@@ -109,9 +114,67 @@ defmodule Oneiroi.Seshat.MemoryReports do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
 
     case attrs["kind"] do
+      "handling" -> handling(resident_id, attrs, actor, turn)
       "correction" -> correct(resident_id, attrs, actor, turn)
       "not_found" -> not_found(resident_id, attrs, actor, turn)
-      other -> args("kind is correction or not_found, not #{inspect(other)}")
+      other -> args("kind is handling, correction or not_found, not #{inspect(other)}")
+    end
+  end
+
+  defp handling(id, a, actor, turn) do
+    with :ok <- hers_to_file(actor),
+         {:ok, reason} <- reason("handling", a),
+         {:ok, account} <- account(a),
+         {:ok, row, private} <- noun_subject(id, a["subject"], reason.reason),
+         {:ok, report} <- report("handling", reason, account, "noun", private) do
+      effect = Effect.handling(reason.reason, row, room(id, turn))
+      p = preview(report, effect, a)
+
+      if p.confirm == a["confirm"] do
+        command = %C.FileMemory{
+          actor: actor,
+          at: Clock.now(),
+          id: id,
+          key: key(id, ["handling", row["id"], reason.reason, account, reason.other, p.confirm]),
+          kind: "handling",
+          subject: row["id"],
+          record_kind: "noun",
+          reason: reason.reason,
+          other: reason.other,
+          account: account,
+          effect: effect,
+          report: report
+        }
+
+        filed(id, command, nil, actor)
+      else
+        {:ok, %{filed: false, preview: p, how: "handling"}}
+      end
+    end
+  end
+
+  defp noun_subject(id, subject, reason) do
+    {docs, _} = NounBook.read(id, :resident, :outside)
+    events = Enum.flat_map(docs, & &1.history)
+    row = Enum.find(events, &(&1["id"] == subject))
+
+    allowed =
+      case reason do
+        "wrong_alias" -> ~w(alias)
+        "should_have_merged" -> ~w(merge propose_merge)
+        _ -> ~w(create first alias observe merge propose_merge summary)
+      end
+
+    if row && row["op"] in allowed do
+      private =
+        for e <- events,
+            e["noun"] in [row["noun"], row["other"]],
+            is_binary(e["text"]),
+            do: {"the noun's words", e["text"]}
+
+      {:ok, row, private}
+    else
+      args("Name the noun part, alias or proposed pairing by its id for this reason.")
     end
   end
 
@@ -121,7 +184,6 @@ defmodule Oneiroi.Seshat.MemoryReports do
          {:ok, old, new} <- words(attrs),
          {:ok, s} <- MemorySubjects.resolve(resident_id, attrs["subject"], old),
          :ok <- whose(s, actor),
-         :ok <- portrait_earned(resident_id, s),
          :ok <- facts_only(old, new),
          {:ok, s} <- base(resident_id, s, attrs["version"], old, new, actor),
          :ok <- located(s, old),
@@ -212,7 +274,9 @@ defmodule Oneiroi.Seshat.MemoryReports do
       after_annotation(resident_id, s, actor)
       filing = filing_by_key(resident_id, command.key)
       send_report(resident_id, filing, actor)
-      {:ok, %{filed: true, filing: filing}}
+
+      with :ok <- NounBook.archive_report(filing, actor),
+           do: {:ok, %{filed: true, filing: filing}}
     end
   end
 
@@ -356,8 +420,11 @@ defmodule Oneiroi.Seshat.MemoryReports do
           dispatch_move(f, actor, move, key, next)
       end
     else
-      {:repeat, answer} -> {:ok, %{text: answer}}
-      refusal -> refusal
+      {:repeat, answer} ->
+        with :ok <- NounBook.archive_report(f, actor), do: {:ok, %{text: answer}}
+
+      refusal ->
+        refusal
     end
   end
 
@@ -387,8 +454,10 @@ defmodule Oneiroi.Seshat.MemoryReports do
       effect: next
     }
 
-    with {:ok, _} <- MemoryReportsRouter.dispatch_sited(c) do
-      current = filing(f.resident_id, f.number) |> Effect.of()
+    with {:ok, _} <- MemoryReportsRouter.dispatch_sited(c),
+         updated = filing(f.resident_id, f.number),
+         :ok <- NounBook.archive_report(updated, actor) do
+      current = Effect.of(updated)
       {:repeat, answer} = Effect.check(current, actor, move, key, next["target"])
       {:ok, %{text: answer}}
     end
@@ -416,7 +485,6 @@ defmodule Oneiroi.Seshat.MemoryReports do
     witness = proposer_actor(p)
 
     with {:ok, s} <- MemorySubjects.resolve(resident_id, p.subject, p.old),
-         :ok <- portrait_earned(resident_id, s),
          {:ok, s} <- base(resident_id, s, p.base, p.old, p.new, witness),
          :ok <- located(s, p.old),
          reason = %{reason: p.reason, other: p.other},
@@ -643,22 +711,6 @@ defmodule Oneiroi.Seshat.MemoryReports do
 
   defp whose(_s, _actor),
     do: {:error, Error.new(:seshat_memory_not_yours, :seshat_memory_reports_party)}
-
-  # The library's own write (seshat#136, #12) holds a portrait to the
-  # rule every write of one does (brain#91): written only once a seed
-  # has graduated toward it, its census excepted.
-  defp portrait_earned(resident_id, %{how: "in_place", path: "portraits/" <> _ = path})
-       when path != "portraits/INDEX.md" do
-    if Ethos.portrait_earned?(resident_id, path),
-      do: :ok,
-      else:
-        {:error,
-         Error.new(:seshat_memory_portrait_unearned, :seshat_memory_reports_portrait,
-           named: "#{path} is not earned yet"
-         )}
-  end
-
-  defp portrait_earned(_resident_id, _s), do: :ok
 
   defp facts_only(old, new) do
     if Regex.match?(@door_keys, old) or Regex.match?(@door_keys, new),

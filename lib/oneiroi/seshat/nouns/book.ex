@@ -1,0 +1,227 @@
+defmodule Oneiroi.Seshat.NounBook do
+  @moduledoc """
+  Repository-owned history. The history blob is the compare-and-swap
+  condition for the whole edit, including both sides of a split. The
+  readable copies and the history advance in one repository commit.
+  """
+  import Ecto.Query, only: [from: 2]
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
+  alias Oneiroi.Seshat.{Effect, NounView, PortraitImport}
+  alias Oneiroi.Seshat.Store.MemoryFiling
+  alias Oneiroi.SimaQian.Repos
+
+  @path "nouns/history.json"
+  def load(id) do
+    case Repos.read({:resident, id}, @path) do
+      {:ok, body, sha} -> {Jason.decode!(body), sha}
+      {:error, %{kind: :sima_qian_repos_absent}} -> migrate(id)
+      {:error, error} -> raise "Cannot read noun history: #{inspect(error)}"
+    end
+  end
+
+  defp migrate(id) do
+    case PortraitImport.rows(id, &row/4) do
+      [] ->
+        {[], nil}
+
+      rows ->
+        case save(id, {[], nil}, rows, Oneiroi.Actor.platform()) do
+          {:ok, _} -> load(id)
+          {:error, %{kind: :sima_qian_repos_conflict}} -> load(id)
+          {:error, e} -> raise "Portrait migration failed: #{inspect(e)}"
+        end
+    end
+  end
+
+  def save(id, {rows, base}, changes, actor) do
+    all = rows ++ changes
+
+    copies =
+      for doc <- NounView.project(all, fn _ -> true end), side <- doc.sides do
+        {:put, side_path(side), Jason.encode!(doc, pretty: true), :any}
+      end
+
+    text = Jason.encode!(all, pretty: true)
+    log = if base, do: {:put, @path, text, base}, else: {:create, @path, text}
+
+    Repos.write(
+      {:resident, id},
+      [log | copies],
+      "Noun history: #{hd(changes)["op"]}",
+      Repos.author(actor)
+    )
+  end
+
+  defp side_path("noun/" <> ref), do: "nouns/" <> ref <> ".json"
+
+  def row(op, noun, actor, fields) do
+    prefix = if op in ~w(first observe), do: "observation", else: op
+
+    Map.merge(
+      %{
+        "id" => new_id(prefix),
+        "op" => op,
+        "noun" => noun,
+        "actor" => actor,
+        "recorded" => DateTime.to_iso8601(Clock.now()),
+        "labels" => []
+      },
+      fields
+    )
+  end
+
+  def new_id(kind), do: kind <> "/" <> Ecto.UUID.generate()
+
+  def read(id, reader, room \\ []) do
+    {events, _} = load(id)
+    filings = if reader == :resident and events != [], do: filings(id, room), else: []
+    holds = for f <- filings, f.effect["state"] == "active", do: f.subject
+    visible = predicate(id, reader, events)
+    # The shared ledger decides the current state and room on every read.
+    rows = Enum.reject(events, &(&1["op"] == "report")) ++ reports(filings, events)
+    {NounView.project(rows, visible, holds), filings}
+  end
+
+  def ambient(id, audience, room, scope) do
+    {events, _} = load(id)
+    inputs = for e <- events, do: %{citation: e["id"], labels: e["labels"]}
+    admitted = Kumbukumbu.CommonRecall.admit(id, inputs, room, audience)
+    allowed = MapSet.new(admitted, & &1.citation)
+    limits = for e <- events, e["op"] == "narrow", into: %{}, do: {e["part"], e["id"]}
+    protected = protected_sources(id, events)
+
+    reachable = fn e ->
+      MapSet.member?(allowed, Map.get(limits, e["id"], e["id"])) and
+        not MapSet.member?(protected, e["id"])
+    end
+
+    active =
+      if events == [],
+        do: [],
+        else: Enum.filter(filings(id, scope), &(&1.effect["state"] == "active"))
+
+    project = fn holds -> NounView.project(events, reachable, Enum.map(holds, & &1.subject)) end
+    {project.(active), for(f <- active, do: {f, project.(List.delete(active, f))})}
+  end
+
+  defp filings(_, :outside), do: []
+
+  defp filings(id, room) do
+    Scope.resident(id, fn ->
+      Repo.all(
+        from(f in MemoryFiling,
+          where: f.resident_id == ^id and f.kind == "handling",
+          order_by: f.number
+        )
+      )
+    end)
+    |> Enum.filter(&Effect.visible?(&1.effect, room))
+  end
+
+  # Keep the resident's export complete without replaying a second effect
+  # lifecycle. The filing number and move ordinal make retries idempotent.
+  def archive_report(%{kind: "handling"} = filing, actor) do
+    {events, _} = book = load(filing.resident_id)
+    [event] = reports([filing], events)
+    key = event["id"] <> "/" <> to_string(length(event["moves"]))
+    change = Map.merge(event, %{"id" => key, "recorded" => filing.effect["since"]})
+
+    if Enum.any?(events, &(&1["id"] == key)) do
+      :ok
+    else
+      with {:ok, _} <- save(filing.resident_id, book, [change], actor), do: :ok
+    end
+  end
+
+  def archive_report(_, _), do: :ok
+
+  defp reports(filings, events) do
+    for f <- filings, target = Enum.find(events, &(&1["id"] == f.subject)), target do
+      %{
+        "id" => "filing/#{f.number}",
+        "op" => "report",
+        "noun" => target["noun"],
+        "recorded" => DateTime.to_iso8601(f.filed_at),
+        "actor" => f.filed_by,
+        "reason" => f.reason,
+        "part" => f.subject,
+        "state" => f.effect["state"],
+        "moves" => Enum.map(f.effect["moves"], &Map.take(&1, ~w(at move state))),
+        "labels" => target["labels"] ++ f.effect["domains"],
+        "source" => target["source"]
+      }
+    end
+  end
+
+  defp predicate(_, :resident, _), do: fn _ -> true end
+  defp predicate(id, {:witness, account}, _), do: fn e -> witness?(id, account, e) end
+
+  defp predicate(id, %{} = audience, events) do
+    protected = protected_sources(id, events)
+
+    fn e ->
+      input = %{id: e["id"], labels: labels(e["labels"])}
+
+      not MapSet.member?(protected, e["id"]) and
+        Kumbukumbu.noun_reach(id, [input], audience).allowed != []
+    end
+  end
+
+  # A source can be sealed after the observation was recorded.
+  defp protected_sources(id, events) do
+    sources =
+      for e <- events,
+          "transcript/" <> ref <- [e["source"] | e["sources"] || []],
+          [_, turn] <- [String.split(ref, "/", parts: 2)],
+          do: {e["id"], turn}
+
+    labels = Kumbukumbu.CommonRecall.labels(id, Enum.map(sources, &elem(&1, 1)))
+
+    for {part, turn} <- sources,
+        %{"kind" => "private"} in Map.get(labels, turn, []),
+        into: MapSet.new(),
+        do: part
+  end
+
+  defp labels([]), do: :unclassified
+
+  defp labels(rows) do
+    if Enum.all?(rows, &(&1["domain"] || &1["kind"] == "common_room")) do
+      Enum.map(rows, fn
+        %{"kind" => "common_room"} -> %{person: "*", domain: "common-room"}
+        l -> %{person: l["person"], domain: l["domain"]}
+      end)
+    else
+      :private
+    end
+  end
+
+  defp witness?(id, account, e) do
+    Enum.all?(e["labels"], fn
+      %{"domain" => d, "person" => p} ->
+        p in ["account:#{account}", "resident:#{id}"] and AgathosDaimon.domain_declared?(id, p, d)
+
+      %{"kind" => "private"} ->
+        false
+
+      _ ->
+        true
+    end) and Enum.all?([e["source"] | e["sources"] || []], &direct?(id, account, &1))
+  end
+
+  defp direct?(id, account, "transcript/" <> ref) do
+    with [key, turn] <- String.split(ref, "/", parts: 2),
+         {:ok, _} <- Kumbukumbu.visible_session({:account, account}, key) do
+      not Kumbukumbu.turn_sealed?(id, key, turn)
+    else
+      _ -> false
+    end
+  end
+
+  defp direct?(id, _, "journal/" <> _), do: AgathosDaimon.switch_on?(id, "witness_reads")
+  defp direct?(_, _, _), do: true
+end

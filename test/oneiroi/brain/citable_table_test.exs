@@ -62,6 +62,11 @@ defmodule Oneiroi.Brain.CitableTableTest do
     assert Enum.sort(citable) == ["document write", "household edit", "household post"]
   end
 
+  test "a noun observation names its own source and records a statement" do
+    assert Citable.reason("noun", "record", "source") == :name
+    assert Citable.reason("noun", "record", "text") == :statement
+  end
+
   test "an unclassified parameter fails the walk" do
     refute Citable.reason("document", "write", "zz_new_words")
     assert Citable.reason("document", "write", "from") == :source

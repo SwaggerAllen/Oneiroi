@@ -3,6 +3,17 @@ defmodule Oneiroi.Seshat.Effect do
 
   alias Oneiroi.Seshat.Error
 
+  def handling(reason, row, room) do
+    domains = for %{"domain" => _, "person" => _} = label <- row["labels"], do: label
+
+    {state, family} =
+      if reason in ~w(other should_have_merged),
+        do: {"no_effect", "none"},
+        else: {"active", "hold"}
+
+    build(state, family, row["id"], "noun", domains ++ room)
+  end
+
   def correction(s, room) do
     state = if s.record_kind == "transcript", do: "active", else: "applied"
     family = if state == "active", do: "shown_beside", else: "applied"
@@ -167,6 +178,13 @@ defmodule Oneiroi.Seshat.Effect do
 
   def line(e), do: "#{e["family"]} (#{e["state"]}, #{domain(e)}). " <> detail(e)
   def answer(e), do: line(e) <> " Since #{e["since"]}."
+
+  defp detail(%{"family" => "hold", "state" => "active"} = e),
+    do:
+      "Noun reads and search omit #{e["target"]} until withdrawal. No domain or identity changes."
+
+  defp detail(%{"state" => "no_effect", "kind" => "noun"}),
+    do: "Recorded only. No change to noun reads."
 
   defp detail(%{"state" => "open"}),
     do: "Nothing points anywhere yet. Use report_found with number and found."

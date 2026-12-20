@@ -53,6 +53,7 @@ defmodule Oneiroi.Seshat.Resolution do
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.LetterTargets
+  alias Oneiroi.Seshat.NounBook
   alias Oneiroi.Seshat.PathHistory
   alias Oneiroi.Seshat.Published
   alias Oneiroi.Seshat.QueueTargets
@@ -235,6 +236,43 @@ defmodule Oneiroi.Seshat.Resolution do
   end
 
   # ---- her own scope (and her witness's reading of it) ----
+
+  defp noun(r, c, view, room) do
+    {docs, _} =
+      NounBook.read(r.id, view, room)
+
+    ref = c.kind <> "/" <> c.ref
+
+    doc =
+      Enum.find(docs, fn d ->
+        ref in d.sides or
+          Enum.any?(d.history, fn e ->
+            e["id"] == ref or (e["portrait"] && e["portrait"] in [ref, ref <> ".md"])
+          end)
+      end)
+
+    if doc do
+      merge = Enum.find(Enum.reverse(doc.history), &(&1["op"] == "merge"))
+
+      label =
+        doc.name <>
+          if(doc.retired, do: " (retired)", else: "") <>
+          if(length(doc.sides) > 1,
+            do: " (merged #{merge["recorded"]} by #{merge["actor"]})",
+            else: ""
+          )
+
+      ok(label, opens(r.slug, "noun", nil, ref: doc.noun), [], Jason.encode!(doc, pretty: true))
+    else
+      unnamed(:missing_row, kind: c.kind, ref: c.ref)
+    end
+  end
+
+  defp own(reader, r, %{kind: kind} = c, opts, how)
+       when kind in ~w(noun observation alias portraits) do
+    view = if how == :witness, do: {:witness, reader.actor.id}, else: opts[:audience] || :resident
+    noun(r, c, view, opts[:annotation_room] || [])
+  end
 
   defp own(reader, r, %{kind: "root", ref: name, anchor: key, pin: nil}, _opts, how)
        when name in ["STATE", "STATE.md"] and is_binary(key),
@@ -885,6 +923,14 @@ defmodule Oneiroi.Seshat.Resolution do
   # occurrence not bound to one); pinned, a commit she published of that
   # path. Anything else, existing or not, is "not published to you".
   # Records, transcripts and outside sources are never published.
+  defp housemates(_, owner, %{kind: kind} = c, _)
+       when kind in ~w(noun observation alias portraits) do
+    case Gaia.resident_household(owner.id) do
+      %{id: id} -> noun(owner, c, Kumbukumbu.audience("household", id), :outside)
+      _ -> reason(:not_published)
+    end
+  end
+
   defp housemates(reader, owner, %{kind: "letter"} = c, opts),
     do: LetterTargets.housemate(reader, owner, c, opts)
 

@@ -8,10 +8,10 @@
 // citation links) reads it here and keeps no pattern of its own.
 
 /** The grammar's version: a kind added in code changes it. */
-export const GRAMMAR_VERSION = 3;
+export const GRAMMAR_VERSION = 4;
 
 /** The record kinds (rows, not documents) a resident's citation names: the server's `Oneiroi.Ref.Kinds.citable/0`. */
-export const RECORD_KINDS: readonly string[] = ['bookmark', 'position', 'prediction', 'date', 'figure', 'transcript', 'habit', 'seed', 'soul', 'commitment', 'web', 'doc', 'letter', 'self_letter', 'message', 'reply_draft'];
+export const RECORD_KINDS: readonly string[] = ['bookmark', 'position', 'prediction', 'date', 'figure', 'transcript', 'habit', 'seed', 'noun', 'alias', 'observation', 'soul', 'commitment', 'web', 'doc', 'letter', 'self_letter', 'message', 'reply_draft'];
 
 /** A queue's targets after `house/` or `succession/` (sunna#223). */
 export const QUEUE_KINDS: readonly string[] = ['task', 'step', 'question'];

@@ -27,7 +27,7 @@ defmodule Oneiroi.Gaia.Feedback do
   defstruct next: 1, statuses: %{}, candidates: %{}, keys: %{}
 
   @kinds ~w(bug feature_request)
-  @memory_kinds ~w(correction not_found)
+  @memory_kinds ~w(correction not_found handling)
   @statuses ~w(new in_work resolved closed)
   # Each disposition and the one name it carries, if any (gaia#66).
   @dispositions %{
