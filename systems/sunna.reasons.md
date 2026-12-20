@@ -1199,3 +1199,23 @@ The resident's contract is the rules she already has, written as one template be
 ## #263
 
 The old receipts were written before the wake and never learned its result, so reading them as happened would claim a wake nobody saw. Citing each event, rewriting none and refusing to retry them keeps history as it was, and one cutover per scope with the cutover-day guard means no day fires twice across the line.
+
+## #264
+
+Some work is too long for a chat turn and is no activity anyone queued: bulk queue operations above all, such as triaging a backlog of spin-offs, setting waits across many tasks or closing out a thread's follow-ups. Done in chat it crowds the chat and meets the turn's limits; opened as a task with the full review template it carries layers the work does not need. A task of one step keeps the queue the one record of what ran and when, with no shadow queue beside it. A project of its own, opened only by the fire, keeps sessions apart from the house's planned work and makes the fixed contract checkable. Opening it open is the point of ad-hoc work: it is visible on the task, and the witness's levers over entries and steps stay as they are.
+
+## #265
+
+Ad-hoc work that waited its turn behind the planned queue would be no faster than a task, so a session goes first; that it skips the line is visible on the task, and the pause still holds it. First place preempts nothing, so a live run is never cut for it, and no new budget or limit is made, so the house's caps and ledger keep their meaning. Fire order is the only tiebreak that needs no judgment, and a reopen taking its place by its reopen time keeps a reopened session from jumping sessions fired since.
+
+## #266
+
+The session is her own run and holds no authority she lacks, but it works under its task's name: a session taking, finishing or blocking another task's step would be a second run working that task, which sunna#163 forbids, under the wrong task's name. The owner's own moves on a task in scope are the bulk operations the session exists for. Questions and finds keep their existing routes so nothing a session meets widens what it was fired to do. Stopping on an issue, without improvising and without rollback, leaves the reader the record of what ran and the choice of whether to reverse it.
+
+## #267
+
+Every way a session can end is one the queue already has, so the task page, the bell and the record read it as they read any step. A ceiling on turns across runs bounds a session that keeps running out of turns and resuming, which per-run bounds alone never stop. The switch ends a live run at its event because a switch moved off must take its effect at once (agathos-daimon#38), and it is no stop because nobody stopped it: resting her line or pausing her other runs would punish work the switch does not govern.
+
+## #268
+
+A session has someone waiting on it, the way the oracle's asker waits, so its end is owed to the conversation that fired it, where a queued step's end is not (#167: the move is the record). Writing the letter from recorded events, keyed by the transition, makes it exactly one whatever replays, and lets a stop, the ceiling or the switch tell the asker without a model turn. A conversation that has ended can be woken by nothing, so the letter goes where she will read it and says so.
