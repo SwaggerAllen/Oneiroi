@@ -13,7 +13,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   # The rows that fingerprint a turn's input rather than name something
   # it drew on (kumbukumbu#120).
   @fingerprints ["withheld", "context"]
-  import Ecto.Query, only: [from: 2, dynamic: 1, dynamic: 2]
+  import Ecto.Query, only: [from: 2, dynamic: 1, dynamic: 2, subquery: 1]
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
   alias Oneiroi.Kumbukumbu.Conversation
@@ -1194,6 +1194,16 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
+  def retrieval_run(id, ref) do
+    Repo.one(
+      from(i in ContextInjection,
+        where: i.resident_id == ^id and i.turn_ref == ^ref and i.label == "index",
+        select: {i.session_key, i.retrieval_run},
+        limit: 1
+      )
+    )
+  end
+
   def surface_injections(key, ref) do
     Repo.all(
       from(i in ContextInjection,
@@ -1452,7 +1462,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
           ^hashes
         ),
       on: p.session_key == k.session_key and p.sent_at == k.sent_at and p.hash == k.hash,
-      where: p.resident_id == ^resident_id and p.part == 0,
+      where: p.resident_id == ^resident_id and p.part == 0 and p.paragraph,
       select: {p.session_key, p.sent_at, p.hash}
     )
     |> Repo.all()
@@ -1492,6 +1502,28 @@ defmodule Oneiroi.Kumbukumbu.Store do
      Enum.map(messages, & &1.hash)}
   end
 
+  def replace_passages(_id, [], _rows), do: :ok
+
+  def replace_passages(id, messages, rows) do
+    {keys, sents, hashes} = keyed(messages)
+
+    Repo.delete_all(
+      from(p in Passage,
+        join:
+          k in fragment(
+            "SELECT * FROM unnest(?::text[], ?, ?::text[]) AS k(session_key, sent_at, hash)",
+            ^keys,
+            type(^sents, {:array, :utc_datetime_usec}),
+            ^hashes
+          ),
+        on: p.session_key == k.session_key and p.sent_at == k.sent_at and p.hash == k.hash,
+        where: p.resident_id == ^id
+      )
+    )
+
+    put_passages(rows)
+  end
+
   @doc "Puts passages, a message's parts at once."
   def put_passages([]), do: :ok
 
@@ -1500,7 +1532,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     |> Enum.chunk_every(500)
     |> Enum.each(fn chunk ->
       Repo.insert_all(Passage, chunk,
-        on_conflict: {:replace, [:text, :model, :embedding, :at]},
+        on_conflict: {:replace, [:text, :model, :embedding, :at, :paragraph]},
         conflict_target: [:resident_id, :session_key, :sent_at, :hash, :part]
       )
     end)
@@ -1963,6 +1995,55 @@ defmodule Oneiroi.Kumbukumbu.Store do
               (s.runtime == ^runtime or (is_nil(s.runtime) and s.kind == "adapter"))
         )
       )
+
+  # Number within the canonical turn, including both sides. The ordinal
+  # breaks distance ties independently of how old the turn is.
+  defp indexed_turns(model) do
+    from(p in Passage,
+      join: m in Message,
+      on:
+        m.resident_id == p.resident_id and m.session_key == p.session_key and
+          m.sent_at == p.sent_at and m.hash == p.hash,
+      join: s in Session,
+      on: s.resident_id == m.resident_id and s.key == m.session_key,
+      where: p.paragraph and p.model == ^model and not is_nil(m.turn_ref),
+      where: not s.private and not m.sealed and not is_nil(m.account_id),
+      where: m.role in ["user", "assistant"]
+    )
+  end
+
+  # Page past closed doors before counting the nearest admitted chunks.
+  def passage_page(vector, model, limit, offset) do
+    ranked =
+      from([p, m, _s] in indexed_turns(model),
+        windows: [
+          source: [
+            partition_by: [m.session_key, m.turn_ref],
+            order_by: [m.sequence, m.position, p.part]
+          ]
+        ],
+        select: %{
+          session: m.session_key,
+          ref: m.turn_ref,
+          ordinal: over(row_number(), :source),
+          hash: m.hash,
+          text: p.text,
+          distance: cosine_distance(p.embedding, ^vector)
+        }
+      )
+
+    Repo.all(
+      from(r in subquery(ranked),
+        order_by: [
+          r.distance,
+          r.ordinal,
+          fragment("concat('transcript/', ?, '/', ?)", r.session, r.ref)
+        ],
+        limit: ^limit,
+        offset: ^offset
+      )
+    )
+  end
 
   # Direct and supplied references are independent of lexical hits. Match
   # all query terms in one pass and fetch whole matching turns in order.

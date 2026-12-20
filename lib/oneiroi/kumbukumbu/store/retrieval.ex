@@ -153,6 +153,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Passage do
   use Ecto.Schema
   @primary_key false
   schema "kumbukumbu_passage" do
+    field(:paragraph, :boolean)
     field(:resident_id, :binary_id, primary_key: true)
     field(:session_key, :string, primary_key: true)
     field(:sent_at, :utc_datetime_usec, primary_key: true)

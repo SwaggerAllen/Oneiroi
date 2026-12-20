@@ -1,0 +1,197 @@
+defmodule Oneiroi.Brain.ParagraphRecallTest do
+  use Oneiroi.DataCase, async: true
+
+  alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Plugins.Index
+  alias Oneiroi.Brain.Recall
+  alias Oneiroi.Brain.RecallComparison
+  alias Oneiroi.Brain.Turn.Assembly
+  alias Oneiroi.Brain.Uses
+  alias Oneiroi.Fixtures
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Nisaba.Provider.Fake
+  alias Oneiroi.Seshat
+  alias Oneiroi.SimaQian
+
+  setup do
+    witness = Fixtures.account!()
+    row = Fixtures.resident!(witness)
+    id = row.id
+    actor = Actor.new(:resident, id, "fake/model")
+    user = Actor.new(:witness, witness.id)
+    :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", user)
+    {:ok, key} = Kumbukumbu.main_session(id, witness.id, user)
+    {:ok, dir} = SimaQian.repository_dir(id)
+    on_exit(fn -> File.rm_rf!(dir) end)
+    at = Clock.now()
+
+    :ok =
+      Kumbukumbu.capture(
+        id,
+        key,
+        "older",
+        at,
+        [%{role: :user, content: "alpha\n\nbeta", sent_at: at, actor: user}],
+        actor
+      )
+
+    {:ok, _} = Kumbukumbu.refresh_passages(id, actor)
+    {:ok, _} = Seshat.write(id, "wiki/test.md", "gamma\n\ndelta", actor)
+    {:ok, _} = Seshat.classify(id, "wiki/test.md", nil, nil, "common", actor)
+
+    turn = %{
+      resident_id: id,
+      slug: row.slug,
+      resident: actor,
+      session_key: "receiving",
+      turn_ref: "now"
+    }
+
+    {:ok, row: row, turn: turn, key: key, actor: actor, id: id, user: user, witness: witness.id}
+  end
+
+  test "no bookmarks required, semantic-only matches reach both kinds with all pairs and one return each",
+       c do
+    opening = Kumbukumbu.memory_query(c.id, "beta\n\ngamma", c.actor, paragraphs: true)
+    assert [{"beta", b}, {"gamma", g}] = opening.queries
+    refute opening.whole in [nil, b, g]
+    queries = [{"unrelated", b}, {"different", g}]
+    index = Recall.assemble(c.turn, c.row.slug, "", %{queries: queries}, [])
+    target = "transcript/#{c.key}/older"
+    assert [turn, doc] = index.common
+    assert turn.target == target and turn.paragraph == 1
+    assert doc.target == "wiki/test" and doc.paragraph == 2
+    assert length(turn.pairs) == 4 and length(doc.pairs) == 4
+    assert Enum.all?(doc.pairs, &is_binary(&1.version.commit))
+    assert index.text =~ "beta" and index.text =~ "gamma"
+    refute index.text =~ "chunk"
+    assert index.retrieval_run.query_count == 2
+    assert [section] = Index.sections(c.turn, %{index: index})
+    injection = Assembly.record_injection(section, c.row.slug)
+    facts = Uses.from_injections([injection | Index.near_misses(index, c.row.slug)])
+    assert Enum.count(facts, &(&1.stage == "returned")) == 2
+    refute Enum.any?(facts, &(&1.stage == "used"))
+    :ok = Kumbukumbu.record_context(c.id, c.key, "now", [injection], c.actor)
+    :ok = Kumbukumbu.record_retrieval(c.id, c.key, "now", facts, c.actor)
+    assert {:ok, %{retrieval_run: run}} = Kumbukumbu.turn_learning({:resident, c.id}, c.id, "now")
+    assert run["query_count"] == 2
+    assert length(run["placed"]) == 2
+    assert run["fallback"] == false
+
+    assert {:ok, %{retrieval_run: ^run}} =
+             Kumbukumbu.turn_learning({:account, c.witness}, c.id, "now")
+
+    Fixtures.declare_domains!(c.id, c.witness, ~w(recovery))
+    :ok = Kumbukumbu.tag_domain(c.id, c.key, "older", nil, "recovery", c.user)
+
+    refute match?(
+             {:ok, %{retrieval_run: _}},
+             Kumbukumbu.turn_learning({:account, c.witness}, c.id, "now")
+           )
+  end
+
+  test "multiple paragraphs approach a closed door once without making a candidate", c do
+    Fixtures.declare_domains!(c.id, c.witness, ~w(recovery))
+    :ok = Kumbukumbu.tag_domain(c.id, c.key, "older", nil, "recovery", c.user)
+
+    {:ok, 1} =
+      Kumbukumbu.add_bookmark(
+        c.id,
+        %{session_key: c.key, anchor_ref: "older", line: "hidden", summary: "hidden"},
+        c.actor
+      )
+
+    text = "beta\n\nbeta"
+    opening = Kumbukumbu.memory_query(c.id, text, c.actor, paragraphs: true)
+    index = Recall.assemble(c.turn, c.row.slug, text, opening, [])
+    assert index.doors == [1]
+    assert length(String.split(index.text, "#1 (recovery)")) == 2
+    refute index.text =~ "hidden"
+    refute Jason.encode!(index.retrieval_run) =~ "bookmark/1"
+    refute Jason.encode!(index.retrieval_run) =~ "older"
+  end
+
+  test "opening input is uncapped, skips blanks and shares the one vector for one paragraph", c do
+    text = Enum.map_join(1..105, "\n \n", &"paragraph #{&1}")
+    assert %{queries: queries} = Kumbukumbu.memory_query(c.id, text, c.actor, paragraphs: true)
+    assert length(queries) == 105
+    assert Enum.all?(queries, &is_list(elem(&1, 1)))
+
+    assert %{whole: same, queries: [{"one", same}]} =
+             Kumbukumbu.memory_query(c.id, "one", c.actor, paragraphs: true)
+
+    assert %{whole: nil, queries: []} =
+             Kumbukumbu.memory_query(c.id, " \n\n ", c.actor, paragraphs: true)
+  end
+
+  test "preview counts only opening paragraphs and no vector falls back to recency", c do
+    turn = Map.merge(c.turn, %{mode: :preview, session_key: c.key})
+
+    {:ok, 1} =
+      Kumbukumbu.add_bookmark(
+        c.id,
+        %{session_key: c.key, anchor_ref: "older", line: "line", summary: "line"},
+        c.actor
+      )
+
+    {sections, index} = Assembly.turn_sections(c.row, turn, "first\n\nsecond")
+    assert index.included == [1]
+
+    assert Enum.find(sections, &(&1.label == "index")).injection.reason ==
+             "2 paragraphs, queried at the turn"
+
+    {_, live} = Assembly.turn_sections(c.row, %{turn | mode: :normal}, "line\n\ngamma")
+    assert live.retrieval_run.query_count == 2
+    assert "wiki/test" in Enum.map(live.common, & &1.target)
+    assert Enum.count(live.common, &(&1.target == "bookmark/1")) == 1
+    assert live.explored == []
+    assert length(live.traversal) == 2
+    Fake.embed_fail(:transport)
+    {_, fallback} = Assembly.turn_sections(c.row, %{turn | mode: :normal}, "first\n\nsecond")
+    assert fallback.retrieval_run.fallback
+    assert fallback.retrieval_run.query_count == 0
+    assert fallback.included == [1]
+  end
+
+  test "all arms use the same snapshot, A has no chunk evidence, only C splits, no facts are recorded",
+       c do
+    fixtures = [%{id: 1, text: "beta\n\ngamma", topics: [], kind: :platform}]
+    [run] = RecallComparison.run(c.turn, fixtures)
+    assert [run] == RecallComparison.run(c.turn, fixtures)
+    assert run.arms.a.run.query_count == 1 and run.arms.b.run.query_count == 1
+    assert run.arms.c.run.query_count == 2
+    assert Enum.all?(run.arms.a.run.candidates, &(&1.pairs == []))
+    assert Enum.any?(run.arms.b.run.candidates, &(&1.pairs != []))
+    assert {:error, _} = Kumbukumbu.turn_learning({:resident, c.id}, c.id, "now")
+    assert %{topics: [], longest: %{query_count: 2}} = RecallComparison.report([run])
+  end
+
+  test "the report applies only supplied relevance judgments and shows B beside every change" do
+    arm = fn lines -> %{lines: lines, run: %{query_count: 1}} end
+    arms = %{a: arm.(["a"]), b: arm.(["b"]), c: arm.(["c"])}
+    control = %{id: 1, kind: :control, topics: [], text: "x", arms: arms}
+    topic = make_ref()
+    thin = %{control | id: 2, kind: :thin, topics: [topic]}
+    assert [%{a: :pending}] = RecallComparison.report([thin]).topics
+
+    report =
+      RecallComparison.report([control, thin], %{
+        1 => %{control: :as_relevant},
+        2 => %{relevant: %{topic => ["a", "b"]}}
+      })
+
+    assert [%{a: :served, b: :served, c: :missed}] = report.regressions
+    assert [%{lines: %{a: ["a"], b: ["b"], c: ["c"]}}] = report.changed_controls
+
+    report =
+      RecallComparison.report([control, thin], %{
+        1 => %{control: :less_relevant},
+        2 => %{relevant: %{topic => []}}
+      })
+
+    assert [%{id: 1}] = report.regressions
+    assert [%{id: 2}] = report.missed_both
+    assert report.missed_both == report.residual
+  end
+end

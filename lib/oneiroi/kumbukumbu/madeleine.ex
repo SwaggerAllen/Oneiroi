@@ -25,6 +25,7 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Error
+  alias Oneiroi.Kumbukumbu.Paragraphs
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
@@ -250,6 +251,26 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
       text: text,
       hash: :sha256 |> :crypto.hash(text) |> Base.encode16(case: :lower)
     }
+
+  @doc "Embed the whole opening for the madeleine and each paragraph for common recall."
+  def opening(id, text, actor, purpose, ledger) do
+    model = Config.fetch!(:kumbukumbu, :embedding_model)
+    paragraphs = Paragraphs.split(text)
+    texts = if length(paragraphs) > 1, do: [text | paragraphs], else: [text]
+
+    batches = if paragraphs == [], do: [], else: Enum.chunk_every(texts, 100)
+
+    vectors =
+      Enum.flat_map(batches, fn batch ->
+        case embed(ledger || id, model, batch, actor, purpose) do
+          {:ok, vectors} -> vectors
+          _failed -> List.duplicate(nil, length(batch))
+        end
+      end)
+
+    queries = if length(paragraphs) > 1, do: tl(vectors), else: vectors
+    %{whole: List.first(vectors), queries: Enum.zip(paragraphs, queries)}
+  end
 
   defp embed(_resident_id, _model, [], _actor, _purpose), do: {:ok, []}
 

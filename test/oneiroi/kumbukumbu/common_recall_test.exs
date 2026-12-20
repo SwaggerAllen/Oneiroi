@@ -154,6 +154,61 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
     assert [%{candidate: ^answer} | _] = select(noise ++ [answer]).ranked
   end
 
+  test "strongest chunk wins before rounds, ties break by chunk then citation and every pair survives" do
+    a = candidate("writing", "a")
+    b = candidate("writing", "b")
+    c = candidate("writing", "c")
+
+    hit = fn row, i, d ->
+      %{target: row.citation, chunk: i, distance: d, version: "v", text: "passage #{i}"}
+    end
+
+    hits = [hit.(a, 2, 0.1), hit.(b, 1, 0.1), hit.(c, 1, 0.1), hit.(b, 3, 0.2)]
+    rows = CommonRecall.with_chunks([c, b, a], hits, 4)
+    second = CommonRecall.with_chunks([a, b], [hit.(a, 1, 0.05), hit.(b, 1, 0.1)], 2)
+
+    result =
+      CommonRecall.select_many(
+        [{"x", rows}, {"y", second}, {"z", rows}],
+        [],
+        MapSet.new(),
+        @limits
+      )
+
+    assert [first, next] = result.ranked
+    assert first.candidate.citation == b.citation and first.score == 0.9
+    assert next.candidate.citation == a.citation and next.paragraph == 2
+
+    assert Enum.map(first.pairs, &{&1.paragraph, &1.chunk}) == [
+             {1, 1},
+             {1, 3},
+             {2, 1},
+             {3, 1},
+             {3, 3}
+           ]
+
+    assert [%{paragraph: 3, candidates: misses}] = result.run.unplaced
+    assert Enum.map(misses, & &1.reason) == ["already placed", "room full", "already placed"]
+    assert Enum.map(result.run.paragraphs, & &1.placed) == [1, 1, 0]
+    assert [placed, _] = result.run.placed
+    assert placed.pairs == first.pairs
+    assert length(result.run.candidates) == 3
+    assert Enum.count(CommonRecall.with_chunks([a, b, c], hits, 2), & &1.semantic) == 2
+  end
+
+  test "rounds skip duplicates within the same turn and keep going after a queue runs dry" do
+    [a, b, c, d] = rows = for i <- 1..4, do: candidate("letter", i)
+    limits = %{@limits | ranked: %{lines: 4, tokens: 150}}
+
+    result =
+      CommonRecall.select_many([{"garden", rows}, {"garden", [a, d]}], rows, MapSet.new(), limits)
+
+    assert Enum.map(result.ranked, & &1.candidate) == [a, d, b, c]
+    assert Enum.map(result.ranked, & &1.paragraph) == [1, 2, 1, 1]
+    assert result.explored == []
+    assert result.near_misses == []
+  end
+
   defp candidate(kind, id, excerpt \\ "garden flowers today"),
     do: %Candidate{
       kind: kind,

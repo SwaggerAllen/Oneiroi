@@ -65,7 +65,7 @@ defmodule Oneiroi.Seshat.DocumentsTest do
                status: "draft",
                title: "The bake-off",
                versions: 1,
-               chunks: 1,
+               chunks: 2,
                written_by_kind: "resident"
              }
            ] =
@@ -385,7 +385,10 @@ defmodule Oneiroi.Seshat.DocumentsTest do
 
     tools = for %{role: :tool, content: c} <- messages, do: c
     assert String.ends_with?(Enum.at(tools, 0), "-> Written writing/garden.md and indexed.")
-    assert Enum.at(tools, 2) =~ "-> [writing/garden.md] passage 1 of Garden: # Garden"
+
+    assert Enum.at(tools, 2) =~
+             "-> [writing/garden.md] passage from Garden: The roses by the gate"
+
     assert Enum.at(tools, 3) =~ "The roses by the gate"
     assert String.ends_with?(Enum.at(tools, 4), "-> Done.")
     assert String.ends_with?(Enum.at(tools, 5), "-> Nothing is waiting to be adopted.")
@@ -431,7 +434,7 @@ defmodule Oneiroi.Seshat.DocumentsTest do
 
     # The hit names the path in the brackets, exactly as library_read takes it.
     hits = Tools.run("library_search", ~s({"q":"the river rose"}), turn)
-    assert hits =~ "[#{path}] passage 1 of A letter: "
+    assert hits =~ "[#{path}] passage from A letter: Dear friend"
     [_whole, named] = Regex.run(~r/^\[([^\]]+)\]/, hits)
 
     assert read(turn, %{path: named}) ==
@@ -763,7 +766,7 @@ defmodule Oneiroi.Seshat.DocumentsTest do
     assert :ok = Seshat.register_keepsake(id, "pocket-andrew.md", ctx.brain)
 
     assert File.read!(Path.join(ctx.dir, "pocket-andrew.md")) == gift
-    assert [%{path: "pocket-andrew.md", kind: "keepsake", chunks: 1}] = Seshat.documents(id)
+    assert [%{path: "pocket-andrew.md", kind: "keepsake", chunks: 2}] = Seshat.documents(id)
 
     # Written once: the same bytes change nothing, other bytes are refused,
     # by the witness and the resident alike, and the file stays the gift.

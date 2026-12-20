@@ -1058,7 +1058,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   end
 
   defp hit_line(hit, body) do
-    prefix = "[#{hit.path}] passage #{hit.ordinal} of #{hit.title}#{imported(hit, " (", ")")}: "
+    prefix = "[#{hit.path}] passage from #{hit.title}#{imported(hit, " (", ")")}: "
     Delivery.join([prefix, body])
   end
 

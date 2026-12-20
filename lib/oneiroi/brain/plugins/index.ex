@@ -8,6 +8,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
   import Oneiroi.Brain.Plugin, only: [section: 4]
 
   alias Oneiroi.Brain.Pieces
+  alias Oneiroi.Kumbukumbu.Paragraphs
 
   @impl Oneiroi.Brain.Plugin
   def manifest,
@@ -20,6 +21,15 @@ defmodule Oneiroi.Brain.Plugins.Index do
     }
 
   @impl Oneiroi.Brain.Plugin
+  def sections(%{mode: :preview} = turn, %{index: index, text: text}) do
+    count = length(Paragraphs.split(text))
+
+    sections(Map.delete(turn, :mode), %{index: index})
+    |> Enum.map(fn section ->
+      put_in(section.injection.reason, "#{count} paragraphs, queried at the turn")
+    end)
+  end
+
   def sections(_turn, %{index: %{common: common} = index}) do
     semantic =
       if index.semantic,
@@ -31,6 +41,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
 
     "index"
     |> section(index.text, reason, %{
+      retrieval_run: index[:retrieval_run],
       common: common,
       source_refs: Enum.map(common, & &1.target),
       refs: index.included -- index.explored,
@@ -46,6 +57,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
       index.text,
       index_reason(index),
       %{
+        retrieval_run: index[:retrieval_run],
         tokens: index.tokens,
         text: index.text,
         # The ranked alone: the exploration's draws are its own slot.
