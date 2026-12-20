@@ -24,8 +24,6 @@ defmodule Oneiroi.Brain.NightPassesTest do
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Ticks
 
-  @day 86_400
-
   setup do
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)
@@ -145,44 +143,21 @@ defmodule Oneiroi.Brain.NightPassesTest do
     assert [%{citations: 0}, %{citations: 1}] = Ethos.seeds(ctx.id)
   end
 
-  test "a portrait is earned on ETHOS_PORTRAIT_DAYS cited days, and its file is written only then",
-       ctx do
-    bound = Oneiroi.Config.fetch!(:ethos, :portrait_days)
+  test "a seed graduates to a person noun without days or a door", ctx do
     night = turn(ctx, ctx.main, true)
     "Planted seed #1." = Tools.run("seed_plant", ~s({"text":"Andrew"}), night)
 
-    graduate = fn ->
-      Tools.run(
-        "seed_graduate",
-        ~s({"number":1,"to_kind":"portrait","to_id":"portraits/andrew.md","note":"he keeps coming up"}),
-        night
-      )
-    end
+    assert {:ok, [row | _]} =
+             Seshat.Nouns.write(
+               ctx.id,
+               %{"op" => "create", "source" => "seed/1", "kind" => "person", "text" => "Andrew"},
+               ctx.brain
+             )
 
-    write = fn path ->
-      Tools.run("document_write", ~s({"path":"#{path}","content":"# Andrew\\n"}), night)
-    end
-
-    for d <- 1..(bound - 1) do
-      :ok = Ethos.cite_seed(ctx.id, 1, "turn", "t-#{d}", ctx.brain)
-      Clock.Fake.advance(@day)
-    end
-
-    assert graduate.() =~ "Not done"
-    assert write.("portraits/andrew.md") =~ "not earned yet"
-
-    :ok = Ethos.cite_seed(ctx.id, 1, "turn", "t-last", ctx.brain)
-    refute Ethos.portrait_earned?(ctx.id, "portraits/andrew.md")
-    assert graduate.() == "Done."
-    assert Ethos.portrait_earned?(ctx.id, "portraits/andrew.md")
-
-    assert Tools.run(
-             "seed_graduate",
-             ~s({"number":1,"to_kind":"portrait","to_id":"portraits/INDEX.md","note":"x"}),
-             night
-           ) =~ "Not done"
-
-    assert write.("portraits/jack.md") =~ "not earned yet"
+    args = %{number: 1, to_kind: "portrait", to_id: row["id"], note: "we met"}
+    assert Tools.run("seed_graduate", Jason.encode!(args), night) == "Done."
+    assert [%{state: "graduated", days: 0, graduated_to_id: ref}] = Ethos.seeds(ctx.id)
+    assert ref == row["id"]
   end
 
   test "the people pass reads the day's journal rows whole, and a day with only them is not skipped",
@@ -209,83 +184,17 @@ defmodule Oneiroi.Brain.NightPassesTest do
     assert [%{citations: 2, days: 2}] = Ethos.seeds(ctx.id)
   end
 
-  test "a portrait's doors: conversation_for on a cited day, witness on his message, each recorded",
-       ctx do
+  test "portrait files give way to noun tools even with a seed", ctx do
     night = turn(ctx, ctx.main, true)
-    "Planted seed #1." = Tools.run("seed_plant", ~s({"text":"Jack"}), night)
-    "Planted seed #2." = Tools.run("seed_plant", ~s({"text":"Ray"}), night)
-    at = Clock.now()
 
-    :ok =
-      Kumbukumbu.capture(
-        ctx.id,
-        ctx.main,
-        "t-his",
-        at,
-        [%{role: :user, content: "Give Ray a portrait.", sent_at: at, actor: ctx.actor}],
-        ctx.actor
-      )
+    assert Tools.run("document_write", ~s({"path":"portraits/jack.md","content":"Jack"}), night) =~
+             "noun_record"
 
-    :ok =
-      Kumbukumbu.capture(
-        ctx.id,
-        ctx.main,
-        "t-hers",
-        DateTime.add(at, 1),
-        [
-          %{
-            role: :assistant,
-            content: "Jack, all day.",
-            sent_at: DateTime.add(at, 1),
-            actor: ctx.brain
-          }
-        ],
-        ctx.brain
-      )
-
-    graduate = fn number, name, door ->
-      Tools.run(
-        "seed_graduate",
-        Jason.encode!(
-          Map.merge(
-            %{
-              "number" => number,
-              "to_kind" => "portrait",
-              "to_id" => "portraits/#{name}.md",
-              "note" => "why"
-            },
-            door
-          )
-        ),
-        night
-      )
-    end
-
-    # A day about him, before the seed was cited on it, is unfounded.
-    assert graduate.(1, "jack", %{"door" => "conversation_for", "door_turn" => "t-hers"}) =~
-             "Not done"
-
-    assert graduate.(1, "jack", %{"door" => "conversation_for"}) =~ "Not done"
-    :ok = Ethos.cite_seed(ctx.id, 1, "turn", "t-hers", ctx.brain)
-
-    assert graduate.(1, "jack", %{"door" => "conversation_for", "door_turn" => "t-hers"}) ==
-             "Done."
-
-    # His word is a turn whose first message is his; her own turn is not.
-    assert graduate.(2, "ray", %{"door" => "witness", "door_turn" => "t-hers"}) =~ "Not done"
-    assert graduate.(2, "ray", %{"door" => "witness", "door_turn" => "t-his"}) == "Done."
-
-    assert Ethos.portrait_earned?(ctx.id, "portraits/jack.md")
-    assert Ethos.portrait_earned?(ctx.id, "portraits/ray.md")
-
-    doors =
-      ("ethos-" <> ctx.id)
-      |> Oneiroi.EventStore.stream_forward()
-      |> Enum.map(& &1.data)
-      |> Enum.filter(&match?(%Oneiroi.Ethos.Events.SeedGraduated{}, &1))
-      |> Enum.map(&{&1.number, &1.door})
-
-    assert doors == [{1, "conversation_for"}, {2, "witness"}]
+    assert Tools.run(
+             "seed_graduate",
+             ~s({"number":1,"to_kind":"portrait","to_id":"portraits/jack.md","note":"hello"}),
+             night
+           ) =~ "Not done"
   end
 
   test "a door belongs to a portrait, and an unknown one is refused", ctx do

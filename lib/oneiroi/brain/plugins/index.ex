@@ -32,6 +32,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
     "index"
     |> section(index.text, reason, %{
       common: common,
+      noun_holds: index[:noun_holds] || [],
       reports: index[:reports] || %{},
       source_refs: Enum.map(common, & &1.target),
       refs: index.included -- index.explored,

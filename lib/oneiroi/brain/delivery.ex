@@ -66,13 +66,31 @@ defmodule Oneiroi.Brain.Delivery do
     %__MODULE__{text: words, spans: spans}
   end
 
+  def held(answer, []), do: answer
+  def held(answer, reports) when is_binary(answer), do: held(%__MODULE__{text: answer}, reports)
+
+  def held(answer, reports) do
+    spans =
+      for report <- reports,
+          do: {0, byte_size(answer.text), report["target"], :held, %{report: report}}
+
+    %{answer | spans: spans ++ answer.spans}
+  end
+
   def facts(%__MODULE__{} = answer, via) do
     for {a, b, target, stage, evidence} <- answer.spans,
         a < b,
         String.trim(binary_part(answer.text, a, b - a)) != "",
         s <- stages(stage),
         uniq: true,
-        do: %{target: target, stage: s, via: via, evidence: Map.put(evidence, :route, via)}
+        do: fact(target, s, via, evidence)
+  end
+
+  defp fact(target, "held", via, evidence),
+    do: %{target: target, stage: "held", via: via, reports: [evidence.report]}
+
+  defp fact(target, s, via, evidence) do
+    %{target: target, stage: s, via: via, evidence: Map.put(evidence, :route, via)}
   end
 
   defp stages(:hit), do: ["considered", "returned"]

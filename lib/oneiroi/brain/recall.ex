@@ -77,8 +77,41 @@ defmodule Oneiroi.Brain.Recall do
         letters(id, locked) ++ documents(id) ++ transcripts(turn, text, requested, locked)
 
     rows = CommonRecall.admit(id, sources, room, audience)
-    rows = rows |> authored(slug) |> CommonRecall.supplied(origins)
-    rank(rows, slug, text, base, carried, id)
+
+    {docs, alternatives} =
+      Seshat.NounBook.ambient(id, audience, room, Seshat.annotation_room(turn))
+
+    select = fn nouns ->
+      candidates =
+        (rows ++ nouns(nouns, slug)) |> authored(slug) |> CommonRecall.supplied(origins)
+
+      rank(candidates, slug, text, base, carried, id)
+    end
+
+    index = select.(docs)
+
+    holds =
+      for {f, other} <- alternatives,
+          changed?(index, select.(other), f),
+          do: Uses.report(f.number, f.subject, "held")
+
+    Map.put(index, :noun_holds, holds)
+  end
+
+  defp changed?(index, before, f) do
+    Enum.any?(
+      before.pieces -- index.pieces,
+      &(&1.ref == f.subject or String.starts_with?(&1.ref, ~w(noun/ observation/ alias/)))
+    )
+  end
+
+  defp nouns(docs, slug) do
+    for doc <- docs, not doc.retired, part <- doc.names ++ doc.observations do
+      [kind, ref] = String.split(part["id"], "/", parts: 2)
+      row = candidate(kind, ref, part["text"], part["labels"], part["recorded"])
+      evidence = [%{origin: part["op"], target: part["id"], path: []}]
+      %{row | source: part["text"] <> " " <> slug <> ":" <> part["source"], evidence: evidence}
+    end
   end
 
   defp mirrors(id, slug, %{kind: "household", id: house}) do
@@ -104,7 +137,8 @@ defmodule Oneiroi.Brain.Recall do
     Enum.map(rows, &authored_row(&1, admitted, slug))
   end
 
-  defp authored_row(%{lineage: nil} = row, _, _), do: row
+  defp authored_row(%{lineage: nil, kind: kind} = row, _, _)
+       when kind not in ~w(noun observation alias), do: row
 
   defp authored_row(row, admitted, slug) do
     links =
@@ -255,7 +289,7 @@ defmodule Oneiroi.Brain.Recall do
   # Days already have row owners. Repository internals, outside copies,
   # feeds and correspondence keep their deliberate-only surfaces. Machine
   # copies without source closure cannot be admitted on a folder label.
-  @separate ~w(journal scenes archive mail feeds external correspondence)
+  @separate ~w(journal scenes archive mail feeds external correspondence portraits nouns)
   defp documents(id) do
     prefix = MapSet.new(Oneiroi.AgathosDaimon.identity_context(id), &elem(&1, 0))
     registered = MapSet.new(Seshat.kinds(id), & &1.kind)

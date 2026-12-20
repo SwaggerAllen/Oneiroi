@@ -244,7 +244,7 @@ Private co-use rows can appear only in a qualifying free-time session's
 words and in the copy she chooses to share. Surface defaults, selections
 and consent are changed by her tool calls.
 
-Proposed, not built (kumbukumbu#203 to #213, seshat#175). Her noun documents
+Open **Noun documents** in Records (kumbukumbu#203 to #213, seshat#175). Her noun documents
 take the place of the portraits folder: each noun opens with its kind, its
 name and aliases, whether it is a placeholder or a full document or
 retired, her summary labelled as her current reading, its observations
@@ -253,7 +253,7 @@ superseded one marked beside what superseded it, a disagreement shown as
 held), its links and backlinks, and its history under the one label every
 reader sees. The witness's view shows only the parts his reads reach,
 with nothing marking what is absent, and offers no control that writes a
-noun.
+noun. The witness decides proposed kinds in the list.
 
 ## Tool-use counts
 

@@ -19,6 +19,7 @@ defmodule Oneiroi.Seshat.Search do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Index
+  alias Oneiroi.Seshat.{NounBook, NounView}
   alias Oneiroi.Seshat.Scenes
 
   # The interleaving's order, one of each a round.
@@ -184,11 +185,40 @@ defmodule Oneiroi.Seshat.Search do
     with {:ok, hits} <- Index.search_within(id, q, req.actor, filters, @page) do
       {:ok,
        %{
-         records: Enum.map(Map.get(hits, :records, []), &document(&1, date)),
+         records: records(hits, date) ++ nouns(id, req, q, wanted, narrow),
          scenes: Enum.map(Map.get(hits, :scenes, []), &scene/1)
        }}
     end
   end
+
+  defp records(hits, date) do
+    for h <- Map.get(hits, :records, []),
+        not String.starts_with?(h.path, ["portraits/", "nouns/"]),
+        do: document(h, date)
+  end
+
+  defp nouns(id, req, q, wanted, []) do
+    if :records in wanted and String.trim(q) != "" do
+      {docs, _} = NounBook.read(id, {:witness, req.account_id}, :outside)
+
+      for hit <- NounView.matches(docs, q) do
+        {:ok, at, _} = DateTime.from_iso8601(hit.match["recorded"])
+
+        %{
+          type: "document",
+          ref: %{path: hit.noun},
+          title: hit.name,
+          snippet: clip(hit.match["text"]),
+          at: at,
+          score: nil
+        }
+      end
+    else
+      []
+    end
+  end
+
+  defp nouns(_, _, _, _, _), do: []
 
   defp bookmarks(id, q),
     do:

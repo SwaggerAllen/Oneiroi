@@ -192,7 +192,15 @@ defmodule Oneiroi.Seshat.MemorySubjects do
     end
   end
 
+  defp noun_correction,
+    do: never("She records a correction as a superseding noun observation, citing its source.")
+
   # ---- reading ----
+
+  defp read(_, "alias/" <> _, _), do: noun_correction()
+  defp read(_, "noun/" <> _, _), do: noun_correction()
+  defp read(_, "observation/" <> _, _), do: noun_correction()
+  defp read(_, "portraits/" <> _, _), do: noun_correction()
 
   defp read(resident_id, "bookmark/" <> n, _old) do
     with {:ok, number} <- number(n, "bookmark/#{n}"),
@@ -359,7 +367,6 @@ defmodule Oneiroi.Seshat.MemorySubjects do
   defp door(_row_kind, kind_name, _path) when kind_name in @in_place,
     do: {:ok, "in_place", :resident}
 
-  defp door(_row_kind, _kind_name, "portraits/" <> _), do: {:ok, "in_place", :resident}
   defp door(_row_kind, "memory", _path), do: {:ok, "annotation", :resident}
 
   defp door(_row_kind, "journal", path),

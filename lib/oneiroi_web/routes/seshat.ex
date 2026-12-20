@@ -11,6 +11,8 @@ defmodule OneiroiWeb.Routes.Seshat do
   @doc "This system's routes, in the order they match."
   def routes do
     [
+      {:witness, :get, "/residents/:id/nouns", :LibraryController, :nouns},
+      {:witness, :post, "/residents/:id/noun-kinds", :LibraryController, :noun_kind},
       {:witness, :get, "/household", :HouseholdController, :shelf},
       {:witness, :get, "/household/read", :HouseholdController, :read},
       {:witness, :get, "/household/files", :HouseholdController, :files},

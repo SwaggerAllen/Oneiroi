@@ -73,6 +73,7 @@ defmodule Oneiroi.Brain.Tools do
     :"Elixir.Oneiroi.Brain.Tools.Traversal",
     :"Elixir.Oneiroi.Brain.Tools.Domains",
     :"Elixir.Oneiroi.Brain.Tools.Soul",
+    :"Elixir.Oneiroi.Brain.Tools.Nouns",
     :"Elixir.Oneiroi.Brain.Tools.Seeds",
     :"Elixir.Oneiroi.Brain.Tools.Oracle",
     :"Elixir.Oneiroi.Brain.Tools.Schedule",
@@ -111,6 +112,7 @@ defmodule Oneiroi.Brain.Tools do
     digest_list external_add external_list external_read external_fetch research_list
     memory_feedback memory_report memory_report_list memory_report_answer memory_report_found memory_report_effect
     state_set state_clear self_letter_write self_letter_list seed_plant seed_cite
+    noun_record noun_read noun_search
     soul_cite seed_wilt seed_graduate presence_read presence_stage seed_list seed_open seed_search
     intention_record intention_list intention_close library_search
     library_read book_list book_read book_unread library_cited_by citation_attach citation_migration_answer writing_get writing_discuss document_write

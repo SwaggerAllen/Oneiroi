@@ -807,7 +807,7 @@ export interface MemoryFiling {
   found: string | null;
   /** a correction's: in place, beside the record, or a bookmark's fact revision */
   how: 'in_place' | 'annotation' | 'revision' | '' | null;
-  kind: 'correction' | 'not_found';
+  kind: 'correction' | 'not_found' | 'handling';
   looked: MemoryLooked[];
   new: string | null;
   notice_to: 'witness' | 'resident' | '' | null;
@@ -895,7 +895,7 @@ export interface MemoryReadback {
 export interface MemoryReportDescription {
   /** YYYY-MM-DD */
   day: string;
-  kind: 'correction' | 'not_found';
+  kind: 'correction' | 'not_found' | 'handling';
   other: string | null;
   reason: string;
   record_kind: string;
@@ -909,7 +909,7 @@ export interface MemoryReportSent {
   body: string;
   /** YYYY-MM-DD */
   day: string;
-  memory_kind: 'correction' | 'not_found';
+  memory_kind: 'correction' | 'not_found' | 'handling';
   other: string | null;
   reason: string;
   record_kind: string;
@@ -920,7 +920,7 @@ export interface MemoryReports {
   filings: MemoryFiling[];
   notices: MemoryNotice[];
   proposals: MemoryProposal[];
-  reasons: { correction: string[]; not_found: string[]; };
+  reasons: { correction: string[]; handling?: string[]; not_found: string[]; };
 }
 
 /** One message of a session's record, as a transcript or a bookmark's span reads it. */

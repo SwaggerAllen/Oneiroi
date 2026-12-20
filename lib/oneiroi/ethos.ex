@@ -105,7 +105,7 @@ defmodule Oneiroi.Ethos do
        default: "2",
        tag: :bound,
        usage:
-         "how many distinct days a seed must have been cited on before it may graduate to a portrait by the `days` door (ethos#21, #24; portraits v2, proposed at 2 on 2026-11-15 and his to set anywhere in 2 to 3, raised from v1's 5): the portrait opens thin, and the thin file with its cited claims does the guarding the count used to; an acquaintance seen once still stays a cheap seed"},
+         "starting number of observed days for the noun growth offer when KUMBUKUMBU_NOUN_GROWTH_DAYS is unset (ethos#30)"},
       {:measure_window_days, "ETHOS_MEASURE_WINDOW_DAYS",
        cast: :integer,
        default: "7",

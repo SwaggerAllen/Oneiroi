@@ -626,10 +626,13 @@ defmodule Oneiroi.Brain.WholeRecordTest do
   end
 
   test "positive 10 and 11 graduated portraits retain their structured scene citation", c do
-    {:ok, "portraits"} =
-      Seshat.define_kind(c.id, %{"kind" => "portraits"}, nil, Actor.new(:witness, c.witness))
+    {:ok, [%{"id" => path} | _]} =
+      Seshat.Nouns.write(
+        c.id,
+        %{"op" => "create", "text" => "garden Jo", "source" => @scene, "kind" => "person"},
+        c.actor
+      )
 
-    path = "portraits/jo.md"
     {:ok, 1} = Ethos.plant_seed(c.id, "garden", c.actor)
 
     :ok =
@@ -639,13 +642,11 @@ defmodule Oneiroi.Brain.WholeRecordTest do
       })
 
     assert [%{state: "graduated", graduated_to_id: ^path}] = Ethos.seeds(c.id)
-    {:ok, _} = Seshat.write(c.id, path, "garden Jo #{c.slug}:#{@scene}", c.actor)
-    {:ok, _} = Seshat.classify(c.id, path, nil, nil, "common", c.actor)
-    doc = Enum.find(build(c).common, &(&1.target == "portraits/jo"))
+    doc = Enum.find(build(c).common, &(&1.target == path))
     assert %{origin: "authored", target: @scene, path: []} in doc.origins
     assert %{origin: "people", person: "Jo", source: @scene, path: []} in doc.origins
-    {:ok, _} = Seshat.archive(c.id, path, "history", c.actor)
-    refute "portraits/jo" in targets(build(c))
+    {:ok, _} = Seshat.Nouns.write(c.id, %{"op" => "retire", "noun" => path}, c.actor)
+    refute path in targets(build(c))
   end
 
   test "positive 11 structured people survive as provenance without a prose inference", c do

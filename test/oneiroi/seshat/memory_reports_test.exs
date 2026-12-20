@@ -1105,7 +1105,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     assert bell(ctx) == []
   end
 
-  test "an in-place correction of a portrait goes through the portrait check: one no seed has earned is refused, nothing recorded",
+  test "portrait corrections name her superseding observation, nothing recorded",
        ctx do
     path = "portraits/marta.md"
 
@@ -1131,7 +1131,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       )
 
     assert answer =~ "Not done"
-    assert answer =~ "not earned yet"
+    assert answer =~ "superseding noun observation"
     nothing_landed(ctx)
     assert read_file(ctx, path) =~ "Met her in 2019."
   end

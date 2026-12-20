@@ -1253,7 +1253,7 @@ Nouns come up in every kind of turn, and making her wait for housekeeping loses 
 
 ## #212
 
-Noun documents are memory and are held to the same check as every memory surface: why something came back, correcting it, seeing how a report was handled and whether it mattered. One shared door keeps nouns from becoming the special case with a second door that would later need migrating; the build still waits until the shared readback shows whether feedback affected noun retrieval.
+Noun documents are memory and are held to the same check as every memory surface: why something came back, correcting it, seeing how a report was handled and whether it mattered. One shared door keeps nouns from becoming the special case with a second door that would later need migrating. The shared readback shows whether feedback affected noun retrieval.
 
 ## #213
 

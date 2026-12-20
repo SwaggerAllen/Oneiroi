@@ -979,6 +979,8 @@ export interface ToolUseRow {
 export type ToolUseAudience = 'household' | 'platform' | { resident: string };
 
 export const api = {
+  nouns: (id: string) => read<{ documents: NounDocument[]; proposals: string[] }>(`/v1/residents/${id}/nouns`),
+  decideNounKind: (id: string, kind: string, agree: boolean) => call<{ agreed: boolean }>('POST', `/v1/residents/${id}/noun-kinds`, { kind, agree }),
   toolUse: (audience: ToolUseAudience) => {
     const scope = audience === 'platform' ? 'ops' : audience === 'household' ? 'household' : `residents/${audience.resident}`;
     return read<{ counts: ToolUseRow[] }>(`/v1/${scope}/tool-use`);
@@ -2194,3 +2196,14 @@ export interface BookmarkProposal {
     bookmark: { number: number; line: string | null; summary: string | null; private: boolean } | null;
   } | null;
 }
+
+export type NounPart = {
+  id: string; op: string; actor: string; text?: string; observed?: string; recorded: string; source?: string;
+  inference?: boolean; superseded_by?: string; supersedes?: string; disagreement?: string; disagrees?: string;
+  portrait?: string; links?: string[]; cites?: string[]; state?: string; reason?: string;
+};
+export type NounDocument = {
+  noun: string; sides: string[]; name: string; kind: string; full: boolean; retired: boolean;
+  observations: NounPart[]; aliases: NounPart[]; history: NounPart[]; history_label: string;
+  summary: NounPart | null; backlinks: { noun: string; observation: string }[];
+};
