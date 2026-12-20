@@ -23,10 +23,11 @@ defmodule Oneiroi.Brain.Plugins.Index do
   @impl Oneiroi.Brain.Plugin
   def sections(%{mode: :preview} = turn, %{index: index, text: text}) do
     count = length(Paragraphs.split(text))
+    unit = if count == 1, do: "paragraph", else: "paragraphs"
 
     sections(Map.delete(turn, :mode), %{index: index})
     |> Enum.map(fn section ->
-      put_in(section.injection.reason, "#{count} paragraphs, queried at the turn")
+      put_in(section.injection.reason, "#{count} #{unit}, queried at the turn")
     end)
   end
 

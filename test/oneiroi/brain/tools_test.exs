@@ -538,10 +538,13 @@ defmodule Oneiroi.Brain.ToolsTest do
     assert through > 0
     assert [%{line: "worth keeping", anchor_ref: ^ref}] = Kumbukumbu.bookmarks(ctx.resident.id)
 
-    labels =
-      ctx.resident.id
-      |> then(&Kumbukumbu.injections({:resident, &1}, ref))
-      |> Enum.map(& &1.label)
+    injections = Kumbukumbu.injections({:resident, ctx.resident.id}, ref)
+    labels = Enum.map(injections, & &1.label)
+
+    # The flush creates the sole bookmark. It misses "ninth" by rank,
+    # but exploration draws it once, so it is no longer a near-miss (#231).
+    assert [%{text: drawn}] = Enum.filter(injections, &(&1.label == "exploration"))
+    assert drawn =~ "worth keeping"
 
     assert [
              "prompt",
@@ -550,8 +553,8 @@ defmodule Oneiroi.Brain.ToolsTest do
              "budget",
              "timeline",
              "index",
+             "exploration",
              "summary",
-             "near-miss",
              "near-miss",
              "transcript",
              "tool_surface"

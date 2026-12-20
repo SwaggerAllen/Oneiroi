@@ -231,9 +231,8 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
   end
 
   # What the index should hold: every bookmark's words, and the limits as
-  # kind "limits", number 0; nothing at all while there is no bookmark,
-  # so a resident with none pays for no embedding on any turn. Under
-  # the caller's scope.
+  # kind "limits", number 0. No bookmarks means no refresh cost.
+  # The opening still queries turn and document chunks (#230).
   defp wanted(limits) do
     case Enum.map(Store.bookmarks(), &row("bookmark", &1.number, words(&1))) do
       [] -> []

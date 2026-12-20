@@ -105,8 +105,6 @@ defmodule OneiroiWeb.ContextPreviewTest do
 
     bookmark!(ctx, ctx.key, ref, 1, "the heron")
 
-    # Words the bookmark shares: common recall returns only what passes
-    # its relevance bar (kumbukumbu#218).
     response =
       ctx.conn
       |> post("/v1/residents/#{ctx.id}/sessions/#{ctx.key}/preview", %{text: "hi, heron"})
@@ -122,8 +120,13 @@ defmodule OneiroiWeb.ContextPreviewTest do
     # By default the preview is whole (the author's decision, round 44).
     by = Map.new(sections, &{&1["label"], &1})
     refute Map.has_key?(by, "honcho")
-    assert %{"text" => "bookmark " <> index, "shown" => true} = by["index"]
-    assert index =~ "bookmark/1 — the heron"
+    # No embedding in preview. The index falls back to recency (kumbukumbu#230).
+    assert %{
+             "text" => "#1 2026-10-26 the heron\nEvery bookmark is listed.",
+             "reason" => "1 paragraph, queried at the turn",
+             "shown" => true
+           } = by["index"]
+
     assert %{"text" => "# SOUL.md" <> _, "shown" => true} = by["SOUL.md"]
 
     # Under the contract's term, withheld words are not on the wire.
@@ -161,15 +164,9 @@ defmodule OneiroiWeb.ContextPreviewTest do
     configure(%{{:kumbukumbu, :index_tokens} => Index.tokens(Index.line(source))})
     assert %{included: [2]} = Kumbukumbu.index(ctx.id, ctx.key)
 
-    # Common recall's line is its canonical citation and excerpt
-    # (kumbukumbu#218): the budget holds that line of #2's alone.
-    line = "bookmark #{slug}:bookmark/2 — See #{slug}:bookmark/1"
-    configure(%{{:kumbukumbu, :index_tokens} => Index.tokens(line)})
-
     preview =
       ctx.conn
-      # The draft names #2, so common recall returns it by its direct
-      # evidence (kumbukumbu#218) and its citation reaches #1.
+      # The recency budget holds only #2, whose citation reaches #1.
       |> post("/v1/residents/#{ctx.id}/sessions/#{ctx.key}/preview", %{
         text: "hello, #{slug}:bookmark/2"
       })
