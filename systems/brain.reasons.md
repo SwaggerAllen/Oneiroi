@@ -1349,3 +1349,15 @@ Fresh present context and chosen recall do different work. Explicit carried beha
 
 ## #222
 Authorized private experiences need to be available to the resident when they are relevant to her thinking. Access would be coercive if her witness could infer what surfaced or if the system demanded an account of it. The full-preview term governs what is permissible today. Keeping activation separate preserves the resident's decision under the agreement process while testing the proposed boundary and delivering common recall independently.
+
+## #223
+
+The oracle's shape, fire, carry on, and a letter when it lands, fits work that writes once the writing has a stated scope, a record and no new authority. Answering at once keeps the conversation that fired it free. A scope given as a list of objects is what the tool boundary can enforce; a sentence describing it can only be read. The fire's words are house writes like any task's, so the house's policy reaches them by the check every task already passes, and nothing beyond it.
+
+## #224
+
+A default without the writes that cannot be taken back makes the usual bulk work safe without a gate, while naming them on the task keeps the fuller toolset possible and visible. The never-list holds what a person must do in her own turn: her identity, her agreements and her answers, a review the queue assigned her, and anything that leaves the house. A session that fired sessions would escape every bound set on the first.
+
+## #225
+
+Only what the platform checks at the boundary is a guarantee; the rest is instruction, and the record shows what the instruction produced. Reading the switch in the same command that records the write gives one answer for each write, stands or refused, so moving the switch off takes effect at the next call. Recording every outcome, refusals included, lets the reader judge the session by what it did rather than what it says it did.
