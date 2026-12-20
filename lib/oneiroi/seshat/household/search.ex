@@ -9,12 +9,15 @@ defmodule Oneiroi.Seshat.Household.Search do
 
   alias Oneiroi.Actor
   alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Model
   alias Oneiroi.Seshat.Household.PassageIndex
   alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.Units
+
+  alias Oneiroi.SimaQian.Repos
 
   @contract "CONTRACT.md"
   @sheet "SHEET.md"
@@ -35,19 +38,24 @@ defmodule Oneiroi.Seshat.Household.Search do
 
   defp house(actor, q, scope, terms, opts) do
     with {:ok, w, rows} <- Units.load(actor),
+         {:ok, id} <- search_payer(actor, w),
          {:ok, view} <- Core.read_view(w) do
-      id = Retrieval.payer(actor, w)
-      audience = opts[:audience] || Audience.audience("dyad", id || actor.id)
+      audience = opts[:audience] || Audience.audience("dyad", id)
       visible = Retrieval.readable(id, rows, audience)
 
       {scores, status} =
-        if id && terms != [],
+        if terms != [],
           do: PassageIndex.search(id, actor, w, visible, {:text, q}),
           else: {%{}, :degraded}
 
       visible = visible_links(Retrieval.current(actor, id, visible, audience))
       status = if Enum.any?(rows, &(&1.state == "unresolved")), do: :degraded, else: status
-      hits = for r <- visible, in_scope?(r, scope), h = result(r, terms, scores[r.unit]), do: h
+
+      hits =
+        for r <- visible,
+            in_scope?(r, scope),
+            h = result(r, terms, scores[r.unit]),
+            do: drift(h, actor, audience)
 
       charter =
         if scope in ["everything", "charter"] and audience.kind == "dyad",
@@ -63,6 +71,47 @@ defmodule Oneiroi.Seshat.Household.Search do
       {:ok, %{q: q, scope: scope, results: results, meaning: status}}
     end
   end
+
+  defp search_payer(actor, w) do
+    case Retrieval.payer(actor, w) do
+      nil ->
+        {:error,
+         %{
+           Error.new(:seshat_household_invalid, :seshat_house_search_no_resident)
+           | meaning: "House search requires a resident you witness in this house.",
+             remedy: "Search in a house with a resident you witness."
+         }}
+
+      id ->
+        {:ok, id}
+    end
+  end
+
+  # Only the source owner in her private context may inspect its present state.
+  defp drift(%{kind: "shared", source: source} = hit, %Actor{kind: :resident, id: id}, %{
+         kind: "dyad",
+         id: id
+       }) do
+    with {:ok, %{slug: slug}} <- Oneiroi.AgathosDaimon.fetch(id),
+         [^slug, rest] <- String.split(source, ":", parts: 2),
+         [file, pin] <- String.split(rest, "@", parts: 2) do
+      repo = {:resident, id}
+      old = Repos.text_at(repo, pin, file)
+
+      state =
+        cond do
+          is_nil(old) -> :unresolved
+          old == Repos.text(repo, file) -> :unchanged
+          true -> :changed
+        end
+
+      Map.put(hit, :drift, state)
+    else
+      _ -> hit
+    end
+  end
+
+  defp drift(hit, _, _), do: hit
 
   defp visible_links(rows) do
     paths = MapSet.new(rows, & &1.path)

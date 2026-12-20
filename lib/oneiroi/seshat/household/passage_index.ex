@@ -60,7 +60,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
 
     status =
       :global.trans({{__MODULE__, w.id}, self()}, fn ->
-        refresh(id, actor, w.id, eligible, processor)
+        refresh(id, actor, w.id, eligible, {processor, query == :index})
       end)
 
     {vector, state} = query_vector(id, actor, query, status)
@@ -85,14 +85,18 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   defp query_vector(_, _, nil, _), do: {nil, :degraded}
   defp query_vector(_, _, vector, state), do: {vector, state}
 
-  defp refresh(id, actor, house, rows, processor) do
+  defp refresh(id, actor, house, rows, {processor, full?}) do
     stamps = Enum.map(rows, &stamp/1)
+
+    projections = Enum.uniq(Enum.map(rows, & &1.projection))
 
     have =
       Scope.platform(fn ->
         Repo.all(
           from(p in HousePassage,
-            where: p.house == ^house and p.stamp in ^stamps,
+            where:
+              p.house == ^house and p.stamp in ^stamps and p.model == ^model() and
+                p.projection in ^projections,
             select: p.stamp,
             distinct: true
           )
@@ -110,7 +114,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
       Scope.platform(fn ->
         Repo.delete_all(
           from(p in HousePassage,
-            where: p.house == ^house and p.unit in ^units and p.stamp not in ^stamps
+            where: p.house == ^house and (^full? or p.unit in ^units) and p.stamp not in ^stamps
           )
         )
       end)
@@ -197,7 +201,13 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
         Map.merge(base, %{position: i, embedding: Pgvector.new(vector)})
       end)
 
-    Scope.platform(fn -> Repo.insert_all(HousePassage, entries, on_conflict: :nothing) end)
+    Scope.platform(fn ->
+      Repo.insert_all(HousePassage, entries,
+        on_conflict: :replace_all,
+        conflict_target: [:house, :stamp, :position]
+      )
+    end)
+
     :ready
   end
 
@@ -205,12 +215,15 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
 
   defp nearest(house, rows, vector) do
     stamps = Enum.map(rows, &stamp/1)
+    projections = Enum.uniq(Enum.map(rows, & &1.projection))
     limit = Config.fetch!(:kumbukumbu, :index_considered)
 
     Scope.platform(fn ->
       Repo.all(
         from(p in HousePassage,
-          where: p.house == ^house and p.stamp in ^stamps,
+          where:
+            p.house == ^house and p.stamp in ^stamps and p.model == ^model() and
+              p.projection in ^projections,
           order_by: [asc: cosine_distance(p.embedding, ^vector), asc: p.unit, asc: p.position],
           limit: ^limit,
           select: {p.unit, p.position, cosine_distance(p.embedding, ^vector)}

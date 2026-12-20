@@ -90,6 +90,12 @@ defmodule Oneiroi.Seshat.Household.Units do
     Enum.sort_by(docs ++ posts, & &1.unit)
   end
 
+  def counts(rows) do
+    rows
+    |> Enum.group_by(& &1.kind)
+    |> Map.new(fn {kind, units} -> {kind, Enum.frequencies_by(units, & &1.state)} end)
+  end
+
   def governed?(view), do: Files.present(view, [@acts]) != []
 
   defp acts(view) do
@@ -218,7 +224,21 @@ defmodule Oneiroi.Seshat.Household.Units do
     end)
   end
 
-  def classify(actor, citation, domains, action, reason, turn \\ nil) do
+  def classify(actor, citation, domains, action, reason, turn \\ nil)
+  # A batch requires its own grant on every unit. Record all acts in one commit.
+  def classify(actor, [_ | _] = citations, domains, "classify", reason, turn) do
+    with {:ok, w} <- Core.participate(actor) do
+      Files.locked(w, fn view ->
+        rows = Map.new(enumerate(w, view), &{&1.citation, &1})
+        catalogue = Gaia.house_domains(w.id)
+
+        result = batch_acts(rows, catalogue, actor, citations, {domains, reason, turn})
+        record(w, view, actor, result)
+      end)
+    end
+  end
+
+  def classify(actor, citation, domains, action, reason, turn) do
     with {:ok, w} <- Core.participate(actor) do
       Files.locked(w, fn view ->
         row = Enum.find(enumerate(w, view), &(&1.citation == citation and is_binary(citation)))
@@ -235,12 +255,24 @@ defmodule Oneiroi.Seshat.Household.Units do
     end
   end
 
+  defp batch_acts(rows, catalogue, actor, citations, {domains, reason, turn}) do
+    Enum.reduce_while(Enum.uniq(citations), {:ok, []}, fn ref, {:ok, acc} ->
+      row = if is_binary(ref), do: with_turn(rows[ref], turn)
+
+      case act(row, actor.id, domains, "bulk", reason, catalogue) do
+        {:ok, entry} -> {:cont, {:ok, [entry | acc]}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
   defp with_turn(row, turn) when is_map(row) and is_binary(turn), do: %{row | turn: turn}
   defp with_turn(row, _), do: row
 
   defp record(w, view, actor, result) do
     with {:ok, act} <- result,
-         change = {:put, @acts, Jason.encode!(acts(view) ++ [act]), Files.files(view)[@acts]},
+         change =
+           {:put, @acts, Jason.encode!(acts(view) ++ List.wrap(act)), Files.files(view)[@acts]},
          {:ok, _} <-
            Files.commit(view, [change], "Classify house unit", Core.author(w, actor)),
          do: {:ok, act}
@@ -272,7 +304,7 @@ defmodule Oneiroi.Seshat.Household.Units do
            | remedy: "Name one or more domains in force or common-room."
          }}
 
-      action not in ~w(classify restrict correct dispute resolve) ->
+      action not in ~w(classify restrict correct dispute resolve bulk) ->
         {:error,
          %{
            Error.new(:seshat_household_invalid, :seshat_house_unknown_classification_action)
@@ -304,10 +336,10 @@ defmodule Oneiroi.Seshat.Household.Units do
 
   defp next_state(row, action, allowed) do
     cond do
+      action in ["classify", "bulk"] and not allowed -> :refused
       action == "dispute" -> "conflicting"
       row.state == "conflicting" and action != "resolve" -> "conflicting"
       action == "restrict" -> row.state
-      action == "classify" and not allowed -> :refused
       not allowed -> "conflicting"
       true -> "classified"
     end

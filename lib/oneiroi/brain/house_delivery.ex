@@ -32,8 +32,10 @@ defmodule Oneiroi.Brain.HouseDelivery do
       row ->
         state = if row.current, do: "current", else: "historical"
 
+        drift = if hit[:drift], do: " · source #{hit.drift}", else: ""
+
         words =
-          "#{row.citation || row.path} · #{row.kind} · #{row.author} · #{row.at} · #{state} #{hit.source} #{hit.document} #{hit.draft}\n#{hit.snippet}"
+          "#{row.citation || row.path} · #{row.kind} · #{row.author} · #{row.at} · #{state} #{hit.source}#{drift} #{hit.document} #{hit.draft}\n#{hit.snippet}"
 
         deliver(turn, row, words, :returned)
     end

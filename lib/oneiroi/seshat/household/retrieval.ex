@@ -13,7 +13,7 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
 
   def payer(%Actor{id: account}, w) do
     residents = for m <- w.members, m.kind == "resident", do: m.id
-    Enum.find(Gaia.witnessed_residents(account), &(&1 in residents)) || List.first(residents)
+    Enum.find(Gaia.witnessed_residents(account), &(&1 in residents))
   end
 
   def readable(nil, rows, %{kind: "dyad"}),
