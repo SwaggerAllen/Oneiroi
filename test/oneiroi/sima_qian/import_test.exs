@@ -178,7 +178,7 @@ defmodule Oneiroi.SimaQian.ImportTest do
              %{name: "SOUL.md", origin: "uploaded", content: "# Lily\n\n[soul/1] I am Lily."}
            ] = AgathosDaimon.files(id)
 
-    assert [%{path: "writing/essay.md", kind: "writing", chunks: 1}] = Seshat.documents(id)
+    assert [%{path: "writing/essay.md", kind: "writing", chunks: 2}] = Seshat.documents(id)
 
     # The path the library cannot name is named as not transferred, and is
     # gone from the records: they hold what the platform holds. The

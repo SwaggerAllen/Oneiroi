@@ -79,7 +79,7 @@ defmodule Oneiroi.Seshat.JournalTest do
     assert rendered ==
              "# 2026-10-26\n\n## Plan\n\n- (1) Bake for the fair (#{ctx.slug}:date/1).\n\n## Notes\n\n- (3) The oven runs hot.\n\n## To do\n\n- [ ] (2) Buy flour\n"
 
-    assert %{kind: "journal", origin: "written", chunks: 1, title: "2026-10-26"} =
+    assert %{kind: "journal", origin: "written", chunks: 7, title: "2026-10-26"} =
              Enum.find(Seshat.documents(id), &(&1.path == "journal/2026-10-26.md"))
 
     assert [%{target: target, resolved: true, label: "the fair"}] =

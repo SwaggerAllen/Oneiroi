@@ -480,13 +480,11 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # where this conversation is, the index and every section after the
   # prefix, with the index itself for its near-misses.
   def turn_sections(row, turn, text) do
-    # The turn's words are embedded once, for the ranked index and the
-    # madeleine both (kumbukumbu#46).
-    vector = memory_query(turn, text)
-    # Ranked memory off (agathos-daimon#34): no vector, so the index falls
-    # back to time order; the madeleine still reads the turn's words.
     ranked = Oneiroi.AgathosDaimon.switch_on?(turn.resident_id, "ranked_memory")
     active = Plugins.active(Plugins.layout(), turn)
+    enabled = common_enabled?(ranked, active)
+    opening = memory_query(turn, text, enabled)
+    vector = opening.whole
     # The timeline only reads: its reads share one transaction (apsu#69).
     timeline =
       if Plugins.Timeline in active,
@@ -495,7 +493,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
     {us, index} =
       :timer.tc(fn ->
-        memory_index(turn, row.slug, text, vector, ranked, active, timeline)
+        memory_index(turn, row.slug, text, opening, ranked, active, timeline)
       end)
 
     {session, _count} = session_of(turn)
@@ -620,22 +618,31 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     end
   end
 
-  defp memory_index(turn, slug, text, vector, ranked, active, timeline) do
-    if ranked and Plugins.Index in active and CommonRecall.limits().ranked.lines > 0 do
-      carried = for section <- timeline, p <- section.pieces, do: p.ref
-      Recall.assemble(turn, slug, text, vector, carried)
-    else
-      base =
-        Kumbukumbu.ranked_index(
-          turn.resident_id,
-          turn.session_key,
-          if(ranked, do: vector),
-          Map.get(turn, :bookmark_rows),
-          Map.get(turn, :audience),
-          Map.get(turn, :mode)
-        )
+  defp common_enabled?(ranked, active),
+    do: ranked and Plugins.Index in active and CommonRecall.limits().ranked.lines > 0
 
-      if Plugins.Index in active, do: base, else: %{base | near_misses: []}
+  defp memory_index(turn, slug, text, opening, ranked, active, timeline) do
+    carried = for section <- timeline, p <- section.pieces, do: p.ref
+
+    cond do
+      Plugins.Index not in active or CommonRecall.limits().ranked.lines == 0 ->
+        base =
+          Kumbukumbu.ranked_index(
+            turn.resident_id,
+            turn.session_key,
+            if(ranked, do: opening.whole),
+            Map.get(turn, :bookmark_rows),
+            Map.get(turn, :audience),
+            Map.get(turn, :mode)
+          )
+
+        if Plugins.Index in active, do: base, else: %{base | near_misses: []}
+
+      Enum.any?(opening.queries, &elem(&1, 1)) ->
+        Recall.assemble(turn, slug, text, opening, carried)
+
+      true ->
+        Oneiroi.Scope.batch(fn -> Recall.recency(turn, carried) end)
     end
   end
 
@@ -894,17 +901,24 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # turn without one (the assembly read in a test) asks nothing.
   # The turn's words as a vector (kumbukumbu#46): none in a preview,
   # which calls no model; a trial's bills as the trial's reads do.
-  defp memory_query(%{mode: :preview}, _text), do: nil
+  defp memory_query(%{mode: :preview}, _text, _enabled), do: %{whole: nil, queries: []}
 
-  defp memory_query(%{mode: :trial} = turn, text) do
+  defp memory_query(%{mode: :trial} = turn, text, enabled) do
     {actor, opts} = Map.pop!(trial_reads(turn), :actor)
-    Kumbukumbu.memory_query(turn.resident_id, text, actor, Map.to_list(opts))
+    opening(turn, text, actor, enabled, Map.to_list(opts))
   end
 
-  defp memory_query(%{resident: %Oneiroi.Actor{} = actor} = turn, text),
-    do: Kumbukumbu.memory_query(turn.resident_id, text, actor, [])
+  defp memory_query(%{resident: %Oneiroi.Actor{} = actor} = turn, text, enabled),
+    do: opening(turn, text, actor, enabled, [])
 
-  defp memory_query(_turn, _text), do: nil
+  defp memory_query(_turn, _text, _enabled), do: %{whole: nil, queries: []}
+
+  defp opening(turn, text, actor, enabled, opts) do
+    case Kumbukumbu.memory_query(turn.resident_id, text, actor, [paragraphs: enabled] ++ opts) do
+      %{queries: _} = result -> result
+      vector -> %{whole: vector, queries: []}
+    end
+  end
 
   # The month after first contact (spec §6.2): the resident is told its
   # seed is still settling and proposals are presumed welcome; a line in

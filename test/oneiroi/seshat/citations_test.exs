@@ -145,7 +145,7 @@ defmodule Oneiroi.Seshat.CitationsTest do
   end
 
   test "the chunker splits on paragraphs up to the bound and a long paragraph at the bound" do
-    assert Index.chunk("one\n\ntwo\n\n\nthree", 9) == ["one\n\ntwo", "three"]
+    assert Index.chunk("one\n\ntwo\n\n\nthree", 9) == ["one", "two", "three"]
     assert Index.chunk("", 10) == []
 
     assert Index.chunk(String.duplicate("a", 25), 10) == [

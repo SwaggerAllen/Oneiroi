@@ -329,11 +329,48 @@ defmodule Oneiroi.Seshat.Store do
   @doc "Replaces a document's chunks: a delete and one insert, or the delete alone when there are none."
   def replace_chunks(path, rows) do
     Repo.delete_all(from(c in Chunk, where: c.path == ^path))
-    if rows != [], do: Repo.insert_all(Chunk, rows)
+    rows |> Enum.chunk_every(1000) |> Enum.each(&Repo.insert_all(Chunk, &1))
     :ok
   end
 
   @doc "The nearest chunks to a vector, with their documents, nearest first."
+  def admitted_chunks(vector, model, docs, limit) do
+    paths = Enum.map(docs, & &1.path)
+    hashes = Enum.map(docs, & &1.revision)
+    citations = Enum.map(docs, & &1.citation)
+
+    Repo.all(
+      from(c in Chunk,
+        join: d in Document,
+        on: d.resident_id == c.resident_id and d.path == c.path,
+        join:
+          a in fragment(
+            "SELECT * FROM unnest(?::text[], ?::text[], ?::text[]) AS a(path, hash, citation)",
+            ^paths,
+            ^hashes,
+            ^citations
+          ),
+        on: d.path == a.path and d.hash == a.hash,
+        where:
+          d.embedded_with == ^model and not is_nil(d.paragraph_digest) and is_nil(d.missing_at),
+        order_by: [cosine_distance(c.embedding, ^vector), c.ordinal, a.citation],
+        limit: ^limit,
+        select: %{
+          target: a.citation,
+          chunk: c.ordinal,
+          text: c.text,
+          distance: cosine_distance(c.embedding, ^vector),
+          version: %{
+            lineage: d.lineage,
+            path: d.indexed_path,
+            commit: d.indexed_commit,
+            digest: d.paragraph_digest
+          }
+        }
+      )
+    )
+  end
+
   def nearest(vector, limit) do
     Repo.all(
       from(c in Chunk,
@@ -344,6 +381,9 @@ defmodule Oneiroi.Seshat.Store do
         select: %{
           path: c.path,
           ordinal: c.ordinal,
+          lineage: d.lineage,
+          commit: d.indexed_commit,
+          indexed_path: d.indexed_path,
           text: c.text,
           kind: d.kind,
           title: d.title,
@@ -384,6 +424,9 @@ defmodule Oneiroi.Seshat.Store do
       select: %{
         path: c.path,
         ordinal: c.ordinal,
+        lineage: d.lineage,
+        commit: d.indexed_commit,
+        indexed_path: d.indexed_path,
         text: c.text,
         kind: d.kind,
         title: d.title,

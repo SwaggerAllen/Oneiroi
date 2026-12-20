@@ -9,6 +9,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
   alias Oneiroi.Brain.Plugins.Index
   alias Oneiroi.Brain.Recall
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
@@ -285,6 +286,23 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     assert Enum.any?(cited.common, &(&1.target == "bookmark/1"))
   end
 
+  test "a later paragraph credits its face only when it places the bookmark", c do
+    book(c)
+    face(c, "bookmark/1")
+    t = turn(c, "paragraphs")
+    other = Madeleine.query(c.id, "unrelated", c.me)
+    vector = Madeleine.query(c.id, @face, c.me)
+    queries = [{"unrelated", other}, {@face, vector}]
+    index = Recall.assemble(t, c.slug, "", %{queries: queries}, [])
+    assert index.reports == %{"bookmark/1" => 1}
+    assert [%{paragraph: 2, target: "bookmark/1"}] = index.retrieval_run.placed
+
+    cited = [{"#{c.slug}:bookmark/1", other}, {@face, vector}]
+    index = Recall.assemble(t, c.slug, "", %{queries: cited}, [])
+    assert index.reports == %{}
+    assert [%{paragraph: 1}] = index.retrieval_run.placed
+  end
+
   test "R7 a face changes neither seeds nor the traversal record", c do
     book(c)
 
@@ -421,6 +439,31 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     end
 
     assert %{count: 1, last: %{turn_ref: "search", records: [%{how: "shown beside"}]}} = read(c)
+  end
+
+  test "a corrected transcript paragraph records the displayed note alongside its run", c do
+    say(c, "original")
+    transcript(c)
+    {:ok, _} = Kumbukumbu.refresh_passages(c.id, c.me)
+    t = %{turn(c, "paragraphs") | session_key: "receiving"}
+    %{whole: vector} = Kumbukumbu.memory_query(c.id, @words, c.me, paragraphs: true)
+    index = Recall.assemble(t, c.slug, "sailed", vector, [])
+    assert index.text =~ "“Monday” should read “Tuesday”"
+    [section] = Index.sections(t, %{index: index})
+    injection = Assembly.record_injection(section, c.slug)
+    uses = Uses.from_injections([injection])
+    :ok = Kumbukumbu.record_context(c.id, c.key, t.turn_ref, [injection], c.me)
+    :ok = Kumbukumbu.record_retrieval(c.id, c.key, t.turn_ref, uses, c.me)
+    assert %{count: 1, last: %{records: [%{how: "shown beside"}]}} = read(c)
+
+    assert {:ok, %{retrieval_run: %{"query_count" => 1}}} =
+             Kumbukumbu.turn_learning({:resident, c.id}, c.id, t.turn_ref)
+
+    move(c, "withdraw")
+    after_move = Recall.assemble(t, c.slug, "sailed", vector, [])
+    assert after_move.text =~ @words
+    refute after_move.text =~ "Tuesday"
+    assert after_move.reports == %{}
   end
 
   test "R12 three searches count one turn and one returned document", c do

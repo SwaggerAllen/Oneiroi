@@ -3,11 +3,11 @@ defmodule Oneiroi.Seshat.Index do
   The index run (spec §6.5, F26): one vector index over every registered
   file of the resident's repository. Each run reads the document rows,
   hashes the files, and re-embeds only what changed, where a change is
-  the file's hash or the platform-pinned model; a run with nothing
+  the body digest, paragraph cut or platform-pinned model. A run with nothing
   changed costs three statements of its own (the rows read, the delete
   of edges from the kinds that never mint, the run row) and no model
   call, and the suite budgets exactly that. Every chunk of every changed
-  file goes to the provider in one call under the `embeddings` purpose;
+  file goes to the provider in batches under the `embeddings` purpose;
   a provider that fails writes nothing but the failed run.
 
   Edges are minted here, from the kinds the registry says cite, and
@@ -19,6 +19,7 @@ defmodule Oneiroi.Seshat.Index do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.Paragraphs
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Binding
@@ -55,34 +56,49 @@ defmodule Oneiroi.Seshat.Index do
         |> Enum.chunk_every(@read_batch)
         |> Enum.flat_map(&plan_batch(&1, repo, files, model))
 
-      changed = for {:changed, doc, content} <- plan, do: {doc, content}
-      # The unread floor (seshat#98): a chapter she has not read is
-      # embedded nowhere, so no search can hand it to her.
-      dark = dark(resident_id, changed)
-      texts = Enum.flat_map(changed, &lit_chunks(&1, dark))
-
-      case embed(resident_id, model, Enum.map(texts, &elem(&1, 1)), actor) do
-        {:ok, vectors} ->
-          write(resident_id, plan, Enum.zip(texts, vectors), model, actor, opts[:run_id])
-
-        {:error, reason} ->
-          record(
-            resident_id,
-            %IndexRun{
-              outcome: "failed",
-              reason: reason_text(reason),
-              model: model,
-              scanned: length(plan)
-            },
-            actor
-          )
-
-          {:error,
-           Error.caught(:seshat_index_failed, :seshat_index_run_failed, reason,
-             reason: reason_text(reason)
-           )}
+      with {:ok, pinned} <- pin_changes(repo, files, plan) do
+        embed_changes(resident_id, pinned, model, actor, opts[:run_id])
       end
     end
+  end
+
+  defp embed_changes(resident_id, plan, model, actor, run_id) do
+    changed = for {:changed, doc, content} <- plan, do: {doc, content}
+    # The unread floor (seshat#98): a chapter she has not read is
+    # embedded nowhere, so no search can hand it to her.
+    dark = dark(resident_id, changed)
+    texts = Enum.flat_map(changed, &lit_chunks(&1, dark))
+
+    case embed(resident_id, model, Enum.map(texts, &elem(&1, 1)), actor) do
+      {:ok, vectors} ->
+        write(resident_id, plan, Enum.zip(texts, vectors), model, actor, run_id)
+
+      {:error, reason} ->
+        record(
+          resident_id,
+          %IndexRun{
+            outcome: "failed",
+            reason: reason_text(reason),
+            model: model,
+            scanned: length(plan)
+          },
+          actor
+        )
+
+        {:error,
+         Error.caught(:seshat_index_failed, :seshat_index_run_failed, reason,
+           reason: reason_text(reason)
+         )}
+    end
+  end
+
+  @doc "Paragraphs of admitted, current documents in the opening vector's model."
+  def admitted_chunks(id, vector, docs, limit) do
+    model = Config.fetch!(:seshat, :embedding_model)
+
+    if docs != [] and model == Config.fetch!(:kumbukumbu, :embedding_model),
+      do: Scope.resident(id, fn -> Store.admitted_chunks(vector, model, docs, limit) end),
+      else: []
   end
 
   # Force a fresh embedding of the selected files even when their bytes
@@ -165,30 +181,7 @@ defmodule Oneiroi.Seshat.Index do
   @doc "A text in chunks of at most the bound, split on paragraphs; public so the split is testable."
   @spec chunk(String.t(), pos_integer()) :: [String.t()]
   def chunk(text, bound) when is_binary(text) and bound > 0 do
-    text
-    |> String.split(~r/\n\s*\n/)
-    |> Enum.map(&String.trim/1)
-    |> Enum.reject(&(&1 == ""))
-    |> Enum.flat_map(&split_long(&1, bound))
-    |> Enum.reduce([], fn para, acc ->
-      case acc do
-        [current | rest] when byte_size(current) + byte_size(para) + 2 <= bound ->
-          [current <> "\n\n" <> para | rest]
-
-        _ ->
-          [para | acc]
-      end
-    end)
-    |> Enum.reverse()
-  end
-
-  defp split_long(para, bound) when byte_size(para) <= bound, do: [para]
-
-  defp split_long(para, bound) do
-    para
-    |> String.graphemes()
-    |> Enum.chunk_every(bound)
-    |> Enum.map(&Enum.join/1)
+    Paragraphs.chunks(text, bound)
   end
 
   # ---- the plan ----
@@ -203,17 +196,53 @@ defmodule Oneiroi.Seshat.Index do
     Enum.map(docs, &plan(&1, Map.get(read, Map.get(files, &1.path)), model))
   end
 
+  # Only pin bytes the commit actually holds. The local adapter also
+  # admits uncommitted hand edits, which have only their digest.
+  defp pin_changes(repo, files, plan) do
+    with true <- Enum.any?(plan, &needs_pin?/1),
+         {:ok, head} when is_binary(head) <- Repos.head(repo),
+         {:ok, tree} <- Repos.snapshot_at(repo, head) do
+      {:ok, Enum.map(plan, &pin(&1, files, tree, head))}
+    else
+      false -> {:ok, plan}
+      {:ok, nil} -> {:ok, Enum.map(plan, &pin(&1, files, %{}, nil))}
+      error -> error
+    end
+  end
+
+  defp needs_pin?({:changed, _, _}), do: true
+  defp needs_pin?({:same, doc}), do: is_nil(doc.indexed_commit)
+  defp needs_pin?(_), do: false
+
+  defp pin({:changed, doc, text}, files, tree, head) do
+    commit = if tree[doc.path] == files[doc.path], do: head
+    {:changed, %{doc | indexed_commit: commit}, text}
+  end
+
+  defp pin({:same, %{indexed_commit: nil} = doc} = same, files, tree, head) do
+    if head && tree[doc.path] == files[doc.path], do: {:pin, doc, head}, else: same
+  end
+
+  defp pin(other, _, _, _), do: other
+
+  defp digest(doc, content) do
+    bytes = if Kinds.text?(doc.path), do: elem(Citations.frontmatter(content), 1), else: content
+    :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+  end
+
+  defp plan(doc, nil, _model), do: {:missing, doc}
+
   defp plan(doc, content, model) do
-    case content do
-      nil ->
-        {:missing, doc}
+    hash = :crypto.hash(:sha256, content) |> Base.encode16(case: :lower)
 
-      content ->
-        hash = :crypto.hash(:sha256, content) |> Base.encode16(case: :lower)
+    current =
+      doc.embedded_with == model and not is_nil(doc.indexed_at) and
+        is_nil(doc.missing_at) and not is_nil(doc.paragraph_digest)
 
-        if hash == doc.hash and doc.embedded_with == model and not is_nil(doc.indexed_at),
-          do: {:same, doc},
-          else: {:changed, doc, content}
+    cond do
+      current and hash == doc.hash -> {:same, doc}
+      current and digest(doc, content) == doc.paragraph_digest -> {:metadata, doc, content}
+      true -> {:changed, doc, content}
     end
   end
 
@@ -372,6 +401,14 @@ defmodule Oneiroi.Seshat.Index do
       {:same, _doc}, acc ->
         acc
 
+      {:pin, doc, commit}, acc ->
+        Store.update_document(doc.path, indexed_path: doc.path, indexed_commit: commit)
+        acc
+
+      {:metadata, doc, content}, acc ->
+        update_metadata(resident_id, doc, content, [])
+        acc
+
       {:missing, doc}, acc ->
         missing(doc, now, acc)
 
@@ -388,8 +425,6 @@ defmodule Oneiroi.Seshat.Index do
   end
 
   defp changed(resident_id, doc, content, chunks, model, now, acc) do
-    kind = Kinds.kind_of(resident_id, doc.path)
-
     rows =
       Enum.map(chunks, fn {{{_path, i}, text}, vector} ->
         %{
@@ -403,15 +438,10 @@ defmodule Oneiroi.Seshat.Index do
 
     Store.replace_chunks(doc.path, rows)
 
-    Store.replace_references(
-      doc.path,
-      resident_id |> reference_rows(doc, kind, content) |> bind_new(resident_id, doc)
-    )
-
-    Store.update_document(doc.path,
-      hash: :crypto.hash(:sha256, content) |> Base.encode16(case: :lower),
-      title: Citations.title(doc.path, content),
-      status: Citations.status(kind, content),
+    update_metadata(resident_id, doc, content,
+      paragraph_digest: digest(doc, content),
+      indexed_commit: doc.indexed_commit,
+      indexed_path: doc.path,
       embedded_with: model,
       chunks: length(rows),
       indexed_at: now,
@@ -419,6 +449,25 @@ defmodule Oneiroi.Seshat.Index do
     )
 
     %{acc | embedded: acc.embedded + 1, chunks: acc.chunks + length(rows)}
+  end
+
+  defp update_metadata(resident_id, doc, content, fields) do
+    kind = Kinds.kind_of(resident_id, doc.path)
+
+    Store.replace_references(
+      doc.path,
+      resident_id |> reference_rows(doc, kind, content) |> bind_new(resident_id, doc)
+    )
+
+    Store.update_document(
+      doc.path,
+      fields ++
+        [
+          hash: :crypto.hash(:sha256, content) |> Base.encode16(case: :lower),
+          title: Citations.title(doc.path, content),
+          status: Citations.status(kind, content)
+        ]
+    )
   end
 
   defp reference_rows(resident_id, doc, %{cites: true, kind: from_kind}, content) do

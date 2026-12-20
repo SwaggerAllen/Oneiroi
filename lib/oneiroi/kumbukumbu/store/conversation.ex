@@ -130,6 +130,7 @@ defmodule Oneiroi.Kumbukumbu.Store.ContextInjection do
   use Ecto.Schema
   @primary_key false
   schema "kumbukumbu_context_injection" do
+    field(:retrieval_run, :map, load_in_query: false)
     field(:resident_id, :binary_id, primary_key: true)
     field(:turn_ref, :string, primary_key: true)
     field(:position, :integer, primary_key: true)

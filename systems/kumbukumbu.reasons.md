@@ -1254,3 +1254,15 @@ A corrected transcript message kept coming back uncorrected through search, thou
 
 ## #228
 A deliberate search in her dyad can bring her an unclassified document by its face. She has received it even though it earns no canonical receipt. Two filings can also bring her the same record in one turn, each for the first time, while the fact counts once. Keeping the act by filing apart from receipts lets each filing answer for its own delivery without widening admission or rewriting an earlier turn when she classifies the document. The identifiers and the act suffice for that answer. No connection brought such a return, so the learning rules have nothing to tick, pay or charge, and a face never becomes learned weight; what she does with the record afterwards still teaches as any use does.
+
+## #229
+A message about two things has one vector that sits close to neither, and a past paragraph averaged into its whole record is as hard to find. Cutting both sides at the same grain lets a paragraph of now find a paragraph of then. The chunk stays an index row pointing at its record, so citation, feedback and learning keep the units they already have, and the pinned version keeps a document's old words from answering for its new ones. One index a kind avoids embedding the same words twice at two grains. The other kinds are mostly one short row, where a paragraph cut changes nothing and a re-index costs.
+
+## #230
+The input is today's so that nothing new is searched on: only how the same words are queried changes. Per-paragraph queries need no model, so the path stays deterministic and cheap. No ceiling is set because embeddings are not capped and the room already limits what is shown; the record reports the count, so a long platform-written opening is measured rather than guessed at. Turns and documents had no vector reach in default context, only lexical coverage, so their chunks' similarity enters through the semantic evidence the selector already scores, with today's bar and today's considered count.
+
+## #231
+One line a record keeps the room for different records and keeps a chunk from becoming something to cite. Rounds in message order keep a part with a noun in it from taking every line, which a single pool would allow; they are said to be best-effort because a full room still leaves later paragraphs out. The room, the bar and the exploration are today's so the change can be judged on which records fill the room alone.
+
+## #232
+The record is the evidence the fixtures read, and what she and her witness read when a result looks wrong. It keeps every contributing pair and every unplaced paragraph, so deduplication and a full room hide nothing from the reader who is entitled to see them.
