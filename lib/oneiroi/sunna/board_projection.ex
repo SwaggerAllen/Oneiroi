@@ -245,6 +245,13 @@ defmodule Oneiroi.Sunna.BoardProjection do
   defp release(%{batch: n} = t, n), do: %{t | batch: nil, batch_rule: nil}
   defp release(t, _), do: t
 
+  def sorted(multi, e, record) do
+    Multi.run(multi, :sort_history, fn repo, _ ->
+      log(repo, e, e.batch, "sorted by dependencies", record)
+      {:ok, :sorted}
+    end)
+  end
+
   def before_arrangement(multi, h) do
     Multi.run(multi, :before_order, fn repo, _ ->
       batches =

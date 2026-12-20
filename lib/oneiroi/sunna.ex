@@ -1315,6 +1315,17 @@ defmodule Oneiroi.Sunna do
   @spec queue_backlog(String.t()) :: map()
   defexport(queue_backlog(household_id), do: QueueReads.backlog(household_id))
 
+  @doc "A read-only proposal for one batch (sunna#244)."
+  @spec queue_sort_preview(String.t(), pos_integer()) :: {:ok, map()} | {:error, term()}
+  defexport(queue_sort_preview(household_id, batch), do: Queues.sort_preview(household_id, batch))
+
+  @doc "Apply a witness's preview if its members, order and waits still hold (sunna#247)."
+  @spec queue_apply_sort(String.t(), pos_integer(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_apply_sort(household_id, batch, inputs, actor),
+    do: Queues.apply_sort(household_id, batch, inputs, actor)
+  )
+
   @doc "The workspace's label, mark and batch actions (brain#219)."
   @spec queue_action(String.t(), String.t(), map(), Oneiroi.Actor.t(), keyword()) ::
           {:ok, map()} | {:error, Error.t()}

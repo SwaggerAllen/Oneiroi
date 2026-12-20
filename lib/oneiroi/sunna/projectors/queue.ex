@@ -1312,6 +1312,48 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     |> BoardProjection.arranged(e)
   end)
 
+  fold(%E.BatchSorted{} = e, _metadata, fn multi ->
+    record = %{
+      batch: e.batch,
+      actor: who(e.actor),
+      at: DateTime.to_iso8601(e.at),
+      before: e.before,
+      after: e.after
+    }
+
+    prior = Map.new(Enum.with_index(e.before))
+    note = "Before [#{Enum.join(e.before, ", ")}] → after [#{Enum.join(e.after, ", ")}]"
+
+    multi =
+      multi
+      |> state(e.id, backlog_revision: e.revision)
+      |> BoardProjection.sorted(e, record)
+      |> Multi.update_all(
+        :last_sort,
+        # oneiroi:allow projector_scope: batch numbers are local to this household
+        from(b in S.Batch, where: b.household_id == ^e.id and b.number == ^e.batch),
+        set: [last_sort: record]
+      )
+
+    Enum.reduce(Enum.with_index(e.after), multi, fn {n, r}, acc ->
+      acc = place(acc, e.id, n, rank: r)
+
+      if prior[n] == r do
+        acc
+      else
+        history(
+          acc,
+          Map.put(e, :task, n),
+          nil,
+          "sorted by dependencies in batch #{e.batch}",
+          nil,
+          nil,
+          note
+        )
+      end
+    end)
+  end)
+
   fold(%E.QueuePaused{} = e, _metadata, fn multi ->
     state(multi, e.id, paused: true, paused_at: e.at, note: e.note)
   end)
@@ -1740,7 +1782,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   end
 
   defp history(multi, e, act_id, what, outcome, pin, note) do
-    Multi.insert(multi, {:history, what, act_id}, %S.History{
+    Multi.insert(multi, {:history, what, act_id, Map.get(e, :task)}, %S.History{
       household_id: e.id,
       act_id: act_id,
       task: Map.get(e, :task) || Map.get(e, :number),

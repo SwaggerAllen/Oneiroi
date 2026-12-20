@@ -26,7 +26,7 @@ defmodule Oneiroi.Sunna.Bindings do
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueStore, as: S
   alias Oneiroi.Sunna.Refusals
-  alias Oneiroi.Sunna.TaskRouter
+  alias Oneiroi.Sunna.TaskMoves
 
   @type state :: :live | :ended | :pending
   @type t :: %{
@@ -537,7 +537,7 @@ defmodule Oneiroi.Sunna.Bindings do
   end
 
   defp dispatch(command) do
-    with {:ok, _} <- TaskRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- TaskMoves.dispatch_move(command), do: :ok
   end
 
   defp activity(household_id, task, act) do

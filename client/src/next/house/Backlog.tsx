@@ -7,6 +7,7 @@ import { useAct } from '../settings/useAct';
 import { saidOf } from '../settings/logic';
 import { dropBefore, flip, moveEntry, moveTask, toArranged, toBatch, type Entries, type Move } from './backlogMoves';
 import { actName, backlogFor, holdersOf, isPrCitation, mergeGate, mergeWait, nameOf, standingOf, stepStatus, type Names, type ShownEntry } from './queueText';
+import { DependencySort } from './DependencySort';
 import { BatchControls, Classification } from './Classification';
 import { AttachPr } from './AttachPr';
 import * as w from './work.css';
@@ -35,6 +36,7 @@ export function Backlog({ overview: q, names, cards, whose = 'all', project = ''
   const KEY = [...QUEUE, 'backlog'];
   const backlog = useQuery({ queryKey: KEY, queryFn: qa.queueBacklog });
   const [entries, setEntries] = useState<Entries | null>(null);
+  const [sorting, setSorting] = useState<number | null>(null);
   const narrowed = whose !== 'all' || project !== '';
   const witness = q.me.startsWith('witness:') && !narrowed;
   const act = useAct();
@@ -83,7 +85,10 @@ export function Backlog({ overview: q, names, cards, whose = 'all', project = ''
       {arrange.isError && <Said said={{ text: saidOf(arrange.error), refused: true }} />}
       <Said said={act.said} />
       {shown.length === 0 && <p className={css.note}>{person ? `Nothing in the backlog waits on ${person === 'you' ? 'you' : person}.` : 'Nothing is open in the house queue.'}</p>}
-      <Rows labels={q.labels} entries={entries} shown={shown} tasks={byNumber} batches={batches} cards={cards} names={names} witness={witness} whose={whose} person={person} onChange={change} />
+      <Rows labels={q.labels} entries={entries} shown={shown} tasks={byNumber} batches={batches} cards={cards} names={names} witness={witness} whose={whose} person={person} onChange={change} narrowed={narrowed} saving={arrange.isPending} onSort={setSorting} />
+      {sorting !== null && !narrowed && (
+        <DependencySort batch={sorting} witness={witness} tasks={byNumber} names={names} last={batches.find((b) => b.number === sorting)?.last_sort} onClose={() => setSorting(null)} />
+      )}
       <Finished finished={finished} tasks={byNumber} />
     </div>
   );
@@ -110,6 +115,9 @@ function Rows({
   witness,
   whose,
   person,
+  narrowed,
+  saving,
+  onSort,
   onChange,
 }: {
   labels: QueueOverview['labels'];
@@ -122,6 +130,9 @@ function Rows({
   witness: boolean;
   whose: string;
   person: string | null;
+  narrowed: boolean;
+  saving: boolean;
+  onSort: (batch: number) => void;
   onChange: (next: Entries) => void;
 }) {
   const [menu, setMenu] = useState<number | null>(null);
@@ -224,6 +235,14 @@ function Rows({
               </span>
               <OpenPill entry={e} onFlip={witness ? () => onChange(flip(entries, i)) : undefined} />
             </div>
+            {e.tasks.length > 0 && (
+              <div className={css.row}>
+                <button type="button" className={css.secondary} disabled={narrowed || saving} onClick={() => onSort(e.number)}>
+                  Sort by dependencies
+                </button>
+                {narrowed && <span className={css.note}>Clear filters to reorder</span>}
+              </div>
+            )}
             {witness && (
               <div className={css.row} role="group" aria-label={`Move Batch ${e.number}`}>
                 {MOVES.map(([how, word]) => (

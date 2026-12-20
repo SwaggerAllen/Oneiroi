@@ -121,6 +121,33 @@ defmodule OneiroiWeb.SuccessionQueueRoutesTest do
     assert %{"task" => %{"number" => ^n}} =
              ctx.judge |> get(ctx.base <> "/tasks/#{n}") |> json_response(200)
 
+    {:ok, next} =
+      Sunna.queue_open_task(
+        ctx.id,
+        %{
+          project: "c0",
+          slug: "first",
+          title: "First",
+          outcome: "done",
+          layers: [[%{type: "draft", assignee: "resident:#{ctx.lily.id}"}]]
+        },
+        ctx.lily.actor
+      )
+
+    :ok = Sunna.queue_task_wait(ctx.id, next, n, "read first", ctx.lily.actor)
+    %{"number" => batch} = ctx.judge |> post(ctx.base <> "/batches", %{}) |> json_response(200)
+    entries = [%{batch: batch, tasks: [next, n], open: true}]
+    ctx.judge |> put(ctx.base <> "/backlog", %{entries: entries}) |> json_response(200)
+    sort = ctx.base <> "/backlog/sort/#{batch}"
+    proposal = ctx.judge |> get(sort) |> json_response(200)
+    assert proposal["proposed"] == [n, next]
+    inputs = Map.take(proposal, ~w(members waits leftovers))
+    assert %{"ok" => true} = ctx.judge |> put(sort, inputs) |> json_response(200)
+    assert [%{tasks: [^n, ^next]}] = Sunna.queue_backlog(ctx.id).entries
+    assert Sunna.queue_backlog(ctx.household).entries == []
+    ctx.andrew |> get(sort) |> json_response(403)
+    ctx.andrew |> put(sort, inputs) |> json_response(403)
+
     # Her own witness, the house's founder, is on no roster of it.
     assert %{"error" => %{"kind" => "seshat_workspace_not_member"}} =
              ctx.andrew |> get(ctx.base) |> json_response(403)

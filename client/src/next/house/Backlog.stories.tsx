@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
+import type { QueueSortPreview } from '../../api/types';
+import { DependencySort } from './DependencySort';
 import { Backlog } from './Backlog';
 import { backlog, cards, overview } from './storyData';
 
@@ -10,7 +12,12 @@ const meta = { title: 'House/Backlog', component: Backlog, args: { overview, nam
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const parameters = env({ subject: HOUSE, api: { queueBacklog: backlog } });
+const proposal: QueueSortPreview = {
+  batch: 1, members: [1, 2], proposed: [2, 1], reasons: [[1, 3, 2]], waits: [[1, 3], [3, 2]], cycles: [],
+  leftovers: [{ task: 1, on: 130, reason: 'complete' }],
+};
+const api = { queueBacklog: backlog, queueSortPreview: proposal, queueApplySort: fail(409, 'Lily cleared the wait on #2 at noon. Recompute to see the new order.') };
+const parameters = env({ subject: HOUSE, api });
 
 export const Everyone: Story = { parameters };
 export const Mine: Story = { args: { whose: 'witness:a1' }, parameters };
@@ -19,4 +26,21 @@ export const AsAResident: Story = { args: { overview: { ...overview, me: 'reside
 export const Empty: Story = { args: { cards: [] }, parameters: env({ subject: HOUSE, api: { queueBacklog: { revision: "", entries: [], finished: [] } } }) };
 export const Loading: Story = { parameters: env({ subject: HOUSE, api: { queueBacklog: PENDING } }) };
 export const Error: Story = { parameters: env({ subject: HOUSE, api: { queueBacklog: fail(500, 'The backlog could not be read.') } }) };
-export const Narrow: Story = { parameters: env({ subject: HOUSE, api: { queueBacklog: backlog }, width: 'narrow' }) };
+export const Narrow: Story = { parameters: env({ subject: HOUSE, api, width: 'narrow' }) };
+
+const sortSheet = () => (
+  <DependencySort batch={1} witness tasks={new Map(overview.tasks.map((t) => [t.number, t]))} names={names}
+    last={{ actor: 'witness:a1', at: '2026-12-19T16:00:00Z', batch: 1, before: [2, 1], after: [1, 2] }} onClose={() => undefined} />
+);
+
+export const SortByDependencies: Story = { parameters, render: sortSheet };
+export const AlreadySorted: Story = {
+  parameters: env({ subject: HOUSE, api: { queueSortPreview: { ...proposal, proposed: [1, 2], reasons: [], waits: [[2, 1]] } } }),
+  render: sortSheet,
+};
+export const DependencyCycles: Story = {
+  parameters: env({ subject: HOUSE, api: { queueSortPreview: {
+    ...proposal, proposed: null, reasons: [], waits: [[1, 2], [1, 3], [3, 2], [2, 1]], cycles: [[1, 2, 1], [1, 3, 2, 1]],
+  } } }),
+  render: sortSheet,
+};
