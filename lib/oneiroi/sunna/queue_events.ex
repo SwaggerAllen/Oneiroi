@@ -37,8 +37,8 @@ defmodule Oneiroi.Sunna.Events.Queue do
     # template it copied, held on its own record; nil on an older event,
     # whose version the projection read as it opened.
     use Oneiroi.Event,
-      version: 3,
-      added: [:source, :template_version],
+      version: 4,
+      added: [:source, :template_version, :checkin],
       fields: [
         :id,
         :number,
@@ -53,7 +53,8 @@ defmodule Oneiroi.Sunna.Events.Queue do
         :start_layer,
         :links,
         :source,
-        :template_version
+        :template_version,
+        :checkin
       ]
   end
 

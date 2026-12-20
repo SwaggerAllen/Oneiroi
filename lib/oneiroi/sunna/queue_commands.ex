@@ -49,7 +49,8 @@ defmodule Oneiroi.Sunna.QueueCommands do
         :links,
         :builders,
         :source,
-        :template_version
+        :template_version,
+        :checkin
       ],
       bounds: [slug: 64, title: 200, template: 64]
   end

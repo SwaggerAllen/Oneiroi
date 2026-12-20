@@ -334,7 +334,7 @@ defmodule Oneiroi.Sunna.BoardProjection do
         from(t in S.Task,
           where:
             t.household_id == ^h and t.status == "open" and is_nil(t.archived_at) and
-              is_nil(t.batch),
+              is_nil(t.batch) and is_nil(t.checkin),
           select: %{number: t.number, rank: t.rank, kind: "task"}
         )
       )
@@ -411,7 +411,7 @@ defmodule Oneiroi.Sunna.BoardProjection do
     do:
       repo.update_all(
         from(t in S.Task,
-          where: t.household_id == ^h and t.number == ^n
+          where: t.household_id == ^h and t.number == ^n and is_nil(t.checkin)
         ),
         set: set
       )

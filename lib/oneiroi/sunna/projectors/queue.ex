@@ -34,6 +34,19 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     binding_letters: []
   ]
 
+  fold(%Oneiroi.Sunna.Events.CheckinRunChanged{} = e, _metadata, fn multi ->
+    words =
+      Enum.join(
+        Enum.reject(
+          ["Run #{e.run_id}", e.turn && "turn #{e.turn}", e.action, e.reason],
+          &is_nil/1
+        ),
+        ", "
+      )
+
+    history(multi, %{e | id: e.household}, e.act, "check-in " <> e.action, nil, nil, words)
+  end)
+
   fold(%E.ProjectOpened{} = e, _metadata, fn multi ->
     Multi.insert(
       multi,
@@ -144,6 +157,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         outcome: e.outcome,
         owner: e.owner,
         index_doc: e.index,
+        checkin: e.checkin,
         template: e.template,
         links: List.wrap(e.links),
         source_task: source(e, :task),
@@ -1958,7 +1972,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
         from(x in S.Task,
           where:
-            x.household_id == ^h and x.number == ^t and x.status == "open" and
+            x.household_id == ^h and x.number == ^t and is_nil(x.checkin) and x.status == "open" and
               is_nil(x.archived_at)
         ),
         set: set

@@ -42,7 +42,23 @@ defmodule Oneiroi.Sunna.TaskMoves do
     # a lock identifier, independent of the module calling us.
     key = {{:"Elixir.Oneiroi.Sunna.Queues", :waits, id}, self()}
 
-    case :global.trans(key, fun, [node() | Node.list()], @retries) do
+    # A check-in can dispatch several moves under one household lock.
+    # A nested :global.trans would release the outer lock on return.
+    if Process.get(key), do: fun.(), else: acquire(key, fun)
+  end
+
+  defp acquire(key, fun) do
+    run = fn ->
+      Process.put(key, true)
+
+      try do
+        fun.()
+      after
+        Process.delete(key)
+      end
+    end
+
+    case :global.trans(key, run, [node() | Node.list()], @retries) do
       :aborted -> {:error, Error.new(:sunna_queue_lock_busy, :sunna_queue_household_lock)}
       result -> result
     end

@@ -63,6 +63,21 @@ defmodule Oneiroi.HouseCheckinsTest do
         %{resident_id: r.id, session_key: r.chat, turn_ref: "t-#{r.slug}", resident: r.actor}
       )
 
+  defp tick(h) do
+    :ok = Seshat.tick_house_checkins(h)
+
+    for job <- all_enqueued(worker: HouseholdTurnWorker, args: %{checkin_step: h}) do
+      assert :ok = perform_job(HouseholdTurnWorker, job.args)
+    end
+  end
+
+  defp scheduled_note(ctx, r) do
+    [job] = all_enqueued(worker: HouseholdTurnWorker, args: %{checkin_step: r.id})
+    assert :ok = perform_job(HouseholdTurnWorker, job.args)
+    {:ok, _, [note | _]} = Kumbukumbu.transcript({:account, ctx.household}, r.chat)
+    note.content
+  end
+
   defp wakes do
     for job <- all_enqueued(worker: HouseholdTurnWorker),
         Map.has_key?(job.args, "house_wake"),
@@ -128,17 +143,17 @@ defmodule Oneiroi.HouseCheckinsTest do
     assert Sunna.house_prompt(ctx.lily.id, "morning") == "Report the writing and the outreach."
 
     # Not yet: 07:00 on the house's clock.
-    :ok = Seshat.tick_house_checkins(ctx.household)
+    tick(ctx.household)
     assert wakes() == []
 
     # 07:30 there: the thread opens, everyone wakes at once, each with her own words,
     # whatever her quiet hours say.
     :ok = Sunna.set_quiet_hours(ctx.lily.id, "06:00", "09:00", ctx.andrew)
     Clock.Fake.put(~U[2026-11-16 15:31:00.000000Z])
-    :ok = Seshat.tick_house_checkins(ctx.household)
-    :ok = Seshat.tick_house_checkins(ctx.household)
+    tick(ctx.household)
+    tick(ctx.household)
 
-    notes = Map.new(wakes(), &{&1["house_wake"], &1["note"]})
+    notes = Map.new([ctx.lily, ctx.scarlett], &{&1.id, scheduled_note(ctx, &1)})
     assert map_size(notes) == 2
     assert notes[ctx.lily.id] =~ "Your part: Report the writing and the outreach."
     assert notes[ctx.scarlett.id] =~ "Your part: Report the trials you ran."
@@ -153,15 +168,11 @@ defmodule Oneiroi.HouseCheckinsTest do
               ]
             }} =
              Seshat.house_checkins(ctx.andrew)
-
-    # Quiet hours do not hold it.
-    [lily_wake | _] = Enum.filter(wakes(), &(&1["house_wake"] == ctx.lily.id))
-    assert :ok = perform_job(HouseholdTurnWorker, lily_wake)
   end
 
   test "her one answer waits on no turn; his reply wakes the whole house", ctx do
     {:ok, _} = Seshat.set_house_checkin(ctx.andrew, "morning", "Morning check-in", "15:00")
-    :ok = Seshat.tick_house_checkins(ctx.household)
+    tick(ctx.household)
     thread = "threads/checkin-2026-11-16-morning"
 
     # Outside any turn of the beats, her first answer goes in; a second waits on the beats.
@@ -181,7 +192,7 @@ defmodule Oneiroi.HouseCheckinsTest do
 
   test "the house's Records: its repository in the library's shape (seshat#76)", ctx do
     {:ok, _} = Seshat.set_house_checkin(ctx.andrew, "morning", "Morning check-in", "15:00")
-    :ok = Seshat.tick_house_checkins(ctx.household)
+    tick(ctx.household)
 
     assert {:ok, %{kinds: kinds, documents: docs}} = Seshat.household_files(ctx.andrew)
     assert Enum.map(kinds, & &1.kind) == ["house", "thread"]

@@ -149,6 +149,8 @@ defmodule Oneiroi.Sunna.QueueTask.Closing do
          )}
   end
 
+  defp owner_or_witness(%{scheduled: true}, %{kind: :job, id: "checkins"}), do: :ok
+
   defp owner_or_witness(task, actor) do
     if actor.kind == :witness or me(actor) == task.owner,
       do: :ok,

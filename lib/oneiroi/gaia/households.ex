@@ -893,6 +893,22 @@ defmodule Oneiroi.Gaia.Households do
         note: note
       })
 
+  def schedule_house_checkin(id, key, day, snapshot, outcome) do
+    HouseholdRouter.dispatch_sited(%Commands.ScheduleHouseCheckin{
+      id: id,
+      key: key,
+      day: day,
+      snapshot: snapshot,
+      outcome: outcome,
+      actor: Actor.new(:job, "checkins"),
+      at: Clock.now()
+    })
+  end
+
+  def house_claims(id) do
+    Commanded.aggregate_state(Oneiroi.Commanded, Oneiroi.Gaia.Household, "household-#{id}").checkin_claims
+  end
+
   @doc "Records a house check-in fired for a day, with the thread it opened; once a day."
   def house_checkin_fired(household_id, key, day, thread, %Actor{} = actor),
     do:

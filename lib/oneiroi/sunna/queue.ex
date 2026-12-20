@@ -33,6 +33,7 @@ defmodule Oneiroi.Sunna.Queue do
   alias Oneiroi.Sunna.QueueRules, as: R
 
   defstruct projects: %{},
+            checkin_names: [],
             templates: %{},
             next_task: 1,
             tasks: %{},
@@ -73,6 +74,18 @@ defmodule Oneiroi.Sunna.Queue do
   ]
 
   # ---- projects and templates ----
+
+  @checkins ~w(resident-checkin house-checkin)
+  def execute(_, %C.DefineTemplate{name: name, actor: a})
+      when name in @checkins and (a.kind != :job or a.id != "checkins"), do: reserved()
+
+  def execute(_, %C.CloseProject{slug: "check-ins"}), do: reserved()
+
+  def execute(_, %C.OpenProject{slug: "check-ins", actor: a})
+      when a.kind != :job or a.id != "checkins", do: reserved()
+
+  def execute(_, %C.OpenTask{project: p, template: t, checkin: nil})
+      when p == "check-ins" or t in @checkins, do: reserved()
 
   def execute(%__MODULE__{} = s, %C.OpenProject{} = c) do
     cond do
@@ -282,14 +295,18 @@ defmodule Oneiroi.Sunna.Queue do
 
   # ---- apply ----
 
-  def apply(%__MODULE__{} = s, %E.ProjectOpened{} = e),
-    do: %{s | projects: Map.put(s.projects, e.slug, %{status: "open", owner: e.owner})}
+  def apply(%__MODULE__{} = s, %E.ProjectOpened{} = e) do
+    s = if e.slug == "check-ins", do: record_checkin_name(s, e.slug, e.actor), else: s
+    %{s | projects: Map.put(s.projects, e.slug, %{status: "open", owner: e.owner})}
+  end
 
   def apply(%__MODULE__{} = s, %E.ProjectClosed{} = e),
     do: %{s | projects: Map.update!(s.projects, e.slug, &%{&1 | status: "closed"})}
 
-  def apply(%__MODULE__{} = s, %E.TemplateDefined{} = e),
-    do: %{s | templates: Map.put(s.templates, e.name, e.layers)}
+  def apply(%__MODULE__{} = s, %E.TemplateDefined{} = e) do
+    s = if e.name in @checkins, do: record_checkin_name(s, e.name, e.actor), else: s
+    %{s | templates: Map.put(s.templates, e.name, e.layers)}
+  end
 
   # A task numbered here, or opened here before the split: its number,
   # project and slug.
@@ -414,6 +431,20 @@ defmodule Oneiroi.Sunna.Queue do
 
   # ---- checks ----
 
+  # Replay establishes provenance even for names taken before cutover.
+  defp record_checkin_name(s, name, %{kind: :job, id: "checkins"}),
+    do: %{s | checkin_names: [name | List.delete(s.checkin_names, name)]}
+
+  defp record_checkin_name(s, name, _),
+    do: %{s | checkin_names: List.delete(s.checkin_names, name)}
+
+  defp reserved,
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_yours, :sunna_checkin_reserved,
+         named: "Check-ins are opened only by the schedule"
+       )}
+
   defp task_head_ok(s, c) do
     cond do
       not match?(%{status: "open"}, s.projects[c.project]) ->
@@ -467,7 +498,7 @@ defmodule Oneiroi.Sunna.Queue do
       is_integer(batch) and match?(%{deleted: false}, s.batches[batch]) ->
         batch_entry(s, batch, key(e, "tasks"), open)
 
-      is_integer(task) and Map.has_key?(s.tasks, task) ->
+      is_integer(task) and rankable?(s, task) ->
         %{"task" => task, "open" => open}
 
       true ->
@@ -477,10 +508,12 @@ defmodule Oneiroi.Sunna.Queue do
 
   defp entry(_s, _e), do: nil
 
+  defp rankable?(s, n), do: match?(%{project: p} when p != "check-ins", s.tasks[n])
+
   defp batch_entry(s, batch, tasks, open) do
     tasks = List.wrap(tasks)
 
-    if Enum.all?(tasks, &Map.has_key?(s.tasks, &1)),
+    if Enum.all?(tasks, &rankable?(s, &1)),
       do: %{"batch" => batch, "tasks" => tasks, "open" => open},
       else: nil
   end

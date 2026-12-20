@@ -13,6 +13,7 @@ defmodule Oneiroi.Sunna.TickWorker do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Checkins
   alias Oneiroi.Sunna.Firings
   alias Oneiroi.Sunna.FreeTimes
   alias Oneiroi.Sunna.FreeTimeWorker
@@ -67,9 +68,11 @@ defmodule Oneiroi.Sunna.TickWorker do
       Scope.resident(resident_id, fn -> {Store.checkins(), Store.settings()} end)
 
     quiet = quiet_of(settings)
-    outcomes = outcomes(resident_id, day)
+    outcomes = outcomes(resident_id, day, checkins)
 
-    for checkin <- checkins do
+    ready = Checkins.resident_tick(resident_id)
+
+    for checkin <- checkins, ready == :ok do
       Firings.checkin_step(
         resident_id,
         checkin,
@@ -199,14 +202,21 @@ defmodule Oneiroi.Sunna.TickWorker do
   end
 
   # Today's outcomes from the firing rows, in the aggregate's vocabulary.
-  defp outcomes(resident_id, day) do
+  defp outcomes(resident_id, day, checkins) do
+    edits = Map.new(checkins, &{&1.key, &1.set_at})
+
     resident_id
     |> Scope.resident(fn -> Store.firings(day) end)
+    |> Enum.reject(fn f ->
+      f.outcome == "deferred" and edits[f.key] != nil and
+        DateTime.compare(f.at, edits[f.key]) == :lt
+    end)
     |> Map.new(fn f ->
       {f.key,
        case f.outcome do
          "fired" -> :fired
          "missed" -> :missed
+         "deferred" when f.defer_reason == "quiet" -> {:quiet, f.until}
          "deferred" -> {:deferred, f.until}
        end}
     end)

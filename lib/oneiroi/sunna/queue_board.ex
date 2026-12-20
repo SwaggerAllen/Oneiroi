@@ -23,7 +23,8 @@ defmodule Oneiroi.Sunna.QueueBoard do
     state =
       repo.one(from(s in S.State, where: s.household_id == ^h, lock: "FOR SHARE")) || %S.State{}
 
-    query = from(t in S.Task, where: t.household_id == ^h, order_by: t.number)
+    query =
+      from(t in S.Task, where: t.household_id == ^h and is_nil(t.checkin), order_by: t.number)
 
     tasks =
       repo.all(
