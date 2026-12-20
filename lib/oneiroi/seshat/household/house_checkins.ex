@@ -8,7 +8,7 @@ defmodule Oneiroi.Seshat.HouseCheckins do
   hold it: they keep what reaches the witness, and this is the house's
   own activity (the witness, 2026-11-16).
 
-  Due is the minute of its time or within `@late` minutes after, on a
+  Due is the minute of its time or within 15 minutes after, on a
   day it has not fired: a check-in set after its time today waits for
   tomorrow, as a resident's own does.
   """
@@ -17,10 +17,10 @@ defmodule Oneiroi.Seshat.HouseCheckins do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat.Household
+  alias Oneiroi.Seshat.HouseWorking
   alias Oneiroi.Sunna
 
   @actor Actor.new(:job, "house_checkins")
-  @late 15
 
   @doc "Every household's minute."
   def tick_all do
@@ -32,40 +32,39 @@ defmodule Oneiroi.Seshat.HouseCheckins do
   def tick(household_id) do
     %{zone: zone, checkins: checkins} = Gaia.house_checkins(household_id)
     local = DateTime.shift_zone!(Clock.now(), zone)
-    day = local |> DateTime.to_date() |> Date.to_iso8601()
-
-    for c <- checkins, due?(c, local, day), do: fire(household_id, c, day)
-    :ok
+    Sunna.house_checkin_tick(household_id, local, checkins)
   end
 
-  @doc false
-  def due?(%{time: time, last_day: last}, local, day) do
-    [h, m] = time |> String.split(":") |> Enum.map(&String.to_integer/1)
-    minutes = local.hour * 60 + local.minute - (h * 60 + m)
-    last != day and minutes >= 0 and minutes <= @late
+  def step(%{id: h, household: h}, s),
+    do: Household.open_checkin(h, s["key"], s["label"], s["day"])
+
+  def step(r, s) do
+    thread = "threads/checkin-#{s["day"]}-#{s["key"]}"
+    prefs = Enum.find(s["recipients"], %{}, &(&1["id"] == r.id))
+    note = note(r.id, s, prefs, thread)
+
+    note =
+      if r.number > 1,
+        do: "Retry of #{s["key"]} #{s["day"]} #{s["time"]} #{s["zone"]}.\n" <> note,
+        else: note
+
+    HouseWorking.during(r.household, r.id, thread, fn ->
+      Sunna.wake_for_house(r.id, note, @actor, nil,
+        wake_refs: %{thread: thread, checkin_run: r.run_id}
+      )
+    end)
   end
 
-  defp fire(household_id, c, day) do
-    with {:ok, thread} <- Household.open_checkin(household_id, c.key, c.label, day),
-         :ok <- Gaia.house_checkin_fired(household_id, c.key, day, thread, @actor) do
-      Household.wake_house(household_id, &note(&1, c, day, thread), thread)
-    end
-  end
-
-  defp note(resident_id, c, day, thread) do
-    yours =
-      case Sunna.house_prompt(resident_id, c.key) do
-        nil -> "Say where your part of the work stands, in a few lines."
-        words -> words
-      end
+  defp note(resident_id, s, prefs, thread) do
+    yours = prefs["prompt"] || "Say where your part of the work stands, in a few lines."
 
     frame =
-      "House check-in: #{c.label}, #{day}. The whole house checks in at once, in the shared workspace's thread #{thread}. " <>
+      "House check-in: #{s["label"]}, #{s["day"]}. The whole house checks in at once, in the shared workspace's thread #{thread}. " <>
         "Your part: #{yours} Answer there with household_reply, once, in your own words; " <>
         "your answer to a house check-in waits on no turn. " <> Household.post_line()
 
     # Her parts, set for her on her Rhythm (sunna#68), read for her now.
-    parts = Sunna.checkin_part_texts(resident_id, Sunna.house_parts(resident_id, c.key))
+    parts = Sunna.checkin_part_texts(resident_id, prefs["parts"])
     Enum.join([frame | parts], "\n\n")
   end
 

@@ -11,11 +11,15 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
   """
   use Oneiroi.Worker, queue: :seshat_household_turns, max_attempts: 1
 
+  alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdSheet
   alias Oneiroi.Seshat.HouseWorking
   alias Oneiroi.Seshat.Workspace
+
+  def run(%{"checkin_step" => _} = args),
+    do: Oneiroi.Sunna.house_checkin_step(args, &HouseCheckins.step/2)
 
   # A house check-in's wake, the witness's reply in one (seshat#75), or a
   # mention (seshat#86).

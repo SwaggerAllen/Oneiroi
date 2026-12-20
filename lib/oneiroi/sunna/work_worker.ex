@@ -22,7 +22,10 @@ defmodule Oneiroi.Sunna.WorkWorker do
   use Oneiroi.Worker, queue: :sunna_work, max_attempts: 1
 
   alias Oneiroi.Apsu.Jobs
+  alias Oneiroi.Sunna.CheckinSteps
   alias Oneiroi.Sunna.WorkLoop
+
+  def run(%{"checkin_step" => _} = args), do: CheckinSteps.perform(args)
 
   def run(%{"resident_id" => resident_id, "turn" => "check"}) do
     case WorkLoop.check(resident_id) do

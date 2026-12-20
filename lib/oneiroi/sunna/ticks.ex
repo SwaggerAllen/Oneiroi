@@ -63,9 +63,18 @@ defmodule Oneiroi.Sunna.Ticks do
   """
   def due(checkin, %DateTime{} = local, quiet, outcome, late) do
     case outcome do
-      nil -> due_now(checkin, local, quiet, late)
-      {:deferred, until} -> if DateTime.compare(local, until) != :lt, do: :fire, else: :wait
-      _final -> :wait
+      nil ->
+        due_now(checkin, local, quiet, late)
+
+      {reason, until} when reason in [:deferred, :quiet] ->
+        cond do
+          DateTime.compare(local, until) == :lt -> :wait
+          quiet?(local, quiet) -> {:defer, quiet_end(local, quiet)}
+          true -> :fire
+        end
+
+      _final ->
+        :wait
     end
   end
 

@@ -65,6 +65,8 @@ defmodule Oneiroi.Gaia.Household do
     # Its name for citations (gaia#44), once set.
     slug: nil,
     checkins: %{},
+    checkin_cutover: nil,
+    checkin_claims: %{},
     fired: MapSet.new(),
     # Whether its witnesses' reads were widened from the retired `own`
     # (seshat#170): the record is its own marker.
