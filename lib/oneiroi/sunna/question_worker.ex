@@ -17,12 +17,23 @@ defmodule Oneiroi.Sunna.QuestionWorker do
   def run(%{"direction" => direction, "household_id" => h, "task" => task, "act" => act} = args) do
     result =
       case direction do
-        "cancelled" -> QuestionRoutes.cancelled(h, task, act, args["holder"], args["reason"])
-        "closed" -> QuestionRoutes.closed(h, task, act, args["holder"], args["reason"])
-        "asked" -> QuestionRoutes.asked(h, task, act)
-        "routed" -> QuestionRoutes.asked(h, task, act)
-        "answered" -> QuestionRoutes.answered(h, task, act)
-        "withdrawn" -> QuestionRoutes.withdrawn(h, task, act, args["holder"])
+        how when how in ["outcome_cancelled", "outcome_closed", "mark_closed", "mark_referred"] ->
+          QuestionRoutes.changed(h, task, act, args["holder"], how, args["reason"])
+
+        "cancelled" ->
+          QuestionRoutes.cancelled(h, task, act, args["holder"], args["reason"])
+
+        "closed" ->
+          QuestionRoutes.closed(h, task, act, args["holder"], args["reason"])
+
+        how when how in ["asked", "routed"] ->
+          QuestionRoutes.asked(h, task, act)
+
+        "answered" ->
+          QuestionRoutes.answered(h, task, act)
+
+        "withdrawn" ->
+          QuestionRoutes.withdrawn(h, task, act, args["holder"])
       end
 
     case result do

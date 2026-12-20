@@ -349,6 +349,19 @@ defmodule Oneiroi.Brain.TrialTest do
      %{task: 1, asks: "1.1", answerer: "witness:w", decision: "which?", lean: "this one"}},
     {"queue_answer", %{task: 1, question: "1.1/q1", answer: "this one"}},
     {"queue_question_withdraw", %{task: 1, question: "1.1/q1", note: "not needed"}},
+    {"queue_label_define", %{name: "test", meaning: "test", note: "test"}},
+    {"queue_label_retire", %{name: "test", note: "test"}},
+    {"queue_task_labels", %{task: 1}},
+    {"queue_mark", %{task: 1, question: "test"}},
+    {"queue_mark_concern", %{task: 1, concern: "test"}},
+    {"queue_mark_answer", %{task: 1, answer: "test", note: "test"}},
+    {"queue_mark_refer", %{task: 1, recommendation: "test", note: "test"}},
+    {"queue_mark_withdraw", %{task: 1, reason: "test"}},
+    {"queue_batch_make", %{}},
+    {"queue_batch_edit", %{batch: 1}},
+    {"queue_batch_open", %{batch: 1}},
+    {"queue_batch_close", %{batch: 1}},
+    {"queue_batch_delete", %{batch: 1, note: "test"}},
     {"queue_task_note", %{task: 1, note: "predates the pilot"}},
     # A succession is never started, answered or stopped from a trial (janus#3).
     {"succession_propose", %{note: "herons"}},
@@ -523,6 +536,9 @@ defmodule Oneiroi.Brain.TrialTest do
 
   defp calls(tools) do
     Enum.map(tools, fn
+      {"queue_" <> operation, args} ->
+        %{name: "queue", arguments: Map.put(args, :action, operation)}
+
       {"surface_" <> operation, args} ->
         %{name: "surface", arguments: Map.put(args, :action, operation)}
 

@@ -145,6 +145,23 @@ defmodule Oneiroi.Brain.Tools.Action do
     {"plugin", "propose", "plugin_propose", :deny},
     {"presence", "read", "presence_read", :deny},
     {"presence", "stage", "presence_stage", :deny},
+    {"queue", "labels", "queue_labels", :deny},
+    {"queue", "label_define", "queue_label_define", :allow},
+    {"queue", "label_retire", "queue_label_retire", :allow},
+    {"queue", "task_labels", "queue_task_labels", :allow},
+    {"queue", "mark", "queue_mark", :allow},
+    {"queue", "mark_concern", "queue_mark_concern", :allow},
+    {"queue", "mark_answer", "queue_mark_answer", :allow},
+    {"queue", "mark_refer", "queue_mark_refer", :allow},
+    {"queue", "mark_withdraw", "queue_mark_withdraw", :allow},
+    {"queue", "batch", "queue_batch", :deny},
+    {"queue", "batch_make", "queue_batch_make", :allow},
+    {"queue", "batch_edit", "queue_batch_edit", :allow},
+    {"queue", "batch_open", "queue_batch_open", :allow},
+    {"queue", "batch_close", "queue_batch_close", :allow},
+    {"queue", "batch_delete", "queue_batch_delete", :allow},
+    {"queue", "batch_preview", "queue_batch_preview", :deny},
+    {"queue", "backlog", "queue_backlog", :deny},
     {"queue", "answer", "queue_answer", :allow},
     {"queue", "archive", "queue_archive", :allow},
     {"queue", "decide", "queue_decide", :allow},
@@ -260,7 +277,10 @@ defmodule Oneiroi.Brain.Tools.Action do
   @canonical Map.new(@actions, &{{&1.family, &1.action}, &1})
   @handlers Map.new(@actions, &{&1.key, &1})
   @previous @actions
-            |> Enum.reject(&(&1.family == "surface" or &1.key == "platform_tool_use"))
+            |> Enum.reject(
+              &(&1.family == "surface" or &1.key == "platform_tool_use" or
+                  &1.key in ~w(queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog))
+            )
             |> Map.new(&{&1.key, &1})
   @flat_words Regex.compile!("\\b(?:" <> Enum.join(Map.keys(@previous), "|") <> ")\\b")
 

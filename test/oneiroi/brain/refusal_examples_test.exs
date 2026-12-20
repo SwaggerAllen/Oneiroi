@@ -208,12 +208,26 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
 
     additions = for f <- ~w(household book), do: [f, "list", f <> "_list", "deny"]
 
+    # Task #226 (brain#177) denies runners both memory report actions.
     additions =
       additions ++
         [
           ["memory", "report_effect", "memory_report_effect", "deny"],
           ["memory", "report_found", "memory_report_found", "deny"]
         ]
+
+    # Task #146 (brain#219) keeps reads under existing checks and allows coder writes.
+    reads = ~w(labels batch_preview batch backlog)
+
+    writes =
+      ~w(label_define label_retire task_labels mark mark_concern mark_answer
+                mark_refer mark_withdraw batch_make batch_edit batch_open batch_close batch_delete)
+
+    additions =
+      additions ++
+        for {ops, runner} <- [{reads, "deny"}, {writes, "allow"}],
+            op <- ops,
+            do: ["queue", op, "queue_" <> op, runner]
 
     assert Enum.sort(before ++ additions) ==
              Enum.sort(
@@ -231,15 +245,18 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       assert Enum.any?(defn.function.parameters.oneOf, &(&1.properties.action.const == "list"))
     end
 
-    rows = registry()
+    # Exclude task #146's new actions to compare the rebuilt queue exactly.
+    # definitions_golden covers the full current queue.
+    rows = registry(Enum.map(reads ++ writes, &("queue_" <> &1)))
 
     for {style, expanded} <- [{"expanded", :all}, {"folded", []}] do
       {defs, _} = Family.render(rows, expanded, :chat)
       actual = Jason.decode!(Jason.encode!(Enum.map(defs, &historical/1)))
 
       # Tasks #20 (contract switches and platform tool_use), #82
-      # (document and household from) and #226 (memory reports) changed
-      # these after the rebuilt release. definitions_golden pins their current bytes.
+      # (document and household from), #146 (queue) and #226 (memory reports)
+      # changed definitions after the rebuilt release. definitions_golden
+      # pins their current bytes.
       for original <- rebuilt[style],
           name = original["function"]["name"],
           name not in ~w(contract platform document household),
@@ -260,8 +277,9 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     update_in(definition.function.parameters.properties, &Map.take(&1, [:action]))
   end
 
-  defp registry do
+  defp registry(excluded \\ []) do
     Action.all()
+    |> Enum.reject(&(&1.key in excluded))
     |> Enum.map(&{&1, Tools.spec(&1.key), :offered})
     |> Enum.group_by(fn {a, _, _} -> a.family end)
     |> Enum.sort()

@@ -1,0 +1,1 @@
+{"data":{"id":"$household","at":"2026-10-26T12:00:00.000000Z","batch":11,"before":[151,150],"after":[150,151],"revision":"320f31f6-9f0b-462e-b856-277c33be6d00","actor":{"id":"$household","kind":"witness","model":null}},"sequence":1,"stream":"queue","type":"Oneiroi.Sunna.Events.Queue.BatchSorted","version":1}

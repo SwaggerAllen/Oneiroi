@@ -373,6 +373,44 @@ it, straight to the list, unless the step back is already the list.
   project. The Your move, later and Under way elsewhere sections and the
   task cards are gone. **New task** at the top; the templates and the
   witness's setup below.
+- **Sort by dependencies** (sunna#244 to #247).
+  On Everyone's Backlog in the house and in a succession workspace,
+  each populated batch, hand or rule, carries **Sort by dependencies**
+  for that batch alone. An empty batch has no sort control. The control
+  opens a sheet with the current order and the proposed one side by side
+  (stacked on a phone, the proposed first). Each moved task is marked
+  with its move (`↑1 · #151 waits on it`, `↓1`), each move a wait forced
+  with its reason (`#151 waits on #150`, or through an outside task
+  `#A waits on #X, which waits on #B`), and the rule is stated every
+  time: "Going down your current order, each task's prerequisites are
+  pulled up to just before it. Everything else keeps its order, except
+  where a pulled-up task passes it." Under it, **Leftover waits, not
+  counted**, each naming its prerequisite and why (`#151 on #130 (#130
+  is complete)`, `was dropped`, `is at its release`). **Apply this
+  order** writes; **Cancel** and `Esc` write nothing. A proposal equal
+  to the stored order reads "Already in dependency order", with no
+  Apply. A cycle shows no proposal: Apply is disabled with its reason,
+  every cycle is listed as a path of links (`#10 waits on #11, #11 waits
+  on #12, #12 waits on #10`) with its exact count, past ten folded
+  behind **Show all N cycles**, and the sheet says nothing was changed
+  and that removing a named wait will allow a sort. A refused Apply says
+  what changed, who changed it and when, writes nothing and offers
+  **Recompute**; a member closed, archived or reopened since the preview
+  refuses it too, and nothing of the batch is sorted around it. A resident, or anyone not a witness, sees the preview
+  with Apply disabled: "Only a witness arranges the backlog." While any
+  Backlog filter is set (whose work or a project today), whatever it
+  hides, the control is disabled with "Clear filters to reorder"; task
+  #154's filters join it when built.
+  After an Apply the sheet shows "Last sorted by dependencies: by
+  <actor>, <time>", opening the record of the batch's order before and
+  after, and each moved task's page carries a history line, sorted by
+  dependencies in batch N, by whom and when, with the before and after.
+  Screen 03 of the UI spike is not followed where it differs: the rule
+  claims no fewest moves, cycles are listed one path each rather than as
+  their tasks, and Apply is a witness's.
+  Examples 1 to 17 in sunna#244 show what the sheet displays. Examples
+  18 to 21 in sunna#247 cover refusals when a close, archive, reopen or
+  change of rule membership races Apply.
 - **A task's page.** Number, project, title, and, closed, what happened
   to it (sunna#147: `complete: every layer done or skipped`, `dropped:
   <note>`, `dropped at archiving: <note>`, each followed by `archived:
@@ -411,7 +449,19 @@ it, straight to the list, unless the step back is already the list.
   marked "archived"), both the owner's or a witness's, with a note. A document's
   key resolves as its citation does, so `x` and `x.md` are one row
   (sunna#108); a change or an add that is refused says so under its own
-  inputs, not at the section's foot.
+  inputs, not at the section's foot. The task’s labels appear by its title (sunna#229 to #232),
+  added and removed by its owner, a holder of one of its activities or a
+  witness, each change a history line; **Mark questionable** for any
+  member (the question and, optionally, who answers), refused naming the
+  open mark when there is one; while marked, the page in amber with the
+  question, its marker and answerer and its concerns (**Add a concern**
+  for any member), a merge recorded while marked, the held moves
+  refused citing the mark, and for the answerer **Proceed**, **Proceed,
+  revised** (the new outcome and its class, clarification or change),
+  **Drop** and **Refer** (a recommendation with a note), each offered to
+  whoever may give it, and **Withdraw** for the marker; the history
+  keeping both wordings, the class and who decided; and in a rule batch,
+  which rule the task matches and each move with its cause.
 - **An activity.** Its id and layer, glyph and type, its name; where it
   stands (Ready for you, since when, the authorization line on a review)
   with **Review it** on a review of yours (it opens the document screen)
@@ -853,7 +903,7 @@ detaching a slot's document; the deeper "…" back navigation.
 - **Work is a subject.** On the house queue (`#/work`) the header names "Work", a resident's tab bar is gone for Work's own four tabs (Backlog, Chat, Questions, Records; client#33), the house colours are on (never the resident's who was open before, client#30), and the subject menu shows Work ticked; choosing a resident or the house from there leaves it, and choosing Work again opens its list. Its top has no Back.
 - **Whose work.** The list's first row is Everyone (the default), Mine and each other member by name: the backlog, whole or narrowed to that person (2026-11-29; it replaced Mine, members, Everyone and Backlog as separate lists).
 - **Mechanical steps** (sunna#104, #105): a resident's promote-to-house step is never a run; it finishes on its own once it is ready (once its review approves, when its template puts one in front of it; a promotion needs none), the card going from ready to done, and only a promotion the library refuses shows as hers and active, for her next run.
-- **Backlog** (sunna#103; the queue mocks' Backlog board). The house's open work in priority order: each entry a numbered batch (its tasks ranked 1.1, 1.2, …) or a task in no batch, with an Open/Closed pill, the top reading "Open · top" and locked. Each row shows its current step, whose it is and where it stands. A witness drags a row by its handle (pointer events, so touch drags too; dropping on a task in a batch joins that batch before it, on a task in no batch stands before it), or uses its ⋯ menu (Top, Up, Down, Bottom; Batch 1…n or No batch); a batch moves with its own Top, Up, Down and Bottom; New batch takes an optional name, its tasks, at the top or the bottom, and whether it opens now. Every change sends the whole arrangement. While that save is pending, the backlog says it is saving and Resume is disabled. A refusal is shown and the backlog is read again. A resident sees the list without handles, menus or pills to press. Finished lists below, newest first: tasks done or dropped (and their batch) and whole batches.
+- **Backlog** (sunna#103; the queue mocks' Backlog board). The house's open work in priority order: each entry a numbered batch (its tasks ranked 1.1, 1.2, …) or a task in no batch, with an Open/Closed pill, the first entry with a live task reading "Open · top" and locked. Each row shows its current step, whose it is and where it stands. A witness drags a row by its handle (pointer events, so touch drags too; dropping on a task in a batch joins that batch before it, on a task in no batch stands before it), or uses its ⋯ menu (Top, Up, Down, Bottom; Batch 1…n or No batch); a batch moves with its own Top, Up, Down and Bottom; New batch takes an optional name, its tasks, at the top or the bottom, and whether it opens now. Every change sends the whole arrangement. While that save is pending, the backlog says it is saving and Resume is disabled. A refusal is shown and the backlog is read again. A resident sees the list without handles, menus or pills to press. Each populated batch, hand or rule, has **Sort by dependencies** (above, sunna#244). An empty batch has no sort control. Under sunna#229 to #235 each task's labels appear on its card before the layer line, a retired one marked retired; a questionable task in amber, set apart from a stuck step and a wait, naming its question, who marked it and who answers it; a rule batch's header reading computed, with its rule, who saved it and when, a retired term marked retired, and each member saying which rule it matches, its cards with no drag in or out (a drop into or out of it refused, `membership is computed`), its members' order still arranged by hand; New batch offering a rule with a preview of the tasks it would add and remove, saved against that preview, a stale save refused and the preview shown again; an emptied batch staying in the order at its rank reading `no live tasks`, the top's Open · top held by the first entry with a live task; a witness's Delete on a batch with a note, its live tasks loose where it stood or recomputed, a finished task's batch then reading `(deleted)`; Finished listing tasks only, each with its batch, and no batch row. Which tab Finished sits under follows the backlog tabs' change, whichever lands second.
 - **A subject opens at its root.** Choosing a subject, the one shown included, opens its root (`#/r/<slug>/chat`, `#/house/chat`, `#/work`; client#30), so it never opens the old one's record.
 - **Tapping the tab you are on** takes it back to its root and starts it over (on a record, Records is the file view again; in sessions, Chat is the chat; client#30). Work's four tabs do the same (on a task's page, Backlog is the list again).
 - **Work's tabs keep their places** (the witness, 2026-12-11: "on all of the workspaces, navigating between tabs retains your state on the previous tabs, but in work we appear to lose state"), by the shell's one rule for every bottom bar (screen:next-shell): a tab tapped opens where it was left, its filters (in the query) and scroll with it. A task's page and an activity's page (and a new activity, a new task, a template) sit under **Backlog**: Backlog stays lit on them, and leaving for Chat, Questions or Records and tapping Backlog returns to the task or activity you were on. Backlog's own filters, whose work and the project, are in the query (`?who=`, `?project=`) as the other tabs' are, so they come back too. A document sits under no tab. This replaces each tab opening its root.

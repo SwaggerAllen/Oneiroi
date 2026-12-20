@@ -168,6 +168,39 @@ defmodule Oneiroi.Brain.Tools.Citable do
     {"plugin", "propose"} => [choice: ~w(change), name: ~w(key), note: ~w(note)],
     {"presence", "read"} => [name: ~w(item)],
     {"presence", "stage"} => [name: ~w(item), choice: ~w(kind), composition: ~w(text)],
+    {"queue", "label_define"} => [
+      name: ~w(resident name),
+      choice: ~w(space),
+      decision: ~w(meaning note)
+    ],
+    {"queue", "label_retire"} => [name: ~w(resident name), choice: ~w(space), decision: ~w(note)],
+    {"queue", "task_labels"} => [name: ~w(resident), choice: ~w(space)],
+    {"queue", "mark"} => [name: ~w(resident answerer), choice: ~w(space), decision: ~w(question)],
+    {"queue", "mark_concern"} => [name: ~w(resident), choice: ~w(space), decision: ~w(concern)],
+    {"queue", "mark_answer"} => [
+      name: ~w(resident),
+      choice: ~w(space answer class),
+      decision: ~w(note outcome)
+    ],
+    {"queue", "mark_refer"} => [
+      name: ~w(resident),
+      choice: ~w(space recommendation),
+      decision: ~w(note outcome)
+    ],
+    {"queue", "mark_withdraw"} => [name: ~w(resident), choice: ~w(space), decision: ~w(reason)],
+    {"queue", "batch_make"} => [
+      name: ~w(resident name preview),
+      choice: ~w(space position),
+      decision: ~w(rule)
+    ],
+    {"queue", "batch_edit"} => [
+      name: ~w(resident name preview),
+      choice: ~w(space),
+      decision: ~w(rule)
+    ],
+    {"queue", "batch_open"} => [name: ~w(resident), choice: ~w(space)],
+    {"queue", "batch_close"} => [name: ~w(resident), choice: ~w(space)],
+    {"queue", "batch_delete"} => [name: ~w(resident), choice: ~w(space), decision: ~w(note)],
     {"queue", "answer"} => [decision: ~w(answer), name: ~w(question resident), choice: ~w(space)],
     {"queue", "archive"} => [decision: ~w(note), name: ~w(resident), choice: ~w(space)],
     {"queue", "decide"} => [

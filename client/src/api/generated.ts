@@ -46,10 +46,17 @@ export interface Ask {
 }
 
 /** An entry of the backlog (sunna#103), in priority order, open or closed, the top always open: a batch with its tasks in order, or a task in no batch. */
-export type BacklogEntry = { kind: 'batch'; name: string | null; number: number; open: boolean; tasks: number[]; top: boolean; } | { kind: 'task'; number: number; open: boolean; top: boolean; };
+export type BacklogEntry = { batch_kind?: string; kind: 'batch'; last_sort?: { actor: string; after: number[]; at: string; batch: number; before: number[]; } | null; name: string | null; number: number; open: boolean; retired?: string[]; rule?: string | null; saved_at?: string | null; saved_by?: string | null; tasks: number[]; top: boolean; } | { kind: 'task'; number: number; open: boolean; top: boolean; };
 
-/** What finished (sunna#103): a task done or dropped, or a batch once every task in it has. */
-export type BacklogFinished = { at: string; kind: 'batch'; name: string | null; number: number; } | { at: string; batch: number | null; kind: 'task'; number: number; status: 'complete' | 'dropped'; };
+/** What finished (sunna#234), a task done or dropped with its batch at the time. */
+export interface BacklogFinished {
+  at: string;
+  batch: number | null;
+  batch_deleted?: boolean;
+  kind: 'task';
+  number: number;
+  status: 'complete' | 'dropped';
+}
 
 /** A blocked identity, and which party blocked it: only that party lifts it. */
 export interface Block {
@@ -1214,6 +1221,8 @@ export interface QueueCard {
   awaiting_merge: boolean;
   /** A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it. */
   awaiting_release: boolean;
+  batch?: number | null;
+  batch_rule?: string | null;
   /** The exact decision a question needs (sunna#157); null otherwise. */
   decision: string | null;
   destination: string | null;
@@ -1222,11 +1231,13 @@ export interface QueueCard {
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
   handed_off: boolean;
+  labels?: string[];
   layer: number;
   /** The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's. */
   line: QueueLine | null;
   /** A listening step's open listen (sunna#216): what it waits for (each event's kind, research, oracle, external or reply, and number), when it began and its deadline; null for every other step. */
   listen: { deadline_at: string; events: ({ kind: 'research' | 'oracle' | 'external' | 'reply'; number: number; })[]; id: string; started_at: string; } | null;
+  mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null;
   /** On a merge's review into staging, why the platform has not merged its pull request yet (sunna#182, brain#169), in words; null when nothing is held. */
   merge_gate: string | null;
   /** Its name, from the template or the task's fork (sunna#90); null on a task opened before names. */
@@ -1243,6 +1254,7 @@ export interface QueueCard {
   reason: string | null;
   /** A ready or active step resting on its own open questions (sunna#225): its run ended with them open, so no line offers or wakes it until they are answered or withdrawn, or something else arrives for it. Since when, and the open questions by citation. Null for every other step. */
   rest: { questions: string[]; since: string; } | null;
+  retired_labels?: string[];
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
@@ -1289,6 +1301,8 @@ export interface QueueLaterCard {
   awaiting_merge: boolean;
   /** A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it. */
   awaiting_release: boolean;
+  batch?: number | null;
+  batch_rule?: string | null;
   /** The exact decision a question needs (sunna#157); null otherwise. */
   decision: string | null;
   destination: string | null;
@@ -1297,11 +1311,13 @@ export interface QueueLaterCard {
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
   handed_off: boolean;
+  labels?: string[];
   layer: number;
   /** The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's. */
   line: QueueLine | null;
   /** A listening step's open listen (sunna#216): what it waits for (each event's kind, research, oracle, external or reply, and number), when it began and its deadline; null for every other step. */
   listen: { deadline_at: string; events: ({ kind: 'research' | 'oracle' | 'external' | 'reply'; number: number; })[]; id: string; started_at: string; } | null;
+  mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null;
   /** On a merge's review into staging, why the platform has not merged its pull request yet (sunna#182, brain#169), in words; null when nothing is held. */
   merge_gate: string | null;
   /** Its name, from the template or the task's fork (sunna#90); null on a task opened before names. */
@@ -1318,6 +1334,7 @@ export interface QueueLaterCard {
   reason: string | null;
   /** A ready or active step resting on its own open questions (sunna#225): its run ended with them open, so no line offers or wakes it until they are answered or withdrawn, or something else arrives for it. Since when, and the open questions by citation. Null for every other step. */
   rest: { questions: string[]; since: string; } | null;
+  retired_labels?: string[];
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
@@ -1398,6 +1415,7 @@ export interface QueueMergeFact {
 /** The house queue's overview: whether it is paused, the members, the projects, the templates (and the starters the platform ships), and the tasks open first. */
 export interface QueueOverview {
   household_id: string;
+  labels?: Record<string, { meaning?: string; retired?: boolean; }>;
   me: string;
   members: QueueMember[];
   /** The household's M, the most work runs live at once across its residents, with its bounds (sunna#162, #179); null on a succession workspace's queue. */
@@ -1477,10 +1495,12 @@ export interface QueueQuestionListed {
   decision: string | null;
   /** A thread's citation. */
   discussion: string | null;
+  labels?: string[];
   /** What the decision will be if it goes unanswered; null only on a migrated question that never recorded one. */
   lean: string | null;
   /** False on a migrated question whose lean was never recorded. */
   lean_recorded: boolean;
+  mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null;
   /** Its number on its asking step, from 1. */
   n: number;
   /** The withdrawal's note (a migrated skip's, verbatim). */
@@ -1516,7 +1536,7 @@ export interface QueueRangeDiff {
 
 /** Work's Records (client#35): each task's records by group, each led by its operative pin with its superseded pins beneath; `may_move` the caller's right to add, change and detach its documents (sunna#91). */
 export interface QueueRecords {
-  tasks: ({ groups: ({ group: 'proposal' | 'review_evidence' | 'pr' | 'supporting'; records: ({ attached: boolean; key: string; matched_by: string[]; operative: { citation: string; pin: string | null; why: string; }; role: string | null; slot: string | null; superseded: ({ citation: string; pin: string; superseded_by: string; })[]; })[]; })[]; may_move: boolean; number: number; owner: string; title: string; })[];
+  tasks: ({ earlier?: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[]; groups: ({ group: 'proposal' | 'review_evidence' | 'pr' | 'supporting'; records: ({ attached: boolean; key: string; matched_by: string[]; operative: { citation: string; pin: string | null; why: string; }; role: string | null; slot: string | null; superseded: ({ citation: string; pin: string; superseded_by: string; })[]; })[]; })[]; labels?: string[]; mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null; may_move: boolean; number: number; owner: string; title: string; })[];
 }
 
 /** One reset of the task by a witness (sunna#205, #206): the live record at the click, the template version before and after, and what it detached, cancelled and withdrew (each open question, by the platform: sunna#197). */
@@ -1540,6 +1560,16 @@ export interface QueueReset {
   version_before: number | null;
 }
 
+export interface QueueSortPreview {
+  batch: number;
+  cycles: number[][];
+  leftovers: ({ on: number; reason: 'complete' | 'dropped' | 'release'; task: number; })[];
+  members: number[];
+  proposed: number[] | null;
+  reasons: number[][];
+  waits: number[][];
+}
+
 /** One activity of a template's layers: a starter's as the platform ships it, a house template's as it was defined (each key present then). */
 export interface QueueSpec {
   action?: string | null;
@@ -1559,6 +1589,8 @@ export interface QueueSpec {
 export interface QueueTask {
   /** Archived as made by mistake (sunna#120): out of every list, read still by its number. */
   archived_at: string | null;
+  batch?: number | null;
+  batch_rule?: string | null;
   /** Its returns for conflict or failing checks (sunna#203). */
   bounces: number;
   /** A closed task's line (sunna#147), each note from its own event: `complete: every layer done or skipped`, `dropped: <note>`, `dropped at archiving: <note>`, each with ` · archived: <note>` when archived; null while open. */
@@ -1571,7 +1603,9 @@ export interface QueueTask {
   /** Its layers edited since it opened: it runs its own copy of the template (sunna#90). */
   forked: boolean;
   index_doc: string | null;
+  labels?: string[];
   links: string[];
+  mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null;
   note: string | null;
   number: number;
   open_layer: number | null;
@@ -1621,6 +1655,8 @@ export interface QueueTaskPage {
 
 /** A task a document belongs to (sunna#91), open first. */
 export interface QueueTaskRef {
+  labels?: string[];
+  mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null;
   number: number;
   project: string;
   status: string;
@@ -1641,6 +1677,7 @@ export type QueueView = 'ready' | 'waiting' | 'active' | 'blocked' | 'failed' | 
 export interface QueueWaiting {
   /** Will come to who later (sunna#191), never counted: later layers, a task waiting on another (sunna#144), and the blocked, failed and those waiting on a merge or a release. */
   later: QueueLaterCard[];
+  marks?: ({ mark: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null; number: number; title: string; })[];
   not_scheduled: QueueCard[];
   /** Needs who's decision or action now (sunna#191), the only group counted with `questions`: their ready or active steps in an open layer, a review only while it can be decided, a resident's Claude Code's counting as hers; in the one order. */
   now: QueueCard[];

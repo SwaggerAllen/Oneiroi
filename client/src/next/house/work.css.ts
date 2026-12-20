@@ -310,3 +310,12 @@ export const backBar = style({
 });
 /** Work itself, beside the page you came from: quieter, as Records' is (records.css `backRoot`). */
 export const backRoot = style({ flex: 'none', minHeight: 40, padding: '0 8px', border: 'none', background: 'none', color: vars.color.textMuted, font: `500 14px ${font.ui}`, cursor: 'pointer' });
+
+// The proposed order comes first when the two orders stack on a phone (sunna#244).
+export const sortOrders = style({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+  gap: 12,
+  '@media': { '(max-width: 540px)': { gridTemplateColumns: '1fr' } },
+});
+export const sortList = style({ margin: 0, paddingLeft: 24, overflowWrap: 'anywhere', font: `14px/22px ${font.ui}` });

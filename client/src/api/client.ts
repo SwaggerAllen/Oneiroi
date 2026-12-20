@@ -21,6 +21,7 @@ import type {
   QueueMove,
   QueueOverview,
   QueueBacklog,
+  QueueSortPreview,
   BacklogArranged,
   QueueSpec,
   QueueTaskPage,
@@ -866,7 +867,11 @@ const resetBody = (reason: string, template?: string | null): QueueResetBody => 
 export function queueRoutes(base: string) {
   return {
     queue: () => call<QueueOverview>('GET', base),
+    queueAction: <T = {ok: boolean}>(args: object) => call<T>('POST', `${base}/actions`, args),
     queueBacklog: () => call<QueueBacklog>('GET', `${base}/backlog`),
+    queueSortPreview: (batch: number) => call<QueueSortPreview>('GET', `${base}/backlog/sort/${batch}`),
+    queueApplySort: (batch: number, { members, waits, leftovers }: Pick<QueueSortPreview, 'members' | 'waits' | 'leftovers'>) =>
+      call<{ ok: true }>('PUT', `${base}/backlog/sort/${batch}`, { members, waits, leftovers }),
     queueArrange: (entries: BacklogArranged[], revision?: string) => call<{ ok: true }>('PUT', `${base}/backlog`, { entries, revision }),
     queueMakeBatch: (name: string | null) => call<{ number: number }>('POST', `${base}/batches`, { name }),
     queueActivities: (filter: { who?: string; view?: string[]; project?: string; type?: string; task?: number }) => {

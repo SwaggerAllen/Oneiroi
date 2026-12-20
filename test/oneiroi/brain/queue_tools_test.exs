@@ -11,6 +11,7 @@ defmodule Oneiroi.Brain.QueueToolsTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.LegacyDocToPr
   alias Oneiroi.Kumbukumbu
@@ -41,6 +42,18 @@ defmodule Oneiroi.Brain.QueueToolsTest do
       )
 
     %{h: witness.id, andrew: andrew, lily: lily, scarlett: scarlett, turn: turn}
+  end
+
+  test "labels and previews are canonical actions, unknown arguments name the bad field", ctx do
+    call = fn args -> elem(Tools.execute("queue", Jason.encode!(args), ctx.turn), 0) end
+    assert call.(%{action: "labels"}) =~ "future-work"
+    assert call.(%{action: "labels", space: "hous"}) =~ "space"
+    assert call.(%{action: "labels", resident: "who"}) =~ "resident"
+    assert call.(%{action: "batch_preview", rule: "label = bug"}) =~ "preview"
+    assert call.(%{action: "batch", number: 1}) =~ "number"
+    assert call.(%{action: "batch_delete", batch: 1, note: "empty"}) =~ "witness"
+    assert call.(%{action: "batch_preview", rule: "label = My_Label"}) =~ "my-label"
+    assert is_nil(Action.previous("queue_mark"))
   end
 
   defp run(name, args, turn), do: Tools.run(name, Jason.encode!(args), turn)
