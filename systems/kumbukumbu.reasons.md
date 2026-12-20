@@ -1245,3 +1245,12 @@ A topic query, a workspace reference and an unused reach can refer to the same m
 
 ## #223
 Hiding UI text leaves counts, messages, hashes and learned paths behind. Direct storage and routing by audience keep replay and inspection from becoming alternate ways to infer private recall.
+
+## #233
+A house that is searched by its own pipeline drifts from her recall: two scorers, two budgets and two sets of measurements disagree about the same words, and every improvement has to be made twice. Treating house units as one more source of targets keeps one selector, one cap and one record, so a house earns a line only the way her own records do, and a change to how her own records are found reaches the house in the same change. The turn's words are embedded once already; searching that vector against the house's vectors too costs no second call. Lexical coverage is in house recall because it is in her own; if her own recall drops it, so does the house's. A switch of the house's own would let shared memory be turned off while access stays, which is not the outcome; the controls that already govern her recall govern the house's part of it.
+
+## #234
+The house's words are governed by the house, so the same deny-before-allow decision the dyad uses is asked with the house's catalogue in place of her agreement, and neither owner's policy leaks into the other's records. Each boundary is decided separately because being allowed into her own composition says nothing about delivery to anyone else. Unclassified words cannot be safely given to ambient recall or a processor, but blocking her own deliberate read of them in her own dyad would make the house less usable than her own records for no protection.
+
+## #235
+A read shows that she looked, not that it mattered; counting it as use teaches the learner from curiosity and inflates what memory credits. House targets have to be counted at the same grain and with the same stages as her own records, or the two cannot be compared and the learner sees two vocabularies. Learning only from her own acts keeps a housemate's prose or reacts from reshaping her memory.

@@ -456,3 +456,6 @@ A wider folder label can conceal a narrow source behind a derived document. Auth
 
 ## #153
 A local relevance change need not widen what a processor receives. Establishing scope and cost before any separately authorized run makes spending and processor access inspectable.
+
+## #154
+Sending house words to a processor is a new egress, so it is recorded with its scope and cost before it happens, as #153 requires of any new class. The platform uses one embedding provider and model, and the turn's words are already embedded once for her own recall; searching that same vector against the house's tables adds no egress, so no separate gate is placed on it.

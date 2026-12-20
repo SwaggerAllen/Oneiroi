@@ -1147,3 +1147,18 @@ A document already has bytes; a record is a row with fields, so someone has to d
 
 ## #181
 A path, rendered day or search hit is how a reader arrived. Stable identity at the source's grain lets a later read find the right words and prevents alternate routes counting as independent influence.
+
+## #189
+Recall needs units small enough to rank and cite, and stable enough that a rebuild, an appended reply or an edit does not change what an old citation meant. Using the house's existing citations and anchors keeps one grammar; operational records stay deliberate because importance alone is no reason to occupy every turn.
+
+## #190
+The house cannot apply its policy to words it has not classified, and a guess would turn folder names or same-named dyad domains into grants nobody made. Inheritance only adds restrictions so a reply written in a looser turn cannot launder a restricted thread. Until the contract says who corrects and resolves, the safe interim is that authors label their own words, anyone can restrict at once, and loosening waits.
+
+## #191
+Her own library and transcripts are searched by phrase and by meaning, so the house is searched the same way. Exact phrases still matter, so the phrase half stays and keeps working when the provider is down; an outage that read as an empty result would tell her nothing exists.
+
+## #192
+The same words reached through her source and through the house copy are one memory, so they rank once. Which copy stands depends on who will see the result: her private source must never be what a household turn receives, and the house copy must never authorize newer private words.
+
+## #193
+A derived index that could not be rebuilt from the canonical records would become a second source of truth. Determinism makes rebuilds checkable, revalidation keeps caches from outliving the access they were built under, and reporting counts by label state makes the real reach of ambient recall at ship visible rather than promised.

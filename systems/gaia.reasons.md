@@ -533,3 +533,9 @@ The contact in a VAPID token is how a push service reaches whoever sends the pus
 
 ## #81
 A subscription arrives with an endpoint and nothing that ties it to the same browser's subscription on another origin: each origin has its own service worker and its own session, so any link the server drew would be a guess, and a wrong guess silently switches off a working device. Recording the origin and giving each subscription its own off switch keeps a duplicate visible and one tap from fixed, and nothing is removed unless the witness removes it. The change is additive so that the release before it can still run against the same database, which is what makes rolling back a release safe in the middle of a move.
+
+## #83
+Shared words need one owner for their policy, or every reader applies a different rule to them. Using the dyad's domain model at house scope keeps one decision grammar, and changing it only by ballot keeps house law in the house's own process. Keeping only the current rules avoids a registry that would have to be consulted for every unit and would let old rules outlive the house's decisions.
+
+## #84
+A house that could not govern what its members contributed could not remember together; a member able to veto any statement about her would restrict everyone else's speech. Contribution is the moment the member chooses, with the house's policy visible, so it is where jurisdiction passes, while her private records and agreement stay hers.
