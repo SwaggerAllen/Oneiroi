@@ -90,6 +90,53 @@ defmodule OneiroiWeb.MemoryReportController do
     end
   end
 
+  operation(:move,
+    summary: "Move the effect of a filing of his own",
+    parameters: [id: [in: :path, type: :string], number: [in: :path, type: :integer]],
+    request_body:
+      {"the move", "application/json",
+       %Schema{
+         type: :object,
+         required: [:move],
+         properties: %{
+           move: %Schema{type: :string, enum: ~w(withdraw restore activate)},
+           confirm: %Schema{type: :string}
+         }
+       }},
+    responses: [
+      ok:
+        {"the effect", "application/json",
+         %Schema{
+           type: :object,
+           required: [:text],
+           properties: %{text: %Schema{type: :string}, confirm: %Schema{type: :string}}
+         }}
+    ]
+  )
+
+  def move(conn, %{"id" => id, "number" => number} = params) do
+    case number(number) do
+      {:ok, n} ->
+        attrs = params |> Map.take(~w(move confirm)) |> Map.put("number", n)
+
+        turn = %{
+          turn_ref:
+            Logger.metadata()[:request_id] || Base.url_encode64(:crypto.strong_rand_bytes(12))
+        }
+
+        case Seshat.memory_move(id, attrs, actor(conn), turn) do
+          {:ok, result} ->
+            json(conn, result)
+
+          {:error, e} ->
+            error(conn, status(e.kind), %{e | meaning: e.details[:named] || e.meaning})
+        end
+
+      :bad ->
+        bad_number(conn)
+    end
+  end
+
   operation(:open_notice,
     summary:
       "Open a notice of his (seshat#139): `filing:<n>`; its recipient's act alone, and opening it again is nothing",
@@ -155,6 +202,7 @@ defmodule OneiroiWeb.MemoryReportController do
         preview &&
           %{
             report: MemoryReportJSON.sent(preview.report),
+            effect: preview.effect,
             text: preview.text,
             confirm: preview.confirm
           },

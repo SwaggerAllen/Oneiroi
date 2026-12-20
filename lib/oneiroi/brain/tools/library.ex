@@ -12,6 +12,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   alias Oneiroi.Brain.Tools.Letters
   alias Oneiroi.Brain.Tools.ReadAccess
   alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Uses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.CommonRecall
@@ -286,7 +287,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   def call("library_search", args, turn) do
     {actor, purpose} = embedding(turn)
 
-    case Seshat.search(turn.resident_id, to_string(args["q"] || ""), actor, purpose) do
+    case Seshat.search(turn.resident_id, to_string(args["q"] || ""), actor, purpose, turn) do
       {:ok, []} ->
         ReachCapture.answer("Nothing in the library is near that.", [])
 
@@ -1047,15 +1048,24 @@ defmodule Oneiroi.Brain.Tools.Library do
 
       lines ->
         lines
-        |> Enum.map(fn {hit, line} ->
-          {Delivery.text(line), "[#{hit.path}]", [ReachCapture.document(hit.path)]}
-        end)
+        |> Enum.map(&hit_fragment/1)
         |> Enum.intersperse({"\n", "", []})
         |> ReachCapture.fragments()
 
         Delivery.join(Enum.map(lines, &elem(&1, 1)), "\n")
     end
   end
+
+  defp hit_fragment({hit, line}) do
+    record = ReachCapture.document(hit.path)
+    reports = if hit[:filing], do: [Uses.report(hit.filing, hit.path, "returned")], else: []
+
+    {Delivery.text(line), "[#{hit.path}]",
+     [ReachCapture.report(record, hit_target(hit), reports)]}
+  end
+
+  defp hit_target(%{row_target: target}) when is_binary(target), do: target
+  defp hit_target(hit), do: document_target(hit)
 
   defp hit_line(hit, body) do
     prefix = "[#{hit.path}] passage from #{hit.title}#{imported(hit, " (", ")")}: "
@@ -1064,8 +1074,8 @@ defmodule Oneiroi.Brain.Tools.Library do
 
   defp hit_body(turn, %{kind: kind} = hit) when kind in ~w(journal scenes) do
     with {:ok, %{content: raw}} <- Seshat.document(turn.resident_id, hit.path),
-         %Delivery{} = day <- DayPage.file(turn, hit, raw) do
-      DayPage.passage(day, hit.ordinal, hit.text)
+         %Delivery{} = day <- DayPage.file(turn, hit, raw, :search) do
+      day_hit(day, hit)
     else
       _ -> nil
     end
@@ -1077,6 +1087,15 @@ defmodule Oneiroi.Brain.Tools.Library do
     if ReadAccess.allowed?(turn, target),
       do: Delivery.unit(hit.text, target, :hit, %{passage: hit.ordinal})
   end
+
+  # A supplemental passage has no stored chunk ordinal. Its owner row
+  # must still be present in the current, authorized day.
+  defp day_hit(day, %{row_target: target} = hit) when is_binary(target) do
+    if Enum.any?(day.spans, fn {_, _, t, _, _} -> t == target end),
+      do: Delivery.unit(hit.text, target, :hit, %{passage: hit.ordinal})
+  end
+
+  defp day_hit(day, hit), do: DayPage.passage(day, hit.ordinal, hit.text)
 
   defp document_target(row) do
     ref =
@@ -1151,7 +1170,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   # An imported original corrected through the memory door is annotated
   # beside its words (seshat#136): its corrections close every page.
   defp annotated(turn, %{kind: "memory", path: path}) do
-    case Seshat.memory_annotations(turn.resident_id, path) do
+    case Seshat.memory_annotations(turn.resident_id, path, turn) do
       [] ->
         ""
 
@@ -1247,7 +1266,11 @@ defmodule Oneiroi.Brain.Tools.Library do
   end
 
   defp target_read(asked, args, turn) do
-    opts = [pinned: args["pinned"] == true]
+    opts = [
+      pinned: args["pinned"] == true,
+      session_key: Map.get(turn, :session_key),
+      annotation_room: Seshat.annotation_room(turn)
+    ]
 
     with {:ok, from} <- offset(args["from"]),
          {:ok, f} <- follow_target(turn, asked, opts),

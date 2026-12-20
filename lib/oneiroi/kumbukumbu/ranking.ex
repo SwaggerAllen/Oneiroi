@@ -86,8 +86,7 @@ defmodule Oneiroi.Kumbukumbu.Ranking do
     budget = Keyword.fetch!(opts, :budget)
     explore_budget = Keyword.get(opts, :explore_budget, budget)
 
-    seeds =
-      candidates |> Enum.take(Keyword.fetch!(opts, :seeds)) |> Enum.map(& &1.bookmark.number)
+    seeds = Keyword.fetch!(opts, :seeds)
 
     scored =
       candidates

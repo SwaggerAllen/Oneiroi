@@ -511,6 +511,12 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         dispatch \\ &Router.dispatch_sited/1
       )
       when is_list(uses) do
+    # A deliberate search can deliver a face in her own dyad even when
+    # the source lacks the classification required for a canonical fact.
+    # Keep the act private and never feed it back as a use (seshat#187).
+    delivered =
+      uses |> Enum.filter(&(&1.via in ["library_search", "transcript_search"])) |> reports()
+
     uses = CommonRecall.prepare(resident_id, key, turn_ref, uses)
 
     command = %Commands.RecordRetrieval{
@@ -528,7 +534,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       feedback: opts |> Keyword.get(:feedback) |> without_evidence() |> admitted_feedback(uses),
       feedback_record: Keyword.get(opts, :feedback_record),
       paths: paths(uses),
-      citation_paths: citation_paths(uses)
+      citation_paths: citation_paths(uses),
+      reports: report_keys(delivered, reports(uses))
     }
 
     case dispatch.(command) do
@@ -550,7 +557,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         :feedback,
         :feedback_record,
         :paths,
-        :citation_paths
+        :citation_paths,
+        :reports
       ])
 
     with :ok <-
@@ -607,6 +615,29 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       end
     end
   end
+
+  defp report_keys(nil, admitted), do: admitted
+
+  defp report_keys(delivered, admitted) do
+    # A document can have acquired its lineage key during preparation.
+    admitted = admitted || %{}
+    recorded = MapSet.new(Map.values(admitted))
+
+    delivered
+    |> Map.reject(fn {_, records} -> MapSet.member?(recorded, records) end)
+    |> Map.merge(admitted)
+  end
+
+  defp reports(uses) do
+    by_return =
+      for %{stage: "returned", target: t, via: via, reports: reports} <- uses,
+          into: %{},
+          do: {via <> ":" <> t, reports}
+
+    if map_size(by_return) > 0, do: by_return
+  end
+
+  def report_acts(id, n), do: Scope.resident(id, fn -> Store.report_acts(id, n) end)
 
   defp citation_paths(uses) do
     paths = Map.new(for %{target: target, citation_paths: paths} <- uses, do: {target, paths})

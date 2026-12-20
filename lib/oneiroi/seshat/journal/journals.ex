@@ -475,7 +475,7 @@ defmodule Oneiroi.Seshat.Journals do
   # A row corrected through the memory door (seshat#22, #136): the row's
   # words unchanged, each correction annotated beneath it.
   defp annotated(%{annotations: [_ | _] = notes}),
-    do: Enum.map_join(notes, "", &"\n  - _Annotated: #{MemoryAnnotations.line(&1)}_")
+    do: Enum.map_join(notes, "", &"\n  - _Annotated: #{MemoryAnnotations.rendered(&1)}_")
 
   defp annotated(_e), do: ""
 

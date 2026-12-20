@@ -215,7 +215,8 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :feedback,
         :feedback_record,
         :paths,
-        :citation_paths
+        :citation_paths,
+        :reports
       ]
   end
 

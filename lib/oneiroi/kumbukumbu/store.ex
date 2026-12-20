@@ -228,6 +228,30 @@ defmodule Oneiroi.Kumbukumbu.Store do
     end
   end
 
+  @doc "The turns that actually returned a filing's record, newest first (seshat#187)."
+  def report_acts(id, number) do
+    rows =
+      Repo.all(
+        from(u in __MODULE__.ReportAct,
+          where: u.resident_id == ^id and u.filing == ^number,
+          order_by: [desc: u.at, desc: u.turn_ref],
+          select: {u.turn_ref, u.record}
+        )
+      )
+
+    for {ref, r} <- rows do
+      record = %{
+        target: r["target"],
+        how: r["how"],
+        origin: "report",
+        filing: number,
+        paths: []
+      }
+
+      %{turn_ref: ref, records: [record]}
+    end
+  end
+
   @doc """
   Each target retrieval has touched, with how many times it was
   considered, returned and used, and when it was last returned and last
@@ -1001,13 +1025,14 @@ defmodule Oneiroi.Kumbukumbu.Store do
     limit = Keyword.fetch!(opts, :limit)
     order = if opts[:sort] == :oldest, do: :asc, else: :desc
 
+    matches = phrase_matches(text, opts[:corrections] || [])
+
     query =
       from(m in Message,
         join: s in Session,
         on: s.resident_id == m.resident_id and s.key == m.session_key,
-        where:
-          m.resident_id == ^resident_id and ilike(m.content, ^search_pattern(text)) and
-            m.role != "tool",
+        where: m.resident_id == ^resident_id and m.role != "tool",
+        where: ^matches,
         order_by: [{^order, m.sent_at}, {^order, m.sequence}, {^order, m.position}],
         limit: ^(limit + 1),
         offset: ^Keyword.get(opts, :offset, 0),
@@ -1160,6 +1185,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
       )
 
     for [name, day, kind, count] <- rows, do: %{name: name, day: day, kind: kind, count: count}
+  end
+
+  defp phrase_matches(text, corrections) do
+    Enum.reduce(corrections, dynamic([m], ilike(m.content, ^search_pattern(text))), fn c, acc ->
+      dynamic(
+        [m],
+        ^acc or
+          (m.session_key == ^c.key and m.turn_ref == ^c.ref and m.role == ^c.role and
+             m.hash == ^c.hash)
+      )
+    end)
   end
 
   defp search_pattern(text), do: "%" <> String.replace(text, ~r/[%_\\]/, &("\\" <> &1)) <> "%"
@@ -1554,6 +1590,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         sent_at: p.sent_at,
         role: p.role,
         text: p.text,
+        hash: p.hash,
         distance: cosine_distance(p.embedding, ^vector)
       }
     )
@@ -2068,7 +2105,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
           not s.private and not m.sealed and not is_nil(m.account_id) and
             m.role in ["user", "assistant"],
         order_by: [m.session_key, m.sequence, m.position],
-        select: map(m, [:turn_ref, :session_key, :sequence, :content])
+        select: map(m, [:turn_ref, :session_key, :sequence, :content, :role, :hash])
       )
     )
   end

@@ -41,8 +41,7 @@ export function MemoryReportsPage({ residentId, onOpen, onBack }: { residentId: 
         <BackBar onBack={onBack} />
         <h1 className={css.title}>Memory reports</h1>
         <p className={css.note}>
-          What went wrong with memory, {name}'s and yours: corrections and what could not be found, each with the report the platform got. Reports are inert: nothing reads them to
-          rank or retrieve.
+          What went wrong with memory, {name}'s and yours: corrections and what could not be found, each with the report the platform got. Open a filing to see its effect on {name}'s memory.
         </p>
         {reports.isPending && <p className={css.note}>Reading…</p>}
         {reports.isError && <p className={css.note}>The memory reports couldn't be read.</p>}
@@ -146,6 +145,7 @@ export function Readback({ residentId, n, onOpen, onBack }: { residentId: string
             </div>
             <h1 className={css.title}>{d.filing.subject ?? d.filing.what ?? `${kindWord(d.filing.kind)} ${d.filing.number}`}</h1>
             <FilingParts filing={d.filing} name={name} onOpen={onOpen} />
+            <Effect key={n} id={residentId} number={n} own={d.filing.filed_by === 'witness'} effect={d.effect} />
             <section className={css.card} aria-label="The platform report">
               <h2 className={css.cardHeading}>
                 THE PLATFORM REPORT{d.report_number !== null ? ` · #${d.report_number}` : ''} · {d.report_status.toUpperCase()}
@@ -164,6 +164,30 @@ export function Readback({ residentId, n, onOpen, onBack }: { residentId: string
         )}
       </div>
     </ScrollArea>
+  );
+}
+
+function Effect({ id, number, own, effect }: { id: string; number: number; own: boolean; effect: { state: string; text: string } }) {
+  const act = useAction(memoryReportsKey(id, 'filing', number));
+  const [preview, setPreview] = useState<{ text: string; confirm?: string } | null>(null);
+  const move = new Map([['inactive', 'Activate'], ['active', 'Withdraw'], ['withdrawn', 'Restore']]).get(effect.state);
+  const apply = () => {
+    if (!move) return;
+    void act.run(async () => {
+      const result = await api.moveMemoryEffect(id, number, move.toLowerCase(), preview?.confirm);
+      setPreview(result.confirm ? result : null);
+      return result.confirm ? undefined : result.text;
+    });
+  };
+  return (
+    <section className={css.card} aria-label="Effect">
+      <h2 className={css.cardHeading}>EFFECT</h2>
+      <pre className={css.diff} style={{ whiteSpace: 'pre-wrap' }}>{effect.text}</pre>
+      {preview && <p className={css.note}>{preview.text}</p>}
+      {own && move && <button className={css.action} type="button" disabled={act.busy} onClick={apply}>{preview ? 'Confirm activation' : move}</button>}
+      {preview && <button type="button" className={css.quiet} onClick={() => setPreview(null)}>Cancel</button>}
+      {act.said && <p className={css.note} role="status">{act.said.text}</p>}
+    </section>
   );
 }
 
@@ -254,7 +278,7 @@ export function Correct({ residentId, subject, onOpen }: { residentId: string; s
   const queries = useQueryClient();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<CorrectionDraft>(emptyDraft);
-  const [preview, setPreview] = useState<{ text: string; confirm: string } | null>(null);
+  const [preview, setPreview] = useState<{ text: string; effect: string; confirm: string } | null>(null);
   const [done, setDone] = useState<{ text: string; filing: number | null } | null>(null);
   const annotations = useAnnotations(residentId, subject);
   const reasons = useQuery({ queryKey: listKey(residentId), queryFn: () => api.memoryReports(residentId), enabled: open, select: (r) => r.reasons.correction });
@@ -274,7 +298,7 @@ export function Correct({ residentId, subject, onOpen }: { residentId: string; s
         (a) => {
           if (a.state === 'preview' && a.preview) {
             // A first preview, or a confirm gone stale: show what would go now.
-            setPreview({ text: a.preview.text, confirm: a.preview.confirm });
+            setPreview({ effect: a.preview.effect, text: a.preview.text, confirm: a.preview.confirm });
             return confirm ? 'The report changed: here it is as it will be sent now.' : undefined;
           }
           setPreview(null);
@@ -285,7 +309,7 @@ export function Correct({ residentId, subject, onOpen }: { residentId: string; s
           if (a.state === 'filed') {
             void queries.invalidateQueries({ queryKey: recordsKey(residentId) });
             const n = a.filing?.filing.number ?? null;
-            setDone({ text: n === null ? `Corrected ${howWord(a.how)}.` : `Corrected ${howWord(a.how)}: correction ${n}.`, filing: n });
+            setDone({ text: n === null ? `Corrected ${howWord(a.how)}.` : `Corrected ${howWord(a.how)}: correction ${n}.` + ' ' + (a.filing?.effect.text ?? ''), filing: n });
           } else {
             setDone({ text: `Proposed to ${name} as proposal #${a.proposal}: it waits on her answer.`, filing: null });
           }
@@ -361,6 +385,7 @@ export function Correct({ residentId, subject, onOpen }: { residentId: string; s
               />
               {preview ? (
                 <>
+                  <p className={css.note}>{preview.effect}</p>
                   <h3 className={css.cardHeading}>THE PLATFORM REPORT, EXACTLY AS IT WILL BE SENT</h3>
                   <pre className={css.diff} style={{ whiteSpace: 'pre-wrap' }} aria-label="The report as it will be sent">
                     {preview.text}

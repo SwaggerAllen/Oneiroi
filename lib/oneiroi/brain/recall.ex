@@ -65,12 +65,14 @@ defmodule Oneiroi.Brain.Recall do
     do: assemble(turn, slug, text, %{queries: [{text, vector}]}, carried)
 
   def assemble(turn, slug, _text, %{queries: queries}, carried) do
-    retrieve(snapshot(turn, slug, carried), queries, :live)
+    ctx = Oneiroi.Scope.batch(fn -> snapshot(turn, slug, carried) end)
+    retrieve(ctx, queries, :live)
   end
 
   @doc false
   def compare(turn, fixtures, carried) do
-    ctx = snapshot(turn, turn.slug, carried)
+    # Comparison holds a read-only snapshot and can only use cached faces.
+    ctx = snapshot(Map.put(turn, :mode, :preview), turn.slug, carried)
 
     for %{text: text, opening: opening} = fixture <- fixtures do
       whole = [{text, opening.whole}]
@@ -99,12 +101,34 @@ defmodule Oneiroi.Brain.Recall do
   end
 
   defp retrieve(ctx, queries, mode) do
-    slug = ctx.slug
     numbers = for %{citation: "bookmark/" <> n} <- ctx.rows, do: String.to_integer(n)
 
+    # A cold report face may embed and wait for its projection outside the read transaction.
+    matches =
+      for {_, vector} <- queries do
+        Memories.face_matches(ctx.id, ctx.room, vector, ctx.audience, ctx.mode, numbers)
+      end
+
+    Oneiroi.Scope.batch(fn ->
+      rank_queries(ctx, queries, mode, numbers, matches)
+    end)
+  end
+
+  defp rank_queries(ctx, queries, mode, numbers, matches) do
+    slug = ctx.slug
+
     results =
-      for {words, vector} <- queries do
-        base = Memories.common_index(ctx.id, ctx.key, vector, numbers, ctx.marks.rows)
+      for {{words, vector}, faces} <- Enum.zip(queries, matches) do
+        base =
+          Memories.common_index(
+            ctx.id,
+            ctx.key,
+            vector,
+            numbers,
+            ctx.marks.rows,
+            {ctx.room, faces}
+          )
+
         {base, query(ctx, words, base, if(mode != :a, do: vector))}
       end
 
@@ -124,7 +148,7 @@ defmodule Oneiroi.Brain.Recall do
       Enum.zip_with(result.run.paragraphs, queries, fn p, {words, _} -> %{p | text: words} end)
 
     result = put_in(result.run.paragraphs, paragraphs)
-    index = assemble(base, result, slug, seeds)
+    index = build_index(base, result, slug, seeds, bases)
     doors = bases |> Enum.flat_map(& &1.doors) |> Enum.uniq()
     Memories.append_doors(index, ctx.marks.rows, doors)
   end
@@ -135,7 +159,7 @@ defmodule Oneiroi.Brain.Recall do
     by_target = Map.new(rows, &{&1.citation, &1})
     draw = for n <- base.explored, c = by_target["#{slug}:bookmark/#{n}"], do: c
     result = CommonRecall.select(words, rows, draw, MapSet.new(), CommonRecall.limits())
-    assemble(base, result, slug, base.seeds)
+    build_index(base, result, slug, base.seeds, [base])
   end
 
   defp snapshot(turn, slug, carried) do
@@ -166,6 +190,7 @@ defmodule Oneiroi.Brain.Recall do
     %{
       id: id,
       key: turn.session_key,
+      mode: Map.get(turn, :mode),
       slug: slug,
       rows: rows,
       marks: marks,
@@ -174,6 +199,7 @@ defmodule Oneiroi.Brain.Recall do
       room: room,
       locked: locked,
       recent: recent,
+      corrections: Seshat.transcript_corrections(turn) |> Enum.group_by(&{&1.key, &1.ref}),
       carried: carried
     }
   end
@@ -466,7 +492,22 @@ defmodule Oneiroi.Brain.Recall do
       for {{key, ref}, messages} <- Enum.group_by(hits, &{&1.session_key, &1.turn_ref}),
           eligible_turn?(ctx, key, ref) do
         words = Enum.map_join(messages, " ", & &1.content)
-        candidate("transcript", "#{key}/#{ref}", words, labels[ref], Seshat.Documents.hash(words))
+
+        notes =
+          for note <- Map.get(ctx.corrections, {key, ref}, []),
+              Enum.any?(messages, &(&1.role == note.role and &1.hash == note.hash)),
+              do: note
+
+        row =
+          candidate(
+            "transcript",
+            "#{key}/#{ref}",
+            words,
+            labels[ref],
+            Seshat.Documents.hash(words)
+          )
+
+        %{row | corrections: notes}
       end
 
     CommonRecall.admit(ctx.id, rows, ctx.room, ctx.audience)
@@ -535,13 +576,16 @@ defmodule Oneiroi.Brain.Recall do
     CommonRecall.connect(id, slug, rows, targets)
   end
 
-  defp assemble(base, result, slug, seeds) do
+  defp build_index(base, result, slug, seeds, bases) do
     pieces =
       for e <- result.ranked,
           do: %{
             ref: local(e, slug),
             lineage: e.candidate.lineage,
-            labels: e.candidate.labels,
+            labels:
+              Enum.uniq(
+                e.candidate.labels ++ Enum.flat_map(e.candidate.corrections, & &1.domains)
+              ),
             text: CommonRecall.line(e.candidate)
           }
 
@@ -578,6 +622,7 @@ defmodule Oneiroi.Brain.Recall do
       seeds: seeds,
       exploration: Enum.map_join(result.explored, "\n", &CommonRecall.line(&1.candidate)),
       pieces: pieces,
+      reports: placed_reports(result, slug, bases),
       common: Enum.map(result.ranked, &evidence(&1, slug, budget, :returned)),
       draws: Enum.map(result.explored, &evidence(&1, slug, exploration, :explored)),
       considered: length(result.considered),
@@ -586,6 +631,28 @@ defmodule Oneiroi.Brain.Recall do
         Enum.map(misses, &Map.put(evidence(&1, slug, budget, &1.reason), :reason, &1.reason)),
       scored: Enum.map(result.near_misses, &evidence(&1, slug, budget, &1.reason))
     })
+  end
+
+  defp placed_reports(result, slug, bases) do
+    # A direct citation or lexical match can win independently of the
+    # face. Only credit the semantic route when it decided the score.
+    by_paragraph = Enum.with_index(bases, 1) |> Map.new(fn {b, n} -> {n, b[:reports] || %{}} end)
+
+    faces =
+      for e <- result.ranked,
+          e.semantic_won,
+          target = local(e, slug),
+          report = by_paragraph[e.paragraph][target],
+          into: %{},
+          do: {target, report}
+
+    beside =
+      for e <- result.ranked, e.candidate.corrections != [], into: %{} do
+        {local(e, slug),
+         Enum.map(e.candidate.corrections, &Uses.report(&1.number, &1.target, "shown beside"))}
+      end
+
+    Map.merge(faces, beside)
   end
 
   defp local(entry, slug), do: String.replace_prefix(entry.candidate.citation, slug <> ":", "")

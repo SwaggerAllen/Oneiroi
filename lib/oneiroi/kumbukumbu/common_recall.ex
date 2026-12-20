@@ -17,7 +17,15 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     @moduledoc false
     @enforce_keys [:citation, :kind, :excerpt, :revision, :labels]
     defstruct @enforce_keys ++
-                [evidence: [], semantic: nil, lineage: nil, source: nil, path: nil, hits: []]
+                [
+                  evidence: [],
+                  semantic: nil,
+                  lineage: nil,
+                  source: nil,
+                  path: nil,
+                  hits: [],
+                  corrections: []
+                ]
 
     @type origin :: %{origin: String.t(), path: [map()] | nil}
 
@@ -560,7 +568,8 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   @doc "The full costed line; an excerpt cannot forge a second ranked line."
   @spec line(Candidate.t()) :: String.t()
   def line(%Candidate{} = candidate) do
-    excerpt = String.replace(candidate.excerpt, ~r/\s+/u, " ")
+    notes = Enum.map_join(candidate.corrections, "", &(" " <> &1.line))
+    excerpt = String.replace(candidate.excerpt <> notes, ~r/\s+/u, " ")
     "#{candidate.kind} #{candidate.citation} — #{excerpt}"
   end
 
@@ -612,6 +621,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
     %{
       candidate: passage(candidate, matches),
+      semantic_won: (candidate.semantic || 0) > max(lexical, explicit),
       score: max(lexical, max(candidate.semantic || 0, explicit)) + pull(candidate.evidence),
       origins: origins
     }
