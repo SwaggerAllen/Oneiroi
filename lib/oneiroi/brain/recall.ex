@@ -433,12 +433,15 @@ defmodule Oneiroi.Brain.Recall do
   end
 
   defp scenes(id, today) do
-    scenes = Seshat.scenes(id, "1970-01-01", today) |> Enum.flat_map(& &1.scenes)
-    turns = CommonRecall.scene_sources(id, scenes)
+    scenes =
+      Seshat.scenes(id, "1970-01-01", today) |> Enum.flat_map(& &1.scenes) |> Enum.with_index()
 
-    for s <- scenes,
-        %{words: words, labels: labels} <- [turns[{s.from_turn, s.to_turn}]],
-        adds_information?(s, words) do
+    turns = CommonRecall.scene_labels(id, Enum.map(scenes, &elem(&1, 0)))
+    restated = restated(id, scenes)
+
+    for {s, i} <- scenes,
+        [_ | _] = labels <- [turns[{s.from_turn, s.to_turn}]],
+        adds_information?(s, i, restated) do
       people = Enum.join(s.people || [], ", ")
       text = "#{s.title} #{s.from_turn}–#{s.to_turn} #{people} #{s.mood} #{s.summary}"
 
@@ -453,23 +456,33 @@ defmodule Oneiroi.Brain.Recall do
 
   # A structured annotation or a new summary adds information. Repeating a
   # passage verbatim, including with different punctuation, does not.
-  defp adds_information?(s, words) do
-    summary = normalize(s.summary)
-
-    summary != "" and
-      (s.people != [] or s.mood != nil or s.corrects != nil or
-         new_terms?(summary, words))
+  defp adds_information?(s, i, restated) do
+    normalize(s.summary) != "" and (annotated?(s) or not MapSet.member?(restated, i))
   end
 
-  # A reordered quotation or a splice across messages adds no new
-  # concepts. Use only the supplied words and explicit structured facts.
-  defp new_terms?(summary, words) do
-    covered = words |> Enum.flat_map(&(normalize(&1) |> String.split())) |> MapSet.new()
+  defp annotated?(s), do: s.people != [] or s.mood != nil or s.corrects != nil
 
-    summary
-    |> String.split()
-    |> Enum.reject(&(&1 in ~w(the a an and of in to is was)))
-    |> Enum.any?(&(not MapSet.member?(covered, &1)))
+  # A reordered quotation or a splice across messages adds no new
+  # concepts: every term of the summary is a word of the range. Use only
+  # the range's words and explicit structured facts. The words are
+  # matched in the database, longest term first so a new one ends the
+  # check soonest; reading the range's content out on every turn timed
+  # turn start out on a long transcript.
+  defp restated(id, scenes) do
+    checks =
+      for {s, i} <- scenes, not annotated?(s), (summary = normalize(s.summary)) != "" do
+        terms =
+          summary
+          |> String.split()
+          |> Enum.reject(&(&1 in ~w(the a an and of in to is was)))
+          |> Enum.uniq()
+          |> Enum.sort_by(&{-String.length(&1), &1})
+
+        {i, s.from_turn, s.to_turn, terms}
+      end
+
+    {bare, asked} = Enum.split_with(checks, &(elem(&1, 3) == []))
+    MapSet.union(MapSet.new(bare, &elem(&1, 0)), CommonRecall.covered_terms(id, asked))
   end
 
   defp normalize(s),
