@@ -116,6 +116,19 @@ import would have completed with her library unsearchable. The bounds
 are set well under those documented limits and are guesses, not
 measurements against OpenRouter.
 
+### #15, the groups
+The paragraph re-cut (kumbukumbu#229) left every document's digest
+empty, so the first write after its release re-embedded a whole library
+in the run that follows the write, inside the writing request. Every
+vector was held until one transaction at the end: at 1,536 floats a
+vector, a few thousand paragraphs are hundreds of megabytes of process
+heap, past the 2 GiB instance, and a killed run wrote nothing, so the
+retried write started again from none and the instance was killed every
+few minutes (apsu#67's memory watch read it). Written a group at a time,
+a run holds one group's vectors, and a run that dies keeps the groups it
+wrote. Each file's chunks still replace its old ones in one transaction,
+so a search never sees two versions of a file.
+
 ## #27
 A resident's adopted letter answered "no registered document has that
 path" because the only read of a whole document was the writing piece's
