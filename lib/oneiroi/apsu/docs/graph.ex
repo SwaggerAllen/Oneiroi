@@ -30,6 +30,14 @@ defmodule Oneiroi.Apsu.Docs.Graph do
       `Superseded by` with a capital, or another decision's `Retires`,
       `Supersedes` or `Replaces` naming it whole (directly after the
       verb, not `#n's`).
+    * **A pointer** (apsu#77): a decision whose body opens with
+      `Superseded by <refs>` naming them whole, or with `Retired` (not
+      `in part`). Its pointer line is `Superseded by <refs>.`, or a
+      retirement's first line (a parenthesis ending at its close); what
+      the body says beyond it is its `extra`, empty for a pure pointer.
+      A pointer's status is its own, and its mark names what it points
+      to. `old_text/3` reads a pointer's old text from git, at the
+      commit before the PR its reason's `Text until PR #N.` names.
 
   Pure over doc text, but for `load/1` and `code_citations/3`, which
   read the files under a root they are given.
@@ -69,7 +77,20 @@ defmodule Oneiroi.Apsu.Docs.Graph do
           path: String.t(),
           line: pos_integer(),
           title: String.t(),
-          text: String.t()
+          text: String.t(),
+          pointer: pointer() | nil
+        }
+
+  @typedoc """
+  A pointer-shaped decision's reading (apsu#77): `status` and the
+  decisions its pointer line names, `line` that line as written, and
+  `extra` whatever its body says beyond it (`""` for a pure pointer).
+  """
+  @type pointer :: %{
+          status: :superseded | :retired,
+          to: [ref()],
+          line: String.t(),
+          extra: String.t()
         }
 
   @typedoc "A change: `from` changes `to`, by its kind (`supersedes`, `amends`, ...)."
@@ -112,7 +133,12 @@ defmodule Oneiroi.Apsu.Docs.Graph do
   @spec build(%{String.t() => String.t()}, %{String.t() => String.t()}) :: t()
   def build(docs, reasons) do
     names = MapSet.new(Map.keys(docs))
-    decisions = Enum.flat_map(Enum.sort(docs), fn {name, text} -> decisions(name, text) end)
+
+    decisions =
+      docs
+      |> Enum.sort()
+      |> Enum.flat_map(fn {name, text} -> decisions(name, text) end)
+      |> Enum.map(&Map.put(&1, :pointer, read_pointer(&1, names)))
 
     read =
       Enum.map(decisions, fn d ->
@@ -183,6 +209,78 @@ defmodule Oneiroi.Apsu.Docs.Graph do
   end
 
   defp title(line, _level), do: line |> String.replace(~r/^\s*#+\s+#\d+\s*/, "") |> String.trim()
+
+  ## Pointers
+
+  @pointer_ref "(?:system:)?(?:[a-z][a-z0-9-]*[a-z0-9])?#\\d+"
+  @superseded Regex.compile!(
+                "\\A[(*]*Superseded by #{@pointer_ref}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)#{@pointer_ref})*(?=[.:)*]|\\s*\\z)"
+              )
+  @superseded_line Regex.compile!(
+                     "\\A[(*]*Superseded by #{@pointer_ref}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)#{@pointer_ref})*\\.[)*]*"
+                   )
+  @retired ~r/\A[(*]*Retired\b(?! in part)/
+
+  # A pointer-shaped decision (apsu#77): its body opens with
+  # `Superseded by <refs>` naming them whole, or with `Retired` (not
+  # `in part`). Its pointer line is `Superseded by <refs>.`, or for a
+  # retirement the rest of that line (its cause), a parenthesis ending
+  # at its close; `extra` is what the body says beyond it.
+  defp read_pointer(decision, names) do
+    body = body(decision.text)
+    home = elem(decision.ref, 0)
+
+    cond do
+      Regex.match?(@superseded, body) -> superseded(body, home, names)
+      Regex.match?(@retired, body) -> retired(body, home, names)
+      true -> nil
+    end
+  end
+
+  defp superseded(body, home, names) do
+    [{0, length} | _rest] =
+      Regex.run(@superseded_line, body, return: :index) ||
+        Regex.run(@superseded, body, return: :index)
+
+    point(:superseded, binary_part(body, 0, length), rest(body, length), home, names)
+  end
+
+  defp retired(body, home, names) do
+    [first | _rest] = String.split(body, "\n", parts: 2)
+
+    line =
+      case Regex.run(~r/\A\*?\([^)]*\)\*?/, first) do
+        [wrapped] -> wrapped
+        nil -> first
+      end
+
+    point(:retired, line, rest(body, byte_size(line)), home, names)
+  end
+
+  defp rest(body, from), do: binary_part(body, from, byte_size(body) - from)
+
+  defp point(status, line, rest, home, names) do
+    to =
+      line
+      |> refs_in(home, names)
+      |> Enum.flat_map(& &1.refs)
+      |> Enum.uniq()
+
+    %{status: status, to: to, line: String.trim(line), extra: String.trim(rest)}
+  end
+
+  # The decision's text after its id and title: the rest of a bold
+  # item's opening line and what follows, or what follows a heading.
+  defp body(text) do
+    [opening | rest] = String.split(text, "\n")
+
+    head =
+      if heading_level(opening),
+        do: "",
+        else: String.replace(opening, ~r/\A\s*(?:[-*]\s+)?\*\*#\d+.*?\*\*/, "")
+
+    [head | rest] |> Enum.join("\n") |> String.trim()
+  end
 
   ## Citations
 
@@ -369,9 +467,60 @@ defmodule Oneiroi.Apsu.Docs.Graph do
     kinds = for e <- graph.edges, e.to == ref, e.whole, do: e.kind
 
     cond do
+      pointer = pointer(graph, ref) -> pointer.status
       "retires" in kinds -> :retired
       kinds != [] -> :superseded
       true -> nil
+    end
+  end
+
+  @doc """
+  The decision's pointer reading when its body opens with a pointer
+  (`Superseded by <refs>.`, or `Retired.` with its cause; apsu#77),
+  else `nil`. A pure pointer's `extra` is `""`.
+  """
+  @spec pointer(t(), ref()) :: pointer() | nil
+  def pointer(graph, ref) do
+    case graph.decisions[ref] do
+      %{pointer: pointer} -> pointer
+      _none -> nil
+    end
+  end
+
+  @doc """
+  The PR its reasons entry says the text stood until (`Text until PR
+  #N.`, apsu#77), or `nil`.
+  """
+  @spec text_until(t(), ref()) :: pos_integer() | nil
+  def text_until(graph, ref) do
+    with {_line, body} <- reason(graph, ref),
+         [_all, n] <- Regex.run(~r/\bText until PR #(\d+)\./, body) do
+      String.to_integer(n)
+    else
+      _none -> nil
+    end
+  end
+
+  @doc """
+  The decisions this one's own text supersedes whole (its `Supersedes
+  <refs>.` clauses), never a passive marker elsewhere.
+  """
+  @spec supersedes(t(), ref()) :: [ref()]
+  def supersedes(graph, {name, _n} = ref) do
+    case graph.decisions[ref] do
+      nil ->
+        []
+
+      d ->
+        names = MapSet.new(Map.keys(graph.systems))
+        tokens = refs_in(d.text, name, names)
+
+        for [{at, length}, {vs, vl}] <- Regex.scan(@active, d.text, return: :index),
+            binary_part(d.text, vs, vl) == "Supersedes",
+            {to, true} <- clause(d.text, tokens, at + length),
+            to != ref,
+            uniq: true,
+            do: to
     end
   end
 
@@ -528,7 +677,7 @@ defmodule Oneiroi.Apsu.Docs.Graph do
   defp blocks(graph, wanted, opts) do
     with {:ok, found} <- found(graph, wanted) do
       refs = for {:ref, d} <- found, do: d.ref
-      code = if refs == [] or opts[:chain], do: %{}, else: code(opts, refs)
+      code = if (refs == [] or opts[:chain]) || opts[:text], do: %{}, else: code(opts, refs)
       {:ok, Enum.map(found, &block(graph, &1, code, opts))}
     end
   end
@@ -555,13 +704,15 @@ defmodule Oneiroi.Apsu.Docs.Graph do
 
   defp block(graph, {:index, decisions}, _code, _opts) do
     Enum.map_join(decisions, "\n", fn d ->
-      mark = graph |> status(d.ref) |> mark()
+      mark = mark(graph, d.ref)
       "#{id(d.ref)}#{mark} #{d.title}"
     end)
   end
 
   defp block(graph, {:ref, decision}, code, opts) do
-    if opts[:chain], do: chain_block(graph, decision), else: ref_block(graph, decision, code)
+    if opts[:chain] || opts[:text],
+      do: chain_block(graph, decision, opts),
+      else: ref_block(graph, decision, code)
   end
 
   defp ref_block(graph, d, code) do
@@ -573,7 +724,7 @@ defmodule Oneiroi.Apsu.Docs.Graph do
 
     Enum.join(
       [
-        "== #{id(d.ref)}#{mark(status(graph, d.ref))} (#{d.path}:#{d.line})",
+        "== #{id(d.ref)}#{mark(graph, d.ref)} (#{d.path}:#{d.line})",
         d.text,
         "",
         reason,
@@ -590,19 +741,163 @@ defmodule Oneiroi.Apsu.Docs.Graph do
     )
   end
 
-  defp chain_block(graph, d) do
+  defp chain_block(graph, d, opts) do
     refs = chain(graph, d.ref)
 
     links =
       Enum.map(refs, fn ref ->
         case graph.decisions[ref] do
-          nil -> "== #{id(ref)}: no such decision"
-          link -> "== #{id(ref)} (#{link.path}:#{link.line})\n#{link.text}"
+          nil ->
+            "== #{id(ref)}: no such decision"
+
+          link ->
+            "== #{id(ref)}#{mark(graph, ref)} (#{link.path}:#{link.line})\n#{link.text}" <>
+              old_block(graph, link, opts)
         end
       end)
 
     Enum.join(["chain: " <> Enum.map_join(refs, " -> ", &id/1) | links], "\n\n")
   end
+
+  defp old_block(graph, link, opts) do
+    if opts[:text] && link.pointer do
+      case old_text(graph, link.ref, git_reader(opts)) do
+        {:ok, pr, text} -> "\n-- its text until PR ##{pr}:\n#{text}"
+        {:none, why} -> "\n-- its text: #{why}"
+      end
+    else
+      ""
+    end
+  end
+
+  defp git_reader(opts),
+    do: Keyword.get_lazy(opts, :git, fn -> git(Keyword.fetch!(opts, :root)) end)
+
+  @doc """
+  A pointer's old text (apsu#77): the decision as its doc read at the
+  commit before the PR its reasons entry names (`Text until PR #N.`),
+  that PR found by its merge commit (`Merge pull request #N `) or else
+  a first-parent commit naming `(#N)`. `git` runs a git command's
+  arguments and answers `{:ok, output}` or `:error`; `{:none, line}`
+  says in one line why there is no text.
+  """
+  @spec old_text(t(), ref(), ([String.t()] -> {:ok, String.t()} | :error)) ::
+          {:ok, pos_integer(), String.t()} | {:none, String.t()}
+  def old_text(graph, {name, _n} = ref, git) do
+    with {:pr, pr} when is_integer(pr) <- {:pr, text_until(graph, ref)},
+         {:commit, pr, sha} when is_binary(sha) <- {:commit, pr, pr_commit(git, pr)},
+         {:doc, pr, {:ok, doc}} <- {:doc, pr, git.(["show", "#{sha}^:systems/#{name}.md"])},
+         %{text: text} <- Enum.find(decisions(name, doc), &(&1.ref == ref)) do
+      {:ok, pr, text}
+    else
+      {:pr, nil} ->
+        {:none, "its reason names no `Text until PR #N.`"}
+
+      {:commit, pr, nil} ->
+        {:none, "PR ##{pr}'s commit is not in this checkout's history"}
+
+      {:doc, pr, :error} ->
+        {:none, "systems/#{name}.md cannot be read before PR ##{pr}"}
+
+      nil ->
+        {:none, "#{id(ref)} is not in systems/#{name}.md before PR ##{text_until(graph, ref)}"}
+    end
+  end
+
+  defp pr_commit(git, pr) do
+    Enum.find_value(
+      [
+        ["log", "--merges", "--format=%H", "-F", "--grep", "Merge pull request ##{pr} ", "HEAD"],
+        ["log", "--first-parent", "--format=%H", "-F", "--grep", "(##{pr})", "HEAD"]
+      ],
+      fn args ->
+        case git.(args) do
+          {:ok, out} -> out |> String.split() |> List.first()
+          :error -> nil
+        end
+      end
+    )
+  end
+
+  # sobelow_skip ["CI.System"]
+  defp git(root) do
+    git = System.find_executable("git")
+
+    fn args ->
+      case git && System.cmd(git, ["-C", root | args], stderr_to_stdout: true) do
+        {out, 0} -> {:ok, out}
+        _no_git_or_failed -> :error
+      end
+    end
+  end
+
+  ## Search
+
+  @search_cap 30
+
+  @doc """
+  What `mix oneiroi.decision search` prints for its words: the decisions
+  whose title or text holds a word that starts with one of them, case
+  apart, as `<system>#<n> <title>` lines (a retired or superseded one
+  marked as in the index). Ranked by how many distinct words match, then
+  by how many match in the title, then by system and number; at most
+  #{@search_cap} lines, the last saying how many more there are when it
+  cuts. `system:` narrows it to one doc, `{:unknown, line}` when there is
+  no such doc.
+  """
+  @spec search(t(), [String.t()], keyword()) :: {:ok, String.t()} | {:unknown, String.t()}
+  def search(graph, words, opts \\ []) do
+    words = words |> Enum.flat_map(&String.split/1) |> Enum.map(&String.downcase/1) |> Enum.uniq()
+    system = opts[:system]
+
+    if system && not Map.has_key?(graph.systems, system) do
+      {:unknown, unknown_system(system)}
+    else
+      patterns = Enum.map(words, &word_pattern/1)
+
+      hits =
+        for {ref, d} <- graph.decisions,
+            system == nil or elem(ref, 0) == system,
+            {matched, in_title} = score(d, patterns),
+            matched > 0 do
+          {{-matched, -in_title, ref}, d}
+        end
+        |> Enum.sort_by(&elem(&1, 0))
+        |> Enum.map(fn {_key, d} -> "#{id(d.ref)}#{mark(graph, d.ref)} #{d.title}" end)
+
+      {:ok, search_text(hits, words, system)}
+    end
+  end
+
+  # A word matches where a word of the text starts with it: `chain` finds
+  # `chains`, never `unchained`.
+  defp word_pattern(word),
+    do: Regex.compile!("(?<![\\p{L}\\p{N}_])" <> Regex.escape(word), "iu")
+
+  defp score(d, patterns) do
+    Enum.reduce(patterns, {0, 0}, fn p, {matched, in_title} ->
+      cond do
+        Regex.match?(p, d.title) -> {matched + 1, in_title + 1}
+        Regex.match?(p, d.text) -> {matched + 1, in_title}
+        true -> {matched, in_title}
+      end
+    end)
+  end
+
+  defp search_text([], words, system),
+    do: "no decision#{in_system(system)} matches: #{Enum.join(words, " ")}"
+
+  defp search_text(hits, _words, system) when length(hits) > @search_cap do
+    shown = Enum.take(hits, @search_cap - 1)
+    more = length(hits) - length(shown)
+    narrow = if system, do: "add words", else: "add words or --system <name>"
+    Enum.join(shown ++ ["... #{more} more: #{narrow}"], "\n")
+  end
+
+  defp search_text(hits, _words, _system), do: Enum.join(hits, "\n")
+
+  defp in_system(nil), do: ""
+  defp in_system(system), do: " in systems/#{system}.md"
 
   defp list(label, []), do: "#{label}: none"
   defp list(label, lines), do: Enum.join(["#{label}:" | Enum.map(lines, &("  " <> &1))], "\n")
@@ -615,11 +910,21 @@ defmodule Oneiroi.Apsu.Docs.Graph do
       end
 
     kind = if kind, do: " [#{kind}]", else: ""
-    "#{id(ref)}#{kind}#{mark(status(graph, ref))} #{title}"
+    "#{id(ref)}#{kind}#{mark(graph, ref)} #{title}"
   end
 
-  defp mark(nil), do: ""
-  defp mark(status), do: " (#{status})"
+  defp mark(graph, ref) do
+    case {pointer(graph, ref), status(graph, ref)} do
+      {%{status: status, to: [_ | _] = to}, _status} ->
+        " (#{status} by #{Enum.map_join(to, ", ", &id/1)})"
+
+      {_pointer, nil} ->
+        ""
+
+      {_pointer, status} ->
+        " (#{status})"
+    end
+  end
 
   defp id({name, n}), do: "#{name}##{n}"
 end

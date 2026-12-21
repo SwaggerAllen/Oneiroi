@@ -52,6 +52,15 @@ defmodule Oneiroi.Apsu.Policies.Docs do
       are literal; a form that is not a citation is reworded, never
       excepted. The siblings are not scanned.
 
+    * **Pointers** (apsu#77), read by `Oneiroi.Apsu.Docs.Graph`: a
+      pointer says nothing beyond its pointer line; a decision whose
+      `Supersedes` names another whole is answered by a pointer back
+      (`Superseded by` it, and nothing more); no decision carries a
+      parenthesized `Amended by` note; and a pointer's reasons entry
+      says `Text until PR #N.`. Only decisions numbered above their
+      system's floor (`floors/0`) are read, until the sweep PR removes
+      it.
+
   What it leaves alone, because no rule reads it with certainty: prose
   claims, Owns lists beyond their tables, screens' words against the
   client, a feature row's status (`spec_features` holds the rows'
@@ -67,6 +76,7 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   @behaviour Oneiroi.Audit.Check
 
   alias Oneiroi.Apsu.Docs.Glob
+  alias Oneiroi.Apsu.Docs.Graph
   alias Oneiroi.Apsu.Docs.Tree
   alias Oneiroi.Ref.Grammar
 
@@ -150,8 +160,12 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   end
 
   @doc "Every problem in the tree at `root`, given the files git tracks and the roster."
-  @spec check(String.t(), %{tracked: [String.t()], systems: [system()]}) :: [String.t()]
-  def check(root, %{tracked: tracked, systems: systems}) do
+  @spec check(String.t(), %{
+          required(:tracked) => [String.t()],
+          required(:systems) => [system()],
+          optional(:floors) => %{String.t() => non_neg_integer()}
+        }) :: [String.t()]
+  def check(root, %{tracked: tracked, systems: systems} = given) do
     docs = %{
       systems: docs_in(root, tracked, "systems"),
       screens: docs_in(root, tracked, "screens"),
@@ -165,7 +179,8 @@ defmodule Oneiroi.Apsu.Policies.Docs do
       settings(root, docs, tracked, systems) ++
       tables(root, docs, systems) ++
       dependencies(root, docs, systems) ++
-      internal_citations(docs, tracked)
+      internal_citations(docs, tracked) ++
+      pointers(root, docs, Map.get(given, :floors, floors()))
   end
 
   ## Reading
@@ -642,6 +657,110 @@ defmodule Oneiroi.Apsu.Policies.Docs do
     MapSet.member?(tracked, path) or MapSet.member?(tracked, path <> ".md") or
       Enum.any?(tracked, &String.starts_with?(&1, path <> "/"))
   end
+
+  ## Pointers
+
+  # The pointer rule's floors (apsu#77): each system's highest decision
+  # number when the rule landed. The pointer findings read only decisions
+  # numbered above their system's floor, since the docs written before
+  # it still carry "(Amended by" notes and pointers that say more than
+  # their line; a system not listed has no floor. The sweep PR rewrites
+  # those decisions and removes this floor.
+  # Raised past the numbers the open transfers #379 and #380 take, so they
+  # land under the rule they were written to.
+  @floors %{
+    "agathos-daimon" => 75,
+    "apsu" => 76,
+    "brain" => 225,
+    "client" => 39,
+    "daedalus" => 13,
+    "dioscuri" => 22,
+    "enki" => 7,
+    "ethos" => 30,
+    "eunomia" => 36,
+    "gaia" => 84,
+    "glitnir" => 12,
+    "huginn-muninn" => 21,
+    "janus" => 154,
+    "kumbukumbu" => 235,
+    "kvasir" => 37,
+    "nisaba" => 32,
+    "proteus" => 21,
+    "seshat" => 194,
+    "sima-qian" => 97,
+    "sunna" => 268,
+    "truss" => 13,
+    "xenia" => 25
+  }
+
+  @doc "The pointer rule's per-system floors (apsu#77)."
+  @spec floors() :: %{String.t() => non_neg_integer()}
+  def floors, do: @floors
+
+  # A decision is live or a pointer, never both; a whole supersession is
+  # answered by a pointer back; no "(Amended by" note is written; a
+  # pointer's reason says the PR its text stood until (apsu#77).
+  defp pointers(root, docs, floors) do
+    graph =
+      Graph.build(
+        Map.new(docs.systems, fn {name, doc} -> {name, doc.text} end),
+        Map.new(docs.systems, fn {name, _doc} ->
+          {name, read(root, "systems/#{name}.reasons.md") || ""}
+        end)
+      )
+
+    for {{name, n} = ref, d} <-
+          Enum.sort_by(graph.decisions, &{elem(&1, 1).path, elem(&1, 1).line}),
+        n > Map.get(floors, name, 0),
+        {line, message} <- pointer_findings(graph, ref, d) do
+      problem(d.path, line, message <> " (apsu#77)")
+    end
+  end
+
+  defp pointer_findings(graph, ref, d) do
+    pointer_extra(ref, d) ++
+      supersedes_back(graph, ref, d) ++ amended_notes(ref, d) ++ text_until(graph, ref, d)
+  end
+
+  defp pointer_extra(ref, %{pointer: %{extra: extra}} = d) when extra != "",
+    do: [
+      {d.line,
+       "#{id(ref)} is a pointer and says more than its pointer line; a decision is live or a pointer, never both"}
+    ]
+
+  defp pointer_extra(_ref, _d), do: []
+
+  defp supersedes_back(graph, ref, d) do
+    for to <- Graph.supersedes(graph, ref),
+        Map.has_key?(graph.decisions, to),
+        not points_back?(Graph.pointer(graph, to), ref) do
+      {d.line,
+       "#{id(ref)} supersedes #{id(to)}, which is not a pointer back to it (`Superseded by #{id(ref)}.`)"}
+    end
+  end
+
+  defp points_back?(%{status: :superseded, to: to, extra: ""}, ref), do: ref in to
+  defp points_back?(_pointer, _ref), do: false
+
+  defp amended_notes(ref, d) do
+    for {text, i} <- d.text |> String.split("\n") |> Enum.with_index(),
+        String.contains?(text, "(Amended by") do
+      {d.line + i,
+       "#{id(ref)} carries an (Amended by ...) note; what changes a decision is computed by mix oneiroi.decision, and a change is a new decision citing it"}
+    end
+  end
+
+  defp text_until(graph, ref, %{pointer: %{}} = d) do
+    if Graph.text_until(graph, ref),
+      do: [],
+      else: [
+        {d.line, "#{id(ref)} is a pointer and its reasons entry has no `Text until PR #N.` line"}
+      ]
+  end
+
+  defp text_until(_graph, _ref, _d), do: []
+
+  defp id({name, n}), do: "#{name}##{n}"
 
   ## Dependencies
 

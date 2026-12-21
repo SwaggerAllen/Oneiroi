@@ -2110,6 +2110,24 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
+  # A range is one row per session: from the first capture of its first
+  # turn to the last of its last. Joining every message of both end turns
+  # repeated each message in the range once per pair of them.
+  @scene_ranges """
+  ranges AS (
+    SELECT bounds.a, bounds.b, lo.resident_id, lo.session_key, lo.first, hi.last
+    FROM bounds
+    CROSS JOIN LATERAL (
+      SELECT resident_id, session_key, min(sequence) AS first
+      FROM kumbukumbu_message WHERE turn_ref = bounds.a
+      GROUP BY resident_id, session_key) AS lo
+    CROSS JOIN LATERAL (
+      SELECT max(sequence) AS last FROM kumbukumbu_message
+      WHERE turn_ref = bounds.b AND resident_id = lo.resident_id
+        AND session_key = lo.session_key) AS hi
+    WHERE hi.last IS NOT NULL)
+  """
+
   def scene_labels([]), do: []
 
   def scene_labels(pairs) do
@@ -2117,16 +2135,60 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     Repo.query!(
       """
-      SELECT DISTINCT bounds.a, bounds.b, m.session_key, m.account_id, m.sealed,
-                      m.domain_person, m.domain, m.content
-      FROM unnest($1::text[], $2::text[]) AS bounds(a,b)
-      JOIN kumbukumbu_message lo ON lo.turn_ref = bounds.a
-      JOIN kumbukumbu_message hi ON hi.turn_ref = bounds.b AND hi.session_key = lo.session_key
-      JOIN kumbukumbu_message m ON m.session_key = lo.session_key
-        AND m.sequence BETWEEN lo.sequence AND hi.sequence
+      WITH bounds AS (SELECT DISTINCT a, b FROM unnest($1::text[], $2::text[]) AS t(a, b)),
+      #{@scene_ranges}
+      SELECT DISTINCT r.a, r.b, m.session_key, m.account_id, m.sealed, m.domain_person, m.domain
+      FROM ranges r
+      JOIN kumbukumbu_message m ON m.resident_id = r.resident_id
+        AND m.session_key = r.session_key AND m.sequence BETWEEN r.first AND r.last
       """,
       [first, last]
     ).rows
+  end
+
+  @doc """
+  The checks whose every term is a whole word of some message in their
+  range, case-insensitive. The words are matched where they are stored,
+  so no message's content is read out, and a check stops at its first
+  missing term.
+  """
+  def covered_terms([]), do: []
+
+  def covered_terms(checks) do
+    rows = for {i, a, b, terms} <- checks, t <- terms, do: {i, a, b, t}
+    {is, as, bs, ts} = unzip4(rows)
+
+    Repo.query!(
+      """
+      WITH wanted AS (
+        SELECT i, a, b, array_agg(t ORDER BY o) AS terms
+        FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[])
+          WITH ORDINALITY AS w(i, a, b, t, o)
+        GROUP BY i, a, b),
+      bounds AS (SELECT DISTINCT a, b FROM wanted),
+      #{@scene_ranges}
+      SELECT w.i FROM wanted w
+      WHERE NOT EXISTS (
+        SELECT 1 FROM unnest(w.terms) AS term(t)
+        WHERE NOT EXISTS (
+          SELECT 1 FROM ranges r
+          JOIN kumbukumbu_message m ON m.resident_id = r.resident_id
+            AND m.session_key = r.session_key AND m.sequence BETWEEN r.first AND r.last
+          WHERE r.a = w.a AND r.b = w.b
+            AND m.content ~* ('(^|[^[:alnum:]])' || term.t || '([^[:alnum:]]|$)')))
+      """,
+      [is, as, bs, ts]
+    ).rows
+    |> Enum.map(&hd/1)
+  end
+
+  defp unzip4(rows) do
+    {is, as, bs, ts} =
+      Enum.reduce(rows, {[], [], [], []}, fn {i, a, b, t}, {is, as, bs, ts} ->
+        {[i | is], [a | as], [b | bs], [t | ts]}
+      end)
+
+    {Enum.reverse(is), Enum.reverse(as), Enum.reverse(bs), Enum.reverse(ts)}
   end
 
   def recall_labels([]), do: []
