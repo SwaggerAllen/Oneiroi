@@ -604,6 +604,74 @@ defmodule Oneiroi.Apsu.Docs.Graph do
     Enum.join(["chain: " <> Enum.map_join(refs, " -> ", &id/1) | links], "\n\n")
   end
 
+  ## Search
+
+  @search_cap 30
+
+  @doc """
+  What `mix oneiroi.decision search` prints for its words: the decisions
+  whose title or text holds a word that starts with one of them, case
+  apart, as `<system>#<n> <title>` lines (a retired or superseded one
+  marked as in the index). Ranked by how many distinct words match, then
+  by how many match in the title, then by system and number; at most
+  #{@search_cap} lines, the last saying how many more there are when it
+  cuts. `system:` narrows it to one doc, `{:unknown, line}` when there is
+  no such doc.
+  """
+  @spec search(t(), [String.t()], keyword()) :: {:ok, String.t()} | {:unknown, String.t()}
+  def search(graph, words, opts \\ []) do
+    words = words |> Enum.flat_map(&String.split/1) |> Enum.map(&String.downcase/1) |> Enum.uniq()
+    system = opts[:system]
+
+    if system && not Map.has_key?(graph.systems, system) do
+      {:unknown, unknown_system(system)}
+    else
+      patterns = Enum.map(words, &word_pattern/1)
+
+      hits =
+        for {ref, d} <- graph.decisions,
+            system == nil or elem(ref, 0) == system,
+            {matched, in_title} = score(d, patterns),
+            matched > 0 do
+          {{-matched, -in_title, ref}, d}
+        end
+        |> Enum.sort_by(&elem(&1, 0))
+        |> Enum.map(fn {_key, d} -> "#{id(d.ref)}#{mark(status(graph, d.ref))} #{d.title}" end)
+
+      {:ok, search_text(hits, words, system)}
+    end
+  end
+
+  # A word matches where a word of the text starts with it: `chain` finds
+  # `chains`, never `unchained`.
+  defp word_pattern(word),
+    do: Regex.compile!("(?<![\\p{L}\\p{N}_])" <> Regex.escape(word), "iu")
+
+  defp score(d, patterns) do
+    Enum.reduce(patterns, {0, 0}, fn p, {matched, in_title} ->
+      cond do
+        Regex.match?(p, d.title) -> {matched + 1, in_title + 1}
+        Regex.match?(p, d.text) -> {matched + 1, in_title}
+        true -> {matched, in_title}
+      end
+    end)
+  end
+
+  defp search_text([], words, system),
+    do: "no decision#{in_system(system)} matches: #{Enum.join(words, " ")}"
+
+  defp search_text(hits, _words, system) when length(hits) > @search_cap do
+    shown = Enum.take(hits, @search_cap - 1)
+    more = length(hits) - length(shown)
+    narrow = if system, do: "add words", else: "add words or --system <name>"
+    Enum.join(shown ++ ["... #{more} more: #{narrow}"], "\n")
+  end
+
+  defp search_text(hits, _words, _system), do: Enum.join(hits, "\n")
+
+  defp in_system(nil), do: ""
+  defp in_system(system), do: " in systems/#{system}.md"
+
   defp list(label, []), do: "#{label}: none"
   defp list(label, lines), do: Enum.join(["#{label}:" | Enum.map(lines, &("  " <> &1))], "\n")
 

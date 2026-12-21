@@ -248,7 +248,14 @@ defmodule Oneiroi.SDK.CoderTest do
       refute File.read!(Path.join(ctx.codex_worker, "env.log")) =~ @token
 
       assert File.read!(Path.join(ctx.codex_worker, "cwd.log")) == ctx.real_repo <> "\n"
-      assert File.read!(Path.join(ctx.codex_worker, "brief.log")) == File.read!(ctx.brief)
+      # The kit's reading preamble, then the brief as the primary wrote it
+      # (apsu#76); the end below records the brief alone.
+      handed = File.read!(Path.join(ctx.codex_worker, "brief.log"))
+      assert handed =~ ~r/\AReading the system docs: /
+      assert handed =~ "`mix oneiroi.decision <system>#<n> --chain`"
+      assert handed =~ "`mix oneiroi.decision search <words...> [--system <name>]`"
+      assert handed =~ "Never open a whole systems/*.md.\n\n"
+      assert String.ends_with?(handed, "\n\n" <> File.read!(ctx.brief))
 
       assert ["exec", "-C", ctx.real_repo, "--json", "-o"] ==
                ctx.codex_worker

@@ -30,7 +30,8 @@ PR description leads with that list of decision changes. Read a decision
 and its neighbours with `mix oneiroi.decision <system>` (the index) and
 `mix oneiroi.decision <system>#<n> [--chain]` (its text, reason, what it
 changes, what changes it, what cites it and the code citing it; apsu#56)
-instead of loading whole docs.
+instead of loading whole docs, and find one whose number you don't know
+with `mix oneiroi.decision search <words...> [--system <name>]` (apsu#76).
 
 **Frozen proposals and maintained docs** (a pilot, sunna#150 to
 sunna#160; its queue parts built: doc-to-pr's nine layers). Where the work comes

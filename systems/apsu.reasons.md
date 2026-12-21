@@ -415,3 +415,19 @@ incremental from their watermark, recorded only when a run lands, so the
 next night writes what the discarded one did not. The operator item is
 there because a discard here means something on the node needs a
 person, and a warning alone is gone on a restart.
+
+## #76
+
+Without the number, a session fell back to grep or to opening the whole
+doc, which is what #56 exists to avoid. Searching titles and text off the
+same graph finds the number without a second index that could drift.
+Ranking by distinct words matched puts the decision about the question
+first, and a title says what a decision is about, so a title match
+outranks a text-only one. The cap keeps a broad word from costing what the
+whole doc would. The rule lived only in `CLAUDE.md`, which Codex does not
+read, and a delegated run reads only its brief and the repository's own
+instructions files, so a brief that forgot the rule left the secondary
+loading whole docs; carrying it in `AGENTS.md`, the delegation preamble
+and the docs steps' guidance puts it before every agent that plans from
+the docs. The run's end records the brief alone because the preamble is
+the kit's fixed text, and the brief is the part only the primary wrote.
