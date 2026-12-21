@@ -38,7 +38,9 @@ defmodule Oneiroi.Brain.ToolsTest do
       for: ctx.resident.id
     )
 
-    assert {:ok, %{turn_ref: ref, messages: messages, drew_on: 8}} =
+    # Nine: the index and common recall's honest empty result beside it
+    # (kumbukumbu#218).
+    assert {:ok, %{turn_ref: ref, messages: messages, drew_on: 9}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "remember this", ctx.actor)
 
     assert [:user, :tool, :assistant] = Enum.map(messages, & &1.role)
@@ -67,7 +69,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     Fake.clear(for: ctx.resident.id)
 
     assert {:ok, %{turn_ref: ref2}} =
-             Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "and now?", ctx.actor)
+             Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "remember", ctx.actor)
 
     assert [
              %{label: "prompt"},
@@ -76,12 +78,14 @@ defmodule Oneiroi.Brain.ToolsTest do
              %{label: "budget"},
              %{label: "timeline"},
              %{label: "index", text: text},
+             %{label: "near-miss", reason: reason},
              %{label: "transcript"},
              %{label: "tool_surface"}
            ] =
              Kumbukumbu.injections({:account, ctx.witness.id}, ref2)
 
-    assert text =~ "#1 2026-10-26 she asked me to remember"
+    assert text =~ "#{ctx.resident.slug}:bookmark/1 — she asked me to remember"
+    assert reason in ["Existing semantic evidence", "Semantic evidence unavailable"]
     assert [%{last_indexed_at: %DateTime{}}] = Kumbukumbu.bookmarks(ctx.resident.id)
     assert {:ok, _b, span} = Kumbukumbu.bookmark(ctx.resident.id, 1)
 
@@ -534,10 +538,13 @@ defmodule Oneiroi.Brain.ToolsTest do
     assert through > 0
     assert [%{line: "worth keeping", anchor_ref: ^ref}] = Kumbukumbu.bookmarks(ctx.resident.id)
 
-    labels =
-      ctx.resident.id
-      |> then(&Kumbukumbu.injections({:resident, &1}, ref))
-      |> Enum.map(& &1.label)
+    injections = Kumbukumbu.injections({:resident, ctx.resident.id}, ref)
+    labels = Enum.map(injections, & &1.label)
+
+    # The flush creates the sole bookmark. It misses "ninth" by rank,
+    # but exploration draws it once, so it is no longer a near-miss (#231).
+    assert [%{text: drawn}] = Enum.filter(injections, &(&1.label == "exploration"))
+    assert drawn =~ "worth keeping"
 
     assert [
              "prompt",
@@ -546,7 +553,9 @@ defmodule Oneiroi.Brain.ToolsTest do
              "budget",
              "timeline",
              "index",
+             "exploration",
              "summary",
+             "near-miss",
              "transcript",
              "tool_surface"
            ] = labels

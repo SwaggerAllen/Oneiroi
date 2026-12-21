@@ -197,6 +197,25 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
     deliver(household_id, answerer, text, %{kind: "closed", task: task, act: act})
   end
 
+  def changed(h, task, act, holder, how, reason) do
+    text =
+      case how do
+        "outcome_cancelled" ->
+          "Your run on #{act} was cancelled. The task restarts with its holders and documents. #{reason}"
+
+        "outcome_closed" ->
+          "The outcome of ##{task} changed. #{act} closed unanswered and no longer waits on you. #{reason}"
+
+        "mark_referred" ->
+          "The mark on ##{task} was referred to you. #{reason}"
+
+        "mark_closed" ->
+          "The questionable mark on ##{task} was #{reason}. It no longer waits on you."
+      end
+
+    deliver(h, holder, text, %{kind: how, task: task, act: act})
+  end
+
   defp title(household_id, task) do
     case QueueReads.task(household_id, task) do
       %{task: %{title: title}} -> title

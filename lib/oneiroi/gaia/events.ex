@@ -427,6 +427,14 @@ defmodule Oneiroi.Gaia.Events do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :key]
   end
 
+  defmodule HouseCheckinsCutOver do
+    use Oneiroi.Event, version: 1, fields: [:id]
+  end
+
+  defmodule HouseCheckinScheduled do
+    use Oneiroi.Event, version: 1, fields: [:id, :key, :day, :snapshot, :outcome]
+  end
+
   defmodule HouseCheckinFired do
     # Fired for a day, once: the household thread it opened.
     use Oneiroi.Event, version: 1, fields: [:id, :key, :day, :thread]

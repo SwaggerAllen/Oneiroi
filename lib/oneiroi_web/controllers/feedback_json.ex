@@ -109,7 +109,7 @@ defmodule OneiroiWeb.FeedbackJSON do
       additionalProperties: false,
       required: ~w(kind reason other record_kind day text)a,
       properties: %{
-        kind: %Schema{type: :string, enum: ~w(correction not_found)},
+        kind: %Schema{type: :string, enum: ~w(correction not_found handling)},
         reason: %Schema{type: :string},
         other: %Schema{type: :string, nullable: true},
         record_kind: %Schema{type: :string},

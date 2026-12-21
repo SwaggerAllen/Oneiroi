@@ -87,6 +87,7 @@ defmodule OneiroiWeb.MemoryReportJSON do
   def readback(r),
     do: %{
       filing: filing(r.filing),
+      effect: Map.take(r.effect, [:state, :text]),
       report_text: r.report_text,
       report_number: r.report_number,
       report_status: r.report_status,
@@ -112,7 +113,7 @@ defmodule OneiroiWeb.MemoryReportJSON do
       additionalProperties: false,
       required: ~w(memory_kind reason other record_kind day body)a,
       properties: %{
-        memory_kind: %Schema{type: :string, enum: ~w(correction not_found)},
+        memory_kind: %Schema{type: :string, enum: ~w(correction not_found handling)},
         reason: string(),
         other: nullable_string(),
         record_kind: string(),
@@ -174,7 +175,7 @@ defmodule OneiroiWeb.MemoryReportJSON do
                    what looked found report notice_to proposal filed_by filed_at)a,
       properties: %{
         number: %Schema{type: :integer},
-        kind: %Schema{type: :string, enum: ~w(correction not_found)},
+        kind: %Schema{type: :string, enum: ~w(correction not_found handling)},
         subject: %Schema{
           type: :string,
           nullable: true,
@@ -284,6 +285,7 @@ defmodule OneiroiWeb.MemoryReportJSON do
           required: [:correction, :not_found],
           properties: %{
             correction: %Schema{type: :array, items: string()},
+            handling: %Schema{type: :array, items: string()},
             not_found: %Schema{type: :array, items: string()}
           }
         }
@@ -298,9 +300,14 @@ defmodule OneiroiWeb.MemoryReportJSON do
         "One filing whole (seshat#141): both parts, the report exactly as sent, its number and status as the platform moved it, and its notice with its read state.",
       type: :object,
       additionalProperties: false,
-      required: ~w(filing report_text report_number report_status report_note notice)a,
+      required: ~w(filing effect report_text report_number report_status report_note notice)a,
       properties: %{
         filing: ref("MemoryFiling"),
+        effect: %Schema{
+          type: :object,
+          required: [:state, :text],
+          properties: %{state: string(), text: string()}
+        },
         report_text: %Schema{type: :string, description: "the report as the platform reads it"},
         report_number: %Schema{type: :integer, nullable: true},
         report_status: %Schema{
@@ -332,8 +339,9 @@ defmodule OneiroiWeb.MemoryReportJSON do
           type: :object,
           nullable: true,
           additionalProperties: false,
-          required: [:report, :text, :confirm],
+          required: [:report, :text, :confirm, :effect],
           properties: %{
+            effect: string(),
             report: ref("MemoryReportSent"),
             text: %Schema{type: :string, description: "the report exactly as it will be read"},
             confirm: %Schema{type: :string, description: "send back to file this report"}

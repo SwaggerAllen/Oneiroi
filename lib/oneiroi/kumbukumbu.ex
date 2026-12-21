@@ -54,6 +54,11 @@ defmodule Oneiroi.Kumbukumbu do
       PassageWorker,
       Conversation,
       Conversations,
+      ProtectedRecall,
+      RecallReceipts,
+      Paragraphs,
+      CommonRecall,
+      CommonRecall.Candidate,
       ContextRecord,
       ContextTexts,
       Router,
@@ -123,6 +128,31 @@ defmodule Oneiroi.Kumbukumbu do
   @impl Oneiroi.Component
   def config do
     [
+      {:noun_growth_days, "KUMBUKUMBU_NOUN_GROWTH_DAYS",
+       cast: :integer,
+       required: false,
+       tag: :bound,
+       usage: "distinct observed days before offering to grow a placeholder (kumbukumbu#204)"},
+      {:noun_placeholder_lines, "KUMBUKUMBU_NOUN_PLACEHOLDER_LINES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage: "dated observations beyond first seen in a placeholder (kumbukumbu#204)"},
+      {:common_memory_lines, "KUMBUKUMBU_COMMON_MEMORY_LINES",
+       cast: :integer,
+       tag: :bound,
+       default: "8",
+       usage: "maximum selected lines within the existing index"},
+      {:common_memory_tokens, "KUMBUKUMBU_COMMON_MEMORY_TOKENS",
+       cast: :integer,
+       tag: :bound,
+       default: "1500",
+       usage: "estimated token cap within the existing index"},
+      {:common_memory_relevance_threshold, "KUMBUKUMBU_COMMON_MEMORY_RELEVANCE_THRESHOLD",
+       cast: :integer,
+       tag: :bound,
+       default: "35",
+       usage: "minimum relevance as an integer percent"},
       {:coder_sweep_port, "KUMBUKUMBU_CODER_SWEEP_PORT",
        cast: &__MODULE__.cast_coder_sweep_port/1,
        default: "truss",
@@ -184,6 +214,12 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "how many of the nearest are the turn's seed, what it is about: the edges read from them and learned from them; a guess"},
+      {:report_face_similarity, "KUMBUKUMBU_REPORT_FACE_SIMILARITY",
+       cast: &__MODULE__.cast_similarity/1,
+       tag: :bound,
+       required: false,
+       usage:
+         "minimum cosine similarity for a bookmark face, set by the witness. Unset disables all faces."},
       {:index_min_similarity_percent, "KUMBUKUMBU_INDEX_MIN_SIMILARITY_PERCENT",
        cast: :integer,
        default: "0",
@@ -313,7 +349,7 @@ defmodule Oneiroi.Kumbukumbu do
        default: "1500",
        tag: :bound,
        usage:
-         "the longest passage a message is cut into for the transcripts by meaning (kumbukumbu#49): about a paragraph or two, near the library's chunk, so a hit is a place in a message and not the whole of a long one; a guess"},
+         "the longest passage a message is cut into for the transcripts by meaning (kumbukumbu#49): one paragraph cut at this bound, so a hit is a place in a message and not the whole of a long one; a guess"},
       {:passage_batch, "KUMBUKUMBU_PASSAGE_BATCH",
        cast: :integer,
        default: "2000",
@@ -990,6 +1026,9 @@ defmodule Oneiroi.Kumbukumbu do
   )
 
   @doc "Records what retrieval did in a turn: each use `%{target, stage, via}`, stage considered, returned or used; `feedback:` the feedback tool's reading, list and refusals (kumbukumbu#156)."
+  @spec report_acts(String.t(), pos_integer()) :: [map()]
+  defexport(report_acts(id, number), do: Conversations.report_acts(id, number))
+
   @spec record_retrieval(
           String.t(),
           String.t(),
@@ -1608,6 +1647,12 @@ defmodule Oneiroi.Kumbukumbu do
           [Oneiroi.Kumbukumbu.Store.Bookmark.t()]
   defexport(for_witness(resident_id, rows), do: Memories.for_witness(resident_id, rows))
 
+  @doc "The numbered bookmarks' identities for retrieval's metadata: no words, private marked."
+  @spec bookmark_identities(String.t(), [pos_integer()]) :: [map()]
+  defexport(bookmark_identities(resident_id, numbers),
+    do: Memories.bookmark_identities(resident_id, numbers)
+  )
+
   @doc "Every bookmark, newest first, as the witness reads it (kumbukumbu#62)."
   @spec witness_bookmarks(String.t()) :: [Oneiroi.Kumbukumbu.Store.Bookmark.t()]
   defexport(witness_bookmarks(resident_id), do: Memories.witness_bookmarks(resident_id))
@@ -1701,8 +1746,9 @@ defmodule Oneiroi.Kumbukumbu do
     do: Passages.search(resident_id, session_key, text, limit, actor, opts)
   )
 
-  @doc "The turn's words embedded once (kumbukumbu#46): the vector the ranked index and the madeleine share, or nil; refreshes the bookmarks' vectors first."
-  @spec memory_query(String.t(), String.t(), Oneiroi.Actor.t(), keyword()) :: [float()] | nil
+  @doc "The whole-opening vector or nil. With paragraphs: true returns the whole and the ordered paragraph queries (kumbukumbu#230)."
+  @spec memory_query(String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
+          [float()] | map() | nil
   defexport(memory_query(resident_id, text, actor, opts),
     do: Memories.memory_query(resident_id, text, actor, opts)
   )
@@ -1726,8 +1772,9 @@ defmodule Oneiroi.Kumbukumbu do
 
   @doc "The ranked index for this turn's vector within the current domain of `session_key` (kumbukumbu#46); by recency without one; `rows` the turn's `turn_bookmarks/1`, or nil to read them."
   @spec ranked_index(String.t(), String.t() | nil, [float()] | nil, [map()] | nil) :: map()
-  defexport(ranked_index(resident_id, session_key, vector, rows \\ nil),
-    do: Memories.ranked_index(resident_id, session_key, vector, rows)
+  defexport(
+    ranked_index(resident_id, session_key, vector, rows \\ nil, audience \\ nil, mode \\ nil),
+    do: Memories.ranked_index(resident_id, session_key, vector, rows, audience, mode)
   )
 
   @doc "The cited bookmark lines and saved routes from the index and draw actually shown; `rows` the turn's `turn_bookmarks/1`, or nil to read them."
@@ -2110,5 +2157,20 @@ defmodule Oneiroi.Kumbukumbu do
   @spec tell_reacts(String.t(), pos_integer(), String.t()) :: :ok | {:error, term()}
   defexport(tell_reacts(resident_id, through, session_key),
     do: Oneiroi.Kumbukumbu.Reacts.tell(resident_id, through, session_key)
+  )
+
+  @doc false
+  def cast_similarity(value) do
+    case Float.parse(value) do
+      {n, ""} when n >= -1 and n <= 1 -> {:ok, n}
+      # oneiroi:allow error_site: a configuration cast returns the reason at boot
+      _ -> {:error, "expected a cosine similarity between -1 and 1"}
+    end
+  end
+
+  @doc "Decide reach for individual noun parts (kumbukumbu#207)."
+  @spec noun_reach(String.t(), list(), map()) :: map()
+  defexport(noun_reach(id, inputs, audience),
+    do: Audience.decide_for(id, inputs, audience, :hard)
   )
 end

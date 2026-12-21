@@ -8,6 +8,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
   import Oneiroi.Brain.Plugin, only: [section: 4]
 
   alias Oneiroi.Brain.Pieces
+  alias Oneiroi.Kumbukumbu.Paragraphs
 
   @impl Oneiroi.Brain.Plugin
   def manifest,
@@ -20,12 +21,46 @@ defmodule Oneiroi.Brain.Plugins.Index do
     }
 
   @impl Oneiroi.Brain.Plugin
+  def sections(%{mode: :preview} = turn, %{index: index, text: text}) do
+    count = length(Paragraphs.split(text))
+    unit = if count == 1, do: "paragraph", else: "paragraphs"
+
+    sections(Map.delete(turn, :mode), %{index: index})
+    |> Enum.map(fn section ->
+      put_in(section.injection.reason, "#{count} #{unit}, queried at the turn")
+    end)
+  end
+
+  def sections(_turn, %{index: %{common: common} = index}) do
+    semantic =
+      if index.semantic,
+        do: "with existing vectors",
+        else: "lexical/direct only, semantic unavailable"
+
+    reason =
+      "Common recall (#{semantic}): #{index.considered} considered, #{length(common)} returned, #{index.tokens} tokens"
+
+    "index"
+    |> section(index.text, reason, %{
+      retrieval_run: index[:retrieval_run],
+      common: common,
+      noun_holds: index[:noun_holds] || [],
+      reports: index[:reports] || %{},
+      source_refs: Enum.map(common, & &1.target),
+      refs: index.included -- index.explored,
+      seeds: index.seeds,
+      traversal: index[:traversal]
+    })
+    |> Pieces.put(index.pieces)
+  end
+
   def sections(turn, %{index: index}) do
     "index"
     |> section(
       index.text,
       index_reason(index),
       %{
+        retrieval_run: index[:retrieval_run],
         tokens: index.tokens,
         text: index.text,
         # The ranked alone: the exploration's draws are its own slot.
@@ -35,6 +70,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
         # along (kumbukumbu#159); a line it does not name came by
         # similarity.
         paths: index[:paths] || %{},
+        reports: index[:reports] || %{},
         # Default context's run (kumbukumbu#154, brain#178): recorded on
         # the turn beside this injection, never on its row.
         traversal: index[:traversal]
@@ -57,6 +93,35 @@ defmodule Oneiroi.Brain.Plugins.Index do
       "the ranked index (kumbukumbu#46): #{index.considered} considered, #{length(index.included) - length(index.explored)} returned by rank, #{length(index.near_misses)} considered and not returned"
 
   @doc "The near-misses as injection rows: considered, never injected."
+  def near_misses(%{common: common} = index, slug) do
+    misses =
+      for m <- index.near_misses,
+          do: %{
+            label: "near-miss",
+            tokens: 0,
+            reason: "Common recall: #{m.reason}",
+            cites: ["#{slug}:#{m.target}"],
+            text: m.target
+          }
+
+    empty = if common == [], do: "No suitable candidate. ", else: ""
+
+    mode =
+      if index.semantic, do: "Existing semantic evidence", else: "Semantic evidence unavailable"
+
+    [
+      %{
+        label: "near-miss",
+        tokens: 0,
+        reason: empty <> mode,
+        scored: index.scored,
+        cites: [],
+        text: ""
+      }
+      | misses
+    ]
+  end
+
   def near_misses(index, slug) do
     Enum.map(index.near_misses, fn m ->
       %{

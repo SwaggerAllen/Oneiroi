@@ -97,7 +97,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
             # Ranked lines, and the draws apart (brain#68).
             lines: 2,
             explore: 1,
-            seeds: 1,
+            seeds: seeds,
             min_score: 0.0,
             budget: 1500,
             draw: draw
@@ -233,7 +233,8 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
       system = Enum.filter(messages, &(&1.role == :system))
       pins = Enum.find(system, &String.starts_with?(&1.content, "# Pinned"))
       assert pins.content =~ "#5 " and pins.content =~ "the day she was named"
-      index = Enum.find(system, &(&1.content =~ "memory (action: feedback, used: [numbers])"))
+      index = Enum.find(system, &String.starts_with?(&1.content, "bookmark "))
+      assert index.content =~ "heron"
       refute index.content =~ "the day she was named"
     end
 
@@ -372,7 +373,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
         Enum.filter(lines, fn l -> Enum.any?(l["data"]["uses"], &(&1["stage"] == "seed")) end)
 
       assert ranked != []
-      assert Enum.all?(ranked, &(&1["version"] == 5 and &1["data"]["embedding_model"] == model))
+      assert Enum.all?(ranked, &(&1["version"] == 7 and &1["data"]["embedding_model"] == model))
     end
   end
 end

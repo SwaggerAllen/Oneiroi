@@ -5,11 +5,12 @@ defmodule Oneiroi.Brain.Retry do
   than dismiss, so missing free time should allow free time to fire off
   immediately"). A capture failure records its conversation, not its
   purpose, so the purpose is read back from where it ran: free time and a
-  round by their conversation's kind, a check-in by the firing just
-  before it in the main chat; anything else in the main chat (a letter's
+  round by their conversation's kind, a check-in by the exact turn reference
+  on its recorded step run; anything else in the main chat (a letter's
   wake, or a message of his) is a wake of the chat with a note saying so.
 
-  Running again settles the failure as `retried` first, then runs the
+  A check-in claims its retry before settling the failure. Other retries
+  settle the failure as `retried` first, then run the
   turn on the brain's turn supervisor: a turn takes minutes and the
   click answers at once. A credit refusal's entry runs every refused
   turn again, each purpose once.
@@ -54,11 +55,17 @@ defmodule Oneiroi.Brain.Retry do
         {:round, "Run a round now"}
 
       _main_or_other ->
-        case Sunna.checkin_fired_before(resident_id, failure.failed_at) do
+        case checkin(resident_id, failure) do
           %{key: key, label: label} -> {:checkin, key, "Run the #{label || key} check-in now"}
           nil -> {:chat, "Wake her now"}
         end
     end
+  end
+
+  defp checkin(id, failure) do
+    Sunna.checkin_for_turn(id, Map.get(failure, :turn_ref)) ||
+      if Map.get(failure, :surface_kind) in [:checkin, "checkin"],
+        do: %{key: "legacy", label: "legacy"}
   end
 
   @doc "Runs one failed turn again: settled as retried, then started; `{:ok, label}`."
@@ -82,7 +89,8 @@ defmodule Oneiroi.Brain.Retry do
     kinds = kinds(resident_id)
     what = action(resident_id, failure, kinds)
 
-    with :ok <- settle_one(failure, actor, "run again") do
+    with :ok <- reopen(resident_id, what, actor),
+         :ok <- settle_one(failure, actor, "run again") do
       # The others the same turn answers, settled with it (brain#143).
       # One another click settled first is passed over: it is settled.
       for other <- open_failures(resident_id),
@@ -107,9 +115,10 @@ defmodule Oneiroi.Brain.Retry do
   def credits(resident_id, %Actor{} = actor) do
     failures = Enum.filter(open_failures(resident_id), &credits?(&1.reason))
 
-    with {:ok, _settled} <- settle(failures, actor) do
-      kinds = kinds(resident_id)
+    kinds = kinds(resident_id)
 
+    with :ok <- reopen_all(resident_id, failures, kinds, actor),
+         {:ok, _settled} <- settle(failures, actor) do
       whats =
         failures
         |> Enum.map(&{action(resident_id, &1, kinds), &1})
@@ -120,11 +129,25 @@ defmodule Oneiroi.Brain.Retry do
     end
   end
 
+  defp reopen_all(id, failures, kinds, actor) do
+    Enum.reduce_while(failures, :ok, fn f, _ ->
+      case reopen(id, action(id, f, kinds), actor) do
+        :ok -> {:cont, :ok}
+        err -> {:halt, err}
+      end
+    end)
+  end
+
   defp purpose({:checkin, key, _label}), do: {:checkin, key}
   defp purpose({kind, _label}), do: kind
 
   defp label({:checkin, _key, label}), do: label
   defp label({_kind, label}), do: label
+
+  defp reopen(id, {:checkin, key, _}, actor), do: Sunna.retry_checkin(id, key, actor)
+  defp reopen(_, _, _), do: :ok
+
+  defp start(_, {:checkin, _, _}, _, _), do: :ok
 
   defp start(resident_id, what, failure, actor) do
     Task.Supervisor.start_child(@tasks, fn -> run(resident_id, what, failure, actor) end)
@@ -134,9 +157,6 @@ defmodule Oneiroi.Brain.Retry do
     do: Sunna.retry_free_time(resident_id, actor)
 
   defp run(resident_id, {:round, _}, _reason, actor), do: Sunna.retry_round(resident_id, actor)
-
-  defp run(resident_id, {:checkin, key, _}, _reason, actor),
-    do: Sunna.retry_checkin(resident_id, key, actor)
 
   defp run(resident_id, {:chat, _}, failure, actor),
     do:

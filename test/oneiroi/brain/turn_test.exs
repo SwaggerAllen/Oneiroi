@@ -69,19 +69,19 @@ defmodule Oneiroi.Brain.TurnTest do
       {:ok, ^n} = Kumbukumbu.add_bookmark(id, attrs, resident)
     end
 
-    assert {:ok, %{turn_ref: ref}} = Oneiroi.Brain.turn(id, ctx.key, "hello", ctx.actor)
+    assert {:ok, %{turn_ref: ref}} = Oneiroi.Brain.turn(id, ctx.key, "bookmark number", ctx.actor)
     rows = Kumbukumbu.injections({:account, ctx.witness.id}, ref)
     [index] = Enum.filter(rows, &(&1.label == "index"))
-    misses = Enum.filter(rows, &(&1.label == "near-miss"))
+    misses = Enum.filter(rows, &(&1.label == "near-miss" and &1.text != ""))
     assert misses != []
-    assert index.reason =~ "#{length(misses)} considered and not returned"
-    assert Enum.all?(misses, &(&1.tokens == 0 and &1.reason =~ "considered and not injected"))
-    assert Enum.all?(misses, &(&1.text =~ "bookmark number"))
+    assert index.reason =~ "60 considered"
+    assert Enum.all?(misses, &(&1.tokens == 0 and &1.reason =~ "Common recall:"))
+    assert Enum.all?(misses, &(&1.text =~ "bookmark/"))
 
     # A near-miss is not in the index text and its row was never marked as indexed.
     [miss | _] = misses
-    [number] = Regex.run(~r/bookmark #(\d+)/, miss.reason, capture: :all_but_first)
-    refute index.text =~ miss.text
+    [number] = Regex.run(~r|bookmark/(\d+)|, miss.text, capture: :all_but_first)
+    refute index.text =~ miss.text <> " —"
 
     assert {:ok, %{last_indexed_at: nil}, _span} =
              Kumbukumbu.bookmark(id, String.to_integer(number))
@@ -135,8 +135,8 @@ defmodule Oneiroi.Brain.TurnTest do
 
     # Ranked by nearness (kumbukumbu#46): the greenhouse comes first, and
     # it was the seed the edges are read from.
-    assert index.text =~ ~r/\A#1 2026-10-26 the greenhouse thermometer broke/
-    assert index.reason =~ "the ranked index (kumbukumbu#46)"
+    assert index.text =~ ~r|\Abookmark [^:]+:bookmark/1 — the greenhouse thermometer broke|
+    assert index.reason =~ "Common recall"
 
     # The madeleine reaches past what the index returned: never #1 now.
     for recall <- Enum.filter(rows, &(&1.label == "madeleine")) do
@@ -234,7 +234,10 @@ defmodule Oneiroi.Brain.TurnTest do
   end
 
   test "a turn is answered, captured as user and assistant, recorded, and lands whole", ctx do
-    assert {:ok, %{turn_ref: ref, messages: [user, reply], drew_on: 8}} =
+    # The index keeps its footer, and the honest empty result beside it
+    # says no candidate passed and whether semantic evidence ran
+    # (kumbukumbu#218): one section more than before common recall.
+    assert {:ok, %{turn_ref: ref, messages: [user, reply], drew_on: 9}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "hello there", ctx.actor)
 
     assert user.role == :user and user.actor.kind == :witness
@@ -251,19 +254,20 @@ defmodule Oneiroi.Brain.TurnTest do
              %{label: "budget"},
              %{label: "timeline"},
              %{label: "index"},
+             %{label: "near-miss", reason: "No suitable candidate." <> _},
              %{label: "transcript", tokens: 0},
              %{label: "tool_surface"}
            ] =
              Kumbukumbu.injections({:account, ctx.witness.id}, ref)
 
-    assert [%{calls: 1}] =
+    assert [%{key: "chat", calls: 1}, %{key: "embeddings", calls: 1}] =
              Nisaba.spend(ctx.resident.id, :witness, :purpose, ~U[2026-10-01 00:00:00.000000Z])
 
     payloads = events(ctx.resident.id, ctx.key)
     assert {:turn_started, ^ref} = hd(payloads)
     # Her reply is not streamed (brain#111): no delta is broadcast.
     refute Enum.any?(payloads, &match?({:delta, ^ref, _}, &1))
-    assert [{:turn, ^ref, %{drew_on: 8}}, {:turn_settled, ^ref}] = Enum.take(payloads, -2)
+    assert [{:turn, ^ref, %{drew_on: 9}}, {:turn_settled, ^ref}] = Enum.take(payloads, -2)
 
     assert {:ok,
             %{
@@ -358,6 +362,7 @@ defmodule Oneiroi.Brain.TurnTest do
     assert {:ok, %{turn_ref: ref}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "second", ctx.actor)
 
+    # The index and common recall's honest empty result (kumbukumbu#218).
     assert [
              _,
              _,
@@ -365,6 +370,7 @@ defmodule Oneiroi.Brain.TurnTest do
              _,
              _,
              _,
+             %{label: "near-miss"},
              %{label: "transcript", tokens: tokens},
              %{label: "tool_surface"}
            ] =

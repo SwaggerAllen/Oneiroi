@@ -3,14 +3,15 @@ defmodule Oneiroi.Seshat.MemoryAnnotations do
   The corrections beside a record (seshat#136, #141): what a read of a
   journal row, a scene, a message, a letter or an imported original
   shows beside its words, which never change. Read off the filings'
-  rows alone, so a day's renderer can read them without reaching the
-  door itself.
+  rows, with the subject's current labels for legacy day annotations.
   """
 
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.DayDomains
+  alias Oneiroi.Seshat.Effect
   alias Oneiroi.Seshat.Store.MemoryFiling
 
   @doc "Every correction filed on `subject`, oldest first."
@@ -42,12 +43,77 @@ defmodule Oneiroi.Seshat.MemoryAnnotations do
         )
       )
     end)
+    |> DayDomains.resolve(resident_id)
     |> Enum.group_by(& &1.subject)
   end
 
   @doc "A line for each correction of `subject`."
   @spec lines(String.t(), String.t()) :: [String.t()]
   def lines(resident_id, subject), do: Enum.map(of(resident_id, subject), &line/1)
+
+  def rendered(f) do
+    line(f)
+    |> String.replace_prefix(
+      "Correction #{f.number} ",
+      "Correction [#{Effect.domain(Effect.of(f))}] "
+    )
+    |> String.replace(~r/[\r\n]+/, " ")
+  end
+
+  def strip(id, path, text), do: day(id, path, text, :outside, nil)
+
+  def for_room(id, subject, room, visible) do
+    for f <- DayDomains.resolve(of(id, subject), id),
+        room != :outside,
+        visible.(f, room),
+        do: line(f)
+  end
+
+  def day(id, path, text, room, visible) do
+    if String.starts_with?(path, ["journal/", "scenes/"]) and
+         String.contains?(text, "_Annotated: Correction ") do
+      prefix =
+        String.replace(
+          Path.rootname(path),
+          ~r/^(journal|scenes)\/(\d{4}-\d{2}-\d{2})-\d+$/,
+          "\\1/\\2"
+        )
+
+      notes =
+        under(id, prefix <> "#")
+        |> Map.values()
+        |> List.flatten()
+
+      Enum.reduce(notes, text, fn f, body ->
+        show(f, body, room != :outside and visible.(f, room))
+      end)
+    else
+      text
+    end
+  end
+
+  # A pinned copy can still hold the original numbered, multiline
+  # annotation, or a label from before the subject was reclassified.
+  defp show(f, body, visible) do
+    numbered = Regex.escape(line(f))
+
+    words =
+      line(f)
+      |> String.replace_prefix("Correction #{f.number} ", "")
+      |> String.replace(~r/[\r\n]+/, " ")
+      |> Regex.escape()
+
+    pattern =
+      ~r/^((?:(?:  )?- )?)_Annotated: (?:#{numbered}|Correction \[[^\n]*?\] #{words})_(\n|\z)/m
+
+    if visible do
+      Regex.replace(pattern, body, fn _, prefix, ending ->
+        "#{prefix}_Annotated: #{line(f)}_#{ending}"
+      end)
+    else
+      Regex.replace(pattern, body, "")
+    end
+  end
 
   @doc "One correction as a line beside the record: when, why, and the words it corrects."
   @spec line(map()) :: String.t()

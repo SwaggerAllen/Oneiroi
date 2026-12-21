@@ -23,6 +23,7 @@ defmodule Oneiroi.Gaia.Household.Checkins do
       Commands.SetHouseholdClock,
       Commands.SetHouseCheckin,
       Commands.RemoveHouseCheckin,
+      Commands.ScheduleHouseCheckin,
       Commands.RecordHouseCheckinFired
     ]
 
@@ -33,6 +34,8 @@ defmodule Oneiroi.Gaia.Household.Checkins do
       Events.HouseholdClockSet,
       Events.HouseCheckinSet,
       Events.HouseCheckinRemoved,
+      Events.HouseCheckinsCutOver,
+      Events.HouseCheckinScheduled,
       Events.HouseCheckinFired
     ]
 
@@ -44,6 +47,25 @@ defmodule Oneiroi.Gaia.Household.Checkins do
     case Members.member(h, actor) do
       {"witness", _} -> house_checkin(h, c)
       _other -> {:error, Error.new(:gaia_not_a_member, :gaia_household_checkin_not_witness)}
+    end
+  end
+
+  def execute(h, %Commands.ScheduleHouseCheckin{} = c) do
+    cond do
+      c.actor.kind != :job ->
+        {:error, Error.new(:gaia_checkin_invalid, :gaia_checkin_schedule_actor)}
+
+      c.outcome == "cutover" and is_nil(h.checkin_cutover) ->
+        %Events.HouseCheckinsCutOver{actor: c.actor, id: c.id, at: c.at}
+
+      c.outcome == "cutover" or MapSet.member?(h.fired, {c.key, c.day}) ->
+        []
+
+      not current?(h.checkins[c.key], Jason.decode!(c.snapshot)) ->
+        []
+
+      true ->
+        struct!(Events.HouseCheckinScheduled, Map.from_struct(c))
     end
   end
 
@@ -69,6 +91,15 @@ defmodule Oneiroi.Gaia.Household.Checkins do
 
   # ---- apply ----
 
+  def apply(h, %Events.HouseCheckinsCutOver{} = e), do: %{h | checkin_cutover: e.at}
+
+  def apply(h, %Events.HouseCheckinScheduled{} = e) do
+    claims =
+      if e.outcome == "claimed", do: Map.put(h.checkin_claims, e.key, e), else: h.checkin_claims
+
+    %{h | checkin_claims: claims, fired: MapSet.put(h.fired, {e.key, e.day})}
+  end
+
   def apply(%{} = h, %Events.HouseholdClockSet{} = e), do: %{h | zone: e.zone}
 
   def apply(%{} = h, %Events.HouseCheckinSet{} = e),
@@ -81,6 +112,9 @@ defmodule Oneiroi.Gaia.Household.Checkins do
     do: %{h | fired: MapSet.put(h.fired, {e.key, e.day})}
 
   # ---- helpers ----
+
+  defp current?(%{label: label, time: time}, %{"label" => label, "time" => time}), do: true
+  defp current?(_, _), do: false
 
   defp house_checkin(%{zone: zone}, %Commands.SetHouseholdClock{zone: zone}), do: []
 

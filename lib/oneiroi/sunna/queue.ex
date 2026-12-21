@@ -25,18 +25,24 @@ defmodule Oneiroi.Sunna.Queue do
   import Kernel, except: [apply: 2]
 
   alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.BatchOrder
+  alias Oneiroi.Sunna.BoardDecisions
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueRules, as: R
 
   defstruct projects: %{},
+            checkin_names: [],
             templates: %{},
             next_task: 1,
             tasks: %{},
             cut_over: false,
             paused: false,
             batches: %{},
+            orders: %{},
+            labels: %{"feature" => false, "bug" => false, "future-work" => false},
+            migrated: false,
             next_batch: 1,
             backlog_revision: "",
             opened_here: [],
@@ -68,6 +74,18 @@ defmodule Oneiroi.Sunna.Queue do
   ]
 
   # ---- projects and templates ----
+
+  @checkins ~w(resident-checkin house-checkin)
+  def execute(_, %C.DefineTemplate{name: name, actor: a})
+      when name in @checkins and (a.kind != :job or a.id != "checkins"), do: reserved()
+
+  def execute(_, %C.CloseProject{slug: "check-ins"}), do: reserved()
+
+  def execute(_, %C.OpenProject{slug: "check-ins", actor: a})
+      when a.kind != :job or a.id != "checkins", do: reserved()
+
+  def execute(_, %C.OpenTask{project: p, template: t, checkin: nil})
+      when p == "check-ins" or t in @checkins, do: reserved()
 
   def execute(%__MODULE__{} = s, %C.OpenProject{} = c) do
     cond do
@@ -174,6 +192,19 @@ defmodule Oneiroi.Sunna.Queue do
 
   # ---- the backlog (sunna#103) ----
 
+  def execute(%{migrated: true}, %C.MigrateBatches{actor: %{kind: :platform}}), do: []
+
+  def execute(%{backlog_revision: rev}, %type{expected_revision: wanted})
+      when type in [C.ChangeBoard, C.MigrateBatches] and rev != wanted, do: stale_backlog()
+
+  def execute(s, %C.MigrateBatches{actor: %{kind: :platform}} = c),
+    do: BoardDecisions.migrate(s, c)
+
+  def execute(_, %C.MigrateBatches{}),
+    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_batch_platform_only)}
+
+  def execute(s, %C.ChangeBoard{} = c), do: BoardDecisions.execute(s, c)
+
   # Batches are numbered in the order they are made; a witness's.
   def execute(%__MODULE__{next_batch: n}, %C.MakeBatch{actor: %{kind: :witness}} = c) do
     name = if is_binary(c.name) and String.trim(c.name) != "", do: String.trim(c.name)
@@ -193,23 +224,29 @@ defmodule Oneiroi.Sunna.Queue do
       do: stale_backlog()
 
   def execute(%__MODULE__{} = s, %C.ArrangeBacklog{actor: %{kind: :witness}} = c) do
-    case arranged(s, c.entries) do
-      {:ok, entries} ->
-        %E.BacklogArranged{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          entries: entries,
-          revision: c.revision
-        }
+    with :ok <- BoardDecisions.placement(s, c),
+         {:ok, entries} <- arranged(s, c.entries) do
+      %E.BacklogArranged{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        entries: entries,
+        revision: c.revision
+      }
+    else
+      {:error, _} = error ->
+        error
 
       :error ->
         {:error, Error.new(:sunna_queue_invalid, :sunna_queue_backlog_entries)}
     end
   end
 
-  def execute(%__MODULE__{}, %C.ArrangeBacklog{}),
-    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_backlog_witness_only)}
+  def execute(%__MODULE__{} = s, %C.SortBatch{actor: %{kind: :witness}} = c),
+    do: BatchOrder.decide(s, c)
+
+  def execute(%__MODULE__{}, %mod{actor: actor}) when mod in [C.ArrangeBacklog, C.SortBatch],
+    do: may_arrange(actor)
 
   # The house queue's switch (sunna#94): a witness's, said with a note;
   # pausing what is paused, or resuming what runs, is nothing.
@@ -258,14 +295,18 @@ defmodule Oneiroi.Sunna.Queue do
 
   # ---- apply ----
 
-  def apply(%__MODULE__{} = s, %E.ProjectOpened{} = e),
-    do: %{s | projects: Map.put(s.projects, e.slug, %{status: "open", owner: e.owner})}
+  def apply(%__MODULE__{} = s, %E.ProjectOpened{} = e) do
+    s = if e.slug == "check-ins", do: record_checkin_name(s, e.slug, e.actor), else: s
+    %{s | projects: Map.put(s.projects, e.slug, %{status: "open", owner: e.owner})}
+  end
 
   def apply(%__MODULE__{} = s, %E.ProjectClosed{} = e),
     do: %{s | projects: Map.update!(s.projects, e.slug, &%{&1 | status: "closed"})}
 
-  def apply(%__MODULE__{} = s, %E.TemplateDefined{} = e),
-    do: %{s | templates: Map.put(s.templates, e.name, e.layers)}
+  def apply(%__MODULE__{} = s, %E.TemplateDefined{} = e) do
+    s = if e.name in @checkins, do: record_checkin_name(s, e.name, e.actor), else: s
+    %{s | templates: Map.put(s.templates, e.name, e.layers)}
+  end
 
   # A task numbered here, or opened here before the split: its number,
   # project and slug.
@@ -284,11 +325,35 @@ defmodule Oneiroi.Sunna.Queue do
   def apply(%__MODULE__{} = s, %E.CutOver{}), do: %{s | cut_over: true}
   def apply(%__MODULE__{} = s, %E.CutBack{}), do: %{s | cut_over: false}
 
-  def apply(%__MODULE__{} = s, %E.BatchMade{number: n, name: name}),
-    do: %{s | batches: Map.put(s.batches, n, name), next_batch: n + 1}
+  def apply(s, %type{} = e)
+      when type in [
+             E.LabelDefined,
+             E.LabelRetired,
+             E.TaskLabelsChanged,
+             E.BatchCreated,
+             E.BatchRuleSaved,
+             E.BatchRenamed,
+             E.BatchOpened,
+             E.BatchClosed,
+             E.BatchOrderMigrated
+           ],
+      do: BoardDecisions.fold(%{s | backlog_revision: e.revision}, e)
 
-  def apply(%__MODULE__{} = s, %E.BacklogArranged{revision: revision}),
-    do: %{s | backlog_revision: revision || s.backlog_revision}
+  def apply(s, %E.BatchDeleted{} = e) do
+    BoardDecisions.fold(
+      %{s | backlog_revision: e.revision, orders: Map.delete(s.orders, e.number)},
+      e
+    )
+  end
+
+  def apply(s, %E.BatchMade{} = e), do: BoardDecisions.fold(s, e)
+
+  def apply(%__MODULE__{} = s, %mod{} = e) when mod in [E.BacklogArranged, E.BatchSorted],
+    do: %{
+      s
+      | backlog_revision: e.revision || s.backlog_revision,
+        orders: BatchOrder.fold(s, e)
+    }
 
   def apply(%__MODULE__{} = s, %E.QueuePaused{}), do: %{s | paused: true}
   def apply(%__MODULE__{} = s, %E.QueueResumed{}), do: %{s | paused: false}
@@ -366,6 +431,20 @@ defmodule Oneiroi.Sunna.Queue do
 
   # ---- checks ----
 
+  # Replay establishes provenance even for names taken before cutover.
+  defp record_checkin_name(s, name, %{kind: :job, id: "checkins"}),
+    do: %{s | checkin_names: [name | List.delete(s.checkin_names, name)]}
+
+  defp record_checkin_name(s, name, _),
+    do: %{s | checkin_names: List.delete(s.checkin_names, name)}
+
+  defp reserved,
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_yours, :sunna_checkin_reserved,
+         named: "Check-ins are opened only by the schedule"
+       )}
+
   defp task_head_ok(s, c) do
     cond do
       not match?(%{status: "open"}, s.projects[c.project]) ->
@@ -382,6 +461,11 @@ defmodule Oneiroi.Sunna.Queue do
     end
   end
 
+  def may_arrange(%{kind: :witness}), do: :ok
+
+  def may_arrange(_actor),
+    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_backlog_witness_only)}
+
   # An arrangement's entries, read plainly: `%{"batch" => n, "tasks" =>
   # [n], "open" => bool}` or `%{"task" => n, "open" => bool}`.
   defp stale_backlog do
@@ -395,9 +479,12 @@ defmodule Oneiroi.Sunna.Queue do
     read = Enum.map(entries, &entry(s, &1))
     tasks = Enum.flat_map(read, &entry_tasks/1)
 
-    if Enum.all?(read, &is_map/1) and length(tasks) == length(Enum.uniq(tasks)),
-      do: {:ok, read},
-      else: :error
+    batches = for %{"batch" => b} <- read, do: b
+
+    if batches == Enum.uniq(batches) and Enum.all?(read, &is_map/1) and
+         length(tasks) == length(Enum.uniq(tasks)),
+       do: {:ok, read},
+       else: :error
   end
 
   defp arranged(_s, _entries), do: :error
@@ -408,10 +495,10 @@ defmodule Oneiroi.Sunna.Queue do
     open = key(e, "open") == true
 
     cond do
-      is_integer(batch) and Map.has_key?(s.batches, batch) ->
+      is_integer(batch) and match?(%{deleted: false}, s.batches[batch]) ->
         batch_entry(s, batch, key(e, "tasks"), open)
 
-      is_integer(task) and Map.has_key?(s.tasks, task) ->
+      is_integer(task) and rankable?(s, task) ->
         %{"task" => task, "open" => open}
 
       true ->
@@ -421,10 +508,12 @@ defmodule Oneiroi.Sunna.Queue do
 
   defp entry(_s, _e), do: nil
 
+  defp rankable?(s, n), do: match?(%{project: p} when p != "check-ins", s.tasks[n])
+
   defp batch_entry(s, batch, tasks, open) do
     tasks = List.wrap(tasks)
 
-    if Enum.all?(tasks, &Map.has_key?(s.tasks, &1)),
+    if Enum.all?(tasks, &rankable?(s, &1)),
       do: %{"batch" => batch, "tasks" => tasks, "open" => open},
       else: nil
   end

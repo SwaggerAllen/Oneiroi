@@ -349,6 +349,19 @@ defmodule Oneiroi.Brain.TrialTest do
      %{task: 1, asks: "1.1", answerer: "witness:w", decision: "which?", lean: "this one"}},
     {"queue_answer", %{task: 1, question: "1.1/q1", answer: "this one"}},
     {"queue_question_withdraw", %{task: 1, question: "1.1/q1", note: "not needed"}},
+    {"queue_label_define", %{name: "test", meaning: "test", note: "test"}},
+    {"queue_label_retire", %{name: "test", note: "test"}},
+    {"queue_task_labels", %{task: 1}},
+    {"queue_mark", %{task: 1, question: "test"}},
+    {"queue_mark_concern", %{task: 1, concern: "test"}},
+    {"queue_mark_answer", %{task: 1, answer: "test", note: "test"}},
+    {"queue_mark_refer", %{task: 1, recommendation: "test", note: "test"}},
+    {"queue_mark_withdraw", %{task: 1, reason: "test"}},
+    {"queue_batch_make", %{}},
+    {"queue_batch_edit", %{batch: 1}},
+    {"queue_batch_open", %{batch: 1}},
+    {"queue_batch_close", %{batch: 1}},
+    {"queue_batch_delete", %{batch: 1, note: "test"}},
     {"queue_task_note", %{task: 1, note: "predates the pilot"}},
     # A succession is never started, answered or stopped from a trial (janus#3).
     {"succession_propose", %{note: "herons"}},
@@ -396,6 +409,8 @@ defmodule Oneiroi.Brain.TrialTest do
        reason: "never_found",
        account: "Not there."
      }},
+    {"memory_report_effect", %{number: 1, move: "withdraw"}},
+    {"memory_report_found", %{number: 1, found: "bookmark/1"}},
     {"memory_report_answer", %{number: 1, accept: false, note: "no"}},
     {"state_set", %{key: "noticing", text: "Herons at dusk."}},
     {"state_clear", %{key: "noticing"}},
@@ -478,6 +493,7 @@ defmodule Oneiroi.Brain.TrialTest do
   ]
 
   @other [
+    {"noun_record", %{op: "create", kind: "place", text: "The weir", source: "bookmark/1"}},
     {"citation_revoke", %{source: 1, occurrence: 1, note: "Wrong target"}},
     {"citation_restore", %{source: 1, occurrence: 1}},
     {"surface_set_core", %{families: ["journal"]}},
@@ -521,6 +537,9 @@ defmodule Oneiroi.Brain.TrialTest do
 
   defp calls(tools) do
     Enum.map(tools, fn
+      {"queue_" <> operation, args} ->
+        %{name: "queue", arguments: Map.put(args, :action, operation)}
+
       {"surface_" <> operation, args} ->
         %{name: "surface", arguments: Map.put(args, :action, operation)}
 
@@ -584,6 +603,26 @@ defmodule Oneiroi.Brain.TrialTest do
              List.keyfind(answered, "document_classify", 0)
 
     assert {"journal_add", "Added note 1 to #{day}."} == List.keyfind(answered, "journal_add", 0)
+
+    assert {_, noun_answer} = List.keyfind(answered, "noun_record", 0)
+
+    assert [
+             %{
+               "op" => "create",
+               "id" => noun,
+               "noun" => noun,
+               "text" => "The weir",
+               "kind" => "place"
+             },
+             %{
+               "op" => "first",
+               "noun" => noun,
+               "id" => "observation/" <> _,
+               "source" => "bookmark/1"
+             }
+           ] = Jason.decode!(noun_answer)
+
+    assert "noun/" <> _ = noun
 
     assert {"seed_plant", "Planted seed #1."} == List.keyfind(answered, "seed_plant", 0)
 

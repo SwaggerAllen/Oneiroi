@@ -21,6 +21,7 @@ import type {
   QueueMove,
   QueueOverview,
   QueueBacklog,
+  QueueSortPreview,
   BacklogArranged,
   QueueSpec,
   QueueTaskPage,
@@ -77,6 +78,7 @@ import type {
   CoderSettingsSet,
   TrussRetried,
   RetrievalCount,
+  TurnLearning,
   ScheduleToday,
   Session,
   Tag,
@@ -865,7 +867,11 @@ const resetBody = (reason: string, template?: string | null): QueueResetBody => 
 export function queueRoutes(base: string) {
   return {
     queue: () => call<QueueOverview>('GET', base),
+    queueAction: <T = {ok: boolean}>(args: object) => call<T>('POST', `${base}/actions`, args),
     queueBacklog: () => call<QueueBacklog>('GET', `${base}/backlog`),
+    queueSortPreview: (batch: number) => call<QueueSortPreview>('GET', `${base}/backlog/sort/${batch}`),
+    queueApplySort: (batch: number, { members, waits, leftovers }: Pick<QueueSortPreview, 'members' | 'waits' | 'leftovers'>) =>
+      call<{ ok: true }>('PUT', `${base}/backlog/sort/${batch}`, { members, waits, leftovers }),
     queueArrange: (entries: BacklogArranged[], revision?: string) => call<{ ok: true }>('PUT', `${base}/backlog`, { entries, revision }),
     queueMakeBatch: (name: string | null) => call<{ number: number }>('POST', `${base}/batches`, { name }),
     queueActivities: (filter: { who?: string; view?: string[]; project?: string; type?: string; task?: number }) => {
@@ -973,6 +979,8 @@ export interface ToolUseRow {
 export type ToolUseAudience = 'household' | 'platform' | { resident: string };
 
 export const api = {
+  nouns: (id: string) => read<{ documents: NounDocument[]; proposals: string[] }>(`/v1/residents/${id}/nouns`),
+  decideNounKind: (id: string, kind: string, agree: boolean) => call<{ agreed: boolean }>('POST', `/v1/residents/${id}/noun-kinds`, { kind, agree }),
   toolUse: (audience: ToolUseAudience) => {
     const scope = audience === 'platform' ? 'ops' : audience === 'household' ? 'household' : `residents/${audience.resident}`;
     return read<{ counts: ToolUseRow[] }>(`/v1/${scope}/tool-use`);
@@ -1357,6 +1365,8 @@ export const api = {
     call<ContextPreview>('POST', `/v1/residents/${residentId}/sessions/${key}/preview`, { text }),
 
   indexNow: (residentId: string) => call<IndexNow>('GET', `/v1/residents/${residentId}/index`),
+  turnLearning: (residentId: string, turnRef: string) =>
+    call<TurnLearning>('GET', `/v1/residents/${residentId}/retrieval/turns/${encodeURIComponent(turnRef)}`),
   retrieval: (residentId: string) => call<RetrievalCount[]>('GET', `/v1/residents/${residentId}/retrieval`),
   bookmarks: (residentId: string) => call<Bookmark[]>('GET', `/v1/residents/${residentId}/bookmarks`),
   // The navigator (S2: kumbukumbu#57, #58, seshat#52): bookmarks by page or
@@ -1615,6 +1625,8 @@ export const api = {
   // with the version a correction binds to (seshat#135).
   memoryReports: (residentId: string) => call<MemoryReports>('GET', `/v1/residents/${residentId}/memory-reports`),
   memoryReport: (residentId: string, n: number) => call<MemoryReadback>('GET', `/v1/residents/${residentId}/memory-reports/${n}`),
+  moveMemoryEffect: (residentId: string, number: number, move: string, confirm?: string) =>
+    call<{ text: string; confirm?: string }>('POST', '/v1/residents/' + residentId + '/memory-reports/' + number + '/effect', { move, confirm }),
   correctMemory: (residentId: string, correction: MemoryCorrection) => call<MemoryFilingAnswer>('POST', `/v1/residents/${residentId}/memory-reports/corrections`, correction),
   openMemoryNotice: (residentId: string, notice: string) => call<MemoryReports>('POST', `/v1/residents/${residentId}/memory-reports/notices/open`, { notice }),
   memoryAnnotations: (residentId: string, subject: string) =>
@@ -2184,3 +2196,14 @@ export interface BookmarkProposal {
     bookmark: { number: number; line: string | null; summary: string | null; private: boolean } | null;
   } | null;
 }
+
+export type NounPart = {
+  id: string; op: string; actor: string; text?: string; observed?: string; recorded: string; source?: string;
+  inference?: boolean; superseded_by?: string; supersedes?: string; disagreement?: string; disagrees?: string;
+  portrait?: string; links?: string[]; cites?: string[]; state?: string; reason?: string;
+};
+export type NounDocument = {
+  noun: string; sides: string[]; name: string; kind: string; full: boolean; retired: boolean;
+  observations: NounPart[]; aliases: NounPart[]; history: NounPart[]; history_label: string;
+  summary: NounPart | null; backlinks: { noun: string; observation: string }[];
+};

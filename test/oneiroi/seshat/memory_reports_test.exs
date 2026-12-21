@@ -7,6 +7,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
   use Oneiroi.DataCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
 
+  alias Commanded.Aggregates.Aggregate
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -31,7 +32,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding", [])
     resident = Fixtures.resident!(witness)
     :ok = Gaia.name_witness(witness.id, "Andrew", andrew)
-    Fixtures.declare_domains!(resident.id, witness.id, ~w(recovery))
+    Fixtures.declare_domains!(resident.id, witness.id, ~w(recovery duet))
     {:ok, key} = Kumbukumbu.main_session(resident.id, witness.id, andrew)
     {:ok, dir} = SimaQian.repository_dir(resident.id)
 
@@ -75,6 +76,367 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       )
 
     :ok = AgathosDaimon.agree_contract(ctx.id, v, "yes", ctx.lily)
+  end
+
+  defp face_book(ctx) do
+    {:ok, 1} =
+      Kumbukumbu.add_bookmark(
+        ctx.id,
+        %{
+          session_key: ctx.key,
+          anchor_ref: "old",
+          line: "Assam",
+          summary: "Black tea",
+          turns_back: 1,
+          anchor_at: Clock.now()
+        },
+        ctx.lily
+      )
+
+    "bookmark/1"
+  end
+
+  defp miss(nil),
+    do: %{
+      kind: "not_found",
+      what: "the missing cup",
+      reason: "never_found",
+      looked_named: ["tried notes"],
+      account: "I missed a detail."
+    }
+
+  defp miss(target), do: Map.merge(miss(nil), %{reason: "found_later", found: target})
+
+  defp corrected(subject, old, new),
+    do: %{
+      kind: "correction",
+      subject: subject,
+      old: old,
+      new: new,
+      reason: "name",
+      account: "I mixed up a name."
+    }
+
+  defp changed(ctx, n) do
+    {:ok, r} = Seshat.memory_filing(ctx.id, n, ctx.lily)
+    r.effect
+  end
+
+  defp request("report_found", n, target), do: %{action: "report_found", number: n, found: target}
+  defp request(move, n, _), do: %{action: "report_effect", move: move, number: n}
+
+  defp move(c, args, ref) do
+    {answer, _} = Tools.execute("memory", Jason.encode!(args), turn(c, ref))
+    answer
+  end
+
+  defp confirmed(ctx, args, ref) do
+    preview = move(ctx, args, ref)
+    assert preview =~ "Preview only", preview
+    [_, code] = Regex.run(~r/confirm: "([0-9a-f]{10})"/, preview)
+    Map.put(args, :confirm, code)
+  end
+
+  defp events(ctx) do
+    {:ok, rows} = Oneiroi.EventStore.read_stream_forward("memory-reports-" <> ctx.id)
+    for %{data: %Seshat.Events.MemoryEffectMoved{} = e} <- rows, do: e.move
+  end
+
+  # The old wire shape has no effect. Exercise the real aggregate and projection.
+  defp legacy(ctx, reason, target, key) do
+    kind = if reason == "name", do: "correction", else: "not_found"
+
+    record =
+      cond do
+        target == "bookmark/1" -> "bookmark"
+        reason == "name" -> "design"
+        target -> "transcript"
+        true -> "record"
+      end
+
+    report = %{
+      "memory_kind" => kind,
+      "reason" => reason,
+      "record_kind" => record,
+      "body" => "I missed a detail.",
+      "day" => "2026-10-26"
+    }
+
+    command = %Seshat.MemoryReportCommands.FileMemory{
+      id: ctx.id,
+      actor: ctx.lily,
+      at: Clock.now(),
+      kind: kind,
+      key: key,
+      reason: reason,
+      subject: target,
+      record_kind: record,
+      found: if(kind == "not_found", do: target),
+      what: "the missing cup",
+      how: if(kind == "correction", do: "in_place"),
+      report: report,
+      account: report["body"]
+    }
+
+    {:ok, [e]} = Seshat.MemoryReportsRouter.dispatch_sited(command)
+    e.number
+  end
+
+  test "M1 previews name each family, state and domain without filing", c do
+    path = "design/name.md"
+    {:ok, _} = Seshat.write(c.id, path, "Marta", c.lily)
+    {:ok, _} = Seshat.journal_add(c.id, nil, "note", "Marta", c.lily)
+    day = Oneiroi.Sunna.today(c.id).day
+    say(c, c.key, "past", "Marta")
+    target = "transcript/#{c.key}#past"
+    run(c, "transcript_read", %{session: c.key, message: "past"}, "p")
+    run(c, "library_read", %{path: path}, "p")
+    run(c, "journal_read", %{day: day}, "p")
+
+    for {args, words} <- [
+          {corrected(path, "Marta", "Martha"), ["applied", "common room", "document's domain"]},
+          {corrected("journal/#{day}#1", "Marta", "Martha"),
+           ["applied", "day file", "library search"]},
+          {corrected(target, "Marta", "Martha"), ["shown_beside", "active", "Not yet acted"]},
+          {miss(nil), ["open", "report_found"]},
+          {miss(target), ["no_effect", "transcript"]}
+        ] do
+      preview = run(c, "memory_report", args, "p")
+      for word <- words, do: assert(preview =~ word, preview)
+    end
+
+    nothing_landed(c)
+  end
+
+  test "M2 filing a face promises no retrieval success", c do
+    answer = file(c, miss(face_book(c)), "f")
+
+    for text <- [answer, run(c, "memory_report_list", %{number: 1}, "list")] do
+      assert text =~ "active"
+      assert text =~ "Not yet acted"
+      assert text =~ "Nothing yet shows it works"
+    end
+  end
+
+  test "M3 report_found adds a dated citation once and leaves both parts unchanged", c do
+    target = face_book(c)
+    file(c, miss(nil), "f")
+    [before] = Seshat.memory_filings(c.id)
+    sent = reports(c)
+    args = confirmed(c, request("report_found", 1, target), "add")
+    assert events(c) == []
+    assert move(c, args, "add") =~ "active"
+    assert events(c) == ["report_found"]
+    [afterwards] = Seshat.memory_filings(c.id)
+    assert Map.delete(before, :effect) == Map.delete(afterwards, :effect)
+    assert afterwards.reason == "never_found" and is_nil(afterwards.found)
+    assert %{target: ^target, moves: [%{"at" => date}]} = changed(c, 1)
+    assert date =~ "2026-"
+    assert reports(c) == sent and length(sent) == 1
+    assert Seshat.memory_notices(c.id, "witness") == []
+  end
+
+  test "an identity file is a place found with no effect", c do
+    assert file(c, miss("SOUL.md"), "identity") =~ "no_effect"
+    assert changed(c, 1).state == "no_effect"
+  end
+
+  test "she can file from a turn with an audience", c do
+    t = Map.put(turn(c, "filing"), :audience, %{kind: "household", id: "house"})
+    args = miss(nil)
+    preview = Tools.run("memory_report", Jason.encode!(args), t)
+    [_, code] = Regex.run(~r/confirm: "([0-9a-f]{10})"/, preview)
+    Tools.run("memory_report", Jason.encode!(Map.put(args, :confirm, code)), t)
+    assert changed(c, 1).state == "open"
+  end
+
+  # Commanded emits dispatch stop synchronously before the service reads
+  # the projected answer. Reopen the stream and check what it replayed.
+  def restart_ledger(
+        _,
+        _,
+        %{
+          execution_context: %{
+            command: %Seshat.MemoryReportCommands.MoveMemoryEffect{id: id} = command
+          }
+        },
+        {id, owner}
+      ) do
+    stream = "memory-reports-" <> id
+    ledger = Seshat.MemoryReportLedger
+    :ok = Aggregate.shutdown(Oneiroi.Commanded, ledger, stream)
+
+    {:ok, ^stream} =
+      Commanded.Aggregates.Supervisor.open_aggregate(Oneiroi.Commanded, ledger, stream)
+
+    state = Aggregate.aggregate_state(Oneiroi.Commanded, ledger, stream)
+    send(owner, {:replayed, command.move, ledger.execute(state, command)})
+  end
+
+  def restart_ledger(_, _, _, _), do: :ok
+
+  test "M4 each same-key move survives aggregate restart and a later restore", c do
+    target = face_book(c)
+    file(c, miss(nil), "f")
+    legacy(c, "found_later", target, "old")
+
+    handler = {__MODULE__, c.id}
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:commanded, :application, :dispatch, :stop],
+        &__MODULE__.restart_ledger/4,
+        {c.id, self()}
+      )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
+
+    answers =
+      for {move, n} <- [{"report_found", 1}, {"withdraw", 1}, {"restore", 1}, {"activate", 2}] do
+        args = request(move, n, target)
+        args = if move in ~w(report_found activate), do: confirmed(c, args, move), else: args
+        first = move(c, args, move)
+        refute first =~ "Not done"
+
+        assert_received {:replayed, ^move, []}
+
+        assert move(c, args, move) == first
+        first
+      end
+
+    assert move(c, request("withdraw", 1, nil), "withdraw") == Enum.at(answers, 1)
+    assert changed(c, 1).state == "active"
+    assert events(c) == ~w(report_found withdraw restore activate)
+  end
+
+  test "M5 fresh repeats and invalid moves name the state and write nothing", c do
+    target = face_book(c)
+    file(c, miss(nil), "f")
+    file(c, miss(target), "later")
+    args = request("report_found", 1, target)
+    move(c, confirmed(c, args, "first"), "first")
+    assert move(c, args, "again") =~ "active"
+
+    assert move(c, request("report_found", 1, "bookmark/2"), "different") =~
+             "2026-"
+
+    assert move(c, request("report_found", 2, target), "other") =~ "active"
+
+    for move <- ["restore", "activate"] do
+      answer = move(c, request(move, 1, nil), "invalid")
+      assert answer =~ "Not done" and answer =~ "active"
+    end
+
+    assert {:error, e} =
+             Seshat.memory_move(
+               c.id,
+               %{"move" => "withdraw", "number" => 1},
+               c.witness,
+               turn(c, "his")
+             )
+
+    assert e.details[:named] =~ "filer"
+    move(c, request("withdraw", 1, nil), "w")
+    assert move(c, request("withdraw", 1, nil), "w2") =~ "Already withdrawn since"
+    assert move(c, request("activate", 1, nil), "a") =~ "withdrawn"
+    assert events(c) == ["report_found", "withdraw"]
+  end
+
+  test "malformed move arguments name the problem and leave the effect alone", c do
+    target = face_book(c)
+    file(c, miss(target), "filed")
+
+    for {args, field} <- [
+          {request("stop", 1, nil), "move"},
+          {request("withdraw", "1x", nil), "number"},
+          {Map.put(request("withdraw", 1, nil), :confirm, "wrong"), "confirm"},
+          {Map.put(request("withdraw", 1, nil), :found, target), "found"}
+        ] do
+      answer = move(c, args, "bad")
+      assert answer =~ field, answer
+    end
+
+    assert changed(c, 1).state == "active"
+    assert events(c) == []
+  end
+
+  test "M6 legacy filings fold by kind and opt in against the actual surface", c do
+    target = face_book(c)
+    say(c, c.key, "past", "Monday")
+    msg = "transcript/#{c.key}#past"
+    path = "design/name.md"
+    {:ok, _} = Seshat.write(c.id, path, "Corrected", c.lily)
+    legacy(c, "found_later", target, "a")
+    legacy(c, "name", path, "b")
+    legacy(c, "never_found", nil, "c")
+    legacy(c, "never_found", nil, "d")
+    legacy(c, "found_later", msg, "e")
+    assert Enum.map(1..5, &changed(c, &1).state) == ~w(inactive applied open open inactive)
+    assert read_file(c, path) == "Corrected"
+    original = Enum.map(Seshat.memory_filings(c.id), & &1.report)
+
+    for {n, move, cite, state} <- [
+          {1, "activate", nil, "active"},
+          {3, "report_found", target, "active"},
+          {4, "report_found", msg, "no_effect"},
+          {5, "activate", nil, "no_effect"}
+        ] do
+      args = request(move, n, cite)
+      assert move(c, args, "p") =~ state
+      assert move(c, confirmed(c, args, "p"), "p") =~ state
+      assert changed(c, n).state == state
+    end
+
+    assert Enum.map(Seshat.memory_filings(c.id), & &1.report) == original
+    assert events(c) == ~w(activate report_found report_found activate)
+  end
+
+  test "M19 legacy activation and found additions intersect the opt-in turn with the subject",
+       c do
+    :ok = Kumbukumbu.tag_domain(c.id, c.key, "old", nil, "duet", c.witness)
+    say(c, c.key, "old", "Tea")
+    target = face_book(c)
+    legacy(c, "found_later", target, "a")
+    legacy(c, "never_found", nil, "b")
+    :ok = Kumbukumbu.tag_domain(c.id, c.key, "opt", nil, "recovery", c.witness)
+
+    for {n, action} <- [{1, "activate"}, {2, "report_found"}] do
+      args = request(action, n, target)
+      assert move(c, confirmed(c, args, "opt"), "opt") =~ "active"
+      effect = changed(c, n)
+      assert Enum.sort(Enum.map(effect.domains, & &1["domain"])) == ~w(duet recovery)
+
+      for room <- [[], [hd(effect.domains)], [List.last(effect.domains)]] do
+        refute Seshat.Effect.visible?(%{"domains" => effect.domains}, room)
+      end
+    end
+  end
+
+  test "M15 applied corrections stand and the next correction uses the current words", c do
+    path = "design/name.md"
+    {:ok, _} = Seshat.write(c.id, path, "Marta", c.lily)
+    run(c, "library_read", %{path: path}, "first")
+    file(c, corrected(path, "Marta", "Martha"), "first")
+    target = face_book(c)
+    run(c, "bookmark_open", %{number: 1}, "book")
+    file(c, corrected(target, "Assam", "Ceylon"), "book")
+    {:ok, _} = Seshat.journal_add(c.id, nil, "note", "Marta", c.lily)
+    day = Oneiroi.Sunna.today(c.id).day
+    run(c, "journal_read", %{day: day}, "journal")
+    file(c, corrected("journal/#{day}#1", "Marta", "Martha"), "journal")
+
+    for n <- 1..3, move <- ~w(withdraw restore activate report_found) do
+      answer = move(c, request(move, n, target), "move")
+      assert answer =~ "Not done" and answer =~ "applied", answer
+    end
+
+    assert events(c) == []
+    assert [_] = Kumbukumbu.revisions(c.id)
+    assert read_file(c, "journal/#{day}.md") =~ "Martha"
+    assert run(c, "library_read", %{path: path}, "next") =~ "Martha"
+    assert file(c, corrected(path, "Martha", "Mary"), "next") =~ "memory report 4"
+    assert read_file(c, path) =~ "Mary"
   end
 
   defp turn(ctx, ref),
@@ -275,7 +637,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     nothing_landed(ctx)
   end
 
-  test "case 5: a journal row's wrong name keeps the row word for word, an annotation beside it, the day shown annotated",
+  test "M10 case 5: a journal row's wrong name keeps the row word for word, an annotation beside it, the day shown annotated",
        ctx do
     {:ok, _} = Seshat.journal_add(ctx.id, nil, "note", "Lunch with Marta at noon.", ctx.lily)
     day = Oneiroi.Sunna.today(ctx.id).day
@@ -297,8 +659,11 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     assert %{entries: [%{text: "Lunch with Marta at noon."}]} = Seshat.journal_day(ctx.id, day)
     shown = run(ctx, "journal_read", %{day: day}, "t5b")
     assert shown =~ "Lunch with Marta at noon."
+    assert shown =~ "Correction 1"
     assert shown =~ "“Marta” should read “Martha”"
-    assert read_file(ctx, "journal/#{day}.md") =~ "_Annotated: Correction 1"
+    assert read_file(ctx, "journal/#{day}.md") =~ "_Annotated: Correction [common room]"
+    refute read_file(ctx, "journal/#{day}.md") =~ "Correction 1"
+    assert %{state: "applied", count: nil} = changed(ctx, 1)
   end
 
   test "case 6: her correction of his human/ document is refused, and she can still write to him",
@@ -327,7 +692,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     nothing_landed(ctx)
   end
 
-  test "case 7: a not-found found later in a bookmark, her two searches named by hand: the private part keeps both and links the bookmark, the report carries neither, nothing in retrieval moves",
+  test "case 7: a not-found found later in a bookmark, her two searches named by hand: the private part keeps both and links the bookmark, the report carries neither, the bookmark stays unchanged",
        ctx do
     {:ok, n} =
       Kumbukumbu.add_bookmark(
@@ -371,7 +736,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     refute text =~ "bookmark/"
     for s <- searches, do: refute(text =~ s)
 
-    # Nothing in retrieval moves, and nobody is told (seshat#140, #141).
+    # The bookmark stays unchanged, and nobody is told (seshat#140, #141).
     assert Kumbukumbu.bookmark(ctx.id, n) == before
     assert Kumbukumbu.revisions(ctx.id) == []
     assert Seshat.memory_notices(ctx.id, "witness") == []
@@ -513,7 +878,6 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
   ]
 
   for {shape, account, boundary} <- @traversal_shapes, kind <- ["correction", "not_found"] do
-    @shape shape
     @account account
     @boundary boundary
     @kind kind
@@ -741,7 +1105,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     assert bell(ctx) == []
   end
 
-  test "an in-place correction of a portrait goes through the portrait check: one no seed has earned is refused, nothing recorded",
+  test "portrait corrections name her superseding observation, nothing recorded",
        ctx do
     path = "portraits/marta.md"
 
@@ -767,7 +1131,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       )
 
     assert answer =~ "Not done"
-    assert answer =~ "not earned yet"
+    assert answer =~ "superseding noun observation"
     nothing_landed(ctx)
     assert read_file(ctx, path) =~ "Met her in 2019."
   end

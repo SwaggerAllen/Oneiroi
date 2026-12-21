@@ -36,19 +36,33 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :key]
   end
 
+  defmodule CheckinsCutOver do
+    use Oneiroi.Event, version: 1, fields: [:id]
+  end
+
+  defmodule CheckinRunChanged do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :household, :task, :act, :run_id, :action, :turn, :reason, :number]
+  end
+
   defmodule CheckinFired do
     # Recorded before the wake: the firing row the spec asks for.
-    use Oneiroi.Event, version: 1, fields: [:id, :key, :day]
+    use Oneiroi.Event, version: 2, added: [:snapshot], fields: [:id, :key, :day, :snapshot]
   end
 
   defmodule CheckinMissed do
     # Later than the late window, so it did not fire: said, never silent.
-    use Oneiroi.Event, version: 1, fields: [:id, :key, :day]
+    use Oneiroi.Event, version: 2, added: [:snapshot], fields: [:id, :key, :day, :snapshot]
   end
 
   defmodule WakeDeferred do
     # A wake inside quiet hours waits for their end (spec §6.7).
-    use Oneiroi.Event, version: 1, fields: [:id, :key, :day, :until], instants: [:until]
+    use Oneiroi.Event,
+      version: 2,
+      added: [:reason],
+      fields: [:id, :key, :day, :until, :reason],
+      instants: [:until]
   end
 
   defmodule DayOpened do

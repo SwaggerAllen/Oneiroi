@@ -31,7 +31,7 @@
       "tool_calls": []
     },
     {
-      "content": "#1 <day> the garden\n\n0 more not shown; bookmark (action: open, number) reads any, bookmark (action: list) pages back through the rest, and transcript (action: search) reaches past the index. When you reply, memory (action: feedback, used: [numbers]) says which of these the turn used. Give no_memory: true alone if the turn called for none.",
+      "content": "bookmark <slug>:bookmark/1 — the garden\n\n0 more not shown; bookmark (action: open, number) reads any, bookmark (action: list) pages back through the rest, and transcript (action: search) reaches past the index. When you reply, memory (action: feedback, used: [numbers]) says which of these the turn used. Give no_memory: true alone if the turn called for none.",
       "role": "system",
       "tool_calls": []
     },
@@ -58,7 +58,7 @@
       "tool_calls": []
     },
     {
-      "content": "Folded families: book, commitment, contract, correspondence, digest, document, habit, household, intention, judgement, kind, letter, oracle, platform, plugin, presence, queue, research, rounds, scene, schedule, seed, soul, source, succession, surface, trial, writing. Call action: help on a family to list its actions.",
+      "content": "Folded families: book, commitment, contract, correspondence, digest, document, habit, household, intention, judgement, kind, letter, noun, oracle, platform, plugin, presence, queue, research, rounds, scene, schedule, seed, soul, source, succession, surface, trial, writing. Call action: help on a family to list its actions.",
       "role": "system",
       "tool_calls": []
     },
@@ -90,6 +90,7 @@
     "letter",
     "library",
     "memory",
+    "noun",
     "oracle",
     "platform",
     "plugin",

@@ -178,6 +178,23 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   day or scenes day document carries them in its own text, from the
   server. Not built: annotations beside a message or a letter she sent,
   which live in Chat and Mail rather than this tab.
+- **A filing's effect** (seshat#185 to #188,
+  kumbukumbu#226 to #228). The preview of **Propose a correction** and
+  of **Correct** shows the server's effect line beside the platform
+  report: the family (`applied`, `shown_beside` or none), what will
+  change and in which domain, and for an in-place correction that the new
+  words take the document's domain. `reports/<n>` gains an **Effect**
+  block for every filing, hers and his: the family; the state
+  (`open`, `inactive`, `active`, `withdrawn`, `applied` or
+  `no_effect`) and since when; each move with when and by whom; and
+  how many times it has acted, the last turn it acted in and which
+  records and how, or that it has not yet acted, never worded as a
+  success; each active period shown; a record change reads `applied`
+  with what changed and where, and no count. On a filing of his own,
+  **Withdraw**, **Restore** and, for one filed before effects,
+  **Activate** (previewed first, as a filing is) are offered by its
+  state; her filings show none of them, since only the filer moves an
+  effect. A refusal is the server's line, naming the state.
 - **Add a document of yours** (`new`, top of the tree): a name and its
   words, written in your folder, human/<your name>/ (seshat#81), which
   she reads and never edits. The first time, it asks the name you go by
@@ -226,6 +243,17 @@ and change provenance, or a proposal's kind, pair, weeks and disposition.
 Private co-use rows can appear only in a qualifying free-time session's
 words and in the copy she chooses to share. Surface defaults, selections
 and consent are changed by her tool calls.
+
+Open **Noun documents** in Records (kumbukumbu#203 to #213, seshat#175). Her noun documents
+take the place of the portraits folder: each noun opens with its kind, its
+name and aliases, whether it is a placeholder or a full document or
+retired, her summary labelled as her current reading, its observations
+(each dated, with its source, its recorder, an inference marked, a
+superseded one marked beside what superseded it, a disagreement shown as
+held), its links and backlinks, and its history under the one label every
+reader sees. The witness's view shows only the parts his reads reach,
+with nothing marking what is absent, and offers no control that writes a
+noun. The witness decides proposed kinds in the list.
 
 ## Tool-use counts
 

@@ -223,8 +223,15 @@ defmodule Oneiroi.Brain.Session do
   # A wake taken: answered at once, its turn's answer sent to `waiter`
   # when it ends (`waited/4`).
   def handle_call({:wake, item, waiter}, _from, state) do
-    item = %{item | ref: item.ref || Kumbukumbu.turn_ref()}
-    {:reply, :ok, enqueue(state, Map.put(item, :from, waiter))}
+    # Decide here, in queue order, so no other turn can slip in between
+    # the availability check and admission (sunna#193, #261).
+    if state.running && get_in(item.opts, [:wake_refs, :checkin_run]) do
+      GenServer.reply(waiter, {:error, Error.new(:brain_session_busy, :brain_checkin_busy)})
+      {:reply, :ok, state}
+    else
+      item = %{item | ref: item.ref || Kumbukumbu.turn_ref()}
+      {:reply, :ok, enqueue(state, Map.put(item, :from, waiter))}
+    end
   end
 
   # Its caller stopped waiting (brain#166): the turn's answer goes to
@@ -333,7 +340,7 @@ defmodule Oneiroi.Brain.Session do
 
         task =
           Task.Supervisor.async_nolink(@tasks, fn ->
-            timed_turn(id, key, item, last, opts, domain)
+            run_turn(id, key, item, last, opts, domain)
           end)
 
         running = item |> Map.put(:task, task) |> Map.put(:batch, batch)
@@ -341,6 +348,19 @@ defmodule Oneiroi.Brain.Session do
 
       {:empty, _queue} ->
         %{state | running: nil}
+    end
+  end
+
+  defp run_turn(id, key, item, last, opts, domain) do
+    case get_in(opts, [:wake_refs, :checkin_run]) do
+      nil ->
+        timed_turn(id, key, item, last, opts, domain)
+
+      run ->
+        case Oneiroi.Sunna.checkin_start(id, run, item.ref) do
+          :ok -> timed_turn(id, key, item, last, opts, domain)
+          error -> {:refused_start, error}
+        end
     end
   end
 
@@ -446,7 +466,18 @@ defmodule Oneiroi.Brain.Session do
     )
   end
 
+  defp done(%{running: item} = state, {:refused_start, error}) do
+    if item.from, do: GenServer.reply(item.from, error)
+    next(%{state | running: nil})
+  end
+
   defp done(%{running: item} = state, result) do
+    run = get_in(item.opts, [:wake_refs, :checkin_run])
+
+    if run do
+      Oneiroi.Sunna.checkin_end(state.resident_id, run, item.ref, result)
+    end
+
     cond do
       item.from -> GenServer.reply(item.from, result)
       Map.get(item, :late) -> settle_late(item.late, result)

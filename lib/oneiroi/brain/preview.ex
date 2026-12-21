@@ -188,7 +188,7 @@ defmodule Oneiroi.Brain.Preview do
 
   defp in_full("index", _name),
     do:
-      "The index by recency. The next turn ranks it against your words instead (kumbukumbu#46), which costs an embedding, so a preview cannot show that turn's; once a turn has run, its \"drew on\" list shows what it was given."
+      "The preview lists bookmarks by recency. When the turn runs, it can use embeddings to search memory for each paragraph of your draft."
 
   defp in_full("character", name),
     do:

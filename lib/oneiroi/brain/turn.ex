@@ -90,6 +90,7 @@ defmodule Oneiroi.Brain.Turn do
     :ledger,
     :c0,
     :extended_to,
+    :common_us,
     surface: %{},
     mode: :chat,
     guarded?: false,
@@ -333,9 +334,14 @@ defmodule Oneiroi.Brain.Turn do
   defp finish_open(%{dropped_call: _} = turn, _row, _text), do: {turn, []}
 
   defp finish_open(turn, row, text) do
-    %{messages: messages, injections: injections, reach_context: reach_context} =
-      Assembly.build(row, turn, text)
+    %{
+      messages: messages,
+      injections: injections,
+      reach_context: reach_context,
+      common_us: us
+    } = Assembly.build(row, turn, text)
 
+    turn = %{turn | common_us: us}
     # Once-only notices join the recorded context of the turn that tells
     # them, after its other sections (brain#41, kumbukumbu#174).
     turn = %{
@@ -375,6 +381,17 @@ defmodule Oneiroi.Brain.Turn do
     do: Capture.conclude({{:stopped, :safe_word, ""}, turn}, turn)
 
   defp converse({turn, messages}) do
+    if turn.common_us,
+      do:
+        Oneiroi.Apsu.common_delivery(
+          turn.turn_ref,
+          :platform,
+          nil,
+          "platform",
+          turn.common_us,
+          turn.injections
+        )
+
     turn
     |> Loop.converse(messages, 0)
     |> Capture.conclude(turn)
@@ -546,7 +563,7 @@ defmodule Oneiroi.Brain.Turn do
           label: i.label,
           tokens: i.tokens,
           reason: i.reason,
-          text: Map.get(i, :text) || Map.get(contents, i.label),
+          text: preview_text(i, contents),
           run: Map.get(i, :run, true)
         }
       end)
@@ -558,6 +575,13 @@ defmodule Oneiroi.Brain.Turn do
       compacts_first: Compaction.due?(turn)
     }
   end
+
+  # The recency index keeps its citation separately from the bookmark line.
+  # Preview entries have no cites field, so keep both in the displayed text.
+  defp preview_text(%{label: "near-miss", considered: [_], cites: [cite], text: line}, _),
+    do: "#{cite} — #{line}"
+
+  defp preview_text(i, contents), do: Map.get(i, :text) || Map.get(contents, i.label)
 
   defp guarded?(row), do: Map.get(row, :admission) in ["forming", "witness_only"]
 
@@ -635,6 +659,7 @@ defmodule Oneiroi.Brain.Turn do
       started_at: turn.started_at,
       prefix: prefix ++ Assembly.adapter_sections(row, runtime),
       sections: sections,
+      common_us: index.common_us,
       near_misses: Plugins.Index.near_misses(index, row.slug),
       reach_doors: Map.get(index, :doors, []),
       capacity: Assembly.capacity_alarm(prefix),

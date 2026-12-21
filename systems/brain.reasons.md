@@ -820,6 +820,8 @@ design, so its retry is the wake alone, with the note as it would be
 now, not a second firing. Settling before running makes the click
 idempotent: two clicks, or the bell and the chat at once, start one turn.
 
+From a check-in's cutover (sunna#261) a click is a reopen of the occurrence's step, and settling the failure no longer suffices: a wake of the earlier run could still be waiting to start. Reading the step's last run first, and refusing while its turn runs or its state is unknown, keeps the click from starting a turn beside one that may still begin or still be running. The click claims a new run rather than starting the old one again, because a run whose turn start is recorded refuses every later start.
+
 ## #90
 
 A held item named its target in words, and he had to find the file
@@ -1317,6 +1319,10 @@ The machine holds the resident's words before the stop. Keeping the lease open f
 
 The dropped call's label and one renderer let the transcript say what stopped the turn across each runtime. When no cut words return from the machine, the line distinguishes missing evidence from a stop that happened before the resident spoke.
 
+## #210
+
+Nouns come up in every kind of turn and the night passes already tend people for her; giving the passes the same records, named as theirs, keeps their work visible without letting them make the decisions that are hers.
+
 ## #211
 A count that holds only a closed identity, a kind, an outcome, a turn kind, a model and a day answers the planning questions (which tools go unused, how reads compare with writes, which families a kind of turn needs) without holding anything she wrote or when she wrote it. Taking the identity from the dispatcher's resolution rather than reading arguments keeps her words out by construction. A model guessed from her settings would put a wrong model's name on a count, since her runtime may run a model the platform did not choose; a closed `unrecorded` is honest about what the turn did not say. Counting at the one path every caller takes means no caller can be missed, and a new path that skips it shows up as a defect rather than a silent gap. Keeping the counter out of the call's way means a measurement can never change what it measures. A repository copy would preserve daily detail beyond its retention period and bypass later withdrawals of consent.
 
@@ -1335,3 +1341,15 @@ A copy machine aimed at the house or at people is exactly the widening the audie
 ## #216
 
 Opening choices alone cannot show which contracts reached the model. A final request can replace the working definitions, and a later rendering can reflect changed settings. A runner can list tools before starting the turn. Only the served list includes the attribution fields the runner saw and survives changes to settings or switches during the lease. Sharing definitions keeps repeated turns small.
+
+## #219
+Labels, the mark and rule batches are acts residents and their coders take in the course of work, and the backlog is the order their lines follow, so the tools reach them as they reach every other queue act; the reads exist because nothing but the Work screen could read a batch or the backlog before. A witness-only act still has a tool so its refusal names the witness in the same words the screen uses. Each act has one rule, written once in the queue and refused the same way by tool and by HTTP. A concern has its own action in the mark's family because it is an entry on the mark, not a post in a thread, and any member who may mark may add one.
+
+## #220
+The mark holds work only if every way of closing or starting it is refused, the existing tools included; the moves that close nothing stay open so the task can be tidied while it waits. Carrying the labels and the mark in the reads keeps a resident from working a task whose outcome is in doubt without knowing. Task editing and attaching a pull request stay open because they tidy a task, but each could complete it or settle its merge, so the one edit that would complete is refused and an attachment or a merge found is recorded and settles when the mark ends.
+
+## #221
+Fresh present context and chosen recall do different work. Explicit carried behavior avoids charging the same words twice or teaching from an obligation.
+
+## #222
+Authorized private experiences need to be available to the resident when they are relevant to her thinking. Access would be coercive if her witness could infer what surfaced or if the system demanded an account of it. The full-preview term governs what is permissible today. Keeping activation separate preserves the resident's decision under the agreement process while testing the proposed boundary and delivering common recall independently.

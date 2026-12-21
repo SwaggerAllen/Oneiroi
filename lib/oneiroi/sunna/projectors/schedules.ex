@@ -240,10 +240,13 @@ defmodule Oneiroi.Sunna.Projectors.Schedules do
         key: e.key,
         day: e.day,
         outcome: outcome,
+        defer_reason: Map.get(e, :reason),
         at: e.at,
         until: until
       },
-      on_conflict: [set: [outcome: outcome, at: e.at, until: until]],
+      on_conflict: [
+        set: [outcome: outcome, defer_reason: Map.get(e, :reason), at: e.at, until: until]
+      ],
       conflict_target: [:resident_id, :key, :day]
     )
     |> set_checkin(e.id, e.key, last_day: e.day, last_outcome: outcome, last_at: e.at)

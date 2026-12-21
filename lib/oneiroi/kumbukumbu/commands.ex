@@ -210,11 +210,13 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :ref,
         :uses,
         :embedding_model,
+        :learning,
         :outputs,
         :feedback,
         :feedback_record,
         :paths,
-        :citation_paths
+        :citation_paths,
+        :reports
       ]
   end
 

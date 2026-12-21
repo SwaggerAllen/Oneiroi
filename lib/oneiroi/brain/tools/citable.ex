@@ -146,6 +146,8 @@ defmodule Oneiroi.Brain.Tools.Citable do
       note: ~w(reason)
     ],
     {"memory", "report_answer"} => [note: ~w(note)],
+    {"memory", "report_effect"} => [name: ~w(confirm), choice: ~w(move)],
+    {"memory", "report_found"} => [name: ~w(confirm found)],
     {"memory", "tag_apply"} => [name: ~w(slug target_id), choice: ~w(target_kind)],
     {"memory", "tag_propose"} => [note: ~w(note), name: ~w(slug)],
     {"oracle", "ask"} => [choice: ~w(audience), name: ~w(to)],
@@ -166,6 +168,39 @@ defmodule Oneiroi.Brain.Tools.Citable do
     {"plugin", "propose"} => [choice: ~w(change), name: ~w(key), note: ~w(note)],
     {"presence", "read"} => [name: ~w(item)],
     {"presence", "stage"} => [name: ~w(item), choice: ~w(kind), composition: ~w(text)],
+    {"queue", "label_define"} => [
+      name: ~w(resident name),
+      choice: ~w(space),
+      decision: ~w(meaning note)
+    ],
+    {"queue", "label_retire"} => [name: ~w(resident name), choice: ~w(space), decision: ~w(note)],
+    {"queue", "task_labels"} => [name: ~w(resident), choice: ~w(space)],
+    {"queue", "mark"} => [name: ~w(resident answerer), choice: ~w(space), decision: ~w(question)],
+    {"queue", "mark_concern"} => [name: ~w(resident), choice: ~w(space), decision: ~w(concern)],
+    {"queue", "mark_answer"} => [
+      name: ~w(resident),
+      choice: ~w(space answer class),
+      decision: ~w(note outcome)
+    ],
+    {"queue", "mark_refer"} => [
+      name: ~w(resident),
+      choice: ~w(space recommendation),
+      decision: ~w(note outcome)
+    ],
+    {"queue", "mark_withdraw"} => [name: ~w(resident), choice: ~w(space), decision: ~w(reason)],
+    {"queue", "batch_make"} => [
+      name: ~w(resident name preview),
+      choice: ~w(space position),
+      decision: ~w(rule)
+    ],
+    {"queue", "batch_edit"} => [
+      name: ~w(resident name preview),
+      choice: ~w(space),
+      decision: ~w(rule)
+    ],
+    {"queue", "batch_open"} => [name: ~w(resident), choice: ~w(space)],
+    {"queue", "batch_close"} => [name: ~w(resident), choice: ~w(space)],
+    {"queue", "batch_delete"} => [name: ~w(resident), choice: ~w(space), decision: ~w(note)],
     {"queue", "answer"} => [decision: ~w(answer), name: ~w(question resident), choice: ~w(space)],
     {"queue", "archive"} => [decision: ~w(note), name: ~w(resident), choice: ~w(space)],
     {"queue", "decide"} => [
@@ -216,6 +251,11 @@ defmodule Oneiroi.Brain.Tools.Citable do
     {"schedule", "free_time_once"} => [name: ~w(day time)],
     {"schedule", "free_time_plan"} => [statement: ~w(text)],
     {"schedule", "free_time_set"} => [],
+    {"noun", "record"} => [
+      statement: ~w(text),
+      choice: ~w(op kind),
+      name: ~w(noun source observed other supersedes disagrees domain person part)
+    ],
     {"seed", "cite"} => [statement: ~w(intention journal resume stance), name: ~w(turn)],
     {"seed", "graduate"} => [choice: ~w(door to_kind), name: ~w(door_turn to_id), note: ~w(note)],
     {"seed", "plant"} => [statement: ~w(text)],

@@ -1,6 +1,7 @@
 defmodule Oneiroi.Sunna.SchedulesTest do
   @moduledoc "The schedule through its exports and the tick, in the resident's zone: firing, missing, deferring, free time, dates, the wake into the brain."
   use Oneiroi.DataCase, async: false
+  use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -33,6 +34,11 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     Fake.clear()
     Fake.reply("Good morning.", for: resident.id)
     {:ok, witness: witness, id: resident.id, actor: actor}
+  end
+
+  defp checkin_job(id) do
+    [job] = all_enqueued(worker: Sunna.WorkWorker, args: %{checkin_step: id})
+    assert :ok = perform_job(Sunna.WorkWorker, job.args)
   end
 
   defp transcript(ctx, key) do
@@ -82,6 +88,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
 
   test "a check-in fires once inside its window, opens the day, and wakes the main session with the core's note",
        ctx do
+    Fixtures.agreed!(ctx.id, ctx.witness.id)
     {:ok, key} = Sunna.set_checkin(ctx.id, nil, "morning", "08:05", ctx.actor)
     assert :ok = Sunna.tick(ctx.id)
 
@@ -92,6 +99,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
 
     Clock.Fake.advance(5 * 60)
     assert :ok = Sunna.tick(ctx.id)
+    checkin_job(ctx.id)
 
     assert %{
              day: "2026-10-26",
@@ -109,13 +117,17 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert note.content =~ "This is your morning check-in, at 08:05"
     assert note.content =~ "Your next check-in is morning at 08:05"
     assert reply.role == "assistant" and reply.content == "Good morning."
-    assert [%{key: "chat", calls: 1}] = Nisaba.spend(ctx.id, :witness, :purpose, @since)
+
+    assert [%{key: "chat", calls: 1}, %{key: "embeddings", calls: 1}] =
+             Nisaba.spend(ctx.id, :witness, :purpose, @since)
 
     # Once a day whatever restarts: the next tick inside the window is no second wake.
     Clock.Fake.advance(60)
     assert :ok = Sunna.tick(ctx.id)
     assert [_, _] = transcript(ctx, main)
-    assert [%{key: "chat", calls: 1}] = Nisaba.spend(ctx.id, :witness, :purpose, @since)
+
+    assert [%{key: "chat", calls: 1}, %{key: "embeddings", calls: 1}] =
+             Nisaba.spend(ctx.id, :witness, :purpose, @since)
   end
 
   test "one set or changed after its time today waits for tomorrow; one past the window is missed, said rather than silent",
@@ -189,7 +201,9 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert note.content =~ ~s|letter (action: "send") with in_reply_to|
     refute note.content =~ "secret words"
     assert reply.content == "Good morning."
-    assert [%{key: "chat", calls: 1}] = Nisaba.spend(ctx.id, :witness, :purpose, @since)
+
+    assert [%{key: "chat", calls: 1}, %{key: "embeddings", calls: 1}] =
+             Nisaba.spend(ctx.id, :witness, :purpose, @since)
 
     # Left unread, it wakes nothing again.
     Clock.Fake.advance(60)
@@ -497,6 +511,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
 
   test "quiet hours defer a wake to their end, written in the firing row; crossing midnight and clearing",
        ctx do
+    Fixtures.agreed!(ctx.id, ctx.witness.id)
     :ok = Sunna.set_quiet_hours(ctx.id, "07:00", "09:00", ctx.actor)
     {:ok, key} = Sunna.set_checkin(ctx.id, nil, "morning", "08:05", ctx.actor)
     Clock.Fake.advance(5 * 60)
@@ -518,6 +533,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
 
     Clock.Fake.advance(25 * 60)
     assert :ok = Sunna.tick(ctx.id)
+    checkin_job(ctx.id)
     assert %{firings: [%{key: ^key, outcome: "fired"}]} = Sunna.today(ctx.id)
     assert [%{kind: "main"}] = Kumbukumbu.sessions({:resident, ctx.id})
 
@@ -538,6 +554,8 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   # from pre-existing parts and write stuff in myself").
   test "a check-in's note carries the witness's words and the parts he checked, in the catalog's order",
        ctx do
+    Fixtures.agreed!(ctx.id, ctx.witness.id)
+
     {:ok, key} =
       Sunna.set_checkin(ctx.id, nil, "morning", "08:05", ctx.actor,
         parts: ["needs_you", "plan", "free_time"],
@@ -562,6 +580,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
 
     Clock.Fake.advance(5 * 60)
     assert :ok = Sunna.tick(ctx.id)
+    checkin_job(ctx.id)
 
     {:ok, main} = Kumbukumbu.main_session(ctx.id, ctx.witness.id, ctx.actor)
     assert [note | _] = transcript(ctx, main)
@@ -711,7 +730,9 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     {:ok, _session, [note, reply]} = Kumbukumbu.transcript({:resident, ctx.id}, key)
     assert note.role == "system" and note.content =~ "This is your free time, Lily"
     assert reply.content == "Good morning."
-    assert [%{key: "free_time", calls: 1}] = Nisaba.spend(ctx.id, :witness, :purpose, @since)
+
+    assert [%{key: "embeddings", calls: 1}, %{key: "free_time", calls: 1}] =
+             Nisaba.spend(ctx.id, :witness, :purpose, @since)
 
     assert %{
              free_times: [%{time: "08:00", today: "ran"}],
@@ -921,6 +942,8 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   # at its hour, waits, and fires the moment it is compiled, carrying it;
   # a reader that stays silent is waited out to the bound, never forever.
   test "a check-in with the digest part waits for its digest and fires carrying it", ctx do
+    Fixtures.agreed!(ctx.id, ctx.witness.id)
+
     {:ok, _key} =
       Sunna.set_checkin(ctx.id, nil, "morning", "08:05", ctx.actor, parts: ["digest"])
 
@@ -944,6 +967,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     # Compiled: the next tick fires, and the note carries it, not the asking.
     Clock.Fake.advance(60)
     assert :ok = Sunna.tick(ctx.id)
+    checkin_job(ctx.id)
     assert [note, _reply] = transcript(ctx, main)
     assert note.content =~ "Digest #1 is in: #{path}, 1 item(s)."
     refute note.content =~ "Asked of the reader"
@@ -951,6 +975,8 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   end
 
   test "a check-in waiting on a silent reader fires at the bound, the digest still asked", ctx do
+    Fixtures.agreed!(ctx.id, ctx.witness.id)
+
     {:ok, _key} =
       Sunna.set_checkin(ctx.id, nil, "morning", "08:05", ctx.actor, parts: ["digest"])
 
@@ -964,6 +990,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
 
     Clock.Fake.advance(60)
     assert :ok = Sunna.tick(ctx.id)
+    checkin_job(ctx.id)
     assert [note, _reply] = transcript(ctx, main)
     assert note.content =~ "Digest #1 was already asked and is not compiled yet"
     # One digest, asked once: the wait never asks again.

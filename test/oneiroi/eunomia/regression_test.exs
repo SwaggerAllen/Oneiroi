@@ -126,7 +126,13 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     assert {:error, %Eunomia.Error{kind: :eunomia_no_such_run}} = Eunomia.run_detail(id, "nope")
 
     # Billed under regression: the witness's view sees it, the resident's does not.
-    assert [%{key: "regression", calls: 4}] = Nisaba.spend(id, :witness, :purpose, @since)
+    # Each trial embeds its opening once and answers once (eunomia#10).
+    embedding = Oneiroi.Config.fetch!(:kumbukumbu, :embedding_model)
+
+    assert %{"m1" => 2, "m2" => 2, embedding => 4} ==
+             Map.new(Nisaba.spend(id, :witness, :model, @since), &{&1.key, &1.calls})
+
+    assert [%{key: "regression", calls: 8}] = Nisaba.spend(id, :witness, :purpose, @since)
     assert [] = Nisaba.spend(id, :resident, :purpose, @since)
   end
 

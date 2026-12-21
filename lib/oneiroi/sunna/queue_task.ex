@@ -101,6 +101,7 @@ defmodule Oneiroi.Sunna.QueueTask do
   alias Oneiroi.Sunna.QueueTask.Holders
   alias Oneiroi.Sunna.QueueTask.Layers
   alias Oneiroi.Sunna.QueueTask.Listening
+  alias Oneiroi.Sunna.QueueTask.Marks
   alias Oneiroi.Sunna.QueueTask.MergePass
   alias Oneiroi.Sunna.QueueTask.Questions
   alias Oneiroi.Sunna.QueueTask.Reset
@@ -122,6 +123,7 @@ defmodule Oneiroi.Sunna.QueueTask do
     Closing,
     Waits,
     Questions,
+    Marks,
     MergePass,
     Reset,
     Listening,
@@ -158,6 +160,7 @@ defmodule Oneiroi.Sunna.QueueTask do
         start_layer: c.start_layer || 0,
         links: List.wrap(c.links),
         source: c.source,
+        checkin: c.checkin,
         template_version: c.template_version
       }
     end
@@ -174,13 +177,32 @@ defmodule Oneiroi.Sunna.QueueTask do
   # part's; every other command lifts the resting steps it touches after
   # its own events (sunna#225).
   def execute(%__MODULE__{} = s, %command{} = c) do
-    with :ok <- Questions.refuse_move(s, c) do
-      case part!(command, :handles) do
-        Rests -> Rests.execute(s, c)
-        part -> Rests.around(s, c, &decide(part, &1, &2), &apply/2)
-      end
+    with :ok <- scheduled_move(s, c), :ok <- Questions.refuse_move(s, c) do
+      Marks.around(s, c, fn -> dispatch_part(part!(command, :handles), s, c) end, &apply/2)
     end
   end
+
+  defp scheduled_move(s, c) do
+    case s.tasks[Map.get(c, :task)] do
+      %{scheduled: true} -> checkin_move(c)
+      _ -> :ok
+    end
+  end
+
+  defp checkin_move(%{actor: %{kind: :job, id: "checkins"}}), do: :ok
+
+  defp checkin_move(%type{})
+       when type in [C.NoteTask, C.DropTask, C.SkipActivity, C.BlockActivity], do: :ok
+
+  defp checkin_move(_),
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_ready, :sunna_checkin_schedule_only,
+         named: "The schedule runs this check-in. Retry a failed or blocked step."
+       )}
+
+  defp dispatch_part(Rests, s, c), do: Rests.execute(s, c)
+  defp dispatch_part(part, s, c), do: Rests.around(s, c, &decide(part, &1, &2), &apply/2)
 
   defp decide(Listening, s, c), do: Listening.execute(s, c)
   defp decide(part, s, c), do: Listening.around(s, c, &part.execute/2, &apply/2)
@@ -205,10 +227,12 @@ defmodule Oneiroi.Sunna.QueueTask do
       end
 
     task = %{
+      scheduled: not is_nil(e.checkin),
       number: e.number,
       status: "open",
       layers: layers,
       owner: e.owner,
+      outcome: e.outcome,
       project: e.project,
       slug: e.slug,
       next_k: Acts.next_k(layers),

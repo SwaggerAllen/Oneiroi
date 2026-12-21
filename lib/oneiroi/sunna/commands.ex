@@ -11,16 +11,24 @@ defmodule Oneiroi.Sunna.Commands do
     use Oneiroi.Command, fields: [:id, :key]
   end
 
+  defmodule CutOverCheckins do
+    use Oneiroi.Command, fields: [:id]
+  end
+
+  defmodule ChangeCheckinRun do
+    use Oneiroi.Command, fields: [:id, :household, :task, :act, :run_id, :action, :turn, :reason]
+  end
+
   defmodule FireCheckin do
-    use Oneiroi.Command, fields: [:id, :key, :day]
+    use Oneiroi.Command, fields: [:id, :key, :day, :snapshot]
   end
 
   defmodule MissCheckin do
-    use Oneiroi.Command, fields: [:id, :key, :day]
+    use Oneiroi.Command, fields: [:id, :key, :day, :snapshot]
   end
 
   defmodule DeferWake do
-    use Oneiroi.Command, fields: [:id, :key, :day, :until]
+    use Oneiroi.Command, fields: [:id, :key, :day, :until, :reason]
   end
 
   defmodule SetFreeTime do

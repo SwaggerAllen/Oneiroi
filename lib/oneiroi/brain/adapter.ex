@@ -209,6 +209,8 @@ defmodule Oneiroi.Brain.Adapter do
                actor
              ),
            :ok <- told(resident_id, "notice" in given, actor) do
+        measure(t, opts, injections)
+
         {:ok,
          %{
            turn_ref: turn_ref,
@@ -221,6 +223,19 @@ defmodule Oneiroi.Brain.Adapter do
       end
     end
   end
+
+  defp measure(%{common_us: nil}, _, _), do: :ok
+
+  defp measure(t, opts, injections),
+    do:
+      Oneiroi.Apsu.common_delivery(
+        t.turn_ref,
+        :adapter,
+        opts[:adapter],
+        opts[:runtime],
+        t.common_us,
+        injections
+      )
 
   defp fetch(resident_id) do
     case Oneiroi.AgathosDaimon.fetch(resident_id) do

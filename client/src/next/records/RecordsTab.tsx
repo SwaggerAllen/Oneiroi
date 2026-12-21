@@ -13,6 +13,7 @@ import { ImportBook } from './ImportBook';
 import { MemoryReportsPage, Readback } from './MemoryReports';
 import { PasteConversation } from './PasteConversation';
 import * as css from './records.css';
+import { Nouns } from './Nouns';
 import { Tree } from './Tree';
 import { Viewer } from './Viewer';
 
@@ -46,7 +47,9 @@ export function RecordsTab({ residentId, path }: { residentId: string; path: str
   const empty = <div className={css.emptyPage}>Choose a record from the tree.</div>;
   let page = wide ? empty : tree;
   let citation: Citation | null = null;
-  if (path.startsWith('doc/')) {
+  if (path === 'nouns' || /^(doc|cite)\/(noun|observation|alias|portraits)\//.test(path)) {
+    page = <Nouns residentId={residentId} target={path === 'nouns' ? '' : path.slice(path.indexOf('/') + 1)} onOpen={push} onBack={back} />;
+  } else if (path.startsWith('doc/')) {
     page = <Viewer residentId={residentId} slug={slug} path={path.slice(4)} onCite={openCite} onOpen={push} onBack={back} onGone={() => go({ tab: 'records', path: '' })} />;
   } else if (path.startsWith('history/')) {
     page = <History residentId={residentId} path={path.slice(8)} onBack={back} />;

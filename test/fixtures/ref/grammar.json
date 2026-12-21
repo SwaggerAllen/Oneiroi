@@ -1,6 +1,6 @@
 {
   "note": "The citation grammar and the record kinds every parser reads (apsu#63, #65): Oneiroi.Ref.Grammar and Oneiroi.Ref.Kinds on the server, and each client parser (client#38). test/oneiroi/kernel/ref_test.exs holds the server to it; client/src/next/chat/cite.test.ts and the other parsers' tests hold the client. Each text lists every occurrence it yields, in order of first appearance, each distinct string once: kind, ref, scope (null for a legacy pull request whose repository is unnamed), server (null in a short form), identity (the target's identity as the grammar computes it without the database: a document's path with its extension, a record's id, a session and its turn or sequence, a thread's id, a repository and number, a repository and path), pin, anchor, canonical (the string a write stores, with `server` as this server's name; null for a malformed pin and for the ledger's sequence, which only resolution maps to its turn), count, and malformed (the reason) where the pin is malformed. A text that yields nothing says why. Outcomes that need the database (an unknown scope, an ambiguous commit, a turn not found) are resolution's and held by the server's tests. Since grammar version 2 (apsu#70): a letter and a letter to her next self are record kinds; a house's and a succession's queue takes task, step and question; code takes a numbered decision; `refs` lists which refs of those kinds are exact (a malformed ref is refused at write and shown back, never read as its nearest valid ref); `decision_documents` is the build's table of systems/ and screens/ documents a short form `<name>#<n>` names, read as a decision of the repository `pulls_repo` names and stored exactly as written. Since grammar version 3 (apsu#71): code takes a numbered `section` of a document (`section/<path without .md>/<number>`, each component without a leading zero); a resident's scope takes an outside `message` and a `reply_draft`, numbered records; a house's and a resident's `thread` ref may name one reply (`<id>/<n>`), a succession's none; `spec §<n>` is the spec's section short form, read by the docs check's own pattern as a section of the repository `pulls_repo` names and stored exactly as written; and the prose shorthand beside it yields nothing.",
-  "grammar_version": 3,
+  "grammar_version": 4,
   "slug": "lily",
   "server": "home.example",
   "pulls_repo": "owner/repo",
@@ -13,6 +13,9 @@
     "transcript",
     "habit",
     "seed",
+    "noun",
+    "alias",
+    "observation",
     "soul",
     "commitment",
     "web",

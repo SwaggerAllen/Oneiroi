@@ -8,6 +8,60 @@ defmodule OneiroiWeb.LibraryController do
 
   plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_library_not_witnessed)
 
+  # Raw noun histories and legacy portrait versions never cross the
+  # witness route. The noun endpoint projects their readable history.
+  plug :projected_only
+
+  defp projected_only(%{params: %{"path" => [folder | _]}} = conn, _)
+       when folder in ["portraits", "nouns"] do
+    conn |> send_resp(404, "") |> halt()
+  end
+
+  defp projected_only(conn, _), do: conn
+
+  operation(:nouns,
+    summary: "Nouns and their histories under the witness's direct read rights",
+    parameters: [id: [in: :path, type: :string]],
+    responses: [ok: {"Noun documents", "application/json", %Schema{type: :object}}]
+  )
+
+  def nouns(conn, %{"id" => id}) do
+    {docs, _} = Seshat.NounBook.read(id, {:witness, actor(conn).id}, :outside)
+    {rows, _} = Seshat.NounBook.load(id)
+    proposals = for e <- rows, e["op"] == "propose_kind", do: e["kind"]
+    decided = for e <- rows, e["op"] in ~w(approve_kind refuse_kind), do: e["kind"]
+
+    conn
+    |> put_resp_header("cache-control", "no-store")
+    |> json(%{documents: docs, proposals: Enum.uniq(proposals -- decided)})
+  end
+
+  operation(:noun_kind,
+    summary: "Decide a proposed noun kind",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"A kind decision", "application/json",
+       %Schema{
+         type: :object,
+         required: [:kind, :agree],
+         properties: %{kind: %Schema{type: :string}, agree: %Schema{type: :boolean}}
+       }},
+    responses: [ok: {"Decision", "application/json", %Schema{type: :object}}]
+  )
+
+  def noun_kind(conn, %{"id" => id, "kind" => kind, "agree" => agree}) when is_boolean(agree) do
+    op = if agree, do: "approve_kind", else: "refuse_kind"
+
+    case Seshat.Nouns.write(id, %{"op" => op, "kind" => kind}, actor(conn)) do
+      {:ok, _} -> json(conn, %{agreed: agree})
+      {:error, why} when is_binary(why) -> conn |> put_status(422) |> json(%{error: why})
+      other -> respond(conn, other)
+    end
+  end
+
+  def noun_kind(conn, _),
+    do: conn |> put_status(422) |> json(%{error: "Give the kind and agree."})
+
   operation(:index,
     summary:
       "The library: the kinds registry, every registered document with its status, the files waiting to be adopted, the latest index runs",
@@ -24,7 +78,11 @@ defmodule OneiroiWeb.LibraryController do
       # Her shelf (seshat#51): the system's kinds, then her own, whose
       # folders the Records tree shows.
       kinds: Seshat.kinds(id),
-      documents: id |> Seshat.documents() |> Enum.map(&document/1),
+      documents:
+        id
+        |> Seshat.documents()
+        |> Enum.reject(&String.starts_with?(&1.path, ["portraits/", "nouns/"]))
+        |> Enum.map(&document/1),
       unadopted: Seshat.unadopted(id),
       runs: id |> Seshat.index_runs(5) |> Enum.map(&run/1)
     })

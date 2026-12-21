@@ -5,6 +5,7 @@ defmodule Oneiroi.Brain.Tools.Practice do
   """
 
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Ethos
   alias Oneiroi.HuginnMuninn
@@ -214,9 +215,9 @@ defmodule Oneiroi.Brain.Tools.Practice do
       rows ->
         intentions = Ethos.intentions(turn.resident_id)
 
-        Enum.map_join(
+        Delivery.listed(
           rows,
-          "\n",
+          "habit",
           &("##{&1.number} #{&1.name} (#{&1.stance}): habit #{&1.habit}, connection #{&1.connection}, cited on #{&1.days} day(s)" <>
               trigger_line(&1.trigger) <>
               revised_line(&1.revisions) <> intended(intentions, &1.number))
@@ -292,7 +293,7 @@ defmodule Oneiroi.Brain.Tools.Practice do
         "No commitments made."
 
       rows ->
-        Enum.map_join(rows, "\n", &commitment_line/1)
+        Delivery.listed(rows, "commitment", &commitment_line/1)
     end
   end
 
@@ -300,8 +301,11 @@ defmodule Oneiroi.Brain.Tools.Practice do
 
   def call("figure_list", _args, turn) do
     case HuginnMuninn.figures(turn.resident_id) do
-      [] -> "No figures yet."
-      rows -> Enum.map_join(rows, "\n", &"figure/#{&1.key} #{&1.label}: #{&1.value} (#{&1.kind})")
+      [] ->
+        "No figures yet."
+
+      rows ->
+        Delivery.listed(rows, "figure", &"figure/#{&1.key} #{&1.label}: #{&1.value} (#{&1.kind})")
     end
   end
 

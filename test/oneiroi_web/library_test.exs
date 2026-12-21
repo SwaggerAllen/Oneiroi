@@ -74,10 +74,20 @@ defmodule OneiroiWeb.LibraryTest do
     assert %{"content" => "# A\n\nSee."} =
              conn |> get("#{base}/publish-copy/writing/a.md") |> json_response(200)
 
-    assert [%{"path" => "wiki/w.md"} | _] =
+    assert [
+             %{
+               "path" => "wiki/w.md",
+               "indexed_path" => "wiki/w.md",
+               "lineage" => lineage,
+               "ordinal" => 2,
+               "text" => "A page."
+             }
+             | _
+           ] =
              hits =
              conn |> get("#{base}/search", %{q: "page"}) |> json_response(200)
 
+    assert is_binary(lineage)
     Enum.each(hits, &assert_schema(&1, "LibraryHit", spec))
 
     assert [%{"from_path" => "writing/a.md"}] =

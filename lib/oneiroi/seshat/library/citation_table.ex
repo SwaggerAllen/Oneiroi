@@ -40,7 +40,10 @@ defmodule Oneiroi.Seshat.CitationTable do
     case :persistent_term.get({__MODULE__, :table}, nil) do
       nil ->
         kinds =
-          Enum.uniq(Ref.record_kinds() ++ Enum.map(Kinds.all(), & &1.kind) ++ user_kinds())
+          Enum.uniq(
+            ["portraits"] ++
+              Ref.record_kinds() ++ Enum.map(Kinds.all(), & &1.kind) ++ user_kinds()
+          )
 
         table = Ref.pattern(kinds)
 

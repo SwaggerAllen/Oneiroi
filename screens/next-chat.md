@@ -254,3 +254,20 @@ Not built:
   keyboard reaches each);
 - reading a non-main session's transcript from Sessions;
 - message virtualization;
+
+**Whole-record recall and private preview.**
+The context inspector shows common lines and selection summaries. Open
+Memory evidence to read the turn's authorized facts by target. Each shows
+the recorded routes, timing, revision or pin, origin paths and selection
+budget where available. An empty path and an unrecorded one read
+differently. The learning record adds feedback, use citations and each
+weight change with its two ends, step and values before and after
+(kumbukumbu#219 and kumbukumbu#220). Opening the inspector reads the
+context and traversal runs again. After the agreement change and activation required by
+brain#222, the server witness preview assembles only its authorized public
+sections. The standing agreement is the only
+notice of the private exception. Neither preview, transcript nor
+inspector signals private recall with a completeness flag, placeholder,
+counter, token delta, tool receipt naming the target or hidden route.
+In the local fixture, the resident can inspect the complete private input through her own
+protected surface. Voluntarily spoken words remain in the conversation.

@@ -82,6 +82,7 @@ defmodule Oneiroi.Sunna.WorkRest do
   def stopped?(_words), do: false
 
   # The words for each hold, in the order sunna#94 lists them.
+  defp held({:questionable, words}), do: words
   defp held({:slot, slot_words, act}), do: "#{slot_words}: #{act}"
   defp held({:closed, act}), do: "#{act} is ready but its backlog entry is closed"
   defp held({:task_waits, act, n}), do: "#{act} waits on task ##{n}"

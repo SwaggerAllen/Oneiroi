@@ -1,0 +1,727 @@
+defmodule Oneiroi.Brain.Recall do
+  @moduledoc """
+  Assemble the common allocation from the owners' current rows. The projection
+  lasts one assembly. Each paragraph queries the same admitted corpus.
+  """
+
+  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Uses
+  alias Oneiroi.Config
+  alias Oneiroi.Eunomia
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.CommonRecall.Candidate
+  alias Oneiroi.Kumbukumbu.Memories
+  alias Oneiroi.Ref
+  alias Oneiroi.Seshat
+
+  @common [%{"kind" => "common_room"}]
+  @epoch ~U[1970-01-01 00:00:00Z]
+
+  def recency(turn, carried) do
+    id = turn.resident_id
+    marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
+    room = Kumbukumbu.domain_now(id, turn.session_key)
+    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+
+    allowed =
+      CommonRecall.admit(id, bookmarks(marks), room, audience)
+      |> MapSet.new(& &1.citation)
+
+    rows =
+      for b <- marks.rows,
+          not b.private,
+          ref = "bookmark/#{b.number}",
+          ref not in carried,
+          ref in allowed or (b.domain_key != nil and b.domain_key != room),
+          do: b
+
+    index = Memories.ranked_index(id, turn.session_key, nil, rows)
+    lines = for n <- index.included, do: %{target: "bookmark/#{n}", paragraph: nil, pairs: []}
+
+    Map.put(index, :retrieval_run, %{
+      query_count: 0,
+      fallback: true,
+      paragraphs: [],
+      candidates: [],
+      placed: lines,
+      unplaced: []
+    })
+  end
+
+  # The lexical-only comparison used by the whole-record fixtures.
+  def assemble(turn, slug, text, nil, carried) do
+    build(
+      turn,
+      slug,
+      text,
+      Memories.ranked_index(turn.resident_id, turn.session_key, nil),
+      carried
+    )
+  end
+
+  def assemble(turn, slug, text, vector, carried) when is_list(vector),
+    do: assemble(turn, slug, text, %{queries: [{text, vector}]}, carried)
+
+  def assemble(turn, slug, _text, %{queries: queries}, carried) do
+    ctx = Oneiroi.Scope.batch(fn -> snapshot(turn, slug, carried) end)
+    retrieve(ctx, queries, :live)
+  end
+
+  @doc false
+  def compare(turn, fixtures, carried) do
+    # Comparison holds a read-only snapshot and can only use cached faces.
+    ctx = snapshot(Map.put(turn, :mode, :preview), turn.slug, carried)
+
+    for %{text: text, opening: opening} = fixture <- fixtures do
+      whole = [{text, opening.whole}]
+
+      arms =
+        for {arm, queries} <- [a: whole, b: whole, c: opening.queries], into: %{} do
+          {arm, comparison_arm(ctx, turn, queries, arm)}
+        end
+
+      fixture |> Map.delete(:opening) |> Map.put(:arms, arms)
+    end
+  end
+
+  defp comparison_arm(ctx, turn, queries, arm) do
+    index =
+      if Enum.any?(queries, &elem(&1, 1)),
+        do: retrieve(ctx, queries, arm),
+        else: recency(turn, ctx.carried)
+
+    lines =
+      if index[:pieces],
+        do: Enum.map(index.pieces, & &1.text),
+        else: Enum.take(String.split(index.text, "\n"), length(index.included))
+
+    %{lines: lines, doors: index.doors, run: index.retrieval_run}
+  end
+
+  defp retrieve(ctx, queries, mode) do
+    numbers = for %{citation: "bookmark/" <> n} <- ctx.rows, do: String.to_integer(n)
+
+    # A cold report face may embed and wait for its projection outside the read transaction.
+    matches =
+      for {_, vector} <- queries do
+        Memories.face_matches(ctx.id, ctx.room, vector, ctx.audience, ctx.mode, numbers)
+      end
+
+    Oneiroi.Scope.batch(fn ->
+      rank_queries(ctx, queries, mode, numbers, matches)
+    end)
+  end
+
+  defp rank_queries(ctx, queries, mode, numbers, matches) do
+    slug = ctx.slug
+
+    results =
+      for {{words, vector}, faces} <- Enum.zip(queries, matches) do
+        base =
+          Memories.common_index(
+            ctx.id,
+            ctx.key,
+            vector,
+            numbers,
+            ctx.marks.rows,
+            {ctx.room, faces}
+          )
+
+        {base, query(ctx, words, base, if(mode != :a, do: vector))}
+      end
+
+    {bases, prepared} = Enum.unzip(results)
+    lists = for query <- prepared, do: query.(ctx.docs)
+    seeds = bases |> Enum.flat_map(& &1.seeds) |> Enum.uniq()
+    runs = for %{traversal: run} <- bases, run, do: run
+    base = Map.put(hd(bases), :traversal, runs)
+
+    draw =
+      if mode == :live,
+        do: Enum.shuffle(Enum.filter(elem(hd(lists), 1), &(&1.kind == "bookmark"))),
+        else: []
+
+    select = fn lists ->
+      CommonRecall.select_many(lists, draw, MapSet.new(), CommonRecall.limits())
+    end
+
+    result = select.(lists)
+
+    paragraphs =
+      Enum.zip_with(result.run.paragraphs, queries, fn p, {words, _} -> %{p | text: words} end)
+
+    result = put_in(result.run.paragraphs, paragraphs)
+    index = build_index(base, result, slug, seeds, bases)
+    doors = bases |> Enum.flat_map(& &1.doors) |> Enum.uniq()
+    index = Memories.append_doors(index, ctx.marks.rows, doors)
+
+    with_holds(index, ctx.alternatives, fn docs ->
+      result = select.(for query <- prepared, do: query.(docs))
+      build_index(base, result, slug, seeds, bases)
+    end)
+  end
+
+  def build(turn, slug, text, base, carried) do
+    ctx = snapshot(turn, slug, carried)
+    prepared = query(ctx, text, base, nil)
+
+    select = fn docs ->
+      {words, rows} = prepared.(docs)
+      by_target = Map.new(rows, &{&1.citation, &1})
+      draw = for n <- base.explored, c = by_target["#{slug}:bookmark/#{n}"], do: c
+      result = CommonRecall.select(words, rows, draw, MapSet.new(), CommonRecall.limits())
+      build_index(base, result, slug, base.seeds, [base])
+    end
+
+    with_holds(select.(ctx.docs), ctx.alternatives, select)
+  end
+
+  defp with_holds(index, alternatives, select) do
+    holds =
+      for {f, other} <- alternatives,
+          changed?(index, select.(other), f),
+          do: Uses.report(f.number, f.subject, "held")
+
+    Map.put(index, :noun_holds, holds)
+  end
+
+  defp snapshot(turn, slug, carried) do
+    id = turn.resident_id
+    room = Kumbukumbu.domain_now(id, turn.session_key)
+    today = Local.day(Local.zone(id), Clock.now())
+    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+    locked = Memories.locked_sessions(id)
+    marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
+    origins = Map.get(turn, :recall_origins, []) ++ mirrors(id, slug, audience)
+
+    sources =
+      bookmarks(marks) ++
+        journal(id, today, locked) ++
+        scenes(id, today) ++ positions(id) ++ letters(id, locked) ++ documents(id)
+
+    rows =
+      CommonRecall.admit(id, sources, room, audience) |> Enum.reject(&(&1.citation in carried))
+
+    {docs, alternatives} =
+      Seshat.NounBook.ambient(id, audience, room, Seshat.annotation_room(turn))
+
+    recent =
+      Kumbukumbu.latest_messages(
+        id,
+        turn.session_key,
+        Config.fetch!(:brain, :transcript_messages)
+      )
+      |> MapSet.new(& &1.turn_ref)
+
+    %{
+      id: id,
+      key: turn.session_key,
+      mode: Map.get(turn, :mode),
+      slug: slug,
+      rows: rows,
+      docs: docs,
+      alternatives: alternatives,
+      marks: marks,
+      origins: origins,
+      audience: audience,
+      room: room,
+      locked: locked,
+      recent: recent,
+      corrections: Seshat.transcript_corrections(turn) |> Enum.group_by(&{&1.key, &1.ref}),
+      carried: carried
+    }
+  end
+
+  defp query(ctx, words, base, vector) do
+    routes = citations(words, ctx.slug, ctx.id)
+    hits = chunks(ctx, vector)
+    requested = Enum.map(ctx.origins ++ hits, & &1.target) ++ Enum.map(routes, &elem(&1, 0))
+    turns = transcripts(ctx, words, requested)
+
+    scored = Enum.map(ctx.rows ++ turns, &bookmark_score(&1, base))
+
+    # Reuse the paragraph hits and scores when checking what each hold suppressed.
+    fn docs ->
+      parts = Enum.reject(nouns(docs, ctx.slug), &(&1.citation in ctx.carried))
+
+      rows =
+        (scored ++ parts)
+        |> authored(ctx.slug)
+        |> CommonRecall.supplied(ctx.origins)
+        |> CommonRecall.with_chunks(hits, Config.fetch!(:kumbukumbu, :index_considered))
+
+      {Seshat.Citations.strip(words), connect(rows, ctx.slug, routes, base, ctx.id)}
+    end
+  end
+
+  defp bookmark_score(%{citation: "bookmark/" <> n} = row, base) do
+    number = String.to_integer(n)
+    similarity = Map.get(base, :similarities, %{})[number]
+
+    hits =
+      if similarity, do: [%{chunk: nil, version: row.revision, similarity: similarity}], else: []
+
+    paths =
+      for path <- Map.get(base.paths, row.citation, []), do: %{origin: "reached", path: path}
+
+    score = Map.get(base, :rank_scores, %{})[number]
+    floor = Config.fetch!(:kumbukumbu, :index_min_similarity_percent) / 100
+
+    %{
+      row
+      | semantic: if(is_number(score) and score >= floor, do: score),
+        hits: hits,
+        evidence: paths
+    }
+  end
+
+  defp bookmark_score(row, _), do: row
+
+  defp chunks(_, nil), do: []
+
+  defp chunks(ctx, vector) do
+    limit = Config.fetch!(:kumbukumbu, :index_considered)
+    docs = Enum.filter(ctx.rows, & &1.path)
+    passages = passages(ctx, vector, limit, 0)
+
+    (passages ++ Seshat.Index.admitted_chunks(ctx.id, vector, docs, limit))
+    |> Enum.filter(&is_number(&1.distance))
+    |> Enum.sort_by(&{&1.distance, &1.chunk, &1.target})
+    |> Enum.take(limit)
+  end
+
+  defp passages(ctx, vector, limit, offset) do
+    size = Config.fetch!(:kumbukumbu, :index_considered)
+    page = CommonRecall.passage_page(ctx.id, vector, size, offset)
+    labels = CommonRecall.labels(ctx.id, Enum.map(page, & &1.ref))
+
+    rows =
+      for p <- page,
+          is_number(p.distance),
+          eligible_turn?(ctx, p.session, p.ref),
+          do: %{citation: "transcript/#{p.session}/#{p.ref}", labels: labels[p.ref], passage: p}
+
+    allowed = CommonRecall.admit(ctx.id, rows, ctx.room, ctx.audience)
+
+    hits =
+      for %{citation: target, passage: p} <- allowed do
+        %{
+          target: target,
+          text: p.text,
+          distance: p.distance,
+          chunk: p.ordinal,
+          version: %{turn: target, digest: p.hash}
+        }
+      end
+
+    if length(page) < size or length(hits) >= limit,
+      do: Enum.take(hits, limit),
+      else: hits ++ passages(ctx, vector, limit - length(hits), offset + size)
+  end
+
+  defp changed?(index, before, f) do
+    Enum.any?(
+      before.pieces -- index.pieces,
+      &(&1.ref == f.subject or String.starts_with?(&1.ref, ~w(noun/ observation/ alias/)))
+    )
+  end
+
+  defp nouns(docs, slug) do
+    for doc <- docs, not doc.retired, part <- doc.names ++ doc.observations do
+      [kind, ref] = String.split(part["id"], "/", parts: 2)
+      row = candidate(kind, ref, part["text"], part["labels"], part["recorded"])
+      evidence = [%{origin: part["op"], target: part["id"], path: []}]
+      %{row | source: part["text"] <> " " <> slug <> ":" <> part["source"], evidence: evidence}
+    end
+  end
+
+  defp mirrors(id, slug, %{kind: "household", id: house}) do
+    actor = Oneiroi.Actor.new(:resident, id)
+
+    for {path, source} <- Seshat.recall_mirrors(actor, house),
+        [^slug, pinned] <- [String.split(source, ":", parts: 2)],
+        [file, pin] <- [String.split(pinned, "@", parts: 2)],
+        path == "shared/#{slug}/#{file}",
+        key = String.replace_suffix(file, ".md", "") <> "@" <> pin,
+        %{target: target, lineage: lineage} <- [CommonRecall.metadata(id, key)] do
+      %{origin: "workspace", alias: path, pin: pin, lineage: lineage, target: target, path: []}
+    end
+  end
+
+  defp mirrors(_, _, _), do: []
+
+  # Explain existing authored links only between admitted endpoints.
+  # This never follows a citation to add a candidate or increase its score.
+  defp authored(rows, slug) do
+    admitted = Map.new(rows, &{&1.citation, &1})
+
+    Enum.map(rows, &authored_row(&1, admitted, slug))
+  end
+
+  defp authored_row(%{lineage: nil, kind: kind} = row, _, _)
+       when kind not in ~w(noun observation alias), do: row
+
+  defp authored_row(row, admitted, slug) do
+    links =
+      for c <- Seshat.Citations.extract(row.source || row.excerpt),
+          c.slug == slug,
+          is_nil(c[:malformed]),
+          name = Uses.target(c.kind, Ref.anchored(c)),
+          source = admitted[name],
+          do: source
+
+    %{row | evidence: Enum.uniq(row.evidence ++ Enum.flat_map(links, &authored_link/1))}
+  end
+
+  defp authored_link(source) do
+    people =
+      for %{origin: "people"} = p <- source.evidence, do: Map.put(p, :source, source.citation)
+
+    [%{origin: "authored", target: source.citation, path: []} | people]
+  end
+
+  # The turn's one read of every bookmark (kumbukumbu#198) as the witness
+  # reads it, when the turn holds it.
+  defp bookmark_rows(id, held) do
+    rows = if held, do: Kumbukumbu.for_witness(id, held), else: Kumbukumbu.witness_bookmarks(id)
+    anchors = CommonRecall.labels(id, Enum.map(rows, & &1.anchor_ref))
+
+    # A bookmark's own kept labels only where its anchor turn says nothing.
+    labels =
+      Kumbukumbu.bookmark_labels(
+        id,
+        for(b <- rows, is_nil(anchors[b.anchor_ref]), do: b.number)
+      )
+
+    %{rows: rows, labels: labels, anchors: anchors}
+  end
+
+  defp bookmarks(%{rows: rows, labels: labels, anchors: anchors}) do
+    for b <- rows, not b.private, is_nil(b.pinned_at) do
+      source = Map.get(anchors, b.anchor_ref, labels[b.number])
+      candidate("bookmark", b.number, b.line, source, b.weighed_at || b.created_at)
+    end
+  end
+
+  defp journal(id, today, locked) do
+    rows =
+      Memories.with_derived(
+        id,
+        "journal",
+        Seshat.journal_entries_since(id, @epoch),
+        &"#{&1.day}/#{&1.number}"
+      )
+
+    origins = CommonRecall.labels(id, Enum.map(rows, & &1.turn_ref))
+
+    for r <- rows,
+        r.day < today,
+        r.kind in ~w(plan note todo wrap),
+        not MapSet.member?(locked, r.session_key) do
+      status = if r.done_at, do: "done", else: r.kind
+
+      candidate(
+        "journal",
+        "#{r.day}/#{r.number}",
+        "#{status} — #{r.text}",
+        inherited(r.labels, origins[r.turn_ref]),
+        r.done_at || r.at
+      )
+    end
+  end
+
+  defp scenes(id, today) do
+    scenes = Seshat.scenes(id, "1970-01-01", today) |> Enum.flat_map(& &1.scenes)
+    turns = CommonRecall.scene_sources(id, scenes)
+
+    for s <- scenes,
+        %{words: words, labels: labels} <- [turns[{s.from_turn, s.to_turn}]],
+        adds_information?(s, words) do
+      people = Enum.join(s.people || [], ", ")
+      text = "#{s.title} #{s.from_turn}–#{s.to_turn} #{people} #{s.mood} #{s.summary}"
+
+      revision =
+        Enum.max(Enum.reject([s.mood_corrected_at, s.corrected_at, s.at], &is_nil/1), DateTime)
+
+      row = candidate("scenes", "#{s.day}/#{s.number}", text, labels, revision)
+      links = for person <- s.people || [], do: %{origin: "people", person: person, path: []}
+      %{row | evidence: links}
+    end
+  end
+
+  # A structured annotation or a new summary adds information. Repeating a
+  # passage verbatim, including with different punctuation, does not.
+  defp adds_information?(s, words) do
+    summary = normalize(s.summary)
+
+    summary != "" and
+      (s.people != [] or s.mood != nil or s.corrects != nil or
+         new_terms?(summary, words))
+  end
+
+  # A reordered quotation or a splice across messages adds no new
+  # concepts. Use only the supplied words and explicit structured facts.
+  defp new_terms?(summary, words) do
+    covered = words |> Enum.flat_map(&(normalize(&1) |> String.split())) |> MapSet.new()
+
+    summary
+    |> String.split()
+    |> Enum.reject(&(&1 in ~w(the a an and of in to is was)))
+    |> Enum.any?(&(not MapSet.member?(covered, &1)))
+  end
+
+  defp normalize(s),
+    do: Regex.scan(~r/[\p{L}\p{N}]+/u, String.downcase(s || "")) |> Enum.join(" ")
+
+  defp positions(id) do
+    positions = Eunomia.held_positions(id)
+    labels = CommonRecall.labels(id, Enum.map(positions, & &1.turn_ref))
+
+    for p <- positions,
+        do: candidate("position", p.number, p.statement, labels[p.turn_ref], p.taken_at)
+  end
+
+  defp letters(id, locked) do
+    letters = Kumbukumbu.with_derived(id, "letter", Kumbukumbu.letters(id), & &1.number)
+    origins = CommonRecall.labels(id, Enum.map(letters, & &1.turn_ref))
+
+    for l <- letters, not l.sealed, not MapSet.member?(locked, l.from_session) do
+      candidate(
+        "letter",
+        l.number,
+        l.text,
+        inherited(Kumbukumbu.letter_labels(id, l), origins[l.turn_ref]),
+        l.sent_at
+      )
+    end
+  end
+
+  defp inherited(nil, _), do: nil
+  defp inherited(labels, nil), do: labels
+  defp inherited(labels, origins), do: Enum.uniq(labels ++ origins)
+
+  # Days already have row owners. Repository internals, outside copies,
+  # feeds and correspondence keep their deliberate-only surfaces. Machine
+  # copies without source closure cannot be admitted on a folder label.
+  @separate ~w(journal scenes archive mail feeds external correspondence portraits nouns)
+  defp documents(id) do
+    prefix = MapSet.new(Oneiroi.AgathosDaimon.identity_context(id), &elem(&1, 0))
+    registered = MapSet.new(Seshat.kinds(id), & &1.kind)
+
+    for d <- Seshat.documents(id),
+        MapSet.member?(registered, d.kind),
+        not MapSet.member?(prefix, d.path),
+        d.kind not in @separate,
+        is_nil(d.missing_at),
+        d.status not in ~w(archive archived tombstone),
+        d.written_by_kind in ["resident", "witness"],
+        is_nil(d.source_repo),
+        not is_nil(d.classified_at),
+        {:ok, %{content: words}} <- [Seshat.document(id, d.path)],
+        is_binary(words) do
+      labels =
+        if d.class_domain || d.class_person,
+          do: [%{"person" => d.class_person, "domain" => d.class_domain}],
+          else: @common
+
+      ref = d.path |> String.replace_prefix(d.kind <> "/", "") |> String.replace_suffix(".md", "")
+      row = candidate(d.kind, ref, words, labels, Seshat.Documents.hash(words))
+      %{row | lineage: d.lineage, path: d.path}
+    end
+  end
+
+  defp eligible_turn?(ctx, key, ref) do
+    key not in ctx.locked and ref not in ctx.recent and
+      "transcript/#{key}/#{ref}" not in ctx.carried
+  end
+
+  defp transcripts(ctx, text, requested) do
+    hits = CommonRecall.transcript_hits(ctx.id, text, requested)
+    labels = CommonRecall.labels(ctx.id, Enum.map(hits, & &1.turn_ref))
+
+    rows =
+      for {{key, ref}, messages} <- Enum.group_by(hits, &{&1.session_key, &1.turn_ref}),
+          eligible_turn?(ctx, key, ref) do
+        words = Enum.map_join(messages, " ", & &1.content)
+
+        notes =
+          for note <- Map.get(ctx.corrections, {key, ref}, []),
+              Enum.any?(messages, &(&1.role == note.role and &1.hash == note.hash)),
+              do: note
+
+        row =
+          candidate(
+            "transcript",
+            "#{key}/#{ref}",
+            words,
+            labels[ref],
+            Seshat.Documents.hash(words)
+          )
+
+        %{row | corrections: notes}
+      end
+
+    CommonRecall.admit(ctx.id, rows, ctx.room, ctx.audience)
+  end
+
+  defp citations(text, slug, id) do
+    for c <- Seshat.Citations.extract(text),
+        c.slug == slug,
+        is_nil(c[:malformed]),
+        target = resolved(id, slug, c),
+        is_binary(target) do
+      {target, Map.merge(%{origin: "cited", path: []}, Map.take(c, [:anchor, :pin, :target]))}
+    end
+  end
+
+  defp resolved(id, slug, c) do
+    cond do
+      c.kind == "transcript" ->
+        case Seshat.follow(%{id: id, slug: slug}, c.target, []) do
+          {:ok, %{opens: %{session: session, turn: ref}}} -> "transcript/#{session}/#{ref}"
+          _ -> nil
+        end
+
+      c.kind in Ref.record_kinds() or c.kind in ~w(journal scenes) ->
+        Uses.target(c.kind, Ref.anchored(c))
+
+      true ->
+        case Seshat.follow(%{id: id, slug: slug}, c.target, []) do
+          {:ok, %{opens: %{kind: kind, path: path}}} when is_binary(path) ->
+            kind <>
+              "/" <>
+              (path |> String.replace_prefix(kind <> "/", "") |> String.replace_suffix(".md", ""))
+
+          _ ->
+            nil
+        end
+    end
+  end
+
+  defp candidate(kind, ref, text, labels, revision) do
+    %Candidate{
+      kind: kind,
+      citation: "#{kind}/#{ref}",
+      excerpt: String.slice(text, 0, 480),
+      source: text,
+      labels: labels,
+      revision: to_string(revision)
+    }
+  end
+
+  defp connect(rows, slug, routes, base, id) do
+    routes = Enum.group_by(routes, &elem(&1, 0), &elem(&1, 1))
+    cited = MapSet.new(Map.keys(routes))
+    allowed = MapSet.new(rows, & &1.citation)
+    seeds = for n <- base.seeds, MapSet.member?(allowed, "bookmark/#{n}"), do: n
+
+    targets =
+      Enum.map(seeds, &"bookmark/#{&1}") ++ MapSet.to_list(MapSet.intersection(cited, allowed))
+
+    rows =
+      Enum.map(rows, fn row ->
+        evidence = Map.get(routes, row.citation, []) ++ row.evidence
+        %{row | citation: slug <> ":" <> row.citation, evidence: evidence}
+      end)
+
+    CommonRecall.connect(id, slug, rows, targets)
+  end
+
+  defp build_index(base, result, slug, seeds, bases) do
+    pieces =
+      for e <- result.ranked,
+          do: %{
+            ref: local(e, slug),
+            lineage: e.candidate.lineage,
+            labels:
+              Enum.uniq(
+                e.candidate.labels ++ Enum.flat_map(e.candidate.corrections, & &1.domains)
+              ),
+            text: CommonRecall.line(e.candidate)
+          }
+
+    ranked = for %{ref: "bookmark/" <> n} <- pieces, do: String.to_integer(n)
+
+    explored =
+      for e <- result.explored, "bookmark/" <> n = local(e, slug), do: String.to_integer(n)
+
+    # The footer stays under the index: what was left out and the
+    # feedback the turn owes.
+    in_room = Map.get(base, :left_out, 0) + length(Map.get(base, :included, []))
+    left = max(in_room - length(ranked ++ explored), 0)
+
+    # The ranked index's footer asks for feedback; the recency index's
+    # (no vector) is its own, as before common recall.
+    footer =
+      if is_nil(base[:considered]),
+        do: Kumbukumbu.Index.footer(left, 0),
+        else: Memories.index_footer(left)
+
+    lines = Enum.join(Enum.map(pieces, & &1.text) ++ ["", footer], "\n")
+    misses = Enum.take(result.near_misses, 40)
+
+    limits = CommonRecall.limits()
+    budget = Map.put(limits.ranked, :spent, result.ranked_tokens)
+    exploration = Map.put(limits.explored, :spent, result.explore_tokens)
+
+    Map.merge(base, %{
+      retrieval_run: result.run,
+      text: lines,
+      tokens: Kumbukumbu.Index.tokens(lines),
+      included: ranked ++ explored,
+      explored: explored,
+      seeds: seeds,
+      exploration: Enum.map_join(result.explored, "\n", &CommonRecall.line(&1.candidate)),
+      pieces: pieces,
+      reports: placed_reports(result, slug, bases),
+      common: Enum.map(result.ranked, &evidence(&1, slug, budget, :returned)),
+      draws: Enum.map(result.explored, &evidence(&1, slug, exploration, :explored)),
+      considered: length(result.considered),
+      semantic: result.semantic?,
+      near_misses:
+        Enum.map(misses, &Map.put(evidence(&1, slug, budget, &1.reason), :reason, &1.reason)),
+      scored: Enum.map(result.near_misses, &evidence(&1, slug, budget, &1.reason))
+    })
+  end
+
+  defp placed_reports(result, slug, bases) do
+    # A direct citation or lexical match can win independently of the
+    # face. Only credit the semantic route when it decided the score.
+    by_paragraph = Enum.with_index(bases, 1) |> Map.new(fn {b, n} -> {n, b[:reports] || %{}} end)
+
+    faces =
+      for e <- result.ranked,
+          e.semantic_won,
+          target = local(e, slug),
+          report = by_paragraph[e.paragraph][target],
+          into: %{},
+          do: {target, report}
+
+    beside =
+      for e <- result.ranked, e.candidate.corrections != [], into: %{} do
+        {local(e, slug),
+         Enum.map(e.candidate.corrections, &Uses.report(&1.number, &1.target, "shown beside"))}
+      end
+
+    Map.merge(faces, beside)
+  end
+
+  defp local(entry, slug), do: String.replace_prefix(entry.candidate.citation, slug <> ":", "")
+
+  defp evidence(e, slug, budget, outcome),
+    do: %{
+      target: local(e, slug),
+      origins: e.origins,
+      revision: e.candidate.revision,
+      labels: e.candidate.labels,
+      score: e.score,
+      budget: Map.put(budget, :outcome, outcome),
+      lineage: e.candidate.lineage,
+      deduplicated: length(e.origins) > 1,
+      paragraph: e[:paragraph],
+      pairs: e[:pairs] || [],
+      projection: "common-2"
+    }
+end

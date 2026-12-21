@@ -213,6 +213,7 @@ export const card = (taskN: number, title: string, assignee: string, view: Queue
   action: null,
   optional: false,
   throwback: null,
+  scheduled_checkin: false,
   task_waits: [],
   order: { entry: taskN - 1, batch_place: null, open: true, layer, position: 0 },
   explanation: view === 'ready' || view === 'active' ? `backlog #${taskN} · layer ${layer + 1}` : null,

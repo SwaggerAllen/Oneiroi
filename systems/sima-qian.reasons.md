@@ -580,3 +580,9 @@ From 2026-12-15 the instance was killed for memory at 2 GiB again and again, a p
 
 ## #95
 On every captured turn the record files' job read the whole session, two hundred messages a read, and rendered a section for every turn before cutting the session's own file at its bound: its memory and its work grew with the session, not the turn. A coder's session runs for days, thousands of turns with large tool payloads, and its every turn paid for all the turns before it on the same `sima_qian_records` queue as the nights killed for memory (sima-qian#94). The session's own file is a prefix that never needs more than its bound, and a turn's file is that turn's messages, so neither needs the session in hand; a whole rendering needs each turn only until its file is written. The batch is its own setting rather than the export's, as it counts messages, not events. A blob sha computed from the rendering says whether the file changed without reading the old bytes back through the cache.
+
+## #96
+Portability preserves evidence and its audience together. An export or replay is another reader and must not make an account-scoped copy of thoughts that its holder never shared.
+
+## #97
+A resident's model of the people and things in her life is part of her life's record and has to travel with it; keeping it as files with their history makes it readable and portable without the platform.

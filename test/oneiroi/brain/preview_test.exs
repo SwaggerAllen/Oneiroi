@@ -160,7 +160,10 @@ defmodule Oneiroi.Brain.PreviewTest do
   test "by default every section's words ride the preview, the self-conversation as counts and receipts and never the letters",
        ctx do
     seed_private_parts(ctx)
-    {:ok, preview} = Oneiroi.Brain.preview(ctx.id, ctx.key, "the heron", ctx.actor)
+
+    {:ok, preview} =
+      Oneiroi.Brain.preview(ctx.id, ctx.key, "the heron, bookmark number 5", ctx.actor)
+
     by = Map.new(preview.sections, &{&1.label, &1})
 
     for label <- ~w(prompt SOUL.md AGENTS.md index character promised self-conversation) do
@@ -210,10 +213,13 @@ defmodule Oneiroi.Brain.PreviewTest do
     assert by["promised"].text =~ "I will look for the heron."
     assert by["contract"].text =~ "shows its words only where they read them elsewhere"
 
-    assert Enum.all?(
-             Enum.filter(preview.sections, &(&1.label == "near-miss")),
-             &(&1.text =~ "bookmark number")
-           )
+    misses = Enum.filter(preview.sections, &(&1.label == "near-miss"))
+    assert misses != []
+
+    for miss <- misses do
+      assert miss.shown
+      assert miss.text =~ ~r|:bookmark/(\d+) — #\1 2026-10-26 bookmark number \1 |
+    end
 
     words = Enum.map_join(preview.sections, "\n", &(&1.text || ""))
     refute words =~ "names the birds"

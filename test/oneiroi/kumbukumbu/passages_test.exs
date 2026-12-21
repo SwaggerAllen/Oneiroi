@@ -12,7 +12,6 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Passages
@@ -55,7 +54,7 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
   test "a long message is cut on paragraphs within the bound, and a long paragraph at it" do
     bound = Oneiroi.Config.fetch!(:kumbukumbu, :passage_chars)
     short = "One.\n\nTwo."
-    assert Passages.cut(short) == ["One.\n\nTwo."]
+    assert Passages.cut(short) == ["One.", "Two."]
 
     long = Enum.map_join(1..6, "\n\n", fn i -> String.duplicate("w#{i} ", div(bound, 8)) end)
     parts = Passages.cut(long)
@@ -65,6 +64,26 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
     huge = String.duplicate("x", bound * 2 + 10)
     assert [a, b, c] = Passages.cut(huge)
     assert String.length(a) == bound and String.length(b) == bound and String.length(c) == 10
+  end
+
+  test "the worker replaces a packed index once, keeping it intact across failure", ctx do
+    ctx.say.("old", :user, "One.\r\n  \r\nTwo.")
+    assert {:ok, %{passages: 2}} = Kumbukumbu.refresh_passages(ctx.id, ctx.actor)
+
+    Scope.resident(ctx.id, fn ->
+      Repo.update_all(Passage, set: [paragraph: false, text: "packed"])
+    end)
+
+    unmark(ctx.id)
+    Fake.embed_fail(:transport)
+    assert {:error, _} = Kumbukumbu.refresh_passages(ctx.id, ctx.actor)
+    assert Scope.resident(ctx.id, fn -> Enum.all?(Repo.all(Passage), &(&1.text == "packed")) end)
+    Fake.clear()
+    assert {:ok, %{passages: 2}} = Kumbukumbu.refresh_passages(ctx.id, ctx.actor)
+    assert {:ok, %{passages: 0}} = Kumbukumbu.refresh_passages(ctx.id, ctx.actor)
+
+    assert Scope.resident(ctx.id, fn -> Enum.sort(Enum.map(Repo.all(Passage), & &1.text)) end) ==
+             ["One.", "Two."]
   end
 
   test "each message is embedded once, and transcript_search finds a turn by what it says", ctx do
@@ -79,7 +98,14 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
     turn = %{resident_id: ctx.id, session_key: ctx.key, turn_ref: "t-ask", resident: ctx.brain}
 
     # No message holds the phrase; the heron turn is nearest the meaning.
-    out = Tools.run("transcript_search", Jason.encode!(%{q: "heron fishing at the weir"}), turn)
+    {out, %{uses: facts}} =
+      Tools.execute(
+        "transcript",
+        Jason.encode!(%{action: "search", q: "heron fishing at the weir"}),
+        Map.merge(turn, %{slug: "lily", uses: [], reach: %{actions: []}}),
+        uses: :collect
+      )
+
     assert out =~ "By phrase:\nNo message holds that phrase."
     [_, meaning] = String.split(out, "By meaning:\n")
     assert ["Page 1, nearest first unless sorted:", first | _] = String.split(meaning, "\n")
@@ -87,7 +113,10 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
     assert first =~ "a heron fished."
 
     # Retrieval counts a meaning hit as it counts a phrase hit.
-    assert [_ | _] = Uses.from_call("transcript_search", %{}, out, "lily")
+    assert Enum.any?(
+             facts,
+             &(&1.target == "transcript/#{ctx.key}/t-heron" and &1.stage == "returned")
+           )
 
     # A phrase hit is not repeated by meaning; `by` narrows.
     both = Tools.run("transcript_search", Jason.encode!(%{q: "quarterly estimate"}), turn)

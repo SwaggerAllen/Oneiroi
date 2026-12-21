@@ -102,6 +102,7 @@ export function Tree({
             <span className={css.folderName}>+ Import a book</span>
           </button>
         )}
+        {!source && <button type="button" className={css.folder} onClick={() => onOpen('nouns')}><span className={css.folderName}>Noun documents</span></button>}
         {onReports && (
           <button type="button" className={css.folder} onClick={onReports}>
             <span className={css.folderName}>Memory reports</span>

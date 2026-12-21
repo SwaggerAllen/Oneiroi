@@ -596,7 +596,7 @@ defmodule Oneiroi.Ethos.Character do
   @doors ~w(days conversation_for witness)
 
   # A portrait's door, `days` when none is named; no other kind has one.
-  defp door(%{to_kind: "portrait", door: nil}), do: {:ok, "days"}
+  defp door(%{to_kind: "portrait", door: nil}), do: {:ok, nil}
   defp door(%{to_kind: "portrait", door: door}) when door in @doors, do: {:ok, door}
   defp door(%{door: nil}), do: {:ok, nil}
 

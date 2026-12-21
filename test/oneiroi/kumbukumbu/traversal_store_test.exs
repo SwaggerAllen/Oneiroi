@@ -325,10 +325,20 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
        ctx do
     a = bookmark(ctx, ctx.key, "t1", "a")
     c = bookmark(ctx, ctx.key, "t2", "c cites #{b(ctx, a)}")
-    out = call(ctx, %{"expression" => "#{b(ctx, c)} | #{ctx.slug}:bookmark/*"}, turn(ctx, "t9"))
+    request = Jason.encode!(%{expression: "#{b(ctx, c)} | #{ctx.slug}:bookmark/*"})
 
-    uses = Tools.uses("memory_traverse", "{}", out, ctx.slug)
-    assert %{target: "bookmark/#{a}", stage: "returned", via: "memory_traverse"} in uses
+    active =
+      Map.merge(turn(ctx, "t9"), %{uses: [], slug: ctx.slug, reach: %{context: nil, actions: []}})
+
+    {_, %{uses: uses}} =
+      Oneiroi.ToolCallFixture.execute("memory_traverse", request, active, uses: :collect)
+
+    assert Enum.any?(
+             uses,
+             &(&1.target == "bookmark/#{a}" and &1.stage == "returned" and
+                 &1.via == "memory_traverse")
+           )
+
     refute Enum.any?(uses, &(&1.stage in ["used", "considered"]))
 
     # The turn's index returned c ranked, its seed; her feedback used c.
@@ -811,7 +821,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
           lambda: 0.3,
           lines: 3,
           explore: 0,
-          seeds: 1,
+          seeds: [3],
           min_score: 0.0,
           budget: 1500,
           draw: []

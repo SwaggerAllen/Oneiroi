@@ -7,6 +7,8 @@ import { useAct } from '../settings/useAct';
 import { saidOf } from '../settings/logic';
 import { dropBefore, flip, moveEntry, moveTask, toArranged, toBatch, type Entries, type Move } from './backlogMoves';
 import { actName, backlogFor, holdersOf, isPrCitation, mergeGate, mergeWait, nameOf, standingOf, stepStatus, type Names, type ShownEntry } from './queueText';
+import { DependencySort } from './DependencySort';
+import { BatchControls, Classification } from './Classification';
 import { AttachPr } from './AttachPr';
 import * as w from './work.css';
 import { backlogArrangementKey, useQueueSpace } from './queueSpace';
@@ -34,6 +36,7 @@ export function Backlog({ overview: q, names, cards, whose = 'all', project = ''
   const KEY = [...QUEUE, 'backlog'];
   const backlog = useQuery({ queryKey: KEY, queryFn: qa.queueBacklog });
   const [entries, setEntries] = useState<Entries | null>(null);
+  const [sorting, setSorting] = useState<number | null>(null);
   const narrowed = whose !== 'all' || project !== '';
   const witness = q.me.startsWith('witness:') && !narrowed;
   const act = useAct();
@@ -66,7 +69,6 @@ export function Backlog({ overview: q, names, cards, whose = 'all', project = ''
   const person = whose === 'all' ? null : whose === q.me ? 'you' : nameOf(names, whose);
   // What finished, narrowed alike: by project, and to a person's own tasks.
   const finished = (backlog.data?.finished ?? []).filter((f) => {
-    if (f.kind === 'batch') return !narrowed;
     const t = byNumber.get(f.number);
     return (!project || t?.project === project) && (whose === 'all' || holdersOf(whose).includes(t?.owner ?? ''));
   });
@@ -76,14 +78,17 @@ export function Backlog({ overview: q, names, cards, whose = 'all', project = ''
       <p className={css.note}>
         {narrowed
           ? `The house's order${person ? `, narrowed to ${person === 'you' ? 'your' : `${person}'s`} tasks` : ''}${project ? ' in one project' : ''}. Ranks are the whole backlog's; it is arranged from Everyone.`
-          : `The house's work in priority order. Lines work only what is open; the top is always open.${witness ? ' Drag a row by its handle, or use its ⋯ menu.' : ''}`}
+          : `The house's work in priority order. Lines work only what is open; the first entry with live work is always open.${witness ? ' Drag a row by its handle, or use its ⋯ menu.' : ''}`}
       </p>
       {witness && <NewBatch entries={entries} tasks={byNumber} onMade={change} act={act} />}
       {arrange.isPending && <p role="status" className={css.note}>Saving backlog…</p>}
       {arrange.isError && <Said said={{ text: saidOf(arrange.error), refused: true }} />}
       <Said said={act.said} />
       {shown.length === 0 && <p className={css.note}>{person ? `Nothing in the backlog waits on ${person === 'you' ? 'you' : person}.` : 'Nothing is open in the house queue.'}</p>}
-      <Rows entries={entries} shown={shown} tasks={byNumber} batches={batches} cards={cards} names={names} witness={witness} whose={whose} person={person} onChange={change} />
+      <Rows labels={q.labels} entries={entries} shown={shown} tasks={byNumber} batches={batches} cards={cards} names={names} witness={witness} whose={whose} person={person} onChange={change} narrowed={narrowed} saving={arrange.isPending} onSort={setSorting} />
+      {sorting !== null && !narrowed && (
+        <DependencySort batch={sorting} witness={witness} tasks={byNumber} names={names} last={batches.find((b) => b.number === sorting)?.last_sort} onClose={() => setSorting(null)} />
+      )}
       <Finished finished={finished} tasks={byNumber} />
     </div>
   );
@@ -100,6 +105,7 @@ const MOVES: [Move, string][] = [
 ];
 
 function Rows({
+  labels,
   entries,
   shown,
   tasks,
@@ -109,8 +115,12 @@ function Rows({
   witness,
   whose,
   person,
+  narrowed,
+  saving,
+  onSort,
   onChange,
 }: {
+  labels: QueueOverview['labels'];
   entries: Entries;
   shown: ShownEntry[];
   tasks: Map<number, QueueTask>;
@@ -120,6 +130,9 @@ function Rows({
   witness: boolean;
   whose: string;
   person: string | null;
+  narrowed: boolean;
+  saving: boolean;
+  onSort: (batch: number) => void;
   onChange: (next: Entries) => void;
 }) {
   const [menu, setMenu] = useState<number | null>(null);
@@ -176,6 +189,7 @@ function Rows({
         <span className={w.backlogRank}>{rank}</span>
         <div className={css.column} style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <TaskLink n={n} title={t?.title ?? `Task #${n}`} />
+          {t && <Classification task={t} labels={labels} names={names}/>}
           <span className={w.meta}>
             #{n} · {t?.project ?? ''}
           </span>
@@ -221,6 +235,14 @@ function Rows({
               </span>
               <OpenPill entry={e} onFlip={witness ? () => onChange(flip(entries, i)) : undefined} />
             </div>
+            {e.tasks.length > 0 && (
+              <div className={css.row}>
+                <button type="button" className={css.secondary} disabled={narrowed || saving} onClick={() => onSort(e.number)}>
+                  Sort by dependencies
+                </button>
+                {narrowed && <span className={css.note}>Clear filters to reorder</span>}
+              </div>
+            )}
             {witness && (
               <div className={css.row} role="group" aria-label={`Move Batch ${e.number}`}>
                 {MOVES.map(([how, word]) => (
@@ -230,6 +252,9 @@ function Rows({
                 ))}
               </div>
             )}
+            {e.rule && <p className={css.meta}>Computed · {e.rule} · {e.saved_by && nameOf(names,e.saved_by)} · {e.saved_at && new Date(e.saved_at).toLocaleString()} {e.retired?.map(l => l + ' (retired)').join(', ')}</p>}
+            {!e.tasks.length && <span className={css.note}>No live tasks</span>}
+            {witness && <BatchControls batch={e.number} rule={e.rule ?? ''}/>}
             {rows.map((t) => row(t.n, t.rank, null))}
           </section>
         );
@@ -264,7 +289,8 @@ function OpenPill({ entry, onFlip }: { entry: BacklogEntry; onFlip?: () => void 
 }
 
 function Menu({ n, entries, batches, inBatch, onChange }: { n: number; entries: Entries; batches: Batch[]; inBatch: boolean; onChange: (next: Entries) => void }) {
-  const mine = batches.find((b) => b.tasks.includes(n))?.number ?? null;
+  const current = batches.find((b) => b.tasks.includes(n));
+  const mine = current?.number ?? null;
   return (
     <div className={w.backlogMenu}>
       <div className={css.row}>
@@ -274,9 +300,10 @@ function Menu({ n, entries, batches, inBatch, onChange }: { n: number; entries: 
           </button>
         ))}
       </div>
+      {current?.rule ? <span className={css.note}>Membership is computed</span> : <>
       <span className={css.note}>{inBatch ? 'Its batch' : 'Batch'}</span>
       <div className={w.segmented}>
-        {batches.map((b) => (
+        {batches.filter(b => !b.rule).map((b) => (
           <button key={b.number} type="button" className={w.pill} aria-pressed={mine === b.number} onClick={() => onChange(toBatch(entries, n, b.number))}>
             Batch {b.number}
           </button>
@@ -284,7 +311,7 @@ function Menu({ n, entries, batches, inBatch, onChange }: { n: number; entries: 
         <button type="button" className={w.pill} aria-pressed={mine === null} onClick={() => mine !== null && onChange(toBatch(entries, n, null))}>
           No batch
         </button>
-      </div>
+      </div></>}
     </div>
   );
 }
@@ -293,11 +320,12 @@ function Menu({ n, entries, batches, inBatch, onChange }: { n: number; entries: 
 function NewBatch({ entries, tasks, onMade, act }: { entries: Entries; tasks: Map<number, QueueTask>; onMade: (next: Entries) => void; act: ReturnType<typeof useAct> }) {
   const { api: qa } = useQueueSpace();
   const [shown, setShown] = useState(false);
+  const [computed, setComputed] = useState(false);
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<number[]>([]);
   const [top, setTop] = useState(false);
   const [open, setOpen] = useState(false);
-  const live = entries.flatMap((e) => (e.kind === 'task' ? [e.number] : e.tasks));
+  const live = entries.flatMap((e) => (e.kind === 'task' ? [e.number] : e.rule ? [] : e.tasks));
 
   if (!shown)
     return (
@@ -323,12 +351,17 @@ function NewBatch({ entries, tasks, onMade, act }: { entries: Entries; tasks: Ma
   return (
     <div className={w.backlogBatch}>
       <Field label="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
+      <label className={css.check}>
+        <input type="checkbox" checked={computed} onChange={(e) => setComputed(e.target.checked)} />
+        Build by rule
+      </label>
+      {computed ? <BatchControls key={String(top)} top={top} open={open} name={name} done={() => { setShown(false); setName(''); setPicked([]); }}/> : <>
       <span className={css.note}>Its tasks</span>
       {live.map((n) => (
         <label key={n} className={css.check}>
           <input type="checkbox" checked={picked.includes(n)} onChange={(e) => setPicked(e.target.checked ? [...picked, n] : picked.filter((x) => x !== n))} />#{n} {tasks.get(n)?.title ?? ''}
         </label>
-      ))}
+      ))}</>}
       <label className={css.check}>
         <input type="checkbox" checked={top} onChange={(e) => setTop(e.target.checked)} />
         At the top (else at the bottom)
@@ -338,9 +371,9 @@ function NewBatch({ entries, tasks, onMade, act }: { entries: Entries; tasks: Ma
         Open it now
       </label>
       <div className={css.row}>
-        <button type="button" className={css.primary} disabled={act.busy || picked.length === 0} onClick={make}>
+        {!computed && <button type="button" className={css.primary} disabled={act.busy} onClick={make}>
           Make the batch
-        </button>
+        </button>}
         <button type="button" className={css.secondary} onClick={() => setShown(false)}>
           Cancel
         </button>
@@ -356,20 +389,20 @@ function closedWords(t: QueueTask | undefined, status: string | undefined): stri
 }
 
 function Finished({ finished, tasks }: { finished: BacklogFinished[]; tasks: Map<number, QueueTask> }) {
+  const [count,setCount] = useState(30);
   if (finished.length === 0) return null;
   return (
     <section aria-label="Finished" className={css.column} style={{ gap: 8, paddingTop: 12 }}>
       <h2 className={w.section}>Finished · newest first</h2>
-      {finished.slice(0, 30).map((f) => (
+      {finished.slice(0, count).map((f) => (
         <div key={`${f.kind}${f.number}`} className={w.finishedRow}>
           <span className={w.finishedWhen}>{new Date(f.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
           <span>
-            {f.kind === 'batch'
-              ? `Batch ${f.number}${f.name ? ` · ${f.name}` : ''}, all its tasks`
-              : `#${f.number} ${tasks.get(f.number)?.title ?? ''}${closedWords(tasks.get(f.number), f.status)}${f.batch ? ` · in Batch ${f.batch}` : ''}`}
+            {`#${f.number} ${tasks.get(f.number)?.title ?? ''}${closedWords(tasks.get(f.number), f.status)}${f.batch ? ` · in Batch ${f.batch}${f.batch_deleted ? ' (deleted)' : ''}` : ''}`}
           </span>
         </div>
       ))}
+      {finished.length > count && <button type="button" className={css.secondary} onClick={() => setCount(count+30)}>Show more</button>}
     </section>
   );
 }

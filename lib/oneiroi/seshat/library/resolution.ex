@@ -43,6 +43,7 @@ defmodule Oneiroi.Seshat.Resolution do
   alias Oneiroi.Eunomia
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Binding
@@ -52,6 +53,7 @@ defmodule Oneiroi.Seshat.Resolution do
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.LetterTargets
+  alias Oneiroi.Seshat.NounBook
   alias Oneiroi.Seshat.PathHistory
   alias Oneiroi.Seshat.Published
   alias Oneiroi.Seshat.QueueTargets
@@ -63,7 +65,7 @@ defmodule Oneiroi.Seshat.Resolution do
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna
 
-  @records ~w(bookmark habit seed soul commitment position prediction date figure)
+  @records ~w(bookmark habit seed soul state commitment position prediction date figure)
   # The targets apsu#70 added: a letter and a letter to her next self
   # (kumbukumbu#173), a queue's task, step and question (sunna#223).
   @letters ~w(letter self_letter)
@@ -235,6 +237,47 @@ defmodule Oneiroi.Seshat.Resolution do
 
   # ---- her own scope (and her witness's reading of it) ----
 
+  defp noun(r, c, view, room) do
+    {docs, _} =
+      NounBook.read(r.id, view, room)
+
+    ref = c.kind <> "/" <> c.ref
+
+    doc =
+      Enum.find(docs, fn d ->
+        ref in d.sides or
+          Enum.any?(d.history, fn e ->
+            e["id"] == ref or (e["portrait"] && e["portrait"] in [ref, ref <> ".md"])
+          end)
+      end)
+
+    if doc do
+      merge = Enum.find(Enum.reverse(doc.history), &(&1["op"] == "merge"))
+
+      label =
+        doc.name <>
+          if(doc.retired, do: " (retired)", else: "") <>
+          if(length(doc.sides) > 1,
+            do: " (merged #{merge["recorded"]} by #{merge["actor"]})",
+            else: ""
+          )
+
+      ok(label, opens(r.slug, "noun", nil, ref: doc.noun), [], Jason.encode!(doc, pretty: true))
+    else
+      unnamed(:missing_row, kind: c.kind, ref: c.ref)
+    end
+  end
+
+  defp own(reader, r, %{kind: kind} = c, opts, how)
+       when kind in ~w(noun observation alias portraits) do
+    view = if how == :witness, do: {:witness, reader.actor.id}, else: opts[:audience] || :resident
+    noun(r, c, view, opts[:annotation_room] || [])
+  end
+
+  defp own(reader, r, %{kind: "root", ref: name, anchor: key, pin: nil}, _opts, how)
+       when name in ["STATE", "STATE.md"] and is_binary(key),
+       do: record(reader, r, "state", key, how)
+
   defp own(reader, r, %{kind: "transcript"} = c, opts, how),
     do: transcript(reader, r, c, how, opts)
 
@@ -253,10 +296,66 @@ defmodule Oneiroi.Seshat.Resolution do
       else: document(r, c, opts)
   end
 
+  # A replaced position asked for by its pin reads as history (case 6 of
+  # kumbukumbu's whole-record cases): labelled historical.
+  defp own(_reader, r, %{kind: "position"} = c, opts, _how),
+    do: position(r, anchored(c), opts[:pinned] == true)
+
   defp own(reader, r, %{kind: kind} = c, _opts, how) when kind in @records,
     do: record(reader, r, kind, anchored(c), how)
 
+  defp own(_reader, r, %{kind: kind, ref: ref} = c, opts, _how)
+       when kind in ["journal", "scenes"] do
+    case String.split(ref, "/") do
+      [day, n] when byte_size(day) == 10 ->
+        if c[:pin],
+          do: reason(:no_such_revision, path: ref, pin: c.pin),
+          else: day_row(r, kind, day, n)
+
+      _ ->
+        document(r, c, opts)
+    end
+  end
+
   defp own(_reader, r, c, opts, _how), do: document(r, c, opts)
+
+  defp day_row(r, kind, day, n) do
+    ref = "#{day}/#{n}"
+
+    rows =
+      Scope.resident(r.id, fn ->
+        if kind == "journal", do: Store.journal_entries(day), else: Store.scenes(day)
+      end)
+
+    case Enum.find(rows, &(to_string(&1.number) == n)) do
+      nil ->
+        unnamed(:missing_row, kind: kind, ref: ref)
+
+      row ->
+        labels = day_labels(r.id, kind, row)
+
+        content =
+          if kind == "journal",
+            do: row.text,
+            else: "#{row.title} (#{row.from_turn}–#{row.to_turn})\n#{row.summary}"
+
+        ok(
+          "#{kind}/#{ref}",
+          opens(r.slug, kind, Ref.document_path(kind, day), ref: ref, labels: labels),
+          [],
+          content
+        )
+    end
+  end
+
+  defp day_labels(id, "scenes", row) do
+    CommonRecall.scene_labels(id, [row])[{row.from_turn, row.to_turn}]
+  end
+
+  defp day_labels(id, "journal", row) do
+    inherited = CommonRecall.labels(id, [row.turn_ref])[row.turn_ref]
+    Enum.uniq(List.wrap(row.labels) ++ List.wrap(inherited))
+  end
 
   defp anchored(%{anchor: anchor} = c) when is_binary(anchor), do: Ref.anchored(c)
   defp anchored(c), do: c.ref
@@ -310,19 +409,22 @@ defmodule Oneiroi.Seshat.Resolution do
     end
   end
 
-  defp record(_reader, r, "position", ref, _how) do
-    with {:ok, number} <- integer(ref),
-         %{} = p <- Enum.find(Eunomia.positions(r.id), &(&1.number == number)) do
-      label =
-        if p.replaced_by,
-          do: "#{p.statement} (replaced by position #{p.replaced_by})",
-          else: p.statement
+  defp record(_reader, r, "state", key, _how) do
+    case Enum.find(AgathosDaimon.state_lines(r.id), &(&1.key == key)) do
+      nil ->
+        unnamed(:missing_row, kind: "state", ref: key)
 
-      ok(label, opens(r.slug, "position", nil, ref: ref))
-    else
-      _other -> unnamed(:missing_row, kind: "position", ref: ref)
+      line ->
+        ok(
+          "#{line.text} (verified #{line.verified_at})",
+          opens(r.slug, "state", nil, ref: key),
+          [],
+          line.text
+        )
     end
   end
+
+  defp record(_reader, r, "position", ref, _how), do: position(r, ref, false)
 
   defp record(_reader, r, "prediction", ref, _how) do
     %{open: open, resolved: resolved} = Eunomia.predictions(r.id)
@@ -348,6 +450,27 @@ defmodule Oneiroi.Seshat.Resolution do
     case Config.fetch!(:seshat, :figures).figure(r.id, ref) do
       nil -> unnamed(:missing_row, kind: "figure", ref: ref)
       f -> ok("#{f.label}: #{f.value}", opens(r.slug, "figure", nil, ref: ref))
+    end
+  end
+
+  defp position(r, ref, pinned) do
+    with {:ok, number} <- integer(ref),
+         %{} = p <- Enum.find(Eunomia.positions(r.id), &(&1.number == number)) do
+      label =
+        cond do
+          p.replaced_by && pinned ->
+            "#{p.statement} (historical, replaced by position #{p.replaced_by})"
+
+          p.replaced_by ->
+            "#{p.statement} (replaced by position #{p.replaced_by})"
+
+          true ->
+            p.statement
+        end
+
+      ok(label, opens(r.slug, "position", nil, ref: ref))
+    else
+      _other -> unnamed(:missing_row, kind: "position", ref: ref)
     end
   end
 
@@ -800,6 +923,14 @@ defmodule Oneiroi.Seshat.Resolution do
   # occurrence not bound to one); pinned, a commit she published of that
   # path. Anything else, existing or not, is "not published to you".
   # Records, transcripts and outside sources are never published.
+  defp housemates(_, owner, %{kind: kind} = c, _)
+       when kind in ~w(noun observation alias portraits) do
+    case Gaia.resident_household(owner.id) do
+      %{id: id} -> noun(owner, c, Kumbukumbu.audience("household", id), :outside)
+      _ -> reason(:not_published)
+    end
+  end
+
   defp housemates(reader, owner, %{kind: "letter"} = c, opts),
     do: LetterTargets.housemate(reader, owner, c, opts)
 

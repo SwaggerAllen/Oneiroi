@@ -43,6 +43,7 @@ defmodule Oneiroi.Seshat.CopySource do
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Lineages
+  alias Oneiroi.Seshat.MemoryAnnotations
   alias Oneiroi.Seshat.PathHistory
   alias Oneiroi.Seshat.Provenance
   alias Oneiroi.Seshat.Reasons
@@ -189,7 +190,7 @@ defmodule Oneiroi.Seshat.CopySource do
       {_meta, body} = Files.frontmatter(text)
 
       {:ok,
-       document(:own, from, body, base(from), commit, %{
+       document(:own, from, MemoryAnnotations.strip(own.id, path, body), base(from), commit, %{
          path: path,
          full_commit: full,
          labels: own_labels(own.id, path, full),
