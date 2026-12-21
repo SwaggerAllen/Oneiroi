@@ -766,6 +766,28 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert Seshat.house_memory?(c.id, c.dyad)
   end
 
+  test "19 paragraph queries share one house placement and record every matching pair", c do
+    write(c, [{"design/plan.md", "iridescent egret\n\nquiet marsh", %{}}])
+    r = classify(c)
+    assert {_, :ready} = PassageIndex.rebuild(c.id)
+    spy()
+    text = "quiet marsh\n\niridescent egret"
+    {_, index} = Turn.Assembly.turn_sections(%{slug: c.slug}, turn(c), text)
+    assert_received {:embed, _, [^text, "quiet marsh", "iridescent egret"]}
+    refute_received {:embed, _, _}
+    assert %{query_count: 2, placed: [placement]} = index.retrieval_run
+    assert placement.target == r.citation
+    assert placement.paragraph == 1
+
+    assert Enum.sort(for p <- placement.pairs, do: {p.paragraph, p.chunk}) ==
+             [{1, 1}, {1, 2}, {2, 1}, {2, 2}]
+
+    assert Enum.all?(placement.pairs, &(&1.version == r.revision))
+    assert [piece] = index.pieces
+    assert piece.text =~ "quiet marsh"
+    assert piece.decision
+  end
+
   test "20 unresolved provenance", c do
     r = row(c)
     assert {:error, _} = Seshat.household_read(c.actor, r.path, at: "badbadbad")

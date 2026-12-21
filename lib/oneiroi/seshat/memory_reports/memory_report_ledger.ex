@@ -62,7 +62,7 @@ defmodule Oneiroi.Seshat.MemoryReportLedger do
       c.actor.kind not in [:resident, :witness] ->
         {:error, Error.new(:seshat_memory_not_yours, :seshat_memory_ledger_file_party)}
 
-      c.kind == "not_found" and c.actor.kind != :resident ->
+      c.kind in ["not_found", "handling"] and c.actor.kind != :resident ->
         {:error,
          Error.new(:seshat_memory_not_yours, :seshat_memory_ledger_not_found_hers,
            named: "a not-found is hers to file: her witness files none"

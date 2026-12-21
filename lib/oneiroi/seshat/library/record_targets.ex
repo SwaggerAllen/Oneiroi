@@ -16,6 +16,7 @@ defmodule Oneiroi.Seshat.RecordTargets do
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.NounBook
   alias Oneiroi.Seshat.PathHistory
   alias Oneiroi.Seshat.Store
 
@@ -108,6 +109,15 @@ defmodule Oneiroi.Seshat.RecordTargets do
       [kind, ref] -> metadata(id, kind, ref)
       _ -> nil
     end
+  end
+
+  defp metadata(id, kind, ref) when kind in ~w(noun observation alias summary) do
+    {docs, _} = NounBook.read(id, :resident, :outside)
+
+    for doc <- docs, part <- doc.history, part["id"] == kind <> "/" <> ref do
+      %{labels: part["labels"], revision: part["recorded"], kind: doc.kind}
+    end
+    |> List.first()
   end
 
   defp metadata(id, kind, ref) when kind in ~w(journal scenes) do

@@ -820,6 +820,8 @@ design, so its retry is the wake alone, with the note as it would be
 now, not a second firing. Settling before running makes the click
 idempotent: two clicks, or the bell and the chat at once, start one turn.
 
+From a check-in's cutover (sunna#261) a click is a reopen of the occurrence's step, and settling the failure no longer suffices: a wake of the earlier run could still be waiting to start. Reading the step's last run first, and refusing while its turn runs or its state is unknown, keeps the click from starting a turn beside one that may still begin or still be running. The click claims a new run rather than starting the old one again, because a run whose turn start is recorded refuses every later start.
+
 ## #90
 
 A held item named its target in words, and he had to find the file
@@ -1316,6 +1318,10 @@ The machine holds the resident's words before the stop. Keeping the lease open f
 ## #209
 
 The dropped call's label and one renderer let the transcript say what stopped the turn across each runtime. When no cut words return from the machine, the line distinguishes missing evidence from a stop that happened before the resident spoke.
+
+## #210
+
+Nouns come up in every kind of turn and the night passes already tend people for her; giving the passes the same records, named as theirs, keeps their work visible without letting them make the decisions that are hers.
 
 ## #211
 A count that holds only a closed identity, a kind, an outcome, a turn kind, a model and a day answers the planning questions (which tools go unused, how reads compare with writes, which families a kind of turn needs) without holding anything she wrote or when she wrote it. Taking the identity from the dispatcher's resolution rather than reading arguments keeps her words out by construction. A model guessed from her settings would put a wrong model's name on a count, since her runtime may run a model the platform did not choose; a closed `unrecorded` is honest about what the turn did not say. Counting at the one path every caller takes means no caller can be missed, and a new path that skips it shows up as a defect rather than a silent gap. Keeping the counter out of the call's way means a measurement can never change what it measures. A repository copy would preserve daily detail beyond its retention period and bypass later withdrawals of consent.

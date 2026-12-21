@@ -1139,11 +1139,25 @@ An authored edge can outlive the need for it, especially in a record whose
 words cannot change. Reversible events let its author stop the retrieval
 effect while preserving the words and the reason she acted.
 
+## #175
+
+A noun document has to be citable to be part of the memory at all, and a citation that broke on a merge, a retirement or the move from portraits would lose exactly the history these rules keep. Resolving per reader, and as never-existing where no name reaches, keeps a citation from being a credential or a hint.
+
+## #176
+
+The memory-surface check needs her to report what the system did with a noun, through the one door every memory surface uses; the door's two kinds speak of facts and searches, not of a wrong match or a missed merge, so the noun's handling gets reasons of its own without a second door. His word reaches her nouns through her record, since the nouns are her model. A reversible hold lets her see the result on her next read without granting a report the power to publish, reclassify or merge.
+
+A missed merge calls for joining two sides. Holding the pairing out would separate them, the opposite of what the filing asks for.
+
 ## #177
 Copying a document's words through the model costs its whole length twice, in tokens and in time, and each retyped page is a chance to change a byte. The cure already existed for her own files (seshat#84); one resolver for every citable write keeps that cure one thing, with one set of refusals, instead of a reader per tool. Opening the citation as the caller's own read makes `from` give nobody a right they do not already have: whatever she could read, she can copy, and nothing else. A code citation that fails is refused rather than written empty or from the default branch, because a copy that silently holds other bytes than the ones cited is worse than no copy. The pin is recorded as written because the code port answers no full sha and no fallback notice, and promising either would be a change to the port, not to `from`. A record has no commit that names the bytes a read shows, so its provenance is the renderer and the digest, and claiming a commit for it would name bytes nobody read.
 
 ## #178
 A document already has bytes; a record is a row with fields, so someone has to decide once what a copy of it holds, and the read already decided which fields a reader sees. The read's frame (her zone, the conversation's length, the neighbours) changes while the record does not, so leaving it out makes a copy reproducible, and the digest of a fixed renderer's output is the version a record can honestly carry. Reading whole in one pass avoids a copy stitched from pages taken at different moments. Kinds are added one at a time because each needs its own answer to what its bytes are and who reads it; a kind whose words do not stand cannot be pinned at all. Comparing with a newer rendering could mistake a change in format for a change in the record.
+
+## #180
+
+A house check-in reaches several residents, so it needs to say who counts, and a resident the house cannot wake by design is a skip, not a failure that would keep the occurrence from ever having happened. Fixing the set at the opening stops a later join or leave from changing what the occurrence owed. The thread is the room, not a recipient, so it is a step of its own before the residents', and a retry reopens it by its path rather than opening another. The residents' steps share one layer because the check-in reaches them at once, as the house's wake does now; a layer each would make one resident's failure keep the next from being woken. Recording a missed house check-in closes the one gap where today nothing at all is written. Each resident's step is fenced on its own run, as a resident's check-in is, because the house wakes each of them on her own stream: one resident's late or cut wake must decide nothing about another's, and a partial retry must not wake her a second time while her first wake might still start.
 
 ## #181
 A path, rendered day or search hit is how a reader arrived. Stable identity at the source's grain lets a later read find the right words and prevents alternate routes counting as independent influence.

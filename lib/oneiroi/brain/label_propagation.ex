@@ -383,6 +383,9 @@ defmodule Oneiroi.Brain.LabelPropagation do
     end
   end
 
+  defp target(%{kind: kind, ref: ref}) when kind in ~w(noun alias observation),
+    do: {:noun, Ref.target(kind, ref)}
+
   defp target(%{kind: "bookmark", ref: ref}), do: int_node(:bookmark, ref)
   defp target(%{kind: "seed", ref: ref}), do: int_node(:seed, ref)
   defp target(%{kind: "journal", ref: ref}), do: journal_node(ref)
@@ -467,6 +470,13 @@ defmodule Oneiroi.Brain.LabelPropagation do
     end
   end
 
+  defp outside({:noun, target}, ctx) do
+    case Seshat.recall_metadata(ctx.resident_id, target) do
+      %{labels: labels} -> %{labels: labels, edges: []}
+      _ -> nil
+    end
+  end
+
   defp outside({:seed, n}, ctx) do
     edges =
       ctx.resident_id
@@ -544,6 +554,7 @@ defmodule Oneiroi.Brain.LabelPropagation do
 
   defp describe({:turn, ref}), do: %{"via" => "turn", "ref" => ref}
   defp describe({:bookmark, n}), do: %{"via" => "bookmark", "ref" => Ref.target("bookmark", n)}
+  defp describe({:noun, target}), do: %{"via" => "noun", "ref" => target}
   defp describe({:seed, n}), do: %{"via" => "seed", "ref" => Ref.target("seed", n)}
   defp describe({:doc, path}), do: %{"via" => "document", "ref" => path}
   defp describe({:file, path, hash}), do: %{"via" => "file", "ref" => "#{path}@#{hash}"}

@@ -33,6 +33,7 @@ defmodule Oneiroi.Seshat.ReportMatches do
         ref: turn_ref,
         role: f.effect["role"],
         hash: f.effect["hash"],
+        domains: f.effect["domains"],
         new: f.new,
         line: MemoryAnnotations.line(f),
         number: f.number,

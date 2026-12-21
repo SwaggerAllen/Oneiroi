@@ -273,7 +273,9 @@ defmodule OneiroiWeb.AdapterTest do
     # token's adapter rides the request, so no coder's identity (brain#191).
     refute prefix =~ "oneiroi:identity"
 
-    # The next turn carries the index, assembled against the words.
+    # Supply a key so the opening can reach the ranked index (kumbukumbu#230).
+    :ok = Oneiroi.Gaia.store_key(ctx.account.id, "sk-or-test", ctx.actor)
+
     assert %{"turn_ref" => next, "text" => turn_text, "drew_on" => drew_on} =
              ctx.conn
              |> as_adapter(ctx.token)

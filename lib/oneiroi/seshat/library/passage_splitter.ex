@@ -1,32 +1,11 @@
 defmodule Oneiroi.Seshat.PassageSplitter do
   @moduledoc "Paragraph boundaries and provider batches shared by both libraries."
+  alias Oneiroi.Kumbukumbu.Paragraphs
+
   @doc "A text in chunks of at most the bound, split on paragraphs; public so the split is testable."
   @spec chunk(String.t(), pos_integer()) :: [String.t()]
   def chunk(text, bound) when is_binary(text) and bound > 0 do
-    text
-    |> String.split(~r/\n\s*\n/)
-    |> Enum.map(&String.trim/1)
-    |> Enum.reject(&(&1 == ""))
-    |> Enum.flat_map(&split_long(&1, bound))
-    |> Enum.reduce([], fn para, acc ->
-      case acc do
-        [current | rest] when byte_size(current) + byte_size(para) + 2 <= bound ->
-          [current <> "\n\n" <> para | rest]
-
-        _ ->
-          [para | acc]
-      end
-    end)
-    |> Enum.reverse()
-  end
-
-  defp split_long(para, bound) when byte_size(para) <= bound, do: [para]
-
-  defp split_long(para, bound) do
-    para
-    |> String.graphemes()
-    |> Enum.chunk_every(bound)
-    |> Enum.map(&Enum.join/1)
+    Paragraphs.chunks(text, bound)
   end
 
   @doc false

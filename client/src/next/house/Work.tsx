@@ -143,7 +143,7 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
       <div className={w.segmented} role="group" aria-label="Filters">
         <select className={w.select} aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)}>
           <option value="">Project: all</option>
-          {q.projects.map((p) => (
+          {q.projects.filter((p) => p.slug !== 'check-ins').map((p) => (
             <option key={p.slug} value={p.slug}>
               {p.name}
             </option>
@@ -445,7 +445,7 @@ export function NewTask({ overview, citation, onBack }: { overview: QueueOvervie
   const { key: QUEUE, api: qa } = useQueueSpace();
   const nav = useWorkNav();
   const act = useAct();
-  const [project, setProject] = useState(overview.projects[0]?.slug ?? '');
+  const [project, setProject] = useState(overview.projects.find((p) => p.slug !== 'check-ins')?.slug ?? '');
   // The new task's words are drafts (client#31): kept until it opens.
   const draft = (field: string) => draftKey('work', 'new-task', field);
   const [newProject, setNewProject, clearNewProject] = useDraft(draft('project'));
@@ -500,7 +500,7 @@ export function NewTask({ overview, citation, onBack }: { overview: QueueOvervie
     <Card title="The task">
       <Select label="Project" value={project} onChange={setProject}>
         {overview.projects
-          .filter((p) => p.status === 'open')
+          .filter((p) => p.status === 'open' && p.slug !== 'check-ins')
           .map((p) => (
             <option key={p.slug} value={p.slug}>
               {p.name}

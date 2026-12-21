@@ -65,14 +65,33 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
 
     {vector, state} = query_vector(id, actor, query, status)
     eligible = Units.allowed(id, eligible, processor)
+    lookup(w.id, eligible, vector, state)
+  end
 
-    if is_nil(vector) or
-         (is_list(vector) and length(vector) == Config.fetch!(:kumbukumbu, :embedding_width)) do
-      {nearest(w.id, eligible, vector), state}
+  defp lookup(house, rows, {:paragraphs, vectors}, status) do
+    results =
+      for {vector, n} <- Enum.with_index(vectors, 1),
+          valid?(vector),
+          {unit, i, distance} <- nearest(house, rows, vector),
+          do: {unit, n, i, distance}
+
+    matches = Enum.group_by(results, &elem(&1, 0), fn {_, n, i, d} -> {n, i, d} end)
+    {matches, if(Enum.all?(vectors, &valid?/1), do: status, else: :degraded)}
+  end
+
+  defp lookup(house, rows, vector, state) do
+    if is_nil(vector) or valid?(vector) do
+      scores =
+        nearest(house, rows, vector)
+        |> Enum.reduce(%{}, fn {key, i, d}, acc -> Map.put_new(acc, key, {i, 1 - d}) end)
+
+      {scores, state}
     else
       {%{}, :degraded}
     end
   end
+
+  defp valid?(v), do: is_list(v) and length(v) == Config.fetch!(:kumbukumbu, :embedding_width)
 
   defp query_vector(id, actor, {:text, text}, status) do
     case Nisaba.embed(id, model(), [text], actor) do
@@ -211,7 +230,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
     :ready
   end
 
-  defp nearest(_, _, nil), do: %{}
+  defp nearest(_, _, nil), do: []
 
   defp nearest(house, rows, vector) do
     stamps = Enum.map(rows, &stamp/1)
@@ -224,12 +243,11 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
           where:
             p.house == ^house and p.stamp in ^stamps and p.model == ^model() and
               p.projection in ^projections,
-          order_by: [asc: cosine_distance(p.embedding, ^vector), asc: p.unit, asc: p.position],
+          order_by: [asc: cosine_distance(p.embedding, ^vector), asc: p.position, asc: p.unit],
           limit: ^limit,
           select: {p.unit, p.position, cosine_distance(p.embedding, ^vector)}
         )
       )
     end)
-    |> Enum.reduce(%{}, fn {key, i, d}, acc -> Map.put_new(acc, key, {i, 1 - d}) end)
   end
 end

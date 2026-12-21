@@ -174,6 +174,8 @@ defmodule Oneiroi.Brain.Errors do
        "the file is sealed: the judge's prompts are witness-only, by an explicit list (brain#46)",
        remedy: "ask the witness; the list itself is in the spec and open to argument"},
       {:brain_path_binary, "the file is not text", remedy: "read a text file"},
+      {:brain_session_busy, "the session is running another turn",
+       remedy: "wait for the session to be free and deliver the same check-in run"},
       {:brain_session_unavailable, "the session's process could not be started",
        remedy: "retry the message; the log line carries the cause"}
     ]

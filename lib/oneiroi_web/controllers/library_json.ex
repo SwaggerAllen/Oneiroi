@@ -184,8 +184,11 @@ defmodule OneiroiWeb.LibraryJSON do
 
   defp hit_schema do
     object(
-      ~w(path ordinal text kind title status source_repo source_commit source_path distance)a,
+      ~w(path ordinal text kind title status source_repo source_commit source_path distance lineage commit indexed_path)a,
       %{
+        lineage: nullable_string(),
+        commit: nullable_string(),
+        indexed_path: nullable_string(),
         path: string(),
         ordinal: integer(),
         text: string(),

@@ -315,7 +315,15 @@ defmodule Oneiroi.Sunna.QueueReads do
   @doc "The household's templates by name."
   def templates(household_id) do
     Scope.platform(fn ->
-      Repo.all(from(t in S.Template, where: t.household_id == ^household_id, order_by: t.name))
+      Repo.all(
+        from(t in S.Template,
+          where:
+            t.household_id == ^household_id and
+              (t.name not in ["house-checkin", "resident-checkin"] or is_nil(t.defined_by) or
+                 t.defined_by != "job:checkins"),
+          order_by: t.name
+        )
+      )
     end)
   end
 
@@ -323,6 +331,24 @@ defmodule Oneiroi.Sunna.QueueReads do
   def template(household_id, name) do
     Scope.platform(fn -> Repo.get_by(S.Template, household_id: household_id, name: name) end)
   end
+
+  def checkin(h, slug),
+    do:
+      Scope.platform(fn ->
+        Repo.get_by(S.Task, household_id: h, project: "check-ins", slug: slug)
+      end)
+
+  def open_checkins(h, s),
+    do:
+      Scope.platform(fn ->
+        Repo.all(
+          from(t in S.Task,
+            where:
+              t.household_id == ^h and t.status == "open" and t.checkin["scope"] == ^s["scope"] and
+                t.checkin["key"] == ^s["key"]
+          )
+        )
+      end)
 
   @doc "The tasks, open first and newest first, optionally of one project."
   def tasks(household_id, opts \\ []) do
@@ -459,7 +485,7 @@ defmodule Oneiroi.Sunna.QueueReads do
             merge: merge(task, facts, questions),
             frozen: frozen(acts),
             successors: successors(acts),
-            history: annotate_outcomes(history),
+            history: history |> checkin_history() |> annotate_outcomes(),
             waivers: waivers(history),
             closed: closed_line(task, history),
             waits_on: Map.get(task_waits(household_id, [number]), number, []),
@@ -472,6 +498,24 @@ defmodule Oneiroi.Sunna.QueueReads do
       end
     end)
     |> slot_waits(household_id)
+  end
+
+  defp checkin_history(history) do
+    ended =
+      for l <- history,
+          l.what in ["check-in completed", "check-in failed"],
+          into: %{},
+          do: {l.act_id, l.id}
+
+    Enum.map(history, fn
+      %{what: "check-in start"} = l ->
+        if Map.get(ended, l.act_id, 0) > l.id,
+          do: l,
+          else: %{l | note: "#{l.note} at #{DateTime.to_iso8601(l.at)}, end unrecorded"}
+
+      l ->
+        l
+    end)
   end
 
   def annotate_outcomes(history) do
@@ -1270,6 +1314,9 @@ defmodule Oneiroi.Sunna.QueueReads do
   @doc false
   def explanation(card, order) do
     case WorkDecision.step_hold(Map.put(card, :order, order)) do
+      {:closed, :checkin} ->
+        "started by the check-in schedule"
+
       {:questionable, words} ->
         words
 
@@ -1538,6 +1585,7 @@ defmodule Oneiroi.Sunna.QueueReads do
 
   defp card(a, t, waits, taken_at) do
     %{
+      scheduled_checkin: not is_nil(t.checkin),
       act: a.act_id,
       task: a.task,
       layer: a.layer,

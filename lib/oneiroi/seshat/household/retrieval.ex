@@ -75,19 +75,21 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
     end
   end
 
-  def ambient(id, slug, audience, vector) do
+  def ambient(id, slug, audience, vector) when is_list(vector) or is_nil(vector),
+    do: ambient(id, slug, audience, {:paragraphs, [vector]})
+
+  def ambient(id, slug, audience, {:paragraphs, _} = query) do
     actor = Actor.new(:resident, id)
 
     with {:ok, w, rows} <- Units.load(actor),
          [_ | _] = allowed <- admitted(id, rows, audience) do
-      {scores, status} = PassageIndex.search(id, actor, w, allowed, vector)
+      {matches, status} = PassageIndex.search(id, actor, w, allowed, query)
 
       allowed = current(actor, id, allowed, audience) |> Enum.filter(&(&1.state == "classified"))
 
       candidates =
         for r <- allowed do
-          {i, score} = Map.get(scores, r.unit, {0, nil})
-          words = Enum.at(PassageIndex.chunks(r), i, r.text)
+          chunks = PassageIndex.chunks(r)
 
           %Candidate{
             citation: r.citation,
@@ -95,8 +97,8 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
             labels: r.labels,
             kind: r.kind,
             source: r.text,
-            excerpt: String.slice(words, 0, 320),
-            semantic: score,
+            excerpt: String.slice(List.first(chunks, r.text), 0, 320),
+            passages: passages(r, chunks, Map.get(matches, r.unit, [])),
             detail: "#{r.author} · #{r.at} · current",
             pair: pair(id, slug, r, audience),
             evidence:
@@ -109,6 +111,18 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
     else
       _ -> {[], :ready}
     end
+  end
+
+  defp passages(row, chunks, matches) do
+    Enum.group_by(matches, &elem(&1, 0), fn {_, i, distance} ->
+      %{
+        target: row.citation,
+        version: row.revision,
+        chunk: i + 1,
+        distance: distance,
+        text: Enum.at(chunks, i)
+      }
+    end)
   end
 
   defp participation(row, id, rows) do

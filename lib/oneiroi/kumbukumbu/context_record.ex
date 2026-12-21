@@ -5,7 +5,7 @@ defmodule Oneiroi.Kumbukumbu.ContextRecord do
   can keep them under their actual hashes.
   """
 
-  @fields ~w(label tokens chars digest reason_digest cites refs seeds)a
+  @fields ~w(label tokens chars digest reason_digest cites refs seeds retrieval_run)a
 
   def hash(text) when is_binary(text),
     do: :crypto.hash(:sha256, text) |> Base.encode16(case: :lower)

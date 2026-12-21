@@ -52,7 +52,8 @@ defmodule Oneiroi.Brain.Uses do
         # through `explored` alone; the seed is recorded as `seed`, what
         # the learned edges are read from and written from.
         "index" when is_map_key(inj, :common) ->
-          Enum.flat_map(inj.common, &common_return(&1, reports(inj))) ++
+          Enum.map(Map.get(inj, :noun_holds, []), &held/1) ++
+            Enum.flat_map(inj.common, &common_return(&1, reports(inj))) ++
             Enum.map(inj.seeds, &use("bookmark/#{&1}", "seed", "index"))
 
         "index" ->
@@ -270,6 +271,8 @@ defmodule Oneiroi.Brain.Uses do
   # recorded them (kumbukumbu#159): `[]` when it came by similarity, and
   # no `paths` at all from an index that recorded none, so the learner
   # reads it as reached with its path missing.
+  defp held(report), do: Map.put(use(report["target"], "held", "index"), :reports, [report])
+
   defp reports(inj), do: field(inj, :reports) || %{}
 
   defp common_return(e, reports) do
@@ -285,6 +288,9 @@ defmodule Oneiroi.Brain.Uses do
     returned = Map.put(returned, :paths, field(paths, target) || [])
 
     case reports[target] do
+      notes when is_list(notes) ->
+        [considered, Map.put(returned, :reports, notes)]
+
       nil ->
         [considered, returned]
 

@@ -11,14 +11,14 @@ defmodule Oneiroi.Sunna.Firings do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Sunna.CheckinHistory
+  alias Oneiroi.Sunna.Checkins
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.FreeTimes
   alias Oneiroi.Sunna.Router
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Ticks
   alias Oneiroi.Sunna.WakeCall
-  alias Oneiroi.Sunna.Wakes
 
   @doc """
   A check-in's step at this tick (sunna#61; the witness, 2026-11-14:
@@ -33,16 +33,17 @@ defmodule Oneiroi.Sunna.Firings do
 
     case Ticks.due(checkin, local, quiet, outcome, late) do
       :fire -> fire_after_digest(resident_id, checkin, day, local, outcome, actor)
-      :miss -> miss_checkin(resident_id, checkin.key, day, actor)
-      {:defer, until} -> defer_wake(resident_id, checkin.key, day, until, actor)
+      :miss -> Checkins.resident(resident_id, checkin, day, actor, :miss)
+      {:defer, until} -> defer_wake(resident_id, checkin.key, day, until, actor, "quiet")
       :wait -> digest_settled_early(resident_id, checkin, day, local, quiet, outcome, actor)
     end
   end
 
-  defp fire_after_digest(resident_id, checkin, day, local, nil, actor) do
+  defp fire_after_digest(resident_id, checkin, day, local, outcome, actor)
+       when is_nil(outcome) or elem(outcome, 0) == :quiet do
     if digest?(checkin) and asked_and_pending?(resident_id) do
       until = DateTime.add(local, Config.fetch!(:sunna, :digest_wait_minutes) * 60, :second)
-      defer_wake(resident_id, checkin.key, day, until, actor)
+      defer_wake(resident_id, checkin.key, day, until, actor, "digest")
     else
       fire_checkin(resident_id, checkin, day, actor)
     end
@@ -78,25 +79,7 @@ defmodule Oneiroi.Sunna.Firings do
 
   @doc "Fires a check-in: the firing row first, then the wake in the main session with the core's note."
   def fire_checkin(resident_id, checkin, day, %Actor{} = actor) do
-    command = %Commands.FireCheckin{
-      actor: actor,
-      at: Clock.now(),
-      id: resident_id,
-      key: checkin.key,
-      day: day
-    }
-
-    case Router.dispatch_sited(command) do
-      {:ok, []} ->
-        :already
-
-      {:ok, _} ->
-        _ = Wakes.run(resident_id, "checkin", [%{kind: "checkin", key: checkin.key, day: day}])
-        WakeCall.wake_main(resident_id, WakeCall.checkin_note(resident_id, checkin), actor)
-
-      other ->
-        other
-    end
+    Checkins.resident(resident_id, checkin, day, actor, :fire)
   end
 
   # ---- running again (brain#89) ----
@@ -124,16 +107,8 @@ defmodule Oneiroi.Sunna.Firings do
       f.outcome == "fired" and f.at != nil and DateTime.compare(f.at, from) != :lt and
         DateTime.compare(f.at, to) != :gt
 
-  @doc "A check-in's wake again, now, with its note as it would be now: the day's firing is not recorded twice (brain#89)."
-  def retry_checkin(resident_id, key, %Actor{} = actor) do
-    case Enum.find(Schedules.checkins(resident_id), &(&1.key == key)) do
-      nil ->
-        {:error, Error.new(:sunna_no_such_checkin, :sunna_schedules_retry_checkin_absent)}
-
-      checkin ->
-        WakeCall.wake_main(resident_id, WakeCall.checkin_note(resident_id, checkin), actor)
-    end
-  end
+  @doc "A retry names the run the bell was raised for."
+  def retry_checkin(id, key, actor), do: CheckinHistory.retry(id, key, actor)
 
   @doc "Free time now, under a one-off slot of its own that no standing slot counts (brain#89)."
   def retry_free_time(resident_id, %Actor{} = actor) do
@@ -166,13 +141,14 @@ defmodule Oneiroi.Sunna.Firings do
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
-  def defer_wake(resident_id, key, day, until, %Actor{} = actor) do
+  def defer_wake(resident_id, key, day, until, %Actor{} = actor, reason \\ nil) do
     command = %Commands.DeferWake{
       actor: actor,
       at: Clock.now(),
       id: resident_id,
       key: key,
       day: day,
+      reason: reason,
       until: until
     }
 

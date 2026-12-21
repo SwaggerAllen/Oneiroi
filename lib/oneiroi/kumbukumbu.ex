@@ -56,6 +56,7 @@ defmodule Oneiroi.Kumbukumbu do
       Conversations,
       ProtectedRecall,
       RecallReceipts,
+      Paragraphs,
       CommonRecall,
       HousePolicy,
       Audience,
@@ -129,6 +130,16 @@ defmodule Oneiroi.Kumbukumbu do
   @impl Oneiroi.Component
   def config do
     [
+      {:noun_growth_days, "KUMBUKUMBU_NOUN_GROWTH_DAYS",
+       cast: :integer,
+       required: false,
+       tag: :bound,
+       usage: "distinct observed days before offering to grow a placeholder (kumbukumbu#204)"},
+      {:noun_placeholder_lines, "KUMBUKUMBU_NOUN_PLACEHOLDER_LINES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage: "dated observations beyond first seen in a placeholder (kumbukumbu#204)"},
       {:common_memory_lines, "KUMBUKUMBU_COMMON_MEMORY_LINES",
        cast: :integer,
        tag: :bound,
@@ -340,7 +351,7 @@ defmodule Oneiroi.Kumbukumbu do
        default: "1500",
        tag: :bound,
        usage:
-         "the longest passage a message is cut into for the transcripts by meaning (kumbukumbu#49): about a paragraph or two, near the library's chunk, so a hit is a place in a message and not the whole of a long one; a guess"},
+         "the longest passage a message is cut into for the transcripts by meaning (kumbukumbu#49): one paragraph cut at this bound, so a hit is a place in a message and not the whole of a long one; a guess"},
       {:passage_batch, "KUMBUKUMBU_PASSAGE_BATCH",
        cast: :integer,
        default: "2000",
@@ -1737,8 +1748,9 @@ defmodule Oneiroi.Kumbukumbu do
     do: Passages.search(resident_id, session_key, text, limit, actor, opts)
   )
 
-  @doc "The turn's words embedded once (kumbukumbu#46): the vector the ranked index and the madeleine share, or nil; refreshes the bookmarks' vectors first."
-  @spec memory_query(String.t(), String.t(), Oneiroi.Actor.t(), keyword()) :: [float()] | nil
+  @doc "The whole-opening vector or nil. With paragraphs: true returns the whole and the ordered paragraph queries (kumbukumbu#230)."
+  @spec memory_query(String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
+          [float()] | map() | nil
   defexport(memory_query(resident_id, text, actor, opts),
     do: Memories.memory_query(resident_id, text, actor, opts)
   )
@@ -2157,4 +2169,10 @@ defmodule Oneiroi.Kumbukumbu do
       _ -> {:error, "expected a cosine similarity between -1 and 1"}
     end
   end
+
+  @doc "Decide reach for individual noun parts (kumbukumbu#207)."
+  @spec noun_reach(String.t(), list(), map()) :: map()
+  defexport(noun_reach(id, inputs, audience),
+    do: Audience.decide_for(id, inputs, audience, :hard)
+  )
 end

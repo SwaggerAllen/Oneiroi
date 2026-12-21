@@ -112,10 +112,11 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
   if (!page.data) return page.isError ? <p className={css.refused}>Task #{number} was not found.</p> : <p className={css.note}>Reading…</p>;
   const { task, layers, waits_on: waitsOn, waiting_tasks: waitingTasks, history }: QueueTaskPage = page.data;
   const mine = task.owner === overview.me || overview.me.startsWith('witness:');
+  const scheduled = task.project === 'check-ins';
   const mayEdit = task.status === 'open' && mine;
   const mayArchive = mine && !task.archived_at;
   // The reset buttons (sunna#205, #206): a witness's alone, on the house's queue, while the task is open.
-  const mayReset = task.status === 'open' && overview.me.startsWith('witness:') && space.kind === 'house';
+  const mayReset = !scheduled && task.status === 'open' && overview.me.startsWith('witness:') && space.kind === 'house';
   const merge = page.data.merge ?? null;
   return (
     <>
@@ -125,7 +126,10 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
         {task.status !== 'open' && !task.closed ? ` · ${task.status}` : ''}
       </span>
       <h1 className={w.pageTitle}>{task.title}</h1>
-      <TaskClassification key={number} page={page.data} overview={overview} names={names} />
+      {!scheduled && <TaskClassification key={number} page={page.data} overview={overview} names={names} />}
+      {scheduled && history.filter((line) => line.what === 'check-in start' && line.note?.includes('end unrecorded')).map((line) => (
+        <p key={line.act_id} className={css.text}>{line.note}</p>
+      ))}
       {/* What happened to it, each note from its own event (sunna#147). */}
       {task.closed && <p className={css.text}>{task.closed}</p>}
       <p className={css.text}>{task.outcome}</p>
@@ -135,7 +139,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
         {task.template && task.template_version != null ? `, version ${task.template_version}` : ''}
       </p>
       <Lineage page={page.data} />
-      <TaskWaits task={task.number} waitsOn={waitsOn} overview={overview} mayWait={mayEdit} />
+      <TaskWaits task={task.number} waitsOn={waitsOn} overview={overview} mayWait={mayEdit && !scheduled} />
       <TaskLinks number={task.number} counts={page.data.counts} />
       {/* Waive all my reviews (sunna#184): shown to a holder of a review on the task while it is open. */}
       {task.status === 'open' && layers.flat().some((a) => a.type === 'review' && a.assignee === overview.me) && (
@@ -144,7 +148,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       <section className={css.card} aria-label="Layers">
         <div className={w.top}>
           <h2 className={css.heading}>Layers</h2>
-          {mayEdit && (
+          {mayEdit && !scheduled && (
             <button type="button" className={css.secondary} onClick={() => nav(workPath.newActivity(task.number))}>
               New activity
             </button>
@@ -211,17 +215,17 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       </details>
       <Resets resets={page.data.resets ?? []} names={names} />
       {mayReset && <ResetTask task={task.number} own={task.template} templates={overview.templates} />}
-      {mayArchive && (
+      {mayArchive && (!scheduled || mayEdit) && (
         <div className={css.row}>
-          <Field label={mayEdit ? 'Why it is dropped or archived' : 'Why it is archived'} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Field label={scheduled ? 'Why it is dropped' : mayEdit ? 'Why it is dropped or archived' : 'Why it is archived'} value={note} onChange={(e) => setNote(e.target.value)} />
           {mayEdit && <Confirm label="Drop the task" confirm="Drop it? What waits on it is released." disabled={act.busy || !note.trim()} onConfirm={() => void act.run(() => qa.queueDrop(task.number, note).then(() => (setNote(''), `Task #${task.number} dropped.`)), QUEUE)} />}
           {/* Archive (sunna#120): for a task made by mistake; dropped first if open, then out of every list. */}
-          <Confirm
+          {!scheduled && <Confirm
             label="Archive"
             confirm={task.status === 'open' ? 'Archive it as made by mistake? It is dropped, what waits on it is released, and it leaves every list.' : 'Archive it as made by mistake? It leaves every list.'}
             disabled={act.busy || !note.trim()}
             onConfirm={() => void act.run(() => qa.queueArchive(task.number, note).then(() => (setNote(''), `Task #${task.number} archived.`)), QUEUE)}
-          />
+          />}
         </div>
       )}
       <Said said={act.said} />
@@ -409,7 +413,7 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
           <Said said={ask.said} />
         </section>
       )}
-      {mayEdit && <ActivityForm key={a.act_id} task={task} layers={layers} a={a} layer={layer} names={names} overview={overview} />}
+      {mayEdit && task.project !== 'check-ins' && <ActivityForm key={a.act_id} task={task} layers={layers} a={a} layer={layer} names={names} overview={overview} />}
       <section className={css.card} aria-label="History">
         <h2 className={css.heading}>History</h2>
         <History rows={history.filter((h) => h.act_id === a.act_id || beside.some((q) => h.act_id === q.citation))} names={names} />
@@ -877,6 +881,16 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen, held = f
   // Her coder's step waits on her handoff (sunna#117); a witness may
   // hand it over for her.
   const awaitsHandoff = a.assignee.startsWith('coder:') && a.view === 'ready' && !a.handed_off;
+  if (a.type === 'checkin-reply' || a.type === 'checkin-thread') {
+    if (!taskOpen || !mayReopen || !(stuck || live)) return null;
+    return (
+      <div className={css.row}>
+        <Field label="Note" value={note} onChange={(e) => setNote(e.target.value)} />
+        {stuck && <button type="button" className={css.primary} disabled={act.busy || !note.trim()} onClick={() => move('reopen', { note }, 'Check-in restarted.')}>Reopen</button>}
+        {a.type === 'checkin-reply' && <button type="button" className={css.secondary} disabled={act.busy || !note.trim()} onClick={() => move('skip', { note })}>Skip</button>}
+      </div>
+    );
+  }
   const ownLayer = mayReopen && <OwnLayerMove layers={layers} actId={a.act_id} taskOpen={taskOpen} note={note} busy={act.busy} onMove={() => move('own_layer', { note }, `${actName(a)} is in a layer of its own.`)} />;
   if (a.view === 'done' || a.view === 'skipped') {
     // A finished step reopens while nothing after it has finished or been

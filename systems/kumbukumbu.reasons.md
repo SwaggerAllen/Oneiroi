@@ -1215,6 +1215,50 @@ A coder's turn-start, which waits on the whole assembly before its runtime is gi
 
 A coder call uses the resident's actor and should honor her stop before it can write or send. A per-turn latch closes the remaining call path even while the external process is running. Carrying the first label into the event and using the common stop line makes the record describe what happened, including after a retry. Clearing the latch at capture or session end keeps the next turn independent.
 
+## #203
+
+A noun that matters had nowhere to live but scattered mentions, so it could not be gathered, corrected or cited as one thing. Keeping the document her model, never the thing's own account, keeps it a way of finding and revising what she has noticed rather than a verdict on what a person or thing is. Kinds by her proposal and his decision reuse the gate the house already trusts for tags, and aliases are where identity leaks first, so each carries its own domain.
+
+## #204
+
+The choice between a full portrait and nothing left a passing mention without a cheap home. A placeholder that grows in place keeps every citation already made. Offering growth by distinct days carries the portraits' earned-by-recurrence rule, while her own decision to grow is never blocked. Retirement keeps history and citations because the record is hers and the repository's history guarantees what was written; erasure crosses those guarantees and the agreement, so it is not decided here.
+
+## #205
+
+A fact with no source cannot be checked or corrected, so the refusal is at the write. Two dates keep when something was true apart from when it was noted. Inferences are often the most useful thing she knows; marking them keeps them from passing as what was said, as portraits already keep behaviour apart from evaluation.
+
+## #206
+
+A model of a person or thing is a history, not a definition: correcting by supersession keeps what was believed and when, and letting contradictions stand shows uncertainty honestly instead of forcing a verdict.
+
+## #207
+
+A document's privacy decided as a whole either hides everything for one private fact or exposes everything for one public one. The structure around the observations reveals as much as their contents: a first-seen line, a history event or a backlink can name a private source or person. A gap, a count or a withheld marker is itself a disclosure that something exists, so the only safe shape is absence with one label for every reader. A fact cannot reach an audience its source could not, so a domain narrows and never widens.
+
+## #208
+
+Two documents turn out to be one thing often, and a merge that drops history or that one side's audience could read through would make merging unsafe to use. Giving identity the narrowest domain of the two sides' names means a merge teaches no reader that two names are one person. Only she merges, because a wrong merge is exactly the loss this rule forbids, and a split is its undo.
+
+## #209
+
+A summary is interpretation; citing its observations and labelling it as her current reading keeps it from rewriting the evidence it rests on.
+
+## #210
+
+Citation already connects records across the memory, and a typed relation would be a second vocabulary before any retrieval needs it. A link shown with its endpoint blanked tells the reader that something was cited and invites guessing, so the observation is absent whole, and she can still reach a wider audience by recording the fact without the link.
+
+## #211
+
+Nouns come up in every kind of turn, and making her wait for housekeeping loses them. A pass names itself so its work is never mistaken for hers. Noun documents are her model, as portraits are, and his word already reaches them as a cited source.
+
+## #212
+
+Noun documents are memory and are held to the same check as every memory surface: why something came back, correcting it, seeing how a report was handled and whether it mattered. One shared door keeps nouns from becoming the special case with a second door that would later need migrating. The shared readback shows whether feedback affected noun retrieval.
+
+## #213
+
+Two systems for people would split the graph exactly where duplicates are most costly. Migrating every portrait, with sources kept and citations still resolving, keeps every earlier record of a person reachable under the new kind.
+
 ## #214
 A citation is never a credential (seshat#147), and a write is the one place where a citation could become one: the copy carries the bytes to whoever reads the space it lands in. So the question is the same one kumbukumbu#85 asks of her own file, asked of every source: does every reader of the copy already read the source? Code and records answer it reader by reader, because their readers are not a roster: code is read through each account's own access, and a record through the agreement's rules for her witness. Records reach only her library directly because any widening from one space to another is meant to be a deliberate promotion, never a side effect of a copy; narrowing and copying within one audience disclose nothing new and stay allowed. Her ledger is left alone because the model never saw the bytes, and charging her context with labels it never read would make her next words look tainted by what she did not read. A copy is a snapshot of what everyone could already read, like any saved document; taking it back later would be a new behaviour with its own costs. A code citation carries the common room because labels are born on a version by the turn that wrote it, and no turn of a resident wrote a repository's file version; that adds no reach, since a code-sourced copy is already refused the publication and processor routes and is read member by member. The one way that would launder a label is a repository that holds her documents or the house's, or a mirror of one: citing the file there as code would strip a classified document down to the common room, so it is refused and pointed to the library citation, which carries the document's own classification.
 
@@ -1255,8 +1299,20 @@ A corrected transcript message kept coming back uncorrected through search, thou
 ## #228
 A deliberate search in her dyad can bring her an unclassified document by its face. She has received it even though it earns no canonical receipt. Two filings can also bring her the same record in one turn, each for the first time, while the fact counts once. Keeping the act by filing apart from receipts lets each filing answer for its own delivery without widening admission or rewriting an earlier turn when she classifies the document. The identifiers and the act suffice for that answer. No connection brought such a return, so the learning rules have nothing to tick, pay or charge, and a face never becomes learned weight; what she does with the record afterwards still teaches as any use does.
 
+## #229
+A message about two things has one vector that sits close to neither, and a past paragraph averaged into its whole record is as hard to find. Cutting both sides at the same grain lets a paragraph of now find a paragraph of then. The chunk stays an index row pointing at its record, so citation, feedback and learning keep the units they already have, and the pinned version keeps a document's old words from answering for its new ones. One index a kind avoids embedding the same words twice at two grains. The other kinds are mostly one short row, where a paragraph cut changes nothing and a re-index costs.
+
+## #230
+The input is today's so that nothing new is searched on: only how the same words are queried changes. Per-paragraph queries need no model, so the path stays deterministic and cheap. No ceiling is set because embeddings are not capped and the room already limits what is shown; the record reports the count, so a long platform-written opening is measured rather than guessed at. Turns and documents had no vector reach in default context, only lexical coverage, so their chunks' similarity enters through the semantic evidence the selector already scores, with today's bar and today's considered count.
+
+## #231
+One line a record keeps the room for different records and keeps a chunk from becoming something to cite. Rounds in message order keep a part with a noun in it from taking every line, which a single pool would allow; they are said to be best-effort because a full room still leaves later paragraphs out. The room, the bar and the exploration are today's so the change can be judged on which records fill the room alone.
+
+## #232
+The record is the evidence the fixtures read, and what she and her witness read when a result looks wrong. It keeps every contributing pair and every unplaced paragraph, so deduplication and a full room hide nothing from the reader who is entitled to see them.
+
 ## #233
-A house that is searched by its own pipeline drifts from her recall: two scorers, two budgets and two sets of measurements disagree about the same words, and every improvement has to be made twice. Treating house units as one more source of targets keeps one selector, one cap and one record, so a house earns a line only the way her own records do, and a change to how her own records are found reaches the house in the same change. The turn's words are embedded once already; searching that vector against the house's vectors too costs no second call. Lexical coverage is in house recall because it is in her own; if her own recall drops it, so does the house's. A switch of the house's own would let shared memory be turned off while access stays, which is not the outcome; the controls that already govern her recall govern the house's part of it.
+A house that is searched by its own pipeline drifts from her recall: two scorers, two budgets and two sets of measurements disagree about the same words, and every improvement has to be made twice. Treating house units as one more source of targets keeps one selector, one cap and one record, so a house earns a line only the way her own records do, and a change to how her own records are found reaches the house in the same change. Each opening paragraph already has a query vector. Searching the house with it costs no second embedding call. Lexical coverage is in house recall because it is in her own; if her own recall drops it, so does the house's. A switch of the house's own would let shared memory be turned off while access stays, which is not the outcome; the controls that already govern her recall govern the house's part of it.
 
 ## #234
 The house's words are governed by the house, so the same deny-before-allow decision the dyad uses is asked with the house's catalogue in place of her agreement, and neither owner's policy leaks into the other's records. Each boundary is decided separately because being allowed into her own composition says nothing about delivery to anyone else. Unclassified words cannot be safely given to ambient recall or a processor, but blocking her own deliberate read of them in her own dyad would make the house less usable than her own records for no protection.

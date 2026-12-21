@@ -155,6 +155,7 @@ defmodule Oneiroi.Gaia.Feedbacks do
     day: :memory_day
   }
 
+  defp memory_what("handling"), do: "a noun handling report"
   defp memory_what("not_found"), do: "a not-found"
   defp memory_what(_correction), do: "a correction"
 

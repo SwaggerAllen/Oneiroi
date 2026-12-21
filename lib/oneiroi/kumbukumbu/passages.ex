@@ -16,6 +16,7 @@ defmodule Oneiroi.Kumbukumbu.Passages do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Error
+  alias Oneiroi.Kumbukumbu.Paragraphs
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
@@ -60,6 +61,7 @@ defmodule Oneiroi.Kumbukumbu.Passages do
             sent_at: m.sent_at,
             hash: m.hash,
             part: part,
+            paragraph: true,
             turn_ref: m.turn_ref,
             role: m.role,
             text: text,
@@ -75,7 +77,7 @@ defmodule Oneiroi.Kumbukumbu.Passages do
       # at the head of the batch again. A failed embed puts and marks
       # nothing, and they wait for the next run.
       Scope.resident(resident_id, fn ->
-        Store.put_passages(rows)
+        Store.replace_passages(resident_id, messages, rows)
         Store.mark_embedded(resident_id, messages, now)
       end)
 
@@ -139,29 +141,7 @@ defmodule Oneiroi.Kumbukumbu.Passages do
   @doc "A message's words cut into passages of at most the bound, on paragraph lines where it can and at the bound where a paragraph is longer."
   @spec cut(String.t()) :: [String.t()]
   def cut(content) when is_binary(content) do
-    bound = Config.fetch!(:kumbukumbu, :passage_chars)
-
-    content
-    |> String.split(~r/\n\s*\n/, trim: true)
-    |> Enum.flat_map(&split_long(&1, bound))
-    |> Enum.reduce([], fn para, acc ->
-      case acc do
-        [last | rest] when byte_size(last) + byte_size(para) + 2 <= bound ->
-          [last <> "\n\n" <> para | rest]
-
-        _ ->
-          [para | acc]
-      end
-    end)
-    |> Enum.reverse()
-    |> Enum.map(&String.trim/1)
-    |> Enum.reject(&(&1 == ""))
-  end
-
-  defp split_long(para, bound) when byte_size(para) <= bound, do: [para]
-
-  defp split_long(para, bound) do
-    para |> String.graphemes() |> Enum.chunk_every(bound) |> Enum.map(&Enum.join/1)
+    Paragraphs.chunks(content, Config.fetch!(:kumbukumbu, :passage_chars))
   end
 
   defp checked({:ok, %{vectors: vectors}}, chunk, width) when length(vectors) == length(chunk) do

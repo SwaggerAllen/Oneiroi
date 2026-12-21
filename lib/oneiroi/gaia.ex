@@ -849,6 +849,16 @@ defmodule Oneiroi.Gaia do
     do: Households.remove_house_checkin(household_id, key, note, actor)
   )
 
+  @doc "The house schedule's cutover, claim or miss (gaia#41)."
+  @spec schedule_house_checkin(String.t(), term(), term(), term(), String.t()) :: tuple()
+  defexport(schedule_house_checkin(id, key, day, snapshot, outcome),
+    do: Households.schedule_house_checkin(id, key, day, snapshot, outcome)
+  )
+
+  @doc "Last claim per house schedule, for recovery."
+  @spec house_claims(String.t()) :: map()
+  defexport(house_claims(id), do: Households.house_claims(id))
+
   @doc "Records a house check-in fired for a day, once (gaia#41)."
   @spec house_checkin_fired(String.t(), String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}

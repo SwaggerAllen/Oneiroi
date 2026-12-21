@@ -30,6 +30,7 @@ defmodule Oneiroi.Sunna.TaskSessions do
   end
 
   @impl Commanded.Event.Handler
+  def handle(%{actor: %{kind: :job, id: "checkins"}}, _metadata), do: :ok
   def handle(%E.TaskCompleted{} = e, _metadata), do: release(e, "complete")
   def handle(%E.TaskDropped{} = e, _metadata), do: release(e, "dropped")
   def handle(%E.TaskArchived{} = e, _metadata), do: release(e, "archived")

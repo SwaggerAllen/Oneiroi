@@ -90,6 +90,9 @@ defmodule Oneiroi.Seshat do
       SceneCommands.CorrectScene,
       SceneCommands.CorrectSceneSummary,
       SceneCommands.CloseScenes,
+      Nouns,
+      NounBook,
+      NounView,
       MemoryReportsRouter,
       {Events, []},
       {Commands, []},
@@ -175,7 +178,7 @@ defmodule Oneiroi.Seshat do
        default: "2000",
        tag: :bound,
        usage:
-         "how many characters a chunk of a file holds before the next one starts, split on paragraphs; a guess at what a search wants back, not measured"},
+         "one paragraph per chunk, cut at this many characters; a guess at what a search wants back, not measured"},
       # One request held every chunk of a library until Lily's import was
       # sized: about 549,000 tokens in one call, where OpenAI documents an
       # embeddings request at most 2,048 inputs and 300,000 tokens. Both

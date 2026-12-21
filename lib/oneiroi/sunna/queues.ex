@@ -16,6 +16,7 @@ defmodule Oneiroi.Sunna.Queues do
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.BatchSort
   alias Oneiroi.Sunna.Bindings
+  alias Oneiroi.Sunna.CheckinSteps
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
@@ -1268,6 +1269,22 @@ defmodule Oneiroi.Sunna.Queues do
   # A task's, on its own stream (sunna#124); what it releases in other
   # tasks, `QueueRelease` releases (sunna#125). The household's queue is
   # moved to its task streams first, the first time (sunna#126).
+  defp on_task(h, actor, %type{} = c)
+       when type in [C.ReopenActivity, C.BlockActivity, C.DropTask, C.SkipActivity] do
+    with :ok <- member(h, actor) do
+      case QueueReads.task(h, c.task) do
+        %{task: %{checkin: s}} when is_map(s) and type == C.ReopenActivity ->
+          CheckinSteps.retry(h, c.task, c.act, c.note, actor)
+
+        %{task: %{checkin: s}} when is_map(s) ->
+          CheckinSteps.manual(h, c)
+
+        _ ->
+          moved(h, c)
+      end
+    end
+  end
+
   defp on_task(household_id, actor, command) do
     with :ok <- member(household_id, actor), do: moved(household_id, command)
   end

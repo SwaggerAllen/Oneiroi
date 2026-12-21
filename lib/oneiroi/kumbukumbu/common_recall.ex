@@ -17,7 +17,18 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     @moduledoc false
     @enforce_keys [:citation, :kind, :excerpt, :revision, :labels]
     defstruct @enforce_keys ++
-                [evidence: [], semantic: nil, lineage: nil, source: nil, detail: nil, pair: nil]
+                [
+                  evidence: [],
+                  semantic: nil,
+                  lineage: nil,
+                  source: nil,
+                  path: nil,
+                  pair: nil,
+                  detail: nil,
+                  passages: %{},
+                  hits: [],
+                  corrections: []
+                ]
 
     @type origin :: %{origin: String.t(), path: [map()] | nil}
 
@@ -82,6 +93,11 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   @doc "A scene inherits every turn in its range. Unresolved ranges receive no labels."
   def scene_labels(id, scenes),
     do: Map.new(scene_sources(id, scenes), fn {key, v} -> {key, v.labels} end)
+
+  def passage_page(id, vector, limit, offset) do
+    model = Config.fetch!(:kumbukumbu, :embedding_model)
+    Scope.resident(id, fn -> Store.passage_page(vector, model, limit, offset) end)
+  end
 
   def transcript_hits(id, text, targets) do
     patterns = Enum.map(terms(text), &"%#{&1}%")
@@ -401,47 +417,182 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   """
   @spec select(String.t(), [Candidate.t()], [Candidate.t()], MapSet.t(), limits()) :: map()
   def select(query, candidates, draw, carried, limits) do
-    terms = {terms(query), String.downcase(String.trim(query))}
+    select_many([{query, candidates}], draw, carried, limits)
+  end
 
-    scored =
-      candidates
-      |> eligible(carried)
-      |> Enum.map(&score(&1, terms))
-      |> Enum.sort_by(&{-&1.score, &1.candidate.citation})
+  @doc "Merge the nearest admitted chunks across owners before grouping by record."
+  def with_chunks(rows, hits, limit) do
+    grouped =
+      hits
+      |> Enum.sort_by(&{&1.distance, &1.chunk, &1.target})
+      |> Enum.take(limit)
+      |> Enum.group_by(& &1.target)
 
-    {above, below} = Enum.split_with(scored, &(&1.score >= limits.min_score))
-    {ranked, over, ranked_tokens} = take(opportunities(above, limits.kind_window), limits.ranked)
+    Enum.map(rows, &attach_chunks(&1, grouped[&1.citation]))
+  end
 
-    already = MapSet.union(carried, MapSet.new(ranked, & &1.candidate.citation))
+  defp attach_chunks(row, nil), do: row
 
-    {explored, _over, explore_tokens} =
+  defp attach_chunks(row, [best | _] = matches) do
+    pairs =
+      for hit <- matches,
+          do: %{version: hit.version, chunk: hit.chunk, similarity: 1 - hit.distance}
+
+    %{row | semantic: 1 - best.distance, hits: pairs, excerpt: String.slice(best.text, 0, 480)}
+  end
+
+  @doc "Rank separately, then spend the one allocation in message order (kumbukumbu#231)."
+  def select_many(queries, draw, carried, limits) do
+    lists = Enum.with_index(queries, 1) |> Enum.map(&rank_query(&1, carried))
+
+    queues =
+      Enum.map(lists, fn entries ->
+        entries
+        |> Enum.take_while(&(&1.score >= limits.min_score))
+        |> opportunities(limits.kind_window)
+      end)
+
+    all = List.flatten(lists)
+    by_record = Enum.group_by(all, & &1.candidate.citation)
+    {placed, seen, spent} = rounds(queues, {[], carried, 0}, limits.ranked)
+    ranked = placed |> Enum.reverse() |> Enum.map(&merge_record(&1, by_record))
+
+    {explored, _, cost} =
       draw
-      |> eligible(already)
+      |> eligible(seen)
       |> Enum.map(&%{candidate: &1, score: nil, origins: [%{origin: "random", path: []}]})
       |> take(limits.explored)
 
-    explored_targets = MapSet.new(explored, & &1.candidate.citation)
+    returned = MapSet.union(seen, MapSet.new(explored, & &1.candidate.citation))
+    strongest = all |> Enum.sort_by(&order/1) |> Enum.uniq_by(& &1.candidate.citation)
 
-    near_misses =
-      (Enum.map(below, &Map.put(&1, :reason, :below_threshold)) ++
-         Enum.map(over, &Map.put(&1, :reason, :budget)))
-      |> Enum.reject(&MapSet.member?(explored_targets, &1.candidate.citation))
+    misses =
+      for entry <- strongest, entry.candidate.citation not in returned do
+        reason = if entry.score < limits.min_score, do: :below_threshold, else: :budget
+        Map.put(merge_record(entry, by_record), :reason, reason)
+      end
 
     %{
       ranked: ranked,
       explored: explored,
-      near_misses: near_misses,
-      considered: Enum.map(scored, & &1.candidate.citation),
-      ranked_tokens: ranked_tokens,
-      explore_tokens: explore_tokens,
-      semantic?: Enum.any?(scored, &is_number(&1.candidate.semantic))
+      near_misses: misses,
+      considered: Enum.map(strongest, & &1.candidate.citation),
+      ranked_tokens: spent,
+      explore_tokens: cost,
+      semantic?: Enum.any?(all, &is_number(&1.candidate.semantic)),
+      run: run_record(queries, queues, ranked, strongest, by_record, seen)
+    }
+  end
+
+  defp rank_query({{query, candidates}, n}, carried) do
+    words = {terms(query), String.downcase(String.trim(query))}
+
+    candidates
+    |> eligible(carried)
+    |> Enum.map(fn c ->
+      pairs = Enum.map(c.hits, &Map.put(&1, :paragraph, n))
+      score(c, words) |> Map.merge(%{paragraph: n, pairs: pairs})
+    end)
+    |> Enum.sort_by(&order/1)
+  end
+
+  defp order(e) do
+    chunk =
+      case e.pairs do
+        [%{chunk: chunk} | _] -> chunk
+        _ -> nil
+      end
+
+    {-e.score, e.paragraph, chunk, e.candidate.citation}
+  end
+
+  defp merge_record(entry, groups) do
+    entries = Map.fetch!(groups, entry.candidate.citation)
+
+    %{
+      entry
+      | pairs: Enum.flat_map(entries, & &1.pairs),
+        origins: entries |> Enum.flat_map(& &1.origins) |> Enum.uniq()
+    }
+  end
+
+  defp rounds(queues, {placed, _, _} = state, budget) do
+    {rest, {next, _, _} = result} = Enum.map_reduce(queues, state, &place(&1, &2, budget))
+
+    if length(next) == length(placed) or length(next) == budget.lines,
+      do: result,
+      else: rounds(rest, result, budget)
+  end
+
+  defp place([], state, _), do: {[], state}
+
+  defp place([e | tail], {placed, seen, spent} = state, budget) do
+    name = e.candidate.citation
+    cost = Index.tokens(line(e.candidate) <> if(placed == [], do: "", else: "\n"))
+
+    cond do
+      length(placed) >= budget.lines -> {[], state}
+      name in seen or spent + cost > budget.tokens -> place(tail, state, budget)
+      true -> {tail, {[e | placed], MapSet.put(seen, name), spent + cost}}
+    end
+  end
+
+  defp unplaced(entry, seen) do
+    target = entry.candidate.citation
+    reason = if target in seen, do: "already placed", else: "room full"
+    %{target: local_target(entry), score: entry.score, reason: reason}
+  end
+
+  # Retrieval evidence uses the resident-local target grammar, so the
+  # same policy lookup as a receipt can recheck every name on inspection.
+  defp local_target(%{candidate: %{citation: "house/" <> _ = target}}), do: target
+
+  defp local_target(entry) do
+    entry.candidate.citation |> String.split(":", parts: 2) |> List.last()
+  end
+
+  defp run_record(queries, queues, ranked, strongest, groups, seen) do
+    counts = Enum.frequencies_by(ranked, & &1.paragraph)
+
+    paragraphs =
+      for {{text, _}, n} <- Enum.with_index(queries, 1),
+          do: %{paragraph: n, text: text, placed: Map.get(counts, n, 0)}
+
+    unplaced =
+      for {queue, n} <- Enum.with_index(queues, 1), not Map.has_key?(counts, n) do
+        %{paragraph: n, candidates: Enum.map(queue, &unplaced(&1, seen))}
+      end
+
+    candidates =
+      for e <- strongest do
+        matches = groups[e.candidate.citation]
+
+        %{
+          target: local_target(e),
+          lineage: e.candidate.lineage,
+          scores: Enum.map(matches, &Map.take(&1, [:paragraph, :score])),
+          pairs: Enum.flat_map(matches, & &1.pairs)
+        }
+      end
+
+    lines =
+      for e <- ranked, do: %{target: local_target(e), paragraph: e.paragraph, pairs: e.pairs}
+
+    %{
+      query_count: length(queries),
+      fallback: false,
+      paragraphs: paragraphs,
+      candidates: candidates,
+      placed: lines,
+      unplaced: unplaced
     }
   end
 
   @doc "The full costed line; an excerpt cannot forge a second ranked line."
   @spec line(Candidate.t()) :: String.t()
   def line(%Candidate{} = candidate) do
-    excerpt = String.replace(candidate.excerpt, ~r/\s+/u, " ")
+    notes = Enum.map_join(candidate.corrections, "", &(" " <> &1.line))
+    excerpt = String.replace(candidate.excerpt <> notes, ~r/\s+/u, " ")
 
     detail =
       if candidate.detail, do: " " <> String.replace(candidate.detail, ~r/\s+/u, " "), else: ""

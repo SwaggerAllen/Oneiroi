@@ -583,3 +583,6 @@ On every captured turn the record files' job read the whole session, two hundred
 
 ## #96
 Portability preserves evidence and its audience together. An export or replay is another reader and must not make an account-scoped copy of thoughts that its holder never shared.
+
+## #97
+A resident's model of the people and things in her life is part of her life's record and has to travel with it; keeping it as files with their history makes it readable and portable without the platform.

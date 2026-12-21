@@ -482,6 +482,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
             account_id: party,
             session_key: e.session_key,
             label: field(inj, :label),
+            retrieval_run: field(inj, :retrieval_run),
             tokens: field(inj, :tokens) || 0,
             reason_digest: field(inj, :reason_digest),
             cites: field(inj, :cites),
@@ -697,7 +698,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
       for {_, records} <- e.reports,
           %{"filing" => filing, "target" => target, "how" => how} <- records,
           is_binary(target),
-          how in ["returned", "shown beside"] do
+          how in ["returned", "shown beside", "held"] do
         %{
           resident_id: e.resident_id,
           turn_ref: e.turn_ref,

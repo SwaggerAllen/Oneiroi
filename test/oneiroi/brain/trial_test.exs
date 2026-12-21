@@ -493,6 +493,7 @@ defmodule Oneiroi.Brain.TrialTest do
   ]
 
   @other [
+    {"noun_record", %{op: "create", kind: "place", text: "The weir", source: "bookmark/1"}},
     {"citation_revoke", %{source: 1, occurrence: 1, note: "Wrong target"}},
     {"citation_restore", %{source: 1, occurrence: 1}},
     {"surface_set_core", %{families: ["journal"]}},
@@ -602,6 +603,26 @@ defmodule Oneiroi.Brain.TrialTest do
              List.keyfind(answered, "document_classify", 0)
 
     assert {"journal_add", "Added note 1 to #{day}."} == List.keyfind(answered, "journal_add", 0)
+
+    assert {_, noun_answer} = List.keyfind(answered, "noun_record", 0)
+
+    assert [
+             %{
+               "op" => "create",
+               "id" => noun,
+               "noun" => noun,
+               "text" => "The weir",
+               "kind" => "place"
+             },
+             %{
+               "op" => "first",
+               "noun" => noun,
+               "id" => "observation/" <> _,
+               "source" => "bookmark/1"
+             }
+           ] = Jason.decode!(noun_answer)
+
+    assert "noun/" <> _ = noun
 
     assert {"seed_plant", "Planted seed #1."} == List.keyfind(answered, "seed_plant", 0)
 

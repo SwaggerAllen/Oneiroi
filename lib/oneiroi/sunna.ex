@@ -100,6 +100,9 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.Backfill
   alias Oneiroi.Sunna.Bindings
   alias Oneiroi.Sunna.Calendar
+  alias Oneiroi.Sunna.CheckinHistory
+  alias Oneiroi.Sunna.Checkins
+  alias Oneiroi.Sunna.CheckinSteps
   alias Oneiroi.Sunna.ClosingText
   alias Oneiroi.Sunna.CoderAlias
   alias Oneiroi.Sunna.CoderBells
@@ -478,7 +481,31 @@ defmodule Oneiroi.Sunna do
   @spec free_time_once(String.t()) :: [Oneiroi.Sunna.Store.FreeTimeOnce.t()]
   defexport(free_time_once(resident_id), do: Schedules.free_time_once(resident_id))
 
-  @doc "The check-in that fired within ten minutes before `at`, or nil (brain#89)."
+  @doc "Read a resident or household schedule's occurrences with their evidence."
+  @spec checkin_occurrences(:resident | :house, String.t()) :: list() | tuple()
+  defexport(checkin_occurrences(kind, id), do: CheckinHistory.list(kind, id))
+
+  @doc "Look up the exact check-in run by its failed turn."
+  @spec checkin_for_turn(String.t(), String.t()) :: map() | nil
+  defexport(checkin_for_turn(id, turn), do: CheckinHistory.action(id, turn))
+
+  @doc "Run the house schedule on its own clock."
+  @spec house_checkin_tick(String.t(), DateTime.t(), list()) :: term()
+  defexport(house_checkin_tick(h, local, checkins),
+    do: Checkins.house_tick(h, local, checkins)
+  )
+
+  @doc "Runs a scheduled house step through its run fence."
+  @spec house_checkin_step(map(), function()) :: term()
+  defexport(house_checkin_step(args, house), do: CheckinSteps.perform(args, house))
+  @doc "Records the sole turn start under a check-in run."
+  @spec checkin_start(String.t(), String.t(), String.t()) :: term()
+  defexport(checkin_start(id, run, turn), do: CheckinSteps.start(id, run, turn))
+  @doc "Ends the run with its turn, even after its caller left."
+  @spec checkin_end(String.t(), String.t(), String.t(), term()) :: term()
+  defexport(checkin_end(id, run, turn, result), do: CheckinSteps.ended(id, run, turn, result))
+
+  @doc "The check-in before a legacy failure."
   @spec checkin_fired_before(String.t(), DateTime.t()) :: map() | nil
   defexport(checkin_fired_before(resident_id, at),
     do: Firings.checkin_fired_before(resident_id, at)

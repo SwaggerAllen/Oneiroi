@@ -32,6 +32,7 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:outcome, :string)
       field(:owner, :string)
       field(:index_doc, :string)
+      field(:checkin, :map)
       field(:template, :string)
       # The template's version it was opened from, and whether its layers
       # have been edited since (sunna#90).

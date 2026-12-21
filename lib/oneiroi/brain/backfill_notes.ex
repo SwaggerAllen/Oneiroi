@@ -102,7 +102,7 @@ defmodule Oneiroi.Brain.BackfillNotes do
            people: NightPasses.people_lines(names, rows),
            journal: NightPasses.journal_lines(entries, day),
            seeds: NightPasses.planted_lines(resident_id, day),
-           days: Config.fetch!(:ethos, :portrait_days),
+           days: Seshat.NounView.growth_days(),
            turns: Config.fetch!(:sunna, :people_turns)
          })}
     end

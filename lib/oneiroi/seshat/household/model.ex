@@ -445,6 +445,7 @@ defmodule Oneiroi.Seshat.Household.Model do
         Repo.all(
           from(f in HouseFile,
             where: f.space_kind == ^kind and f.space_id == ^id and f.kind not in ^@not_documents,
+            order_by: [asc: f.path],
             select: %{
               path: f.path,
               meta: f.meta,

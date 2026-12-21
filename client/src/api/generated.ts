@@ -746,8 +746,11 @@ export interface LibraryDocument {
 
 /** A passage the library's search found nearest a query (seshat): the document it is in and the words. */
 export interface LibraryHit {
+  commit: string | null;
   distance: number;
+  indexed_path: string | null;
   kind: string;
+  lineage: string | null;
   ordinal: number;
   path: string;
   source_commit: string | null;
@@ -807,7 +810,7 @@ export interface MemoryFiling {
   found: string | null;
   /** a correction's: in place, beside the record, or a bookmark's fact revision */
   how: 'in_place' | 'annotation' | 'revision' | '' | null;
-  kind: 'correction' | 'not_found';
+  kind: 'correction' | 'not_found' | 'handling';
   looked: MemoryLooked[];
   new: string | null;
   notice_to: 'witness' | 'resident' | '' | null;
@@ -895,7 +898,7 @@ export interface MemoryReadback {
 export interface MemoryReportDescription {
   /** YYYY-MM-DD */
   day: string;
-  kind: 'correction' | 'not_found';
+  kind: 'correction' | 'not_found' | 'handling';
   other: string | null;
   reason: string;
   record_kind: string;
@@ -909,7 +912,7 @@ export interface MemoryReportSent {
   body: string;
   /** YYYY-MM-DD */
   day: string;
-  memory_kind: 'correction' | 'not_found';
+  memory_kind: 'correction' | 'not_found' | 'handling';
   other: string | null;
   reason: string;
   record_kind: string;
@@ -920,7 +923,7 @@ export interface MemoryReports {
   filings: MemoryFiling[];
   notices: MemoryNotice[];
   proposals: MemoryProposal[];
-  reasons: { correction: string[]; not_found: string[]; };
+  reasons: { correction: string[]; handling?: string[]; not_found: string[]; };
 }
 
 /** One message of a session's record, as a transcript or a bookmark's span reads it. */
@@ -1257,6 +1260,8 @@ export interface QueueCard {
   retired_labels?: string[];
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
+  /** Whether the check-in schedule starts this activity. */
+  scheduled_checkin: boolean;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
   slot_wait: { cap: number; class: 'code' | 'docs'; count: number; holders?: string[]; words: string; } | null;
   status: string;
@@ -1337,6 +1342,8 @@ export interface QueueLaterCard {
   retired_labels?: string[];
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
+  /** Whether the check-in schedule starts this activity. */
+  scheduled_checkin: boolean;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
   slot_wait: { cap: number; class: 'code' | 'docs'; count: number; holders?: string[]; words: string; } | null;
   status: string;
