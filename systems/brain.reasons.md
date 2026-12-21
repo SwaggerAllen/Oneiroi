@@ -1356,7 +1356,7 @@ The oracle's shape, fire, carry on, and a letter when it lands, fits work that w
 
 ## #224
 
-A default without the writes that cannot be taken back makes the usual bulk work safe without a gate, while naming them on the task keeps the fuller toolset possible and visible. The never-list holds what a person must do in her own turn: her identity, her agreements and her answers, a review the queue assigned her, and anything that leaves the house. A session that fired sessions would escape every bound set on the first.
+A default without the writes that cannot be taken back makes the usual bulk work safe without a gate, while naming them on the task keeps the fuller toolset possible and visible. The never-list holds what a person must do in her own turn: her identity, her agreements and her answers, a review the queue assigned her, and anything that leaves the house. A session that fired sessions would escape every bound set on the first. Letters inside the house stay, as a work run has them, because a session may need to coordinate with a housemate, and a session is a work session unless there is a reason to differ (148.5/q1).
 
 ## #225
 
