@@ -88,8 +88,25 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   end
 
   @doc "A scene inherits every turn in its range. Unresolved ranges receive no labels."
-  def scene_labels(id, scenes),
-    do: Map.new(scene_sources(id, scenes), fn {key, v} -> {key, v.labels} end)
+  def scene_labels(id, scenes) do
+    pairs = Enum.uniq(for s <- scenes, do: {s.from_turn, s.to_turn})
+
+    Scope.resident(id, fn -> Store.scene_labels(pairs) end)
+    |> Enum.group_by(fn [a, b | _] -> {a, b} end, fn [_, _, key, account, sealed, person, domain] ->
+      label({nil, key, account, sealed, person, domain, nil})
+    end)
+    |> Map.new(fn {range, labels} -> {range, Enum.uniq(labels)} end)
+  end
+
+  @doc """
+  The keys of the `{key, from_turn, to_turn, terms}` checks whose every
+  term is a word in the range's messages, read in one resident-scoped
+  query that returns no words.
+  """
+  def covered_terms(_id, []), do: MapSet.new()
+
+  def covered_terms(id, checks),
+    do: MapSet.new(Scope.resident(id, fn -> Store.covered_terms(checks) end))
 
   def passage_page(id, vector, limit, offset) do
     model = Config.fetch!(:kumbukumbu, :embedding_model)
@@ -99,28 +116,6 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   def transcript_hits(id, text, targets) do
     patterns = Enum.map(terms(text), &"%#{&1}%")
     Scope.resident(id, fn -> Store.recall_turns(patterns, targets) end)
-  end
-
-  def scene_sources(id, scenes) do
-    pairs = Enum.uniq(for s <- scenes, do: {s.from_turn, s.to_turn})
-
-    Scope.resident(id, fn -> Store.scene_labels(pairs) end)
-    |> Enum.group_by(fn [a, b | _] -> {a, b} end, fn [
-                                                       _,
-                                                       _,
-                                                       key,
-                                                       account,
-                                                       sealed,
-                                                       person,
-                                                       domain,
-                                                       words
-                                                     ] ->
-      {label({nil, key, account, sealed, person, domain, nil}), words}
-    end)
-    |> Map.new(fn {range, rows} ->
-      {labels, texts} = Enum.unzip(rows)
-      {range, %{labels: Enum.uniq(labels), words: texts}}
-    end)
   end
 
   defp label({_, _, account, sealed, _, _, _}) when is_nil(account) or sealed,
