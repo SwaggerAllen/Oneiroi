@@ -112,7 +112,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
     end
   end
 
-  defp check(dir, overrides \\ %{}, systems \\ @systems) do
+  defp check(dir, overrides \\ %{}, systems \\ @systems, floors \\ %{}) do
     write_tree!(dir, overrides)
 
     tracked =
@@ -122,7 +122,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
       |> Enum.filter(&File.regular?/1)
       |> Enum.map(&Path.relative_to(&1, dir))
 
-    Docs.check(dir, %{tracked: tracked, systems: systems})
+    Docs.check(dir, %{tracked: tracked, systems: systems, floors: floors})
   end
 
   defp edit!(dir, path, from, to) do
@@ -679,6 +679,12 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
   end
 
   describe "the lightening, before and after" do
+    # These trees are docs written before the pointer rule (apsu#77), so
+    # they run under a floor above every number in them, as the
+    # repository's own old decisions do until the sweep.
+    defp lightened(dir, overrides \\ %{}),
+      do: check(dir, overrides, @systems, %{"alpha" => 99, "beta" => 99})
+
     test "decision shape: the rule stays byte for byte, the attribution and story go", %{
       dir: dir
     } do
@@ -691,7 +697,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
         "- **#3 A rule.** (The witness, 2026-11-06.) #{rule} It came up when a hold sat a day unread."
       )
 
-      assert check(dir) == []
+      assert lightened(dir) == []
 
       edit!(dir, "systems/alpha.md", " (The witness, 2026-11-06.)", "")
       edit!(dir, "systems/alpha.md", " It came up when a hold sat a day unread.", "")
@@ -700,7 +706,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
       assert after_text =~ "- **#3 A rule.** #{rule}\n"
       refute after_text =~ "The witness"
       assert Map.has_key?(Tree.decision_ids(after_text), 3)
-      assert check(dir) == []
+      assert lightened(dir) == []
 
       # The opening is the citation target: lose it and `alpha#3` breaks.
       edit!(dir, "systems/alpha.md", "- **#3 A rule.**", "- **A rule.**")
@@ -713,9 +719,9 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
     test "a reason moves to the sibling under its id, the sibling's text untouched", %{dir: dir} do
       existing = "# alpha: reasons\n\n## #3\nA rule nobody reads is no rule.\n"
       moved = "\nAn ask past 500 characters is a letter, not an ask.\n"
-      assert check(dir, %{"systems/alpha.reasons.md" => existing}) == []
+      assert lightened(dir, %{"systems/alpha.reasons.md" => existing}) == []
 
-      assert check(dir, %{"systems/alpha.reasons.md" => existing <> moved}) == []
+      assert lightened(dir, %{"systems/alpha.reasons.md" => existing <> moved}) == []
       after_text = File.read!(Path.join(dir, "systems/alpha.reasons.md"))
       assert String.starts_with?(after_text, existing)
       assert after_text =~ ~r/## #3\n.*\n\nAn ask past 500/
@@ -736,7 +742,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
       text = File.read!(Path.join(dir, "systems/alpha.md"))
       assert text =~ "\n- **#5 The old rule.** (Retired by alpha#9.)\n"
       assert Map.has_key?(Tree.decision_ids(text), 5)
-      assert check(dir, %{"lib/oneiroi/alpha/x.ex" => "# alpha#5, alpha#9\n"}) == []
+      assert lightened(dir, %{"lib/oneiroi/alpha/x.ex" => "# alpha#5, alpha#9\n"}) == []
     end
 
     test "full retirement across systems keeps the replacement whole", %{dir: dir} do
@@ -747,7 +753,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
         "- **#3 A rule.** Cited by beta#3 and spec §6.3.\n- **#5 The old rule.** (Retired by beta#2.)"
       )
 
-      assert check(dir) == [
+      assert lightened(dir) == [
                "systems/alpha.md:17: docs: beta#2 names no decision of systems/beta.md"
              ]
 
@@ -758,7 +764,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
         "- **#2 The new rule.**\n- **#3 Another rule** (alpha#3)."
       )
 
-      assert check(dir) == []
+      assert lightened(dir) == []
     end
 
     test "a bare replacement is not a citation the audit reads, so it is left whole for a human",
@@ -774,7 +780,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
         "- **#3 A rule.** Cited by beta#3 and spec §6.3.\n" <> whole
       )
 
-      assert check(dir) == []
+      assert lightened(dir) == []
       assert File.read!(Path.join(dir, "systems/alpha.md")) =~ whole
     end
 
@@ -791,7 +797,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
         "- **#3 A rule.** Cited by beta#3 and spec §6.3.\n#{partial}\n- **#9 The new rule.**"
       )
 
-      assert check(dir) == []
+      assert lightened(dir) == []
       assert File.read!(Path.join(dir, "systems/alpha.md")) =~ partial <> "\n"
     end
 
@@ -807,7 +813,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
         """
       )
 
-      assert check(dir) == [
+      assert lightened(dir) == [
                "systems/alpha.md:17: docs: alpha#8 names no decision of systems/alpha.md"
              ]
 
@@ -818,12 +824,12 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
         "- **#7 The first amendment.**\n- **#8 The second.**"
       )
 
-      assert check(dir) == []
+      assert lightened(dir) == []
     end
 
     test "structural preservation: headings, Owns, declarations and the deps line", %{dir: dir} do
       text = File.read!(Path.join(dir, "systems/alpha.md"))
-      assert check(dir) == []
+      assert lightened(dir) == []
 
       for line <- [
             "## #1 Owns",
@@ -835,7 +841,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
       end
 
       edit!(dir, "systems/alpha.md", "declares them: none.", "declares them: none (as of today).")
-      assert check(dir) != []
+      assert lightened(dir) != []
     end
 
     test "a house quotation, attributional or operative, has no token: the after holds it", %{
@@ -848,7 +854,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
         ~s|- **#3 A rule.** (Lily: "keep it short.") "A hold is answered within the day."|
       )
 
-      assert check(dir) == []
+      assert lightened(dir) == []
 
       edit!(dir, "systems/alpha.md", ~s| (Lily: "keep it short.")|, "")
 
@@ -862,7 +868,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
       after_text = File.read!(Path.join(dir, "systems/alpha.md"))
       refute after_text =~ "Lily"
       refute after_text =~ ~s(")
-      assert check(dir) == []
+      assert lightened(dir) == []
     end
 
     test "an epigraph keeps its words and speaker and loses its pointer; a published one stays",
@@ -879,14 +885,14 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
 
       edit!(dir, "systems/beta.md", "# beta\n", "# beta\n\n#{published}\n")
 
-      assert check(dir) == [
+      assert lightened(dir) == [
                "systems/alpha.md:10: docs: reply #8 is a thread reply; #{@cites}"
              ]
 
       edit!(dir, "systems/alpha.md", " in the house thread, reply #8", "")
       assert File.read!(Path.join(dir, "systems/alpha.md")) =~ house <> "\n"
       assert File.read!(Path.join(dir, "systems/beta.md")) =~ published <> "\n"
-      assert check(dir) == []
+      assert lightened(dir) == []
     end
 
     test "a head quotation is told in the doc's own words", %{dir: dir} do
@@ -897,7 +903,9 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
         ~s|# alpha\n\nNamed in the house (Andrew, reply #6: "imbue home with stories").\n|
       )
 
-      assert check(dir) == ["systems/alpha.md:10: docs: reply #6 is a thread reply; #{@cites}"]
+      assert lightened(dir) == [
+               "systems/alpha.md:10: docs: reply #6 is a thread reply; #{@cites}"
+             ]
 
       edit!(
         dir,
@@ -907,7 +915,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
       )
 
       refute File.read!(Path.join(dir, "systems/alpha.md")) =~ ~s(")
-      assert check(dir) == []
+      assert lightened(dir) == []
     end
 
     test "heading prose loses its quotation and citation; the deps line stays byte for byte", %{
@@ -922,7 +930,9 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
         ~s(## #4 Depends on\n\nNothing else, as letter #4 put it: "none at all".\n)
       )
 
-      assert check(dir) == ["systems/alpha.md:20: docs: letter #4 is a house letter; #{@cites}"]
+      assert lightened(dir) == [
+               "systems/alpha.md:20: docs: letter #4 is a house letter; #{@cites}"
+             ]
 
       edit!(
         dir,
@@ -932,7 +942,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
       )
 
       assert File.read!(Path.join(dir, "systems/alpha.md")) =~ "\n" <> deps <> "\n"
-      assert check(dir) == []
+      assert lightened(dir) == []
     end
 
     test "a dependency is restated and its acceptance named by repository test paths", %{
@@ -952,7 +962,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
         "Within §4.2 of the document; cited by beta#3"
       )
 
-      assert check(dir) == [
+      assert lightened(dir) == [
                "systems/alpha.md:10: docs: lily:design/y.md is a resident library citation; #{@cites}",
                "systems/alpha.md:10: docs: §11 is a section pointer into a document outside the repository; #{@cites}",
                "systems/alpha.md:18: docs: §4.2 is a section pointer into a document outside the repository; #{@cites}"
@@ -973,20 +983,128 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
       )
 
       edit!(dir, "systems/README.md", "design/**\n", "design/**\ntest/**\n")
-      assert check(dir, %{"test/oneiroi/alpha/custody_test.exs" => "# alpha#3\n"}) == []
+      assert lightened(dir, %{"test/oneiroi/alpha/custody_test.exs" => "# alpha#3\n"}) == []
     end
 
     test "an acceptance gap is not claimed, and no test is written for it", %{dir: dir} do
       edit!(dir, "systems/alpha.md", "Cited by beta#3", "Closed by T-C2; cited by beta#3")
 
-      assert check(dir) == [
+      assert lightened(dir) == [
                "systems/alpha.md:16: docs: T-C2 is a test id of a house document; #{@cites}"
              ]
 
       before = Path.wildcard(Path.join(dir, "test/**"))
       edit!(dir, "systems/alpha.md", "Closed by T-C2; cited by beta#3", "Cited by beta#3")
-      assert check(dir) == []
+      assert lightened(dir) == []
       assert Path.wildcard(Path.join(dir, "test/**")) == before
+    end
+  end
+
+  describe "pointers (apsu#77)" do
+    @rule "- **#3 A rule.** Cited by beta#3 and spec §6.3."
+
+    defp pointers!(dir, items, reasons) do
+      edit!(dir, "systems/alpha.md", @rule, Enum.join([@rule | items], "\n"))
+      check(dir, %{"systems/alpha.reasons.md" => "# alpha: reasons\n\n" <> reasons})
+    end
+
+    defp pointer_problems(problems), do: Enum.filter(problems, &(&1 =~ "(apsu#77)"))
+
+    test "a pure pointer answering a supersession, its text's PR named, is clean", %{dir: dir} do
+      assert pointers!(
+               dir,
+               [
+                 "- **#6 Old.** Superseded by alpha#7.",
+                 "- **#7 New.** Supersedes alpha#6. The whole rule.",
+                 "- **#8 Gone.** Retired. Nothing replaced it."
+               ],
+               "## #6\nWhy.\nText until PR #12.\n\n## #8\nWhy not.\nText until PR #13.\n"
+             ) == []
+    end
+
+    test "a pointer that says more than its line is reported", %{dir: dir} do
+      problems =
+        pointers!(
+          dir,
+          ["- **#6 Old.** (Superseded by beta#3.) The old text kept beside it."],
+          "## #6\nText until PR #12.\n"
+        )
+
+      assert pointer_problems(problems) == [
+               "systems/alpha.md:17: docs: alpha#6 is a pointer and says more than its pointer line; a decision is live or a pointer, never both (apsu#77)"
+             ]
+    end
+
+    test "a whole supersession its target does not answer with a pointer back is reported", %{
+      dir: dir
+    } do
+      problems =
+        pointers!(
+          dir,
+          [
+            "- **#6 Old.** Still live text.",
+            "- **#7 New.** Supersedes alpha#6. The whole rule.",
+            "- **#8 Elsewhere.** Superseded by beta#3.",
+            "- **#9 Newer.** Supersedes alpha#8.",
+            "- **#10 Partly.** Supersedes in part alpha#3, which stays live."
+          ],
+          "## #8\nText until PR #12.\n"
+        )
+
+      assert pointer_problems(problems) == [
+               "systems/alpha.md:18: docs: alpha#7 supersedes alpha#6, which is not a pointer back to it (`Superseded by alpha#7.`) (apsu#77)",
+               "systems/alpha.md:20: docs: alpha#9 supersedes alpha#8, which is not a pointer back to it (`Superseded by alpha#9.`) (apsu#77)"
+             ]
+    end
+
+    test "an (Amended by note is reported at its line", %{dir: dir} do
+      problems =
+        pointers!(
+          dir,
+          ["- **#6 A rule.** Its text.", "  (Amended by beta#3: more.) And on."],
+          ""
+        )
+
+      assert pointer_problems(problems) == [
+               "systems/alpha.md:18: docs: alpha#6 carries an (Amended by ...) note; what changes a decision is computed by mix oneiroi.decision, and a change is a new decision citing it (apsu#77)"
+             ]
+    end
+
+    test "a pointer whose reason names no PR its text stood until is reported", %{dir: dir} do
+      problems = pointers!(dir, ["- **#6 Old.** Retired by beta#3."], "## #6\nWhy.\n")
+
+      assert pointer_problems(problems) == [
+               "systems/alpha.md:17: docs: alpha#6 is a pointer and its reasons entry has no `Text until PR #N.` line (apsu#77)"
+             ]
+    end
+
+    test "a decision at or under its system's floor is not read; one above it is", %{dir: dir} do
+      edit!(
+        dir,
+        "systems/alpha.md",
+        @rule,
+        Enum.join(
+          [
+            @rule,
+            "- **#6 Old.** (Superseded by beta#3.) Kept text (Amended by beta#3).",
+            "- **#7 Newer.** (Amended by beta#3.)"
+          ],
+          "\n"
+        )
+      )
+
+      floored = fn floor ->
+        dir |> check(%{}, @systems, %{"alpha" => floor}) |> pointer_problems()
+      end
+
+      assert floored.(7) == []
+      assert [_seven] = floored.(6)
+      assert length(floored.(0)) == 4
+    end
+
+    test "the floor is each system's highest number on the branch that added it" do
+      assert Docs.floors()["apsu"] == 76
+      assert Enum.all?(Docs.floors(), fn {_name, n} -> is_integer(n) and n > 0 end)
     end
   end
 

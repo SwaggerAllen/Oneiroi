@@ -9,7 +9,8 @@ Read decisions through `mix oneiroi.decision`, never by opening a whole
   with its title.
 - `mix oneiroi.decision <system>#<n> [--chain]`: one decision with its
   reason, what changes it, what cites it and the code citing it;
-  `--chain` follows it to its latest amendments.
+  `--chain` follows it to its latest amendments, and `--text` adds each
+  pointer's old text, read from git (apsu#77).
 - `mix oneiroi.decision search <words...> [--system <name>]`: the
   decisions matching the words, for when you don't know the number.
 

@@ -61,12 +61,12 @@ defmodule Oneiroi.Apsu.Docs.GraphTest do
                  [
                    "alpha#1 Owns",
                    "alpha#2 (superseded) Alpha writes rows.",
-                   "alpha#3 (superseded) Rows are read by number.",
+                   "alpha#3 (superseded by alpha#4) Rows are read by number.",
                    "alpha#4 Rows are read by key.",
                    "alpha#5 Keys are short.",
                    "alpha#11 Eleven.",
                    "alpha#117 One hundred seventeen.",
-                   "alpha#7 (retired) Old rule."
+                   "alpha#7 (retired by beta#3) Old rule."
                  ],
                  "\n"
                )
@@ -149,6 +149,152 @@ defmodule Oneiroi.Apsu.Docs.GraphTest do
     end
   end
 
+  # Pointers (apsu#77): a decision that is only its pointer line.
+  @gamma ~S"""
+  # Gamma
+
+  - **#1 Old rule.** Superseded by gamma#2.
+  - **#2 New rule.** Supersedes gamma#1. The rule as it stands.
+  - **#3 Gone.** Retired.
+  - **#4 Gone by a rule.** *Retired by gamma#2 with the rest.*
+  - **#5 Both.** (Superseded by gamma#2.) The old text kept beside it.
+  - **#6 Part.** Superseded in part by gamma#2. Still in force.
+  - **#7 Qualified.** Superseded by gamma#2 as to its form. Still in force.
+  - **#8 Retired, then more.** Retired.
+    A second line that says more.
+
+  ## #9 Heading pointer
+
+  Superseded by gamma#2 and gamma#10.
+
+  - **#10 Another.** Supersedes gamma#9. Also live.
+  """
+
+  @gamma_reasons ~S"""
+  # gamma: reasons
+
+  ## #1
+  Keys replaced numbers. Text until PR #12.
+
+  ## #9
+  No PR named.
+  """
+
+  defp gamma, do: Graph.build(%{"gamma" => @gamma}, %{"gamma" => @gamma_reasons})
+
+  describe "pointers" do
+    test "a pure pointer reads its status and its target, with nothing extra" do
+      g = gamma()
+
+      assert %{status: :superseded, to: [{"gamma", 2}], line: "Superseded by gamma#2.", extra: ""} =
+               Graph.pointer(g, {"gamma", 1})
+
+      assert %{status: :retired, to: [], extra: ""} = Graph.pointer(g, {"gamma", 3})
+      assert %{status: :retired, to: [{"gamma", 2}], extra: ""} = Graph.pointer(g, {"gamma", 4})
+
+      assert %{status: :superseded, to: [{"gamma", 2}, {"gamma", 10}], extra: ""} =
+               Graph.pointer(g, {"gamma", 9})
+
+      assert Graph.status(g, {"gamma", 3}) == :retired
+    end
+
+    test "a pointer with more text says what it says beyond its line" do
+      g = gamma()
+
+      assert %{status: :superseded, extra: "The old text kept beside it."} =
+               Graph.pointer(g, {"gamma", 5})
+
+      assert %{status: :retired, extra: "A second line that says more."} =
+               Graph.pointer(g, {"gamma", 8})
+    end
+
+    test "a supersession in part, or qualified after its ids, is no pointer, and a live rule none" do
+      g = gamma()
+      assert Graph.pointer(g, {"gamma", 6}) == nil
+      assert Graph.pointer(g, {"gamma", 7}) == nil
+      assert Graph.pointer(g, {"gamma", 2}) == nil
+    end
+
+    test "the index marks a pointer with what it points to" do
+      {:ok, text} = Graph.report(gamma(), ["gamma"], root: "unused")
+      lines = String.split(text, "\n")
+      assert "gamma#1 (superseded by gamma#2) Old rule." in lines
+      assert "gamma#3 (retired) Gone." in lines
+      assert "gamma#4 (retired by gamma#2) Gone by a rule." in lines
+      assert "gamma#9 (superseded by gamma#2, gamma#10) Heading pointer" in lines
+      assert "gamma#2 New rule." in lines
+    end
+
+    test "what a decision's own text supersedes whole" do
+      g = gamma()
+      assert Graph.supersedes(g, {"gamma", 2}) == [{"gamma", 1}]
+      assert Graph.supersedes(g, {"gamma", 1}) == []
+    end
+
+    test "the reason's Text until line" do
+      assert Graph.text_until(gamma(), {"gamma", 1}) == 12
+      assert Graph.text_until(gamma(), {"gamma", 9}) == nil
+      assert Graph.text_until(gamma(), {"gamma", 3}) == nil
+    end
+
+    test "the chain shows its pointers with their marks" do
+      {:ok, text} = Graph.report(gamma(), ["gamma#1"], root: "unused", chain: true)
+      assert text =~ "chain: gamma#1 -> gamma#2"
+      assert text =~ "== gamma#1 (superseded by gamma#2) (systems/gamma.md:3)\n"
+      assert text =~ "== gamma#2 (systems/gamma.md:4)\n"
+      refute text =~ "-- its text"
+    end
+
+    test "--text reads each pointer's old text through the git reader given" do
+      old = "# Gamma\n\n- **#1 Old rule.** Rows are read by number.\n"
+
+      git = fn
+        ["log", "--merges" | _rest] -> {:ok, "abc123\n"}
+        ["show", "abc123^:systems/gamma.md"] -> {:ok, old}
+      end
+
+      {:ok, text} = Graph.report(gamma(), ["gamma#1"], root: "unused", text: true, git: git)
+      assert text =~ "chain: gamma#1 -> gamma#2"
+      assert text =~ "-- its text until PR #12:\n- **#1 Old rule.** Rows are read by number."
+
+      refute text =~
+               "== gamma#2 (systems/gamma.md:4)\n- **#2 New rule.** Supersedes gamma#1. The rule as it stands.\n--"
+    end
+
+    test "--text says in one line why there is no text, and never fails" do
+      none = fn _args -> :error end
+
+      assert Graph.old_text(gamma(), {"gamma", 9}, none) ==
+               {:none, "its reason names no `Text until PR #N.`"}
+
+      assert Graph.old_text(gamma(), {"gamma", 1}, none) ==
+               {:none, "PR #12's commit is not in this checkout's history"}
+
+      empty = fn
+        ["log" | _rest] -> {:ok, ""}
+      end
+
+      assert Graph.old_text(gamma(), {"gamma", 1}, empty) ==
+               {:none, "PR #12's commit is not in this checkout's history"}
+
+      unreadable = fn
+        ["log" | _rest] -> {:ok, "abc\n"}
+        ["show" | _rest] -> :error
+      end
+
+      assert Graph.old_text(gamma(), {"gamma", 1}, unreadable) ==
+               {:none, "systems/gamma.md cannot be read before PR #12"}
+
+      missing = fn
+        ["log" | _rest] -> {:ok, "abc\n"}
+        ["show" | _rest] -> {:ok, "# Gamma\n"}
+      end
+
+      assert Graph.old_text(gamma(), {"gamma", 1}, missing) ==
+               {:none, "gamma#1 is not in systems/gamma.md before PR #12"}
+    end
+  end
+
   describe "errors" do
     test "an unknown id, system or argument is one line" do
       assert Graph.report(graph(), ["alpha#99"], root: "unused") ==
@@ -167,7 +313,7 @@ defmodule Oneiroi.Apsu.Docs.GraphTest do
 
       assert String.split(text, "\n") == [
                "alpha#4 Rows are read by key.",
-               "alpha#3 (superseded) Rows are read by number.",
+               "alpha#3 (superseded by alpha#4) Rows are read by number.",
                "alpha#2 (superseded) Alpha writes rows.",
                "alpha#5 Keys are short.",
                "beta#2 Beta reads alpha's rows."
@@ -178,7 +324,7 @@ defmodule Oneiroi.Apsu.Docs.GraphTest do
       assert Graph.search(graph(), ["ead"]) == {:ok, "no decision matches: ead"}
 
       assert Graph.search(graph(), ["numb"]) ==
-               {:ok, "alpha#3 (superseded) Rows are read by number.\nalpha#11 Eleven."}
+               {:ok, "alpha#3 (superseded by alpha#4) Rows are read by number.\nalpha#11 Eleven."}
     end
 
     test "--system narrows it to one doc, and an unknown one is refused by name" do
@@ -208,7 +354,12 @@ defmodule Oneiroi.Apsu.Docs.GraphTest do
     end
 
     test "the task refuses a search with no words, or with --chain, and --system without search" do
-      for args <- [["search"], ["search", "rows", "--chain"], ["alpha", "--system", "alpha"]] do
+      for args <- [
+            ["search"],
+            ["search", "rows", "--chain"],
+            ["search", "rows", "--text"],
+            ["alpha", "--system", "alpha"]
+          ] do
         assert_raise Mix.Error, ~r/^usage: /, fn -> Decision.run(args) end
       end
     end
@@ -247,11 +398,11 @@ defmodule Oneiroi.Apsu.Docs.GraphTest do
                    "A number changes; a key does not.",
                    "",
                    "changes:",
-                   "  alpha#3 [supersedes] (superseded) Rows are read by number.",
+                   "  alpha#3 [supersedes] (superseded by alpha#4) Rows are read by number.",
                    "changed by:",
                    "  alpha#5 [amends] Keys are short.",
                    "cited by:",
-                   "  alpha#3 (superseded) Rows are read by number.",
+                   "  alpha#3 (superseded by alpha#4) Rows are read by number.",
                    "  alpha#5 Keys are short.",
                    "  beta#2 Beta reads alpha's rows.",
                    "  beta#3 Old rules go.",
@@ -260,6 +411,61 @@ defmodule Oneiroi.Apsu.Docs.GraphTest do
                  "\n"
                )
     end
+  end
+
+  describe "--text against a repository" do
+    @describetag :tmp_dir
+
+    test "a merge commit, else a squash commit, names the PR; the text is read before it", %{
+      tmp_dir: root
+    } do
+      git!(root, ["init", "-q", "-b", "main"])
+      write(root, "systems/gamma.md", "# Gamma\n\n- **#1 Old rule.** Rows are read by number.\n")
+      commit!(root, "start")
+
+      git!(root, ["checkout", "-q", "-b", "feature"])
+      write(root, "systems/gamma.md", @gamma)
+      write(root, "systems/gamma.reasons.md", @gamma_reasons)
+      commit!(root, "point gamma#1")
+      git!(root, ["checkout", "-q", "main"])
+
+      git!(root, [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "merge",
+        "-q",
+        "--no-ff",
+        "-m",
+        "Merge pull request #12 from x/feature",
+        "feature"
+      ])
+
+      {:ok, text} = Graph.report(Graph.load(root), ["gamma#1"], root: root, text: true)
+      assert text =~ "-- its text until PR #12:\n- **#1 Old rule.** Rows are read by number."
+
+      write(root, "systems/gamma.reasons.md", String.replace(@gamma_reasons, "PR #12", "PR #13"))
+      commit!(root, "Squashed change (#13)")
+      write(root, "systems/gamma.md", @gamma <> "\n- **#11 Later.** Text.\n")
+      commit!(root, "after")
+
+      {:ok, text} = Graph.report(Graph.load(root), ["gamma#1"], root: root, text: true)
+      assert text =~ "-- its text until PR #13:\n- **#1 Old rule.** Superseded by gamma#2."
+
+      write(root, "systems/gamma.reasons.md", String.replace(@gamma_reasons, "PR #12", "PR #99"))
+      {:ok, text} = Graph.report(Graph.load(root), ["gamma#1"], root: root, text: true)
+      assert text =~ "-- its text: PR #99's commit is not in this checkout's history"
+    end
+  end
+
+  defp git!(root, args) do
+    {_out, 0} = System.cmd("git", ["-C", root | args], stderr_to_stdout: true)
+  end
+
+  defp commit!(root, message) do
+    git!(root, ["add", "-A"])
+    git!(root, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message])
   end
 
   defp write(root, path, text) do

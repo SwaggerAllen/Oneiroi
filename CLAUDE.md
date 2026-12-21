@@ -45,7 +45,9 @@ and never edited again; it is evidence of why, never an authority
 behavior: once the transfer review approves, every later change, product
 ones included, amends them (sunna#154). In the transfer, existing rules
 stay as they are and each new or changed rule is marked proposed and not
-built; an approved decision that does not survive translation goes in
+built: a changed rule is a new proposed decision superseding the old,
+and the old one becomes a pointer only when the build lands, since until
+then it is still the built behaviour (apsu#77); an approved decision that does not survive translation goes in
 the PR description with its reason, never in `systems/*.md`. The build's
 PR brings the documents to what was actually built; the author's
 as-built review checks it does what she proposed, beside the witness's
@@ -100,7 +102,8 @@ does, in the same PR:
   numbered decision for each rule the change adds or changes, with its
   reason in the sibling file; the Owns list, the `paths:` front matter
   and the settings named where they changed. Numbers are never reused;
-  a superseded decision says so and points to what replaced it.
+  a superseded or retired decision is a pointer to what replaced it, or
+  to what retired it (apsu#77).
 - **The screen docs** (`screens/<name>.md`): what is built and what is
   not, as the client now has it.
 
@@ -123,10 +126,20 @@ statement is conventions §14's bullet on a system doc's decision):
 - Cite only decision ids, repository files and pull requests. Never a
   letter, a thread, a reply, a workspace or a resident's library. If a
   rule depends on such a source, restate what it needs.
-- Retire fully only when the replacement clause is bare and
-  system-qualified. Otherwise amend partially, keeping every sentence in
-  force and every pointer. On doubt, cut nothing.
-- A pointer in a retirement, supersession, replacement or amendment
+- One live text per behaviour (apsu#77). A decision is live (it carries
+  the rule) or a pointer, never both: a pointer is its id, its title and
+  one line, `Superseded by <sys>#<n>.` or `Retired.` with what retired
+  it, if anything did.
+- Changing a rule supersedes it: a new decision states the whole rule as
+  it now stands and names what it replaces (`Supersedes <sys>#<n>.`,
+  several old rules may fold into one), and the old decision becomes a
+  pointer in the same PR. A rule that only adds to an old one is a new
+  decision citing it, and the old one is not edited.
+- No "(Amended by ...)" notes are written: what changes a decision and
+  what cites it are computed by `mix oneiroi.decision`.
+- An old text's reasons entry keeps its reason and gains one line,
+  `Text until PR #N.`; git holds the text (`--chain --text` reads it).
+- A pointer in a retirement, supersession, replacement or citing
   clause is always system-qualified (`sunna#94`, never `#94`): a bare
   `#n` there names the citing doc's own system and is written so.
 - The docs check, including `internal_citations` (apsu#55), is green
