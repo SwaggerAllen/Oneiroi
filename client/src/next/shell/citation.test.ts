@@ -45,6 +45,11 @@ const kinds = table(GRAMMAR.record_kinds, GRAMMAR.document_kinds);
 const opts = { pullsRepo: GRAMMAR.pulls_repo };
 
 describe('the citation grammar (apsu#63, client#38)', () => {
+  it('opens nouns, aliases and observations as records', () => {
+    const found = occurrences('lily:noun/abc lily:alias/def lily:observation/ghi', kinds);
+    expect(found.map(o => o.identity)).toEqual(['abc', 'def', 'ghi']);
+  });
+
   it('knows the kinds the table names', () => {
     expect(GRAMMAR_VERSION).toBe(GRAMMAR.grammar_version);
     expect([...RECORD_KINDS]).toEqual(GRAMMAR.record_kinds);

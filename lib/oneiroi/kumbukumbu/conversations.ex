@@ -514,8 +514,12 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     # A deliberate search can deliver a face in her own dyad even when
     # the source lacks the classification required for a canonical fact.
     # Keep the act private and never feed it back as a use (seshat#187).
+    {holds, uses} = Enum.split_with(uses, &(&1.stage == "held"))
+
     delivered =
-      uses |> Enum.filter(&(&1.via in ["library_search", "transcript_search"])) |> reports()
+      (Enum.map(holds, &%{&1 | stage: "returned"}) ++
+         Enum.filter(uses, &(&1.via in ["library_search", "transcript_search"])))
+      |> reports()
 
     uses = CommonRecall.prepare(resident_id, key, turn_ref, uses)
 
@@ -630,9 +634,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
   defp reports(uses) do
     by_return =
-      for %{stage: "returned", target: t, via: via, reports: reports} <- uses,
-          into: %{},
-          do: {via <> ":" <> t, reports}
+      for %{stage: "returned", target: t, via: via, reports: reports} <- uses, reduce: %{} do
+        acc -> Map.update(acc, via <> ":" <> t, reports, &Enum.uniq(&1 ++ reports))
+      end
 
     if map_size(by_return) > 0, do: by_return
   end

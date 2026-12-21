@@ -330,13 +330,9 @@ defmodule Oneiroi.SimaQian.WholeTest do
     {:ok, 2} = Ethos.plant_seed(id, "portrait", ctx.brain)
     {:ok, "portraits"} = Seshat.define_kind(id, %{"kind" => "portraits"}, nil, ctx.actor)
 
-    :ok =
-      Ethos.graduate_seed(id, 2, "portrait", "portraits/rose.md", "asked", ctx.brain, %{
-        door: "witness",
-        turn: "origin"
-      })
-
     {:ok, _} = Seshat.write(id, "portraits/rose.md", "Rose", ctx.brain)
+    {[rose], _} = Seshat.NounBook.read(id, :resident)
+    :ok = Ethos.graduate_seed(id, 2, "portrait", rose.noun, "asked", ctx.brain)
     {:ok, _} = Seshat.journal_add(id, day, "todo", "water", ctx.brain)
     :ok = Seshat.journal_done(id, day, 2, ctx.brain)
     {:ok, _} = Seshat.write(id, "scratch/draft.md", "garden draft", ctx.brain)
@@ -381,6 +377,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
     # Rebuild replays the log. Restore the companion repository from the
     # same local backup, without carrying any library index or vector.
     :ok = Git.clone(ctx.bare, Path.expand(Backup.dir(copy)))
+    assert {[^rose], []} = Seshat.NounBook.read(copy, :resident)
     after_copy = inventory(copy, key, day)
     for {name, bytes} <- before, do: assert(Map.fetch!(after_copy, name) == bytes)
 

@@ -56,6 +56,10 @@ defmodule Oneiroi.Ref.Kinds do
           raw: boolean()
         }
 
+  # Noun citations name separately labelled parts (kumbukumbu#207).
+  # Their repository copies cannot be promoted whole into C0 (janus#103).
+  @noun_c0 :row
+
   # Order is the lists' order: taggable, citable and classifiable each
   # read in it, so each list is the one its site held by hand.
   @table [
@@ -71,6 +75,9 @@ defmodule Oneiroi.Ref.Kinds do
     {"transcript", :key, :kumbukumbu, :messages, :record, [:citable, :raw]},
     {"habit", :number, :ethos, nil, :row, [:taggable, :citable]},
     {"seed", :number, :ethos, :cites, :row, [:taggable, :citable]},
+    {"noun", :key, :seshat, :row, @noun_c0, [:citable]},
+    {"alias", :key, :seshat, :row, @noun_c0, [:citable]},
+    {"observation", :key, :seshat, :row, @noun_c0, [:citable]},
     {"soul", :number, :agathos_daimon, nil, :line, [:citable]},
     {"commitment", :number, :ethos, nil, :row, [:citable]},
     {"web", :key, :seshat, nil, :row, [:citable]},

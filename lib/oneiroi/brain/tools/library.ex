@@ -10,6 +10,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.Tools.DayPage
   alias Oneiroi.Brain.Tools.Letters
+  alias Oneiroi.Brain.Tools.Nouns
   alias Oneiroi.Brain.Tools.ReadAccess
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Uses
@@ -287,16 +288,26 @@ defmodule Oneiroi.Brain.Tools.Library do
   def call("library_search", args, turn) do
     {actor, purpose} = embedding(turn)
 
-    case Seshat.search(turn.resident_id, to_string(args["q"] || ""), actor, purpose, turn) do
+    query = to_string(args["q"] || "")
+
+    nouns =
+      if String.trim(query) == "",
+        do: "",
+        else: Nouns.search(turn, query, "No matching nouns.")
+
+    case Seshat.search(turn.resident_id, query, actor, purpose, turn) do
       {:ok, []} ->
-        ReachCapture.answer("Nothing in the library is near that.", [])
+        if is_binary(nouns),
+          do: ReachCapture.answer("Nothing in the library is near that.", []),
+          else: nouns
 
       # The path in the brackets alone, exactly as library_read takes it;
       # it read `[<path>#<n>]` until a resident copied a hit's path to
       # the one whole-document read there was and was told no such
       # document.
       {:ok, hits} ->
-        hit_lines(turn, hits)
+        lines = hit_lines(turn, Enum.reject(hits, &String.starts_with?(&1.path, "portraits/")))
+        if is_binary(nouns), do: lines, else: Delivery.join([lines, nouns], "\n")
 
       other ->
         other
@@ -306,12 +317,15 @@ defmodule Oneiroi.Brain.Tools.Library do
   # The one read of a document's text, the witness's included
   # (`Seshat.read/2` is `document/2`'s read by the name a hit or a
   # citation gives), paged under BRAIN_LIBRARY_READ_CHARS (brain#43).
+  def call("library_read", %{"path" => "noun/" <> _ = ref}, turn),
+    do: Nouns.call("noun_read", %{"noun" => ref}, turn)
+
   def call("library_read", args, turn) do
     asked = to_string(args["path"] || "")
 
-    case target(asked) do
-      nil -> document_read(asked, args, turn)
-      _kind -> target_read(asked, args, turn)
+    case Nouns.reference(asked, turn) do
+      nil -> ordinary_read(asked, args, turn)
+      ref -> Nouns.call("noun_read", %{"noun" => ref}, turn)
     end
   end
 
@@ -1246,6 +1260,13 @@ defmodule Oneiroi.Brain.Tools.Library do
   @numbered ~w(bookmark habit seed commitment position prediction date figure)
   @targets @numbered ++
              ~w(letter self_letter task step question decision message reply_draft section)
+
+  defp ordinary_read(asked, args, turn) do
+    case target(asked) do
+      nil -> document_read(asked, args, turn)
+      _kind -> target_read(asked, args, turn)
+    end
+  end
 
   defp target(asked) do
     trimmed = String.trim(asked)

@@ -208,6 +208,9 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
 
     additions = for f <- ~w(household book), do: [f, "list", f <> "_list", "deny"]
 
+    additions =
+      additions ++ for op <- ~w(read record search), do: ["noun", op, "noun_" <> op, "deny"]
+
     # Task #226 (brain#177) denies runners both memory report actions.
     additions =
       additions ++
@@ -260,7 +263,7 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       for original <- rebuilt[style],
           name = original["function"]["name"],
           name not in ~w(contract platform document household),
-          style == "folded" or name not in ~w(book household memory) do
+          style == "folded" or name not in ~w(book household memory seed) do
         old =
           if style == "expanded" and name == "bookmark", do: staging_bookmark(), else: original
 

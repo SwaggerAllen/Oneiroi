@@ -698,7 +698,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
       for {_, records} <- e.reports,
           %{"filing" => filing, "target" => target, "how" => how} <- records,
           is_binary(target),
-          how in ["returned", "shown beside"] do
+          how in ["returned", "shown beside", "held"] do
         %{
           resident_id: e.resident_id,
           turn_ref: e.turn_ref,

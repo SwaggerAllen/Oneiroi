@@ -132,7 +132,8 @@ defmodule Oneiroi.Brain.Recall do
         {base, query(ctx, words, base, if(mode != :a, do: vector))}
       end
 
-    {bases, lists} = Enum.unzip(results)
+    {bases, prepared} = Enum.unzip(results)
+    lists = for query <- prepared, do: query.(ctx.docs)
     seeds = bases |> Enum.flat_map(& &1.seeds) |> Enum.uniq()
     runs = for %{traversal: run} <- bases, run, do: run
     base = Map.put(hd(bases), :traversal, runs)
@@ -142,7 +143,11 @@ defmodule Oneiroi.Brain.Recall do
         do: Enum.shuffle(Enum.filter(elem(hd(lists), 1), &(&1.kind == "bookmark"))),
         else: []
 
-    result = CommonRecall.select_many(lists, draw, MapSet.new(), CommonRecall.limits())
+    select = fn lists ->
+      CommonRecall.select_many(lists, draw, MapSet.new(), CommonRecall.limits())
+    end
+
+    result = select.(lists)
 
     paragraphs =
       Enum.zip_with(result.run.paragraphs, queries, fn p, {words, _} -> %{p | text: words} end)
@@ -150,16 +155,36 @@ defmodule Oneiroi.Brain.Recall do
     result = put_in(result.run.paragraphs, paragraphs)
     index = build_index(base, result, slug, seeds, bases)
     doors = bases |> Enum.flat_map(& &1.doors) |> Enum.uniq()
-    Memories.append_doors(index, ctx.marks.rows, doors)
+    index = Memories.append_doors(index, ctx.marks.rows, doors)
+
+    with_holds(index, ctx.alternatives, fn docs ->
+      result = select.(for query <- prepared, do: query.(docs))
+      build_index(base, result, slug, seeds, bases)
+    end)
   end
 
   def build(turn, slug, text, base, carried) do
     ctx = snapshot(turn, slug, carried)
-    {words, rows} = query(ctx, text, base, nil)
-    by_target = Map.new(rows, &{&1.citation, &1})
-    draw = for n <- base.explored, c = by_target["#{slug}:bookmark/#{n}"], do: c
-    result = CommonRecall.select(words, rows, draw, MapSet.new(), CommonRecall.limits())
-    build_index(base, result, slug, base.seeds, [base])
+    prepared = query(ctx, text, base, nil)
+
+    select = fn docs ->
+      {words, rows} = prepared.(docs)
+      by_target = Map.new(rows, &{&1.citation, &1})
+      draw = for n <- base.explored, c = by_target["#{slug}:bookmark/#{n}"], do: c
+      result = CommonRecall.select(words, rows, draw, MapSet.new(), CommonRecall.limits())
+      build_index(base, result, slug, base.seeds, [base])
+    end
+
+    with_holds(select.(ctx.docs), ctx.alternatives, select)
+  end
+
+  defp with_holds(index, alternatives, select) do
+    holds =
+      for {f, other} <- alternatives,
+          changed?(index, select.(other), f),
+          do: Uses.report(f.number, f.subject, "held")
+
+    Map.put(index, :noun_holds, holds)
   end
 
   defp snapshot(turn, slug, carried) do
@@ -179,6 +204,9 @@ defmodule Oneiroi.Brain.Recall do
     rows =
       CommonRecall.admit(id, sources, room, audience) |> Enum.reject(&(&1.citation in carried))
 
+    {docs, alternatives} =
+      Seshat.NounBook.ambient(id, audience, room, Seshat.annotation_room(turn))
+
     recent =
       Kumbukumbu.latest_messages(
         id,
@@ -193,6 +221,8 @@ defmodule Oneiroi.Brain.Recall do
       mode: Map.get(turn, :mode),
       slug: slug,
       rows: rows,
+      docs: docs,
+      alternatives: alternatives,
       marks: marks,
       origins: origins,
       audience: audience,
@@ -210,14 +240,20 @@ defmodule Oneiroi.Brain.Recall do
     requested = Enum.map(ctx.origins ++ hits, & &1.target) ++ Enum.map(routes, &elem(&1, 0))
     turns = transcripts(ctx, words, requested)
 
-    rows =
-      (ctx.rows ++ turns)
-      |> Enum.map(&bookmark_score(&1, base))
-      |> authored(ctx.slug)
-      |> CommonRecall.supplied(ctx.origins)
-      |> CommonRecall.with_chunks(hits, Config.fetch!(:kumbukumbu, :index_considered))
+    scored = Enum.map(ctx.rows ++ turns, &bookmark_score(&1, base))
 
-    {Seshat.Citations.strip(words), connect(rows, ctx.slug, routes, base, ctx.id)}
+    # Reuse the paragraph hits and scores when checking what each hold suppressed.
+    fn docs ->
+      parts = Enum.reject(nouns(docs, ctx.slug), &(&1.citation in ctx.carried))
+
+      rows =
+        (scored ++ parts)
+        |> authored(ctx.slug)
+        |> CommonRecall.supplied(ctx.origins)
+        |> CommonRecall.with_chunks(hits, Config.fetch!(:kumbukumbu, :index_considered))
+
+      {Seshat.Citations.strip(words), connect(rows, ctx.slug, routes, base, ctx.id)}
+    end
   end
 
   defp bookmark_score(%{citation: "bookmark/" <> n} = row, base) do
@@ -285,6 +321,22 @@ defmodule Oneiroi.Brain.Recall do
       else: hits ++ passages(ctx, vector, limit - length(hits), offset + size)
   end
 
+  defp changed?(index, before, f) do
+    Enum.any?(
+      before.pieces -- index.pieces,
+      &(&1.ref == f.subject or String.starts_with?(&1.ref, ~w(noun/ observation/ alias/)))
+    )
+  end
+
+  defp nouns(docs, slug) do
+    for doc <- docs, not doc.retired, part <- doc.names ++ doc.observations do
+      [kind, ref] = String.split(part["id"], "/", parts: 2)
+      row = candidate(kind, ref, part["text"], part["labels"], part["recorded"])
+      evidence = [%{origin: part["op"], target: part["id"], path: []}]
+      %{row | source: part["text"] <> " " <> slug <> ":" <> part["source"], evidence: evidence}
+    end
+  end
+
   defp mirrors(id, slug, %{kind: "household", id: house}) do
     actor = Oneiroi.Actor.new(:resident, id)
 
@@ -308,7 +360,8 @@ defmodule Oneiroi.Brain.Recall do
     Enum.map(rows, &authored_row(&1, admitted, slug))
   end
 
-  defp authored_row(%{lineage: nil} = row, _, _), do: row
+  defp authored_row(%{lineage: nil, kind: kind} = row, _, _)
+       when kind not in ~w(noun observation alias), do: row
 
   defp authored_row(row, admitted, slug) do
     links =
@@ -452,7 +505,7 @@ defmodule Oneiroi.Brain.Recall do
   # Days already have row owners. Repository internals, outside copies,
   # feeds and correspondence keep their deliberate-only surfaces. Machine
   # copies without source closure cannot be admitted on a folder label.
-  @separate ~w(journal scenes archive mail feeds external correspondence)
+  @separate ~w(journal scenes archive mail feeds external correspondence portraits nouns)
   defp documents(id) do
     prefix = MapSet.new(Oneiroi.AgathosDaimon.identity_context(id), &elem(&1, 0))
     registered = MapSet.new(Seshat.kinds(id), & &1.kind)

@@ -113,7 +113,7 @@ defmodule OneiroiWeb.MemoryReportJSON do
       additionalProperties: false,
       required: ~w(memory_kind reason other record_kind day body)a,
       properties: %{
-        memory_kind: %Schema{type: :string, enum: ~w(correction not_found)},
+        memory_kind: %Schema{type: :string, enum: ~w(correction not_found handling)},
         reason: string(),
         other: nullable_string(),
         record_kind: string(),
@@ -175,7 +175,7 @@ defmodule OneiroiWeb.MemoryReportJSON do
                    what looked found report notice_to proposal filed_by filed_at)a,
       properties: %{
         number: %Schema{type: :integer},
-        kind: %Schema{type: :string, enum: ~w(correction not_found)},
+        kind: %Schema{type: :string, enum: ~w(correction not_found handling)},
         subject: %Schema{
           type: :string,
           nullable: true,
@@ -285,6 +285,7 @@ defmodule OneiroiWeb.MemoryReportJSON do
           required: [:correction, :not_found],
           properties: %{
             correction: %Schema{type: :array, items: string()},
+            handling: %Schema{type: :array, items: string()},
             not_found: %Schema{type: :array, items: string()}
           }
         }

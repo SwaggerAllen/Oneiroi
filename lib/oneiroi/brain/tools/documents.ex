@@ -183,6 +183,11 @@ defmodule Oneiroi.Brain.Tools.Documents do
 
   # The keepsakes with their whys (seshat#32).
   @doc "Runs one of its tools for the turn's resident."
+  def call("document_" <> _, %{"path" => "nouns/" <> _}, _), do: legacy_portrait()
+  def call("document_" <> _, %{"path" => "portraits/" <> _}, _), do: legacy_portrait()
+  def call("document_move", %{"from" => "portraits/" <> _}, _), do: legacy_portrait()
+  def call("document_move", %{"from" => "nouns/" <> _}, _), do: legacy_portrait()
+
   def call("document_archive", args, turn) do
     with {:ok, %{from: from, to: to}} <-
            Seshat.archive(
@@ -622,26 +627,10 @@ defmodule Oneiroi.Brain.Tools.Documents do
     end
   end
 
-  # A portrait file is hers to write once a seed has graduated toward it
-  # (ethos#21); the census, portraits/INDEX.md, is always hers.
-  defp portrait_earned(turn, path) do
-    path = to_string(path || "")
-
-    cond do
-      not String.starts_with?(path, "portraits/") ->
-        :ok
-
-      path == "portraits/INDEX.md" ->
-        :ok
-
-      Oneiroi.Ethos.portrait_earned?(turn.resident_id, path) ->
-        :ok
-
-      true ->
-        not_done() <>
-          "#{path} is not earned yet: a portrait is written once its person-seed has been cited on enough distinct days and graduated toward it (seed_graduate, to_kind portrait, to_id #{path})."
-    end
-  end
+  defp legacy_portrait, do: not_done() <> "Record a person with noun_record."
+  defp portrait_earned(_, "portraits/" <> _), do: legacy_portrait()
+  defp portrait_earned(_, "nouns/" <> _), do: legacy_portrait()
+  defp portrait_earned(_, _), do: :ok
 
   defp spec(name, description, params, required, rules),
     do: Spec.new(name, description, params, required, rules)

@@ -424,6 +424,8 @@ defmodule Oneiroi.Seshat.Errors do
        "a book and her reading of it stay in her library: no chapter, manifest or history is published or copied to the house; the book itself is shared only by promotion, not built yet (seshat#98)",
        remedy:
          "share what she thinks of it instead: a note of her own, with the quoted words and their locator"},
+      {:seshat_noun_invalid, "the noun change was refused",
+       remedy: "check the named part, source and recorder, then try again"},
       {:seshat_memory_args,
        "a memory report's arguments name what it is, each in its shape: kind, reason, account and, for a correction, subject, old and new, or for a not-found, what and where you looked (seshat#134)",
        remedy: "give the one named, in the shape named; nothing was filed"},
@@ -457,9 +459,6 @@ defmodule Oneiroi.Seshat.Errors do
        "a memory report describes what happened and never carries the private part's words, a path, a citation or a traversal (gaia#67)",
        remedy:
          "say what happened in your own words without them; the preview shows the report exactly as it will be sent"},
-      {:seshat_memory_portrait_unearned,
-       "a portrait is written only once a person-seed has graduated toward it (brain#91, ethos#21), and an in-place correction is a write like any other (seshat#136); nothing was recorded",
-       remedy: "graduate the seed toward the portrait (seed_graduate), then correct it"},
       {:seshat_memory_lease,
        "her witness's editor holds that file (seshat#55), so the correction cannot land in it now; nothing was recorded",
        remedy: "file again once the lease is released or takeable"},

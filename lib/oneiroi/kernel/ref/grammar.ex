@@ -60,7 +60,7 @@ defmodule Oneiroi.Ref.Grammar do
   A leaf, like `Oneiroi.Ref`: it names no module outside itself.
   """
 
-  @version 3
+  @version 4
 
   # A house's and a succession's shelf (thread, doc) and its queue's
   # targets (sunna#223).

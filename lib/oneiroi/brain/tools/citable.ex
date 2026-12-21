@@ -251,6 +251,11 @@ defmodule Oneiroi.Brain.Tools.Citable do
     {"schedule", "free_time_once"} => [name: ~w(day time)],
     {"schedule", "free_time_plan"} => [statement: ~w(text)],
     {"schedule", "free_time_set"} => [],
+    {"noun", "record"} => [
+      statement: ~w(text),
+      choice: ~w(op kind),
+      name: ~w(noun source observed other supersedes disagrees domain person part)
+    ],
     {"seed", "cite"} => [statement: ~w(intention journal resume stance), name: ~w(turn)],
     {"seed", "graduate"} => [choice: ~w(door to_kind), name: ~w(door_turn to_id), note: ~w(note)],
     {"seed", "plant"} => [statement: ~w(text)],

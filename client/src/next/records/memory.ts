@@ -21,7 +21,7 @@ export const REASONS: MemoryReports['reasons'] = {
 export const reasonWord = (r: string) => r.replace(/_/g, ' ');
 
 /** A filing's kind in words. */
-export const kindWord = (k: MemoryFiling['kind']) => (k === 'correction' ? 'Correction' : 'Not found');
+export const kindWord = (k: MemoryFiling['kind']) => (k === 'correction' ? 'Correction' : k === 'handling' ? 'Noun handling' : 'Not found');
 
 /** Where a correction landed (seshat#135, #136). */
 export const howWord = (how: string | null) =>
