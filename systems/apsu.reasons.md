@@ -431,3 +431,17 @@ loading whole docs; carrying it in `AGENTS.md`, the delegation preamble
 and the docs steps' guidance puts it before every agent that plans from
 the docs. The run's end records the brief alone because the preamble is
 the kit's fixed text, and the brief is the part only the primary wrote.
+
+## #77
+
+Amendment notes and supersession pointers kept the old text and the new
+side by side, so reading one behaviour meant reading every link of its
+chain and deciding which sentences still held, and every change edited
+the old decision as well as adding a new one, across files once a rule
+reached another system. One live text per behaviour leaves one place to
+read and one to change; what changed a decision is computed from the
+forward links, so no note has to be written to stay true; and git holds
+the old text, which the reason's one line makes findable from the
+pointer. The check reads the forms rather than trusting review to, and
+the floor lets the rule hold for new decisions at once while the sweep
+of the old ones is its own reviewed change.
