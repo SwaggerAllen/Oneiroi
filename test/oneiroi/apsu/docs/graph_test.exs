@@ -1,6 +1,7 @@
 defmodule Oneiroi.Apsu.Docs.GraphTest do
   use ExUnit.Case, async: true
 
+  alias Mix.Tasks.Oneiroi.Decision
   alias Oneiroi.Apsu.Docs.Graph
 
   # Two docs of systems no roster has, so nothing here is a citation the
@@ -157,6 +158,59 @@ defmodule Oneiroi.Apsu.Docs.GraphTest do
                {:unknown, "gamma: no such system (no systems/gamma.md)"}
 
       assert {:unknown, "Alpha!: " <> _rest} = Graph.report(graph(), ["Alpha!"], root: "unused")
+    end
+  end
+
+  describe "search" do
+    test "ranks by distinct words matched, title matches above text-only ones, ties by system and number" do
+      {:ok, text} = Graph.search(graph(), ["ROWS", "key"])
+
+      assert String.split(text, "\n") == [
+               "alpha#4 Rows are read by key.",
+               "alpha#3 (superseded) Rows are read by number.",
+               "alpha#2 (superseded) Alpha writes rows.",
+               "alpha#5 Keys are short.",
+               "beta#2 Beta reads alpha's rows."
+             ]
+    end
+
+    test "a word matches the start of a word, never its middle" do
+      assert Graph.search(graph(), ["ead"]) == {:ok, "no decision matches: ead"}
+
+      assert Graph.search(graph(), ["numb"]) ==
+               {:ok, "alpha#3 (superseded) Rows are read by number.\nalpha#11 Eleven."}
+    end
+
+    test "--system narrows it to one doc, and an unknown one is refused by name" do
+      assert Graph.search(graph(), ["rows"], system: "beta") ==
+               {:ok, "beta#2 Beta reads alpha's rows."}
+
+      assert Graph.search(graph(), ["rows"], system: "gamma") ==
+               {:unknown, "gamma: no such system (no systems/gamma.md)"}
+
+      assert Graph.search(graph(), ["nothing"], system: "beta") ==
+               {:ok, "no decision in systems/beta.md matches: nothing"}
+    end
+
+    test "prints at most 30 lines, the last saying how many more" do
+      items = Enum.map_join(1..40, "\n", &"- **##{&1} Rule #{&1} of many.** Text.")
+      g = Graph.build(%{"many" => "# Many\n\n" <> items <> "\n"}, %{})
+
+      {:ok, text} = Graph.search(g, ["many"])
+      lines = String.split(text, "\n")
+
+      assert length(lines) == 30
+      assert Enum.take(lines, 2) == ["many#1 Rule 1 of many.", "many#2 Rule 2 of many."]
+      assert List.last(lines) == "... 11 more: add words or --system <name>"
+
+      {:ok, text} = Graph.search(g, ["many"], system: "many")
+      assert text |> String.split("\n") |> List.last() == "... 11 more: add words"
+    end
+
+    test "the task refuses a search with no words, or with --chain, and --system without search" do
+      for args <- [["search"], ["search", "rows", "--chain"], ["alpha", "--system", "alpha"]] do
+        assert_raise Mix.Error, ~r/^usage: /, fn -> Decision.run(args) end
+      end
     end
   end
 

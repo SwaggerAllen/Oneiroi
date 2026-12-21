@@ -12,9 +12,16 @@ defmodule Mix.Tasks.Oneiroi.Decision do
   changes it, followed forward to the tips, each link's text oldest
   first (apsu#56; the reading is `Oneiroi.Apsu.Docs.Graph`'s).
 
+  `mix oneiroi.decision search <words...> [--system <name>]`: the
+  decisions whose title or text holds a word starting with one of the
+  words, case apart, one `<system>#<n> <title>` a line, the most words
+  matched first and title matches above text-only ones, then by system
+  and number; at most 30 lines, and a plain line when nothing matches.
+  For when the number is not known (apsu#76).
+
   For a session planning from the docs: one decision and what touches
   it, without loading a whole doc. Plain text, no colour. An unknown
-  system or id is a one-line error and exit 1.
+  system or id, `--system` included, is a one-line error and exit 1.
 
   Reads the files under the working directory; touches no database and
   starts nothing.
@@ -24,13 +31,28 @@ defmodule Mix.Tasks.Oneiroi.Decision do
 
   alias Oneiroi.Apsu.Docs.Graph
 
-  @usage "usage: mix oneiroi.decision <system> | <system>#<n> ... [--chain]"
+  @usage "usage: mix oneiroi.decision <system> | <system>#<n> ... [--chain] | search <words...> [--system <name>]"
 
   @impl Mix.Task
   def run(args) do
-    case OptionParser.parse(args, strict: [chain: :boolean]) do
-      {opts, [_first | _rest] = refs, []} -> print(refs, opts[:chain] == true)
-      _other -> Mix.raise(@usage)
+    case OptionParser.parse(args, strict: [chain: :boolean, system: :string]) do
+      {opts, ["search" | [_word | _more] = words], []} ->
+        search(words, opts)
+
+      {opts, [first | _rest] = refs, []} when first != "search" ->
+        if opts[:system], do: Mix.raise(@usage), else: print(refs, opts[:chain] == true)
+
+      _other ->
+        Mix.raise(@usage)
+    end
+  end
+
+  defp search(words, opts) do
+    if opts[:chain], do: Mix.raise(@usage)
+
+    case Graph.search(Graph.load(File.cwd!()), words, system: opts[:system]) do
+      {:ok, text} -> Mix.shell().info(text)
+      {:unknown, why} -> Mix.raise(why)
     end
   end
 

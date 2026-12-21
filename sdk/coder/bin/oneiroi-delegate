@@ -40,7 +40,8 @@
 #    where that is an environment variable, and ONEIROI_DELEGATION, the
 #    run's id). The model: `--model` when the primary gives one, which
 #    always wins, else the card's model for a secondary, else the
-#    runtime's own default. Codex: `codex exec -C <worktree> --json -o
+#    runtime's own default. The run reads the kit's reading preamble, then
+#    the brief (apsu#76); the run's end records the brief alone. Codex: `codex exec -C <worktree> --json -o
 #    <file>`, its worker home's managed block written again from the read
 #    first by setup's own writer (sdk/coder/lib/codex-config.sh): approval
 #    `never` under Auto, and the worker
@@ -363,8 +364,17 @@ case "$runtime" in
     [ -n "$model" ] && cmd+=(--model "$model")
     ;;
 esac
+# Every brief carries the docs-reading rule, so one that forgets it still
+# does (apsu#76).
+{
+  cat << 'PREAMBLE'
+Reading the system docs: where the repository keeps its decisions in systems/*.md, read them through `mix oneiroi.decision <system>` (the index), `mix oneiroi.decision <system>#<n> --chain` (one decision with its reason, chain and citing code) and `mix oneiroi.decision search <words...> [--system <name>]` (when you don't know the number). Never open a whole systems/*.md.
+
+PREAMBLE
+  cat "$brief"
+} > "$tmp/handed"
 set -m
-(cd "$wt" && exec env -i "${envs[@]}" "${cmd[@]}") < "$brief" > "$tmp/out" 2> "$tmp/err" &
+(cd "$wt" && exec env -i "${envs[@]}" "${cmd[@]}") < "$tmp/handed" > "$tmp/out" 2> "$tmp/err" &
 child=$!
 set +m
 deadline=$(($(date +%s) + timeout_min * 60))

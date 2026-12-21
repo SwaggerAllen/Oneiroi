@@ -1,3 +1,5 @@
 
 
 **This is the as-built review** (sunna#155), the author's: the implement's pull request carries the code and the maintained documents brought to what was built. Check that what was built does what the proposal (frozen at {{frozen}}) said, and that the documents say what was built: each rule the transfer marked proposed is now what was built, its mark removed, or its difference raised in the pull request. Read the transfer's diff as the proposal it was, never as a claim about what exists. It names no destination, so your approval settles it at once; the PR review beside it settles on the merge into staging, and the layer closes when both are done. Changes or a decline send the work back to the implement and reopen the review beside yours.
+
+Read the documents' rules through `mix oneiroi.decision` where the repository has it (`mix oneiroi.decision <system>` for the index, `mix oneiroi.decision <system>#<n> --chain` for one decision with its reason and chain, `mix oneiroi.decision search <words...>` when you don't know the number), never a whole `systems/*.md` (apsu#76).
