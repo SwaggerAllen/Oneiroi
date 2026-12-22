@@ -217,8 +217,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   def shown(resident_id, label), do: Scope.resident(resident_id, fn -> Store.shown(label) end)
 
-  def timeline_bookmarks(resident_id),
-    do: Scope.resident(resident_id, fn -> Store.timeline_bookmarks() end)
+  def max_bookmark_number(resident_id),
+    do: Scope.resident(resident_id, fn -> Store.max_bookmark_number(resident_id) end)
+
+  def timeline_bookmarks(resident_id, since, max),
+    do: Scope.resident(resident_id, fn -> Store.timeline_bookmarks(resident_id, since, max) end)
 
   def unpin_bookmark(resident_id, number, %Actor{} = actor) do
     command = %Commands.UnpinBookmark{
@@ -691,6 +694,26 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     if vector && own_context?(audience) && is_number(floor),
       do: records().bookmark_faces(id, room, vector, floor, mode, numbers),
       else: []
+  end
+
+  @doc """
+  `face_matches/6` for each of a turn's paragraph vectors, the filings
+  read once for all of them where the owner reads them so.
+  """
+  def face_matches_many(id, room, vectors, audience, mode, numbers) do
+    floor = Config.fetch!(:kumbukumbu, :report_face_similarity)
+    owner = records()
+
+    cond do
+      not (own_context?(audience) and is_number(floor)) ->
+        Enum.map(vectors, fn _ -> [] end)
+
+      Code.ensure_loaded?(owner) and function_exported?(owner, :bookmark_faces_many, 6) ->
+        owner.bookmark_faces_many(id, room, vectors, floor, mode, numbers)
+
+      true ->
+        Enum.map(vectors, &face_matches(id, room, &1, audience, mode, numbers))
+    end
   end
 
   def common_index(id, key, vector, numbers, rows \\ nil, matches \\ nil)
@@ -1861,6 +1884,15 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     |> letters()
     |> Enum.filter(&late?(&1, key))
   end
+
+  @doc """
+  Her letters among `numbers`, in one read, without their notices: for
+  a caller that reads their labels, seal and revision alone.
+  """
+  def letters_numbered(_resident_id, []), do: []
+
+  def letters_numbered(resident_id, numbers),
+    do: Scope.resident(resident_id, fn -> Store.house_letters_numbered(resident_id, numbers) end)
 
   @doc "One of her letters by number, with its notice (kumbukumbu#142); nil when none."
   def letter(resident_id, number),

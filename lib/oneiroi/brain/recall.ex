@@ -116,11 +116,17 @@ defmodule Oneiroi.Brain.Recall do
   defp retrieve(ctx, queries, mode) do
     numbers = for %{citation: "bookmark/" <> n} <- ctx.rows, do: String.to_integer(n)
 
-    # A cold report face may embed and wait for its projection outside the read transaction.
+    # A cold report face may embed and wait for its projection outside
+    # the read transaction. The filings are read once for every paragraph.
     matches =
-      for {_, vector} <- queries do
-        Memories.face_matches(ctx.id, ctx.room, vector, ctx.audience, ctx.mode, numbers)
-      end
+      Memories.face_matches_many(
+        ctx.id,
+        ctx.room,
+        Enum.map(queries, &elem(&1, 1)),
+        ctx.audience,
+        ctx.mode,
+        numbers
+      )
 
     # Each paragraph's own reads come before the ranking's batch, in a
     # transaction of their own: the passage and transcript scans cost in

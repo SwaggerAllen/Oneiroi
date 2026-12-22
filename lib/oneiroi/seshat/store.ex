@@ -152,6 +152,27 @@ defmodule Oneiroi.Seshat.Store do
     )
   end
 
+  @doc "The scene rows at the given `{day, number}` pairs, in one statement."
+  def scenes_at(_resident_id, []), do: []
+
+  def scenes_at(resident_id, pairs) do
+    {days, numbers} = Enum.unzip(pairs)
+
+    Repo.all(
+      from(s in Scene,
+        where:
+          s.resident_id == ^resident_id and
+            fragment(
+              "(?, ?) IN (SELECT * FROM unnest(?::text[], ?::bigint[]))",
+              s.day,
+              s.number,
+              ^days,
+              ^numbers
+            )
+      )
+    )
+  end
+
   @doc "A day's row, or nil."
   def scene_day(day), do: Repo.one(from(d in SceneDay, where: d.day == ^day))
 
@@ -163,6 +184,27 @@ defmodule Oneiroi.Seshat.Store do
 
   def journal_entries(day),
     do: Repo.all(from(j in JournalEntry, where: j.day == ^day, order_by: j.number))
+
+  @doc "The journal rows at the given `{day, number}` pairs, in one statement."
+  def journal_entries_at(_resident_id, []), do: []
+
+  def journal_entries_at(resident_id, pairs) do
+    {days, numbers} = Enum.unzip(pairs)
+
+    Repo.all(
+      from(j in JournalEntry,
+        where:
+          j.resident_id == ^resident_id and
+            fragment(
+              "(?, ?) IN (SELECT * FROM unnest(?::text[], ?::bigint[]))",
+              j.day,
+              j.number,
+              ^days,
+              ^numbers
+            )
+      )
+    )
+  end
 
   @doc "Per day, how many entries of each kind and how many todos are done, for the listed days in one statement."
   def journal_counts(days) do
