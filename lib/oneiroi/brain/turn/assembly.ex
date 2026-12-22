@@ -450,7 +450,15 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # its start (`adapter_prefix/3`), so the turn's assembly is this and
   # `turn_sections/3`, in that order, and nothing else.
   def prefix_sections(row, turn) do
-    {prompt, files} = prefix(row, turn)
+    # The database's reads share one transaction (apsu#69); the identity
+    # files' backup pins are read from the repository over HTTP after it
+    # ends, never with a connection held.
+    {{prompt, files}, contract, plugins} =
+      Oneiroi.Scope.batch(fn ->
+        {prefix(row, turn), Oneiroi.AgathosDaimon.contract_text(turn.resident_id),
+         Plugins.prefix() |> Plugins.active(turn) |> Enum.flat_map(& &1.sections(turn, %{}))}
+      end)
+
     provenance = ContextCitations.identity(row, turn, files)
 
     section(
@@ -468,12 +476,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
       end) ++
       section(
         "contract",
-        Oneiroi.AgathosDaimon.contract_text(turn.resident_id),
+        contract,
         "the dyad contract and its limits (spec §6.12, §5 P2): in the always-loaded prefix, never scored, budgeted, decayed or compacted, read fresh on this turn so a renegotiation lands on the next turn"
-      ) ++
-      (Plugins.prefix()
-       |> Plugins.active(turn)
-       |> Enum.flat_map(& &1.sections(turn, %{})))
+      ) ++ plugins
   end
 
   # What is assembled against this turn's words in this session's room:
@@ -528,7 +533,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
            Map.has_key?(index, :common),
          do: us
 
-    {sections, index} = Oneiroi.Scope.batch(fn -> recheck(turn, sections, index) end)
+    {sections, index} = recheck(turn, sections, index)
     index = Map.put(index, :common_us, timing)
     citation_sections(turn, sections, index)
   end
@@ -550,8 +555,6 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # record the receiving turn no longer gets.
   def recheck(turn, sections, index) do
     id = turn.resident_id
-    room = Kumbukumbu.domain_now(id, turn.session_key)
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
 
     rows =
       if Map.has_key?(index, :common),
@@ -565,8 +568,17 @@ defmodule Oneiroi.Brain.Turn.Assembly do
       for %{label: l, pieces: [_ | _] = ps} <- sections, l in @refreshed, p <- ps, do: p.ref
 
     keys = Enum.flat_map(rows, &[row_key(&1) | CommonRecall.route_endpoints(&1.origins)])
+    # The metadata reads batch their own database reads and make their
+    # repository reads with no connection held; the decision's reads
+    # share one transaction (apsu#69).
     metas = CommonRecall.metadata_many(id, keys ++ pieces)
-    allowed = CommonRecall.permitted_keys(id, metas, room, audience)
+
+    allowed =
+      Oneiroi.Scope.batch(fn ->
+        room = Kumbukumbu.domain_now(id, turn.session_key)
+        audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+        CommonRecall.permitted_keys(id, metas, room, audience)
+      end)
 
     sections = Enum.map(sections, &refresh_pieces(&1, metas, allowed))
 

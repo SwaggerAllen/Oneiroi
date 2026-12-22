@@ -23,9 +23,12 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
   # Measured at 454 with kumbukumbu#198 on this seed, and at 474 with
   # the citation walk (kumbukumbu#181) added: its readable-bookmark,
   # domain and audience reads, a fixed set per turn that takes the
-  # turn's bookmark read. The bound leaves room for a read or two, not
-  # for a read per bookmark.
-  @budget 490
+  # turn's bookmark read. At 492 with the repository's reads (the noun
+  # book, the documents' words, the pins) and each paragraph's scans
+  # kept out of the recall's ranking transaction: three more
+  # transactions' begin, scope and commit, against 483. The bound leaves
+  # room for a read or two, not for a read per bookmark.
+  @budget 500
 
   setup do
     witness = Fixtures.account!()
