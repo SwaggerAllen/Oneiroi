@@ -22,12 +22,14 @@ defmodule Oneiroi.Brain.Plugins.Journal do
 
   @impl Oneiroi.Brain.Plugin
   def sections(turn, _ctx) do
-    # Only reads: they share one transaction and set the scope once (apsu#69).
-    Oneiroi.Scope.batch(fn -> journal_section(turn) end)
-  end
-
-  defp journal_section(turn) do
-    {text, rows} = Oneiroi.Seshat.journal_text_pieces(turn.resident_id)
+    # The database's reads share one transaction and set the scope once
+    # (apsu#69); the citation's pin reads the repository over HTTP, so it
+    # is read after that transaction ends, never with a connection held.
+    {text, rows, pieces} =
+      Oneiroi.Scope.batch(fn ->
+        {text, rows} = Oneiroi.Seshat.journal_text_pieces(turn.resident_id)
+        {text, rows, Pieces.rows(turn.resident_id, rows)}
+      end)
 
     # Each row its own piece, by its own labels (kumbukumbu#111; Lily's
     # letter #1532 for why a row keeps them at all).
@@ -37,7 +39,7 @@ defmodule Oneiroi.Brain.Plugins.Journal do
       "today's journal rows (spec §6.5, F29): the plan, notes, todos and wrap so far, rendered on this read",
       %{cites: cites(turn, rows, text), source_refs: Enum.map(rows, & &1.ref)}
     )
-    |> Pieces.put(Pieces.rows(turn.resident_id, rows))
+    |> Pieces.put(pieces)
   end
 
   defp cites(%{mode: mode}, _rows, _text) when mode in [:preview, :trial], do: []
