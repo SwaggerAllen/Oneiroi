@@ -468,10 +468,24 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
-  @doc "The house letters addressed to exactly the session `key`, oldest first (kumbukumbu#137, #143)."
-  @spec house_letters_to(String.t()) :: [HouseLetter.t()]
-  def house_letters_to(key),
-    do: Repo.all(from(l in HouseLetter, where: l.to_session == ^key, order_by: l.number))
+  @doc "One of `resident_id`'s house letters by its key (kumbukumbu#241), or nil."
+  @spec house_letter(String.t(), integer()) :: HouseLetter.t() | nil
+  def house_letter(resident_id, number),
+    do:
+      Repo.one(
+        from(l in HouseLetter, where: l.resident_id == ^resident_id and l.number == ^number)
+      )
+
+  @doc "`resident_id`'s house letters among `numbers`, whole, oldest first (kumbukumbu#241)."
+  @spec house_letters_numbered(String.t(), [integer()]) :: [HouseLetter.t()]
+  def house_letters_numbered(resident_id, numbers),
+    do:
+      Repo.all(
+        from(l in HouseLetter,
+          where: l.resident_id == ^resident_id and l.number in ^numbers,
+          order_by: l.number
+        )
+      )
 
   @doc "The derived labels of records of `kind` among `ids` (kumbukumbu#101), as `{record_id, labels}`."
   def derived_labels(kind, ids),

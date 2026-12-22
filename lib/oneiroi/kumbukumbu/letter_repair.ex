@@ -38,6 +38,7 @@ defmodule Oneiroi.Kumbukumbu.LetterRepair do
   alias Ecto.Multi
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
+  alias Oneiroi.Kumbukumbu.LetterEnvelopes
   alias Oneiroi.Kumbukumbu.Projectors.Memory, as: Projector
   alias Oneiroi.Kumbukumbu.Store.HouseLetter
   alias Oneiroi.Repo
@@ -80,9 +81,17 @@ defmodule Oneiroi.Kumbukumbu.LetterRepair do
     started = System.monotonic_time(:millisecond)
 
     case Repo.transaction(fn -> settle(id, mode) end, timeout: @timeout) do
-      {:ok, report} -> {:ok, timed(report, started)}
-      {:error, {:verified, report}} -> {:ok, timed(report, started)}
-      {:error, {:error, error}} -> {:error, error}
+      {:ok, report} ->
+        # Her rows were written outside the projection's fold, so her
+        # letters' envelopes read from them again (kumbukumbu#241).
+        Oneiroi.Derived.dirty(LetterEnvelopes, id)
+        {:ok, timed(report, started)}
+
+      {:error, {:verified, report}} ->
+        {:ok, timed(report, started)}
+
+      {:error, {:error, error}} ->
+        {:error, error}
     end
   end
 

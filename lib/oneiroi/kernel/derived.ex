@@ -41,7 +41,7 @@ defmodule Oneiroi.Derived do
   never waits on a seed.
   """
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, join: 5, select_merge: 3]
 
   require Logger
 
@@ -80,6 +80,26 @@ defmodule Oneiroi.Derived do
   @callback key_field() :: atom()
   @callback to_row(resident, key, term()) :: map()
   @callback from_row(struct()) :: {key, term()}
+  @doc """
+  Where the model's durable values live: `:own` (the default), its own
+  rows in `table/0`; `:host`, the host projection's own rows, which
+  the host writes in the same commit, so a fold moves only the head and
+  a read answers `compute/3` from them. A host model has no rows of its
+  own to seed or verify.
+  """
+  @callback durable() :: :own | :host
+  @doc "A host model's read of its values from its host's rows: a query selecting a map per row."
+  @callback durable_query(resident, [key]) :: Ecto.Query.t()
+  @doc "A host model's values from the rows `durable_query/2` selects."
+  @callback from_durable([map()]) :: [{key, term()}]
+
+  @optional_callbacks durable: 0,
+                      durable_query: 2,
+                      from_durable: 1,
+                      table: 0,
+                      key_field: 0,
+                      to_row: 3,
+                      from_row: 1
 
   @seed_worker Module.concat([Oneiroi, Apsu, DerivedSeedWorker])
 
@@ -157,11 +177,17 @@ defmodule Oneiroi.Derived do
         if seen?(head, host, number) do
           :none
         else
-          entries = fold_keys(repo, model, resident, Enum.uniq(keys), input)
+          folded = fold_some(repo, model, resident, Enum.uniq(keys), input)
           version = write_head(repo, model, resident, head, position: {host, number})
-          {:folded, resident, version, map_size(entries)}
+          {:folded, resident, version, folded}
         end
     end
+  end
+
+  # A host model's rows are its host's, written beside this step: only
+  # its head moves.
+  defp fold_some(repo, model, resident, keys, input) do
+    if host?(model), do: length(keys), else: fold_keys(repo, model, resident, keys, input)
   end
 
   # A redelivered event, at or below what this host already folded for
@@ -191,8 +217,13 @@ defmodule Oneiroi.Derived do
       end)
 
     write_rows(repo, model, resident, entries)
-    entries
+    map_size(entries)
   end
+
+  @doc false
+  # Whether the model's durable values are its host's own rows.
+  def host?(model),
+    do: function_exported?(model, :durable, 0) and model.durable() == :host
 
   @doc false
   # The rows of `keys` at the model's version, `key => value`.
@@ -477,7 +508,9 @@ defmodule Oneiroi.Derived do
 
     {head, rows} =
       Oneiroi.Scope.resident(resident, fn ->
-        {head(repo, model, resident), rows(repo, model, resident, keys)}
+        if host?(model),
+          do: host_read(repo, model, resident, keys),
+          else: own_read(repo, model, resident, keys)
       end)
 
     case head do
@@ -488,6 +521,47 @@ defmodule Oneiroi.Derived do
       _dirty_or_none ->
         {%{}, keys}
     end
+  end
+
+  # The head before the values: a commit between the two reads leaves
+  # values newer than the version they are put in memory at, which the
+  # commit's own marker then replaces; never values older than it.
+  defp own_read(repo, model, resident, keys),
+    do: {head(repo, model, resident), rows(repo, model, resident, keys)}
+
+  # A host model's values and its head in one statement, so one snapshot:
+  # its host's rows, each carrying the head joined beside it. A resident
+  # with no head yet (none of her events folded since the model was
+  # added), or with no rows, reads at version 0, below any commit's mark.
+  defp host_read(repo, model, resident, keys) do
+    name = model.name()
+
+    rows =
+      model.durable_query(resident, keys)
+      |> join(:left, [], h in Head, on: h.model == ^name and h.resident_id == ^resident)
+      |> select_merge([..., h], %{
+        oneiroi_head_version: h.version,
+        oneiroi_head_dirty_at: h.dirty_at
+      })
+      |> repo.all()
+
+    head =
+      case rows do
+        [%{oneiroi_head_version: version, oneiroi_head_dirty_at: dirty_at} | _]
+        when is_integer(version) ->
+          %Head{version: version, dirty_at: dirty_at}
+
+        _none ->
+          %Head{version: 0, dirty_at: nil}
+      end
+
+    values =
+      rows
+      |> Enum.map(&Map.drop(&1, [:oneiroi_head_version, :oneiroi_head_dirty_at]))
+      |> model.from_durable()
+      |> Map.new()
+
+    {head, values}
   end
 
   ## Seeding and verifying
@@ -513,7 +587,7 @@ defmodule Oneiroi.Derived do
         began = if fresh?, do: Clock.now(), else: head.seed_started_at
         cursor = if fresh?, do: nil, else: decode_cursor(head.seed_cursor)
         {pairs, next} = model.seed(resident, cursor, limit, repo)
-        write_rows(repo, model, resident, Map.new(pairs))
+        if pairs != [], do: write_rows(repo, model, resident, Map.new(pairs))
         seeded(repo, model, resident, head, began, next, length(pairs))
       end)
 
@@ -530,11 +604,13 @@ defmodule Oneiroi.Derived do
   defp seeded(repo, model, resident, head, began, :done, written) do
     current = model.model_version()
 
-    repo.delete_all(
-      from(r in model.table(),
-        where: r.resident_id == ^resident and r.model_version != ^current
+    unless host?(model) do
+      repo.delete_all(
+        from(r in model.table(),
+          where: r.resident_id == ^resident and r.model_version != ^current
+        )
       )
-    )
+    end
 
     dirty_at = head && head.dirty_at
 
@@ -576,6 +652,10 @@ defmodule Oneiroi.Derived do
   @spec verify_page(module(), resident, term() | nil, pos_integer()) ::
           {:ok, term() | :done} | {:drift, [key]}
   def verify_page(model, resident, cursor, limit) do
+    if host?(model), do: {:ok, :done}, else: verify_own(model, resident, cursor, limit)
+  end
+
+  defp verify_own(model, resident, cursor, limit) do
     repo = Oneiroi.Repo
 
     Oneiroi.Scope.platform(fn ->

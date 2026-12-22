@@ -127,7 +127,7 @@ defmodule Oneiroi.Sunna.Listens do
     do: {:error, Error.new(:sunna_queue_listen_event, :sunna_queue_listen_none_named)}
 
   defp events(resident_id, given) do
-    letters = Kumbukumbu.letters(resident_id)
+    letters = Kumbukumbu.envelopes(resident_id)
 
     Enum.reduce_while(given, {:ok, []}, fn e, {:ok, acc} ->
       case event(resident_id, e, letters) do
@@ -253,7 +253,7 @@ defmodule Oneiroi.Sunna.Listens do
   def landed(resident_id, number) do
     case Kumbukumbu.letter(resident_id, number) do
       %{} = letter ->
-        parents = parents(Kumbukumbu.letters(resident_id))
+        parents = parents(Kumbukumbu.envelopes(resident_id))
 
         cond do
           # Already a listen's arrival (its deadline's job found it first):
@@ -358,7 +358,7 @@ defmodule Oneiroi.Sunna.Listens do
   end
 
   defp decide(%S.Listen{} = l) do
-    letters = l.resident_id |> Kumbukumbu.letters() |> Enum.sort_by(& &1.number)
+    letters = Kumbukumbu.envelopes(l.resident_id)
     parents = parents(letters)
 
     case Enum.find(letters, &arrival?(l, &1, parents)) do

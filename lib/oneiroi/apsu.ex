@@ -63,7 +63,7 @@ defmodule Oneiroi.Apsu do
          "the bytes the derived state's memory layer may hold across every model (apsu#79); past it the least recently read entries go; 0 turns the layer off and every read goes to the derived rows"},
       {:derived_entry_bytes_max, "APSU_DERIVED_ENTRY_BYTES_MAX",
        cast: :integer,
-       default: "1048576",
+       default: "4194304",
        tag: :bound,
        usage:
          "the largest single entry the derived state's memory layer holds (apsu#79); a larger one is read from the derived rows every time"},
