@@ -641,9 +641,10 @@ defmodule Oneiroi.Brain.Turn do
       |> Tools.open_surface()
       |> Assembly.with_bookmarks()
 
-    # The prefix reads and writes nothing else meanwhile, so its reads
-    # share one transaction and set the scope once (apsu#69).
-    prefix = Oneiroi.Scope.batch(fn -> Assembly.prefix_sections(row, turn) end)
+    # The prefix is read as a platform turn reads it, each read its own
+    # short transaction: the identity files' backup pins are read from
+    # the repository over HTTP, never with a connection held.
+    prefix = Assembly.prefix_sections(row, turn)
     {sections, index} = Assembly.turn_sections(row, turn, text)
     sections = sections ++ adapter_surface(turn)
 

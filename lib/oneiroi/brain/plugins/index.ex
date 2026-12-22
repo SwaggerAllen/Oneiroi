@@ -35,7 +35,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
     semantic =
       if index.semantic,
         do: "with existing vectors",
-        else: "lexical/direct only, semantic unavailable"
+        else: "direct only, semantic unavailable"
 
     reason =
       "Common recall (#{semantic}): #{index.considered} considered, #{length(common)} returned, #{index.tokens} tokens"

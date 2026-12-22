@@ -37,6 +37,11 @@ defmodule Oneiroi.Seshat.RecordTargets do
   kind a turn names most, are read in one batch rather than one by one
   (kumbukumbu#198's budget); every other kind as `metadata/2` reads it.
   """
+  #
+  # The database's reads share one transaction (apsu#69); the targets
+  # answered from the repository (the noun book, a pinned document's
+  # history), which reads over HTTP, are read before it opens and never
+  # inside it, and the noun book is read once for all of them.
   def metadata_many(id, targets) do
     targets = Enum.uniq(targets)
 
@@ -47,14 +52,43 @@ defmodule Oneiroi.Seshat.RecordTargets do
           into: %{},
           do: {t, number}
 
-    marks = bookmarks_metadata(id, Map.values(numbers))
+    {repository, database} =
+      targets |> Enum.reject(&Map.has_key?(numbers, &1)) |> Enum.split_with(&repository?/1)
 
-    Map.new(targets, fn t ->
-      case numbers do
-        %{^t => n} -> {t, Map.get(marks, n)}
-        _ -> {t, metadata(id, t)}
-      end
-    end)
+    nouns =
+      if Enum.any?(repository, &noun?/1), do: elem(NounBook.read(id, :resident, :outside), 0)
+
+    outside = Map.new(repository, &{&1, repository_metadata(id, &1, nouns)})
+
+    inside =
+      Scope.batch(fn ->
+        marks = bookmarks_metadata(id, Map.values(numbers))
+        rows = Map.new(numbers, fn {t, n} -> {t, Map.get(marks, n)} end)
+        Enum.into(database, rows, &{&1, metadata(id, &1)})
+      end)
+
+    Map.new(targets, &{&1, Map.get(outside, &1, Map.get(inside, &1))})
+  end
+
+  @nouns ~w(noun observation alias summary)
+
+  # A target whose metadata reads the repository: a noun-book part, or
+  # a document pinned at a commit.
+  defp repository?(target) do
+    case String.split(target, "/", parts: 2) do
+      [kind, ref] -> kind in @nouns or String.contains?(ref, "@")
+      _ -> false
+    end
+  end
+
+  defp noun?(target),
+    do: match?([kind, _] when kind in @nouns, String.split(target, "/", parts: 2))
+
+  defp repository_metadata(id, target, nouns) do
+    case String.split(target, "/", parts: 2) do
+      [kind, ref] when kind in @nouns -> noun_metadata(nouns, kind, ref)
+      _ -> metadata(id, target)
+    end
   end
 
   defp bookmarks_metadata(_id, []), do: %{}
@@ -104,13 +138,9 @@ defmodule Oneiroi.Seshat.RecordTargets do
     end
   end
 
-  defp metadata(id, kind, ref) when kind in ~w(noun observation alias summary) do
+  defp metadata(id, kind, ref) when kind in @nouns do
     {docs, _} = NounBook.read(id, :resident, :outside)
-
-    for doc <- docs, part <- doc.history, part["id"] == kind <> "/" <> ref do
-      %{labels: part["labels"], revision: part["recorded"], kind: doc.kind}
-    end
-    |> List.first()
+    noun_metadata(docs, kind, ref)
   end
 
   defp metadata(id, kind, ref) when kind in ~w(journal scenes) do
@@ -171,6 +201,13 @@ defmodule Oneiroi.Seshat.RecordTargets do
         [name] -> document_metadata(id, Ref.document_path(kind, name))
       end
     end
+  end
+
+  defp noun_metadata(docs, kind, ref) do
+    for doc <- docs, part <- doc.history, part["id"] == kind <> "/" <> ref do
+      %{labels: part["labels"], revision: part["recorded"], kind: doc.kind}
+    end
+    |> List.first()
   end
 
   defp turn_ref(id, key, segment) do
