@@ -1650,7 +1650,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
-  # ---- record chunks (kumbukumbu#238) ----
+  # ---- record chunks (kumbukumbu#239) ----
 
   @doc "Each chunked record's digest and model, read off its first chunk: no words, no vectors."
   def record_chunk_versions(id) do
@@ -2102,8 +2102,9 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
   # Number within the canonical turn, including both sides. The ordinal
   # breaks distance ties independently of how old the turn is.
-  defp indexed_turns(model) do
+  defp indexed_turns(id, model) do
     from(p in Passage,
+      where: p.resident_id == ^id,
       join: m in Message,
       on:
         m.resident_id == p.resident_id and m.session_key == p.session_key and
@@ -2117,9 +2118,11 @@ defmodule Oneiroi.Kumbukumbu.Store do
   end
 
   # Page past closed doors before counting the nearest admitted chunks.
-  def passage_page(vector, model, limit, offset) do
+  # The resident's own passages by name: the row policy's OR (resident or
+  # account) alone left the planner every resident's passages to rank.
+  def passage_page(id, vector, model, limit, offset) do
     ranked =
-      from([p, m, _s] in indexed_turns(model),
+      from([p, m, _s] in indexed_turns(id, model),
         windows: [
           source: [
             partition_by: [m.session_key, m.turn_ref],
@@ -2152,9 +2155,9 @@ defmodule Oneiroi.Kumbukumbu.Store do
   # The whole turns named by `transcript/<session>/<ref>` targets, in
   # order, read by their turn refs; nothing is matched on content
   # (kumbukumbu#236).
-  def target_turns([]), do: []
+  def target_turns(_id, []), do: []
 
-  def target_turns(targets) do
+  def target_turns(id, targets) do
     # The turn is the last segment; a session key may hold a slash.
     pairs =
       for "transcript/" <> rest <- targets,
@@ -2167,7 +2170,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     Repo.all(
       from(m in Message,
-        where: m.turn_ref in ^refs,
+        where: m.resident_id == ^id and m.turn_ref in ^refs,
         join: s in Session,
         on: s.key == m.session_key and s.resident_id == m.resident_id,
         where:
@@ -2184,18 +2187,18 @@ defmodule Oneiroi.Kumbukumbu.Store do
   # turn to the last of its last. Joining every message of both end turns
   # repeated each message in the range once per pair of them.
   @scene_ranges """
-  ranges AS (
+  ranges AS MATERIALIZED (
     SELECT bounds.a, bounds.b, lo.resident_id, lo.session_key, lo.first, hi.last
     FROM bounds
     CROSS JOIN LATERAL (
       SELECT resident_id, session_key, min(sequence) AS first
       FROM kumbukumbu_message WHERE turn_ref = bounds.a
       GROUP BY resident_id, session_key) AS lo
-    CROSS JOIN LATERAL (
-      SELECT max(sequence) AS last FROM kumbukumbu_message
-      WHERE turn_ref = bounds.b AND resident_id = lo.resident_id
-        AND session_key = lo.session_key) AS hi
-    WHERE hi.last IS NOT NULL)
+    JOIN LATERAL (
+      SELECT resident_id, session_key, max(sequence) AS last
+      FROM kumbukumbu_message WHERE turn_ref = bounds.b
+      GROUP BY resident_id, session_key) AS hi
+      ON hi.resident_id = lo.resident_id AND hi.session_key = lo.session_key)
   """
 
   def scene_labels([]), do: []
@@ -2296,7 +2299,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
           from(v in Vector, group_by: [v.kind, v.model], select: {v.kind, v.model, count()})
         ),
       passages: Repo.all(from(p in Passage, group_by: p.model, select: {p.model, count()})),
-      # The record chunks by kind and model (kumbukumbu#238), never their words.
+      # The record chunks by kind and model (kumbukumbu#239), never their words.
       record_chunks:
         Repo.all(
           from(c in RecordChunk, group_by: [c.kind, c.model], select: {c.kind, c.model, count()})

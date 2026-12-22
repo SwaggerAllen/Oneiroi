@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.Recall do
 
   @common [%{"kind" => "common_room"}]
   @epoch ~U[1970-01-01 00:00:00Z]
-  # The kinds with record chunks of their own (kumbukumbu#238); noun
+  # The kinds with record chunks of their own (kumbukumbu#239); noun
   # parts are the rest, read from the noun book.
   @chunked ~w(journal scenes position letter)
   # Past every day: the embedding pass takes today's rows too.
@@ -298,7 +298,7 @@ defmodule Oneiroi.Brain.Recall do
   end
 
   @doc """
-  The records whose words recall by meaning may embed (kumbukumbu#238),
+  The records whose words recall by meaning may embed (kumbukumbu#239),
   for the record-chunk worker, off the turn: every journal row, scene,
   position and open letter the selection could admit to some audience,
   today's journal included, and every noun part the noun book projects
