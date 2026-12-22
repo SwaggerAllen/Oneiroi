@@ -3,11 +3,12 @@ on:
   workflow_dispatch:
     inputs:
       expected_sha:
-        description: Optional full staging commit
+        description: Full staging commit; a gate run requires it
         type: string
       profile:
+        description: gate is the release gate (turns, mixed and upgrade); the rest run alone
         type: choice
-        options: [probe, history, mixed]
+        options: [gate, probe, history, mixed, turns, upgrade]
         default: probe
         required: true
 
@@ -20,10 +21,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   run:
-    if: github.ref == 'refs/heads/main' && github.repository == 'SwaggerAllen/Oneiroi'
+    if: inputs.profile != 'upgrade' && github.ref == 'refs/heads/main' && github.repository == 'SwaggerAllen/Oneiroi'
     environment: staging-tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # gate: about 14 minutes (turns about 4, then mixed about 9).
+    timeout-minutes: 30
+    outputs:
+      verdict: ${{ steps.verdict.outputs.verdict }}
+      sha: ${{ steps.verdict.outputs.sha }}
     defaults:
       run:
         working-directory: tests/staging
@@ -49,6 +54,12 @@ jobs:
           STAGING_FIXTURES: ${{ secrets.STAGING_FIXTURES }}
           PROFILE: ${{ inputs.profile }}
         run: node run.mjs "$PROFILE"
+      - name: Record the verdict
+        id: verdict
+        if: always() && hashFiles('tests/staging/report.json') != ''
+        run: |
+          echo "verdict=$(jq -r '.verdict' report.json)" >> "$GITHUB_OUTPUT"
+          echo "sha=$(jq -r '.sha // ""' report.json)" >> "$GITHUB_OUTPUT"
       - name: Publish bounded evidence
         if: always() && hashFiles('tests/staging/report.json') != ''
         run: |
@@ -61,3 +72,157 @@ jobs:
           name: staging-performance
           path: tests/staging/report.json
           retention-days: 7
+
+  # The upgrade rehearsal (apsu#78): main seeded at production's scale on a
+  # disposable Postgres, then the pinned staging commit migrated and met
+  # with its first writes and turn starts. A production build with the
+  # in-memory provider; no preview, no secret and no network beyond
+  # GitHub and the package registries.
+  upgrade:
+    if: (inputs.profile == 'upgrade' || inputs.profile == 'gate') && github.ref == 'refs/heads/main' && github.repository == 'SwaggerAllen/Oneiroi'
+    runs-on: ubuntu-24.04
+    # About an hour: two production compiles, then the seed and its jobs,
+    # which took about 30 minutes on a 32-core workstation (apsu#78).
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      verdict: ${{ steps.verdict.outputs.verdict || steps.pin.outputs.verdict }}
+      sha: ${{ steps.verdict.outputs.sha }}
+    env:
+      MIX_ENV: prod
+      STAGING_UPGRADE: '1'
+      DATABASE_URL: ecto://oneiroi:oneiroi@localhost/oneiroi_upgrade_main
+      RENDER_EXTERNAL_URL: https://oneiroi.test
+      NISABA_PROVIDER: fake
+      SUNNA_ROUNDS_EVERY_HOURS: '0'
+      SUNNA_SCENE_SLOT: ''
+      APSU_HTTP_PORT: '4987'
+    services:
+      postgres:
+        image: mirror.gcr.io/pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+        env:
+          POSTGRES_USER: oneiroi
+          POSTGRES_PASSWORD: oneiroi
+          POSTGRES_DB: oneiroi_upgrade_main
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.22.0'
+      # This run's tools are main's, kept apart before the checkout moves:
+      # an untracked directory in the workspace, which a checkout leaves.
+      - name: Keep the rehearsal tools
+        run: |
+          (cd tests/staging && npm ci --ignore-scripts && npm run check && npm test)
+          cp -r tests/staging .staging-tools
+          echo "BASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Pin the release head
+        id: pin
+        working-directory: .staging-tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: node upgrade.mjs pin
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      - name: Seed the previous release
+        id: before
+        run: |
+          # Throwaway secrets for this run's own build; masked all the same.
+          export APSU_SECRET_KEY_BASE="$(openssl rand -base64 48)" APSU_VAULT_KEY="$(openssl rand -base64 32)"
+          echo "::add-mask::$APSU_SECRET_KEY_BASE"
+          echo "::add-mask::$APSU_VAULT_KEY"
+          echo "APSU_SECRET_KEY_BASE=$APSU_SECRET_KEY_BASE" >> "$GITHUB_ENV"
+          echo "APSU_VAULT_KEY=$APSU_VAULT_KEY" >> "$GITHUB_ENV"
+          echo "SIMA_QIAN_ROOT=$RUNNER_TEMP/records" >> "$GITHUB_ENV"
+          export SIMA_QIAN_ROOT="$RUNNER_TEMP/records"
+          mkdir -p "$SIMA_QIAN_ROOT"
+          mix deps.get --check-locked
+          mix compile
+          mix run --no-start -e 'Oneiroi.Release.migrate()'
+          # The seed's own pool; the candidate runs with the deployment's.
+          APSU_POOL_SIZE=10 APSU_EVENT_STORE_POOL_SIZE=10 \
+            mix run .staging-tools/fixtures/upgrade.exs before "$RUNNER_TEMP/upgrade-state.json" 10
+      - name: Check out the candidate
+        env:
+          SHA: ${{ steps.pin.outputs.sha }}
+        run: |
+          git fetch --no-tags origin "$SHA"
+          git checkout --detach "$SHA"
+          mix deps.get --check-locked
+          mix compile
+      - name: Migrate as the image's start does
+        id: migrate
+        run: >-
+          /usr/bin/time -f '%e %M' -o "$RUNNER_TEMP/migrate.time"
+          mix run --no-start -e 'Oneiroi.Release.migrate()'
+      - name: First writes and turn starts
+        id: after
+        run: mix run .staging-tools/fixtures/upgrade.exs after "$RUNNER_TEMP/upgrade-state.json" "$RUNNER_TEMP/upgrade-after.json"
+      - name: Verdict
+        id: verdict
+        if: always() && steps.pin.outcome == 'success'
+        working-directory: .staging-tools
+        env:
+          SHA: ${{ steps.pin.outputs.sha }}
+          BEFORE: ${{ steps.before.outcome }}
+          MIGRATE: ${{ steps.migrate.outcome }}
+          AFTER: ${{ steps.after.outcome }}
+        run: node upgrade.mjs verdict "$RUNNER_TEMP/upgrade-after.json" "$RUNNER_TEMP/migrate.time"
+      - name: Publish bounded evidence
+        if: always() && hashFiles('.staging-tools/report.json') != ''
+        working-directory: .staging-tools
+        run: |
+          echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
+          cat report.json >> "$GITHUB_STEP_SUMMARY"
+          printf '\n~~~\n' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && hashFiles('.staging-tools/report.json') != ''
+        with:
+          name: staging-upgrade
+          path: .staging-tools/report.json
+          retention-days: 7
+
+  # The release gate's mark (apsu#78): the one job that may write a commit
+  # status, and only the `staging-performance` context on the pinned commit.
+  status:
+    needs: [run, upgrade]
+    if: always() && inputs.profile == 'gate' && github.ref == 'refs/heads/main' && github.repository == 'SwaggerAllen/Oneiroi'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+    defaults:
+      run:
+        working-directory: tests/staging
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.22.0'
+      - name: Mark the pinned commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          PREVIEW_VERDICT: ${{ needs.run.outputs.verdict }}
+          PREVIEW_SHA: ${{ needs.run.outputs.sha }}
+          UPGRADE_VERDICT: ${{ needs.upgrade.outputs.verdict }}
+          UPGRADE_SHA: ${{ needs.upgrade.outputs.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node status.mjs
