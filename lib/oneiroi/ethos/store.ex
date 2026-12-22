@@ -1,6 +1,7 @@
 defmodule Oneiroi.Ethos.Store do
   @moduledoc "The character layer's projections and queries, under the resident's scope."
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
   alias Oneiroi.Repo
@@ -92,13 +93,16 @@ defmodule Oneiroi.Ethos.Store do
 
   @doc "Every seed, by number."
   @spec seeds() :: [Seed.t()]
-  def seeds, do: Repo.all(from(s in Seed, order_by: s.number))
+  def seeds, do: Repo.all(from(s in Seed, where: ^tenant(), order_by: s.number))
 
   @doc "The seeds whose words hold the phrase, as text and case aside (ethos#27), by number."
   @spec search_seeds(String.t()) :: [Seed.t()]
   def search_seeds(phrase) do
     pattern = "%" <> String.replace(phrase, ~r/[%_\\]/, &("\\" <> &1)) <> "%"
-    Repo.all(from(s in Seed, where: ilike(s.text, ^pattern), order_by: s.number))
+
+    Repo.all(
+      from(s in Seed, where: ^tenant(), where: ilike(s.text, ^pattern), order_by: s.number)
+    )
   end
 
   @doc "The seeds planted in `[from, to)`, by number."
@@ -107,6 +111,7 @@ defmodule Oneiroi.Ethos.Store do
     do:
       Repo.all(
         from(s in Seed,
+          where: ^tenant(),
           where: s.planted_at >= ^from and s.planted_at < ^to,
           order_by: s.number
         )
@@ -137,11 +142,11 @@ defmodule Oneiroi.Ethos.Store do
 
   @doc "Every change intention, by number."
   @spec intentions() :: [Intention.t()]
-  def intentions, do: Repo.all(from(i in Intention, order_by: i.number))
+  def intentions, do: Repo.all(from(i in Intention, where: ^tenant(), order_by: i.number))
 
   @doc "Every habit, by number."
   @spec habits() :: [Habit.t()]
-  def habits, do: Repo.all(from(h in Habit, order_by: h.number))
+  def habits, do: Repo.all(from(h in Habit, where: ^tenant(), order_by: h.number))
 
   @doc "Every citation of one kind, newest first."
   @spec citations(String.t()) :: [Citation.t()]
@@ -151,6 +156,7 @@ defmodule Oneiroi.Ethos.Store do
     do:
       Repo.all(
         from(c in Citation,
+          where: ^tenant(),
           where: c.kind == ^kind,
           order_by: [desc: c.at, asc: c.target_kind, asc: c.target_id]
         )
@@ -162,6 +168,7 @@ defmodule Oneiroi.Ethos.Store do
     do:
       Repo.all(
         from(c in Citation,
+          where: ^tenant(),
           where: c.target_kind == ^target_kind and c.target_id in ^target_ids,
           order_by: [c.kind, c.number]
         )
@@ -202,20 +209,21 @@ defmodule Oneiroi.Ethos.Store do
 
   @doc "The lane's rows, by kind and number."
   @spec vectors() :: [Vector.t()]
-  def vectors, do: Repo.all(from(v in Vector, order_by: [v.kind, v.number]))
+  def vectors, do: Repo.all(from(v in Vector, where: ^tenant(), order_by: [v.kind, v.number]))
 
   @doc "Each row of the lane without its embedding: what a refresh compares (kind, number, hash, model)."
   def vector_keys,
     do:
       Repo.all(
         from(v in Vector,
+          where: ^tenant(),
           order_by: [v.kind, v.number],
           select: %{kind: v.kind, number: v.number, hash: v.hash, model: v.model}
         )
       )
 
   @doc "Whether the lane holds any row, read without loading one."
-  def any_vectors?, do: Repo.exists?(Vector)
+  def any_vectors?, do: Repo.exists?(from(x in Vector, where: ^tenant()))
 
   @doc "Writes lane rows, replacing any with the same kind and number."
   def put_vectors([]), do: :ok
@@ -234,7 +242,9 @@ defmodule Oneiroi.Ethos.Store do
 
   def delete_vectors(keys) do
     Enum.each(keys, fn {kind, number} ->
-      Repo.delete_all(from(v in Vector, where: v.kind == ^kind and v.number == ^number))
+      Repo.delete_all(
+        from(v in Vector, where: ^tenant(), where: v.kind == ^kind and v.number == ^number)
+      )
     end)
 
     :ok
@@ -244,6 +254,7 @@ defmodule Oneiroi.Ethos.Store do
   def nearest_vectors(vector, kind, limit) do
     Repo.all(
       from(v in Vector,
+        where: ^tenant(),
         where: v.kind == ^kind,
         order_by: cosine_distance(v.embedding, ^vector),
         limit: ^limit,
@@ -273,13 +284,13 @@ defmodule Oneiroi.Ethos.Store do
 
   @doc "Every commitment, by number."
   @spec commitments() :: [Commitment.t()]
-  def commitments, do: Repo.all(from(c in Commitment, order_by: c.number))
+  def commitments, do: Repo.all(from(c in Commitment, where: ^tenant(), order_by: c.number))
 
   @doc "The baselines, newest first."
   @spec baselines() :: [Baseline.t()]
-  def baselines, do: Repo.all(from(b in Baseline, order_by: [desc: b.at]))
+  def baselines, do: Repo.all(from(b in Baseline, where: ^tenant(), order_by: [desc: b.at]))
 
   @doc "Every affirmation, newest first."
   @spec affirmations() :: [Affirmation.t()]
-  def affirmations, do: Repo.all(from(a in Affirmation, order_by: [desc: a.at]))
+  def affirmations, do: Repo.all(from(a in Affirmation, where: ^tenant(), order_by: [desc: a.at]))
 end

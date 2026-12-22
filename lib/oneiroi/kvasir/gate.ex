@@ -17,6 +17,7 @@ defmodule Oneiroi.Kvasir.Gate do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kvasir.Canonical
@@ -124,6 +125,7 @@ defmodule Oneiroi.Kvasir.Gate do
       gated(resident, fn ->
         Repo.all(
           from(l in "kvasir_gate_ledger",
+            where: ^tenant(),
             where: l.buffer_id == ^buffer and l.entry == "issued",
             select: {l.token_hash, l.mailbox_id}
           )
@@ -160,6 +162,7 @@ defmodule Oneiroi.Kvasir.Gate do
     gated(resident, fn ->
       Repo.all(
         from(l in "kvasir_gate_ledger",
+          where: ^tenant(),
           where: l.token_hash == ^h,
           select: %{
             entry: l.entry,
@@ -176,6 +179,7 @@ defmodule Oneiroi.Kvasir.Gate do
     gated(resident, fn ->
       Repo.one(
         from(s in "kvasir_submission",
+          where: ^tenant(),
           where: s.buffer_id == ^buffer,
           select: type(s.id, :binary_id),
           limit: 1

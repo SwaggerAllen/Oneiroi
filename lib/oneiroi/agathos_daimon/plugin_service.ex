@@ -8,6 +8,7 @@ defmodule Oneiroi.AgathosDaimon.PluginService do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.Commands
@@ -97,12 +98,15 @@ defmodule Oneiroi.AgathosDaimon.PluginService do
 
   @doc "Each plugin's state, by key."
   def states(resident_id),
-    do: Scope.resident(resident_id, fn -> Repo.all(from(p in Store.Plugin, order_by: p.key)) end)
+    do:
+      Scope.resident(resident_id, fn ->
+        Repo.all(from(p in Store.Plugin, where: ^tenant(), order_by: p.key))
+      end)
 
   @doc "Every proposal, newest first, with its answer when it has one."
   def proposals(resident_id),
     do:
       Scope.resident(resident_id, fn ->
-        Repo.all(from(p in Store.PluginProposal, order_by: [desc: p.number]))
+        Repo.all(from(p in Store.PluginProposal, where: ^tenant(), order_by: [desc: p.number]))
       end)
 end

@@ -5,6 +5,7 @@ defmodule Oneiroi.AgathosDaimon.AskService do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.AsksRouter
@@ -55,7 +56,7 @@ defmodule Oneiroi.AgathosDaimon.AskService do
   @doc "Every ask, newest first, with its answer when it has one."
   def asks(resident_id) do
     Scope.resident(resident_id, fn ->
-      Repo.all(from(a in Store.Ask, order_by: [desc: a.number]))
+      Repo.all(from(a in Store.Ask, where: ^tenant(), order_by: [desc: a.number]))
     end)
     |> Enum.map(
       &Map.take(&1, [:number, :kind, :subject, :why, :asked_at, :decision, :note, :answered_at])

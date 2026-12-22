@@ -186,7 +186,9 @@ defmodule Oneiroi.Seshat.ReportMatches do
 
   defp cache(f, v, model) do
     Repo.update_all(
-      from(r in MemoryFiling, where: r.resident_id == ^f.resident_id and r.number == ^f.number),
+      from(r in MemoryFiling,
+        where: r.resident_id == ^f.resident_id and r.number == ^f.number
+      ),
       set: [face_model: model, face_vector: v]
     )
 

@@ -291,6 +291,7 @@ defmodule Oneiroi.AgathosDaimon.Coders do
     holders =
       Scope.platform(fn ->
         Repo.all(
+          # oneiroi:allow tenant_predicate: a platform pass renaming every resident's coding agents
           from(a in Store.Adapter,
             where: a.adapter == "coding-agent" and is_nil(a.revoked_at),
             select: a.resident_id

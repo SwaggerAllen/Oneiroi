@@ -11,6 +11,7 @@ defmodule Oneiroi.Gaia.Households do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -62,6 +63,7 @@ defmodule Oneiroi.Gaia.Households do
     witnesses =
       Repo.all(
         from(m in Store.HouseholdWitness,
+          where: ^tenant(:account_id),
           where: m.household_id == ^row.id,
           order_by: m.joined_at,
           select: m.account_id
@@ -71,6 +73,7 @@ defmodule Oneiroi.Gaia.Households do
     residents =
       Repo.all(
         from(m in Store.HouseholdResident,
+          where: ^tenant(),
           where: m.household_id == ^row.id,
           order_by: m.joined_at,
           select: m.resident_id
@@ -155,6 +158,7 @@ defmodule Oneiroi.Gaia.Households do
   def resident_households do
     Scope.platform(fn ->
       Repo.all(
+        # oneiroi:allow tenant_predicate: every household's residents, read under the platform scope
         from(m in Store.HouseholdResident,
           join: h in Store.Household,
           on: h.id == m.household_id,
@@ -225,6 +229,7 @@ defmodule Oneiroi.Gaia.Households do
   defp roster_rows(household_id) do
     witnesses =
       from(m in Store.HouseholdWitness,
+        where: ^tenant(:account_id),
         where: m.household_id == ^household_id,
         select: %{
           kind: "witness",
@@ -250,6 +255,7 @@ defmodule Oneiroi.Gaia.Households do
       )
 
     from(m in Store.HouseholdResident,
+      where: ^tenant(),
       where: m.household_id == ^household_id,
       select: %{
         kind: "resident",

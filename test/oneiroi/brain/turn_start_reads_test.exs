@@ -89,7 +89,7 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
     whole =
       Enum.filter(
         statements,
-        &(&1 =~ ~r/FROM "kumbukumbu_bookmark" AS k0 ORDER BY k0."number" DESC/)
+        &(&1 =~ ~r/FROM "kumbukumbu_bookmark" AS k0 (WHERE \S+ = \S+ )?ORDER BY k0."number" DESC/)
       )
 
     # The turn's read, the madeleine's refresh of what to embed, and the

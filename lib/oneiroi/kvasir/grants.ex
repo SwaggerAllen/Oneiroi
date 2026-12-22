@@ -26,6 +26,7 @@ defmodule Oneiroi.Kvasir.Grants do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kvasir.Attestation
@@ -143,6 +144,7 @@ defmodule Oneiroi.Kvasir.Grants do
     case Scope.resident(resident, fn ->
            Repo.one(
              from(g in "kvasir_grant",
+               where: ^tenant(),
                where: g.buffer_id == ^buffer,
                select: %{
                  buffer_id: g.buffer_id,

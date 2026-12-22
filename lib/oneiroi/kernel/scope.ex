@@ -18,6 +18,8 @@ defmodule Oneiroi.Scope do
   scope set cannot query at all.
   """
 
+  require Ecto.Query
+
   # `Oneiroi.Repo` reads this key by the same literal; see its comment.
   @key :oneiroi_scope
   # What the connection holds, `{repo, scope}`, kept only while a
@@ -139,6 +141,33 @@ defmodule Oneiroi.Scope do
   @doc "`platform/1` with the transaction's options (a long copy's `timeout:`, sima-qian#72)."
   @spec platform((-> result), keyword()) :: result when result: term()
   def platform(fun, opts), do: run(:platform, fun, opts)
+
+  @doc """
+  The tenant predicate on a query's first binding, from the scope the
+  process holds (apsu#80): `where: ^tenant(), where: ...`.
+
+  The row policy is a disjunction (`platform OR resident_id = ...`),
+  never an index condition, so a query that leaves the tenant to it
+  reads every tenant's rows. Under a resident's scope this names her
+  (`resident_id`), and under an account's the account (`account_id`):
+  exactly the rows the policy already admits, said where the planner can
+  use them. `column` is the table's tenant column, `:both` for a table
+  carrying both (the scope picks). Any other scope, the platform's among
+  them, adds nothing and leaves the rows to the policy, as before.
+  """
+  @spec tenant(:resident_id | :account_id | :both) :: Ecto.Query.dynamic_expr()
+  def tenant(column \\ :resident_id) do
+    case {column, current()} do
+      {column, {:resident, id}} when column in [:resident_id, :both] ->
+        Ecto.Query.dynamic([x], x.resident_id == type(^id, :binary_id))
+
+      {column, {:account, id}} when column in [:account_id, :both] ->
+        Ecto.Query.dynamic([x], x.account_id == type(^id, :binary_id))
+
+      _other ->
+        Ecto.Query.dynamic(true)
+    end
+  end
 
   @doc "The scope the current process holds, or `nil`."
   @spec current() :: t() | nil

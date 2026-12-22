@@ -11,6 +11,7 @@ defmodule Oneiroi.Seshat.PieceReviews do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
@@ -109,7 +110,9 @@ defmodule Oneiroi.Seshat.PieceReviews do
   end
 
   defp reviews(resident_id) do
-    Scope.resident(resident_id, fn -> Repo.all(from(p in Store.PieceReview, select: p)) end)
+    Scope.resident(resident_id, fn ->
+      Repo.all(from(p in Store.PieceReview, where: ^tenant(), select: p))
+    end)
     |> Map.new(&{&1.path, &1})
   end
 

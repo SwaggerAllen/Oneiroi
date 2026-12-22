@@ -1,6 +1,7 @@
 defmodule Oneiroi.AgathosDaimon.Store do
   @moduledoc "The resident projection and its queries. Scoped by both the resident and its witness's account."
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
 
   alias Oneiroi.Repo
 
@@ -392,15 +393,17 @@ defmodule Oneiroi.AgathosDaimon.Store do
 
   @doc "Every row the caller's scope sees, oldest first."
   @spec all() :: [Resident.t()]
-  def all, do: Repo.all(from(r in Resident, order_by: r.created_at))
+  def all, do: Repo.all(from(r in Resident, where: ^tenant(:both), order_by: r.created_at))
 
   @doc "Whether a slug is taken, under the platform scope: slugs are platform-wide."
   @spec slug_taken?(String.t()) :: boolean()
-  def slug_taken?(slug), do: Repo.exists?(from(r in Resident, where: r.slug == ^slug))
+  def slug_taken?(slug),
+    do: Repo.exists?(from(r in Resident, where: ^tenant(:both), where: r.slug == ^slug))
 
   @doc "The id of the resident a slug names, if any; under the platform scope, as `slug_taken?/1`."
   @spec id_by_slug(String.t()) :: String.t() | nil
-  def id_by_slug(slug), do: Repo.one(from(r in Resident, where: r.slug == ^slug, select: r.id))
+  def id_by_slug(slug),
+    do: Repo.one(from(r in Resident, where: ^tenant(:both), where: r.slug == ^slug, select: r.id))
 
   @doc "The names of the residents `ids` names that the caller's scope sees, `%{id => name}`."
   @spec names([String.t()]) :: %{String.t() => String.t()}
@@ -413,6 +416,7 @@ defmodule Oneiroi.AgathosDaimon.Store do
     do:
       Repo.one(
         from(r in Resident,
+          where: ^tenant(:both),
           where: r.import_source == ^source and r.import_root == ^root,
           limit: 1
         )
@@ -426,6 +430,7 @@ defmodule Oneiroi.AgathosDaimon.Store do
     do:
       Repo.all(
         from(r in Resident,
+          where: ^tenant(:both),
           where: not is_nil(r.remote_url) and is_nil(r.fork_of),
           order_by: r.created_at
         )
@@ -433,22 +438,30 @@ defmodule Oneiroi.AgathosDaimon.Store do
 
   @doc "The resident's identity files, by name."
   @spec files() :: [IdentityFile.t()]
-  def files, do: Repo.all(from(f in IdentityFile, order_by: f.name))
+  def files, do: Repo.all(from(f in IdentityFile, where: ^tenant(), order_by: f.name))
 
   @doc "One identity file."
   @spec file(String.t()) :: IdentityFile.t() | nil
-  def file(name), do: Repo.one(from(f in IdentityFile, where: f.name == ^name))
+  def file(name), do: Repo.one(from(f in IdentityFile, where: ^tenant(), where: f.name == ^name))
 
   @doc "The soul file's live lines in the file's order."
   @spec soul_lines() :: [SoulLine.t()]
   def soul_lines,
-    do: Repo.all(from(l in SoulLine, where: l.state == "live", order_by: [l.position, l.number]))
+    do:
+      Repo.all(
+        from(l in SoulLine,
+          where: ^tenant(),
+          where: l.state == "live",
+          order_by: [l.position, l.number]
+        )
+      )
 
   @doc "When her soul last changed: the latest line written, reworded or retired, or nil (agathos-daimon#61)."
   @spec soul_lines_changed_at() :: DateTime.t() | nil
   def soul_lines_changed_at do
     Repo.one(
       from(l in SoulLine,
+        where: ^tenant(),
         select:
           type(
             max(fragment("greatest(?, ?, ?)", l.written_at, l.reworded_at, l.retired_at)),
@@ -461,45 +474,64 @@ defmodule Oneiroi.AgathosDaimon.Store do
   @doc "One file's gift reads, newest first."
   @spec gift_reads(String.t()) :: [GiftRead.t()]
   def gift_reads(file),
-    do: Repo.all(from(r in GiftRead, where: r.file == ^file, order_by: [desc: r.at, desc: r.ref]))
+    do:
+      Repo.all(
+        from(r in GiftRead,
+          where: ^tenant(),
+          where: r.file == ^file,
+          order_by: [desc: r.at, desc: r.ref]
+        )
+      )
 
   @doc "The letters to the next self, by number."
   @spec state_lines() :: [StateLine.t()]
-  def state_lines, do: Repo.all(from(l in StateLine, order_by: l.key))
+  def state_lines, do: Repo.all(from(l in StateLine, where: ^tenant(), order_by: l.key))
 
   @spec self_letters() :: [SelfLetter.t()]
-  def self_letters, do: Repo.all(from(l in SelfLetter, order_by: l.number))
+  def self_letters, do: Repo.all(from(l in SelfLetter, where: ^tenant(), order_by: l.number))
 
   @doc "The receipts, newest first."
   @spec self_letter_receipts() :: [SelfLetterReceipt.t()]
   def self_letter_receipts,
-    do: Repo.all(from(r in SelfLetterReceipt, order_by: [desc: r.at, asc: r.by_kind]))
+    do:
+      Repo.all(
+        from(r in SelfLetterReceipt, where: ^tenant(), order_by: [desc: r.at, asc: r.by_kind])
+      )
 
   @doc "The open soul-edit proposals, oldest first."
   @spec soul_edits_in([String.t()]) :: [SoulEdit.t()]
   def soul_edits_in(states) when is_list(states),
-    do: Repo.all(from(e in SoulEdit, where: e.state in ^states, order_by: e.proposed_at))
+    do:
+      Repo.all(
+        from(e in SoulEdit, where: ^tenant(), where: e.state in ^states, order_by: e.proposed_at)
+      )
 
   @spec open_soul_edits() :: [SoulEdit.t()]
   def open_soul_edits,
-    do: Repo.all(from(e in SoulEdit, where: e.state == "open", order_by: e.proposed_at))
+    do:
+      Repo.all(
+        from(e in SoulEdit, where: ^tenant(), where: e.state == "open", order_by: e.proposed_at)
+      )
 
   @doc "The resident's adapters, live and revoked."
   @spec adapters() :: [Adapter.t()]
-  def adapters, do: Repo.all(from(a in Adapter, order_by: a.adapter))
+  def adapters, do: Repo.all(from(a in Adapter, where: ^tenant(), order_by: a.adapter))
 
   @doc "Her limited secondaries (sunna#218)."
   @spec coder_limits() :: [CoderLimit.t()]
-  def coder_limits, do: Repo.all(from(l in CoderLimit, order_by: l.runtime))
+  def coder_limits, do: Repo.all(from(l in CoderLimit, where: ^tenant(), order_by: l.runtime))
 
   @doc "Her secondaries limited now (sunna#218): not cleared."
   @spec coder_limited() :: [CoderLimit.t()]
   def coder_limited,
-    do: Repo.all(from(l in CoderLimit, where: is_nil(l.cleared_at), order_by: l.runtime))
+    do:
+      Repo.all(
+        from(l in CoderLimit, where: ^tenant(), where: is_nil(l.cleared_at), order_by: l.runtime)
+      )
 
   @doc "Her coder's settings rows, one a runtime set or read (sunna#222)."
   @spec coder_settings() :: [CoderSetting.t()]
-  def coder_settings, do: Repo.all(from(s in CoderSetting, order_by: s.runtime))
+  def coder_settings, do: Repo.all(from(s in CoderSetting, where: ^tenant(), order_by: s.runtime))
 
   @doc "The fallbacks her coder's starts reported (sunna#222), newest reported first."
   @spec coder_fallbacks(pos_integer()) :: [CoderFallback.t()]
@@ -507,6 +539,7 @@ defmodule Oneiroi.AgathosDaimon.Store do
     do:
       Repo.all(
         from(f in CoderFallback,
+          where: ^tenant(),
           order_by: [desc: f.reported_at, desc: f.at],
           limit: ^limit
         )
@@ -518,6 +551,7 @@ defmodule Oneiroi.AgathosDaimon.Store do
     do:
       Repo.all(
         from(l in CoderLimit,
+          where: ^tenant(),
           where: is_nil(l.cleared_at) and not is_nil(l.reset) and l.reset <= ^now
         )
       )
@@ -532,6 +566,7 @@ defmodule Oneiroi.AgathosDaimon.Store do
         from(a in Adapter,
           join: r in Resident,
           on: r.id == a.resident_id,
+          where: ^tenant(),
           where: a.token_hash == ^hash and is_nil(a.revoked_at) and is_nil(r.fork_of),
           limit: 1
         )
@@ -541,10 +576,13 @@ defmodule Oneiroi.AgathosDaimon.Store do
 
   @doc "Every contract version, newest first."
   @spec contracts() :: [Contract.t()]
-  def contracts, do: Repo.all(from(c in Contract, order_by: [desc: c.version]))
+  def contracts, do: Repo.all(from(c in Contract, where: ^tenant(), order_by: [desc: c.version]))
 
   @doc "The residents whose custody is proposed to an account."
   @spec custody_proposed_to(String.t()) :: [Resident.t()]
   def custody_proposed_to(account_id),
-    do: Repo.all(from(r in Resident, where: r.custody_proposed_to == ^account_id))
+    do:
+      Repo.all(
+        from(r in Resident, where: ^tenant(:both), where: r.custody_proposed_to == ^account_id)
+      )
 end

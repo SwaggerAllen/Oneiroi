@@ -324,7 +324,9 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     # the check answers with keys alone: no message content leaves the
     # database on a turn.
     assert [["long-1", "long-40", _, _, false, nil, nil]] =
-             Scope.resident(c.id, fn -> Kumbukumbu.Store.scene_labels([{"long-1", "long-40"}]) end)
+             Scope.resident(c.id, fn ->
+               Kumbukumbu.Store.scene_labels(c.id, [{"long-1", "long-40"}])
+             end)
 
     checks = [
       {7, "long-1", "long-40", ["lantern40", "stone1"]},

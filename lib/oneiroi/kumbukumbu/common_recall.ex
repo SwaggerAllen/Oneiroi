@@ -100,7 +100,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     # no statement or checkout grows with the resident's whole history.
     pairs
     |> Enum.chunk_every(@ranges_per_statement)
-    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.scene_labels(batch) end) end)
+    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.scene_labels(id, batch) end) end)
     |> Enum.group_by(fn [a, b | _] -> {a, b} end, fn [_, _, key, account, sealed, person, domain] ->
       label({nil, key, account, sealed, person, domain, nil})
     end)
@@ -117,7 +117,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   def covered_terms(id, checks) do
     checks
     |> Enum.chunk_every(@ranges_per_statement)
-    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.covered_terms(batch) end) end)
+    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.covered_terms(id, batch) end) end)
     |> MapSet.new()
   end
 

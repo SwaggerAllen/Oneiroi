@@ -33,6 +33,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
 
   alias Oneiroi.Kumbukumbu.EdgeTables
   alias Oneiroi.Kumbukumbu.Store.{Bookmark, CitationEdge, Edge, Message, TurnEdge, UseCitation}
@@ -117,6 +118,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
           do: %{},
           else:
             from(b in Bookmark,
+              where: ^tenant(),
               where: b.number in ^numbers,
               select: {b.number, b.created_at}
             )
@@ -154,6 +156,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
     refs = turns |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
 
     from(m in Message,
+      where: ^tenant(:both),
       where: m.session_key in ^keys and m.turn_ref in ^refs,
       group_by: [m.session_key, m.turn_ref],
       select: {{m.session_key, m.turn_ref}, {min(m.sent_at), min(m.sequence)}}
@@ -232,6 +235,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
     refs = turns |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
 
     from(e in {table, TurnEdge},
+      where: ^tenant(),
       where: e.number in ^numbers or (e.session_key in ^keys and e.turn_ref in ^refs),
       order_by: [e.number, e.session_key, e.turn_ref, e.toward],
       select: %{
@@ -259,6 +263,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
 
     rows =
       from(c in {EdgeTables.of(4).use_citation, UseCitation},
+        where: ^tenant(),
         where: c.target in ^targets or (c.session_key in ^keys and c.turn_ref in ^refs),
         order_by: [c.session_key, c.turn_ref, c.target],
         select: %{session_key: c.session_key, turn_ref: c.turn_ref, target: c.target}
@@ -320,6 +325,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   defp learned_rows(tables, side, numbers) do
     query =
       from(e in {tables.edge, Edge},
+        where: ^tenant(),
         order_by: [e.from_number, e.to_number],
         select: %{from_number: e.from_number, to_number: e.to_number, w: e.w}
       )
@@ -356,6 +362,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   defp citation_rows(tables, side, numbers) do
     query =
       from(c in {tables.citation, CitationEdge},
+        where: ^tenant(),
         order_by: [c.from_number, c.to_number, c.source],
         select: %{from_number: c.from_number, to_number: c.to_number, w: c.w, source: c.source}
       )
@@ -387,7 +394,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   defp spans_out([], _slug), do: []
 
   defp spans_out(numbers, slug) do
-    for b <- span_bookmarks(from(b in Bookmark, where: b.number in ^numbers)),
+    for b <- span_bookmarks(from(b in Bookmark, where: ^tenant(), where: b.number in ^numbers)),
         ref <- span(b) do
       %{
         from: bookmark(slug, b.number),
@@ -414,7 +421,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
     candidates =
       if keys == [],
         do: [],
-        else: span_bookmarks(from(b in Bookmark, where: b.session_key in ^keys))
+        else: span_bookmarks(from(b in Bookmark, where: ^tenant(), where: b.session_key in ^keys))
 
     anchors = candidates |> Enum.map(&{&1.session_key, &1.anchor_ref}) |> turn_seqs()
 
@@ -489,8 +496,10 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   defp walk(key, anchor, below, want, placed) do
     rows =
       from(m in Message,
+        where: ^tenant(:both),
         where:
-          m.session_key == ^key and m.sequence < ^below and not is_nil(m.turn_ref) and
+          m.session_key == ^key and m.sequence < ^below and
+            not is_nil(m.turn_ref) and
             m.turn_ref != ^anchor,
         distinct: [desc: m.sequence],
         order_by: [desc: m.sequence],
@@ -534,6 +543,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
       wanted = MapSet.new(turns)
 
       from(m in Message,
+        where: ^tenant(:both),
         where: m.turn_ref in ^refs and m.session_key in ^keys,
         group_by: [m.session_key, m.turn_ref],
         select: {{m.session_key, m.turn_ref}, min(m.sequence)}
@@ -576,13 +586,18 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   end
 
   defp all_bookmarks(slug) do
-    from(b in Bookmark, order_by: [b.created_at, b.number], select: {b.number, b.created_at})
+    from(b in Bookmark,
+      where: ^tenant(),
+      order_by: [b.created_at, b.number],
+      select: {b.number, b.created_at}
+    )
     |> Repo.all()
     |> Enum.map(fn {n, at} -> {[micros(at), n], bookmark(slug, n)} end)
   end
 
   defp all_turns(slug) do
     from(m in Message,
+      where: ^tenant(:both),
       where: not is_nil(m.turn_ref),
       group_by: [m.session_key, m.turn_ref],
       select: {m.session_key, m.turn_ref, min(m.sent_at), min(m.sequence)}

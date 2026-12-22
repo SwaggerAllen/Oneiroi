@@ -2,6 +2,7 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
   @moduledoc "The reach projection, replayed from structured build and tool evidence under each reader's rights."
 
   import Ecto.Query
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.ReachClassifier
@@ -57,6 +58,7 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
       from(e in ReachEvidence,
         join: s in Session,
         on: s.resident_id == e.resident_id and s.key == e.session_key,
+        where: ^tenant(),
         where: not is_nil(e.evidence),
         where:
           fragment(
