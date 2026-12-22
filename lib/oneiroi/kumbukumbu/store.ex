@@ -33,6 +33,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     Message,
     Passage,
     React,
+    RecordChunk,
     RecordProposal,
     RetrievalCount,
     RetrievalUse,
@@ -1649,6 +1650,72 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
+  # ---- record chunks (kumbukumbu#238) ----
+
+  @doc "Each chunked record's digest and model, read off its first chunk: no words, no vectors."
+  def record_chunk_versions(id) do
+    Repo.all(
+      from(c in RecordChunk,
+        where: c.resident_id == ^id and c.ordinal == 0,
+        select: %{ref: c.ref, digest: c.digest, model: c.model}
+      )
+    )
+  end
+
+  @doc "Replaces the chunks of the records `refs` with `rows`: one delete, then the inserts."
+  def replace_record_chunks(id, refs, rows) do
+    delete_record_chunks(id, refs)
+
+    # A second writer that got here first already put the same words.
+    rows
+    |> Enum.chunk_every(500)
+    |> Enum.each(&Repo.insert_all(RecordChunk, &1, on_conflict: :nothing))
+
+    :ok
+  end
+
+  @doc "Drops every chunk of the records `refs`."
+  def delete_record_chunks(_id, []), do: :ok
+
+  def delete_record_chunks(id, refs) do
+    refs
+    |> Enum.chunk_every(1000)
+    |> Enum.each(
+      &Repo.delete_all(from(c in RecordChunk, where: c.resident_id == ^id and c.ref in ^&1))
+    )
+
+    :ok
+  end
+
+  @doc """
+  The chunks nearest `vector` among the records named, each at the
+  digest of its current words, so a record's old words never answer for
+  its new ones; nearest first, then by chunk and citation.
+  """
+  def nearest_record_chunks(id, vector, model, refs, digests, limit) do
+    Repo.all(
+      from(c in RecordChunk,
+        join:
+          a in fragment(
+            "SELECT * FROM unnest(?::text[], ?::text[]) AS a(ref, digest)",
+            ^refs,
+            ^digests
+          ),
+        on: c.ref == a.ref and c.digest == a.digest,
+        where: c.resident_id == ^id and c.model == ^model,
+        order_by: [cosine_distance(c.embedding, ^vector), c.ordinal, c.ref],
+        limit: ^limit,
+        select: %{
+          target: c.ref,
+          chunk: c.ordinal,
+          text: c.text,
+          digest: c.digest,
+          distance: cosine_distance(c.embedding, ^vector)
+        }
+      )
+    )
+  end
+
   @doc "Whether the madeleine's index holds any row of `kind`, read without loading one."
   def any_vector?(kind), do: Repo.exists?(from(v in Vector, where: v.kind == ^kind))
 
@@ -2082,23 +2149,25 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
-  # Direct and supplied references are independent of lexical hits. Match
-  # all query terms in one pass and fetch whole matching turns in order.
-  def recall_turns(patterns, targets) do
-    hits =
-      from(m in Message,
-        where: not is_nil(m.turn_ref) and m.role in ["user", "assistant"],
-        where:
-          fragment("? ILIKE ANY(?)", m.content, ^patterns) or
-            fragment("concat('transcript/', ?, '/', ?)", m.session_key, m.turn_ref) in ^targets,
-        distinct: true,
-        select: %{session: m.session_key, ref: m.turn_ref}
-      )
+  # The whole turns named by `transcript/<session>/<ref>` targets, in
+  # order, read by their turn refs; nothing is matched on content
+  # (kumbukumbu#236).
+  def target_turns([]), do: []
+
+  def target_turns(targets) do
+    # The turn is the last segment; a session key may hold a slash.
+    pairs =
+      for "transcript/" <> rest <- targets,
+          [ref | session] = rest |> String.split("/") |> Enum.reverse(),
+          session != [],
+          into: MapSet.new(),
+          do: {session |> Enum.reverse() |> Enum.join("/"), ref}
+
+    refs = pairs |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
 
     Repo.all(
       from(m in Message,
-        join: h in subquery(hits),
-        on: m.session_key == h.session and m.turn_ref == h.ref,
+        where: m.turn_ref in ^refs,
         join: s in Session,
         on: s.key == m.session_key and s.resident_id == m.resident_id,
         where:
@@ -2108,6 +2177,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         select: map(m, [:turn_ref, :session_key, :sequence, :content, :role, :hash])
       )
     )
+    |> Enum.filter(&MapSet.member?(pairs, {&1.session_key, &1.turn_ref}))
   end
 
   # A range is one row per session: from the first capture of its first
@@ -2226,6 +2296,11 @@ defmodule Oneiroi.Kumbukumbu.Store do
           from(v in Vector, group_by: [v.kind, v.model], select: {v.kind, v.model, count()})
         ),
       passages: Repo.all(from(p in Passage, group_by: p.model, select: {p.model, count()})),
+      # The record chunks by kind and model (kumbukumbu#238), never their words.
+      record_chunks:
+        Repo.all(
+          from(c in RecordChunk, group_by: [c.kind, c.model], select: {c.kind, c.model, count()})
+        ),
       evidence:
         Repo.all(
           from(u in RetrievalUse,

@@ -24,30 +24,38 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
 
     noise =
       for n <- 1..20,
-          do: candidate("transcript", "session/noise-#{n}", "mechanics of patio repair")
+          do: candidate("transcript", "session/noise-#{n}", "mechanics of patio repair", 0.5)
 
     limits = %{@limits | ranked: %{lines: 8, tokens: 1500}, kind_window: 7}
     result = CommonRecall.select("garden flowers today", noise ++ known, [], MapSet.new(), limits)
     assert MapSet.new(result.ranked, & &1.candidate.citation) == MapSet.new(known, & &1.citation)
     assert result.ranked_tokens <= limits.ranked.tokens
     assert Enum.all?(result.near_misses, &(&1.reason == :below_threshold))
+
+    # The same records holding the turn's words but no semantic or cited
+    # evidence place nothing: no word is matched (kumbukumbu#236).
+    words = for c <- noise ++ known, do: %{c | semantic: nil, excerpt: "garden flowers today"}
+    unmatched = CommonRecall.select("garden flowers today", words, [], MapSet.new(), limits)
+    assert unmatched.ranked == []
+    assert length(unmatched.near_misses) == 27
+    assert Enum.all?(unmatched.near_misses, &(&1.score == 0.0 and &1.origins == []))
   end
 
   test "positive 13: canonical ties and duplicate origins survive reordered inputs" do
-    lexical = candidate("journal", "2026-01-04/1")
+    near = candidate("journal", "2026-01-04/1")
     another = candidate("journal", "2026-01-04/2")
-    alias_route = %{lexical | evidence: [%{origin: "cited", path: []}]}
+    alias_route = %{near | evidence: [%{origin: "cited", path: []}]}
 
-    result = select([another, alias_route, lexical])
+    result = select([another, alias_route, near])
 
-    assert result == select([lexical, another, alias_route])
+    assert result == select([near, another, alias_route])
     assert [first, _] = result.ranked
-    assert first.candidate.citation == lexical.citation
+    assert first.candidate.citation == near.citation
     assert first.origins == [%{origin: "similarity", path: []}, %{origin: "cited", path: []}]
   end
 
   test "positive 14: abundant transcript candidates leave a bounded opportunity for a journal" do
-    journal = candidate("journal", "2026-01-04/1", "garden flowers")
+    journal = candidate("journal", "2026-01-04/1", "garden flowers", 0.8)
     transcripts = for n <- 1..20, do: candidate("transcript", "session/turn-#{n}")
 
     rows = transcripts ++ [journal]
@@ -60,8 +68,8 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
       })
 
     shared = CommonRecall.select("garden flowers today", rows, [], MapSet.new(), limits)
-    strong = candidate("bookmark", "1")
-    weak = candidate("letter", "1", "unrelated")
+    strong = candidate("bookmark", "1", "garden flowers today", 0.95)
+    weak = candidate("letter", "1", "unrelated", 0.2)
     equal = candidate("journal", "2026-01-04/2")
 
     mixed =
@@ -89,6 +97,20 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
     refute Enum.any?(plain.ranked, &(&1.candidate == journal))
     assert Enum.any?(shared.ranked, &(&1.candidate == journal))
 
+    # With no similarities the same rows place nothing in either window:
+    # sharing the turn's words is no evidence (kumbukumbu#236).
+    bare = for row <- rows, do: %{row | semantic: nil}
+
+    for window <- [0, 7] do
+      none =
+        CommonRecall.select("garden flowers today", bare, [], MapSet.new(), %{
+          limits
+          | kind_window: window
+        })
+
+      assert none.ranked == []
+    end
+
     assert [%{candidate: %{kind: "transcript"}}, %{candidate: ^journal}] =
              select(transcripts ++ [journal]).ranked
 
@@ -96,9 +118,9 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
              select(transcripts).ranked
   end
 
-  test "positive 15: honest lexical-only empty and carried deduplication" do
+  test "positive 15: honest empty without semantic evidence and carried deduplication" do
     carry = candidate("bookmark", "1")
-    distant = candidate("journal", "2026-01-04/3", "motor repair notes")
+    distant = candidate("journal", "2026-01-04/3", "garden flowers today", nil)
 
     result =
       CommonRecall.select(
@@ -121,15 +143,13 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
 
     result = CommonRecall.select("", [], [first, second], MapSet.new(), @limits)
 
-    cited = %{second | evidence: [%{origin: "cited", path: []}]}
+    cited = %{second | evidence: [%{origin: "cited", path: []}], semantic: nil}
 
     mixed =
       CommonRecall.select("garden flowers today", [cited], [first, second], MapSet.new(), @limits)
 
     assert mixed.considered == [second.citation]
-
-    assert [%{origins: [%{origin: "similarity", path: []}, %{origin: "cited", path: []}]}] =
-             mixed.ranked
+    assert [%{origins: [%{origin: "cited", path: []}]}] = mixed.ranked
 
     assert mixed.explored == result.explored
     assert result.considered == []
@@ -146,18 +166,21 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
     assert result.ranked_tokens <= @limits.ranked.tokens
   end
 
-  test "negative 18 repeated out-of-order terms do not outrank the exact journal answer" do
+  test "negative 18 transcript volume holding the turn's words does not outrank the journal answer" do
     noise =
-      for n <- 1..30, do: candidate("transcript", "other/#{n}", "flowers today garden garden")
+      for n <- 1..30,
+          do: candidate("transcript", "other/#{n}", "flowers today garden garden", nil)
 
-    answer = candidate("journal", "2020-02-01/1")
-    assert [%{candidate: ^answer} | _] = select(noise ++ [answer]).ranked
+    answer = candidate("journal", "2020-02-01/1", "a note", 0.8)
+    result = select(noise ++ [answer])
+    assert [%{candidate: ^answer}] = result.ranked
+    assert length(result.near_misses) == 30
   end
 
   test "strongest chunk wins before rounds, ties break by chunk then citation and every pair survives" do
-    a = candidate("writing", "a")
-    b = candidate("writing", "b")
-    c = candidate("writing", "c")
+    a = candidate("writing", "a", "garden flowers today", nil)
+    b = candidate("writing", "b", "garden flowers today", nil)
+    c = candidate("writing", "c", "garden flowers today", nil)
 
     hit = fn row, i, d ->
       %{target: row.citation, chunk: i, distance: d, version: "v", text: "passage #{i}"}
@@ -209,13 +232,16 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
     assert result.near_misses == []
   end
 
-  defp candidate(kind, id, excerpt \\ "garden flowers today"),
+  # A candidate's relevance is its semantic evidence (a chunk's or a
+  # bookmark's similarity), never its words (kumbukumbu#236).
+  defp candidate(kind, id, excerpt \\ "garden flowers today", semantic \\ 0.9),
     do: %Candidate{
       kind: kind,
       citation: "lily:#{kind}/#{id}",
       excerpt: excerpt,
       revision: 1,
-      labels: []
+      labels: [],
+      semantic: semantic
     }
 
   defp select(rows),

@@ -236,7 +236,7 @@ defmodule Oneiroi.Brain.TurnTest do
   test "a turn is answered, captured as user and assistant, recorded, and lands whole", ctx do
     # The index keeps its footer, and the honest empty result beside it
     # says no candidate passed and whether semantic evidence ran
-    # (kumbukumbu#218): one section more than before common recall.
+    # (kumbukumbu#236): one section more than before common recall.
     assert {:ok, %{turn_ref: ref, messages: [user, reply], drew_on: 9}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "hello there", ctx.actor)
 
@@ -362,7 +362,7 @@ defmodule Oneiroi.Brain.TurnTest do
     assert {:ok, %{turn_ref: ref}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "second", ctx.actor)
 
-    # The index and common recall's honest empty result (kumbukumbu#218).
+    # The index and common recall's honest empty result (kumbukumbu#236).
     assert [
              _,
              _,

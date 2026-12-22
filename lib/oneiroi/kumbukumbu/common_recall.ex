@@ -22,6 +22,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
                   semantic: nil,
                   lineage: nil,
                   source: nil,
+                  words: nil,
                   path: nil,
                   hits: [],
                   corrections: []
@@ -54,7 +55,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     end)
   end
 
-  @doc "Bounded guesses within the existing ranked allocation (kumbukumbu#218)."
+  @doc "Bounded guesses within the existing ranked allocation (kumbukumbu#236)."
   def limits do
     %{
       ranked: %{
@@ -113,10 +114,13 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     Scope.resident(id, fn -> Store.passage_page(vector, model, limit, offset) end)
   end
 
-  def transcript_hits(id, text, targets) do
-    patterns = Enum.map(terms(text), &"%#{&1}%")
-    Scope.resident(id, fn -> Store.recall_turns(patterns, targets) end)
-  end
+  @doc """
+  The messages of the turns named outright (a citation, a supplied origin
+  or a chunk hit), read in one resident-scoped batch. No turn is found by
+  its words (kumbukumbu#236).
+  """
+  def target_turns(_id, []), do: []
+  def target_turns(id, targets), do: Scope.resident(id, fn -> Store.target_turns(targets) end)
 
   defp label({_, _, account, sealed, _, _, _}) when is_nil(account) or sealed,
     do: %{"kind" => "private"}
@@ -140,6 +144,13 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   end
 
   defp classified?(_), do: false
+
+  @doc """
+  Whether a record with these labels may be embedded for recall by
+  meaning (kumbukumbu#238): classified, and nothing private, sealed or
+  unlabelled among them. The query still admits each record per turn.
+  """
+  def embeddable?(labels), do: classified?(labels)
 
   @doc "Keep only allowed rows whose every off-room domain has an explicit grant."
   def authorized(rows, room, decision) do
@@ -396,8 +407,12 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
   @doc "Merge the nearest admitted chunks across owners before grouping by record."
   def with_chunks(rows, hits, limit) do
+    present = MapSet.new(rows, & &1.citation)
+
+    # A hit counts toward the bound only for a record this selection has.
     grouped =
       hits
+      |> Enum.filter(&MapSet.member?(present, &1.target))
       |> Enum.sort_by(&{&1.distance, &1.chunk, &1.target})
       |> Enum.take(limit)
       |> Enum.group_by(& &1.target)
@@ -458,14 +473,12 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     }
   end
 
-  defp rank_query({{query, candidates}, n}, carried) do
-    words = {terms(query), String.downcase(String.trim(query))}
-
+  defp rank_query({{_query, candidates}, n}, carried) do
     candidates
     |> eligible(carried)
     |> Enum.map(fn c ->
       pairs = Enum.map(c.hits, &Map.put(&1, :paragraph, n))
-      score(c, words) |> Map.merge(%{paragraph: n, pairs: pairs})
+      score(c) |> Map.merge(%{paragraph: n, pairs: pairs})
     end)
     |> Enum.sort_by(&order/1)
   end
@@ -587,16 +600,10 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     %{canonical | evidence: evidence, semantic: semantic}
   end
 
-  defp score(candidate, {query, phrase}) do
-    text = candidate.source || candidate.excerpt
-    matches = MapSet.intersection(terms(text), query)
-    coverage = MapSet.size(matches) / max(MapSet.size(query), 1)
-
-    lexical =
-      if coverage == 1 and not String.contains?(String.downcase(text), phrase),
-        do: 0.95,
-        else: coverage
-
+  # Relevance is semantic evidence, a direct citation or a supplied
+  # topic score, plus the learned pull; no word of the record is matched
+  # against the turn's words (kumbukumbu#236).
+  defp score(candidate) do
     explicit =
       Enum.reduce(candidate.evidence, 0.0, fn
         %{origin: "cited"}, _ ->
@@ -610,36 +617,16 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
       end)
 
     origins =
-      if lexical > 0 or is_number(candidate.semantic),
+      if is_number(candidate.semantic),
         do: Enum.uniq([%{origin: "similarity", path: []} | candidate.evidence]),
         else: candidate.evidence
 
     %{
-      candidate: passage(candidate, matches),
-      semantic_won: (candidate.semantic || 0) > max(lexical, explicit),
-      score: max(lexical, max(candidate.semantic || 0, explicit)) + pull(candidate.evidence),
+      candidate: %{candidate | source: nil},
+      semantic_won: (candidate.semantic || 0) > explicit,
+      score: max(candidate.semantic || 0, explicit) + pull(candidate.evidence),
       origins: origins
     }
-  end
-
-  # Search complete authorized words. Bound only the displayed passage,
-  # preserving the citation outside it and keeping offsets in original bytes.
-  defp passage(%{source: nil} = row, _matches), do: row
-
-  defp passage(row, matches) do
-    hit =
-      Regex.scan(~r/[\p{L}\p{N}]{2,}/u, row.source, return: :index)
-      |> Enum.find_value(fn [{start, length}] ->
-        word = binary_part(row.source, start, length)
-        if MapSet.member?(matches, String.downcase(word)), do: start
-      end)
-
-    if hit && hit >= byte_size(row.excerpt) do
-      tail = binary_part(row.source, hit, byte_size(row.source) - hit)
-      %{row | excerpt: String.slice(tail, 0, 480), source: nil}
-    else
-      %{row | source: nil}
-    end
   end
 
   defp pull(evidence) do
@@ -647,12 +634,6 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
       [] -> 0.0
       weights -> Enum.sum(weights) * Config.fetch!(:kumbukumbu, :edge_lambda_percent) / 100
     end
-  end
-
-  defp terms(text) do
-    ~r/[\p{L}\p{N}]{2,}/u
-    |> Regex.scan(String.downcase(text))
-    |> MapSet.new(&hd/1)
   end
 
   # Give a bounded share of the first opportunities to distinct kinds

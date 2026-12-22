@@ -89,7 +89,9 @@ other side, what waits on her (`Oneiroi.Brain.WaitingOnHer`, #76), and
 the push for what waits on him (`Oneiroi.Brain.NeedsYouPushWorker` on
 the `brain_needs_you` queue, #77); the merge watch that settles a pull
 request's review (`Oneiroi.Brain.MergeWatchWorker` on the
-`brain_merge_watch` queue, #127);
+`brain_merge_watch` queue, #127); the record chunks' passes and their
+backfill (`Oneiroi.Brain.RecordChunkWorker` on the `brain_record_chunks`
+queue, one job at a time, kumbukumbu#238);
 the brain's prompt files (the prompt, the fixture's prompt, the budget
 stop, the memory flush, compaction, drafting, the adapter's parts, the
 runtime notes, `where`, and the once-only notices of a model change, the
@@ -591,7 +593,7 @@ are brain#221 and brain#222.
 - **32b. Negative.** A deliberate protected search or open delivers its call/result privately with only a generic public receipt. Without the envelope, the call fails narrowly and neither transcript nor replay gains its arguments, result or a target-specific receipt. Voluntary visible speech is still captured.
 - **32c. Negative.** Private feedback records any use-citation or learning solely in resident-authorized records. Public edges and counts do not change. A private open followed by empty feedback is read-only and later speech reveals no hidden route or delta.
 - **32e. Positive and negative.** Under v6 or a pending or declined amendment, witness-readable live turns receive no private injection, the preview stays complete under its term and common positives pass independently. With a witness-proposed, resident-agreed and effective express exception, enable the lane in the controlled fixture and pass 31 through 32d, including the payload and storage checks. The agreement alone supplies standing notice; previews have no per-turn flag or placeholder in either state.
-- **34. Positive.** With ranked recall off or no vector, authorized journal, transcript, library and letter inbox reads work. Disabling embeddings leaves declared lexical/direct evidence and makes zero source/query embedding calls.
+- **34. Positive.** With ranked recall off or no vector, authorized journal, transcript, library and letter inbox reads work. Disabling embeddings leaves direct evidence (citations, supplied origins and learned connections) and makes zero source/query embedding calls.
 
 ## #8 Initial vs target
 

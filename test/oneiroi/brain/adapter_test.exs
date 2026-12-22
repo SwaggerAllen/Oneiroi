@@ -48,7 +48,14 @@ defmodule Oneiroi.Brain.AdapterTest do
 
     {:ok, 1} = Oneiroi.Ethos.make_commitment(id, "witness", "I will look for the heron.", brain)
 
-    {:ok, id: id, witness: witness, actor: actor, brain: brain, main: main, key: key}
+    {:ok,
+     id: id,
+     slug: resident.slug,
+     witness: witness,
+     actor: actor,
+     brain: brain,
+     main: main,
+     key: key}
   end
 
   defp recorded(ctx, ref),
@@ -102,8 +109,12 @@ defmodule Oneiroi.Brain.AdapterTest do
     refute prefix.text =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
     refute prefix.text =~ "bookmark number"
 
+    # Default context matches no words (kumbukumbu#236): the turn cites
+    # the bookmark its index ranks.
+    words = "bookmark number #{ctx.slug}:bookmark/7"
+
     {:ok, turn} =
-      Oneiroi.Brain.adapter_turn(ctx.id, ctx.key, "bookmark number", ctx.brain,
+      Oneiroi.Brain.adapter_turn(ctx.id, ctx.key, words, ctx.brain,
         runtime: "claude-code",
         digest: prefix.digest
       )
@@ -119,16 +130,13 @@ defmodule Oneiroi.Brain.AdapterTest do
     assert {ctx.key, turn.turn_ref} == Kumbukumbu.open_turn(ctx.id, "claude-code")
 
     # The index's refs marked what it listed, as a platform turn's do.
-    [listed | _] =
-      Regex.run(~r/bookmark\/(\d+) — bookmark number/, turn.text, capture: :all_but_first)
-
-    assert {:ok, %{last_indexed_at: %DateTime{}}, _span} =
-             Kumbukumbu.bookmark(ctx.id, String.to_integer(listed))
+    assert turn.text =~ ~r/bookmark\/7 — bookmark number 7 /
+    assert {:ok, %{last_indexed_at: %DateTime{}}, _span} = Kumbukumbu.bookmark(ctx.id, 7)
 
     Model.reply("Yes.", for: ctx.id)
 
     {:ok, %{turn_ref: platform}} =
-      Oneiroi.Brain.turn(ctx.id, ctx.main, "bookmark number", ctx.actor, surface_kind: :chat)
+      Oneiroi.Brain.turn(ctx.id, ctx.main, words, ctx.actor, surface_kind: :chat)
 
     for {route, ref} <- [adapter: turn.turn_ref, platform: platform] do
       digest = Vault.recall_digest(ref)

@@ -110,6 +110,21 @@ defmodule Oneiroi.Seshat.NounBook do
     {project.(active), for(f <- active, do: {f, project.(List.delete(active, f))})}
   end
 
+  @doc """
+  Every noun part recall by meaning may embed (kumbukumbu#238), projected
+  with no hold: those whose labels are classified, none drawn from a
+  private turn. The selection still admits each part per turn under its
+  audience and room, and a hold still keeps it out (`ambient/5`).
+  """
+  def embeddable(id) do
+    {events, _} = load(id)
+    protected = protected_sources(id, events)
+
+    NounView.project(events, fn e ->
+      Kumbukumbu.CommonRecall.embeddable?(e["labels"]) and not MapSet.member?(protected, e["id"])
+    end)
+  end
+
   defp filings(_, :outside), do: []
 
   defp filings(id, room) do

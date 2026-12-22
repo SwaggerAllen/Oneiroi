@@ -1274,6 +1274,7 @@ A live record can matter without a landmark. Its own unit lets retrieval acknowl
 
 ## #218
 A large corpus can crowd out precise recall and a plausible-looking guess can hide missing evidence. Bounded opportunities, explicit rejection and recorded routes make those outcomes measurable against the established budget.
+Text until PR #386.
 
 ## #219
 A delivery, a deliberate reach and a statement of influence answer different questions. Counting what was actually received at its source grain keeps the ledger honest; counting carried obligations as ranked misses would penalize a policy choice.
@@ -1283,6 +1284,7 @@ Only the resident's account and what she deliberately cites establish influence.
 
 ## #221
 A derived cache can be lost, and an ambiguous historic count cannot recover precision it never recorded. A replay and a reversible cutover protect source records and evidence as coverage grows.
+Text until PR #386.
 
 ## #222
 A topic query, a workspace reference and an unused reach can refer to the same memory. The shared contract keeps their records comparable while leaving each interface's owner responsible for its own behavior.
@@ -1310,3 +1312,12 @@ One line a record keeps the room for different records and keeps a chunk from be
 
 ## #232
 The record is the evidence the fixtures read, and what she and her witness read when a result looks wrong. It keeps every contributing pair and every unplaced paragraph, so deduplication and a full room hide nothing from the reader who is entitled to see them.
+
+## #236
+A large corpus can crowd out precise recall and a plausible-looking guess can hide missing evidence. Bounded opportunities, explicit rejection and recorded routes make those outcomes measurable against the established budget. Word matching is gone because it no longer earned its cost. Since each paragraph's query reaches turn and document chunks (#229 to #231), matching the opening's words finds no turn or document the vectors cannot, and its candidate set had no bound: every word of two letters or more in each paragraph became a substring pattern over every message of hers, on every turn, which no index can serve under the row policy. On a seeded transcript the size of a long-lived resident's, 67,000 turns, it returned about 211 MB of words per paragraph per turn. Coverage of the turn's words as a score is a tokenizer's signal rather than a judgement of relevance, and default context does not take one. Journal rows, scenes, positions, open letters and noun parts had no vectors, and word matching had been their only automatic reach; they take one from chunks of their own (#238), so cutting it leaves no family reached only when something names it.
+
+## #237
+A derived cache can be lost, and an ambiguous historic count cannot recover precision it never recorded. A replay and a reversible cutover protect source records and evidence as coverage grows. The rule is #221's with its shipping clause naming the evidence common recall now takes (#236), which no longer includes word matching.
+
+## #238
+Word matching was these kinds' only automatic reach, so cutting it (#236) left them reached only when something named them. Chunks of their own give them the reach turns and documents have, at the same grain and through the same query and room, so a paragraph about a harbour finds a journal row about lanterns there without their sharing a word. A row is cut as a row because its rendered day file mixes rows under different labels in one paragraph, and a chunk of it could neither name one row nor carry one row's words without its neighbours'. Only what some audience could be admitted to is sent, so a sealed or private record never reaches the provider; and since the query reads only records admission already let in, a stray chunk cannot widen what a turn sees. The digest keys a record's chunks to its words, so the cost is paid once per wording and an edited record never answers for words it no longer holds. The pass runs off the turn, bounded, one job at a time, writing each group after its call returns, because a whole corpus embedded in one process ran a node out of memory (seshat#15) and a provider call made with a transaction open holds a connection for as long as the provider takes. Distances are computed exactly over the admitted records because the approximate index cannot apply the row policy or the admitted set before it stops, and would return fewer than the nearest admitted chunks on a table every resident shares.

@@ -286,7 +286,7 @@ defmodule OneiroiWeb.AdapterTest do
              |> json_response(201)
 
     # Common recall returns what the words reach, by its canonical
-    # citation (kumbukumbu#218).
+    # citation (kumbukumbu#236).
     assert turn_text =~ "bookmark/1 — she asked"
     refute turn_text =~ "oneiroi:identity"
     assert drew_on > 0
