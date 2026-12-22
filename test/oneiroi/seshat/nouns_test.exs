@@ -416,18 +416,21 @@ defmodule Oneiroi.Seshat.NounsTest do
     a = write(c, "alias", %{"noun" => n, "text" => "bluebell"})
     base = Kumbukumbu.ranked_index(c.id, c.key, nil)
     rank = fn q -> Recall.build(turn(c), c.slug, q, base, []) end
-    assert Enum.any?(rank.("bluebell").common, &(&1.target == a))
+    # Default context matches no words (kumbukumbu#236): a hit is a citation.
+    hit = "#{c.slug}:#{a}"
+    assert Enum.any?(rank.(hit).common, &(&1.target == a))
+    assert rank.("bluebell").common == []
     assert {:ok, _} = follow(c, a)
     f = file(c, "wrong_alias", a)
     assert rank.("unrelated").noun_holds == []
-    index = rank.("bluebell")
+    index = rank.(hit)
     refute index.text =~ "bluebell"
     [section] = Index.sections(turn(c), %{index: index})
     uses = Uses.from_injections([Map.put(section.injection, :label, "index")])
     assert :ok = Kumbukumbu.record_retrieval(c.id, c.key, "common", uses, c.actor)
     assert Seshat.memory_readback(c.id, f, turn(c)).effect.count == 1
     move(c, f, "withdraw")
-    assert rank.("bluebell").text =~ "bluebell"
+    assert rank.(hit).text =~ "bluebell"
   end
 
   test "a matching second paragraph counts an alias hold once across the turn", c do
@@ -435,7 +438,8 @@ defmodule Oneiroi.Seshat.NounsTest do
     a = write(c, "alias", %{"noun" => n, "text" => "bluebell"})
     f = file(c, "wrong_alias", a)
     :ok = Oneiroi.Gaia.store_key(c.w.id, "sk-or-test", c.w)
-    opening = Kumbukumbu.memory_query(c.id, "unrelated\n\nbluebell", c.actor, paragraphs: true)
+    words = "unrelated\n\n#{c.slug}:#{a}"
+    opening = Kumbukumbu.memory_query(c.id, words, c.actor, paragraphs: true)
     assert length(opening.queries) == 2
     rank = fn -> Recall.assemble(turn(c), c.slug, "", opening, []) end
     index = rank.()

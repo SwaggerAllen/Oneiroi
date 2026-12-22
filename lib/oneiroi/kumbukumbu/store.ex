@@ -2082,23 +2082,25 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
-  # Direct and supplied references are independent of lexical hits. Match
-  # all query terms in one pass and fetch whole matching turns in order.
-  def recall_turns(patterns, targets) do
-    hits =
-      from(m in Message,
-        where: not is_nil(m.turn_ref) and m.role in ["user", "assistant"],
-        where:
-          fragment("? ILIKE ANY(?)", m.content, ^patterns) or
-            fragment("concat('transcript/', ?, '/', ?)", m.session_key, m.turn_ref) in ^targets,
-        distinct: true,
-        select: %{session: m.session_key, ref: m.turn_ref}
-      )
+  # The whole turns named by `transcript/<session>/<ref>` targets, in
+  # order, read by their turn refs; nothing is matched on content
+  # (kumbukumbu#236).
+  def target_turns([]), do: []
+
+  def target_turns(targets) do
+    # The turn is the last segment; a session key may hold a slash.
+    pairs =
+      for "transcript/" <> rest <- targets,
+          [ref | session] = rest |> String.split("/") |> Enum.reverse(),
+          session != [],
+          into: MapSet.new(),
+          do: {session |> Enum.reverse() |> Enum.join("/"), ref}
+
+    refs = pairs |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
 
     Repo.all(
       from(m in Message,
-        join: h in subquery(hits),
-        on: m.session_key == h.session and m.turn_ref == h.ref,
+        where: m.turn_ref in ^refs,
         join: s in Session,
         on: s.key == m.session_key and s.resident_id == m.resident_id,
         where:
@@ -2108,6 +2110,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         select: map(m, [:turn_ref, :session_key, :sequence, :content, :role, :hash])
       )
     )
+    |> Enum.filter(&MapSet.member?(pairs, {&1.session_key, &1.turn_ref}))
   end
 
   # A range is one row per session: from the first capture of its first

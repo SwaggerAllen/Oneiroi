@@ -50,7 +50,8 @@ defmodule Oneiroi.Brain.Recall do
     })
   end
 
-  # The lexical-only comparison used by the whole-record fixtures.
+  # The vectorless selection used by the whole-record fixtures: only
+  # direct citations, supplied origins and learned connections reach it.
   def assemble(turn, slug, text, nil, carried) do
     build(
       turn,
@@ -238,7 +239,7 @@ defmodule Oneiroi.Brain.Recall do
     routes = citations(words, ctx.slug, ctx.id)
     hits = chunks(ctx, vector)
     requested = Enum.map(ctx.origins ++ hits, & &1.target) ++ Enum.map(routes, &elem(&1, 0))
-    turns = transcripts(ctx, words, requested)
+    turns = transcripts(ctx, requested)
 
     scored = Enum.map(ctx.rows ++ turns, &bookmark_score(&1, base))
 
@@ -550,8 +551,11 @@ defmodule Oneiroi.Brain.Recall do
       "transcript/#{key}/#{ref}" not in ctx.carried
   end
 
-  defp transcripts(ctx, text, requested) do
-    hits = CommonRecall.transcript_hits(ctx.id, text, requested)
+  # Only turns named outright: a citation in the words, a supplied origin
+  # or a chunk hit. Her transcript is never scanned for the turn's words
+  # (kumbukumbu#236).
+  defp transcripts(ctx, requested) do
+    hits = CommonRecall.target_turns(ctx.id, Enum.uniq(requested))
     labels = CommonRecall.labels(ctx.id, Enum.map(hits, & &1.turn_ref))
 
     rows =
@@ -700,8 +704,8 @@ defmodule Oneiroi.Brain.Recall do
   end
 
   defp placed_reports(result, slug, bases) do
-    # A direct citation or lexical match can win independently of the
-    # face. Only credit the semantic route when it decided the score.
+    # A direct citation can win independently of the face. Only credit
+    # the semantic route when it decided the score.
     by_paragraph = Enum.with_index(bases, 1) |> Map.new(fn {b, n} -> {n, b[:reports] || %{}} end)
 
     faces =

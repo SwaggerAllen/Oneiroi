@@ -456,3 +456,7 @@ A wider folder label can conceal a narrow source behind a derived document. Auth
 
 ## #153
 A local relevance change need not widen what a processor receives. Establishing scope and cost before any separately authorized run makes spending and processor access inspectable.
+Text until PR #386.
+
+## #155
+A local relevance change need not widen what a processor receives. Establishing scope and cost before any separately authorized run makes spending and processor access inspectable. The rule is #153's starting from the evidence default context now takes (kumbukumbu#236), which no longer includes word matching.

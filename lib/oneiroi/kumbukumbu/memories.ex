@@ -796,7 +796,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   end
 
   # The common selector still needs the routes for an independent
-  # lexical or cited win. Its final report returns drop them in Uses.
+  # cited win. Its final report returns drop them in Uses.
   defp index_paths(paths, nil, reports), do: Map.drop(paths, Map.keys(reports))
   defp index_paths(paths, _, _), do: paths
 
