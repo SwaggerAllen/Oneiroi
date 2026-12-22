@@ -15,7 +15,44 @@ defmodule Oneiroi.Seshat.NounBook do
   alias Oneiroi.SimaQian.Repos
 
   @path "nouns/history.json"
+  @once {__MODULE__, :once}
+
+  @doc """
+  Runs `fun` with each resident's book read at most once in this process
+  while it runs (a turn's assembly, rechecks and capture read the same
+  book), unless a save in this process moves it on, which drops what was
+  read.
+  """
+  def once(fun) do
+    if Process.get(@once) do
+      fun.()
+    else
+      Process.put(@once, %{})
+
+      try do
+        fun.()
+      after
+        Process.delete(@once)
+      end
+    end
+  end
+
   def load(id) do
+    case Process.get(@once) do
+      %{^id => book} ->
+        book
+
+      %{} = held ->
+        book = fetch(id)
+        if Process.get(@once), do: Process.put(@once, Map.put(held, id, book))
+        book
+
+      nil ->
+        fetch(id)
+    end
+  end
+
+  defp fetch(id) do
     case Repos.read({:resident, id}, @path) do
       {:ok, body, sha} -> {Jason.decode!(body), sha}
       {:error, %{kind: :sima_qian_repos_absent}} -> migrate(id)
@@ -39,14 +76,19 @@ defmodule Oneiroi.Seshat.NounBook do
 
   def save(id, {rows, base}, changes, actor) do
     all = rows ++ changes
+    before = copies(rows)
 
+    # Only the side files the changes moved: rewriting every noun's on
+    # each observation made a write cost the whole book.
     copies =
-      for doc <- NounView.project(all, fn _ -> true end), side <- doc.sides do
-        {:put, side_path(side), Jason.encode!(doc, pretty: true), :any}
+      for {path, text} <- copies(all), Map.get(before, path) != text do
+        {:put, path, text, :any}
       end
 
     text = Jason.encode!(all, pretty: true)
     log = if base, do: {:put, @path, text, base}, else: {:create, @path, text}
+
+    forget(id)
 
     Repos.write(
       {:resident, id},
@@ -54,6 +96,23 @@ defmodule Oneiroi.Seshat.NounBook do
       "Noun history: #{hd(changes)["op"]}",
       Repos.author(actor)
     )
+  end
+
+  defp forget(id) do
+    case Process.get(@once) do
+      %{} = held -> Process.put(@once, Map.delete(held, id))
+      nil -> :ok
+    end
+  end
+
+  defp copies([]), do: %{}
+
+  defp copies(rows) do
+    for doc <- NounView.project(rows, fn _ -> true end),
+        text = Jason.encode!(doc, pretty: true),
+        side <- doc.sides,
+        into: %{},
+        do: {side_path(side), text}
   end
 
   defp side_path("noun/" <> ref), do: "nouns/" <> ref <> ".json"

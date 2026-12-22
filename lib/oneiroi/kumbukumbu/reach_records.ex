@@ -86,7 +86,7 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
 
   defp visible_turn?(scope, row) do
     not Conversations.turn_withheld?(scope, row.session_key, row.turn_ref) and
-      match?({_, _}, Conversations.turn_place(scope, row.session_key, row.turn_ref))
+      Conversations.turn_exists?(scope, row.session_key, row.turn_ref)
   end
 
   defp project(row, scope, visible_target) do
