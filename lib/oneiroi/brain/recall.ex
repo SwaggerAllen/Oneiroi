@@ -13,11 +13,17 @@ defmodule Oneiroi.Brain.Recall do
   alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Kumbukumbu.CommonRecall.Candidate
   alias Oneiroi.Kumbukumbu.Memories
+  alias Oneiroi.Kumbukumbu.RecordChunks
   alias Oneiroi.Ref
   alias Oneiroi.Seshat
 
   @common [%{"kind" => "common_room"}]
   @epoch ~U[1970-01-01 00:00:00Z]
+  # The kinds with record chunks of their own (kumbukumbu#238); noun
+  # parts are the rest, read from the noun book.
+  @chunked ~w(journal scenes position letter)
+  # Past every day: the embedding pass takes today's rows too.
+  @far "9999-12-31"
 
   def recency(turn, carried) do
     id = turn.resident_id
@@ -208,6 +214,8 @@ defmodule Oneiroi.Brain.Recall do
     {docs, alternatives} =
       Seshat.NounBook.ambient(id, audience, room, Seshat.annotation_room(turn))
 
+    {records, extra} = chunked(rows, docs, alternatives, slug, carried)
+
     recent =
       Kumbukumbu.latest_messages(
         id,
@@ -224,6 +232,8 @@ defmodule Oneiroi.Brain.Recall do
       rows: rows,
       docs: docs,
       alternatives: alternatives,
+      records: records,
+      extra_records: extra,
       marks: marks,
       origins: origins,
       audience: audience,
@@ -233,6 +243,54 @@ defmodule Oneiroi.Brain.Recall do
       corrections: Seshat.transcript_corrections(turn) |> Enum.group_by(&{&1.key, &1.ref}),
       carried: carried
     }
+  end
+
+  # The admitted records with chunks of their own, each at the digest of
+  # its current words, and apart from them the noun parts only a hold's
+  # alternative shows, so a held part never takes a place among the
+  # nearest the selection itself considers.
+  defp chunked(rows, docs, alternatives, slug, carried) do
+    parts = fn docs -> Enum.reject(nouns(docs, slug), &(&1.citation in carried)) end
+    shown = parts.(docs)
+    present = MapSet.new(shown, & &1.citation)
+
+    extra =
+      alternatives
+      |> Enum.flat_map(fn {_, other} -> parts.(other) end)
+      |> Enum.reject(&MapSet.member?(present, &1.citation))
+      |> Enum.uniq_by(& &1.citation)
+
+    {chunk_keys(Enum.filter(rows, &(&1.kind in @chunked)) ++ shown), chunk_keys(extra)}
+  end
+
+  defp chunk_keys(rows) do
+    for r <- rows,
+        is_binary(r.words),
+        do: %{ref: r.citation, digest: RecordChunks.digest(r.words)}
+  end
+
+  @doc """
+  The records whose words recall by meaning may embed (kumbukumbu#238),
+  for the record-chunk worker, off the turn: every journal row, scene,
+  position and open letter the selection could admit to some audience,
+  today's journal included, and every noun part the noun book projects
+  with no hold, each with the words the selection scores, so its chunks'
+  digest is the candidate's. Nothing sealed, private or unclassified, and
+  nothing from a private session. Each turn still admits every record
+  under its own audience, room and holds before a chunk can count.
+  """
+  def embeddable(id) do
+    locked = Memories.locked_sessions(id)
+
+    rows =
+      journal(id, @far, locked) ++
+        scenes(id, @far) ++
+        positions(id) ++
+        letters(id, locked) ++ nouns(Seshat.NounBook.embeddable(id), "")
+
+    for r <- rows,
+        CommonRecall.embeddable?(r.labels),
+        do: %{ref: r.citation, kind: r.kind, words: r.words}
   end
 
   defp query(ctx, words, base, vector) do
@@ -287,10 +345,17 @@ defmodule Oneiroi.Brain.Recall do
     docs = Enum.filter(ctx.rows, & &1.path)
     passages = passages(ctx, vector, limit, 0)
 
-    (passages ++ Seshat.Index.admitted_chunks(ctx.id, vector, docs, limit))
-    |> Enum.filter(&is_number(&1.distance))
-    |> Enum.sort_by(&{&1.distance, &1.chunk, &1.target})
-    |> Enum.take(limit)
+    records = RecordChunks.nearest(ctx.id, vector, ctx.records, limit)
+
+    nearest =
+      (passages ++ Seshat.Index.admitted_chunks(ctx.id, vector, docs, limit) ++ records)
+      |> Enum.filter(&is_number(&1.distance))
+      |> Enum.sort_by(&{&1.distance, &1.chunk, &1.target})
+      |> Enum.take(limit)
+
+    # Read apart, for the holds' alternatives alone (with_chunks keeps
+    # each selection to its own records).
+    nearest ++ RecordChunks.nearest(ctx.id, vector, ctx.extra_records, limit)
   end
 
   defp passages(ctx, vector, limit, offset) do
@@ -623,6 +688,7 @@ defmodule Oneiroi.Brain.Recall do
       citation: "#{kind}/#{ref}",
       excerpt: String.slice(text, 0, 480),
       source: text,
+      words: text,
       labels: labels,
       revision: to_string(revision)
     }

@@ -22,6 +22,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
                   semantic: nil,
                   lineage: nil,
                   source: nil,
+                  words: nil,
                   path: nil,
                   hits: [],
                   corrections: []
@@ -143,6 +144,13 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   end
 
   defp classified?(_), do: false
+
+  @doc """
+  Whether a record with these labels may be embedded for recall by
+  meaning (kumbukumbu#238): classified, and nothing private, sealed or
+  unlabelled among them. The query still admits each record per turn.
+  """
+  def embeddable?(labels), do: classified?(labels)
 
   @doc "Keep only allowed rows whose every off-room domain has an explicit grant."
   def authorized(rows, room, decision) do
@@ -399,8 +407,12 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
   @doc "Merge the nearest admitted chunks across owners before grouping by record."
   def with_chunks(rows, hits, limit) do
+    present = MapSet.new(rows, & &1.citation)
+
+    # A hit counts toward the bound only for a record this selection has.
     grouped =
       hits
+      |> Enum.filter(&MapSet.member?(present, &1.target))
       |> Enum.sort_by(&{&1.distance, &1.chunk, &1.target})
       |> Enum.take(limit)
       |> Enum.group_by(& &1.target)

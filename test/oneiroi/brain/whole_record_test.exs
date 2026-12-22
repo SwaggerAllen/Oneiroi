@@ -512,6 +512,34 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     )
   end
 
+  test "positive 17 garden by meaning: every family reached by its vectors, none by a citation",
+       c do
+    :ok = Oneiroi.Gaia.store_key(c.witness, "sk-or-test", Actor.new(:witness, c.witness))
+    {:ok, _} = Kumbukumbu.refresh_madeleine(c.id, c.actor)
+    {:ok, _} = Kumbukumbu.refresh_passages(c.id, c.actor)
+    {:ok, _} = Seshat.index(c.id, c.actor)
+    vectorless = build(c, "garden")
+    opening = Kumbukumbu.memory_query(c.id, "garden", c.actor, paragraphs: true)
+    without = Recall.assemble(c.turn, c.slug, "garden", opening, [])
+
+    {:ok, %{more: false}} =
+      Kumbukumbu.RecordChunks.refresh(c.id, Recall.embeddable(c.id), c.actor)
+
+    index = Recall.assemble(c.turn, c.slug, "garden", opening, [])
+    assert Enum.sort(targets(index)) == Enum.sort(expected(c))
+    assert index.semantic
+    assert index.tokens <= CommonRecall.limits().ranked.tokens
+    refute index.text =~ "hidden"
+    # Without the record chunks only the bookmark, the turn and the
+    # document have vectors.
+    assert Enum.sort(targets(without)) ==
+             Enum.sort(["bookmark/1", "wiki/garden", "transcript/#{c.key}/origin"])
+
+    IO.puts(
+      "garden by meaning: vectorless #{length(vectorless.common)} hits #{vectorless.tokens} tokens, without record chunks #{length(without.common)} hits #{without.tokens} tokens, with record chunks #{length(index.common)} hits #{index.tokens} tokens"
+    )
+  end
+
   test "negative 30 sealed sources leave no near miss, count or route", c do
     index = build(c, cite(c, ["letter/2" | expected(c)]))
     refute Jason.encode!(index.common ++ index.near_misses) =~ "letter/2"

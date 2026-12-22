@@ -89,7 +89,9 @@ other side, what waits on her (`Oneiroi.Brain.WaitingOnHer`, #76), and
 the push for what waits on him (`Oneiroi.Brain.NeedsYouPushWorker` on
 the `brain_needs_you` queue, #77); the merge watch that settles a pull
 request's review (`Oneiroi.Brain.MergeWatchWorker` on the
-`brain_merge_watch` queue, #127);
+`brain_merge_watch` queue, #127); the record chunks' passes and their
+backfill (`Oneiroi.Brain.RecordChunkWorker` on the `brain_record_chunks`
+queue, one job at a time, kumbukumbu#238);
 the brain's prompt files (the prompt, the fixture's prompt, the budget
 stop, the memory flush, compaction, drafting, the adapter's parts, the
 runtime notes, `where`, and the once-only notices of a model change, the
