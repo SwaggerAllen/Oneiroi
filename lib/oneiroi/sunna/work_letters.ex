@@ -24,7 +24,7 @@ defmodule Oneiroi.Sunna.WorkLetters do
   """
   @spec hold(String.t(), pos_integer()) :: :ok | {:error, term()}
   def hold(resident_id, number) when is_integer(number) do
-    with %{} = letter <- Enum.find(Kumbukumbu.letters(resident_id), &(&1.number == number)),
+    with %{} = letter <- Kumbukumbu.letter(resident_id, number),
          true <- held?(letter) do
       command = %Commands.ManifestWake{
         actor: @actor,

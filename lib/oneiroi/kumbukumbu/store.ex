@@ -206,6 +206,24 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
+  @doc "The highest bookmark number she has, 0 before her first: one indexed read."
+  @spec max_bookmark_number(String.t()) :: non_neg_integer()
+  def max_bookmark_number(resident_id),
+    do:
+      Repo.one(from(b in Bookmark, where: b.resident_id == ^resident_id, select: max(b.number))) ||
+        0
+
+  @doc "Whether a conversation holds a turn: one indexed probe, never a count of what comes before it."
+  @spec turn_exists?(String.t(), String.t()) :: boolean()
+  def turn_exists?(key, turn_ref),
+    do:
+      Repo.exists?(
+        from(m in Message,
+          where: ^tenant(:both),
+          where: m.session_key == ^key and m.turn_ref == ^turn_ref
+        )
+      )
+
   @doc "The 0-based place of a turn's first message in its conversation, and how many it has; nil when absent."
   @spec turn_place(String.t(), String.t()) :: {non_neg_integer(), pos_integer()} | nil
   def turn_place(key, turn_ref) do
@@ -481,6 +499,19 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def house_letters(resident_id),
     do: Repo.all(from(l in HouseLetter, where: l.resident_id == ^resident_id, order_by: l.number))
 
+  @doc "`resident_id`'s house letters among `numbers`, whole, oldest first (kumbukumbu#241)."
+  @spec house_letters_numbered(String.t(), [integer()]) :: [HouseLetter.t()]
+  def house_letters_numbered(_resident_id, []), do: []
+
+  def house_letters_numbered(resident_id, numbers),
+    do:
+      Repo.all(
+        from(l in HouseLetter,
+          where: l.resident_id == ^resident_id and l.number in ^numbers,
+          order_by: l.number
+        )
+      )
+
   @doc "The writing turn of each of `resident_id`'s letters among `numbers`: `{number, turn_ref, from_session}`."
   @spec house_letter_turns(String.t(), [integer()]) :: [
           {integer(), String.t() | nil, String.t() | nil}
@@ -500,6 +531,14 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(l in HouseLetter, where: ^tenant(), where: l.to_session == ^key, order_by: l.number)
+      )
+
+  @doc "One of `resident_id`'s house letters by its key (kumbukumbu#241), or nil."
+  @spec house_letter(String.t(), integer()) :: HouseLetter.t() | nil
+  def house_letter(resident_id, number),
+    do:
+      Repo.one(
+        from(l in HouseLetter, where: l.resident_id == ^resident_id and l.number == ^number)
       )
 
   @doc "The derived labels of records of `kind` among `ids` (kumbukumbu#101), as `{record_id, labels}`."
@@ -1978,13 +2017,46 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
-  @doc "The timeline's bookmarks (kumbukumbu#51): pinned, or weighed 2 and up; oldest first by when the moment was."
-  def timeline_bookmarks do
-    Repo.all(
-      from(b in Bookmark,
-        where: ^tenant(),
-        where: not is_nil(b.pinned_at) or b.importance >= 2,
-        order_by: [asc: coalesce(b.anchor_at, b.created_at), asc: b.number],
+  @doc """
+  The timeline's bookmarks (kumbukumbu#51), oldest first by when the
+  moment was: of those since `since` pinned or weighed 2 and up, the
+  latest `max`; before it, every pin and the latest `max` weighed 3 and
+  up. What the timeline can show, never every bookmark it might.
+  """
+  def timeline_bookmarks(resident_id, since, max) do
+    mine = from(b in Bookmark, where: b.resident_id == ^resident_id)
+
+    recent =
+      from(b in mine,
+        where:
+          (not is_nil(b.pinned_at) or b.importance >= 2) and
+            coalesce(b.anchor_at, b.created_at) >= ^since,
+        order_by: [desc: coalesce(b.anchor_at, b.created_at), desc: b.number],
+        limit: ^max
+      )
+
+    pins =
+      from(b in mine,
+        where: not is_nil(b.pinned_at) and coalesce(b.anchor_at, b.created_at) < ^since
+      )
+
+    weighed =
+      from(b in mine,
+        where:
+          is_nil(b.pinned_at) and b.importance >= 3 and
+            coalesce(b.anchor_at, b.created_at) < ^since,
+        order_by: [desc: coalesce(b.anchor_at, b.created_at), desc: b.number],
+        limit: ^max
+      )
+
+    [recent, pins, weighed]
+    |> Enum.flat_map(&Repo.all(timeline_fields(&1)))
+    |> Enum.sort_by(&{DateTime.to_unix(&1.at, :microsecond), &1.number})
+  end
+
+  defp timeline_fields(query),
+    do:
+      from(b in query,
         select: %{
           number: b.number,
           line: b.line,
@@ -1995,8 +2067,6 @@ defmodule Oneiroi.Kumbukumbu.Store do
           weighed_at: b.weighed_at
         }
       )
-    )
-  end
 
   @doc "Whether a turn has a stored feedback answer."
   @spec feedback_given?(String.t()) :: boolean()
@@ -2317,29 +2387,56 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def target_turns(_id, []), do: []
 
   def target_turns(id, targets) do
-    # The turn is the last segment; a session key may hold a slash.
-    pairs =
-      for "transcript/" <> rest <- targets,
-          [ref | session] = rest |> String.split("/") |> Enum.reverse(),
-          session != [],
-          into: MapSet.new(),
-          do: {session |> Enum.reverse() |> Enum.join("/"), ref}
+    pairs = target_pairs(targets)
 
+    # Ordered here, not in the statement: ordered by session there, the
+    # planner walked every message of every session of hers for the few
+    # turns named (2026-12-22, about 2.3 seconds on a long history).
+    # Its private sessions are read apart, for the same reason.
+    rows =
+      Repo.all(target_query(id, pairs))
+      |> Enum.filter(&MapSet.member?(pairs, {&1.session_key, &1.turn_ref}))
+
+    keys = rows |> Enum.map(& &1.session_key) |> Enum.uniq()
+
+    open =
+      if keys == [],
+        do: MapSet.new(),
+        else:
+          MapSet.new(
+            Repo.all(
+              from(s in Session,
+                where: s.resident_id == ^id and s.key in ^keys and not s.private,
+                select: s.key
+              )
+            )
+          )
+
+    rows
+    |> Enum.filter(&MapSet.member?(open, &1.session_key))
+    |> Enum.sort_by(&{&1.session_key, &1.sequence, &1.position})
+  end
+
+  # The turn is the last segment; a session key may hold a slash.
+  defp target_pairs(targets) do
+    for "transcript/" <> rest <- targets,
+        [ref | session] = rest |> String.split("/") |> Enum.reverse(),
+        session != [],
+        into: MapSet.new(),
+        do: {session |> Enum.reverse() |> Enum.join("/"), ref}
+  end
+
+  @doc false
+  def target_turns_query(id, targets), do: target_query(id, target_pairs(targets))
+
+  defp target_query(id, pairs) do
     refs = pairs |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
 
-    Repo.all(
-      from(m in Message,
-        where: m.resident_id == ^id and m.turn_ref in ^refs,
-        join: s in Session,
-        on: s.key == m.session_key and s.resident_id == m.resident_id,
-        where:
-          not s.private and not m.sealed and not is_nil(m.account_id) and
-            m.role in ["user", "assistant"],
-        order_by: [m.session_key, m.sequence, m.position],
-        select: map(m, [:turn_ref, :session_key, :sequence, :content, :role, :hash])
-      )
+    from(m in Message,
+      where: m.resident_id == ^id and m.turn_ref in ^refs,
+      where: not m.sealed and not is_nil(m.account_id) and m.role in ["user", "assistant"],
+      select: map(m, [:turn_ref, :session_key, :sequence, :position, :content, :role, :hash])
     )
-    |> Enum.filter(&MapSet.member?(pairs, {&1.session_key, &1.turn_ref}))
   end
 
   # A range is one row per session: from the first capture of its first
@@ -2379,6 +2476,24 @@ defmodule Oneiroi.Kumbukumbu.Store do
       FROM ranges r
       JOIN kumbukumbu_message m ON m.resident_id = r.resident_id
         AND m.session_key = r.session_key AND m.sequence BETWEEN r.first AND r.last
+      """,
+      [first, last, Ecto.UUID.dump!(id)]
+    ).rows
+  end
+
+  @doc "Each of `id`'s ranges' session and its first and last sequence, by the ranges `scene_labels/2` reads."
+  def scene_bounds(_id, []), do: []
+
+  # sobelow_skip ["SQL.Query"]
+  def scene_bounds(id, pairs) do
+    {first, last} = Enum.unzip(pairs)
+
+    Repo.query!(
+      """
+      WITH bounds AS (SELECT DISTINCT a, b FROM unnest($1::text[], $2::text[]) AS t(a, b)),
+      #{scene_ranges("$3")}
+      SELECT DISTINCT ON (r.a, r.b) r.a, r.b, r.session_key, r.first, r.last
+      FROM ranges r ORDER BY r.a, r.b, r.first
       """,
       [first, last, Ecto.UUID.dump!(id)]
     ).rows
@@ -2432,14 +2547,14 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
   def recall_labels([]), do: []
 
+  # One row for each distinct label of a turn, never one per message.
   def recall_labels(refs) do
     Repo.all(
       from(m in Message,
         where: ^tenant(:both),
         where: m.turn_ref in ^refs,
-        select:
-          {m.turn_ref, m.session_key, m.account_id, m.sealed, m.domain_person, m.domain,
-           m.sent_at}
+        distinct: true,
+        select: {m.turn_ref, m.session_key, m.account_id, m.sealed, m.domain_person, m.domain}
       )
     )
   end

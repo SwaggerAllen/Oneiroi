@@ -497,7 +497,7 @@ defmodule Oneiroi.Brain.Tools.Domains do
   end
 
   defp record_exists(resident_id, "letter", id) do
-    if Enum.any?(Kumbukumbu.letters(resident_id), &(to_string(&1.number) == id)),
+    if Enum.any?(Kumbukumbu.envelopes(resident_id), &(to_string(&1.number) == id)),
       do: :ok,
       else: "No letter ##{id}."
   end

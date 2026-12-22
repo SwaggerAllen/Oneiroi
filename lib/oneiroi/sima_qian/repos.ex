@@ -117,12 +117,17 @@ defmodule Oneiroi.SimaQian.Repos do
   @doc "The commits that changed `path`, newest first: `%{commit, at, subject, blob}`."
   def history(repo, path, limit), do: client().history(repo, path, limit)
 
-  @doc "A blob's bytes by its sha, from the cache when it has them (a blob never changes)."
+  @doc """
+  A blob's bytes by its sha, from the cache when it has them (a blob
+  never changes). Held under its repository and its sha (apsu#79): a
+  blob read for one tenant is never served to another, even where two
+  repositories hold the same bytes.
+  """
   def blob(repo, sha) do
-    case Cache.get(sha) do
+    case Cache.get({:blob, repo, sha}) do
       nil ->
         with {:ok, bytes} <- client().blob(repo, sha) do
-          Cache.put(sha, bytes)
+          Cache.put({:blob, repo, sha}, bytes)
           {:ok, bytes}
         end
 
@@ -141,7 +146,7 @@ defmodule Oneiroi.SimaQian.Repos do
       shas
       |> Enum.uniq()
       |> Enum.reduce({%{}, []}, fn sha, {hits, misses} ->
-        case Cache.get(sha) do
+        case Cache.get({:blob, repo, sha}) do
           nil -> {hits, [sha | misses]}
           bytes -> {Map.put(hits, sha, bytes), misses}
         end
@@ -153,7 +158,7 @@ defmodule Oneiroi.SimaQian.Repos do
         _none -> %{}
       end
 
-    Enum.each(read, fn {sha, bytes} -> Cache.put(sha, bytes) end)
+    Enum.each(read, fn {sha, bytes} -> Cache.put({:blob, repo, sha}, bytes) end)
     Map.merge(hits, read)
   end
 

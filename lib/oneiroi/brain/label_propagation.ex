@@ -516,7 +516,7 @@ defmodule Oneiroi.Brain.LabelPropagation do
   end
 
   defp outside({:letter, n}, ctx) do
-    case Enum.find(Kumbukumbu.letters(ctx.resident_id), &(&1.number == n)) do
+    case Kumbukumbu.letter(ctx.resident_id, n) do
       nil -> nil
       l -> kept_with_cites(letter(l), ctx)
     end

@@ -496,6 +496,42 @@ so a push after the run leaves the new head unmarked. Protection itself
 stays in the repository's settings: a workflow that could change it
 could also lift it.
 
+## #79
+
+Each turn rebuilt her whole history to answer questions whose answers had
+not changed since the last turn: a scene's labels over every message in
+its range, every document's words a file at a time. The cost grew with her
+life, and on one 2 GiB instance it was also the memory the out-of-memory
+restarts rode on.
+
+A cache is the cheap cure and the dangerous one: a second implementation
+of a projection's transform drifts from the first, a value served stale
+past a privacy change admits words where they must not go, and an
+unbounded table is the next out-of-memory restart. So the transform is
+written once and every sink is fed from it; the durable row commits with
+the projection that already folds the event, so it can never be behind
+what admission reads; and the memory layer is bounded by construction and
+is only ever a copy. A miss costs what the old path cost and no more, so a
+cold start, a deploy or a fault degrades to the earlier read, never below
+it.
+
+Folding inside an existing projection rather than in a new subscription
+keeps apsu#39's rule without a replay or a lock entry, and a strong host
+gives read-your-writes with no wait of its own. A model's fault is
+contained in its own savepoint because parking the host's event would
+lose it from the host's rows too. Each host's position is kept apart
+because two hosts fold the same model out of the log's order, and one
+number for both would pass over the slower host's events. A seed overwrites
+rows only under the fold's lock, since a seed that read a range before a
+seal and wrote after it would undo the seal. The TTL is there for what
+nothing else catches; the verifier and the dirty mark catch what can be
+named.
+
+A blob's bytes never change, so a parse of them never does either and is
+kept by the blob's sha. The repository's blob cache keyed by sha alone
+would serve a blob read for one tenant to another holding the same bytes;
+the bytes are identical, but tenancy never rests on that.
+
 ## #80
 
 The row policy every projection carries is `platform OR resident_id =

@@ -39,6 +39,9 @@ defmodule Oneiroi.Projection do
     subscription_opts = Keyword.get(opts, :subscription_opts, [])
     pace = Keyword.get(opts, :pace)
     notices = Keyword.get(opts, :notices, true)
+    # The derived models this projection hosts (apsu#79): each folds its
+    # inputs inside this projection's transaction, after its own fold.
+    derives = Keyword.get(opts, :derives, [])
 
     after_update =
       if notices do
@@ -47,8 +50,11 @@ defmodule Oneiroi.Projection do
           # changed (apsu#24); never the data, and never in a way that can
           # stop the projector.
           @impl Commanded.Projections.Ecto
-          def after_update(event, metadata, _changes) do
+          def after_update(event, metadata, changes) do
             alias Oneiroi.Apsu.Notices
+            # Derived state's memory layer, once its rows have committed
+            # with the fold's (apsu#79).
+            Oneiroi.Derived.committed(changes)
             Notices.projected(unquote(name), event, metadata)
             Oneiroi.Projection.pace(unquote(pace))
           end
@@ -56,8 +62,10 @@ defmodule Oneiroi.Projection do
       else
         quote do
           @impl Commanded.Projections.Ecto
-          def after_update(_event, _metadata, _changes),
-            do: Oneiroi.Projection.pace(unquote(pace))
+          def after_update(_event, _metadata, changes) do
+            Oneiroi.Derived.committed(changes)
+            Oneiroi.Projection.pace(unquote(pace))
+          end
         end
       end
 
@@ -85,6 +93,7 @@ defmodule Oneiroi.Projection do
 
       import Oneiroi.Projection, only: [fold: 3]
 
+      @oneiroi_derives unquote(derives)
       @oneiroi_projection_awaited unquote(consistency != :strong)
       @oneiroi_projection_name unquote(name)
       @oneiroi_sandboxed Application.compile_env(:oneiroi, :sandbox_callers, false)
@@ -102,7 +111,7 @@ defmodule Oneiroi.Projection do
       # the outage this is the lesson of): see `Oneiroi.Projection.failed/4`.
       @impl Commanded.Event.Handler
       def error(error, event, context),
-        do: Oneiroi.Projection.failed(unquote(name), error, event, context)
+        do: Oneiroi.Projection.failed(unquote(name), error, event, context, @oneiroi_derives)
     end
   end
 
@@ -190,9 +199,9 @@ defmodule Oneiroi.Projection do
   hour. One projection a row behind is a bug; the platform down is
   everybody's day.
   """
-  @spec failed(String.t(), term(), struct() | nil, FailureContext.t()) ::
+  @spec failed(String.t(), term(), struct() | nil, FailureContext.t(), [module()]) ::
           :skip | {:retry, non_neg_integer(), FailureContext.t()}
-  def failed(name, error, event, %FailureContext{} = failure) do
+  def failed(name, error, event, %FailureContext{} = failure, derives \\ []) do
     reason = reason(error)
     context = failure.context || %{}
     attempts = Map.get(context, :attempts, 0) + 1
@@ -202,6 +211,11 @@ defmodule Oneiroi.Projection do
        %{failure | context: Map.put(context, :attempts, attempts)}}
     else
       park(name, reason, event, failure.metadata || %{}, attempts)
+      # The models it derives may be missing the event as its rows are:
+      # their resident reads as stale until reseeded (apsu#79). Named by
+      # a string, for the reason the macro names its application so: a
+      # module named here would connect every projector at compile time.
+      Module.concat(["Oneiroi.Derived"]).parked(derives, event)
       :skip
     end
   end
@@ -278,10 +292,14 @@ defmodule Oneiroi.Projection do
     :ok
   end
 
-  @doc "The library's `project/3`, with the platform scope set on the connection first."
+  @doc """
+  The library's `project/3`, with the platform scope set on the
+  connection first and the derived models the projection hosts folded
+  after it (`derives:`, apsu#79).
+  """
   defmacro fold(event, metadata, lambda) do
     quote do
-      project(unquote(event), unquote(metadata), fn multi ->
+      project(unquote(event) = oneiroi_event, unquote(metadata) = oneiroi_metadata, fn multi ->
         # The multi runs in the handler's process, so the process scope
         # is taken here as well as on the connection: `init/1` runs in a
         # different process than `handle/2` in the library's own startup.
@@ -291,7 +309,8 @@ defmodule Oneiroi.Projection do
             Oneiroi.Scope.set_on_connection(repo, :platform)
           end)
 
-        unquote(lambda).(multi)
+        multi = unquote(lambda).(multi)
+        Oneiroi.Derived.steps(multi, @oneiroi_derives, oneiroi_event, oneiroi_metadata)
       end)
     end
   end

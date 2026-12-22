@@ -42,15 +42,36 @@ defmodule Oneiroi.Seshat.ReportMatches do
     end)
   end
 
-  def bookmarks(id, current, vector, floor, mode, numbers) do
-    model = Config.fetch!(:kumbukumbu, :embedding_model)
-    allowed = numbers && MapSet.new(numbers, &"bookmark/#{&1}")
-    rows = visible(id, Effect.room(current), ["bookmark"])
+  def bookmarks(id, current, vector, floor, mode, numbers),
+    do: hd(bookmarks_many(id, current, [vector], floor, mode, numbers))
 
-    rows =
-      if allowed, do: Enum.filter(rows, &MapSet.member?(allowed, &1.effect["target"])), else: rows
+  @doc """
+  `bookmarks/6` for each of a turn's paragraph vectors (nil for none),
+  the filings read and their faces embedded once for them all.
+  """
+  def bookmarks_many(id, current, vectors, floor, mode, numbers) do
+    if Enum.all?(vectors, &is_nil/1) do
+      Enum.map(vectors, fn _ -> [] end)
+    else
+      model = Config.fetch!(:kumbukumbu, :embedding_model)
+      allowed = numbers && MapSet.new(numbers, &"bookmark/#{&1}")
+      rows = visible(id, Effect.room(current), ["bookmark"])
 
-    for {f, d} <- distances(rows, vector, model, Actor.new(:resident, id), :embeddings, mode),
+      rows =
+        if allowed,
+          do: Enum.filter(rows, &MapSet.member?(allowed, &1.effect["target"])),
+          else: rows
+
+      faced = faced(rows, model, Actor.new(:resident, id), :embeddings, mode)
+
+      Enum.map(vectors, &bookmark_hits(faced, &1, floor))
+    end
+  end
+
+  defp bookmark_hits(_faced, nil, _floor), do: []
+
+  defp bookmark_hits(faced, vector, floor) do
+    for {f, d} <- distances_to(faced, vector),
         1 - d >= floor,
         "bookmark/" <> n = f.effect["target"],
         do: %{number: String.to_integer(n), distance: d, filing: f.number}
@@ -168,9 +189,14 @@ defmodule Oneiroi.Seshat.ReportMatches do
   defp words(%{kind: "correction"} = f), do: MemoryAnnotations.rendered(f)
   defp words(f), do: f.what
 
-  defp distances([], _, _, _, _, _), do: []
+  defp distances(rows, vector, model, actor, purpose, mode),
+    do: distances_to(faced(rows, model, actor, purpose, mode), vector)
 
-  defp distances([first | _] = rows, vector, model, actor, purpose, mode) do
+  # The rows with a face of `model`, the missing embedded (never in a
+  # trial or a preview).
+  defp faced([], _, _, _, _), do: []
+
+  defp faced([first | _] = rows, model, actor, purpose, mode) do
     {ready, missing} =
       Enum.split_with(rows, &(&1.face_model == model and is_list(&1.face_vector)))
 
@@ -179,7 +205,11 @@ defmodule Oneiroi.Seshat.ReportMatches do
         do: [],
         else: embed(first.resident_id, missing, model, actor, purpose)
 
-    for f <- ready ++ embedded,
+    ready ++ embedded
+  end
+
+  defp distances_to(faced, vector) do
+    for f <- faced,
         length(f.face_vector) == length(vector),
         do: {f, Madeleine.cosine_distance(vector, f.face_vector)}
   end

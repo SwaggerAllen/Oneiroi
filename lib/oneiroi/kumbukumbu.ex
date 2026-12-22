@@ -60,6 +60,12 @@ defmodule Oneiroi.Kumbukumbu do
       Paragraphs,
       CommonRecall,
       CommonRecall.Candidate,
+      # A scene's derived labels and check (kumbukumbu#240), and the range
+      # the library hands it (seshat#195).
+      SceneFacts,
+      SceneFacts.Range,
+      # Every letter's envelope, derived (kumbukumbu#241).
+      LetterEnvelopes,
       ContextRecord,
       ContextTexts,
       Router,
@@ -1205,6 +1211,12 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.transcript_range(scope, key, offset, limit)
   )
 
+  @doc "Whether a turn is in a session the scope may read, with no count of its place."
+  @spec turn_exists?(term(), String.t(), String.t()) :: boolean()
+  defexport(turn_exists?(scope, key, turn_ref),
+    do: Conversations.turn_exists?(scope, key, turn_ref)
+  )
+
   @doc "Where a turn sits in its session (kumbukumbu#94): `{offset, count}`, or nil."
   defexport(turn_place(scope, key, turn_ref),
     do: Conversations.turn_place(scope, key, turn_ref)
@@ -1510,9 +1522,19 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.shown(resident_id, label)
   )
 
-  @doc "The bookmarks on the timeline (kumbukumbu#51): pinned or weighed 2 and up, oldest first."
-  @spec timeline_bookmarks(String.t()) :: [map()]
-  defexport(timeline_bookmarks(resident_id), do: Memories.timeline_bookmarks(resident_id))
+  @doc "Her highest bookmark number, 0 before her first."
+  @spec max_bookmark_number(String.t()) :: non_neg_integer()
+  defexport(max_bookmark_number(resident_id), do: Memories.max_bookmark_number(resident_id))
+
+  @doc """
+  What the timeline can show of her bookmarks (kumbukumbu#51), oldest
+  first: since `since`, the latest `max` pinned or weighed 2 and up;
+  before it, every pin and the latest `max` weighed 3 and up.
+  """
+  @spec timeline_bookmarks(String.t(), DateTime.t(), non_neg_integer()) :: [map()]
+  defexport(timeline_bookmarks(resident_id, since, max),
+    do: Memories.timeline_bookmarks(resident_id, since, max)
+  )
 
   @doc "Pins a bookmark: a decision, by either party."
   @spec pin_bookmark(String.t(), pos_integer(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
@@ -1937,6 +1959,10 @@ defmodule Oneiroi.Kumbukumbu do
   @spec letters(String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
   defexport(letters(resident_id), do: Memories.letters(resident_id))
 
+  @doc "Every house letter's envelope, oldest first (kumbukumbu#241): all of it but its words, labels and keepsake, with its notice; what every read that shows no words takes."
+  @spec envelopes(String.t()) :: [Oneiroi.Kumbukumbu.LetterEnvelopes.t()]
+  defexport(envelopes(resident_id), do: Memories.envelopes(resident_id))
+
   @doc "The writing turn of each of her letters among `numbers`, in one read: `%{number => {turn_ref, from_session}}`."
   @spec letter_turns(String.t(), [integer()]) :: %{
           integer() => {String.t() | nil, String.t() | nil}
@@ -1947,16 +1973,22 @@ defmodule Oneiroi.Kumbukumbu do
   @spec late_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
   defexport(late_answers(resident_id, key), do: Memories.late_answers(resident_id, key))
 
-  @doc "One house letter by number, with the notice that reported it (kumbukumbu#142); nil when none."
+  @doc "One house letter by number, whole, read by its key, with the notice that reported it (kumbukumbu#142, #241); nil when none."
   @spec letter(String.t(), integer()) :: Oneiroi.Kumbukumbu.Store.HouseLetter.t() | nil
   defexport(letter(resident_id, number), do: Memories.letter(resident_id, number))
+
+  @doc "Her house letters among `numbers`, in one read, without their notices."
+  @spec letters_numbered(String.t(), [integer()]) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
+  defexport(letters_numbered(resident_id, numbers),
+    do: Memories.letters_numbered(resident_id, numbers)
+  )
 
   @doc "Whether a letter is a late answer at `key` not yet noticed (kumbukumbu#140, #141)."
   @spec late_answer?(map(), String.t()) :: boolean()
   defexport(late_answer?(letter, key), do: Memories.late?(letter, key))
 
   @doc "The answers waiting at a live work run's key (kumbukumbu#143): the four kinds' answers to exactly that key, unread for it; a read that writes nothing."
-  @spec waiting_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
+  @spec waiting_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.LetterEnvelopes.t()]
   defexport(waiting_answers(resident_id, key), do: Memories.waiting_answers(resident_id, key))
 
   @doc "What folding her letters again from her memory stream would change, writing nothing (kumbukumbu#130): rows with no event, events with no row, rows that differ, by number."

@@ -74,7 +74,9 @@ defmodule Oneiroi.Brain.TurnTest do
     [index] = Enum.filter(rows, &(&1.label == "index"))
     misses = Enum.filter(rows, &(&1.label == "near-miss" and &1.text != ""))
     assert misses != []
-    assert index.reason =~ "60 considered"
+    # The bookmarks the ranked index scored, the nearest it considers,
+    # never every bookmark she has (kumbukumbu#242).
+    assert index.reason =~ "40 considered"
     assert Enum.all?(misses, &(&1.tokens == 0 and &1.reason =~ "Common recall:"))
     assert Enum.all?(misses, &(&1.text =~ "bookmark/"))
 

@@ -37,8 +37,9 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
     words = for c <- noise ++ known, do: %{c | semantic: nil, excerpt: "garden flowers today"}
     unmatched = CommonRecall.select("garden flowers today", words, [], MapSet.new(), limits)
     assert unmatched.ranked == []
-    assert length(unmatched.near_misses) == 27
-    assert Enum.all?(unmatched.near_misses, &(&1.score == 0.0 and &1.origins == []))
+    # Nothing scored them, so none is considered either (kumbukumbu#242).
+    assert unmatched.near_misses == []
+    assert unmatched.considered == []
   end
 
   test "positive 13: canonical ties and duplicate origins survive reordered inputs" do
@@ -132,9 +133,10 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
       )
 
     assert result.ranked == []
-    assert result.considered == [distant.citation]
+    # A record no evidence scored is no consideration (kumbukumbu#242).
+    assert result.considered == []
     refute result.semantic?
-    assert [%{reason: :below_threshold}] = result.near_misses
+    assert result.near_misses == []
   end
 
   test "positive 16: exploration retains draw order without creating considerations or paths" do
@@ -174,7 +176,8 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
     answer = candidate("journal", "2020-02-01/1", "a note", 0.8)
     result = select(noise ++ [answer])
     assert [%{candidate: ^answer}] = result.ranked
-    assert length(result.near_misses) == 30
+    # The noise had no evidence, so it is no near-miss (kumbukumbu#242).
+    assert result.near_misses == []
   end
 
   test "strongest chunk wins before rounds, ties break by chunk then citation and every pair survives" do

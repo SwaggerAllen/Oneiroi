@@ -235,7 +235,7 @@ defmodule Oneiroi.SimaQian.RecordFiles do
   end
 
   defp rendered(resident_id, "letter", %{"number" => n}) do
-    case Enum.find(Kumbukumbu.letters(resident_id), &(&1.number == n)) do
+    case Kumbukumbu.letter(resident_id, n) do
       nil -> []
       l -> [{path(:letter, n), letter_file(l)}]
     end
