@@ -22,8 +22,10 @@ defmodule Oneiroi.RuntimeImageTest do
     # it in the Dockerfile's last stage and in the test below. The
     # audit's checks run in the build stage and in CI alone, never in
     # the service (`mix oneiroi.audit`), so their callers are listed
-    # apart: the docs check reads `git ls-files` (apsu#37).
-    build_time = ["lib/oneiroi/apsu/policies/docs.ex"]
+    # apart: the docs check reads `git ls-files` (apsu#37), and the
+    # docs reader's `--text` reads a pointer's old text from git
+    # (apsu#77), a development tool the service never runs.
+    build_time = ["lib/oneiroi/apsu/docs/graph.ex", "lib/oneiroi/apsu/policies/docs.ex"]
 
     assert callers -- build_time == ["lib/oneiroi/sima_qian/git.ex"]
   end

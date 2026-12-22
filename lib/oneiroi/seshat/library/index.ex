@@ -7,8 +7,10 @@ defmodule Oneiroi.Seshat.Index do
   changed costs three statements of its own (the rows read, the delete
   of edges from the kinds that never mint, the run row) and no model
   call, and the suite budgets exactly that. Every chunk of every changed
-  file goes to the provider in batches under the `embeddings` purpose;
-  a provider that fails writes nothing but the failed run.
+  file goes to the provider in batches under the `embeddings` purpose,
+  and the changed files are written a group at a time as each group is
+  embedded (seshat#15); a provider that fails writes the failed run and
+  nothing beyond the groups already written.
 
   Edges are minted here, from the kinds the registry says cite, and
   resolved nowhere here: resolution is the read's (`Citations`).
@@ -67,20 +69,33 @@ defmodule Oneiroi.Seshat.Index do
     # The unread floor (seshat#98): a chapter she has not read is
     # embedded nowhere, so no search can hand it to her.
     dark = dark(resident_id, changed)
-    texts = Enum.flat_map(changed, &lit_chunks(&1, dark))
+    groups = groups(Enum.map(changed, &{&1, lit_chunks(&1, dark)}), group_bound())
+    zero = %{embedded: 0, chunks: 0, missing: 0}
 
-    case embed(resident_id, model, Enum.map(texts, &elem(&1, 1)), actor) do
-      {:ok, vectors} ->
-        write(resident_id, plan, Enum.zip(texts, vectors), model, actor, run_id)
+    # Each group's vectors are written and let go before the next is
+    # embedded (seshat#15): a re-cut of a whole library holds one group's
+    # vectors, never the library's, and a failure keeps what was written.
+    groups
+    |> Enum.reduce_while({:ok, zero}, fn group, {:ok, figures} ->
+      case embed_group(resident_id, group, model, actor) do
+        {:ok, written} -> {:cont, {:ok, add_figures(figures, written)}}
+        {:error, reason} -> {:halt, {:error, reason, figures}}
+      end
+    end)
+    |> case do
+      {:ok, figures} ->
+        write(resident_id, plan, figures, model, actor, run_id)
 
-      {:error, reason} ->
+      {:error, reason, figures} ->
         record(
           resident_id,
           %IndexRun{
             outcome: "failed",
             reason: reason_text(reason),
             model: model,
-            scanned: length(plan)
+            scanned: length(plan),
+            embedded: figures.embedded,
+            chunks: figures.chunks
           },
           actor
         )
@@ -91,6 +106,50 @@ defmodule Oneiroi.Seshat.Index do
          )}
     end
   end
+
+  # The most chunks one written group holds: four requests' worth.
+  defp group_bound, do: 4 * Config.fetch!(:seshat, :embed_batch_inputs)
+
+  @doc false
+  # Public for its test: the changed documents, each with its chunks, in
+  # order, cut into runs of at most `bound` chunks; a document with more
+  # is a group of its own, and one with none rides with its neighbours.
+  @spec groups([{term(), list()}], pos_integer()) :: [[{term(), list()}]]
+  def groups(entries, bound) do
+    Enum.chunk_while(
+      entries,
+      {[], 0},
+      fn {_doc, chunks} = entry, {group, size} ->
+        n = length(chunks)
+
+        if group != [] and size + n > bound,
+          do: {:cont, Enum.reverse(group), {[entry], n}},
+          else: {:cont, {[entry | group], size + n}}
+      end,
+      fn
+        {[], _} -> {:cont, {[], 0}}
+        {group, _} -> {:cont, Enum.reverse(group), {[], 0}}
+      end
+    )
+  end
+
+  defp embed_group(resident_id, group, model, actor) do
+    texts = Enum.flat_map(group, &elem(&1, 1))
+
+    with {:ok, vectors} <- embed(resident_id, model, Enum.map(texts, &elem(&1, 1)), actor) do
+      by_path = texts |> Enum.zip(vectors) |> Enum.group_by(fn {{{path, _}, _}, _} -> path end)
+      now = Clock.now()
+
+      {:ok,
+       Scope.resident(resident_id, fn ->
+         Enum.reduce(group, %{embedded: 0, chunks: 0, missing: 0}, fn {{doc, content}, _}, acc ->
+           changed(resident_id, doc, content, Map.get(by_path, doc.path, []), model, now, acc)
+         end)
+       end)}
+    end
+  end
+
+  defp add_figures(a, b), do: Map.merge(a, b, fn _key, x, y -> x + y end)
 
   @doc "Paragraphs of admitted, current documents in the opening vector's model."
   def admitted_chunks(id, vector, docs, limit) do
@@ -323,13 +382,12 @@ defmodule Oneiroi.Seshat.Index do
 
   # ---- the write ----
 
-  defp write(resident_id, plan, embedded, model, actor, run_id) do
+  defp write(resident_id, plan, written, model, actor, run_id) do
     now = Clock.now()
-    by_path = Enum.group_by(embedded, fn {{{path, _i}, _text}, _vector} -> path end)
 
     figures =
       Scope.resident(resident_id, fn ->
-        figures = fold_plan(resident_id, plan, by_path, model, now)
+        figures = add_figures(written, fold_plan(plan, now))
         Store.delete_references_of_kinds(Kinds.non_minting())
 
         run = %IndexRun{
@@ -375,7 +433,9 @@ defmodule Oneiroi.Seshat.Index do
     end
   end
 
-  defp fold_plan(resident_id, plan, by_path, model, now) do
+  # What is left once every changed group is written: the pins, the
+  # metadata, the missing files.
+  defp fold_plan(plan, now) do
     Enum.reduce(plan, %{embedded: 0, chunks: 0, missing: 0}, fn
       {:same, _doc}, acc ->
         acc
@@ -385,14 +445,14 @@ defmodule Oneiroi.Seshat.Index do
         acc
 
       {:metadata, doc, content}, acc ->
-        update_metadata(resident_id, doc, content, [])
+        update_metadata(doc.resident_id, doc, content, [])
         acc
 
       {:missing, doc}, acc ->
         missing(doc, now, acc)
 
-      {:changed, doc, content}, acc ->
-        changed(resident_id, doc, content, Map.get(by_path, doc.path, []), model, now, acc)
+      {:changed, _doc, _content}, acc ->
+        acc
     end)
   end
 

@@ -501,12 +501,27 @@ reported when it covers nothing, and the first set is:
   payload fields and call sequences stay in the code unless the rule is
   about them, and the doc's head says where that code lives. Its reason belongs
   in the `.reasons.md` sibling. The story of how it was arrived at is not
-  kept in the docs, since git holds it. A fully retired decision keeps its
-  id, title and complete replacement as one line, and a partly amended
-  one keeps every sentence still in force. A standing doc reads in one
+  kept in the docs, since git holds it. One live text per behaviour
+  (apsu#77): every behaviour is stated in exactly one live decision, and
+  a decision is either live or a pointer, never both. A pointer is its
+  id, its title and one line: `Superseded by <sys>#<n>.`, or `Retired.`
+  followed by what retired it, if anything did. Changing a rule
+  supersedes it: the change adds a decision stating the whole rule as it
+  now stands, naming what it replaces (`Supersedes <sys>#<n>.`; several
+  old rules may fold into one), and turns each old one into a pointer in
+  the same PR. A rule that only adds to an old one is a new decision
+  citing it, and the old decision is not edited. No "(Amended by ...)"
+  note is written: what changes a decision and what cites it are
+  computed by `mix oneiroi.decision` from the forward links. The old
+  text's `.reasons.md` entry keeps its reason and gains one line, `Text
+  until PR #N.`, naming the PR that made it a pointer; git holds the
+  text, and `mix oneiroi.decision <sys>#<n> --chain --text` reads it. In
+  a decision transfer a changed rule is a new proposed decision
+  superseding the old, and the old one becomes a pointer when the build
+  lands, since until then it is still what is built. A standing doc reads in one
   voice, quotes nothing said inside the house except in its epigraph, and
   cites only what resolves inside the repository. A pointer in a
-  retirement, supersession or amendment clause names its system
+  retirement, supersession or citing clause names its system
   (`sunna#94`): a bare `#n` there is the citing doc's own, and is
   written qualified.
 - **A convention change is a change to this file**, in a reviewed commit,

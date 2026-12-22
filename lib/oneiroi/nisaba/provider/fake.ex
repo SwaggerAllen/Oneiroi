@@ -88,6 +88,14 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
     :ok
   end
 
+  @doc "Scripts the embeddings calls from this process to answer `calls` times and then fail, as a provider lost partway through a run would."
+  @spec embed_fail_after(non_neg_integer(), :transport | :schema_invalid) :: :ok
+  def embed_fail_after(calls, kind)
+      when is_integer(calls) and calls >= 0 and kind in [:transport, :schema_invalid] do
+    Process.put(@embed_key, {:fail_after, calls, scripted(kind)})
+    :ok
+  end
+
   # The two port failures, as the adapter answers them.
   defp scripted(:transport),
     do: Error.new(:nisaba_provider_failed, :nisaba_fake_scripted_transport, reason: :scripted)
@@ -211,21 +219,32 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
       {:error, failure} ->
         {:error, failure}
 
-      scripted ->
-        prompt = texts |> Enum.map(&tokens/1) |> Enum.sum()
+      {:fail_after, 0, failure} ->
+        {:error, failure}
 
-        {:ok,
-         %Embedding{
-           model: model,
-           vectors: vectors_for(scripted, texts),
-           usage: %Usage{
-             prompt_tokens: prompt,
-             completion_tokens: 0,
-             cost_nanos: prompt * @nanos_per_token,
-             estimated: false
-           }
-         }}
+      {:fail_after, n, failure} = scripted ->
+        Process.put(@embed_key, {:fail_after, n - 1, failure})
+        answer(model, scripted, texts)
+
+      scripted ->
+        answer(model, scripted, texts)
     end
+  end
+
+  defp answer(model, scripted, texts) do
+    prompt = texts |> Enum.map(&tokens/1) |> Enum.sum()
+
+    {:ok,
+     %Embedding{
+       model: model,
+       vectors: vectors_for(scripted, texts),
+       usage: %Usage{
+         prompt_tokens: prompt,
+         completion_tokens: 0,
+         cost_nanos: prompt * @nanos_per_token,
+         estimated: false
+       }
+     }}
   end
 
   @doc "The width of the fake's vectors."

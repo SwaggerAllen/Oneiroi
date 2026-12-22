@@ -271,6 +271,62 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     assert "scenes/#{day}/2" in targets(build(c, "windows"))
   end
 
+  test "positive 39 a long scene is checked against its range's words without reading them out",
+       c do
+    for n <- 1..40 do
+      at = Clock.now()
+
+      :ok =
+        Kumbukumbu.capture(
+          c.id,
+          c.key,
+          "long-#{n}",
+          at,
+          [
+            %{role: :user, content: "stone#{n} river", sent_at: at, actor: c.actor},
+            %{role: :assistant, content: "Lantern#{n} Meadow_path", sent_at: at, actor: c.actor}
+          ],
+          c.actor
+        )
+    end
+
+    write = fn day, summary ->
+      args = %{
+        "title" => "Long walk",
+        "day" => day,
+        "from_turn" => "long-1",
+        "to_turn" => "long-40",
+        "summary" => summary
+      }
+
+      assert {:ok, _} = Seshat.scene_write(c.id, args, c.actor)
+    end
+
+    # A splice of the first turn, the last and a word inside an
+    # underscore, in another case, adds nothing.
+    write.("2020-03-01", "Stone1, lantern40 and the MEADOW!")
+    # A part of a word is not the word.
+    write.("2020-03-02", "stone1 lant")
+    write.("2020-03-03", "stone1 comet")
+
+    refute "scenes/2020-03-01/1" in targets(build(c, "stone1 lantern40 meadow"))
+    assert "scenes/2020-03-02/1" in targets(build(c, "lant"))
+    assert "scenes/2020-03-03/1" in targets(build(c, "comet"))
+
+    # One label row for the range, however many messages it spans, and
+    # the check answers with keys alone: no message content leaves the
+    # database on a turn.
+    assert [["long-1", "long-40", _, _, false, nil, nil]] =
+             Scope.resident(c.id, fn -> Kumbukumbu.Store.scene_labels([{"long-1", "long-40"}]) end)
+
+    checks = [
+      {7, "long-1", "long-40", ["lantern40", "stone1"]},
+      {8, "long-1", "long-40", ["comet"]}
+    ]
+
+    assert CommonRecall.covered_terms(c.id, checks) == MapSet.new([7])
+  end
+
   test "positive 6 replacement removes only the old stance from rank", c do
     assert {:ok, 2} =
              Eunomia.replace_position(
