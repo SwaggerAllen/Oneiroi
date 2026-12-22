@@ -141,6 +141,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.RetiredWitnessReads
   alias Oneiroi.Seshat.RewriteMaps
   alias Oneiroi.Seshat.Scenes
+  alias Oneiroi.Seshat.Scenes.Ranges, as: SceneRanges
   alias Oneiroi.Seshat.Search
   alias Oneiroi.Seshat.Store.Book
   alias Oneiroi.Seshat.Theme
@@ -148,6 +149,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.UserKinds
   alias Oneiroi.Seshat.Versions
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.SimaQian.Repos
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -1821,6 +1823,24 @@ defmodule Oneiroi.Seshat do
   @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
   @impl Oneiroi.Kumbukumbu.Records
   defexport(recall_metadata_many(id, targets), do: RecordTargets.metadata_many(id, targets))
+
+  @doc "The resident's repository at its head, `{:ok, %{path => blob sha}}`: one tree read, for the turn's reads by sha (apsu#79)."
+  @spec repository_files(String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(repository_files(id), do: Repos.snapshot({:resident, id}))
+
+  @doc "The words of `paths` at the head `files` names, `path => words`, read together through the blob cache (sima-qian#90); a path the tree lacks, or a blob not read, is left out."
+  @spec document_words(String.t(), map(), [String.t()]) :: %{String.t() => String.t()}
+  defexport(document_words(id, files, paths), do: Documents.words(id, files, paths))
+
+  @doc "Memory's records port: the ranges of the scenes named by owner, for their derived facts (seshat#195)."
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(scene_ranges(id, owners), do: SceneRanges.for_owners(id, owners))
+
+  @doc "Memory's records port: the next page of the resident's scene ranges, for a seed of their facts (seshat#195)."
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(scene_page(id, cursor, limit),
+    do: SceneRanges.page(id, cursor, limit)
+  )
 
   @doc "Memory's records port: whether the row a tag or a revision targets exists (kumbukumbu#127)."
   @spec exists(String.t(), String.t(), String.t()) :: :ok | :absent

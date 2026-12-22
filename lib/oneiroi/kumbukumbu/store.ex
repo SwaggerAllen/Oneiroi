@@ -467,7 +467,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def house_letters(resident_id),
     do: Repo.all(from(l in HouseLetter, where: l.resident_id == ^resident_id, order_by: l.number))
 
-  @doc "`resident_id`'s house letters among `numbers`, by number."
+  @doc "`resident_id`'s house letters among `numbers`, whole, oldest first (kumbukumbu#241)."
   @spec house_letters_numbered(String.t(), [integer()]) :: [HouseLetter.t()]
   def house_letters_numbered(_resident_id, []), do: []
 
@@ -493,10 +493,13 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
-  @doc "The house letters addressed to exactly the session `key`, oldest first (kumbukumbu#137, #143)."
-  @spec house_letters_to(String.t()) :: [HouseLetter.t()]
-  def house_letters_to(key),
-    do: Repo.all(from(l in HouseLetter, where: l.to_session == ^key, order_by: l.number))
+  @doc "One of `resident_id`'s house letters by its key (kumbukumbu#241), or nil."
+  @spec house_letter(String.t(), integer()) :: HouseLetter.t() | nil
+  def house_letter(resident_id, number),
+    do:
+      Repo.one(
+        from(l in HouseLetter, where: l.resident_id == ^resident_id and l.number == ^number)
+      )
 
   @doc "The derived labels of records of `kind` among `ids` (kumbukumbu#101), as `{record_id, labels}`."
   def derived_labels(kind, ids),
@@ -2298,6 +2301,23 @@ defmodule Oneiroi.Kumbukumbu.Store do
       FROM ranges r
       JOIN kumbukumbu_message m ON m.resident_id = r.resident_id
         AND m.session_key = r.session_key AND m.sequence BETWEEN r.first AND r.last
+      """,
+      [first, last]
+    ).rows
+  end
+
+  @doc "Each range's session and its first and last sequence, by the ranges `scene_labels/1` reads."
+  def scene_bounds([]), do: []
+
+  def scene_bounds(pairs) do
+    {first, last} = Enum.unzip(pairs)
+
+    Repo.query!(
+      """
+      WITH bounds AS (SELECT DISTINCT a, b FROM unnest($1::text[], $2::text[]) AS t(a, b)),
+      #{@scene_ranges}
+      SELECT DISTINCT ON (r.a, r.b) r.a, r.b, r.session_key, r.first, r.last
+      FROM ranges r ORDER BY r.a, r.b, r.first
       """,
       [first, last]
     ).rows

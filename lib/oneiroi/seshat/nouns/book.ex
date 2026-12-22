@@ -7,6 +7,7 @@ defmodule Oneiroi.Seshat.NounBook do
   import Ecto.Query, only: [from: 2]
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.ContentCache
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -37,19 +38,49 @@ defmodule Oneiroi.Seshat.NounBook do
     end
   end
 
+  @doc """
+  The history as `load/1` reads it, from the head `files` names (`{:ok,
+  %{path => blob sha}}`): its parse held under her and the blob's sha
+  (apsu#79), so an unchanged book is neither read nor parsed again. Inside
+  `once/1` the book this process holds at that sha is used first, and a
+  miss reads through the cache and is held. A head without the file, or
+  one not read, is `load/1`'s.
+  """
+  def load_at(id, {:ok, %{@path => sha}}) when is_binary(sha) do
+    case Process.get(@once) do
+      %{^id => {_, ^sha} = book} -> book
+      _ -> cached(id, sha)
+    end
+  end
+
+  def load_at(id, _files), do: load(id)
+
+  defp cached(id, sha) do
+    parsed =
+      ContentCache.fetch(:noun_book, id, sha, fn ->
+        with {:ok, body} <- Repos.blob({:resident, id}, sha), do: {:ok, Jason.decode!(body)}
+      end)
+
+    case parsed do
+      {:ok, events} -> hold(id, {events, sha})
+      _unread -> load(id)
+    end
+  end
+
   def load(id) do
     case Process.get(@once) do
-      %{^id => book} ->
-        book
-
-      %{} = held ->
-        book = fetch(id)
-        if Process.get(@once), do: Process.put(@once, Map.put(held, id, book))
-        book
-
-      nil ->
-        fetch(id)
+      %{^id => book} -> book
+      _ -> hold(id, fetch(id))
     end
+  end
+
+  defp hold(id, book) do
+    case Process.get(@once) do
+      %{} = held -> Process.put(@once, Map.put(held, id, book))
+      nil -> :ok
+    end
+
+    book
   end
 
   defp fetch(id) do

@@ -119,8 +119,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
 
   def call("letter_rest", args, turn) do
     with n when is_integer(n) <- integer(args["in_reply_to"]),
-         %{} = l <-
-           Enum.find(authorized(turn, Kumbukumbu.letters(turn.resident_id)), &(&1.number == n)) do
+         [l] <- authorized(turn, List.wrap(Kumbukumbu.letter(turn.resident_id, n))) do
       "Rested on letter ##{n} (from #{l.from_name || "your witness"}): if this is its letter wake, nothing is sent in its thread from this wake, and what you say stays here. Outside one, nothing is sent anyway."
     else
       _none -> not_done() <> "no letter has that number; letter_inbox and letter_list show yours."
@@ -167,14 +166,11 @@ defmodule Oneiroi.Brain.Tools.Letters do
   end
 
   def call("letter_list", %{"number" => n} = _args, turn) when not is_nil(n) do
-    case Enum.find(
-           authorized(turn, Kumbukumbu.letters(turn.resident_id)),
-           &(&1.number == integer(n))
-         ) do
-      nil ->
+    case authorized(turn, List.wrap(Kumbukumbu.letter(turn.resident_id, integer(n)))) do
+      [] ->
         not_done() <> "no house letter has that number."
 
-      letter ->
+      [letter] ->
         unless Map.get(turn, :mode) == :trial,
           do:
             Kumbukumbu.read_letters(

@@ -21,6 +21,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Derived
   alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.BookmarkCitations
   alias Oneiroi.Kumbukumbu.CitationArrivals
@@ -34,6 +35,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
   alias Oneiroi.Kumbukumbu.Index
+  alias Oneiroi.Kumbukumbu.LetterEnvelopes
   alias Oneiroi.Kumbukumbu.Madeleine
   alias Oneiroi.Kumbukumbu.MemoryCommands, as: Commands
   alias Oneiroi.Kumbukumbu.MemoryRouter, as: Router
@@ -44,6 +46,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.Traversal.Graph
   alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds
+  alias Oneiroi.Repo
   alias Oneiroi.Scope
 
   # The one name the work runs read the house's letters under
@@ -1850,6 +1853,33 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     do: noticed(Scope.resident(resident_id, fn -> Store.house_letters(resident_id) end))
 
   @doc """
+  Every house letter's envelope, oldest first (kumbukumbu#241): all of
+  it but its words, labels and keepsake, each late answer with its
+  notice. Read from memory, else from her rows without their text.
+  """
+  def envelopes(resident_id) do
+    LetterEnvelopes
+    |> Derived.fetch(resident_id, [LetterEnvelopes.key()], fn keys ->
+      Scope.resident(resident_id, fn -> LetterEnvelopes.compute(resident_id, keys, Repo) end)
+    end)
+    |> Map.get(LetterEnvelopes.key(), [])
+  end
+
+  # The whole letters of `envelopes`, in their order, each with its
+  # notice: one read by number, and none when there are none.
+  defp whole(_resident_id, []), do: []
+
+  defp whole(resident_id, envelopes) do
+    numbers = Enum.map(envelopes, & &1.number)
+
+    rows =
+      Scope.resident(resident_id, fn -> Store.house_letters_numbered(resident_id, numbers) end)
+      |> Map.new(&{&1.number, &1})
+
+    for e <- envelopes, %{} = row <- [rows[e.number]], do: %{row | noticed_as: e.noticed_as}
+  end
+
+  @doc """
   The writing turn of each of her letters among `numbers`, in one read:
   `%{number => {turn_ref, from_session}}`, a number she has no letter
   under left out.
@@ -1880,9 +1910,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   that run's conversation keeps one off this list.
   """
   def late_answers(resident_id, key) when is_binary(key) do
-    resident_id
-    |> letters()
-    |> Enum.filter(&late?(&1, key))
+    whole(resident_id, Enum.filter(envelopes(resident_id), &late?(&1, key)))
   end
 
   @doc """
@@ -1894,9 +1922,24 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def letters_numbered(resident_id, numbers),
     do: Scope.resident(resident_id, fn -> Store.house_letters_numbered(resident_id, numbers) end)
 
-  @doc "One of her letters by number, with its notice (kumbukumbu#142); nil when none."
-  def letter(resident_id, number),
-    do: Enum.find(letters(resident_id), &(&1.number == number))
+  @doc """
+  One of her letters by number, whole, with its notice (kumbukumbu#142),
+  read by its key; nil when none.
+  """
+  def letter(resident_id, number) when is_integer(number) do
+    case Scope.resident(resident_id, fn -> Store.house_letter(resident_id, number) end) do
+      nil ->
+        nil
+
+      row ->
+        noticed_as =
+          Enum.find_value(envelopes(resident_id), &(&1.number == number and &1.noticed_as))
+
+        %{row | noticed_as: noticed_as}
+    end
+  end
+
+  def letter(_resident_id, _number), do: nil
 
   @doc "Whether `letter` is a late answer at `key`, not yet noticed (kumbukumbu#140, #141)."
   def late?(letter, key), do: waiting?(letter, key) and is_nil(letter.noticed_as)
@@ -1907,10 +1950,12 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   one of the four kinds as recorded at write (#140), unread for that
   key. The late answer's membership without its two conditions on the
   run's end. A read alone: it writes nothing, marks nothing read and
-  reads no title or name.
+  reads no title or name. Their envelopes (kumbukumbu#241), never their
+  words.
   """
   def waiting_answers(resident_id, key) when is_binary(key) do
-    Scope.resident(resident_id, fn -> Store.house_letters_to(key) end)
+    resident_id
+    |> envelopes()
     |> Enum.filter(&waiting?(&1, key))
   end
 
@@ -2521,7 +2566,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def inbox(resident_id, session_key) do
     case reader(resident_id, session_key) do
       nil -> []
-      reader -> resident_id |> letters() |> Enum.filter(&unread_by?(&1, reader))
+      reader -> whole(resident_id, Enum.filter(envelopes(resident_id), &unread_by?(&1, reader)))
     end
   end
 

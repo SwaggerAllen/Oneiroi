@@ -1189,6 +1189,9 @@ An effect or an annotation carries words and associations from the turn it was f
 
 The original turn of a legacy filing cannot be reconstructed. Activation and adding a found citation are fresh choices, so their turns supply the restriction we can establish alongside the subject’s. His route has no turn, and an annotation already shown on reads involved no new choice. The subject therefore governs those reads and his route. Distinct private rooms have no shared context in which both sets of words can be shown (Andrew, 226.8/q1).
 
+## #195
+Memory owns the labels but cannot see scenes, and the library sees both, so it hands the range over where it already holds it and the derived facts commit with the row.
+
 ## #196
 
 Each read of the book is a repository round trip and a decode of her whole noun history, and a turn read it at its start, at each recheck and again for its retrieval record. Each write put every noun's side file again, so one observation cost a commit the size of the whole book. A noun the write did not touch projects as it did before, so its file needs no new copy.

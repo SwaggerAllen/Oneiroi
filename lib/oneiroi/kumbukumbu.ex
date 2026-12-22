@@ -60,6 +60,12 @@ defmodule Oneiroi.Kumbukumbu do
       Paragraphs,
       CommonRecall,
       CommonRecall.Candidate,
+      # A scene's derived labels and check (kumbukumbu#240), and the range
+      # the library hands it (seshat#195).
+      SceneFacts,
+      SceneFacts.Range,
+      # Every letter's envelope, derived (kumbukumbu#241).
+      LetterEnvelopes,
       ContextRecord,
       ContextTexts,
       Router,
@@ -1953,6 +1959,10 @@ defmodule Oneiroi.Kumbukumbu do
   @spec letters(String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
   defexport(letters(resident_id), do: Memories.letters(resident_id))
 
+  @doc "Every house letter's envelope, oldest first (kumbukumbu#241): all of it but its words, labels and keepsake, with its notice; what every read that shows no words takes."
+  @spec envelopes(String.t()) :: [Oneiroi.Kumbukumbu.LetterEnvelopes.t()]
+  defexport(envelopes(resident_id), do: Memories.envelopes(resident_id))
+
   @doc "The writing turn of each of her letters among `numbers`, in one read: `%{number => {turn_ref, from_session}}`."
   @spec letter_turns(String.t(), [integer()]) :: %{
           integer() => {String.t() | nil, String.t() | nil}
@@ -1963,7 +1973,7 @@ defmodule Oneiroi.Kumbukumbu do
   @spec late_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
   defexport(late_answers(resident_id, key), do: Memories.late_answers(resident_id, key))
 
-  @doc "One house letter by number, with the notice that reported it (kumbukumbu#142); nil when none."
+  @doc "One house letter by number, whole, read by its key, with the notice that reported it (kumbukumbu#142, #241); nil when none."
   @spec letter(String.t(), integer()) :: Oneiroi.Kumbukumbu.Store.HouseLetter.t() | nil
   defexport(letter(resident_id, number), do: Memories.letter(resident_id, number))
 
@@ -1978,7 +1988,7 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(late_answer?(letter, key), do: Memories.late?(letter, key))
 
   @doc "The answers waiting at a live work run's key (kumbukumbu#143): the four kinds' answers to exactly that key, unread for it; a read that writes nothing."
-  @spec waiting_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
+  @spec waiting_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.LetterEnvelopes.t()]
   defexport(waiting_answers(resident_id, key), do: Memories.waiting_answers(resident_id, key))
 
   @doc "What folding her letters again from her memory stream would change, writing nothing (kumbukumbu#130): rows with no event, events with no row, rows that differ, by number."

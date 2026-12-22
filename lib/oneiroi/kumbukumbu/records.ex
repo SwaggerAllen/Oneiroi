@@ -36,6 +36,21 @@ defmodule Oneiroi.Kumbukumbu.Records do
                       recall_history: 2,
                       bookmark_faces_many: 6
 
+  @doc """
+  The ranges and summaries of the resident's scenes named by owner
+  (`<day>/<number>`), for their derived facts (kumbukumbu#240,
+  seshat#195); an owner with no row is left out.
+  """
+  @callback scene_ranges(resident_id :: String.t(), owners :: [String.t()]) :: [struct()]
+
+  @doc """
+  The next page of the resident's scenes' ranges in order after
+  `cursor` (nil for the first), at most `limit`, for a seed of their
+  derived facts: the ranges, and the next cursor or `:done`.
+  """
+  @callback scene_page(resident_id :: String.t(), cursor :: term() | nil, limit :: pos_integer()) ::
+              {[struct()], term() | :done}
+
   @doc "`:ok` when the row exists for the resident, `:absent` when it does not."
   @callback exists(resident_id :: String.t(), kind :: String.t(), id :: String.t()) ::
               :ok | :absent

@@ -114,6 +114,19 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   end
 
   @doc """
+  Each range's bounds, `{from_turn, to_turn} => [session_key, first,
+  last]`, read as `scene_labels/2` reads its ranges: a bounded batch a
+  statement, each its own transaction. An unresolved range is absent.
+  """
+  def scene_bounds(id, scenes) do
+    for(s <- scenes, do: {s.from_turn, s.to_turn})
+    |> Enum.uniq()
+    |> Enum.chunk_every(@ranges_per_statement)
+    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.scene_bounds(batch) end) end)
+    |> Map.new(fn [a, b, key, first, last] -> {{a, b}, [key, first, last]} end)
+  end
+
+  @doc """
   The keys of the `{key, from_turn, to_turn, terms}` checks whose every
   term is a word in the range's messages, read in resident-scoped
   queries of a bounded batch of ranges each, returning no words.
