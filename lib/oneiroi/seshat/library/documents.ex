@@ -323,6 +323,29 @@ defmodule Oneiroi.Seshat.Documents do
     end
   end
 
+  # The files one `Repos.blobs/2` call reads, as the index reads them.
+  @words_batch 250
+
+  @doc """
+  The words of `paths` at the head `files` names (`path => blob sha`),
+  read together through the blob cache a batch at a time (sima-qian#90),
+  `path => words`: what `fetch/2` answers as content for each, without
+  its row, its discussions or a repository read a file. A path the tree
+  lacks, or a blob that could not be read, is left out.
+  """
+  @spec words(String.t(), map(), [String.t()]) :: %{String.t() => String.t()}
+  def words(resident_id, files, paths) do
+    located = for p <- Enum.uniq(paths), sha = Map.get(files, p), do: {p, sha}
+
+    located
+    |> Enum.chunk_every(@words_batch)
+    |> Enum.flat_map(fn batch ->
+      read = Repos.blobs(repo(resident_id), Enum.map(batch, &elem(&1, 1)))
+      for {p, sha} <- batch, bytes = Map.get(read, sha), is_binary(bytes), do: {p, bytes}
+    end)
+    |> Map.new()
+  end
+
   @doc """
   One document by the name a search hit, a footnote or a citation gives
   it, read as `fetch/2` reads it: a path (`correspondence/<a>/<b>.md`),

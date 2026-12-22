@@ -60,6 +60,10 @@ defmodule Oneiroi.Kumbukumbu do
       Paragraphs,
       CommonRecall,
       CommonRecall.Candidate,
+      # A scene's derived labels and check (kumbukumbu#240), and the range
+      # the library hands it (seshat#195).
+      SceneFacts,
+      SceneFacts.Range,
       ContextRecord,
       ContextTexts,
       Router,

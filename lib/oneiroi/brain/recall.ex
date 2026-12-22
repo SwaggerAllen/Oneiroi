@@ -14,6 +14,7 @@ defmodule Oneiroi.Brain.Recall do
   alias Oneiroi.Kumbukumbu.CommonRecall.Candidate
   alias Oneiroi.Kumbukumbu.Memories
   alias Oneiroi.Kumbukumbu.RecordChunks
+  alias Oneiroi.Kumbukumbu.SceneFacts
   alias Oneiroi.Ref
   alias Oneiroi.Seshat
 
@@ -215,10 +216,14 @@ defmodule Oneiroi.Brain.Recall do
     id = turn.resident_id
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
 
+    # One tree read for both: her documents' words and the noun book are
+    # read by their blobs' shas, through the caches keyed by them (apsu#79).
+    files = Seshat.repository_files(id)
+
     %{
       mirrors: mirrors(id, slug, audience),
-      documents: documents(id),
-      book: Seshat.NounBook.load(id)
+      documents: documents(id, files),
+      book: Seshat.NounBook.load_at(id, files)
     }
   end
 
@@ -537,15 +542,14 @@ defmodule Oneiroi.Brain.Recall do
   end
 
   defp scenes(id, today) do
-    scenes =
-      Seshat.scenes(id, "1970-01-01", today) |> Enum.flat_map(& &1.scenes) |> Enum.with_index()
+    scenes = Seshat.scenes(id, "1970-01-01", today) |> Enum.flat_map(& &1.scenes)
+    # Each scene's labels and restating check, derived (kumbukumbu#240).
+    facts = SceneFacts.for_scenes(id, scenes)
 
-    turns = CommonRecall.scene_labels(id, Enum.map(scenes, &elem(&1, 0)))
-    restated = restated(id, scenes)
-
-    for {s, i} <- scenes,
-        [_ | _] = labels <- [turns[{s.from_turn, s.to_turn}]],
-        adds_information?(s, i, restated) do
+    for s <- scenes,
+        f = facts[SceneFacts.owner(s)],
+        [_ | _] = labels <- [f && f.labels],
+        adds_information?(s, f) do
       people = Enum.join(s.people || [], ", ")
       text = "#{s.title} #{s.from_turn}–#{s.to_turn} #{people} #{s.mood} #{s.summary}"
 
@@ -559,38 +563,12 @@ defmodule Oneiroi.Brain.Recall do
   end
 
   # A structured annotation or a new summary adds information. Repeating a
-  # passage verbatim, including with different punctuation, does not.
-  defp adds_information?(s, i, restated) do
-    normalize(s.summary) != "" and (annotated?(s) or not MapSet.member?(restated, i))
-  end
-
-  defp annotated?(s), do: s.people != [] or s.mood != nil or s.corrects != nil
-
-  # A reordered quotation or a splice across messages adds no new
-  # concepts: every term of the summary is a word of the range. Use only
-  # the range's words and explicit structured facts. The words are
-  # matched in the database, longest term first so a new one ends the
-  # check soonest; reading the range's content out on every turn timed
-  # turn start out on a long transcript.
-  defp restated(id, scenes) do
-    checks =
-      for {s, i} <- scenes, not annotated?(s), (summary = normalize(s.summary)) != "" do
-        terms =
-          summary
-          |> String.split()
-          |> Enum.reject(&(&1 in ~w(the a an and of in to is was)))
-          |> Enum.uniq()
-          |> Enum.sort_by(&{-String.length(&1), &1})
-
-        {i, s.from_turn, s.to_turn, terms}
-      end
-
-    {bare, asked} = Enum.split_with(checks, &(elem(&1, 3) == []))
-    MapSet.union(MapSet.new(bare, &elem(&1, 0)), CommonRecall.covered_terms(id, asked))
-  end
-
-  defp normalize(s),
-    do: Regex.scan(~r/[\p{L}\p{N}]+/u, String.downcase(s || "")) |> Enum.join(" ")
+  # passage verbatim, including with different punctuation, does not: a
+  # reordered quotation or a splice across messages adds no new concepts
+  # when every term of the summary is a word of the range, which the
+  # derived check holds (kumbukumbu#240).
+  defp adds_information?(s, facts),
+    do: SceneFacts.normalize(s.summary) != "" and not facts.restated
 
   defp positions(id) do
     positions = Eunomia.held_positions(id)
@@ -623,7 +601,7 @@ defmodule Oneiroi.Brain.Recall do
   # feeds and correspondence keep their deliberate-only surfaces. Machine
   # copies without source closure cannot be admitted on a folder label.
   @separate ~w(journal scenes archive mail feeds external correspondence portraits nouns)
-  defp documents(id) do
+  defp documents(id, files) do
     # The registry's reads share one transaction; each document's words
     # are then read from the repository with none open.
     {identity, kinds, documents} =
@@ -634,17 +612,26 @@ defmodule Oneiroi.Brain.Recall do
     prefix = MapSet.new(identity, &elem(&1, 0))
     registered = MapSet.new(kinds, & &1.kind)
 
-    for d <- documents,
-        MapSet.member?(registered, d.kind),
-        not MapSet.member?(prefix, d.path),
-        d.kind not in @separate,
-        is_nil(d.missing_at),
-        d.status not in ~w(archive archived tombstone),
-        d.written_by_kind in ["resident", "witness"],
-        is_nil(d.source_repo),
-        not is_nil(d.classified_at),
-        {:ok, %{content: words}} <- [Seshat.document(id, d.path)],
-        is_binary(words) do
+    admitted =
+      for d <- documents,
+          MapSet.member?(registered, d.kind),
+          not MapSet.member?(prefix, d.path),
+          d.kind not in @separate,
+          is_nil(d.missing_at),
+          d.status not in ~w(archive archived tombstone),
+          d.written_by_kind in ["resident", "witness"],
+          is_nil(d.source_repo),
+          not is_nil(d.classified_at),
+          do: d
+
+    # Their words read together by blob sha, never a document at a time.
+    texts =
+      case files do
+        {:ok, tree} -> Seshat.document_words(id, tree, Enum.map(admitted, & &1.path))
+        _unread -> %{}
+      end
+
+    for d <- admitted, words = Map.get(texts, d.path), is_binary(words) do
       labels =
         if d.class_domain || d.class_person,
           do: [%{"person" => d.class_person, "domain" => d.class_domain}],

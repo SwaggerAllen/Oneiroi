@@ -2219,6 +2219,23 @@ defmodule Oneiroi.Kumbukumbu.Store do
     ).rows
   end
 
+  @doc "Each range's session and its first and last sequence, by the ranges `scene_labels/1` reads."
+  def scene_bounds([]), do: []
+
+  def scene_bounds(pairs) do
+    {first, last} = Enum.unzip(pairs)
+
+    Repo.query!(
+      """
+      WITH bounds AS (SELECT DISTINCT a, b FROM unnest($1::text[], $2::text[]) AS t(a, b)),
+      #{@scene_ranges}
+      SELECT DISTINCT ON (r.a, r.b) r.a, r.b, r.session_key, r.first, r.last
+      FROM ranges r ORDER BY r.a, r.b, r.first
+      """,
+      [first, last]
+    ).rows
+  end
+
   @doc """
   The checks whose every term is a whole word of some message in their
   range, case-insensitive. The words are matched where they are stored,

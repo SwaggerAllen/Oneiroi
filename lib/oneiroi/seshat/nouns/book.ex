@@ -7,6 +7,7 @@ defmodule Oneiroi.Seshat.NounBook do
   import Ecto.Query, only: [from: 2]
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.ContentCache
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -15,6 +16,27 @@ defmodule Oneiroi.Seshat.NounBook do
   alias Oneiroi.SimaQian.Repos
 
   @path "nouns/history.json"
+
+  @doc """
+  The history as `load/1` reads it, from the head `files` names (`{:ok,
+  %{path => blob sha}}`): its parse held under her and the blob's sha
+  (apsu#79), so an unchanged book is neither read nor parsed again. A
+  head without the file, or one not read, is `load/1`'s.
+  """
+  def load_at(id, {:ok, %{@path => sha}}) when is_binary(sha) do
+    parsed =
+      ContentCache.fetch(:noun_book, id, sha, fn ->
+        with {:ok, body} <- Repos.blob({:resident, id}, sha), do: {:ok, Jason.decode!(body)}
+      end)
+
+    case parsed do
+      {:ok, events} -> {events, sha}
+      _unread -> load(id)
+    end
+  end
+
+  def load_at(id, _files), do: load(id)
+
   def load(id) do
     case Repos.read({:resident, id}, @path) do
       {:ok, body, sha} -> {Jason.decode!(body), sha}

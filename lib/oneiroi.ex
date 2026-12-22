@@ -93,6 +93,9 @@ defmodule Oneiroi do
       Apsu.Vault,
       Apsu.Vault.Encrypted,
       Projection,
+      # Derived state and the content-addressed cache (apsu#79).
+      Derived,
+      ContentCache,
       Handler,
       Repo,
       Router,
