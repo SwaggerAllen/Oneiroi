@@ -86,8 +86,10 @@ defmodule Oneiroi.Seshat.NounBook do
     {NounView.project(rows, visible, holds), filings}
   end
 
-  def ambient(id, audience, room, scope) do
-    {events, _} = load(id)
+  # `book`, when given, is what `load/1` read: a caller inside a read
+  # transaction loads it first, since the load reads the repository.
+  def ambient(id, audience, room, scope, book \\ nil) do
+    {events, _} = book || load(id)
     inputs = for e <- events, do: %{citation: e["id"], labels: e["labels"]}
     admitted = Kumbukumbu.CommonRecall.admit(id, inputs, room, audience)
     allowed = MapSet.new(admitted, & &1.citation)
@@ -112,7 +114,7 @@ defmodule Oneiroi.Seshat.NounBook do
   Every noun part recall by meaning may embed (kumbukumbu#238), projected
   with no hold: those whose labels are classified, none drawn from a
   private turn. The selection still admits each part per turn under its
-  audience and room, and a hold still keeps it out (`ambient/4`).
+  audience and room, and a hold still keeps it out (`ambient/5`).
   """
   def embeddable(id) do
     {events, _} = load(id)

@@ -206,12 +206,12 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     targets = Enum.uniq(targets)
 
     # Only reads: they share one transaction and set the scope once
-    # (apsu#69, kumbukumbu#198).
-    Scope.batch(fn ->
-      if Code.ensure_loaded?(owner) and function_exported?(owner, :recall_metadata_many, 2),
-        do: owner.recall_metadata_many(id, targets),
-        else: Map.new(targets, &{&1, metadata(id, &1)})
-    end)
+    # (apsu#69, kumbukumbu#198). The owner opens that transaction itself,
+    # since only it knows which of its reads go to the repository over
+    # HTTP and must not be made with a connection held.
+    if Code.ensure_loaded?(owner) and function_exported?(owner, :recall_metadata_many, 2),
+      do: owner.recall_metadata_many(id, targets),
+      else: Scope.batch(fn -> Map.new(targets, &{&1, metadata(id, &1)}) end)
   end
 
   @doc """

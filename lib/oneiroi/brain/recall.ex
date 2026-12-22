@@ -72,14 +72,20 @@ defmodule Oneiroi.Brain.Recall do
     do: assemble(turn, slug, text, %{queries: [{text, vector}]}, carried)
 
   def assemble(turn, slug, _text, %{queries: queries}, carried) do
-    ctx = Oneiroi.Scope.batch(fn -> snapshot(turn, slug, carried) end)
+    # The repository's reads (Gitea, over HTTP) come first, outside the
+    # batch: a transaction held open across them held a pooled
+    # connection for every round trip, and a long one outlived the
+    # pool's checkout and failed the turn's start (2026-12-21).
+    held = repository_reads(turn, slug)
+    ctx = Oneiroi.Scope.batch(fn -> snapshot(turn, slug, carried, held) end)
     retrieve(ctx, queries, :live)
   end
 
   @doc false
-  def compare(turn, fixtures, carried) do
+  def compare(turn, fixtures, carried, held \\ nil) do
     # Comparison holds a read-only snapshot and can only use cached faces.
-    ctx = snapshot(Map.put(turn, :mode, :preview), turn.slug, carried)
+    turn = Map.put(turn, :mode, :preview)
+    ctx = snapshot(turn, turn.slug, carried, held || repository_reads(turn, turn.slug))
 
     for %{text: text, opening: opening} = fixture <- fixtures do
       whole = [{text, opening.whole}]
@@ -116,16 +122,22 @@ defmodule Oneiroi.Brain.Recall do
         Memories.face_matches(ctx.id, ctx.room, vector, ctx.audience, ctx.mode, numbers)
       end
 
+    # Each paragraph's own reads come before the ranking's batch, in a
+    # transaction of their own: the passage and transcript scans cost in
+    # proportion to her whole history, so every paragraph's sharing one
+    # checkout outlived it on a long one (2026-12-21).
+    reads = for {words, vector} <- queries, do: reads(ctx, words, if(mode != :a, do: vector))
+
     Oneiroi.Scope.batch(fn ->
-      rank_queries(ctx, queries, mode, numbers, matches)
+      rank_queries(ctx, queries, numbers, Enum.zip(matches, reads), mode)
     end)
   end
 
-  defp rank_queries(ctx, queries, mode, numbers, matches) do
+  defp rank_queries(ctx, queries, numbers, matches, mode) do
     slug = ctx.slug
 
     results =
-      for {{words, vector}, faces} <- Enum.zip(queries, matches) do
+      for {{_words, vector}, {faces, reads}} <- Enum.zip(queries, matches) do
         base =
           Memories.common_index(
             ctx.id,
@@ -136,7 +148,7 @@ defmodule Oneiroi.Brain.Recall do
             {ctx.room, faces}
           )
 
-        {base, query(ctx, words, base, if(mode != :a, do: vector))}
+        {base, query(ctx, reads, base)}
       end
 
     {bases, prepared} = Enum.unzip(results)
@@ -171,8 +183,8 @@ defmodule Oneiroi.Brain.Recall do
   end
 
   def build(turn, slug, text, base, carried) do
-    ctx = snapshot(turn, slug, carried)
-    prepared = query(ctx, text, base, nil)
+    ctx = snapshot(turn, slug, carried, repository_reads(turn, slug))
+    prepared = query(ctx, reads(ctx, text, nil), base)
 
     select = fn docs ->
       {words, rows} = prepared.(docs)
@@ -194,25 +206,41 @@ defmodule Oneiroi.Brain.Recall do
     Map.put(index, :noun_holds, holds)
   end
 
-  defp snapshot(turn, slug, carried) do
+  # What the snapshot reads from the resident's repository rather than
+  # the database: her registered documents' words, the noun book's
+  # history and a household's pinned mirrors. Each database read among
+  # them is its own short transaction; none is open across a round trip.
+  @doc false
+  def repository_reads(turn, slug) do
+    id = turn.resident_id
+    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+
+    %{
+      mirrors: mirrors(id, slug, audience),
+      documents: documents(id),
+      book: Seshat.NounBook.load(id)
+    }
+  end
+
+  defp snapshot(turn, slug, carried, held) do
     id = turn.resident_id
     room = Kumbukumbu.domain_now(id, turn.session_key)
     today = Local.day(Local.zone(id), Clock.now())
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
     locked = Memories.locked_sessions(id)
     marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
-    origins = Map.get(turn, :recall_origins, []) ++ mirrors(id, slug, audience)
+    origins = Map.get(turn, :recall_origins, []) ++ held.mirrors
 
     sources =
       bookmarks(marks) ++
         journal(id, today, locked) ++
-        scenes(id, today) ++ positions(id) ++ letters(id, locked) ++ documents(id)
+        scenes(id, today) ++ positions(id) ++ letters(id, locked) ++ held.documents
 
     rows =
       CommonRecall.admit(id, sources, room, audience) |> Enum.reject(&(&1.citation in carried))
 
     {docs, alternatives} =
-      Seshat.NounBook.ambient(id, audience, room, Seshat.annotation_room(turn))
+      Seshat.NounBook.ambient(id, audience, room, Seshat.annotation_room(turn), held.book)
 
     {records, extra} = chunked(rows, docs, alternatives, slug, carried)
 
@@ -293,12 +321,22 @@ defmodule Oneiroi.Brain.Recall do
         do: %{ref: r.citation, kind: r.kind, words: r.words}
   end
 
-  defp query(ctx, words, base, vector) do
+  # What a paragraph reads for itself, before its ranking: the routes
+  # its citations name, read first and outside any transaction since a
+  # citation resolves through the library, which may read the
+  # repository over HTTP; then its passage and chunk hits and the
+  # transcript turns those name, sharing one (apsu#69).
+  defp reads(ctx, words, vector) do
     routes = citations(words, ctx.slug, ctx.id)
-    hits = chunks(ctx, vector)
-    requested = Enum.map(ctx.origins ++ hits, & &1.target) ++ Enum.map(routes, &elem(&1, 0))
-    turns = transcripts(ctx, requested)
 
+    Oneiroi.Scope.batch(fn ->
+      hits = chunks(ctx, vector)
+      requested = Enum.map(ctx.origins ++ hits, & &1.target) ++ Enum.map(routes, &elem(&1, 0))
+      %{words: words, routes: routes, hits: hits, turns: transcripts(ctx, requested)}
+    end)
+  end
+
+  defp query(ctx, %{words: words, routes: routes, hits: hits, turns: turns}, base) do
     scored = Enum.map(ctx.rows ++ turns, &bookmark_score(&1, base))
 
     # Reuse the paragraph hits and scores when checking what each hold suppressed.
@@ -586,10 +624,17 @@ defmodule Oneiroi.Brain.Recall do
   # copies without source closure cannot be admitted on a folder label.
   @separate ~w(journal scenes archive mail feeds external correspondence portraits nouns)
   defp documents(id) do
-    prefix = MapSet.new(Oneiroi.AgathosDaimon.identity_context(id), &elem(&1, 0))
-    registered = MapSet.new(Seshat.kinds(id), & &1.kind)
+    # The registry's reads share one transaction; each document's words
+    # are then read from the repository with none open.
+    {identity, kinds, documents} =
+      Oneiroi.Scope.batch(fn ->
+        {Oneiroi.AgathosDaimon.identity_context(id), Seshat.kinds(id), Seshat.documents(id)}
+      end)
 
-    for d <- Seshat.documents(id),
+    prefix = MapSet.new(identity, &elem(&1, 0))
+    registered = MapSet.new(kinds, & &1.kind)
+
+    for d <- documents,
         MapSet.member?(registered, d.kind),
         not MapSet.member?(prefix, d.path),
         d.kind not in @separate,
