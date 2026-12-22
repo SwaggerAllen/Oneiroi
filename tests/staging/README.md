@@ -1,8 +1,58 @@
-# Staging checks (apsu#73)
+# Staging checks (apsu#78)
 
-These are manual dispatch workflows. Neither needs the resident pipeline,
+These are manual dispatch workflows. None needs the resident pipeline,
 a model provider nor a live coder. A run never provisions a service,
-changes a PR, or starts the real queue.
+changes a PR, or starts the real queue. The one thing a run writes is
+the release gate's commit status, below.
+
+## The release gate
+
+Before a release, run the gate once on the tip of staging, by hand:
+
+```sh
+sha=$(gh pr view --repo SwaggerAllen/Oneiroi staging --json headRefOid --jq .headRefOid)
+gh workflow run staging-performance.yml --ref main -f profile=gate -f expected_sha="$sha"
+```
+
+A gate run has three jobs. On the preview, `turns` then `mixed` (about
+14 minutes). Beside it, on a disposable Postgres in the runner, the
+`upgrade` rehearsal (expected 30 to 45 minutes on a hosted runner; four
+minutes of seed, migration and checks on 32 local cores, the rest two
+builds).
+When both finish, the `status` job, the only job with `statuses: write`,
+marks the pinned commit with the context **`staging-performance`**:
+`success` only when every part passed on that commit, `failure` on a
+FAIL, `error` on BLOCKED or INVALID (a part skipped or cancelled
+included), linked to the run. A push to staging moves the release PR's
+head to a commit with no mark, so the release waits for a new gate run.
+Nothing schedules the gate and nothing re-runs it.
+
+**Branch protection (set by hand, in Settings → Branches → the rule
+for `main`, or the ruleset that targets it):** under *Require status
+checks to pass before merging*, add `staging-performance` beside `ci`.
+Pin its source to *GitHub Actions* so only a workflow's token can set it.
+The context appears in the search box only after a gate run has posted
+it once. Leave *Require branches to be up to date* as it is. Every pull
+request into main then needs a gate run on its head, so a fix that must
+reach main goes through staging and a gate run, or by an administrator's
+bypass.
+
+What the gate catches and what it cannot:
+
+- *Turn start* (`turns`): the long-history resident's turn starts at
+  production's scale, through the adapter's real route. Work that scales
+  with her history inside one request shows as latency, a 422 or 500, a
+  span row's pool wait or a pool line in the failure ring.
+- *Upgrade* (`upgrade`): main seeds a tenth of that history and indexes it, the
+  staging commit migrates, then meets its first writes and turn starts.
+  A migration that leaves every document planned as changed shows as a
+  first write that meters the library's embedding tokens, or runs long,
+  or a memory peak.
+- *Not caught*: the in-memory provider answers at once, so a provider
+  call made inside a transaction holds the connection for no time here;
+  it shows in production as a pool timeout under a real provider's
+  latency. Load from several residents at once, the real Gitea, and the
+  production instance's own pool size and data are outside both profiles.
 
 ## Queue rehearsal
 
@@ -64,7 +114,13 @@ gh workflow run staging-journeys.yml --ref main
 gh workflow run staging-performance.yml --ref main -f profile=probe
 gh workflow run staging-performance.yml --ref main -f profile=history
 gh workflow run staging-performance.yml --ref main -f profile=mixed
+gh workflow run staging-performance.yml --ref main -f profile=turns
+gh workflow run staging-performance.yml --ref main -f profile=upgrade
 ```
+
+Only `gate` posts a status. `upgrade` needs no preview, fixture or
+secret: it pins the open release PR's head (or `expected_sha`, which must
+be that head) and runs entirely on the runner.
 
 The browser and performance runner only accepts a successful Render deployment of this repo's
 open staging → main release. It derives the exact preview hostname from
@@ -85,6 +141,30 @@ After forced cancellation retire sessions or discard the isolated preview.
 | probe | First read then ten sequential k6 reads per size | Exact task and live binding on every response, five-second timeout, no dropped iterations |
 | history | First read, one minute warmup, six seconds drain, five minutes at one arrival per second, one minute recovery per size | 300 measured reads per size, zero drops and p95 at most 750 ms |
 | mixed | For each size, 100 seconds at 2 reads/s and 100 seconds at 4 reads/s, with a gap between stages | 600 reads per size, half task detail and one quarter each queue overview and backlog. No dropped reads. Every response must match the fixture. |
+| turns | 3 warm-up and 40 timed turn starts for the long-history resident, one at a time two seconds apart, with her Claude Code adapter's token; then the span rows and failure ring for the interval, with the fixture operator's ops token (about 4 minutes) | Every start answers 201 with a turn; p95 at most 5 s; none at 15 s or more (the pool's bound); the hook's own 20 s limit ends a start. No span row of these starts failed or waited 1 s for a connection; no memory-watch or pool line in the ring. Missing span rows make the run INVALID. |
+| upgrade | main, a production build with the in-memory provider, seeds a tenth of the long history on a disposable Postgres and waits for its jobs; the pinned commit migrates as the image's start does; then five first writes, ten turn starts and the jobs they queue | Migration succeeds within 120 s and 1.2 GB; each write succeeds within 10 s and meters at most 5,000 embedding tokens; the turn budgets above; jobs settle within 30 minutes; node peak at most 1.2 GB; no pool wait of 1 s; no memory-watch or pool line. A seed other than that tenth, or unindexed, is INVALID. Turn starts stop at the first failure. |
+
+The long history's sizes are production's long-history resident's of
+2026-12-21: 135,000 messages of about 2 KB (four a turn, in 41
+conversations, the longest 15,000, the one timed) and 1,125 scenes. No
+count was measured for the rest, so journal rows (750, ten a day), documents
+(600 of about 6 KB), bookmarks (1,500) and nouns (300) are set at 75
+days of daily use. `fixtures/history.exs` holds them, the manifest
+records what was written, and a run refuses a manifest whose counts
+differ. The budgets are provisional. The p95 is a turn the witness waits
+on before her prompt is seen; 15 s is the pool's checkout bound and 20 s
+the turn-start hook's own limit; 1.2 GB is the memory watch's bound
+(apsu#67), below the instance's 2 GiB kill; 5,000 tokens, in the
+in-memory provider's count of about one a word, is some eight fixture
+documents, where one write meters about 640 and the seeded tenth's 60
+documents about 38,000; 120 s is downtime, since a service with
+a disk stops the old instance before the new one starts.
+
+The turn-start profile reads the preview's own records of the run: the
+span rows (apsu#28, every unit kept unless an operator chose a sample)
+and the failure ring (apsu#23), which a restart empties. A restart under
+load shows instead as failed starts. Only counts, timings and the error
+sites are reported, never a message.
 
 J07 requires a fresh seed with the synthetic outside message. Recreate older
 fixtures on an empty preview before running this version. J08 uses the real
