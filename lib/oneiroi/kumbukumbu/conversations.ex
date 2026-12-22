@@ -925,6 +925,17 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
          do: Scope.run(scope, fn -> Store.turn_place(key, turn_ref) end)
   end
 
+  @doc """
+  Whether a turn is in a conversation the scope may read: `turn_place/3`
+  answering, without counting the messages before the turn.
+  """
+  def turn_exists?(scope, key, turn_ref) do
+    case visible(scope, key) do
+      {:ok, _session, _} -> Scope.run(scope, fn -> Store.turn_exists?(key, turn_ref) end)
+      _ -> false
+    end
+  end
+
   @doc "Whether a turn of hers is sealed to a letter's parties (kumbukumbu#95), read under her own scope."
   def turn_sealed?(resident_id, key, turn_ref),
     do: Scope.resident(resident_id, fn -> Store.turn_sealed?(key, turn_ref) end)

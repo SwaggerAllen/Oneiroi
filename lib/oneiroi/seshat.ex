@@ -948,6 +948,13 @@ defmodule Oneiroi.Seshat do
     do: ReportMatches.bookmarks(id, current, vector, floor, mode, numbers)
   )
 
+  @impl Oneiroi.Kumbukumbu.Records
+  @spec bookmark_faces_many(String.t(), map() | nil, list(), float(), atom(), list() | nil) ::
+          [[map()]]
+  defexport(bookmark_faces_many(id, current, vectors, floor, mode, numbers),
+    do: ReportMatches.bookmarks_many(id, current, vectors, floor, mode, numbers)
+  )
+
   @spec annotation_room(map()) :: list() | :outside
   defexport(annotation_room(turn), do: ReportMatches.room(turn))
 

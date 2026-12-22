@@ -289,7 +289,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
 
     ref =
       if is_binary(hit.turn_ref) and
-           match?({_, _}, Kumbukumbu.turn_place({:resident, turn.resident_id}, key, hit.turn_ref)),
+           Kumbukumbu.turn_exists?({:resident, turn.resident_id}, key, hit.turn_ref),
          do: hit.turn_ref
 
     reports = Enum.map(notes(turn, hit), &Uses.report(&1.number, &1.target, "shown beside"))

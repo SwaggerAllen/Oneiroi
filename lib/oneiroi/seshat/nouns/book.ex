@@ -16,28 +16,74 @@ defmodule Oneiroi.Seshat.NounBook do
   alias Oneiroi.SimaQian.Repos
 
   @path "nouns/history.json"
+  @once {__MODULE__, :once}
+
+  @doc """
+  Runs `fun` with each resident's book read at most once in this process
+  while it runs (a turn's assembly, rechecks and capture read the same
+  book), unless a save in this process moves it on, which drops what was
+  read.
+  """
+  def once(fun) do
+    if Process.get(@once) do
+      fun.()
+    else
+      Process.put(@once, %{})
+
+      try do
+        fun.()
+      after
+        Process.delete(@once)
+      end
+    end
+  end
 
   @doc """
   The history as `load/1` reads it, from the head `files` names (`{:ok,
   %{path => blob sha}}`): its parse held under her and the blob's sha
-  (apsu#79), so an unchanged book is neither read nor parsed again. A
-  head without the file, or one not read, is `load/1`'s.
+  (apsu#79), so an unchanged book is neither read nor parsed again. Inside
+  `once/1` the book this process holds at that sha is used first, and a
+  miss reads through the cache and is held. A head without the file, or
+  one not read, is `load/1`'s.
   """
   def load_at(id, {:ok, %{@path => sha}}) when is_binary(sha) do
+    case Process.get(@once) do
+      %{^id => {_, ^sha} = book} -> book
+      _ -> cached(id, sha)
+    end
+  end
+
+  def load_at(id, _files), do: load(id)
+
+  defp cached(id, sha) do
     parsed =
       ContentCache.fetch(:noun_book, id, sha, fn ->
         with {:ok, body} <- Repos.blob({:resident, id}, sha), do: {:ok, Jason.decode!(body)}
       end)
 
     case parsed do
-      {:ok, events} -> {events, sha}
+      {:ok, events} -> hold(id, {events, sha})
       _unread -> load(id)
     end
   end
 
-  def load_at(id, _files), do: load(id)
-
   def load(id) do
+    case Process.get(@once) do
+      %{^id => book} -> book
+      _ -> hold(id, fetch(id))
+    end
+  end
+
+  defp hold(id, book) do
+    case Process.get(@once) do
+      %{} = held -> Process.put(@once, Map.put(held, id, book))
+      nil -> :ok
+    end
+
+    book
+  end
+
+  defp fetch(id) do
     case Repos.read({:resident, id}, @path) do
       {:ok, body, sha} -> {Jason.decode!(body), sha}
       {:error, %{kind: :sima_qian_repos_absent}} -> migrate(id)
@@ -61,14 +107,19 @@ defmodule Oneiroi.Seshat.NounBook do
 
   def save(id, {rows, base}, changes, actor) do
     all = rows ++ changes
+    before = copies(rows)
 
+    # Only the side files the changes moved: rewriting every noun's on
+    # each observation made a write cost the whole book.
     copies =
-      for doc <- NounView.project(all, fn _ -> true end), side <- doc.sides do
-        {:put, side_path(side), Jason.encode!(doc, pretty: true), :any}
+      for {path, text} <- copies(all), Map.get(before, path) != text do
+        {:put, path, text, :any}
       end
 
     text = Jason.encode!(all, pretty: true)
     log = if base, do: {:put, @path, text, base}, else: {:create, @path, text}
+
+    forget(id)
 
     Repos.write(
       {:resident, id},
@@ -76,6 +127,23 @@ defmodule Oneiroi.Seshat.NounBook do
       "Noun history: #{hd(changes)["op"]}",
       Repos.author(actor)
     )
+  end
+
+  defp forget(id) do
+    case Process.get(@once) do
+      %{} = held -> Process.put(@once, Map.delete(held, id))
+      nil -> :ok
+    end
+  end
+
+  defp copies([]), do: %{}
+
+  defp copies(rows) do
+    for doc <- NounView.project(rows, fn _ -> true end),
+        text = Jason.encode!(doc, pretty: true),
+        side <- doc.sides,
+        into: %{},
+        do: {side_path(side), text}
   end
 
   defp side_path("noun/" <> ref), do: "nouns/" <> ref <> ".json"

@@ -46,6 +46,7 @@ defmodule Oneiroi.Brain.Adapter do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Seshat.NounBook
 
   # The runtimes with a note of their own, a closed map so a request
   # names a runtime and never a file.
@@ -135,6 +136,12 @@ defmodule Oneiroi.Brain.Adapter do
            }}
           | {:error, term()}
   def turn(resident_id, session_key, text, %Actor{} = actor, opts) do
+    # The noun book read once for the start's assembly, its rechecks and
+    # its retrieval record, not once by each.
+    NounBook.once(fn -> start(resident_id, session_key, text, actor, opts) end)
+  end
+
+  defp start(resident_id, session_key, text, actor, opts) do
     turn_ref = Kumbukumbu.turn_ref()
     runtime = runtime(opts)
 

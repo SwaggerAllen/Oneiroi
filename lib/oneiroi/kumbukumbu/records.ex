@@ -21,12 +21,20 @@ defmodule Oneiroi.Kumbukumbu.Records do
               map()
             ]
 
+  @doc "`bookmark_faces/6` for each of a turn's vectors (nil for none), the filings read once."
+  @callback bookmark_faces_many(String.t(), map() | nil, [list() | nil], float(), atom(), [
+              integer()
+            ]) :: [[map()]]
+
   @doc "Current retrieval identity and inherited policy for an owner target."
   @callback recall_metadata(String.t(), String.t()) :: map() | nil
   @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
   @callback recall_metadata_many(String.t(), [String.t()]) :: map()
   @callback recall_history(String.t(), [String.t()]) :: map()
-  @optional_callbacks recall_metadata: 2, recall_metadata_many: 2, recall_history: 2
+  @optional_callbacks recall_metadata: 2,
+                      recall_metadata_many: 2,
+                      recall_history: 2,
+                      bookmark_faces_many: 6
 
   @doc """
   The ranges and summaries of the resident's scenes named by owner

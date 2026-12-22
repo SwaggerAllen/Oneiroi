@@ -83,11 +83,17 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     }
   end
 
-  @doc "Source turns, with no texts, read in one resident-scoped batch."
+  # The source turns one label statement names: a turn's records may
+  # name thousands, and one IN list of them all grew with her history.
+  @refs_per_statement 1_000
+
+  @doc "Source turns, with no texts, read in resident-scoped batches of a bounded size, one row a turn."
   def labels(id, refs) do
-    Scope.resident(id, fn ->
-      Store.recall_labels(Enum.uniq(refs -- [nil]) |> Enum.reject(&is_nil/1))
-    end)
+    refs
+    |> Enum.reject(&is_nil/1)
+    |> Enum.uniq()
+    |> Enum.chunk_every(@refs_per_statement)
+    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.recall_labels(batch) end) end)
     |> Enum.group_by(&elem(&1, 0), &label/1)
     |> Map.new(fn {ref, labels} -> {ref, Enum.uniq(labels)} end)
   end
@@ -102,7 +108,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     |> Enum.chunk_every(@ranges_per_statement)
     |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.scene_labels(batch) end) end)
     |> Enum.group_by(fn [a, b | _] -> {a, b} end, fn [_, _, key, account, sealed, person, domain] ->
-      label({nil, key, account, sealed, person, domain, nil})
+      label({nil, key, account, sealed, person, domain})
     end)
     |> Map.new(fn {range, labels} -> {range, Enum.uniq(labels)} end)
   end
@@ -147,11 +153,11 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   def target_turns(_id, []), do: []
   def target_turns(id, targets), do: Scope.resident(id, fn -> Store.target_turns(id, targets) end)
 
-  defp label({_, _, account, sealed, _, _, _}) when is_nil(account) or sealed,
+  defp label({_, _, account, sealed, _, _}) when is_nil(account) or sealed,
     do: %{"kind" => "private"}
 
-  defp label({_, _, _, _, nil, nil, _}), do: %{"kind" => "common_room"}
-  defp label({_, _, _, _, person, domain, _}), do: %{"domain" => domain, "person" => person}
+  defp label({_, _, _, _, nil, nil}), do: %{"kind" => "common_room"}
+  defp label({_, _, _, _, person, domain}), do: %{"domain" => domain, "person" => person}
 
   @doc "Reject missing labels and out-of-room words before ranking. Recheck all sources against the receiving audience."
   def admit(id, rows, room, audience) do
@@ -478,7 +484,15 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
       |> take(limits.explored)
 
     returned = MapSet.union(seen, MapSet.new(explored, & &1.candidate.citation))
-    strongest = all |> Enum.sort_by(&order/1) |> Enum.uniq_by(& &1.candidate.citation)
+
+    # Considered is what some evidence scored (kumbukumbu#242): a record
+    # in the admitted set that nothing reached is no near-miss and no
+    # considered fact, or every turn would write one for each record.
+    strongest =
+      all
+      |> Enum.filter(&scored?/1)
+      |> Enum.sort_by(&order/1)
+      |> Enum.uniq_by(& &1.candidate.citation)
 
     misses =
       for entry <- strongest, entry.candidate.citation not in returned do
@@ -507,6 +521,8 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     end)
     |> Enum.sort_by(&order/1)
   end
+
+  defp scored?(e), do: e.score > 0 or e.pairs != []
 
   defp order(e) do
     chunk =
