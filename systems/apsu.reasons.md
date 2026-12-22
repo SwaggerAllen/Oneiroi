@@ -346,7 +346,7 @@ Queue edits need a complete event history. A disposable database lets
 the scheduler claim work and exercise recovery without exposing a real
 household to those writes or relying on fabricated read projections.
 
-Text until PR #387.
+Text until PR #389.
 
 ## #74
 
