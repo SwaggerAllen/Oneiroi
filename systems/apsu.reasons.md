@@ -346,6 +346,8 @@ Queue edits need a complete event history. A disposable database lets
 the scheduler claim work and exercise recovery without exposing a real
 household to those writes or relying on fabricated read projections.
 
+Text until PR #389.
+
 ## #74
 
 Nothing pruned Oban's job table: every job ever run stayed, a few a
@@ -445,3 +447,51 @@ the old text, which the reason's one line makes findable from the
 pointer. The check reads the forms rather than trusting review to, and
 the floor lets the rule hold for new decisions at once while the sweep
 of the old ones is its own reviewed change.
+
+## #78
+
+One release on 2026-12-21 failed in production three ways that the
+staging checks never exercised, because the only performance profile read
+the task page. A migration left a new column empty, so every existing
+library document planned as changed and the first write after the deploy
+re-embedded the whole library inside the writing request until the node
+ran out of memory (PR #382). A long-history resident's turn start ran
+work that grows with her history inside one transaction past the pool's
+fifteen-second bound: the scene labels' DISTINCT over content (PR #385),
+a lexical scan (PR #386) and provider calls inside the transaction. Each
+grows with history, so a fixture of production's size is the smallest
+one that shows it, and its sizes are the measured ones where they were
+measured and set above daily use where they were not. Writing it through
+the domain's own calls, never as projection rows, keeps the projections,
+files, ranges and streams the ones the code reads; the record files the
+seed queues are swapped for the resident's one backfill, which renders
+the same files in a fraction of the commits.
+
+The turn-start route is the one the hook calls, with the adapter's own
+token, so the path timed is the path that failed. Its budgets come from
+the bounds around it: the hook's 20 s limit, the pool's 15 s bound, and
+a p95 a witness can wait on before her prompt is seen. The preview's own
+span rows and failure ring say what latency cannot: a pool wait, a
+failed unit, a memory line written before the kill.
+
+The preview is created fresh for each release PR and deploys only its
+head, so it cannot hold the previous release's data under the next
+release's code without an operator redeploying a commit by hand. A
+production build on a disposable database in the runner can, and needs
+no preview, credential or secret; the first writes a deploy meets and
+the embedding tokens each meters are what the 2026-12-21 failure would
+have shown. The bounds are the memory watch's (apsu#67) below the 2 GiB
+kill, and downtime, since a service with a disk stops the old instance
+before starting the new. The rehearsal seeds a tenth of the long history:
+at full size the seed alone took 80 minutes on 32 local cores, past what
+a hosted runner's job can hold, while a tenth keeps every kind of row and
+a whole-library re-embed several times the write budget. The full-size
+turn starts are the preview's to time.
+
+Requiring the result while running it only by hand keeps release a
+person's act, as apsu#73 kept it, while making it impossible to forget.
+A commit status, posted by the run's last job alone, ties the result to
+the commit it measured, and GitHub's protection already reads statuses,
+so a push after the run leaves the new head unmarked. Protection itself
+stays in the repository's settings: a workflow that could change it
+could also lift it.

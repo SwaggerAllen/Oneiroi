@@ -13,6 +13,10 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Scope
 
+  # The scene ranges one statement reads: labels and the restating check
+  # are read a bounded batch at a time over a long history.
+  @ranges_per_statement 250
+
   defmodule Candidate do
     @moduledoc false
     @enforce_keys [:citation, :kind, :excerpt, :revision, :labels]
@@ -92,7 +96,11 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   def scene_labels(id, scenes) do
     pairs = Enum.uniq(for s <- scenes, do: {s.from_turn, s.to_turn})
 
-    Scope.resident(id, fn -> Store.scene_labels(pairs) end)
+    # A bounded batch of ranges a statement, each its own transaction, so
+    # no statement or checkout grows with the resident's whole history.
+    pairs
+    |> Enum.chunk_every(@ranges_per_statement)
+    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.scene_labels(batch) end) end)
     |> Enum.group_by(fn [a, b | _] -> {a, b} end, fn [_, _, key, account, sealed, person, domain] ->
       label({nil, key, account, sealed, person, domain, nil})
     end)
@@ -101,17 +109,21 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
   @doc """
   The keys of the `{key, from_turn, to_turn, terms}` checks whose every
-  term is a word in the range's messages, read in one resident-scoped
-  query that returns no words.
+  term is a word in the range's messages, read in resident-scoped
+  queries of a bounded batch of ranges each, returning no words.
   """
   def covered_terms(_id, []), do: MapSet.new()
 
-  def covered_terms(id, checks),
-    do: MapSet.new(Scope.resident(id, fn -> Store.covered_terms(checks) end))
+  def covered_terms(id, checks) do
+    checks
+    |> Enum.chunk_every(@ranges_per_statement)
+    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.covered_terms(batch) end) end)
+    |> MapSet.new()
+  end
 
   def passage_page(id, vector, limit, offset) do
     model = Config.fetch!(:kumbukumbu, :embedding_model)
-    Scope.resident(id, fn -> Store.passage_page(vector, model, limit, offset) end)
+    Scope.resident(id, fn -> Store.passage_page(id, vector, model, limit, offset) end)
   end
 
   @doc """
@@ -120,7 +132,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   its words (kumbukumbu#236).
   """
   def target_turns(_id, []), do: []
-  def target_turns(id, targets), do: Scope.resident(id, fn -> Store.target_turns(targets) end)
+  def target_turns(id, targets), do: Scope.resident(id, fn -> Store.target_turns(id, targets) end)
 
   defp label({_, _, account, sealed, _, _, _}) when is_nil(account) or sealed,
     do: %{"kind" => "private"}
@@ -147,7 +159,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
   @doc """
   Whether a record with these labels may be embedded for recall by
-  meaning (kumbukumbu#238): classified, and nothing private, sealed or
+  meaning (kumbukumbu#239): classified, and nothing private, sealed or
   unlabelled among them. The query still admits each record per turn.
   """
   def embeddable?(labels), do: classified?(labels)

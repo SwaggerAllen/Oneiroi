@@ -1,8 +1,11 @@
+Code.require_file("history.exs", __DIR__)
+
 defmodule StagingFixture do
   @moduledoc false
   alias Oneiroi.{Actor, AgathosDaimon, Config, Gaia, Kumbukumbu, Repo, Scope, Sunna}
   alias Oneiroi.Kumbukumbu.Store.HouseLetter
   alias Oneiroi.Sunna.QueueStore
+  alias StagingFixture.History
 
   @manifest "/tmp/oneiroi-staging.json"
   @timeout 180_000
@@ -30,10 +33,12 @@ defmodule StagingFixture do
       :ok = File.chmod(@manifest, 0o600)
       small = seed("small", 101, 1_000)
       aged = seed("aged", 202, 400_000)
+      long = long()
+      ops = operator()
       analyze!()
 
-      :ok =
-        IO.binwrite(io, Jason.encode!(%{serviceId: service, sha: sha, small: small, aged: aged}))
+      manifest = %{serviceId: service, sha: sha, small: small, aged: aged, long: long, ops: ops}
+      :ok = IO.binwrite(io, Jason.encode!(manifest))
     end)
   end
 
@@ -54,13 +59,59 @@ defmodule StagingFixture do
     end
   end
 
-  # The application role does not own the table. PostgreSQL silently skips
+  # The application role does not own the tables. PostgreSQL silently skips
   # ANALYZE there, so use the same maintenance connection as the release.
+  # The whole database: the long history wrote to most of its tables.
   defp analyze! do
     {:ok, %{messages: []}, _} =
       Ecto.Migrator.with_repo(Repo.Migrator, fn repo ->
         repo.query!("ANALYZE public.kumbukumbu_context_injection", [], timeout: @timeout)
+        repo.query!("ANALYZE", [], timeout: 1_800_000)
       end)
+  end
+
+  # The turn-start profile's resident (apsu#78): production's long history,
+  # written through the domain calls, and the token her Claude Code's
+  # turn-start hook would carry. The in-memory provider takes any key; with
+  # none, nothing is embedded and no library is indexed.
+  defp long do
+    email = "fixture-long@oneiroi.invalid"
+    password = Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+    {:ok, account} = Gaia.create_account(email, password, Actor.platform())
+    actor = Actor.new(:witness, account)
+    key = "fake-" <> Base.encode16(:crypto.strong_rand_bytes(8))
+    :ok = Gaia.store_key(account, key, actor)
+    {:ok, resident} = AgathosDaimon.create_fixture("Fixture long", "fixture-long", account, actor)
+    seeded = History.seed(resident, account)
+
+    # A short seed never passes for production's history.
+    for {name, n} <- seeded.counts,
+        Map.has_key?(History.sizes(), name),
+        do: ^n = Map.fetch!(History.sizes(), name)
+
+    {:ok, token} = AgathosDaimon.register_adapter(resident, "claude-code", "brain", actor)
+
+    %{
+      email: email,
+      resident: resident,
+      session: seeded.session,
+      token: token,
+      counts: seeded.counts
+    }
+  end
+
+  # The fixture operator: the only super admin of this preview, and its ops
+  # token, which reads the span rows and the failure ring (apsu#28, #23).
+  defp operator do
+    email = "fixture-operator@oneiroi.invalid"
+    password = Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+    {:ok, account} = Gaia.create_account(email, password, Actor.platform())
+    {:ok, _} = Gaia.console_operator(email)
+
+    {:ok, raw, _hash} =
+      Gaia.issue_token(account, "staging-ops", Actor.new(:witness, account), scope: "ops")
+
+    raw
   end
 
   defp seed(size, number, count) do

@@ -368,7 +368,12 @@ defmodule Oneiroi.Kumbukumbu do
        default: "400",
        tag: :bound,
        usage:
-         "how many chunks one record-chunk refresh embeds for a resident (kumbukumbu#238): journal rows, scenes, positions, open letters and noun parts are taken while their chunks fit, the first always, so a backlog is worked through over several runs rather than one long one; a guess, matching the passage runs' bound"},
+         "how many chunks one record-chunk refresh embeds for a resident (kumbukumbu#239): journal rows, scenes, positions, open letters and noun parts are taken while their chunks fit, the first always, so a backlog is worked through over several runs rather than one long one; a guess, matching the passage runs' bound"},
+      {:record_chunks_enabled, "KUMBUKUMBU_RECORD_CHUNKS_ENABLED",
+       cast: :boolean,
+       default: "true",
+       usage:
+         "whether the record-chunk worker runs at all (kumbukumbu#239): true or false. False stops its ten-minute tick from queuing a pass and makes a pass already queued end without reading, for an operator to stop its load without a deploy; the chunks already written still answer"},
       {:embedding_width, "KUMBUKUMBU_EMBEDDING_WIDTH",
        cast: :integer,
        default: "1536",

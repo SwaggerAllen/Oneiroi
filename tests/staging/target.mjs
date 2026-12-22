@@ -1,3 +1,5 @@
+import { historySizes } from './performance/turns.mjs';
+
 const repo = 'SwaggerAllen/Oneiroi';
 
 export class Blocked extends Error {}
@@ -18,7 +20,8 @@ export async function github(path) {
 
 // No URLs from workflow inputs or the fixture file. Both the PR and the
 // deployment status have to independently identify this exact preview.
-export async function resolveTarget(read, expected) {
+// The open staging → main release PR and its head, which a gate run pins.
+export async function releaseHead(read, expected) {
   const prs = await read('/pulls?state=open&head=SwaggerAllen:staging&base=main');
   const pr = prs[0];
   requireMatch(
@@ -33,6 +36,11 @@ export async function resolveTarget(read, expected) {
   );
   const sha = pr.head.sha;
   requireMatch(/^[a-f0-9]{40}$/.test(sha) && (!expected || expected === sha), 'staging SHA mismatch');
+  return { pr, sha };
+}
+
+export async function resolveTarget(read, expected) {
+  const { pr, sha } = await releaseHead(read, expected);
   const env = 'staging - oneiroi PR #' + pr.number;
   const [deploy] = await read(
     '/deployments?ref=staging&environment=' + encodeURIComponent(env) + '&per_page=1',
@@ -79,6 +87,18 @@ export function checkManifest(target, data) {
   requireMatch(
     ['number', 'email', 'title'].every((k) => data.small[k] !== data.aged[k]),
     'fixtures overlap',
+  );
+  const long = data.long;
+  requireMatch(
+    /^[0-9a-f-]{36}$/.test(long?.resident ?? '') &&
+      ['session', 'token'].every((k) => typeof long[k] === 'string' && long[k].length >= 16) &&
+      typeof data.ops === 'string' &&
+      data.ops.length >= 32,
+    'incomplete long history',
+  );
+  requireMatch(
+    Object.entries(historySizes).every(([k, n]) => long.counts?.[k] === n),
+    'wrong long history sizes',
   );
 }
 

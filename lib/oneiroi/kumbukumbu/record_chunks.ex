@@ -1,6 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.RecordChunks do
   @moduledoc """
-  The record chunks (kumbukumbu#238): journal rows, scenes, positions,
+  The record chunks (kumbukumbu#239): journal rows, scenes, positions,
   open letters and noun parts, each cut at its paragraphs as turns and
   documents are (kumbukumbu#229) and embedded off the turn, so that a
   paragraph of the turn's opening reaches them by meaning (kumbukumbu#236).

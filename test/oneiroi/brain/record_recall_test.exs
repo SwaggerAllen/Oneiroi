@@ -1,15 +1,17 @@
 defmodule Oneiroi.Brain.RecordRecallTest do
   # Journal rows, scenes, positions, open letters and noun parts reached
-  # by meaning (kumbukumbu#236, kumbukumbu#238).
+  # by meaning (kumbukumbu#236, kumbukumbu#239).
   use Oneiroi.DataCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.StatementBudget
 
   alias Oneiroi.{Actor, Config, Eunomia, Fixtures, Kumbukumbu, Repo, Scope, Seshat, SimaQian}
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Brain.{Recall, RecallInventory, RecordChunkWorker}
-  alias Oneiroi.Kumbukumbu.RecordChunks
+  alias Oneiroi.Kumbukumbu.{RecordChunks, Store}
   alias Oneiroi.Kumbukumbu.Store.{HouseLetter, Message, RecordChunk}
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat.Nouns
@@ -359,5 +361,103 @@ defmodule Oneiroi.Brain.RecordRecallTest do
     Fake.clear()
     assert {:ok, %{records: rest, more: false}} = refresh(c)
     assert written + rest == total
+  end
+
+  test "the switch off stops the tick and ends a queued pass without reading", c do
+    configure(%{{:kumbukumbu, :record_chunks_enabled} => false})
+    assert :ok = RecordChunkWorker.run(%{})
+    refute_enqueued(worker: RecordChunkWorker)
+
+    {result, n} =
+      count_statements(fn -> RecordChunkWorker.run(%{"resident_id" => c.id, "pass" => 0}) end)
+
+    assert {:ok, 0} == {result, n}
+    assert chunked_refs(c) == []
+  end
+
+  test "a failing pass waits before each retry, and the tick queues no second pass beside it",
+       c do
+    assert RecordChunkWorker.__opts__()[:max_attempts] == 3
+    assert RecordChunkWorker.backoff(%Oban.Job{attempt: 1}) == 600
+    assert RecordChunkWorker.backoff(%Oban.Job{attempt: 2}) == 1200
+
+    {:ok, job} = Jobs.enqueue(RecordChunkWorker, %{"resident_id" => c.id, "pass" => 3})
+
+    Scope.platform(fn ->
+      Repo.update_all(from(j in Oban.Job, where: j.id == ^job.id), set: [state: "retryable"])
+    end)
+
+    assert :ok = RecordChunkWorker.run(%{})
+    refute_enqueued(worker: RecordChunkWorker, args: %{"resident_id" => c.id, "pass" => 0})
+  end
+
+  test "a pass reads a long history's scenes a bounded batch a statement", c do
+    turns =
+      for n <- 1..30 do
+        ref = "long-#{n}"
+        at = Clock.now()
+        message = %{role: :user, content: "stone river #{n}", sent_at: at, actor: c.actor}
+        :ok = Kumbukumbu.capture(c.id, c.key, ref, at, [message], c.actor)
+        ref
+      end
+
+    pairs = for {a, i} <- Enum.with_index(turns), b <- Enum.drop(turns, i), do: {a, b}
+    pairs = Enum.take(pairs, 300)
+    at = Clock.now()
+
+    Scope.resident(c.id, fn ->
+      Repo.insert!(%SceneDay{resident_id: c.id, day: "2020-03-01"})
+
+      for {{a, b}, n} <- Enum.with_index(pairs, 1) do
+        Repo.insert!(%Scene{
+          resident_id: c.id,
+          day: "2020-03-01",
+          number: n,
+          kind: "scene",
+          at: at,
+          summary: "a walk by the water #{n}",
+          from_turn: a,
+          to_turn: b,
+          people: []
+        })
+      end
+    end)
+
+    {rows, statements} = statements(fn -> Recall.embeddable(c.id) end)
+    assert Enum.count(rows, &(&1.kind == "scenes")) >= 300
+
+    labels = Enum.filter(statements, &(&1 =~ "SELECT DISTINCT r.a, r.b"))
+    restated = Enum.filter(statements, &(&1 =~ "WITH wanted AS"))
+    # 302 ranges, 250 a statement.
+    assert length(labels) == 2
+    assert length(restated) == 2
+  end
+
+  test "the paragraph passages read are the resident's own, the row policy aside", c do
+    a = Fixtures.account!()
+    w = Actor.new(:witness, a.id)
+    other = Fixtures.resident!(a)
+    me = Actor.new(:resident, other.id, "fake/model")
+    :ok = Oneiroi.Gaia.store_key(a.id, "sk-or-test", w)
+    {:ok, key} = Kumbukumbu.main_session(other.id, a.id, w)
+    at = Clock.now()
+    message = %{role: :user, content: "hello there", sent_at: at, actor: w}
+    :ok = Kumbukumbu.capture(other.id, key, "theirs", at, [message], me)
+    {:ok, _} = Kumbukumbu.refresh_passages(other.id, me)
+    {:ok, _} = Kumbukumbu.refresh_passages(c.id, c.actor)
+
+    model = Config.fetch!(:kumbukumbu, :embedding_model)
+    v = vector("hello there")
+
+    # Under the platform scope the policy lets every row through: only
+    # the query's own predicate keeps the other resident's passages out.
+    {mine, theirs} =
+      Scope.platform(fn ->
+        {Store.passage_page(c.id, v, model, 50, 0), Store.passage_page(other.id, v, model, 50, 0)}
+      end)
+
+    assert mine != [] and theirs != []
+    assert Enum.all?(mine, &(&1.session == c.key))
+    assert Enum.all?(theirs, &(&1.session == key))
   end
 end
