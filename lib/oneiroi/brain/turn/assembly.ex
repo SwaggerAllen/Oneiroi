@@ -450,13 +450,19 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # its start (`adapter_prefix/3`), so the turn's assembly is this and
   # `turn_sections/3`, in that order, and nothing else.
   def prefix_sections(row, turn) do
-    # The database's reads share one transaction (apsu#69); the identity
-    # files' backup pins are read from the repository over HTTP after it
-    # ends, never with a connection held.
+    # Which plugins are on is read first and outside any transaction: a
+    # resident's first read records her carried-over plugins, a command
+    # whose projection needs a connection of its own, so a transaction
+    # held across it waited out the dispatch and read no plugins at all.
+    # The database's reads then share one transaction (apsu#69); the
+    # identity files' backup pins are read from the repository over HTTP
+    # after it ends, never with a connection held.
+    active = Plugins.active(Plugins.prefix(), turn)
+
     {{prompt, files}, contract, plugins} =
       Oneiroi.Scope.batch(fn ->
         {prefix(row, turn), Oneiroi.AgathosDaimon.contract_text(turn.resident_id),
-         Plugins.prefix() |> Plugins.active(turn) |> Enum.flat_map(& &1.sections(turn, %{}))}
+         Enum.flat_map(active, & &1.sections(turn, %{}))}
       end)
 
     provenance = ContextCitations.identity(row, turn, files)
