@@ -195,6 +195,12 @@ defmodule Oneiroi.Seshat do
        tag: :bound,
        usage:
          "the most characters one embedding request carries, about 100,000 tokens at four bytes a token, under OpenAI's documented 300,000 tokens a request; a bound, not measured"},
+      {:path_history_reads, "SESHAT_PATH_HISTORY_READS",
+       cast: :integer,
+       default: "4",
+       tag: :bound,
+       usage:
+         "the most path histories read from the repository at once when a batch of pinned documents is placed (seshat#197): each is a round trip to Gitea and its blobs, read one after another for a household's mirrors was a turn's whole budget; a bound, not measured"},
       {:document_bytes, "SESHAT_DOCUMENT_BYTES",
        cast: :integer,
        default: "262144",

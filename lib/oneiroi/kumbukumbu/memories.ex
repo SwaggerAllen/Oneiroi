@@ -583,6 +583,14 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   @spec with_domains(String.t()) :: [map()]
   def with_domains(resident_id), do: Domains.attach(resident_id, bookmarks(resident_id))
 
+  # The pinned bookmarks alone, as `with_domains/1` gives each: with no
+  # turn's rows to hand (the context's prefix), every bookmark's tags and
+  # anchor domain were read to keep the few pinned (kumbukumbu#243).
+  defp pinned_with_domains(resident_id) do
+    rows = tree_tags(resident_id, Scope.resident(resident_id, fn -> Store.pinned_bookmarks() end))
+    Domains.attach(resident_id, rows)
+  end
+
   # The current domain of `session_key` and the bookmarks split by it:
   # those that may be put in front of a turn there, and the others.
   defp split(resident_id, session_key, bookmarks) do
@@ -1065,7 +1073,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   """
   @spec pins(String.t(), String.t() | nil, [map()] | nil) :: [map()]
   def pins(resident_id, session_key, rows \\ nil) do
-    pinned = Enum.filter(rows || with_domains(resident_id), & &1.pinned_at)
+    pinned = Enum.filter(rows || pinned_with_domains(resident_id), & &1.pinned_at)
     {_current, in_domain, _other} = split(resident_id, session_key, pinned)
 
     Enum.sort_by(in_domain, & &1.number)
@@ -1693,9 +1701,30 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   witness. With none of hers it is the common room, never unclassified.
   Any other letter is inside her dyad and counts as it stands.
   """
-  def letter_labels(resident_id, %{link: %{"direction" => "from"}} = letter) do
-    persons = dyad_persons(resident_id)
+  def letter_labels(resident_id, %{link: %{"direction" => "from"}} = letter),
+    do: honoured_labels(resident_id, dyad_persons(resident_id), letter)
 
+  def letter_labels(_resident_id, letter), do: Map.get(letter, :labels)
+
+  @doc """
+  `letter_labels/2` for many letters, `number => labels`: her dyad's
+  persons read once for all of them, where one read a letter grew a
+  turn's start with her letters (kumbukumbu#243).
+  """
+  def letters_labels(resident_id, letters) do
+    persons =
+      if Enum.any?(letters, &from_sibling?/1), do: dyad_persons(resident_id), else: []
+
+    Map.new(letters, fn
+      %{link: %{"direction" => "from"}} = l ->
+        {l.number, honoured_labels(resident_id, persons, l)}
+
+      l ->
+        {l.number, Map.get(l, :labels)}
+    end)
+  end
+
+  defp honoured_labels(resident_id, persons, letter) do
     honoured =
       for l <- List.wrap(Map.get(letter, :labels)),
           is_map(l),
@@ -1708,8 +1737,6 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
     if honoured == [], do: [%{"kind" => "common_room"}], else: honoured
   end
-
-  def letter_labels(_resident_id, letter), do: Map.get(letter, :labels)
 
   defp dyad_persons(resident_id) do
     witness =
