@@ -2341,56 +2341,280 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
-  # Number within the canonical turn, including both sides. The ordinal
-  # breaks distance ties independently of how old the turn is.
-  defp indexed_turns(id, model) do
-    from(p in Passage,
-      where: p.resident_id == ^id,
-      join: m in Message,
-      on:
-        m.resident_id == p.resident_id and m.session_key == p.session_key and
-          m.sent_at == p.sent_at and m.hash == p.hash,
-      join: s in Session,
-      on: s.resident_id == m.resident_id and s.key == m.session_key,
-      where: p.paragraph and p.model == ^model and not is_nil(m.turn_ref),
-      where: not s.private and not m.sealed and not is_nil(m.account_id),
-      where: m.role in ["user", "assistant"]
-    )
+  # The nearest transcript passages, read in two bounded statements
+  # (kumbukumbu#244). The candidates are her nearest paragraph passages
+  # from the passage table alone, `fetch` of them past the cursor; the
+  # doors and each one's ordinal within its turn are read after, for the
+  # candidates' turns alone. The rows come back in today's order
+  # (distance, ordinal, citation) with the cursor the next page starts
+  # from, or nil when no passage of hers is left past this page.
+  #
+  # A page ends at its last distance: the passages tied there may run on
+  # past the fetch, so they wait for the next page, which starts at that
+  # distance, and the order across pages stays the order of one list. A
+  # fetch tied at one distance throughout is taken whole, the next page
+  # starting past its last passage.
+  #
+  # A statement cancelled by the read's timeout answers `{:error, _}`
+  # here, never raised: raised through a scope's transaction it would
+  # fail the whole turn's.
+  def passage_page(id, vector, model, fetch, cursor, approximate) do
+    with {:ok, candidates} <-
+           canceled(fn -> passage_candidates(id, vector, model, fetch, cursor, approximate) end),
+         {taken, next} = passage_edge(candidates, fetch),
+         {:ok, rows} <- canceled(fn -> passage_doors(id, model, taken) end) do
+      {rows, next}
+    end
   end
 
-  # Page past closed doors before counting the nearest admitted chunks.
-  # The resident's own passages by name: the row policy's OR (resident or
-  # account) alone left the planner every resident's passages to rank.
-  def passage_page(id, vector, model, limit, offset) do
-    ranked =
-      from([p, m, _s] in indexed_turns(id, model),
-        windows: [
-          source: [
-            partition_by: [m.session_key, m.turn_ref],
-            order_by: [m.sequence, m.position, p.part]
-          ]
-        ],
+  defp passage_edge(rows, fetch) when length(rows) < fetch, do: {rows, nil}
+
+  defp passage_edge([%{distance: d} | _] = rows, _) do
+    case List.last(rows) do
+      %{distance: ^d} = last -> {rows, {:after, d, passage_key(last)}}
+      %{distance: edge} -> {Enum.filter(rows, &(&1.distance < edge)), {:from, edge}}
+    end
+  end
+
+  @doc false
+  # `fun`'s statement, `{:error, :timeout}` when the statement timeout
+  # cancelled it. Run in a savepoint of its own (`@savepoint`), the
+  # transaction is usable after.
+  def canceled(fun) do
+    {:ok, fun.()}
+  rescue
+    e in Postgrex.Error ->
+      if match?(%{postgres: %{code: :query_canceled}}, e),
+        do:
+          {:error,
+           Oneiroi.Kumbukumbu.Error.caught(
+             :kumbukumbu_passages_timed_out,
+             :kumbukumbu_passage_read_timeout,
+             e
+           )},
+        else: reraise(e, __STACKTRACE__)
+  end
+
+  @hnsw "kumbukumbu_passage_paragraph_hnsw"
+
+  @doc """
+  Whether the passage read may use the approximate index (kumbukumbu#244):
+  pgvector 0.8 or later, for its iterative scans, with the index built and
+  valid. Read once a node and kept until the background build (apsu#82)
+  forgets it on building the index; any other answer reads exactly.
+  """
+  def passage_index? do
+    case :persistent_term.get({__MODULE__, :passage_index}, nil) do
+      nil ->
+        found = passage_index_found?()
+        :persistent_term.put({__MODULE__, :passage_index}, found)
+        found
+
+      found ->
+        found
+    end
+  end
+
+  defp passage_index_found? do
+    %{rows: rows} =
+      Repo.query!(
+        "SELECT e.extversion, EXISTS (SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid " <>
+          "WHERE c.relname = $1 AND i.indisvalid) FROM pg_extension e WHERE e.extname = 'vector'",
+        [@hnsw]
+      )
+
+    case rows do
+      [[version, true]] -> iterative_scans?(version)
+      _ -> false
+    end
+  end
+
+  @doc false
+  def iterative_scans?(version) do
+    case Version.parse(version) do
+      {:ok, v} -> Version.compare(v, "0.8.0") != :lt
+      :error -> false
+    end
+  end
+
+  @doc """
+  Runs `fun`, a passage read answering `{:ok, result}` or `{:error, _}`, under a statement timeout of `ms` (kumbukumbu#244), set on
+  the transaction it joins and put back after. Each passage statement
+  runs in a savepoint of its own, so the transaction is usable again
+  after one is cancelled. With
+  `approximate`, the index's scans are iterative (pgvector 0.8) and
+  search as wide as `fetch`.
+  """
+  def passage_bounded(ms, approximate, fetch, fun) do
+    %{rows: [[was | _]]} =
+      if approximate,
+        do:
+          Repo.query!(
+            "SELECT w.was, set_config('statement_timeout', $1, true), " <>
+              "set_config('hnsw.iterative_scan', 'relaxed_order', true), " <>
+              "set_config('hnsw.ef_search', $2, true) " <>
+              "FROM (SELECT current_setting('statement_timeout') AS was OFFSET 0) w",
+            ["#{ms}ms", "#{min(max(fetch, 40), 1000)}"]
+          ),
+        else:
+          Repo.query!(
+            "SELECT w.was, set_config('statement_timeout', $1, true) " <>
+              "FROM (SELECT current_setting('statement_timeout') AS was OFFSET 0) w",
+            ["#{ms}ms"]
+          )
+
+    try do
+      fun.()
+    after
+      Repo.query!("SELECT set_config('statement_timeout', $1, true)", [was])
+    end
+  end
+
+  # A cancelled statement rolls back to its own savepoint, not the
+  # transaction (kumbukumbu#244).
+  @savepoint [mode: :savepoint]
+
+  # Her nearest paragraph passages of the model, from the passage table
+  # alone: no join, no window. Approximate, the index orders them by the
+  # vectors at half precision and the scan's order is relaxed, so they
+  # are put in order again by their exact distances; exact, the ordering
+  # is one the index cannot serve, so the planner computes every one.
+  @doc false
+  def passage_candidates(id, vector, model, fetch, cursor, approximate) do
+    base =
+      from(p in Passage,
+        where: p.resident_id == ^id and p.model == ^model and p.paragraph,
+        where: ^passage_after(cursor, vector),
+        limit: ^fetch,
         select: %{
-          session: m.session_key,
-          ref: m.turn_ref,
-          ordinal: over(row_number(), :source),
-          hash: m.hash,
-          text: p.text,
+          session_key: p.session_key,
+          sent_at: p.sent_at,
+          hash: p.hash,
+          part: p.part,
           distance: cosine_distance(p.embedding, ^vector)
         }
       )
 
+    nearest =
+      if approximate,
+        do:
+          from(p in base,
+            order_by:
+              fragment(
+                "(?::halfvec(1536)) <=> ((?::vector)::halfvec(1536))",
+                p.embedding,
+                ^vector
+              )
+          ),
+        else:
+          from(p in base,
+            order_by: [
+              cosine_distance(p.embedding, ^vector),
+              p.session_key,
+              p.sent_at,
+              p.hash,
+              p.part
+            ]
+          )
+
     Repo.all(
-      from(r in subquery(ranked),
-        order_by: [
-          r.distance,
-          r.ordinal,
-          fragment("concat('transcript/', ?, '/', ?)", r.session, r.ref)
-        ],
-        limit: ^limit,
-        offset: ^offset
-      )
+      from(c in subquery(nearest),
+        order_by: [c.distance, c.session_key, c.sent_at, c.hash, c.part]
+      ),
+      @savepoint
     )
+  end
+
+  defp passage_after(nil, _), do: dynamic(true)
+
+  defp passage_after({:from, d}, vector),
+    do: dynamic([p], cosine_distance(p.embedding, ^vector) >= ^d)
+
+  defp passage_after({:after, d, {key, at, hash, part}}, vector),
+    do:
+      dynamic(
+        [p],
+        cosine_distance(p.embedding, ^vector) > ^d or
+          (cosine_distance(p.embedding, ^vector) == ^d and
+             fragment(
+               "(?, ?, ?, ?) > (?, ?, ?, ?)",
+               p.session_key,
+               p.sent_at,
+               p.hash,
+               p.part,
+               ^key,
+               type(^at, :utc_datetime_usec),
+               ^hash,
+               ^part
+             ))
+      )
+
+  defp passage_key(c), do: {c.session_key, c.sent_at, c.hash, c.part}
+
+  # Each lateral probe names her and the turn (or the message) whole, so
+  # it is an index lookup whatever the planner guesses of the candidates:
+  # joined as plain relations, the candidates' turns were matched against
+  # every message of hers, once per turn (2026-12-23, locally).
+  @passage_doors """
+  WITH c AS MATERIALIZED (
+    SELECT * FROM unnest($2::text[], $3::timestamp[], $4::text[], $5::integer[], $6::float8[])
+      AS c(session_key, sent_at, hash, part, distance)
+  ),
+  turns AS MATERIALIZED (
+    SELECT DISTINCT m.session_key, m.turn_ref
+      FROM c CROSS JOIN LATERAL (
+        SELECT m.session_key, m.turn_ref FROM kumbukumbu_message m
+         WHERE m.resident_id = $1 AND m.session_key = c.session_key
+           AND m.sent_at = c.sent_at AND m.hash = c.hash AND m.turn_ref IS NOT NULL) m
+  ),
+  ranked AS MATERIALIZED (
+    SELECT p.session_key, p.sent_at, p.hash, p.part, m.turn_ref AS ref, p.text,
+           row_number() OVER (PARTITION BY m.session_key, m.turn_ref
+                              ORDER BY m.sequence, m.position, p.part) AS ordinal
+      FROM turns t
+      JOIN kumbukumbu_session s ON s.resident_id = $1 AND s.key = t.session_key AND NOT s.private
+      CROSS JOIN LATERAL (
+        SELECT m.session_key, m.sent_at, m.hash, m.turn_ref, m.sequence, m.position
+          FROM kumbukumbu_message m
+         WHERE m.resident_id = $1 AND m.turn_ref = t.turn_ref AND m.session_key = t.session_key
+           AND NOT m.sealed AND m.account_id IS NOT NULL AND m.role IN ('user', 'assistant')) m
+      JOIN kumbukumbu_passage p
+        ON p.resident_id = $1 AND p.session_key = m.session_key AND p.sent_at = m.sent_at
+       AND p.hash = m.hash AND p.paragraph AND p.model = $7
+  )
+  SELECT r.session_key, r.ref, r.ordinal, r.hash, r.text, c.distance
+    FROM ranked r JOIN c USING (session_key, sent_at, hash, part)
+   ORDER BY c.distance, r.ordinal, concat('transcript/', r.session_key, '/', r.ref)
+  """
+
+  # The candidates past their doors, each numbered within its canonical
+  # turn, both sides counted: the ordinal breaks distance ties
+  # independently of how old the turn is. The window runs over the
+  # candidates' turns alone, never over her history.
+  defp passage_doors(_id, _model, []), do: []
+
+  defp passage_doors(id, model, candidates) do
+    params = [
+      Ecto.UUID.dump!(id),
+      Enum.map(candidates, & &1.session_key),
+      Enum.map(candidates, & &1.sent_at),
+      Enum.map(candidates, & &1.hash),
+      Enum.map(candidates, & &1.part),
+      Enum.map(candidates, & &1.distance),
+      model
+    ]
+
+    %{rows: rows} = Repo.query!(@passage_doors, params, @savepoint)
+
+    for [session, ref, ordinal, hash, text, distance] <- rows,
+        do: %{
+          session: session,
+          ref: ref,
+          ordinal: ordinal,
+          hash: hash,
+          text: text,
+          distance: distance
+        }
   end
 
   # The whole turns named by `transcript/<session>/<ref>` targets, in

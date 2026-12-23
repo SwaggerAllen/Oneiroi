@@ -140,9 +140,35 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     |> MapSet.new()
   end
 
-  def passage_page(id, vector, limit, offset) do
+  @doc """
+  One page of her nearest transcript passages past their doors
+  (kumbukumbu#244), in today's order, with the cursor of the next page,
+  or nil when none is left: the nearest `limit` times
+  `KUMBUKUMBU_PASSAGE_OVERFETCH` of her passages, then the doors and
+  ordinals of those alone; `{:error, _}` when the read's statement
+  timeout cancelled one. `approximate` defaults to whether the index is
+  there to use.
+  """
+  def passage_page(id, vector, limit, cursor, approximate \\ nil) do
     model = Config.fetch!(:kumbukumbu, :embedding_model)
-    Scope.resident(id, fn -> Store.passage_page(id, vector, model, limit, offset) end)
+    fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
+
+    Scope.resident(id, fn ->
+      approximate = if is_nil(approximate), do: Store.passage_index?(), else: approximate
+      Store.passage_page(id, vector, model, fetch, cursor, approximate)
+    end)
+  end
+
+  @doc """
+  Runs `fun`, a paragraph's whole passage read answering `{:ok, result}`
+  or `{:error, _}` (`kumbukumbu_passages_timed_out`), under `KUMBUKUMBU_PASSAGE_TIMEOUT_MS` a
+  statement (kumbukumbu#244). A timeout leaves the transaction it joined
+  usable, so the turn goes on without transcript passages.
+  """
+  def bounded_passages(id, limit, fun) do
+    ms = Config.fetch!(:kumbukumbu, :passage_timeout_ms)
+    fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
+    Scope.resident(id, fn -> Store.passage_bounded(ms, Store.passage_index?(), fetch, fun) end)
   end
 
   @doc """

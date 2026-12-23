@@ -587,3 +587,23 @@ depth, against statements that take hundreds of microseconds. Ecto takes
 the stack at the Repo's entry, where eight frames reach the caller; a raw
 statement's stack is taken below five frames of telemetry and driver and
 a scope's transaction, which eight frames never reached.
+
+## #82
+
+A concurrent HNSW build over a long history takes minutes to hours. Run
+as a migration it ran at boot, and a deploy that waited on it would fail
+its health check and roll back, while one that dropped the build on its
+first failure left the index unbuilt with nobody told to build it. Built
+by a job, the deploy never waits, and a failed or interrupted build is
+tried again without a person. The migrator's credential builds it
+because the application role runs no DDL; a pool of its own keeps the
+build's one long connection off the Repo's, whose checkouts are bounded.
+One build at a time because two concurrent builds of large indexes
+compete for the same memory and IO on a small database, and the lock
+rather than the queue alone keeps to one across a deploy's overlap or a
+job Lifeline rescued while it still ran. An invalid index is dropped
+because writes still maintain it while no reader can use it. Parallel
+workers are off because their shared memory is what a small database
+runs out of first, and the maintenance memory is a quarter of the 1 GB
+database `render.yaml` declares. The four other embedding tables can be
+declared in the same registry as their reads come to need an index.
