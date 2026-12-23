@@ -238,7 +238,7 @@ defmodule Oneiroi.Kumbukumbu do
        default: "10000",
        tag: :bound,
        usage:
-         "the statement timeout of the transcript search by meaning in milliseconds, more than recall's since she asked for it and it reads exactly; past it the search is refused by name and the turn goes on (apsu#83)"},
+         "the statement timeout of the transcript search by meaning in milliseconds, more than recall's since she asked for it and it reads exactly; past it the search answers from the passage index's approximate read, said as such, under the same bound (kumbukumbu#245)"},
       {:index_seeds, "KUMBUKUMBU_INDEX_SEEDS",
        cast: :integer,
        default: "5",
@@ -1790,7 +1790,7 @@ defmodule Oneiroi.Kumbukumbu do
     do: Passages.refresh(resident_id, actor)
   )
 
-  @doc "The transcript passages nearest `text` in meaning, within the current domain of `session_key` and the common room, or every domain with `across_domains: true` (kumbukumbu#49, #72); `witness: true` leaves a private, unshared session and a sealed turn out, for a witness reading the results (janus#70). Embeds `text` once, metered; writes nothing else."
+  @doc "The transcript passages nearest `text` in meaning, within the current domain of `session_key` and the common room, or every domain with `across_domains: true` (kumbukumbu#49, #72); `witness: true` leaves a private, unshared session and a sealed turn out, for a witness reading the results (janus#70). Exact unless it ran past its bound or `approximate: true` asked otherwise, and says which (kumbukumbu#245). Embeds `text` once, metered; writes nothing else."
   @spec search_meaning(
           String.t(),
           String.t() | nil,
@@ -1799,7 +1799,7 @@ defmodule Oneiroi.Kumbukumbu do
           Oneiroi.Actor.t(),
           keyword()
         ) ::
-          {:ok, [map()]} | {:error, term()}
+          {:ok, [map()], :exact | :approximate} | {:error, term()}
   defexport(search_meaning(resident_id, session_key, text, limit, actor, opts \\ []),
     do: Passages.search(resident_id, session_key, text, limit, actor, opts)
   )

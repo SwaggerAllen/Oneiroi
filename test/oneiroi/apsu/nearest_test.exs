@@ -667,28 +667,149 @@ defmodule Oneiroi.Apsu.NearestTest do
     end
   end
 
-  describe "the transcript search past its timeout" do
+  # The search's four paths (kumbukumbu#245): exact within its bound;
+  # past it, the passage index's approximate read, said as such; refused
+  # by name when the index cannot be read or the approximate read runs
+  # past the bound too; approximate outright when asked.
+  describe "the transcript search's paths" do
     setup c do
+      # No index left by an earlier test; dropped before this test's
+      # transaction touches the passages (a drop waits on its locks).
+      drop_ours()
       actor = Actor.new(:resident, c.id, "fake/model")
       user = Actor.new(:witness, c.witness)
       :ok = Oneiroi.Gaia.store_key(c.witness, "sk-or-test", user)
-      {:ok, actor: actor}
+      configure(%{{:kumbukumbu, :search_timeout_ms} => 400})
+      {:ok, actor: actor, iterative: Nearest.iterative_scans?(pgvector())}
     end
 
-    test "is refused by name, and the transaction it joined stays usable", c do
-      configure(%{{:kumbukumbu, :search_timeout_ms} => 200})
+    # The fallback's refusal when the index is not built: its check, or
+    # the older pgvector's.
+    defp unbuilt(c),
+      do:
+        if(c.iterative,
+          do: :kumbukumbu_search_index_unbuilt,
+          else: :kumbukumbu_search_index_unsupported
+        )
+
+    test "1. exact within its bound, said as exact", c do
+      seed_transcripts(c)
+      assert {:ok, [_ | _], :exact} = Kumbukumbu.search_meaning(c.id, nil, "beta", 10, c.actor)
+    end
+
+    test "2. past its bound, the passage index's approximate read, said as such", c do
+      if c.iterative do
+        # Built before the test's transaction touches the table, which a
+        # concurrent build would wait on.
+        assert [{_, :built}] = elem(BackgroundIndexes.build(passage_index()), 1)
+
+        # The exact read waits on the lock past its bound; the lock lets
+        # go before the approximate read's bound runs out.
+        lock_for("kumbukumbu_passage", 600)
+
+        assert {:ok, _, :approximate} = Kumbukumbu.search_meaning(c.id, nil, "beta", 10, c.actor)
+      end
+    end
+
+    test "3. refused by name when the index cannot be read, or past the bound again", c do
       release = lock("kumbukumbu_passage")
 
       try do
-        assert {:error, %{kind: :kumbukumbu_search_timed_out}} =
+        kind = unbuilt(c)
+
+        assert {:error, %{kind: ^kind}} =
                  Kumbukumbu.search_meaning(c.id, nil, "beta", 10, c.actor)
       after
         release.()
       end
 
-      assert {:ok, _} = Kumbukumbu.search_meaning(c.id, nil, "beta", 10, c.actor)
+      # The transaction it joined is usable after.
+      assert {:ok, [], :exact} = Kumbukumbu.search_meaning(c.id, nil, "beta", 10, c.actor)
+    end
+
+    test "3. refused by name when the approximate read also runs past the bound", c do
+      if c.iterative do
+        assert [{_, :built}] = elem(BackgroundIndexes.build(passage_index()), 1)
+        release = lock("kumbukumbu_passage")
+
+        try do
+          assert {:error, %{kind: :kumbukumbu_search_timed_out}} =
+                   Kumbukumbu.search_meaning(c.id, nil, "beta", 10, c.actor)
+        after
+          release.()
+        end
+      end
+    end
+
+    test "4. approximate when asked, refused by name with no index to read", c do
+      kind = unbuilt(c)
+
+      assert {:error, %{kind: ^kind}} =
+               Kumbukumbu.search_meaning(c.id, nil, "beta", 10, c.actor, approximate: true)
+
+      if c.iterative do
+        assert [{_, :built}] = elem(BackgroundIndexes.build(passage_index()), 1)
+
+        assert {:ok, _, :approximate} =
+                 Kumbukumbu.search_meaning(c.id, nil, "beta", 10, c.actor, approximate: true)
+      end
     end
   end
+
+  test "the tool says how its meaning leg was read, and names the check that refused it", c do
+    actor = Actor.new(:resident, c.id, "fake/model")
+    :ok = Oneiroi.Gaia.store_key(c.witness, "sk-or-test", Actor.new(:witness, c.witness))
+    turn = %{resident_id: c.id, session_key: nil, turn_ref: "t-live", resident: actor}
+    asked = ~s({"q":"beta","by":"meaning","approximate":true})
+    iterative = Nearest.iterative_scans?(pgvector())
+    drop_ours()
+
+    refused = Oneiroi.Brain.Tools.run("transcript_search", asked, turn)
+    assert refused =~ "Not searched by meaning"
+
+    assert refused =~
+             if(iterative,
+               do: "kumbukumbu_search_index_unbuilt",
+               else: "kumbukumbu_search_index_unsupported"
+             )
+
+    exact = Oneiroi.Brain.Tools.run("transcript_search", ~s({"q":"beta","by":"meaning"}), turn)
+    refute exact =~ "Approximate"
+
+    if iterative do
+      assert [{_, :built}] = elem(BackgroundIndexes.build(passage_index()), 1)
+      assert Oneiroi.Brain.Tools.run("transcript_search", asked, turn) =~ "Approximate, as asked"
+    end
+  end
+
+  test "the transcript search's approximate read answers the exact list on a small table", c do
+    seed_transcripts(c)
+    configure(%{{:kumbukumbu, :passage_overfetch} => 1})
+
+    for within <- [:any, {:domain, nil}],
+        opts <- [[], [witness: true], [witness: true, role: "user"]],
+        limit <- [1, 2, 5, 20] do
+      # The index holds paragraph passages alone (kumbukumbu#244).
+      exact =
+        Scope.resident(c.id, fn ->
+          Store.nearest_passages(query(), c.model, within, 100, opts)
+        end)
+        |> Enum.filter(&String.ends_with?(&1.text, "/0"))
+        |> Enum.take(limit)
+
+      approximate =
+        Scope.resident(c.id, fn ->
+          Nearest.scanning(10, fn ->
+            Store.nearest_passages(query(), c.model, within, limit, [approximate: true] ++ opts)
+          end)
+        end)
+
+      assert approximate == exact, "#{inspect(within)} #{inspect(opts)} limit #{limit}"
+    end
+  end
+
+  defp passage_index,
+    do: Enum.filter(BackgroundIndexes.registry(), &(&1.table == "kumbukumbu_passage"))
 
   ## A turn's reads past their timeout (apsu#83)
 
@@ -793,13 +914,14 @@ defmodule Oneiroi.Apsu.NearestTest do
     Migrator.put_dynamic_repo(pid)
 
     try do
-      for i <- ours(), do: Migrator.query("DROP INDEX IF EXISTS #{i.name}", [])
+      for i <- BackgroundIndexes.registry(),
+          do: Migrator.query("DROP INDEX IF EXISTS #{i.name}", [])
     after
       Migrator.put_dynamic_repo(previous)
       Supervisor.stop(pid)
     end
 
-    Enum.each(ours(), &Nearest.forget(&1.name))
+    Enum.each(BackgroundIndexes.registry(), &Nearest.forget(&1.name))
   end
 
   defp pgvector do
@@ -890,6 +1012,22 @@ defmodule Oneiroi.Apsu.NearestTest do
         for i <- ours(), do: assert(match?({:skipped, _}, outcomes[i.name]))
       end
     end
+  end
+
+  # `table` locked for `ms` from a connection of its own, then let go.
+  defp lock_for(table, ms) do
+    parent = self()
+
+    spawn(fn ->
+      :ok = Sandbox.checkout(Repo)
+      Repo.query!("LOCK TABLE #{table} IN ACCESS EXCLUSIVE MODE")
+      send(parent, :locked)
+      Process.sleep(ms)
+      Sandbox.checkin(Repo)
+    end)
+
+    assert_receive :locked, 5_000
+    :ok
   end
 
   # `table` locked from a connection of its own, so a read waits on it

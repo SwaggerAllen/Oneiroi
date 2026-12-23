@@ -53,7 +53,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
       ),
       spec(
         "transcript_search",
-        "Search your transcripts, past the index: for the exact phrase (20 a page, newest first, each hit its date and the words around it) and by meaning (the passages nearest what you describe, when you cannot recall the wording). `by` narrows to phrase or meaning; both by default. Both legs page and narrow alike (kumbukumbu#67, #96): `page` from 1; `sort` newest or oldest (the meaning leg is nearest first unless you ask, and there it orders each page's ten nearest by time, not which ten); `from` and `to` as YYYY-MM-DD days in your zone, both included; `whose`: mine or theirs. The meaning leg answers ten a page, never fewer while any are embedded, each with its score (how near, 1.00 the same words): a low score is a near miss, not an absence. Every hit names where its turn opens, so transcript_read with that from reads on from it. Every part of a long message is embedded, however long. It searches this conversation's domain and the common room; across_domains: true searches every domain, when you mean to cross (nothing walls your own search). Tool calls are not searched. Cite a hit as <slug>:transcript/<session>/<turn>.",
+        "Search your transcripts, past the index: for the exact phrase (20 a page, newest first, each hit its date and the words around it) and by meaning (the passages nearest what you describe, when you cannot recall the wording). `by` narrows to phrase or meaning; both by default. Both legs page and narrow alike (kumbukumbu#67, #96): `page` from 1; `sort` newest or oldest (the meaning leg is nearest first unless you ask, and there it orders each page's ten nearest by time, not which ten); `from` and `to` as YYYY-MM-DD days in your zone, both included; `whose`: mine or theirs. The meaning leg answers ten a page, never fewer while any are embedded, each with its score (how near, 1.00 the same words): a low score is a near miss, not an absence. Every hit names where its turn opens, so transcript_read with that from reads on from it. Every part of a long message is embedded, however long. It searches this conversation's domain and the common room; across_domains: true searches every domain, when you mean to cross (nothing walls your own search). Tool calls are not searched. The meaning leg is exact, the nearest there are; past its time limit it answers from the approximate passage index instead and says so, and approximate: true asks for that faster read outright (kumbukumbu#245). Cite a hit as <slug>:transcript/<session>/<turn>.",
         %{
           q: %{type: "string"},
           across_domains: %{type: "boolean"},
@@ -62,11 +62,12 @@ defmodule Oneiroi.Brain.Tools.Conversations do
           sort: %{type: "string", enum: ["newest", "oldest"]},
           from: %{type: "string"},
           to: %{type: "string"},
-          whose: %{type: "string", enum: ["mine", "theirs"]}
+          whose: %{type: "string", enum: ["mine", "theirs"]},
+          approximate: %{type: "boolean"}
         },
         [:q],
         kind: :read,
-        coerce: %{"across_domains" => :bool_text}
+        coerce: %{"across_domains" => :bool_text, "approximate" => :bool_text}
       ),
       spec(
         "message_times",
@@ -381,7 +382,8 @@ defmodule Oneiroi.Brain.Tools.Conversations do
     %{
       narrow: Keyword.take(opts, [:from, :to, :role]),
       page: page,
-      sort: args["sort"] && Keyword.get(opts, :sort)
+      sort: args["sort"] && Keyword.get(opts, :sort),
+      approximate: args["approximate"] in [true, "true"]
     }
   end
 
@@ -694,9 +696,28 @@ defmodule Oneiroi.Brain.Tools.Conversations do
     if String.length(flat) > limit, do: String.slice(flat, 0, limit) <> "…", else: flat
   end
 
+  # One message a check (kumbukumbu#245): why the meaning leg answered
+  # nothing, the check named.
+  @meaning_refusals %{
+    kumbukumbu_search_timed_out:
+      "the search ran past its time limit, exactly and through the passage index (kumbukumbu_search_timed_out). Narrow it with from and to, or whose, or search by phrase.",
+    kumbukumbu_search_index_unbuilt:
+      "the exact search ran past its time limit, or the approximate one was asked for, and the passage index it falls back on is not built yet (kumbukumbu_search_index_unbuilt). Narrow it with from and to, or whose, or search by phrase.",
+    kumbukumbu_search_index_invalid:
+      "the exact search ran past its time limit, or the approximate one was asked for, and the passage index it falls back on is invalid, left by a build that did not finish, until it is built again (kumbukumbu_search_index_invalid). Narrow it with from and to, or whose, or search by phrase.",
+    kumbukumbu_search_index_unsupported:
+      "the exact search ran past its time limit, or the approximate one was asked for, and this database's pgvector cannot scan the passage index for you alone (kumbukumbu_search_index_unsupported). Narrow it with from and to, or whose, or search by phrase."
+  }
+
   defp meaning_text(turn, q, phrase) do
     seen = MapSet.new(phrase, & &1.turn_ref)
-    m = Map.get(turn, :meaning, %{narrow: [], page: 1, sort: nil})
+
+    m =
+      Map.merge(
+        %{narrow: [], page: 1, sort: nil, approximate: false},
+        Map.get(turn, :meaning, %{})
+      )
+
     want = m.page * @meaning_page
 
     case Kumbukumbu.search_meaning(
@@ -705,9 +726,13 @@ defmodule Oneiroi.Brain.Tools.Conversations do
            q,
            min(want * 3, 300),
            turn.resident,
-           [witness: true, across_domains: Map.get(turn, :across_domains?, false)] ++ m.narrow
+           [
+             witness: true,
+             across_domains: Map.get(turn, :across_domains?, false),
+             approximate: m.approximate
+           ] ++ m.narrow
          ) do
-      {:ok, rows} ->
+      {:ok, rows, how} ->
         near =
           rows
           |> visible_hits(turn)
@@ -719,16 +744,28 @@ defmodule Oneiroi.Brain.Tools.Conversations do
           |> Enum.slice((m.page - 1) * @meaning_page, @meaning_page)
           |> meaning_sorted(m.sort)
 
-        {near_text(shown, turn, m.page), length(near) > want, shown}
+        {read_as(how, m.approximate) <> near_text(shown, turn, m.page), length(near) > want,
+         shown}
 
-      {:error, %{kind: :kumbukumbu_search_timed_out}} ->
-        {"Not searched by meaning: the search ran past its time limit (kumbukumbu_search_timed_out). Narrow it with from and to, or whose, or search by phrase.",
-         false, []}
+      {:error, %{kind: kind}} when is_map_key(@meaning_refusals, kind) ->
+        {"Not searched by meaning: " <> Map.fetch!(@meaning_refusals, kind), false, []}
 
       {:error, _reason} ->
         {"Not searched by meaning: the embedding did not answer.", false, []}
     end
   end
+
+  # How the meaning leg was read (kumbukumbu#245): exact says nothing;
+  # approximate says so, and why.
+  defp read_as(:exact, _asked), do: ""
+
+  defp read_as(:approximate, true),
+    do:
+      "Approximate, as asked: the nearest the passage index found, which may miss a nearer one. Leave approximate out for the exact search.\n"
+
+  defp read_as(:approximate, false),
+    do:
+      "Approximate: the exact search ran past its time limit, so these are the nearest the passage index found, which may miss a nearer one. Narrow it with from and to, or whose, for an exact search.\n"
 
   defp meaning_sorted(rows, :oldest), do: Enum.sort_by(rows, & &1.sent_at, DateTime)
 

@@ -1739,19 +1739,30 @@ defmodule Oneiroi.Kumbukumbu.Store do
   by their key; `opts` narrows by `from`/`to`/`role`, and `witness: true`
   leaves a private, unshared session and a sealed turn out (janus#70).
 
-  A deliberate search, so exact (apsu#83): each round ranks her passages
-  by their exact distances on the passage table alone, `limit` times
-  `KUMBUKUMBU_PASSAGE_OVERFETCH` of them past the last round's, and reads
-  the doors (the domain, the witness's) for those candidates' messages
-  alone; a round the doors leave short takes the next, twice as many,
-  until `limit` pass or none is left. The rounds together are the one
-  ordered list, as the recall's pages are (kumbukumbu#244).
+  A deliberate search, so exact (kumbukumbu#245, apsu#83): each round
+  ranks her passages by their exact distances on the passage table alone,
+  `limit` times `KUMBUKUMBU_PASSAGE_OVERFETCH` of them past the last
+  round's, and reads the doors (the domain, the witness's) for those
+  candidates' messages alone; a round the doors leave short takes the
+  next, twice as many, until `limit` pass or none is left. The rounds
+  together are the one ordered list, as the recall's pages are
+  (kumbukumbu#244). With `approximate: true` (the search's fallback, run
+  inside `Oneiroi.Apsu.Nearest.scanning/2`), each round's candidates are
+  her paragraph passages in the passage index's order, put in order again
+  by their exact distances.
   """
   def nearest_passages(vector, model, within, limit, opts \\ []) do
     fetch = limit * Oneiroi.Config.fetch!(:kumbukumbu, :passage_overfetch)
+    {approximate, opts} = Keyword.pop(opts, :approximate, false)
 
     search_rounds(
-      %{vector: vector, model: model, within: within, opts: opts},
+      %{
+        vector: vector,
+        model: model,
+        within: within,
+        opts: opts,
+        approximate: approximate == true
+      },
       limit,
       fetch,
       nil,
@@ -1774,7 +1785,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc false
   # Her nearest passages of the model past the cursor, narrowed by what
   # the passage itself carries, from the passage table alone: exactly, or
-  # asked for approximate (kumbukumbu#246), her paragraph passages in the
+  # asked for approximate (kumbukumbu#245), her paragraph passages in the
   # passage index's order, put in order again by their exact distances.
   def search_candidates(%{approximate: true} = q, fetch, cursor) do
     nearest =
@@ -2553,6 +2564,9 @@ defmodule Oneiroi.Kumbukumbu.Store do
   reads exactly.
   """
   def passage_index?, do: Nearest.usable?(@hnsw)
+
+  @doc "Why the passage index may or may not be read, asked now (`Oneiroi.Apsu.Nearest.status/1`): the transcript search's fallback names the check (kumbukumbu#245)."
+  def passage_index_status, do: Nearest.status(@hnsw)
 
   @doc """
   Runs `fun`, a passage read answering `{:ok, result}` or `{:error, _}`, under a statement timeout of `ms` (kumbukumbu#244), set on

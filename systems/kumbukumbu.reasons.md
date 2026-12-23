@@ -1347,13 +1347,20 @@ Every turn of the longest history failed on one statement: the transcript read j
 
 ## #245
 
-A search she asks for should find the best match, so it stays exact
-(apsu#83); joined to every message and session of hers before it was
-ordered, it computed and sorted every distance over the join and grew
-with her whole history. Ranked on the passage table alone it computes
-each distance once and sorts only her passages, and the doors read a
-bounded set. Its timeout is longer than recall's because she waits for
-it on purpose, and a refusal by name lets her narrow the search rather
-than lose the turn. The embedding model is named because a passage of
-another model's vectors is no measure of nearness to this query.
-
+A search she asks for should find the best match, so it is exact by
+default (apsu#83); recall only gathers candidates and may be
+approximate. Joined to every message and session of hers before it was
+ordered, the old search computed and sorted every distance over the join
+and grew with her whole history; ranked on the passage table alone it
+computes each distance once and sorts only her passages, and the doors
+read a bounded set. Its bound is longer than recall's because she waits
+for it on purpose. Past the bound an approximate answer, said as such,
+serves her better than none: the index is the one recall already
+builds and trusts, its candidates are ordered by their exact distances,
+and the words tell her what she has and how to get the exact search
+back. A refusal names the check that fired so the remedy is the right
+one (wait for the build, narrow the search, or the platform's upgrade).
+The approximate read can be asked for because a search she means to run
+widely, and knows to be slow, need not wait out the exact one first. The
+embedding model is named because a passage of another model's vectors is
+no measure of nearness to this query.

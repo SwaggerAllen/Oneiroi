@@ -110,12 +110,18 @@ defmodule Oneiroi.Kumbukumbu.Passages do
   @doc """
   The passages nearest `text` in the current domain of `session_key`
   and the common room, or in every domain with `across_domains: true`
-  (P23-R1 §2), nearest first; empty, with no model call, for
-  blank words or when nothing is embedded there. The query bills under
+  (P23-R1 §2), nearest first, and how they were read (kumbukumbu#245):
+  `:exact`, every distance computed, under `KUMBUKUMBU_SEARCH_TIMEOUT_MS`
+  a statement; `:approximate`, through the passage index (the recall
+  read's, kumbukumbu#244), when the exact search ran past that bound or
+  `approximate: true` asked for it. Refused by name when the index the
+  fallback needs cannot be read (the check named) or the approximate read
+  also ran past the bound. Empty and exact, with no model call, for blank
+  words or when nothing is embedded there. The query bills under
   `embeddings`.
   """
   @spec search(String.t(), String.t() | nil, String.t(), pos_integer(), Actor.t(), keyword()) ::
-          {:ok, [map()]} | {:error, term()}
+          {:ok, [map()], :exact | :approximate} | {:error, term()}
   def search(resident_id, session_key, text, limit, %Actor{} = actor, opts \\ []) do
     model = Config.fetch!(:kumbukumbu, :embedding_model)
 
@@ -123,7 +129,7 @@ defmodule Oneiroi.Kumbukumbu.Passages do
       Conversations.within(resident_id, session_key, Keyword.get(opts, :across_domains) == true)
 
     if String.trim(text) == "" do
-      {:ok, []}
+      {:ok, [], :exact}
     else
       with {:ok, [vector]} <- embed(resident_id, model, [text], actor) do
         Scope.resident(resident_id, fn ->
@@ -137,41 +143,52 @@ defmodule Oneiroi.Kumbukumbu.Passages do
     end
   end
 
-  # A deliberate search reads exactly, under its own bound (kumbukumbu#246,
-  # apsu#83); past it, or asked for, it reads the passage index's
-  # approximate nearest where the index may be used, said as such; past
-  # both, or with no index to fall back on, it is refused by name.
-  defp read(query, opts, asked?) do
-    usable? = Store.passage_index?()
+  # A search she asks for should find the best match, so it reads
+  # exactly, under its own bound (kumbukumbu#245, apsu#83). Past it, or
+  # asked for, it reads the passage index's approximate nearest, said as
+  # such; with no index to read, or past the bound again, it is refused
+  # by name, the check that fired named.
+  defp read(query, opts, true), do: approximate(query, opts)
 
-    cond do
-      asked? and usable? ->
-        tagged(approximate(query, opts), :approximate)
-
-      true ->
-        case exact(query, opts) do
-          {:ok, rows} -> {:ok, rows, :exact}
-          {:error, _} when usable? -> tagged(approximate(query, opts), :approximate)
-          {:error, _} = refused -> refused
-        end
+  defp read(query, opts, false) do
+    case exact(query, opts) do
+      {:ok, rows} -> {:ok, rows, :exact}
+      {:error, _timed_out} -> approximate(query, opts)
     end
   end
-
-  defp tagged({:ok, rows}, how), do: {:ok, rows, how}
-  defp tagged({:error, _} = refused, _how), do: refused
 
   defp exact({vector, model, within, limit}, opts),
     do: bounded(fn -> Store.nearest_passages(vector, model, within, limit, opts) end)
 
   defp approximate({vector, model, within, limit}, opts) do
-    fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
+    case Store.passage_index_status() do
+      :usable ->
+        fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
 
-    bounded(fn ->
-      Nearest.scanning(fetch, fn ->
-        Store.nearest_passages(vector, model, within, limit, opts, true)
-      end)
-    end)
+        fn ->
+          Nearest.scanning(fetch, fn ->
+            Store.nearest_passages(vector, model, within, limit, [approximate: true] ++ opts)
+          end)
+        end
+        |> bounded()
+        |> case do
+          {:ok, rows} -> {:ok, rows, :approximate}
+          {:error, _} = timed_out -> timed_out
+        end
+
+      status ->
+        {:error, unusable(status)}
+    end
   end
+
+  defp unusable(:unbuilt),
+    do: Error.new(:kumbukumbu_search_index_unbuilt, :kumbukumbu_search_index_unbuilt)
+
+  defp unusable(:invalid),
+    do: Error.new(:kumbukumbu_search_index_invalid, :kumbukumbu_search_index_invalid)
+
+  defp unusable(:old_pgvector),
+    do: Error.new(:kumbukumbu_search_index_unsupported, :kumbukumbu_search_index_unsupported)
 
   defp bounded(fun) do
     Nearest.timed(Config.fetch!(:kumbukumbu, :search_timeout_ms), fn ->
