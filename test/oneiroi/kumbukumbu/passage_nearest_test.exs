@@ -288,18 +288,17 @@ defmodule Oneiroi.Kumbukumbu.PassageNearestTest do
     end)
   end
 
-  test "the migration builds the index where pgvector has iterative scans, and the read finds it" do
-    %{rows: [[version]]} =
-      Repo.query!("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
-
+  test "the read uses the index only where it is built and valid, and pgvector has iterative scans" do
+    # No migration builds it: an index this size is built apart from a
+    # boot, so a deploy never waits on it; the read is exact until then.
     %{rows: [[valid]]} =
       Repo.query!(
         "SELECT coalesce(bool_and(i.indisvalid), false) FROM pg_index i " <>
           "JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = 'kumbukumbu_passage_paragraph_hnsw'"
       )
 
-    assert valid == Store.iterative_scans?(version)
-    assert Scope.platform(fn -> Store.passage_index?() end) == valid
+    refute valid
+    refute Scope.platform(fn -> Store.passage_index?() end)
 
     refute Store.iterative_scans?("0.7.4")
     assert Store.iterative_scans?("0.8.0")
