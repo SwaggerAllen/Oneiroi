@@ -6,6 +6,7 @@ defmodule Oneiroi.Gaia.Store do
   `Oneiroi.Gaia`.
   """
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 1]
 
   alias Oneiroi.Repo
 
@@ -563,7 +564,13 @@ defmodule Oneiroi.Gaia.Store do
   @spec account_by_email(String.t()) :: Account.t() | nil
   def account_by_email(email) do
     downcased = String.downcase(email)
-    Repo.one(from(a in Account, where: fragment("lower(?)", a.email) == ^downcased))
+
+    Repo.one(
+      from(a in Account,
+        where: ^tenant(:account_id),
+        where: fragment("lower(?)", a.email) == ^downcased
+      )
+    )
   end
 
   @doc "The account by id, or nil."
@@ -599,7 +606,10 @@ defmodule Oneiroi.Gaia.Store do
   @spec live_session(String.t(), DateTime.t()) :: Session.t() | nil
   def live_session(hash, now) do
     Repo.one(
-      from(s in Session, where: s.hash == ^hash and is_nil(s.closed_at) and s.expires_at > ^now)
+      from(s in Session,
+        where: ^tenant(:account_id),
+        where: s.hash == ^hash and is_nil(s.closed_at) and s.expires_at > ^now
+      )
     )
   end
 
@@ -623,7 +633,13 @@ defmodule Oneiroi.Gaia.Store do
   @doc "A live token by hash."
   @spec live_token(String.t()) :: Token.t() | nil
   def live_token(hash),
-    do: Repo.one(from(t in Token, where: t.hash == ^hash and is_nil(t.revoked_at)))
+    do:
+      Repo.one(
+        from(t in Token,
+          where: ^tenant(:account_id),
+          where: t.hash == ^hash and is_nil(t.revoked_at)
+        )
+      )
 
   @doc "The resident ids an account witnesses now."
   @spec witnessed(String.t()) :: [String.t()]

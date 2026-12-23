@@ -26,6 +26,7 @@ defmodule Oneiroi.Apsu.DerivedVerifyWorker do
     heads =
       Scope.platform(fn ->
         Repo.all(
+          # oneiroi:allow tenant_predicate: the nightly verifier samples every resident's seeded heads
           from(h in Head,
             where: not is_nil(h.seeded_at) and is_nil(h.seed_started_at) and is_nil(h.dirty_at),
             order_by: fragment("random()"),

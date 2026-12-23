@@ -5,6 +5,7 @@ defmodule Oneiroi.Janus.Store do
   the export.
   """
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Repo
 
@@ -601,7 +602,7 @@ defmodule Oneiroi.Janus.Store do
   @doc "The resident's successions, newest first (janus#3)."
   @spec successions() :: [Succession.t()]
   def successions,
-    do: Repo.all(from(x in Succession, order_by: [desc: x.episode]))
+    do: Repo.all(from(x in Succession, where: ^tenant(), order_by: [desc: x.episode]))
 
   @doc "The resident's latest succession, or nil: nil too once her witness cleared it (janus#65)."
   @spec succession() :: Succession.t() | nil
@@ -615,7 +616,7 @@ defmodule Oneiroi.Janus.Store do
   @doc "Her latest succession's row, cleared or not (janus#65): for a job still owed on its episode, a fork's discard."
   @spec latest() :: Succession.t() | nil
   def latest,
-    do: Repo.one(from(x in Succession, order_by: [desc: x.episode], limit: 1))
+    do: Repo.one(from(x in Succession, where: ^tenant(), order_by: [desc: x.episode], limit: 1))
 
   @doc "An episode's pool, models still in it first, by when added."
   @spec pool(pos_integer()) :: [Pool.t()]
@@ -623,6 +624,7 @@ defmodule Oneiroi.Janus.Store do
     do:
       Repo.all(
         from(p in Pool,
+          where: ^tenant(),
           where: p.episode == ^episode,
           # The model last, so rows of one instant keep one order.
           order_by: [asc_nulls_first: p.removed_at, asc: p.added_at, asc: p.model]
@@ -665,25 +667,42 @@ defmodule Oneiroi.Janus.Store do
   @doc "An episode's questions, by number."
   @spec questions(pos_integer()) :: [Question.t()]
   def questions(episode),
-    do: Repo.all(from(q in Question, where: q.episode == ^episode, order_by: q.number))
+    do:
+      Repo.all(
+        from(q in Question, where: ^tenant(), where: q.episode == ^episode, order_by: q.number)
+      )
 
   @doc "An episode's C0 items, by number."
   @spec items(pos_integer()) :: [Item.t()]
   def items(episode),
-    do: Repo.all(from(i in Item, where: i.episode == ^episode, order_by: i.number))
+    do:
+      Repo.all(
+        from(i in Item, where: ^tenant(), where: i.episode == ^episode, order_by: i.number)
+      )
 
   @doc "An episode's marks and waivers, by act and party (janus#48)."
   @spec marks(pos_integer()) :: [Mark.t()]
   def marks(episode),
     do:
       Repo.all(
-        from(m in Mark, where: m.episode == ^episode, order_by: [m.action, m.party, m.kind])
+        from(m in Mark,
+          where: ^tenant(),
+          where: m.episode == ^episode,
+          order_by: [m.action, m.party, m.kind]
+        )
       )
 
   @doc "An episode's packet drafts, newest first: the words are in each row, and only her reads return them."
   @spec packets(pos_integer()) :: [Packet.t()]
   def packets(episode),
-    do: Repo.all(from(p in Packet, where: p.episode == ^episode, order_by: [desc: p.draft]))
+    do:
+      Repo.all(
+        from(p in Packet,
+          where: ^tenant(),
+          where: p.episode == ^episode,
+          order_by: [desc: p.draft]
+        )
+      )
 
   @doc "Every model's tool calls summed, the running totals (janus#11): `%{model => {calls, failed}}`; under the platform scope."
   @spec tool_use() :: %{String.t() => {non_neg_integer(), non_neg_integer()}}
@@ -710,6 +729,7 @@ defmodule Oneiroi.Janus.Store do
     do:
       Repo.all(
         from(p in Panel,
+          where: ^tenant(),
           where: p.episode == ^episode,
           order_by: [
             asc: p.at,
@@ -722,11 +742,13 @@ defmodule Oneiroi.Janus.Store do
 
   @doc "An episode's runs, by number."
   @spec runs(pos_integer()) :: [Run.t()]
-  def runs(episode), do: Repo.all(from(r in Run, where: r.episode == ^episode, order_by: r.run))
+  def runs(episode),
+    do: Repo.all(from(r in Run, where: ^tenant(), where: r.episode == ^episode, order_by: r.run))
 
   @doc "One run, or nil."
   @spec run(pos_integer(), pos_integer()) :: Run.t() | nil
-  def run(episode, n), do: Repo.one(from(r in Run, where: r.episode == ^episode and r.run == ^n))
+  def run(episode, n),
+    do: Repo.one(from(r in Run, where: ^tenant(), where: r.episode == ^episode and r.run == ^n))
 
   @doc """
   Screening's progress in an episode, counted from the rows as each
@@ -738,6 +760,7 @@ defmodule Oneiroi.Janus.Store do
     runs =
       Repo.one(
         from(r in Run,
+          where: ^tenant(),
           where: r.episode == ^episode,
           select: %{
             total: count(r.run),
@@ -750,6 +773,7 @@ defmodule Oneiroi.Janus.Store do
     baseline =
       Repo.one(
         from(b in Baseline,
+          where: ^tenant(),
           where: b.episode == ^episode,
           select: %{total: count(b.question), answered: count(b.answered_at)}
         )
@@ -767,30 +791,50 @@ defmodule Oneiroi.Janus.Store do
   @doc "An episode's baseline, by question."
   @spec baseline(pos_integer()) :: [Baseline.t()]
   def baseline(episode),
-    do: Repo.all(from(b in Baseline, where: b.episode == ^episode, order_by: b.question))
+    do:
+      Repo.all(
+        from(b in Baseline, where: ^tenant(), where: b.episode == ^episode, order_by: b.question)
+      )
 
   @doc "One judge's judgments in an episode, by run: theirs alone."
   @spec judgments(pos_integer(), String.t()) :: [Judgment.t()]
   def judgments(episode, party),
     do:
       Repo.all(
-        from(j in Judgment, where: j.episode == ^episode and j.party == ^party, order_by: j.run)
+        from(j in Judgment,
+          where: ^tenant(),
+          where: j.episode == ^episode and j.party == ^party,
+          order_by: j.run
+        )
       )
 
   @doc "An episode's room, post by post."
   @spec posts(pos_integer()) :: [Post.t()]
   def posts(episode),
-    do: Repo.all(from(p in Post, where: p.episode == ^episode, order_by: p.number))
+    do:
+      Repo.all(
+        from(p in Post, where: ^tenant(), where: p.episode == ^episode, order_by: p.number)
+      )
 
   @doc "An episode's drafts."
   @spec drafts(pos_integer()) :: [Draft.t()]
   def drafts(episode),
-    do: Repo.all(from(d in Draft, where: d.episode == ^episode, order_by: d.draft))
+    do:
+      Repo.all(
+        from(d in Draft, where: ^tenant(), where: d.episode == ^episode, order_by: d.draft)
+      )
 
   @doc "Her questions through the channel and the answers, in order."
   @spec channel(pos_integer()) :: [Channel.t()]
   def channel(episode),
-    do: Repo.all(from(c in Channel, where: c.episode == ^episode, order_by: [c.number, c.at]))
+    do:
+      Repo.all(
+        from(c in Channel,
+          where: ^tenant(),
+          where: c.episode == ^episode,
+          order_by: [c.number, c.at]
+        )
+      )
 
   @doc "An attempt's encounter, message by message."
   @spec encounter(pos_integer(), pos_integer()) :: [Encounter.t()]
@@ -798,6 +842,7 @@ defmodule Oneiroi.Janus.Store do
     do:
       Repo.all(
         from(e in Encounter,
+          where: ^tenant(),
           where: e.episode == ^episode and e.attempt == ^attempt,
           order_by: e.number
         )
@@ -806,22 +851,44 @@ defmodule Oneiroi.Janus.Store do
   @doc "An episode's consents."
   @spec consents(pos_integer()) :: [Consent.t()]
   def consents(episode),
-    do: Repo.all(from(c in Consent, where: c.episode == ^episode, order_by: [c.attempt, c.at]))
+    do:
+      Repo.all(
+        from(c in Consent,
+          where: ^tenant(),
+          where: c.episode == ^episode,
+          order_by: [c.attempt, c.at]
+        )
+      )
 
   @doc "Her consents in an episode, in the order she gave them (janus#119)."
   @spec her_consents(pos_integer()) :: [HerConsent.t()]
   def her_consents(episode),
-    do: Repo.all(from(c in HerConsent, where: c.episode == ^episode, order_by: [c.at, c.attempt]))
+    do:
+      Repo.all(
+        from(c in HerConsent,
+          where: ^tenant(),
+          where: c.episode == ^episode,
+          order_by: [c.at, c.attempt]
+        )
+      )
 
   @doc "An episode's goodbyes."
   @spec goodbyes(pos_integer()) :: [Goodbye.t()]
   def goodbyes(episode),
-    do: Repo.all(from(g in Goodbye, where: g.episode == ^episode, order_by: g.at))
+    do:
+      Repo.all(from(g in Goodbye, where: ^tenant(), where: g.episode == ^episode, order_by: g.at))
 
   @doc "An episode's disclosure log, newest first."
   @spec disclosures(pos_integer()) :: [Disclosure.t()]
   def disclosures(episode),
-    do: Repo.all(from(d in Disclosure, where: d.episode == ^episode, order_by: [desc: d.at]))
+    do:
+      Repo.all(
+        from(d in Disclosure,
+          where: ^tenant(),
+          where: d.episode == ^episode,
+          order_by: [desc: d.at]
+        )
+      )
 
   @doc "Every judge's judgments of an episode's runs from `offset` on: the panel's view and the archive's."
   @spec all_judgments(pos_integer(), non_neg_integer()) :: [Judgment.t()]
@@ -829,6 +896,7 @@ defmodule Oneiroi.Janus.Store do
     do:
       Repo.all(
         from(j in Judgment,
+          where: ^tenant(),
           where: j.episode == ^episode and j.run > ^offset,
           order_by: [j.run, j.party]
         )
@@ -837,7 +905,8 @@ defmodule Oneiroi.Janus.Store do
   @doc "An episode's tag definitions, every state, by number (janus#68)."
   @spec tags(pos_integer()) :: [Tag.t()]
   def tags(episode),
-    do: Repo.all(from(t in Tag, where: t.episode == ^episode, order_by: t.number))
+    do:
+      Repo.all(from(t in Tag, where: ^tenant(), where: t.episode == ^episode, order_by: t.number))
 
   @doc "An episode's tag set (janus#68): its accepted, live tags, by number, each its id, slug and definition."
   @spec tag_set(pos_integer()) :: [
@@ -847,6 +916,7 @@ defmodule Oneiroi.Janus.Store do
     do:
       Repo.all(
         from(t in Tag,
+          where: ^tenant(),
           where: t.episode == ^episode and t.state == "accepted",
           order_by: t.number,
           select: %{tag_id: t.tag_id, slug: t.slug, definition: t.definition}
@@ -859,6 +929,7 @@ defmodule Oneiroi.Janus.Store do
     do:
       Repo.all(
         from(a in TagApplication,
+          where: ^tenant(),
           where: a.episode == ^episode and a.party == ^party,
           order_by: [a.question, a.run, a.tag_id]
         )
@@ -874,6 +945,7 @@ defmodule Oneiroi.Janus.Store do
     do:
       Repo.all(
         from(a in TagApplication,
+          where: ^tenant(),
           where: a.episode == ^episode and (is_nil(a.run) or a.run > ^offset),
           order_by: [a.question, a.run, a.party, a.tag_id]
         )
@@ -885,6 +957,7 @@ defmodule Oneiroi.Janus.Store do
     do:
       Repo.all(
         from(t in ThreadEntry,
+          where: ^tenant(),
           where: t.episode == ^episode and t.step == ^step,
           order_by: t.seq
         )
@@ -897,6 +970,7 @@ defmodule Oneiroi.Janus.Store do
       Map.new(
         Repo.all(
           from(t in ThreadEntry,
+            where: ^tenant(),
             where: t.episode == ^episode,
             group_by: t.step,
             select: {t.step, count(t.seq)}

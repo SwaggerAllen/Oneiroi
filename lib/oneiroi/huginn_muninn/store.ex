@@ -1,6 +1,7 @@
 defmodule Oneiroi.HuginnMuninn.Store do
   @moduledoc "The audits projections and their queries, under the resident's scope."
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Repo
 
@@ -80,30 +81,49 @@ defmodule Oneiroi.HuginnMuninn.Store do
   end
 
   @spec counters() :: [Counter.t()]
-  def counters, do: Repo.all(from(c in Counter, where: is_nil(c.retired_at), order_by: c.key))
+  def counters,
+    do:
+      Repo.all(from(c in Counter, where: ^tenant(), where: is_nil(c.retired_at), order_by: c.key))
 
   @spec counter(String.t()) :: Counter.t() | nil
   def counter(key),
-    do: Repo.one(from(c in Counter, where: c.key == ^key and is_nil(c.retired_at)))
+    do:
+      Repo.one(
+        from(c in Counter, where: ^tenant(), where: c.key == ^key and is_nil(c.retired_at))
+      )
 
   @spec increments(String.t(), pos_integer()) :: [Increment.t()]
   def increments(key, limit),
     do:
       Repo.all(
-        from(i in Increment, where: i.key == ^key, order_by: [desc: i.sequence], limit: ^limit)
+        from(i in Increment,
+          where: ^tenant(),
+          where: i.key == ^key,
+          order_by: [desc: i.sequence],
+          limit: ^limit
+        )
       )
 
   @spec audits() :: [Audit.t()]
-  def audits, do: Repo.all(from(a in Audit, where: is_nil(a.retired_at), order_by: a.key))
+  def audits,
+    do: Repo.all(from(a in Audit, where: ^tenant(), where: is_nil(a.retired_at), order_by: a.key))
 
   @doc "The latest run of every audit key."
   @spec latest_runs() :: [Run.t()]
   def latest_runs do
-    from(r in Run, distinct: r.key, order_by: [asc: r.key, desc: r.sequence]) |> Repo.all()
+    from(r in Run, where: ^tenant(), distinct: r.key, order_by: [asc: r.key, desc: r.sequence])
+    |> Repo.all()
   end
 
   @spec runs(String.t(), pos_integer()) :: [Run.t()]
   def runs(key, limit),
     do:
-      Repo.all(from(r in Run, where: r.key == ^key, order_by: [desc: r.sequence], limit: ^limit))
+      Repo.all(
+        from(r in Run,
+          where: ^tenant(),
+          where: r.key == ^key,
+          order_by: [desc: r.sequence],
+          limit: ^limit
+        )
+      )
 end

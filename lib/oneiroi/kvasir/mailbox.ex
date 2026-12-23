@@ -31,6 +31,7 @@ defmodule Oneiroi.Kvasir.Mailbox do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kvasir.Buffers
@@ -200,7 +201,9 @@ defmodule Oneiroi.Kvasir.Mailbox do
   @spec accepted?(String.t(), String.t()) :: boolean()
   def accepted?(resident, buffer) do
     boxed(resident, fn ->
-      Repo.exists?(from(a in "kvasir_acceptance", where: a.buffer_id == ^buffer))
+      Repo.exists?(
+        from(a in "kvasir_acceptance", where: ^tenant(), where: a.buffer_id == ^buffer)
+      )
     end)
   end
 
@@ -215,6 +218,7 @@ defmodule Oneiroi.Kvasir.Mailbox do
       boxed(resident, fn ->
         Repo.one(
           from(i in "kvasir_mailbox_item",
+            where: ^tenant(),
             where: i.mailbox_id == ^mb,
             select: %{
               credential_id: i.credential_id,
@@ -251,11 +255,20 @@ defmodule Oneiroi.Kvasir.Mailbox do
     boxed(resident, fn ->
       ids =
         Repo.all(
-          from(i in "kvasir_mailbox_item", where: i.incident == ^incident, select: i.mailbox_id)
+          from(i in "kvasir_mailbox_item",
+            where: ^tenant(),
+            where: i.incident == ^incident,
+            select: i.mailbox_id
+          )
         )
 
       Enum.each(ids, &KeyStore.destroy("mailbox:" <> &1))
-      {n, _} = Repo.delete_all(from(i in "kvasir_mailbox_item", where: i.incident == ^incident))
+
+      {n, _} =
+        Repo.delete_all(
+          from(i in "kvasir_mailbox_item", where: ^tenant(), where: i.incident == ^incident)
+        )
+
       n
     end)
   end

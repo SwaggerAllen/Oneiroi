@@ -30,6 +30,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -127,7 +128,9 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   end
 
   defp fetch(resident_id, number) do
-    case Scope.resident(resident_id, fn -> Repo.get_by(TraversalRun, number: number) end) do
+    case Scope.resident(resident_id, fn ->
+           Repo.get_by(from(x in TraversalRun, where: ^tenant()), number: number)
+         end) do
       nil ->
         {:refused, "no run #{number} of yours: a traversal's answer names its run"}
 
@@ -541,13 +544,22 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   def on_turn(resident_id, turn_ref),
     do:
       Scope.resident(resident_id, fn ->
-        Repo.all(from(r in TraversalRun, where: r.turn_ref == ^turn_ref, order_by: r.number))
+        Repo.all(
+          from(r in TraversalRun,
+            where: ^tenant(),
+            where: r.turn_ref == ^turn_ref,
+            order_by: r.number
+          )
+        )
       end)
 
   @doc "One run of hers, by number, or nil."
   @spec get(String.t(), integer()) :: TraversalRun.t() | nil
   def get(resident_id, number),
-    do: Scope.resident(resident_id, fn -> Repo.get_by(TraversalRun, number: number) end)
+    do:
+      Scope.resident(resident_id, fn ->
+        Repo.get_by(from(x in TraversalRun, where: ^tenant()), number: number)
+      end)
 
   @doc "A run as she reads it: whole (kumbukumbu#155)."
   @spec her_view(TraversalRun.t()) :: map()

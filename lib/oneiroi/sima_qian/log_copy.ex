@@ -514,6 +514,7 @@ defmodule Oneiroi.SimaQian.LogCopy do
       # The names are the catalog's own, never a request value.
       # sobelow_skip ["SQL.Query"]
       rq(
+        # oneiroi:allow tenant_predicate: a platform cutover copies one resident row onto another by primary key
         ~s|UPDATE "agathos_daimon_resident" SET (#{Enum.join(cols, ", ")}) = | <>
           ~s|(SELECT #{Enum.join(cols, ", ")} FROM "agathos_daimon_resident" WHERE id = $1) WHERE id = $2|,
         [from, to]

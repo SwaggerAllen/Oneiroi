@@ -6,6 +6,7 @@ defmodule Oneiroi.Truss.Store do
   truss#4). Callers set the scope; nothing here does.
   """
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 1]
 
   alias Oneiroi.Repo
 
@@ -135,26 +136,41 @@ defmodule Oneiroi.Truss.Store do
   def insert_daemon!(%Daemon{} = d), do: Repo.insert!(d)
 
   def delete_daemon(token_hash) do
-    {n, _} = Repo.delete_all(from(d in Daemon, where: d.token_hash == ^token_hash))
-    Repo.delete_all(from(c in Coder, where: c.token_hash == ^token_hash))
+    {n, _} =
+      Repo.delete_all(
+        from(d in Daemon, where: ^tenant(:account_id), where: d.token_hash == ^token_hash)
+      )
+
+    Repo.delete_all(
+      from(c in Coder, where: ^tenant(:account_id), where: c.token_hash == ^token_hash)
+    )
+
     n
   end
 
   def update_daemon(token_hash, changes) do
-    {n, _} = Repo.update_all(from(d in Daemon, where: d.token_hash == ^token_hash), set: changes)
+    {n, _} =
+      Repo.update_all(
+        from(d in Daemon, where: ^tenant(:account_id), where: d.token_hash == ^token_hash),
+        set: changes
+      )
+
     n
   end
 
   # Coders
 
   def coders(token_hash),
-    do: Repo.all(from(c in Coder, where: c.token_hash == ^token_hash))
+    do:
+      Repo.all(from(c in Coder, where: ^tenant(:account_id), where: c.token_hash == ^token_hash))
 
   def coders_of_account(account_id),
     do: Repo.all(from(c in Coder, where: c.account_id == ^account_id))
 
   def replace_coders(account_id, token_hash, coders, at) do
-    Repo.delete_all(from(c in Coder, where: c.token_hash == ^token_hash))
+    Repo.delete_all(
+      from(c in Coder, where: ^tenant(:account_id), where: c.token_hash == ^token_hash)
+    )
 
     rows =
       for c <- coders,
@@ -188,7 +204,11 @@ defmodule Oneiroi.Truss.Store do
 
   def update_wake(wake_id, changes) do
     {n, _} =
-      Repo.update_all(from(w in Wake, where: w.wake_id == ^wake_id and is_nil(w.outcome)),
+      Repo.update_all(
+        from(w in Wake,
+          where: ^tenant(:both),
+          where: w.wake_id == ^wake_id and is_nil(w.outcome)
+        ),
         set: changes
       )
 
@@ -342,6 +362,7 @@ defmodule Oneiroi.Truss.Store do
     do:
       Repo.all(
         from(w in Wake,
+          where: ^tenant(:both),
           where: w.token_hash == ^token_hash and not w.acked and is_nil(w.outcome),
           order_by: [asc: w.sent_at]
         )
@@ -351,7 +372,10 @@ defmodule Oneiroi.Truss.Store do
     {n, _} =
       Repo.update_all(
         from(w in Wake,
-          where: w.token_hash == ^token_hash and w.msg_id == ^msg_id and is_nil(w.outcome)
+          where: ^tenant(:both),
+          where:
+            w.token_hash == ^token_hash and w.msg_id == ^msg_id and
+              is_nil(w.outcome)
         ),
         set: [acked: true]
       )
@@ -372,6 +396,7 @@ defmodule Oneiroi.Truss.Store do
 
   def online_idle_coders do
     Repo.all(
+      # oneiroi:allow tenant_predicate: the wake pass reads every account's idle coders under the platform scope
       from(c in Coder,
         join: d in Daemon,
         on: d.token_hash == c.token_hash,
@@ -394,13 +419,19 @@ defmodule Oneiroi.Truss.Store do
   # Replay
 
   def received(token_hash, msg_id),
-    do: Repo.get_by(Received, token_hash: token_hash, msg_id: msg_id)
+    do:
+      Repo.get_by(from(x in Received, where: ^tenant(:account_id)),
+        token_hash: token_hash,
+        msg_id: msg_id
+      )
 
   def record_received(%Received{} = r),
     do: Repo.insert(r, on_conflict: :nothing, conflict_target: [:token_hash, :msg_id])
 
   def prune_received(before) do
-    {n, _} = Repo.delete_all(from(r in Received, where: r.at < ^before))
+    {n, _} =
+      Repo.delete_all(from(r in Received, where: ^tenant(:account_id), where: r.at < ^before))
+
     n
   end
 end

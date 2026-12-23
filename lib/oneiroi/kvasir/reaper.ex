@@ -9,6 +9,7 @@ defmodule Oneiroi.Kvasir.Reaper do
   use Oneiroi.Worker, queue: :kvasir_reaper, max_attempts: 3
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kvasir.Attestation
@@ -65,6 +66,7 @@ defmodule Oneiroi.Kvasir.Reaper do
     Scope.resident(resident, fn ->
       Repo.one(
         from(b in "kvasir_buffer",
+          where: ^tenant(),
           where: b.buffer_id == ^buffer,
           select: type(b.submission_id, :binary_id)
         )

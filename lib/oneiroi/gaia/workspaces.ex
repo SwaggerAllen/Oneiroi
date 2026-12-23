@@ -126,12 +126,14 @@ defmodule Oneiroi.Gaia.Workspaces do
     {residents, witnesses} =
       Scope.platform(fn ->
         {Repo.all(
+           # oneiroi:allow tenant_predicate: a workspace's members span accounts and residents
            from(m in Store.WorkspaceResident,
              where: m.workspace_id == ^workspace_id,
              order_by: m.joined_at
            )
          ),
          Repo.all(
+           # oneiroi:allow tenant_predicate: a workspace's members span accounts and residents
            from(m in Store.WorkspaceWitness,
              where: m.workspace_id == ^workspace_id,
              order_by: m.joined_at

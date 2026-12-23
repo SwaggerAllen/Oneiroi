@@ -34,6 +34,7 @@ defmodule Oneiroi.Seshat.CitationMigration do
   listed in the report as kept (their rows hold the words).
   """
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -199,7 +200,13 @@ defmodule Oneiroi.Seshat.CitationMigration do
 
   defp bindings({:resident, id}, path) do
     Scope.resident(id, fn ->
-      Repo.all(from(r in Reference, where: r.from_path == ^path, select: {r.target, r.binding}))
+      Repo.all(
+        from(r in Reference,
+          where: ^tenant(),
+          where: r.from_path == ^path,
+          select: {r.target, r.binding}
+        )
+      )
     end)
     |> Map.new()
   end
@@ -504,7 +511,10 @@ defmodule Oneiroi.Seshat.CitationMigration do
   defp respell_own(e),
     do:
       Repo.update_all(
-        from(r in Reference, where: r.from_path == ^e.file and r.target == ^e.old),
+        from(r in Reference,
+          where: ^tenant(),
+          where: r.from_path == ^e.file and r.target == ^e.old
+        ),
         set: [target: e.new]
       )
 

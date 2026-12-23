@@ -10,6 +10,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
 
   alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.CitationArrivals
@@ -154,6 +155,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
             refs = Enum.map(turns, &elem(&1, 2))
 
             from(m in Message,
+              where: ^tenant(:both),
               where: m.turn_ref in ^refs and m.sealed == true,
               select: {m.session_key, m.turn_ref}
             )
@@ -182,7 +184,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
         do: [],
         else:
           Scope.resident(resident_id, fn ->
-            Repo.all(from(b in Bookmark, where: b.number in ^numbers))
+            Repo.all(from(b in Bookmark, where: ^tenant(), where: b.number in ^numbers))
           end)
 
     resident_id
@@ -201,7 +203,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
         do: %{},
         else:
           Scope.resident(resident_id, fn ->
-            Repo.all(from(b in Bookmark, where: b.number in ^numbers))
+            Repo.all(from(b in Bookmark, where: ^tenant(), where: b.number in ^numbers))
           end)
           |> Map.new(&{&1.number, &1})
 
@@ -251,6 +253,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
   defp read(resident_id, {:turn, key, ref}) do
     query =
       from(m in Message,
+        where: ^tenant(:both),
         where: m.session_key == ^key and m.turn_ref == ^ref,
         order_by: [m.sequence, m.position]
       )

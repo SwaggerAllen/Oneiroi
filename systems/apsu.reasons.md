@@ -532,3 +532,31 @@ kept by the blob's sha. The repository's blob cache keyed by sha alone
 would serve a blob read for one tenant to another holding the same bytes;
 the bytes are identical, but tenancy never rests on that.
 
+## #80
+
+The row policy every projection carries is `platform OR resident_id =
+the scope's`, and a disjunction is never an index condition: a query
+that left the tenant to the policy could not use the `(resident_id,
+...)` indexes every table leads with, so it read every tenant's rows and
+filtered each one, and its cost grew with the platform's whole history
+rather than hers. The query-growth audit of 2026-12-22 found this behind
+most of the slow reads in production: the spend checks aggregating every
+tenant's usage at an 11.6 s mean, a plugin's shown count cancelled at the
+15 s timeout on the context injections, and the library store, whose
+every query named a path or a day alone. The 12-01 and 12-07 read indexes
+fixed it for two tables by adding indexes that lead with something else;
+naming the tenant fixes it for every table and every index at once.
+
+The predicate is read from the scope because the scope already holds
+the tenant for every query, the Repo refusing one without, so threading
+the id through every signature would only restate it; a function that
+already holds the id names it. Under the platform scope it adds nothing,
+so a pass over every resident reads as before.
+
+The guard is static, as `projector_scope` is: it covers every query in
+`lib/` whether or not a test runs it, where a test-time probe would see
+only the queries the suite happens to run. Its raw SQL rule is coarse, a
+statement passing that names the tenant column anywhere, so a subquery
+that leaves it out inside a statement naming it elsewhere passes; the
+scene ranges' two reads were such a case, and name the resident by hand.
+

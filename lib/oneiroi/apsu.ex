@@ -6,7 +6,8 @@ defmodule Oneiroi.Apsu do
   Commanded application, Oban with the queues every system declares, the
   vault, the injected clock, and the audit checks that are Oneiroi's own
   (`gates`, `skips`, `tables`, `free_text`,
-  `error_site`, `projector_scope`, `subscriptions`, `docs`, `spec_features`).
+  `error_site`, `projector_scope`, `tenant_predicate`, `subscriptions`, `docs`,
+  `spec_features`).
   """
   use Oneiroi.System, slug: :apsu
 
@@ -458,6 +459,9 @@ defmodule Oneiroi.Apsu do
       {Oneiroi.Apsu.Policies.ProjectorScope, "lib/oneiroi/*/projectors/*.ex",
        policy:
          "conventions §12: a projector's query names its tenant, because it runs under the platform scope"},
+      {Oneiroi.Apsu.Policies.TenantPredicate, "lib/**/*.ex",
+       policy:
+         "conventions §12: a query on a tenant's table names its tenant, since the row policy is never an index condition (apsu#80)"},
       {Oneiroi.Apsu.Policies.Subscriptions, "lib/**/*.ex",
        policy:
          "conventions §16: a subscription new to the log is not strong from its origin; priv/subscriptions.lock names the ones caught up (apsu#39)"},

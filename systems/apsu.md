@@ -55,6 +55,8 @@ paths:
   - priv/static/favicon.ico
   - priv/static/robots.txt
   - priv/repo/migrations/20261103000010_free_text_unbounded.exs
+  - priv/repo/migrations/20261222100000_tenant_predicate_indexes.exs
+  - test/oneiroi/tenant_rows_test.exs
   - bin/**
   - .dockerignore
   - test/test_helper.exs
@@ -95,7 +97,7 @@ which validates it and loads every declared setting before the root
 supervisor starts; `Oneiroi.System`, the macro every system adopts; the
 composed `Oneiroi.Application`; the endpoint, the router, the controllers' shared helpers (`Controllers.Helpers`, `OneiroiWeb.Params`, #42) and the `/v1`
 scope; `/health`; the `gates`, `skips`, `tables`, `free_text`, `error_site`,
-`projector_scope`, `subscriptions` (with `priv/subscriptions.lock`, #39), `docs` and `spec_features` audit checks (`Oneiroi.Apsu.Policies.*`); the
+`projector_scope`, `tenant_predicate` (#80), `subscriptions` (with `priv/subscriptions.lock`, #39), `docs` and `spec_features` audit checks (`Oneiroi.Apsu.Policies.*`); the
 Dockerfile and the Render blueprint; the suite's partition map (`mix oneiroi.test`, `test/partitions.txt`, #58); the memory watch (`Oneiroi.Apsu.MemoryWatch`, #67). The kernel under
 `lib/oneiroi/kernel/`: the Repo and its migrator, the scope (a run nested in another sets the outer scope back on the connection as it returns, kumbukumbu#126, and sets nothing when the connection already holds its scope, #69), the event
 and command macros with the actor middleware, the projection and router
@@ -323,6 +325,7 @@ Its tables besides those: `apsu_span` and `apsu_span_policy` (#26), `apsu_health
   - *Reading.* A read takes memory, then the durable rows. A key absent, of an older model version or of a resident whose model is dirty is computed by the read path it replaces, for those keys alone, and a reseed is queued. A read never waits on a seed. The memory layer hears only its own node's commits, so it holds for one serving node; a second needs a read that compares its memory with the head first.
   - *Watching.* Each read is counted per model as memory hits, row hits, stale keys and fallbacks, and each fold, seed batch, failure and drift is told as telemetry: names, counts and versions, never values. Nightly a sample of `APSU_DERIVED_VERIFY_SAMPLE` (`:bound`, 20) seeded residents' values is recomputed from the tables under the lock and compared with the rows, for every model with rows of its own; a difference marks her model dirty and reseeds it.
   - *Content-addressed values.* A parse of a repository file is held under her and its blob's sha in a memory cache bounded by `APSU_CONTENT_CACHE_BYTES` (`:bound`, 64 MiB), which drops the least recently read past its bound and never holds a value past a sixteenth of it. Its key is its content, so it needs no fold and no invalidation, and nothing of it is copied to the database. The repository's blob cache (sima-qian#90) keys each blob by its repository as well as its sha, so a blob read for one tenant is never served to another. A turn reads her registered documents' words and her noun book by blob sha from one tree read.
+- **#80 A query on a tenant's table names its tenant, beside the row policy.** Every read, update and delete of a table whose rows carry a resident or an account says whose rows it means: the id its caller holds, or the scope's own through the scope's tenant predicate, which names the resident under a resident's scope, the account under an account's, and adds nothing under the platform's. The row policy stays the enforcement and the predicate never widens or narrows what it admits; it is what lets the planner use the table's tenant-led indexes, since the policy's disjunction never is an index condition. A query that is cross-tenant on purpose, a platform pass over every resident or a lookup by a value unique across the store, carries the audit's escape with its reason. The `tenant_predicate` audit check reads `lib/` outside the projectors, which `projector_scope` holds to the same rule, and reports an Ecto query with a binding on such a table held to no tenant (its tenant column or its own id compared with a value, or with a held binding's tenant column), a Repo read of such a schema whole or by clauses naming neither, and a raw SQL statement over such a table that never names its tenant column. The tables and their tenant columns are read from the migrations' projections, so a table is covered as it lands. Each index a named tenant now needs to be read through is built beside it.
 
 ## #10 Initial vs target
 

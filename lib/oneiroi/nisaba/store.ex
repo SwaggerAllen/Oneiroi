@@ -6,6 +6,7 @@ defmodule Oneiroi.Nisaba.Store do
   after the witnessing check, as every resident surface is read.
   """
   import Ecto.Query, only: [from: 2, dynamic: 1, dynamic: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Repo
 
@@ -52,7 +53,7 @@ defmodule Oneiroi.Nisaba.Store do
 
   @doc "Every budget line the scope sees."
   @spec budgets() :: [Budget.t()]
-  def budgets, do: Repo.all(from(b in Budget, order_by: b.purpose))
+  def budgets, do: Repo.all(from(b in Budget, where: ^tenant(), order_by: b.purpose))
 
   @doc "The budget line for a purpose, or nil."
   defmodule Subscription do
@@ -85,16 +86,18 @@ defmodule Oneiroi.Nisaba.Store do
   end
 
   @spec subscription() :: Subscription.t() | nil
-  def subscription, do: Repo.one(from(s in Subscription, limit: 1))
+  def subscription, do: Repo.one(from(s in Subscription, where: ^tenant(), limit: 1))
 
   @spec budget(String.t()) :: Budget.t() | nil
-  def budget(purpose), do: Repo.one(from(b in Budget, where: b.purpose == ^purpose))
+  def budget(purpose),
+    do: Repo.one(from(b in Budget, where: ^tenant(), where: b.purpose == ^purpose))
 
   @doc "Nano-dollars spent on a purpose in `[from, to)`."
   @spec spent(String.t(), DateTime.t(), DateTime.t()) :: non_neg_integer()
   def spent(purpose, from, to) do
     Repo.one(
       from(u in Usage,
+        where: ^tenant(),
         where: u.purpose == ^purpose and u.at >= ^from and u.at < ^to,
         select: type(coalesce(sum(u.cost_nanos), 0), :integer)
       )
@@ -118,6 +121,7 @@ defmodule Oneiroi.Nisaba.Store do
 
     spent =
       from(u in Usage,
+        where: ^tenant(),
         where: ^within,
         group_by: u.purpose,
         select: {u.purpose, type(coalesce(sum(u.cost_nanos), 0), :integer)}
@@ -133,6 +137,7 @@ defmodule Oneiroi.Nisaba.Store do
   def spend_by(:purpose, since, purposes) do
     Repo.all(
       from(u in Usage,
+        where: ^tenant(),
         where: u.at >= ^since and u.purpose in ^purposes,
         group_by: u.purpose,
         order_by: u.purpose,
@@ -148,6 +153,7 @@ defmodule Oneiroi.Nisaba.Store do
   def spend_by(:model, since, purposes) do
     Repo.all(
       from(u in Usage,
+        where: ^tenant(),
         where: u.at >= ^since and u.purpose in ^purposes,
         group_by: u.model,
         order_by: u.model,
@@ -163,6 +169,7 @@ defmodule Oneiroi.Nisaba.Store do
   def spend_by(:actor, since, purposes) do
     Repo.all(
       from(u in Usage,
+        where: ^tenant(),
         where: u.at >= ^since and u.purpose in ^purposes,
         group_by: [u.actor_kind, u.actor_id],
         order_by: [u.actor_kind, u.actor_id],
@@ -180,6 +187,7 @@ defmodule Oneiroi.Nisaba.Store do
   def usage(since, purposes) do
     Repo.all(
       from(u in Usage,
+        where: ^tenant(),
         where: u.at >= ^since and u.purpose in ^purposes,
         order_by: [desc: u.at]
       )
