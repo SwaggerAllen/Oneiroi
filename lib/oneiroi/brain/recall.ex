@@ -4,6 +4,8 @@ defmodule Oneiroi.Brain.Recall do
   lasts one assembly. Each paragraph queries the same admitted corpus.
   """
 
+  require Logger
+
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Uses
@@ -175,8 +177,16 @@ defmodule Oneiroi.Brain.Recall do
 
     result = select.(lists)
 
+    # A paragraph whose passage read timed out says so in the record
+    # (kumbukumbu#244).
+    reads = for {_, read} <- matches, do: read.passages
+
     paragraphs =
-      Enum.zip_with(result.run.paragraphs, queries, fn p, {words, _} -> %{p | text: words} end)
+      [result.run.paragraphs, queries, reads]
+      |> Enum.zip_with(fn [p, {words, _}, read] ->
+        p = %{p | text: words}
+        if read == :timed_out, do: Map.put(p, :passages, "timed_out"), else: p
+      end)
 
     result = put_in(result.run.paragraphs, paragraphs)
     index = build_index(base, result, slug, seeds, bases)
@@ -341,9 +351,16 @@ defmodule Oneiroi.Brain.Recall do
     routes = citations(words, ctx.slug, ctx.id)
 
     Oneiroi.Scope.batch(fn ->
-      hits = chunks(ctx, vector)
+      {hits, read} = chunks(ctx, vector)
       requested = Enum.map(ctx.origins ++ hits, & &1.target) ++ Enum.map(routes, &elem(&1, 0))
-      %{words: words, routes: routes, hits: hits, turns: transcripts(ctx, requested)}
+
+      %{
+        words: words,
+        routes: routes,
+        hits: hits,
+        passages: read,
+        turns: transcripts(ctx, requested)
+      }
     end)
   end
 
@@ -387,12 +404,12 @@ defmodule Oneiroi.Brain.Recall do
 
   defp bookmark_score(row, _), do: row
 
-  defp chunks(_, nil), do: []
+  defp chunks(_, nil), do: {[], :read}
 
   defp chunks(ctx, vector) do
     limit = Config.fetch!(:kumbukumbu, :index_considered)
     docs = Enum.filter(ctx.rows, & &1.path)
-    passages = passages(ctx, vector, limit, 0)
+    {passages, read} = passages(ctx, vector, limit)
 
     records = RecordChunks.nearest(ctx.id, vector, ctx.records, limit)
 
@@ -404,12 +421,45 @@ defmodule Oneiroi.Brain.Recall do
 
     # Read apart, for the holds' alternatives alone (with_chunks keeps
     # each selection to its own records).
-    nearest ++ RecordChunks.nearest(ctx.id, vector, ctx.extra_records, limit)
+    {nearest ++ RecordChunks.nearest(ctx.id, vector, ctx.extra_records, limit), read}
   end
 
-  defp passages(ctx, vector, limit, offset) do
+  # A paragraph's transcript passages, bounded (kumbukumbu#244): at most
+  # `KUMBUKUMBU_PASSAGE_PAGES` pages, each statement under the passage
+  # timeout. A read past it gives the paragraph no passages, logged and
+  # recorded, and the turn goes on with every other kind of evidence.
+  defp passages(ctx, vector, limit) do
+    pages = Config.fetch!(:kumbukumbu, :passage_pages)
     size = Config.fetch!(:kumbukumbu, :index_considered)
-    page = CommonRecall.passage_page(ctx.id, vector, size, offset)
+
+    case CommonRecall.bounded_passages(ctx.id, size, fn ->
+           passage_pages(ctx, vector, limit, nil, pages)
+         end) do
+      {:ok, hits} ->
+        {hits, :read}
+
+      {:error, error} ->
+        Logger.warning(
+          "brain: recall's passage read (Oneiroi.Brain.Recall.passages/3) ran past its statement timeout; the turn recalls without transcript passages",
+          Oneiroi.Error.metadata(error)
+        )
+
+        {[], :timed_out}
+    end
+  end
+
+  defp passage_pages(_ctx, _vector, _limit, _cursor, 0), do: {:ok, []}
+
+  defp passage_pages(ctx, vector, limit, cursor, pages) do
+    size = Config.fetch!(:kumbukumbu, :index_considered)
+
+    case CommonRecall.passage_page(ctx.id, vector, size, cursor) do
+      {:error, _} = error -> error
+      {page, next} -> passage_hits(ctx, vector, limit, page, next, pages)
+    end
+  end
+
+  defp passage_hits(ctx, vector, limit, page, next, pages) do
     labels = CommonRecall.labels(ctx.id, Enum.map(page, & &1.ref))
 
     rows =
@@ -431,9 +481,12 @@ defmodule Oneiroi.Brain.Recall do
         }
       end
 
-    if length(page) < size or length(hits) >= limit,
-      do: Enum.take(hits, limit),
-      else: hits ++ passages(ctx, vector, limit - length(hits), offset + size)
+    if is_nil(next) or length(hits) >= limit do
+      {:ok, Enum.take(hits, limit)}
+    else
+      with {:ok, more} <- passage_pages(ctx, vector, limit - length(hits), next, pages - 1),
+           do: {:ok, hits ++ more}
+    end
   end
 
   defp changed?(index, before, f) do

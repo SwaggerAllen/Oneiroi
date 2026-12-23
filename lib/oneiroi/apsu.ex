@@ -125,6 +125,13 @@ defmodule Oneiroi.Apsu do
          "a Grafana service-account token with dashboard write, for the upload (apsu#25); unset, no upload"},
       # The span collector (apsu#26); what it keeps is the operator's
       # setting, a row with history (`Spans.policy/0`), not an env var.
+      # The background indexes' build (apsu#82).
+      {:index_build_memory_mb, "APSU_INDEX_BUILD_MEMORY_MB",
+       cast: :integer,
+       default: "256",
+       tag: :bound,
+       usage:
+         "the maintenance memory a background index build takes, in megabytes (apsu#82); a quarter of the 1 GB database render.yaml declares, so the build leaves the rest to the queries beside it; past it an HNSW build goes on, slower"},
       {:span_retention_days, "APSU_SPAN_RETENTION_DAYS",
        cast: :integer,
        default: "14",
@@ -431,7 +438,15 @@ defmodule Oneiroi.Apsu do
       {:apsu_spans, cron: [{"23 4 * * *", Oneiroi.Apsu.SpanPruneWorker}]},
       {:apsu_jobs, concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Apsu.JobArchiveWorker}]},
       # Derived state's seeds and its nightly verifier (apsu#79).
-      {:apsu_derived, cron: [{"41 3 * * *", Oneiroi.Apsu.DerivedVerifyWorker}]}
+      {:apsu_derived, cron: [{"41 3 * * *", Oneiroi.Apsu.DerivedVerifyWorker}]},
+      # The background indexes (apsu#82): one build at a time, queued
+      # once a node boots and daily after, never by a migration.
+      {:apsu_indexes,
+       concurrency: 1,
+       cron: [
+         {"@reboot", Oneiroi.Apsu.IndexBuildWorker},
+         {"17 10 * * *", Oneiroi.Apsu.IndexBuildWorker}
+       ]}
     ]
 
   @impl Oneiroi.Component

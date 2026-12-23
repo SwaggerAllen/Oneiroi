@@ -41,6 +41,10 @@ defmodule Oneiroi.Apsu.Errors do
       {:apsu_enqueue_failed, "a job was not enqueued: Oban refused the insert",
        remedy:
          "the job's args or options were invalid, or the database refused the row; the log line carrying this error's site names the cause's class"},
+      {:apsu_index_unbuilt,
+       "a background index (apsu#82) was not built: its concurrent build failed or lost its connection, and what it left was dropped; its readers stay on their exact scans",
+       remedy:
+         "the log line carrying this error's site names the index and the cause's class; the build is tried again by its job's retries and the daily run"},
       {:apsu_job_orphaned,
        "a job Lifeline rescued APSU_LIFELINE_RESCUES_MAX times, each time left executing by a node that stopped mid-run, was discarded before it ran again (apsu#75)",
        remedy:
