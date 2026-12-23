@@ -690,6 +690,38 @@ defmodule Oneiroi.Apsu.NearestTest do
     end
   end
 
+  ## A turn's reads past their timeout (apsu#83)
+
+  # Locked before the test's own transaction has touched the tables (a
+  # lock waits on the sandbox's), so the tables are empty: what is held
+  # is that the read is cancelled, logged by name, answers nothing, and
+  # leaves the transaction it joined usable.
+  test "a turn's record and document chunk reads past their timeout answer nothing", c do
+    records = [%{ref: "journal/1", digest: "d1"}]
+    docs = [%{path: "writing/a.md", revision: "h", citation: "writing/a"}]
+    configure(%{{:apsu, :nearest_timeout_ms} => 200})
+
+    for {table, what, read} <- [
+          {"kumbukumbu_record_chunk", "recall's record chunk read",
+           fn -> Kumbukumbu.RecordChunks.nearest(c.id, query(), records, 5) end},
+          {"seshat_chunk", "recall's document chunk read",
+           fn -> Oneiroi.Seshat.Index.admitted_chunks(c.id, query(), docs, 5) end}
+        ] do
+      release = lock(table)
+
+      log =
+        try do
+          ExUnit.CaptureLog.capture_log(fn -> assert read.() == [], table end)
+        after
+          release.()
+        end
+
+      assert log =~ what
+      assert log =~ "apsu_nearest_timed_out"
+      assert read.() == []
+    end
+  end
+
   ## The shared helpers
 
   test "a per-turn read past its timeout answers nothing and leaves the transaction usable" do
