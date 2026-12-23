@@ -4,7 +4,8 @@ defmodule Oneiroi.Apsu.SpanReads do
   narrowed by name, kind, the resident served or a trace; and a summary
   by name, so the question "which calls are slow, and what were they
   doing" is one read: each row's time, its time in queries and waiting
-  for a connection, its slowest exports and the events it dispatched.
+  for a connection, its slowest exports, the events it dispatched, and
+  which statements its query time went to (apsu#81).
   Platform-wide and contentless; the operator's.
   """
   import Ecto.Query, only: [from: 2]
@@ -38,6 +39,7 @@ defmodule Oneiroi.Apsu.SpanReads do
           queue_ms: s.queue_ms,
           exports: s.exports,
           events: s.events,
+          statements: s.statements,
           failed: s.failed,
           sampled: s.sampled
         }
