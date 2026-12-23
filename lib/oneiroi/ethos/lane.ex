@@ -126,7 +126,9 @@ defmodule Oneiroi.Ethos.Lane do
 
   defp nearest_seeds({:ok, [vector]}, resident_id, bound) do
     Scope.resident(resident_id, fn ->
-      vector |> near("seed", @planting_near, bound) |> Enum.map(&{&1.number, &1.text})
+      vector
+      |> near("seed", @planting_near, bound, "a planting's near seeds read")
+      |> Enum.map(&{&1.number, &1.text})
     end)
   end
 
@@ -135,16 +137,26 @@ defmodule Oneiroi.Ethos.Lane do
   defp search(resident_id, vector, bound, seeds) do
     Scope.resident(resident_id, fn ->
       %{
-        habits: vector |> near("habit", 10, bound) |> Enum.map(& &1.number),
-        seeds: vector |> near("seed", seeds, bound) |> Enum.map(&{&1.number, &1.text})
+        habits:
+          vector
+          |> near("habit", 10, bound, "the trigger lane's habit read")
+          |> Enum.map(& &1.number),
+        seeds:
+          vector
+          |> near("seed", seeds, bound, "the trigger lane's seed read")
+          |> Enum.map(&{&1.number, &1.text})
       }
     end)
   end
 
-  defp near(vector, kind, limit, bound),
+  # Through the lane's index where it may be (apsu#83): a turn's trigger
+  # read and a planting's near seeds are gathered, never asked for, so
+  # either may be approximate; past APSU_NEAREST_TIMEOUT_MS each answers
+  # nothing, named by `what`, and the turn or the planting goes on.
+  defp near(vector, kind, limit, bound, what),
     do:
       fn -> Store.nearest_vectors(vector, kind, limit) end
-      |> Nearest.bounded([], "the trigger lane's #{kind} read")
+      |> Nearest.bounded([], what)
       |> Enum.filter(&(&1.distance <= bound))
 
   # What the lane should hold now: every habit and every open seed, each
