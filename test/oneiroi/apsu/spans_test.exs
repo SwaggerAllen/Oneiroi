@@ -21,6 +21,43 @@ defmodule Oneiroi.Apsu.SpansTest do
     use Oneiroi.Command, fields: [:id]
   end
 
+  # Known call sites for the statements a unit keeps (apsu#81). Each
+  # statement is followed by `:ok`: a call in tail position leaves no
+  # frame, and its site is then the nearest caller that is not one.
+  defmodule Sites do
+    @moduledoc false
+    import Ecto.Query, only: [from: 2]
+
+    alias Oneiroi.Repo
+    alias Oneiroi.Scope
+
+    def slow do
+      Scope.platform(fn ->
+        Repo.query!("SELECT pg_sleep(0.06), $1::text", ["canary-5521"])
+        :ok
+      end)
+    end
+
+    def table do
+      Scope.platform(fn ->
+        Repo.all(from(p in "apsu_span_policy", select: p.id, limit: 1))
+        :ok
+      end)
+    end
+
+    # Cancelled by the database (57014), as a statement past its timeout
+    # is; the savepoint keeps the scope's transaction usable after it.
+    def cancelled do
+      Scope.platform(fn ->
+        Repo.query!("SAVEPOINT cancelled")
+        Repo.query!("SET LOCAL statement_timeout = 20")
+        result = Repo.query("SELECT pg_sleep(0.5)")
+        Repo.query!("ROLLBACK TO SAVEPOINT cancelled")
+        result
+      end)
+    end
+  end
+
   setup do
     :ok
   end
@@ -73,6 +110,104 @@ defmodule Oneiroi.Apsu.SpansTest do
 
     assert [%{name: "GET /v1/residents/:id/slow", rows: 1, p95_ms: 1_200}] =
              Enum.filter(Oneiroi.Apsu.span_summary(%{}), &(&1.name =~ "/slow"))
+  end
+
+  defp unit(route, fun) do
+    Spans.root(
+      [:phoenix, :router_dispatch, :start],
+      %{},
+      %{route: route, conn: %{method: "GET"}},
+      :http
+    )
+
+    fun.()
+    Spans.root([:phoenix, :router_dispatch, :stop], %{duration: native(1_500)}, %{}, :http)
+    flush()
+    [row] = Oneiroi.Apsu.spans(%{name: route})
+    row
+  end
+
+  test "a unit keeps its slowest statements with their call site and table, never a parameter or the SQL (apsu#81)" do
+    row =
+      unit("/statements-slow", fn ->
+        for _ <- 1..5, do: Sites.table()
+        Sites.slow()
+      end)
+
+    %{"slowest" => [slowest | _] = kept, "sites" => sites, "failed" => []} = row.statements
+    assert length(kept) <= 8
+    assert slowest["ms"] >= 60
+
+    assert slowest["site"] =~
+             "Oneiroi.Apsu.SpansTest.Sites.-slow/0-fun-0-/0 test/oneiroi/apsu/spans_test.exs:"
+
+    assert slowest["source"] == nil
+    assert slowest["error"] == nil
+
+    assert Enum.any?(
+             kept,
+             &(&1["source"] == "apsu_span_policy" and &1["site"] =~ "Sites.-table/0")
+           )
+
+    # The slowest are the slowest, descending.
+    assert Enum.map(kept, & &1["ms"]) == Enum.sort(Enum.map(kept, & &1["ms"]), :desc)
+
+    # Five calls from one site are one tally; its scope's own statements
+    # count to the caller of the scope, never to the scope.
+    assert %{"count" => 5} = Enum.find(sites, &(&1["site"] =~ "Sites.-table/0-fun-0-/0"))
+    assert Enum.any?(sites, &(&1["site"] =~ "Oneiroi.Apsu.SpansTest.-test a unit keeps"))
+    refute Enum.any?(sites, &(&1["site"] =~ "Oneiroi.Scope."))
+    assert Enum.map(sites, & &1["ms"]) == Enum.sort(Enum.map(sites, & &1["ms"]), :desc)
+
+    encoded = Jason.encode!(row)
+    refute encoded =~ "canary-5521"
+    refute encoded =~ "pg_sleep"
+    refute encoded =~ "SELECT"
+  end
+
+  test "a statement the database cancels is kept with its kind and logged with its call site (apsu#81)" do
+    log =
+      capture_log(fn ->
+        row = unit("/statements-cancelled", fn -> {:error, _} = Sites.cancelled() end)
+        send(self(), {:row, row})
+      end)
+
+    assert_received {:row, row}
+    assert [failed] = row.statements["failed"]
+    assert failed["error"] == "query_canceled"
+    assert failed["site"] =~ "Sites.-cancelled/0-fun-0-/0"
+    assert Enum.any?(row.statements["slowest"], &(&1["error"] == "query_canceled"))
+
+    assert log =~
+             "apsu: a statement failed (query_canceled) at Oneiroi.Apsu.SpansTest.Sites.-cancelled/0"
+
+    assert log =~ "statement_error=query_canceled"
+    # The unit's end clears what it set.
+    assert Logger.metadata()[:statement_error] == nil
+  end
+
+  test "a statement inside an export names the export open, and the ops read returns the statements",
+       %{conn: conn} do
+    Process.put(Oneiroi.Gaia.Door, "platform-test-#{System.unique_integer([:positive])}")
+    founder = Fixtures.account!()
+    resident = Fixtures.resident!(founder)
+
+    row = unit("/statements-export", fn -> Oneiroi.Brain.needs_you(resident.id) end)
+    # Each statement names the innermost export open when it ran.
+    assert Enum.all?(row.statements["slowest"], &is_binary(&1["export"]))
+
+    {:ok, token, _} = Oneiroi.Gaia.issue_token(founder.id, "t", Actor.new(:witness, founder.id))
+
+    assert [read] =
+             conn
+             |> put_req_header("authorization", "Bearer " <> token)
+             |> get("/v1/ops/spans", %{name: "/statements-export"})
+             |> json_response(200)
+
+    assert %{"slowest" => [%{"site" => site} | _], "sites" => [_ | _], "failed" => []} =
+             read["statements"]
+
+    assert site =~ "Oneiroi."
   end
 
   test "a fast request outside the sample is not kept, and a nested unit counts to the outer one" do
