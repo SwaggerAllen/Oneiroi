@@ -81,7 +81,7 @@ defmodule OneiroiWeb.OpsController do
 
   operation(:spans,
     summary:
-      "The slowest requests, jobs and turns in a window (apsu#28): each with its time, its time in queries and waiting for a database connection, its slowest exports, the events it dispatched, the resident it served and its trace id; never content",
+      "The slowest requests, jobs and turns in a window (apsu#28): each with its time, its time in queries and waiting for a database connection, its slowest exports, the events it dispatched, its statements (apsu#81: the slowest, the failed and the costliest call sites, each with time, pool wait, table, call site and the export open; never a parameter or the SQL), the resident it served and its trace id; never content",
     parameters: [
       hours: [
         in: :query,

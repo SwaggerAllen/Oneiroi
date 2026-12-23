@@ -130,6 +130,12 @@ defmodule Oneiroi.Apsu do
        default: "14",
        tag: :bound,
        usage: "how long span rows are kept before the nightly prune (apsu#26)"},
+      {:span_statements_kept, "APSU_SPAN_STATEMENTS_KEPT",
+       cast: :integer,
+       default: "8",
+       tag: :bound,
+       usage:
+         "how many statements a span row keeps of each list: its slowest, its failed, and its costliest call sites by total time (apsu#81)"},
       {:failure_ring, "APSU_FAILURE_RING",
        cast: :integer,
        default: "200",

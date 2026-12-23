@@ -560,3 +560,30 @@ statement passing that names the tenant column anywhere, so a subquery
 that leaves it out inside a statement naming it elsewhere passes; the
 scene ranges' two reads were such a case, and name the resident by hand.
 
+## #81
+
+The totals said where a unit's time went but never which statement took
+it. On 2026-12-23 a turn start that failed showed 19 s of query time over
+398 statements while its slowest exports summed to about 5 s, and the
+statement cancelled at the 15 s timeout was logged inside the Repo's
+transaction with no frame of the platform's code: nothing could name it.
+The call site and the table name a statement well enough to find it in
+the code, and they are the code's own words, never a resident's.
+
+The tally per call site is kept beside the slowest because three hundred
+statements of 50 ms from one loop cost as much as one statement of 15 s
+and never appear among the slowest. A failed statement is kept apart from
+the slowest because a checkout that timed out can take no time at the
+database yet be the unit's end. Parameters and the SQL stay out because a
+parameter is where a tenant's data rides, and the SQL adds nothing the
+call site and table do not, while a raw statement's text could carry an
+interpolated value. Only a cancel or a lost connection is logged: a
+refused constraint is an answer its caller expects, and logging it would
+fill the failure ring (apsu#23).
+
+The cost was measured before it was turned on: taking the stack and
+finding its site costs under half a microsecond a statement at either
+depth, against statements that take hundreds of microseconds. Ecto takes
+the stack at the Repo's entry, where eight frames reach the caller; a raw
+statement's stack is taken below five frames of telemetry and driver and
+a scope's transaction, which eight frames never reached.
