@@ -1806,6 +1806,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def search_candidates(q, fetch, cursor) do
     from(p in search_base(q, cursor),
       order_by: [
+        # oneiroi:allow vector_index a search she asks for reads exactly within its bound (kumbukumbu#245, apsu#83)
         cosine_distance(p.embedding, ^q.vector),
         p.session_key,
         p.sent_at,
@@ -2613,6 +2614,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         else:
           from(p in base,
             order_by: [
+              # oneiroi:allow vector_index recall's read where its index cannot be used (unbuilt, invalid, old pgvector) is exact (kumbukumbu#244)
               cosine_distance(p.embedding, ^vector),
               p.session_key,
               p.sent_at,

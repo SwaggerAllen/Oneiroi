@@ -13,14 +13,19 @@ defmodule Oneiroi.Apsu.Policies.VectorIndex do
     `alter table` block whose table and column no entry of the
     background index registry (`Oneiroi.Apsu.BackgroundIndexes`, apsu#82)
     declares;
-  - `lib/`: a `from/2` that joins and orders by `cosine_distance` (or a
-    fragment with pgvector's `<=>`) in the same query, an ordering no
-    index can serve: the nearest are taken from the embedding table
-    alone first (`Oneiroi.Apsu.Nearest`), the joins after.
+  - `lib/`: a `from/2` ordering by the exact distance (`cosine_distance`),
+    which no index serves, where a read the turn makes by itself orders
+    its candidates by the index's expression (`Oneiroi.Apsu.Nearest`);
+    and a `from/2` that joins and orders by any vector distance (the
+    exact one, `Nearest.distance` or a fragment with pgvector's `<=>`):
+    the nearest are taken from the embedding table alone first, the joins
+    after.
 
   The escape is `# oneiroi:allow vector_index` with its reason beside it:
-  a column searched by no nearest read, or a deliberate exact search
-  whose filters the index cannot serve.
+  a column searched by no nearest read; a deliberate search that reads
+  exactly (a search she asks for should find the best match); a read
+  whose index cannot be used (unbuilt, invalid, an old pgvector), which
+  is exact until it can.
   """
 
   @behaviour Oneiroi.Audit.Check
@@ -29,6 +34,9 @@ defmodule Oneiroi.Apsu.Policies.VectorIndex do
   alias Oneiroi.Audit.Source
 
   @tag "vector_index"
+
+  @exact "vector_index: a nearest read orders by the exact distance, which no index serves: order its candidates by the index's expression (Oneiroi.Apsu.Nearest), or, for a deliberate search that reads exactly or a read whose index cannot be used, say so with the escape and its reason (apsu#83)"
+  @joined "vector_index: a query that joins orders by a vector distance, which no index serves: take the nearest from the embedding table alone first, the joins after (Oneiroi.Apsu.Nearest, apsu#83)"
   @blocks [:projection, :create, :alter]
   @adds [:add, :add_if_not_exists]
   @joins [
@@ -115,29 +123,43 @@ defmodule Oneiroi.Apsu.Policies.VectorIndex do
 
   defp orderings(source) do
     Source.collect(source.ast, fn
-      {:from, _meta, [_binding, opts]} when is_list(opts) -> joined_ordering(opts)
+      {:from, _meta, [_binding, opts]} when is_list(opts) -> ordering(opts)
       _ -> []
     end)
   end
 
-  defp joined_ordering(opts) do
-    if Keyword.keyword?(opts) and Enum.any?(@joins, &Keyword.has_key?(opts, &1)) do
-      opts
-      |> Keyword.get_values(:order_by)
-      |> Enum.flat_map(&distances/1)
-      |> Enum.map(fn line ->
-        {line,
-         "vector_index: a query that joins orders by a vector distance, which no index serves: take the nearest from the embedding table alone first, the joins after (Oneiroi.Apsu.Nearest, apsu#83)"}
-      end)
+  # Two findings, each at the distance's line: an ordering by the exact
+  # distance (`cosine_distance`), which no index serves; and any vector
+  # ordering in a query that joins, which no index serves either.
+  defp ordering(opts) do
+    if Keyword.keyword?(opts) do
+      joined? = Enum.any?(@joins, &Keyword.has_key?(opts, &1))
+      orders = Keyword.get_values(opts, :order_by)
+
+      exact = Enum.flat_map(orders, &exact_distances/1)
+      any = Enum.flat_map(orders, &distances/1)
+
+      Enum.map(exact, &{&1, @exact}) ++
+        if(joined?, do: Enum.map(any -- exact, &{&1, @joined}), else: [])
     else
       []
     end
+  end
+
+  defp exact_distances(order) do
+    Source.collect(order, fn
+      {:cosine_distance, meta, args} when is_list(args) -> [Keyword.get(meta, :line, 0)]
+      _ -> []
+    end)
   end
 
   defp distances(order) do
     Source.collect(order, fn
       {:cosine_distance, meta, args} when is_list(args) ->
         [Keyword.get(meta, :line, 0)]
+
+      {{:., _, [{:__aliases__, _, parts}, :distance]}, meta, _args} when is_list(parts) ->
+        if List.last(parts) == :Nearest, do: [Keyword.get(meta, :line, 0)], else: []
 
       {:fragment, meta, [sql | _]} when is_binary(sql) ->
         if String.contains?(sql, "<=>"), do: [Keyword.get(meta, :line, 0)], else: []

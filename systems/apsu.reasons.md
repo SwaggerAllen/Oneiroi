@@ -623,7 +623,11 @@ Recall and search differ in what they owe: recall only gathers
 candidates, among which the turn's ranking chooses and the next nearest
 stands in for one the index missed at the edge, while a search she asks
 for should find the best match there is. So recall may take the index's
-approximate neighbours and a search is exact. The candidates come from
+approximate neighbours and a search is exact; past its own bound an
+approximate answer, said as such, serves her better than a refusal, and
+the words tell her how to get the exact one back. The check reads the
+exact ordering as the exception, so each exact read in the code says
+why it is one. The candidates come from
 the embedding table alone in both, because an ordering over a join is
 one no index serves and an exact one over the join computes far more
 distances than the table alone; the doors after read only a bounded

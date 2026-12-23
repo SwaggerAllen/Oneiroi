@@ -486,6 +486,7 @@ defmodule Oneiroi.Seshat.Store do
   # (`false`), narrowed by `where` on the chunk alone (apsu#83).
   defp chunk_candidates(vector, limit, :exact, where) do
     from(c in chunk_candidates(vector, limit, false, where),
+      # oneiroi:allow vector_index the library's searches are asked for, so exact (seshat#18, apsu#83)
       order_by: [cosine_distance(c.embedding, ^vector), c.path, c.ordinal],
       limit: ^limit
     )
