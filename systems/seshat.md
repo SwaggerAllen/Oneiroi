@@ -720,6 +720,9 @@ Decided in the build:
 - **#196 A turn reads the noun book once, and a noun write rewrites only the side files it changes.** Extends seshat#175.
   - *Once a turn.* A turn's assembly, its rechecks and its retrieval record read her noun book once between them. A noun write the turn itself makes moves that reading on; one made elsewhere while the turn runs is read by her next turn.
   - *A write.* A write commits the history whole with the side files whose noun's projection it changed; every other side file already holds its projection and is left as it is.
+- **#197 Many pinned documents are placed in one batch, and a lineage placed at a commit is held.** Extends seshat#145, whose answers stand as they are; uses apsu#79's content-addressed values.
+  - *One batch.* Where a read asks which lineage held each of many paths at their pins, a household's mirrors in a turn's recall above all, her kinds are read once, the repository's log once for the batch and each distinct path's history once, at most `SESHAT_PATH_HISTORY_READS` (`:bound`, 4) at a time. Each answer is the one the pin read alone gives: a lineage, none, unplaced, no such commit or an ambiguous commit. The database's reads come after the repository's, and no connection is held across a round trip.
+  - *Held.* A lineage found for a path at a commit is held in the content cache under her, the path and the commit the log names for the pin: which lineage held a path at a commit never changes, so it needs no invalidation. Only a lineage is held, never none, unplaced or a refusal, which a later read asks again. A held pin still has the log read, since whether a short pin names one commit can change as commits land; it reads no path's history.
 
 ## #7 Initial vs target
 

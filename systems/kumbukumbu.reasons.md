@@ -1336,3 +1336,7 @@ Every unread count, every tick and every inbox loaded every letter she had ever 
 ## #242
 
 Every record admission let in was a candidate of every paragraph with a score of nought, so each turn counted every journal row, scene, position, letter and bookmark she had as considered and near-missed, wrote a considered fact for each, and rechecked each one's metadata on its own before recording it: on a seed of the longest history about 2,500 of a turn start's 3,000 statements, and a capture whose projection outlived its wait. A record nothing reached says nothing about what retrieval weighed, which is what the considered count is for. The view stays whole because the chunk query can find the nearest admitted chunks exactly only from the admitted set (#239), and the cost that grew with her history was the statements per record and the labels read once per message, not the rows.
+
+## #243
+
+The context a Claude Code reads is fetched in eight parts, and each part built the whole prefix, whose pins read every bookmark she had, its tags and its anchor turn's domain, inside the prefix's one transaction, to keep the few that were pinned. On a long history those reads timed out at 15 seconds, eight times over. A pin's domain depends only on its own anchor, so reading the pinned rows alone gives the same pins. Each letter from a housemate read her resident row again to learn her dyad's persons, once per letter inside a turn start's transaction; the persons are the same for every letter.

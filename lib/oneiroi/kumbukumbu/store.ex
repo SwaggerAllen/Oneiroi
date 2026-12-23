@@ -1943,6 +1943,18 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
+  @doc "The resident's pinned bookmarks, newest first, each with its tags."
+  @spec pinned_bookmarks() :: [Bookmark.t()]
+  def pinned_bookmarks do
+    from(b in Bookmark,
+      where: ^tenant(),
+      where: not is_nil(b.pinned_at),
+      order_by: [desc: b.number]
+    )
+    |> Repo.all()
+    |> with_tags()
+  end
+
   @doc "The resident's bookmarks, newest first, each with its tags."
   @spec bookmarks() :: [Bookmark.t()]
   def bookmarks do
