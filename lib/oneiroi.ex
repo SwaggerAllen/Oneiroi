@@ -87,6 +87,7 @@ defmodule Oneiroi do
       Apsu.Docs.Tree,
       Apsu.HealthPlug,
       Apsu.Jobs,
+      Apsu.Nearest,
       Apsu.Notices,
       Apsu.Ops,
       Apsu.PubSub,

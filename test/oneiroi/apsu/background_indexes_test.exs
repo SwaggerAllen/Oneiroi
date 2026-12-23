@@ -13,6 +13,7 @@ defmodule Oneiroi.Apsu.BackgroundIndexesTest do
   alias Oneiroi.Apsu
   alias Oneiroi.Apsu.BackgroundIndexes
   alias Oneiroi.Apsu.IndexBuildWorker
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Repo.Migrator
   alias Oneiroi.Scope
@@ -33,8 +34,12 @@ defmodule Oneiroi.Apsu.BackgroundIndexesTest do
   end
 
   defp clean do
-    migrator(["DROP INDEX IF EXISTS #{@passage}", "DROP TABLE IF EXISTS #{@scratch}"])
-    :persistent_term.erase({Store, :passage_index})
+    migrator(
+      Enum.map(BackgroundIndexes.registry(), &"DROP INDEX IF EXISTS #{&1.name}") ++
+        ["DROP TABLE IF EXISTS #{@scratch}"]
+    )
+
+    Enum.each(BackgroundIndexes.registry(), &Nearest.forget(&1.name))
     :ok
   end
 
@@ -77,8 +82,8 @@ defmodule Oneiroi.Apsu.BackgroundIndexesTest do
       table: @scratch,
       definition: "(n)",
       pgvector: Keyword.get(opts, :pgvector),
-      decision: "apsu#82",
-      forget: []
+      column: "n",
+      decision: "apsu#82"
     }
   end
 
@@ -97,7 +102,7 @@ defmodule Oneiroi.Apsu.BackgroundIndexesTest do
 
     assert :ok = perform_job(IndexBuildWorker, %{})
 
-    if Store.iterative_scans?(pgvector()) do
+    if Nearest.iterative_scans?(pgvector()) do
       assert valid(@passage)
       assert Scope.platform(fn -> Store.passage_index?() end)
 

@@ -1345,3 +1345,15 @@ The context a Claude Code reads is fetched in eight parts, and each part built t
 
 Every turn of the longest history failed on one statement: the transcript read joined every passage she had to its message and session for the doors, numbered every one within its turn and computed every distance before it sorted and took a page, so its cost grew with her whole history, once per paragraph and once per page, and it passed the fifteen-second limit while the rest of the turn took about four. The nearest passages need only the passage table, and the doors and ordinals only the turns those passages are in, so reading them in that order bounds the join and the window by the page instead of the history. The candidates are over-fetched because the doors and the room turn some away, and the pages are capped because a history whose nearest passages are all behind closed doors would otherwise be read to its end. Exact distances still grow with her passages, so the approximate index carries the cost where pgvector can scan it past the row policy; kumbukumbu#239 keeps its chunks exact because without iterative scans an index filtered after it stops returns fewer than the nearest, which is why the index is used here only where those scans exist. Half precision halves the index, and an expression no other query uses keeps transcript search, which is narrowed in ways a filtered index scan would cut short, on its exact scan. The timeout makes the worst case one missing kind of evidence instead of a turn lost with everything in it.
 
+## #245
+
+A search she asks for should find the best match, so it stays exact
+(apsu#83); joined to every message and session of hers before it was
+ordered, it computed and sorted every distance over the join and grew
+with her whole history. Ranked on the passage table alone it computes
+each distance once and sorts only her passages, and the doors read a
+bounded set. Its timeout is longer than recall's because she waits for
+it on purpose, and a refusal by name lets her narrow the search rather
+than lose the turn. The embedding model is named because a passage of
+another model's vectors is no measure of nearness to this query.
+

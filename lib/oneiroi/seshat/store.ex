@@ -11,6 +11,8 @@ defmodule Oneiroi.Seshat.Store do
   import Oneiroi.Scope, only: [tenant: 0]
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
+  alias Oneiroi.Apsu.Nearest
+
   alias Oneiroi.Repo
 
   # The schemas, one file an aggregate under `store/` (the no-impact
@@ -418,16 +420,35 @@ defmodule Oneiroi.Seshat.Store do
     :ok
   end
 
-  @doc "The nearest chunks to a vector, with their documents, nearest first."
+  @doc "The nearest chunks of the admitted documents to a vector, at their admitted revisions and the model, nearest first, then by chunk and citation."
   def admitted_chunks(vector, model, docs, limit) do
     paths = Enum.map(docs, & &1.path)
+
+    Nearest.nearest(
+      "seshat_chunk_hnsw",
+      limit,
+      &admitted(vector, model, docs, paths, limit, &1),
+      set: length(Enum.uniq(paths))
+    )
+  end
+
+  # The admitted paths' chunks from the chunk table alone (apsu#83); each
+  # document's revision, model and presence are read after, on the
+  # candidates alone.
+  @doc false
+  def admitted(vector, model, docs, paths, limit, approximate) do
     hashes = Enum.map(docs, & &1.revision)
     citations = Enum.map(docs, & &1.citation)
 
+    candidates =
+      chunk_candidates(vector, limit, approximate, fn q ->
+        from(c in q, where: c.path in ^paths)
+      end)
+
     Repo.all(
-      from(c in Chunk,
-        join: d in Document,
-        on: d.resident_id == c.resident_id and d.path == c.path,
+      from(d in Document,
+        join: c in subquery(candidates),
+        on: c.resident_id == d.resident_id and c.path == d.path,
         join:
           a in fragment(
             "SELECT * FROM unnest(?::text[], ?::text[], ?::text[]) AS a(path, hash, citation)",
@@ -440,13 +461,13 @@ defmodule Oneiroi.Seshat.Store do
         where:
           d.embedded_with == ^model and not is_nil(d.paragraph_digest) and
             is_nil(d.missing_at),
-        order_by: [cosine_distance(c.embedding, ^vector), c.ordinal, a.citation],
+        order_by: [c.distance, c.ordinal, a.citation],
         limit: ^limit,
         select: %{
           target: a.citation,
           chunk: c.ordinal,
           text: c.text,
-          distance: cosine_distance(c.embedding, ^vector),
+          distance: c.distance,
           version: %{
             lineage: d.lineage,
             path: d.indexed_path,
@@ -454,17 +475,51 @@ defmodule Oneiroi.Seshat.Store do
             digest: d.paragraph_digest
           }
         }
-      )
+      ),
+      Nearest.savepoint()
     )
   end
 
+  # Her chunks nearest `vector` from the chunk table alone, through its
+  # index (`true`), exactly and bounded by `limit` (`:exact`, a search:
+  # exact, nearest first, then by path and chunk), or exactly and whole
+  # (`false`), narrowed by `where` on the chunk alone (apsu#83).
+  defp chunk_candidates(vector, limit, :exact, where) do
+    from(c in chunk_candidates(vector, limit, false, where),
+      order_by: [cosine_distance(c.embedding, ^vector), c.path, c.ordinal],
+      limit: ^limit
+    )
+  end
+
+  defp chunk_candidates(vector, limit, approximate, where) do
+    from(c in Chunk,
+      where: ^tenant(),
+      select: %{
+        resident_id: c.resident_id,
+        path: c.path,
+        ordinal: c.ordinal,
+        text: c.text,
+        distance: cosine_distance(c.embedding, ^vector)
+      }
+    )
+    |> where.()
+    |> Nearest.candidates(vector, limit, approximate)
+  end
+
+  @doc """
+  The nearest chunks to a vector, with their documents, nearest first,
+  then by path and chunk: the library's search, which she asks for, so
+  exact (apsu#83), ranked on the chunk table alone and joined after.
+  """
   def nearest(vector, limit) do
+    candidates = chunk_candidates(vector, limit, :exact, & &1)
+
     Repo.all(
-      from(c in Chunk,
+      from(d in Document,
+        join: c in subquery(candidates),
+        on: c.resident_id == d.resident_id and c.path == d.path,
         where: ^tenant(),
-        join: d in Document,
-        on: d.resident_id == c.resident_id and d.path == c.path,
-        order_by: cosine_distance(c.embedding, ^vector),
+        order_by: [c.distance, c.path, c.ordinal],
         limit: ^limit,
         select: %{
           path: c.path,
@@ -479,7 +534,7 @@ defmodule Oneiroi.Seshat.Store do
           source_repo: d.source_repo,
           source_commit: d.source_commit,
           source_path: d.source_path,
-          distance: cosine_distance(c.embedding, ^vector)
+          distance: c.distance
         }
       )
     )
@@ -502,14 +557,30 @@ defmodule Oneiroi.Seshat.Store do
 
   def nearest_documents(vector, limit, filter), do: nearest(vector, limit, filter, [])
 
+  # The nearest `limit` times four chunks within the path filter, then one
+  # a document: the one search, which she asks for, so exact (apsu#83),
+  # ranked on the chunk table alone. Narrowed by the documents' fields,
+  # every chunk within the filter is a candidate, so the narrowing never
+  # leaves it short; otherwise the ranking takes only what it answers.
   defp nearest(vector, limit, filter, narrow) do
-    from(c in Chunk,
-      where: ^tenant(),
-      join: d in Document,
+    mode = if narrow == [], do: :exact, else: false
+
+    vector
+    |> documents(limit * 4, filter, narrow, mode)
+    |> Enum.uniq_by(& &1.path)
+    |> Enum.take(limit)
+  end
+
+  defp documents(vector, limit, filter, narrow, mode) do
+    candidates = chunk_candidates(vector, limit, mode, &within(&1, filter))
+
+    from(d in Document,
       as: :doc,
-      on: d.resident_id == c.resident_id and d.path == c.path,
-      order_by: cosine_distance(c.embedding, ^vector),
-      limit: ^(limit * 4),
+      join: c in subquery(candidates),
+      on: c.resident_id == d.resident_id and c.path == d.path,
+      where: ^tenant(),
+      order_by: [c.distance, c.path, c.ordinal],
+      limit: ^limit,
       select: %{
         path: c.path,
         ordinal: c.ordinal,
@@ -522,14 +593,11 @@ defmodule Oneiroi.Seshat.Store do
         written_at: d.written_at,
         registered_at: d.registered_at,
         status: d.status,
-        distance: cosine_distance(c.embedding, ^vector)
+        distance: c.distance
       }
     )
-    |> within(filter)
     |> narrowed(narrow)
     |> Repo.all()
-    |> Enum.uniq_by(& &1.path)
-    |> Enum.take(limit)
   end
 
   defp within(query, {:prefix, prefix}),

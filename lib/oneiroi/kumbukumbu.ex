@@ -233,6 +233,12 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "the statement timeout of one paragraph's transcript read in milliseconds; past it the turn recalls without transcript passages (kumbukumbu#244)"},
+      {:search_timeout_ms, "KUMBUKUMBU_SEARCH_TIMEOUT_MS",
+       cast: :integer,
+       default: "10000",
+       tag: :bound,
+       usage:
+         "the statement timeout of the transcript search by meaning in milliseconds, more than recall's since she asked for it and it reads exactly; past it the search is refused by name and the turn goes on (apsu#83)"},
       {:index_seeds, "KUMBUKUMBU_INDEX_SEEDS",
        cast: :integer,
        default: "5",

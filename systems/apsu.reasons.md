@@ -607,3 +607,37 @@ workers are off because their shared memory is what a small database
 runs out of first, and the maintenance memory is a quarter of the 1 GB
 database `render.yaml` declares. The four other embedding tables can be
 declared in the same registry as their reads come to need an index.
+
+## #83
+
+Before this, only the passages had a vector index, so every other
+nearest read computed the distance of every row of the resident's it
+named, and the reads that joined first (the library's search, a turn's
+document chunks, the transcript search) computed it over the join, where
+no index could serve the ordering at all. A table grows with her
+history, so each of those reads grew with it. Making the index a
+property of the column, checked by the audit, keeps the next embedding
+table from landing without one.
+
+Recall and search differ in what they owe: recall only gathers
+candidates, among which the turn's ranking chooses and the next nearest
+stands in for one the index missed at the edge, while a search she asks
+for should find the best match there is. So recall may take the index's
+approximate neighbours and a search is exact. The candidates come from
+the embedding table alone in both, because an ordering over a join is
+one no index serves and an exact one over the join computes far more
+distances than the table alone; the doors after read only a bounded
+set. Half precision halves the index's size, so more of the graph stays
+in memory on a small database, and costs nothing in order: the exact
+distances order what it found. Iterative scans are the condition because
+every table is shared across residents: without them a scan filtered by
+the resident stops at the graph's first candidates and answers fewer
+than asked, which is why kumbukumbu#239 measured 8 of 10 and kept its
+read exact. A short answer read again exactly keeps that guarantee where
+the scan still falls short, and a small admitted set is exact because
+the tenant's key index finds its rows and their distances cost less than
+walking the graph past everyone else's. The timeouts carry the
+transcript read's (kumbukumbu#244) to every nearest read: recall past
+its bound costs the turn that evidence, never the turn; a search past
+its own, longer bound is refused by name, so she can narrow it.
+

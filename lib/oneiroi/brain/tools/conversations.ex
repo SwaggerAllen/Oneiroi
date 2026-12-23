@@ -721,6 +721,10 @@ defmodule Oneiroi.Brain.Tools.Conversations do
 
         {near_text(shown, turn, m.page), length(near) > want, shown}
 
+      {:error, %{kind: :kumbukumbu_search_timed_out}} ->
+        {"Not searched by meaning: the search ran past its time limit (kumbukumbu_search_timed_out). Narrow it with from and to, or whose, or search by phrase.",
+         false, []}
+
       {:error, _reason} ->
         {"Not searched by meaning: the embedding did not answer.", false, []}
     end

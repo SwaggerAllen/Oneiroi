@@ -13,6 +13,7 @@ defmodule Oneiroi.Kumbukumbu.Passages do
   """
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Error
@@ -125,17 +126,60 @@ defmodule Oneiroi.Kumbukumbu.Passages do
       {:ok, []}
     else
       with {:ok, [vector]} <- embed(resident_id, model, [text], actor) do
-        {:ok,
-         Scope.resident(resident_id, fn ->
-           Store.nearest_passages(
-             Pgvector.new(vector),
-             within,
-             limit,
-             Keyword.drop(opts, [:across_domains])
-           )
-         end)}
+        Scope.resident(resident_id, fn ->
+          read(
+            {Pgvector.new(vector), model, within, limit},
+            Keyword.drop(opts, [:across_domains, :approximate]),
+            Keyword.get(opts, :approximate) == true
+          )
+        end)
       end
     end
+  end
+
+  # A deliberate search reads exactly, under its own bound (kumbukumbu#246,
+  # apsu#83); past it, or asked for, it reads the passage index's
+  # approximate nearest where the index may be used, said as such; past
+  # both, or with no index to fall back on, it is refused by name.
+  defp read(query, opts, asked?) do
+    usable? = Store.passage_index?()
+
+    cond do
+      asked? and usable? ->
+        tagged(approximate(query, opts), :approximate)
+
+      true ->
+        case exact(query, opts) do
+          {:ok, rows} -> {:ok, rows, :exact}
+          {:error, _} when usable? -> tagged(approximate(query, opts), :approximate)
+          {:error, _} = refused -> refused
+        end
+    end
+  end
+
+  defp tagged({:ok, rows}, how), do: {:ok, rows, how}
+  defp tagged({:error, _} = refused, _how), do: refused
+
+  defp exact({vector, model, within, limit}, opts),
+    do: bounded(fn -> Store.nearest_passages(vector, model, within, limit, opts) end)
+
+  defp approximate({vector, model, within, limit}, opts) do
+    fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
+
+    bounded(fn ->
+      Nearest.scanning(fetch, fn ->
+        Store.nearest_passages(vector, model, within, limit, opts, true)
+      end)
+    end)
+  end
+
+  defp bounded(fun) do
+    Nearest.timed(Config.fetch!(:kumbukumbu, :search_timeout_ms), fn ->
+      Nearest.canceled(
+        fun,
+        &Error.caught(:kumbukumbu_search_timed_out, :kumbukumbu_search_read_timeout, &1)
+      )
+    end)
   end
 
   @doc "A message's words cut into passages of at most the bound, on paragraph lines where it can and at the bound where a paragraph is longer."

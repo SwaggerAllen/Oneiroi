@@ -18,6 +18,7 @@ defmodule Oneiroi.Kumbukumbu.RecordChunks do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Paragraphs
@@ -179,7 +180,11 @@ defmodule Oneiroi.Kumbukumbu.RecordChunks do
     digests = Enum.map(records, & &1.digest)
 
     Scope.resident(id, fn ->
-      Store.nearest_record_chunks(id, vector, model, refs, digests, limit)
+      Nearest.bounded(
+        fn -> Store.nearest_record_chunks(id, vector, model, refs, digests, limit) end,
+        [],
+        "recall's record chunk read"
+      )
     end)
     |> Enum.map(fn hit ->
       %{

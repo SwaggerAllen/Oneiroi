@@ -6,7 +6,7 @@ defmodule Oneiroi.Apsu do
   Commanded application, Oban with the queues every system declares, the
   vault, the injected clock, and the audit checks that are Oneiroi's own
   (`gates`, `skips`, `tables`, `free_text`,
-  `error_site`, `projector_scope`, `tenant_predicate`, `subscriptions`, `docs`,
+  `error_site`, `projector_scope`, `tenant_predicate`, `vector_index`, `subscriptions`, `docs`,
   `spec_features`).
   """
   use Oneiroi.System, slug: :apsu
@@ -132,6 +132,19 @@ defmodule Oneiroi.Apsu do
        tag: :bound,
        usage:
          "the maintenance memory a background index build takes, in megabytes (apsu#82); a quarter of the 1 GB database render.yaml declares, so the build leaves the rest to the queries beside it; past it an HNSW build goes on, slower"},
+      # The nearest reads over the embedding tables (apsu#83).
+      {:nearest_timeout_ms, "APSU_NEAREST_TIMEOUT_MS",
+       cast: :integer,
+       default: "4000",
+       tag: :bound,
+       usage:
+         "the statement timeout of a nearest read on a turn's path (the record and document chunks, the ranked index's and the madeleine's bookmarks, the trigger lane) in milliseconds; past it the turn goes on without what it would have found (apsu#83), as the transcript read's KUMBUKUMBU_PASSAGE_TIMEOUT_MS"},
+      {:nearest_exact_set, "APSU_NEAREST_EXACT_SET",
+       cast: :integer,
+       default: "500",
+       tag: :bound,
+       usage:
+         "the most keys of an admitted set a nearest read computes exactly rather than through its background index (apsu#83): the rows of so few are found by the tenant's key index and computing their distances is cheaper than scanning the graph past every other row; a guess"},
       {:span_retention_days, "APSU_SPAN_RETENTION_DAYS",
        cast: :integer,
        default: "14",
@@ -483,6 +496,9 @@ defmodule Oneiroi.Apsu do
       {Oneiroi.Apsu.Policies.TenantPredicate, "lib/**/*.ex",
        policy:
          "conventions §12: a query on a tenant's table names its tenant, since the row policy is never an index condition (apsu#80)"},
+      {Oneiroi.Apsu.Policies.VectorIndex, "lib/**/*.ex",
+       policy:
+         "apsu#83: every embedding column has a background vector index, and a nearest search orders by it on the embedding table alone before any join"},
       {Oneiroi.Apsu.Policies.Subscriptions, "lib/**/*.ex",
        policy:
          "conventions §16: a subscription new to the log is not strong from its origin; priv/subscriptions.lock names the ones caught up (apsu#39)"},

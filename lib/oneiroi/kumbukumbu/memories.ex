@@ -20,6 +20,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
   alias Oneiroi.Derived
   alias Oneiroi.Kumbukumbu.Audience
@@ -749,16 +750,22 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     {near, approached} =
       Scope.resident(resident_id, fn ->
         nearest =
-          if numbers do
-            Store.admitted_vectors(
-              vector,
-              Map.keys(by_number),
-              Config.fetch!(:kumbukumbu, :embedding_model),
-              considered
-            )
-          else
-            Store.nearest_vectors(vector, "bookmark", considered * 3)
-          end
+          Nearest.bounded(
+            fn ->
+              if numbers do
+                Store.admitted_vectors(
+                  vector,
+                  Map.keys(by_number),
+                  Config.fetch!(:kumbukumbu, :embedding_model),
+                  considered
+                )
+              else
+                Store.nearest_vectors(vector, "bookmark", considered * 3)
+              end
+            end,
+            [],
+            "the ranked index's bookmark read"
+          )
 
         near =
           nearest
@@ -882,11 +889,17 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   defp door_pool(numbers, held, admitted, vector, lines, nearest) do
     if numbers && map_size(held) > 0 do
-      Store.admitted_vectors(
-        vector,
-        Map.keys(admitted) ++ Map.keys(held),
-        Config.fetch!(:kumbukumbu, :embedding_model),
-        lines
+      Nearest.bounded(
+        fn ->
+          Store.admitted_vectors(
+            vector,
+            Map.keys(admitted) ++ Map.keys(held),
+            Config.fetch!(:kumbukumbu, :embedding_model),
+            lines
+          )
+        end,
+        [],
+        "the ranked index's door read"
       )
     else
       nearest

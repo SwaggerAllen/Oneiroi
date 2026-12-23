@@ -19,6 +19,7 @@ defmodule Oneiroi.Ethos.Lane do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
   alias Oneiroi.Ethos.Error
   alias Oneiroi.Ethos.Store
@@ -141,7 +142,10 @@ defmodule Oneiroi.Ethos.Lane do
   end
 
   defp near(vector, kind, limit, bound),
-    do: vector |> Store.nearest_vectors(kind, limit) |> Enum.filter(&(&1.distance <= bound))
+    do:
+      fn -> Store.nearest_vectors(vector, kind, limit) end
+      |> Nearest.bounded([], "the trigger lane's #{kind} read")
+      |> Enum.filter(&(&1.distance <= bound))
 
   # What the lane should hold now: every habit and every open seed, each
   # with the text embedded and its hash. Under the caller's scope.

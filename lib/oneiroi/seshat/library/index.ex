@@ -20,6 +20,7 @@ defmodule Oneiroi.Seshat.Index do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Paragraphs
   alias Oneiroi.Nisaba
@@ -156,7 +157,14 @@ defmodule Oneiroi.Seshat.Index do
     model = Config.fetch!(:seshat, :embedding_model)
 
     if docs != [] and model == Config.fetch!(:kumbukumbu, :embedding_model),
-      do: Scope.resident(id, fn -> Store.admitted_chunks(vector, model, docs, limit) end),
+      do:
+        Scope.resident(id, fn ->
+          Nearest.bounded(
+            fn -> Store.admitted_chunks(vector, model, docs, limit) end,
+            [],
+            "recall's document chunk read"
+          )
+        end),
       else: []
   end
 

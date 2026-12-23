@@ -17,6 +17,9 @@ defmodule Oneiroi.Kumbukumbu.Store do
   import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
+  alias Oneiroi.Apsu.Nearest
+  require Nearest
+
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.EdgeTables
 
@@ -1730,65 +1733,156 @@ defmodule Oneiroi.Kumbukumbu.Store do
     end)
   end
 
-  @doc "The passages nearest a vector within a domain and the common room, or across every one (`within/2`), nearest first; `opts` narrows by `from`/`to`/`role`, and `witness: true` leaves a private, unshared session and a sealed turn out (janus#70)."
-  def nearest_passages(vector, within, limit, opts \\ []) do
+  @doc """
+  The passages of the model nearest a vector within a domain and the
+  common room, or across every one (`within/2`), nearest first and then
+  by their key; `opts` narrows by `from`/`to`/`role`, and `witness: true`
+  leaves a private, unshared session and a sealed turn out (janus#70).
+
+  A deliberate search, so exact (apsu#83): each round ranks her passages
+  by their exact distances on the passage table alone, `limit` times
+  `KUMBUKUMBU_PASSAGE_OVERFETCH` of them past the last round's, and reads
+  the doors (the domain, the witness's) for those candidates' messages
+  alone; a round the doors leave short takes the next, twice as many,
+  until `limit` pass or none is left. The rounds together are the one
+  ordered list, as the recall's pages are (kumbukumbu#244).
+  """
+  def nearest_passages(vector, model, within, limit, opts \\ []) do
+    fetch = limit * Oneiroi.Config.fetch!(:kumbukumbu, :passage_overfetch)
+
+    search_rounds(
+      %{vector: vector, model: model, within: within, opts: opts},
+      limit,
+      fetch,
+      nil,
+      []
+    )
+  end
+
+  defp search_rounds(q, limit, fetch, cursor, acc) do
+    candidates = search_candidates(q, fetch, cursor)
+    {taken, next} = passage_edge(candidates, fetch)
+    acc = acc ++ search_doors(q, taken)
+
+    cond do
+      length(acc) >= limit -> Enum.take(acc, limit)
+      is_nil(next) -> acc
+      true -> search_rounds(q, limit, fetch * 2, next, acc)
+    end
+  end
+
+  @doc false
+  # Her nearest passages of the model past the cursor, narrowed by what
+  # the passage itself carries, from the passage table alone: exactly, or
+  # asked for approximate (kumbukumbu#246), her paragraph passages in the
+  # passage index's order, put in order again by their exact distances.
+  def search_candidates(%{approximate: true} = q, fetch, cursor) do
+    nearest =
+      from(p in search_base(q, cursor),
+        where: p.paragraph,
+        order_by: Nearest.distance(p.embedding, ^q.vector),
+        limit: ^fetch
+      )
+
+    Repo.all(
+      from(c in subquery(nearest),
+        order_by: [c.distance, c.session_key, c.sent_at, c.hash, c.part]
+      ),
+      Nearest.savepoint()
+    )
+  end
+
+  def search_candidates(q, fetch, cursor) do
+    from(p in search_base(q, cursor),
+      order_by: [
+        cosine_distance(p.embedding, ^q.vector),
+        p.session_key,
+        p.sent_at,
+        p.hash,
+        p.part
+      ],
+      limit: ^fetch
+    )
+    |> Repo.all(Nearest.savepoint())
+  end
+
+  defp search_base(q, cursor) do
     from(p in Passage,
-      join: m in Message,
-      on:
-        m.resident_id == p.resident_id and m.session_key == p.session_key and
-          m.sent_at == p.sent_at and m.hash == p.hash,
       where: ^tenant(),
-      where: ^passage_within(within),
-      order_by: cosine_distance(p.embedding, ^vector),
-      limit: ^limit,
+      where: p.model == ^q.model,
+      where: ^passage_after(cursor, q.vector),
       select: %{
         session_key: p.session_key,
         turn_ref: p.turn_ref,
         sent_at: p.sent_at,
+        hash: p.hash,
+        part: p.part,
         role: p.role,
         text: p.text,
-        hash: p.hash,
-        distance: cosine_distance(p.embedding, ^vector)
+        distance: cosine_distance(p.embedding, ^q.vector)
       }
     )
-    |> passage_narrowed(opts)
-    |> Repo.all()
+    |> passage_narrowed(q.opts)
   end
 
   # The meaning leg narrows as the phrase leg does (kumbukumbu#96): a day
-  # range in her zone, whose words (`role`).
+  # range in her zone, whose words (`role`), each on the passage itself.
   defp passage_narrowed(query, opts) do
     Enum.reduce(opts, query, fn
-      {:from, %DateTime{} = at}, q ->
-        from([p, _m] in q, where: p.sent_at >= ^at)
-
-      {:to, %DateTime{} = at}, q ->
-        from([p, _m] in q, where: p.sent_at < ^at)
-
-      {:role, role}, q when role in ["user", "assistant"] ->
-        from([p, _m] in q, where: p.role == ^role)
-
-      # Read for a witness (janus#70): no private, unshared session and
-      # no sealed turn, as his every search of her (kumbukumbu#28, #95).
-      {:witness, true}, q ->
-        from([_p, m] in q,
-          join: s in Session,
-          on: s.resident_id == m.resident_id and s.key == m.session_key,
-          where: (s.private == false or s.shared == true) and m.sealed == false
-        )
-
-      _other, q ->
-        q
+      {:from, %DateTime{} = at}, q -> from(p in q, where: p.sent_at >= ^at)
+      {:to, %DateTime{} = at}, q -> from(p in q, where: p.sent_at < ^at)
+      {:role, role}, q when role in ["user", "assistant"] -> from(p in q, where: p.role == ^role)
+      _other, q -> q
     end)
   end
 
+  # The candidates whose message passes the doors, in their order: the
+  # domain, and for a witness (janus#70) no private, unshared session and
+  # no sealed turn, as his every search of her (kumbukumbu#28, #95). Read
+  # for the candidates' messages alone.
+  defp search_doors(_q, []), do: []
+
+  defp search_doors(q, candidates) do
+    passed =
+      from(m in Message,
+        join:
+          c in fragment(
+            "SELECT * FROM unnest(?::text[], ?::timestamp[], ?::text[]) AS c(session_key, sent_at, hash)",
+            ^Enum.map(candidates, & &1.session_key),
+            type(^Enum.map(candidates, & &1.sent_at), {:array, :utc_datetime_usec}),
+            ^Enum.map(candidates, & &1.hash)
+          ),
+        on: m.session_key == c.session_key and m.sent_at == c.sent_at and m.hash == c.hash,
+        where: ^tenant(),
+        where: ^passage_within(q.within),
+        select: {m.session_key, m.sent_at, m.hash}
+      )
+      |> witnessed(Keyword.get(q.opts, :witness) == true)
+      |> Repo.all(Nearest.savepoint())
+      |> MapSet.new()
+
+    for c <- candidates,
+        MapSet.member?(passed, {c.session_key, c.sent_at, c.hash}),
+        do: Map.drop(c, [:part])
+  end
+
+  defp witnessed(query, false), do: query
+
+  defp witnessed(query, true),
+    do:
+      from(m in query,
+        join: s in Session,
+        on: s.resident_id == m.resident_id and s.key == m.session_key,
+        where: (s.private == false or s.shared == true) and m.sealed == false
+      )
+
   defp passage_within(:any), do: dynamic(true)
-  defp passage_within({:domain, nil}), do: dynamic([_p, m], is_nil(m.domain))
+  defp passage_within({:domain, nil}), do: dynamic([m], is_nil(m.domain))
 
   defp passage_within({:domain, %{person: person, domain: domain}}),
     do:
       dynamic(
-        [_p, m],
+        [m],
         is_nil(m.domain) or (m.domain_person == ^person and m.domain == ^domain)
       )
 
@@ -1850,8 +1944,33 @@ defmodule Oneiroi.Kumbukumbu.Store do
   its new ones; nearest first, then by chunk and citation.
   """
   def nearest_record_chunks(id, vector, model, refs, digests, limit) do
-    Repo.all(
+    Nearest.nearest(
+      "kumbukumbu_record_chunk_hnsw",
+      limit,
+      &record_chunks(id, vector, model, {refs, digests}, limit, &1),
+      set: length(refs)
+    )
+  end
+
+  # Her chunks of the model among the records named, from the chunk table
+  # alone (apsu#83); the digests are matched after, on the candidates.
+  @doc false
+  def record_chunks(id, vector, model, {refs, digests}, limit, approximate) do
+    candidates =
       from(c in RecordChunk,
+        where: c.resident_id == ^id and c.model == ^model and c.ref in ^refs,
+        select: %{
+          ref: c.ref,
+          digest: c.digest,
+          ordinal: c.ordinal,
+          text: c.text,
+          distance: cosine_distance(c.embedding, ^vector)
+        }
+      )
+      |> Nearest.candidates(vector, limit, approximate)
+
+    Repo.all(
+      from(c in subquery(candidates),
         join:
           a in fragment(
             "SELECT * FROM unnest(?::text[], ?::text[]) AS a(ref, digest)",
@@ -1859,17 +1978,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
             ^digests
           ),
         on: c.ref == a.ref and c.digest == a.digest,
-        where: c.resident_id == ^id and c.model == ^model,
-        order_by: [cosine_distance(c.embedding, ^vector), c.ordinal, c.ref],
+        order_by: [c.distance, c.ordinal, c.ref],
         limit: ^limit,
         select: %{
           target: c.ref,
           chunk: c.ordinal,
           text: c.text,
           digest: c.digest,
-          distance: cosine_distance(c.embedding, ^vector)
+          distance: c.distance
         }
-      )
+      ),
+      Nearest.savepoint()
     )
   end
 
@@ -1909,14 +2028,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
     :ok
   end
 
-  @doc "The nearest rows of a kind to a vector, nearest first, each with its cosine distance and its own embedding."
-  def nearest_vectors(vector, kind, limit) do
-    Repo.all(
+  @doc "The nearest rows of a kind to a vector, nearest first (then by number), each with its cosine distance and its own embedding."
+  def nearest_vectors(vector, kind, limit),
+    do: Nearest.nearest("kumbukumbu_vector_hnsw", limit, &vectors(vector, kind, limit, &1))
+
+  # From the vector table alone, through its index or exactly (apsu#83).
+  @doc false
+  def vectors(vector, kind, limit, approximate) do
+    candidates =
       from(v in Vector,
         where: ^tenant(),
         where: v.kind == ^kind,
-        order_by: cosine_distance(v.embedding, ^vector),
-        limit: ^limit,
         select: %{
           number: v.number,
           text: v.text,
@@ -1924,22 +2046,54 @@ defmodule Oneiroi.Kumbukumbu.Store do
           distance: cosine_distance(v.embedding, ^vector)
         }
       )
+      |> Nearest.candidates(vector, limit, approximate)
+
+    Repo.all(
+      from(c in subquery(candidates), order_by: [c.distance, c.number], limit: ^limit),
+      Nearest.savepoint()
     )
   end
 
+  @doc "The admitted bookmarks' vectors of the model nearest a vector, at their current words, nearest first and then by number."
   def admitted_vectors(vector, numbers, model, limit) do
-    Repo.all(
+    Nearest.nearest(
+      "kumbukumbu_vector_hnsw",
+      limit,
+      &admitted(vector, numbers, model, limit, &1),
+      set: length(numbers)
+    )
+  end
+
+  # The admitted numbers' vectors from the vector table alone (apsu#83);
+  # whether each holds its bookmark's current words is read after, on
+  # the candidates alone.
+  @doc false
+  def admitted(vector, numbers, model, limit, approximate) do
+    candidates =
       from(v in Vector,
-        join: b in Bookmark,
-        on: b.resident_id == v.resident_id and b.number == v.number,
         where: ^tenant(),
         where: v.kind == "bookmark" and v.number in ^numbers and v.model == ^model,
-        where:
-          v.text == fragment("concat_ws(' ', nullif(?, ''), nullif(?, ''))", b.line, b.summary),
-        order_by: [asc: cosine_distance(v.embedding, ^vector), asc: v.number],
-        limit: ^limit,
-        select: %{number: v.number, distance: cosine_distance(v.embedding, ^vector)}
+        select: %{
+          resident_id: v.resident_id,
+          number: v.number,
+          text: v.text,
+          distance: cosine_distance(v.embedding, ^vector)
+        }
       )
+      |> Nearest.candidates(vector, limit, approximate)
+
+    Repo.all(
+      from(b in Bookmark,
+        join: c in subquery(candidates),
+        on: c.resident_id == b.resident_id and c.number == b.number,
+        where: ^tenant(),
+        where:
+          c.text == fragment("concat_ws(' ', nullif(?, ''), nullif(?, ''))", b.line, b.summary),
+        order_by: [asc: c.distance, asc: c.number],
+        limit: ^limit,
+        select: %{number: c.number, distance: c.distance}
+      ),
+      Nearest.savepoint()
     )
   end
 
@@ -2377,22 +2531,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
   end
 
   @doc false
-  # `fun`'s statement, `{:error, :timeout}` when the statement timeout
+  # `fun`'s statement, `{:error, _}` when the statement timeout
   # cancelled it. Run in a savepoint of its own (`@savepoint`), the
   # transaction is usable after.
   def canceled(fun) do
-    {:ok, fun.()}
-  rescue
-    e in Postgrex.Error ->
-      if match?(%{postgres: %{code: :query_canceled}}, e),
-        do:
-          {:error,
-           Oneiroi.Kumbukumbu.Error.caught(
-             :kumbukumbu_passages_timed_out,
-             :kumbukumbu_passage_read_timeout,
-             e
-           )},
-        else: reraise(e, __STACKTRACE__)
+    Nearest.canceled(fun, fn e ->
+      Oneiroi.Kumbukumbu.Error.caught(
+        :kumbukumbu_passages_timed_out,
+        :kumbukumbu_passage_read_timeout,
+        e
+      )
+    end)
   end
 
   @hnsw "kumbukumbu_passage_paragraph_hnsw"
@@ -2400,42 +2549,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc """
   Whether the passage read may use the approximate index (kumbukumbu#244):
   pgvector 0.8 or later, for its iterative scans, with the index built and
-  valid. Read once a node and kept until the background build (apsu#82)
-  forgets it on building the index; any other answer reads exactly.
+  valid (`Oneiroi.Apsu.Nearest.usable?/1`, apsu#83); any other answer
+  reads exactly.
   """
-  def passage_index? do
-    case :persistent_term.get({__MODULE__, :passage_index}, nil) do
-      nil ->
-        found = passage_index_found?()
-        :persistent_term.put({__MODULE__, :passage_index}, found)
-        found
-
-      found ->
-        found
-    end
-  end
-
-  defp passage_index_found? do
-    %{rows: rows} =
-      Repo.query!(
-        "SELECT e.extversion, EXISTS (SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid " <>
-          "WHERE c.relname = $1 AND i.indisvalid) FROM pg_extension e WHERE e.extname = 'vector'",
-        [@hnsw]
-      )
-
-    case rows do
-      [[version, true]] -> iterative_scans?(version)
-      _ -> false
-    end
-  end
-
-  @doc false
-  def iterative_scans?(version) do
-    case Version.parse(version) do
-      {:ok, v} -> Version.compare(v, "0.8.0") != :lt
-      :error -> false
-    end
-  end
+  def passage_index?, do: Nearest.usable?(@hnsw)
 
   @doc """
   Runs `fun`, a passage read answering `{:ok, result}` or `{:error, _}`, under a statement timeout of `ms` (kumbukumbu#244), set on
@@ -2446,28 +2563,9 @@ defmodule Oneiroi.Kumbukumbu.Store do
   search as wide as `fetch`.
   """
   def passage_bounded(ms, approximate, fetch, fun) do
-    %{rows: [[was | _]]} =
-      if approximate,
-        do:
-          Repo.query!(
-            "SELECT w.was, set_config('statement_timeout', $1, true), " <>
-              "set_config('hnsw.iterative_scan', 'relaxed_order', true), " <>
-              "set_config('hnsw.ef_search', $2, true) " <>
-              "FROM (SELECT current_setting('statement_timeout') AS was OFFSET 0) w",
-            ["#{ms}ms", "#{min(max(fetch, 40), 1000)}"]
-          ),
-        else:
-          Repo.query!(
-            "SELECT w.was, set_config('statement_timeout', $1, true) " <>
-              "FROM (SELECT current_setting('statement_timeout') AS was OFFSET 0) w",
-            ["#{ms}ms"]
-          )
-
-    try do
-      fun.()
-    after
-      Repo.query!("SELECT set_config('statement_timeout', $1, true)", [was])
-    end
+    Nearest.timed(ms, fn ->
+      if approximate, do: Nearest.scanning(fetch, fun), else: fun.()
+    end)
   end
 
   # A cancelled statement rolls back to its own savepoint, not the
@@ -2497,15 +2595,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     nearest =
       if approximate,
-        do:
-          from(p in base,
-            order_by:
-              fragment(
-                "(?::halfvec(1536)) <=> ((?::vector)::halfvec(1536))",
-                p.embedding,
-                ^vector
-              )
-          ),
+        do: from(p in base, order_by: Nearest.distance(p.embedding, ^vector)),
         else:
           from(p in base,
             order_by: [

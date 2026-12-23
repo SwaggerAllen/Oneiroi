@@ -476,6 +476,7 @@ reported when it covers nothing, and the first set is:
 | `declarations` | `errors/0`, `telemetry_events/0`, `events/0`, `processes/0` guardrails: declared and used, both ways |
 | `tables` | every table has one owner; every projection has `resident_id` and a policy |
 | `tenant_predicate` | every query on a tenant's table names its tenant (apsu#80) |
+| `vector_index` | every embedding column has a background vector index, and no query joins and orders by a vector distance in one statement (apsu#83) |
 | `exports_tested` | every boundary export is referenced by a test |
 | `model_port` | no model call outside the provider port |
 | `settings` | every numeric setting is tagged `bound` or `measured`; every setting has a usage line, and a default unless it is a secret, an external name or `required: false` |
