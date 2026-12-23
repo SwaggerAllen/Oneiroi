@@ -1,6 +1,7 @@
 defmodule Oneiroi.Sunna.Store do
   @moduledoc "The schedule projections and their queries, under the resident's scope."
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Repo
 
@@ -386,71 +387,85 @@ defmodule Oneiroi.Sunna.Store do
   end
 
   @spec checkins() :: [Checkin.t()]
-  def checkins, do: Repo.all(from(c in Checkin, order_by: c.time))
+  def checkins, do: Repo.all(from(c in Checkin, where: ^tenant(), order_by: c.time))
 
   @spec firings(String.t()) :: [Firing.t()]
-  def firings(day), do: Repo.all(from(f in Firing, where: f.day == ^day, order_by: f.at))
+  def firings(day),
+    do: Repo.all(from(f in Firing, where: ^tenant(), where: f.day == ^day, order_by: f.at))
 
   @doc "Every firing on a day in [from, to], by day then time."
   @spec firings_between(String.t(), String.t()) :: [Firing.t()]
   def firings_between(from, to),
     do:
-      Repo.all(from(f in Firing, where: f.day >= ^from and f.day <= ^to, order_by: [f.day, f.at]))
+      Repo.all(
+        from(f in Firing,
+          where: ^tenant(),
+          where: f.day >= ^from and f.day <= ^to,
+          order_by: [f.day, f.at]
+        )
+      )
 
   @spec hour(String.t()) :: Hour.t() | nil
-  def hour(key), do: Repo.one(from(h in Hour, where: h.hour == ^key))
+  def hour(key), do: Repo.one(from(h in Hour, where: ^tenant(), where: h.hour == ^key))
 
   @spec hours(pos_integer()) :: [Hour.t()]
-  def hours(limit), do: Repo.all(from(h in Hour, order_by: [desc: h.hour], limit: ^limit))
+  def hours(limit),
+    do: Repo.all(from(h in Hour, where: ^tenant(), order_by: [desc: h.hour], limit: ^limit))
 
   @spec last_hour() :: Hour.t() | nil
-  def last_hour, do: Repo.one(from(h in Hour, order_by: [desc: h.hour], limit: 1))
+  def last_hour,
+    do: Repo.one(from(h in Hour, where: ^tenant(), order_by: [desc: h.hour], limit: 1))
 
   @spec days(pos_integer()) :: [Day.t()]
-  def days(limit), do: Repo.all(from(d in Day, order_by: [desc: d.day], limit: ^limit))
+  def days(limit),
+    do: Repo.all(from(d in Day, where: ^tenant(), order_by: [desc: d.day], limit: ^limit))
 
   @spec day(String.t()) :: Day.t() | nil
-  def day(day), do: Repo.one(from(d in Day, where: d.day == ^day))
+  def day(day), do: Repo.one(from(d in Day, where: ^tenant(), where: d.day == ^day))
 
   @spec dates() :: [Date.t()]
-  def dates, do: Repo.all(from(d in Date, order_by: d.on))
+  def dates, do: Repo.all(from(d in Date, where: ^tenant(), order_by: d.on))
 
   @doc "The free-time runs recorded on a day, any slot."
   @spec free_time_runs(String.t()) :: [FreeTimeRun.t()]
   def free_time_runs(day),
-    do: Repo.all(from(r in FreeTimeRun, where: r.day == ^day, order_by: r.at))
+    do: Repo.all(from(r in FreeTimeRun, where: ^tenant(), where: r.day == ^day, order_by: r.at))
 
   @doc "The latest free-time runs, any day, newest first (sunna#25)."
   @spec free_time_history(pos_integer()) :: [FreeTimeRun.t()]
   def free_time_history(limit),
-    do: Repo.all(from(r in FreeTimeRun, order_by: [desc: r.at], limit: ^limit))
+    do: Repo.all(from(r in FreeTimeRun, where: ^tenant(), order_by: [desc: r.at], limit: ^limit))
 
   @doc "The one-off free-time slots from `day` on, in order (sunna#45)."
   @spec free_time_once_from(String.t()) :: [FreeTimeOnce.t()]
   def free_time_once_from(day),
-    do: Repo.all(from(o in FreeTimeOnce, where: o.day >= ^day, order_by: [o.day, o.time]))
+    do:
+      Repo.all(
+        from(o in FreeTimeOnce, where: ^tenant(), where: o.day >= ^day, order_by: [o.day, o.time])
+      )
 
   @doc "The latest rounds, any day, newest first (sunna#39)."
   @spec rounds(pos_integer()) :: [Round.t()]
-  def rounds(limit), do: Repo.all(from(r in Round, order_by: [desc: r.at], limit: ^limit))
+  def rounds(limit),
+    do: Repo.all(from(r in Round, where: ^tenant(), order_by: [desc: r.at], limit: ^limit))
 
   @doc "The rounds claimed since `since`, oldest first (sunna#39)."
   @spec rounds_since(DateTime.t()) :: [Round.t()]
   def rounds_since(since),
-    do: Repo.all(from(r in Round, where: r.at >= ^since, order_by: r.at))
+    do: Repo.all(from(r in Round, where: ^tenant(), where: r.at >= ^since, order_by: r.at))
 
   @doc "Whether a session is one a free-time run opened or resumed (sunna#44)."
   @spec free_time_session?(String.t()) :: boolean()
   def free_time_session?(key),
-    do: Repo.exists?(from(r in FreeTimeRun, where: r.session_key == ^key))
+    do: Repo.exists?(from(r in FreeTimeRun, where: ^tenant(), where: r.session_key == ^key))
 
   @doc "Her work line's state, or nil before it ever ran or rested."
   @spec work_line() :: WorkLine.t() | nil
-  def work_line, do: Repo.one(from(q in WorkLine, limit: 1))
+  def work_line, do: Repo.one(from(q in WorkLine, where: ^tenant(), limit: 1))
 
   @doc "Her live work runs, oldest first (sunna#169)."
   @spec work_runs() :: [WorkRun.t()]
-  def work_runs, do: Repo.all(from(r in WorkRun, order_by: [r.seq, r.since]))
+  def work_runs, do: Repo.all(from(r in WorkRun, where: ^tenant(), order_by: [r.seq, r.since]))
 
   @doc "Her open work session for a task (sunna#188), or nil."
   @spec work_session(String.t(), integer()) :: WorkSession.t() | nil
@@ -458,6 +473,7 @@ defmodule Oneiroi.Sunna.Store do
     do:
       Repo.one(
         from(s in WorkSession,
+          where: ^tenant(),
           where: s.space == ^space and s.task == ^task and is_nil(s.released_at),
           limit: 1
         )
@@ -466,7 +482,7 @@ defmodule Oneiroi.Sunna.Store do
   @doc "Her work session by its conversation's key (sunna#188), open or released; nil when the key is no task session."
   @spec work_session_by_key(String.t()) :: WorkSession.t() | nil
   def work_session_by_key(key),
-    do: Repo.one(from(s in WorkSession, where: s.session_key == ^key, limit: 1))
+    do: Repo.one(from(s in WorkSession, where: ^tenant(), where: s.session_key == ^key, limit: 1))
 
   @doc "Every open work session of a task, across residents, under the caller's (platform) scope (sunna#188)."
   @spec open_work_sessions(String.t(), integer()) :: [WorkSession.t()]
@@ -474,6 +490,7 @@ defmodule Oneiroi.Sunna.Store do
     do:
       Repo.all(
         from(s in WorkSession,
+          where: ^tenant(),
           where: s.space == ^space and s.task == ^task and is_nil(s.released_at),
           order_by: [s.opened_at]
         )
@@ -517,7 +534,7 @@ defmodule Oneiroi.Sunna.Store do
   @doc "Her runs of each activity since it last moved (sunna#101), by activity id."
   @spec work_activity_runs() :: %{String.t() => non_neg_integer()}
   def work_activity_runs,
-    do: Map.new(Repo.all(from(r in WorkActivityRuns, select: {r.act, r.runs})))
+    do: Map.new(Repo.all(from(r in WorkActivityRuns, where: ^tenant(), select: {r.act, r.runs})))
 
   @doc "The platform's failures of each activity's runs that never reached her (sunna#172), with the last one's words, by activity id; only those with one."
   @spec work_activity_failures() :: %{String.t() => {pos_integer(), String.t() | nil}}
@@ -526,6 +543,7 @@ defmodule Oneiroi.Sunna.Store do
       Map.new(
         Repo.all(
           from(r in WorkActivityRuns,
+            where: ^tenant(),
             where: r.failures > 0,
             select: {r.act, {r.failures, r.last_failure}}
           )
@@ -538,6 +556,7 @@ defmodule Oneiroi.Sunna.Store do
     do:
       Repo.all(
         from(r in FreeTimeRun,
+          where: ^tenant(),
           where:
             r.outcome == "ran" and r.at >= ^since and is_nil(r.planning_nanos) and
               not is_nil(r.session_key),
@@ -546,29 +565,46 @@ defmodule Oneiroi.Sunna.Store do
       )
 
   @spec settings() :: Settings.t() | nil
-  def settings, do: Repo.one(from(s in Settings, limit: 1))
+  def settings, do: Repo.one(from(s in Settings, where: ^tenant(), limit: 1))
 
   @doc "Every resident with something scheduled, for the tick: a cross-tenant read under the platform scope, named in the system doc."
   @spec scheduled_residents() :: [String.t()]
   def scheduled_residents do
-    checkins = from(c in Checkin, select: c.resident_id)
-    free = from(s in Settings, where: not is_nil(s.free_time), select: s.resident_id)
+    checkins = from(c in Checkin, where: ^tenant(), select: c.resident_id)
+
+    free =
+      from(s in Settings, where: ^tenant(), where: not is_nil(s.free_time), select: s.resident_id)
+
     Repo.all(checkins) |> Kernel.++(Repo.all(free)) |> Enum.uniq()
   end
 
   @doc "A house prompt's words, by the house check-in's key (sunna#65)."
   def house_prompt(key),
-    do: Repo.one(from(p in HousePrompt, where: p.key == ^key, select: p.prompt))
+    do: Repo.one(from(p in HousePrompt, where: ^tenant(), where: p.key == ^key, select: p.prompt))
 
   @doc "Every house prompt set, as {key, words}."
   def house_prompts,
-    do: Repo.all(from(p in HousePrompt, where: not is_nil(p.prompt), select: {p.key, p.prompt}))
+    do:
+      Repo.all(
+        from(p in HousePrompt,
+          where: ^tenant(),
+          where: not is_nil(p.prompt),
+          select: {p.key, p.prompt}
+        )
+      )
 
   @doc "A house check-in's parts for her, by its key (sunna#68), or nil."
   def house_parts(key),
-    do: Repo.one(from(p in HousePrompt, where: p.key == ^key, select: p.parts))
+    do: Repo.one(from(p in HousePrompt, where: ^tenant(), where: p.key == ^key, select: p.parts))
 
   @doc "Every house check-in's parts for her, as {key, parts}."
   def house_parts_all,
-    do: Repo.all(from(p in HousePrompt, where: not is_nil(p.parts), select: {p.key, p.parts}))
+    do:
+      Repo.all(
+        from(p in HousePrompt,
+          where: ^tenant(),
+          where: not is_nil(p.parts),
+          select: {p.key, p.parts}
+        )
+      )
 end

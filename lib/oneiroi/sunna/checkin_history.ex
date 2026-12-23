@@ -63,6 +63,7 @@ defmodule Oneiroi.Sunna.CheckinHistory do
     wakes =
       Scope.platform(fn ->
         Repo.all(
+          # oneiroi:allow tenant_predicate: a household check-in's wakes span its residents (platform scope)
           from(w in Wake,
             where: w.household_id == ^e.id and w.channel == "checkin",
             select: {w.wake_id, w.causes}

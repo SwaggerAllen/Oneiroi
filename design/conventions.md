@@ -447,6 +447,15 @@ to a human, so a flaky suite defeats the automation.
   one resident's prediction #1 resolved every resident's #1, and the
   two-resident test below did not catch it, because no case in it gave
   two residents the same number and then touched one.
+- **Every query names its tenant too, beside the policy** (apsu#80). The
+  policy is a disjunction, never an index condition, so a query that
+  leaves the tenant to it reads every tenant's rows: `where:
+  ^tenant()` (`Oneiroi.Scope.tenant/1`) names the scope's, or the
+  query names the id it holds. `Oneiroi.Apsu.Policies.TenantPredicate`
+  fails the audit on a query over a tenant's table that names none,
+  outside the projectors; a read cross-tenant on purpose carries
+  `# oneiroi:allow tenant_predicate` and its reason. Found 12-22: the
+  spend checks read every tenant's usage, 11.6 s a query.
 - **Honcho is scoped by workspace on every bridge query**, and the bridge
   is the one module that names Honcho's tables.
 - **One test seeds two residents and asserts nothing bleeds**, through the
@@ -466,6 +475,7 @@ reported when it covers nothing, and the first set is:
 | `secret_in_log` | no `unwrap/1` inside a `Logger` call |
 | `declarations` | `errors/0`, `telemetry_events/0`, `events/0`, `processes/0` guardrails: declared and used, both ways |
 | `tables` | every table has one owner; every projection has `resident_id` and a policy |
+| `tenant_predicate` | every query on a tenant's table names its tenant (apsu#80) |
 | `exports_tested` | every boundary export is referenced by a test |
 | `model_port` | no model call outside the provider port |
 | `settings` | every numeric setting is tagged `bound` or `measured`; every setting has a usage line, and a default unless it is a secret, an external name or `required: false` |

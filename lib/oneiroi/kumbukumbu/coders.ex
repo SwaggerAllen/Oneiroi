@@ -13,6 +13,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -311,7 +312,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
   @spec turns(Scope.t(), String.t()) :: %{String.t() => Turn.t()}
   def turns(scope, key) do
     Scope.run(scope, fn ->
-      from(t in Turn, where: t.session_key == ^key)
+      from(t in Turn, where: ^tenant(), where: t.session_key == ^key)
       |> Repo.all()
       |> Map.new(&{&1.turn_ref, &1})
     end)

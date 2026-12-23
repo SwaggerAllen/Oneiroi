@@ -8,6 +8,7 @@ defmodule Oneiroi.Seshat.Store do
   over files).
   """
   import Ecto.Query, only: [from: 2, subquery: 1]
+  import Oneiroi.Scope, only: [tenant: 0]
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
   alias Oneiroi.Repo
@@ -45,7 +46,11 @@ defmodule Oneiroi.Seshat.Store do
   @doc "The external sources, newest first; `status:` narrows to asked, fetched or failed."
   def externals(opts \\ []) do
     query =
-      from(x in External, order_by: [desc: x.number], limit: ^Keyword.get(opts, :limit, 200))
+      from(x in External,
+        where: ^tenant(),
+        order_by: [desc: x.number],
+        limit: ^Keyword.get(opts, :limit, 200)
+      )
 
     case Keyword.get(opts, :status) do
       nil -> Repo.all(query)
@@ -53,13 +58,21 @@ defmodule Oneiroi.Seshat.Store do
     end
   end
 
-  def external(number), do: Repo.one(from(x in External, where: x.number == ^number))
-  def external_by_key(key), do: Repo.one(from(x in External, where: x.key == ^key))
+  def external(number),
+    do: Repo.one(from(x in External, where: ^tenant(), where: x.number == ^number))
+
+  def external_by_key(key),
+    do: Repo.one(from(x in External, where: ^tenant(), where: x.key == ^key))
 
   @doc "The research questions, newest first; `status:` narrows to open, answered or failed."
   @spec researches(keyword()) :: [Research.t()]
   def researches(opts \\ []) do
-    query = from(r in Research, order_by: [desc: r.number], limit: ^Keyword.get(opts, :limit, 50))
+    query =
+      from(r in Research,
+        where: ^tenant(),
+        order_by: [desc: r.number],
+        limit: ^Keyword.get(opts, :limit, 50)
+      )
 
     query =
       case Keyword.get(opts, :status) do
@@ -72,7 +85,8 @@ defmodule Oneiroi.Seshat.Store do
 
   @doc "One research question by number, or nil."
   @spec research(pos_integer()) :: Research.t() | nil
-  def research(number), do: Repo.one(from(r in Research, where: r.number == ^number))
+  def research(number),
+    do: Repo.one(from(r in Research, where: ^tenant(), where: r.number == ^number))
 
   @doc """
   The oracle's questions, newest first, narrowed deliberately: `source:`
@@ -81,7 +95,7 @@ defmodule Oneiroi.Seshat.Store do
   """
   @spec oracles(keyword()) :: [Oracle.t()]
   def oracles(opts) do
-    query = from(o in Oracle, order_by: [desc: o.number])
+    query = from(o in Oracle, where: ^tenant(), order_by: [desc: o.number])
 
     query =
       Enum.reduce(opts, query, fn
@@ -115,7 +129,8 @@ defmodule Oneiroi.Seshat.Store do
 
   @doc "One oracle question by its number, or nil."
   @spec oracle(pos_integer()) :: Oracle.t() | nil
-  def oracle(number), do: Repo.one(from(o in Oracle, where: o.number == ^number))
+  def oracle(number),
+    do: Repo.one(from(o in Oracle, where: ^tenant(), where: o.number == ^number))
 
   defp escape(words), do: String.replace(words, ~r/[%_\\]/, &("\\" <> &1))
 
@@ -123,11 +138,11 @@ defmodule Oneiroi.Seshat.Store do
 
   @doc "A day's scene rows in order."
   def scenes(day),
-    do: Repo.all(from(s in Scene, where: s.day == ^day, order_by: s.number))
+    do: Repo.all(from(s in Scene, where: ^tenant(), where: s.day == ^day, order_by: s.number))
 
   @doc "The day rows in `[from, to]` (ISO dates, either nil for open), oldest first."
   def scene_days(from, to) do
-    query = from(d in SceneDay, order_by: d.day)
+    query = from(d in SceneDay, where: ^tenant(), order_by: d.day)
     query = if from, do: from(d in query, where: d.day >= ^from), else: query
     query = if to, do: from(d in query, where: d.day <= ^to), else: query
     Repo.all(query)
@@ -135,7 +150,7 @@ defmodule Oneiroi.Seshat.Store do
 
   @doc "The scene rows of the days in `[from, to]`, by day and number."
   def scenes_between(from, to) do
-    query = from(s in Scene, order_by: [s.day, s.number])
+    query = from(s in Scene, where: ^tenant(), order_by: [s.day, s.number])
     query = if from, do: from(s in query, where: s.day >= ^from), else: query
     query = if to, do: from(s in query, where: s.day <= ^to), else: query
     Repo.all(query)
@@ -145,6 +160,7 @@ defmodule Oneiroi.Seshat.Store do
   def scene_counts(from, to) do
     Repo.all(
       from(s in Scene,
+        where: ^tenant(),
         where: s.kind == "scene" and s.day >= ^from and s.day <= ^to,
         group_by: s.day,
         select: {s.day, count(s.number)}
@@ -152,22 +168,75 @@ defmodule Oneiroi.Seshat.Store do
     )
   end
 
+  @doc "The scene rows at the given `{day, number}` pairs, in one statement."
+  def scenes_at(_resident_id, []), do: []
+
+  def scenes_at(resident_id, pairs) do
+    {days, numbers} = Enum.unzip(pairs)
+
+    Repo.all(
+      from(s in Scene,
+        where:
+          s.resident_id == ^resident_id and
+            fragment(
+              "(?, ?) IN (SELECT * FROM unnest(?::text[], ?::bigint[]))",
+              s.day,
+              s.number,
+              ^days,
+              ^numbers
+            )
+      )
+    )
+  end
+
   @doc "A day's row, or nil."
-  def scene_day(day), do: Repo.one(from(d in SceneDay, where: d.day == ^day))
+  def scene_day(day), do: Repo.one(from(d in SceneDay, where: ^tenant(), where: d.day == ^day))
 
   # ---- the journal ----
 
   @doc "The entries written since an instant, oldest first."
   def journal_entries_since(since),
-    do: Repo.all(from(j in JournalEntry, where: j.at >= ^since, order_by: [j.at, j.number]))
+    do:
+      Repo.all(
+        from(j in JournalEntry,
+          where: ^tenant(),
+          where: j.at >= ^since,
+          order_by: [j.at, j.number]
+        )
+      )
 
   def journal_entries(day),
-    do: Repo.all(from(j in JournalEntry, where: j.day == ^day, order_by: j.number))
+    do:
+      Repo.all(
+        from(j in JournalEntry, where: ^tenant(), where: j.day == ^day, order_by: j.number)
+      )
+
+  @doc "The journal rows at the given `{day, number}` pairs, in one statement."
+  def journal_entries_at(_resident_id, []), do: []
+
+  def journal_entries_at(resident_id, pairs) do
+    {days, numbers} = Enum.unzip(pairs)
+
+    Repo.all(
+      from(j in JournalEntry,
+        where:
+          j.resident_id == ^resident_id and
+            fragment(
+              "(?, ?) IN (SELECT * FROM unnest(?::text[], ?::bigint[]))",
+              j.day,
+              j.number,
+              ^days,
+              ^numbers
+            )
+      )
+    )
+  end
 
   @doc "Per day, how many entries of each kind and how many todos are done, for the listed days in one statement."
   def journal_counts(days) do
     Repo.all(
       from(j in JournalEntry,
+        where: ^tenant(),
         where: j.day in ^days,
         group_by: [j.day, j.kind],
         select: {j.day, j.kind, count(j.number), count(j.done_at)}
@@ -183,28 +252,35 @@ defmodule Oneiroi.Seshat.Store do
   # ---- documents ----
 
   @spec documents() :: [Document.t()]
-  def documents, do: Repo.all(from(d in Document, order_by: [d.kind, d.path]))
+  def documents, do: Repo.all(from(d in Document, where: ^tenant(), order_by: [d.kind, d.path]))
 
   @doc "The documents with a classification proposal waiting (seshat#103), oldest first."
   @spec classification_proposals() :: [Document.t()]
   def classification_proposals,
     do:
       Repo.all(
-        from(d in Document, where: not is_nil(d.proposed_at), order_by: [d.proposed_at, d.path])
+        from(d in Document,
+          where: ^tenant(),
+          where: not is_nil(d.proposed_at),
+          order_by: [d.proposed_at, d.path]
+        )
       )
 
   @doc "Her books, by title (seshat#98)."
   @spec books() :: [Book.t()]
-  def books, do: Repo.all(from(b in Book, order_by: b.title))
+  def books, do: Repo.all(from(b in Book, where: ^tenant(), order_by: b.title))
 
   @doc "One book by its slug, or nil."
   @spec book(String.t()) :: Book.t() | nil
-  def book(slug), do: Repo.one(from(b in Book, where: b.slug == ^slug))
+  def book(slug), do: Repo.one(from(b in Book, where: ^tenant(), where: b.slug == ^slug))
 
   @doc "A book's history, oldest first: every chapter reached, read or peeked at, or marked unread again."
   @spec book_reads(String.t()) :: [BookRead.t()]
   def book_reads(slug),
-    do: Repo.all(from(r in BookRead, where: r.slug == ^slug, order_by: r.sequence))
+    do:
+      Repo.all(
+        from(r in BookRead, where: ^tenant(), where: r.slug == ^slug, order_by: r.sequence)
+      )
 
   @doc """
   Every chapter of hers not read yet, by path (seshat#98, the unread
@@ -217,6 +293,7 @@ defmodule Oneiroi.Seshat.Store do
   def dark_chapters do
     read =
       from(r in BookRead,
+        where: ^tenant(),
         where: r.mode in ["read", "unread"],
         order_by: r.sequence,
         select: {r.slug, r.unit, r.mode}
@@ -229,7 +306,7 @@ defmodule Oneiroi.Seshat.Store do
       end)
       |> MapSet.new()
 
-    for b <- Repo.all(from(b in Book, select: %{slug: b.slug, units: b.units})),
+    for b <- Repo.all(from(b in Book, where: ^tenant(), select: %{slug: b.slug, units: b.units})),
         unit <- b.units,
         not MapSet.member?(read, {b.slug, unit}),
         into: MapSet.new(),
@@ -237,11 +314,11 @@ defmodule Oneiroi.Seshat.Store do
   end
 
   @spec document(String.t()) :: Document.t() | nil
-  def document(path), do: Repo.one(from(d in Document, where: d.path == ^path))
+  def document(path), do: Repo.one(from(d in Document, where: ^tenant(), where: d.path == ^path))
 
   @doc "The digests, newest first; `status:` narrows."
   def digests(opts \\ []) do
-    query = from(d in Digest, order_by: [desc: d.number])
+    query = from(d in Digest, where: ^tenant(), order_by: [desc: d.number])
 
     query =
       case Keyword.get(opts, :status) do
@@ -253,14 +330,19 @@ defmodule Oneiroi.Seshat.Store do
   end
 
   @doc "One digest by number, or nil."
-  def digest(number), do: Repo.one(from(d in Digest, where: d.number == ^number))
+  def digest(number),
+    do: Repo.one(from(d in Digest, where: ^tenant(), where: d.number == ^number))
 
   @doc "A path's recorded versions, newest first (seshat#54)."
   @spec versions(String.t()) :: [DocumentVersion.t()]
   def versions(path),
     do:
       Repo.all(
-        from(v in DocumentVersion, where: v.path == ^path, order_by: [desc: v.event_number])
+        from(v in DocumentVersion,
+          where: ^tenant(),
+          where: v.path == ^path,
+          order_by: [desc: v.event_number]
+        )
       )
 
   @doc "The written versions in `[from, to)`, oldest first (kumbukumbu#101's derivation)."
@@ -268,6 +350,7 @@ defmodule Oneiroi.Seshat.Store do
     do:
       Repo.all(
         from(v in DocumentVersion,
+          where: ^tenant(),
           where: v.act == "written" and v.at >= ^from_at and v.at < ^to_at,
           order_by: [asc: v.at, asc: v.event_number]
         )
@@ -278,6 +361,7 @@ defmodule Oneiroi.Seshat.Store do
     do:
       Repo.all(
         from(j in JournalEntry,
+          where: ^tenant(),
           where: j.at >= ^from_at and j.at < ^to_at,
           order_by: [asc: j.at, asc: j.number]
         )
@@ -285,11 +369,11 @@ defmodule Oneiroi.Seshat.Store do
 
   @doc "The lease on a path, held or taken (seshat#55); nil when none."
   @spec lease(String.t()) :: Lease.t() | nil
-  def lease(path), do: Repo.one(from(l in Lease, where: l.path == ^path))
+  def lease(path), do: Repo.one(from(l in Lease, where: ^tenant(), where: l.path == ^path))
 
   @doc "Every lease, by path."
   @spec leases() :: [Lease.t()]
-  def leases, do: Repo.all(from(l in Lease, order_by: l.path))
+  def leases, do: Repo.all(from(l in Lease, where: ^tenant(), order_by: l.path))
 
   @doc "Writes a lease row whole, the one there replaced."
   @spec put_lease(Lease.t()) :: Lease.t()
@@ -303,13 +387,14 @@ defmodule Oneiroi.Seshat.Store do
   @doc "Removes the lease on a path."
   @spec delete_lease(String.t()) :: :ok
   def delete_lease(path) do
-    Repo.delete_all(from(l in Lease, where: l.path == ^path))
+    Repo.delete_all(from(l in Lease, where: ^tenant(), where: l.path == ^path))
     :ok
   end
 
   @doc "Gives a document from before this build the lineage the identity rebuild derived (seshat#149); a row with one keeps it."
   def fill_document_lineage(path, lineage) do
-    Repo.update_all(from(d in Document, where: d.path == ^path and is_nil(d.lineage)),
+    Repo.update_all(
+      from(d in Document, where: ^tenant(), where: d.path == ^path and is_nil(d.lineage)),
       set: [lineage: lineage]
     )
 
@@ -318,17 +403,17 @@ defmodule Oneiroi.Seshat.Store do
 
   @doc "Completes a document row with what the index read of it."
   def update_document(path, fields) when is_list(fields) do
-    Repo.update_all(from(d in Document, where: d.path == ^path), set: fields)
+    Repo.update_all(from(d in Document, where: ^tenant(), where: d.path == ^path), set: fields)
     :ok
   end
 
   # ---- chunks ----
 
-  def any_chunks?, do: Repo.exists?(Chunk)
+  def any_chunks?, do: Repo.exists?(from(x in Chunk, where: ^tenant()))
 
   @doc "Replaces a document's chunks: a delete and one insert, or the delete alone when there are none."
   def replace_chunks(path, rows) do
-    Repo.delete_all(from(c in Chunk, where: c.path == ^path))
+    Repo.delete_all(from(c in Chunk, where: ^tenant(), where: c.path == ^path))
     rows |> Enum.chunk_every(1000) |> Enum.each(&Repo.insert_all(Chunk, &1))
     :ok
   end
@@ -351,8 +436,10 @@ defmodule Oneiroi.Seshat.Store do
             ^citations
           ),
         on: d.path == a.path and d.hash == a.hash,
+        where: ^tenant(),
         where:
-          d.embedded_with == ^model and not is_nil(d.paragraph_digest) and is_nil(d.missing_at),
+          d.embedded_with == ^model and not is_nil(d.paragraph_digest) and
+            is_nil(d.missing_at),
         order_by: [cosine_distance(c.embedding, ^vector), c.ordinal, a.citation],
         limit: ^limit,
         select: %{
@@ -374,6 +461,7 @@ defmodule Oneiroi.Seshat.Store do
   def nearest(vector, limit) do
     Repo.all(
       from(c in Chunk,
+        where: ^tenant(),
         join: d in Document,
         on: d.resident_id == c.resident_id and d.path == c.path,
         order_by: cosine_distance(c.embedding, ^vector),
@@ -416,6 +504,7 @@ defmodule Oneiroi.Seshat.Store do
 
   defp nearest(vector, limit, filter, narrow) do
     from(c in Chunk,
+      where: ^tenant(),
       join: d in Document,
       as: :doc,
       on: d.resident_id == c.resident_id and d.path == c.path,
@@ -482,16 +571,29 @@ defmodule Oneiroi.Seshat.Store do
 
   @doc "A path's history in her scope, in the order its acts were recorded."
   def path_history(path),
-    do: Repo.all(from(h in PathHistory, where: h.path == ^path, order_by: h.position))
+    do:
+      Repo.all(
+        from(h in PathHistory, where: ^tenant(), where: h.path == ^path, order_by: h.position)
+      )
 
   @doc "A lineage's rows in her scope, in order: every path it held and how it left each."
   def lineage_history(lineage),
-    do: Repo.all(from(h in PathHistory, where: h.lineage == ^lineage, order_by: h.position))
+    do:
+      Repo.all(
+        from(h in PathHistory,
+          where: ^tenant(),
+          where: h.lineage == ^lineage,
+          # A move's two rows share a position: the leaving row comes first,
+          # whatever order the plan reads them in.
+          order_by: [asc: h.position, desc: fragment("? = 'moved_out'", h.event)]
+        )
+      )
 
   @doc "The paths whose latest act archived the lineage there: tombstone files, no documents (seshat#45 as amended)."
   def tombstone_paths do
     latest =
       from(h in PathHistory,
+        where: ^tenant(),
         distinct: h.path,
         order_by: [asc: h.path, desc: h.position],
         select: %{path: h.path, event: h.event}
@@ -639,7 +741,10 @@ defmodule Oneiroi.Seshat.Store do
   @doc "Her records' occurrences whose identity matches (seshat#145, #148), in citing order."
   def record_cited_by_identity(match),
     do:
-      from(r in RecordReference, order_by: [r.record_kind, r.record_id, r.ordinal])
+      from(r in RecordReference,
+        where: ^tenant(),
+        order_by: [r.record_kind, r.record_id, r.ordinal]
+      )
       |> where_identity(match)
       |> Repo.all()
 
@@ -648,6 +753,7 @@ defmodule Oneiroi.Seshat.Store do
     do:
       Repo.all(
         from(r in RecordReference,
+          where: ^tenant(),
           where: r.record_kind == ^record_kind and r.record_id == ^record_id,
           order_by: [desc: is_nil(r.attached_by), asc: r.at, asc: r.ordinal]
         )
@@ -656,6 +762,7 @@ defmodule Oneiroi.Seshat.Store do
   @doc "A record occurrence's binding, its moment and identity, written when the sweep binds it."
   def update_record_reference(row) do
     from(r in RecordReference,
+      where: ^tenant(),
       where:
         r.record_kind == ^row.record_kind and r.record_id == ^row.record_id and
           r.ordinal == ^row.ordinal
@@ -667,14 +774,20 @@ defmodule Oneiroi.Seshat.Store do
 
   @doc "Every journal row of the scope's resident, oldest first (the record sweep, seshat#149)."
   def all_journal_entries,
-    do: Repo.all(from(j in JournalEntry, order_by: [j.day, j.number]))
+    do: Repo.all(from(j in JournalEntry, where: ^tenant(), order_by: [j.day, j.number]))
 
   @doc "Every scene row of the scope's resident, oldest first (the record sweep, seshat#149)."
-  def all_scenes, do: Repo.all(from(s in Scene, order_by: [s.day, s.number]))
+  def all_scenes, do: Repo.all(from(s in Scene, where: ^tenant(), order_by: [s.day, s.number]))
 
   @doc "Every record occurrence of the scope's resident, for the owner's report."
   def all_record_references,
-    do: Repo.all(from(r in RecordReference, order_by: [r.record_kind, r.record_id, r.ordinal]))
+    do:
+      Repo.all(
+        from(r in RecordReference,
+          where: ^tenant(),
+          order_by: [r.record_kind, r.record_id, r.ordinal]
+        )
+      )
 
   @doc "Records rows inserted; one already there (the same record, the same ordinal) stays."
   def insert_record_references(rows) do
@@ -685,7 +798,7 @@ defmodule Oneiroi.Seshat.Store do
   @doc "Her occurrences whose identity matches, by `match/1`'s clause, in citing order."
   def cited_by_identity(match),
     do:
-      from(r in Reference, order_by: [r.from_path, r.ordinal])
+      from(r in Reference, where: ^tenant(), order_by: [r.from_path, r.ordinal])
       |> where_identity(match)
       |> Repo.all()
 
@@ -744,28 +857,43 @@ defmodule Oneiroi.Seshat.Store do
   # ---- references ----
 
   def references(path),
-    do: Repo.all(from(r in Reference, where: r.from_path == ^path, order_by: r.ordinal))
+    do:
+      Repo.all(
+        from(r in Reference, where: ^tenant(), where: r.from_path == ^path, order_by: r.ordinal)
+      )
 
   def cited_by(target),
     do:
       Repo.all(
-        from(r in Reference, where: r.target == ^target, order_by: [r.from_path, r.ordinal])
+        from(r in Reference,
+          where: ^tenant(),
+          where: r.target == ^target,
+          order_by: [r.from_path, r.ordinal]
+        )
       )
 
   @doc "Every reference that resolved at least once, for the drift read."
   def once_resolved do
     Repo.all(
-      from(r in Reference, where: not is_nil(r.resolved_at), order_by: [r.from_path, r.ordinal])
+      from(r in Reference,
+        where: ^tenant(),
+        where: not is_nil(r.resolved_at),
+        order_by: [r.from_path, r.ordinal]
+      )
     )
   end
 
   @doc "Every occurrence in her files, by file and ordinal: what the identity rebuild binds (seshat#149)."
   def all_references,
-    do: Repo.all(from(r in Reference, order_by: [r.from_path, r.ordinal]))
+    do: Repo.all(from(r in Reference, where: ^tenant(), order_by: [r.from_path, r.ordinal]))
 
   @doc "Sets what the identity rebuild found of one occurrence (seshat#149)."
   def update_reference(path, ordinal, fields) when is_list(fields) do
-    Repo.update_all(from(r in Reference, where: r.from_path == ^path and r.ordinal == ^ordinal),
+    Repo.update_all(
+      from(r in Reference,
+        where: ^tenant(),
+        where: r.from_path == ^path and r.ordinal == ^ordinal
+      ),
       set: fields
     )
 
@@ -777,13 +905,14 @@ defmodule Oneiroi.Seshat.Store do
   def replace_references(path, rows) do
     carried =
       from(r in Reference,
+        where: ^tenant(),
         where: r.from_path == ^path,
         select: {r.target, %{binding: r.binding, identity: r.identity, moment: r.moment}}
       )
       |> Repo.all()
       |> Map.new()
 
-    Repo.delete_all(from(r in Reference, where: r.from_path == ^path))
+    Repo.delete_all(from(r in Reference, where: ^tenant(), where: r.from_path == ^path))
     rows = Enum.map(rows, &carry(&1, Map.get(carried, &1.target)))
     if rows != [], do: Repo.insert_all(Reference, rows)
     :ok
@@ -803,6 +932,7 @@ defmodule Oneiroi.Seshat.Store do
   @doc "Each document's citations of the resident's own bookmarks, path => numbers (kumbukumbu#53)."
   def bookmark_citations(slug) do
     from(r in Reference,
+      where: ^tenant(),
       where: r.kind == "bookmark" and r.slug == ^slug,
       select: {r.from_path, r.ref}
     )
@@ -818,7 +948,7 @@ defmodule Oneiroi.Seshat.Store do
 
   @doc "Deletes every edge minted from the kinds that never mint (spec §6.5), on every run."
   def delete_references_of_kinds(kinds) when is_list(kinds) do
-    Repo.delete_all(from(r in Reference, where: r.from_kind in ^kinds))
+    Repo.delete_all(from(r in Reference, where: ^tenant(), where: r.from_kind in ^kinds))
     :ok
   end
 
@@ -827,13 +957,17 @@ defmodule Oneiroi.Seshat.Store do
     set = [resolved: resolved?, label: label, reason: reason, checked_at: now]
 
     Repo.update_all(
-      from(r in Reference, where: r.from_path == ^path and r.ordinal == ^ordinal),
+      from(r in Reference,
+        where: ^tenant(),
+        where: r.from_path == ^path and r.ordinal == ^ordinal
+      ),
       set: set
     )
 
     if resolved? do
       Repo.update_all(
         from(r in Reference,
+          where: ^tenant(),
           where: r.from_path == ^path and r.ordinal == ^ordinal and is_nil(r.resolved_at)
         ),
         set: [resolved_at: now]
@@ -854,28 +988,33 @@ defmodule Oneiroi.Seshat.Store do
   # in one instant (a write and the run it triggers, or the suite's fixed
   # clock) are two rows in a known order.
   def runs(limit),
-    do: Repo.all(from(r in IndexRun, order_by: [desc: r.sequence], limit: ^limit))
+    do:
+      Repo.all(from(r in IndexRun, where: ^tenant(), order_by: [desc: r.sequence], limit: ^limit))
 
   # ---- discussions ----
 
   def discussions(path),
-    do: Repo.all(from(d in Discussion, where: d.path == ^path, order_by: d.opened_at))
+    do:
+      Repo.all(
+        from(d in Discussion, where: ^tenant(), where: d.path == ^path, order_by: d.opened_at)
+      )
 
   @doc "The resident's own kinds, oldest first (seshat#51)."
   @spec user_kinds() :: [UserKind.t()]
-  def user_kinds, do: Repo.all(from(k in UserKind, order_by: [k.created_at, k.kind]))
+  def user_kinds,
+    do: Repo.all(from(k in UserKind, where: ^tenant(), order_by: [k.created_at, k.kind]))
 
   @doc "The system kinds' gates where they moved for the resident (seshat#51)."
   @spec kind_gates() :: [KindGate.t()]
-  def kind_gates, do: Repo.all(from(g in KindGate, select: g))
+  def kind_gates, do: Repo.all(from(g in KindGate, where: ^tenant(), select: g))
 
   @doc "The gate proposals, newest first (seshat#51)."
   @spec kind_gate_proposals() :: [KindGateProposal.t()]
   def kind_gate_proposals,
-    do: Repo.all(from(p in KindGateProposal, order_by: [desc: p.number]))
+    do: Repo.all(from(p in KindGateProposal, where: ^tenant(), order_by: [desc: p.number]))
 
   @doc "Her theme proposals, newest first (seshat#56)."
   @spec theme_proposals() :: [ThemeProposal.t()]
   def theme_proposals,
-    do: Repo.all(from(p in ThemeProposal, order_by: [desc: p.number]))
+    do: Repo.all(from(p in ThemeProposal, where: ^tenant(), order_by: [desc: p.number]))
 end

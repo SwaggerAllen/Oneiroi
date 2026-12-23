@@ -60,17 +60,105 @@ defmodule Oneiroi.Seshat.RecordTargets do
 
     outside = Map.new(repository, &{&1, repository_metadata(id, &1, nouns)})
 
+    # Journal rows, scenes, letters and positions are read a kind a
+    # statement, their source turns' labels in one more: one read per
+    # target was a turn's every considered record read one by one.
+    {batched, single} = Enum.split_with(database, &batched?/1)
+
     inside =
       Scope.batch(fn ->
         marks = bookmarks_metadata(id, Map.values(numbers))
         rows = Map.new(numbers, fn {t, n} -> {t, Map.get(marks, n)} end)
-        Enum.into(database, rows, &{&1, metadata(id, &1)})
+        rows = Map.merge(rows, records_metadata(id, batched))
+        Enum.into(single, rows, &{&1, metadata(id, &1)})
       end)
 
     Map.new(targets, &{&1, Map.get(outside, &1, Map.get(inside, &1))})
   end
 
   @nouns ~w(noun observation alias summary)
+
+  defp batched?(target),
+    do: match?([kind, _] when kind in ~w(journal scenes letter position), split(target))
+
+  defp split(target), do: String.split(target, "/", parts: 2)
+
+  # The same answers as `metadata/2` gives each target, read a kind at a
+  # time.
+  defp records_metadata(_id, []), do: %{}
+
+  defp records_metadata(id, targets) do
+    parsed = for t <- targets, key = record_key(t), into: %{}, do: {t, key}
+    wanted = fn kind -> for {_, {^kind, k}} <- parsed, uniq: true, do: k end
+
+    journal = Scope.resident(id, fn -> Store.journal_entries_at(id, wanted.("journal")) end)
+    scenes = Scope.resident(id, fn -> Store.scenes_at(id, wanted.("scenes")) end)
+    letters = Kumbukumbu.letters_numbered(id, wanted.("letter"))
+    letters = Kumbukumbu.with_derived(id, "letter", letters, & &1.number)
+    positions = if wanted.("position") == [], do: [], else: Oneiroi.Eunomia.positions(id)
+
+    origins =
+      CommonRecall.labels(
+        id,
+        Enum.map(journal, & &1.turn_ref) ++
+          Enum.map(letters, & &1.turn_ref) ++ Enum.map(positions, & &1.turn_ref)
+      )
+
+    ranges = CommonRecall.scene_labels(id, scenes)
+
+    found =
+      Map.merge(
+        Map.new(journal, &{{"journal", {&1.day, &1.number}}, journal_meta(&1, origins)}),
+        Map.new(scenes, &{{"scenes", {&1.day, &1.number}}, scene_meta(&1, ranges)})
+      )
+      |> Map.merge(Map.new(letters, &{{"letter", &1.number}, letter_meta(id, &1, origins)}))
+      |> Map.merge(
+        Map.new(positions, &{{"position", to_string(&1.number)}, position_meta(&1, origins)})
+      )
+
+    Map.new(targets, fn t -> {t, parsed[t] && found[parsed[t]]} end)
+  end
+
+  defp record_key(target) do
+    case split(target) do
+      [kind, ref] when kind in ~w(journal scenes) ->
+        with [day, n] <- String.split(ref, "/"),
+             {number, ""} <- Integer.parse(n),
+             do: {kind, {day, number}},
+             else: (_ -> nil)
+
+      ["letter", n] ->
+        case Integer.parse(n) do
+          {number, ""} when number > 0 and number <= 2_147_483_647 -> {"letter", number}
+          _ -> nil
+        end
+
+      ["position", n] ->
+        {"position", n}
+    end
+  end
+
+  defp journal_meta(r, origins),
+    do: %{labels: inherited_from(r.labels, origins[r.turn_ref]), revision: to_string(r.at)}
+
+  defp scene_meta(s, ranges),
+    do: %{labels: ranges[{s.from_turn, s.to_turn}], revision: to_string(s.at)}
+
+  defp letter_meta(id, l, origins) do
+    meta = %{
+      labels: inherited_from(Kumbukumbu.letter_labels(id, l), origins[l.turn_ref]),
+      revision: to_string(l.sent_at)
+    }
+
+    if l.sealed, do: Map.put(meta, :sealed, true), else: meta
+  end
+
+  defp position_meta(p, origins),
+    do: %{labels: origins[p.turn_ref], revision: to_string(p.taken_at)}
+
+  defp inherited_from([], _), do: []
+  defp inherited_from(nil, _), do: []
+  defp inherited_from(labels, origins), do: Enum.uniq(labels ++ List.wrap(origins))
 
   # A target whose metadata reads the repository: a noun-book part, or
   # a document pinned at a commit.

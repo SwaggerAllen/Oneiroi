@@ -675,7 +675,7 @@ defmodule Oneiroi.Janus.Promotion do
     do: labelled(path, Map.get(Kumbukumbu.bookmark_labels(resident_id, [n]), n))
 
   defp file(resident_id, path, {"letter", %{"number" => n}}) do
-    l = Enum.find(Kumbukumbu.letters(resident_id), &(&1.number == n))
+    l = Kumbukumbu.letter(resident_id, n)
     labelled(path, l && l.labels)
   end
 

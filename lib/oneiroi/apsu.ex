@@ -6,7 +6,8 @@ defmodule Oneiroi.Apsu do
   Commanded application, Oban with the queues every system declares, the
   vault, the injected clock, and the audit checks that are Oneiroi's own
   (`gates`, `skips`, `tables`, `free_text`,
-  `error_site`, `projector_scope`, `subscriptions`, `docs`, `spec_features`).
+  `error_site`, `projector_scope`, `tenant_predicate`, `subscriptions`, `docs`,
+  `spec_features`).
   """
   use Oneiroi.System, slug: :apsu
 
@@ -53,6 +54,50 @@ defmodule Oneiroi.Apsu do
        tag: :bound,
        usage:
          "the least time between two memory watch reports, in milliseconds (apsu#67), so a spike is named and never floods the log"},
+      # Derived state (apsu#79): the memory layer's bounds and the seed's
+      # and the verifier's sizes; guesses, not measured.
+      {:derived_cache_bytes, "APSU_DERIVED_CACHE_BYTES",
+       cast: :integer,
+       default: "67108864",
+       tag: :bound,
+       usage:
+         "the bytes the derived state's memory layer may hold across every model (apsu#79); past it the least recently read entries go; 0 turns the layer off and every read goes to the derived rows"},
+      {:derived_entry_bytes_max, "APSU_DERIVED_ENTRY_BYTES_MAX",
+       cast: :integer,
+       default: "4194304",
+       tag: :bound,
+       usage:
+         "the largest single entry the derived state's memory layer holds (apsu#79); a larger one is read from the derived rows every time"},
+      {:derived_cache_ttl_ms, "APSU_DERIVED_CACHE_TTL_MS",
+       cast: :integer,
+       default: "3600000",
+       tag: :bound,
+       usage:
+         "how long an entry of the derived state's memory layer is held, in milliseconds (apsu#79): a safety net, never the means of correctness"},
+      {:derived_sweep_ms, "APSU_DERIVED_SWEEP_MS",
+       cast: :integer,
+       default: "5000",
+       tag: :bound,
+       usage:
+         "how often the derived state's memory layer drops what is past its TTL and, past its byte bound, the least recently read, in milliseconds (apsu#79)"},
+      {:derived_seed_batch, "APSU_DERIVED_SEED_BATCH",
+       cast: :integer,
+       default: "50",
+       tag: :bound,
+       usage:
+         "how many keys one seed or verifier batch of a derived model reads, each batch its own transaction (apsu#79)"},
+      {:derived_verify_sample, "APSU_DERIVED_VERIFY_SAMPLE",
+       cast: :integer,
+       default: "20",
+       tag: :bound,
+       usage:
+         "how many seeded residents' derived values the nightly verifier recomputes and compares with their rows (apsu#79)"},
+      {:content_cache_bytes, "APSU_CONTENT_CACHE_BYTES",
+       cast: :integer,
+       default: "67108864",
+       tag: :bound,
+       usage:
+         "the bytes the content-addressed cache (repository blobs by sha, a parse by its blob's sha) may hold (apsu#79); a value past a sixteenth of it is never held; 0 turns it off"},
       # Metrics (apsu#25): the scrape's credential, and Grafana for the
       # dashboards PromEx uploads; all three unset in a build that ships
       # no metrics, and /metrics then answers 404.
@@ -358,7 +403,9 @@ defmodule Oneiroi.Apsu do
       {:apsu_ops, :local},
       {:apsu_spans, :local},
       {:apsu_health, :local},
-      {:apsu_memory_watch, :local}
+      {:apsu_memory_watch, :local},
+      {:apsu_derived_cache, :local},
+      {:apsu_content_cache, :local}
     ]
   end
 
@@ -376,7 +423,9 @@ defmodule Oneiroi.Apsu do
   def oban_queues,
     do: [
       {:apsu_spans, cron: [{"23 4 * * *", Oneiroi.Apsu.SpanPruneWorker}]},
-      {:apsu_jobs, concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Apsu.JobArchiveWorker}]}
+      {:apsu_jobs, concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Apsu.JobArchiveWorker}]},
+      # Derived state's seeds and its nightly verifier (apsu#79).
+      {:apsu_derived, cron: [{"41 3 * * *", Oneiroi.Apsu.DerivedVerifyWorker}]}
     ]
 
   @impl Oneiroi.Component
@@ -410,6 +459,9 @@ defmodule Oneiroi.Apsu do
       {Oneiroi.Apsu.Policies.ProjectorScope, "lib/oneiroi/*/projectors/*.ex",
        policy:
          "conventions §12: a projector's query names its tenant, because it runs under the platform scope"},
+      {Oneiroi.Apsu.Policies.TenantPredicate, "lib/**/*.ex",
+       policy:
+         "conventions §12: a query on a tenant's table names its tenant, since the row policy is never an index condition (apsu#80)"},
       {Oneiroi.Apsu.Policies.Subscriptions, "lib/**/*.ex",
        policy:
          "conventions §16: a subscription new to the log is not strong from its origin; priv/subscriptions.lock names the ones caught up (apsu#39)"},
@@ -435,6 +487,9 @@ defmodule Oneiroi.Apsu do
       Oneiroi.Apsu.Health,
       # What holds the memory, logged past its bound (apsu#67).
       Oneiroi.Apsu.MemoryWatch,
+      # Derived state's memory layer and the content-addressed cache (apsu#79).
+      Oneiroi.Derived.Cache,
+      Oneiroi.ContentCache,
       Oneiroi.Repo,
       Oneiroi.Commanded,
       {Oban, oban_config()}

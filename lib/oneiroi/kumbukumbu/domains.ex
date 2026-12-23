@@ -23,6 +23,7 @@ defmodule Oneiroi.Kumbukumbu.Domains do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 1]
 
   alias Oneiroi.Kumbukumbu.Store.Session
   alias Oneiroi.Repo
@@ -44,7 +45,7 @@ defmodule Oneiroi.Kumbukumbu.Domains do
 
   def current(resident_id, session_key) do
     Scope.resident(resident_id, fn ->
-      Repo.one(from(s in Session, where: s.key == ^session_key))
+      Repo.one(from(s in Session, where: ^tenant(:both), where: s.key == ^session_key))
     end)
     |> of_session(resident_id)
   end
@@ -96,7 +97,10 @@ defmodule Oneiroi.Kumbukumbu.Domains do
     {by_turn, sessions} =
       Scope.resident(resident_id, fn ->
         {anchor_domains(resident_id, pairs),
-         Map.new(Repo.all(from(s in Session, where: s.key in ^keys)), &{&1.key, &1})}
+         Map.new(
+           Repo.all(from(s in Session, where: ^tenant(:both), where: s.key in ^keys)),
+           &{&1.key, &1}
+         )}
       end)
 
     Enum.map(memories, fn m ->

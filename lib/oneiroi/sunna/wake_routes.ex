@@ -119,7 +119,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   # Letters to Free time no free-time conversation has read yet.
   defp free_time_letters(resident_id) do
     resident_id
-    |> Kumbukumbu.letters()
+    |> Kumbukumbu.envelopes()
     |> Enum.filter(&(&1.to_name == "Free time" and "Free time" not in (&1.read_by || [])))
     |> Enum.sort_by(& &1.number)
   end
@@ -133,7 +133,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   # with every waiting letter that belongs to it; nil when none has a
   # free-time origin.
   defp origin(resident_id, letters) do
-    by_number = Map.new(Kumbukumbu.letters(resident_id), &{&1.number, &1})
+    by_number = Map.new(Kumbukumbu.envelopes(resident_id), &{&1.number, &1})
 
     session = fn l ->
       key = l.to_session || (by_number[l.in_reply_to] && by_number[l.in_reply_to].from_session)
@@ -232,7 +232,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   # costs one read and opens nothing.
   defp letter_waits?(resident_id) do
     resident_id
-    |> Kumbukumbu.letters()
+    |> Kumbukumbu.envelopes()
     |> Enum.any?(&letter_waiting?/1)
   end
 
@@ -296,7 +296,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   # house, the platform or her witness (who is in this chat already), are
   # answered by her own letter_send or here.
   defp answerable(resident_id, letters, numbers) do
-    all = Map.new(Kumbukumbu.letters(resident_id), &{&1.number, &1})
+    all = Map.new(Kumbukumbu.envelopes(resident_id), &{&1.number, &1})
     woke = Enum.filter(letters, &(&1.number in numbers))
     roots = woke |> Enum.map(&thread_root(&1, all)) |> Enum.uniq()
     newest = Enum.max_by(woke, & &1.number, fn -> nil end)
@@ -379,7 +379,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   end
 
   defp replied_in_thread?(resident_id, key, target, since) do
-    all = Map.new(Kumbukumbu.letters(resident_id), &{&1.number, &1})
+    all = Map.new(Kumbukumbu.envelopes(resident_id), &{&1.number, &1})
 
     Enum.any?(Map.values(all), fn l ->
       l.from_session == key and DateTime.compare(l.sent_at, since) != :lt and
@@ -390,7 +390,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   # She read and left the thread without a reply (kumbukumbu#78; Lily's
   # letter #1383): a letter_rest in this wake on a letter of the thread.
   defp rested_in_thread?(resident_id, key, target, since) do
-    all = Map.new(Kumbukumbu.letters(resident_id), &{&1.number, &1})
+    all = Map.new(Kumbukumbu.envelopes(resident_id), &{&1.number, &1})
 
     ["letter_rest", "letter"]
     |> Enum.flat_map(&Kumbukumbu.tool_calls_after(resident_id, key, &1, since))

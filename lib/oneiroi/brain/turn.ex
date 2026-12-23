@@ -56,6 +56,7 @@ defmodule Oneiroi.Brain.Turn do
   alias Oneiroi.Brain.WaitingOnHer
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Seshat.NounBook
 
   require Logger
 
@@ -151,7 +152,11 @@ defmodule Oneiroi.Brain.Turn do
   def run(resident_id, session_key, text, %Actor{} = actor, opts \\ []) when is_binary(text) do
     case Oneiroi.AgathosDaimon.fetch(resident_id) do
       {:ok, row} ->
-        run_for(row, resident_id, session_key, text, actor, opts)
+        # The noun book read once for the turn's assembly, rechecks and
+        # capture, not once by each.
+        NounBook.once(fn ->
+          run_for(row, resident_id, session_key, text, actor, opts)
+        end)
 
       :error ->
         {:error,
