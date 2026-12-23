@@ -2400,7 +2400,8 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc """
   Whether the passage read may use the approximate index (kumbukumbu#244):
   pgvector 0.8 or later, for its iterative scans, with the index built and
-  valid. Read once a node and kept; any other answer reads exactly.
+  valid. Read once a node and kept until the background build (apsu#82)
+  forgets it on building the index; any other answer reads exactly.
   """
   def passage_index? do
     case :persistent_term.get({__MODULE__, :passage_index}, nil) do

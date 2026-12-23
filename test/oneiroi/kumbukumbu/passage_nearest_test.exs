@@ -289,8 +289,9 @@ defmodule Oneiroi.Kumbukumbu.PassageNearestTest do
   end
 
   test "the read uses the index only where it is built and valid, and pgvector has iterative scans" do
-    # No migration builds it: an index this size is built apart from a
-    # boot, so a deploy never waits on it; the read is exact until then.
+    # No migration builds it: the background build does, after a deploy
+    # (apsu#82, Oneiroi.Apsu.BackgroundIndexesTest builds it and drops it
+    # again), so a deploy never waits on it; the read is exact until then.
     %{rows: [[valid]]} =
       Repo.query!(
         "SELECT coalesce(bool_and(i.indisvalid), false) FROM pg_index i " <>
