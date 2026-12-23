@@ -26,6 +26,10 @@ defmodule Oneiroi.Apsu.NearestTest do
   @width 1536
   @t0 ~U[2026-01-01 00:00:00.000000Z]
 
+  setup_all do
+    on_exit(&drop_ours/0)
+  end
+
   setup do
     witness = Fixtures.account!()
     row = Fixtures.resident!(witness)
@@ -377,7 +381,12 @@ defmodule Oneiroi.Apsu.NearestTest do
        c do
     docs = seed_library(c)
     old = old_admitted_chunks(c.id, query(), c.model, docs, 100)
-    assert Enum.map(old, &{&1.target, &1.chunk}) == [{"writing/a", 1}, {"writing/a", 0}, {"notes/e", 0}]
+
+    assert Enum.map(old, &{&1.target, &1.chunk}) == [
+             {"writing/a", 1},
+             {"writing/a", 0},
+             {"notes/e", 0}
+           ]
 
     paths = Enum.map(docs, & &1.path)
 
@@ -409,12 +418,18 @@ defmodule Oneiroi.Apsu.NearestTest do
     within = c.id |> old_library_nearest(query(), 100, "writing/") |> Enum.uniq_by(& &1.path)
 
     assert c.id
-           |> Scope.resident(fn -> Seshat.nearest_documents(query(), 10, {:prefix, "writing/"}) end)
+           |> Scope.resident(fn ->
+             Seshat.nearest_documents(query(), 10, {:prefix, "writing/"})
+           end)
            |> Enum.map(&%{path: &1.path, ordinal: &1.ordinal, kind: &1.kind}) == within
 
     notes =
       Scope.resident(c.id, fn ->
-        Seshat.nearest_documents(query(), 1, {:narrow, {:except, ["writing/"]}, [kinds: ["note"]]})
+        Seshat.nearest_documents(
+          query(),
+          1,
+          {:narrow, {:except, ["writing/"]}, [kinds: ["note"]]}
+        )
       end)
 
     assert Enum.map(notes, &{&1.path, &1.ordinal}) == [{"notes/d.md", 0}]
@@ -583,7 +598,13 @@ defmodule Oneiroi.Apsu.NearestTest do
             m.resident_id == p.resident_id and m.session_key == p.session_key and
               m.sent_at == p.sent_at and m.hash == p.hash,
           where: p.resident_id == ^c.id and p.model == ^c.model,
-          order_by: [cosine_distance(p.embedding, ^query()), p.session_key, p.sent_at, p.hash, p.part],
+          order_by: [
+            cosine_distance(p.embedding, ^query()),
+            p.session_key,
+            p.sent_at,
+            p.hash,
+            p.part
+          ],
           limit: ^limit,
           select: %{
             session_key: p.session_key,
@@ -612,7 +633,9 @@ defmodule Oneiroi.Apsu.NearestTest do
             ),
           else: query
 
-      query = if opts[:role], do: from([p, _m] in query, where: p.role == ^opts[:role]), else: query
+      query =
+        if opts[:role], do: from([p, _m] in query, where: p.role == ^opts[:role]), else: query
+
       Repo.all(query)
     end)
   end
@@ -704,7 +727,9 @@ defmodule Oneiroi.Apsu.NearestTest do
         assert Nearest.nearest(name, 1, read, set: 10_000) == [:near]
         # The scan's settings are put back after.
         assert %{rows: [["off"]]} =
-                 Repo.query!("SELECT coalesce(current_setting('hnsw.iterative_scan', true), 'off')")
+                 Repo.query!(
+                   "SELECT coalesce(current_setting('hnsw.iterative_scan', true), 'off')"
+                 )
       end)
     after
       Nearest.forget(name)
@@ -713,6 +738,17 @@ defmodule Oneiroi.Apsu.NearestTest do
     refute Nearest.iterative_scans?("0.7.4")
     assert Nearest.iterative_scans?("0.8.0")
     refute Nearest.iterative_scans?("not a version")
+  end
+
+  test "an index's status names the check that keeps it from use" do
+    status = Scope.platform(fn -> Nearest.status("apsu_nearest_test_no_such_index") end)
+
+    if Nearest.iterative_scans?(pgvector()),
+      do: assert(status == :unbuilt),
+      else: assert(status == :old_pgvector)
+
+    refute Scope.platform(fn -> Nearest.usable?("apsu_nearest_test_no_such_index") end)
+    Nearest.forget("apsu_nearest_test_no_such_index")
   end
 
   ## The indexes
@@ -760,6 +796,10 @@ defmodule Oneiroi.Apsu.NearestTest do
     try do
       Scope.resident(id, fn ->
         Repo.query!("SELECT set_config('enable_seqscan', 'off', true)")
+        # On a near-empty table a key index and a sort cost less than any
+        # graph scan; priced out too, the planner names the index it would
+        # read on a table of production's size.
+        Repo.query!("SELECT set_config('enable_sort', 'off', true)")
         fun.()
 
         receive do
@@ -776,9 +816,12 @@ defmodule Oneiroi.Apsu.NearestTest do
   end
 
   describe "the background indexes" do
+    # Dropped before each test and after the module's last (setup_all
+    # below), once its sandbox has let go of the tables: a drop in the
+    # test's own on_exit runs before the sandbox's and waits on its locks
+    # (as background_indexes_test).
     setup do
       drop_ours()
-      on_exit(&drop_ours/0)
     end
 
     test "the build makes each one, and each read's candidates are read from it", c do

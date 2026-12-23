@@ -135,17 +135,32 @@ defmodule Oneiroi.Apsu.Nearest do
     :ok
   end
 
-  defp found?(name) do
+  defp found?(name), do: status(name) == :usable
+
+  @doc """
+  Why the background index `name` may or may not be read, asked of the
+  database each call (`usable?/1` keeps its answer): `:usable`; or the
+  check that fails first, `:old_pgvector` (no pgvector, or one without
+  iterative scans), `:unbuilt` (no such index yet) or `:invalid` (left
+  by a concurrent build that did not finish). A reader that must say why
+  it could not use an index names the check from it (apsu#83).
+  """
+  @spec status(String.t()) :: :usable | :old_pgvector | :unbuilt | :invalid
+  def status(name) do
     %{rows: rows} =
       Repo.query!(
-        "SELECT e.extversion, EXISTS (SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid " <>
-          "WHERE c.relname = $1 AND i.indisvalid) FROM pg_extension e WHERE e.extname = 'vector'",
+        "SELECT (SELECT e.extversion FROM pg_extension e WHERE e.extname = 'vector'), " <>
+          "(SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = $1)",
         [name]
       )
 
-    case rows do
-      [[version, true]] -> iterative_scans?(version)
-      _ -> false
+    [[version, valid]] = rows
+
+    cond do
+      not (is_binary(version) and iterative_scans?(version)) -> :old_pgvector
+      is_nil(valid) -> :unbuilt
+      valid -> :usable
+      true -> :invalid
     end
   end
 
