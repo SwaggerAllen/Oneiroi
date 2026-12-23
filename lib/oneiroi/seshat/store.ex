@@ -576,6 +576,19 @@ defmodule Oneiroi.Seshat.Store do
         from(h in PathHistory, where: ^tenant(), where: h.path == ^path, order_by: h.position)
       )
 
+  @doc "`path_history/1` for many paths in one statement, `path => rows` (a path with none absent)."
+  def path_histories([]), do: %{}
+
+  def path_histories(paths),
+    do:
+      from(h in PathHistory,
+        where: ^tenant(),
+        where: h.path in ^paths,
+        order_by: [h.path, h.position]
+      )
+      |> Repo.all()
+      |> Enum.group_by(& &1.path)
+
   @doc "A lineage's rows in her scope, in order: every path it held and how it left each."
   def lineage_history(lineage),
     do:

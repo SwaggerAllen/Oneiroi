@@ -1195,3 +1195,7 @@ Memory owns the labels but cannot see scenes, and the library sees both, so it h
 ## #196
 
 Each read of the book is a repository round trip and a decode of her whole noun history, and a turn read it at its start, at each recheck and again for its retrieval record. Each write put every noun's side file again, so one observation cost a commit the size of the whole book. A noun the write did not touch projects as it did before, so its file needs no new copy.
+
+## #197
+
+Each mirror of a house's shared folder was placed alone: the whole repository log, the path's history and her kinds for every one, one after another, each a round trip to Gitea. A house with over a hundred mirrors spent about 140 seconds of a 166-second turn on them, and the turn failed; a house with fewer passed, so the cost grew with what the house had shared. The log is the same for every pin in the batch, and a path's history the same for every pin of that path. A lineage at a commit is fixed once found, so it is content-addressed in the sense apsu#79 means and is held without a fold. Whether a short pin is ambiguous is not fixed, so the log is still read once; a cached answer that skipped it would keep resolving a pin that seshat#145 says is now ambiguous.

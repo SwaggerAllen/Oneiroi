@@ -1864,6 +1864,12 @@ defmodule Oneiroi.Kumbukumbu do
   @spec letter_labels(String.t(), map()) :: [map()] | nil
   defexport(letter_labels(resident_id, letter), do: Memories.letter_labels(resident_id, letter))
 
+  @doc "`letter_labels/2` for many letters, keyed by number, her dyad read once (kumbukumbu#243)."
+  @spec letters_labels(String.t(), [map()]) :: %{integer() => [map()] | nil}
+  defexport(letters_labels(resident_id, letters),
+    do: Memories.letters_labels(resident_id, letters)
+  )
+
   @doc "The named-reader sender test (kumbukumbu#44): whether the conversation named `name` sent the letter; its inbox never returns such a letter, and the letter wake's pre-check reads the same test (sunna#211)."
   @spec sent_by?(map(), String.t()) :: boolean()
   defexport(sent_by?(letter, name), do: Memories.sent_by?(letter, name))

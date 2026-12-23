@@ -29,6 +29,8 @@ defmodule Oneiroi.Seshat.PathHistory do
   that path, or open.
   """
 
+  alias Oneiroi.Config
+  alias Oneiroi.ContentCache
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Lineages
@@ -128,6 +130,100 @@ defmodule Oneiroi.Seshat.PathHistory do
          {:ok, at} <- position(order, commit) do
       holding(intervals, order, at)
     end
+  end
+
+  @doc """
+  `lineage_at/3` for many `{path, commit}` pairs at once, keyed by the
+  pair, each the same answer `lineage_at/3` gives it (seshat#197). The
+  repository's log is read once for the batch and each distinct path's
+  history once, `SESHAT_PATH_HISTORY_READS` at a time; the rows are read
+  in one statement for every path, after those reads,
+  and no connection is held across a round trip. A lineage found is held
+  under her, the path and the commit the log names for the pin
+  (`Oneiroi.ContentCache`), since which lineage held a path at a commit
+  never changes; only that answer is held, never `:none`, `:unplaced` or
+  a refusal. A held pin still has the log read, which says whether it
+  names one commit (seshat#145's ambiguous commit); it reads no history.
+  """
+  @spec lineage_at_many(String.t(), [{String.t(), String.t()}]) :: %{
+          {String.t(), String.t()} =>
+            {:ok, String.t()} | :none | :unplaced | {:error, Error.t() | term()}
+        }
+  def lineage_at_many(_resident_id, []), do: %{}
+
+  def lineage_at_many(resident_id, pairs) do
+    repo = {:resident, resident_id}
+    pairs = Enum.uniq(pairs)
+
+    case order(repo) do
+      {:ok, order} -> at_many(resident_id, repo, order, pairs)
+      {:error, _} = failed -> Map.new(pairs, &{&1, failed})
+    end
+  end
+
+  defp at_many(resident_id, repo, order, pairs) do
+    shas = Map.new(order, fn {sha, i} -> {i, sha} end)
+
+    {answered, wanted} =
+      Enum.reduce(pairs, {%{}, []}, fn {path, commit} = pair, {answered, wanted} ->
+        with {:ok, at} <- position(order, commit),
+             nil <- ContentCache.get(:path_lineage, resident_id, held_key(shas[at], path)) do
+          {answered, [{pair, at} | wanted]}
+        else
+          {:error, _} = refused -> {Map.put(answered, pair, refused), wanted}
+          lineage -> {Map.put(answered, pair, {:ok, lineage}), wanted}
+        end
+      end)
+
+    paths = wanted |> Enum.map(fn {{path, _}, _} -> path end) |> Enum.uniq()
+    histories = histories(repo, paths)
+
+    rows =
+      if paths == [],
+        do: %{},
+        else: Scope.resident(resident_id, fn -> Store.path_histories(paths) end)
+
+    intervals =
+      Map.new(histories, fn
+        {path, {:ok, history}} ->
+          placed = place(Map.get(rows, path, []), Enum.reverse(history), repo)
+          {path, {:ok, placed |> to_intervals() |> Enum.map(&placed_interval/1)}}
+
+        {path, failed} ->
+          {path, failed}
+      end)
+
+    Enum.reduce(wanted, answered, fn {{path, _} = pair, at}, acc ->
+      answer =
+        with {:ok, held} <- intervals[path], do: holding(held, order, at)
+
+      with {:ok, lineage} <- answer,
+           do: ContentCache.put(:path_lineage, resident_id, held_key(shas[at], path), lineage)
+
+      Map.put(acc, pair, answer)
+    end)
+  end
+
+  defp held_key(sha, path), do: sha <> ":" <> path
+
+  # Each path's history, `SESHAT_PATH_HISTORY_READS` in flight at a time;
+  # a read that fails or times out answers for its path alone.
+  defp histories(_repo, []), do: %{}
+
+  defp histories(repo, paths) do
+    paths
+    |> Task.async_stream(&Repos.history(repo, &1, @log_limit),
+      max_concurrency: max(Config.fetch!(:seshat, :path_history_reads), 1),
+      timeout: 60_000,
+      on_timeout: :kill_task,
+      ordered: true
+    )
+    |> Enum.zip(paths)
+    |> Map.new(fn
+      {{:ok, {:ok, _} = read}, path} -> {path, read}
+      {{:ok, failed}, path} -> {path, failed}
+      {{:exit, reason}, path} -> {path, {:error, reason}}
+    end)
   end
 
   @doc """

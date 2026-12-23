@@ -55,6 +55,12 @@ defmodule Oneiroi.Seshat.RecordTargets do
     {repository, database} =
       targets |> Enum.reject(&Map.has_key?(numbers, &1)) |> Enum.split_with(&repository?/1)
 
+    # Pinned documents are placed together (seshat#197): her kinds read
+    # once, the log once and each path's history once, outside the
+    # transaction; where each lineage is now is read inside it.
+    {pinned, repository} = Enum.split_with(repository, &pinned?/1)
+    placed = pinned_lineages(id, pinned)
+
     nouns =
       if Enum.any?(repository, &noun?/1), do: elem(NounBook.read(id, :resident, :outside), 0)
 
@@ -70,6 +76,7 @@ defmodule Oneiroi.Seshat.RecordTargets do
         marks = bookmarks_metadata(id, Map.values(numbers))
         rows = Map.new(numbers, fn {t, n} -> {t, Map.get(marks, n)} end)
         rows = Map.merge(rows, records_metadata(id, batched))
+        rows = Map.merge(rows, pinned_metadata_many(id, placed))
         Enum.into(single, rows, &{&1, metadata(id, &1)})
       end)
 
@@ -95,6 +102,7 @@ defmodule Oneiroi.Seshat.RecordTargets do
     scenes = Scope.resident(id, fn -> Store.scenes_at(id, wanted.("scenes")) end)
     letters = Kumbukumbu.letters_numbered(id, wanted.("letter"))
     letters = Kumbukumbu.with_derived(id, "letter", letters, & &1.number)
+    own = Kumbukumbu.letters_labels(id, letters)
     positions = if wanted.("position") == [], do: [], else: Oneiroi.Eunomia.positions(id)
 
     origins =
@@ -111,7 +119,7 @@ defmodule Oneiroi.Seshat.RecordTargets do
         Map.new(journal, &{{"journal", {&1.day, &1.number}}, journal_meta(&1, origins)}),
         Map.new(scenes, &{{"scenes", {&1.day, &1.number}}, scene_meta(&1, ranges)})
       )
-      |> Map.merge(Map.new(letters, &{{"letter", &1.number}, letter_meta(id, &1, origins)}))
+      |> Map.merge(Map.new(letters, &{{"letter", &1.number}, letter_meta(&1, own, origins)}))
       |> Map.merge(
         Map.new(positions, &{{"position", to_string(&1.number)}, position_meta(&1, origins)})
       )
@@ -144,9 +152,9 @@ defmodule Oneiroi.Seshat.RecordTargets do
   defp scene_meta(s, ranges),
     do: %{labels: ranges[{s.from_turn, s.to_turn}], revision: to_string(s.at)}
 
-  defp letter_meta(id, l, origins) do
+  defp letter_meta(l, own, origins) do
     meta = %{
-      labels: inherited_from(Kumbukumbu.letter_labels(id, l), origins[l.turn_ref]),
+      labels: inherited_from(own[l.number], origins[l.turn_ref]),
       revision: to_string(l.sent_at)
     }
 
@@ -167,6 +175,76 @@ defmodule Oneiroi.Seshat.RecordTargets do
       [kind, ref] -> kind in @nouns or String.contains?(ref, "@")
       _ -> false
     end
+  end
+
+  # A document target pinned at a commit, as `metadata/3`'s last clause
+  # reads it: no kind with a clause of its own.
+  @own_clauses ~w(journal scenes letter self_letter bookmark transcript position state)
+
+  defp pinned?(target) do
+    case split(target) do
+      ["lineage:" <> _, _] ->
+        false
+
+      [kind, ref] ->
+        kind not in @own_clauses and kind not in @nouns and String.contains?(ref, "@")
+
+      _ ->
+        false
+    end
+  end
+
+  # Each pinned target's kind, path and pin, and the lineage that held
+  # the path at the pin; read from the repository, so never inside a
+  # transaction. A target whose kind she has not, or a record kind's,
+  # answers nil as `metadata/3` does.
+  defp pinned_lineages(_id, []), do: []
+
+  defp pinned_lineages(id, targets) do
+    kinds = id |> Kinds.all() |> MapSet.new(& &1.kind)
+    records = Ref.record_kinds()
+
+    parsed =
+      for target <- targets,
+          [kind, ref] = split(target),
+          [name, pin] = String.split(ref, "@", parts: 2) do
+        cond do
+          kind in records or kind not in kinds ->
+            {target, :none}
+
+          Regex.match?(~r/\A[0-9a-f]{7,40}\z/, pin) ->
+            {target, {Ref.document_path(kind, name), pin}}
+
+          true ->
+            {target, :unpinned}
+        end
+      end
+
+    lineages = PathHistory.lineage_at_many(id, for({_, {_, _} = pair} <- parsed, do: pair))
+
+    Enum.map(parsed, fn
+      {target, {_path, pin} = pair} -> {target, {pin, lineages[pair]}}
+      other -> other
+    end)
+  end
+
+  # The same answers `pinned_metadata/3` gives, from the lineages placed.
+  defp pinned_metadata_many(id, placed) do
+    Map.new(placed, fn
+      {target, :none} ->
+        {target, nil}
+
+      {target, {pin, {:ok, lineage}}} ->
+        with {:held, current} <- PathHistory.now(id, lineage),
+             %{lineage: ^lineage} = meta <- document_metadata(id, current) do
+          {target, Map.put(meta, :pin, pin)}
+        else
+          _ -> {target, %{labels: []}}
+        end
+
+      {target, _unplaced} ->
+        {target, %{labels: []}}
+    end)
   end
 
   defp noun?(target),

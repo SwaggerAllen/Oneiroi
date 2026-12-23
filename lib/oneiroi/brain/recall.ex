@@ -455,12 +455,19 @@ defmodule Oneiroi.Brain.Recall do
   defp mirrors(id, slug, %{kind: "household", id: house}) do
     actor = Oneiroi.Actor.new(:resident, id)
 
-    for {path, source} <- Seshat.recall_mirrors(actor, house),
-        [^slug, pinned] <- [String.split(source, ":", parts: 2)],
-        [file, pin] <- [String.split(pinned, "@", parts: 2)],
-        path == "shared/#{slug}/#{file}",
-        key = String.replace_suffix(file, ".md", "") <> "@" <> pin,
-        %{target: target, lineage: lineage} <- [CommonRecall.metadata(id, key)] do
+    pinned =
+      for {path, source} <- Seshat.recall_mirrors(actor, house),
+          [^slug, pinned] <- [String.split(source, ":", parts: 2)],
+          [file, pin] <- [String.split(pinned, "@", parts: 2)],
+          path == "shared/#{slug}/#{file}",
+          do: {path, pin, String.replace_suffix(file, ".md", "") <> "@" <> pin}
+
+    # Every mirror's pin placed in one batch (seshat#197): one by one, a
+    # house with a hundred mirrors spent a turn's budget on them.
+    metas = CommonRecall.metadata_many(id, Enum.map(pinned, &elem(&1, 2)))
+
+    for {path, pin, key} <- pinned,
+        %{target: target, lineage: lineage} <- [metas[key]] do
       %{origin: "workspace", alias: path, pin: pin, lineage: lineage, target: target, path: []}
     end
   end
@@ -587,13 +594,15 @@ defmodule Oneiroi.Brain.Recall do
   defp letters(id, locked) do
     letters = Kumbukumbu.with_derived(id, "letter", Kumbukumbu.letters(id), & &1.number)
     origins = CommonRecall.labels(id, Enum.map(letters, & &1.turn_ref))
+    kept = for l <- letters, not l.sealed, not MapSet.member?(locked, l.from_session), do: l
+    own = Kumbukumbu.letters_labels(id, kept)
 
-    for l <- letters, not l.sealed, not MapSet.member?(locked, l.from_session) do
+    for l <- kept do
       candidate(
         "letter",
         l.number,
         l.text,
-        inherited(Kumbukumbu.letter_labels(id, l), origins[l.turn_ref]),
+        inherited(own[l.number], origins[l.turn_ref]),
         l.sent_at
       )
     end
