@@ -453,7 +453,8 @@ defmodule Oneiroi.Brain.RecordRecallTest do
     # the query's own predicate keeps the other resident's passages out.
     {mine, theirs} =
       Scope.platform(fn ->
-        {Store.passage_page(c.id, v, model, 50, 0), Store.passage_page(other.id, v, model, 50, 0)}
+        {elem(Store.passage_page(c.id, v, model, 50, nil, false), 0),
+         elem(Store.passage_page(other.id, v, model, 50, nil, false), 0)}
       end)
 
     assert mine != [] and theirs != []
