@@ -1306,7 +1306,7 @@ A message about two things has one vector that sits close to neither, and a past
 
 ## #230
 The input is today's so that nothing new is searched on: only how the same words are queried changes. Per-paragraph queries need no model, so the path stays deterministic and cheap. No ceiling is set because embeddings are not capped and the room already limits what is shown; the record reports the count, so a long platform-written opening is measured rather than guessed at. Turns and documents had no vector reach in default context, only lexical coverage, so their chunks' similarity enters through the semantic evidence the selector already scores, with today's bar and today's considered count.
-Text until PR #TODO.
+Text until PR #403.
 
 ## #231
 One line a record keeps the room for different records and keeps a chunk from becoming something to cite. Rounds in message order keep a part with a noun in it from taking every line, which a single pool would allow; they are said to be best-effort because a full room still leaves later paragraphs out. The room, the bar and the exploration are today's so the change can be judged on which records fill the room alone.
