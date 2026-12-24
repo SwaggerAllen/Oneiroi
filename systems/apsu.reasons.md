@@ -296,6 +296,9 @@ The system docs run to a hundred thousand characters, and a session planning a c
 A screen that needs to say which step or document a refusal named had only the words, and words change. Details already ride on every component error; the envelope dropped them because most hold context no reader should see, so only a site that chose them for its reader sends them.
 
 ## #58
+
+Text until PR #408.
+
 Mix deals the suite's files round-robin over their sorted names, so the few heavy files land wherever their names fall and move whenever a file is added before them, and the first job also runs every other gate, about two and a half minutes more than the others: on PR #187's last three runs it took 336 to 444 seconds, the other three 206 to 347. Splitting a heavy file would not help, since its halves are dealt by name too. Pinning the few that decide a partition's time, and keeping the first partition to what is pinned to it, balances the jobs without changing the gate line, which three files hold identical.
 
 ## #59
@@ -685,3 +688,7 @@ stops every read and write while it runs.
 ## #87
 
 The watch is there for the minutes the node is short of memory, and on 2026-12-24 it was itself the second largest heap on the node, 75 to 81 MB in `Process.info/2`, held between reports: each report read every process's whole list of binaries and its dictionary and kept them all until it had sorted them, and the watch's heap never shrank after. Summing as it reads and reading the rest only for the ten it names keeps the report's work small, and doing it in a process that ends takes even that away with the line.
+
+## #88
+
+Four jobs ran 150 to 780 seconds of tests (2026-12-24, the run of PR #402): the first, carrying every other gate, a quarter of the others', the three beside it within 140 s of one another, each with about 90 s of setup and compile that more jobs repeat. Pinning heavy files by hand and dealing the rest by name had held the balance only until the suite moved, and the suite's wall time is its slowest job, so the run was ten minutes with the heaviest files of the three stacked wherever their names fell. Eight jobs cut each one's tests to about 320 s, and dealing by measured weight keeps them level without anyone placing files: a greedy deal, heaviest first onto the lightest, is within one file's weight of level. The weights come from the `--slowest-modules` lines CI already prints, which name only the fifteen slowest of each job, so the rest are weighed together at what the wall time leaves them; a file that grows heavy shows in a slowest list and the next regeneration moves it. Regenerating by one command keeps it from being a chore that waits for a ten-minute run to remind someone. Two files stay pinned to the first partition because they are sync files, which run after the async phase and cost their whole time wherever they land; the first partition's other gates leave it room for little more.
