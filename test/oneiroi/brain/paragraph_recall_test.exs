@@ -13,6 +13,7 @@ defmodule Oneiroi.Brain.ParagraphRecallTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
+  alias Oneiroi.StatementBudget
 
   setup do
     witness = Fixtures.account!()
@@ -197,6 +198,135 @@ defmodule Oneiroi.Brain.ParagraphRecallTest do
     refute Enum.any?(index.common, &(&1.target == "transcript/#{c.key}/older"))
     refute Enum.any?(index.common, &(&1.target == "wiki/test"))
   end
+
+  # kumbukumbu#251, kumbukumbu#252: a recall text given in parts is read
+  # a part at a time, each part held by key once read whole, and a later
+  # turn reads only the parts it has not held.
+  describe "a recall text in parts" do
+    test "each review's round is its own batch, and a later turn reads only the new round", c do
+      rounds = ["alpha", "gamma", "delta"]
+      turn = Map.merge(c.turn, %{session_key: c.key, recall: ["beta" | rounds]})
+
+      {{_, first}, before} =
+        StatementBudget.statements(fn -> Assembly.turn_sections(c.row, turn, "stock words") end)
+
+      assert Enum.map(first.retrieval_run.paragraphs, &{&1.text, &1.batch}) ==
+               [{"beta", 1}, {"alpha", 2}, {"gamma", 3}, {"delta", 4}]
+
+      refute Enum.any?(first.retrieval_run.paragraphs, &Map.has_key?(&1, :held_at))
+      assert passage_reads(before) == 4
+      assert "wiki/test" in Enum.map(first.common, & &1.target)
+
+      # A fourth round: the three before it and the task's own words are
+      # read from the store, the new round alone afresh.
+      turn = %{turn | recall: ["beta" | rounds] ++ ["epsilon"]}
+
+      {{_, second}, after_round} =
+        StatementBudget.statements(fn -> Assembly.turn_sections(c.row, turn, "stock words") end)
+
+      assert passage_reads(after_round) == 1
+      paragraphs = second.retrieval_run.paragraphs
+      assert Enum.map(paragraphs, & &1.batch) == [1, 2, 3, 4, 5]
+      assert Enum.all?(Enum.take(paragraphs, 4), &is_binary(&1.held_at))
+      refute Map.has_key?(List.last(paragraphs), :held_at)
+
+      # Nothing is lost: what the held rounds found still places.
+      assert "wiki/test" in Enum.map(second.common, & &1.target)
+
+      {{_, _}, again} =
+        StatementBudget.statements(fn -> Assembly.turn_sections(c.row, turn, "stock words") end)
+
+      assert passage_reads(again) == 0
+    end
+
+    test "a batch that fails on its connection degrades alone and the turn completes", c do
+      assert Oneiroi.Config.fetch!(:kumbukumbu, :records) == Seshat
+
+      %{queries: [{"alpha", poison}]} =
+        Kumbukumbu.memory_query(c.id, "alpha", c.actor, paragraphs: true)
+
+      Process.put(:failing_faces, poison)
+
+      configure(%{
+        {:kumbukumbu, :records} => __MODULE__.FailingFaces,
+        {:kumbukumbu, :report_face_similarity} => 0.9
+      })
+
+      turn = Map.merge(c.turn, %{session_key: c.key, recall: ["gamma", "alpha"]})
+
+      {_, index} =
+        ExUnit.CaptureLog.with_log(fn -> Assembly.turn_sections(c.row, turn, "stock words") end)
+        |> elem(0)
+
+      assert [%{text: "gamma"} = kept, %{text: "alpha", degraded: true}] =
+               index.retrieval_run.paragraphs
+
+      refute Map.has_key?(kept, :degraded)
+      assert "wiki/test" in Enum.map(index.common, & &1.target)
+
+      # A degraded batch is never held: the next turn reads it afresh.
+      Process.delete(:failing_faces)
+      {_, next} = Assembly.turn_sections(c.row, turn, "stock words")
+      assert [%{held_at: _}, alpha] = next.retrieval_run.paragraphs
+      refute Map.has_key?(alpha, :held_at)
+      refute Map.has_key?(alpha, :degraded)
+    end
+
+    test "a batch the turn's budget cut is never held, and the next turn reads it afresh", c do
+      turn = Map.merge(c.turn, %{session_key: c.key, recall: ["beta", "gamma"]})
+      configure(%{{:kumbukumbu, :recall_budget_ms} => 0})
+      {_, cut} = Assembly.turn_sections(c.row, turn, "stock words")
+      assert Enum.all?(cut.retrieval_run.paragraphs, & &1.budget_exhausted)
+      configure(%{{:kumbukumbu, :recall_budget_ms} => 10_000})
+      {_, next} = Assembly.turn_sections(c.row, turn, "stock words")
+      refute Enum.any?(next.retrieval_run.paragraphs, &Map.has_key?(&1, :held_at))
+      assert "wiki/test" in Enum.map(next.common, & &1.target)
+    end
+
+    test "a batch's key moves with the policy, the model, the room and the words", c do
+      ctx = %{id: c.id, room: nil, audience: nil}
+      key = Recall.batch_key(ctx, "beta")
+      assert key == Recall.batch_key(ctx, "beta")
+      refute key == Recall.batch_key(ctx, "beta", 2)
+      refute key == Recall.batch_key(ctx, "gamma")
+      refute key == Recall.batch_key(%{ctx | room: "recovery"}, "beta")
+      refute key == Recall.batch_key(%{ctx | id: Ecto.UUID.generate()}, "beta")
+      configure(%{{:kumbukumbu, :embedding_model} => "another/model"})
+      refute key == Recall.batch_key(ctx, "beta")
+    end
+
+    test "a preview holds nothing and reads its parts as one", c do
+      turn = Map.merge(c.turn, %{session_key: c.key, recall: ["beta", "gamma"], mode: :trial})
+      opening = Kumbukumbu.memory_query(c.id, "beta\n\ngamma", c.actor, paragraphs: true)
+      index = Recall.assemble(turn, c.row.slug, "", opening, [])
+      refute Enum.any?(index.retrieval_run.paragraphs, &Map.has_key?(&1, :batch))
+    end
+  end
+
+  defmodule FailingFaces do
+    @moduledoc "The records port as it is, but the face read of one batch's vectors fails on its connection, as a checkout past its bound does."
+    @real Oneiroi.Seshat
+
+    for {name, arity} <- @real.__info__(:functions), name != :bookmark_faces_many do
+      args = Macro.generate_arguments(arity, __MODULE__)
+      def unquote(name)(unquote_splicing(args)), do: @real.unquote(name)(unquote_splicing(args))
+    end
+
+    def bookmark_faces_many(id, room, vectors, floor, mode, numbers) do
+      poison = Process.get(:failing_faces)
+
+      if is_list(poison) and poison in vectors,
+        do:
+          raise(
+            DBConnection.ConnectionError,
+            "client timed out because it checked out the connection for longer than 15000ms"
+          ),
+        else: @real.bookmark_faces_many(id, room, vectors, floor, mode, numbers)
+    end
+  end
+
+  defp passage_reads(statements),
+    do: Enum.count(statements, &(&1 =~ "kumbukumbu_passage" and &1 =~ "<=>"))
 
   defp embedded_texts do
     receive do
