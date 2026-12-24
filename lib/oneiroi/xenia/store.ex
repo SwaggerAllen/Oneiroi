@@ -1,6 +1,7 @@
 defmodule Oneiroi.Xenia.Store do
   @moduledoc "The correspondence projections and their queries, under the resident's scope."
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Repo
 
@@ -156,7 +157,7 @@ defmodule Oneiroi.Xenia.Store do
   end
 
   @spec reader_sites() :: ReaderSites.t() | nil
-  def reader_sites, do: Repo.one(from(s in ReaderSites, limit: 1))
+  def reader_sites, do: Repo.one(from(s in ReaderSites, where: ^tenant(), limit: 1))
 
   defmodule Block do
     @moduledoc "A blocked identity on a platform: whose messages are counted and never kept, and which party set it."
@@ -257,75 +258,104 @@ defmodule Oneiroi.Xenia.Store do
   end
 
   @spec routes() :: [Route.t()]
-  def routes, do: Repo.all(from(r in Route, order_by: [r.created_at, r.key]))
+  def routes, do: Repo.all(from(r in Route, where: ^tenant(), order_by: [r.created_at, r.key]))
 
   @spec route_runs(String.t() | nil) :: [RouteRun.t()]
-  def route_runs(nil), do: Repo.all(from(r in RouteRun, order_by: [desc: r.number]))
+  def route_runs(nil),
+    do: Repo.all(from(r in RouteRun, where: ^tenant(), order_by: [desc: r.number]))
 
   def route_runs(state),
-    do: Repo.all(from(r in RouteRun, where: r.state == ^state, order_by: r.number))
+    do:
+      Repo.all(
+        from(r in RouteRun, where: ^tenant(), where: r.state == ^state, order_by: r.number)
+      )
 
   @spec route_run(pos_integer()) :: RouteRun.t() | nil
-  def route_run(number), do: Repo.one(from(r in RouteRun, where: r.number == ^number))
+  def route_run(number),
+    do: Repo.one(from(r in RouteRun, where: ^tenant(), where: r.number == ^number))
 
   @spec profiles() :: [Profile.t()]
-  def profiles, do: Repo.all(from(p in Profile, order_by: p.key))
+  def profiles, do: Repo.all(from(p in Profile, where: ^tenant(), order_by: p.key))
 
   @spec messages(String.t() | nil) :: [Message.t()]
-  def messages(nil), do: Repo.all(from(m in Message, order_by: [desc: m.number]))
+  def messages(nil),
+    do: Repo.all(from(m in Message, where: ^tenant(), order_by: [desc: m.number]))
 
   def messages(state),
-    do: Repo.all(from(m in Message, where: m.state == ^state, order_by: [desc: m.number]))
+    do:
+      Repo.all(
+        from(m in Message, where: ^tenant(), where: m.state == ^state, order_by: [desc: m.number])
+      )
 
   @spec message(pos_integer()) :: Message.t() | nil
-  def message(number), do: Repo.one(from(m in Message, where: m.number == ^number))
+  def message(number),
+    do: Repo.one(from(m in Message, where: ^tenant(), where: m.number == ^number))
 
   @spec blocks() :: [Block.t()]
-  def blocks, do: Repo.all(from(b in Block, order_by: [b.platform, b.identity]))
+  def blocks, do: Repo.all(from(b in Block, where: ^tenant(), order_by: [b.platform, b.identity]))
 
   @spec replies(String.t() | nil) :: [Reply.t()]
-  def replies(nil), do: Repo.all(from(r in Reply, order_by: [desc: r.number]))
+  def replies(nil), do: Repo.all(from(r in Reply, where: ^tenant(), order_by: [desc: r.number]))
 
   def replies(state),
-    do: Repo.all(from(r in Reply, where: r.state == ^state, order_by: [desc: r.number]))
+    do:
+      Repo.all(
+        from(r in Reply, where: ^tenant(), where: r.state == ^state, order_by: [desc: r.number])
+      )
 
   # ---- presence (xenia#20) ----
 
   @spec presence() :: Presence.t() | nil
-  def presence, do: Repo.one(from(p in Presence, limit: 1))
+  def presence, do: Repo.one(from(p in Presence, where: ^tenant(), limit: 1))
 
   @spec presence_accounts() :: [PresenceAccount.t()]
-  def presence_accounts, do: Repo.all(from(a in PresenceAccount, order_by: a.key))
+  def presence_accounts,
+    do: Repo.all(from(a in PresenceAccount, where: ^tenant(), order_by: a.key))
 
   @spec presence_passes(pos_integer()) :: [PresencePass.t()]
   def presence_passes(limit),
-    do: Repo.all(from(p in PresencePass, order_by: [desc: p.number], limit: ^limit))
+    do:
+      Repo.all(
+        from(p in PresencePass, where: ^tenant(), order_by: [desc: p.number], limit: ^limit)
+      )
 
   @spec presence_pass(String.t()) :: PresencePass.t() | nil
-  def presence_pass(day), do: Repo.one(from(p in PresencePass, where: p.day == ^day))
+  def presence_pass(day),
+    do: Repo.one(from(p in PresencePass, where: ^tenant(), where: p.day == ^day))
 
   @spec presence_reads(pos_integer()) :: [PresenceRead.t()]
   def presence_reads(pass),
     do:
       Repo.all(
-        from(r in PresenceRead, where: r.pass == ^pass, order_by: [desc: r.score, asc: r.item])
+        from(r in PresenceRead,
+          where: ^tenant(),
+          where: r.pass == ^pass,
+          order_by: [desc: r.score, asc: r.item]
+        )
       )
 
   @spec presence_read(pos_integer(), String.t()) :: PresenceRead.t() | nil
   def presence_read(pass, item),
-    do: Repo.one(from(r in PresenceRead, where: r.pass == ^pass and r.item == ^item))
+    do:
+      Repo.one(
+        from(r in PresenceRead, where: ^tenant(), where: r.pass == ^pass and r.item == ^item)
+      )
 
   @spec presence_interactions([String.t()] | nil) :: [PresenceInteraction.t()]
   def presence_interactions(nil),
-    do: Repo.all(from(i in PresenceInteraction, order_by: [desc: i.number]))
+    do: Repo.all(from(i in PresenceInteraction, where: ^tenant(), order_by: [desc: i.number]))
 
   def presence_interactions(states),
     do:
       Repo.all(
-        from(i in PresenceInteraction, where: i.state in ^states, order_by: [desc: i.number])
+        from(i in PresenceInteraction,
+          where: ^tenant(),
+          where: i.state in ^states,
+          order_by: [desc: i.number]
+        )
       )
 
   @spec presence_interaction(pos_integer()) :: PresenceInteraction.t() | nil
   def presence_interaction(number),
-    do: Repo.one(from(i in PresenceInteraction, where: i.number == ^number))
+    do: Repo.one(from(i in PresenceInteraction, where: ^tenant(), where: i.number == ^number))
 end

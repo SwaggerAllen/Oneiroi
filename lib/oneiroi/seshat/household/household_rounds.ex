@@ -70,6 +70,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
+  alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.SuccessionPort
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
@@ -553,8 +554,30 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
           note,
           @actor,
           wake_id,
-          Keyword.merge(opts, surface_kind: :rounds, wake_refs: %{thread: turn.thread})
+          Keyword.merge(opts,
+            surface_kind: :rounds,
+            wake_refs: %{thread: turn.thread},
+            recall: round_recall(household_id, turn)
+          )
         )
+    end
+  end
+
+  # A house round turn's recall text (kumbukumbu#249): the round's own
+  # words, the thread's title, its post and its newest reply, never the
+  # note's; none when the thread cannot be read.
+  defp round_recall(household_id, turn) do
+    with {:ok, view} <- Core.read_view(household_id),
+         {:ok, t} <- Files.load_thread(view, turn.thread) do
+      newest = t.replies |> List.last() |> then(&(&1 && &1.body))
+
+      [t.trunk.meta["title"], t.trunk.body, newest]
+      |> Enum.map(&(&1 && String.trim(to_string(&1))))
+      |> Enum.reject(&(&1 in [nil, ""]))
+      |> Enum.uniq()
+      |> Enum.join("\n\n")
+    else
+      _unread -> :none
     end
   end
 

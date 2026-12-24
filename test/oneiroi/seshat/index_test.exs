@@ -36,7 +36,7 @@ defmodule Oneiroi.Seshat.IndexTest do
     assert {:ok, _} = Seshat.write(ctx.id, path, "First\n\nSecond", ctx.brain)
     {:ok, head} = Repos.head({:resident, ctx.id})
     assert is_binary(head)
-    assert {:ok, hits} = Seshat.search(ctx.id, "First", ctx.brain)
+    assert {:ok, hits, :exact} = Seshat.search(ctx.id, "First", ctx.brain)
     assert length(hits) == 2
     assert Enum.all?(hits, &(&1.path == path and &1.commit == head and is_binary(&1.lineage)))
 
@@ -56,7 +56,7 @@ defmodule Oneiroi.Seshat.IndexTest do
     assert [%{title: "New", indexed_commit: ^head}] = Seshat.documents(ctx.id)
     {:ok, _} = Seshat.move(ctx.id, path, "wiki/moved.md", ctx.brain)
     assert {:ok, %{embedded: 0}} = Seshat.index(ctx.id, ctx.actor)
-    assert {:ok, [hit | _]} = Seshat.search(ctx.id, "First", ctx.brain)
+    assert {:ok, [hit | _], :exact} = Seshat.search(ctx.id, "First", ctx.brain)
     assert hit.path == "wiki/moved.md" and hit.indexed_path == path and hit.commit == head
   end
 
@@ -161,9 +161,50 @@ defmodule Oneiroi.Seshat.IndexTest do
     assert calls(id, since) - before == 5
 
     for w <- words do
-      assert {:ok, [%{path: path} | _]} = Seshat.search(id, "all about #{w}", ctx.brain)
+      assert {:ok, [%{path: path} | _], :exact} = Seshat.search(id, "all about #{w}", ctx.brain)
       assert path == "writing/#{w}.md"
     end
+  end
+
+  # A re-cut (kumbukumbu#229) re-embeds every file of a library on the
+  # run after any write; held whole, a library's vectors took the request
+  # past the instance's memory, and the next try started again from none.
+  test "a re-cut writes each group of files as it is embedded, and a failure keeps what was written",
+       ctx do
+    id = ctx.id
+    words = ~w(rye spelt barley oats millet sorghum teff emmer einkorn quinoa fonio kamut)
+    File.mkdir_p!(Path.join(ctx.dir, "writing"))
+
+    for w <- words,
+        do: File.write!(Path.join(ctx.dir, "writing/#{w}.md"), "# #{w}\n\nAll about #{w}.")
+
+    # Twenty-four paragraphs at two inputs a request: groups of eight
+    # chunks, four requests each. The second group's first request fails.
+    Model.embed_fail_after(4, :transport)
+    assert {:ok, %{adopted: adopted, indexed: false}} = Seshat.adopt_all(id, ctx.actor)
+    assert length(adopted) == 12
+    assert [%{outcome: "failed", embedded: 4, chunks: 8} | _] = Seshat.index_runs(id, 10)
+
+    indexed = id |> Seshat.documents() |> Enum.reject(&is_nil(&1.indexed_at))
+    assert length(indexed) == 4
+    assert Enum.all?(indexed, &(&1.chunks == 2))
+
+    Model.clear()
+    assert {:ok, %{embedded: 8, chunks: 16}} = Seshat.index(id, ctx.actor)
+    assert {:ok, %{embedded: 0}} = Seshat.index(id, ctx.actor)
+  end
+
+  test "groups hold at most so many chunks, a larger file alone, an empty one with its neighbours" do
+    alias Oneiroi.Seshat.Index
+
+    assert Index.groups([], 4) == []
+    entries = [{:a, [1, 2]}, {:b, [3]}, {:c, []}, {:d, [4, 5, 6, 7, 8]}, {:e, [9]}]
+
+    assert Index.groups(entries, 4) == [
+             [{:a, [1, 2]}, {:b, [3]}, {:c, []}],
+             [{:d, [4, 5, 6, 7, 8]}],
+             [{:e, [9]}]
+           ]
   end
 
   test "batches hold at most so many texts and so many characters, a long text alone" do
@@ -198,10 +239,13 @@ defmodule Oneiroi.Seshat.IndexTest do
 
     # The failed run wrote nothing: the index still answers from the old text.
     Model.clear()
-    assert {:ok, [%{text: "Words."}, %{text: "# One"}]} = Seshat.search(id, "words", ctx.brain)
+
+    assert {:ok, [%{text: "Words."}, %{text: "# One"}], :exact} =
+             Seshat.search(id, "words", ctx.brain)
+
     assert {:ok, %{embedded: 1}} = Seshat.index(id, ctx.actor)
 
-    assert {:ok, [%{text: "Other words."}, %{text: "# One"}]} =
+    assert {:ok, [%{text: "Other words."}, %{text: "# One"}], :exact} =
              Seshat.search(id, "words", ctx.brain)
   end
 
@@ -209,7 +253,7 @@ defmodule Oneiroi.Seshat.IndexTest do
        ctx do
     id = ctx.id
     spent = embeddings_spent(id)
-    assert {:ok, []} = Seshat.search(id, "anything", ctx.brain)
+    assert {:ok, [], :exact} = Seshat.search(id, "anything", ctx.brain)
     assert embeddings_spent(id) == spent
 
     assert {:ok, _} =
@@ -228,7 +272,7 @@ defmodule Oneiroi.Seshat.IndexTest do
                ctx.brain
              )
 
-    assert {:ok, [first | rest]} = Seshat.search(id, "roses beans gate", ctx.brain)
+    assert {:ok, [first | rest], :exact} = Seshat.search(id, "roses beans gate", ctx.brain)
 
     assert first.path == "writing/garden.md" and first.kind == "writing" and
              first.title == "Garden"
@@ -251,7 +295,7 @@ defmodule Oneiroi.Seshat.IndexTest do
                other_actor
              )
 
-    assert {:ok, hits} = Seshat.search(other.id, "roses", other_actor)
+    assert {:ok, hits, :exact} = Seshat.search(other.id, "roses", other_actor)
     assert Enum.map(hits, & &1.path) == List.duplicate("writing/theirs.md", 2)
     assert Enum.map(Seshat.documents(id), & &1.path) == ["wiki/sea.md", "writing/garden.md"]
     assert Seshat.unadopted(other.id) == []

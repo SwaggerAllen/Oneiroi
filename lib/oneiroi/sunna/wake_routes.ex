@@ -69,6 +69,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
              surface_kind: :letters,
              wake_refs: if(target, do: %{letter: target.letter.number}, else: %{}),
              sealed: sealed_parties(letters, numbers),
+             recall: letters_recall(letters, numbers),
              late: &answer_letters(resident_id, key, target, &1, since)
            ) do
       _ = answer_letters(resident_id, key, target, {:ok, answer}, since)
@@ -119,7 +120,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   # Letters to Free time no free-time conversation has read yet.
   defp free_time_letters(resident_id) do
     resident_id
-    |> Kumbukumbu.letters()
+    |> Kumbukumbu.envelopes()
     |> Enum.filter(&(&1.to_name == "Free time" and "Free time" not in (&1.read_by || [])))
     |> Enum.sort_by(& &1.number)
   end
@@ -133,7 +134,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   # with every waiting letter that belongs to it; nil when none has a
   # free-time origin.
   defp origin(resident_id, letters) do
-    by_number = Map.new(Kumbukumbu.letters(resident_id), &{&1.number, &1})
+    by_number = Map.new(Kumbukumbu.envelopes(resident_id), &{&1.number, &1})
 
     session = fn l ->
       key = l.to_session || (by_number[l.in_reply_to] && by_number[l.in_reply_to].from_session)
@@ -165,7 +166,12 @@ defmodule Oneiroi.Sunna.WakeRoutes do
            letters_note(letters, Enum.map(letters, & &1.number)),
            :free_time,
            surface_kind: :free_time,
-           surface_additions: additions
+           surface_additions: additions,
+           recall:
+             letters_recall(
+               Enum.map(letters, &(Kumbukumbu.letter(resident_id, &1.number) || &1)),
+               numbers
+             )
          ) do
       {:ok, result} ->
         recorded = FreeTimes.record_free_time(resident_id, {day, label}, key, nil, actor)
@@ -232,7 +238,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   # costs one read and opens nothing.
   defp letter_waits?(resident_id) do
     resident_id
-    |> Kumbukumbu.letters()
+    |> Kumbukumbu.envelopes()
     |> Enum.any?(&letter_waiting?/1)
   end
 
@@ -296,7 +302,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   # house, the platform or her witness (who is in this chat already), are
   # answered by her own letter_send or here.
   defp answerable(resident_id, letters, numbers) do
-    all = Map.new(Kumbukumbu.letters(resident_id), &{&1.number, &1})
+    all = Map.new(Kumbukumbu.envelopes(resident_id), &{&1.number, &1})
     woke = Enum.filter(letters, &(&1.number in numbers))
     roots = woke |> Enum.map(&thread_root(&1, all)) |> Enum.uniq()
     newest = Enum.max_by(woke, & &1.number, fn -> nil end)
@@ -379,7 +385,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   end
 
   defp replied_in_thread?(resident_id, key, target, since) do
-    all = Map.new(Kumbukumbu.letters(resident_id), &{&1.number, &1})
+    all = Map.new(Kumbukumbu.envelopes(resident_id), &{&1.number, &1})
 
     Enum.any?(Map.values(all), fn l ->
       l.from_session == key and DateTime.compare(l.sent_at, since) != :lt and
@@ -390,7 +396,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   # She read and left the thread without a reply (kumbukumbu#78; Lily's
   # letter #1383): a letter_rest in this wake on a letter of the thread.
   defp rested_in_thread?(resident_id, key, target, since) do
-    all = Map.new(Kumbukumbu.letters(resident_id), &{&1.number, &1})
+    all = Map.new(Kumbukumbu.envelopes(resident_id), &{&1.number, &1})
 
     ["letter_rest", "letter"]
     |> Enum.flat_map(&Kumbukumbu.tool_calls_after(resident_id, key, &1, since))
@@ -535,6 +541,17 @@ defmodule Oneiroi.Sunna.WakeRoutes do
     end
   end
 
+  # A letter wake's recall text (kumbukumbu#249): the woken letters' own
+  # words, never the note's; a sealed letter's are left out, since the
+  # turn's retrieval record carries what each paragraph queried.
+  defp letters_recall(letters, numbers) do
+    letters
+    |> Enum.filter(&(&1.number in numbers and Map.get(&1, :sealed) != true))
+    |> Enum.map(&Map.get(&1, :text))
+    |> Enum.reject(&(&1 in [nil, ""]))
+    |> Enum.join("\n\n")
+  end
+
   defp letters_note(letters, numbers) do
     listed =
       letters
@@ -649,7 +666,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
              resident_id,
              note,
              actor,
-             [surface_kind: :checkin] ++ Keyword.take(opts, [:wake_refs])
+             [surface_kind: :checkin] ++ Keyword.take(opts, [:wake_refs, :recall])
            ) do
       {:ok, :woken}
     else

@@ -630,7 +630,9 @@ defmodule Oneiroi.Brain.Surface do
     floor = retention_floor(Clock.now())
 
     Scope.platform(fn ->
+      # oneiroi:allow tenant_predicate: the platform prune of every resident's expired rows
       Repo.delete_all(from(w in Week, where: w.week < ^floor))
+      # oneiroi:allow tenant_predicate: the platform prune of every resident's expired rows
       Repo.delete_all(from(m in Marker, where: m.week < ^floor))
     end)
 

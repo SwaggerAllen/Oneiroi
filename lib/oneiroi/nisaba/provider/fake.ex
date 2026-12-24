@@ -18,6 +18,8 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
 
   @key :nisaba_fake_script
   @embed_key :nisaba_fake_embed
+  @probe_key :nisaba_fake_embed_probe
+  @texts_probe_key :nisaba_fake_embed_texts_probe
   # The width spec §6.5 names for the pinned model (1,536); the library's
   # column is declared at the same width and the suite proves they agree.
   @width 1536
@@ -88,6 +90,14 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
     :ok
   end
 
+  @doc "Scripts the embeddings calls from this process to answer `calls` times and then fail, as a provider lost partway through a run would."
+  @spec embed_fail_after(non_neg_integer(), :transport | :schema_invalid) :: :ok
+  def embed_fail_after(calls, kind)
+      when is_integer(calls) and calls >= 0 and kind in [:transport, :schema_invalid] do
+    Process.put(@embed_key, {:fail_after, calls, scripted(kind)})
+    :ok
+  end
+
   # The two port failures, as the adapter answers them.
   defp scripted(:transport),
     do: Error.new(:nisaba_provider_failed, :nisaba_fake_scripted_transport, reason: :scripted)
@@ -102,11 +112,36 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
     :ok
   end
 
+  @doc """
+  Reports each embeddings call from this process to `pid` as
+  `{:nisaba_fake_embed, open?}`, `open?` saying whether a database
+  transaction was open around the call, so a test can hold a path to
+  making no model call inside one.
+  """
+  @spec embed_probe(pid()) :: :ok
+  def embed_probe(pid) when is_pid(pid) do
+    Process.put(@probe_key, pid)
+    :ok
+  end
+
+  @doc """
+  Reports the texts of each embeddings call from this process to `pid`
+  as `{:nisaba_fake_embed_texts, texts}`, so a test can hold what was
+  embedded (kumbukumbu#249: stock wording never is).
+  """
+  @spec embed_texts_probe(pid()) :: :ok
+  def embed_texts_probe(pid) when is_pid(pid) do
+    Process.put(@texts_probe_key, pid)
+    :ok
+  end
+
   @doc "Forgets this process's script and, with `for:`, a resident's."
   @spec clear(keyword()) :: :ok
   def clear(opts \\ []) do
     Process.delete(@key)
     Process.delete(@embed_key)
+    Process.delete(@probe_key)
+    Process.delete(@texts_probe_key)
     if resident_id = Keyword.get(opts, :for), do: :ets.delete(table(), resident_id)
     :ok
   end
@@ -205,25 +240,41 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
   # to be asserted rather than trusted.
   @impl Oneiroi.Nisaba.Provider
   def embed(model, texts, key) when is_binary(model) and is_list(texts) and is_binary(key) do
+    if pid = Process.get(@probe_key),
+      do: send(pid, {:nisaba_fake_embed, Oneiroi.Repo.in_transaction?()})
+
+    if pid = Process.get(@texts_probe_key), do: send(pid, {:nisaba_fake_embed_texts, texts})
+
     case Process.get(@embed_key) do
       {:error, failure} ->
         {:error, failure}
 
-      scripted ->
-        prompt = texts |> Enum.map(&tokens/1) |> Enum.sum()
+      {:fail_after, 0, failure} ->
+        {:error, failure}
 
-        {:ok,
-         %Embedding{
-           model: model,
-           vectors: vectors_for(scripted, texts),
-           usage: %Usage{
-             prompt_tokens: prompt,
-             completion_tokens: 0,
-             cost_nanos: prompt * @nanos_per_token,
-             estimated: false
-           }
-         }}
+      {:fail_after, n, failure} = scripted ->
+        Process.put(@embed_key, {:fail_after, n - 1, failure})
+        answer(model, scripted, texts)
+
+      scripted ->
+        answer(model, scripted, texts)
     end
+  end
+
+  defp answer(model, scripted, texts) do
+    prompt = texts |> Enum.map(&tokens/1) |> Enum.sum()
+
+    {:ok,
+     %Embedding{
+       model: model,
+       vectors: vectors_for(scripted, texts),
+       usage: %Usage{
+         prompt_tokens: prompt,
+         completion_tokens: 0,
+         cost_nanos: prompt * @nanos_per_token,
+         estimated: false
+       }
+     }}
   end
 
   @doc "The width of the fake's vectors."

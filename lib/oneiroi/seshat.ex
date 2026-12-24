@@ -141,6 +141,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.RetiredWitnessReads
   alias Oneiroi.Seshat.RewriteMaps
   alias Oneiroi.Seshat.Scenes
+  alias Oneiroi.Seshat.Scenes.Ranges, as: SceneRanges
   alias Oneiroi.Seshat.Search
   alias Oneiroi.Seshat.Store.Book
   alias Oneiroi.Seshat.Theme
@@ -148,6 +149,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.UserKinds
   alias Oneiroi.Seshat.Versions
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.SimaQian.Repos
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -193,6 +195,12 @@ defmodule Oneiroi.Seshat do
        tag: :bound,
        usage:
          "the most characters one embedding request carries, about 100,000 tokens at four bytes a token, under OpenAI's documented 300,000 tokens a request; a bound, not measured"},
+      {:path_history_reads, "SESHAT_PATH_HISTORY_READS",
+       cast: :integer,
+       default: "4",
+       tag: :bound,
+       usage:
+         "the most path histories read from the repository at once when a batch of pinned documents is placed (seshat#197): each is a round trip to Gitea and its blobs, read one after another for a household's mirrors was a turn's whole budget; a bound, not measured"},
       {:document_bytes, "SESHAT_DOCUMENT_BYTES",
        cast: :integer,
        default: "262144",
@@ -204,6 +212,12 @@ defmodule Oneiroi.Seshat do
        default: "8",
        tag: :bound,
        usage: "how many chunks a search returns at most; a bound"},
+      {:search_timeout_ms, "SESHAT_SEARCH_TIMEOUT_MS",
+       cast: :integer,
+       default: "10000",
+       tag: :bound,
+       usage:
+         "the statement timeout of the library's search by meaning and the one search's library half in milliseconds, as the transcript search's KUMBUKUMBU_SEARCH_TIMEOUT_MS; past it the search answers from the chunk index's approximate read, said as such, under the same bound (seshat#198)"},
       {:versions_limit, "SESHAT_VERSIONS_LIMIT",
        cast: :integer,
        default: "100",
@@ -946,6 +960,13 @@ defmodule Oneiroi.Seshat do
     do: ReportMatches.bookmarks(id, current, vector, floor, mode, numbers)
   )
 
+  @impl Oneiroi.Kumbukumbu.Records
+  @spec bookmark_faces_many(String.t(), map() | nil, list(), float(), atom(), list() | nil) ::
+          [[map()]]
+  defexport(bookmark_faces_many(id, current, vectors, floor, mode, numbers),
+    do: ReportMatches.bookmarks_many(id, current, vectors, floor, mode, numbers)
+  )
+
   @spec annotation_room(map()) :: list() | :outside
   defexport(annotation_room(turn), do: ReportMatches.room(turn))
 
@@ -1660,23 +1681,31 @@ defmodule Oneiroi.Seshat do
   @spec rewrite_map(tuple()) :: [map()]
   defexport(rewrite_map(scope), do: RewriteMaps.all(scope))
 
-  @doc "Searches the index: the nearest chunks to the query, with their documents; an empty library calls no model."
-  @spec search(String.t(), String.t(), Oneiroi.Actor.t()) :: {:ok, [map()]} | {:error, term()}
+  @doc "Searches the index: the nearest chunks to the query, with their documents, and whether they were read exactly or, past the search's bound, approximately (seshat#198); an empty library calls no model."
+  @spec search(String.t(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, [map()], :exact | :approximate} | {:error, term()}
   defexport(search(resident_id, query, actor), do: Index.search(resident_id, query, actor))
 
-  @doc "The same search with the query's embedding billed under `purpose`: a regression trial's turn bills it as `regression` (eunomia#10)."
-  @spec search(String.t(), String.t(), Oneiroi.Actor.t(), atom()) ::
-          {:ok, [map()]} | {:error, term()}
-  defexport(search(resident_id, query, actor, purpose, turn \\ nil),
+  @doc "The same search with the query's embedding billed under `purpose`: a regression trial's turn bills it as `regression` (eunomia#10); `approximate: true` asks for the approximate read outright (seshat#198)."
+  @spec search(String.t(), String.t(), Oneiroi.Actor.t(), atom(), map() | nil, keyword()) ::
+          {:ok, [map()], :exact | :approximate} | {:error, term()}
+  defexport(search(resident_id, query, actor, purpose, turn \\ nil, opts \\ []),
     do:
-      Index.search(resident_id, query, actor, purpose, fn vector, model, hits, limit ->
-        ReportMatches.library(resident_id, turn, vector, model, actor, purpose, hits, limit)
-      end)
+      Index.search(
+        resident_id,
+        query,
+        actor,
+        purpose,
+        fn vector, model, hits, limit ->
+          ReportMatches.library(resident_id, turn, vector, model, actor, purpose, hits, limit)
+        end,
+        opts
+      )
   )
 
   @doc "The nearest documents to a query in each named path filter (`{:prefix, p}` or `{:except, [p]}`), the query embedded once: the one search's records and scenes (seshat#53)."
   @spec search_within(String.t(), String.t(), Oneiroi.Actor.t(), keyword(), pos_integer()) ::
-          {:ok, %{atom() => [map()]}} | {:error, term()}
+          {:ok, %{atom() => [map()]}, :exact | :approximate} | {:error, term()}
   defexport(search_within(resident_id, query, actor, filters, limit),
     do: Index.search_within(resident_id, query, actor, filters, limit)
   )
@@ -1814,6 +1843,24 @@ defmodule Oneiroi.Seshat do
   @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
   @impl Oneiroi.Kumbukumbu.Records
   defexport(recall_metadata_many(id, targets), do: RecordTargets.metadata_many(id, targets))
+
+  @doc "The resident's repository at its head, `{:ok, %{path => blob sha}}`: one tree read, for the turn's reads by sha (apsu#79)."
+  @spec repository_files(String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(repository_files(id), do: Repos.snapshot({:resident, id}))
+
+  @doc "The words of `paths` at the head `files` names, `path => words`, read together through the blob cache (sima-qian#90); a path the tree lacks, or a blob not read, is left out."
+  @spec document_words(String.t(), map(), [String.t()]) :: %{String.t() => String.t()}
+  defexport(document_words(id, files, paths), do: Documents.words(id, files, paths))
+
+  @doc "Memory's records port: the ranges of the scenes named by owner, for their derived facts (seshat#195)."
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(scene_ranges(id, owners), do: SceneRanges.for_owners(id, owners))
+
+  @doc "Memory's records port: the next page of the resident's scene ranges, for a seed of their facts (seshat#195)."
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(scene_page(id, cursor, limit),
+    do: SceneRanges.page(id, cursor, limit)
+  )
 
   @doc "Memory's records port: whether the row a tag or a revision targets exists (kumbukumbu#127)."
   @spec exists(String.t(), String.t(), String.t()) :: :ok | :absent

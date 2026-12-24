@@ -1,19 +1,23 @@
 defmodule Mix.Tasks.Oneiroi.Test do
-  @shortdoc "Runs mix test, its heavy files placed by test/partitions.txt when partitioned"
+  @shortdoc "Runs mix test, its files dealt to partitions by test/partition_weights.txt"
   @moduledoc """
-  `mix test`'s last step (the `test` alias in `mix.exs`, apsu#58): split
-  into partitions (`--partitions n` above 1, `MIX_TEST_PARTITION` naming
-  this one), it hands `mix test` this partition's files by name, so the
-  gate line stays `mix test --partitions …` everywhere it is written.
+  `mix test`'s last step (the `test` alias in `mix.exs`, apsu#58, apsu#88):
+  split into partitions (`--partitions n` above 1, `MIX_TEST_PARTITION`
+  naming this one), it hands `mix test` this partition's files by name, so
+  the gate line stays `mix test --partitions …` everywhere it is written.
 
   Mix deals the suite's files round-robin over their sorted names, so a
-  file added anywhere moves every file after it, and the few heavy ones
-  stack wherever they land. `test/partitions.txt` pins those few, a line
-  each, `<partition> <path>`; a line `rest <partition>…` names the
-  partitions every other file is dealt to, round-robin over the sorted
-  rest as Mix deals them (all of them when no line says). A pinned file
-  that no longer exists, a partition outside `1..n`, or a partition left
-  with no files stops the run.
+  file added anywhere moves every file after it, and the heavy ones stack
+  wherever they land. Here `test/partitions.txt` pins a few files, a line
+  each, `<partition> <path>`, and a line `rest <partition>…` names the
+  partitions every other file is dealt to (all of them when no line says).
+  The rest are dealt by weight, the seconds in `test/partition_weights.txt`
+  (`default <seconds>` for a file it does not list): heaviest first, each
+  onto the lightest of those partitions, whose load starts at the weight
+  of its pins; ties go to the lower partition and the lower path, so the
+  same tree always deals the same. `mix oneiroi.test.weights` rewrites the
+  weights from CI runs. A pinned file that no longer exists, a partition
+  outside `1..n`, or a partition left with no files stops the run.
 
   Unpartitioned, or given files of its own, it is `mix test` unchanged.
   """
@@ -21,6 +25,7 @@ defmodule Mix.Tasks.Oneiroi.Test do
   use Boundary, classify_to: Oneiroi.Application
 
   @map "test/partitions.txt"
+  @weights "test/partition_weights.txt"
 
   @impl Mix.Task
   def run(args), do: Mix.Task.run("test", args(args, System.get_env("MIX_TEST_PARTITION")))
@@ -43,24 +48,67 @@ defmodule Mix.Tasks.Oneiroi.Test do
   end
 
   @doc """
-  The files of partition `p`: those `map` pins to it, then, when `p` is
-  one of the map's `rest` partitions, its share of every file the map
-  does not name, dealt round-robin over their sorted names.
+  Every partition's files: the pins to it, and the rest dealt by weight.
+  `weights` is `%{default: seconds, files: %{path => seconds}}`.
   """
-  @spec assign(
+  @spec deal(
           [String.t()],
           %{pins: %{String.t() => pos_integer()}, rest: [pos_integer()]},
-          pos_integer()
-        ) ::
-          [String.t()]
-  def assign(all, %{pins: pins, rest: rest_to}, p) do
-    rest = all |> Enum.reject(&Map.has_key?(pins, &1)) |> Enum.sort()
-    n = length(rest_to)
+          %{default: number(), files: %{String.t() => number()}}
+        ) :: %{pos_integer() => [String.t()]}
+  def deal(all, %{pins: pins, rest: rest_to}, weights) do
+    weight = fn f -> Map.get(weights.files, f, weights.default) end
 
-    dealt =
-      for {f, i} <- Enum.with_index(rest), n > 0, Enum.at(rest_to, rem(i, n)) == p, do: f
+    loads =
+      for p <- rest_to, into: %{}, do: {p, Enum.sum(for {f, ^p} <- pins, do: weight.(f))}
 
-    Enum.sort(for({f, ^p} <- pins, do: f) ++ dealt)
+    free =
+      all
+      |> Enum.reject(&Map.has_key?(pins, &1))
+      |> Enum.sort_by(&{-weight.(&1), &1})
+
+    {_loads, dealt} =
+      Enum.reduce(free, {loads, %{}}, fn f, {loads, dealt} ->
+        {p, _} = Enum.min_by(loads, fn {p, load} -> {load, p} end, fn -> {nil, 0} end)
+        {Map.update!(loads, p, &(&1 + weight.(f))), Map.update(dealt, p, [f], &[f | &1])}
+      end)
+
+    for p <- 1..max(Enum.max([0 | Map.values(pins)] ++ rest_to), 1), into: %{} do
+      {p, Enum.sort(for({f, ^p} <- pins, do: f) ++ Map.get(dealt, p, []))}
+    end
+  end
+
+  @doc "The files of partition `p`, as `deal/3` deals them."
+  @spec assign([String.t()], map(), map(), pos_integer()) :: [String.t()]
+  def assign(all, map, weights, p), do: all |> deal(map, weights) |> Map.get(p, [])
+
+  @doc """
+  Reads the weights: `<seconds> <path>` a file, `default <seconds>` the
+  others (1 second when no line says), `#` a comment.
+  """
+  @spec weights(String.t()) :: %{default: number(), files: %{String.t() => number()}}
+  def weights(text) do
+    lines =
+      for line <- String.split(text, "\n"),
+          line = line |> String.replace(~r/#.*/, "") |> String.trim(),
+          line != "",
+          do: String.split(line)
+
+    default =
+      Enum.find_value(lines, 1.0, fn
+        ["default", s] -> seconds!(s)
+        _ -> nil
+      end)
+
+    files =
+      for words <- lines, hd(words) != "default", into: %{} do
+        case words do
+          [s, path] -> {path, seconds!(s)}
+          _other -> Mix.raise("#{@weights}: \"#{Enum.join(words, " ")}\" is not `seconds path`")
+        end
+      end
+
+    %{default: default, files: files}
   end
 
   @doc """
@@ -105,7 +153,9 @@ defmodule Mix.Tasks.Oneiroi.Test do
         path not in all,
         do: Mix.raise("#{@map}: #{path} is not a test file of the suite")
 
-    case assign(all, map, p) do
+    weights = weights(if(File.exists?(@weights), do: File.read!(@weights), else: ""))
+
+    case assign(all, map, weights, p) do
       [] -> Mix.raise("partition #{p} of #{total} has no test files")
       files -> files
     end
@@ -134,6 +184,13 @@ defmodule Mix.Tasks.Oneiroi.Test do
     case Integer.parse(n) do
       {i, ""} -> i
       _other -> nil
+    end
+  end
+
+  defp seconds!(s) do
+    case Float.parse(s) do
+      {x, ""} when x >= 0 -> x
+      _other -> Mix.raise("#{@weights}: #{inspect(s)} is not a number of seconds")
     end
   end
 

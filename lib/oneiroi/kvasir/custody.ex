@@ -27,6 +27,7 @@ defmodule Oneiroi.Kvasir.Custody do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   require Logger
 
@@ -95,6 +96,7 @@ defmodule Oneiroi.Kvasir.Custody do
       Scope.resident(resident, fn ->
         Repo.one(
           from(b in "kvasir_buffer",
+            where: ^tenant(),
             where: b.buffer_id == ^buffer,
             select: type(b.submission_id, :binary_id)
           )
@@ -239,6 +241,7 @@ defmodule Oneiroi.Kvasir.Custody do
       Scope.resident(resident, fn ->
         Repo.all(
           from(x in "kvasir_submission",
+            where: ^tenant(),
             where: x.credential_id == ^s.credential,
             select: x.canonical
           )
@@ -322,6 +325,7 @@ defmodule Oneiroi.Kvasir.Custody do
       Scope.resident(resident, fn ->
         Repo.exists?(
           from(x in "kvasir_submission",
+            where: ^tenant(),
             where: x.credential_id == ^credential and x.buffer_id == ^buffer
           )
         )
@@ -333,6 +337,7 @@ defmodule Oneiroi.Kvasir.Custody do
     Scope.resident(resident, fn ->
       Repo.one(
         from(x in "kvasir_submission",
+          where: ^tenant(),
           where: x.credential_id == ^credential and x.submission_ref == ^ref,
           select: %{
             canonical: x.canonical,

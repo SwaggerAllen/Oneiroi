@@ -11,6 +11,7 @@ defmodule Oneiroi.AgathosDaimon.Agreements do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.Commands
@@ -105,7 +106,7 @@ defmodule Oneiroi.AgathosDaimon.Agreements do
       versions = Store.contracts()
       in_force = Enum.find(versions, &(&1.state == "agreed"))
       open = Enum.find(versions, &(&1.state == "proposed"))
-      overrides = Repo.all(from(o in Store.SwitchOverride, order_by: o.set_at))
+      overrides = Repo.all(from(o in Store.SwitchOverride, where: ^tenant(), order_by: o.set_at))
       switches = effective(in_force, overrides)
       # Due a year after the agreement or the last renewal (spec §6.12,
       # P5): derived on every read, a flag to both parties, never a lapse,
@@ -133,7 +134,7 @@ defmodule Oneiroi.AgathosDaimon.Agreements do
       Scope.resident(resident_id, fn ->
         effective(
           Enum.find(Store.contracts(), &(&1.state == "agreed")),
-          Repo.all(Store.SwitchOverride)
+          Repo.all(from(x in Store.SwitchOverride, where: ^tenant()))
         )
       end)
 

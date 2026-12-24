@@ -1,15 +1,21 @@
 defmodule Oneiroi.Seshat.Projectors.Scenes do
-  @moduledoc "Folds the scenes streams (seshat#52) into scene rows and day rows."
-  use Oneiroi.Projection, name: "seshat_scenes"
+  @moduledoc """
+  Folds the scenes streams (seshat#52) into scene rows and day rows, and
+  hands each scene's range and summary to memory's derived scene facts
+  in the same transaction (seshat#195, kumbukumbu#240).
+  """
+  use Oneiroi.Projection, name: "seshat_scenes", derives: [Oneiroi.Kumbukumbu.SceneFacts]
 
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
+  alias Oneiroi.Derived
+  alias Oneiroi.Kumbukumbu.SceneFacts
   alias Oneiroi.Seshat.Events
   alias Oneiroi.Seshat.Store.Scene
   alias Oneiroi.Seshat.Store.SceneDay
 
-  fold(%Events.SceneWritten{} = e, _metadata, fn multi ->
+  fold(%Events.SceneWritten{} = e, metadata, fn multi ->
     multi
     |> Multi.insert(
       :scene,
@@ -35,9 +41,10 @@ defmodule Oneiroi.Seshat.Projectors.Scenes do
       conflict_target: [:resident_id, :day, :number]
     )
     |> open_day(e)
+    |> Derived.step(SceneFacts, SceneFacts.range(e.id, e), metadata)
   end)
 
-  fold(%Events.SceneSummaryCorrected{} = e, _metadata, fn multi ->
+  fold(%Events.SceneSummaryCorrected{} = e, metadata, fn multi ->
     multi
     |> Multi.insert(
       :scene,
@@ -57,9 +64,10 @@ defmodule Oneiroi.Seshat.Projectors.Scenes do
       conflict_target: [:resident_id, :day, :number]
     )
     |> open_day(e)
+    |> Derived.step(SceneFacts, SceneFacts.range(e.id, e), metadata)
   end)
 
-  fold(%Events.SceneCorrected{} = e, _metadata, fn multi ->
+  fold(%Events.SceneCorrected{} = e, metadata, fn multi ->
     Multi.run(multi, :corrected, fn repo, _done ->
       case repo.one(
              from(s in Scene,
@@ -73,6 +81,16 @@ defmodule Oneiroi.Seshat.Projectors.Scenes do
           row |> Ecto.Changeset.change(fields(row, e)) |> repo.update()
       end
     end)
+    # The corrected row as it now stands: its range, people or mood may
+    # have moved, and with them what the scene inherits (kumbukumbu#240).
+    |> Derived.step(
+      SceneFacts,
+      fn
+        %{corrected: %Scene{} = row} -> SceneFacts.range(e.id, row)
+        _none -> nil
+      end,
+      metadata
+    )
   end)
 
   fold(%Events.ScenesClosed{} = e, _metadata, fn multi ->

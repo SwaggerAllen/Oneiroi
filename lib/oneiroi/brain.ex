@@ -388,7 +388,10 @@ defmodule Oneiroi.Brain do
       # The merge pass (sunna#199, brain#175): one household at a time,
       # triggered, and its retries of an uncomputed mergeability.
       {:brain_merge_pass, []},
-      {:brain_auto_merge_tick, cron: [{"* * * * *", Oneiroi.Brain.AutoMergeTickWorker}]}
+      {:brain_auto_merge_tick, cron: [{"* * * * *", Oneiroi.Brain.AutoMergeTickWorker}]},
+      # The record chunks (kumbukumbu#246), one resident's bounded pass at a time.
+      {:brain_record_chunks,
+       concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Brain.RecordChunkWorker}]}
     ]
 
   @impl Oneiroi.Component
@@ -674,7 +677,8 @@ defmodule Oneiroi.Brain do
           :answer_by,
           :surface_kind,
           :surface_additions,
-          :wake_refs
+          :wake_refs,
+          :recall
         ])
       )
   )

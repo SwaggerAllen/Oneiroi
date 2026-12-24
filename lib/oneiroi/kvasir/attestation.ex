@@ -34,6 +34,7 @@ defmodule Oneiroi.Kvasir.Attestation do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kvasir.Canonical
@@ -169,6 +170,7 @@ defmodule Oneiroi.Kvasir.Attestation do
     Scope.resident(resident, fn ->
       Repo.all(
         from(a in "kvasir_attestation",
+          where: ^tenant(),
           where: a.buffer_id == ^buffer,
           order_by: a.attested_at,
           select: %{

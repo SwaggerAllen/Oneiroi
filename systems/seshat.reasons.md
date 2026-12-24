@@ -48,6 +48,7 @@ F26: "one vector index over all folders". No model call for an empty
 library because the first witness's first search is the moment the
 index is most likely empty and a charged call that can return nothing
 is the wrong first impression of the ledger.
+Text until PR #402.
 
 ## #19
 F25: "pieces with frontmatter status; review page; copy for publishing
@@ -115,6 +116,19 @@ where OpenAI documents an embeddings request at most 2,048 inputs and
 import would have completed with her library unsearchable. The bounds
 are set well under those documented limits and are guesses, not
 measurements against OpenRouter.
+
+### #15, the groups
+The paragraph re-cut (kumbukumbu#229) left every document's digest
+empty, so the first write after its release re-embedded a whole library
+in the run that follows the write, inside the writing request. Every
+vector was held until one transaction at the end: at 1,536 floats a
+vector, a few thousand paragraphs are hundreds of megabytes of process
+heap, past the 2 GiB instance, and a killed run wrote nothing, so the
+retried write started again from none and the instance was killed every
+few minutes (apsu#67's memory watch read it). Written a group at a time,
+a run holds one group's vectors, and a run that dies keeps the groups it
+wrote. Each file's chunks still replace its old ones in one transaction,
+so a search never sees two versions of a file.
 
 ## #27
 A resident's adopted letter answered "no registered document has that
@@ -1179,3 +1193,23 @@ The original turn of a legacy filing cannot be reconstructed. Activation and add
 ## #194
 
 A session that writes directly, with no review before it, owes a record the reader can check after: what it was fired to do, what it changed, what it tried and was refused, and what it left. Rendering it from events into the task's own index document keeps it where the task is read and citable at a commit. Naming targets rather than copying their words keeps the record small and leaves each write's words where they already live, under the policy they already have.
+
+## #195
+Memory owns the labels but cannot see scenes, and the library sees both, so it hands the range over where it already holds it and the derived facts commit with the row.
+
+## #196
+
+Each read of the book is a repository round trip and a decode of her whole noun history, and a turn read it at its start, at each recheck and again for its retrieval record. Each write put every noun's side file again, so one observation cost a commit the size of the whole book. A noun the write did not touch projects as it did before, so its file needs no new copy.
+
+## #197
+
+Each mirror of a house's shared folder was placed alone: the whole repository log, the path's history and her kinds for every one, one after another, each a round trip to Gitea. A house with over a hundred mirrors spent about 140 seconds of a 166-second turn on them, and the turn failed; a house with fewer passed, so the cost grew with what the house had shared. The log is the same for every pin in the batch, and a path's history the same for every pin of that path. A lineage at a commit is fixed once found, so it is content-addressed in the sense apsu#79 means and is held without a fold. Whether a short pin is ambiguous is not fixed, so the log is still read once; a cached answer that skipped it would keep resolving a pin that seshat#145 says is now ambiguous.
+
+## #198
+
+F26: "one vector index over all folders". No model call for an empty
+library because the first witness's first search is the moment the
+index is most likely empty and a charged call that can return nothing
+is the wrong first impression of the ledger.
+
+A search she asks for should find the best match there is, so it is exact by default, as the transcript search is (apsu#83, kumbukumbu#245). Exact distances grow with her library, and a search past its bound used to wait on with no answer at all; past it an approximate answer, said as such, serves her better than none, from the index recall's document chunks already use, its candidates put in order by their exact distances. The bound is the transcript search's, since she waits on both on purpose, but a setting of the library's own, so one system's searches can be tuned without the other's. A refusal names the check that fired, so the remedy is the right one: wait for the build, ask without approximate, or the platform's upgrade. The approximate read can be asked for because a search she knows to be wide need not wait out the exact one first.

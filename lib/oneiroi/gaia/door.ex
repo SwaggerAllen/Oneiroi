@@ -38,7 +38,11 @@ defmodule Oneiroi.Gaia.Door do
   @doc "Every role held, oldest first."
   def roles do
     ensure_founder()
-    Scope.platform(fn -> Repo.all(from(r in Store.Role, order_by: r.granted_at)) end)
+
+    Scope.platform(fn ->
+      # oneiroi:allow tenant_predicate: the front door reads every account's roles under the platform scope
+      Repo.all(from(r in Store.Role, order_by: r.granted_at))
+    end)
   end
 
   @doc "The roles one account holds."
@@ -115,13 +119,20 @@ defmodule Oneiroi.Gaia.Door do
   defp ensure_founder do
     held? =
       Scope.platform(fn ->
+        # oneiroi:allow tenant_predicate: the front door reads every account's roles under the platform scope
         Repo.exists?(from(r in Store.Role, where: r.role == "super_admin"))
       end)
 
     with false <- held?,
          %{id: founder} <-
            Scope.platform(fn ->
-             Repo.one(from(a in Store.Account, order_by: a.created_at, limit: 1))
+             Repo.one(
+               # oneiroi:allow tenant_predicate: the front door reads every account's roles under the platform scope
+               from(a in Store.Account,
+                 order_by: a.created_at,
+                 limit: 1
+               )
+             )
            end) do
       _ =
         grant(

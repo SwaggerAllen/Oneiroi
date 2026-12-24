@@ -589,8 +589,13 @@ defmodule OneiroiWeb.LibraryController do
 
   def search(conn, %{"id" => id} = params) do
     case Seshat.search(id, to_string(params["q"] || ""), actor(conn)) do
-      {:ok, hits} -> json(conn, hits)
-      other -> respond(conn, other)
+      # How the hits were read (seshat#198): exact, or approximate past
+      # the search's bound; the body stays the hits.
+      {:ok, hits, read} ->
+        conn |> put_resp_header("x-oneiroi-search-read", Atom.to_string(read)) |> json(hits)
+
+      other ->
+        respond(conn, other)
     end
   end
 

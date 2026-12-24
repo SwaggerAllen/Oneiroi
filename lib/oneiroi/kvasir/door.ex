@@ -31,6 +31,7 @@ defmodule Oneiroi.Kvasir.Door do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kvasir.Attestation
@@ -165,6 +166,7 @@ defmodule Oneiroi.Kvasir.Door do
     Scope.resident(resident, fn ->
       Repo.all(
         from(a in "kvasir_ask",
+          where: ^tenant(),
           where: a.buffer_id == ^buffer,
           select: %{
             party: a.party,
@@ -184,6 +186,7 @@ defmodule Oneiroi.Kvasir.Door do
   defp do_silent(now) do
     Scope.platform(fn ->
       Repo.all(
+        # oneiroi:allow tenant_predicate: the reaper's silence read over every resident's asks
         from(a in "kvasir_ask",
           join: b in "kvasir_buffer",
           on: b.buffer_id == a.buffer_id,

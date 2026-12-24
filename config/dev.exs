@@ -53,7 +53,12 @@ config :logger, :default_handler,
          :error_site,
          :error_cause,
          :turn_ref,
-         :session_key
+         :session_key,
+         :statement_error,
+         :statement_site,
+         :statement_source,
+         :statement_ms,
+         :statement_path
        ]
      )}
 

@@ -24,6 +24,18 @@ defmodule Oneiroi.Apsu.Spans do
     events it caused. Work a unit starts in another process is not
     counted to it; a nested unit (a job's request) is counted to the
     outer one.
+
+  - **Which statements** (apsu#81). Each query's telemetry carries the
+    caller's stacktrace (the Repo's `stacktrace: true`); the unit keeps
+    its `APSU_SPAN_STATEMENTS_KEPT` slowest statements, each with its
+    time, its pool wait, its table, the first frame in our own code and
+    the innermost export open, and every call site's count and time, of
+    which the row keeps the costliest. A statement that errors is kept
+    with its error's kind, and a fatal one (a cancel, a lost or timed-out
+    connection) is logged with its call site. A statement whose read
+    names its path on the log metadata (an approximate index or an exact
+    scan) carries it, and a site's tally is kept apart by path (apsu#84).
+    Never a parameter, never the SQL.
   """
   use GenServer
 
@@ -43,6 +55,13 @@ defmodule Oneiroi.Apsu.Spans do
   @batch 500
   # The slowest exports a row keeps, by total time.
   @exports_kept 12
+  # The call sites a unit tallies before the rest count as one, so a unit
+  # that loops over generated code stays bounded (apsu#81).
+  @sites_cap 200
+  # The frames that wrap a statement rather than ask for it: the first
+  # frame past them is the caller (apsu#81).
+  @wrappers [Oneiroi.Repo, Oneiroi.Scope, __MODULE__]
+  @stack_depth 20
 
   @roots [
     {[:phoenix, :router_dispatch], :http},
@@ -60,6 +79,11 @@ defmodule Oneiroi.Apsu.Spans do
 
   @impl GenServer
   def init(:ok) do
+    # A raw statement's stack is taken under five frames of telemetry and
+    # driver frames and a scope's transaction (apsu#81); at the VM's
+    # default of eight its caller was cut off.
+    old = :erlang.system_flag(:backtrace_depth, @stack_depth)
+    if old > @stack_depth, do: :erlang.system_flag(:backtrace_depth, old)
     attach()
     load_policy()
     Process.send_after(self(), :flush, @flush_ms)
@@ -195,6 +219,13 @@ defmodule Oneiroi.Apsu.Spans do
     detach()
     :telemetry.attach_many({__MODULE__, :exports}, export_events(), &__MODULE__.export/4, nil)
 
+    :telemetry.attach_many(
+      {__MODULE__, :export_starts},
+      export_starts(),
+      &__MODULE__.export_started/4,
+      nil
+    )
+
     :telemetry.attach(
       {__MODULE__, :query},
       [:oneiroi, :apsu, :repo, :query],
@@ -222,7 +253,12 @@ defmodule Oneiroi.Apsu.Spans do
   end
 
   defp detach do
-    fixed = [{__MODULE__, :exports}, {__MODULE__, :query}, {__MODULE__, :dispatch}]
+    fixed = [
+      {__MODULE__, :exports},
+      {__MODULE__, :export_starts},
+      {__MODULE__, :query},
+      {__MODULE__, :dispatch}
+    ]
 
     for id <- fixed ++ Enum.map(@roots, &{__MODULE__, elem(&1, 1)}),
         do: :telemetry.detach(id)
@@ -236,6 +272,20 @@ defmodule Oneiroi.Apsu.Spans do
         suffix <- [:stop, :exception],
         uniq: true,
         do: [:oneiroi, component.slug(), name, suffix]
+  end
+
+  defp export_starts do
+    for [:oneiroi, slug, name, :stop] <- export_events(), do: [:oneiroi, slug, name, :start]
+  end
+
+  # The exports open in the unit, innermost first, so a statement can say
+  # which one asked for it (apsu#81).
+  @doc false
+  def export_started([:oneiroi, component, function, :start], _measurements, _meta, _config) do
+    case Process.get(@key) do
+      nil -> :ok
+      span -> Process.put(@key, %{span | open: [{component, function} | span.open]})
+    end
   end
 
   @doc false
@@ -253,27 +303,177 @@ defmodule Oneiroi.Apsu.Spans do
         key = "#{component}.#{function}"
         ms = System.convert_time_unit(duration, :native, :microsecond) / 1000
         {total, count} = Map.get(span.exports, key, {0.0, 0})
-        Process.put(@key, %{span | exports: Map.put(span.exports, key, {total + ms, count + 1})})
+
+        Process.put(@key, %{
+          span
+          | exports: Map.put(span.exports, key, {total + ms, count + 1}),
+            open: close_export(span.open)
+        })
     end
   end
 
   def export(_event, _measurements, _meta, _config), do: :ok
 
-  @doc false
-  def query(_event, measurements, _meta, _config) do
-    case Process.get(@key) do
-      nil ->
-        :ok
+  # A unit that began inside an export sees its stop with nothing open.
+  defp close_export([_ | rest]), do: rest
+  defp close_export([]), do: []
 
-      span ->
+  @doc false
+  def query(_event, measurements, meta, _config) do
+    span = Process.get(@key)
+    error = error_kind(meta[:result])
+
+    # Only a failed statement, or one inside a unit, reads its caller.
+    if span != nil or error != nil do
+      total = ms(measurements[:total_time])
+      queue = ms(measurements[:queue_time])
+      site = site(meta[:stacktrace] || own_stack())
+      path = path(Logger.metadata()[:statement_path])
+      if error != nil, do: failed_statement(error, site, meta[:source], total)
+
+      if span != nil do
         Process.put(@key, %{
           span
           | db_count: span.db_count + 1,
-            db_ms: span.db_ms + ms(measurements[:total_time]),
-            queue_ms: span.queue_ms + ms(measurements[:queue_time])
+            db_ms: span.db_ms + total,
+            queue_ms: span.queue_ms + queue,
+            sites: tally(span.sites, sited(site, path), total),
+            slowest: keep(span, total, queue, {site, path}, meta[:source], error),
+            failed: failed(span, total, queue, {site, path}, meta[:source], error)
         })
+      end
+    end
+
+    :ok
+  end
+
+  # Raw SQL (`Repo.query/3`) carries no stack of its own: it is taken
+  # here, under the telemetry and driver frames, which is why the VM's
+  # backtrace depth is raised at boot.
+  defp own_stack do
+    {:current_stacktrace, stack} = Process.info(self(), :current_stacktrace)
+    stack
+  end
+
+  # The first frame in our own code past the wrappers: the call site.
+  # Ecto takes the stack at the Repo's entry, so the caller is near its
+  # top. A frame is kept as a tuple; it becomes text only on the row.
+  defp site([{module, function, arity, location} | rest]) when is_atom(module) do
+    if ours?(module),
+      do: {module, function, arity, location[:file], location[:line]},
+      else: site(rest)
+  end
+
+  defp site([_ | rest]), do: site(rest)
+  defp site(_none), do: nil
+
+  defp ours?(module) when module in @wrappers, do: false
+
+  defp ours?(module) do
+    case Atom.to_string(module) do
+      "Elixir.Oneiroi." <> _ -> true
+      "Elixir.OneiroiWeb." <> _ -> true
+      _ -> false
     end
   end
+
+  # The path a statement's read took, as its caller named it on the
+  # process's log metadata (apsu#84): a short lowercase word or nothing,
+  # so no value of the caller's can ride on it.
+  defp path(path) when is_binary(path) and byte_size(path) <= 32 do
+    if Regex.match?(~r/\A[a-z][a-z_]*\z/, path), do: path, else: nil
+  end
+
+  defp path(_other), do: nil
+
+  # A call site's tally is kept apart for each path its statements took.
+  defp sited(site, nil), do: site
+  defp sited(site, path), do: {:path, site, path}
+
+  # An error's kind, never its message: a Postgres code, or how the
+  # connection was lost (apsu#81).
+  defp error_kind({:error, %{__struct__: Postgrex.Error, postgres: %{code: code}}})
+       when is_atom(code),
+       do: Atom.to_string(code)
+
+  defp error_kind({:error, %{__struct__: DBConnection.ConnectionError, reason: reason}})
+       when is_atom(reason),
+       do: "connection_#{reason}"
+
+  defp error_kind({:error, %{__struct__: module}}), do: inspect(module)
+  defp error_kind({:error, _other}), do: "error"
+  defp error_kind(_ok), do: nil
+
+  # A statement the database cancelled or a connection lost is the unit's
+  # end, and the log line that reports it names no app frame of its own:
+  # this one names the call site, and the unit's later lines carry it. A
+  # constraint refused is the caller's answer, recorded on the row alone.
+  defp failed_statement(kind, site, source, total) do
+    if kind == "query_canceled" or String.starts_with?(kind, "connection_") do
+      at = site_text(site)
+
+      metadata = [
+        statement_error: kind,
+        statement_site: at,
+        statement_source: source,
+        statement_ms: round(total)
+      ]
+
+      Logger.metadata(metadata)
+
+      Logger.warning(
+        "apsu: a statement failed (#{kind}) at #{at || "no app frame"} on #{source || "?"} after #{round(total)} ms",
+        metadata
+      )
+    end
+
+    :ok
+  end
+
+  defp tally(sites, site, total) do
+    key = if map_size(sites) < @sites_cap or Map.has_key?(sites, site), do: site, else: :other
+
+    case sites do
+      %{^key => {count, ms}} -> %{sites | key => {count + 1, ms + total}}
+      _ -> Map.put(sites, key, {1, total})
+    end
+  end
+
+  # The slowest, ascending, at most `kept`: a statement past the fastest
+  # kept, or one while there is room, takes a place.
+  defp keep(%{slowest: slowest, kept: kept, open: open}, total, queue, site, source, error) do
+    cond do
+      kept == 0 ->
+        slowest
+
+      length(slowest) < kept ->
+        insert(slowest, {total, queue, site, source, open_export(open), error})
+
+      total > elem(hd(slowest), 0) ->
+        insert(tl(slowest), {total, queue, site, source, open_export(open), error})
+
+      true ->
+        slowest
+    end
+  end
+
+  defp insert([head | rest], entry) when elem(head, 0) < elem(entry, 0),
+    do: [head | insert(rest, entry)]
+
+  defp insert(list, entry), do: [entry | list]
+
+  # The last `kept` statements that errored, newest first.
+  defp failed(span, _total, _queue, _site, _source, nil), do: span.failed
+
+  defp failed(span, total, queue, site, source, error),
+    do:
+      Enum.take(
+        [{total, queue, site, source, open_export(span.open), error} | span.failed],
+        span.kept
+      )
+
+  defp open_export([innermost | _]), do: innermost
+  defp open_export([]), do: nil
 
   @doc false
   def dispatched(_event, _measurements, %{events: names}, _config) do
@@ -372,7 +572,12 @@ defmodule Oneiroi.Apsu.Spans do
         db_ms: 0.0,
         queue_ms: 0.0,
         exports: %{},
-        events: %{}
+        events: %{},
+        kept: statements_kept(),
+        slowest: [],
+        failed: [],
+        sites: %{},
+        open: []
       })
     else
       Process.put(@key, Map.update!(Process.get(@key), :depth, &(&1 + 1)))
@@ -386,6 +591,14 @@ defmodule Oneiroi.Apsu.Spans do
 
       %{} = span ->
         Process.delete(@key)
+
+        Logger.metadata(
+          statement_error: nil,
+          statement_site: nil,
+          statement_source: nil,
+          statement_ms: nil
+        )
+
         finish(span, ms(measurements[:duration]), failed?)
 
       nil ->
@@ -441,10 +654,58 @@ defmodule Oneiroi.Apsu.Spans do
       queue_ms: round(span.queue_ms),
       exports: if(span[:recall], do: Map.put(exports, "recall", span.recall), else: exports),
       events: span.events,
+      statements: statements(span),
       failed: failed?,
       sampled: sampled?
     }
   end
+
+  # What the row says about its statements (apsu#81): the slowest, the
+  # failed and the costliest call sites, each bounded by `kept`.
+  defp statements(%{kept: kept} = span) do
+    sites =
+      span.sites
+      |> Enum.sort_by(fn {_site, {_count, total}} -> -total end)
+      |> Enum.take(kept)
+      |> Enum.map(fn {site, {count, total}} -> tallied(site, count, total) end)
+
+    %{
+      "slowest" => span.slowest |> Enum.reverse() |> Enum.map(&statement/1),
+      "failed" => Enum.map(span.failed, &statement/1),
+      "sites" => sites
+    }
+  end
+
+  defp tallied({:path, site, path}, count, total),
+    do: Map.put(tallied(site, count, total), "path", path)
+
+  defp tallied(site, count, total),
+    do: %{"site" => site_text(site), "count" => count, "ms" => round(total)}
+
+  defp statement({total, queue, {site, path}, source, export, error}) do
+    entry = %{
+      "ms" => round(total),
+      "queue_ms" => round(queue),
+      "source" => source,
+      "site" => site_text(site),
+      "export" => export_text(export),
+      "error" => error
+    }
+
+    if path, do: Map.put(entry, "path", path), else: entry
+  end
+
+  defp site_text(nil), do: nil
+  defp site_text(:other), do: "other"
+
+  defp site_text({module, function, arity, file, line}),
+    do: "#{inspect(module)}.#{function}/#{arity} #{file}:#{line}"
+
+  defp export_text(nil), do: nil
+  defp export_text({component, function}), do: "#{component}.#{function}"
+
+  # Read once a unit, at its start, never a query.
+  defp statements_kept, do: Oneiroi.Config.fetch!(:apsu, :span_statements_kept)
 
   # A request or a turn is a trace of its own (apsu#27): without this a
   # keep-alive connection's process carried the last request's trace id

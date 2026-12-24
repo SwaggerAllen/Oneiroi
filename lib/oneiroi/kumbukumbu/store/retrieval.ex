@@ -149,6 +149,25 @@ defmodule Oneiroi.Kumbukumbu.Store.Vector do
   @type t :: %__MODULE__{}
 end
 
+defmodule Oneiroi.Kumbukumbu.Store.RecordChunk do
+  @moduledoc "One paragraph chunk of a journal row, scene, position, open letter or noun part, embedded (kumbukumbu#246); derived, rebuilt from the records."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_record_chunk" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:ref, :string, primary_key: true)
+    field(:ordinal, :integer, primary_key: true)
+    field(:kind, :string)
+    field(:digest, :string)
+    field(:text, :string)
+    field(:model, :string)
+    field(:embedding, Pgvector.Ecto.Vector)
+    field(:at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
 defmodule Oneiroi.Kumbukumbu.Store.Passage do
   @moduledoc "One passage of a captured message, embedded (kumbukumbu#49): the transcripts by meaning; derived, rebuilt from the messages."
   use Ecto.Schema

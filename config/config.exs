@@ -68,7 +68,13 @@ config :oneiroi, ecto_repos: [Oneiroi.Repo.Migrator]
 # Ecto plugin reads the prefix from the application's config, and set at
 # runtime alone it listened on `[:oneiroi, :repo]`, which never fires, so
 # no `oneiroi_prom_ex_ecto_*` metric reached Grafana (apsu#32).
-config :oneiroi, Oneiroi.Repo, telemetry_prefix: [:oneiroi, :apsu, :repo]
+#
+# `stacktrace: true` puts the caller's stack on each query's telemetry, so
+# the span collector names the call site of a slow or failed statement
+# (apsu#81). Ecto takes it at the Repo's entry, at the VM's backtrace depth.
+config :oneiroi, Oneiroi.Repo,
+  telemetry_prefix: [:oneiroi, :apsu, :repo],
+  stacktrace: true
 
 # Build-shape endpoint config: the port, the secret and the public URL
 # are instance shape and come from Apsu's `config/0` at boot instead
@@ -97,7 +103,12 @@ config :logger, :default_formatter,
     :error_site,
     :error_cause,
     :turn_ref,
-    :session_key
+    :session_key,
+    :statement_error,
+    :statement_site,
+    :statement_source,
+    :statement_ms,
+    :statement_path
   ]
 
 # Every line the handler writes passes `Oneiroi.Apsu.LogRedacting`, the
@@ -117,7 +128,12 @@ config :logger, :default_handler,
          :error_site,
          :error_cause,
          :turn_ref,
-         :session_key
+         :session_key,
+         :statement_error,
+         :statement_site,
+         :statement_source,
+         :statement_ms,
+         :statement_path
        ]
      )}
 

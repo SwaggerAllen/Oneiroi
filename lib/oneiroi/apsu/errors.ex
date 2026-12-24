@@ -34,9 +34,21 @@ defmodule Oneiroi.Apsu.Errors do
        "the subscriptions' lag (apsu#40) could not be read: the event store refused the read of its head or its subscriptions",
        remedy:
          "check the event store's connection; the log line carrying this error's site names the cause's class, and nothing else is affected"},
+      {:apsu_derived_failed,
+       "a derived model's step, its after-commit or its park mark raised (apsu#79); the host's event folded, and the resident's model reads as stale until it is reseeded",
+       remedy:
+         "the log line carrying this error's site names the model, the event and the cause's class; the reseed is queued, and nothing she sees is lost"},
       {:apsu_enqueue_failed, "a job was not enqueued: Oban refused the insert",
        remedy:
          "the job's args or options were invalid, or the database refused the row; the log line carrying this error's site names the cause's class"},
+      {:apsu_index_unbuilt,
+       "a background index (apsu#82) was not built: its concurrent build failed or lost its connection, and what it left was dropped; its readers stay on their exact scans",
+       remedy:
+         "the log line carrying this error's site names the index and the cause's class; the build is tried again by its job's retries and the daily run"},
+      {:apsu_nearest_timed_out,
+       "a nearest read on a turn's path (apsu#83) ran past APSU_NEAREST_TIMEOUT_MS and was cancelled; the turn went on without what it would have found",
+       remedy:
+         "the log line carrying this error's site names the read; check whether its background index is built (the read is exact until then) and the database's load"},
       {:apsu_job_orphaned,
        "a job Lifeline rescued APSU_LIFELINE_RESCUES_MAX times, each time left executing by a node that stopped mid-run, was discarded before it ran again (apsu#75)",
        remedy:

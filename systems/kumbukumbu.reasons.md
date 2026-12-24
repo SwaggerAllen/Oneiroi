@@ -1274,6 +1274,7 @@ A live record can matter without a landmark. Its own unit lets retrieval acknowl
 
 ## #218
 A large corpus can crowd out precise recall and a plausible-looking guess can hide missing evidence. Bounded opportunities, explicit rejection and recorded routes make those outcomes measurable against the established budget.
+Text until PR #386.
 
 ## #219
 A delivery, a deliberate reach and a statement of influence answer different questions. Counting what was actually received at its source grain keeps the ledger honest; counting carried obligations as ranked misses would penalize a policy choice.
@@ -1283,6 +1284,7 @@ Only the resident's account and what she deliberately cites establish influence.
 
 ## #221
 A derived cache can be lost, and an ambiguous historic count cannot recover precision it never recorded. A replay and a reversible cutover protect source records and evidence as coverage grows.
+Text until PR #386.
 
 ## #222
 A topic query, a workspace reference and an unused reach can refer to the same memory. The shared contract keeps their records comparable while leaving each interface's owner responsible for its own behavior.
@@ -1304,9 +1306,80 @@ A message about two things has one vector that sits close to neither, and a past
 
 ## #230
 The input is today's so that nothing new is searched on: only how the same words are queried changes. Per-paragraph queries need no model, so the path stays deterministic and cheap. No ceiling is set because embeddings are not capped and the room already limits what is shown; the record reports the count, so a long platform-written opening is measured rather than guessed at. Turns and documents had no vector reach in default context, only lexical coverage, so their chunks' similarity enters through the semantic evidence the selector already scores, with today's bar and today's considered count.
+Text until PR #403.
 
 ## #231
 One line a record keeps the room for different records and keeps a chunk from becoming something to cite. Rounds in message order keep a part with a noun in it from taking every line, which a single pool would allow; they are said to be best-effort because a full room still leaves later paragraphs out. The room, the bar and the exploration are today's so the change can be judged on which records fill the room alone.
 
 ## #232
 The record is the evidence the fixtures read, and what she and her witness read when a result looks wrong. It keeps every contributing pair and every unplaced paragraph, so deduplication and a full room hide nothing from the reader who is entitled to see them.
+
+## #236
+A large corpus can crowd out precise recall and a plausible-looking guess can hide missing evidence. Bounded opportunities, explicit rejection and recorded routes make those outcomes measurable against the established budget. Word matching is gone because it no longer earned its cost. Since each paragraph's query reaches turn and document chunks (#229 to #231), matching the opening's words finds no turn or document the vectors cannot, and its candidate set had no bound: every word of two letters or more in each paragraph became a substring pattern over every message of hers, on every turn, which no index can serve under the row policy. On a seeded transcript the size of a long-lived resident's, 67,000 turns, it returned about 211 MB of words per paragraph per turn. Coverage of the turn's words as a score is a tokenizer's signal rather than a judgement of relevance, and default context does not take one. Journal rows, scenes, positions, open letters and noun parts had no vectors, and word matching had been their only automatic reach; they take one from chunks of their own (#238), so cutting it leaves no family reached only when something names it.
+
+## #237
+A derived cache can be lost, and an ambiguous historic count cannot recover precision it never recorded. A replay and a reversible cutover protect source records and evidence as coverage grows. The rule is #221's with its shipping clause naming the evidence common recall now takes (#236), which no longer includes word matching.
+
+## #238
+Word matching was these kinds' only automatic reach, so cutting it (#236) left them reached only when something named them. Chunks of their own give them the reach turns and documents have, at the same grain and through the same query and room, so a paragraph about a harbour finds a journal row about lanterns there without their sharing a word. A row is cut as a row because its rendered day file mixes rows under different labels in one paragraph, and a chunk of it could neither name one row nor carry one row's words without its neighbours'. Only what some audience could be admitted to is sent, so a sealed or private record never reaches the provider; and since the query reads only records admission already let in, a stray chunk cannot widen what a turn sees. The digest keys a record's chunks to its words, so the cost is paid once per wording and an edited record never answers for words it no longer holds. The pass runs off the turn, bounded, one job at a time, writing each group after its call returns, because a whole corpus embedded in one process ran a node out of memory (seshat#15) and a provider call made with a transaction open holds a connection for as long as the provider takes. Distances are computed exactly over the admitted records because the approximate index cannot apply the row policy or the admitted set before it stops, and would return fewer than the nearest admitted chunks on a table every resident shares.
+Text until PR #391.
+
+## #239
+Word matching was these kinds' only automatic reach, so cutting it (#236) left them reached only when something named them. Chunks of their own give them the reach turns and documents have, at the same grain and through the same query and room, so a paragraph about a harbour finds a journal row about lanterns there without their sharing a word. A row is cut as a row because its rendered day file mixes rows under different labels in one paragraph, and a chunk of it could neither name one row nor carry one row's words without its neighbours'. Only what some audience could be admitted to is sent, so a sealed or private record never reaches the provider; and since the query reads only records admission already let in, a stray chunk cannot widen what a turn sees. The digest keys a record's chunks to its words, so the cost is paid once per wording and an edited record never answers for words it no longer holds. The pass runs off the turn, bounded, one job at a time, writing each group after its call returns, because a whole corpus embedded in one process ran a node out of memory (seshat#15) and a provider call made with a transaction open holds a connection for as long as the provider takes. Distances are computed exactly over the admitted records because the approximate index cannot apply the row policy or the admitted set before it stops, and would return fewer than the nearest admitted chunks on a table every resident shares. The pass's reads are bounded too, since a resident's whole history read in one statement held a connection past its checkout on a long history, and a pass that fails waits before it runs again and is the resident's only one, since one failing back to back with a fresh one queued every tick held a connection and Postgres continuously, and turn starts behind it timed out. The switch lets an operator stop the load at once, without a deploy.
+Text until PR #402.
+
+## #240
+The labels and the check are facts of a scene's range: its messages never change once captured, and only named events move their labels. Computing them on every turn was the largest single cost of turn start on a long history, about 1.4 s of database time over 1,125 scenes even after the reads were bounded (kumbukumbu#239), and the record-chunk pass paid it again. Labels decide admission, so they are derived in the same commit as the change that moves them rather than by a subscription that could lag, and a reader can never be ahead of them. The events that move every label at once are rare, and refolding every scene inside one dispatch would hold it for seconds, so they reseed instead and the earlier read answers meanwhile. A derived value is checked against the scene the turn holds, because a scene whose range or summary moved without its fold would otherwise show the labels of the range it had.
+
+## #241
+
+Every unread count, every tick and every inbox loaded every letter she had ever had, words included, and filtered them in memory, several times a minute per resident. Their answers depend on three events and on no word of any letter, and an envelope is a few hundred bytes where a letter can be thousands. The rows already hold every envelope, written in the projection's own commit, so a second durable copy would be one more thing to keep in step; the model is the memory in front of them and the version that says when it is stale. The read's fold keeps its one statement because rewriting it as a read and a write per letter would change its cost and its locks for the sake of a two-line append; the property test makes any drift between the statement and the transform a red build. The words are read only where they are shown.
+
+## #242
+
+Every record admission let in was a candidate of every paragraph with a score of nought, so each turn counted every journal row, scene, position, letter and bookmark she had as considered and near-missed, wrote a considered fact for each, and rechecked each one's metadata on its own before recording it: on a seed of the longest history about 2,500 of a turn start's 3,000 statements, and a capture whose projection outlived its wait. A record nothing reached says nothing about what retrieval weighed, which is what the considered count is for. The view stays whole because the chunk query can find the nearest admitted chunks exactly only from the admitted set (#239), and the cost that grew with her history was the statements per record and the labels read once per message, not the rows.
+
+## #243
+
+The context a Claude Code reads is fetched in eight parts, and each part built the whole prefix, whose pins read every bookmark she had, its tags and its anchor turn's domain, inside the prefix's one transaction, to keep the few that were pinned. On a long history those reads timed out at 15 seconds, eight times over. A pin's domain depends only on its own anchor, so reading the pinned rows alone gives the same pins. Each letter from a housemate read her resident row again to learn her dyad's persons, once per letter inside a turn start's transaction; the persons are the same for every letter.
+
+## #244
+
+Every turn of the longest history failed on one statement: the transcript read joined every passage she had to its message and session for the doors, numbered every one within its turn and computed every distance before it sorted and took a page, so its cost grew with her whole history, once per paragraph and once per page, and it passed the fifteen-second limit while the rest of the turn took about four. The nearest passages need only the passage table, and the doors and ordinals only the turns those passages are in, so reading them in that order bounds the join and the window by the page instead of the history. The candidates are over-fetched because the doors and the room turn some away, and the pages are capped because a history whose nearest passages are all behind closed doors would otherwise be read to its end. Exact distances still grow with her passages, so the approximate index carries the cost where pgvector can scan it past the row policy; kumbukumbu#239 keeps its chunks exact because without iterative scans an index filtered after it stops returns fewer than the nearest, which is why the index is used here only where those scans exist. Half precision halves the index, and an expression no other query uses keeps transcript search, which is narrowed in ways a filtered index scan would cut short, on its exact scan. The timeout makes the worst case one missing kind of evidence instead of a turn lost with everything in it.
+Text until PR #402.
+
+## #245
+
+A search she asks for should find the best match, so it is exact by
+default (apsu#83); recall only gathers candidates and may be
+approximate. Joined to every message and session of hers before it was
+ordered, the old search computed and sorted every distance over the join
+and grew with her whole history; ranked on the passage table alone it
+computes each distance once and sorts only her passages, and the doors
+read a bounded set. Its bound is longer than recall's because she waits
+for it on purpose. Past the bound an approximate answer, said as such,
+serves her better than none: the index is the one recall already
+builds and trusts, its candidates are ordered by their exact distances,
+and the words tell her what she has and how to get the exact search
+back. A refusal names the check that fired so the remedy is the right
+one (wait for the build, narrow the search, or the platform's upgrade).
+The approximate read can be asked for because a search she means to run
+widely, and knows to be slow, need not wait out the exact one first. The
+embedding model is named because a passage of another model's vectors is
+no measure of nearness to this query.
+
+## #246
+
+Word matching was these kinds' only automatic reach, so cutting it (#236) left them reached only when something named them. Chunks of their own give them the reach turns and documents have, at the same grain and through the same query and room, so a paragraph about a harbour finds a journal row about lanterns there without their sharing a word. A row is cut as a row because its rendered day file mixes rows under different labels in one paragraph, and a chunk of it could neither name one row nor carry one row's words without its neighbours'. Only what some audience could be admitted to is sent, so a sealed or private record never reaches the provider; and since the query reads only records admission already let in, a stray chunk cannot widen what a turn sees. The digest keys a record's chunks to its words, so the cost is paid once per wording and an edited record never answers for words it no longer holds. The pass runs off the turn, bounded, one job at a time, writing each group after its call returns, because a whole corpus embedded in one process ran a node out of memory (seshat#15) and a provider call made with a transaction open holds a connection for as long as the provider takes. Over the admitted records the index is read only where pgvector's iterative scans carry it past the row policy and the admitted set until enough pass: without them an index filtered after it stops returns fewer than the nearest admitted chunks on a table every resident shares (8 of 10, measured), so the read is exact there, a short answer is read again exactly, and a small admitted set is exact because its rows cost less than walking the graph past everyone else's (apsu#83). The exact distance grows with her records, which is why the index carries the large sets. The pass's reads are bounded too, since a resident's whole history read in one statement held a connection past its checkout on a long history, and a pass that fails waits before it runs again and is the resident's only one, since one failing back to back with a fresh one queued every tick held a connection and Postgres continuously, and turn starts behind it timed out. The switch lets an operator stop the load at once, without a deploy.
+
+## #247
+
+Every turn of the longest history failed on one statement: the transcript read joined every passage she had to its message and session for the doors, numbered every one within its turn and computed every distance before it sorted and took a page, so its cost grew with her whole history, once per paragraph and once per page, and it passed the fifteen-second limit while the rest of the turn took about four. The nearest passages need only the passage table, and the doors and ordinals only the turns those passages are in, so reading them in that order bounds the join and the window by the page instead of the history. The candidates are over-fetched because the doors and the room turn some away, and the pages are capped because a history whose nearest passages are all behind closed doors would otherwise be read to its end. Exact distances still grow with her passages, so the approximate index carries the cost where pgvector can scan it past the row policy; the record chunks were kept exact because without iterative scans an index filtered after it stops returns fewer than the nearest, which is why the index is used here only where those scans exist. Half precision halves the index. Transcript search keeps its exact scan by default, since she asks it for the best match and narrows it in ways a filtered index scan would cut short; only past its own bound, or asked, does it read this index (kumbukumbu#245). The timeout makes the worst case one missing kind of evidence instead of a turn lost with everything in it.
+
+## #248
+
+A statement the application prepares is kept on its connection, and after five runs Postgres may plan it once for every value, with no resident, no limit and no query vector known. Planned that way the candidates' statement is a scan of every passage on the platform with every distance computed and sorted: on a copy of the passage table at a production-like size (two residents, 110,000 passages) the generic plan took 420 ms and read 650,000 buffers where the plan for her values took 7 ms through the index, and on a 1 GB database that difference is seconds. Whether production's connections had switched could not be read from outside them, and replanning costs well under a millisecond against a statement of tens, so the read stops depending on it.
+
+## #249
+
+A work turn's opening is its whole rendered prompt, and one measured in production was thirty-seven paragraphs: the stock template, its guidance, its questions and every layer with every step's note. Queried a paragraph at a time with no ceiling, recall made thirty-seven rounds of a passage read (about 1.8 s), record chunks (about 0.6 s) and passage doors (about 0.6 s), 105 to 132 seconds of database time, and the run died. Most of those paragraphs are the same words on every run, so what they found was the queue's own mechanics, pulled into her memory lines turn after turn; only the task's own words say what this turn is about. Naming the recall text where the opening is written keeps the rule with the one who knows which words are the task's, and an opening that names none recalls by recency instead of by wording nobody wrote for her. The madeleine and the character lane read the same text, so no stock sentence is embedded by another route. A later turn reads its task page again rather than keeping the first turn's text on the run, since the run's stream would need a new field for words the page already holds. A sealed letter's words stay out because the retrieval record carries each paragraph's text. The budget is the backstop for an opening that is long by its own words: the worst case becomes a turn recalled from fewer paragraphs, said so in its record, instead of a turn lost.

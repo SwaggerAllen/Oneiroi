@@ -10,6 +10,7 @@ defmodule Oneiroi.Nisaba.Catalog do
   the last 90 days, the figure a succession's monthly estimates multiply.
   """
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
@@ -89,6 +90,7 @@ defmodule Oneiroi.Nisaba.Catalog do
       Scope.resident(resident_id, fn ->
         Repo.one(
           from(u in Usage,
+            where: ^tenant(),
             where: u.at >= ^since and u.purpose in ^hers,
             select:
               {coalesce(sum(u.prompt_tokens), 0), coalesce(sum(u.completion_tokens), 0),

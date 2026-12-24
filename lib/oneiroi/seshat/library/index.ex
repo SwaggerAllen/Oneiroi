@@ -7,8 +7,10 @@ defmodule Oneiroi.Seshat.Index do
   changed costs three statements of its own (the rows read, the delete
   of edges from the kinds that never mint, the run row) and no model
   call, and the suite budgets exactly that. Every chunk of every changed
-  file goes to the provider in batches under the `embeddings` purpose;
-  a provider that fails writes nothing but the failed run.
+  file goes to the provider in batches under the `embeddings` purpose,
+  and the changed files are written a group at a time as each group is
+  embedded (seshat#15); a provider that fails writes the failed run and
+  nothing beyond the groups already written.
 
   Edges are minted here, from the kinds the registry says cite, and
   resolved nowhere here: resolution is the read's (`Citations`).
@@ -18,6 +20,7 @@ defmodule Oneiroi.Seshat.Index do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Paragraphs
   alias Oneiroi.Nisaba
@@ -67,20 +70,33 @@ defmodule Oneiroi.Seshat.Index do
     # The unread floor (seshat#98): a chapter she has not read is
     # embedded nowhere, so no search can hand it to her.
     dark = dark(resident_id, changed)
-    texts = Enum.flat_map(changed, &lit_chunks(&1, dark))
+    groups = groups(Enum.map(changed, &{&1, lit_chunks(&1, dark)}), group_bound())
+    zero = %{embedded: 0, chunks: 0, missing: 0}
 
-    case embed(resident_id, model, Enum.map(texts, &elem(&1, 1)), actor) do
-      {:ok, vectors} ->
-        write(resident_id, plan, Enum.zip(texts, vectors), model, actor, run_id)
+    # Each group's vectors are written and let go before the next is
+    # embedded (seshat#15): a re-cut of a whole library holds one group's
+    # vectors, never the library's, and a failure keeps what was written.
+    groups
+    |> Enum.reduce_while({:ok, zero}, fn group, {:ok, figures} ->
+      case embed_group(resident_id, group, model, actor) do
+        {:ok, written} -> {:cont, {:ok, add_figures(figures, written)}}
+        {:error, reason} -> {:halt, {:error, reason, figures}}
+      end
+    end)
+    |> case do
+      {:ok, figures} ->
+        write(resident_id, plan, figures, model, actor, run_id)
 
-      {:error, reason} ->
+      {:error, reason, figures} ->
         record(
           resident_id,
           %IndexRun{
             outcome: "failed",
             reason: reason_text(reason),
             model: model,
-            scanned: length(plan)
+            scanned: length(plan),
+            embedded: figures.embedded,
+            chunks: figures.chunks
           },
           actor
         )
@@ -92,14 +108,68 @@ defmodule Oneiroi.Seshat.Index do
     end
   end
 
+  # The most chunks one written group holds: four requests' worth.
+  defp group_bound, do: 4 * Config.fetch!(:seshat, :embed_batch_inputs)
+
+  @doc false
+  # Public for its test: the changed documents, each with its chunks, in
+  # order, cut into runs of at most `bound` chunks; a document with more
+  # is a group of its own, and one with none rides with its neighbours.
+  @spec groups([{term(), list()}], pos_integer()) :: [[{term(), list()}]]
+  def groups(entries, bound) do
+    Enum.chunk_while(
+      entries,
+      {[], 0},
+      fn {_doc, chunks} = entry, {group, size} ->
+        n = length(chunks)
+
+        if group != [] and size + n > bound,
+          do: {:cont, Enum.reverse(group), {[entry], n}},
+          else: {:cont, {[entry | group], size + n}}
+      end,
+      fn
+        {[], _} -> {:cont, {[], 0}}
+        {group, _} -> {:cont, Enum.reverse(group), {[], 0}}
+      end
+    )
+  end
+
+  defp embed_group(resident_id, group, model, actor) do
+    texts = Enum.flat_map(group, &elem(&1, 1))
+
+    with {:ok, vectors} <- embed(resident_id, model, Enum.map(texts, &elem(&1, 1)), actor) do
+      by_path = texts |> Enum.zip(vectors) |> Enum.group_by(fn {{{path, _}, _}, _} -> path end)
+      now = Clock.now()
+
+      {:ok,
+       Scope.resident(resident_id, fn ->
+         Enum.reduce(group, %{embedded: 0, chunks: 0, missing: 0}, fn {{doc, content}, _}, acc ->
+           changed(resident_id, doc, content, Map.get(by_path, doc.path, []), model, now, acc)
+         end)
+       end)}
+    end
+  end
+
+  defp add_figures(a, b), do: Map.merge(a, b, fn _key, x, y -> x + y end)
+
   @doc "Paragraphs of admitted, current documents in the opening vector's model."
   def admitted_chunks(id, vector, docs, limit) do
     model = Config.fetch!(:seshat, :embedding_model)
 
     if docs != [] and model == Config.fetch!(:kumbukumbu, :embedding_model),
-      do: Scope.resident(id, fn -> Store.admitted_chunks(vector, model, docs, limit) end),
+      do: Scope.resident(id, fn -> admitted_read(vector, model, docs, limit) end),
       else: []
   end
+
+  # Bounded (apsu#83): past APSU_NEAREST_TIMEOUT_MS the turn goes on
+  # without its document chunks.
+  defp admitted_read(vector, model, docs, limit),
+    do:
+      Nearest.bounded(
+        fn -> Store.admitted_chunks(vector, model, docs, limit) end,
+        [],
+        "recall's document chunk read"
+      )
 
   # Force a fresh embedding of the selected files even when their bytes
   # already match. The annotation policy changed what goes into a chunk.
@@ -109,74 +179,164 @@ defmodule Oneiroi.Seshat.Index do
   @doc "The latest runs."
   def runs(resident_id, limit), do: Scope.resident(resident_id, fn -> Store.runs(limit) end)
 
-  @doc "The nearest chunks to a query, its embedding billed under `purpose`; an empty library answers empty with no model call."
-  def search(resident_id, query, %Actor{} = actor, purpose \\ :embeddings, supplement \\ nil)
+  @doc """
+  The nearest chunks to a query, its embedding billed under `purpose`,
+  and how they were read (seshat#198): `:exact` within
+  `SESHAT_SEARCH_TIMEOUT_MS` a statement; `:approximate` through the
+  chunk index when the exact read ran past it or `approximate: true`
+  asked; refused by name when the index cannot be read or the
+  approximate read runs past the bound too. An empty library answers
+  empty and exact with no model call.
+  """
+  def search(
+        resident_id,
+        query,
+        %Actor{} = actor,
+        purpose \\ :embeddings,
+        supplement \\ nil,
+        opts \\ []
+      )
       when is_binary(query) do
     model = Config.fetch!(:seshat, :embedding_model)
     limit = Config.fetch!(:seshat, :search_limit)
 
     cond do
       String.trim(query) == "" ->
-        {:ok, []}
+        {:ok, [], :exact}
 
       not Scope.resident(resident_id, fn -> Store.any_chunks?() end) ->
-        {:ok, []}
+        {:ok, [], :exact}
 
       true ->
         with {:ok, %{vectors: [vector]}} <-
-               Nisaba.embed(resident_id, model, [query], actor, purpose) do
-          hits =
-            nearest(resident_id, vector, limit)
-            |> Enum.map(&without_annotations(resident_id, &1))
-
-          {:ok, if(supplement, do: supplement.(vector, model, hits, limit), else: hits)}
+               Nisaba.embed(resident_id, model, [query], actor, purpose),
+             {:ok, hits, how} <- nearest(resident_id, vector, limit, opts) do
+          {:ok, supplemented(resident_id, supplement, vector, model, hits, limit), how}
         end
     end
+  end
+
+  defp supplemented(id, supplement, vector, model, hits, limit) do
+    hits = Enum.map(hits, &without_annotations(id, &1))
+    if supplement, do: supplement.(vector, model, hits, limit), else: hits
   end
 
   defp without_annotations(id, hit),
     do: %{hit | text: MemoryAnnotations.strip(id, hit.path, hit.text)}
 
-  defp nearest(id, vector, limit), do: Scope.resident(id, fn -> Store.nearest(vector, limit) end)
+  defp nearest(id, vector, limit, opts),
+    do:
+      Scope.resident(id, fn ->
+        searched(limit, opts, &Store.nearest(vector, limit, &1))
+      end)
+
+  # A search she asks for should find the best match, so it reads
+  # exactly within its bound (seshat#198, apsu#83). Past it, or asked for,
+  # it reads the chunk index's approximate nearest, said as such; with no
+  # index to read, or past the bound again, it is refused by name.
+  # `read` takes the store's options: `[]` exact, `[approximate: true]`.
+  # Public for its tests, which hand it reads that run past the bound.
+  @doc false
+  def searched(limit, opts, read) do
+    if Keyword.get(opts, :approximate) == true,
+      do: approximate(limit, read),
+      else: exact_first(limit, read)
+  end
+
+  defp exact_first(limit, read) do
+    case bounded(fn -> Nearest.path(false, fn -> read.([]) end) end) do
+      {:ok, rows} -> {:ok, rows, :exact}
+      {:error, _timed_out} -> approximate(limit, read)
+    end
+  end
+
+  defp approximate(limit, read) do
+    case Nearest.status("seshat_chunk_hnsw") do
+      :usable -> limit |> scanned(read) |> tagged()
+      status -> {:error, unusable(status)}
+    end
+  end
+
+  defp scanned(limit, read),
+    do:
+      bounded(fn ->
+        Nearest.scanning(Nearest.fetch(limit), fn -> read.(approximate: true) end)
+      end)
+
+  defp tagged({:ok, rows}), do: {:ok, rows, :approximate}
+  defp tagged({:error, _} = timed_out), do: timed_out
+
+  defp unusable(:unbuilt),
+    do: Error.new(:seshat_search_index_unbuilt, :seshat_search_index_unbuilt)
+
+  defp unusable(:invalid),
+    do: Error.new(:seshat_search_index_invalid, :seshat_search_index_invalid)
+
+  defp unusable(:old_pgvector),
+    do: Error.new(:seshat_search_index_unsupported, :seshat_search_index_unsupported)
+
+  defp bounded(fun) do
+    Nearest.timed(Config.fetch!(:seshat, :search_timeout_ms), fn ->
+      Nearest.canceled(
+        fun,
+        &Error.caught(:seshat_search_timed_out, :seshat_search_read_timeout, &1)
+      )
+    end)
+  end
 
   @doc """
   The nearest documents to a query in each of several path filters, the
   query embedded once (seshat#53): `filters` names each filter, `{:prefix,
   p}` or `{:except, [p]}`, and the answer is the same names to at most
-  `limit` documents each, nearest first. A blank query or an empty
-  library answers empty with no model call.
+  `limit` documents each, nearest first, with how they were read:
+  `:approximate` when any filter's read fell back to the chunk index
+  (seshat#198), refused by name as `search/6` is. A blank query or an
+  empty library answers empty with no model call.
   """
-  @spec search_within(String.t(), String.t(), Actor.t(), keyword(), pos_integer()) ::
-          {:ok, %{atom() => [map()]}} | {:error, term()}
-  def search_within(resident_id, query, %Actor{} = actor, filters, limit)
+  @spec search_within(String.t(), String.t(), Actor.t(), keyword(), pos_integer(), keyword()) ::
+          {:ok, %{atom() => [map()]}, :exact | :approximate} | {:error, term()}
+  def search_within(resident_id, query, %Actor{} = actor, filters, limit, opts \\ [])
       when is_binary(query) and is_list(filters) do
     empty = Map.new(filters, fn {name, _filter} -> {name, []} end)
 
     cond do
       String.trim(query) == "" or filters == [] ->
-        {:ok, empty}
+        {:ok, empty, :exact}
 
       not Scope.resident(resident_id, fn -> Store.any_chunks?() end) ->
-        {:ok, empty}
+        {:ok, empty, :exact}
 
       true ->
-        model = Config.fetch!(:seshat, :embedding_model)
-
-        with {:ok, %{vectors: [vector]}} <-
-               Nisaba.embed(resident_id, model, [query], actor, :embeddings) do
-          {:ok,
-           Scope.resident(resident_id, fn ->
-             Map.new(filters, fn {name, filter} ->
-               {name,
-                Enum.map(
-                  Store.nearest_documents(vector, limit, filter),
-                  &without_annotations(resident_id, &1)
-                )}
-             end)
-           end)}
-        end
+        embedded_within(resident_id, query, actor, filters, limit, opts)
     end
   end
+
+  defp embedded_within(resident_id, query, actor, filters, limit, opts) do
+    model = Config.fetch!(:seshat, :embedding_model)
+
+    with {:ok, %{vectors: [vector]}} <-
+           Nisaba.embed(resident_id, model, [query], actor, :embeddings) do
+      Scope.resident(resident_id, fn -> within(resident_id, vector, filters, limit, opts) end)
+    end
+  end
+
+  # Each filter read as `search/6` reads, in turn; the first refusal
+  # answers for all, and one approximate read makes the whole answer so.
+  defp within(resident_id, vector, filters, limit, opts) do
+    Enum.reduce_while(filters, {:ok, %{}, :exact}, fn {name, filter}, {:ok, acc, how} ->
+      case searched(limit, opts, &Store.nearest_documents(vector, limit, filter, &1)) do
+        {:ok, rows, read} ->
+          rows = Enum.map(rows, &without_annotations(resident_id, &1))
+          {:cont, {:ok, Map.put(acc, name, rows), worse(how, read)}}
+
+        {:error, _} = refused ->
+          {:halt, refused}
+      end
+    end)
+  end
+
+  defp worse(:exact, read), do: read
+  defp worse(:approximate, _read), do: :approximate
 
   @doc "A text in chunks of at most the bound, split on paragraphs; public so the split is testable."
   @spec chunk(String.t(), pos_integer()) :: [String.t()]
@@ -344,13 +504,12 @@ defmodule Oneiroi.Seshat.Index do
 
   # ---- the write ----
 
-  defp write(resident_id, plan, embedded, model, actor, run_id) do
+  defp write(resident_id, plan, written, model, actor, run_id) do
     now = Clock.now()
-    by_path = Enum.group_by(embedded, fn {{{path, _i}, _text}, _vector} -> path end)
 
     figures =
       Scope.resident(resident_id, fn ->
-        figures = fold_plan(resident_id, plan, by_path, model, now)
+        figures = add_figures(written, fold_plan(plan, now))
         Store.delete_references_of_kinds(Kinds.non_minting())
 
         run = %IndexRun{
@@ -396,7 +555,9 @@ defmodule Oneiroi.Seshat.Index do
     end
   end
 
-  defp fold_plan(resident_id, plan, by_path, model, now) do
+  # What is left once every changed group is written: the pins, the
+  # metadata, the missing files.
+  defp fold_plan(plan, now) do
     Enum.reduce(plan, %{embedded: 0, chunks: 0, missing: 0}, fn
       {:same, _doc}, acc ->
         acc
@@ -406,14 +567,14 @@ defmodule Oneiroi.Seshat.Index do
         acc
 
       {:metadata, doc, content}, acc ->
-        update_metadata(resident_id, doc, content, [])
+        update_metadata(doc.resident_id, doc, content, [])
         acc
 
       {:missing, doc}, acc ->
         missing(doc, now, acc)
 
-      {:changed, doc, content}, acc ->
-        changed(resident_id, doc, content, Map.get(by_path, doc.path, []), model, now, acc)
+      {:changed, _doc, _content}, acc ->
+        acc
     end)
   end
 

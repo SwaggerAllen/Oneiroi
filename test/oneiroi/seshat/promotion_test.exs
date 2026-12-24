@@ -59,7 +59,9 @@ defmodule Oneiroi.Seshat.PromotionTest do
       audience: Oneiroi.Kumbukumbu.audience("household", ctx.household)
     }
 
-    recall = fn -> Recall.assemble(turn, ctx.slug, "garden", nil, []).common end
+    # Default context matches no words (kumbukumbu#236): the turn cites it.
+    words = "#{ctx.slug}:design/note"
+    recall = fn -> Recall.assemble(turn, ctx.slug, words, nil, []).common end
     assert [%{target: "design/note", score: score, origins: origins}] = recall.()
     assert Enum.any?(origins, &(&1.origin == "workspace" and &1.alias == path))
     assert [] == Seshat.recall_mirrors(ctx.wren, Ecto.UUID.generate())

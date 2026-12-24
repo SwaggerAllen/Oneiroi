@@ -172,11 +172,19 @@ defmodule OneiroiWeb.ProposalsPrivacyTest do
       {:ok, declined} =
         Kumbukumbu.propose_bookmark(ctx.id, ctx.key, "t1", "this one", "it mattered", ctx.actor)
 
+      # Oldest first is by proposed_at: give each its own instant, so the
+      # order is the rule's and never the plan's tie order.
+      Clock.Fake.advance(1)
+
       {:ok, accepted} =
         Kumbukumbu.propose_bookmark(ctx.id, ctx.key, "t2", "that one", "also", ctx.actor)
 
+      Clock.Fake.advance(1)
+
       {:ok, private} =
         Kumbukumbu.propose_bookmark(ctx.id, free, "t-free", "yours", "if you like", ctx.actor)
+
+      Clock.Fake.advance(1)
 
       {:ok, open} =
         Kumbukumbu.propose_bookmark(ctx.id, ctx.key, "t1", "still open", "later", ctx.actor)
@@ -283,8 +291,12 @@ defmodule OneiroiWeb.ProposalsPrivacyTest do
       do: post(ctx.conn, "/v1/residents/#{ctx.id}/soul-edits/#{ref}/withdraw", body)
 
     test "her answers carry her decision, note and when; the default stays the open list", ctx do
+      # Each its own instant, so oldest first is the rule's order, never a
+      # plan's tie order.
       declined = propose!(ctx, "# Soul\n\nBolder.", "you have grown")
+      Clock.Fake.advance(1)
       accepted = propose!(ctx, "# Soul\n\nKinder.", "and kinder")
+      Clock.Fake.advance(1)
       open = propose!(ctx, "# Soul\n\nStill.", "maybe")
       :ok = AgathosDaimon.decline_edit(ctx.id, declined, "not yet", ctx.brain)
       :ok = AgathosDaimon.accept_edit(ctx.id, accepted, "yes, this", ctx.brain)

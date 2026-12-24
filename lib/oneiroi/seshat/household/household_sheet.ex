@@ -634,6 +634,8 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
       Sunna.wake_for_household(t.resident_id, note, @actor, wake_id,
         surface_kind: :household,
         answer_by: t.expires_at,
+        # Her recall reads what the turn shows inline (kumbukumbu#249).
+        recall: inline,
         before_read: fn -> deliver(household_id, t, set_id, shown) end,
         late: &settle(household_id, t.turn_id, &1)
       )
@@ -867,6 +869,8 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
         Sunna.wake_for_household(resident_id, note, @actor, wake_id,
           surface_kind: :household,
           wake_refs: %{thread: thread, reply: reply},
+          # The post's own words (kumbukumbu#249).
+          recall: Changes.render_items(view, post),
           before_read: fn ->
             _ =
               if post != [],
@@ -928,6 +932,8 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
         @actor,
         digest_manifest(household_id, resident_id, set_id, items, shown),
         surface_kind: :household,
+        # What the digest shows inline (kumbukumbu#249).
+        recall: inline,
         before_read: fn -> grow_inline(household_id, resident_id, set_id, shown) end
       )
 

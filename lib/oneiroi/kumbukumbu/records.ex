@@ -21,12 +21,35 @@ defmodule Oneiroi.Kumbukumbu.Records do
               map()
             ]
 
+  @doc "`bookmark_faces/6` for each of a turn's vectors (nil for none), the filings read once."
+  @callback bookmark_faces_many(String.t(), map() | nil, [list() | nil], float(), atom(), [
+              integer()
+            ]) :: [[map()]]
+
   @doc "Current retrieval identity and inherited policy for an owner target."
   @callback recall_metadata(String.t(), String.t()) :: map() | nil
   @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
   @callback recall_metadata_many(String.t(), [String.t()]) :: map()
   @callback recall_history(String.t(), [String.t()]) :: map()
-  @optional_callbacks recall_metadata: 2, recall_metadata_many: 2, recall_history: 2
+  @optional_callbacks recall_metadata: 2,
+                      recall_metadata_many: 2,
+                      recall_history: 2,
+                      bookmark_faces_many: 6
+
+  @doc """
+  The ranges and summaries of the resident's scenes named by owner
+  (`<day>/<number>`), for their derived facts (kumbukumbu#240,
+  seshat#195); an owner with no row is left out.
+  """
+  @callback scene_ranges(resident_id :: String.t(), owners :: [String.t()]) :: [struct()]
+
+  @doc """
+  The next page of the resident's scenes' ranges in order after
+  `cursor` (nil for the first), at most `limit`, for a seed of their
+  derived facts: the ranges, and the next cursor or `:done`.
+  """
+  @callback scene_page(resident_id :: String.t(), cursor :: term() | nil, limit :: pos_integer()) ::
+              {[struct()], term() | :done}
 
   @doc "`:ok` when the row exists for the resident, `:absent` when it does not."
   @callback exists(resident_id :: String.t(), kind :: String.t(), id :: String.t()) ::

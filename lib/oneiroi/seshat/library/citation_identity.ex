@@ -22,6 +22,7 @@ defmodule Oneiroi.Seshat.CitationIdentity do
   alias kept.
   """
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
@@ -40,7 +41,7 @@ defmodule Oneiroi.Seshat.CitationIdentity do
 
     {history, references, records} =
       Scope.resident(resident_id, fn ->
-        {Repo.all(from(h in Store.PathHistory, order_by: [h.position, h.path])),
+        {Repo.all(from(h in Store.PathHistory, where: ^tenant(), order_by: [h.position, h.path])),
          Store.all_references(), Store.all_record_references()}
       end)
 
@@ -103,6 +104,7 @@ defmodule Oneiroi.Seshat.CitationIdentity do
 
     Scope.platform(fn ->
       Repo.all(
+        # oneiroi:allow tenant_predicate: identities are unique store-wide, so every resident's are read
         from(h in "seshat_path_history",
           where: type(h.lineage, :string) in ^ids,
           distinct: true,

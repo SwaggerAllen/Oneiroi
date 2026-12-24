@@ -1642,7 +1642,7 @@ defmodule Oneiroi.Janus.Successions do
          :ok <- evidence_seat(Judges.seat(resident_id, row, party)),
          {:ok, text} <- evidence_question(resident_id, row, party, question),
          {:ok, %{slug: slug}} <- her(resident_id),
-         {:ok, rows} <-
+         {:ok, rows, _read} <-
            Kumbukumbu.search_meaning(
              resident_id,
              nil,

@@ -450,7 +450,21 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # its start (`adapter_prefix/3`), so the turn's assembly is this and
   # `turn_sections/3`, in that order, and nothing else.
   def prefix_sections(row, turn) do
-    {prompt, files} = prefix(row, turn)
+    # Which plugins are on is read first and outside any transaction: a
+    # resident's first read records her carried-over plugins, a command
+    # whose projection needs a connection of its own, so a transaction
+    # held across it waited out the dispatch and read no plugins at all.
+    # The database's reads then share one transaction (apsu#69); the
+    # identity files' backup pins are read from the repository over HTTP
+    # after it ends, never with a connection held.
+    active = Plugins.active(Plugins.prefix(), turn)
+
+    {{prompt, files}, contract, plugins} =
+      Oneiroi.Scope.batch(fn ->
+        {prefix(row, turn), Oneiroi.AgathosDaimon.contract_text(turn.resident_id),
+         Enum.flat_map(active, & &1.sections(turn, %{}))}
+      end)
+
     provenance = ContextCitations.identity(row, turn, files)
 
     section(
@@ -468,18 +482,19 @@ defmodule Oneiroi.Brain.Turn.Assembly do
       end) ++
       section(
         "contract",
-        Oneiroi.AgathosDaimon.contract_text(turn.resident_id),
+        contract,
         "the dyad contract and its limits (spec §6.12, §5 P2): in the always-loaded prefix, never scored, budgeted, decayed or compacted, read fresh on this turn so a renegotiation lands on the next turn"
-      ) ++
-      (Plugins.prefix()
-       |> Plugins.active(turn)
-       |> Enum.flat_map(& &1.sections(turn, %{})))
+      ) ++ plugins
   end
 
   # What is assembled against this turn's words in this session's room:
   # where this conversation is, the index and every section after the
   # prefix, with the index itself for its near-misses.
   def turn_sections(row, turn, text) do
+    # Every lane that reads the turn's words for memory (the paragraphs,
+    # the madeleine, the character lane) reads its recall text alone
+    # (kumbukumbu#249); the opening itself is sent whole.
+    text = recall_text(turn, text)
     ranked = Oneiroi.AgathosDaimon.switch_on?(turn.resident_id, "ranked_memory")
     active = Plugins.active(Plugins.layout(), turn)
     enabled = common_enabled?(ranked, active)
@@ -528,7 +543,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
            Map.has_key?(index, :common),
          do: us
 
-    {sections, index} = Oneiroi.Scope.batch(fn -> recheck(turn, sections, index) end)
+    {sections, index} = recheck(turn, sections, index)
     index = Map.put(index, :common_us, timing)
     citation_sections(turn, sections, index)
   end
@@ -550,8 +565,6 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # record the receiving turn no longer gets.
   def recheck(turn, sections, index) do
     id = turn.resident_id
-    room = Kumbukumbu.domain_now(id, turn.session_key)
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
 
     rows =
       if Map.has_key?(index, :common),
@@ -565,8 +578,17 @@ defmodule Oneiroi.Brain.Turn.Assembly do
       for %{label: l, pieces: [_ | _] = ps} <- sections, l in @refreshed, p <- ps, do: p.ref
 
     keys = Enum.flat_map(rows, &[row_key(&1) | CommonRecall.route_endpoints(&1.origins)])
+    # The metadata reads batch their own database reads and make their
+    # repository reads with no connection held; the decision's reads
+    # share one transaction (apsu#69).
     metas = CommonRecall.metadata_many(id, keys ++ pieces)
-    allowed = CommonRecall.permitted_keys(id, metas, room, audience)
+
+    allowed =
+      Oneiroi.Scope.batch(fn ->
+        room = Kumbukumbu.domain_now(id, turn.session_key)
+        audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+        CommonRecall.permitted_keys(id, metas, room, audience)
+      end)
 
     sections = Enum.map(sections, &refresh_pieces(&1, metas, allowed))
 
@@ -887,6 +909,19 @@ defmodule Oneiroi.Brain.Turn.Assembly do
       ]
     else
       []
+    end
+  end
+
+  @doc """
+  The words a turn's recall reads (kumbukumbu#249): the text its opening
+  named, nothing for an opening that named none, or the opening's words
+  whole.
+  """
+  def recall_text(turn, text) do
+    case Map.get(turn, :recall) do
+      nil -> text
+      :none -> ""
+      words when is_binary(words) -> words
     end
   end
 

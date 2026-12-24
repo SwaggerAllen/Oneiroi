@@ -7,6 +7,7 @@ defmodule Oneiroi.Eunomia.Store do
   and the brain's tools read them.
   """
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Repo
 
@@ -217,7 +218,7 @@ defmodule Oneiroi.Eunomia.Store do
   end
 
   @spec audits() :: [Audit.t()]
-  def audits, do: Repo.all(from(a in Audit, order_by: [desc: a.at]))
+  def audits, do: Repo.all(from(a in Audit, where: ^tenant(), order_by: [desc: a.at]))
 
   defmodule Wash do
     @moduledoc "One wash pass (spec §6.13, P18): the entries read, the flags raised, the model, the outcome."
@@ -261,49 +262,56 @@ defmodule Oneiroi.Eunomia.Store do
   end
 
   @spec washes() :: [Wash.t()]
-  def washes, do: Repo.all(from(w in Wash, order_by: [desc: w.at]))
+  def washes, do: Repo.all(from(w in Wash, where: ^tenant(), order_by: [desc: w.at]))
 
   @spec wash_flags() :: [WashFlag.t()]
-  def wash_flags, do: Repo.all(from(f in WashFlag, order_by: [asc: f.raised_at, asc: f.ref]))
+  def wash_flags,
+    do: Repo.all(from(f in WashFlag, where: ^tenant(), order_by: [asc: f.raised_at, asc: f.ref]))
 
   @spec audit_flags() :: [AuditFlag.t()]
-  def audit_flags, do: Repo.all(from(f in AuditFlag, order_by: [asc: f.raised_at, asc: f.ref]))
+  def audit_flags,
+    do: Repo.all(from(f in AuditFlag, where: ^tenant(), order_by: [asc: f.raised_at, asc: f.ref]))
 
   @spec positions() :: [Position.t()]
-  def positions, do: Repo.all(from(p in Position, order_by: p.number))
+  def positions, do: Repo.all(from(p in Position, where: ^tenant(), order_by: p.number))
 
   @spec position(pos_integer()) :: Position.t() | nil
-  def position(number), do: Repo.one(from(p in Position, where: p.number == ^number))
+  def position(number),
+    do: Repo.one(from(p in Position, where: ^tenant(), where: p.number == ^number))
 
   @spec disputes() :: [Dispute.t()]
-  def disputes, do: Repo.all(from(d in Dispute, order_by: [desc: d.checked_at]))
+  def disputes, do: Repo.all(from(d in Dispute, where: ^tenant(), order_by: [desc: d.checked_at]))
 
   @spec dispute(String.t()) :: Dispute.t() | nil
-  def dispute(ref), do: Repo.one(from(d in Dispute, where: d.ref == ^ref))
+  def dispute(ref), do: Repo.one(from(d in Dispute, where: ^tenant(), where: d.ref == ^ref))
 
   @spec predictions() :: [Prediction.t()]
-  def predictions, do: Repo.all(from(p in Prediction, order_by: [asc: p.due, asc: p.number]))
+  def predictions,
+    do: Repo.all(from(p in Prediction, where: ^tenant(), order_by: [asc: p.due, asc: p.number]))
 
   @spec nights() :: [Night.t()]
-  def nights, do: Repo.all(from(n in Night, order_by: [desc: n.day, desc: n.at]))
+  def nights,
+    do: Repo.all(from(n in Night, where: ^tenant(), order_by: [desc: n.day, desc: n.at]))
 
   @spec judge_changes() :: [JudgeChange.t()]
-  def judge_changes, do: Repo.all(from(j in JudgeChange, order_by: j.at))
+  def judge_changes, do: Repo.all(from(j in JudgeChange, where: ^tenant(), order_by: j.at))
 
   @doc "The judge's model as last chosen, or nil for the platform's."
   @spec judge_model() :: String.t() | nil
   def judge_model do
-    Repo.one(from(j in JudgeChange, order_by: [desc: j.at], limit: 1, select: j.model))
+    Repo.one(
+      from(j in JudgeChange, where: ^tenant(), order_by: [desc: j.at], limit: 1, select: j.model)
+    )
   end
 
   @spec tests() :: [Test.t()]
-  def tests, do: Repo.all(from(t in Test, order_by: t.number))
+  def tests, do: Repo.all(from(t in Test, where: ^tenant(), order_by: t.number))
 
   @spec test(pos_integer()) :: Test.t() | nil
-  def test(number), do: Repo.one(from(t in Test, where: t.number == ^number))
+  def test(number), do: Repo.one(from(t in Test, where: ^tenant(), where: t.number == ^number))
 
   @spec runs() :: [Run.t()]
-  def runs, do: Repo.all(from(r in Run, order_by: [desc: r.started_at]))
+  def runs, do: Repo.all(from(r in Run, where: ^tenant(), order_by: [desc: r.started_at]))
 
   @doc "Every run still running, oldest first: read under the platform scope by the sweep (eunomia#30)."
   @spec running_runs() :: [Run.t()]
@@ -311,13 +319,14 @@ defmodule Oneiroi.Eunomia.Store do
     do:
       Repo.all(
         from(r in Run,
+          where: ^tenant(),
           where: is_nil(r.finished_at) and is_nil(r.failed_at),
           order_by: [asc: r.started_at]
         )
       )
 
   @spec run(String.t()) :: Run.t() | nil
-  def run(ref), do: Repo.one(from(r in Run, where: r.ref == ^ref))
+  def run(ref), do: Repo.one(from(r in Run, where: ^tenant(), where: r.ref == ^ref))
 
   @doc "A run's cards in a fixed order: by test, then by card ref, so the grader's deck is stable and says nothing of the model."
   @spec answers(String.t()) :: [Answer.t()]
@@ -325,6 +334,7 @@ defmodule Oneiroi.Eunomia.Store do
     do:
       Repo.all(
         from(a in Answer,
+          where: ^tenant(),
           where: a.run_ref == ^run_ref,
           order_by: [asc: a.test_number, asc: a.behaviour_number, asc: a.card_ref]
         )

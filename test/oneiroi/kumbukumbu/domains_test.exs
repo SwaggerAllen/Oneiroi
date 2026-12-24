@@ -182,10 +182,13 @@ defmodule Oneiroi.Kumbukumbu.DomainsTest do
     # and is with the deliberate cross.
     assert {:ok, %{messages: n}} = Kumbukumbu.refresh_passages(id, ctx.actor)
     assert n >= 3
-    assert {:ok, near} = Kumbukumbu.search_meaning(id, ctx.key, "ninety days", 10, ctx.brain)
+
+    assert {:ok, near, :exact} =
+             Kumbukumbu.search_meaning(id, ctx.key, "ninety days", 10, ctx.brain)
+
     refute Enum.any?(near, &(&1.turn_ref == "t-rec"))
 
-    assert {:ok, across} =
+    assert {:ok, across, :exact} =
              Kumbukumbu.search_meaning(id, ctx.key, "ninety days", 10, ctx.brain,
                across_domains: true
              )

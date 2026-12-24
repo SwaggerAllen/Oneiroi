@@ -56,6 +56,7 @@ defmodule Oneiroi.Brain.Turn do
   alias Oneiroi.Brain.WaitingOnHer
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Seshat.NounBook
 
   require Logger
 
@@ -85,6 +86,10 @@ defmodule Oneiroi.Brain.Turn do
     :audience,
     :sealed,
     :opening,
+    # What its recall reads (kumbukumbu#249): nil, the opening's words
+    # whole; `:none`, nothing; or the text a platform-written opening
+    # names as its own.
+    :recall,
     :slug,
     :payer,
     :ledger,
@@ -151,7 +156,11 @@ defmodule Oneiroi.Brain.Turn do
   def run(resident_id, session_key, text, %Actor{} = actor, opts \\ []) when is_binary(text) do
     case Oneiroi.AgathosDaimon.fetch(resident_id) do
       {:ok, row} ->
-        run_for(row, resident_id, session_key, text, actor, opts)
+        # The noun book read once for the turn's assembly, rechecks and
+        # capture, not once by each.
+        NounBook.once(fn ->
+          run_for(row, resident_id, session_key, text, actor, opts)
+        end)
 
       :error ->
         {:error,
@@ -479,6 +488,10 @@ defmodule Oneiroi.Brain.Turn do
       # (kumbukumbu#95): captured sealed, and pushed to the witness without
       # its words.
       sealed: Keyword.get(opts, :sealed),
+      # A platform-written opening names its recall text apart from its
+      # prompt, and one that names none recalls nothing by its words
+      # (kumbukumbu#249); anyone else's words are queried whole.
+      recall: recall(as, opts),
       opening: %{
         role: Assembly.opening_role(as),
         content: text,
@@ -515,6 +528,9 @@ defmodule Oneiroi.Brain.Turn do
       notice_kinds: for({kind, [_ | _]} <- notices, do: kind)
     }
   end
+
+  defp recall(:note, opts), do: Keyword.get(opts, :recall, :none)
+  defp recall(_as, opts), do: Keyword.get(opts, :recall)
 
   # The house a household wake answers to is hers, resolved here: the
   # schedule that wakes her does not know it.
@@ -641,9 +657,10 @@ defmodule Oneiroi.Brain.Turn do
       |> Tools.open_surface()
       |> Assembly.with_bookmarks()
 
-    # The prefix reads and writes nothing else meanwhile, so its reads
-    # share one transaction and set the scope once (apsu#69).
-    prefix = Oneiroi.Scope.batch(fn -> Assembly.prefix_sections(row, turn) end)
+    # The prefix is read as a platform turn reads it, each read its own
+    # short transaction: the identity files' backup pins are read from
+    # the repository over HTTP, never with a connection held.
+    prefix = Assembly.prefix_sections(row, turn)
     {sections, index} = Assembly.turn_sections(row, turn, text)
     sections = sections ++ adapter_surface(turn)
 

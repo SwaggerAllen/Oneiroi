@@ -14,7 +14,7 @@ oneiroi.audit`'s `docs` check holds all of this (apsu#37) against every
 file git tracks, reading the list from the block at the end.
 
 - **Repo-root prose and build files**: `README.md`, `SETUP.md`,
-  `LICENSING.md`, `LICENSE`, `CLAUDE.md`, `mix.exs`, `mix.lock`,
+  `LICENSING.md`, `LICENSE`, `CLAUDE.md`, `AGENTS.md`, `mix.exs`, `mix.lock`,
   `.formatter.exs`, `.credo.exs`, `.tool-versions`, `.gitignore`,
   `pipeline.config.json`. Shared by construction: a system claiming any
   of these would take a mutex over every ticket that adds a dependency
@@ -54,6 +54,7 @@ SETUP.md
 LICENSING.md
 LICENSE
 CLAUDE.md
+AGENTS.md
 mix.exs
 mix.lock
 .formatter.exs
