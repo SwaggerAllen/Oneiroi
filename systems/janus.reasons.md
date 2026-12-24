@@ -459,7 +459,7 @@ A local relevance change need not widen what a processor receives. Establishing 
 Text until PR #386.
 
 ## #154
-Sending house words to a processor is a new egress, so it is recorded with its scope and cost before it happens, as #153 requires of any new class. The platform uses one embedding provider and model, and her own recall already embeds each opening paragraph once. Searching each of those vectors against the house's tables adds no egress, so no separate gate is placed on it.
+Sending house words to a processor is a new egress, so it is recorded with its scope and cost before it happens, as #155 requires of any new class. The platform uses one embedding provider and model, and her own recall already embeds each opening paragraph once. Searching each of those vectors against the house's tables adds no egress, so no separate gate is placed on it.
 
 ## #155
 A local relevance change need not widen what a processor receives. Establishing scope and cost before any separately authorized run makes spending and processor access inspectable. The rule is #153's starting from the evidence default context now takes (kumbukumbu#236), which no longer includes word matching. The record chunks (kumbukumbu#238) are the one processor run it has authorized, recorded in its own text so the source set, payer and cost are read where the rule that demands them is.
