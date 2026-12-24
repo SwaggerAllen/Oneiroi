@@ -20,7 +20,7 @@ defmodule Oneiroi.SimaQian.ContextFiles do
         "version" => version,
         "data" => %{"injections" => injections}
       })
-      when version in [2, 3],
+      when version in [2, 3, 4],
       do: references(injections)
 
   def references(injections) when is_list(injections) do
@@ -36,7 +36,10 @@ defmodule Oneiroi.SimaQian.ContextFiles do
           true -> ContextRecord.field(row, :legacy_text_digest) || digest
         end
 
-      [section, ContextRecord.field(row, :reason_digest)]
+      # A retrieval run kept by reference names its body and its
+      # paragraphs' words (kumbukumbu#250).
+      run = ContextRecord.run_digests(ContextRecord.field(row, :retrieval_run))
+      [section, ContextRecord.field(row, :reason_digest) | run]
     end)
     |> Enum.reject(&is_nil/1)
   end

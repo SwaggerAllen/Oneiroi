@@ -1391,3 +1391,26 @@ A statement the application prepares is kept on its connection, and after five r
 ## #249
 
 A work turn's opening is its whole rendered prompt, and one measured in production was thirty-seven paragraphs: the stock template, its guidance, its questions and every layer with every step's note. Queried a paragraph at a time with no ceiling, recall made thirty-seven rounds of a passage read (about 1.8 s), record chunks (about 0.6 s) and passage doors (about 0.6 s), 105 to 132 seconds of database time, and the run died. Most of those paragraphs are the same words on every run, so what they found was the queue's own mechanics, pulled into her memory lines turn after turn; only the task's own words say what this turn is about. Naming the recall text where the opening is written keeps the rule with the one who knows which words are the task's, and an opening that names none recalls by recency instead of by wording nobody wrote for her. The madeleine and the character lane read the same text, so no stock sentence is embedded by another route. A later turn reads its task page again rather than keeping the first turn's text on the run, since the run's stream would need a new field for words the page already holds. A sealed letter's words stay out because the retrieval record carries each paragraph's text. The budget is the backstop for an opening that is long by its own words: the worst case becomes a turn recalled from fewer paragraphs, said so in its record, instead of a turn lost.
+
+## #250
+
+The retrieval record was the largest thing each turn kept, and it was
+kept twice: whole in the `ContextAssembled` event and again in the
+index's injection row, with every paragraph's words inline in both,
+though #174 had already taken every section's words out of the same
+event. On two residents the injection rows came to about 3.5 GB, most
+of it that column, and the events beside them to 1.5 GB. Stored once
+under its digest, as the sections' words are, the record costs one
+row, the event and the row stay small, and every load of the
+conversation stream decodes a reference rather than the record. The
+store is where the words already live, written in the event's own
+transaction, so the event is still the source and its export and fork
+already carry what it names. Paragraph words by their own digest, not
+by a citation of the message they came from, because a turn's recall
+text is not always one stored message's paragraphs, and a digest
+resolves through the store the inspector already reads, while the same
+wording repeated across turns is stored once. Old records read as
+they were because the log is never rewritten (#177), and a backfill of
+the rows is a choice of its own: it frees space only after a table
+rewrite, which locks the table.
+

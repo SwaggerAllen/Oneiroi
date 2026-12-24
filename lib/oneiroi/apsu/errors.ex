@@ -49,6 +49,10 @@ defmodule Oneiroi.Apsu.Errors do
        "a nearest read on a turn's path (apsu#83) ran past APSU_NEAREST_TIMEOUT_MS and was cancelled; the turn went on without what it would have found",
        remedy:
          "the log line carrying this error's site names the read; check whether its background index is built (the read is exact until then) and the database's load"},
+      {:apsu_upkeep_failed,
+       "a statement of the database's upkeep (apsu#86) failed for a reason other than its timeout; the pass went on to the next table",
+       remedy:
+         "the log line carrying this error's site names the table and the cause's class; autovacuum still covers the table, and the next day's pass takes it again"},
       {:apsu_job_orphaned,
        "a job Lifeline rescued APSU_LIFELINE_RESCUES_MAX times, each time left executing by a node that stopped mid-run, was discarded before it ran again (apsu#75)",
        remedy:
