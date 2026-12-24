@@ -120,10 +120,12 @@ defmodule OneiroiWeb.ContextPreviewTest do
     # By default the preview is whole (the author's decision, round 44).
     by = Map.new(sections, &{&1["label"], &1})
     refute Map.has_key?(by, "honcho")
-    # No embedding in preview. The index falls back to recency (kumbukumbu#230).
+    # No embedding in preview. The index falls back to recency, and says
+    # what the turn's recall text is (kumbukumbu#249).
     assert %{
              "text" => "#1 2026-10-26 the heron\nEvery bookmark is listed.",
-             "reason" => "1 paragraph, queried at the turn",
+             "reason" =>
+               "Recall text: the opening's words, whole; 1 paragraph, queried at the turn",
              "shown" => true
            } = by["index"]
 

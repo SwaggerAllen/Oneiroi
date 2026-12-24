@@ -151,6 +151,39 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     refute WorkLoop.due?(ctx.id)
   end
 
+  # kumbukumbu#249: a work turn's recall reads the task's title and
+  # outcome and the step's type, artifact and note, never the prompt's
+  # stock wording, and a later turn of the run recalls by the same text.
+  test "a work run's turns recall by the task and the step alone", ctx do
+    n = ctx.n
+    act = "#{n}.1"
+    Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Still drafting."} end, for: ctx.id)
+    clear_jobs()
+
+    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    [%{"session_key" => key}] = jobs(ctx.id)
+    clear_jobs()
+
+    assert WorkLoop.activity_recall(ctx.h, n, act) == "The brief\n\ndrafted for his read\n\ndraft"
+
+    _ = WorkLoop.activity_turn(ctx.id, key, ctx.h, n, act, 1)
+    _ = WorkLoop.activity_turn(ctx.id, key, ctx.h, n, act, 2)
+
+    {:ok, _session, messages} = Kumbukumbu.transcript({:resident, ctx.id}, key)
+    refs = messages |> Enum.map(& &1.turn_ref) |> Enum.uniq()
+    assert length(refs) == 2
+
+    for ref <- refs do
+      assert {:ok, %{retrieval_run: run}} =
+               Kumbukumbu.turn_learning({:resident, ctx.id}, ctx.id, ref)
+
+      assert run["query_count"] == 3
+
+      assert Enum.map(run["paragraphs"], & &1["text"]) ==
+               ["The brief", "drafted for his read", "draft"]
+    end
+  end
+
   # sunna#109 (the witness, 2026-11-26: the line stalled after a stop
   # with nothing on the task, its thread or the bell): a stopped run
   # fails its activity, rests the line, names who on his bell, and only

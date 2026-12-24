@@ -16,7 +16,9 @@ defmodule Oneiroi.Brain.ForwardWorker do
   alias Oneiroi.Brain.Session
 
   def run(%{"resident_id" => resident_id, "session_key" => key, "note" => note}) do
-    case Session.wake(resident_id, key, note, :chat, surface_kind: :letters) do
+    # The forward is her own words, so her recall reads it whole
+    # (kumbukumbu#249).
+    case Session.wake(resident_id, key, note, :chat, surface_kind: :letters, recall: note) do
       {:ok, _answer} -> :ok
       other -> other
     end

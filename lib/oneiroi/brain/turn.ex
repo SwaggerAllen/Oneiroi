@@ -86,6 +86,10 @@ defmodule Oneiroi.Brain.Turn do
     :audience,
     :sealed,
     :opening,
+    # What its recall reads (kumbukumbu#249): nil, the opening's words
+    # whole; `:none`, nothing; or the text a platform-written opening
+    # names as its own.
+    :recall,
     :slug,
     :payer,
     :ledger,
@@ -484,6 +488,10 @@ defmodule Oneiroi.Brain.Turn do
       # (kumbukumbu#95): captured sealed, and pushed to the witness without
       # its words.
       sealed: Keyword.get(opts, :sealed),
+      # A platform-written opening names its recall text apart from its
+      # prompt, and one that names none recalls nothing by its words
+      # (kumbukumbu#249); anyone else's words are queried whole.
+      recall: recall(as, opts),
       opening: %{
         role: Assembly.opening_role(as),
         content: text,
@@ -520,6 +528,9 @@ defmodule Oneiroi.Brain.Turn do
       notice_kinds: for({kind, [_ | _]} <- notices, do: kind)
     }
   end
+
+  defp recall(:note, opts), do: Keyword.get(opts, :recall, :none)
+  defp recall(_as, opts), do: Keyword.get(opts, :recall)
 
   # The house a household wake answers to is hers, resolved here: the
   # schedule that wakes her does not know it.

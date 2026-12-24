@@ -50,7 +50,9 @@ defmodule Oneiroi.Seshat.HouseCheckins do
 
     HouseWorking.during(r.household, r.id, thread, fn ->
       Sunna.wake_for_house(r.id, note, @actor, nil,
-        wake_refs: %{thread: thread, checkin_run: r.run_id}
+        wake_refs: %{thread: thread, checkin_run: r.run_id},
+        # Her part as the house wrote it, never the frame (kumbukumbu#249).
+        recall: if(prefs["prompt"] in [nil, ""], do: :none, else: prefs["prompt"])
       )
     end)
   end
