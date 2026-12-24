@@ -1384,7 +1384,7 @@ A statement the application prepares is kept on its connection, and after five r
 
 A work turn's opening is its whole rendered prompt, and one measured in production was thirty-seven paragraphs: the stock template, its guidance, its questions and every layer with every step's note. Queried a paragraph at a time with no ceiling, recall made thirty-seven rounds of a passage read (about 1.8 s), record chunks (about 0.6 s) and passage doors (about 0.6 s), 105 to 132 seconds of database time, and the run died. Most of those paragraphs are the same words on every run, so what they found was the queue's own mechanics, pulled into her memory lines turn after turn; only the task's own words say what this turn is about. Naming the recall text where the opening is written keeps the rule with the one who knows which words are the task's, and an opening that names none recalls by recency instead of by wording nobody wrote for her. The madeleine and the character lane read the same text, so no stock sentence is embedded by another route. A later turn reads its task page again rather than keeping the first turn's text on the run, since the run's stream would need a new field for words the page already holds. A sealed letter's words stay out because the retrieval record carries each paragraph's text. The budget is the backstop for an opening that is long by its own words: the worst case becomes a turn recalled from fewer paragraphs, said so in its record, instead of a turn lost.
 
-Text until PR #TODO.
+Text until PR #411.
 
 ## #250
 
