@@ -121,7 +121,7 @@ defmodule Oneiroi.Brain.FingerprintTest do
     {:ok, events} = Oneiroi.EventStore.read_stream_forward(uuid, 0, 10)
     event = Enum.find(events, &match?(%Oneiroi.Kumbukumbu.Events.ContextAssembled{}, &1.data))
     wire = Jason.encode!(event.data)
-    assert event.data.__struct__.__version__() == 3
+    assert event.data.__struct__.__version__() == 4
     assert [%{cites: ["sha256:" <> _], digest: _}] = event.data.injections
     refute wire =~ words
     refute wire =~ reason
