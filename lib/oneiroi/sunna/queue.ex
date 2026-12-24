@@ -461,7 +461,7 @@ defmodule Oneiroi.Sunna.Queue do
       {:error,
        Error.new(:sunna_session_reserved, :sunna_session_reserved,
          named:
-           "a task opens in the sessions project only by a delegated session's fire, session_fire (sunna#264)"
+           "a task opens in the sessions project only by a delegated session's fire, session (action: \"fire\") (sunna#264)"
        )}
 
   defp task_head_ok(s, c) do

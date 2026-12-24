@@ -16,7 +16,8 @@ defmodule Oneiroi.Sunna.Errors do
        remedy: "a version both agree that turns delegated sessions on brings them back"},
       {:sunna_session_reserved,
        "a task opens in the sessions project, or from the delegated-session template, only by a delegated session's fire (sunna#264)",
-       remedy: "fire a session with session_fire, or open the task in another project"},
+       remedy:
+         "fire a session with session (action: \"fire\"), or open the task in another project"},
       {:sunna_session_refused,
        "a delegated session's fire, or a move on one, was refused by the check it names (sunna#264, #267)",
        remedy: "change what the refusal names and try again"},
