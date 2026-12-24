@@ -233,3 +233,11 @@ She could close a change intention on a habit as acted only by a revision, and h
 ## #30
 
 Portraits are earned from person-seeds today, and that path has to lead somewhere once portraits become person nouns. Keeping the graduation as a recorded move keeps the seed's history; dropping the day gate follows from her being free to grow a noun at any time.
+
+## #31
+
+The aggregate's state after a restart is rebuilt from the log, whose decoder hands nested maps back with atom keys, while in memory it holds the string keys it was given; reading only one form made every list of a rebuilt habit look empty, so a name-only revision was refused as emptying the trigger and a one-list revision cleared the other two. Reading by key name in the one place every stored trigger passes through fixes old and new habits alike with no change to the log. The existing tests never stopped the aggregate between defining and revising, so they only ever saw the in-memory form; the new tests stop it.
+
+## #32
+
+The command middleware checks the bound before the aggregate's own clearer refusal can run, and the edge wrapped its answer as a store fault telling her to retry, so a name that could never pass lost her calls to it. Naming the length and the limit says what to change. Keeping the dispatch failure when another fault is present keeps a platform fault from being read as a fault in her name.

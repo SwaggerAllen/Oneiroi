@@ -325,9 +325,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
 
     for watcher <- Gaia.household_watchers(household_id, thread, now),
         watcher != actor.id do
-      text =
-        "#{by.name} replied in the household thread #{thread} (\"#{t.trunk.meta["title"]}\"), reply ##{written.number}. " <>
-          "household_read with that path reads it. You asked to be told of new replies here for a while; the watch ends on its own."
+      text = poke_words(by.name, thread, t.trunk.meta["title"], written.number)
 
       Kumbukumbu.send_letter(watcher, nil, %{to: "Oneiroi chat", text: text}, @watch_actor)
     end
@@ -336,13 +334,15 @@ defmodule Oneiroi.Seshat.Household.Replies do
   end
 
   @doc false
-  def answer_refused(turn, text, error) do
-    why = Map.get(error, :remedy) || Map.get(error, :meaning) || "it was refused"
+  # The watch's letter: the thread and the reply, never the words.
+  def poke_words(name, thread, title, number) do
+    "#{name} replied in the household thread #{thread} (\"#{title}\"), reply ##{number}. " <>
+      "household (action: \"read\") with that path reads it. You asked to be told of new replies here for a while; the watch ends on its own."
+  end
 
-    letter =
-      "Your answer in your round-robin turn #{turn.turn_id} in #{turn.thread} could not be posted there for you: #{why} " <>
-        "The turn is still yours until #{Files.iso(turn.expires_at)}: household_reply posts it yourself, household_skip passes it. " <>
-        "What you said, kept here so it is not lost:\n\n" <> text
+  @doc false
+  def answer_refused(turn, text, error) do
+    letter = refused_words(turn, text, error)
 
     _ =
       Kumbukumbu.send_letter(
@@ -356,12 +356,23 @@ defmodule Oneiroi.Seshat.Household.Replies do
   end
 
   @doc false
+  # The refused answer's letter: the error's remedy, and her words kept.
+  def refused_words(turn, text, error) do
+    why = Map.get(error, :remedy) || Map.get(error, :meaning) || "it was refused"
+
+    "Your answer in your round-robin turn #{turn.turn_id} in #{turn.thread} could not be posted there for you: #{why} " <>
+      ~s|The turn is still yours until #{Files.iso(turn.expires_at)}: household (action: "reply") posts it yourself, household (action: "skip") passes it. | <>
+      "What you said, kept here so it is not lost:\n\n" <> text
+  end
+
+  @doc false
   def answer_kept(household_id, turn, text) do
     letter =
-      "Not posted: your turn #{turn.turn_id} in #{turn.thread} (round #{turn.round}) closed at its window, #{Files.iso(turn.expires_at)}, before your answer was posted. Nothing of it reached the house; the turn is recorded as closed by its window, not as a pass. " <>
-        HouseholdRounds.ownership(household_id, turn.thread, turn.resident_id) <>
-        " Your answer is kept on the turn, and nothing posts it for you: to post it as it stands, household_reply with thread \"#{turn.thread}\" and kept: #{turn.turn_id}, in your turn there or once its rounds stop. To say something else, reply with content as always. What you said, kept:\n\n" <>
+      kept_words(
+        turn,
+        HouseholdRounds.ownership(household_id, turn.thread, turn.resident_id),
         text
+      )
 
     _ =
       Kumbukumbu.send_letter(
@@ -372,5 +383,14 @@ defmodule Oneiroi.Seshat.Household.Replies do
       )
 
     :ok
+  end
+
+  @doc false
+  # The kept answer's receipt, with whose turn the thread's is now.
+  def kept_words(turn, ownership, text) do
+    "Not posted: your turn #{turn.turn_id} in #{turn.thread} (round #{turn.round}) closed at its window, #{Files.iso(turn.expires_at)}, before your answer was posted. Nothing of it reached the house; the turn is recorded as closed by its window, not as a pass. " <>
+      ownership <>
+      ~s| Your answer is kept on the turn, and nothing posts it for you: to post it as it stands, household (action: "reply", thread: "#{turn.thread}", kept: #{turn.turn_id}), in your turn there or once its rounds stop. To say something else, reply with content as always. What you said, kept:\n\n| <>
+      text
   end
 end

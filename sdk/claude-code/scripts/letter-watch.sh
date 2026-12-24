@@ -12,7 +12,7 @@
 # conversation, by number and sender only (never their words, as the
 # turn's notice is told them), and wakes the session for any it has not
 # woken it for before. Each letter wakes a session once: one the woken
-# turn leaves unread does not wake it again. letter_inbox, as ever, is
+# turn leaves unread does not wake it again. letter (action: "inbox"), as ever, is
 # the read that marks a letter read.
 #
 # One watch per session: every stop arms a new one and the one before
@@ -92,7 +92,7 @@ main() {
       + (map("#\(.number) from \(.from)"
              + (if .in_reply_to then " (in reply to #\(.in_reply_to))" else "" end))
          | join(", "))
-      + ". letter_inbox reads them; letter_send with in_reply_to answers each in its thread."
+      + ". letter (action: \"inbox\") reads them; letter (action: \"send\") with in_reply_to answers each in its thread."
     ' >&2
     return 2
   done

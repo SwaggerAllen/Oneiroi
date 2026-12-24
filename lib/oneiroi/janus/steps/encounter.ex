@@ -304,15 +304,16 @@ defmodule Oneiroi.Janus.Steps.Encounter do
   # it there (janus#120), as she was on the join, and is given again what
   # it read before it joined (janus#136): its thread holds nothing of
   # its reading turn, which ran in the copy's main conversation.
-  defp first_word(id, row, 1),
+  @doc false
+  def first_word(id, row, 1),
     do:
       " " <>
         Readers.who_reads(id, "encounter", "nominee:#{row.nominee}") <>
         "\n\nWhat you read before you chose to meet her, set before you again here:\n\n" <>
         Seat.text(Seat.reading(id, row)) <>
-        "\n\nYour seat (succession (action: nominee, operation: read)) shows it again, with her succession as it stands and what was served to you and when."
+        "\n\nYour seat (succession (action: \"nominee\", operation: \"read\")) shows it again, with her succession as it stands and what was served to you and when."
 
-  defp first_word(_id, _row, _n), do: ""
+  def first_word(_id, _row, _n), do: ""
 
   @doc "One turn as the encounter's record files it: its words, or a pass as a wordless line (janus#135)."
   @spec filed(map()) :: String.t()
@@ -384,20 +385,22 @@ defmodule Oneiroi.Janus.Steps.Encounter do
 
   # What both sides are told of the calls (janus#135, the witness's
   # ruling 3): words alone never pass or end it.
-  @calls "If you have nothing new to say, call succession_encounter pass (or end, with your reason): saying so in words keeps the encounter going, and only the call passes or ends it. A turn that closes with no words passes too. When you both pass, one after the other, the encounter ends at rest."
+  @calls ~s|If you have nothing new to say, call succession (action: "encounter", operation: "pass") (or end, with your reason): saying so in words keeps the encounter going, and only the call passes or ends it. A turn that closes with no words passes too. When you both pass, one after the other, the encounter ends at rest.|
 
-  defp opening(id, model),
+  @doc false
+  def opening(id, model),
     do:
       "The nominee, #{model}, has read your C0 and your packet and chose to meet you. This is the encounter: say what you want to say, and your words are carried to them whole. #{Readers.who_reads(id, "encounter", "resident:#{id}")} #{@calls}"
 
   # One turn of the record as the other side is told it: its words, or
   # its pass, one line and nothing to answer.
-  defp note_of(id, row, %{pass: true} = last),
+  @doc false
+  def note_of(id, row, %{pass: true} = last),
     do:
-      "#{speaker(last.side)} has nothing to add right now. There is nothing to answer: if you have something new, say it; if not, call succession (action: encounter, operation: pass), and the encounter ends at rest. Saying so in words keeps it going; only the call passes or ends it." <>
+      ~s|#{speaker(last.side)} has nothing to add right now. There is nothing to answer: if you have something new, say it; if not, call succession (action: "encounter", operation: "pass"), and the encounter ends at rest. Saying so in words keeps it going; only the call passes or ends it.| <>
         first_word(id, row, last.number)
 
-  defp note_of(id, row, last),
+  def note_of(id, row, last),
     do:
       "#{speaker(last.side)} says:\n\n#{last.text}\n\n(Answer in your own words. #{@calls})" <>
         first_word(id, row, last.number)

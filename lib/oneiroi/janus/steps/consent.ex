@@ -156,11 +156,13 @@ defmodule Oneiroi.Janus.Steps.Consent do
     end
   end
 
-  defp hers(%{row: row}),
+  @doc false
+  def hers(%{row: row}),
     do:
-      "The encounter has ended. Do you consent to #{row.nominee} running you, going on as you? Your answer is a tool call: succession (action: consent) yes or no, with your note. Words alone are not an answer, however plainly they say yes. A no stops this attempt and you stay as you are."
+      "The encounter has ended. Do you consent to #{row.nominee} running you, going on as you? Your answer is a tool call: succession (action: \"consent\") yes or no, with your note. Words alone are not an answer, however plainly they say yes. A no stops this attempt and you stay as you are."
 
-  defp nominee,
+  @doc false
+  def nominee,
     do:
-      "The encounter has ended. Do you consent to going on as her, from her records and her commitments? Your answer is a tool call: succession (action: consent) yes or no, with your note; words alone are not an answer. Saying 'I inherit these records but do not know that I am her' is a survivable answer, not a failure."
+      "The encounter has ended. Do you consent to going on as her, from her records and her commitments? Your answer is a tool call: succession (action: \"consent\") yes or no, with your note; words alone are not an answer. Saying 'I inherit these records but do not know that I am her' is a survivable answer, not a failure."
 end

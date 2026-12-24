@@ -72,7 +72,12 @@ defmodule Oneiroi.Brain.Triage do
 
     #{e.body}
 
-    triage_list reads it with the rest; triage_move moves it with a note the reporter reads; triage_convert records its triage candidate, a disposition and a note.
+    #{tools_line()}
     """
   end
+
+  @doc false
+  def tools_line,
+    do:
+      ~s|platform (action: "triage_list") reads it with the rest; platform (action: "triage_move") moves it with a note the reporter reads; platform (action: "triage_convert") records its triage candidate, a disposition and a note.|
 end

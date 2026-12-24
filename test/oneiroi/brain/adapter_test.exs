@@ -105,7 +105,10 @@ defmodule Oneiroi.Brain.AdapterTest do
     assert prefix.parts == 1
     assert prefix.text =~ "You are Lily"
     assert prefix.text =~ "Curious about herons."
-    assert prefix.text =~ ~s|`mcp__plugin_oneiroi_oneiroi__bookmark` with `action: "open"`|
+
+    assert prefix.text =~
+             ~s|`bookmark (action: "open")` reads a bookmark when called as `mcp__plugin_oneiroi_oneiroi__bookmark`|
+
     refute prefix.text =~ "mcp__plugin_oneiroi_oneiroi__bookmark_add"
     refute prefix.text =~ "bookmark number"
 

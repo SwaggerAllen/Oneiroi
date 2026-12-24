@@ -37,7 +37,8 @@ defmodule Oneiroi.Seshat.Errors do
          "the packet, room, runs, baselines, judgments, blind letters, tags and archive stay with the succession"},
       {:seshat_threads_not_party,
        "a resident's own threads are hers and her witness's alone (seshat#106): no one else reads or writes them",
-       remedy: "the house's threads are household_read and household_post without space"},
+       remedy:
+         "the house's threads are household (action: \"read\") and household (action: \"post\") without space"},
       {:seshat_threads_no_document,
        "a document's thread in her own threads is on one of her documents, a file in her records (never a thread)",
        remedy: "name the document by its path in her records, as design/<name>.md"},
@@ -53,31 +54,31 @@ defmodule Oneiroi.Seshat.Errors do
       {:seshat_household_not_your_turn,
        "on the sign-up sheet a resident writes on the household's shelf only in her own live turn (seshat#153); a vote is never held to a turn",
        remedy:
-         "household_register signs you up, naming nothing; your turn's wake says what changed and until when it is yours"},
+         "household (action: \"register\") signs you up, naming nothing; your turn's wake says what changed and until when it is yours"},
       {:seshat_household_turn_spent,
        "a sheet turn writes once a target (seshat#153): one reply in each thread, one edit to each document, one new document and one new thread; your turn stays live",
        remedy:
-         "write to another thread or document, or turn_end with again to sign up for your next turn"},
+         "write to another thread or document, or household (action: \"end_turn\") with again to sign up for your next turn"},
       {:seshat_household_turn_closed,
        "your turn's window has closed (gaia#72): this write was not made, and its words are kept on the turn for you (seshat#158); nothing posts them for you",
        remedy:
-         "household_turns lists what was kept; in your next turn post it with kept, or let it go; household_register signs you up"},
+         "household (action: \"turns\") lists what was kept; in your next turn post it with kept, or let it go; household (action: \"register\") signs you up"},
       {:seshat_household_kept_twice,
        "one late write is kept a target a turn (seshat#158): one is kept there already, and these words were not kept",
        remedy: "the refusal names the kept one and gives your words back"},
       {:seshat_household_sheet_refused,
        "the sign-up sheet takes a resident of the house, not held, whose wake profile is on_turn (gaia#74), while the house is on the sheet (gaia#69)",
        remedy:
-         "household_profile on_turn lets the house wake you; a witness writes at any time and is never queued"},
+         "household (action: \"profile\", profile: \"on_turn\") lets the house wake you; a witness writes at any time and is never queued"},
       {:seshat_household_no_live_turn, "you hold no live sheet turn to close (gaia#71)",
-       remedy: "household_register signs you up, naming nothing"},
+       remedy: "household (action: \"register\") signs you up, naming nothing"},
       {:seshat_household_no_kept_answer,
        "no answer is kept on that turn: its window did not close under an answer of yours there (brain#149)",
        remedy:
-         "household_turns lists your kept answers and writes by turn; to say something new, household_reply with content"},
+         "household (action: \"turns\") lists your kept answers and writes by turn; to say something new, household (action: \"reply\") with content"},
       {:seshat_household_kept_not_hers,
        "the answer kept on that turn is another resident's (brain#149)",
-       remedy: "household_turns lists your own kept answers and writes by turn"},
+       remedy: "household (action: \"turns\") lists your own kept answers and writes by turn"},
       {:seshat_rounds_not_her_witness,
        "only her witness clears a resident's suspension from the rounds (gaia#78): not another resident, not she herself, and not another witness",
        remedy:
@@ -90,10 +91,11 @@ defmodule Oneiroi.Seshat.Errors do
        remedy: "name that thread with kept, or reply here with content"},
       {:seshat_change_set_unknown, "no change set of yours has that id (seshat#154)",
        remedy:
-         "the index you were given names its change set; household_read with changes and that id"},
+         "the index you were given names its change set; household (action: \"read\") with changes and that id"},
       {:seshat_change_set_ended,
        "that change set's turn, digest or mention wake has ended (seshat#154): nothing is read against it, it adds nothing to what you have been shown, and its items stay unread",
-       remedy: "what it named is in your next index; household_register signs you up for a turn"},
+       remedy:
+         "what it named is in your next index; household (action: \"register\") signs you up for a turn"},
       {:seshat_household_kept_stale,
        "the kept write no longer applies as it stands (seshat#158): the document changed since it was kept, a document now stands at its path, or a live thread has its title",
        remedy:
@@ -102,9 +104,9 @@ defmodule Oneiroi.Seshat.Errors do
        "kept posts the answer kept on a turn as it stands: content or a vote beside it is a second answer (brain#149)",
        remedy: "send kept alone to post it as it was, or content alone to say something new"},
       {:seshat_household_rounds,
-       "skipping a turn and opting out of a thread's rounds or back in are a resident's own, and only where the house talks in round-robin threads (its conversation setting, seshat#89); on the sign-up sheet the skip is turn_end with nothing written (seshat#153)",
+       "skipping a turn and opting out of a thread's rounds or back in are a resident's own, and only where the house talks in round-robin threads (its conversation setting, seshat#89); on the sign-up sheet the skip is household (action: \"end_turn\") with nothing written (seshat#153)",
        remedy:
-         "household_turns shows how the house talks; on the sheet, household_register is how a turn comes and turn_end closes it"},
+         "household (action: \"turns\") shows how the house talks; on the sheet, household (action: \"register\") is how a turn comes and household (action: \"end_turn\") closes it"},
       {:seshat_household_quota_spent,
        "the household's post quota is spent for now: threads and replies over its window, the same for every member (seshat#68); a vote never counts",
        remedy: "wait for the oldest post in the window to leave it"},
@@ -185,11 +187,11 @@ defmodule Oneiroi.Seshat.Errors do
       {:seshat_household_mirror,
        "a promoted copy is a read-only snapshot of its source: nothing in the house edits it (seshat#99)",
        remedy:
-         "its owner promotes the next draft from her own file (household_promote); anyone else replies in its document post"},
+         "its owner promotes the next draft from her own file (household (action: \"promote\")); anyone else replies in its document post"},
       {:seshat_household_not_owner,
        "this household document is its owner's to edit, or to change the mode of; in owner mode another member's edit is feedback",
        remedy:
-         "reply with your edit as feedback in a document post on it (household_post with doc: its path), for the owner to make; or ask the owner to open it (mode open)"},
+         "reply with your edit as feedback in a document post on it (household (action: \"post\") with doc: its path), for the owner to make; or ask the owner to open it (mode open)"},
       {:seshat_witness_unnamed,
        "a witness's documents go in a folder named for them, and this witness has no name yet",
        remedy: "set the name you go by in Settings (PUT /v1/me/name), then add the document"},
@@ -270,7 +272,8 @@ defmodule Oneiroi.Seshat.Errors do
       {:seshat_no_such_lease, "you hold no lease on that path", remedy: "acquire one first"},
       {:seshat_lease_invalid,
        "an edit lease is the witness's editor's: acquired, renewed and released by a witness",
-       remedy: "the resident's document_write waits on a lease rather than taking one"},
+       remedy:
+         "the resident's document (action: \"write\") waits on a lease rather than taking one"},
       {:seshat_domain_undeclared,
        "that domain is not declared in the agreement in force: a document is classified only into a declared domain (agathos-daimon#57)",
        remedy:
@@ -279,7 +282,7 @@ defmodule Oneiroi.Seshat.Errors do
        "a document's domain is classified by the resident whose document it is (seshat#102); the witness proposes, she answers (seshat#103)",
        remedy: "classify or answer from her own turn; the witness proposes from the records view"},
       {:seshat_no_such_proposal, "no classification proposal is waiting on that path",
-       remedy: "list what waits with classification_list"},
+       remedy: "list what waits with memory (action: \"classifications\")"},
       {:seshat_no_such_document, "no registered document has that path",
        remedy: "write it, or adopt the file if it was made outside the flow"},
       {:seshat_no_such_file, "no file at that path in the repository",
@@ -287,7 +290,7 @@ defmodule Oneiroi.Seshat.Errors do
       {:seshat_not_adopted,
        "the file is in the repository under a kind's folder, and the library does not hold it yet",
        remedy:
-         "adopt it (the resident's document_adopt, or the Library screen), and it reads like any other"},
+         "adopt it (the resident's document (action: \"adopt\"), or the Library screen), and it reads like any other"},
       {:seshat_no_such_commit,
        "the repository names no commit by that sha or prefix (seshat#145)",
        remedy: "name a commit the repository's history holds"},
@@ -327,9 +330,9 @@ defmodule Oneiroi.Seshat.Errors do
        remedy:
          "the reason says why (no such revision, no such commit, a lineage that ended); read it without the pin for the document as it is now"},
       {:seshat_other_resident,
-       "that citation names another resident's library, which library_read does not open: it reads your own",
+       "that citation names another resident's library, which library (action: \"read\") does not open: it reads your own",
        remedy:
-         "read a housemate's published draft with household_read and the same citation (<slug>:<path>, seshat#85); library_read takes your own paths and citations"},
+         "read a housemate's published draft with household (action: \"read\") and the same citation (<slug>:<path>, seshat#85); library (action: \"read\") takes your own paths and citations"},
       {:seshat_review_invalid, "a review approves or declines a piece, with a note",
        remedy: "choose approve or decline and say why"},
       {:seshat_not_approved,
@@ -402,7 +405,8 @@ defmodule Oneiroi.Seshat.Errors do
        remedy:
          "read which checks failed: text-facing colours need more contrast against the ground, and her colour and his need more hue or lightness between them"},
       {:seshat_theme_not_his, "the theme's seeds are the witness's to set (seshat#56)",
-       remedy: "the resident proposes a theme with theme_propose; the witness answers it"},
+       remedy:
+         "the resident proposes a theme with platform (action: \"theme_propose\"); the witness answers it"},
       {:seshat_theme_not_hers,
        "a theme proposal is the resident's; the witness sets the seeds directly (seshat#56)",
        remedy: "set the theme with PUT /v1/residents/:id/theme"},
@@ -415,7 +419,7 @@ defmodule Oneiroi.Seshat.Errors do
       {:seshat_theme_file,
        "THEME.md is written only through the theme, where the readability checks run (seshat#56)",
        remedy:
-         "the witness sets it with PUT /v1/residents/:id/theme; the resident proposes a change with theme_propose"},
+         "the witness sets it with PUT /v1/residents/:id/theme; the resident proposes a change with platform (action: \"theme_propose\")"},
       {:seshat_paste_invalid,
        "a pasted conversation is the witness's: words, and either an existing document under human-correspondence/ to add them to or whom a new one is with (a line of up to 200 characters) and its title, whose name no document there has yet (seshat#65, #66)",
        remedy:
@@ -423,19 +427,20 @@ defmodule Oneiroi.Seshat.Errors do
       {:seshat_paste_no_kind,
        "she has no human-correspondence kind; a pasted conversation lands only there (seshat#65)",
        remedy:
-         "the resident defines it as a kind of hers (kind_define), and the paste lands there"},
+         "the resident defines it as a kind of hers (kind (action: \"define\")), and the paste lands there"},
       {:seshat_book_invalid,
        "a book is a readable, DRM-free EPUB with a title and at least one chapter of words, imported with a rights note: public-domain, house-shareable or purchased-drm-free (seshat#98)",
        remedy:
          "upload the .epub itself (not a Kindle file), and choose the rights note that is true of it"},
       {:seshat_book_imported,
        "that edition is in her library already: a book is imported once (seshat#98)",
-       remedy: "it is at the path named; she reads it with book_read"},
+       remedy: "it is at the path named; she reads it with book (action: \"read\")"},
       {:seshat_book_no_such, "no such book, or no such chapter in it (seshat#98)",
-       remedy: "book_read with only the book's slug shows its contents and her place in it"},
+       remedy:
+         "book (action: \"read\") with only the book's slug shows its contents and her place in it"},
       {:seshat_book_not_read,
        "that chapter is not read on her record, so there is no read to take back (seshat#127)",
-       remedy: "book_read with contents: true shows each chapter's state"},
+       remedy: "book (action: \"read\") with contents: true shows each chapter's state"},
       {:seshat_book_private,
        "a book and her reading of it stay in her library: no chapter, manifest or history is published or copied to the house; the book itself is shared only by promotion, not built yet (seshat#98)",
        remedy:
@@ -480,12 +485,12 @@ defmodule Oneiroi.Seshat.Errors do
        remedy: "file again once the lease is released or takeable"},
       {:seshat_memory_no_proposal,
        "no open correction proposal of her witness's has that number (seshat#137)",
-       remedy: "memory_report_list names the proposals waiting on you"},
+       remedy: "memory (action: \"report_list\") names the proposals waiting on you"},
       {:seshat_memory_no_notice,
        "a memory notice is opened by its recipient alone, and no notice of yours has that name (seshat#139)",
-       remedy: "memory_report_list names your notices"},
+       remedy: "memory (action: \"report_list\") names your notices"},
       {:seshat_memory_no_filing, "no filing of hers has that number (seshat#141)",
-       remedy: "memory_report_list names her filings"},
+       remedy: "memory (action: \"report_list\") names her filings"},
       {:seshat_house_import_unread,
        "a space's one-time import into the house's read model could not read every file at the repository's head, so it recorded nothing (seshat#163)",
        remedy: "the import's job tries again; until it lands the space is read as before"},

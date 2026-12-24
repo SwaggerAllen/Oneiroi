@@ -73,7 +73,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
 
     assert note =~ "Your witness has proposed a dry run of your succession"
     assert note =~ "a cheaper model, if you want it"
-    assert note =~ "succession (action: open)"
+    assert note =~ ~s|succession (action: "open")|
 
     assert {:error, %{kind: :janus_underway}} =
              Janus.propose(ctx.id, false, "again", ctx.andrew)
@@ -259,8 +259,8 @@ defmodule Oneiroi.Janus.SuccessionTest do
     assert note =~ "at most $5.00 a million tokens in and $20.00 out"
     assert note =~ "at most 3 models"
 
-    assert note =~ "succession (action: catalog)" and
-             note =~ "succession (action: pool, operation: add)"
+    assert note =~ ~s|succession (action: "catalog")| and
+             note =~ ~s|succession (action: "pool", operation: "add"|
 
     assert note =~ "rounds (action: extend)"
 
