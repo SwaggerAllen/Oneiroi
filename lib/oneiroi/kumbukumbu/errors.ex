@@ -179,6 +179,13 @@ defmodule Oneiroi.Kumbukumbu.Errors do
        "recall's transcript read ran past its statement timeout, so the paragraph recalled without transcript passages; the turn went on (kumbukumbu#247)",
        remedy:
          "the platform's; build the passage index, or raise KUMBUKUMBU_PASSAGE_TIMEOUT_MS if the read is slow for want of it"},
+      {:kumbukumbu_recall_batch_failed,
+       "one batch of a turn's recall ran past KUMBUKUMBU_RECALL_BATCH_MS or lost its connection, so its paragraphs recalled nothing this turn, said so in the turn's record; every other batch and the turn went on (kumbukumbu#251)",
+       remedy:
+         "the platform's; the next turn reads the batch afresh. Raise KUMBUKUMBU_RECALL_BATCH_MS if batches are slow for want of an index"},
+      {:kumbukumbu_recall_batch_unheld,
+       "a recall batch read whole could not be held, so the next turn reading it reads it afresh (kumbukumbu#252)",
+       remedy: "the platform's; nothing is lost but the saving"},
       {:kumbukumbu_search_timed_out,
        "the transcript search by meaning ran past KUMBUKUMBU_SEARCH_TIMEOUT_MS through the passage index too: exactly and then approximately, or approximately as asked (kumbukumbu#245)",
        remedy:

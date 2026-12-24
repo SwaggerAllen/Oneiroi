@@ -164,7 +164,9 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     [%{"session_key" => key}] = jobs(ctx.id)
     clear_jobs()
 
-    assert WorkLoop.activity_recall(ctx.h, n, act) == "The brief\n\ndrafted for his read\n\ndraft"
+    assert WorkLoop.activity_recall(ctx.h, n, act) == [
+             "The brief\n\ndrafted for his read\n\ndraft"
+           ]
 
     _ = WorkLoop.activity_turn(ctx.id, key, ctx.h, n, act, 1)
     _ = WorkLoop.activity_turn(ctx.id, key, ctx.h, n, act, 2)
@@ -182,6 +184,33 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
       assert Enum.map(run["paragraphs"], & &1["text"]) ==
                ["The brief", "drafted for his read", "draft"]
     end
+  end
+
+  # kumbukumbu#251: each review's round that sent the work back is a part
+  # of its own, oldest first, and the step's note that is the newest
+  # round's is that round alone.
+  test "a work run recalls by the task and step, then each review's round", ctx do
+    n = ctx.n
+    act = "#{n}.1"
+
+    for note <- ["Tighten the opening.", "Cut the second section."] do
+      :ok = Sunna.queue_finish(ctx.h, n, act, %{note: "drafted"}, ctx.me)
+
+      :ok =
+        Sunna.queue_decide(
+          ctx.h,
+          n,
+          "#{n}.2",
+          %{outcome: "changes", note: note, return_to: act},
+          ctx.andrew
+        )
+    end
+
+    assert WorkLoop.activity_recall(ctx.h, n, act) == [
+             "The brief\n\ndrafted for his read\n\ndraft",
+             "Tighten the opening.",
+             "Cut the second section."
+           ]
   end
 
   # sunna#109 (the witness, 2026-11-26: the line stalled after a stop
