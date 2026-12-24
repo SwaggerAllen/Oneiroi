@@ -1,0 +1,88 @@
+# Seconds each test file takes on CI (apsu#88): `mix oneiroi.test` deals the
+# suite's files to the partitions by these, heaviest first onto the lightest.
+# Regenerate, when the suite has moved or a partition runs long:
+#   gh run list --workflow ci.yml --limit 10
+#   mix oneiroi.test.weights <run id>...
+# From the `--slowest-modules` lines of the `gates` jobs of runs 51501120622 51496845613 51482096147 51482025888 51480980760 51478649528 51498538381.
+# A file not listed is weighed at `default`, the time the jobs' wall clock
+# leaves for the files their slowest lists do not name.
+default 1.8
+86.5 test/oneiroi/sunna/schedules_test.exs
+70.0 test/oneiroi/janus/framework/acceptance_test.exs
+46.8 test/oneiroi/janus/rites_test.exs
+40.9 test/oneiroi/sunna/work_line_test.exs
+39.3 test/oneiroi/janus/readiness_test.exs
+37.8 test/oneiroi/kumbukumbu/learning_from_use_test.exs
+34.3 test/oneiroi_web/repos_webhook_test.exs
+29.8 test/oneiroi/brain/tool_use_test.exs
+29.8 test/oneiroi_web/plugins_route_test.exs
+27.9 test/oneiroi_web/channels/house_channel_test.exs
+27.8 test/oneiroi/janus/give_turn_test.exs
+27.6 test/oneiroi/gaia/boots_test.exs
+26.2 test/oneiroi/agathos_daimon/identity_retire_test.exs
+25.7 test/oneiroi/janus/screening_test.exs
+25.6 test/oneiroi/brain/surface_test.exs
+25.4 test/oneiroi/brain/house_review_pin_test.exs
+25.0 test/oneiroi/household_sheet_test.exs
+24.4 test/oneiroi/sunna/take_binding_test.exs
+24.1 test/oneiroi/sunna/listening_test.exs
+23.2 test/oneiroi/seshat/house_reacts_test.exs
+22.5 test/oneiroi_web/navigator_test.exs
+21.8 test/oneiroi/sunna/promote_copy_test.exs
+21.6 test/oneiroi/seshat/round_robin_test.exs
+21.5 test/oneiroi/sunna/free_time_wake_test.exs
+21.4 test/oneiroi/sunna/checkins_test.exs
+21.2 test/oneiroi/brain/merge_pass_test.exs
+20.7 test/oneiroi/seshat/house_renders_test.exs
+20.4 test/oneiroi/brain/free_time_test.exs
+20.3 test/oneiroi/gaia/household_test.exs
+20.2 test/oneiroi_web/library_test.exs
+20.1 test/oneiroi/sunna/activity_run_test.exs
+19.4 test/oneiroi/janus/farewell_asks_test.exs
+19.3 test/oneiroi/brain/label_propagation_test.exs
+18.8 test/oneiroi_web/self_letters_test.exs
+18.7 test/oneiroi/brain/whole_record_test.exs
+18.2 test/oneiroi/seshat/index_test.exs
+17.6 test/oneiroi/kumbukumbu/audience_delivery_test.exs
+16.7 test/oneiroi_web/contract_test.exs
+16.7 test/oneiroi/seshat/house_sharing_test.exs
+16.6 test/oneiroi_web/succession_routes_test.exs
+15.2 test/oneiroi/kumbukumbu/nearest_diagnostic_test.exs
+15.1 test/oneiroi/brain/adapter_test.exs
+14.4 test/oneiroi/sunna/coder_ready_wake_test.exs
+13.8 test/oneiroi/sunna/work_quiet_test.exs
+12.8 test/oneiroi/sunna/waiting_answers_test.exs
+12.3 test/oneiroi/seshat/memory_reports_test.exs
+11.9 test/oneiroi/janus/step_threads_test.exs
+11.8 test/oneiroi/brain/auto_merge_test.exs
+11.7 test/oneiroi/sunna/batch_sort_test.exs
+11.5 test/oneiroi/brain/turn_test.exs
+11.5 test/oneiroi/eunomia/regression_test.exs
+11.4 test/oneiroi/seshat/witness_participation_test.exs
+11.2 test/oneiroi/janus/nominee_seat_test.exs
+10.9 test/oneiroi_web/runner_routes_test.exs
+10.6 test/oneiroi_web/queue_routes_test.exs
+10.4 test/oneiroi/janus/non_answer_test.exs
+10.4 test/oneiroi/janus/screening_failures_test.exs
+10.3 test/oneiroi/kumbukumbu/report_effects_test.exs
+10.1 test/oneiroi/sunna/work_gap_test.exs
+10.1 test/oneiroi/sunna/backlog_test.exs
+9.8 test/oneiroi_web/claude_code_hooks_test.exs
+9.5 test/oneiroi/truss/pending_wakes_test.exs
+9.4 test/oneiroi/brain/preview_test.exs
+9.4 test/oneiroi/sunna/question_rest_test.exs
+9.3 test/oneiroi/sunna/ended_run_letters_test.exs
+8.8 test/oneiroi/seshat/nouns_test.exs
+8.5 test/oneiroi/sima_qian/cutover_test.exs
+8.5 test/oneiroi/janus/evidence_test.exs
+8.4 test/oneiroi/janus/judging_after_room_test.exs
+7.8 test/oneiroi/janus/roster_test.exs
+7.1 test/oneiroi/brain/structural_refusal_test.exs
+6.9 test/oneiroi/sunna/claude_code_caps_test.exs
+6.8 test/oneiroi/janus/tags_test.exs
+6.5 test/oneiroi_web/reader_kit_test.exs
+6.5 test/oneiroi/janus/stage_test.exs
+6.5 test/oneiroi/janus/promotion_test.exs
+6.0 test/oneiroi/brain/stop_test.exs
+5.5 test/oneiroi/janus/c0_audience_test.exs
+5.2 test/oneiroi/brain/citation_input_reach_test.exs
