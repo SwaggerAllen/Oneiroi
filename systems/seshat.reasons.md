@@ -48,7 +48,7 @@ F26: "one vector index over all folders". No model call for an empty
 library because the first witness's first search is the moment the
 index is most likely empty and a charged call that can return nothing
 is the wrong first impression of the ledger.
-Text until PR #TODO.
+Text until PR #402.
 
 ## #19
 F25: "pieces with frontmatter status; review page; copy for publishing
